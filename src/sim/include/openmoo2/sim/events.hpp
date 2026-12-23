@@ -186,7 +186,7 @@ private:
     [[nodiscard]] int col_planet(int c) const { return w_.colonies.i16(c, 2); }
     [[nodiscard]] int col_star(int c) const { return w_.planets.u8(col_planet(c), 2); }
     [[nodiscard]] int star_orbit(int star, int k) const { return w_.stars.i16(star, 0x4A + 2 * k); }
-    [[nodiscard]] bool star_mask_has(int star, int p) const { return ((w_.stars.u8(star, 0x38) >> (p & 31)) & 1) != 0; }
+    [[nodiscard]] bool star_mask_has(int star, int p) const { return w_.stars.mask_has(star, 0x38, p); }
     [[nodiscard]] int colony_research(int c) const { return w_.colonies.u16(c, 0xEB); }
     [[nodiscard]] int rnd(int n) { return static_cast<int>(w_.rng.rnd(static_cast<std::uint32_t>(n))); }
     [[nodiscard]] std::int32_t treasury(int p) const { return static_cast<std::int32_t>(w_.players.u32(p, 0x32)); }

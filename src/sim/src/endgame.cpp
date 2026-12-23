@@ -268,7 +268,7 @@ void Endgame::empire_eliminate(int e) {
                 if (s_.leaders.u8(k, ldKind) == 0) {
                     s_.ships.w16(ref, shLeader, 0xFFFF);
                 } else {
-                    s_.stars.w8(ref, starLeader + e, 0xFF);
+                    s_.stars.w8_of(ref, starLeader, e, 0xFF);
                 }
                 s_.leaders.w16(k, ldRef, 0xFFFF);
             }
@@ -359,18 +359,18 @@ void Endgame::star_handover(int star, int e, int new_owner) {
             push(EndEffectKind::colony_transfer, {ci, new_owner});
         }
     }
-    int m = st.u8(star, starMask) & ~((1 << (e & 31)) & 0xFF) & 0xFF;
+    int m = st.mask(star, starMask) & ~(1 << (e & 31));
     m |= (1 << (new_owner & 31)) & 0xFF;
-    st.w8(star, starMask, m);
-    st.w8(star, starPresent, st.u8(star, starPresent) | ((1 << (new_owner & 31)) & 0xFF));
+    st.set_mask(star, starMask, m);
+    st.add_to_mask(star, starPresent, 1 << (new_owner & 31));
     push(EndEffectKind::star_refresh, {star});
     st.w8(star, starAux, 0xFF);
-    const int lead = st.i8(star, starLeader + e);
+    const int lead = st.i8_of(star, starLeader, e);
     if (lead != -1) {
         push(EndEffectKind::leader_to_pool, {lead});
-        st.w8(star, starLeader + e, 0xFF);
+        st.w8_of(star, starLeader, e, 0xFF);
     }
-    st.w8(star, starHand + e, 0xFF);
+    st.w8_of(star, starHand, e, 0xFF);
 }
 
 }  // namespace openmoo2::sim

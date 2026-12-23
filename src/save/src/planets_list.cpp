@@ -12,6 +12,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/trip_planner.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
@@ -54,12 +55,8 @@ struct Context {
     std::int64_t range_sq;
 };
 
-bool bit(std::uint8_t byte, std::size_t n) {
-    return ((byte >> n) & 1U) != 0;
-}
-
 bool visited_by(const Star& star, std::size_t empire) {
-    return bit(star.raw[kStarVisitedOffset], empire);
+    return sim::empire_mask_has(star.raw, kStarVisitedOffset, empire);
 }
 
 // Some star T where `empire` has a colony within the range and whose lane to `s` is not blocked (the lane test is the
@@ -68,7 +65,7 @@ bool near_colony_of(const Context& c, std::size_t s, std::size_t empire) {
     const Star& from = c.save.stars[s];
     for (std::size_t t = 0; t < c.save.star_count && t < c.save.stars.size(); ++t) {
         const Star& other = c.save.stars[t];
-        if (!bit(other.raw[kStarColonizedOffset], empire)) {
+        if (!sim::empire_mask_has(other.raw, kStarColonizedOffset, empire)) {
             continue;
         }
         if (star_lane_blocked(c.save, t, s)) {
@@ -86,7 +83,7 @@ bool near_colony_of(const Context& c, std::size_t s, std::size_t empire) {
 // The star is the empire's own, in range of its colonies, or the other end of a wormhole it has explored is.
 bool star_in_range_of(const Context& c, std::size_t s, std::size_t empire) {
     const Star& star = c.save.stars[s];
-    if (bit(star.raw[kStarColonizedOffset], empire) || near_colony_of(c, s, empire)) {
+    if (sim::empire_mask_has(star.raw, kStarColonizedOffset, empire) || near_colony_of(c, s, empire)) {
         return true;
     }
     const std::uint8_t partner = star.raw[kStarWormholeOffset];

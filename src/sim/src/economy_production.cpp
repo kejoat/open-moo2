@@ -166,11 +166,10 @@ void Economy::complete_ship(int c, int code) {
     }
     ships.w8(s, kShipBuilt, 1);
     const int star = ships.i16(s, kShipStar);
-    s_.stars.w8(star, kStarBlockadeMark, 0);
+    s_.stars.set_mask(star, kStarBlockadeMark, 0);
     const int kind = ships.u8(s, kShipKind);
     if (kind == 1 || kind == 4) {
-        s_.stars.w8(star, kStarArrivals,
-                    s_.stars.u8(star, kStarArrivals) | layout_of(s_.players).bit(ships.u8(s, kShipOwner)));
+        s_.stars.add_to_mask(star, kStarArrivals, layout_of(s_.players).bit(ships.u8(s, kShipOwner)));
     }
     // Close the gaps, then drop repeat markers that ended up first.
     std::array<int, 7> q{};
@@ -475,7 +474,7 @@ void recalc_star_marks(RecordTable& stars, const RecordTable& planets, const Rec
                        const RecordTable& players, int star) {
     constexpr int kStarOrbitsAt = 0x4A;
     for (const int off : {0x38, 0x39, 0x3E, 0x3D, 0x3B, 0x3C, 0x3F, 0x40}) {
-        stars.w8(star, off, 0);
+        stars.set_mask(star, off, 0);
     }
     for (int k = 4; k >= 0; --k) {
         const int planet = stars.i16(star, kStarOrbitsAt + 2 * k);
@@ -488,7 +487,7 @@ void recalc_star_marks(RecordTable& stars, const RecordTable& planets, const Rec
         }
         const int owner = colonies.i8(colony, 0);
         const int bit = 1 << (owner & 31);
-        const auto set_bit = [&](int off) { stars.w8(star, off, stars.u8(star, off) | bit); };
+        const auto set_bit = [&](int off) { stars.add_to_mask(star, off, bit); };
         set_bit(0x38);
         if (colonies.u8(colony, 0x163) != 0) {
             set_bit(0x39);
@@ -605,7 +604,7 @@ void Economy::add_building(int c, int id) {
             }
             break;
         case 11:
-            st.w8(star, kStarArrivals, st.u8(star, kStarArrivals) & ~(1 << (own & 31)));
+            st.remove_from_mask(star, kStarArrivals, 1 << (own & 31));
             break;
         case 13:  // replaces ids 32 and 5, each refunded with its full cost
             if (has_building(c, 32)) {
@@ -717,7 +716,7 @@ void Economy::add_building(int c, int id) {
         }
     }
     if (clear_hold) {
-        st.w8(star, kStarBlockadeMark, 0);
+        st.set_mask(star, kStarBlockadeMark, 0);
     }
 }
 

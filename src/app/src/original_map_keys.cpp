@@ -14,6 +14,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/trip_planner.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -89,9 +90,7 @@ std::size_t relocation_count(const Session& session) {
     constexpr std::size_t kRelocations = 0x54;
     std::size_t count = 0;
     for (std::size_t i = 0; session.save && i < session.save->star_count && i < session.save->stars.size(); ++i) {
-        const auto& raw = session.save->stars[i].raw;
-        const std::size_t at = kRelocations + 2U * session.viewer;
-        count += raw[at] != 0xFF || raw[at + 1] != 0xFF ? 1U : 0U;
+        count += sim::empire_u16(session.save->stars[i].raw, kRelocations, session.viewer) != 0xFFFF ? 1U : 0U;
     }
     return count;
 }

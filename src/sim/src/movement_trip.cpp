@@ -56,7 +56,7 @@ std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std
     const int src = star_at(x0, y0);
     const auto bit = static_cast<unsigned>(owner) & 31U;
     const auto has = [&](int star, int off) {
-        return ((static_cast<unsigned>(s_.stars.u8(star, off)) >> bit) & 1U) != 0;
+        return ((static_cast<unsigned>(s_.stars.mask(star, off)) >> bit) & 1U) != 0;
     };
     // From a jump star to the extra map point takes one turn.
     if (dest == s_.num_stars && src != -1 && has(src, kStJumpMask)) {

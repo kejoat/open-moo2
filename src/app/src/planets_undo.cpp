@@ -15,6 +15,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/ui/message_box.hpp"
 
 namespace openmoo2::app {
@@ -48,7 +49,7 @@ std::optional<std::uint16_t> undo_star(const Session& session, const sim::Planet
     std::uint8_t eta = kNoTrip;
     const std::size_t stars = std::min(ship.eta.size(), session.save ? session.save->stars.size() : 0);
     for (std::size_t s = 0; s < stars; ++s) {
-        const bool blockaded = ((session.save->stars[s].raw[kStarBlockade] >> session.viewer) & 1) != 0;
+        const bool blockaded = sim::empire_mask_has(session.save->stars[s].raw, kStarBlockade, session.viewer);
         if (ship.eta[s] < eta && !blockaded && has_own_colony(session, s)) {
             best = static_cast<std::uint16_t>(s);
             eta = ship.eta[s];

@@ -30,9 +30,29 @@ class CheckEmpireCodesTest(unittest.TestCase):
             with self.subTest(line):
                 self.assertFalse(self.found(line))
 
+    def test_fields_per_empire(self):
+        lists = ("kStarArrays{{{0x42, 1}}};\nkStarMasks{0x2A,\n 0x33};\nint kStarMaskArray = 0x2B;\n"
+                 "kPlayerArrays{{{0x627, 1}}};\nkPlayerMasks{0xE60};\n")
+        fields = check_empire_codes.field_offsets(lists)
+        self.assertEqual(fields["star"], {0x42, 0x2A, 0x33, 0x2B})
+
+        def found(text: str) -> bool:
+            return bool(check_empire_codes.check_fields(text, fields, {"kShared": 0x33}))
+
+        for text in ("x = s_.stars.u8(star, 0x42 + owner);", "st.w8(star_of(c), 0x2A, 1);",
+                     "constexpr int kMine = 0x33;\nts.stars.w8(\n    star, kMine, 1);", "stars.u8(s, mov::kShared)",
+                     "int kStarSeen = 0x33;\nb = star.raw[kStarSeen];"):
+            with self.subTest(text):
+                self.assertTrue(found(text))
+        for text in ("x = s_.stars.u8_of(star, 0x42, owner);", "st.mask(star, 0x2A);", "s_.stars.u8(star, 0x28);",
+                     "ships.u8(s, 0x42 + k);", "st.u8(star, 0x42);  // not an empire"):
+            with self.subTest(text):
+                self.assertFalse(found(text))
+
     def test_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for name, text in {"src/sim/src/a.cpp": "int x;\nif (owner < 8) {}\n", "src/ui/src/b.cpp": "owner < 8\n",
+            lists = Path(__file__).resolve().parents[2] / check_empire_codes.FIELD_LISTS
+            for name, text in {check_empire_codes.FIELD_LISTS: lists.read_text(encoding="utf-8"), "src/sim/src/a.cpp": "int x;\nif (owner < 8) {}\n", "src/ui/src/b.cpp": "owner < 8\n",
                                "src/sim/include/empire_layout.hpp": "owner < 8\n"}.items():
                 path = Path(tmp) / name
                 path.parent.mkdir(parents=True, exist_ok=True)

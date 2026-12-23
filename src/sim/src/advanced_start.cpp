@@ -275,7 +275,7 @@ void set_first_jobs(EconomyState& s, const EconomyRules& economy, int c) {
     for (int k = 0; k < pops; ++k) {
         set_job(s, c, k, kJobScientist);
     }
-    s.stars.w8(star, kStGuard, s.stars.u8(star, kStGuard) | layout_of(s.players).bit(owner));
+    s.stars.add_to_mask(star, kStGuard, layout_of(s.players).bit(owner));
     const auto recalc = [&] {
         eco.colony_pass(c);
         eco.food_shipping(owner);
@@ -316,7 +316,7 @@ void explore_start_range(MovementState& s, const Movement& movement, int p) {
         if (special == 7 || special == 8 || !movement.range_ok(star, p, range)) {
             continue;
         }
-        s.stars.w8(star, kStExplored, s.stars.u8(star, kStExplored) | lay.bit(p));
+        s.stars.add_to_mask(star, kStExplored, lay.bit(p));
         if (special != 2 && special != 3) {
             continue;
         }

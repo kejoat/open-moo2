@@ -441,7 +441,7 @@ CommandResult buy_production(EconomyState& st, const TurnRules& rules, PlayerId 
                                                                   c, st.colonies.u16(c, cCarry)));
     }
     const int star = st.planets.u8(st.colonies.i16(c, cPlanet), 2);
-    if (((st.stars.u8(star, kStarBlockade) >> player) & 1) != 0) {
+    if (st.stars.mask_has(star, kStarBlockade, player)) {
         return refuse(CommandRefusal::blockaded, std::format("colony {}: star {} is blockaded", c, star));
     }
     Economy economy(st, rules.economy);
@@ -800,8 +800,8 @@ bool ship_takes_orders(const TurnState& ts, int ship) {
     for (int star = 0; star < ts.num_stars; ++star) {
         const int away = Movement::parsecs_between(ts.stars.i16(star, mov::kStX), ts.stars.i16(star, mov::kStY),
                                                    ts.ships.i16(ship, mov::kShX), ts.ships.i16(ship, mov::kShY));
-        if ((away <= kNearParsecs && (ts.stars.u8(star, kStarNear) & mask) != 0) ||
-            (away <= kVeryNearParsecs && (ts.stars.u8(star, kStarVeryNear) & mask) != 0)) {
+        if ((away <= kNearParsecs && (ts.stars.mask(star, kStarNear) & mask) != 0) ||
+            (away <= kVeryNearParsecs && (ts.stars.mask(star, kStarVeryNear) & mask) != 0)) {
             return true;
         }
     }

@@ -223,8 +223,8 @@ void Leaders::release(int lid) {
             if (status(lid) == stMarooned) {
                 s_.stars.w8(asg, sSpecial, 0);
             }
-            if (emp != -1 && s_.stars.i8(asg, sLeader + emp) == lid) {
-                s_.stars.w8(asg, sLeader + emp, 0xFF);
+            if (emp != -1 && s_.stars.i8_of(asg, sLeader, emp) == lid) {
+                s_.stars.w8_of(asg, sLeader, emp, 0xFF);
             }
         }
     } else if (k == 0) {
@@ -269,7 +269,7 @@ void Leaders::unassign(int lid) {
                 s_.ships.w16(asg, shLeader, kNoLeader16);
             }
         } else if (k == 1) {
-            s_.stars.w8(asg, sLeader + emp, 0xFF);
+            s_.stars.w8_of(asg, sLeader, emp, 0xFF);
         }
     }
     s_.leaders.w8(lid, lStatus, stIdle);
@@ -288,7 +288,7 @@ void Leaders::die(int lid) {
     if (asg > -1) {
         if (k == 1) {
             if (layout_of(s_.players).empire(emp)) {
-                s_.stars.w8(asg, sLeader + emp, 0xFF);
+                s_.stars.w8_of(asg, sLeader, emp, 0xFF);
             }
         } else {
             s_.ships.w16(asg, shLeader, kNoLeader16);
@@ -369,7 +369,7 @@ void Leaders::commit(int lid, int player, bool hire) {
 // Assignment to a star system or a ship: the one who was there and the old place are freed.
 void Leaders::assign_colony(int player, int lid, int star, int travel) {
     OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} to star {}, {} turns", player, lid, star, travel);
-    const int prev = s_.stars.i8(star, sLeader + player);
+    const int prev = s_.stars.i8_of(star, sLeader, player);
     if (prev >= 0 && prev < kLeaders) {
         s_.leaders.w8(prev, lTimer, 0);
         s_.leaders.w8(prev, lStatus, stIdle);
@@ -377,12 +377,12 @@ void Leaders::assign_colony(int player, int lid, int star, int travel) {
     }
     const int old = assigned(lid);
     if (old > -1) {
-        s_.stars.w8(old, sLeader + player, 0xFF);
+        s_.stars.w8_of(old, sLeader, player, 0xFF);
     }
     s_.leaders.w16(lid, lAssigned, star);
     s_.leaders.w8(lid, lTimer, travel);
     s_.leaders.w8(lid, lStatus, stAssigned);
-    s_.stars.w8(star, sLeader + player, lid);
+    s_.stars.w8_of(star, sLeader, player, lid);
 }
 
 void Leaders::assign_ship(int lid, int ship, int travel) {

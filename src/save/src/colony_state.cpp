@@ -9,6 +9,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::save {
@@ -130,8 +131,8 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
     }
     v.pollution = static_cast<std::int16_t>(le16(raw, kColonyPollutionOffset));
     if (planet.star < save.star_count && planet.star < save.stars.size()) {
-        const std::size_t at = kStarOfficerOffset + viewer;
-        v.officer_assigned = at < kStarSize && save.stars[planet.star].raw[at] != 0xFF;
+        v.officer_assigned = sim::layout_for_slots(save.players.size()).empire(viewer) &&
+                             sim::empire_u8(save.stars[planet.star].raw, kStarOfficerOffset, viewer) != 0xFF;
     }
     OPENMOO2_LOG_TRACE("save", "colony view {}: empire {}, planet {}, population {}", colony, v.owner, c.planet,
                        v.population);
@@ -151,10 +152,10 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     v.name = star_record.name;
     v.star_class = star_record.color;
     v.stardate_x10 = save.header.stardate_x10;
-    v.gate_first = star_record.raw[kStarGateFirstOffset] != 0;
-    v.gate_second = star_record.raw[kStarGateSecondOffset] != 0;
-    v.gate_first_empires = star_record.raw[kStarGateFirstOffset];
-    v.gate_second_empires = star_record.raw[kStarGateSecondOffset];
+    v.gate_first = sim::empire_mask(star_record.raw, kStarGateFirstOffset) != 0;
+    v.gate_second = sim::empire_mask(star_record.raw, kStarGateSecondOffset) != 0;
+    v.gate_first_empires = static_cast<std::uint8_t>(sim::empire_mask(star_record.raw, kStarGateFirstOffset));
+    v.gate_second_empires = static_cast<std::uint8_t>(sim::empire_mask(star_record.raw, kStarGateSecondOffset));
     for (std::size_t k = 0; k < save.player_count && k < save.players.size(); ++k) {
         v.leaders.push_back(save.players[k].leader);
         v.races.push_back(save.players[k].race);
@@ -164,7 +165,7 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     }
     // A black hole has no planets to show: its description stays, or the panel of its guard.
     const bool visited = sim::layout_for_slots(save.players.size()).empire(viewer) &&
-                         ((star_record.raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+                         sim::empire_mask_has(star_record.raw, kStarExploredOffset, viewer);
     const bool black_hole = star_record.color == kBlackHole;
     // An all-seeing viewer (the see-everything byte, or a hired officer with the lore skill) may view every star, as
     // the original's view check does; the galaxy map still names the unexplored ones in brackets.
@@ -180,7 +181,7 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
         if (partner < save.star_count && partner < save.stars.size()) {
             v.wormhole_end_name = save.stars[partner].name;
             v.wormhole_end_explored = sim::layout_for_slots(save.players.size()).empire(viewer) &&
-                                      ((save.stars[partner].raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+                                      sim::empire_mask_has(save.stars[partner].raw, kStarExploredOffset, viewer);
         }
     }
     const auto known = [&](sim::PlayerId owner) {

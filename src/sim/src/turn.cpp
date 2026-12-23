@@ -753,7 +753,7 @@ void colony_to_empire_tail(RecordTable& colonies, const RecordTable& planets, Re
     constexpr int kColPlanet = 2, kColFlag = 0xDC, kPlanetStarAt = 2, kStarPresent = 0x33;
     colonies.w8(colony, kColFlag, 0);
     const int star = planets.u8(colonies.i16(colony, kColPlanet), kPlanetStarAt);
-    stars.w8(star, kStarPresent, stars.u8(star, kStarPresent) | ((1 << (owner & 31)) & 0xFF));
+    stars.add_to_mask(star, kStarPresent, 1 << (owner & 31));
 }
 
 // One call of the end-of-game bodies into another subsystem.
@@ -873,7 +873,7 @@ void absorb_pass(Ctx& c) {
     for (int s = 0; s < ts.num_stars; ++s) {
         for (int p = 0; p < 8; ++p) {
             st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)] =
-                static_cast<std::uint8_t>(ts.stars.u8(s, kStarHandover + p));
+                static_cast<std::uint8_t>(ts.stars.u8_of(s, kStarHandover, p));
         }
     }
     {
@@ -884,7 +884,8 @@ void absorb_pass(Ctx& c) {
     }
     for (int s = 0; s < ts.num_stars; ++s) {
         for (int p = 0; p < 8; ++p) {
-            ts.stars.w8(s, kStarHandover + p, st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)]);
+            ts.stars.w8_of(s, kStarHandover, p,
+                           st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)]);
         }
     }
     council_effects(c);
@@ -916,7 +917,7 @@ void council_session_effect(Ctx& c, const CouncilEffect& x) {
             with_diplomacy(c, [&v](Diplomacy& d) { d.declare_war(v[0], v[1]); });
             break;
         case CouncilEffectKind::star_handover:
-            c.ts.stars.w8(v[0], kStarHandover + v[1], 0xFF);
+            c.ts.stars.w8_of(v[0], kStarHandover, v[1], 0xFF);
             apply_end_bodies(c, {x});
             break;
         case CouncilEffectKind::absorb:
@@ -938,7 +939,7 @@ void council_session(Ctx& c) {
     for (int s = 0; s < ts.num_stars; ++s) {
         for (int p = 0; p < 8; ++p) {
             st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)] =
-                static_cast<std::uint8_t>(ts.stars.u8(s, kStarHandover + p));
+                static_cast<std::uint8_t>(ts.stars.u8_of(s, kStarHandover, p));
         }
     }
     std::array<std::array<int, 2>, 5> orbits{};  // kind and colony owner of the planets at star 0
@@ -1603,7 +1604,7 @@ void with_movement_tables(Ctx& c, EconomyState& st, Fn fn) {
     };
     m.num_stars = c.ts.num_stars;
     m.num_players = c.ts.num_players;
-    std::copy(st.stars.bytes().begin(), st.stars.bytes().end(), m.stars.bytes().begin());
+    m.take_stars(st.stars, false);
     swap();
     Movement mv(m, c.r.movement, c.r.leaders);
     fn(mv);

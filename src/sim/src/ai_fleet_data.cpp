@@ -833,7 +833,7 @@ void AiFleets::star_value_and_threat() {
     const auto info6 = [this](int e) { return ai_.data().empire_s16(e, 6); };
     // Best colony per owner at the star, then the threat of the fleets that can reach it soon.
     for (int s = env_.num_stars - 1; s >= 0; --s) {
-        if (stars.u8(s, kSColonized) == 0) {
+        if (stars.mask(s, kSColonized) == 0) {
             continue;
         }
         auto& bp_row = best_pl[static_cast<std::size_t>(s)];

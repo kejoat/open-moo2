@@ -26,8 +26,7 @@ constexpr int kPlControl = 0x28, kPlPersonality = 0x27, kPlEliminated = 0x24, kP
 constexpr int kShHull = 0x10, kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShTrip = 0x65, kShLeft = 0x6D,
               kShOfficer = 0x74;
 // star record
-constexpr int kStOrbit = 0x4A, kStDeclined = 0x36, kStVisited = 0x33, kStColonised = 0x38, kStAttacked = 0x2B,
-              kStNet = 0x3F;
+constexpr int kStOrbit = 0x4A, kStDeclined = 0x36, kStVisited = 0x33, kStColonised = 0x38, kStNet = 0x3F;
 // colony record
 constexpr int kCoOwner = 0, kCoPlanet = 2, kCoOutpost = 6, kCoPopulation = 0xA, kCoFirstPop = 0xC, kCoBuildings = 0x136;
 constexpr int kLdLevel = 0x37;
@@ -415,8 +414,8 @@ std::array<int, 3> BattleSearch::ai_target(int star, int player) {
                 go = true;
             } else {
                 const int pers = s_.players.u8(player, kPlPersonality);
-                if ((((s_.stars.u8(star, kStColonised) >> player) & 1) != 0 &&
-                     ((s_.stars.u8(star, kStAttacked + player) >> d) & 1) != 0) ||
+                if ((s_.stars.mask_has(star, kStColonised, player) &&
+                     ((s_.stars.star_mask_of(star, player) >> d) & 1) != 0) ||
                     d == prev || pers <= 1) {
                     go = true;
                 } else if (pers <= 3) {
@@ -789,14 +788,14 @@ void BattleSearch::run() {
         // The choice: the human is asked once per star and turn, the computer decides.
         if (!layout_of(s_.players).special(attacker)) {
             if (human(attacker)) {
-                if (((s_.stars.u8(star, kStDeclined) >> attacker) & 1) == 0) {
+                if (!s_.stars.mask_has(star, kStDeclined, attacker)) {
                     if (star == num_stars_) {
                         side = layout_of(s_.players).code(SpecialOwner::invaders);  // the extra star needs no question
                     } else if (!target_colonies_.empty() || !target_sides_.empty()) {
                         if (interesting != nullptr) {
                             (*interesting)[static_cast<std::size_t>(attacker)] = 1;
                         }
-                        s_.stars.w8(star, kStVisited, s_.stars.u8(star, kStVisited) | (1 << attacker));
+                        s_.stars.add_to_mask(star, kStVisited, 1 << attacker);
                         if (current_player != nullptr) {
                             *current_player = attacker;
                         }
@@ -805,7 +804,7 @@ void BattleSearch::run() {
                                            attacker, star, side, colony);
                     }
                     if (side == -1 && colony == -1) {
-                        s_.stars.w8(star, kStDeclined, s_.stars.u8(star, kStDeclined) | (1 << attacker));
+                        s_.stars.add_to_mask(star, kStDeclined, 1 << attacker);
                     }
                 }
             } else {
@@ -835,7 +834,7 @@ void BattleSearch::run() {
             }
         }
         if (defender != -1) {
-            s_.stars.w8(star, kStDeclined, 0);
+            s_.stars.set_mask(star, kStDeclined, 0);
             one_battle(star, attacker, side, colony != -1 ? s_.colonies.i16(colony, kCoPlanet) : -1, flag);
             update_needs(star, attacker, defender);
         }
@@ -1101,7 +1100,7 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
             c.q_load_side(fleet, n, bon[0], bon[1], bon[2]);
         }
     };
-    h.has_artemis = [&st](int player, int star) { return (st.stars.u8(star, kStNet) >> (player & 31)) & 1; };
+    h.has_artemis = [&st](int player, int star) { return (st.stars.mask(star, kStNet) >> (player & 31)) & 1; };
     h.apply_artemis = [&env](int flag) { return env.net_apply(flag); };
     h.ship_structure = [&cs, &env, &lend](int ship, int pct) {
         const int owner = cs.ship_tab.i8(ship, kShOwner);

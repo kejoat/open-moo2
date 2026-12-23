@@ -59,7 +59,7 @@ bool Economy::production_blackout(int c) const {
 }
 
 bool Economy::blockaded(int c) const {
-    return ((s_.stars.u8(star_of(c), 0x2A) >> owner(c)) & 1) != 0;
+    return s_.stars.mask_has(star_of(c), 0x2A, owner(c));
 }
 
 bool Economy::research_stopped(int c) const {
@@ -73,7 +73,7 @@ bool Economy::research_stopped(int c) const {
 
 // Leader id governing the colony's star for its owner (-1 none); a leader with +0x37 set does not count.
 int Economy::colony_officer(int c) const {
-    int lid = s_.stars.i8(star_of(c), 0x42 + owner(c));
+    int lid = s_.stars.i8_of(star_of(c), 0x42, owner(c));
     if (lid != -1 && s_.leaders.u8(lid, 0x37) != 0) {
         lid = -1;
     }
@@ -218,7 +218,7 @@ int Economy::pop_base(int c, int job, int race) const {
 // Output of all pops working `job` (food in whole food from half units; industry; research).
 int Economy::job_output(int c, int job) const {
     const int own = owner(c);
-    const bool block = ((s_.stars.u8(star_of(c), 0x2A) >> own) & 1) != 0;
+    const bool block = s_.stars.mask_has(star_of(c), 0x2A, own);
     const int gov = s_.players.i8(own, pGovernment);
     const bool morale_applies = gov / 2 != 3;
     const int officer = job_officer_share(c, job);

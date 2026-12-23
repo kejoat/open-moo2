@@ -163,7 +163,7 @@ std::pair<int, int> AiFleets::turns_and_hop(int owner, int a, int b, bool any_st
         }
         if (cache[c + 1] == 0xFF) {
             for (int k = env_.num_stars - 1; cache[c] > 1 && k >= 0; --k) {
-                const int col = stars.u8(k, 0x38);
+                const int col = stars.mask(k, 0x38);
                 if (((ext[static_cast<std::size_t>(k)] >> owner) & 1) == 0 ||
                     !(k == b ||
                       (stars.u8(k, 0x16) != 6 && stars.u8(k, 0x28) != 9 && (((col >> owner) & 1) != 0 || col == 0)))) {
@@ -226,7 +226,7 @@ std::pair<int, int> AiFleets::ship_turns(int ship, int star) {
             for (int k = env_.num_stars - 1; t2[e] > 1 && k >= 0; --k) {
                 const auto ku = static_cast<std::size_t>(k);
                 const bool in = ((range[ku] >> owner) & 1) != 0 || (((ext[ku] >> owner) & 1) != 0 && any_star);
-                const int col = stars.u8(k, 0x38);
+                const int col = stars.mask(k, 0x38);
                 const bool allowed =
                     k == star || k == dest ||
                     (stars.u8(k, 0x16) != 6 && stars.u8(k, 0x28) != 9 && (((col >> owner) & 1) != 0 || col == 0));
@@ -462,7 +462,7 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
     const auto& enroute = ai_.data().enroute;
     const int np = st().num_players;
     for (int s = env_.num_stars - 1; s >= 0; --s) {
-        if (((stars.u8(s, 0x38) >> p_) & 1) == 0) {
+        if (!stars.mask_has(s, 0x38, p_)) {
             continue;
         }
         // Fleets on the way that the empire sees.
@@ -526,7 +526,7 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
         } else {
             continue;
         }
-        if (s < 0 || s >= fd_.stars || ((stars.u8(s, 0x38) >> p_) & 1) == 0) {
+        if (s < 0 || s >= fd_.stars || !stars.mask_has(s, 0x38, p_)) {
             continue;
         }
         Mon& e = mon[static_cast<std::size_t>(s)][static_cast<std::size_t>(lay.special_index(owner))];

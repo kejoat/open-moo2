@@ -5,7 +5,9 @@
 A game may later have 13 empires, then 8 is an empire and no longer the invaders. So the code asks
 `layout_of(players)` (openmoo2/sim/empire_layout.hpp) and never compares an owner, a side or a kind of people with a
 number from 7 to 15, nor cuts an empire's number with `& 7`. The check goes by the names of the variables; loops are
-left out (their arrays are step 6 of the plan). A line that means something else ends with `// not an empire`.
+left out (their arrays are step 6 of the plan). Fields with an entry or a bit per empire (the lists in
+openmoo2/sim/empire_fields.hpp) are read and written with `u8_of`, `mask` and so on, never at a plain offset: the
+empires from 8 on have their entries elsewhere. A line that means something else ends with `// not an empire`.
 Run: python3 -I scripts/ci/check_empire_codes.py [--verbose]. Exit code 1 lists every line.
 """
 import argparse
@@ -35,6 +37,60 @@ RULES = (
 )
 LOOP = re.compile(r"\bfor \(")
 
+FIELD_LISTS = "src/sim/include/openmoo2/sim/empire_fields.hpp"
+FIELD_KINDS = ("star",)
+CONSTANT = re.compile(r"\b([a-z]\w*) = (0x[0-9A-Fa-f]+|(?:\w+::)*[a-z]\w*)\b")
+# A plain read or write of a table, `table.u8(record, offset`, and of a save record, `x.raw[offset`.
+TABLE_ACCESS = re.compile(
+    r"\b(\w*(?:star|player)\w*|st|pl|pp)\.[uiw](?:8|16|32)\((?:[^(),;]|\([^()]*\))+, ?([\w:]+)\b(?!\()", re.I)
+RAW_ACCESS = re.compile(r"\braw\[(?:\w+::)*(k(Star|Player)\w*)\b")
+
+
+def field_offsets(header: str) -> dict[str, set[int]]:
+    """The offsets of the fields per empire of the star and the player record, from the lists in the header."""
+    def numbers(name: str) -> set[int]:
+        block = re.search(rf"\b{name}\{{([^;]*)\}};", header)
+        if block is None:
+            raise ValueError(f"{FIELD_LISTS}: no list {name}")
+        return {int(x, 16) for x in re.findall(r"0x[0-9A-F]+", block.group(1))}
+    array = re.search(r"kStarMaskArray = (0x[0-9A-F]+)", header)
+    if array is None:
+        raise ValueError(f"{FIELD_LISTS}: no kStarMaskArray")
+    return {"star": numbers("kStarArrays") | numbers("kStarMasks") | {int(array.group(1), 16)},
+            "player": numbers("kPlayerArrays") | numbers("kPlayerMasks")}
+
+
+def constants(text: str, known: dict[str, int]) -> dict[str, int]:
+    """The offsets with a name in a source file (`kPlTreaty = 0x627`, `kFirst = dip::kContact`), with those known."""
+    found = dict(known)
+    for name, value in CONSTANT.findall(text):
+        if value.startswith("0x"):
+            found[name] = int(value, 16)
+        elif value.split("::")[-1] in known:
+            found[name] = known[value.split("::")[-1]]
+    return found
+
+
+def check_fields(text: str, fields: dict[str, set[int]], known: dict[str, int]) -> list[tuple[int, str, str]]:
+    """(line number, what is wrong, the line) of every plain access to a field per empire."""
+    names = constants(text, known)
+    lines = text.splitlines()
+    code = "\n".join(line.split("//", 1)[0] for line in lines)
+    found = []
+
+    def test(kind: str, offset: str, at: int) -> None:
+        value = int(offset, 16) if offset.startswith("0x") else names.get(offset.split("::")[-1], -1)
+        number = code.count("\n", 0, at) + 1
+        if kind in FIELD_KINDS and value in fields[kind] and MARKER not in lines[number - 1]:
+            found.append((number, f"a {kind}'s field per empire at a plain offset", lines[number - 1].strip()))
+
+    for m in TABLE_ACCESS.finditer(code):
+        table = m.group(1).lower()
+        test("star" if table == "st" or "star" in table else "player", m.group(2), m.start(2))
+    for m in RAW_ACCESS.finditer(code):
+        test(m.group(2).lower(), m.group(1), m.start(1))
+    return found
+
 
 def check_text(text: str) -> list[tuple[int, str, str]]:
     """(line number, what is wrong, the line) of every raw code in a source file."""
@@ -53,10 +109,16 @@ def check_text(text: str) -> list[tuple[int, str, str]]:
 def check(root: Path) -> list[str]:
     """All findings below `root`, as readable lines."""
     problems = []
+    fields = field_offsets((root / FIELD_LISTS).read_text(encoding="utf-8"))
+    known: dict[str, int] = {}
+    for folder in FOLDERS:
+        for path in sorted((root / folder).rglob("*.hpp")):
+            known.update(constants(path.read_text(encoding="utf-8"), {}))
     for folder in FOLDERS:
         for path in sorted((root / folder).rglob("*")):
-            if path.suffix in SOURCE_SUFFIXES and path.name != "empire_layout.hpp":
-                for number, what, line in check_text(path.read_text(encoding="utf-8")):
+            if path.suffix in SOURCE_SUFFIXES and path.name not in ("empire_layout.hpp", "empire_fields.hpp"):
+                text = path.read_text(encoding="utf-8")
+                for number, what, line in check_text(text) + check_fields(text, fields, known):
                     problems.append(f"{path.relative_to(root).as_posix()}:{number}: {what}: {line}")
     return problems
 
@@ -71,8 +133,8 @@ def main() -> int:
     for p in problems:
         log.error("empire codes: %s", p)
     if problems:
-        log.error("empire codes: use layout_of(players) of openmoo2/sim/empire_layout.hpp, or end the line with '%s'",
-                  MARKER)
+        log.error("empire codes: use layout_of(players) of openmoo2/sim/empire_layout.hpp, and u8_of(), mask() ... of "
+                  "record_table.hpp for a field per empire, or end the line with '%s'", MARKER)
     log.info("empire codes: %s", f"FAILED ({len(problems)} lines)" if problems else "ok")
     return 1 if problems else 0
 

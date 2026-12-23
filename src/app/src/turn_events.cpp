@@ -26,6 +26,7 @@
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
@@ -179,7 +180,7 @@ std::vector<FleetAt> fleets_at_colonies(Session& session) {
         const int word = session.save->ships[*slot].star_or_trip;
         const int star = word >= 1000 ? word - 1000 : (word >= 500 ? word - 500 : word);
         if (star < 0 || star >= static_cast<int>(session.save->stars.size()) ||
-            ((session.save->stars[static_cast<std::size_t>(star)].raw[kStarColoniesByte] >> viewer) & 1) == 0) {
+            !sim::empire_mask_has(session.save->stars[static_cast<std::size_t>(star)].raw, kStarColoniesByte, viewer)) {
             continue;
         }
         const auto same = [&](const FleetAt& f) { return f.owner == fleet.owner && f.star == star; };

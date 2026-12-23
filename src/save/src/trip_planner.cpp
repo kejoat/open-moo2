@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 
@@ -38,7 +39,8 @@ constexpr std::uint8_t kBlackHoleClass = 6;
 bool near_supply(const SaveFile& save, std::size_t star, std::size_t empire, std::int32_t range) {
     const std::int64_t limit = static_cast<std::int64_t>(range) * 900 * range;
     for (std::size_t s = save.star_count; s-- > 0;) {
-        if (!bit(save.stars[s].raw[kStarColonizedOffset], empire) || star_lane_blocked(save, s, star)) {
+        if (!sim::empire_mask_has(save.stars[s].raw, kStarColonizedOffset, empire) ||
+            star_lane_blocked(save, s, star)) {
             continue;
         }
         const std::int64_t dx = s16(save.stars[star].x) - s16(save.stars[s].x);
@@ -52,11 +54,13 @@ bool near_supply(const SaveFile& save, std::size_t star, std::size_t empire, std
 
 // 0xff593: the star is the empire's own, near one of its stars, or the far end of its explored wormhole is.
 bool star_supplied(const SaveFile& save, std::size_t star, std::size_t empire, std::int32_t range) {
-    if (bit(save.stars[star].raw[kStarColonizedOffset], empire) || near_supply(save, star, empire, range)) {
+    if (sim::empire_mask_has(save.stars[star].raw, kStarColonizedOffset, empire) ||
+        near_supply(save, star, empire, range)) {
         return true;
     }
     const std::uint8_t partner = save.stars[star].raw[kStarWormholeOffset];
-    return partner != 0xFF && partner < save.star_count && bit(save.stars[partner].raw[kStarVisitedOffset], empire) &&
+    return partner != 0xFF && partner < save.star_count &&
+           sim::empire_mask_has(save.stars[partner].raw, kStarVisitedOffset, empire) &&
            near_supply(save, partner, empire, range);
 }
 
@@ -156,9 +160,10 @@ TripPlan plan_trip(const SaveFile& save, std::size_t ship_slot, std::size_t dest
     if (empire && src >= 0) {
         const auto from = static_cast<std::size_t>(src);
         wormhole = save.stars[from].raw[kStarWormholeOffset] == dest;
-        gate = bit(save.stars[from].raw[kStarGateAOffset], owner) && bit(save.stars[dest].raw[kStarGateAOffset], owner);
-        lane_b =
-            bit(save.stars[from].raw[kStarGateBOffset], owner) && bit(save.stars[dest].raw[kStarGateBOffset], owner);
+        gate = sim::empire_mask_has(save.stars[from].raw, kStarGateAOffset, owner) &&
+               sim::empire_mask_has(save.stars[dest].raw, kStarGateAOffset, owner);
+        lane_b = sim::empire_mask_has(save.stars[from].raw, kStarGateBOffset, owner) &&
+                 sim::empire_mask_has(save.stars[dest].raw, kStarGateBOffset, owner);
         if (star_lane_blocked(save, from, dest) && !wormhole && !gate && !lane_b) {
             plan.blocked = true;
         }

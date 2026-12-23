@@ -12,6 +12,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -159,7 +160,7 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
     v.planet_numeral = roman_planet_number(planet_place(star, c.planet));
     v.focus = c.raw[kFocus];
     v.settled = c.raw[kSettled] != 0;
-    v.blockaded = ((star.raw[kStarBlockade] >> viewer) & 1U) != 0;
+    v.blockaded = sim::empire_mask_has(star.raw, kStarBlockade, viewer);
     v.plague = event_at(*state, kEventPlague, colony);
     v.boom = event_at(*state, kEventBoom, colony);
     for (std::size_t r = 0; r < kGrowthEntries; ++r) {
@@ -178,7 +179,7 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
     const Player& player = save.players[viewer];
     v.marines_improved = player.raw[kPlayerInfantryTech] == kTechKnown;
     v.armour_improved = player.raw[kPlayerVehicleTech] == kTechKnown;
-    const std::uint8_t officer = star.raw[kStarOfficerOffset + viewer];
+    const std::uint8_t officer = sim::empire_u8(star.raw, kStarOfficerOffset, viewer);
     if (officer < sim::kLeaderSlotCount) {
         v.officer = officer;
         v.officer_portrait = static_cast<std::uint8_t>(state->leaders.u8(officer, kLeaderPortrait));
