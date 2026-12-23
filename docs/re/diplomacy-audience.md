@@ -68,8 +68,8 @@ are six languages interleaved (entry `6 n + language`). The greeting is an alter
 -12)` (`DIPLOMSE` for English; E, G, F, S, I by language): the used slots are alternative wordings of the message and the original
 draws one with the game's generator: **one draw per message shown** (*verified* 2026-12-19, the generator's steps counted in 19
 audiences); a fixed text (the exchange's answer, the pickers' prompts) draws nothing. The placeholders the greetings use are **0x80 the viewer's leader name, 0x81 the
-viewer's race name, 0x82 the other race's name, 0x83 the other leader's name** (race names are E strings `645 + race`; the leader
-names are the player records' names); *verified* in 8 different greeting wordings of the captures. The greeting is the pick of
+viewer's race name, 0x82 the other race's name, 0x83 the other leader's name** (race and leader names are those of the
+player records, +0x15 and +1; *verified* 2026-12-23 with a save whose race names were changed: header and report showed them); *verified* in 8 different greeting wordings of the captures. The greeting is the pick of
 the fourth draw after the state the audience opens with (*verified* with one save; the opening itself draws, see the exchange lines in
 `diplomacy-actions.md`); the remake looks that state up without touching the game's generator (`AudienceView::greeting_wording`).
 Every command hands the state in front of its message's draw to the scene (`CommandResult::reply_wording`, `offer_wording`,

@@ -135,8 +135,9 @@ free input).
   box **empty** (the starfield of the picture only); no border, no text.
 - **Fleet strip:** the popup's strip moved to the bottom left: first icon x 311 (the original adds 5 to its running x, base 306), the
   icon's bottom edge at y 194 (`177 - height` below base y 17); further icons follow 3 pixels apart as in the popup. *Verified* for
-  one icon; the second and later icons follow the popup's rule (static).
-- **Gate icons:** the popup's position moved by (+60, -70) (static; no capture with a gate).
+  one and for six icons.
+- **Gate icons:** the popup's position moved by (+70, -32): the first gate's picture stands at (587, 185) (*verified* 2026-12-23 with a star that
+  has the gate and six fleets; the earlier (+60, -70), read from the code, was wrong).
 - **Hover:** the pointer on a planet icon shows the corner brackets and the darkened info box exactly as in the popup (*verified*,
   one planet); the fleet icon's tooltip and the gate tooltip use the popup's code and fields (static).
 - **Star special line** (2026-12-19, #235): the draw routine of the system display prints one right-aligned line before the sun and
@@ -264,7 +265,8 @@ out. POOL and DISMISS show their second picture frame while on. HIRE covers the 
 CANCEL button (picture 13, key `x`); the pointer becomes the "who?" pointer (number 19) in every mode. A button without a leader to act
 on is dull (HIRE: nobody of the page is on offer). The bar shows the price and the upkeep of the leader under the pointer and is blank
 otherwise; while the hire popup is open the CANCEL button is drawn 2 pixels lower (*verified*). Opening a box ends the scan: no lit
-panel but the chosen leader's, no ship line. Keys: `h`, `p`, `d`. While a mode is on, tabs, arrows, map and grid do not react.
+panel but the chosen leader's, no ship line. Keys: `h`, `p`, `d`. While a mode is on, tabs, arrows, map and grid do not react (the
+arrows still look pressed while they are held, *verified* 2026-12-23).
 
 | Click | What happens | Marks |
 |---|---|---|
@@ -330,7 +332,7 @@ then holds them. The remake does the same in both modes (`save::set_leader_title
   planets), on the ship page still the old fleet, until the notice is closed; the remake shows the new display at once.
 - The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
-- The monster-sighting variant, the gate icons (no capture).
+- The monster-sighting variant (no capture).
 - The movement lines of the ship page's map; the fleet icon of the ship page.
 - The arrows' stack order on the ship page.
 - The **initial star** of the colony page (the original: the star variable the opening screen left, the remake: the capital's).

@@ -242,6 +242,7 @@ private:
     PassClock box_passes_{PassClock::kHalfTimerPasses};
     Transition handle_input(const InputEvent& event);
     Transition handle_event(const InputEvent& event);
+    void press_send(bool outpost);  // SEND COLONY SHIP or SEND OUTPOST SHIP
     void scan_hovered_row();
     [[nodiscard]] std::optional<Transition> icon_clicked(render::Point at);
     void register_icon_fields();

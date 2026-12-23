@@ -46,6 +46,7 @@ save::Bytes crafted_save() {
     for (std::size_t p = 0; p < 8; ++p) {
         std::fill_n(b.begin() + static_cast<std::ptrdiff_t>(player_at(p)), save::kPlayerSize, std::uint8_t{0});
         b[player_at(p) + 1] = static_cast<std::uint8_t>('A' + p);
+        b[player_at(p) + 0x15] = static_cast<std::uint8_t>('a' + p);  // the race's name
         b[player_at(p) + save::kPlayerRaceOffset] = static_cast<std::uint8_t>(p + 1);
         b[player_at(p) + save::kPlayerColourOffset] = static_cast<std::uint8_t>(p);
     }
@@ -181,6 +182,8 @@ TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind 
     CHECK(v.race == 3);
     CHECK(v.colour == 2);
     CHECK(v.leader == "C");
+    CHECK(v.race_name == "c");
+    CHECK(v.viewer_race_name == "a");
     CHECK(v.viewer_leader == "A");
     // The greeting's wording: the generator three draws after the save's state.
     sim::Rng rng(save::parse_save(b, "crafted")->header.rng_seed);
@@ -234,9 +237,9 @@ TEST_CASE("race report view: title bytes, allies and wars come from the empire's
     CHECK(v->personality == 4);
     CHECK(v->objective == 2);
     REQUIRE(v->allies.size() == 1);
-    CHECK(v->allies[0] == 2);
+    CHECK(v->allies[0] == "b");  // the name in the record, not the string table's
     REQUIRE(v->wars.size() == 1);
-    CHECK(v->wars[0] == 5);
+    CHECK(v->wars[0] == "e");
     CHECK(save::to_report_view(*file, 9, "crafted")->leader.empty());  // an empire outside the game: an empty view
 }
 

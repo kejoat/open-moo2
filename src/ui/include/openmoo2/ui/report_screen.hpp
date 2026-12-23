@@ -64,6 +64,7 @@ struct ReportArt {
     std::shared_ptr<const render::Sprite> arrow_down{};                    // 3
     std::array<std::shared_ptr<const render::Sprite>, 2> arrow_buttons{};  // over them while the list has a page there
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, kReportTabs> tabs{};  // 6..9: normal, chosen
+    std::array<std::shared_ptr<const render::Sprite>, kReportTabs> tabs_released{};        // set_released_tabs
     std::shared_ptr<const render::Sprite> return_pressed{};                                // 1, second frame
     std::shared_ptr<const render::FontSet> fonts{};
     std::string header{};  // the screen's title
@@ -108,6 +109,9 @@ void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportS
 // A left click on a tab, an arrow or an entry; true when a tab was clicked.
 // One page forwards or back (`step` 1 or -1) when there is one; the new page starts with its first entry chosen.
 void turn_technology_page(const ReportArt& art, ReportState& state, int step);
+// The normal tabs with the background under them: a tab that is held shows the chosen one released, and a tab's picture
+// alone (letters with holes between them) would leave the chosen look around its own.
+void set_released_tabs(ReportArt& art, const render::Sprite& background);
 // The four tabs of the lists as buttons (HeldButton), added to `out`.
 void add_technology_buttons(const ReportArt& art, const ReportState& state, std::vector<HeldButton>& out);
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at);

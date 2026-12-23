@@ -120,6 +120,16 @@ TEST_CASE("races screen: every action ends its mode, and so does a click on any 
     press(ui::kRacesButtons[0]);
     press(ui::kRacesButtons[1]);  // another button only leaves the mode
     CHECK(screen.state().mode == ui::RacesMode::none);
+    for (std::size_t b = 0; b < 4; ++b) {  // their keys do the same
+        ui::InputEvent letter;
+        letter.type = ui::InputEvent::Type::key_down;
+        letter.key = ui::Key::character;
+        letter.character = "ardi"[b];
+        screen.handle(letter);
+        CHECK(screen.state().mode == static_cast<ui::RacesMode>(b + 1));
+        screen.handle(letter);
+        CHECK(screen.state().mode == ui::RacesMode::none);
+    }
 }
 
 TEST_CASE("races screen: drawing without pictures or fonts leaves a black screen and does not fail", "[ui][races]") {

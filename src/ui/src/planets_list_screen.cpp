@@ -1045,6 +1045,22 @@ Transition PlanetsListScreen::handle_input(const InputEvent& event) {
     return transition;
 }
 
+void PlanetsListScreen::press_send(bool outpost) {
+    std::uint8_t& button = outpost ? state_.outpost_button : state_.colony_button;
+    std::uint8_t& other = outpost ? state_.colony_button : state_.outpost_button;
+    if (button == 0) {
+        return;
+    }
+    if (button == 2) {  // the chosen one: no choice any more
+        button = 1;
+        state_.ship_button = -1;
+        return;
+    }
+    button = 2;
+    other = 1;  // also without such a ship, as in the original
+    state_.ship_button = outpost ? 1 : 0;
+}
+
 Transition PlanetsListScreen::handle_event(const InputEvent& event) {
     const std::int32_t dx = layout_.extra();
     bool closed_box = false;
@@ -1085,6 +1101,12 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         if (event.key == Key::character && event.character >= '1' && event.character <= '5') {
             planets_list_toggle_filter(state_, view_,
                                        static_cast<PlanetsFilter>(static_cast<std::size_t>(event.character - '1')));
+        }
+        if (event.key == Key::character && (event.character == '-' || event.character == '+')) {
+            planets_list_scroll(state_, event.character == '+' ? 1 : -1);
+        }
+        if (event.key == Key::character && (event.character == 'c' || event.character == 'o')) {
+            press_send(event.character == 'o');
         }
         return Transition::stay();
     }
@@ -1143,24 +1165,10 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         // The SEND buttons choose which kind of ship the trip times and the nearest-ship line refer to.
         if (state_.colony_button != 0 &&
             rect_of(art_->colony_button[1], moved(kPlanetColonyButtonAt, dx)).contains(event.pos)) {
-            if (state_.colony_button != 2) {
-                state_.colony_button = 2;
-                state_.outpost_button = 1;
-                state_.ship_button = 0;
-            } else {
-                state_.colony_button = 1;
-                state_.ship_button = -1;
-            }
+            press_send(false);
         } else if (state_.outpost_button != 0 &&
                    rect_of(art_->outpost_button[1], moved(kPlanetOutpostButtonAt, dx)).contains(event.pos)) {
-            if (state_.outpost_button != 2) {
-                state_.outpost_button = 2;
-                state_.colony_button = 1;
-                state_.ship_button = 1;
-            } else {
-                state_.outpost_button = 1;
-                state_.ship_button = -1;
-            }
+            press_send(true);
         }
         if (undo_) {
             if (auto next = icon_clicked(event.pos)) {

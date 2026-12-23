@@ -4,7 +4,9 @@
 // with captures: report_screen_data_test.cpp.
 #include "openmoo2/ui/report_screen.hpp"
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <utility>
 
 #include "speed_fixture.hpp"
 
@@ -123,6 +125,36 @@ TEST_CASE("lists' colour pulse: eight steps a round, the values measured on the 
         steps += clock.tick() ? 1 : 0;
     }
     CHECK(steps == 8);
+}
+
+TEST_CASE("lists' colour pulse: green and blue follow red as in the captures", "[ui][report]") {
+    // Captured colours of the original's 6-bit palette: red 39, 31, 23, 9, 25 and 33.
+    const std::pair<int, std::array<int, 3>> captured[] = {{0, {39, 62, 7}}, {1, {31, 54, 5}}, {2, {23, 46, 3}},
+                                                           {4, {9, 32, 0}},  {6, {25, 48, 4}}, {7, {33, 56, 6}}};
+    for (const auto& [step, rgb] : captured) {
+        ui::Surface surface;
+        ui::apply_list_pulse(surface, step);
+        const formats::Vga6 c = surface.palette()[191];
+        CHECK(int{c.r} == rgb[0]);
+        CHECK(int{c.g} == rgb[1]);
+        CHECK(int{c.b} == rgb[2]);
+    }
+}
+
+TEST_CASE("race report: a held tab shows the chosen one released, on the picture's background", "[ui][report]") {
+    const auto raw = [](render::Size size, std::uint8_t colour, bool holes) {
+        render::Sprite s{.size = size, .coding = render::Sprite::Coding::raw};
+        s.bytes.assign(static_cast<std::size_t>(size.w) * static_cast<std::size_t>(size.h), colour);
+        if (holes) {
+            s.bytes[0] = 0;
+        }
+        return std::make_shared<const render::Sprite>(std::move(s));
+    };
+    ui::ReportArt art;
+    art.tabs[0] = {raw({4, 2}, 7, true), raw({4, 2}, 9, false)};
+    ui::set_released_tabs(art, *raw({640, 480}, 5, false));
+    REQUIRE(art.tabs_released[0]);
+    CHECK(art.tabs_released[0]->bytes == std::vector<std::uint8_t>{5, 7, 7, 7, 7, 7, 7, 7});
 }
 
 TEST_CASE("race report: a draw never moves anything, the picture follows the screen clock (#277)",

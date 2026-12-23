@@ -129,7 +129,8 @@ protected:
 
 private:
     bool choose_spy_mode(render::Point at);
-    bool mode_held_ = false;  // the left button went down on a spy mode button
+    void press_button(std::size_t b);  // of kRacesButtons
+    bool mode_held_ = false;           // the left button went down on a spy mode button
     sim::RacesView view_;
     std::shared_ptr<const RacesArt> art_;
     RacesState state_{};

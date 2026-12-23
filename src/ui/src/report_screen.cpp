@@ -15,7 +15,6 @@ namespace {
 constexpr std::string_view kReportArchive = "RACERPRT.LBX";
 constexpr std::int32_t kPlateWidth = 164;  // of the texts on the plates of the left side
 constexpr std::string_view kRacesArchive = "RACES.LBX";
-constexpr std::size_t kEStringRaceName = 645;     // E string of the first race's name
 constexpr std::size_t kEStringPersonality = 616;  // + personality 0..6
 constexpr std::size_t kEStringObjective = 623;    // + objective 0..5
 constexpr std::size_t kMsgHeader = 6;             // BILLTEXT messages
@@ -367,19 +366,21 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     if (view.objective != 100) {
         art->title += "\r" + estring(kEStringObjective + std::min<std::size_t>(view.objective, 5));
     }
-    // The alliances and wars block: a label, the races (one per line) or the "none" word, an empty line between.
-    const auto races = [&](const std::vector<std::uint8_t>& list, const std::string& none) {
+    // The alliances and wars block: a label, the races (their names in the empires' records, one per line) or the
+    // "none" word, an empty line between.
+    const auto races = [&](const std::vector<std::string>& list, const std::string& none) {
         if (list.empty()) {
             return none;
         }
         std::string out;
-        for (const std::uint8_t r : list) {
-            out += (out.empty() ? "" : "\r") + estring(kEStringRaceName + std::min<std::size_t>(r, 13));
+        for (const std::string& name : list) {
+            out += (out.empty() ? "" : "\r") + name;
         }
         return out;
     };
     art->allies = message(kMsgAlliances) + "\r" + races(view.allies, message(kMsgNoAllies)) + "\r\r" +
                   message(kMsgWars) + "\r" + races(view.wars, message(kMsgNoWars));
+    set_released_tabs(*art, *art->background);
     keep(load_technology_lists(assets, view.tabs, view.viewer_knows, *art));
     if (!error.empty()) {
         return fail(error);
@@ -518,10 +519,29 @@ void turn_technology_page(const ReportArt& art, ReportState& state, int step) {
     state.chosen[state.tab] = first;
 }
 
+void set_released_tabs(ReportArt& art, const render::Sprite& background) {
+    Surface page;
+    page.draw(background, {0, 0});
+    for (std::size_t t = 0; t < kReportTabs; ++t) {
+        if (!art.tabs[t][0]) {
+            continue;
+        }
+        const render::Size size = art.tabs[t][0]->size;
+        page.draw(*art.tabs[t][0], {kTabX[t], kTabY});
+        render::Sprite out{.size = size, .coding = render::Sprite::Coding::raw};
+        for (std::int32_t y = 0; y < size.h; ++y) {
+            for (std::int32_t x = 0; x < size.w; ++x) {
+                out.bytes.push_back(page.pixels().at({kTabX[t] + x, kTabY + y}));
+            }
+        }
+        art.tabs_released[t] = std::make_shared<const render::Sprite>(std::move(out));
+    }
+}
+
 void add_technology_buttons(const ReportArt& art, const ReportState& state, std::vector<HeldButton>& out) {
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         out.push_back(
-            held_choice(art.tabs[t][1], {kTabX[t], kTabY}, art.tabs[state.tab][0], {kTabX[state.tab], kTabY}));
+            held_choice(art.tabs[t][1], {kTabX[t], kTabY}, art.tabs_released[state.tab], {kTabX[state.tab], kTabY}));
     }
 }
 
@@ -549,12 +569,12 @@ int list_pulse_red(int step) noexcept {
 }
 
 void apply_list_pulse(Surface& surface, int step) {
-    // The chosen entry's colour (palette entry 191); only its red part is measured, green and blue follow it as the
-    // captures show (hypothesis).
+    // The chosen entry's colour (palette entry 191); green and blue follow its red part as six captured colours show
+    // (blue rounded, not cut off).
     const int r = list_pulse_red(access_look().calm ? 0 : step);
     formats::Vga6Palette pal = surface.palette();
     pal[kSelectedColour] = {static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(r + 23),
-                            static_cast<std::uint8_t>((r - 9) * 7 / 30)};
+                            static_cast<std::uint8_t>(((r - 9) * 7 + 15) / 30)};
     surface.set_palette(pal);
 }
 

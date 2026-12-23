@@ -227,7 +227,9 @@ last to the first. Both the line and the text of one fleet are drawn before the 
 **Which fleets.** The fleet's first ship must have a trip number from 500 to 1499 (500 + star in transit, 1000 + star
 ordered) and the star number must be a real star. Then one of: the fleet is the viewer's own; or it is foreign, its first
 ship's mode is not 0 (not in orbit) and the viewer has a colony at the destination star or any outpost (colony byte +6
-set) is there (*static* reading of the two tests; the captures show monster fleets ordered to a star with an outpost);
+set) is there. The first test reads the viewer's bit of the star's byte +0x38, not the colonies (read from the code, *verified* 2026-12-23
+with an edited save whose bits were 0 at the viewer's colonies: no line, no text); the remake looks at the colonies, which is the same for
+every save the game wrote itself;
 or it is the **selected fleet**: the fleet whose panel is open (*verified* 2026-12-18, #222, below).
 
 **Line.** From the icon's centre to the destination star's centre. Icon centre = icon top-left + (w/2, h/2) of picture

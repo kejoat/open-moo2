@@ -71,7 +71,7 @@ constexpr std::size_t kGateSecondEntry = 21;
 constexpr render::Point kLeadersSunAt{448, 92};            // the sun's fixed top-left on the leaders screen (absolute)
 constexpr std::int32_t kLeadersShipIconX = 306 + 5 - 296;  // strip: x of the first icon (relative to the origin)
 constexpr std::int32_t kLeadersShipIconBottom = 17 + 177 + 27;  // strip: bottom edge (relative to the origin)
-constexpr render::Point kLeadersGateShift{60, -70};
+constexpr render::Point kLeadersGateShift{70, -32};             // measured: the icon stands at (587, 185)
 constexpr render::Point kGateAt{221, 243};  // first gate icon; the second is 12 pixels further left, one lower
 // Hover texts (docs/re/star-system-popup.md "Hover texts").
 constexpr std::size_t kHFleetTitle = 355;  // "%s Fleet"
@@ -100,7 +100,8 @@ constexpr std::int32_t kGateTipPadX = 5;
 constexpr std::int32_t kGateTipPadY = 3;
 constexpr std::int32_t kGateFieldRight = 239;  // x of the first gate field's right edge - 3 (then 12 less per gate)
 constexpr std::int32_t kGateFieldTop = 249;
-constexpr std::int32_t kGateFieldWidth = 16;  // the field takes both edges: 15 + 1 pixels
+constexpr render::Point kLeadersGateFieldShift{64, -38};  // the first field at (587, 184), the original's field table
+constexpr std::int32_t kGateFieldWidth = 16;              // the field takes both edges: 15 + 1 pixels
 constexpr std::int32_t kGateFieldHeight = 16;
 constexpr std::size_t kBuildingNameFirst = 295;  // TECHNAME index of building id 0
 constexpr std::int32_t kBuildingGap = 5;         // above the first special building line
@@ -975,6 +976,10 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             }
             icon.frames.push_back(*sprite);
             icon.field = {field_right - 12, kGateFieldTop, kGateFieldWidth, kGateFieldHeight};
+            if (embedded) {
+                icon.field.x += kLeadersGateFieldShift.x;
+                icon.field.y += kLeadersGateFieldShift.y;
+            }
             field_right -= 12;
             auto fmt = h_string(**strings, label);
             if (!fmt) {

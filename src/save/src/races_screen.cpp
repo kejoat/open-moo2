@@ -133,8 +133,9 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     view.empire = static_cast<std::uint8_t>(other);
     view.race = them.raw[kPlayerRaceOffset];
     view.colour = them.raw[kPlayerColourOffset];
+    view.race_name = them.race;
     view.leader = them.leader;
-    view.viewer_race = me.raw[kPlayerRaceOffset];
+    view.viewer_race_name = me.race;
     view.viewer_leader = me.leader;
 
     sim::DiplomacyState state;
@@ -224,9 +225,9 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
         }
         const std::uint8_t treaty = p.raw[kPlayerTreatyOffset + j];
         if (treaty == 2) {
-            view.allies.push_back(save.players[j].raw[kPlayerRaceOffset]);
+            view.allies.push_back(save.players[j].race);
         } else if (treaty >= 4) {
-            view.wars.push_back(save.players[j].raw[kPlayerRaceOffset]);
+            view.wars.push_back(save.players[j].race);
         }
     }
     return view;

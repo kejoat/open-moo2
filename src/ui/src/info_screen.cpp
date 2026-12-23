@@ -225,6 +225,9 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
     art->technology.arrow_up = art->arrows[0];
     art->technology.arrow_down = art->arrows[1];
     art->technology.arrow_buttons = art->arrow_buttons;
+    if (art->background) {
+        set_released_tabs(art->technology, *art->background);
+    }
     art->return_pressed = pressed_picture(assets, kArchive, kReturnEntry);
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
