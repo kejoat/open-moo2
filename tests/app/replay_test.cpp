@@ -25,12 +25,14 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The program's rule tables.
 std::shared_ptr<const content::GameRules> load_rules() {
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
     return std::make_shared<const content::GameRules>(std::move(*rules));
 }
 
+// A recording with made-up content.
 app::ReplayRecord sample_record() {
     app::ReplayRecord r;
     r.version = "1.2.3";

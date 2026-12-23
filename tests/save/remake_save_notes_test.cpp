@@ -12,6 +12,7 @@ using namespace openmoo2::save;
 
 namespace {
 
+// A Remake save with the given notes.
 RemakeSave game(std::vector<std::string> notes) {
     auto parsed = parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");
     REQUIRE(parsed.has_value());

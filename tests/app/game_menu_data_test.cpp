@@ -38,6 +38,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// Parses numbers and rectangles of the case file.
 std::vector<int> numbers(const std::string& text) {
     std::stringstream in(text);
     std::vector<int> out;
@@ -72,6 +73,7 @@ ui::InputEvent key(const std::string& name) {
     return e;
 }
 
+// Writes one save slot as a case line describes it.
 void write_slot(const fs::path& dir, std::stringstream& words) {
     int n = 0;
     std::string from;

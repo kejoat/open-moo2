@@ -15,6 +15,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The rule groups the view reads.
 struct Rules {
     sim::EconomyRules economy;
     sim::LeaderRules leaders;
@@ -32,6 +33,7 @@ Rules classic_rules() {
     return {*economy, *leaders};
 }
 
+// Writes little-endian values into the save image.
 void put16(save::Bytes& b, std::size_t at, std::uint16_t v) {
     b[at] = static_cast<std::uint8_t>(v & 0xFF);
     b[at + 1] = static_cast<std::uint8_t>(v >> 8);
@@ -42,6 +44,7 @@ void put32(save::Bytes& b, std::size_t at, std::uint32_t v) {
     put16(b, at + 2, static_cast<std::uint16_t>(v >> 16));
 }
 
+// Where a record starts in the save image.
 std::size_t leader_at(std::size_t record) {
     return save::kLeaderOffset + record * 59;
 }
@@ -65,6 +68,7 @@ struct Leader {
     std::uint32_t special = 0;
 };
 
+// A synthetic save holding the given leaders.
 save::Bytes crafted_save(const std::vector<Leader>& leaders) {
     save::Bytes b = test::synthetic_galaxy_save_bytes(11);
     b[save::kDifficultyOffset] = 1;
@@ -100,6 +104,7 @@ save::Bytes crafted_save(const std::vector<Leader>& leaders) {
     return b;
 }
 
+// The leaders view of that image for one player.
 sim::LeadersView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0) {
     const auto file = save::parse_save(bytes, "crafted");
     REQUIRE(file);

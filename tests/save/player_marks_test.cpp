@@ -14,6 +14,7 @@ namespace {
 
 constexpr std::size_t kStar = 3;
 
+// A synthetic game without colonies in the way.
 save::SaveFile game() {
     auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
@@ -32,6 +33,7 @@ save::SaveFile game() {
     return std::move(*parsed);
 }
 
+// Founds a colony or outpost on an orbit of the test star.
 void found(save::SaveFile& s, std::uint16_t colony, std::uint8_t owner, std::uint8_t orbit, bool outpost = false) {
     const auto planet = static_cast<std::uint16_t>(10 + orbit);
     s.stars[kStar].orbit[orbit] = planet;
@@ -43,6 +45,7 @@ void found(save::SaveFile& s, std::uint16_t colony, std::uint8_t owner, std::uin
     s.colonies[colony].raw[save::kColonyOutpostOffset] = outpost ? 1 : 0;
 }
 
+// The star's last-colony mark of an empire.
 std::uint8_t noted(const save::SaveFile& s, std::size_t empire = 0) {
     return s.stars[kStar].raw[save::kStarLastColonyOffset + empire];
 }

@@ -165,11 +165,13 @@ TEST_CASE("save: file write and read round trip", "[save]") {
 }
 
 namespace {
+// Exit code and output of one call of the tool.
 struct Run {
     int code;
     std::string out;
     std::string err;
 };
+// Runs openmoo2-tool in this process.
 Run run(std::initializer_list<std::string_view> args) {
     const std::vector<std::string_view> v(args);
     std::ostringstream out;

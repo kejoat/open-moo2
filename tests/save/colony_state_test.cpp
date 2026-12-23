@@ -19,6 +19,7 @@ constexpr std::uint16_t kColony = 3;
 constexpr std::uint16_t kPlanet = 5;
 constexpr std::uint8_t kStar = 2;
 
+// Writes little-endian values into the save image.
 void put16(save::Bytes& b, std::size_t off, std::uint16_t v) {
     b[off] = static_cast<std::uint8_t>(v & 0xFF);
     b[off + 1] = static_cast<std::uint8_t>(v >> 8);
@@ -72,6 +73,7 @@ save::Bytes colony_save() {
     return b;
 }
 
+// Parses the image as a save.
 save::SaveFile parsed(const save::Bytes& bytes) {
     auto s = save::parse_save(bytes, "test");
     REQUIRE(s);

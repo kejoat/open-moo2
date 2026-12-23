@@ -24,6 +24,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Enough made-up star names and fonts for the largest galaxy.
 sim::GalaxyInputs synthetic_inputs() {
     sim::GalaxyInputs in;
     for (int i = 0; i < 829; ++i) {
@@ -48,6 +49,7 @@ sim::GalaxyInputs synthetic_inputs() {
     return in;
 }
 
+// The program's rule tables, loaded once.
 const content::GameRules& rules() {
     static const content::GameRules r = [] {
         auto loaded = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
@@ -57,6 +59,7 @@ const content::GameRules& rules() {
     return r;
 }
 
+// Settings for one generated galaxy.
 sim::GalaxySettings galaxy_settings(std::uint8_t size, std::uint8_t players, std::uint32_t seed, bool doubled) {
     sim::GalaxySettings gs;
     gs.seed = seed;
@@ -66,6 +69,7 @@ sim::GalaxySettings galaxy_settings(std::uint8_t size, std::uint8_t players, std
     return gs;
 }
 
+// Everything a new game's save needs, from made-up inputs.
 save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std::uint32_t seed) {
     const auto inputs = synthetic_inputs();
     sim::NewGameSettings s;
@@ -123,6 +127,7 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     return in;
 }
 
+// The turn rules taken from the game rules.
 sim::TurnRules turn_rules() {
     sim::TurnRules t;
     t.economy = rules().economy;

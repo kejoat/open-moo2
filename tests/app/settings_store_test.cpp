@@ -16,6 +16,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// Writes and reads a text file; parses a command line.
 void write(const fs::path& file, std::string_view text) {
     fs::create_directories(file.parent_path());
     std::ofstream(file, std::ios::binary) << text;

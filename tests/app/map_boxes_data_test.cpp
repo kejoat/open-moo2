@@ -42,6 +42,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// `count` comma separated numbers.
 std::vector<int> numbers(const std::string& text, std::size_t count) {
     std::stringstream in(text);
     std::vector<int> out;
@@ -52,6 +53,7 @@ std::vector<int> numbers(const std::string& text, std::size_t count) {
     return out;
 }
 
+// Plays one scripted step of a case into the screen stack.
 void run_step(ui::ScreenStack& stack, const std::string& step) {
     const std::string name = step.substr(0, step.find(':'));
     const std::string value = step.substr(step.find(':') + 1);

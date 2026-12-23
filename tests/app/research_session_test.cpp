@@ -21,6 +21,7 @@ namespace {
 constexpr std::size_t kFieldStateOffset = 0xC4, kAppStateOffset = 0x117, kResearchTargetOffset = 0x321,
                       kFreeResearchOffset = 0x8B5;
 
+// Options that open a synthetic save with the research box's data.
 app::Options research_options(const std::string& name) {
     const auto data = test::make_research_data(name + "-data");
     // the galaxy map's pictures into the same folder
@@ -51,6 +52,7 @@ app::Options research_options(const std::string& name) {
     return o;
 }
 
+// A session with the program's rule tables.
 app::Session open_session() {
     app::Session session;
     auto rules = content::load_game_rules(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "data" / "rules");

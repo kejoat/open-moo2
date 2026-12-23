@@ -25,6 +25,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// A running program on the synthetic galaxy save, in the given mode.
 struct Game {
     app::Options options;
     app::Session session;

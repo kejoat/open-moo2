@@ -16,10 +16,12 @@ using namespace openmoo2;
 
 namespace {
 
+// Parses a command line.
 app::ParseResult parse(std::vector<std::string_view> args) {
     return app::parse_options(args);
 }
 
+// The presentation for these options, setting and window size.
 render::Presentation layout(const app::Options& o, Widescreen setting, render::Size window) {
     return render::compute_presentation(window, app::run_scaling(o, setting));
 }

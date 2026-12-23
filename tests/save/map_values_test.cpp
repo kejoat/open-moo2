@@ -12,6 +12,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A synthetic save with few stars.
 save::SaveFile small_save() {
     save::Bytes b = test::synthetic_galaxy_save_bytes();
     const auto put16 = [&](std::size_t off, std::uint16_t v) {

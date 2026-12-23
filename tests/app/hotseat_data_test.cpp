@@ -39,6 +39,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// Parses numbers and rectangles of the case file.
 std::vector<int> numbers(const std::string& text) {
     std::stringstream in(text);
     std::vector<int> out;
@@ -75,6 +76,7 @@ ui::InputEvent key(const std::string& name) {
 
 constexpr int kScreenTicks = 60;  // longer than every fade
 
+// Plays one scripted step of a case into the screen stack.
 void run_step(ui::ScreenStack& stack, const std::string& step) {
     const std::string value = step.substr(step.find(':') + 1);
     const auto ticks = [&stack](int n) {

@@ -18,6 +18,7 @@ namespace fx = openmoo2::test::first_start;
 
 namespace {
 
+// Configuration of the start flow inside a scratch root.
 app::FlowConfig config_for(const fs::path& root, const c::EditionTable& table, std::vector<c::Candidate> found = {}) {
     app::FlowConfig cfg;
     cfg.data_dir = root / "data";

@@ -14,6 +14,7 @@
 using namespace openmoo2;
 
 namespace {
+// Writes a script file; the parser's error for a text.
 void write_text(const std::filesystem::path& p, const std::string& text) {
     std::ofstream(p, std::ios::binary) << text;
 }

@@ -23,6 +23,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The first warships of the save.
 std::vector<std::uint16_t> warships(const app::Session& s) {
     std::vector<std::uint16_t> out;
     for (std::size_t i = 0; i < s.save->ships.size() && out.size() < 6; ++i) {
@@ -42,6 +43,7 @@ struct Picture {
     std::optional<std::uint16_t> destination{};
     friend bool operator==(const Picture&, const Picture&) = default;
 };
+// What undo has to restore: game, scouts, journal and destinations.
 Picture picture(const app::Session& s) {
     return {app::replay_image(*s.save), s.scouts, s.journal, s.last_destination};
 }

@@ -13,6 +13,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A synthetic save that the turn state accepts.
 save::SaveFile valid_save() {
     save::Bytes b = test::synthetic_save_bytes(11);
     b[save::kDifficultyOffset] = 2;

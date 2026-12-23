@@ -14,6 +14,7 @@ using namespace openmoo2;
 
 namespace {
 
+// True when the log warned about that clip.
 bool warned_about(const std::string& clip) {
     const auto lines = log::recent_lines();
     return std::ranges::any_of(lines, [&clip](const std::string& line) {

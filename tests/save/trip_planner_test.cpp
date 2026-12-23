@@ -12,6 +12,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Three made-up stars.
 save::SaveFile galaxy() {
     save::SaveFile s;
     s.star_count = 3;

@@ -20,6 +20,7 @@ namespace {
 const std::string kHashA(64, 'a');
 const std::string kHashB(64, 'b');
 
+// A sidecar with made-up Modern settings.
 Sidecar modern_sidecar() {
     Sidecar sc;
     sc.remake_version = "1.0.0";
@@ -31,6 +32,7 @@ Sidecar modern_sidecar() {
     return sc;
 }
 
+// The error with which a sidecar text is refused.
 std::string error_text(std::string_view text) {
     const auto r = parse_sidecar(text, "t.openmoo2");
     REQUIRE_FALSE(r.has_value());
@@ -144,6 +146,7 @@ TEST_CASE("sidecar: files, missing means Classic, stale is detected", "[save][si
 }
 
 namespace {
+// A synthetic save with the values the economy rules read.
 SaveFile economy_save(std::uint32_t seed = 5) {
     Bytes b = test::synthetic_save_bytes(seed);
     b[0x2E + 0xD4] = 2;  // difficulty

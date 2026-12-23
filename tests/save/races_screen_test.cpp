@@ -15,6 +15,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The rule groups the view reads.
 struct Rules {
     sim::EconomyRules economy;
     sim::ResearchRules research;
@@ -29,11 +30,13 @@ Rules classic_rules() {
     return {game->economy, game->research, game->diplomacy, game->espionage};
 }
 
+// Writes a little-endian value into the save image.
 void put16(save::Bytes& b, std::size_t at, std::uint16_t v) {
     b[at] = static_cast<std::uint8_t>(v & 0xFF);
     b[at + 1] = static_cast<std::uint8_t>(v >> 8);
 }
 
+// Where a player record starts.
 std::size_t player_at(std::size_t p) {
     return save::kPlayerOffset + p * save::kPlayerSize;
 }
@@ -54,11 +57,13 @@ save::Bytes crafted_save() {
     return b;
 }
 
+// Lets player 0 and another know each other.
 void meet(save::Bytes& b, std::size_t other) {
     b[player_at(0) + save::kPlayerContactOffset + other] = 1;
     b[player_at(other) + save::kPlayerContactOffset] = 1;
 }
 
+// The races view of that image for one player.
 sim::RacesView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0) {
     const auto file = save::parse_save(bytes, "crafted");
     REQUIRE(file);

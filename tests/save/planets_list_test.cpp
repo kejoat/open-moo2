@@ -26,11 +26,13 @@ sim::EconomyRules classic_rules() {
     return *rules;
 }
 
+// Writes a little-endian value into the save image.
 void put16(save::Bytes& b, std::size_t at, std::uint16_t v) {
     b[at] = static_cast<std::uint8_t>(v & 0xFF);
     b[at + 1] = static_cast<std::uint8_t>(v >> 8);
 }
 
+// Where a record starts in the save image.
 std::size_t colony_at(std::size_t slot) {
     return save::kColonyOffset + slot * save::kColonySize;
 }
@@ -127,6 +129,7 @@ save::Bytes crafted_save() {
     return b;
 }
 
+// The planets list view of that image for one player.
 sim::PlanetsListView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0) {
     const auto file = save::parse_save(bytes, "crafted");
     REQUIRE(file);
@@ -137,6 +140,7 @@ sim::PlanetsListView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0)
     return *view;
 }
 
+// The listed entry of a planet, or nullptr.
 const sim::PlanetsListPlanet* find(const sim::PlanetsListView& v, std::uint16_t planet) {
     const auto it = std::find_if(v.planets.begin(), v.planets.end(),
                                  [&](const sim::PlanetsListPlanet& p) { return p.planet == planet; });

@@ -12,6 +12,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The language the program takes when only this text archive exists.
 Language language_with(const char* archive, bool chosen, Language before) {
     const auto dir = test::unique_root(std::string{"data-language-"} + archive);
     std::filesystem::create_directories(dir);

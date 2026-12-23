@@ -17,6 +17,7 @@ using namespace openmoo2::save;
 
 namespace {
 
+// A Remake save with the given message log.
 RemakeSave game(std::vector<std::string> log) {
     auto parsed = parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");
     REQUIRE(parsed.has_value());
@@ -41,6 +42,7 @@ RemakeSave game(std::vector<std::string> log) {
     return std::move(*r);
 }
 
+// Writes it; a failure ends the test.
 Bytes written(const RemakeSave& r) {
     auto b = serialize_remake_save(r, "r.omsave");
     INFO((b ? std::string{} : b.error().message));

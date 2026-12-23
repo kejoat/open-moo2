@@ -23,6 +23,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Options that open a synthetic save on the galaxy map.
 app::Options galaxy_options(const std::string& name) {
     const auto data = test::make_galaxy_data(name + "-data");
     const auto save = data / "SAVE1.GAM";

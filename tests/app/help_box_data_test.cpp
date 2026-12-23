@@ -33,6 +33,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// A comma separated list of numbers.
 std::vector<int> numbers(const std::string& text) {
     std::stringstream in(text);
     std::vector<int> out;
@@ -42,6 +43,7 @@ std::vector<int> numbers(const std::string& text) {
     return out;
 }
 
+// Plays one scripted step of a case into the screen stack.
 void run_step(ui::ScreenStack& stack, const std::string& step) {
     const std::string value = step.substr(step.find(':') + 1);
     ui::InputEvent e;

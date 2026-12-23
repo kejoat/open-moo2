@@ -34,6 +34,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A range of the save that may differ, and why.
 struct Range {
     std::size_t from = 0, to = 0;
     const char* why = "";
@@ -53,6 +54,7 @@ bool same_empty_queue(std::size_t at, std::uint8_t ours, std::uint8_t theirs) {
            theirs == 0xFE;
 }
 
+// True when the byte may differ.
 bool is_free(std::size_t at, const std::vector<Range>& more) {
     const auto inside = [at](const Range& r) { return at >= r.from && at < r.to; };
     return std::ranges::any_of(kFree, inside) || std::ranges::any_of(more, inside);
@@ -76,6 +78,7 @@ std::string place(std::size_t at) {
     return std::format("0x{:X}", at);
 }
 
+// Lists the first differing bytes outside the ranges that may differ.
 std::string differences(const std::vector<std::uint8_t>& ours, const std::vector<std::uint8_t>& theirs,
                         const std::vector<Range>& left_out) {
     std::string out;

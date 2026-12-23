@@ -12,6 +12,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A save whose message lists have the given capacity.
 save::SaveFile save_with_lists(int empires, int capacity) {
     save::Bytes b = test::synthetic_save_bytes(7);
     for (int e = 0; e < 8; ++e) {
@@ -25,6 +26,7 @@ save::SaveFile save_with_lists(int empires, int capacity) {
     return std::move(*parsed);
 }
 
+// The queued messages of an empire.
 std::vector<sim::Message> read(const save::SaveFile& s, int empire) {
     std::vector<sim::Message> out;
     for (const sim::MessageRecord& record : save::queued_messages(s, empire)) {
@@ -33,6 +35,7 @@ std::vector<sim::Message> read(const save::SaveFile& s, int empire) {
     return out;
 }
 
+// A numbered colony message.
 sim::Message numbered(int n, int priority = 0) {
     sim::Message m = sim::colony_message(sim::ColonyNote::produced, n);
     m.priority = priority;

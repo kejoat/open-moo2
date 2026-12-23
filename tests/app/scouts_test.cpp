@@ -20,6 +20,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The warships of the session's save, the stars the scouts fly to, and how many scouts have an order.
 std::vector<std::uint16_t> warships(const app::Session& session) {
     std::vector<std::uint16_t> out;
     for (std::size_t i = 0; i < session.save->ships.size(); ++i) {

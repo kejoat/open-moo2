@@ -18,6 +18,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// A synthetic original save.
 SaveFile original_save() {
     Bytes b = test::synthetic_save_bytes(5);
     auto parsed = parse_save(b, "s.gam");
@@ -27,6 +28,7 @@ SaveFile original_save() {
     return std::move(*parsed);
 }
 
+// A sidecar with made-up Modern settings.
 Sidecar modern_settings() {
     Sidecar sc;
     sc.remake_version = "0.1.0";
@@ -37,10 +39,12 @@ Sidecar modern_settings() {
     return sc;
 }
 
+// Writes a text file.
 void write_text(const fs::path& path, std::string_view text) {
     std::ofstream(path, std::ios::binary) << text;
 }
 
+// Exit code and output of one call of openmoo2-tool, run in this process.
 struct Run {
     int code;
     std::string out;
