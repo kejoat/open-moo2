@@ -16,6 +16,7 @@ std::int32_t frame_left(std::int32_t canvas_width, std::int32_t shift) noexcept 
     return std::clamp(room / 2 + shift, 0, room);
 }
 
+// Whether a screen uses all columns of a wide canvas.
 namespace {
 
 // The screen draws into all columns of the canvas: itself, or the sides of its frame.
@@ -25,6 +26,7 @@ bool fills_canvas(const Screen& s) {
 
 }  // namespace
 
+// The lowest screen drawn: the topmost opaque one and what lies on it.
 std::size_t ScreenStack::visible_base() const noexcept {
     std::size_t first = screens_.empty() ? 0 : screens_.size() - 1;
     while (first > 0 && !screens_[first]->opaque()) {
@@ -46,6 +48,7 @@ void ScreenStack::set_canvas_width(std::int32_t columns) {
     lay_out();
 }
 
+// Every screen gets the width of the picture it belongs to.
 void ScreenStack::lay_out() {
     std::int32_t picture = kScreenSize.w;
     for (std::size_t i = 0; i < screens_.size(); ++i) {
@@ -74,6 +77,7 @@ std::int32_t ScreenStack::fade_step() const noexcept {
     return std::min(kFadeSteps, 1 + fade_ticks_ * 7 * fade_speed_ / 1200);
 }
 
+// The step of a running fade: 0 black, kFadeSteps full.
 std::int32_t ScreenStack::fade_level() const noexcept {
     switch (phase_) {
         case Phase::out:
@@ -86,11 +90,13 @@ std::int32_t ScreenStack::fade_level() const noexcept {
     return kFadeSteps;
 }
 
+// One input: zoom and frame offsets, keys, help, buttons that act on release, then the top screen.
 void ScreenStack::handle(const InputEvent& event) {
     if (finished() || phase_ != Phase::none) {
         return;
     }
     InputEvent e = event;
+    // Pointer places become the top screen's columns; a key may count as a click of the original.
     by_mouse_ = e.type != InputEvent::Type::key_down;
     if (e.type != InputEvent::Type::key_down) {
         raw_pointer_ = e.pos;
@@ -100,6 +106,7 @@ void ScreenStack::handle(const InputEvent& event) {
     } else if (original_keys_ && original_keys_()) {
         const Screen::KeyUse use = screens_.back()->original_key_use(e);
         if (use == Screen::KeyUse::click) {
+            OPENMOO2_LOG_DEBUG("ui", "screen '{}': key counts as a click at the pointer", screens_.back()->name());
             InputEvent click;
             click.pos = raw_pointer_;
             click.button = MouseButton::left;
@@ -128,6 +135,7 @@ void ScreenStack::handle(const InputEvent& event) {
         swallow_release_ =
             !original() && ticks_ - closed_at_ < kSecondClickTicks && screens_.back()->ends_turn_at(e.pos);
         if (swallow_release_) {
+            OPENMOO2_LOG_DEBUG("ui", "screen '{}': second click after a close is ignored, it would end the turn", screens_.back()->name());
             return;
         }
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left &&
@@ -176,6 +184,7 @@ void ScreenStack::handle(const InputEvent& event) {
     apply(screens_.back()->handle(e));
 }
 
+// The button at a place: of the top screen, else of the screen below a live box.
 std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const {
     const auto search = [at](const Screen& s) -> std::optional<Held> {
         const render::Point p{at.x - s.frame_x(), at.y};
@@ -201,18 +210,21 @@ std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const 
     return std::nullopt;
 }
 
+// Remembers the last place over a button that stays chosen.
 void ScreenStack::note_kept() {
     if (const auto held = button_at(pointer_); held && held->button.stays) {
         kept_ = pointer_;
     }
 }
 
+// Whether a drag of the screen's own began on another button.
 bool ScreenStack::ends_drag(const Held& on) const {
     const auto from = original() ? std::nullopt : button_at(held_from_);
     return from && from->button.field != on.button.field &&
            from->screen->drag_from({held_from_.x - from->screen->frame_x(), held_from_.y});
 }
 
+// The release that follows a press on a button.
 void ScreenStack::release_held(InputEvent event) {
     holding_ = false;
     const auto kept = std::exchange(kept_, std::nullopt);
@@ -220,6 +232,7 @@ void ScreenStack::release_held(InputEvent event) {
     const Screen* const clicked = screens_.back().get();
     // A drag that began on a field of the screen's own (the map of a battle) does not click another button at its end.
     if (on && ends_drag(*on)) {
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': release ends a drag, no button clicked", screens_.back()->name());
         apply(screens_.back()->handle(event));
         return;
     }
@@ -234,12 +247,14 @@ void ScreenStack::release_held(InputEvent event) {
         }
     }
     if (!on) {  // let go beside the button: nothing (else) happens
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': button let go beside it, nothing clicked", screens_.back()->name());
         apply(screens_.back()->handle(event));
         return;
     }
     click_at_pointer(event);
 }
 
+// Press and release at the pointer, for as long as the clicked screen stays.
 void ScreenStack::click_at_pointer(InputEvent event) {
     const Screen* const clicked = screens_.back().get();
     const std::size_t open = screens_.size();
@@ -261,12 +276,14 @@ void ScreenStack::click_at_pointer(InputEvent event) {
     apply(screens_.back()->handle(event));
 }
 
+// Tells every screen what lies on it.
 void ScreenStack::tell_boxes() {
     for (std::size_t i = 0; i < screens_.size(); ++i) {
         screens_[i]->set_box_above(i + 1 < screens_.size() ? screens_[i + 1].get() : nullptr);
     }
 }
 
+// The screen below a live box goes on animating.
 void ScreenStack::tick_under_box() {
     if (screens_.size() < 2) {
         return;
@@ -279,12 +296,14 @@ void ScreenStack::tick_under_box() {
     }
 }
 
+// A change asked for from outside; not during a fade or after quit.
 void ScreenStack::request(Transition transition) {
     if (!finished() && phase_ == Phase::none) {
         apply(std::move(transition));
     }
 }
 
+// Closes all screens and opens the given one.
 void ScreenStack::reset(std::unique_ptr<Screen> base) {
     hidden_ = 0;
     while (!screens_.empty()) {
@@ -297,15 +316,18 @@ void ScreenStack::reset(std::unique_ptr<Screen> base) {
     kept_.reset();
     closed_at_ = -1000;
     swallow_release_ = false;
+    OPENMOO2_LOG_DEBUG("ui", "all screens closed for a new first screen");
     push(std::move(base));
 }
 
+// Only a close by the mouse arms the guard against a second click.
 void ScreenStack::note_closed() {
     if (by_mouse_) {
         closed_at_ = ticks_;
     }
 }
 
+// One clock tick: the fade, else the top screen.
 void ScreenStack::tick() {
     ++ticks_;
     if (phase_ != Phase::none) {
@@ -349,6 +371,7 @@ void ScreenStack::tick() {
     }
 }
 
+// Draws from the lowest visible screen upwards.
 void ScreenStack::draw(Surface& surface) {
     lay_out();  // a chain of screens may have gone on to one that uses the canvas in another way
     surface.set_width(picture_width());
@@ -372,6 +395,7 @@ void ScreenStack::draw(Surface& surface) {
     }
 }
 
+// One screen with its held buttons, in its frame on a wide canvas.
 void ScreenStack::draw_one(Screen& s, Surface& surface) {
     const auto draw_screen = [&](Surface& target) {
         s.draw(target);
@@ -405,12 +429,14 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
     }
 }
 
+// A place over an enlarged box, in the box's own pixels.
 render::Point ScreenStack::unzoomed(render::Point at) const noexcept {
     return zoom_ && !screens_.empty() && zoomed_ == screens_.back().get() && access_look().large_boxes
                ? zoom_source(*zoom_, at)
                : at;
 }
 
+// What the top screen says about the pointer at a place.
 int ScreenStack::pointer_cursor(render::Point at) const noexcept {
     if (screens_.empty()) {
         return kPointerNone;
@@ -429,6 +455,7 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
     return top.click_sound({p.x - top.frame_x(), p.y});
 }
 
+// A box passes input on: it closes, or stays while the screen below opens something.
 void ScreenStack::pass_below(const Transition& t) {
     if (screens_.size() < 2) {
         return;
@@ -444,6 +471,7 @@ void ScreenStack::pass_below(const Transition& t) {
         apply(screens_.back()->handle(e));
         return;
     }
+    OPENMOO2_LOG_DEBUG("ui", "screen '{}': box hands the input to the screen below", screens_.back()->name());
     Transition next = screens_[screens_.size() - 2]->handle(e);
     if (next.kind == Transition::Kind::stay) {
         return;
@@ -457,6 +485,7 @@ void ScreenStack::pass_below(const Transition& t) {
     apply(std::move(next));
 }
 
+// Carries out what a screen asked for.
 void ScreenStack::apply(Transition t) {
     if (fade_speed_ == 0) {
         t.fade_out = false;  // fades switched off: the transition happens at once

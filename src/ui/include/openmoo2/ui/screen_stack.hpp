@@ -16,6 +16,7 @@
 
 namespace openmoo2::ui {
 
+// The open screens, top last: input, clock, fades and drawing.
 class ScreenStack {
 public:
     // Fixed clock of the screens (animations, blinking); the app calls tick() this often per second of real time.

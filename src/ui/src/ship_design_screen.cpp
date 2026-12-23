@@ -11,6 +11,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Archives and entries of the pictures.
 constexpr std::string_view kDesignArchive = "DESIGN.LBX";
 constexpr std::string_view kShipArchive = "SHIPS.LBX";
 // Entries of DESIGN.LBX (docs/re/ship-design-screen.md "Pictures").
@@ -66,6 +67,7 @@ constexpr Bilingual kTotalSpace{"Total space", "Platz ges."};
 
 constexpr Colours kBottom{0x55, 0x59, 0x58, 0x59, 0x59, 0x59, 0x59, 0x59};
 
+// A text style without outline.
 render::TextStyle make_style(std::size_t font, const Colours& colours, std::int32_t spacing) {
     render::TextStyle s;
     s.font = font;
@@ -76,6 +78,7 @@ render::TextStyle make_style(std::size_t font, const Colours& colours, std::int3
     return s;
 }
 
+// Text at a place, right-aligned to it or centred on it.
 void print(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
            std::int32_t y, std::string_view text) {
     const auto& clip = surface.clip();
@@ -92,12 +95,14 @@ void print_centered(Surface& surface, const render::FontSet& fonts, const render
     print(surface, fonts, style, x - render::text_width(fonts, style, text) / 2, y, text);
 }
 
+// Draws a picture that may be missing.
 void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at) {
     if (sprite) {
         surface.draw(*sprite, at);
     }
 }
 
+// A line of the data with its number filled in.
 std::string format_h(const ShipDesignTexts& texts, std::size_t number, std::int32_t value) {
     return format_game_text(texts.h_string(number), std::array<FormatArg, 1>{value});
 }
@@ -136,6 +141,7 @@ std::string mod_text(const ShipDesignTexts& texts, int mods) {
     return out;
 }
 
+// A weapon's name, in the plural for several, with its ammunition.
 std::string weapon_name(const ShipDesignTexts& texts, const sim::DesignWeaponLine& w) {
     std::string name = w.count < 2 ? texts.name(kDesignNameWeapon + static_cast<std::size_t>(w.weapon))
                                    : texts.name(kDesignNameWeaponPlural + static_cast<std::size_t>(w.weapon));
@@ -145,6 +151,7 @@ std::string weapon_name(const ShipDesignTexts& texts, const sim::DesignWeaponLin
     return name;
 }
 
+// Damage as one number or a range.
 std::string damage_text(const sim::DesignWeaponLine& w) {
     if (w.damage_low != w.damage_high) {
         return std::format("{}-{}", w.damage_low, w.damage_high);
@@ -154,6 +161,7 @@ std::string damage_text(const sim::DesignWeaponLine& w) {
 
 }  // namespace
 
+// Texts by number; empty when missing.
 std::string ShipDesignTexts::h_string(std::size_t number) const {
     if (!h) {
         return {};
@@ -188,6 +196,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
         }
         return *s;
     };
+    // Base palette and blend colours.
     if (auto palette = assets.font_palette(kFontPalette)) {
         art->base_palette = (*palette)->colours;
         art->pointer_images = *palette;
@@ -199,6 +208,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     } else {
         fail(blends.error());
     }
+    // Background, size buttons, plus and minus, arrows and bottom buttons.
     art->background = load(kDesignArchive, kEntryBackground);
     for (std::size_t k = 0; k < 6; ++k) {
         for (std::size_t f = 0; f < 2; ++f) {
@@ -217,11 +227,13 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     art->build = load(kDesignArchive, kEntryBuild, 1);
     art->plus_down = load(kDesignArchive, kEntryPlus, 1);
     art->minus_down = load(kDesignArchive, kEntryMinus, 1);
+    // The boxes that choose a part.
     if (auto boxes = load_design_box_art(assets)) {
         art->boxes = std::move(*boxes);
     } else {
         fail(boxes.error());
     }
+    // Ship pictures and palette of every listed colour.
     for (const sim::ShipDesignView& v : views) {
         const std::size_t colour = static_cast<std::size_t>(std::clamp(v.colour, 0, 7));
         // Every picture the arrows and the size list can reach, and the slot's own one (special ships of old saves).
@@ -260,6 +272,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
             fail(box.error());
         }
     }
+    // Notice box, fonts and texts.
     if (auto box = load_notice_box_art(assets)) {
         art->notice = std::move(*box);
     } else {
@@ -285,6 +298,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     } else {
         fail(descriptions.error());
     }
+    // Arc words and the headings of the boxes.
     art->texts.german = assets.language() == 1;
     for (std::size_t k = 0; k < art->texts.arcs.size(); ++k) {
         if (auto m = assets.language_message("KENTEXT.LBX", 3 + k)) {
@@ -311,6 +325,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     return std::shared_ptr<const ShipDesignArt>{std::move(art)};
 }
 
+// The whole design screen: sizes, ship, five parts, weapons, specials, space and cost.
 void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::ShipDesignView& view,
                       const ShipDesignLook& look) {
     surface.clear_clip();
