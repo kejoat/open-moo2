@@ -3,8 +3,8 @@
 #pragma once
 // The picture a screen draws into: the original's 640x480 screen memory with its 256-colour screen palette and clip
 // rectangle (docs/design/ui-screens.md). Screens always draw at the original's coordinates; how the 640x480 picture is
-// shown (Classic, Modern) is the app's job. Only a wide screen (Screen::wide) may get more than 640 columns
-// (docs/design/widescreen.md).
+// shown (Classic, Modern) is the app's job. Only a wide screen (Screen::wide) may get more than 640 columns and 480
+// rows (docs/design/widescreen.md, docs/design/tall-screens.md).
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -30,13 +30,18 @@ class Surface {
 public:
     Surface();  // 640x480, all index 0, black palette, clipping off
 
-    // Changes the number of columns (at least 640); the picture is cleared when it changes.
-    void set_width(std::int32_t columns);
+    // Changes the size (at least 640x480); the picture is cleared when it changes. set_width: with 480 rows.
+    void set_size(render::Size size);
+    void set_width(std::int32_t columns) { set_size({columns, kScreenSize.h}); }
     [[nodiscard]] std::int32_t width() const noexcept { return pixels_.width(); }
-    // The 640x480 part of a wider surface that starts at column `left`, with its palette, pointer images and blend
-    // colours: a popup over a wide screen draws into such a part at its usual coordinates.
-    void take_frame(const Surface& wide, std::int32_t left);
-    void give_frame(Surface& wide, std::int32_t left) const;
+    [[nodiscard]] std::int32_t height() const noexcept { return pixels_.height(); }
+    // The part of a larger surface that starts at `corner`, with its palette, pointer images and blend colours: a popup
+    // over a wide screen draws into such a part at its usual coordinates.
+    void take_frame(const Surface& from, render::Point corner, render::Size size = kScreenSize);
+    void give_frame(Surface& to, render::Point corner) const;
+    // The same at the top of a surface.
+    void take_frame(const Surface& from, std::int32_t left) { take_frame(from, render::Point{left, 0}); }
+    void give_frame(Surface& to, std::int32_t left) const { give_frame(to, render::Point{left, 0}); }
 
     [[nodiscard]] render::Framebuffer8& pixels() noexcept { return pixels_; }
     [[nodiscard]] const render::Framebuffer8& pixels() const noexcept { return pixels_; }
@@ -97,9 +102,9 @@ private:
     std::optional<render::BlendTable> table_;  // built when first needed after a palette or colour change
 };
 
-// The clip rectangle of everything that is there, as kWholeScreen on a 640 column surface.
+// The clip rectangle of everything that is there, as kWholeScreen on a 640x480 surface.
 [[nodiscard]] inline render::ClipRect whole_surface(const Surface& surface) noexcept {
-    return {0, 0, surface.width() - 1, kScreenSize.h - 1};
+    return {0, 0, surface.width() - 1, surface.height() - 1};
 }
 
 }  // namespace openmoo2::ui

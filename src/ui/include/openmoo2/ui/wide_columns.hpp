@@ -22,18 +22,18 @@ struct ColoniesListState;
     return {p.x + dx, p.y};
 }
 
-// Draws a box that knows the original's 640 columns only into the middle of the surface.
+// Draws a box that knows the original's 640x480 only into the middle of the surface.
 template <typename Draw>
 void in_middle(Surface& surface, const Draw& draw) {
-    if (surface.width() == kScreenSize.w) {
+    if (surface.pixels().size() == kScreenSize) {
         draw(surface);
         return;
     }
-    const std::int32_t left = frame_left(surface.width(), 0);
+    const render::Point corner{frame_left(surface.width(), 0), frame_top(surface.height(), 0)};
     Surface frame;
-    frame.take_frame(surface, left);
+    frame.take_frame(surface, corner);
     draw(frame);
-    frame.give_frame(surface, left);
+    frame.give_frame(surface, corner);
 }
 
 // The heading of an added column: the long word where it fits, else the short one.

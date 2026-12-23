@@ -197,6 +197,7 @@ std::optional<render::Rect> TutorialGuide::frame(TutorialPlace place, render::Si
     auto rect = ui::tutorial_place_rect(place, top->wide() ? picture.w : ui::kScreenSize.w);
     if (rect && !top->wide()) {
         rect->x += top->frame_x();
+        rect->y += top->frame_y();
     }
     return rect;
 }
@@ -207,7 +208,7 @@ ui::TutorialKeep TutorialGuide::keep_free(render::Size picture) const {
     ui::TutorialLive live;
     if (const auto* fleet = dynamic_cast<const ui::FleetPanel*>(top)) {
         const render::Rect box = fleet->layout().box;  // wherever it opened
-        live.fleet_box = render::Rect{box.x + fleet->frame_x(), box.y, box.w, box.h};
+        live.fleet_box = render::Rect{box.x + fleet->frame_x(), box.y + fleet->frame_y(), box.w, box.h};
     } else if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
         live.rows = list->view().rows.size();
     } else if (const auto* races = dynamic_cast<const ui::RacesScreen*>(top)) {

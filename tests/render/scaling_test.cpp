@@ -242,4 +242,6 @@ TEST_CASE("wide mode: every window size gives an even canvas and maps clicks bac
     }
     CHECK(compute_presentation({0, 0}, {.mode = AspectMode::wide}).logical == Size{640, 480});
     CHECK(widescreen_canvas_width({100, 100}) == 640);
+    CHECK(openmoo2::render::widescreen_canvas_height({100, 100}) == 480);
+    CHECK(openmoo2::render::widescreen_canvas_height({960, 525}) == 525);
 }

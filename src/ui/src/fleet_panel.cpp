@@ -533,7 +533,7 @@ Transition FleetPanel::close() {
 
 // The star under a point of the box's own coordinates.
 std::optional<std::size_t> FleetPanel::star_under(render::Point at) const {
-    return hooks_.star_at ? hooks_.star_at({at.x + frame_x(), at.y}) : std::nullopt;
+    return hooks_.star_at ? hooks_.star_at({at.x + frame_x(), at.y + frame_y()}) : std::nullopt;
 }
 
 // What the event does to the screen below.
@@ -543,6 +543,7 @@ BoxPass FleetPanel::pass_of(const InputEvent& event) const {
     }
     InputEvent e = event;
     e.pos.x += frame_x();
+    e.pos.y += frame_y();
     return hooks_.pass(e);
 }
 
@@ -578,6 +579,7 @@ bool FleetPanel::move_map(const InputEvent& event) {
     }
     InputEvent e = event;
     e.pos.x += frame_x();
+    e.pos.y += frame_y();
     if (!hooks_.navigate(e)) {
         return false;
     }
