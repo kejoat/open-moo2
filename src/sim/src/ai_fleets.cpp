@@ -6,10 +6,14 @@
 #include <algorithm>
 #include <utility>
 
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::sim {
 
 namespace {
 
+// Player byte +0x28 of a human.
 constexpr int kHuman = 100;
 
 // Swaps the economy tables into the movement shell for the scope of one trip plan or move order (the movement port
@@ -38,6 +42,7 @@ private:
 
 }  // namespace
 
+// Sizes the per-star and per-planet tables for a larger galaxy; does nothing for the sizes in use.
 void AiFleetData::size_for(int star_slots, int planet_slots) {
     if (star_slots == stars && planet_slots == planets) {
         return;
@@ -60,6 +65,7 @@ void AiFleetData::size_for(int star_slots, int planet_slots) {
     base_worth.assign(n * 2 * 8, 0);
 }
 
+// Takes the economy tables, fills the movement shell's stars and clears the planner's marks.
 AiFleets::AiFleets(Ai& ai, MovementState& ms, const MovementRules& mr, const LeaderRules& lr, AiFleetData& fd,
                    const AiFleetEnv& env)
     : ai_(ai), ms_(ms), mr_(mr), lr_(lr), fd_(fd), env_(env) {
@@ -75,11 +81,14 @@ AiFleets::AiFleets(Ai& ai, MovementState& ms, const MovementRules& mr, const Lea
     ms_.num_colonies = ai_.state().num_colonies;
 }
 
+// The movement port's trip plan for the ships; turns 0xFF and ok 0 when the original's loop would not end.
 std::array<std::uint8_t, kTripSize> AiFleets::plan_trip(const std::vector<int>& ships, int dest) {
     MoveScope scope(ai_.state(), ms_);
     Movement mv(ms_, mr_, lr_);
     auto trip = mv.plan_trip(ships, dest);
     if (!trip) {
+        OPENMOO2_LOG_TRACE("sim", "ai fleet: no trip of ships [{}] to star {} (the original's loop does not end)",
+                           joined(ships), dest);
         // the original's trip loop would not end: no trip (an endless loop of the original, see original-bugs.md)
         std::array<std::uint8_t, kTripSize> none{};
         none[4] = 0xFF;
@@ -88,6 +97,7 @@ std::array<std::uint8_t, kTripSize> AiFleets::plan_trip(const std::vector<int>& 
     return *trip;
 }
 
+// The movement port's order: the ships start their trip to `dest`.
 void AiFleets::set_destination(const std::vector<int>& ships, int dest,
                                const std::array<std::uint8_t, kTripSize>& trip) {
     {
@@ -95,6 +105,8 @@ void AiFleets::set_destination(const std::vector<int>& ships, int dest,
         Movement mv(ms_, mr_, lr_);
         mv.set_destination(ships, dest, trip);
     }
+    OPENMOO2_LOG_TRACE("sim", "ai fleet: order for ships [{}] to star {} (turns {}, ok {})", joined(ships), dest,
+                       static_cast<int>(trip[4]), static_cast<int>(trip[5]));
     // The original's move order then calls 0xA1C0D when the list holds a colony or outpost ship (kind 1 / 4; the
     // movement port only records the effect `ship_refresh`): their target planet (+0x1C) becomes -1 and +0x24 0.
     auto& sh = st().ships;
@@ -106,12 +118,15 @@ void AiFleets::set_destination(const std::vector<int>& ships, int dest,
     }
 }
 
+// Removes a ship from the game (movement port).
 void AiFleets::remove_ship(int slot) {
     MoveScope scope(ai_.state(), ms_);
     Movement mv(ms_, mr_, lr_);
+    OPENMOO2_LOG_TRACE("sim", "ai fleet: ship {} is removed", slot);
     mv.remove_ship(slot);
 }
 
+// Takes a leader off his ship or post into the pool.
 void AiFleets::officer_to_pool(int leader) {
     const int star = post_star(leader);
     {
@@ -120,8 +135,10 @@ void AiFleets::officer_to_pool(int leader) {
         mv.leader_release(leader);
     }
     governor_left(leader, star);
+    OPENMOO2_LOG_TRACE("sim", "ai fleet: leader {} goes to the pool (governed star {})", leader, star);
 }
 
+// The leader leaves the game.
 void AiFleets::officer_dismiss(int leader) {
     const int star = post_star(leader);
     {
@@ -130,17 +147,20 @@ void AiFleets::officer_dismiss(int leader) {
         mv.leader_dismiss(leader);
     }
     governor_left(leader, star);
+    OPENMOO2_LOG_TRACE("sim", "ai fleet: leader {} is dismissed (governed star {})", leader, star);
 }
 
 namespace {
 constexpr int kLeaderKind = 0x23, kLeaderPlace = 0x35, kLeaderEmployer = 0x3A, kKindGovernor = 1;
 }
 
+// The star a governor is posted at, -1 for others.
 int AiFleets::post_star(int leader) const {
     const auto& leaders = ai_.state().leaders;
     return leaders.u8(leader, kLeaderKind) == kKindGovernor ? leaders.i16(leader, kLeaderPlace) : -1;
 }
 
+// A governor's star and his empire lose him.
 void AiFleets::governor_left(int leader, int star) {
     constexpr int kStarGovernors = 0x42;
     const auto& leaders = st().leaders;
@@ -156,6 +176,7 @@ void AiFleets::governor_left(int leader, int star) {
     }
 }
 
+// Little endian access to the byte tables of AiFleetData; fleet() and ship_at() read them.
 std::uint32_t AiFleets::rd32(const std::vector<std::uint8_t>& t, std::size_t off) {
     return static_cast<std::uint32_t>(t[off]) | static_cast<std::uint32_t>(t[off + 1]) << 8 |
            static_cast<std::uint32_t>(t[off + 2]) << 16 | static_cast<std::uint32_t>(t[off + 3]) << 24;
@@ -188,12 +209,15 @@ int AiFleets::ship_at(int k) const {
     return rd16(fd_.ship_list, static_cast<std::size_t>(k * 2));
 }
 
+// One empire's turn: marks, then its missions in the original's order (attack_fleets(kind, x) runs 3 kinds twice).
 void AiFleets::planner(int p) {
     p_ = p;
+    OPENMOO2_LOG_TRACE("sim", "ai fleet: planner of empire {}", p);
     colonisable_planets();
     std::ranges::fill(star_marks_, std::uint8_t{0});
     mark_enemy_stars();
     std::ranges::fill(monster_at_, std::uint8_t{0});
+    // Which monster is in orbit of which star.
     const auto& sh = st().ships;
     for (int i = st().num_ships - 1; i >= 0; --i) {
         const int owner = sh.i8(i, 0x63);
@@ -221,12 +245,14 @@ void AiFleets::planner(int p) {
         return static_cast<int>(static_cast<std::int16_t>(info[static_cast<std::size_t>(off)] |
                                                           info[static_cast<std::size_t>(off + 1)] << 8));
     };
+    // Gathering only with every fleet accounted for, or on the easiest level.
     if (i16(p * kAiEmpireInfo + 0x18) == i16(p * kAiEmpireInfo + 0x0A) || env_.difficulty == 0) {
         gather_fleets();
     }
     colonisable_.clear();
 }
 
+// Every computer empire with drives, from the last to the first; then the monsters move.
 void AiFleets::fleet_pass() {
     const auto& pl = st().players;
     for (int p = st().num_players - 1; p >= 0; --p) {
@@ -234,6 +260,7 @@ void AiFleets::fleet_pass() {
             continue;
         }
         if (pl.u8(p, 0x8BC) == 0 && env_.event9_running) {
+            OPENMOO2_LOG_DEBUG("sim", "ai fleet pass: empire {} skipped while the event of slot 9 runs", p);
             continue;
         }
         planner(p);
