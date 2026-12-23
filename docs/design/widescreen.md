@@ -4,6 +4,7 @@ Status 2026-12-20. Presentation level 2 of [ADR 0004](../decisions/0004-engine-a
 scrollable view use the extra width, every other screen stays as it is and is centred on a filled background. **No new
 or redrawn graphics**: everything shown comes from the player's own data at run time. A high-resolution interface stays
 out of scope (open-decisions D1). Remake only; Classic keeps 640x480 and its pixels.
+The plan for filling the height as well: [`tall-screens.md`](tall-screens.md) (#438).
 
 ## Words
 
