@@ -27,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import series_cmp as S  # noqa: E402
 
-FRAMES = {'s': 14, 'm': 45, 'l': 110, 'turn': 420}         # program frames after a step
+FRAMES = {'s': 14, 'm': 45, 'l': 110, 'turn': 420, 'battle': 3000}         # program frames after a step
 SAVE_CLICKS = [('c', 270, 14, 'l'), ('c', 230, 82, 'l'), ('c', 260, 147, 'm'), ('c', 215, 373, 'l')]      # to slot 4
 TURN = ('c', 578, 453, 'turn')
 CLOSE_ALL = [('k', 'ENTER', 0, 'l')] + [('k', 'ESC', 0, 'l')] * 8
@@ -118,12 +118,15 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     out['turn'] = error or compare(w / 'turn.GAM', after)
     if out['turn'] in SAME:
         return out
-    answers, talks = rec['answers'], [i for i, x in enumerate(rec['answers']) if x[0] == 'full']
+    # AUTO once per battle: the original lost the clicks before the last one
+    answers = [x for i, x in enumerate(rec['answers']) if x[0] != 'battle' or i == 0 or rec['answers'][i - 1][0] != 'battle']
+    talks = [i for i, x in enumerate(answers) if x[0] == 'full']
     for name, first, start, extra in (('replay', [], ordered, wars(ordered.read_bytes())), ('whole', orders, before, [])):
         if name == 'whole' and out['orders'] not in SAME:
             break
         for less in range(min(3, len(talks)) + 1):          # the original needs more clicks through an audience than our screens
-            clicks = [answer(x[2]) for i, x in enumerate(answers) if i not in talks[:less]]
+            clicks = [(*answer(x[2])[:3], 'battle') if x[0] == 'battle' else answer(x[2]) for i, x in enumerate(answers)
+                      if i not in talks[:less]]
             got = compare(play(a, start, first + [TURN] + clicks + late(rec['blocked_t']) + CLOSE_ALL, w / f'{name}{less}', extra), after)
             if name not in out or got in SAME or len(got) < len(out[name]):
                 out[name] = got

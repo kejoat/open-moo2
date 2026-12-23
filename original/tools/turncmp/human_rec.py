@@ -26,7 +26,7 @@ import longrun as L  # noqa: E402
 WAIT = {'s': .32, 'm': .45, 'l': 1.0}
 FIRST_TURN = 35000
 HIRE_YES, YES_BOX, BOMB, FULL_SCREEN_CLOSE, SUMMARY_CLOSE = (400, 346), (262, 310), (380, 318), (590, 468), (273, 384)
-AUTO, BATTLE_REST = (300, 373), (300, 300)
+AUTO, BATTLE_DONE = (300, 373), (320, 440)
 STAR_BOX_CLOSE, STAR_BOX_HASH = (420, 346, 462, 358), '2a41cd33085016af23165fc7fff0dc651ac47f6b'     # whom to attack
 BATTLE_PANEL, BATTLE_HASH = (345, 422, 385, 436), '4ef887e873c9b9ea56cbeda76212e3723cb44df6'
 SCREEN_ID = 0x191A08
@@ -51,6 +51,12 @@ def planets(rgb: bytes) -> list[tuple[int, int]]:
                     sum(bright(x + i, y + j) for i in range(0, 11, 2) for j in range(0, 11, 2)) >= 28:
                 out.append((x, y))
     return [(x + 5, y + 5) for x, y in out]
+
+
+def auto_lit(rgb: bytes) -> bool:
+    """The word on the AUTO button is orange while the computer moves the human's ships."""
+    pixels = ((y * 640 + x) * 3 for y in range(366, 382) for x in range(285, 318))
+    return sum(1 for i in pixels if rgb[i] > 180 and 60 < rgb[i + 1] < 190 and rgb[i + 2] < 90) > 40
 
 
 class Human(L.Game):
@@ -118,7 +124,7 @@ class Human(L.Game):
         """Back to the map from any screen; returns the steps."""
         talk = [U.click(100, y, 'l') if y else U.click(600, 200, 'm')
                 for y in (334, 292, 0, 250, 292, 0, 208, 166, 187, 229, 292, 0)]
-        others = [U.click(*YES_BOX, 'l'), U.click(385, 346, 'l'), U.click(372, 310, 'l'), U.click(*FULL_SCREEN_CLOSE, 'l'), *talk]
+        others = [U.REFIT_CANCEL, U.click(*YES_BOX, 'l'), U.click(385, 346, 'l'), U.click(372, 310, 'l'), U.click(*FULL_SCREEN_CLOSE, 'l'), *talk]
         done = []
         for k in range(40):
             self.move(*L.PARK)
@@ -133,15 +139,15 @@ class Human(L.Game):
         raise L.Stuck('not home after the orders')
 
     def watch_battle(self) -> None:
-        """A click would stop AUTO at a moment nobody can repeat: hands off until the battle is over or stands still."""
-        end, still, last = time.monotonic() + 150, time.monotonic(), None
-        while time.monotonic() < end and time.monotonic() - still < 6:
+        """A click would stop AUTO at a moment nobody can repeat: hands off while its button is lit (a click during a shot is lost)."""
+        end, on = time.monotonic() + 240, time.monotonic()
+        while time.monotonic() < end and time.monotonic() - on < 8:
             time.sleep(.3)
             rgb = self.grab()
             if not self.in_battle(rgb):
                 return
-            if rgb != last:
-                still, last = time.monotonic(), rgb
+            if auto_lit(rgb):
+                on = time.monotonic()
 
     def choose(self, rgb: bytes, r: random.Random, count: dict, first: int):
         """The answer to a waiting screen: (kind, a click or a key)."""
@@ -170,7 +176,7 @@ class Human(L.Game):
         if council in L.COUNCIL:                # the vote; a foreign ruler is refused, or the game is over
             return 'council', {2: (253, 415 + 21 * r.randrange(3)), 4: (230, 436)}.get(council, (320, 300))
         if self.in_battle(rgb):
-            return 'battle', (AUTO, BATTLE_REST, (320, 440), BATTLE_REST)[times('battle') % 4]
+            return 'battle', AUTO if times('battle') % 5 < 4 else BATTLE_DONE
         mid = (320, 240)
         return 'full', (mid, mid, (100, 145), mid, (60, 313), mid, (45, 166), 'ESC', (318, 309), FULL_SCREEN_CLOSE, 'ENTER',
                         (100, 166))[times('full') % 12]
