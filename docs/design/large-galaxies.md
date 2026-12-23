@@ -108,6 +108,9 @@ the colony table late in a game (the original's refusal applies: no new colony w
   generator's own test (`sim::lane_marked`: no black hole at either end and the segment within 45 units of a black
   hole), which gives what the bit would hold, since stars and black holes do not move after the generator. The test
   `large galaxy: the geometric lane test equals the generator's lane bits` compares both for every pair that has a bit.
+  Every reader in the simulation asks `mov::lane_blocked`, never the bits themselves: the movement and, since #515, the
+  computer players' range table, travel times and count of rival stars, which until then read other fields of the star
+  record as lane bits. The hidden test `[.turn-perf]` measures a turn in the largest galaxy.
 - **Star numbers in bytes** are read unsigned with 0xFF as "none" (`econ::star_byte`): the wormhole partner, the staging
   star, the transport destinations. For the original's stars (below 72) the value equals the signed read.
 - Command texts accept star numbers up to 254 and planets up to 1274 (the command checks them against the game).
