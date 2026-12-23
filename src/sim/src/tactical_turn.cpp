@@ -4,6 +4,7 @@
 // is original/tools/tactical_model.py.
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/watcom_qsort.hpp"
 
@@ -11,12 +12,14 @@ namespace openmoo2::sim {
 
 namespace {
 constexpr int kSlot = 11, kFacing = 0x23, kCloakTimer = 0x41, kEndMarker = -10, kSpTime = 0x22;
+// Byte offset of a field of weapon slot k in a ship record.
 int slot_off(int k, int field) {
     return sf::weapon_base + kSlot * k + field;
 }
 }  // namespace
 
 // ---- small table helpers -------------------------------------------------------------------------------------------
+// The range tables of the combat rules and the words behind them as one array (the original reads across them).
 int TacticalBattle::range_word(int k) const {
     if (k >= 0 && k < 9) {
         return r_.range_to_hit[static_cast<std::size_t>(k)];
@@ -31,6 +34,7 @@ int TacticalBattle::range_word(int k) const {
     return 0;
 }
 
+// A word of a table; an index outside counts as a fault and reads 0.
 int TacticalBattle::table_word(const std::int32_t* table, std::size_t n, int index) const {
     if (index < 0 || static_cast<std::size_t>(index) >= n) {
         ++faults_;
@@ -39,10 +43,12 @@ int TacticalBattle::table_word(const std::int32_t* table, std::size_t n, int ind
     return table[index];
 }
 
+// The ordnance percentage of a side.
 int TacticalBattle::ordnance(int owner) const {
     return s16(table_word(s_.combat.ordnance.data(), s_.combat.ordnance.size(), owner & 0xFF));
 }
 
+// The turn order list; -1 = done, -10 = the end.
 int TacticalBattle::turn_entry(int k) const {
     if (k < 0 || k >= kTacticalTurnList) {
         ++faults_;
@@ -60,6 +66,7 @@ void TacticalBattle::set_turn_entry(int k, int v) {
 }
 
 // ---- the turn order (0x455a4) --------------------------------------------------------------------------------------
+// Picks the next ship of the running side turn that can act; 1 when there is none.
 int TacticalBattle::next_ship() {
     const RecordTable& S = ships();
     const int old_ptr = s_.turn_ptr;
@@ -103,6 +110,7 @@ int TacticalBattle::next_ship() {
     const int ptr = s_.turn_ptr;
     const int cur = ptr < 0 ? -1 : turn_entry(ptr);
     s_.current = cur;
+    OPENMOO2_LOG_TRACE("sim", "turn order: ship {} at entry {}", cur, ptr);
     int res = 0;
     if (cur < 0) {
         res = 1;
@@ -127,6 +135,7 @@ int TacticalBattle::next_ship() {
 }
 
 // ---- a side's turn (0x42f7f) ---------------------------------------------------------------------------------------
+// Starts a side's turn: the plans of both sides, the start of turn of its ships and its turn order list.
 bool TacticalBattle::side_begin(int side, int phase) {
     RecordTable& S = ships();
     side = s16(side);
@@ -149,7 +158,12 @@ bool TacticalBattle::side_begin(int side, int phase) {
     if (stopped()) {
         return false;
     }
+    OPENMOO2_LOG_DEBUG("sim", "battle round {}: turn of side {}, phase {} (modes: attacker {}, defender {})", s_.round,
+                       side, phase,
+                       att < kTacticalSides ? static_cast<int>(s_.side_mode[static_cast<std::size_t>(att & 7)]) : -1,
+                       dfd < kTacticalSides ? static_cast<int>(s_.side_mode[static_cast<std::size_t>(dfd & 7)]) : -1);
     s_.end_flags.fill(0);
+    // Phase 1 is only for the ships with the time special; with initiative the ships of both sides take part.
     const auto takes_part = [&](int i) {
         return (phase == 0 || c_.has_special(i, kSpTime) != 0) && (opt != 0 || S.u8(i, sf::owner) == (side & 0xFFFF));
     };
@@ -195,6 +209,7 @@ bool TacticalBattle::side_begin(int side, int phase) {
     }
     s_.scan = 0;
     s_.boarding = 0;
+    // Ships without a drive (bases) turn by two steps at the start of each turn.
     for (int i = 1; i < count(); ++i) {
         if (S.u8(i, sf::drive) == 0 && S.u8(i, sf::removed) == 0 && !c_.in_stasis(i)) {
             rotate(i, (S.u8(i, kFacing) + 2) % 16, (S.u8(i, sf::grid_x) - s_.view_x) * 20,
@@ -259,6 +274,7 @@ void TacticalBattle::ship_turn() {
     ship_done();
 }
 
+// The end of a side's turn: its stacks fly, held shots are freed, cloaks run on, point defence ranges are set.
 void TacticalBattle::side_finish() {
     RecordTable& S = ships();
     const int side = side_;
@@ -311,6 +327,7 @@ void TacticalBattle::side_finish() {
 }
 
 // ---- end of round (0x4a575) and the round loop (0x48afe..0x48d1d) --------------------------------------------------
+// Shields recharge and ships repair; the planet's fighters come back every tenth round.
 void TacticalBattle::end_of_round() {
     c_.recharge_shields();
     repair_all();
@@ -323,6 +340,7 @@ void TacticalBattle::end_of_round() {
     }
 }
 
+// A new round: the battle values of every record and the fuel of the stacks.
 void TacticalBattle::round_begin() {
     RecordTable& S = ships();
     for (int i = 0; i < count(); ++i) {
@@ -347,11 +365,13 @@ void TacticalBattle::round_begin() {
     stage_ = Stage::part_start;
 }
 
+// Takes the winner check, then counts the round up.
 void TacticalBattle::round_finish() {
     round_result_ = winner();
     s_.round = s16(s_.round + 1);
     end_of_round();
     stage_ = Stage::round_start;
+    OPENMOO2_LOG_DEBUG("sim", "battle: round {} ends, winner check {}", s_.round, round_result_);
 }
 
 // What follows a side's turn: lasting damage of the other side's ships (phase 0), the vortexes of the side (phase 1).
@@ -437,6 +457,7 @@ TacticalBattle::Step TacticalBattle::step() {
     return Step::round_over;
 }
 
+// Plays steps until the round is over.
 int TacticalBattle::play_round() {
     round_result_ = 0;
     while (!stopped()) {
@@ -450,6 +471,7 @@ int TacticalBattle::play_round() {
     return stopped() ? 0 : round_result_;
 }
 
+// The whole battle with AUTO for both sides.
 TacticalBattle::Outcome TacticalBattle::play(int max_rounds) {
     Outcome out;
     s_.auto_attacker = 1;
@@ -458,6 +480,8 @@ TacticalBattle::Outcome TacticalBattle::play(int max_rounds) {
         out.result = play_round();
         ++out.rounds;
     }
+    OPENMOO2_LOG_DEBUG("sim", "battle played with AUTO: result {} after {} rounds, stopped by '{}'", out.result,
+                       out.rounds, unsupported_);
     return out;
 }
 
