@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
 
 namespace openmoo2::sim {
@@ -13,6 +14,7 @@ constexpr int kStructure = 0, kShield = 2, kWeapon = 3, kDrive = 5, kArmour = 7,
 }  // namespace
 
 // ---- beam to-hit and damage (0x39406, 0x39434, 0x394f7) ------------------------------------------------------------
+// Base to-hit of a beam at a range band.
 int Combat::range_to_hit(int i, int band) const {
     const int b = has_special(i, sp::range_third) == 1 ? static_cast<int>(s16(band) / 3) : s16(band);
     if (b < 0 || b >= 9) {
@@ -21,6 +23,7 @@ int Combat::range_to_hit(int i, int band) const {
     return r_.range_to_hit[static_cast<std::size_t>(b)];
 }
 
+// To-hit and damage percent of a beam: range band with the modifications, weapon bits and the range special.
 std::pair<int, int> Combat::beam_modifiers(int i, int band, int mods, int weapon) const {
     band = s16(band);
     if ((mods & 2) != 0) {
@@ -49,10 +52,12 @@ std::pair<int, int> Combat::beam_modifiers(int i, int band, int mods, int weapon
     return {hit, s16(pct)};
 }
 
+// One weapon mount fires at ship t (or missile stack t): roll, damage, shields, reflection, damage to the systems.
 BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile) {
     RecordTable& S = s_.ships;
     const CombatWeapon w = r_.weapon(weapon);
     const int wflags = w.flags;
+    // Weapon bits that act like modifications: shield piercing, enveloping, accurate.
     mods &= 0xFFFF;
     if ((wflags & 0x100) != 0) {
         mods |= 0x40;
@@ -109,6 +114,7 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
     const bool no_record = at_missile != 0 && t >= S.count() && t < kRecordBlock;
     BeamResult res;
     bool go = true;
+    // One pass per shot: three with auto fire.
     for (int shot = 0; shot < shots && go; ++shot) {
         int roll = rnd(100);
         if ((wflags & 0x400) != 0) {
@@ -182,9 +188,12 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
         }
     }
     return res;
+    OPENMOO2_LOG_TRACE("sim", "beam: ship {} weapon {} at {} {}: damage {}, shields took {}, reflected {}", a, weapon,
+                       at_missile != 0 ? "stack" : "ship", t, res.total, res.shield, res.reflected);
 }
 
 // ---- damage to a ship (0x494a8, 0x39985 and the internal-damage routines) ----------------------------------------
+// The strength of one shield facing from the hull class and the shield type (0 in a nebula without hard shields).
 int Combat::shield_strength(int i) const {
     const RecordTable& S = s_.ships;
     if (S.u8(i, sf::shield_type) == 0) {
@@ -203,12 +212,14 @@ int Combat::shield_strength(int i) const {
     return v;
 }
 
+// Takes marines (at most all).
 void Combat::kill_crew(int i, int n) {
     RecordTable& S = s_.ships;
     const int marines = S.u8(i, sf::marines);
     S.w8(i, sf::marines, marines < s16(n) ? 0 : marines - n);
 }
 
+// Points left in drive (half), computer, weapons, specials and shield generator.
 int Combat::internal_space(int i) const {
     const RecordTable& S = s_.ships;
     std::int64_t v = S.i16(i, sf::drive_hp) / 2 + S.i16(i, sf::computer_hp);
@@ -222,6 +233,7 @@ int Combat::internal_space(int i) const {
     return s16(v);
 }
 
+// 0 alive, 1 structure gone, 3 drive gone, 4 gone with the death blast special.
 int Combat::is_dead(int i) const {
     if (i == 0) {
         return 0;
@@ -241,6 +253,7 @@ int Combat::is_dead(int i) const {
     return r;
 }
 
+// A random index weighted by the given points, -1 when all are 0.
 int Combat::weighted_choice(const std::array<int, 19>& weights) {
     std::int64_t total = 0;
     for (const int w : weights) {
@@ -262,6 +275,7 @@ int Combat::weighted_choice(const std::array<int, 19>& weights) {
     return i;
 }
 
+// Which system a hit point goes to: {kind, slot}; armour first, then structure or an internal system.
 std::pair<int, int> Combat::select_internal(int i, int bypass, int ion, int ap_pass, int drive_first) {
     const RecordTable& S = s_.ships;
     const int roll = rnd(100);
@@ -313,6 +327,7 @@ std::pair<int, int> Combat::select_internal(int i, int bypass, int ion, int ap_p
     return {-1, 0};
 }
 
+// Damage to the armour or to one system; returns what is left over. Internal damage can kill marines.
 int Combat::internal_damage(int i, int dmg, int kind, int slot, int crew_loss) {
     RecordTable& S = s_.ships;
     dmg = s16(dmg);
@@ -342,6 +357,7 @@ int Combat::internal_damage(int i, int dmg, int kind, int slot, int crew_loss) {
     return dmg;
 }
 
+// Damage to one system: what it cannot take is returned (the drive passes it to the structure).
 int Combat::internal_part(int i, int dmg, int kind, int slot) {
     RecordTable& S = s_.ships;
     if (kind == kShield) {
@@ -363,6 +379,7 @@ int Combat::internal_part(int i, int dmg, int kind, int slot) {
         }
         return 0;
     }
+    // A weapon loses one mount per unit of points; lost stasis or vortex mounts let their victims go.
     if (kind == kWeapon) {
         const int unit = S.i16(i, sf::weapon_unit_hp + 2 * slot);
         const int hp = S.i16(i, sf::weapon_hp + 2 * slot);
@@ -443,6 +460,7 @@ int Combat::internal_part(int i, int dmg, int kind, int slot) {
             for (int b = 0; b < 0x27; ++b) {
                 if (bit(S, i, sf::specials, b)) {
                     if (n == slot) {
+                        OPENMOO2_LOG_DEBUG("sim", "ship {}: special {} is destroyed", i, b);
                         set_bit(S, i, sf::damaged_specials, b);
                         if (b == sp::shield_hard && s_.nebula == 1) {
                             for (int f = 0; f < 4; ++f) {
@@ -472,8 +490,11 @@ void Combat::release_stasis(int i) {
         s_.ships.w8(i, sf::weapon(k, sf::w_shots), 0);
     }
     s_.ships.w8(i, sf::stasis_by, 0xFF);
+    OPENMOO2_LOG_TRACE("sim", "ship {} is released from stasis", i);
 }
 
+// Damage to ship t from one side (facing): shields, then armour and the systems. The planet slot goes to the
+// planet's routine.
 ShipDamageResult Combat::ship_damage(int t, int dmg, int facing, int mods, int wflags, int doubler, int bypass,
                                      int drive_first) {
     RecordTable& S = s_.ships;
@@ -485,6 +506,7 @@ ShipDamageResult Combat::ship_damage(int t, int dmg, int facing, int mods, int w
         const auto [d, flags] = hooks.planet_damage(dmg, s16(mods), s16(wflags));
         return {flags, s16(d + extra), absorbed};
     }
+    // Specials take their part first.
     if (has_special(t, sp::energy_store) != 0) {
         int q = static_cast<int>(dmg / 4);
         if (q <= 1) {
@@ -496,6 +518,7 @@ ShipDamageResult Combat::ship_damage(int t, int dmg, int facing, int mods, int w
     if (has_special(t, sp::damage_quarter) == 1) {
         dmg = dmg / 4;
     }
+    // The shield facing takes what it has, after the shield's reduction per hit.
     int pool = S.i16(t, sf::shield_facing + 2 * facing);
     if ((mods & 0x40) != 0 && has_special(t, sp::shield_hard) == 0) {
         pool = 0;  // shield piercing
@@ -547,6 +570,7 @@ ShipDamageResult Combat::ship_damage(int t, int dmg, int facing, int mods, int w
             ap = 0;
         }
     }
+    // Monsters and the structure-only weapons.
     const int ion = wflags & 8;
     if (ion != 0 && S.u8(t, sf::owner) > 9) {
         dmg = dmg / 4;  // monsters take a quarter from these weapons
@@ -565,6 +589,7 @@ ShipDamageResult Combat::ship_damage(int t, int dmg, int facing, int mods, int w
             extra = half;
         }
         int done = 0;
+        // With armour piercing the hit goes past the armour, system by system.
         if (ap != 0) {
             int left = dmg;
             done = dmg;
@@ -586,6 +611,8 @@ ShipDamageResult Combat::ship_damage(int t, int dmg, int facing, int mods, int w
         }
     }
     return {result, s16(dmg + extra), absorbed};
+    OPENMOO2_LOG_TRACE("sim", "damage: ship {} facing {}: {} to the ship, shields took {}, structure damage {} of {}",
+                       t, facing, dmg + extra, absorbed, S.i16(t, sf::structure_damage), S.i16(t, sf::structure_max));
 }
 
 }  // namespace openmoo2::sim

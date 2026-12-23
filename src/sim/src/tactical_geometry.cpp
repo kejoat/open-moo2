@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdlib>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "rule_read.hpp"
 
@@ -13,6 +14,7 @@ namespace openmoo2::sim {
 
 using namespace rule_read;
 
+// The values of the tactical battle from the rule tables.
 Expected<TacticalRules, std::string> TacticalRules::from_rule_file(const RuleFile& f) {
     TacticalRules r;
     OPENMOO2_TRY(row(f, "combat.range_tail", r.range_tail, -32768, 32767));
@@ -29,6 +31,7 @@ Expected<TacticalRules, std::string> TacticalRules::from_rule_file(const RuleFil
     return r;
 }
 
+// The options of a battle from the enabled rule ids.
 TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     TacticalOptions o;
@@ -40,6 +43,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     return o;
 }
 
+// An empty state with tables of the original's sizes.
 TacticalState::TacticalState() : combat(1, kTacticalStacks, kTacticalPlayers, kTacticalLeaders), planets() {
     combat.ship_tab = RecordTable(kCampaignShipRecord, kTacticalCampaignShips);
     combat.colony_tab = RecordTable(kColonyRecord, kTacticalColonies);
@@ -101,6 +105,7 @@ const std::vector<TacticalValue>& tactical_values() {
 }
 
 // ---- the battle and the binding of the combat rules ----------------------------------------------------------------
+// Binds the combat rules to this battle: what they ask about the field and what they tell is wired to it.
 TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, const TacticalRules& tactical,
                                EffectPictures pictures, TacticalOptions options)
     : s_(state), r_(rules), t_(tactical), pictures_(pictures), options_(options), c_(state.combat, rules) {
@@ -197,6 +202,7 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
     h.planet_defences = [this]() { return colony_defences(); };
 }
 
+// All reads and writes outside a table met so far.
 std::uint32_t TacticalBattle::faults() const noexcept {
     const CombatState& c = s_.combat;
     return faults_ + c_.faults() + c.ships.faults() + c.stacks.faults() + c.players.faults() + c.leaders.faults() +
@@ -206,6 +212,7 @@ std::uint32_t TacticalBattle::faults() const noexcept {
 void TacticalBattle::unsupported(std::string_view what) {
     if (unsupported_.empty()) {
         unsupported_ = std::string(what);
+        OPENMOO2_LOG_WARN("sim", "tactical battle stops, not modelled: {}", what);
     }
 }
 
@@ -229,6 +236,7 @@ void TacticalBattle::set_grid(int x, int y, int v) {
     s_.grid[static_cast<std::size_t>(k)] = static_cast<std::int16_t>(s16(v));
 }
 
+// A weapon's kind, flags and damage limits from the combat rules.
 int TacticalBattle::w_kind(int w) const {
     return r_.weapon(s16(w)).kind;
 }
@@ -242,6 +250,7 @@ int TacticalBattle::w_dmax(int w) const {
     return s16(r_.weapon(s16(w)).dmax);
 }
 
+// Shield strength reduction of a shield type (or of a planetary shield building).
 int TacticalBattle::shield_level(int type) const {
     type = s16(type);
     // the planet slot's shield type is the number of its shield building (Q15)
@@ -265,12 +274,14 @@ int TacticalBattle::armour_bonus(int type) const {
     return r_.armour_bonus[static_cast<std::size_t>(type)];
 }
 
+// Size class of the battle's planet (0..4).
 int TacticalBattle::planet_size() const {
     const int col = s_.combat.colony_slot;
     const int planet = s_.combat.colony_tab.i16(col, 2);
     return s_.planets.u8(planet, 5);
 }
 
+// 1 = the empire has the technology.
 bool TacticalBattle::known(int player, int tech) const {
     return s_.combat.players.u8(player, 0x117 + tech) == 3;
 }
@@ -280,6 +291,7 @@ int TacticalBattle::other_side(int side) const {
                                                                    : s_.combat.attacker_player;
 }
 
+// One bit of the ship's turn flags at +0x48 (0 jumped, 1 boarded, 2 done).
 int TacticalBattle::flag48(int i, int bit) const {
     return (ships().u8(i, sf::flag_48 + (bit >> 3)) >> (bit & 7)) & 1;
 }
@@ -289,6 +301,7 @@ void TacticalBattle::set_flag48(int i, int bit) {
     ships().w8(i, off, ships().u8(i, off) | (1 << (bit & 7)));
 }
 
+// Whether the battle is drawn now; the rules then see the effects too (or always, with the Q9 fix).
 bool TacticalBattle::effects_on() const {
     return s_.effects == 1 && s_.fast_forward == 0;
 }
@@ -317,6 +330,7 @@ int atan_deg(std::uint32_t num, std::uint32_t den) noexcept {
 }
 }  // namespace
 
+// Direction of (dx, dy) in whole degrees, 0..359, with the original's table.
 int TacticalBattle::angle(int dx, int dy) noexcept {
     if (dx == 0) {
         return dy < 0 ? 270 : (dy > 0 ? 90 : 0);
@@ -354,6 +368,7 @@ int TacticalBattle::angle(int dx, int dy) noexcept {
     return a == 360 ? 0 : a;
 }
 
+// Pixels from a record's top left cell to its middle: by hull class, the planet slot by the planet's size.
 std::pair<int, int> TacticalBattle::center_offsets(int i) const {
     i = s16(i);
     if (i != 0) {
@@ -370,6 +385,7 @@ std::pair<int, int> TacticalBattle::center_offsets(int i) const {
     return {v, v};
 }
 
+// Angle to the target (or a point) seen from the ship's facing: 0 ahead, 0..359.
 int TacticalBattle::bearing(int a, int t) const {
     const int oa = center_offsets(a).first;
     const int ot = center_offsets(t).first;
@@ -393,6 +409,7 @@ int TacticalBattle::bearing_xy(int i, int px, int py) const {
     return v < 0 ? v + 360 : v;
 }
 
+// The arcs a bearing lies in: bit 0 front, 1 and 2 the front half and sides, 3 rear.
 int TacticalBattle::arc_of_bearing(int b) noexcept {
     b = s16(b);
     int v = (b <= 60 || b >= 300) ? 1 : 0;
@@ -408,6 +425,7 @@ int TacticalBattle::arc_of_bearing(int b) noexcept {
     return v;
 }
 
+// The facing (0..15) from one point towards another.
 int TacticalBattle::facing16(int x1, int y1, int x2, int y2) noexcept {
     int a = -angle(s16(x2 - x1), s16(y2 - y1));
     if (s16(a) < 0) {
@@ -418,6 +436,7 @@ int TacticalBattle::facing16(int x1, int y1, int x2, int y2) noexcept {
     return q - 16 * (q / 16);
 }
 
+// The cell to measure from and how far a big record reaches around it.
 std::array<int, 4> TacticalBattle::near_cell(int i) const {
     const int off = center_offsets(i).first;
     int x = ships().u8(i, sf::grid_x);
@@ -431,6 +450,7 @@ std::array<int, 4> TacticalBattle::near_cell(int i) const {
     return {x, y, low, high};
 }
 
+// Range in squares of 3 cells between the nearest cells of two records, a record and a point, or a stack.
 int TacticalBattle::range_to_ship(int a, int t) const {
     const auto [ax, ay, alow, ahigh] = near_cell(a);
     const auto [tx, ty, tlow, thigh] = near_cell(t);
@@ -457,6 +477,7 @@ int TacticalBattle::range_to_stack(int i, int k) const {
     return range_to_xy(i, stacks().i16(k, mf::x), stacks().i16(k, mf::y));
 }
 
+// Move points to fly to (x, y): the distance rounded up plus the turning.
 int TacticalBattle::move_cost(int i, int x, int y) const {
     const int f = ships().u8(i, 0x23);
     const int sx = ships().u8(i, sf::grid_x);
@@ -482,6 +503,7 @@ int TacticalBattle::move_cost(int i, int x, int y) const {
     return k + per * diff;
 }
 
+// The next point of a straight flight, `step` pixels along the longer axis.
 std::pair<int, int> TacticalBattle::interpolate(int cx, int cy, int sx, int sy, int ex, int ey, int step) noexcept {
     if (s16(step) <= 0 || (cx == ex && cy == ey)) {
         return {cx, cy};
@@ -500,6 +522,7 @@ std::pair<int, int> TacticalBattle::interpolate(int cx, int cy, int sx, int sy, 
     return {cx, cy};
 }
 
+// +1 or -1: the shorter way to turn.
 int TacticalBattle::turn_direction(int facing, int target) noexcept {
     const int d = s16(facing - target);
     if (d < 0) {
@@ -509,6 +532,7 @@ int TacticalBattle::turn_direction(int facing, int target) noexcept {
 }
 
 // ---- ship state ----------------------------------------------------------------------------------------------------
+// Which of the four ground defence buildings of the colony still stand (bits).
 int TacticalBattle::colony_defences() const {
     const int col = s_.combat.colony_slot;
     if (col == -1) {
@@ -518,6 +542,7 @@ int TacticalBattle::colony_defences() const {
     return c.u8(col, 0x150) | c.u8(col, 0x151) << 1 | c.u8(col, 0x160) << 2 | c.u8(col, 0x165) << 3;
 }
 
+// The empire's best armour level and best ship shield.
 int TacticalBattle::best_armour(int owner) const {
     owner = s16(owner);
     if (owner < 8) {
@@ -546,6 +571,8 @@ int TacticalBattle::best_ship_shield(int owner) const {
     return owner == 8 ? 7 : owner == 9 ? 3 : 0;
 }
 
+// Hit points left for the computer's estimates: internal systems, armour, structure and shields; the planet slot
+// counts its defence buildings.
 int TacticalBattle::total_hits(int i) const {
     if (s16(i) != 0) {
         const int v = s16(c_.internal_space(i) + ships().u16(i, sf::armour) + ships().u16(i, sf::structure_max) -
@@ -564,6 +591,7 @@ int TacticalBattle::total_hits(int i) const {
     return sum;
 }
 
+// 1 = the attacker has won, -1 the defender, 666 both are gone, 0 the battle goes on (at most 50 rounds).
 int TacticalBattle::winner() const {
     const RecordTable& S = ships();
     int att = 0;
