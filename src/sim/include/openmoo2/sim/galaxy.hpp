@@ -60,6 +60,12 @@ struct Galaxy {
     std::vector<Nebula> nebulae{};
 };
 
+// Has the galaxy the wide shape of a Remake game (`opt.galaxy.wide`, #432)? The original's maps are 1.27 times as wide
+// as high, a wide one 1.82 times.
+[[nodiscard]] constexpr bool wide_galaxy(std::int32_t width, std::int32_t height) noexcept {
+    return width * 10 > height * 15;
+}
+
 using PlayerId = std::uint16_t;
 
 // What the galaxy map needs of an empire: its colour number (0..7, the text colours of its star names), the

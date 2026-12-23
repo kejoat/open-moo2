@@ -240,14 +240,15 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     out.viewer = viewer;
     out.viewer_colour = me.raw[kPlayerColourOffset];
     out.map_scale = galaxy->whole_galaxy_scale;
+    const MapShift shift = small_map_shift(*galaxy);
 
     // The small map's stars.
     const std::size_t star_count = std::min<std::size_t>(save.star_count, save.stars.size());
     for (std::size_t s = 0; s < star_count; ++s) {
         const Star& star = save.stars[s];
         sim::PlanetsMapStar mark;
-        mark.x = star.x;
-        mark.y = star.y;
+        mark.x = static_cast<std::uint16_t>(star.x + shift.x);
+        mark.y = static_cast<std::uint16_t>(star.y + shift.y);
         mark.name = star.name;
         mark.explored = visited_by(star, viewer) || all_seeing;
         mark.black_hole = star.color == kBlackHole;
@@ -343,8 +344,8 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         entry.kind = kind;
         entry.free = free_ship;
         entry.name = ship.name;
-        entry.x = ship.x;
-        entry.y = ship.y;
+        entry.x = static_cast<decltype(entry.x)>(ship.x + shift.x);
+        entry.y = static_cast<decltype(entry.y)>(ship.y + shift.y);
         if (ship.star_or_trip < kOrbitLimit) {
             entry.star = static_cast<std::int16_t>(ship.star_or_trip);
             entry.weight = 0;

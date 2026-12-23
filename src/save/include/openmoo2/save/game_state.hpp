@@ -69,9 +69,17 @@ struct GalaxyBlock {
     std::int16_t view_y = 0;
 };
 
+// What a small map adds to every position so that a wide galaxy (#432) stands in the middle of its box, which has the
+// shape of the original's galaxies; (0, 0) for every other galaxy.
+struct MapShift {
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+};
+[[nodiscard]] MapShift small_map_shift(const GalaxyBlock& block) noexcept;
+
 // Fails (too_short) when the file ends before the block, (count_out_of_range, "value V outside A..B" with the offset)
-// for a map scale other than 10/15/20/30, a zoom cap outside 0..3, a galaxy size outside 1..1518 x 1..1200, a nebula
-// count above 4.
+// for a map scale other than 10/15/20/30 (with more star slots than the original: outside 10..65), a zoom cap outside
+// 0..3, a galaxy size outside 1..1518 x 1..1200, a nebula count above 4.
 [[nodiscard]] Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save,
                                                                  std::string_view name = "<save>");
 
