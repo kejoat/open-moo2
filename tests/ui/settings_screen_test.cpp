@@ -18,6 +18,7 @@ constexpr auto kDown = ui::InputEvent::Type::mouse_down;
 constexpr auto kUp = ui::InputEvent::Type::mouse_up;
 constexpr auto kMove = ui::InputEvent::Type::mouse_move;
 
+// Input events and the middle of a rectangle.
 ui::InputEvent mouse(ui::InputEvent::Type type, render::Point p, ui::MouseButton button = ui::MouseButton::left) {
     ui::InputEvent e;
     e.type = type;
@@ -34,6 +35,7 @@ render::Point middle(render::Rect r) {
     return {r.x + r.w / 2, r.y + r.h / 2};
 }
 
+// The dialog's row with that English label.
 const ui::SettingRow& row_named(std::string_view english) {
     const auto& rows = ui::settings_rows();
     const auto it =
@@ -42,6 +44,7 @@ const ui::SettingRow& row_named(std::string_view english) {
     return *it;
 }
 
+// The settings the dialog reported, and how often.
 struct Fixture {
     int changes = 0;
     int finals = 0;

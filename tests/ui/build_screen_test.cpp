@@ -16,6 +16,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A one-colour picture.
 std::shared_ptr<const render::Sprite> block(std::int32_t w, std::int32_t h) {
     render::Sprite s;
     s.size = {w, h};
@@ -24,6 +25,7 @@ std::shared_ptr<const render::Sprite> block(std::int32_t w, std::int32_t h) {
     return std::make_shared<const render::Sprite>(std::move(s));
 }
 
+// Made-up art and a made-up colony's lists.
 std::shared_ptr<const ui::BuildScreenArt> synthetic_art() {
     auto art = std::make_shared<ui::BuildScreenArt>();
     art->cancel = block(62, 19);
@@ -44,6 +46,7 @@ sim::BuildScreenView view() {
     return v;
 }
 
+// Input: a press and a typed character.
 ui::InputEvent click(std::int32_t x, std::int32_t y, ui::MouseButton b = ui::MouseButton::left) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;
@@ -130,6 +133,7 @@ TEST_CASE("build screen: OK sends the working copy, CANCEL and a right click sen
 
 namespace {
 
+// A typed character.
 ui::InputEvent key(char c) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

@@ -59,6 +59,7 @@ using namespace openmoo2;
 
 namespace {
 
+// True when the pixel lies in one of the ignored rectangles.
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     for (const render::Rect& r : rects) {
         if (r.contains(p)) {
@@ -68,6 +69,7 @@ bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     return false;
 }
 
+// A comma separated list of numbers.
 std::vector<std::int16_t> numbers_of(const std::string& text) {
     std::vector<std::int16_t> out;
     std::stringstream in(text);
@@ -78,12 +80,14 @@ std::vector<std::int16_t> numbers_of(const std::string& text) {
     return out;
 }
 
+// Result of a picture comparison: equal and differing pixels, and where they differ.
 struct Compare {
     int equal = 0;
     int differ = 0;
     std::map<std::pair<int, int>, int> cells{};  // 32 x 32 cells with differing pixels
 };
 
+// Compares our screen with a capture, outside the ignored rectangles.
 Compare compare(const ui::Surface& surface, const formats::RgbImage& png, const std::vector<render::Rect>& ignore,
                 const render::Rect* only, const std::vector<char>& skip) {
     Compare out;
@@ -150,6 +154,7 @@ render::Point play(ui::ScreenStack& stack, const std::string& events) {
     return at;
 }
 
+// Writes our picture to OPENMOO2_BUILD_DUMP, if that is set.
 void dump(const ui::Surface& surface, const std::string& name) {
     const std::string dir = content::environment_variable("OPENMOO2_BUILD_DUMP");
     if (dir.empty()) {

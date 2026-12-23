@@ -60,6 +60,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// `count` comma separated numbers.
 std::vector<int> numbers(const std::string& text, std::size_t count) {
     std::stringstream in(text);
     std::vector<int> out;
@@ -82,6 +83,7 @@ constexpr std::array<Range, 5> kNoise{{{0x04, 0x29},          // the name
                                        {0x31BE8, 0x31BE9},    // the map's animation
                                        {0x3283E, 0x3283F}}};  // the turn summary was shown: not opened here
 
+// Where one record table lies in an original save: name, offset, records, record size.
 struct Table {
     std::string_view name;
     std::size_t start, count, size;
@@ -122,6 +124,7 @@ std::string differences(const save::Bytes& want, const save::Bytes& ours) {
     return want.size() == ours.size() ? out : out + std::format("sizes {}/{}", want.size(), ours.size());
 }
 
+// The whole file.
 save::Bytes bytes_of(const fs::path& path) {
     std::ifstream in(path, std::ios::binary);
     INFO(path.string());
@@ -129,6 +132,7 @@ save::Bytes bytes_of(const fs::path& path) {
     return {std::istreambuf_iterator<char>(in), {}};
 }
 
+// Gives the loaded game the generator state of the case.
 void set_generator(app::Session& session, std::uint32_t seed) {
     auto next = std::make_shared<save::SaveFile>(*session.save);
     next->header.rng_seed = seed;
@@ -137,6 +141,7 @@ void set_generator(app::Session& session, std::uint32_t seed) {
 
 constexpr std::int32_t kMessageRows = 400;  // the message and its outline lie below
 
+// The running replay: the case folder, the session and the screen.
 struct Replay {
     fs::path folder;
     app::Session session;

@@ -26,6 +26,7 @@ constexpr int kBuildings = 0x136;
 constexpr int kMissileBase = 0x1A, kBeamBattery = 0x1B, kTorpedoBase = 0x2A, kFighterBase = 0x2F;
 constexpr int kBomb = 21, kBio = 25, kBeam = 3, kMissile = 14;
 
+// The classic turn rules from data/rules, loaded once.
 const TurnRules& rules() {
     static const TurnRules r = [] {
         const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
@@ -117,6 +118,7 @@ EconomyState world(int weapon) {
     return s;
 }
 
+// Bombards the colony with the given ships and returns what was destroyed.
 BombRecord bombard(EconomyState& s, const std::vector<int>& fleet) {
     TacticalCampaign tc;
     tc.combat = &rules().combat;

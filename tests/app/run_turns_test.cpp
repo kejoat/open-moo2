@@ -31,6 +31,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The parts of a running program that a turn run needs.
 struct Game {
     app::Options options;
     app::Session session;
@@ -39,6 +40,7 @@ struct Game {
     std::unique_ptr<app::Comforts> comforts;
 };
 
+// Starts such a program on the synthetic galaxy save.
 void setup(Game& g, const std::string& name, bool classic = false) {
     const auto data = test::make_galaxy_data(name + "-data");
     auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
@@ -77,6 +79,7 @@ void setup(Game& g, const std::string& name, bool classic = false) {
     g.comforts = std::make_unique<app::Comforts>(g.options, g.session, *g.stack, g.settings);
 }
 
+// The key that runs turns.
 ui::InputEvent shift_t() {
     ui::InputEvent e;
     e.key = ui::Key::character;
@@ -103,6 +106,7 @@ void settle(Game& g, int max_ticks = 4000) {
     }
 }
 
+// One turn by clicking the turn button.
 void single_turn(Game& g) {
     ui::InputEvent click;
     click.type = ui::InputEvent::Type::mouse_down;
@@ -114,6 +118,7 @@ void single_turn(Game& g) {
     settle(g);
 }
 
+// The game as a save file, to compare two runs.
 std::vector<std::uint8_t> game_bytes(const Game& g) {
     auto bytes = save::serialize_save(*g.session.save, "x.gam");
     REQUIRE(bytes.has_value());
@@ -259,6 +264,7 @@ TEST_CASE("message log: a turn is recorded only where it is asked for; Classic k
 }
 
 namespace {
+// The texts of the message log, newest first.
 std::vector<std::string> texts_of(const MessageLog& log) {
     std::vector<std::string> out;
     for (const TurnEvent& e : log.newest_first(kAllEventKinds)) {

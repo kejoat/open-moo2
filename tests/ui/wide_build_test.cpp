@@ -27,6 +27,7 @@ namespace {
 
 constexpr std::array<std::int32_t, 6> kWidths{704, 854, 960, 1120, 1148, 1280};
 
+// A one-colour picture.
 std::shared_ptr<render::Sprite> block(std::int32_t w, std::int32_t h, std::uint8_t colour) {
     auto s = std::make_shared<render::Sprite>();
     s->size = {w, h};
@@ -62,6 +63,7 @@ render::FontSet plain_fonts() {
     return fonts;
 }
 
+// Made-up art of the build screen.
 std::shared_ptr<ui::BuildScreenArt> art() {
     auto a = std::make_shared<ui::BuildScreenArt>();
     a->frame = striped_frame();
@@ -90,6 +92,7 @@ sim::BuildScreenView view(std::int16_t buildings) {
     return v;
 }
 
+// Mouse events at a canvas position.
 ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
     ui::InputEvent e;
     e.type = type;

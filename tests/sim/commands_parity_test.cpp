@@ -44,6 +44,7 @@ namespace {
 constexpr int kStarLeaders = 0x42;   // the leader of each empire at the star, 8 x u8
 constexpr int kPlayerOffer = 0x5A1;  // the leader that waits for an answer
 
+// One block of the case file.
 struct OrderCase {
     std::string name;
     fs::path start, before, after;
@@ -55,6 +56,7 @@ struct OrderCase {
     std::vector<std::string> hull_names{};                                  // the same: hull classes 0, 1, ...
 };
 
+// Parses the case file.
 std::vector<OrderCase> read_cases(const fs::path& file) {
     std::ifstream in(file);
     std::vector<OrderCase> out;
@@ -97,6 +99,7 @@ std::vector<OrderCase> read_cases(const fs::path& file) {
     return out;
 }
 
+// The turn state of a save.
 sim::TurnState state_of(const fs::path& path) {
     const auto save = save::read_save_file(path);
     REQUIRE(save.has_value());
@@ -121,6 +124,7 @@ std::vector<std::string> record_diff(const sim::RecordTable& a, const sim::Recor
     return out;
 }
 
+// The words joined by blanks.
 std::string joined(const std::vector<std::string>& v) {
     std::string s;
     for (const auto& x : v) {

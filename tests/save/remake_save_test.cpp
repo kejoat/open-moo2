@@ -43,12 +43,14 @@ SaveFile original_save(std::uint32_t seed = 7) {
     return std::move(*parsed);
 }
 
+// The bytes of an original save.
 Bytes original_bytes(const SaveFile& s) {
     auto b = serialize_save(s, "s.gam");
     REQUIRE(b.has_value());
     return std::move(*b);
 }
 
+// A sidecar with made-up settings.
 Sidecar settings() {
     Sidecar sc;
     sc.remake_version = "0.4.2";
@@ -59,6 +61,7 @@ Sidecar settings() {
     return sc;
 }
 
+// A Remake save imported from a synthetic original save.
 RemakeSave imported(std::uint32_t seed = 7) {
     const SaveFile s = original_save(seed);
     const Bytes b = original_bytes(s);
@@ -68,6 +71,7 @@ RemakeSave imported(std::uint32_t seed = 7) {
     return std::move(*r);
 }
 
+// Writes the Remake save; a failure ends the test.
 Bytes serialized(const RemakeSave& r) {
     auto b = serialize_remake_save(r, "r.omsave");
     INFO((b ? std::string{} : b.error().message));
@@ -99,12 +103,14 @@ std::size_t find_section(const Bytes& b, std::string_view tag) {
     return 0;
 }
 
+// The code with which the bytes are refused.
 RemakeErrorCode error_of(const Bytes& b) {
     const auto r = parse_remake_save(b, "x.omsave");
     REQUIRE_FALSE(r.has_value());
     return r.error().code;
 }
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;

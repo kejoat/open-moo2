@@ -19,6 +19,7 @@ namespace {
 
 using Grid = std::array<std::array<std::uint8_t, 6>, 6>;
 
+// A made-up colony with the given buildings.
 sim::ColonyView view_of(std::uint16_t colony, std::initializer_list<std::size_t> ids, std::uint8_t population) {
     sim::ColonyView v;
     v.colony = colony;
@@ -239,6 +240,7 @@ TEST_CASE("production rows: spent part, pollution, a gap, then the left-over par
 
 namespace {
 
+// A colony with a bit of everything the screen draws.
 sim::ColonyView drawn_colony() {
     sim::ColonyView v = view_of(2, {1, 5, 3, 41}, 7);
     v.planet_type = 5;
