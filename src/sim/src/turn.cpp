@@ -1967,6 +1967,10 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         return std::nullopt;
     }
     ts.tactical_side_modes = setup.state.side_mode;
+    // The options panel's switches stay for the next battle.
+    ts.tactical_settings.speed = setup.state.super_fast;
+    ts.tactical_settings.impact_warning = setup.state.impact_test;
+    ts.tactical_settings.shields = setup.state.saved_cc;
     ts.tactical_fighter_beam = setup.state.combat.fighter_beam_weapon;
     ts.tactical_fighter_bomb = setup.state.combat.fighter_bomb_weapon;
     if (f.star == ts.num_stars) {

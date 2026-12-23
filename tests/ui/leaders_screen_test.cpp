@@ -269,3 +269,26 @@ TEST_CASE("leader question of the leaders screen: Escape leaves it open", "[ui][
     CHECK(screen.handle(e).kind == ui::Transition::Kind::pop);
     CHECK(answers == 1);
 }
+
+TEST_CASE("leaders screen: it opens on a star with a colony and tells which system it shows", "[ui][leaders]") {
+    sim::LeadersView view = two_leaders();
+    view.has_colony = {true, false, false, true};
+    view.capital_star = 1;  // the capital is lost: the next star with a colony, round the end of the list
+    CHECK(ui::leaders_initial_state(view).star == 3);
+    CHECK(ui::leaders_initial_state(view).chosen == 3);
+    view.has_colony = {true, false, false, false};
+    CHECK(ui::leaders_initial_state(view).star == 0);
+    view.has_colony = {true, false, false, true};
+    view.capital_star = 0;
+    ui::LeadersScreen screen(view, std::make_shared<ui::LeadersArt>());
+    std::vector<std::int16_t> shown;
+    screen.open_at_star(2);
+    CHECK(screen.state().star == 2);
+    CHECK(screen.state().chosen == -1);  // no colony there: nobody can be sent
+    ui::LeadersHost host;
+    host.star_shown = [&shown](std::int16_t star) { shown.push_back(star); };
+    screen.set_host(std::move(host));
+    CHECK(shown == std::vector<std::int16_t>{2});
+    screen.open_at_star(3);
+    CHECK(screen.state().chosen == 3);
+}

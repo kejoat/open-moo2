@@ -113,13 +113,15 @@ public:
     // The waiting question (valid while wait() says `question`).
     [[nodiscard]] const BattleQuestion& question() const { return question_; }
     // The screen's answer: the winner check and the end state, or nothing (not ended, a path that is not ported).
-    void answer(std::optional<int> result, const sim::TacticalState* end) {
+    void answer(std::optional<int> result, const ui::TacticalRun* end) {
         const std::lock_guard lock(m_);
         if (state_ != State::battle) {
             return;
         }
         if (result && end != nullptr) {
-            setup_->state = *end;
+            setup_->state = end->state;
+            turn_->tactical_settings.legal_boxes = end->legal_boxes ? 1 : 0;  // the other three: the turn itself
+            turn_->tactical_settings.grid = end->grid ? 1 : 0;
         }
         result_ = result;
         answered_ = true;
@@ -458,6 +460,8 @@ private:
         run->rules = &session_.rules->tactical;
         run->design = &session_.rules->design;
         run->options = ts.tactical_options;
+        run->legal_boxes = ts.tactical_settings.legal_boxes != 0;
+        run->grid = ts.tactical_settings.grid != 0;
         run->scan = battle_scan(session_);
         run->colony_hits = setup.colony_hits;  // works on the turn's tables, which wait for the battle's end
         run->max_rounds = kMaxRounds;
@@ -472,7 +476,7 @@ private:
                 return;
             }
             OPENMOO2_LOG_INFO("app", "tactical battle ended: result {} after {} rounds", result, rounds);
-            w->answer(result, &r.state);
+            w->answer(result, &r);
         };
         auto view = ui::tactical_setup_from_state(run->state, ts.current_player);
         view.screen_before = std::exchange(session_.battle_choice_palette, nullptr);

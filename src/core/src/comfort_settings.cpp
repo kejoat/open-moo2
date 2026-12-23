@@ -248,6 +248,9 @@ ComfortParse parse_comfort_settings(std::string_view text) {
         } else if (const auto option = std::ranges::find(kGameOptionFields, key, &GameOptionField::key);
                    option != kGameOptionFields.end()) {
             flag(s.game.*(option->field));
+        } else if (const auto battle = std::ranges::find(kBattleSwitchFields, key, &BattleSwitchField::key);
+                   battle != kBattleSwitchFields.end()) {
+            flag(s.game.battle.*(battle->field));
         } else {
             result.warnings.push_back(std::format("line {}: unknown setting '{}' ignored", line_no, key));
         }
@@ -334,6 +337,10 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         game += std::format("{} = {}\n", option.key, b(s.game.*(option.field)));
     }
     game += std::format("game_last_slot = {}\n", s.game.last_slot);
+    game += "\n# The switches of the options panel in a tactical battle, as the last battle left them.\n";
+    for (const BattleSwitchField& field : kBattleSwitchFields) {
+        game += std::format("{} = {}\n", field.key, b(s.game.battle.*(field.field)));
+    }
     return std::format(
         "# OpenMOO2 comfort settings (never part of a save, never a rule). Edit here or in the game (F10, Modern).\n"
         "# Unknown or invalid lines are reported in the log and ignored.\n"

@@ -11,6 +11,30 @@
 
 namespace openmoo2 {
 
+// The five switches of a battle's options panel. The original keeps them with the player's settings: each battle starts
+// with what the one before left, a load does not change them (docs/re/tactical-combat-screen.md "Options panel").
+struct BattleSwitches {
+    bool fast = false;            // fast animations
+    bool moves = false;           // the legal moves
+    bool missile_warning = true;  // counts in the rules: a ship stops before a missile hits it
+    bool shields = false;         // shield arcs
+    bool grid = false;
+
+    friend bool operator==(const BattleSwitches&, const BattleSwitches&) = default;
+};
+struct BattleSwitchField {
+    std::string_view key;
+    bool BattleSwitches::* field;
+};
+// In the order of the original's settings block (+0xB4 .. +0xB8; 0xE2 .. 0xE6 of a save).
+inline constexpr std::array<BattleSwitchField, 5> kBattleSwitchFields{{
+    {"battle_fast", &BattleSwitches::fast},
+    {"battle_moves", &BattleSwitches::moves},
+    {"battle_missile_warning", &BattleSwitches::missile_warning},
+    {"battle_shields", &BattleSwitches::shields},
+    {"battle_grid", &BattleSwitches::grid},
+}};
+
 struct GameOptions {
     bool turn_summary = true;         // the reports after a turn end
     bool turn_wait = true;            // off = turns in which nothing happens follow each other
@@ -26,6 +50,7 @@ struct GameOptions {
     bool serious_reports = false;     // the turn summary opens for serious messages only
     bool ship_initiative = false;     // tactical battles: both sides act in one turn, in falling initiative (#228)
     int last_slot = 0;                // the save slot used last (1 .. 10), 0 = none
+    BattleSwitches battle{};          // not on the settings page: switched in the battle itself
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
 };
@@ -53,7 +78,10 @@ inline constexpr std::array<GameOptionField, kGameOptionCount> kGameOptionFields
     {"ship_initiative", &GameOptions::ship_initiative},
 }};
 
-// The switches as one number, a bit each in the order above (a replay gives a turn the switches it ran with, #300).
+// The switches as one number, a bit each in the order above (a replay gives a turn the switches it ran with, #300),
+// then the two battle switches that count in a turn. The missile warning is stored turned round: numbers from before it
+// was kept say "on", as those turns ran.
+inline constexpr unsigned kPackedBattleFast = 13, kPackedNoWarning = 14;
 [[nodiscard]] constexpr std::uint16_t pack_game_options(const GameOptions& options) noexcept {
     std::uint16_t bits = 0;
     for (std::size_t i = 0; i < kGameOptionFields.size(); ++i) {
@@ -61,12 +89,15 @@ inline constexpr std::array<GameOptionField, kGameOptionCount> kGameOptionFields
             bits = static_cast<std::uint16_t>(bits | (1U << i));
         }
     }
-    return bits;
+    return static_cast<std::uint16_t>(bits | (options.battle.fast ? 1U << kPackedBattleFast : 0U) |
+                                      (options.battle.missile_warning ? 0U : 1U << kPackedNoWarning));
 }
 constexpr void unpack_game_options(std::uint16_t bits, GameOptions& into) noexcept {
     for (std::size_t i = 0; i < kGameOptionFields.size(); ++i) {
         into.*kGameOptionFields[i].field = ((bits >> i) & 1U) != 0;
     }
+    into.battle.fast = ((bits >> kPackedBattleFast) & 1U) != 0;
+    into.battle.missile_warning = ((bits >> kPackedNoWarning) & 1U) == 0;
 }
 
 }  // namespace openmoo2
