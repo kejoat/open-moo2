@@ -23,6 +23,7 @@ namespace {
 using render::Point;
 using render::Sprite;
 
+// The pictures of the devices: archive entries and frames per facing step, by hull class.
 constexpr std::string_view kEffectArchive = "CMBTSFX.LBX";
 constexpr std::string_view kBlastArchive = "SPHERSFX.LBX";
 constexpr std::string_view kCombatArchive = "COMBAT.LBX";
@@ -35,6 +36,7 @@ constexpr int kSteps = 5;        // pictures of a quarter turn
 constexpr std::array<int, 6> kField{0x35, 0x3A, 0x3A, 0x3F, 0x09, 0x09};
 constexpr std::array<int, 6> kWeb{0x1F, 0x1A, 0x1A, 0x15, 0x10, 0x10};
 
+// Hull class 0..5 and the black hole's picture for it.
 std::size_t hull_of(const TacticalShip& ship) {
     return static_cast<std::size_t>(std::clamp(ship.hull, 0, 5));
 }
@@ -43,6 +45,7 @@ int hole_entry(int hull) {
     return kHoleLast - (hull + 1) / 2;
 }
 
+// One pixel inside the clip; values from 0xF0 on are classes of the glass table.
 void put(Surface& surface, Point p, std::uint8_t value, const render::BlendTable* glass) {
     constexpr std::uint8_t kGlass = 0xF0;
     const auto& clip = surface.clip();
@@ -71,6 +74,7 @@ render::Size filled_size(const Sprite& s) {
     return x2 < 0 ? s.size : render::Size{x2 - x1 + 1, y2 - y1 + 1};
 }
 
+// Picture helpers: mirrored, shrunk, drawn as glass, darkened for the cloak.
 Sprite mirrored(const Sprite& s, bool flip_x, bool flip_y) {
     Sprite out = s;
     if (s.coding != Sprite::Coding::raw) {
@@ -170,6 +174,7 @@ Sprite outline_only(const Sprite& ship) {
     return out;
 }
 
+// The original's whole-degree angle of a direction, and a turn by such an angle (screen drawing only).
 // Slopes (in 128ths) whose angle in the original's table is one too small.
 constexpr std::array<int, 16> kSmaller{38, 43, 48, 64, 67, 82, 85, 88, 95, 102, 106, 110, 114, 118, 122, 126};
 
@@ -219,6 +224,7 @@ struct Turn {
 
 }  // namespace
 
+// A frame of a device picture by entry and number.
 const Sprite* TacticalDeviceArt::picture(int entry, int frame) const {
     const auto it = pictures.find(entry);
     return it == pictures.end() || frame < 0 || frame >= static_cast<int>(it->second.size())
@@ -226,6 +232,7 @@ const Sprite* TacticalDeviceArt::picture(int entry, int frame) const {
                : it->second[static_cast<std::size_t>(frame)].get();
 }
 
+// Loads the devices' pictures and builds the glass tables of tractor, black hole and web.
 Expected<std::shared_ptr<const TacticalDeviceArt>, std::string> load_tactical_devices(
     Assets& assets, const formats::Vga6Palette& palette, bool hole) {
     auto art = std::make_shared<TacticalDeviceArt>();
@@ -307,6 +314,7 @@ Expected<std::shared_ptr<const TacticalDeviceArt>, std::string> load_tactical_de
 
 namespace {
 
+// A ship, its energy, cloak and whatever holds it (field, web or black hole).
 void draw_ship_and_devices(Surface& surface, const TacticalArt& art, const TacticalSetup& setup,
                            const TacticalShip& ship, const Sprite& picture, Point cell, std::int32_t tick, bool apart) {
     const Point o = tactical_ship_offset(ship.hull, ship.facing);
@@ -379,6 +387,7 @@ void draw_tactical_ship_sign(Surface& surface, const TacticalArt& art, const Tac
                             static_cast<std::size_t>(colour));
 }
 
+// The public drawing: ship with sign, cloaking, field ball and tractor beams.
 void draw_tactical_ship(Surface& surface, const TacticalArt& art, const TacticalSetup& setup, const TacticalShip& ship,
                         const Sprite& picture, Point cell, std::int32_t tick, bool apart) {
     draw_ship_and_devices(surface, art, setup, ship, picture, cell, tick, apart);
