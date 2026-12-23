@@ -130,7 +130,70 @@ private:
     std::vector<MapNamePlace> places_;
 };
 
+// What stands near a sign: the rectangles that touch `around`, without the one at `skip`.
+std::vector<render::Rect> near(std::span<const render::Rect> all, const render::Rect& around, std::size_t skip) {
+    std::vector<render::Rect> out;
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        if (i != skip && all[i].w > 0 && overlaps(all[i], around)) {
+            out.push_back(all[i]);
+        }
+    }
+    return out;
+}
+
+// The smallest rectangle around all places of a wish.
+render::Rect around_of(const std::vector<render::Rect>& places) {
+    std::int32_t x1 = places.front().x, y1 = places.front().y;
+    std::int32_t x2 = x1, y2 = y1;
+    for (const render::Rect& r : places) {
+        x1 = std::min(x1, r.x);
+        y1 = std::min(y1, r.y);
+        x2 = std::max(x2, r.x + r.w);
+        y2 = std::max(y2, r.y + r.h);
+    }
+    return {x1, y1, x2 - x1, y2 - y1};
+}
+
 }  // namespace
+
+std::vector<std::int32_t> place_map_signs(std::span<const MapSignWish> wishes, std::span<const render::Rect> names,
+                                          std::span<const render::Rect> middles,
+                                          std::span<const render::Rect> rather_not) {
+    std::vector<std::int32_t> out(wishes.size(), -1);
+    std::vector<render::Rect> placed;
+    for (std::size_t w = 0; w < wishes.size(); ++w) {
+        const MapSignWish& wish = wishes[w];
+        if (wish.places.empty()) {
+            continue;
+        }
+        const render::Rect around = around_of(wish.places);
+        const auto name = near(names, around, wish.own);
+        const auto middle = near(middles, around, wish.own);
+        const auto soft = near(rather_not, around, rather_not.size());
+        const auto signs = near(placed, around, placed.size());
+        const auto free = [](const render::Rect& r, const std::vector<render::Rect>& from) {
+            return std::ranges::none_of(from, [&](const render::Rect& t) { return overlaps(r, t); });
+        };
+        // From the strictest wish to the least: 3 = clear of everything, 1 = of names and signs only.
+        for (int strict = 3; strict >= (wish.stays ? 1 : 2) && out[w] < 0; --strict) {
+            for (std::size_t p = 0; p < wish.places.size(); ++p) {
+                const render::Rect& r = wish.places[p];
+                if (free(r, name) && free(r, signs) && (strict < 2 || free(r, middle)) &&
+                    (strict < 3 || free(r, soft))) {
+                    out[w] = static_cast<std::int32_t>(p);
+                    break;
+                }
+            }
+        }
+        if (out[w] < 0 && wish.stays) {
+            out[w] = 0;
+        }
+        if (out[w] >= 0) {
+            placed.push_back(wish.places[static_cast<std::size_t>(out[w])]);
+        }
+    }
+    return out;
+}
 
 std::vector<MapNamePlace> place_map_names(std::span<const MapNameWish> wishes, std::span<const render::Rect> taken,
                                           const render::Rect& inside) {
