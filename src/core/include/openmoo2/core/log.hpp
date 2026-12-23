@@ -133,7 +133,8 @@ struct ScopeInfo {
 // OS thread id as shown in log lines ("t1234").
 [[nodiscard]] std::uint64_t thread_id() noexcept;
 
-// UTF-8 text of a path for log messages (std::format cannot format paths in C++20).
+// UTF-8 text of a path for log messages (std::format cannot format paths in C++20), with the separators of the system
+// only (on Windows never / and \ mixed).
 [[nodiscard]] std::string path_str(const std::filesystem::path& path);
 
 // Text from an untrusted source (mod scripts, mod files, foreign saves) made safe for one log line: control
@@ -154,6 +155,11 @@ void write(Module& mod, Level lvl, const std::source_location& loc, std::format_
 
 // "void openmoo2::ns::Foo::bar(int) const" -> "openmoo2::ns::Foo::bar" (no allocation).
 [[nodiscard]] std::string_view short_function_name(std::string_view pretty) noexcept;
+// The function's own name for a log line: "void openmoo2::ns::Foo::bar(int)" -> "bar"; a lambda goes by the function
+// it is written in.
+[[nodiscard]] std::string_view own_function_name(std::string_view pretty) noexcept;
+// "C:\\src\\a\\file.cpp" -> "file.cpp".
+[[nodiscard]] std::string_view source_file_name(std::string_view path) noexcept;
 // Source path relative to the repository root when it lies inside it (no allocation).
 [[nodiscard]] std::string_view relative_source_path(std::string_view path) noexcept;
 
