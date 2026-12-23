@@ -30,6 +30,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/input.hpp"
+#include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -211,7 +212,12 @@ inline constexpr std::int32_t kScrollArrowHeight = 25;
 
 // Faces and lettering of a drawn button: normal, pressed, disabled.
 struct ButtonArt {
-    std::array<PixelImage, 3> faces{};        // the original's button without its word: normal, pressed, dimmed
+    std::array<PixelImage, 3> faces{};          // the original's button without its word: normal, pressed, dimmed
+    LetterStyle letters{};                      // our lettering, as the original's painted words (#537)
+    std::array<LetterLook, 3> looks{};          // its colours: normal, pressed, dimmed
+    std::array<std::int32_t, 2> letters_top{};  // top of its capitals in the normal / pressed face
+    std::int32_t margin = 0;                    // columns kept free at each side of the word
+    // Only for a label with a character our lettering does not have: the game's font.
     std::array<std::int32_t, 2> label_top{};  // top of the label in the normal / pressed face
     TextLook label{};
     TextLook pressed_label{};
@@ -278,6 +284,9 @@ inline constexpr render::Size kVolumeBarSize{155, 12};
 // `column_height` pixels (0 = none).
 void draw_metal_panel(NativePainter& painter, const MetalArt& art, const MetalPanel& panel, std::string_view title,
                       std::int32_t column_height);
+// A dialog title in the lettering of the original's painted ones: `at.x` is its middle, `at.y` the top of the capitals;
+// `room` = columns it may take.
+void draw_metal_title(NativePainter& painter, std::string_view title, render::Point at, std::int32_t room);
 // The switch of the row with its top at `row_top` (screen pixels).
 void draw_switch(NativePainter& painter, const MetalArt& art, const MetalPanel& panel, std::int32_t row_top, bool on);
 // Ten segments, `percent` / 10 of them lit.
@@ -287,7 +296,7 @@ void draw_metal_rule(NativePainter& painter, const MetalArt& art, const MetalPan
 // The recess around a button of the metal look; draw it before the button.
 void draw_socket(NativePainter& painter, const MetalArt& art, render::Rect button);
 
-// A button of the given size with its label in capitals.
+// A button of the given size with its label in capitals, in our lettering; a long word gets narrower letters.
 void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, std::string_view label, bool pressed,
                  bool enabled);
 // A third button of the console windows: its place in the middle of the pipe frame's device, and the dark slot that

@@ -607,8 +607,15 @@ Expected<std::shared_ptr<const MetalArt>, std::string> load_metal_art(Assets& as
     // Button faces from the original's ACCEPT with the lettering painted over.
     ButtonArt& b = art->button;
     b.faces[0] = blank_face(l.image(kGameArchive, kAcceptEntry, 0), {5, 6, 65, 8});
-    b.faces[1] = blank_face(l.image(kGameArchive, kAcceptEntry, 1), {7, 7, 64, 9});
+    b.faces[1] = blank_face(l.image(kGameArchive, kAcceptEntry, 1), {7, 7, 66, 9});
     b.faces[2] = dimmed(b.faces[0], art->palette, 60);
+    // The colours of the painted words: near black; held, orange with brighter upper and left edges.
+    b.letters = kMetalLetters;
+    b.looks[0] = {.body = {0, 3, 0}, .glow_percent = 8};
+    b.looks[1] = {.body = kOrange, .lit = formats::Vga6{63, 41, 10}};
+    b.looks[2] = {.body = {0, 3, 0}};
+    b.letters_top = {6, 8};
+    b.margin = 5;
     b.label_top = {3, 5};
     b.label = {.font = kButtonFont, .shade = {13, 13, 15}, .body = {0, 3, 0}, .bold = true};
     b.pressed_label = {.font = kButtonFont, .shade = {42, 29, 20}, .body = kOrange, .bold = true};
@@ -638,6 +645,13 @@ Expected<std::shared_ptr<const ConsoleArt>, std::string> load_console_art(Assets
     b.faces[0] = blank_face(l.image(kRaceOptArchive, 2, 0), {12, 7, 44, 9});
     b.faces[1] = blank_face(l.image(kRaceOptArchive, 2, 1), {13, 9, 45, 9});
     b.faces[2] = dimmed(b.faces[0], art->palette, 60);
+    // The painted words of these screens stay black when held and get a bright edge.
+    b.letters = kConsoleLetters;
+    b.looks[0] = {.body = {2, 2, 2}};
+    b.looks[1] = {.body = {0, 0, 0}, .glow = {40, 40, 34}, .glow_percent = 45};
+    b.looks[2] = {.body = {2, 2, 2}};
+    b.letters_top = {8, 10};
+    b.margin = 7;
     b.label_top = {4, 6};
     b.label = {.font = kButtonFont, .shade = {12, 11, 8}, .body = {2, 2, 2}, .bold = true};
     b.pressed_label = {.font = kButtonFont, .shade = {42, 25, 10}, .body = kOrange, .bold = true};
@@ -696,14 +710,28 @@ void draw_metal_panel(NativePainter& painter, const MetalArt& art, const MetalPa
         }
         painter.image(art.column[2], {list.x, bottom});
     }
-    // The lettering of the original's dialog titles: wide light capitals with a dark edge.
+    constexpr std::int32_t kTitleDown = 17;  // top of the capitals in the original's own title
+    draw_metal_title(painter, title, {panel.rect().x + panel.rect().w / 2, panel.at.y + kTitleDown},
+                     panel.rect().w - 2 * kTitleTile.x);
+}
+
+void draw_metal_title(NativePainter& painter, std::string_view title, render::Point at, std::int32_t room) {
+    const std::string words = upper_utf8(title);
+    if (can_letter(words)) {
+        const LetterWord word = fitted_word(words, kTitleLetters, room);
+        const LetterLook look{
+            .body = {47, 47, 49}, .lit = formats::Vga6{50, 50, 52}, .shadow = formats::Vga6{8, 8, 10}};
+        draw_word(painter, word, look, {at.x - word.size.w / 2, at.y});
+        return;
+    }
+    // A character without a drawing: the whole title in the game's font.
     const TextLook look{.font = 4,
                         .shade = {30, 30, 33},
                         .body = {49, 49, 51},
                         .outline = 1,
                         .outline_colour = {9, 9, 11},
                         .bold = true};
-    painter.text(look, {panel.rect().x + panel.rect().w / 2, panel.at.y + 14}, upper_utf8(title), TextPlace::centre);
+    painter.text(look, {at.x, at.y - 3}, words, TextPlace::centre);
 }
 
 void draw_switch(NativePainter& painter, const MetalArt& art, const MetalPanel& panel, std::int32_t row_top, bool on) {
@@ -755,11 +783,19 @@ void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, s
         return;
     }
     painter.image(with_width(art.faces[face], r.w), {r.x, r.y});
-    const TextLook& look = !enabled ? art.dim_label : (pressed ? art.pressed_label : art.label);
     const std::size_t down = face == 1 ? 1 : 0;
-    const std::int32_t width =
-        painter.text(look, {r.x + r.w / 2 + static_cast<std::int32_t>(down), r.y + art.label_top[down]},
-                     upper_utf8(label), TextPlace::centre);
+    const std::string words = upper_utf8(label);
+    const render::Point middle{r.x + r.w / 2 + static_cast<std::int32_t>(down), r.y};
+    std::int32_t width = 0;
+    if (can_letter(words)) {
+        const LetterWord word = fitted_word(words, art.letters, r.w - 2 * art.margin);
+        width = word.size.w;
+        draw_word(painter, word, art.looks[face], {middle.x - width / 2, r.y + art.letters_top[down]});
+    } else {
+        // A character without a drawing: the whole word in the game's font, never two styles in one word.
+        const TextLook& look = !enabled ? art.dim_label : (pressed ? art.pressed_label : art.label);
+        width = painter.text(look, {middle.x, r.y + art.label_top[down]}, words, TextPlace::centre);
+    }
     if (art.drawn) {
         art.drawn(label, r, width);
     }

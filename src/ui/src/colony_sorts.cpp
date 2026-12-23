@@ -10,6 +10,7 @@
 
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/pop_icons.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -27,18 +28,20 @@ constexpr std::int32_t kLastWidth = 32;
 // The lit "name" picture: its ends are kept, the column after the left end fills the middle (no lettering there).
 constexpr std::int32_t kEndLeft = 8;
 constexpr std::int32_t kEndRight = 7;
-constexpr std::int32_t kLetterTop = 6;
-constexpr std::size_t kLetterFont = 2;
-constexpr formats::Vga6 kLetterBody{50, 50, 52};
-constexpr formats::Vga6 kLetterShade{26, 26, 30};
+constexpr std::int32_t kLetterTop = 8;
+// The colours of the painted words beside them, chosen or not.
+constexpr formats::Vga6 kLetterBody{49, 49, 49};
+constexpr formats::Vga6 kLetterRing{18, 18, 18};
+constexpr formats::Vga6 kLitBody{49, 52, 63};
+constexpr formats::Vga6 kLitRing{15, 14, 46};
 
 constexpr std::array<std::string_view, 4> kEnglish{"Morale", "Growth", "Distance", "People"};
 constexpr std::array<std::string_view, 4> kGerman{"Moral", "Wachstum", "Entfernung", "Volk"};
 
-// One button picture on a background of colour `under`: the lit plate (if `lit`) and the word, bold if wanted and
-// there is room.
+// One button picture on a background of colour `under`: the lit plate (if `lit`) and the word in our lettering;
+// `tight` leaves less room beside it.
 render::Framebuffer8 button_on(const ColoniesListArt& art, std::uint8_t under, const render::Sprite* lit,
-                               std::string_view word, std::int32_t width, bool bold) {
+                               std::string_view word, std::int32_t width, bool tight) {
     const render::Size size{width, art.sort_normal.front()->size.h};
     Surface surface;
     surface.apply(*art.palette);
@@ -60,12 +63,11 @@ render::Framebuffer8 button_on(const ColoniesListArt& art, std::uint8_t under, c
             }
         }
     }
-    const NativePainter painter(surface, surface.palette(), art.fonts.get());
-    TextLook look{.font = kLetterFont, .shade = kLetterShade, .body = kLetterBody, .outline = 1, .bold = bold};
-    if (painter.width(look, word) > width - 4) {
-        look.bold = false;
-    }
-    painter.text(look, {width / 2, kLetterTop}, word, TextPlace::centre);
+    NativePainter painter(surface, surface.palette(), art.fonts.get());
+    const LetterWord letters = fitted_word(word, kTabLetters, width - (tight ? 2 : 6));
+    const LetterLook look{.body = lit != nullptr ? kLitBody : kLetterBody,
+                          .ring = lit != nullptr ? kLitRing : kLetterRing};
+    draw_word(painter, letters, look, {(width - letters.size.w) / 2, kLetterTop});
     render::Framebuffer8 out(size, 0);
     for (std::int32_t y = 0; y < size.h; ++y) {
         std::ranges::copy(surface.pixels().row(y).first(static_cast<std::size_t>(width)), out.row(y).begin());
@@ -94,9 +96,9 @@ render::Framebuffer8 part_on(const ColoniesListArt& art, std::uint8_t under, con
 }
 
 std::shared_ptr<const render::Sprite> button_picture(const ColoniesListArt& art, const render::Sprite* lit,
-                                                     std::string_view word, std::int32_t width, bool bold) {
+                                                     std::string_view word, std::int32_t width, bool tight) {
     return std::make_shared<const render::Sprite>(
-        make_holed_sprite(button_on(art, 0, lit, word, width, bold), button_on(art, 1, lit, word, width, bold)));
+        make_holed_sprite(button_on(art, 0, lit, word, width, tight), button_on(art, 1, lit, word, width, tight)));
 }
 
 std::shared_ptr<const render::Sprite> part_of(const ColoniesListArt& art, const render::Sprite& picture,
@@ -178,12 +180,12 @@ void make_extra_sort_buttons(ColoniesListArt& art) {
     for (std::size_t i = 0; i < kExtraSortWidth.size(); ++i) {
         const std::string_view word = art.german ? kGerman[i] : kEnglish[i];
         const render::Sprite* lit = art.sort_selected.front().get();
-        art.sort_normal[kSortCount + i] = button_picture(art, nullptr, word, kExtraSortWidth[i], true);
-        art.sort_selected[kSortCount + i] = button_picture(art, lit, word, kExtraSortWidth[i], true);
-        art.row_normal[i] = button_picture(art, nullptr, word, kRowSortWidth[i], true);
-        art.row_selected[i] = button_picture(art, lit, word, kRowSortWidth[i], true);
-        art.narrow_normal[i] = button_picture(art, nullptr, word, kNarrowSortWidth[i], false);
-        art.narrow_selected[i] = button_picture(art, lit, word, kNarrowSortWidth[i], false);
+        art.sort_normal[kSortCount + i] = button_picture(art, nullptr, word, kExtraSortWidth[i], false);
+        art.sort_selected[kSortCount + i] = button_picture(art, lit, word, kExtraSortWidth[i], false);
+        art.row_normal[i] = button_picture(art, nullptr, word, kRowSortWidth[i], false);
+        art.row_selected[i] = button_picture(art, lit, word, kRowSortWidth[i], false);
+        art.narrow_normal[i] = button_picture(art, nullptr, word, kNarrowSortWidth[i], true);
+        art.narrow_selected[i] = button_picture(art, lit, word, kNarrowSortWidth[i], true);
     }
     for (std::size_t i = 0; i < kSortCount; ++i) {
         if (const auto& normal = art.sort_normal[i]) {
