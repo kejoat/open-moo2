@@ -28,6 +28,10 @@ namespace openmoo2::app {
 // The colony screen of `colony` opens: the running game notes it as the last one of its star.
 void note_colony_opened(Session& session, std::uint16_t colony);
 
+// The colonies list is left with colonists in hand (`fix.ui.list_put_back` off): the sums stay without their work until
+// the next calculation.
+void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_t pop);
+
 // The player has read what the colony screen told on entry (docs/re/colony-screen.md "Notice on entry").
 void clear_colony_notice(Session& session, std::uint16_t colony);
 

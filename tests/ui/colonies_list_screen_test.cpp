@@ -552,6 +552,7 @@ TEST_CASE("colonies list screen: colonists are picked up in a job cell and put d
     std::vector<Drop> drops;
     std::optional<ui::CarriedColonists> left;
     std::size_t noticed = 0;
+    std::vector<ui::CarriedColonists> back;
     const auto art = test_art();
     ui::ColoniesListScreen screen(colonies_with_people(), art, [](std::uint16_t) { return ui::Transition::pop(); });
     screen.set_colonist_handlers(
@@ -574,7 +575,8 @@ TEST_CASE("colonies list screen: colonists are picked up in a job cell and put d
              [&](std::size_t number) {
                  noticed = number;
                  return ui::Transition::stay();
-             }});
+             },
+         .leave = [&](ui::CarriedColonists c) { back.push_back(c); }});
     // Row 2 = colony 104: its second farmer, the one under the pointer and the identical ones after it.
     CHECK(screen.pointer_cursor({135, 110}) == ui::kPointerNormal);
     screen.handle(mouse(ui::InputEvent::Type::mouse_down, 135, 110));
@@ -602,6 +604,16 @@ TEST_CASE("colonies list screen: colonists are picked up in a job cell and put d
     screen.handle(mouse(ui::InputEvent::Type::mouse_down, 400, 110));
     CHECK_FALSE(screen.state().carried);
     CHECK(noticed == 0);
+    // Escape with nobody in hand tells nothing, with colonists in hand it tells who was put back (#235).
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    CHECK(screen.handle(escape).kind == ui::Transition::Kind::pop);
+    CHECK(back.empty());
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 135, 110));
+    CHECK(screen.handle(escape).kind == ui::Transition::Kind::pop);
+    REQUIRE(back.size() == 1);
+    CHECK(back[0] == ui::CarriedColonists{.colony = 104, .pop = 1});
 }
 
 TEST_CASE("colonies list screen: the help of every place; the Remake keeps the names for the planet (#251, #258)",

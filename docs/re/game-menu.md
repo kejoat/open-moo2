@@ -100,7 +100,7 @@ each with the switch on and off:
 | 3 | a frame grows to the box ("Growing boxes") | the box is there at once |
 | 4 | the fleet panel opens with the ships chosen | with none chosen |
 | 5 | "Animations" | still pictures |
-| 6 | a click on a star opens the colony the player looked at last there, else the first one in orbit order (no outpost); the star keeps the orbit per empire (star +0x17) | the star box |
+| 6 | a click on a star opens the colony the player looked at last there, else the first one in orbit order (no outpost); the star keeps the orbit per empire (star +0x17; not written by a colony opened from the colonies list, *verified* 2026-12-23) | the star box |
 | 7 | [`galaxy-map.md`](galaxy-map.md) "Relocation lines" | no such lines |
 | 8 | the studio ([`turn-reports.md`](turn-reports.md) section 2) | a titled box per story; the random draw for the opening line is left out, too |
 | 9 | OK in the build screen deletes endless orders that stand before another one | it asks first |

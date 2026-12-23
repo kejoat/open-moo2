@@ -769,6 +769,13 @@ void ColoniesListScreen::carry(std::optional<CarriedColonists> colonists) {
     show(state_.carried ? std::move(*without) : real_);
 }
 
+// The list is left with colonists in hand: they go back to their work.
+void ColoniesListScreen::leave_carried() {
+    if (state_.carried && colonists_.leave) {
+        colonists_.leave(*state_.carried);
+    }
+}
+
 void ColoniesListScreen::scroll(std::int32_t rows) {
     const std::size_t n = state_.order.size();
     if (n < kListRows) {
@@ -851,6 +858,7 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
     }
     // The queue text opens the build screen (docs/re/build-screen.md "Opening"); carried colonists go back to work.
     if (open_build_ && list_queue_field(row, layout_).contains(at)) {
+        leave_carried();
         carry(std::nullopt);
         return open_build_(colony);
     }
@@ -895,6 +903,7 @@ Transition ColoniesListScreen::click(render::Point at) {
         return s && render::Rect{corner.x, corner.y, s->size.w, s->size.h}.contains(at);
     };
     if (hit(art_->return_button, moved(kListReturnAt, layout_.extra()))) {
+        leave_carried();
         return Transition::pop();
     }
     if (hit(art_->scroll_up, moved(kListScrollUpAt, layout_.extra()))) {
@@ -952,6 +961,7 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
+            leave_carried();
             return Transition::pop();
         }
         // The original scrolls with '+' (up) and '-' (down); the arrow and page keys are conveniences of the remake.

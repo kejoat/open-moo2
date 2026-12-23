@@ -130,9 +130,11 @@ map, which react to neither hover nor click. Classic does the same as the origin
   the colours 0xE8 0xE9 0xEA 0xEB 0xEA 0xE9 run along it. The original's table has two more entries that it never sets
   (two bytes of the stack); the remake repeats the six.
 - **Under a box** the icons in hand stay drawn when the colonists were put on a job cell, not when they were put on a name.
-- RETURN and Escape put the colonists back first. **Quirk:** leaving the list by opening another screen with colonists in
-  hand leaves the colony's stored production without them until the next calculation (one byte of the save differs; the
-  remake calculates again).
+- **Leaving with colonists in hand** (*verified* by saves, 2026-12-23, #235): RETURN, Escape and a click on a building
+  entry put the colonists back to work, but **do not calculate the colony again** (0xB9A8C only sets the "employed" bits). The
+  colony's stored sums and the empire's (food, research, income) stay without their work until the next calculation; a
+  save made before that holds them. The turn itself calculates afresh. The option `fix.ui.list_put_back` calculates at
+  once (recommended); preset "None" leaves the sums as the original does.
 - Hovering a pop icon without colonists in hand tints the icon with a pulse of about 0.3 s per step (blend class 2).
 
 ## Texts
