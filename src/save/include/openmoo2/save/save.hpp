@@ -92,6 +92,7 @@ struct SaveHeader {
     std::array<std::uint8_t, kHeaderSize> raw{};
 };
 
+// The named fields of one slot of each table (meanings: docs/re/formats/save.md).
 struct Colony {
     std::uint8_t owner = kColonyFreeOwner;
     std::uint16_t planet = 0;
@@ -203,6 +204,7 @@ struct SaveLayout {
     [[nodiscard]] std::size_t tail_offset() const noexcept { return at(kTailOffset); }
 };
 
+// A whole save in memory: header, the tables with all their slots, their counts and the parts kept as bytes.
 struct SaveFile {
     SaveHeader header{};
     std::vector<Colony> colonies{};  // kColonySlots
@@ -231,6 +233,7 @@ struct FieldValue {
     bool is_text = false;
     bool is_hex = false;  // the text is a hex string of raw bytes (also is_text)
 };
+// The named fields of a record with their current values.
 [[nodiscard]] std::vector<FieldValue> describe(const SaveHeader& r);
 [[nodiscard]] std::vector<FieldValue> describe(const Colony& r);
 [[nodiscard]] std::vector<FieldValue> describe(const Planet& r);
@@ -257,6 +260,7 @@ inline constexpr std::uint32_t kFormatVersion = 0xE0;
 [[nodiscard]] Expected<Bytes, SaveError> serialize_original_save(const SaveFile& save,
                                                                  std::string_view name = "<memory>");
 
+// Reads the whole file and parses it as an original save.
 [[nodiscard]] Expected<SaveFile, SaveError> read_save_file(const std::filesystem::path& path);
 // Writes `path` completely; the input folder's files are never touched by the reader.
 [[nodiscard]] Expected<std::uint64_t, SaveError> write_save_file(const std::filesystem::path& path,

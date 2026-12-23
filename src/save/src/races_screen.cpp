@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The races screen, the audience, the race report and the system pickers, read from a save; command previews.
 #include "openmoo2/save/races_screen.hpp"
 
 #include <algorithm>
 #include <array>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
@@ -23,6 +25,7 @@ constexpr std::uint8_t kStarKindBrown = 5;
 constexpr std::uint8_t kStarKindBlackHole = 6;
 constexpr std::int8_t kDotBlackHole = 9;  // the cross picture of a kind 6 star (an index of the picker's table)
 
+// A signed 16-bit value of a player record.
 std::int16_t s16_at(const Player& p, std::size_t offset) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(p.raw[offset]) |
                                      static_cast<std::uint16_t>(p.raw[offset + 1] << 8));
@@ -102,6 +105,8 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
         view.spy_attack = static_cast<std::int16_t>(attack);
         view.spy_defence = static_cast<std::int16_t>(defence);
     }
+    OPENMOO2_LOG_TRACE("save", "races view of empire {}: {} empires listed, sees all {}, spies {}/{}", viewer,
+                       view.rows.size(), view.sees_all, view.spy_attack, view.spy_defence);
     return view;
 }
 
@@ -127,6 +132,7 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     if (viewer >= count || other >= count || other == viewer) {
         return view;
     }
+    // Names and pictures, then which menu entries may be used.
     const Player& me = save.players[viewer];
     const Player& them = save.players[other];
     view.viewer = static_cast<std::uint8_t>(viewer);
@@ -192,6 +198,8 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
         const bool surrender = e[static_cast<std::size_t>(sim::AudienceEntry::surrender)];
         e = {war_running, !war_running, surrender, true, false, false, false, false};
     }
+    OPENMOO2_LOG_TRACE("save", "audience of empire {} with {}: treaty {}, talks {}, dislikes {}, {} entries", viewer,
+                       other, treaty, view.talks, view.dislikes, view.entry_count);
     return view;
 }
 
@@ -218,6 +226,7 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
             }
         }
     }
+    // Who the empire is allied or at war with.
     view.personality = p.raw[kPlayerPersonalityOffset];
     for (std::size_t j = 0; j < count; ++j) {
         if (j == empire || save.players[j].raw[kPlayerEliminatedOffset] != 0) {
@@ -230,6 +239,7 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
             view.wars.push_back(save.players[j].race);
         }
     }
+    OPENMOO2_LOG_TRACE("save", "report of empire {}: {} allies, {} wars", empire, view.allies.size(), view.wars.size());
     return view;
 }
 
@@ -283,6 +293,8 @@ std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFi
     for (const int s : sim::systems_to_hand_over(*turn, rules, view.viewer, view.empire)) {
         view.offers.gift_systems.push_back(static_cast<std::uint8_t>(s));
     }
+    OPENMOO2_LOG_TRACE("save", "systems of empires {} and {}: {} to demand, {} to give", view.viewer, view.empire,
+                       view.offers.demand_systems.size(), view.offers.gift_systems.size());
     view.offers.demand[7] = !war && !view.offers.demand_systems.empty();
     view.offers.gift[3] = !view.offers.gift_systems.empty();
     return std::nullopt;

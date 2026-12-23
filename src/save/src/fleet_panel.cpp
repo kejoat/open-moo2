@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The fleet panel of the galaxy map: one fleet's ships, its course and which order buttons are lit.
 #include "openmoo2/save/fleet_panel.hpp"
 
 #include <algorithm>
 #include <format>
 #include <optional>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -49,6 +51,7 @@ bool has_target(const SaveFile& save, const Star& star, bool outpost) {
     });
 }
 
+// The empire has a colony or outpost on a body of the star.
 bool has_colony_of(const SaveFile& save, const Star& star, sim::PlayerId player) {
     return std::ranges::any_of(star.orbit, [&](std::uint16_t number) {
         const std::uint16_t colony = number < save.planets.size() ? save.planets[number].colony : kNoColony;
@@ -72,6 +75,7 @@ void light_war_buttons(sim::FleetPanelView& v, const SaveFile& save, std::uint16
                save.ships[head.slot].star_or_trip != kOrderBase + save.star_count;
 }
 
+// The panel of fleet icon `icon`: owner, ships, where the first ship stands or goes, the buttons.
 sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleets, std::size_t icon) {
     const sim::FleetSight& sight = fleets.icons[icon];
     sim::FleetPanelView v;
@@ -107,6 +111,8 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
         v.outpost = mine && has_kind(v.ships, kOutpostShip) && has_target(save, star, true);
     }
     light_war_buttons(v, save, sight.star);
+    OPENMOO2_LOG_TRACE("save", "fleet panel: icon {} of owner {}, {} ships, colonize {} outpost {} engage {} attack {}",
+                       icon, v.owner, v.ships.size(), v.colonize, v.outpost, v.engage, v.attack);
     return v;
 }
 

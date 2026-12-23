@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The leaders screen's view of a save (the two tabs, star map, systems, fleets) and the panels of offers and notices.
 #include "openmoo2/save/leaders_screen.hpp"
 
 #include <algorithm>
 #include <format>
 #include <optional>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -38,6 +40,7 @@ constexpr std::size_t kStarMarkOffset = 0x14;
 constexpr std::size_t kStarVisitedOffset = 0x33;
 constexpr std::size_t kEmpires = 8;
 
+// A text of a leader record (name or title), up to its end mark.
 std::string record_name(const sim::RecordTable& leaders, int lid, std::size_t offset = 0,
                         std::size_t length = kLeaderNameLength) {
     const auto record = leaders.record(lid);
@@ -79,6 +82,7 @@ sim::LeaderRow leader_row(const sim::Economy& economy, const sim::RecordTable& l
     return row;
 }
 
+// The tables the leader rules work on, copied from the economy state.
 sim::LeaderState leader_state_of(const sim::EconomyState& state) {
     sim::LeaderState out;
     out.leaders = state.leaders;
@@ -108,6 +112,8 @@ std::size_t set_leader_titles(SaveFile& save, std::span<const std::array<std::ui
         }
         changed += other ? 1 : 0;
     }
+    OPENMOO2_LOG_DEBUG("save", "leader titles of the data put into the game: {} of {} records differed", changed,
+                       pool.size());
     return changed;
 }
 
@@ -132,6 +138,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
     const auto& leaders = state->leaders;
     const int me = static_cast<int>(viewer);
 
+    // The viewer's leaders, a row per panel of each tab, with their post's name.
     for (int lid = 0; lid < kLeaderRecords; ++lid) {
         const int status = leaders.i8(lid, kStatusOffset);
         if (leaders.i8(lid, kEmployerOffset) != me || (status < 0 && status != 4)) {
@@ -162,6 +169,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         }
     }
 
+    // Treasury, capital and the small star map.
     const std::size_t star_count = std::min<std::size_t>(save.star_count, save.stars.size());
     if (viewer < save.players.size()) {
         const auto& me_raw = save.players[viewer].raw;
@@ -234,6 +242,8 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         }
         view.systems.push_back(std::move(*system));
     }
+    OPENMOO2_LOG_TRACE("save", "leaders view of empire {}: {} leaders, {} stars, {} systems", viewer,
+                       view.records.size(), view.stars.size(), view.systems.size());
     return view;
 }
 
@@ -245,10 +255,13 @@ Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& open
     if (!state) {
         return Unexpected<SaveError>{state.error()};
     }
+    // Run the steps of the visit on a copy, then build the view from it.
     const sim::LeaderVisit visit = sim::open_leader_visit(*state, viewer);
     SaveFile now = opened;
     if (!steps.empty()) {
         if (const auto result = sim::run_leader_steps(*state, rules, viewer, steps, false); !result.ok()) {
+            OPENMOO2_LOG_DEBUG("save", "leaders screen of empire {}: a step of {} is refused: {}", viewer, steps.size(),
+                               result.message);
             return Unexpected<SaveError>{SaveError{.message = result.message}};
         }
         if (auto err = apply_turn_state(now, *state, name)) {
@@ -307,8 +320,10 @@ Expected<std::optional<sim::LeaderOfferView>, SaveError> to_leader_offer_view(co
     const int me = static_cast<int>(viewer);
     const int lid = state->players.i8(me, kPlayerOfferOffset);
     if (lid < 0 || lid >= kLeaderRecords || state->leaders.i8(lid, kEmployerOffset) != me) {
+        OPENMOO2_LOG_TRACE("save", "no leader waits for empire {} (value {})", viewer, lid);
         return std::optional<sim::LeaderOfferView>{};
     }
+    OPENMOO2_LOG_TRACE("save", "leader {} waits for the answer of empire {}", lid, viewer);
     return std::optional<sim::LeaderOfferView>{offer_view(*state, economy_rules, leader_rules, me, lid)};
 }
 

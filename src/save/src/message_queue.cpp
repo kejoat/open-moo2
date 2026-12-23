@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The original's queue of turn messages behind the ship table: 100 records shared by the empires.
 #include "openmoo2/save/message_queue.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 
 namespace openmoo2::save {
@@ -13,6 +15,7 @@ namespace {
 
 constexpr int kEmpires = 8;
 
+// One byte behind the ship table by file offset; reads past the end give 0 and writes are dropped.
 std::uint8_t tail_byte(const SaveFile& save, std::size_t offset) {
     const std::size_t i = offset - kTailOffset;
     return i < save.tail.size() ? save.tail[i] : std::uint8_t{0};
@@ -25,6 +28,7 @@ void set_tail_byte(SaveFile& save, std::size_t offset, std::uint8_t value) {
     }
 }
 
+// An empire's share of the queue: first record, how many it may hold, how many it holds.
 struct Slots {
     int first = 0, capacity = 0, count = 0;
 };
@@ -59,11 +63,14 @@ std::vector<sim::MessageRecord> queued_messages(const SaveFile& save, int empire
         }
         out.push_back(bytes);
     }
+    OPENMOO2_LOG_TRACE("save", "message queue of empire {}: {} of {} records from {}", empire, s.count, s.capacity,
+                       s.first);
     return out;
 }
 
 void write_queued_messages(SaveFile& save, std::span<const std::pair<int, sim::Message>> messages) {
     std::array<std::vector<sim::Message>, kEmpires> lists;
+    // Fill each empire's share; when full, a message of higher priority replaces the lowest.
     for (const auto& [empire, m] : messages) {
         const auto capacity = static_cast<std::size_t>(slots_of(save, empire).capacity);
         if (capacity == 0) {
@@ -97,6 +104,11 @@ void write_queued_messages(SaveFile& save, std::span<const std::pair<int, sim::M
         set_tail_byte(save, kMessageCountOffset + static_cast<std::size_t>(e), static_cast<std::uint8_t>(list.size()));
     }
     set_tail_byte(save, kMessagesShownOffset, 0);
+    std::size_t kept = 0;
+    for (const auto& list : lists) {
+        kept += list.size();
+    }
+    OPENMOO2_LOG_DEBUG("save", "message queue written: {} of {} messages kept", kept, messages.size());
 }
 
 bool messages_shown(const SaveFile& save, int empire) {
@@ -104,6 +116,7 @@ bool messages_shown(const SaveFile& save, int empire) {
 }
 
 void set_messages_shown(SaveFile& save, int empire) {
+    OPENMOO2_LOG_TRACE("save", "messages of empire {} marked as shown", empire);
     if (empire >= 0 && empire < kEmpires) {
         set_tail_byte(save, kMessagesShownOffset,
                       static_cast<std::uint8_t>(tail_byte(save, kMessagesShownOffset) | (1U << empire)));

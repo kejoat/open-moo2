@@ -11,6 +11,7 @@
 #include <format>
 #include <optional>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/sim/ai.hpp"
@@ -77,13 +78,16 @@ constexpr std::array<int, 54> kSkillPoints{2, 4, 3, 6, 1, 2, 3, 6, 2, 4, 2, 4, 3
                                            2, 4, 4, 8, 1, 2, 3, 6, 2, 4, 1, 2, 1, 2, 2, 4, 3, 6,
                                            2, 4, 3, 6, 1, 2, 4, 8, 3, 6, 2, 4, 2, 4, 2, 4, 3, 6};
 
+// Every refusal of the builder.
 SaveError fail(SaveErrorCode code, std::string_view name, std::uint64_t offset, const std::string& detail) {
+    OPENMOO2_LOG_DEBUG("save", "{}: new game state refused ({}): {}", log::untrusted(name), to_string(code), detail);
     return {.code = code,
             .file = std::string{name},
             .offset = offset,
             .message = std::format("{}: new game state: at offset 0x{:X}: {}", name, offset, detail)};
 }
 
+// Clears a text field and writes the text, cut to leave the end mark.
 void put_text(sim::RecordTable& t, int record, int offset, std::string_view text, int field) {
     for (int i = 0; i < field; ++i) {
         t.w8(record, offset + i, 0);
@@ -133,6 +137,7 @@ private:
     Bytes b_;
 };
 
+// Builds the tables of a new game in the original's order of steps and random draws.
 class Builder {
 public:
     Builder(const NewGameStateInput& in, std::string_view name) : in_(in), name_(name) {}
@@ -170,6 +175,11 @@ public:
             }
             economy();
         }
+        OPENMOO2_LOG_DEBUG("save",
+                           "new game state: {} empires, {} stars, {} planets, {} colonies, {} ships, start level {}, "
+                           "star slots {}",
+                           players(), in_.galaxy.stars.size(), in_.galaxy.planets.size(), es_.num_colonies,
+                           es_.num_ships, in_.settings.tech_level, layout_.star_slots);
         return flatten();
     }
 
@@ -187,6 +197,7 @@ private:
             }
             designs_of(p);
         }
+        OPENMOO2_LOG_TRACE("save", "start technologies and designs of {} empires", players());
         return std::nullopt;
     }
 
@@ -312,8 +323,11 @@ private:
         sim::TurnState ts = turn_shell();
         sim::ship_slots_reserve(ts, *in_.turn_small, 0);
         es_.ships = ts.ships;
+        OPENMOO2_LOG_TRACE("save", "start marks set for {} stars and {} colonies", in_.galaxy.stars.size(),
+                           es_.num_colonies);
     }
 
+    // Everything the steps index into must be there.
     [[nodiscard]] std::optional<SaveError> check() const {
         if (in_.new_game == nullptr || in_.research == nullptr || in_.design == nullptr || in_.economy == nullptr ||
             in_.leaders == nullptr || in_.ai == nullptr || in_.movement == nullptr || in_.turn_small == nullptr ||
@@ -354,6 +368,7 @@ private:
     [[nodiscard]] int players() const { return in_.settings.players; }
 
     // ---- players ------------------------------------------------------------------------------------------------
+    // Names, race, picks, treasury and marks of every player record.
     void players_identity() {
         auto& pl = es_.players;
         for (int p = 0; p < players(); ++p) {
@@ -418,6 +433,7 @@ private:
     }
 
     // ---- stars, planets -----------------------------------------------------------------------------------------
+    // Star and planet records from the generated galaxy.
     void galaxy_tables() {
         const sim::GeneratedGalaxy& g = in_.galaxy;
         auto& st = es_.stars;
@@ -580,6 +596,7 @@ private:
     }
 
     // ---- colonies -----------------------------------------------------------------------------------------------
+    // Free every colony slot, then make the home colonies and the advanced start's.
     void colonies() {
         const sim::GeneratedGalaxy& g = in_.galaxy;
         auto& co = es_.colonies;
@@ -633,6 +650,7 @@ private:
     }
 
     // ---- leaders ------------------------------------------------------------------------------------------------
+    // The 67 leader records from the player's file, with the start's skills, offers and stranded leaders.
     void leaders() {
         auto& le = es_.leaders;
         for (std::size_t i = 0; i < kPoolLeaders; ++i) {
@@ -739,6 +757,7 @@ private:
         }
     }
 
+    // The empires' first ships, each a copy of one of its designs.
     void start_fleets() {
         auto& sh = es_.ships;
         sim::FleetInputs fi;
@@ -803,6 +822,7 @@ private:
     }
 
     // ---- the file -----------------------------------------------------------------------------------------------
+    // Header and tables into the flat file, which is parsed again.
     Expected<SaveFile, SaveError> flatten() {
         Flat f(layout_);
         const sim::GeneratedGalaxy& g = in_.galaxy;
@@ -863,6 +883,7 @@ private:
         return std::format("{}, {}, {} {}", in_.human_ruler, race_name(in_.start.players[0].race), own, noun);
     }
 
+    // The part behind the ship table as a fresh game has it.
     void tail(Flat& f) const {
         constexpr std::size_t kBoxes = 0x31B4C;
         // The popup boxes of the map and their order (constants of a fresh game, hypothesis).

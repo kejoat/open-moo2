@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The colonies screen's view of a save (rows, the small map, the totals) and the previews that move colonists on a
+// copy.
 #include "openmoo2/save/colonies_list.hpp"
 
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -36,6 +39,7 @@ std::int16_t s16_at(const std::array<std::uint8_t, kColonySize>& raw, std::size_
     return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
 }
 
+// Little-endian values of a colony or player record.
 std::int32_t s32_at(const std::array<std::uint8_t, kPlayerSize>& raw, std::size_t at) {
     return static_cast<std::int32_t>(
         static_cast<std::uint32_t>(raw[at]) | (static_cast<std::uint32_t>(raw[at + 1]) << 8) |
@@ -130,6 +134,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
     if (!state) {
         return Unexpected{state.error()};
     }
+    // The empire's totals, then the small map, then one row per colony.
     const sim::Economy economy(*state, rules);
     sim::ColoniesListView out;
     out.viewer = viewer;
@@ -218,6 +223,8 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         row.buyable = !row.bought && to_buy > 0 && to_buy <= out.empire.reserve && !row.blockaded;
         out.rows.push_back(std::move(row));
     }
+    OPENMOO2_LOG_TRACE("save", "colonies list of empire {}: {} colonies, {} stars", viewer, out.rows.size(),
+                       out.stars.size());
     return out;
 }
 
@@ -231,6 +238,7 @@ Expected<SaveFile, SaveError> lifted_game(const SaveFile& save, const sim::TurnR
     if (!state) {
         return Unexpected{state.error()};
     }
+    // Lift by the rule on a turn state and write it into a copy of the save.
     const auto before = state->colonies;
     if (const sim::CommandResult r = sim::lift_colonists(*state, rules, viewer, colony, pop); !r.ok()) {
         return Unexpected{
@@ -244,6 +252,8 @@ Expected<SaveFile, SaveError> lifted_game(const SaveFile& save, const sim::TurnR
     if (auto error = apply_turn_state(lifted, *state, name)) {
         return Unexpected{std::move(*error)};
     }
+    OPENMOO2_LOG_TRACE("save", "colony {}: colonists from {} {} for empire {} (a preview)", colony, pop,
+                       put_back ? "put back" : "lifted", viewer);
     return lifted;
 }
 

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Small marks a save keeps for the screens: info screen choices, which colony a star opens, colony notices.
 #include "openmoo2/save/player_marks.hpp"
 
 #include <algorithm>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -14,12 +17,14 @@ bool is_empire(int empire) noexcept {
     return empire >= 0 && empire < kEmpires;
 }
 
+// The empire's byte for the info screen: graphs in bits 0..3, the page in bits 4..6.
 std::uint8_t* info_byte(SaveFile& save, int empire) {
     const auto index = static_cast<std::size_t>(empire);
     return is_empire(empire) && index < save.players.size() ? &save.players[index].raw[kPlayerInfoScreenOffset]
                                                             : nullptr;
 }
 
+// Per star and empire: the orbit of the colony last opened.
 std::uint8_t& noted_orbit(Star& star, int empire) {
     return star.raw[kStarLastColonyOffset + static_cast<std::size_t>(empire)];
 }
@@ -33,6 +38,7 @@ std::optional<std::uint16_t> colony_on(const SaveFile& save, const Star& star, s
     return colony < save.colonies.size() ? std::optional<std::uint16_t>{colony} : std::nullopt;
 }
 
+// Notes and returns the empire's first colony (no outpost) of the star.
 std::optional<std::uint16_t> note_first_colony(SaveFile& save, Star& star, int empire) {
     for (std::size_t orbit = 0; orbit < star.orbit.size(); ++orbit) {
         const auto colony = colony_on(save, star, orbit);
@@ -47,6 +53,8 @@ std::optional<std::uint16_t> note_first_colony(SaveFile& save, Star& star, int e
 }  // namespace
 
 void set_info_graphs(SaveFile& save, int empire, const std::array<bool, 4>& graphs) {
+    OPENMOO2_LOG_TRACE("save", "info screen of empire {}: graphs {}{}{}{}", empire, graphs[0] ? 1 : 0,
+                       graphs[1] ? 1 : 0, graphs[2] ? 1 : 0, graphs[3] ? 1 : 0);
     if (std::uint8_t* const byte = info_byte(save, empire)) {
         unsigned bits = 0;
         for (std::size_t g = 0; g < graphs.size(); ++g) {
@@ -57,6 +65,7 @@ void set_info_graphs(SaveFile& save, int empire, const std::array<bool, 4>& grap
 }
 
 void set_info_page(SaveFile& save, int empire, std::size_t page) {
+    OPENMOO2_LOG_TRACE("save", "info screen of empire {}: page {}", empire, page);
     if (std::uint8_t* const byte = info_byte(save, empire)) {
         *byte = static_cast<std::uint8_t>((*byte & 0x8FU) | ((page & 7U) << 4U));
     }
@@ -97,6 +106,7 @@ void clear_colony_notice(SaveFile& save, std::size_t colony) noexcept {
         c.queue[kColonyNoticeSlot] = kNoColonyNotice;
         c.raw[kNoticeOffset] = 0xFF;
         c.raw[kNoticeOffset + 1] = 0xFF;
+        OPENMOO2_LOG_TRACE("save", "colony {}: notice cleared", colony);
     }
 }
 
@@ -110,6 +120,7 @@ void note_first_colonies(SaveFile& save, int empire) {
             (void)note_first_colony(save, save.stars[s], empire);
         }
     }
+    OPENMOO2_LOG_TRACE("save", "colonies to open noted anew at {} stars for empire {}", stars, empire);
 }
 
 }  // namespace openmoo2::save

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reading and writing any named field of a save by region, index and field name (the lists are in field_tables.cpp).
 #include "openmoo2/save/fields.hpp"
 
 #include <algorithm>
@@ -7,6 +8,7 @@
 #include <format>
 
 #include "codec.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -16,6 +18,7 @@ using Span = std::span<const std::uint8_t>;
 // Where the bytes of a region live in a SaveFile.
 enum class Store : std::uint8_t { header, colony, planet, star, player, ship, leader, count, tail };
 
+// Which member of SaveFile holds a region; every other name lies behind the ship table.
 Store store_of(std::string_view region) {
     if (region == "header") {
         return Store::header;
@@ -44,6 +47,7 @@ Store store_of(std::string_view region) {
     return Store::tail;
 }
 
+// The table count a region name ending in "_count" stands for.
 template <class S>
 auto* count_member(S& s, std::string_view region) {
     if (region == "planet_count") {
@@ -58,13 +62,17 @@ auto* count_member(S& s, std::string_view region) {
     return &s.ship_count;
 }
 
+// Every refusal of the field access. The log stops before a quoted text, which can be a value of the file.
 SaveError make_error(SaveErrorCode code, std::string_view file, std::uint64_t offset, const std::string& detail) {
+    OPENMOO2_LOG_DEBUG("save", "{}: field access refused ({}) at offset 0x{:X}: {}", log::untrusted(file),
+                       to_string(code), offset, log::untrusted(std::string_view{detail}.substr(0, detail.find(" '"))));
     return {.code = code,
             .file = std::string{file},
             .offset = offset,
             .message = std::format("{}: at offset 0x{:X}: {}", file, offset, detail)};
 }
 
+// File offset of record `index`, and "region[index].field" for messages.
 std::uint64_t record_offset(const RegionDef& r, std::size_t index) {
     return r.start + static_cast<std::uint64_t>(index) * r.element_size;
 }
@@ -73,6 +81,7 @@ std::string label(const RegionDef& r, std::size_t index, std::string_view field 
     return field.empty() ? std::format("{}[{}]", r.name, index) : std::format("{}[{}].{}", r.name, index, field);
 }
 
+// The type of a field in words: "u16", "text of 15 bytes".
 std::string kind_text(const FieldDef& f) {
     switch (f.kind) {
         case FieldKind::unsigned_int:
@@ -180,6 +189,7 @@ void store_record(SaveFile& s, const RegionDef& r, std::size_t index, Span bytes
     }
 }
 
+// A little-endian number of the field's width, sign extended for signed fields.
 std::int64_t read_number(Span rec, const FieldDef& f) {
     std::uint64_t u = 0;
     for (std::size_t i = 0; i < f.size; ++i) {
@@ -192,6 +202,7 @@ std::int64_t read_number(Span rec, const FieldDef& f) {
     return static_cast<std::int64_t>(u);
 }
 
+// One field of a record as number, text (up to the NUL) or hex string.
 FieldValue read_field(Span rec, const FieldDef& f) {
     FieldValue v{.name = std::string{f.name}};
     switch (f.kind) {
@@ -217,6 +228,7 @@ FieldValue read_field(Span rec, const FieldDef& f) {
     return v;
 }
 
+// All fields of the region's table, read from `rec`.
 std::vector<FieldValue> describe_bytes(std::string_view region, Span rec) {
     std::vector<FieldValue> out;
     const RegionDef* r = find_region(region);
@@ -235,6 +247,7 @@ struct Located {
     const FieldDef* field = nullptr;
 };
 
+// The definitions of a region and, when `field` is not empty, of one of its fields.
 Expected<Located, SaveError> locate(std::string_view region, std::size_t index, std::string_view field,
                                     std::string_view file) {
     const RegionDef* r = find_region(region);
@@ -323,6 +336,7 @@ std::optional<SaveError> set_field(SaveFile& save, std::string_view region, std:
         (*bytes)[f.offset + i] = static_cast<std::uint8_t>(u >> (8 * i));
     }
     store_record(save, *where->region, index, *bytes);
+    OPENMOO2_LOG_TRACE("save", "{}[{}].{} set to {}", log::untrusted(region), index, log::untrusted(field), value);
     return std::nullopt;
 }
 
@@ -377,6 +391,8 @@ std::optional<SaveError> set_field_text(SaveFile& save, std::string_view region,
     }
     std::ranges::copy(data, bytes->begin() + f.offset);
     store_record(save, *where->region, index, *bytes);
+    OPENMOO2_LOG_TRACE("save", "{}[{}].{} set from a text of {} characters", log::untrusted(region), index,
+                       log::untrusted(field), value.size());
     return std::nullopt;
 }
 

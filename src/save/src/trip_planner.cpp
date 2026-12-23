@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// How many turns a ship needs to a star, and why it cannot go: the original's trip rules on a save (addresses below).
 #include "openmoo2/save/trip_planner.hpp"
 
 #include <algorithm>
@@ -21,6 +22,7 @@ constexpr std::uint8_t kMonsterOwner = 8;
 constexpr std::int32_t kUnitsPerParsec = 30;
 constexpr std::size_t kMaxSteps = 4096;
 
+// A stored word as a signed 16-bit value, and one bit of a byte.
 std::int32_t s16(std::uint32_t v) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(v));
 }
@@ -147,6 +149,7 @@ TripPlan plan_trip(const SaveFile& save, std::size_t ship_slot, std::size_t dest
             plan.out_of_range = true;
         }
     }
+    // A wormhole or gate takes one turn; a lane that is blocked stops the trip without one of them.
     bool wormhole = false;
     bool gate = false;
     bool lane_b = false;
@@ -160,6 +163,7 @@ TripPlan plan_trip(const SaveFile& save, std::size_t ship_slot, std::size_t dest
             plan.blocked = true;
         }
     }
+    // Otherwise the turns are counted by flying the trip step by step.
     std::int32_t steps = -1;
     std::uint8_t eta = 0;
     if (gate || wormhole) {

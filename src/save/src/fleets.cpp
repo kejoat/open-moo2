@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The fleets screen's view of a save (ship stacks, star map, officers) and the mapping between fleets and ship slots.
 #include "openmoo2/save/fleets.hpp"
 
 #include <algorithm>
 #include <array>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
@@ -135,6 +137,7 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     if (!block) {
         return Unexpected{block.error()};
     }
+    // Stars and names first, then the ships of every icon the viewer sees.
     const sim::GalaxyView seen = sim::galaxy_view(*game, viewer);
     const Player& me = save.players[viewer];
     const bool all_seeing = me.raw[kPlayerAllSeeingOffset] != 0;
@@ -183,6 +186,7 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     }
     out.own_ships = static_cast<std::uint16_t>(
         std::count_if(on_map.begin(), on_map.end(), [&](const Ship* s) { return s->owner == viewer; }));
+    // The officers button: any ship officer of the viewer who has not left.
     for (std::size_t i = 0; i < kLeaderCount; ++i) {
         const std::size_t at = kLeaderOffset - kStarGapOffset + i * kLeaderRecordSize;
         if (at + kLeaderRecordSize > save.star_gap.size()) {
@@ -194,6 +198,8 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
             break;
         }
     }
+    OPENMOO2_LOG_TRACE("save", "fleets of empire {}: {} icons, {} own ships, officers {}", viewer, out.icons.size(),
+                       out.own_ships, out.officers);
     return out;
 }
 

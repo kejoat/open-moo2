@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake save container (#157): the reader (heads and checksum first, then each section), the writer, the
+// conversion from and to the original's layout, and the file helpers. Format: docs/design/remake-save.md.
 #include "openmoo2/save/remake_save.hpp"
 
 #include <algorithm>
@@ -10,6 +12,7 @@
 #include <limits>
 #include <system_error>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
 
@@ -69,12 +72,18 @@ std::size_t table_slots(const OriginalTable& t, const SaveLayout& layout) {
     return t.slots;
 }
 
+// The table of that name; nullptr = not part of this format.
 const OriginalTable* original_table(std::string_view name) {
     const auto it = std::ranges::find(kOriginalTables, name, &OriginalTable::name);
     return it == kOriginalTables.end() ? nullptr : &*it;
 }
 
+// Every refusal of this file is made here. The log gets the detail up to a quoted text (it can be a name from the
+// game).
 RemakeError make_error(RemakeErrorCode code, std::string_view file, std::uint64_t offset, std::string detail) {
+    OPENMOO2_LOG_DEBUG(
+        "save", "{} refused ({}) at offset 0x{:X}: {}", log::untrusted(file), to_string(code), offset,
+        log::untrusted(std::string_view{detail}.substr(0, std::min(detail.find(" '"), detail.find(" \"")))));
     return {.code = code,
             .file = std::string{file},
             .offset = offset,
@@ -82,6 +91,7 @@ RemakeError make_error(RemakeErrorCode code, std::string_view file, std::uint64_
                                    : std::format("{}: offset 0x{:X}: {}", file, offset, detail)};
 }
 
+// Little-endian access; unchecked, the callers have checked the lengths.
 std::uint16_t get16(Span b, std::size_t at) {
     return static_cast<std::uint16_t>(b[at] | (b[at + 1] << 8));
 }
@@ -108,6 +118,7 @@ void append32(Bytes& b, std::uint32_t v) {
     }
 }
 
+// What may stand in a text section: keys, names, table names, hashes, versions and the kinds of lines.
 bool is_key(std::string_view s) {
     return !s.empty() && s.size() <= 64 &&
            std::ranges::all_of(s, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
@@ -208,6 +219,7 @@ std::optional<std::vector<std::uint32_t>> decode_utf8(std::string_view s) {
     return out;
 }
 
+// The original's texts are Latin-1, the Remake save's are UTF-8.
 std::string latin1_to_utf8(std::string_view latin1) {
     std::string out;
     for (const char ch : latin1) {
@@ -228,6 +240,7 @@ bool is_text_value(std::string_view s) {
            decode_utf8(s).has_value();
 }
 
+// Unsigned decimal of at most ten digits that fits T; false leaves `out` alone.
 template <class T>
 bool parse_number(std::string_view s, T& out) {
     if (s.empty() || s.size() > 10 || !std::ranges::all_of(s, [](char c) { return c >= '0' && c <= '9'; })) {
@@ -244,12 +257,14 @@ bool parse_number(std::string_view s, T& out) {
 
 // ---- reading ----
 
+// One section of the file as found by the first pass.
 struct Section {
     std::array<char, 4> tag{};
     std::size_t at = 0;  // offset of the tag
     Span payload{};
 };
 
+// Reads one file; each section method returns the error or nullopt.
 class Parser {
 public:
     Parser(Span data, std::string_view name, RemakeReadOptions options) : data_(data), name_(name), opt_(options) {}
@@ -266,6 +281,7 @@ public:
             return fail(RemakeErrorCode::truncated, 0,
                         std::format("the file ends after {} bytes, inside the version field", data_.size()));
         }
+        // The version: a newer major one is refused, a newer minor one is read as far as known.
         out_.format_major = get16(data_, kRemakeMagic.size());
         out_.format_minor = get16(data_, kRemakeMagic.size() + 2);
         if (out_.format_major == 0) {
@@ -286,12 +302,19 @@ public:
                 return Unexpected{*e};
             }
         }
+        // META was checked as the first section; these two must be there as well.
         const std::pair<bool, std::string_view> required[] = {{seen_game_, "GAME"}, {seen_rand_, "RAND"}};
         for (const auto& [seen, tag] : required) {
             if (!seen) {
                 return fail(RemakeErrorCode::missing, 0, std::format("the required section {} is missing", tag));
             }
         }
+        OPENMOO2_LOG_DEBUG("save",
+                           "{}: Remake save format {}.{}, {} bytes: {} tables, {} blocks, {} journal lines, {} log "
+                           "lines, {} unknown sections kept",
+                           log::untrusted(name_), out_.format_major, out_.format_minor, data_.size(),
+                           out_.tables.size(), out_.blobs.size(), out_.journal.size(), out_.message_log.size(),
+                           out_.unknown_sections.size());
         return std::move(out_);
     }
 
@@ -412,6 +435,8 @@ private:
 
     std::optional<RemakeError> section(const Section& s) {
         const std::string tag = tag_text(s.tag);
+        OPENMOO2_LOG_TRACE("save", "section {} at offset 0x{:X}: {} bytes", tag, s.at, s.payload.size());
+        // Capital first letter = critical: unknown ones are refused, unknown others are kept and written back.
         if (tag == "META") {
             if (auto e = once(s, seen_meta_)) {
                 return e;
@@ -479,10 +504,13 @@ private:
                                    "incomplete; update OpenMOO2",
                                    tag, kRemakeFormatMajor, kRemakeFormatMinor));
         }
+        OPENMOO2_LOG_DEBUG("save", "section {} is unknown here: its {} bytes are kept as they are", tag,
+                           s.payload.size());
         out_.unknown_sections.push_back({.tag = s.tag, .payload = Bytes(s.payload.begin(), s.payload.end())});
         return std::nullopt;
     }
 
+    // The errors of the key sections: a bad value, a key given twice, a required key missing.
     std::optional<RemakeError> bad_key(const Section& s, std::string_view key, std::string_view value,
                                        std::string_view what) const {
         return err(RemakeErrorCode::bad_value, s.at,
@@ -501,6 +529,7 @@ private:
                    std::format("section {}: the required key {} is missing", tag_text(s.tag), key));
     }
 
+    // META: program version, rule set and its options, mods and where the game came from.
     std::optional<RemakeError> meta(const Section& s) {
         Pairs pairs;
         if (auto e = lines(s, pairs)) {
@@ -571,6 +600,7 @@ private:
         return std::nullopt;
     }
 
+    // GAME: stardate, save slot, description and the invaders' tables.
     std::optional<RemakeError> game(const Section& s) {
         Pairs pairs;
         if (auto e = lines(s, pairs)) {
@@ -611,6 +641,7 @@ private:
         return std::nullopt;
     }
 
+    // RAND: the random generator's kind and state.
     std::optional<RemakeError> rand(const Section& s) {
         Pairs pairs;
         if (auto e = lines(s, pairs)) {
@@ -670,6 +701,7 @@ private:
         return 1U + p[0];
     }
 
+    // TABL: name, layout, record size, slots, count, then the records; all checked against the section's length.
     std::optional<RemakeError> table(const Section& s) {
         RemakeTable t;
         std::optional<RemakeError> e;
@@ -729,6 +761,7 @@ private:
         return std::nullopt;
     }
 
+    // BLOB: the header and the tail of the original's file, which have no tables of their own.
     std::optional<RemakeError> blob(const Section& s) {
         RemakeBlob b;
         std::optional<RemakeError> e;
@@ -749,6 +782,7 @@ private:
         return std::nullopt;
     }
 
+    // jrnl: the commands of the game, one per line.
     std::optional<RemakeError> journal(const Section& s) {
         if (s.payload.size() > kRemakeMaxTextSection) {
             return err(RemakeErrorCode::too_large, s.at,
@@ -889,6 +923,7 @@ private:
 
 // ---- writing ----
 
+// Builds the text lines and sections of a file being written.
 class Writer {
 public:
     explicit Writer(std::string_view name) : name_(name) {}
@@ -922,6 +957,7 @@ public:
     std::string_view name_;
 };
 
+// An error unless `ok`.
 std::optional<RemakeError> check(bool ok, std::string_view file, std::string detail) {
     if (ok) {
         return std::nullopt;
@@ -1001,6 +1037,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         }
         return std::nullopt;
     };
+    // Refuse whatever would not parse back.
     std::optional<RemakeError> e =
         check(is_version(m.remake_version), name,
               std::format("remake version \"{}\" is not major.minor.patch", m.remake_version));
@@ -1102,12 +1139,14 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         }
     }
 
+    // Magic, version and the three required sections.
     Bytes out(kRemakeMagic.begin(), kRemakeMagic.end());
     append16(out, kRemakeFormatMajor);
     append16(out, kRemakeFormatMinor);
     w.section(out, "META", meta);
     w.section(out, "GAME", game);
     w.section(out, "RAND", rand);
+    // The record tables, each once and in the layout this program writes.
     std::vector<std::string_view> names;
     for (const RemakeTable& t : save.tables) {
         const OriginalTable* known = original_table(t.name);
@@ -1142,6 +1181,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         payload.insert(payload.end(), t.records.begin(), t.records.end());
         w.section(out, "TABL", payload);
     }
+    // The original's blocks, then the optional sections (left out when empty) and the kept unknown ones.
     std::vector<std::string_view> blob_names;
     for (const RemakeBlob& b : save.blobs) {
         if ((b.name != kBlobOriginalHeader && b.name != kBlobOriginalTail) ||
@@ -1229,10 +1269,15 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
             make_error(RemakeErrorCode::too_large, name, 0,
                        std::format("{} bytes, a Remake save holds at most {}", out.size(), kRemakeMaxFileSize))};
     }
+    // The checksum over everything before it closes the file.
     Sha256 sha;
     sha.update(out);
     const Sha256Digest digest = sha.finish();
     w.section(out, "SUMS", digest);
+    OPENMOO2_LOG_DEBUG("save",
+                       "{}: Remake save built, {} bytes: {} tables, {} journal lines, {} log lines, {} map notes",
+                       log::untrusted(name), out.size(), save.tables.size(), save.journal.size(),
+                       save.message_log.size(), save.map_notes.size());
     return out;
 }
 
@@ -1254,6 +1299,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
                                                  "0x{:X} (the end of the event table)",
                                                  save.original_end(), kEventEnd))};
     }
+    // Metadata from this program and the trusted sidecar, then the header values.
     RemakeSave out;
     const Version v = version();
     out.meta.remake_version = std::format("{}.{}.{}", v.major, v.minor, v.patch);
@@ -1276,6 +1322,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
     out.save_slot = b[kSaveSlotOffset];
     out.rng_state = get32(b, kRngOffset);
     out.description = latin1_to_utf8(save.header.description);
+    // Cut the flat image into the tables, the header and the tail.
     for (const OriginalTable& t : kOriginalTables) {
         RemakeTable table;
         table.name = t.name;
@@ -1295,6 +1342,9 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
     const auto tail_at = static_cast<std::ptrdiff_t>(layout.tail_offset());
     out.blobs.push_back({.name = std::string{kBlobOriginalHeader}, .bytes = Bytes(b.begin(), b.begin() + kHeaderSize)});
     out.blobs.push_back({.name = std::string{kBlobOriginalTail}, .bytes = Bytes(b.begin() + tail_at, b.end())});
+    OPENMOO2_LOG_DEBUG("save", "{}: {} bytes of the original layout taken over, origin {}, rule set {}, sidecar {}",
+                       log::untrusted(name), b.size(), log::untrusted(out.meta.origin),
+                       log::untrusted(out.meta.ruleset), settings.has_value());
     return out;
 }
 
@@ -1309,6 +1359,7 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
             make_error(RemakeErrorCode::does_not_fit, name, 0,
                        std::format("does not fit the {}: {}", larger ? "game's tables" : "original's save", detail))};
     };
+    // A larger galaxy: the image grows with the slots of its star and planet tables.
     SaveLayout layout;
     if (larger) {
         const RemakeTable* planets = save.table("planet");
@@ -1327,6 +1378,7 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
     if (save.generator != kRemakeGenerator) {
         return unfit(std::format("generator {} (the original has {})", save.generator, kRemakeGenerator));
     }
+    // Without the original's header and tail there is nothing to build on.
     const RemakeBlob* header = save.blob(kBlobOriginalHeader);
     const RemakeBlob* tail = save.blob(kBlobOriginalTail);
     if (header == nullptr || header->bytes.size() != kHeaderSize) {
@@ -1356,6 +1408,7 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
         }
         latin1 += static_cast<char>(cp);
     }
+    // The image: header and tail, the named values over them, then the tables with their counts.
     Bytes b(layout.tail_offset() + tail->bytes.size(), 0);
     std::ranges::copy(header->bytes, b.begin());
     std::ranges::copy(tail->bytes, b.begin() + static_cast<std::ptrdiff_t>(layout.tail_offset()));
@@ -1401,6 +1454,8 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
         return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, parsed.error().offset,
                                      std::format("does not fit the original's save: {}", parsed.error().message))};
     }
+    OPENMOO2_LOG_DEBUG("save", "{}: {} bytes of the {} layout built from the Remake save", log::untrusted(name),
+                       b.size(), larger ? "game's" : "original's");
     return std::move(*parsed);
 }
 
@@ -1453,6 +1508,7 @@ Expected<RemakeSave, RemakeError> read_remake_save_file(const std::filesystem::p
         return Unexpected{
             make_error(RemakeErrorCode::io, name, 0, std::format("read failed ({} bytes expected)", end))};
     }
+    OPENMOO2_LOG_DEBUG("save", "Remake save '{}': {} bytes read", log::path_str(path), data.size());
     return parse_remake_save(data, name);
 }
 
@@ -1482,6 +1538,8 @@ Expected<std::uint64_t, RemakeError> write_remake_save_file(const std::filesyste
         std::filesystem::remove(temp, ec);
         return Unexpected{make_error(RemakeErrorCode::io, name, 0, "cannot replace the file with the written copy")};
     }
+    OPENMOO2_LOG_DEBUG("save", "Remake save '{}' written: {} bytes through a temporary file", log::path_str(path),
+                       bytes->size());
     return static_cast<std::uint64_t>(bytes->size());
 }
 
