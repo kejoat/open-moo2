@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -18,6 +19,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Padding, list height and frame colour of the tutorial box.
 constexpr std::int32_t kTextPad = 10;
 constexpr std::int32_t kListHeight = static_cast<std::int32_t>(kTutorialLines) * kTutorialLinePitch + 8;
 constexpr formats::Vga6 kFrameColour{63, 34, 0};  // the orange of the original's pressed buttons
@@ -45,6 +47,7 @@ PixelImage cut_frame(const PixelImage& frame, render::Size size) {
     return out;
 }
 
+// Whether a box would cover, or nearly touch, a place.
 bool meets(const render::Rect& a, const render::Rect& b) {
     // Two pixels of frame around a place, and one of air.
     return !render::intersect(a, {b.x - 3, b.y - 3, b.w + 6, b.h + 6}).empty();
@@ -57,6 +60,7 @@ struct Shape {
     std::vector<render::Rect> buttons{};
 };
 
+// The size of a box of one width and the fields of its buttons.
 Shape shape_of(std::int32_t width, std::size_t buttons) {
     Shape out;
     out.panel.extra = {width - kMetalPanelSize.w, kListHeight - out.panel.list().h};
@@ -69,6 +73,7 @@ Shape shape_of(std::int32_t width, std::size_t buttons) {
     return out;
 }
 
+// Whether a box at a place stays on the screen and off everything that must stay free.
 bool fits(const Shape& shape, render::Point at, render::Size screen, const std::optional<render::Rect>& frame,
           const TutorialKeep& keep) {
     const render::Rect box{at.x, at.y, shape.box.w, shape.box.h};
@@ -190,6 +195,7 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
     return keep;
 }
 
+// The buttons of a step, and of the offer to start the tutorial.
 std::vector<std::string> tutorial_button_labels(bool german, bool last) {
     if (last) {
         return {german ? "Schließen" : "Close"};
@@ -202,6 +208,7 @@ std::vector<std::string> tutorial_offer_labels(bool german) {
     return german ? std::vector<std::string>{"Ja", "Nein"} : std::vector<std::string>{"Yes", "No"};
 }
 
+// The screen place a step points at.
 std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, std::int32_t width) {
     const MapLayout map = MapLayout::for_width(width);
     const ColonyPlaces colony = ColonyPlaces::for_width(width);
@@ -232,6 +239,7 @@ std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, std::int32_
     return std::nullopt;
 }
 
+// Shows a step's box; a new step forgets a held button.
 void TutorialLayer::show(TutorialBox box, render::Size screen) {
     if (!box_ || box_->title != box.title) {
         pressed_.reset();  // another step: a button held down stands for nothing
@@ -247,6 +255,7 @@ std::optional<TutorialLayout> TutorialLayer::layout() const {
     return tutorial_layout(box_->frame, box_->keep, screen_, box_->buttons.size(), turn_);
 }
 
+// Takes the inputs that are the box's: its buttons, a click on its body, everything while modal.
 TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
     Answer answer;
     if (event.type == InputEvent::Type::mouse_up && holds_) {
@@ -255,6 +264,7 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
         answer.taken = true;
         if (const auto at = layout(); at && pressed_) {
             if (*pressed_ < at->buttons.size() && at->buttons[*pressed_].contains(event.pos)) {
+                OPENMOO2_LOG_DEBUG("ui", "tutorial: button {} clicked", *pressed_);
                 answer.button = pressed_;
             }
         }
@@ -282,11 +292,13 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
         }
     }
     if (inside && !box_->modal) {
+        OPENMOO2_LOG_DEBUG("ui", "tutorial: box moved aside");
         ++turn_;  // a click on the body: the box moves away from what it hides
     }
     return answer;
 }
 
+// The frame round the place pointed at, then the box with heading, text and buttons.
 void TutorialLayer::draw(Surface& surface) const {
     if (!box_ || !art_ || art_->frame.empty()) {
         return;

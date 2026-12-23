@@ -17,6 +17,7 @@ inline constexpr std::size_t kKeyPageLines = 17;
 [[nodiscard]] render::Rect key_page_line_rect(std::size_t visible_line) noexcept;
 [[nodiscard]] render::Rect key_page_cell_rect(std::size_t visible_line, std::size_t slot) noexcept;
 
+// The settings page that binds keys to the actions.
 class KeyPageScreen final : public Screen {
 public:
     using Handler = std::function<void(const KeyBindings&)>;

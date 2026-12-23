@@ -15,6 +15,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Widening a surface picture: constants of the search for the join, the shading and the dimming.
 using Colour = std::array<std::int32_t, 3>;
 
 constexpr std::int32_t kW = kScreenSize.w;
@@ -83,6 +84,7 @@ public:
     // The mean colour of the ground round a place.
     [[nodiscard]] const Colour& shade(std::int32_t x, std::int32_t y) const { return shades_[at(x, y)]; }
 
+    // The ground round a place and how much a copy of it is toned down.
     // How light a place is and how light it is in a copy, both 0 .. 255 and the same for ordinary ground.
     struct Dimmed {
         std::int32_t from = 0;
@@ -152,6 +154,7 @@ private:
     std::array<bool, 256> used_{};
 };
 
+// A way from top to bottom where the picture and its copy meet, with its cost.
 struct Cut {
     std::int64_t cost = 0;
     std::vector<std::int32_t> columns{};  // one for each row that was looked at
@@ -214,6 +217,7 @@ Cut find_cut(const Ground& g, std::int32_t step, std::int32_t row_pitch) {
     return cut;
 }
 
+// The step and cut with the cheapest join.
 LandscapeJoin best_join(const Ground& g) {
     LandscapeJoin join;
     std::int64_t best = std::numeric_limits<std::int64_t>::max();
@@ -286,10 +290,12 @@ std::uint8_t shaded(const Ground& g, render::Point place, const Colour& light, s
 
 }  // namespace
 
+// The best join of a picture with a copy of itself.
 LandscapeJoin join_landscape(const render::Sprite& picture, const formats::Vga6Palette& palette) {
     return best_join(Ground(picture, palette));
 }
 
+// The picture with copies to the left and right, joined along the cut and shaded.
 render::Sprite continue_landscape(const render::Sprite& picture, const formats::Vga6Palette& palette) {
     const Ground g(picture, palette);
     const LandscapeJoin join = best_join(g);

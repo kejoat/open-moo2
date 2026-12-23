@@ -6,12 +6,14 @@
 #include <array>
 #include <string>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/key_map.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
 // The frame of the settings dialog, so both pages look alike.
+// Places in the panel and text colours.
 constexpr MetalPanel kPanel{{127, 22}, {106, 58}};
 constexpr std::int32_t kNameLeft = 30;
 constexpr std::array<std::int32_t, 2> kCellLeft{196, 270};
@@ -43,6 +45,7 @@ render::Rect key_page_cell_rect(std::size_t visible_line, std::size_t slot) noex
     return {kPanel.at.x + kCellLeft[std::min<std::size_t>(slot, 1)], line.y, kCellWidth, line.h};
 }
 
+// The page of the key bindings; `handler` gets every change.
 KeyPageScreen::KeyPageScreen(std::shared_ptr<const MetalArt> art, const KeyBindings& bindings, Language language,
                              Handler handler)
     : art_(std::move(art)),
@@ -54,6 +57,7 @@ KeyPageScreen::KeyPageScreen(std::shared_ptr<const MetalArt> art, const KeyBindi
                 kKeyPageLines),
       buttons_({kPanel.button(118, 140), kPanel.button(267, 140)}) {
     scroller_.set_total(kKeyActions.size());
+    OPENMOO2_LOG_DEBUG("ui", "key page: opened");
     buttons_.enable(0, !(bindings_ == KeyBindings{}));
 }
 
@@ -61,6 +65,7 @@ std::string_view KeyPageScreen::name() const noexcept {
     return kKeyPageName;
 }
 
+// The action row or key cell under a point.
 std::optional<std::size_t> KeyPageScreen::row_at(render::Point at) const noexcept {
     for (std::size_t v = 0; v < kKeyPageLines; ++v) {
         if (key_page_line_rect(v).contains(at) && scroller_.first() + v < kKeyActions.size()) {
@@ -81,6 +86,7 @@ std::optional<std::pair<std::size_t, std::size_t>> KeyPageScreen::cell_at(render
     return std::nullopt;
 }
 
+// The line below the list: what to do, or who else uses the pointed key.
 std::string KeyPageScreen::note() const {
     const bool de = language_ == Language::german;
     if (waiting_) {
@@ -106,6 +112,7 @@ std::string KeyPageScreen::note() const {
               : "Click a key, then press the new one. Right click: back to the program's own key.";
 }
 
+// Tells the handler the new bindings.
 void KeyPageScreen::changed() {
     buttons_.enable(0, !(bindings_ == KeyBindings{}));
     if (handler_) {
@@ -113,20 +120,25 @@ void KeyPageScreen::changed() {
     }
 }
 
+// Binds the key to the waiting cell.
 void KeyPageScreen::choose(const KeyChord& chord) {
+    OPENMOO2_LOG_DEBUG("ui", "key page: key {} of action {} changed", waiting_->second, waiting_->first);
     bindings_.keys[waiting_->first][waiting_->second] = chord;
     waiting_.reset();
     refused_ = false;
     changed();
 }
 
+// Back to the action's own keys.
 void KeyPageScreen::reset_action(std::size_t action) {
     if (bindings_.keys[action] != kKeyActions[action].keys) {
         bindings_.keys[action] = kKeyActions[action].keys;
         changed();
+        OPENMOO2_LOG_DEBUG("ui", "key page: action {} back to its own keys", action);
     }
 }
 
+// While a cell waits, the next key is bound; else arrows move and Enter starts.
 Transition KeyPageScreen::key(const InputEvent& e) {
     if (waiting_) {
         if (e.key == Key::escape) {
@@ -139,6 +151,7 @@ Transition KeyPageScreen::key(const InputEvent& e) {
             const KeyChord chord = chord_of(e);
             const auto read = parse_key_chord(key_chord_name(chord));
             refused_ = chord.none() || e.ctrl || e.alt || !read || !(*read == chord);
+            OPENMOO2_LOG_DEBUG("ui", "key page: key pressed for a binding, refused {}", refused_);
             if (!refused_) {
                 choose(chord);
             }
@@ -189,6 +202,7 @@ Transition KeyPageScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Buttons, scroll bar, hover, then clicks: cell, right click reset, beside the panel.
 Transition KeyPageScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
@@ -198,6 +212,7 @@ Transition KeyPageScreen::handle(const InputEvent& e) {
         if (*clicked == 1) {
             return Transition::pop();
         }
+        OPENMOO2_LOG_DEBUG("ui", "key page: all bindings reset");
         bindings_ = {};
         waiting_.reset();
         changed();
@@ -222,6 +237,7 @@ Transition KeyPageScreen::handle(const InputEvent& e) {
             reset_action(*row);
             return Transition::stay();
         }
+        OPENMOO2_LOG_DEBUG("ui", "key page: closed by right click");
         return Transition::pop();
     }
     if (e.button != MouseButton::left) {

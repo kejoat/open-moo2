@@ -8,9 +8,12 @@
 
 #include "metal_list.hpp"
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
+// Places and text colours of the technology tree.
 constexpr std::int32_t kMargin = 8;
 constexpr std::int32_t kPanelTop = 4;
 constexpr std::int32_t kPanelHeight = 472;
@@ -24,6 +27,7 @@ constexpr TextLook kField = look_of({52, 52, 55}, {20, 20, 22});
 constexpr TextLook kKnown = look_of({14, 52, 14}, {4, 20, 4});
 constexpr TextLook kRunning = look_of({63, 60, 12}, {26, 22, 0});
 
+// Look and mark of a line by its state.
 struct Style {
     const TextLook* look;
     std::string_view mark;  // says the state without its colour
@@ -47,6 +51,7 @@ Style style_of(TreeLineKind kind) noexcept {
 
 }  // namespace
 
+// The panel, columns, rows and buttons for a canvas width.
 TreeLayout tree_layout(std::int32_t width, std::size_t branches) noexcept {
     TreeLayout l;
     l.panel = {{kMargin, kPanelTop}, {width - 2 * kMargin - kMetalPanelSize.w, kPanelHeight - kMetalPanelSize.h}};
@@ -70,6 +75,7 @@ TreeLayout tree_layout(std::int32_t width, std::size_t branches) noexcept {
     return l;
 }
 
+// Opens at the branch in research and its first step still to do.
 TechTreeScreen::TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<TreeBranch> branches, Language language,
                                std::function<Transition(std::size_t)> open_page, std::shared_ptr<bool> close_all)
     : art_(std::move(art)),
@@ -80,6 +86,7 @@ TechTreeScreen::TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<
       layout_(tree_layout(kScreenSize.w, branches_.size())),
       buttons_({layout_.left, layout_.pages, layout_.right, layout_.close}),
       scroll_(layout_.bar, layout_.rows) {
+    OPENMOO2_LOG_DEBUG("ui", "technology tree: opened with {} branches", branches_.size());
     measure();
     // The branch of the running project is in sight, and the first step still to do.
     for (std::size_t b = 0; b < branches_.size(); ++b) {
@@ -101,6 +108,7 @@ TechTreeScreen::TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<
     scroll_.scroll_to(row.value_or(0));
 }
 
+// The scroll bar covers the longest branch.
 void TechTreeScreen::measure() {
     std::size_t most = 0;
     for (const TreeBranch& b : branches_) {
@@ -114,13 +122,16 @@ Transition TechTreeScreen::tick() {
     return *closing_ ? Transition::pop() : Transition::stay();
 }
 
+// Moves the shown branches sideways.
 void TechTreeScreen::turn(std::int32_t step) {
     const auto last = static_cast<std::int32_t>(branches_.size() - std::min(branches_.size(), layout_.columns));
     first_ = static_cast<std::size_t>(std::clamp(static_cast<std::int32_t>(first_) + step, 0, last));
     buttons_.enable(0, first_ > 0);
     buttons_.enable(2, static_cast<std::int32_t>(first_) < last);
+    OPENMOO2_LOG_DEBUG("ui", "technology tree: branches from {}", first_);
 }
 
+// A new canvas width lays the tree out again.
 void TechTreeScreen::canvas_changed() {
     const std::size_t row = scroll_.first();
     layout_ = tree_layout(canvas_width(), branches_.size());
@@ -131,6 +142,7 @@ void TechTreeScreen::canvas_changed() {
     turn(0);
 }
 
+// The line under a point.
 const TreeLine* TechTreeScreen::line_at(render::Point at) const noexcept {
     if (!layout_.body.contains(at) || layout_.column_width <= 0) {
         return nullptr;
@@ -140,6 +152,7 @@ const TreeLine* TechTreeScreen::line_at(render::Point at) const noexcept {
     return b < branches_.size() && i < branches_[b].lines.size() ? &branches_[b].lines[i] : nullptr;
 }
 
+// Keys, buttons, wheel and scroll bar, then a click on a line with a page.
 Transition TechTreeScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         const auto page = static_cast<std::int32_t>(layout_.rows) - 1;
@@ -180,6 +193,7 @@ Transition TechTreeScreen::handle(const InputEvent& e) {
     const bool held = buttons_.active();
     if (const auto button = buttons_.handle(e)) {
         if (*button == 1 || *button == 3) {
+            OPENMOO2_LOG_DEBUG("ui", "technology tree: closed by a button, all pages {}", *button == 3);
             *closing_ = *button == 3;
             return Transition::pop();
         }
@@ -200,10 +214,12 @@ Transition TechTreeScreen::handle(const InputEvent& e) {
         return Transition::stay();
     }
     if (e.button == MouseButton::right) {
+        OPENMOO2_LOG_DEBUG("ui", "technology tree: closed by right click");
         return Transition::pop();
     }
     if (e.button == MouseButton::left && open_page_) {
         if (const TreeLine* line = line_at(e.pos); line != nullptr && line->page) {
+            OPENMOO2_LOG_DEBUG("ui", "technology tree: page {} opened", *line->page);
             return open_page_(*line->page);
         }
     }

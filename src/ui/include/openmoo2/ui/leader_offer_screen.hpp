@@ -29,6 +29,7 @@ enum class LeaderOfferMode : std::uint8_t {
 inline constexpr render::Rect kLeaderOfferRejectField{211, 333, 92, 27};
 inline constexpr render::Rect kLeaderOfferHireField{342, 333, 85, 27};
 
+// Pictures and texts of the hire box.
 struct LeaderOfferArt {
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> box{};  // MAINPUPS.LBX 0x30 (0x33 for a notice)
@@ -58,6 +59,7 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
 void draw_leader_card(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::string_view title,
                       std::string_view text);
 
+// The box that offers a leader for hire.
 class LeaderOfferScreen final : public Screen {
 public:
     // Called once when the popup closes: whether the player takes the leader.

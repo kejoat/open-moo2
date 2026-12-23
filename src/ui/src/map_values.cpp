@@ -22,15 +22,18 @@ constexpr std::int32_t kFoodTop = 255;
 constexpr std::int32_t kFreightersTop = 330;
 constexpr std::int32_t kResearchTop = 403;
 
+// Numbers of the data's texts.
 constexpr std::size_t kTextOneTurn = 0xE1;  // H strings
 constexpr std::size_t kTextTurns = 0xE2;
 constexpr std::size_t kTextPending = 0x183;
 constexpr std::size_t kTextNoTarget = 0x188;
 
+// Colours of plain and negative values.
 constexpr std::uint8_t kNormal[2] = {14, 23};
 constexpr std::uint8_t kNegative[2] = {75, 77};
 constexpr std::uint8_t kNegativeOutline = 73;
 
+// Prints the values of the map's right panel.
 class Writer {
 public:
     Writer(Surface& surface, const render::FontSet& fonts, std::uint8_t pulse, std::int32_t shift)
@@ -87,6 +90,7 @@ private:
     std::int32_t shift_;
 };
 
+// A value with its sign; a text with its number filled in.
 std::string with_sign(std::int32_t value, const std::string& number) {
     return value < 0 ? number : "+" + number;
 }
@@ -99,6 +103,7 @@ std::string fill_number(const std::string& format, std::int32_t value) {
     return out;
 }
 
+// The research box: turns, chance and points, or why there is nothing to show.
 render::TextStyle draw_research(Writer& w, const render::FontSet& fonts, const MapValueTexts& texts,
                                 const sim::MapValues& v, std::int32_t pair_height) {
     const auto fitted = [&](const std::string& text) { return w.style(fit_value_text(fonts, text, 1), false); };
@@ -148,6 +153,7 @@ render::TextStyle draw_research(Writer& w, const render::FontSet& fonts, const M
 
 }  // namespace
 
+// The units and texts of the panel.
 Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets) {
     // The unit letters are constants of the original's program, not texts of its data files.
     static constexpr std::array<std::string_view, 5> kResearchUnits{"RP", "FP", "PR", "PI", "PR"};
@@ -175,6 +181,7 @@ Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets) {
     return out;
 }
 
+// A number with its thousands separated.
 std::string grouped_number(std::int32_t value, char separator) {
     const std::int64_t wide = value;
     std::string digits = std::to_string(wide < 0 ? -wide : wide);
@@ -185,6 +192,7 @@ std::string grouped_number(std::int32_t value, char separator) {
     return value < 0 ? "-" + digits : digits;
 }
 
+// The largest font and spacing with which a text fits the box.
 ValueFit fit_value_text(const render::FontSet& fonts, const std::string& text, std::size_t min_font) {
     ValueFit fit;
     render::TextStyle s;
@@ -205,6 +213,7 @@ ValueFit fit_value_text(const render::FontSet& fonts, const std::string& text, s
     }
 }
 
+// The glow of negative values goes up and down.
 std::uint8_t value_pulse(std::uint32_t steps) noexcept {
     if (access_look().calm) {
         return kValuePulseTop;
@@ -213,6 +222,7 @@ std::uint8_t value_pulse(std::uint32_t steps) noexcept {
     return static_cast<std::uint8_t>(at <= kValuePulseTop ? at : 2U * kValuePulseTop - at);
 }
 
+// Treasury and income, command points, food, freighters and research.
 render::TextStyle draw_map_values(Surface& surface, const render::FontSet& fonts, const MapValueTexts& texts,
                                   const sim::MapValues& v, std::uint8_t pulse, std::int32_t shift) {
     Writer w(surface, fonts, pulse, shift);
