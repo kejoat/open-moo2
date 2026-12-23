@@ -153,24 +153,24 @@ void Economy::food_shipping(int player) {
     }
 }
 
-// Growth per race in thousands of a pop per turn (+0xC8 + 2 x race; race 8 at +0xD8, race 9 at +0xDA): starvation
+// Growth per race in thousands of a pop per turn (+0xC8 + 2 x race, the androids and natives behind them): starvation
 // losses of pops that got no food or industry, then logistic growth sqrt(2000 x room x pops / max) x percent / 100.
 void Economy::population_growth(int c) {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
+    const auto clear = [&](int array) {
+        for (int kind = 0; kind < lay.people_kinds(); ++kind) {
+            col.w16_of(c, array, kind, 0);
+        }
+    };
     const int pop = col.u8(c, cPops);
     if (pop == 0) {
-        for (int o = 0xC8; o < 0xDC; ++o) {
-            col.w8(c, o, 0);
-        }
-        for (int o = 0xB4; o < 0xC8; ++o) {
-            col.w8(c, o, 0);
-        }
+        clear(cGrowth);
+        clear(cGrowthAcc);
         return;
     }
     if (production_blackout(c)) {
-        for (int o = 0xC8; o < 0xDC; ++o) {
-            col.w8(c, o, 0);
-        }
+        clear(cGrowth);
         return;
     }
     const bool boom = colony_event(eventBoom, c);
@@ -204,28 +204,26 @@ void Economy::population_growth(int c) {
     ind2 -= take;
     take = std::min(std::max(ind2, 0), i_flag);
     i_flag -= take;
-    for (int o = 0xC8; o < 0xDC; ++o) {
-        col.w8(c, o, 0);
-    }
-    // Losses of the unfed: the owner's race, race 8 (0xD8), the other races by their share, race 9 (0xDA).
+    clear(cGrowth);
+    // Losses of the unfed: the owner's race, the androids, the other races by their share, the natives.
     const int own = owner(c);
     const int unfed_own = i_own + f_own;
-    col.w16(c, cGrowth + 2 * own, unfed_own > 0 ? -25 * unfed_own : 0);
-    col.w16(c, 0xD8, i_special > 0 ? -500 * i_special : 0);
+    col.w16_of(c, cGrowth, own, unfed_own > 0 ? -25 * unfed_own : 0);
+    col.w16_of(c, cGrowth, lay.android(), i_special > 0 ? -500 * i_special : 0);
     const int unfed_other = f_flag + f_other + i_flag + i_other;
     if (unfed_other > 0) {
         const int div = col.u8(c, 0xFE) + col.u8(c, 0xFD) + col.u8(c, 0x103) + col.u8(c, 0x102);
         for (int r = 0; r < s_.num_players; ++r) {
             if (r != own) {
                 const int share =
-                    td(static_cast<std::int64_t>(col.u8(c, cFoodByRace + r) + col.u8(c, cIndustryByRace + r)) * -25 *
-                           unfed_other,
+                    td(static_cast<std::int64_t>(col.u8_of(c, cFoodByRace, r) + col.u8_of(c, cIndustryByRace, r)) *
+                           -25 * unfed_other,
                        div);
-                col.w16(c, cGrowth + 2 * r, col.i16(c, cGrowth + 2 * r) + share);
+                col.w16_of(c, cGrowth, r, col.i16_of(c, cGrowth, r) + share);
             }
         }
     }
-    col.w16(c, 0xDA, f_special > 0 ? -25 * f_special : 0);
+    col.w16_of(c, cGrowth, lay.native(), f_special > 0 ? -25 * f_special : 0);
     // Growth of each player race with pops here.
     std::array<int, 16> count{};
     std::array<int, 16> flagged{};
@@ -279,7 +277,7 @@ void Economy::population_growth(int c) {
             const int root = int_sqrt(tdiv(static_cast<std::int64_t>(limit - pop) * n * 2000, limit));
             grow = extra + td(static_cast<std::int64_t>(root) * pct, 100);
         }
-        col.w16(c, cGrowth + 2 * r, col.i16(c, cGrowth + 2 * r) + grow);
+        col.w16_of(c, cGrowth, r, col.i16_of(c, cGrowth, r) + grow);
         OPENMOO2_LOG_TRACE("sim", "colony {}: race {} grows by {}/1000 ({} of at most {})", c, r, grow, n, limit);
     }
 }

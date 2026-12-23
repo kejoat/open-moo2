@@ -7,6 +7,8 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/sim/empire_fields.hpp"
+
 namespace openmoo2::sim {
 
 // In steps of the morale field: one step is 5 percent.
@@ -52,10 +54,10 @@ struct MoneyBreakdown {
 // food, 20 to one industry or research.
 struct JobBreakdown {
     int base = 0;
-    int water_dwellers = 0;  // food
-    int special = 0;         // research: the planet's special
-    int empire_tech = 0;     // research: the technology that adds one for the owner's own race
-    std::array<int, 8> races{};
+    int water_dwellers = 0;                 // food
+    int special = 0;                        // research: the planet's special
+    int empire_tech = 0;                    // research: the technology that adds one for the owner's own race
+    std::array<int, wide::kSlots> races{};  // by empire
     int natives = 0;
     int androids = 0;
     std::vector<std::pair<int, int>> techs{};      // technology, value

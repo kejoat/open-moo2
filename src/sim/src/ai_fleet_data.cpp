@@ -97,16 +97,16 @@ int AiFleets::travel_turns(const Movement& mv, int p, int a, int b) {
         return 0;
     }
     const auto& sr = ms_.stars;  // inside the movement scope: the shell's tables
-    const int gate_a = sr.u8(a, kSGateA);
-    const int gate_b = sr.u8(a, kSGateB);
-    if (((gate_a >> p) & 1) != 0 && ((sr.u8(b, kSGateA) >> p) & 1) != 0) {
+    const int gate_a = sr.mask(a, kSGateA);
+    const int gate_b = sr.mask(a, kSGateB);
+    if (((gate_a >> p) & 1) != 0 && sr.mask_has(b, kSGateA, p)) {
         return 1;
     }
     if (econ::star_byte(sr.u8(a, kSWormhole)) == b) {
         return 1;
     }
     int speed = ms_.players.u8(p, kPSpeed);
-    const bool both = ((gate_b >> p) & 1) != 0 && ((sr.u8(b, kSGateB) >> p) & 1) != 0;
+    const bool both = ((gate_b >> p) & 1) != 0 && sr.mask_has(b, kSGateB, p);
     if (both) {
         speed += 3;
     }
@@ -180,7 +180,7 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
                     continue;
                 }
                 if (k != b && (sr.u8(k, kSColor) == 6 || sr.u8(k, kSSpecial) == 9 ||
-                               (((sr.u8(k, kSColonized) >> p) & 1) == 0 && sr.u8(k, kSColonized) != 0))) {
+                               (!sr.mask_has(k, kSColonized, p) && sr.mask(k, kSColonized) != 0))) {
                     continue;
                 }
                 const int u = tb(a, k, p) + tb(k, b, p);
@@ -231,7 +231,7 @@ void AiFleets::stage_points(int p) {
     const int bitp = 1 << p;
     pl.w8(p, kPMainStage, 0xFF);
     for (int s = n - 1; s >= 0; --s) {
-        sr.w8(s, kSStageMark, sr.u8(s, kSStageMark) & ~bitp);
+        sr.remove_from_mask(s, kSStageMark, bitp);
     }
     std::vector<bool> done(static_cast<std::size_t>(fd_.stars), false);
     int picks = 0;
@@ -247,7 +247,7 @@ void AiFleets::stage_points(int p) {
         if (bs == -1) {
             break;
         }
-        sr.w8(bs, kSStageMark, sr.u8(bs, kSStageMark) | bitp);
+        sr.add_to_mask(bs, kSStageMark, bitp);
         if (picks == 0) {
             pl.w8(p, kPMainStage, bs);
         }
@@ -255,7 +255,7 @@ void AiFleets::stage_points(int p) {
         done[static_cast<std::size_t>(bs)] = true;
         OPENMOO2_LOG_TRACE("sim", "ai fleet data: empire {} picks a staging star {} (weight {})", p, bs, best);
         for (int s = n - 1; s >= 0; --s) {
-            if (s != bs && w(weights, s, p) != 0 && ((sr.u8(s, kSStageMark) >> p) & 1) == 0 &&
+            if (s != bs && w(weights, s, p) != 0 && !sr.mask_has(s, kSStageMark, p) &&
                 fd_.turns[static_cast<std::size_t>(bs * fd_.turns_row() + s * 8 + p)] < 2) {
                 wr32(weights, static_cast<std::size_t>(s * 0x20 + p * 4), 0);
                 done[static_cast<std::size_t>(s)] = true;
@@ -272,7 +272,7 @@ void AiFleets::stage_points(int p) {
     for (;;) {
         for (int s = n - 1; s >= 0; --s) {
             const int mask = in_range[static_cast<std::size_t>(s)];
-            if (((sr.u8(s, kSColonized) >> p) & 1) == 0 || (mask & ~bitp & 0xFF) == 0) {
+            if (!sr.mask_has(s, kSColonized, p) || (mask & ~bitp) == 0) {
                 continue;
             }
             for (int q = st().num_players - 1; q >= 0; --q) {
@@ -297,11 +297,11 @@ void AiFleets::stage_points(int p) {
     if (chosen == -1) {
         const int rng = s16v(pl.i16(p, kPRange));
         for (int s = n - 1; s >= 0; --s) {
-            if (((sr.u8(s, kSColonized) >> p) & 1) == 0) {
+            if (!sr.mask_has(s, kSColonized, p)) {
                 continue;
             }
             for (int t = n - 1; t >= 0; --t) {
-                if ((sr.u8(t, kSColonized) & ~bitp & 0xFF) == 0) {
+                if ((sr.mask(t, kSColonized) & ~bitp) == 0) {
                     continue;
                 }
                 const auto d = aiu::parsecs_xy(sr.i16(s, kSX), sr.i16(s, kSY), sr.i16(t, kSX), sr.i16(t, kSY));
@@ -313,7 +313,7 @@ void AiFleets::stage_points(int p) {
         }
         if (chosen == -1) {
             for (int s = n - 1; s >= 0; --s) {
-                if (((sr.u8(s, kSColonized) >> p) & 1) != 0 && best <= w(base, s, p)) {
+                if (sr.mask_has(s, kSColonized, p) && best <= w(base, s, p)) {
                     best = w(base, s, p);
                     chosen = s;
                 }
@@ -322,7 +322,7 @@ void AiFleets::stage_points(int p) {
     }
     pl.w8(p, kPMainStage, chosen);
     if (chosen >= 0) {
-        sr.w8(chosen, kSStageMark, sr.u8(chosen, kSStageMark) | bitp);
+        sr.add_to_mask(chosen, kSStageMark, bitp);
     }
     OPENMOO2_LOG_TRACE("sim", "ai fleet data: main staging star of empire {} is {}", p, chosen);
 }

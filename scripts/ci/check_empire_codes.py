@@ -38,16 +38,18 @@ RULES = (
 LOOP = re.compile(r"\bfor \(")
 
 FIELD_LISTS = "src/sim/include/openmoo2/sim/empire_fields.hpp"
-FIELD_KINDS = ("star", "player")
 CONSTANT = re.compile(r"\b([a-z]\w*) = (0x[0-9A-Fa-f]+|(?:\w+::)*[a-z]\w*)\b")
 # A plain read or write of a table, `table.u8(record, offset`, and of a save record, `x.raw[offset`.
 TABLE_ACCESS = re.compile(
-    r"\b(\w*(?:star|player)\w*|st|pl|pp)\.[uiw](?:8|16|32)\((?:[^(),;]|\([^()]*\))+, ?([\w:]+)\b(?!\()", re.I)
-RAW_ACCESS = re.compile(r"\braw\[(?:\w+::)*(k(Star|Player)\w*)\b")
+    r"\b(\w+)\.[uiw](?:8|16|32)\((?:[^(),;]|\([^()]*\))+, ?([\w:]+)\b(?!\()", re.I)
+# A short name for a table: `auto& sr = st().stars;`, `const RecordTable& T = s_.colony_tab;`.
+ALIAS = re.compile(r"(?:auto|RecordTable)& (\w+) = [\w.()>-]*?\b(\w+);")
+TABLE_KINDS = (("star", "star"), ("player", "player"), ("coloni", "colony"), ("colony_tab", "colony"))
+RAW_ACCESS = re.compile(r"\braw\[(?:\w+::)*(k(Star|Player|Colony|Growth)\w*)\b")
 
 
 def field_offsets(header: str) -> dict[str, set[int]]:
-    """The offsets of the fields per empire of the star and the player record, from the lists in the header."""
+    """The offsets of the fields per empire of the star, player and colony records, from the lists in the header."""
     def numbers(name: str) -> set[int]:
         block = re.search(rf"\b{name}\{{([^;]*)\}};", header)
         if block is None:
@@ -57,7 +59,8 @@ def field_offsets(header: str) -> dict[str, set[int]]:
     if array is None:
         raise ValueError(f"{FIELD_LISTS}: no kStarMaskArray")
     return {"star": numbers("kStarArrays") | numbers("kStarMasks") | {int(array.group(1), 16)},
-            "player": numbers("kPlayerArrays") | numbers("kPlayerMasks")}
+            "player": numbers("kPlayerArrays") | numbers("kPlayerMasks"),
+            "colony": numbers("kColonyArrays")}
 
 
 def constants(text: str, known: dict[str, int]) -> dict[str, int]:
@@ -71,9 +74,18 @@ def constants(text: str, known: dict[str, int]) -> dict[str, int]:
     return found
 
 
+def table_kind(name: str) -> str | None:
+    """Which record a table of this name holds; None for ships, planets and so on."""
+    return next((kind for part, kind in TABLE_KINDS if part in name.lower()), None)
+
+
 def check_fields(text: str, fields: dict[str, set[int]], known: dict[str, int]) -> list[tuple[int, str, str]]:
     """(line number, what is wrong, the line) of every plain access to a field per empire."""
     names = constants(text, known)
+    aliases: dict[str, set[str]] = {}
+    for alias, table in ALIAS.findall(text):
+        if kind := table_kind(table):
+            aliases.setdefault(alias, set()).add(kind)
     lines = text.splitlines()
     code = "\n".join(line.split("//", 1)[0] for line in lines)
     found = []
@@ -81,14 +93,15 @@ def check_fields(text: str, fields: dict[str, set[int]], known: dict[str, int]) 
     def test(kind: str, offset: str, at: int) -> None:
         value = int(offset, 16) if offset.startswith("0x") else names.get(offset.split("::")[-1], -1)
         number = code.count("\n", 0, at) + 1
-        if kind in FIELD_KINDS and value in fields[kind] and MARKER not in lines[number - 1]:
+        if value in fields[kind] and MARKER not in lines[number - 1]:
             found.append((number, f"a {kind}'s field per empire at a plain offset", lines[number - 1].strip()))
 
     for m in TABLE_ACCESS.finditer(code):
-        table = m.group(1).lower()
-        test("star" if table == "st" or "star" in table else "player", m.group(2), m.start(2))
+        own = table_kind(m.group(1))
+        for kind in {own} if own else aliases.get(m.group(1), set()):
+            test(kind, m.group(2), m.start(2))
     for m in RAW_ACCESS.finditer(code):
-        test(m.group(2).lower(), m.group(1), m.start(1))
+        test({"star": "star", "player": "player"}.get(m.group(2).lower(), "colony"), m.group(1), m.start(1))
     return found
 
 

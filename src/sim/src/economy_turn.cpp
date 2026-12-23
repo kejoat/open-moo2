@@ -159,7 +159,7 @@ void Economy::apply_pop_growth(int c) {
     }
     // The race whose last pop never starves: the owner, else the empire with the most pops (highest index wins ties),
     // else the special kinds.
-    std::array<int, 10> keep{};
+    std::array<int, 16> keep{};
     if (count[static_cast<std::size_t>(own & 15)] < 1) {
         int best = 0;
         int sel = -1;
@@ -182,11 +182,11 @@ void Economy::apply_pop_growth(int c) {
     // Starvation: a race with negative growth loses a pop for every 1000 its accumulator falls below 0.
     bool starved = false;
     for (int r = 0; r < lay.people_kinds(); ++r) {
-        if ((r >= npl && lay.people_of_empire(r)) || col.i16(c, cGrowth + 2 * r) >= 0) {
+        if ((r >= npl && lay.people_of_empire(r)) || col.i16_of(c, cGrowth, r) >= 0) {
             continue;
         }
         starved = true;
-        int acc = s16(col.i16(c, cGrowthAcc + 2 * r) + col.i16(c, cGrowth + 2 * r));
+        int acc = s16(col.i16_of(c, cGrowthAcc, r) + col.i16_of(c, cGrowth, r));
         while (acc < 0) {
             if (keep[static_cast<std::size_t>(r)] < count[static_cast<std::size_t>(r)]) {
                 remove_pop(c, starving_pop(c, r));
@@ -196,7 +196,7 @@ void Economy::apply_pop_growth(int c) {
                 acc = 0;
             }
         }
-        col.w16(c, cGrowthAcc + 2 * r, acc);
+        col.w16_of(c, cGrowthAcc, r, acc);
     }
     if (starved) {
         OPENMOO2_LOG_DEBUG("sim", "colony {}: starvation, {} pops left", c, col.u8(c, cPops));
@@ -223,11 +223,11 @@ void Economy::apply_pop_growth(int c) {
         std::swap(order[static_cast<std::size_t>(i) + 1], order[static_cast<std::size_t>(j) + 1]);
     }
     for (const int r : order) {
-        const int grow = col.i16(c, cGrowth + 2 * r);
+        const int grow = col.i16_of(c, cGrowth, r);
         if (grow <= 0) {
             continue;
         }
-        int acc = s16(col.i16(c, cGrowthAcc + 2 * r) + grow);
+        int acc = s16(col.i16_of(c, cGrowthAcc, r) + grow);
         while (acc >= 1000) {
             const int pops_now = col.u8(c, cPops);
             if (pops_now < colony_race_max_pop(c, r)) {
@@ -243,7 +243,7 @@ void Economy::apply_pop_growth(int c) {
                 acc = 999;
             }
         }
-        col.w16(c, cGrowthAcc + 2 * r, acc);
+        col.w16_of(c, cGrowthAcc, r, acc);
     }
 }
 
@@ -261,7 +261,7 @@ void Economy::apply_integration(int c) {
     int rate = pick(r_.integration_rate, s8(pl.u8(own, pGovernment)) & 7);
     for (int k = n - 1; k >= 0; --k) {
         const std::uint32_t w = pop_word(c, k);
-        if (pl.u8(static_cast<int>((w & 0x7F) >> 4), pGovernment) == 0) {
+        if (pl.u8(lay.home_of(w), pGovernment) == 0) {
             set_pop_word(c, k, with_origin(lay, w, own));
         }
     }

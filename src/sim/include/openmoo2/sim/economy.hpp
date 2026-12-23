@@ -67,7 +67,7 @@ struct JobMemory {
     struct Set {
         int colony = -1;
         int empire = 0;
-        std::array<std::optional<std::int8_t>, 10> value{};
+        std::array<std::optional<std::int8_t>, 16> value{};  // by the kind in a people word
     };
     bool on = false;
     std::array<Set, 3> sets{};

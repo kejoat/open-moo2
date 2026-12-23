@@ -181,7 +181,7 @@ void Ai::found_colony(int planet, int owner) {
         s_.num_colonies = c + 1;
     }
     const int star = pl.u8(planet, kPlStar);
-    for (int i = 0; i < kColonyRecord; ++i) {
+    for (int i = 0; i < col.record_size(); ++i) {
         col.w8(c, i, 0);
     }
     pl.w16(planet, kPlColony, c);
@@ -207,7 +207,7 @@ void Ai::found_colony(int planet, int owner) {
     col.w32(c, 0xC, w0);
     if (pl.u8(planet, kPlSpecial) == 6) {
         for (int off = 0x10; off < 0x1C; off += 4) {
-            col.w32(c, off, 0x209U | lay.home_bits(owner));
+            col.w32(c, off, 0x200U | static_cast<std::uint32_t>(lay.native()) | lay.home_bits(owner));
         }
         col.w8(c, 0xA, 4);
         pl.w8(planet, kPlSpecial, 0);
@@ -239,7 +239,7 @@ void Ai::found_outpost(int planet, int owner) {
     if (c >= s_.num_colonies) {
         s_.num_colonies = c + 1;
     }
-    for (int i = 0; i < kColonyRecord; ++i) {
+    for (int i = 0; i < col.record_size(); ++i) {
         col.w8(c, i, 0);
     }
     pl.w16(planet, kPlColony, c);
@@ -285,7 +285,7 @@ bool Ai::join_colony(int star, int owner) {
     if (c >= s_.num_colonies) {
         s_.num_colonies = c + 1;
     }
-    for (int i = 0; i < kColonyRecord; ++i) {
+    for (int i = 0; i < col.record_size(); ++i) {
         col.w8(c, i, 0);
     }
     pl.w16(planet, kPlColony, c);

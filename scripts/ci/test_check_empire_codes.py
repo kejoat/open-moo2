@@ -32,20 +32,20 @@ class CheckEmpireCodesTest(unittest.TestCase):
 
     def test_fields_per_empire(self):
         lists = ("kStarArrays{{{0x42, 1}}};\nkStarMasks{0x2A,\n 0x33};\nint kStarMaskArray = 0x2B;\n"
-                 "kPlayerArrays{{{0x627, 1}}};\nkPlayerMasks{0xE60};\n")
+                 "kPlayerArrays{{{0x627, 1}}};\nkPlayerMasks{0xE60};\nkColonyArrays{{{0xB4, 2, 10, 15}}};\n")
         fields = check_empire_codes.field_offsets(lists)
         self.assertEqual(fields["star"], {0x42, 0x2A, 0x33, 0x2B})
 
         def found(text: str) -> bool:
             return bool(check_empire_codes.check_fields(text, fields, {"kShared": 0x33}))
 
-        for text in ("x = s_.stars.u8(star, 0x42 + owner);", "st.w8(star_of(c), 0x2A, 1);",
-                     "constexpr int kMine = 0x33;\nts.stars.w8(\n    star, kMine, 1);", "stars.u8(s, mov::kShared)",
+        for text in ("x = s_.stars.u8(star, 0x42 + owner);", "auto& sr = s_.stars;\nsr.w8(star_of(c), 0x2A, 1);",
+                     "constexpr int kMine = 0x33;\nts.stars.w8(\n    star, kMine, 1);", "stars.u8(s, mov::kShared)", "const RecordTable& T = s_.colony_tab;\nT.w16(c, 0xB4 + 2 * r, 0);",
                      "int kStarSeen = 0x33;\nb = star.raw[kStarSeen];"):
             with self.subTest(text):
                 self.assertTrue(found(text))
-        for text in ("x = s_.stars.u8_of(star, 0x42, owner);", "st.mask(star, 0x2A);", "s_.stars.u8(star, 0x28);",
-                     "ships.u8(s, 0x42 + k);", "st.u8(star, 0x42);  // not an empire"):
+        for text in ("x = s_.stars.u8_of(star, 0x42, owner);", "auto& st = x.stars;\nst.mask(star, 0x2A);", "s_.stars.u8(star, 0x28);",
+                     "ships.u8(s, 0x42 + k);", "auto& st = s_.ships;\nst.u8(s, 0x42);", "stars.u8(star, 0x42);  // not an empire"):
             with self.subTest(text):
                 self.assertFalse(found(text))
 
