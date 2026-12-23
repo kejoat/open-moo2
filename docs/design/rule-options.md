@@ -63,31 +63,32 @@ the same seed without it: that is intended and not a parity matter.
 
 | Id | Effect (1.31 behaviour first) | How |
 |---|---|---|
-| `opt.galaxy.double_stars` | 20, 36, 54 or 71 stars on maps up to 1518 x 1200; twice the stars (40, 72, 108, 142) on maps 1.4 times as wide and high, the map shown whole at a smaller scale (#163) | `galaxy_dimensions`: twice the size row's stars, 1.4 times its extents and whole-map scale, a wider grid, placement at the row's scale, twice the planet limit; more star and planet slots, so the game is Remake-save only ([`large-galaxies.md`](large-galaxies.md)) |
+| `opt.galaxy.half_more_stars`, `opt.galaxy.double_stars`, `opt.galaxy.triple_stars` | 20, 36, 54 or 71 stars on maps up to 1518 x 1200; 1.5, 2 or 3 times the stars on maps 1.2, 1.4 or 1.8 times as wide and high, the map shown whole at a smaller scale (#163, #435); one of the three at most | `galaxy_dimensions` (`GalaxyOptions::star_step`): the size row's stars, extents, whole-map scale and planet limit times the step, a wider grid, placement at the row's scale; more star and planet slots, so the game is Remake-save only ([`large-galaxies.md`](large-galaxies.md)) |
+| `opt.galaxy.wide` | the map is about as wide as high (1.27 : 1); the same stars and distances on a map 6/5 as wide and 5/6 as high (#432) | `galaxy_dimensions`: the extents after all other options; home and monster distances from the size before; one star slot more than the original's table, so Remake-save only ([`large-galaxies.md`](large-galaxies.md)) |
 | `opt.galaxy.no_black_holes` | black hole stars appear in every galaxy; none | the class weight of the black hole is 0 for every class pick (also the home re-rolls) |
 | `opt.galaxy.no_nebulae` | up to four nebulae; none | the nebula count is 0 (no draw), so the nebula steps and the black-hole-in-nebula step do nothing |
 | `opt.galaxy.no_orion` | star 0 is the Orion system with its guardian; no Orion system, star 0 stays an ordinary star | the Orion step is skipped (no draws, no guardian ship). The council Orion bonus and the Orion score do not apply either (`CouncilRules::no_orion`, `EndgameRules::no_orion`, #197) |
 | `opt.galaxy.no_space_monsters` | the difficulty rolls space monsters; none | the monster count is not increased (the rolls stay) |
 | `opt.galaxy.no_splinter_worlds` | planets with a splinter colony special; none | the special is excluded from the weighted pick (also for monster-guarded planets) |
 | `opt.galaxy.no_wormholes` | wormhole pairs; none | the wormhole special is excluded from the pick, so none is counted or placed |
-| `opt.galaxy.star_cluster` | every size has its own map; the stars of the chosen size stand on the map of the next smaller size (small stays) | `galaxy_dimensions`: extents and whole-map scale of the smaller row, placement at three quarters of its scale, the map constants follow the extents. Huge gives the numbers of 1.40b23's "cluster" size (71 stars, scale 15 / 20). Combines with `double_stars` |
+| `opt.galaxy.star_cluster` | every size has its own map; the stars of the chosen size stand on the map of the next smaller size (small stays) | `galaxy_dimensions`: extents and whole-map scale of the smaller row, placement at three quarters of its scale, the map constants follow the extents. Huge gives the numbers of 1.40b23's "cluster" size (71 stars, scale 15 / 20). Combines with the star steps and `wide` |
 | `opt.galaxy.rich_neighbour_planet` | the planet that a home is guaranteed within 4 parsecs can be small and poor; its first planet becomes at least large and mineral rich | after the neighbour step (found or created), the nearest non-home star with a planet within 4 parsecs gets size >= large, minerals >= rich, gravity and farms from the tables; no draws |
 | `opt.galaxy.richer_home_systems` | a home system gets planets in at most 3 attempts (can end with 2); attempts continue until it has 4 planets | the attempt loop of the home planet step runs until 4 planets exist (bounded at 60 attempts) |
 
 The first six are the 1.40b23 start switches ("no wormholes / black holes / nebulae / Orion / splinter worlds", plus the
 monster switch of the community map generator list) re-derived from our own generator model; the last two are
 modelled on its "stronger neighbour planets" and "home planets 2-5" switches in a simplified form (one option each;
-values other than "4 planets" and the four separate strength switches are not offered). `opt.galaxy.double_stars` is
+values other than "4 planets" and the four separate strength switches are not offered). The star steps are
 step 1 of larger galaxies (#163, [`large-galaxies.md`](large-galaxies.md)); its sizes are code constants next to the
-option, so the vanilla rule set stays unchanged. **Further steps (#163):** numeric choices (a free star count, the
-player count) are not boolean options and will be new-game settings next to galaxy size, handled in
-`NewGameSettings`/`galaxy_dimensions`, not here.
+option, so the vanilla rule set stays unchanged. **Further steps (#163):** the player count is not a boolean option and
+will be a new-game setting next to galaxy size, handled in `NewGameSettings`, not here.
 Tests: `tests/sim/galaxy_generator_test.cpp` ("galaxy options: ..."), one per option on synthetic seeds, each also
 proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`; `tests/save/large_galaxy_test.cpp`
-for `double_stars` (sizes, lanes, a 20-turn game, the Remake save round trip).
+for the star steps and `wide` (sizes, lanes, a 20-turn game, the Remake save round trip).
 
-**Stepped settings** (#169, [`map-generator-options.md`](map-generator-options.md)): eight settings with three steps
-each (planets per star, planet size, minerals, climates, special finds, space monsters, home systems, home distance).
+**Stepped settings** (#169, [`map-generator-options.md`](map-generator-options.md)): ten settings with two to four
+steps each (planets per star, planet size, minerals, climates, special finds, space monsters, home systems, home distance,
+number of stars, shape).
 Every step other than "Original" is an `opt.galaxy.*` id of the registry; the steps of one setting exclude each other
 (`validate_rule_options` rejects two, the Rules window switches the other off). They have their own window behind the
 Rules window's "Galaxy" button; `opt.galaxy.no_space_monsters` and `richer_home_systems` above are two of the steps.
