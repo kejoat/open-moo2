@@ -9,6 +9,7 @@
 
 #include "galaxy_fixture.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "speed_fixture.hpp"
 #include "width_change.hpp"
 
@@ -613,4 +614,48 @@ TEST_CASE("galaxy map: the home star prompt names only the player's star", "[ui]
     CHECK(screen.view().stars[2].name == "Chosen");
     screen.rename_star(3, "Nobody");  // no such star: nothing happens
     CHECK(screen.view().stars[2].name == "Chosen");
+}
+
+TEST_CASE("galaxy map: with signs a fleet's sign leaves its star free at every size (#482)", "[ui][galaxy][access]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-signs"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    view.stars.push_back(named_star(300, 300, 2, "A", sim::NameTone::hidden));
+    // A fleet in every place at the star: right of it and in the column left of it.
+    for (const sim::FleetSpot spot : {sim::FleetSpot::star_primary, sim::FleetSpot::star_ordered,
+                                      sim::FleetSpot::star_second, sim::FleetSpot::star_third}) {
+        sim::FleetSight f;
+        f.spot = spot;
+        f.star = 0;
+        view.fleets.push_back(f);
+    }
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    constexpr std::array<std::int32_t, 6> kStarWidths{33, 29, 25, 23, 21, 17};
+    for (const std::uint16_t scale : std::array<std::uint16_t, 4>{10, 15, 20, 30}) {
+        CAPTURE(scale);
+        const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(scale, 3);
+        ui::Surface plain;
+        ui::draw_galaxy_map(plain, **art, view, viewport);
+        ui::set_access_look({.signs = true});
+        ui::Surface signed_map;
+        ui::draw_galaxy_map(signed_map, **art, view, viewport);
+        ui::set_access_look({});
+        // The middle half of the star sprite's box: what is seen of the star.
+        const std::int32_t width = kStarWidths[std::min<std::size_t>(viewport.sprite_step() + 2, 5)];
+        const render::Point c = viewport.to_screen(300, 300);
+        std::int32_t changed = 0;
+        for (std::int32_t y = 0; y < ui::kScreenSize.h; ++y) {
+            for (std::int32_t x = 0; x < ui::kScreenSize.w; ++x) {
+                if (plain.pixels().at({x, y}) == signed_map.pixels().at({x, y})) {
+                    continue;
+                }
+                ++changed;
+                CHECK_FALSE((std::abs(x - c.x) <= width / 4 && std::abs(y - c.y) <= width / 4));
+            }
+        }
+        CHECK(changed > 0);  // the signs are drawn
+    }
 }

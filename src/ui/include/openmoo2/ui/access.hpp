@@ -29,6 +29,8 @@ inline constexpr std::size_t kSignCount = 8;  // one per empire colour
 
 // True where the shape of empire colour `colour` (0..7) has a pixel; x, y in 0..kSignSize - 1.
 [[nodiscard]] bool sign_pixel(std::size_t colour, std::int32_t x, std::int32_t y) noexcept;
+// Whether the switch `signs` is on.
+[[nodiscard]] bool access_signs() noexcept;
 // With the switch `signs`: the shape of the empire colour in white with a black rim, its box centred at `centre`.
 // Colours of 8 and more (monsters, nobody) have no shape. Kept inside the surface's clip.
 void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour);

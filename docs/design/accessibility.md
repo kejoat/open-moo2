@@ -19,7 +19,7 @@ switches on the page after the import.
 |---|---|---|
 | galaxy map: star names, shared names | the owner(s) | the owner's shape(s) left of the name |
 | galaxy map: line under a name | whom the star is promised to | that shape at the end of the line |
-| galaxy map: fleet icons | the owner | the shape at the icon's lower left |
+| galaxy map: fleet icons | the owner | the shape on the side of the icon away from its star (in transit: lower left), so the star stays free at every size (#482) |
 | galaxy map: stars | the star's class | a letter: B blue, W white, Y yellow (German G), O orange, R red, N brown |
 | galaxy map: movement and trip lines | own / foreign, possible / refused | foreign and refused dashed |
 | fleets screen: small map | owner of the icons, the same lines | shape under the icon, dashes |
