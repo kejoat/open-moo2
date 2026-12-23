@@ -122,8 +122,10 @@ It **stops before anything wants the player**, with a note on the map that says 
 
 - **Always** (a question or a notice the program must show): a research field to choose, race picks again, an offer of a
   leader, a colonise question, a request of another empire, a colony that builds nothing, conquered people, a tactical
-  battle (the turn pauses for it), a question of the warning before a turn, a notice of the program (a failed
-  auto-save), the end of the game, an error of the turn. A run **never answers a question**.
+  battle (the turn pauses for it), a notice of the program (a failed auto-save), the end of the game, an error of the
+  turn. A run **never answers a question**.
+- **The warning before a turn** (`turn_warning`, on by default since #433) asks once, before the run starts; YES starts
+  the run, which then goes on without it. A colony that runs out of work later stops the run as above.
 - **By the settings** (each a switch, all on by default): `stop_arrivals`, `stop_fleets` (a new fleet of another empire
   at a colony), `stop_battles`, `stop_diplomacy` (messages and contact), `stop_leaders`, `stop_spies`, `stop_events`,
   `stop_summary` (the turn summary would open; the original's own switches for it decide that).

@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -46,7 +47,8 @@ namespace openmoo2::app {
 [[nodiscard]] std::string forgotten_orders(const Session& session);
 // The question box with that text over `map`, when the comfort `turn_warning` is on and something was forgotten; YES
 // ends the turn. nullopt = end the turn at once.
-[[nodiscard]] std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScreen& map);
+[[nodiscard]] std::optional<ui::Transition> ask_before_turn(
+    Session& session, ui::GalaxyMapScreen& map, std::function<ui::Transition(ui::GalaxyMapScreen&)> on_yes = {});
 
 // Per star the parsecs to the viewer's nearest colony (overlay `distances`); empty when the game cannot be read.
 [[nodiscard]] std::vector<std::int16_t> own_colony_distances(const Session& session);
