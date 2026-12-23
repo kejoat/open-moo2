@@ -541,8 +541,11 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
             return notice(kECapturedShip);
         }
         if (s.officer >= 0 && art_->confirm) {
+            // The question names the leader with the rank word, as the original does (#509).
+            const std::size_t rank = kEShipRank + std::min<std::size_t>(s.officer_level, kMaxRank);
+            const std::string officer = art_->texts.e_string(rank) + " " + s.officer_name;
             const std::string text = format_game_text(art_->texts.e_string(kEOfficerQuestion),
-                                                      std::array<FormatArg, 1>{std::string_view{s.officer_name}});
+                                                      std::array<FormatArg, 1>{std::string_view{officer}});
             OPENMOO2_LOG_DEBUG("ui", "refit: ship {} has an officer, asking", index);
             return push_over(*this,
                              std::make_unique<ConfirmBoxScreen>(art_->confirm, art_->fonts, text,

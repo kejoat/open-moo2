@@ -9,6 +9,7 @@
 
 #include "held_walk.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/formats/text.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 
@@ -371,6 +372,26 @@ TEST_CASE("refit popup 1: no outline of the pointed cell while a box lies over t
     CHECK(corner() != 0xFF);
     popup.set_box_above(nullptr);
     CHECK(corner() == 0xFF);
+}
+
+TEST_CASE("refit popup 1: the question about a leader names the rank word and the name", "[ui][build][refit]") {
+    auto shared_view = std::make_shared<sim::BuildScreenView>();
+    shared_view->refit_ships.push_back(
+        {.ship = 1, .name = "One", .officer = 2, .officer_level = 3, .officer_name = "Who"});
+    auto table = std::make_shared<formats::StringTable>();
+    table->strings.resize(800);
+    table->strings[0x212] = "Send %s away?";  // the question
+    table->strings[776 + 3] = "Rank3";        // the ship ranks start at 776
+    auto art = std::make_shared<ui::RefitPopupArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    art->confirm = std::make_shared<ui::ConfirmBoxArt>();
+    art->texts.e = table;
+    ui::RefitShipScreen popup(shared_view, art, [](std::size_t, bool) { return ui::Transition::pop(); });
+    const ui::Transition ask = popup.handle(click(ui::kRefitShipCentre.x, ui::kRefitShipCentre.y));
+    REQUIRE(ask.kind == ui::Transition::Kind::push);
+    const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(ask.next.get());
+    REQUIRE(box != nullptr);
+    CHECK(box->text() == "Send Rank3 Who away?");
 }
 
 TEST_CASE("build screen: REFIT without a design of the hull class goes to the design screen, its design is ordered",

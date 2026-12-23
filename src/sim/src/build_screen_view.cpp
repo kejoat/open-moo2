@@ -266,6 +266,9 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
             r.captured = origin != owner;
             r.buildable = ai.can_build(c, -(s + 100)) == 1;
             r.officer = static_cast<std::int16_t>(st.ships.i16(s, 0x74));
+            if (r.officer >= 0 && r.officer < st.leaders.count()) {
+                r.officer_level = static_cast<std::uint8_t>(std::clamp(economy.officer_level(r.officer), 0, 5));
+            }
             for (int k = 0; k < 5; ++k) {
                 const RefitDesign& d = v.refit_designs[static_cast<std::size_t>(k)];
                 r.price[static_cast<std::size_t>(k)] =

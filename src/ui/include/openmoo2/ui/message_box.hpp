@@ -122,6 +122,7 @@ public:
     // box, so the screen below sees no gap. Without it the box just closes.
     using FollowUp = std::function<Transition(bool yes)>;
     void set_follow_up(FollowUp follow_up) { follow_up_ = std::move(follow_up); }
+    [[nodiscard]] const std::string& text() const noexcept { return text_; }  // the question asked
     // The help of a question that has one.
     void set_help(ScreenHelp help) { help_ = std::move(help); }
     [[nodiscard]] ScreenHelp help() const override { return help_; }
