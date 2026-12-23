@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Where the names of stars go on a small map (#469): beside, above or below their star, never over each other, over
-// another star, over a fleet icon or over the map's edge, nor right beside another named star. A pure rule on rectangles, so crowded maps can be tested
-// without pictures.
+// another star, over a fleet icon or over the map's edge, nor right beside another named star. A pure rule on
+// rectangles, so crowded maps can be tested without pictures.
 #include <cstddef>
 #include <cstdint>
 #include <span>
