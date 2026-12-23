@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The fleets screen's texts, the lines under the small map, the ship data panel and the scrap reports.
 #include "openmoo2/ui/fleets_panel.hpp"
 
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
@@ -12,6 +14,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Text colour sets of the panel.
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 // The dark shade, the body and the edge colour of fonts 2 and 3.
 constexpr Colours kGreen{0x6F, 0x74, 0x72, 0x74, 0x74, 0x74, 0x74, 0x74};
@@ -51,6 +54,7 @@ constexpr std::int32_t kLineTop = 0xF8;
 constexpr std::int32_t kLineHeight = 0x17;
 constexpr std::int32_t kLineWidth = 0xBD;
 
+// A text style, a font's height and printing with the surface's clip.
 render::TextStyle make_style(std::size_t font, const Colours& colours,
                              std::optional<std::int32_t> spacing = std::nullopt, unsigned outline = 0) {
     render::TextStyle s;
@@ -72,6 +76,7 @@ void print(Surface& surface, const FleetsTexts& t, const render::TextStyle& styl
     render::draw_text(surface.pixels(), *t.fonts, style, {x, y}, text, clip ? &*clip : nullptr);
 }
 
+// Paragraph centred vertically in a box.
 void draw_paragraph_in(Surface& surface, const FleetsTexts& t, std::size_t font, const Colours& colours,
                        std::optional<std::int32_t> spacing, std::string_view text, const render::Rect& box,
                        bool centred, unsigned outline = 0) {
@@ -92,6 +97,7 @@ void draw_paragraph_in(Surface& surface, const FleetsTexts& t, std::size_t font,
     }
 }
 
+// The arc's word, or 360.
 std::string arc_name(const FleetsTexts& t, int arc) {
     constexpr std::array<std::size_t, 4> kArcText{0, 1, 3, 2};  // the texts of the two rear arcs are stored swapped
     for (std::size_t bit = 0; bit < kArcText.size(); ++bit) {
@@ -160,6 +166,7 @@ StarLine trip_line(const FleetsTexts& t, const sim::FleetsView& view, std::size_
     return {p.refused ? t.h_string(kHFlux) : std::string{}, kGrey};
 }
 
+// The officer's portrait with name, turns until arrival and frame.
 void draw_portrait(Surface& surface, const FleetsTexts& t, const sim::ShipDetails& d, const render::Sprite& portrait) {
     const std::int32_t w = portrait.size.w;
     const std::int32_t h = portrait.size.h;
@@ -200,6 +207,7 @@ void draw_portrait(Surface& surface, const FleetsTexts& t, const sim::ShipDetail
     fb.fill_rect({right, u, 1, bottom - u}, shade(3));
 }
 
+// The reports of a scrapping, one box after the other.
 class ScrapReports final : public Screen {
 public:
     ScrapReports(std::shared_ptr<const NoticeBoxArt> box, std::shared_ptr<const render::FontSet> fonts,
@@ -212,6 +220,7 @@ public:
         if (e.type != InputEvent::Type::key_down && e.type != InputEvent::Type::mouse_down) {
             return Transition::stay();
         }
+        OPENMOO2_LOG_DEBUG("ui", "scrap report {} of {} closed", shown_ + 1, reports_.size());
         return ++shown_ < reports_.size() ? Transition::stay() : Transition::pop();
     }
 
@@ -254,6 +263,7 @@ private:
 
 }  // namespace
 
+// Texts of the player's data, empty when missing.
 std::string FleetsTexts::h_string(std::size_t number) const {
     const auto s = h ? h->at(number) : Expected<std::string_view, formats::TextError>{std::string_view{}};
     return s ? std::string{*s} : std::string{};
@@ -272,6 +282,7 @@ std::string FleetsTexts::format(std::size_t h_number, std::initializer_list<Form
     return format_game_text(h_string(h_number), std::span<const FormatArg>{args.begin(), args.size()});
 }
 
+// Loads fonts and string tables; the first failure is the error.
 Expected<FleetsTexts, std::string> load_fleets_texts(Assets& assets) {
     FleetsTexts t;
     std::string error;
@@ -294,11 +305,13 @@ Expected<FleetsTexts, std::string> load_fleets_texts(Assets& assets) {
         take(t.support[kind], assets.help_text(record));
     }
     if (!error.empty()) {
+        OPENMOO2_LOG_WARN("ui", "fleets texts: not loaded: {}", error);
         return Unexpected<std::string>{error};
     }
     return t;
 }
 
+// Rank, name and title of an officer.
 std::string fleets_officer_name(const FleetsTexts& t, const sim::ShipDetails& d) {
     std::string out = t.e_string(kEShipRank + std::min<std::size_t>(d.officer_level, kMaxRank)) + " " + d.officer_name;
     if (!d.officer_title.empty()) {
@@ -310,6 +323,7 @@ std::string fleets_officer_name(const FleetsTexts& t, const sim::ShipDetails& d)
     return out;
 }
 
+// The line under the map for a star: its name, or what the trip there takes.
 void draw_fleets_star_line(Surface& surface, const FleetsTexts& t, const sim::FleetsView& view, std::size_t star,
                            const std::optional<sim::MovePlan>& plan) {
     if (star >= view.stars.size() || star >= view.star_facts.size()) {
@@ -330,6 +344,7 @@ void draw_fleets_star_line(Surface& surface, const FleetsTexts& t, const sim::Fl
           line.text);
 }
 
+// The line for a fleet icon: owner and ship counts.
 void draw_fleets_icon_line(Surface& surface, const FleetsTexts& t, const sim::FleetsView& view, std::size_t icon) {
     if (icon >= view.icons.size()) {
         return;
@@ -373,6 +388,7 @@ void draw_fleets_icon_line(Surface& surface, const FleetsTexts& t, const sim::Fl
     draw_paragraph_in(surface, t, font, colours, 1, text, {kBox.x, kBox.y, kBox.w, kLineHeight}, true, 4);
 }
 
+// The data panel of one ship.
 void draw_fleets_ship_panel(Surface& surface, const FleetsTexts& t, const sim::FleetsView& view,
                             const sim::FleetsShip& ship, const render::Sprite* portrait) {
     surface.set_clip({0xF, 0x11A, 0x140, 0x1D1});
@@ -454,6 +470,7 @@ void draw_fleets_ship_panel(Surface& surface, const FleetsTexts& t, const sim::F
     surface.clear_clip();
 }
 
+// The screen that shows the reports.
 std::unique_ptr<Screen> make_scrap_reports(std::shared_ptr<const NoticeBoxArt> box,
                                            std::shared_ptr<const render::FontSet> fonts,
                                            std::vector<ScrapReport> reports) {
