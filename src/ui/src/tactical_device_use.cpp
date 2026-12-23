@@ -28,16 +28,19 @@ constexpr int kWebMiddle = 20;    // of the ball that flies
 constexpr int kWebFlight = 6;     // pixels a picture; with AUTO four times that
 constexpr int kWebAutoFlight = 24;
 
+// The web's opening picture by hull class.
 int web_picture(int hull) {
     return kEffectWebOpens + (hull == 0 ? 0 : hull < 3 ? 1 : hull < 4 ? 2 : 3);
 }
 
+// Ends a looping sound.
 audio::EffectOrder fade(Sound sound) {
     return {.effect = sound, .kind = audio::EffectOrder::Kind::fade};
 }
 
 }  // namespace
 
+// The frames of a special device at work, by its weapon number.
 void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     const render::Point a{event.x + event.centre - state.view_x * kTacticalCell,
                           event.y + event.centre - state.view_y * kTacticalCell};
@@ -47,6 +50,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
     const render::Point t_cell{t.x - event.centre2, t.y - event.centre2};
     const int step = fast(state) ? 2 : 1;
     const auto all = whole(state);
+    // Queues one frame of a scene with the waiting sounds.
     const auto add = [&](const std::shared_ptr<const TacticalScene>& scene, int wait) -> TacticalFrame& {
         TacticalFrame f = frame_of(state, wait);
         f.scene = scene;
@@ -69,6 +73,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
     };
     const Op firing{.kind = Op::Kind::ship, .at = a_cell, .ship = event.ship};
     switch (event.weapon) {
+        // Stasis field: its beam, then the ball grows round the target.
         case sim::kWeaponFreeze: {
             const auto still = without(state, event.ship);
             use_colours(kEffectFieldBeam);
@@ -84,6 +89,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
             pending_.push_back(fade(Sound::device_10));
             break;
         }
+        // Spin: the beam turns the target round.
         case kSpinner: {
             const auto still = without(state, event.target);
             const std::int32_t still_tick = tick_;
@@ -122,6 +128,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
             pending_.push_back(fade(Sound::device_3));
             break;
         }
+        // Web: the ball flies to the target and opens.
         case kWeb:
         case kSecondWeb: {
             const bool quick = state.side_auto != 0;
@@ -144,6 +151,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
             pending_.push_back(fade(Sound::device_68));
             break;
         }
+        // Black hole: the beam below the ships.
         case sim::kWeaponVortex: {
             // It ends half of the picture's height above the middle of the target.
             const render::Point end{t.x, t.y - height(kEffectHoleBeam) / 2};
@@ -157,6 +165,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
             pending_.push_back(fade(Sound::device_10));
             break;
         }
+        // Converter: its beam and the hit on the target.
         case kConverter:
             use_colours(kEffectConverterBeam);
             pending_.push_back({.effect = Sound::blast_20});
@@ -172,6 +181,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
             }
             pending_.push_back(fade(Sound::blast_20));
             break;
+        // Slowing beam below the ships.
         case sim::kWeaponSlowing:
             for (int k = 0; k < kHoldFrames; ++k) {
                 add(all, 1).below = {line(kEffectHoldBeam, std::min(k, pictures(kEffectHoldBeam) - 1), Op::kHoldGlass)};
@@ -182,6 +192,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
     }
 }
 
+// A ship gets dark or bright again (roll says which way).
 void TacticalPlayer::record_cloak(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     constexpr int kDark = 1, kBright = 2, kOut = 4, kBack = 5;
     constexpr int kHalf = 6, kGone = 20, kGoneAgain = 12;  // how dark it gets (draw_tactical_cloaking)
@@ -208,6 +219,7 @@ void TacticalPlayer::record_cloak(const sim::TacticalEvent& event, const sim::Ta
     pending_.push_back(fade(Sound::device_10));
 }
 
+// A teleport: the pixels leave the old place and appear at the new one.
 void TacticalPlayer::record_teleport(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     constexpr int kFrames = 10, kStep = 10, kPitch = -2500, kPlainHull = 2;
     const int hull = state.combat.ships.u8(event.ship, sf::hull_class);
