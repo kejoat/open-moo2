@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -150,6 +151,10 @@ struct LeadersState {
     std::int32_t flash_dir = 1;      // +1 or -1
     std::uint32_t system_frame = 0;  // the system display's planet rotation counter (the original's global counter)
     PopupHover system_hover{};       // the planet under the pointer and the bracket frame
+    // The Remake's parts of a wide canvas (#469).
+    std::int32_t first_post = 0;  // the first visible row of the list of posts
+    ScrollBar post_bar{.track = kLeaderScrollBar.h};
+    std::int32_t last_leader = -1;  // the record of the leader the pointer was on last: its card stays, -1 none
 };
 
 // The state on entering the screen.
@@ -159,10 +164,40 @@ struct LeadersState {
 // one; at 25 it turns the direction round and starts again from 0; the value steps by the direction at every fifth.
 void leaders_advance_flash(LeadersState& state) noexcept;
 
+// A name on the star map of a wide canvas: the star and, if there is room, its leader.
+struct LeadersMapLabel {
+    std::int16_t star = -1;
+    std::string text{};
+    render::Rect box{};  // with the outline
+};
+// The names of the stars with an own colony at the places of `place_map_names`; none at the original's map size.
+[[nodiscard]] std::vector<LeadersMapLabel> leaders_map_labels(const sim::LeadersView& view, const LeadersArt& art,
+                                                              const LeadersLayout& layout);
+
+// The list of posts: the stars with an own colony, first those with a leader there, then those with one on the way,
+// then the free ones, each group by name.
+[[nodiscard]] std::vector<std::int16_t> leader_posts(const sim::LeadersView& view);
+// Where the rows of the list stand; `visible` 0 = no room for the list.
+struct PostsPlaces {
+    render::Rect rows{};
+    std::int32_t pitch = 0;
+    std::int32_t visible = 0;
+    bool two_lines = false;  // a narrow list: the leader stands below the star
+    bool bar = false;        // more posts than rows
+    [[nodiscard]] render::Rect row(std::int32_t shown) const noexcept;
+};
+[[nodiscard]] PostsPlaces posts_places(const LeadersLayout& layout, std::size_t posts) noexcept;
+
+// The leader of the card: the one under the pointer, else the selected one, the one the pointer was on last, the one of
+// the shown star, the first one. Null without a leader on the page.
+[[nodiscard]] const sim::LeaderRow* leaders_card_row(const sim::LeadersView& view, const LeadersState& state) noexcept;
+
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
-// `wide_background`: the picture of the shown page in the layout's width; null = the original's.
+// `wide_background`: the picture of the shown page in the layout's width; null = the original's. `labels`: the names
+// on the star map.
 void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
-                  const LeadersLayout& layout = {}, const render::Framebuffer8* wide_background = nullptr);
+                  const LeadersLayout& layout = {}, const render::Framebuffer8* wide_background = nullptr,
+                  Language language = Language::english, std::span<const LeadersMapLabel> labels = {});
 
 // The marker centre of star `index` on the small map.
 [[nodiscard]] render::Point leaders_star_at(const sim::LeadersView& view, std::size_t index,
@@ -193,6 +228,9 @@ struct LeadersHost {
     std::function<Transition(std::uint16_t ship, const std::vector<sim::LeaderStep>& steps)> ship_window{};
     std::function<void(std::int16_t star)> star_shown{};  // the colony page shows this star's system
     Assets* assets = nullptr;                             // for the popups; outlives the screen
+    // What of the wide canvas is switched on (the Remake's settings; asked again and again), and storing a change.
+    std::function<LeadersExtras()> extras{};
+    std::function<void(const LeadersExtras&)> keep_extras{};
 };
 
 // The leaders screen: hire, assign, pool and dismiss leaders of ships and colonies.
@@ -266,6 +304,14 @@ private:
     [[nodiscard]] Transition notice(std::string text);
     [[nodiscard]] Transition warning(std::string text);
     [[nodiscard]] const std::vector<sim::FleetsShip>* shown_ships() const noexcept;
+    // The wide canvas (#469): follows the settings, puts the names on the map again after a change.
+    void follow_extras();
+    void place_names();
+    [[nodiscard]] bool toggle_extra(char letter);
+    void scroll_posts(std::int32_t rows) noexcept;
+    [[nodiscard]] std::int32_t post_at(render::Point at) const;  // the star of the row under the pointer, -1 none
+    [[nodiscard]] std::int32_t star_at(render::Point at) const;  // a marker or a name of the map, -1 none
+    void choose_star(std::size_t star);
 
     sim::LeadersView view_;
     std::shared_ptr<const LeadersArt> art_;
@@ -274,7 +320,9 @@ private:
     LeadersHost host_{};
     std::vector<sim::LeaderStep> steps_{};
     LeadersLayout layout_{};
-    std::array<render::Framebuffer8, 2> wide_backgrounds_{};  // by page
+    std::array<render::Framebuffer8, 2> wide_backgrounds_{};  // by page, empty = to be made
+    LeadersExtras extras_{};
+    std::vector<LeadersMapLabel> labels_{};
 };
 
 }  // namespace openmoo2::ui

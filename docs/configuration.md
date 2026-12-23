@@ -331,6 +331,14 @@ battle_target_crew = true
 # Values: true or false. Default: true. Example: battle_hide_cloaked = false
 battle_hide_cloaked = true
 
+# Leaders screen, wide window: your colonies and their leaders by name on the star map. Also its key N.
+# Values: true or false. Default: true. Example: leaders_map_names = false
+leaders_map_names = true
+
+# Leaders screen, very wide window: one leader in full, with what every skill does. Also its key K.
+# Values: true or false. Default: true. Example: leaders_card = false
+leaders_card = true
+
 # M opens the messages of the last turns, newest first; a click goes to the place.
 # Values: true or false. Default: true. Example: message_log = false
 message_log = true

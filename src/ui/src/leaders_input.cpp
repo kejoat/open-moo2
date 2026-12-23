@@ -102,7 +102,89 @@ void LeadersScreen::open_at_star(std::int16_t star) {
 // The app's hooks; the shown star gets its system pictures.
 void LeadersScreen::set_host(LeadersHost host) {
     host_ = std::move(host);
+    follow_extras();
     show_system(state_.star);
+}
+
+// ---- the wide canvas (#469)
+
+// Takes over the settings when they have changed (F10 lies over this screen).
+void LeadersScreen::follow_extras() {
+    const LeadersExtras now = host_.extras ? host_.extras() : LeadersExtras{};
+    if (now == extras_) {
+        return;
+    }
+    const bool card = now.card != extras_.card;
+    extras_ = now;
+    if (card) {
+        canvas_changed();
+    } else {
+        place_names();
+    }
+}
+
+void LeadersScreen::place_names() {
+    labels_ = extras_.names && art_ ? leaders_map_labels(view_, *art_, layout_) : std::vector<LeadersMapLabel>{};
+}
+
+// N and K switch the names and the card, where the window has room for them.
+bool LeadersScreen::toggle_extra(char letter) {
+    follow_extras();
+    if (!extras_.keys || !host_.keep_extras) {
+        return false;
+    }
+    LeadersExtras next = extras_;
+    if (letter == 'n' && state_.page == 1 && layout_.panel() > 0) {
+        next.names = !next.names;
+    } else if (letter == 'k' && LeadersLayout::for_width(canvas_width(), true).card > 0) {
+        next.card = !next.card;
+    } else {
+        return false;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: names on the map {}, card {}", next.names, next.card);
+    host_.keep_extras(next);
+    follow_extras();
+    return true;
+}
+
+void LeadersScreen::scroll_posts(std::int32_t rows) noexcept {
+    const auto count = static_cast<std::int32_t>(std::ranges::count(view_.has_colony, true));
+    state_.post_bar.visible = std::max(posts_places(layout_, static_cast<std::size_t>(count)).visible, std::int32_t{1});
+    state_.post_bar.follow(count, std::clamp(state_.first_post, 0, std::max(0, count - state_.post_bar.visible)));
+    state_.post_bar.scroll(rows);
+    state_.first_post = state_.post_bar.first;
+}
+
+std::int32_t LeadersScreen::post_at(render::Point at) const {
+    if (state_.page != 1 || !layout_.posts_box().contains(at)) {
+        return -1;
+    }
+    const std::vector<std::int16_t> posts = leader_posts(view_);
+    const PostsPlaces places = posts_places(layout_, posts.size());
+    if (!places.rows.contains(at)) {
+        return -1;
+    }
+    const auto row = static_cast<std::size_t>(state_.first_post + (at.y - places.rows.y) / places.pitch);
+    return row < posts.size() ? posts[row] : -1;
+}
+
+// A star marker's field is 5 x 5 pixels (hypothesis); a name of the wide map stands for its star.
+std::int32_t LeadersScreen::star_at(render::Point at) const {
+    if (!layout_.map().box.contains(at)) {
+        return -1;
+    }
+    for (std::size_t i = view_.stars.size(); i-- > 0;) {
+        const render::Point star = leaders_star_at(view_, i, layout_);
+        if (render::Rect{star.x - 2, star.y - 2, 5, 5}.contains(at)) {
+            return static_cast<std::int32_t>(i);
+        }
+    }
+    for (const LeadersMapLabel& label : labels_) {
+        if (state_.page == 1 && label.box.contains(at)) {
+            return label.star;
+        }
+    }
+    return -1;
 }
 
 // Shows this star's system on the colony page.
@@ -128,14 +210,16 @@ bool LeadersScreen::run(const sim::LeaderStep& step) {
     next.push_back(step);
     auto view = host_.preview(next);
     if (!view) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: step action {} for leader {} refused", static_cast<int>(step.action),
+                           step.leader);
         return false;
     }
-    OPENMOO2_LOG_DEBUG("ui", "leaders screen: step action {} for leader {} refused", static_cast<int>(step.action),
-                       step.leader);
     OPENMOO2_LOG_DEBUG("ui", "leaders screen: step action {} for leader {}, target {}", static_cast<int>(step.action),
                        step.leader, step.target);
     steps_ = std::move(next);
     view_ = std::move(*view);
+    scroll_posts(0);
+    place_names();
     return true;
 }
 
@@ -146,6 +230,8 @@ void LeadersScreen::refresh() {
     }
     if (auto view = host_.preview(steps_)) {
         view_ = std::move(*view);
+        scroll_posts(0);
+        place_names();
     }
 }
 
@@ -459,11 +545,25 @@ void LeadersScreen::scroll(std::int32_t rows) noexcept {
     state_.first_row = state_.bar.first;
 }
 
-// Dragging the bar of the ship grid; true when the event was taken.
+// Dragging the bar of the ship grid or of the posts; true when the event was taken.
 bool LeadersScreen::hold_bar(const InputEvent& event) {
+    if (state_.page == 1) {
+        const std::vector<std::int16_t> posts = leader_posts(view_);
+        const bool on_posts = bar_hold_.takes(event, kLeaderBarField, layout_.right());
+        if (state_.mode != LeadersMode::none || !posts_places(layout_, posts.size()).bar) {
+            return false;
+        }
+        if (!on_posts) {
+            return bar_hold_.held() && event.type == InputEvent::Type::mouse_move;
+        }
+        scroll_posts(0);
+        state_.post_bar.hold(event.pos.y - kLeaderBarField.y);
+        state_.first_post = state_.post_bar.first;
+        return true;
+    }
     const auto* ships = shown_ships();
     const std::int32_t count = layout_.rows_of(ships ? ships->size() : 0);
-    const bool on_bar = bar_hold_.takes(event, kLeaderBarField, layout_.extra());
+    const bool on_bar = bar_hold_.takes(event, kLeaderBarField, layout_.right());
     if (state_.page != 0 || state_.mode != LeadersMode::none || count <= kLeaderGridRows) {
         return false;
     }
@@ -479,9 +579,12 @@ bool LeadersScreen::hold_bar(const InputEvent& event) {
 
 void LeadersScreen::canvas_changed() {
     const std::int32_t top_ship = state_.first_row * layout_.columns;
-    layout_ = LeadersLayout::for_width(canvas_width());
+    layout_ = LeadersLayout::for_width(canvas_width(), extras_.card);
+    wide_backgrounds_ = {};
     state_.first_row = top_ship / layout_.columns;
     scroll(0);
+    scroll_posts(0);
+    place_names();
 }
 
 // What the pointer scans: a panel, the system display or a ship, and a star marker.
@@ -491,6 +594,7 @@ void LeadersScreen::track_pointer(render::Point at) {
     for (std::size_t s = 0; s < view_.rows[page()].size(); ++s) {
         if (on_panel(s, at, layout_.rows_growth)) {
             state_.hover = static_cast<std::int32_t>(s);
+            state_.last_leader = view_.rows[page()][s].record;
         }
     }
     // The planets, fleet icons and gates of the system display (the pointer on them shows brackets and boxes).
@@ -499,7 +603,7 @@ void LeadersScreen::track_pointer(render::Point at) {
     if (state_.page == 1) {
         if (const auto found = art_->systems.find(static_cast<std::uint16_t>(state_.star));
             found != art_->systems.end()) {
-            state_.system_hover = popup_hover_at(*found->second, kLeadersSystemOrigin, {at.x - layout_.middle(), at.y},
+            state_.system_hover = popup_hover_at(*found->second, kLeadersSystemOrigin, {at.x - layout_.system(), at.y},
                                                  state_.system_hover);
         }
     } else if (const auto* ships = shown_ships()) {
@@ -513,11 +617,10 @@ void LeadersScreen::track_pointer(render::Point at) {
             }
         }
     }
-    // A star marker's field (5 x 5 pixels, hypothesis): the pointer on it scans the star; the scan stays.
-    for (std::size_t i = 0; i < view_.stars.size(); ++i) {
-        const render::Point star = leaders_star_at(view_, i, layout_);
-        if (render::Rect{star.x - 2, star.y - 2, 5, 5}.contains(at) && layout_.map().box.contains(at)) {
-            state_.scanned = static_cast<std::int32_t>(i);
+    // The pointer on a star of the map or on its row in the list of posts scans it; the scan stays.
+    for (const std::int32_t star : {star_at(at), post_at(at)}) {
+        if (star >= 0) {
+            state_.scanned = star;
             state_.hover_ship = -1;
         }
     }
@@ -545,12 +648,12 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
         cancel
     };  // LeadersArt::pressed
     const std::int32_t left = layout_.rows_growth;
-    const std::int32_t right = layout_.extra();
+    const std::int32_t right = layout_.right();
     std::vector<HeldButton> out;
     const auto add = [&](Picture picture, render::Point at, std::int32_t dx) {
         out.push_back(held_button(art_->pressed.at(picture), {at.x + dx, at.y}));
     };
-    add(back, kLeaderReturnAt, right);
+    add(back, kLeaderReturnAt, layout_.extra());
     // The arrows look pressed in every mode, although they do nothing while one is on (verified 2026-12-23).
     add(prev, kLeaderPrevAt, left);
     add(next, kLeaderNextAt, right);
@@ -581,19 +684,40 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
     out.push_back({.field = layout_.map().box});
     out.push_back({.field = shifted(kLeaderShipTabField, left)});  // the tabs have no pressed look
     out.push_back({.field = kLeaderColonyTabField});
-    if (state_.page == 0) {
+    const PostsPlaces posts =
+        posts_places(layout_, static_cast<std::size_t>(std::ranges::count(view_.has_colony, true)));
+    if (state_.page == 1 && posts.visible > 0) {
+        out.push_back({.field = posts.rows});
+    }
+    if (state_.page == 0 || posts.bar) {
         add(up, kLeaderScrollUpAt, right);
         add(down, kLeaderScrollDownAt, right);
     }
     return out;
 }
 
+// A click on a star or its row in the list of posts: only one with a colony of the viewer counts.
+void LeadersScreen::choose_star(std::size_t star) {
+    if (star >= view_.has_colony.size() || !view_.has_colony[star]) {
+        return;
+    }
+    show_system(static_cast<std::int16_t>(star));
+    if (state_.chosen == state_.star) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: star {} unchosen", star);
+        state_.chosen = -1;
+    } else {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: star {} chosen", star);
+        state_.chosen = state_.star;
+        state_.selected = -1;
+    }
+}
+
 // A left click: RETURN, the buttons, a panel, then tabs, arrows, map and ships.
 Transition LeadersScreen::click(render::Point at) {
     const std::int32_t left = layout_.rows_growth;
-    const std::int32_t right = layout_.extra();
+    const std::int32_t right = layout_.right();
     const auto moved = [](render::Point p, std::int32_t dx) { return render::Point{p.x + dx, p.y}; };
-    if (rect_of(art_->return_button, moved(kLeaderReturnAt, right)).contains(at)) {
+    if (rect_of(art_->return_button, moved(kLeaderReturnAt, layout_.extra())).contains(at)) {
         OPENMOO2_LOG_DEBUG("ui", "leaders screen: RETURN");
         return leave();
     }
@@ -643,20 +767,19 @@ Transition LeadersScreen::click(render::Point at) {
         } else if (state_.scanned >= 0 && state_.page == 1) {
             // A star with a colony of the viewer: its system is shown; a click on the chosen star un-chooses it, any
             // other star is chosen (the choice is where an assigned leader would go).
-            const auto i = static_cast<std::size_t>(state_.scanned);
-            const render::Point star = leaders_star_at(view_, i, layout_);
-            if (render::Rect{star.x - 2, star.y - 2, 5, 5}.contains(at) && i < view_.has_colony.size() &&
-                view_.has_colony[i]) {
-                show_system(static_cast<std::int16_t>(i));
-                if (state_.chosen == state_.star) {
-                    OPENMOO2_LOG_DEBUG("ui", "leaders screen: star {} unchosen", i);
-                    state_.chosen = -1;
-                } else {
-                    OPENMOO2_LOG_DEBUG("ui", "leaders screen: star {} chosen", i);
-                    state_.chosen = state_.star;
-                    state_.selected = -1;
-                }
+            if (const std::int32_t star = star_at(at); star >= 0) {
+                choose_star(static_cast<std::size_t>(star));
             }
+        }
+    } else if (const std::int32_t post = post_at(at); post >= 0) {
+        choose_star(static_cast<std::size_t>(post));
+    } else if (state_.page == 1) {
+        const bool bar =
+            posts_places(layout_, static_cast<std::size_t>(std::ranges::count(view_.has_colony, true))).bar;
+        if (bar && rect_of(art_->scroll_up, moved(kLeaderScrollUpAt, right)).contains(at)) {
+            scroll_posts(-1);
+        } else if (bar && rect_of(art_->scroll_down, moved(kLeaderScrollDownAt, right)).contains(at)) {
+            scroll_posts(1);
         }
     } else if (state_.page == 0) {
         if (rect_of(art_->scroll_up, moved(kLeaderScrollUpAt, right)).contains(at)) {
@@ -754,12 +877,15 @@ Transition LeadersScreen::key(const InputEvent& event) {
             cycle(1);
             break;
         case '-':
-            scroll(-1);
-            break;
         case '+':
-            scroll(1);
+            if (state_.page == 0) {
+                scroll(letter == '+' ? 1 : -1);
+            } else {
+                scroll_posts(letter == '+' ? 1 : -1);
+            }
             break;
         default:
+            (void)toggle_extra(static_cast<char>(letter));
             break;
     }
     return Transition::stay();
@@ -774,6 +900,15 @@ Transition LeadersScreen::handle(const InputEvent& event) {
         return key(event);
     }
     if (hold_bar(event)) {
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::mouse_wheel) {
+        if (state_.mode == LeadersMode::none && state_.page == 0) {
+            scroll(-event.wheel);
+        } else if (state_.mode == LeadersMode::none) {
+            scroll_posts(-event.wheel);
+        }
+        track_pointer(event.pos);
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_move) {
