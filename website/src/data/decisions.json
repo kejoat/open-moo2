@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q41",
+			"when": "now",
+			"issue": 532,
+			"title": "Tutorial: a button at the end to see the other ending too?",
+			"asked": "2026-12-24",
+			"about": "At the end the player chooses between invading and bombing the planet and sees only one of the two.",
+			"options": [
+				{ "key": "a", "name": "Yes, once", "means": "One more button leads back to the choice; it takes about a minute (an estimate) and shows both." },
+				{ "key": "b", "name": "No", "means": "The tutorial ends after the choice; the other way is learned in a real game." }
+			],
+			"recommend": "a",
+			"why": "Both ways are worth seeing, and the player may still say no."
+		},
+		{
 			"id": "Q40",
 			"when": "now",
 			"issue": 532,
