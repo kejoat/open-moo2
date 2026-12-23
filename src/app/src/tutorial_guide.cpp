@@ -39,6 +39,7 @@ std::optional<render::Rect> around(const ui::GalaxyMapScreen& map, render::Point
 
 }  // namespace
 
+// Whether a plain start may ask about the tutorial (Remake only).
 bool tutorial_may_offer(const Options& o, bool classic) noexcept {
     if (o.tutorial_offer) {
         return !classic;  // a test asks for it (--tutorial-offer)
@@ -47,6 +48,7 @@ bool tutorial_may_offer(const Options& o, bool classic) noexcept {
            o.window_shot.empty() && o.load.empty() && o.tactical.empty() && !o.settings_screen;
 }
 
+// What the tutorial's steps look at, read from the game.
 TutorialFacts tutorial_facts(const Session& session) {
     TutorialFacts facts;
     if (!session.in_game || !session.save || !session.rules) {
@@ -101,10 +103,12 @@ TutorialGuide::TutorialGuide(Session& session, ui::ScreenStack& stack, const Com
       run_(stored.tutorial_step),
       on_(settings.comforts.tutorial) {}
 
+// Whether the one-time offer is due.
 bool TutorialGuide::offering() const noexcept {
     return may_offer_ && !stored_.tutorial_offered && !settings_.comforts.tutorial;
 }
 
+// The facts, read again when the game, viewer or screen state changes.
 const TutorialFacts& TutorialGuide::facts() {
     if (facts_of_ != session_.save || facts_viewer_ != session_.viewer || facts_in_game_ != session_.in_game) {
         facts_of_ = session_.save;
@@ -122,6 +126,7 @@ const TutorialFacts& TutorialGuide::facts() {
     return facts_;
 }
 
+// Follows the settings switch and moves on to the next step when the screens show it was done.
 void TutorialGuide::tick() {
     // The settings screen hands back the values it was opened with when it closes: wait for that.
     if (stack_.finished() || stack_.empty() || stack_.top()->name() == "settings") {
@@ -132,6 +137,7 @@ void TutorialGuide::tick() {
         if (on) {  // switched on in the settings: from the first step
             run_.go_to(0);
             keep_(true, 0, true);
+            OPENMOO2_LOG_DEBUG("app", "tutorial: switched on in the settings");
         }
     }
     if (!on_ || stack_.fading()) {
@@ -139,6 +145,7 @@ void TutorialGuide::tick() {
     }
     const std::string_view screen = stack_.top()->name();
     if (run_.observe(screen, facts())) {
+        OPENMOO2_LOG_DEBUG("app", "tutorial: on to step {} at screen '{}'", run_.index() + 1, screen);
         keep_(true, static_cast<int>(run_.index()), true);
     }
 }
@@ -158,6 +165,7 @@ void TutorialGuide::load_art() {
     layer_.set_art(std::move(*art));
 }
 
+// Where the current step's frame goes; nullopt when its place is not on screen.
 std::optional<render::Rect> TutorialGuide::frame(TutorialPlace place, render::Size picture) const {
     const ui::Screen* top = stack_.top();
     const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(top);
@@ -192,6 +200,7 @@ std::optional<render::Rect> TutorialGuide::frame(TutorialPlace place, render::Si
     return rect;
 }
 
+// What the box of a step must not cover.
 ui::TutorialKeep TutorialGuide::keep_free(render::Size picture) const {
     const ui::Screen* top = stack_.top();
     ui::TutorialLive live;
@@ -206,6 +215,7 @@ ui::TutorialKeep TutorialGuide::keep_free(render::Size picture) const {
     return ui::tutorial_keep_free(top->name(), live, picture.w);
 }
 
+// The box to show now: the offer on the main menu, else the current step.
 std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
     if (stack_.finished() || stack_.empty() || stack_.fading()) {
         return std::nullopt;
@@ -243,6 +253,7 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
     return out;
 }
 
+// A button of the box: accept or refuse the offer, next step, or end.
 void TutorialGuide::answer(std::size_t button) {
     if (offering()) {
         run_.go_to(0);
@@ -250,9 +261,11 @@ void TutorialGuide::answer(std::size_t button) {
         OPENMOO2_LOG_INFO("app", "tutorial: offer {}", on_ ? "accepted" : "refused");
         keep_(on_, 0, true);
     } else if (!run_.last() && button == 0) {
+        OPENMOO2_LOG_DEBUG("app", "tutorial: next after step {}", run_.index() + 1);
         (void)run_.skip();
         keep_(true, static_cast<int>(run_.index()), true);
     } else {
+        OPENMOO2_LOG_DEBUG("app", "tutorial: ended at step {}", run_.index() + 1);
         on_ = false;
         run_.go_to(0);
         keep_(false, 0, true);
@@ -260,6 +273,7 @@ void TutorialGuide::answer(std::size_t button) {
     layer_.hide();  // the next drawing puts up what follows
 }
 
+// Enter and Escape answer the modal offer.
 bool TutorialGuide::key(const ui::InputEvent& event) {
     if (event.type != ui::InputEvent::Type::key_down || !layer_.shown() || !layer_.shown()->modal) {
         return false;
@@ -280,6 +294,7 @@ bool TutorialGuide::mouse(const ui::InputEvent& event) {
     return got.taken;
 }
 
+// Draws the box and frame over the screens.
 void TutorialGuide::draw(ui::Surface& surface) {
     if (!offering() && !(on_ && settings_.comforts.tutorial)) {
         layer_.hide();  // off: the picture is not touched
