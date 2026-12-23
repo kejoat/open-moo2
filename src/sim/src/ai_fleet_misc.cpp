@@ -6,6 +6,8 @@
 #include <cstddef>
 
 #include "ai_internal.hpp"
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
 #include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/watcom_qsort.hpp"
@@ -32,6 +34,7 @@ constexpr int kEventSlowFleets = 26;  // event record whose running state (2/4/6
 // the destinations at two rows)
 constexpr int kA1 = 0;
 
+// The original's integer widths; `bit` tests bit k of a mask.
 [[nodiscard]] int s8(int v) {
     return static_cast<std::int8_t>(static_cast<std::uint8_t>(v));
 }
@@ -49,6 +52,7 @@ constexpr int kA1 = 0;
 
 // ---- helpers --------------------------------------------------------------------------------------------------------
 
+// The star a ship is at or flies to (the word holds star + 500 or + 1000 in flight).
 int AiFleets::dest_star(int ship) const {  // 0x1003F2
     const auto& sh = ai_.state().ships;
     int loc = sh.u16(ship, kShLoc);
@@ -61,10 +65,12 @@ int AiFleets::dest_star(int ship) const {  // 0x1003F2
     return s16(loc);
 }
 
+// Special 11 of the ship (bit 3 of the second special byte).
 bool AiFleets::has_special11(int ship) const {
     return bit(ai_.state().ships.u8(ship, kShSpecials + 1), 3);
 }
 
+// The star mark byte (10 per star); indices outside the table count as a fault.
 int AiFleets::mark(int idx) {
     if (idx == -1) {
         return 0;  // the byte before the table is on the planner's stack (0 in practice)
@@ -76,6 +82,8 @@ int AiFleets::mark(int idx) {
     return star_marks_[static_cast<std::size_t>(idx)];
 }
 
+// May the fleet planner give this ship a new order: in orbit always, in flight only with the technology or a relay
+// near.
 bool AiFleets::can_order(int ship) const {  // 0xFF6BE
     const auto& s = ai_.state();
     const auto& sh = s.ships;
@@ -111,6 +119,7 @@ bool AiFleets::can_order(int ship) const {  // 0xFF6BE
     return false;
 }
 
+// The planner's ship list position of the fleet of `p` at `star`, -1 none.
 int AiFleets::fleet_slot(int p, int star) {
     const int off = p * fd_.fleet_row() + star * 2;
     if (off < 0 || off + 1 >= static_cast<int>(fd_.fleet.size())) {
@@ -120,6 +129,7 @@ int AiFleets::fleet_slot(int p, int star) {
     return rd16(fd_.fleet, static_cast<std::size_t>(off));
 }
 
+// The ships of the fleet of `p` at `star`; outside the staging star without those under task 5.
 std::vector<int> AiFleets::collect_fleet(int p, int star) {  // 0xD93F8 (shared with the attack part)
     const auto& sh = st().ships;
     int k = fleet_slot(p, star);
@@ -141,6 +151,7 @@ std::vector<int> AiFleets::collect_fleet(int p, int star) {  // 0xD93F8 (shared 
     return out;
 }
 
+// {stop, turns} for ships that cannot fly straight to `star`: the own colony star that gives the shortest two legs.
 std::pair<int, int> AiFleets::best_stop(const std::vector<int>& ships, int star) {  // 0xD7923 (shared)
     auto& s = st();
     auto& sh = s.ships;
@@ -191,6 +202,7 @@ std::pair<int, int> AiFleets::best_stop(const std::vector<int>& ships, int star)
     return {-1, 0x7FFF};
 }
 
+// Strength of a ship against empire `foe`, from the table with or without shields (nebula).
 std::uint16_t AiFleets::ship_strength(int ship, int foe, bool nebula) const {
     const auto k = static_cast<std::size_t>(ship * 8 + foe);
     if (nebula) {
@@ -200,6 +212,7 @@ std::uint16_t AiFleets::ship_strength(int ship, int foe, bool nebula) const {
     return k < t.size() ? t[k] : std::uint16_t{0};
 }
 
+// The strength the planner counts for a ship at a star: the average over the enemies in reach, or a monster there.
 std::uint32_t AiFleets::strength_at(int ship, int star) {  // 0xD7D53 (shared)
     const auto& s = st();
     const auto& d = ai_.data();
@@ -241,6 +254,7 @@ std::uint32_t AiFleets::strength_at(int ship, int star) {  // 0xD7D53 (shared)
     return static_cast<std::uint32_t>(s.ships.u8(ship, 0x10) + 1);
 }
 
+// Enemy strength against this empire at `star` within 0..9 turns (running sum).
 std::array<std::uint32_t, 10> AiFleets::enemy_by_turn(int star) const {  // 0xD7C04 (shared)
     const auto& s = ai_.state();
     const auto& sh = s.ships;
@@ -383,16 +397,20 @@ int AiFleets::frac_cmp(std::uint32_t a, std::uint32_t b, std::uint32_t c, std::u
     }
 }
 
+// Orders the ships to `dest` (negative = a fault).
 void AiFleets::move_to(const std::vector<int>& ships, int dest) {
     if (dest < 0) {
+        OPENMOO2_LOG_TRACE("sim", "ai fleet: empire {} is to move ships [{}] to no star ({})", p_, joined(ships), dest);
         ++misc_faults_;
         return;
     }
     set_destination(ships, dest, plan_trip(ships, dest));  // without looking at the plan's ok flag
+    OPENMOO2_LOG_TRACE("sim", "ai fleet: empire {} moves ships [{}] to star {}", p_, joined(ships), dest);
 }
 
 // ---- 0xDB3E5 --------------------------------------------------------------------------------------------------------
 
+// All colony stars of the empires in the war set get the full mark (10 bytes).
 void AiFleets::mark_enemy_stars() {
     const auto& s = st();
     for (int k = s.num_players - 1; k >= 0; --k) {
@@ -410,10 +428,13 @@ void AiFleets::mark_enemy_stars() {
 
 // ---- 0xDB257 --------------------------------------------------------------------------------------------------------
 
+// The invasion plan of this empire (player +0x7C7 planet): send the staging fleet, declare war when it arrives.
 void AiFleets::invasion_plan() {
     auto& s = st();
     auto& pl = s.players;
     if (pl.i16(p_, 0x7C7) != -1 && ai_.war_level(p_) != 0) {
+        OPENMOO2_LOG_TRACE("sim", "ai fleet: empire {} drops its invasion plan (planet {}), it is at war", p_,
+                           pl.i16(p_, 0x7C7));
         pl.w16(p_, 0x7C7, 0xFFFF);
     }
     const int t = pl.i16(p_, 0x7C7);
@@ -434,12 +455,17 @@ void AiFleets::invasion_plan() {
                 }
                 set_destination(ships, dest, trip);
                 set_fleet(p_, staging, -1);
+                OPENMOO2_LOG_DEBUG("sim",
+                                   "ai fleet: empire {} sends ships [{}] to invade planet {} at star {} (empire {})",
+                                   p_, joined(ships), t, dest, owner);
             }
         }
     }
     const int star = s.planets.u8(t, 2);
     const auto off = static_cast<std::size_t>(star * 0xA00 + p_ * 0x140 + owner * 0x28 + 4);
     if (off + 3 < fd_.at_star.size() && rd32(fd_.at_star, off) != 0) {
+        OPENMOO2_LOG_TRACE("sim", "ai fleet: the invasion force of empire {} is at star {}: war on empire {}", p_, star,
+                           owner);
         effects.push_back({AiFleetEffectKind::war_declared, p_, owner});
         if (env_.declare_war) {
             env_.declare_war(p_, owner);
@@ -449,6 +475,7 @@ void AiFleets::invasion_plan() {
 
 // ---- 0xDA99C --------------------------------------------------------------------------------------------------------
 
+// Most troops the colony takes, by planet size (halved without the technology +0x8BD), at least 1.
 int AiFleets::infantry_limit(int c) const {  // 0xED59D
     const auto& s = ai_.state();
     const int size = s.planets.u8(s.colonies.i16(c, 2), 5);
@@ -460,6 +487,7 @@ int AiFleets::infantry_limit(int c) const {  // 0xED59D
     return v == 0 ? 1 : v;
 }
 
+// A transport of the list lands on colony `c` if it has room (4 troops); returns the ships used.
 int AiFleets::land_troops(int c, int ship) {  // 0xED6B7 with a list of one ship
     auto& col = st().colonies;
     const int limit = infantry_limit(c);
@@ -470,9 +498,12 @@ int AiFleets::land_troops(int c, int ship) {  // 0xED6B7 with a list of one ship
         col.w16(c, 0x130, col.i16(c, 0x130) + 4);
     }
     ai_.economy().player_stats(col.i8(c, 0));
+    OPENMOO2_LOG_TRACE("sim", "ai fleet: {} transports land on colony {}, troops {} of {}", n, c, col.i16(c, 0x130),
+                       limit);
     return n;
 }
 
+// Where one transport goes: to the fleet that needs it, else back to the staging star or a safe colony.
 void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
     const int a6_row = fd_.stars;
     const int dst_row = 2 * fd_.stars;
@@ -502,14 +533,21 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
         if (stop != -1) {
             if (b(a6_row, d) - 1 > turns) {
                 if (b(kA1, d) - 1 == turns) {
+                    OPENMOO2_LOG_DEBUG(
+                        "sim", "ai fleet: empire {} transport {} follows the fleet for star {} by way of {} ({} turns)",
+                        p_, ship, d, stop, turns);
                     move_to(one, stop);
                 }
             } else {
+                OPENMOO2_LOG_DEBUG(
+                    "sim", "ai fleet: empire {} transport {} follows the fleet for star {} by way of {} ({} turns)", p_,
+                    ship, d, stop, turns);
                 move_to(one, stop);
             }
             return;
         }
     }
+    // The fleet (attack or invasion) that the transport can reach in time soonest.
     int best = 0x7FFF, flag = 0, pick = -1;
     for (int star = env_.num_stars - 1; star >= 0; --star) {
         const int a1 = b(kA1, star), a6 = b(a6_row, star);
@@ -544,10 +582,14 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
     }
     if (pick != -1) {
         if (flag == 0) {
+            OPENMOO2_LOG_TRACE("sim",
+                               "ai fleet: empire {} transport {} goes with the fleet by way of star {}, waits={}", p_,
+                               ship, pick, flag);
             move_to(one, pick);
         }
         return;
     }
+    // No fleet: back to the staging star, else (from a marked star) to the nearest own colony.
     const int staging = econ::star_byte(s.players.u8(p_, 0x59E));
     if (staging < 0) {
         ++misc_faults_;
@@ -557,6 +599,8 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
         const auto trip = plan_trip(one, staging);
         if (trip[5] != 0) {
             set_destination(one, staging, trip);
+            OPENMOO2_LOG_DEBUG("sim", "ai fleet: empire {} transport {} returns to the staging star {}", p_, ship,
+                               staging);
             return;
         }
     }
@@ -585,9 +629,11 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
     }
     if (pick != -1) {
         move_to(one, pick);
+        OPENMOO2_LOG_DEBUG("sim", "ai fleet: empire {} transport {} goes to colony star {}", p_, ship, pick);
     }
 }
 
+// Notes where the fighting fleets are, lands transports on thin garrisons, then moves the others.
 void AiFleets::transports() {
     auto& s = st();
     auto& sh = s.ships;
@@ -606,6 +652,7 @@ void AiFleets::transports() {
     };
     const auto& cinfo = ai_.data().colony;
     std::vector<int> list;
+    // Fighting ships set the distances (turns + 1) to their targets; transports are collected.
     for (int i = s.num_ships - 1; i >= 0; --i) {
         if (sh.i8(i, kShOwner) != p_ || s8(sh.u8(i, kShMode)) > 2) {
             continue;
@@ -637,6 +684,7 @@ void AiFleets::transports() {
         if (kind != kTransport) {
             continue;
         }
+        // From level 1 up a transport in orbit of an own star fills the garrison of a colony there.
         const int loc = sh.i16(i, kShLoc);
         if (loc < fd_.stars && env_.difficulty >= 1 && bit(s.stars.u8(loc, kStColonised), p_) &&
             (env_.difficulty >= 2 || s.players.u8(p_, 0x28) == 1)) {
@@ -671,6 +719,7 @@ void AiFleets::transports() {
 
 // ---- 0xDA485 --------------------------------------------------------------------------------------------------------
 
+// Sends every free ship that can reach `dest` toward it (`slowed`: only one turn trips).
 void AiFleets::idle_one(int dest, std::vector<int>& free, bool slowed) {
     auto& sh = st().ships;
     for (auto j = static_cast<std::ptrdiff_t>(free.size()) - 1; j >= 0; --j) {
@@ -685,14 +734,19 @@ void AiFleets::idle_one(int dest, std::vector<int>& free, bool slowed) {
         const auto trip = plan_trip({ship}, stop);
         if (trip[4] <= 1 || !slowed) {
             set_destination({ship}, stop, trip);
+            OPENMOO2_LOG_TRACE("sim",
+                               "ai fleet: empire {} idle ship {} towards star {} by way of {} ({} turns, ordered={})",
+                               p_, ship, dest, stop, trip[4], trip[4] <= 1 || !slowed);
         }
     }
 }
 
+// Spreads the idle warships over the stars that need guards, the weakest against its threat first.
 void AiFleets::idle_fleets() {
     auto& s = st();
     auto& sh = s.ships;
     const auto ev = s.events.u8(kEventSlowFleets, 1);
+    // The random event that slows fleets (state 2, 4, 6), unless the empire is immune (+0x8B9).
     const bool slowed = (ev == 2 || ev == 4 || ev == 6) && s.players.u8(p_, 0x8B9) == 0;
     std::vector<std::uint8_t> index_of(static_cast<std::size_t>(fd_.stars), 0xFF);
     struct Entry {
@@ -702,6 +756,7 @@ void AiFleets::idle_fleets() {
     std::vector<Entry> entries;
     std::uint32_t total = 0;
     const auto threat_off = [this](int star) { return static_cast<std::size_t>(star * 0x20 + p_ * 4); };
+    // The stars to guard and their threat.
     for (int star = env_.num_stars - 1; star >= 0; --star) {
         if (mark(star * 10 + 9) == 0 && bit(s.stars.u8(star, 0x41), p_)) {
             index_of[static_cast<std::size_t>(star)] = static_cast<std::uint8_t>(entries.size());
@@ -718,6 +773,7 @@ void AiFleets::idle_fleets() {
     }
     wr32(fd_.star_threat, threat_off(staging),
          rd32(fd_.star_threat, threat_off(staging)) + total * static_cast<std::uint32_t>(ai_.war_level(p_) + 1));
+    // The free warships; ships already on the way count for their target.
     std::vector<int> free;
     for (int i = s.num_ships - 1; i >= 0; --i) {
         if (sh.i8(i, kShOwner) != p_ || s8(sh.u8(i, kShMode)) > 2 || sh.u8(i, kShKind) != 0) {
@@ -743,6 +799,8 @@ void AiFleets::idle_fleets() {
         }
     }
     auto n = static_cast<int>(entries.size());
+    OPENMOO2_LOG_TRACE("sim", "ai fleet: empire {} has {} idle ships for {} stars to guard", p_, free.size(),
+                       entries.size());
     if (n == 0) {
         return;
     }
@@ -750,6 +808,7 @@ void AiFleets::idle_fleets() {
         idle_one(entries[0].star, free, slowed);
         return;
     }
+    // Random order of the free ships.
     for (std::size_t i = 0; i < free.size(); ++i) {  // util_shuffle16
         const std::size_t j = static_cast<std::size_t>(s.rng.rnd(static_cast<std::uint32_t>(free.size() - i))) + i - 1;
         std::swap(free[i], free[j]);
@@ -771,6 +830,8 @@ void AiFleets::idle_fleets() {
                 best_threat = threat;
             }
         }
+        OPENMOO2_LOG_DEBUG("sim", "ai fleet: empire {} guards star {} (strength {} against threat {})", p_,
+                           entries[static_cast<std::size_t>(best_k)].star, best_val, best_threat);
         const int dest = entries[static_cast<std::size_t>(best_k)].star;
         int limit = slowed ? 2 : 0xFF;
         int pick = -1, pick_stop = -1;
@@ -798,6 +859,7 @@ void AiFleets::idle_fleets() {
             }
         }
         if (pick == -1) {
+            OPENMOO2_LOG_DEBUG("sim", "ai fleet: empire {} finds no ship for star {}", p_, dest);
             // quirk: meant to drop the chosen star, the original drops the last entry
             --n;
             continue;
@@ -805,6 +867,8 @@ void AiFleets::idle_fleets() {
         const int ship = free[static_cast<std::size_t>(pick)];
         sh.w8(ship, kShTask, kTaskIdle);
         move_to({ship}, pick_stop);
+        OPENMOO2_LOG_DEBUG("sim", "ai fleet: empire {} sends idle ship {} to guard star {} by way of {}", p_, ship,
+                           dest, pick_stop);
         auto& e = entries[static_cast<std::size_t>(best_k)];
         e.value += static_cast<std::uint32_t>(s16(strength_at(ship, dest)));
         free[static_cast<std::size_t>(pick)] = free.back();
@@ -814,6 +878,7 @@ void AiFleets::idle_fleets() {
 
 // ---- 0xDAFD4 --------------------------------------------------------------------------------------------------------
 
+// Sends one waiting warship to each star in scanner range that the empire has not visited and nobody holds.
 void AiFleets::gather_fleets() {
     auto& s = st();
     auto& sh = s.ships;
@@ -826,6 +891,7 @@ void AiFleets::gather_fleets() {
         }
         occupied[static_cast<std::size_t>(star)] = 1;
     };
+    // Waiting ships are candidates; stars with an own ship or one on the way are left out.
     std::vector<int> cands;
     for (int i = s.num_ships - 1; i >= 0; --i) {
         if (sh.i8(i, kShOwner) != p_) {
@@ -877,16 +943,20 @@ void AiFleets::gather_fleets() {
             const auto trip = plan_trip({ship}, star);
             sh.w8(ship, kShTask, kTaskGather);
             set_destination({ship}, star, trip);  // also when the trip plan failed
+            OPENMOO2_LOG_DEBUG("sim", "ai fleet: empire {} sends ship {} to look at star {} ({} turns, plan ok={})", p_,
+                               ship, star, best_t, trip[5] != 0);
         }
     }
 }
 
 // ---- 0xDB8D8 --------------------------------------------------------------------------------------------------------
 
+// Where a roaming monster goes next: a near colony star, drawn among the first 7 of the sorted list; -1 none.
 int AiFleets::monster_target(int ship, const std::vector<std::uint8_t>& marked) {  // 0xDB6D2
     auto& s = st();
     const auto& pl = s.players;
     const int loc = s.ships.i16(ship, kShLoc);
+    // A value per living empire.
     std::array<std::int64_t, 8> val{};
     std::array<bool, 8> alive{};
     for (int i = s.num_players - 1; i >= 0; --i) {
@@ -907,6 +977,7 @@ int AiFleets::monster_target(int ship, const std::vector<std::uint8_t>& marked) 
         std::uint32_t val_b = 0;
     };
     std::vector<Rec> rec(static_cast<std::size_t>(fd_.stars));
+    // Per star the highest owner value and the distance.
     for (int c = s.num_colonies - 1; c >= 0; --c) {
         const int owner = s.colonies.i8(c, 0);
         if (owner == -1) {
@@ -954,6 +1025,7 @@ int AiFleets::monster_target(int ship, const std::vector<std::uint8_t>& marked) 
         }
         return a.parsecs - b.parsecs;
     });
+    // One of the first picks within reach.
     int best = -1;
     int k = 0;
     for (const auto& e : rec) {
@@ -968,10 +1040,12 @@ int AiFleets::monster_target(int ship, const std::vector<std::uint8_t>& marked) 
         }
     }
     return best;
+    OPENMOO2_LOG_TRACE("sim", "monster {}: next target star {} ({} candidates)", ship, best, k);
 }
 
 // The roaming variants of the monster designs (0x57C0B, 0x57E1B, 0x57A02, 0x57D14, 0x57B1C for the owners 10..14). The
 // guard variants of a new game are in the save module (`new_game_state.cpp`).
+// Builds the 99 design bytes of the roaming monster of owner `type` (0 for others).
 std::array<std::uint8_t, 0x63> AiFleets::monster_design(int type) const {
     struct Weapon {
         int id = 0;
@@ -1035,6 +1109,7 @@ std::array<std::uint8_t, 0x63> AiFleets::monster_design(int type) const {
     return d;
 }
 
+// Takes a free ship slot and writes the design to it at position (x, y); returns the slot or -1.
 int AiFleets::create_ship(int owner, const std::array<std::uint8_t, 0x63>& design, int x, int y) {  // 0x100010
     auto& s = st();
     auto& sh = s.ships;
@@ -1046,6 +1121,7 @@ int AiFleets::create_ship(int owner, const std::array<std::uint8_t, 0x63>& desig
         }
     }
     if (slot == -1) {
+        OPENMOO2_LOG_WARN("sim", "no free ship slot for a ship of owner {}", owner);
         return -1;
     }
     if (s.num_ships <= slot) {
@@ -1070,8 +1146,10 @@ int AiFleets::create_ship(int owner, const std::array<std::uint8_t, 0x63>& desig
     sh.w16(slot, kShY, y);
     sh.w16(slot, kShBuilt, env_.stardate);
     return slot;
+    OPENMOO2_LOG_TRACE("sim", "ship {} of owner {} appears at star {} ({}, {})", slot, owner, star, x, y);
 }
 
+// Roaming monsters in orbit choose their next star; breeders count turns and breed.
 void AiFleets::monster_moves() {
     auto& s = st();
     auto& sh = s.ships;
@@ -1085,6 +1163,7 @@ void AiFleets::monster_moves() {
         return v;
     };
     int breeders = -1;
+    // Stars that monsters are already flying to are left out.
     for (int i = s.num_ships - 1; i >= 0; --i) {
         if (sh.i8(i, kShOwner) < 8 || sh.u8(i, kShRoam) == 0) {
             continue;
@@ -1110,6 +1189,7 @@ void AiFleets::monster_moves() {
             retarget = seen[li] != 0;
             seen[li] = 1;
             marked[li] = 1;
+            // Every 30 turns a new one, up to 4.
             sh.w16(i, kShBuilt, sh.u16(i, kShBuilt) + 1);
             if (sh.u16(i, kShBuilt) == kBreedTurns) {
                 const int dest = monster_target(i, marked);
@@ -1129,6 +1209,7 @@ void AiFleets::monster_moves() {
                                                  s.stars.i16(star, kStY));
                     if (born != -1) {
                         effects.push_back({AiFleetEffectKind::monster_born, sh.u8(i, kShLoc), 0});
+                        OPENMOO2_LOG_DEBUG("sim", "monster {} at star {} breeds monster {}", i, star, born);
                         sh.w16(born, kShBuilt, 0);
                     }
                     ++breeders;
@@ -1141,16 +1222,20 @@ void AiFleets::monster_moves() {
         const int dest = monster_target(i, marked);
         if (dest == -1) {
             effects.push_back({AiFleetEffectKind::monster_left, sh.u8(i, kShLoc), 0});
+            OPENMOO2_LOG_DEBUG("sim", "monster {} finds no target and leaves the galaxy at star {}", i,
+                               static_cast<int>(sh.u8(i, kShLoc)));
             remove_ship(i);
             continue;
         }
         move_to({i}, dest);
+        OPENMOO2_LOG_DEBUG("sim", "monster {} flies on to star {}", i, dest);
     }
 }
 
 // ---- random events (#210)
 // ---------------------------------------------------------------------------------------------
 
+// Creates a ship some way from `star`, on the side of the map that has room.
 int AiFleets::create_ship_near(int owner, const std::array<std::uint8_t, 0x63>& design, int star) {
     auto& s = st();
     // The original computes the position in pixels of the galaxy map at its current zoom, so the zoom the player left
@@ -1195,10 +1280,12 @@ int AiFleets::create_ship_near(int owner, const std::array<std::uint8_t, 0x63>& 
     return create_ship(owner, design, up(px), up(py));
 }
 
+// A monster of kind `type` appears near `star` and flies there.
 int AiFleets::monster_arrives(int type, int star) {
     auto& s = st();
     const int slot = create_ship_near(type, monster_design(type), star);
     if (slot == -1) {
+        OPENMOO2_LOG_DEBUG("sim", "monster of owner {} for star {}: no free ship slot", type, star);
         return -1;
     }
     const auto trip = plan_trip({slot}, star);
@@ -1208,8 +1295,10 @@ int AiFleets::monster_arrives(int type, int star) {
     s.ships.w8(slot, kShMode, 1);
     s.ships.w16(slot, kShLoc, star + kTripBase);
     return slot;
+    OPENMOO2_LOG_DEBUG("sim", "monster of owner {} appears as ship {} and flies to star {}", type, slot, star);
 }
 
+// One ship of an invader wave; the others start where the first (`leader`) is.
 int AiFleets::invader_arrives(const std::array<std::uint8_t, 0x63>& design, int leader, int star, int crew_level,
                               int crew_experience) {
     constexpr int kCrewLevel = 0x71, kCrewExperience = 0x72;
@@ -1229,8 +1318,11 @@ int AiFleets::invader_arrives(const std::array<std::uint8_t, 0x63>& design, int 
         s.ships.w16(slot, kCrewExperience, crew_experience);
     }
     return slot;
+    OPENMOO2_LOG_DEBUG("sim", "invader ship {} flies to star {} (crew level {}, trip ok={})", slot, star, crew_level,
+                       trip[5] != 0);
 }
 
+// One of the empire's ships in flight is lost, drawn evenly.
 int AiFleets::lose_ship_in_flight(int empire) {
     auto& s = st();
     auto& sh = s.ships;
@@ -1246,8 +1338,10 @@ int AiFleets::lose_ship_in_flight(int empire) {
         }
     }
     if (lost == -1) {
+        OPENMOO2_LOG_TRACE("sim", "ai fleet: empire {} has no ship in flight to lose", empire);
         return -1;
     }
+    // What the turn summary needs; the ship's officer is saved if possible.
     const int officer = sh.i16(lost, kShOfficer);
     flight_loss_.ship = lost;
     flight_loss_.star = (sh.u16(lost, kShLoc) + 12) & 0xFF;
@@ -1287,6 +1381,8 @@ int AiFleets::lose_ship_in_flight(int empire) {
     }
     sh.w8(lost, kShMode, 8);  // the clean-up of the next turn removes it
     return lost;
+    OPENMOO2_LOG_DEBUG("sim", "empire {} loses ship {} in flight: officer {}, fate {}", empire, lost, officer,
+                       flight_loss_.fate);
 }
 
 }  // namespace openmoo2::sim
