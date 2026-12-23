@@ -417,12 +417,12 @@ Transition ColonyPopup::notice(const std::string& text) const {
 
 // A button of the popup: an answer leaves it, the others steer the bombing or show why not.
 Transition ColonyPopup::press(ColonyPopupButton button) {
+    OPENMOO2_LOG_DEBUG("ui", "colony popup: button {}", static_cast<int>(button));
     const auto leave = [this](int answer) {
         if (model_.answer) {
             model_.answer(answer);
         }
         return Transition::pop();
-        OPENMOO2_LOG_DEBUG("ui", "colony popup: button {}", static_cast<int>(button));
     };
     switch (button) {
         case ColonyPopupButton::cancel:
@@ -491,8 +491,8 @@ void ColonyPopup::drop_one() {
     const bool bio = view_.biological;
     const int left = model_.drop();
     view_ = model_.view();
-    OPENMOO2_LOG_TRACE("ui", "colony popup: {} bomb hits applied, {} left", used, left);
     const int used = before - view_.bombs;
+    OPENMOO2_LOG_TRACE("ui", "colony popup: {} bomb hits applied, {} left", used, left);
     if (left <= 0) {
         // DROP ALL ends with no hits left; a colony that is gone leaves the count as it stands.
         view_.bombs = bombing_ == BombingState::all ? 0 : view_.bombs;
