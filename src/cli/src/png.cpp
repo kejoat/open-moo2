@@ -10,6 +10,7 @@ namespace {
 
 using Bytes = std::vector<std::uint8_t>;
 
+// CRC-32 table of the PNG chunks.
 const std::array<std::uint32_t, 256>& crc_table() {
     static const std::array<std::uint32_t, 256> table = [] {
         std::array<std::uint32_t, 256> t{};
@@ -25,6 +26,7 @@ const std::array<std::uint32_t, 256>& crc_table() {
     return table;
 }
 
+// A big-endian number and a PNG chunk.
 void put_be32(Bytes& out, std::uint32_t v) {
     for (int shift = 24; shift >= 0; shift -= 8) {
         out.push_back(static_cast<std::uint8_t>((v >> shift) & 0xFFU));
@@ -59,6 +61,7 @@ std::uint32_t adler32(std::span<const std::uint8_t> data) noexcept {
     return (b << 16) | a;
 }
 
+// An RGBA picture as a PNG with stored (uncompressed) blocks.
 Bytes encode_png_rgba(std::uint32_t width, std::uint32_t height, std::span<const std::uint8_t> rgba) {
     const std::size_t stride = std::size_t{width} * 4;
     if (width == 0 || height == 0 || rgba.size() != stride * height) {

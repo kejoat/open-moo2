@@ -27,6 +27,7 @@ inline constexpr const char* kGameData =
     "The exported files are game data: never commit or publish them. The tool writes only into --out\n"
     "(never the folder of the source files) and never modifies its input.\n";
 
+// The two error results.
 inline CommandResult usage_error(std::string message) {
     return {.code = ExitCode::usage, .error_code = "usage", .message = std::move(message)};
 }
@@ -37,6 +38,7 @@ inline CommandResult failure(std::string code, std::string message) {
 
 // ---- argument parsing -------------------------------------------------------------------------------------------
 
+// Command line options a command knows, and what was given.
 struct OptionSpec {
     std::string_view name;
     bool takes_value;
@@ -95,6 +97,7 @@ inline std::string parse_args(std::span<const std::string_view> in, std::span<co
     return {};
 }
 
+// A whole number up to `max`.
 inline bool parse_uint(std::string_view s, std::uint64_t max, std::uint64_t& out) {
     std::uint64_t v = 0;
     const auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
@@ -107,11 +110,13 @@ inline bool parse_uint(std::string_view s, std::uint64_t max, std::uint64_t& out
 
 // ---- files ------------------------------------------------------------------------------------------------------
 
+// A loaded archive and its path.
 struct Loaded {
     LbxArchive archive;
     std::string path;
 };
 
+// Reads an LBX archive; the error is the command's result.
 inline Expected<Loaded, CommandResult> load_archive(std::string_view path) {
     std::error_code ec;
     if (!fs::is_regular_file(fs::path(std::string{path}), ec)) {
@@ -127,6 +132,7 @@ inline Expected<Loaded, CommandResult> load_archive(std::string_view path) {
     return Loaded{std::move(file->archive), std::string{path}};
 }
 
+// A path's file name and stem.
 inline std::string base_name(std::string_view path) {
     return fs::path(std::string{path}).filename().generic_string();
 }

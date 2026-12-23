@@ -26,6 +26,7 @@ namespace fs = std::filesystem;
 using save::FieldValue;
 using save::SaveFile;
 
+// The two error results.
 CommandResult usage_error(std::string message) {
     return {.code = ExitCode::usage, .error_code = "usage", .message = std::move(message)};
 }
@@ -34,6 +35,7 @@ CommandResult failure(std::string code, std::string message) {
     return {.code = ExitCode::failure, .error_code = std::move(code), .message = std::move(message)};
 }
 
+// Positional arguments and options of a save command.
 struct Args {
     std::string_view file;
     std::string_view region;  // empty = all
@@ -80,6 +82,7 @@ struct AnySave {
     std::string fit_error{};
 };
 
+// The bytes of a file.
 Expected<save::Bytes, CommandResult> read_bytes(std::string_view path) {
     std::error_code ec;
     if (!fs::is_regular_file(fs::path(std::string{path}), ec)) {
@@ -93,6 +96,7 @@ Expected<save::Bytes, CommandResult> read_bytes(std::string_view path) {
     return bytes;
 }
 
+// An original or Remake save.
 Expected<AnySave, CommandResult> load_any(std::string_view path) {
     auto bytes = read_bytes(path);
     if (!bytes) {
@@ -126,6 +130,7 @@ Expected<AnySave, CommandResult> load_any(std::string_view path) {
     return out;
 }
 
+// An original save.
 Expected<SaveFile, CommandResult> load(std::string_view path) {
     auto any = load_any(path);
     if (!any) {
@@ -137,6 +142,7 @@ Expected<SaveFile, CommandResult> load(std::string_view path) {
     return std::move(*any->save);
 }
 
+// The file's name without its folder.
 std::string file_name(std::string_view path) {
     return fs::path(std::string{path}).filename().generic_string();
 }
@@ -156,6 +162,7 @@ std::string utf8(std::string_view latin1) {
     return out;
 }
 
+// The stardate as printed.
 std::string stardate(std::uint16_t x10) {
     return std::format("{}.{}", x10 / 10, x10 % 10);
 }
@@ -216,6 +223,7 @@ void remake_info(const save::RemakeSave& rs, const std::string& fit_error, Comma
         fit_error.empty() ? "true" : "false", json_quote(fit_error));
 }
 
+// The `save info` command.
 CommandResult run_info(const CommandContext& ctx) {
     Args args;
     if (const std::string err = parse_args(ctx.args, false, args); !err.empty()) {
@@ -332,6 +340,7 @@ std::string region_names() {
     return out;
 }
 
+// The `save dump` command.
 CommandResult run_dump(const CommandContext& ctx) {
     Args args;
     if (const std::string err = parse_args(ctx.args, true, args); !err.empty()) {
@@ -419,10 +428,12 @@ CommandResult run_dump(const CommandContext& ctx) {
     return r;
 }
 
+// The mode's name in a sidecar.
 std::string_view mode_name(save::SidecarMode mode) {
     return mode == save::SidecarMode::modern ? "modern" : "classic";
 }
 
+// Lists as JSON and as text.
 std::string json_list(const std::vector<std::string>& items) {
     std::string out = "[";
     for (std::size_t i = 0; i < items.size(); ++i) {
@@ -439,6 +450,7 @@ std::string join(const std::vector<std::string>& items) {
     return out.empty() ? "-" : out;
 }
 
+// The `save sidecar` command.
 CommandResult run_sidecar(const CommandContext& ctx) {
     Args args;
     if (const std::string err = parse_args(ctx.args, false, args); !err.empty()) {
@@ -612,6 +624,7 @@ CommandResult run_convert(const CommandContext& ctx) {
 
 }  // namespace
 
+// Adds the save commands.
 void register_save_commands(Tool& tool) {
     tool.add({.area = "save",
               .action = "info",

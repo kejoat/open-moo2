@@ -20,6 +20,7 @@ namespace openmoo2::cli {
 namespace {
 namespace c = openmoo2::content;
 
+// What the import commands take.
 struct Options {
     std::vector<std::filesystem::path> sources;
     std::optional<std::filesystem::path> data_dir;
@@ -78,6 +79,7 @@ std::string parse_options(const CommandContext& ctx, Options& o, bool allow_sour
     return {};
 }
 
+// A source given on the command line.
 c::Candidate given_candidate(const std::filesystem::path& p) {
     const c::SourceKind kind = c::is_disc_image_path(p)      ? c::SourceKind::disc_image
                                : c::is_patch_archive_path(p) ? c::SourceKind::patch_archive
@@ -85,6 +87,7 @@ c::Candidate given_candidate(const std::filesystem::path& p) {
     return {kind, p, "given on the command line"};
 }
 
+// The importer's options from the command line.
 c::PrepareOptions prepare_options(const Options& o, const c::ProgressFn& progress) {
     c::PrepareOptions po;
     po.scratch_dir = o.scratch_dir.value_or(std::filesystem::path{});
@@ -92,6 +95,7 @@ c::PrepareOptions prepare_options(const Options& o, const c::ProgressFn& progres
     return po;
 }
 
+// The two error results.
 CommandResult usage_error(std::string message) {
     return {.code = ExitCode::usage, .error_code = "usage", .message = std::move(message)};
 }
@@ -101,6 +105,7 @@ CommandResult from_error(const c::ImportError& e) {
     return {.code = missing ? ExitCode::unavailable : ExitCode::failure, .error_code = e.code(), .message = e.what()};
 }
 
+// Progress on stderr, never with --json.
 c::ProgressFn progress_printer(const CommandContext& ctx) {
     if (ctx.json) {
         return {};
@@ -112,6 +117,7 @@ c::ProgressFn progress_printer(const CommandContext& ctx) {
     };
 }
 
+// A list joined with commas.
 std::string join(const std::vector<std::string>& v) {
     std::string out;
     for (const std::string& s : v) {
@@ -120,6 +126,7 @@ std::string join(const std::vector<std::string>& v) {
     return out;
 }
 
+// The fields of one detected edition.
 void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, const c::EditionTable& table) {
     std::size_t known = 0;
     for (const c::SourceFile& s : d.files) {
@@ -159,6 +166,7 @@ void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, 
     f.emplace_back(prefix + "importable", d.importable() && d.intact() ? "yes" : "no");
 }
 
+// The `import detect` command.
 CommandResult detect_command(const CommandContext& ctx) {
     Options o;
     if (const std::string err = parse_options(ctx, o, true, false); !err.empty()) {
@@ -207,6 +215,7 @@ CommandResult detect_command(const CommandContext& ctx) {
     }
 }
 
+// The `import run` command.
 CommandResult run_command(const CommandContext& ctx) {
     Options o;
     if (const std::string err = parse_options(ctx, o, true, true); !err.empty()) {
@@ -297,6 +306,7 @@ CommandResult run_command(const CommandContext& ctx) {
     }
 }
 
+// The `import verify` command.
 CommandResult verify_command(const CommandContext& ctx) {
     Options o;
     if (const std::string err = parse_options(ctx, o, false, false); !err.empty()) {
@@ -336,6 +346,7 @@ CommandResult verify_command(const CommandContext& ctx) {
 
 }  // namespace
 
+// Adds the import commands.
 void register_import_commands(Tool& tool) {
     tool.add(
         {.area = "import",

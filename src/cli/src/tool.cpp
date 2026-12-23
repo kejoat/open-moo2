@@ -20,10 +20,12 @@
 namespace openmoo2::cli {
 namespace {
 
+// True for --help and -h.
 bool is_help(std::string_view a) {
     return a == "--help" || a == "-h";
 }
 
+// The text of --help.
 std::string top_help(const std::vector<Command>& commands) {
     std::string text =
         "openmoo2-tool: tool for fans and modders of OpenMOO2 (the remake of Master of Orion II)\n\n"
@@ -52,6 +54,7 @@ std::string top_help(const std::vector<Command>& commands) {
     return text;
 }
 
+// The help of one command.
 std::string command_help(const Command& c) {
     std::string text = std::format("openmoo2-tool {} {}: {}\n\nusage: openmoo2-tool [--json] {} {}{}{}\n", c.area,
                                    c.action, c.summary, c.area, c.action, c.usage.empty() ? "" : " ", c.usage);
@@ -59,6 +62,7 @@ std::string command_help(const Command& c) {
     return text;
 }
 
+// Prints a result as text or as the JSON envelope.
 void print_result(const CommandResult& r, bool json, std::ostream& out, std::ostream& err) {
     const std::string schema = std::format(", \"schema_version\": {}", kJsonSchemaVersion);
     if (r.code == ExitCode::ok) {
@@ -88,6 +92,7 @@ void print_result(const CommandResult& r, bool json, std::ostream& out, std::ost
     }
 }
 
+// The `version show` command.
 CommandResult version_result() {
     const Version v = version();
     return CommandResult{.data = {{"version", std::format("{}.{}.{}", v.major, v.minor, v.patch)},
@@ -106,6 +111,7 @@ CommandResult no_arguments(const CommandContext& ctx, std::string_view command, 
 
 }  // namespace
 
+// A JSON string with its quotes.
 std::string json_quote(std::string_view text) {
     std::string out = "\"";
     for (const char ch : text) {
@@ -138,6 +144,7 @@ std::string json_quote(std::string_view text) {
     return out;
 }
 
+// Registers every command.
 Tool::Tool() {
     add({.area = "version",
          .action = "show",
@@ -170,6 +177,7 @@ void Tool::add(Command command) {
     commands_.push_back(std::move(command));
 }
 
+// Finds the command, runs it and prints its result; returns the exit code.
 int Tool::run(std::span<const std::string_view> raw, std::ostream& out, std::ostream& err) const {
     OPENMOO2_LOG_SCOPE("Tool::run", "args={}", raw.size());
     bool json = false;
@@ -232,6 +240,10 @@ int Tool::run(std::span<const std::string_view> raw, std::ostream& out, std::ost
         out << command_help(command);
         return 0;
     }
+    OPENMOO2_LOG_DEBUG("cli", "command {} {}, {} arguments", command.area, command.action, rest.size());
+    for (const std::string_view a : rest) {
+        OPENMOO2_LOG_DEBUG("cli", "argument '{}'", a);
+    }
     CommandResult result;
     try {
         result = command.run({.args = rest, .json = json});
@@ -241,6 +253,8 @@ int Tool::run(std::span<const std::string_view> raw, std::ostream& out, std::ost
                   .error_code = "internal",
                   .message = std::format("internal error: {}", e.what())};
     }
+    OPENMOO2_LOG_DEBUG("cli", "command {} {} ends with code {}: {}", command.area, command.action,
+                       static_cast<int>(result.code), result.message);
     print_result(result, json, out, err);
     return static_cast<int>(result.code);
 }

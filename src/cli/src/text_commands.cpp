@@ -16,12 +16,14 @@ namespace {
 using namespace formats;
 using namespace common;
 
+// The file name's stem in capitals.
 std::string upper_stem(std::string_view path) {
     std::string s = stem_of(path);
     std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
     return s;
 }
 
+// Text kinds that are dumped as layouts.
 bool dump_kind(LayoutKind k) {
     return k != LayoutKind::other && k != LayoutKind::empty && k != LayoutKind::binary &&
            k != LayoutKind::records_binary;
@@ -29,11 +31,13 @@ bool dump_kind(LayoutKind k) {
 
 // ---- file writing (bytes; names checked before anything is written) ----------------------------------------------
 
+// One file an export writes.
 struct OutFile {
     fs::path name;
     std::string bytes;
 };
 
+// Writes an export's files into --out, never over existing ones without --force.
 struct FileWriter {
     fs::path dir;
     bool force = false;
@@ -74,6 +78,7 @@ struct FileWriter {
     }
 };
 
+// The result of an export.
 CommandResult export_result(const FileWriter& w, std::string_view what, std::string_view source) {
     CommandResult r;
     std::string files;
@@ -98,12 +103,14 @@ CommandResult export_result(const FileWriter& w, std::string_view what, std::str
     return r;
 }
 
+// Bytes as text.
 std::string_view as_view(const Bytes& b) {
     return {reinterpret_cast<const char*>(b.data()), b.size()};  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
 }
 
 // ---- text -------------------------------------------------------------------------------------------------------
 
+// The `text list` command.
 CommandResult run_text_list(const CommandContext& ctx) {
     static constexpr std::string_view kUsage = "(usage: openmoo2-tool text list FILE)";
     Args args;
@@ -150,6 +157,7 @@ CommandResult run_text_list(const CommandContext& ctx) {
     return r;
 }
 
+// The strings of a block, one numbered line each.
 std::string strings_text(const std::vector<std::string>& strings) {
     std::string out;
     for (std::size_t n = 0; n < strings.size(); ++n) {
@@ -158,6 +166,7 @@ std::string strings_text(const std::vector<std::string>& strings) {
     return out;
 }
 
+// The `text dump` command.
 CommandResult run_text_dump(const CommandContext& ctx) {
     static constexpr OptionSpec kOptions[] = {
         {"--out", true}, {"--string", true}, {"--force", false}, {"--dry-run", false}};
@@ -252,6 +261,7 @@ CommandResult run_text_dump(const CommandContext& ctx) {
 
 // ---- sound ------------------------------------------------------------------------------------------------------
 
+// A name fit for a file.
 std::string safe_name(std::string_view name) {
     std::string out;
     for (const char c : name) {
@@ -262,6 +272,7 @@ std::string safe_name(std::string_view name) {
     return out;
 }
 
+// One sound of an archive.
 struct SoundRow {
     std::size_t entry = 0;
     WavInfo wav;
@@ -269,6 +280,7 @@ struct SoundRow {
     std::size_t bytes = 0;
 };
 
+// The sounds of an archive with their formats.
 std::vector<SoundRow> sound_rows(const LbxArchive& a, const std::string& stem) {
     std::vector<std::string> names;
     if (stem == "SOUND" && !a.entries.empty()) {
@@ -297,6 +309,7 @@ unsigned track_of(const std::string& stem, std::size_t entry) {
     return 0;
 }
 
+// The `sound list` command.
 CommandResult run_sound_list(const CommandContext& ctx) {
     static constexpr std::string_view kUsage = "(usage: openmoo2-tool sound list FILE)";
     Args args;
@@ -339,6 +352,7 @@ CommandResult run_sound_list(const CommandContext& ctx) {
     return r;
 }
 
+// The `sound export` command.
 CommandResult run_sound_export(const CommandContext& ctx) {
     static constexpr OptionSpec kOptions[] = {{"--out", true}, {"--force", false}, {"--dry-run", false}};
     static constexpr std::string_view kUsage =
@@ -386,6 +400,7 @@ CommandResult run_sound_export(const CommandContext& ctx) {
     return export_result(writer, "WAV sounds", path);
 }
 
+// The `sound track` command.
 CommandResult run_sound_track(const CommandContext& ctx) {
     static constexpr std::string_view kUsage = "(usage: openmoo2-tool sound track TRACK)";
     Args args;
@@ -407,6 +422,7 @@ CommandResult run_sound_track(const CommandContext& ctx) {
 
 }  // namespace
 
+// Adds the text and sound commands.
 void register_text_commands(Tool& tool) {
     tool.add({.area = "text",
               .action = "list",

@@ -21,11 +21,13 @@ namespace fs = std::filesystem;
 using namespace formats;
 using namespace common;
 
+// A video file read into memory.
 struct Clip {
     std::vector<std::uint8_t> bytes;
     std::string path;
 };
 
+// Reads and checks a video.
 Expected<Clip, CommandResult> read_clip(std::string_view path) {
     std::error_code ec;
     const fs::path p{std::string{path}};
@@ -41,15 +43,18 @@ Expected<Clip, CommandResult> read_clip(std::string_view path) {
     return clip;
 }
 
+// A decoder error as the command's result.
 CommandResult from_smk_error(const SmkError& e) {
     return failure(std::string{to_string(e.code)}, e.message);
 }
 
+// One sound track as JSON.
 std::string track_json(std::size_t i, const SmkTrack& t) {
     return std::format("{{\"track\": {}, \"rate\": {}, \"channels\": {}, \"bits\": 8, \"packed\": {}}}", i, t.rate,
                        t.channels(), t.compressed ? "true" : "false");
 }
 
+// The `video info` command.
 CommandResult run_video_info(const CommandContext& ctx) {
     constexpr std::string_view kUsage = "(usage: openmoo2-tool video info FILE)";
     Args args;
@@ -98,6 +103,7 @@ CommandResult run_video_info(const CommandContext& ctx) {
 
 // ---- export -----------------------------------------------------------------------------------------------------
 
+// A decoded frame as RGBA.
 std::vector<std::uint8_t> frame_rgba(const SmkFrame& f) {
     std::vector<std::uint8_t> out(f.pixels.size() * 4);
     for (std::size_t i = 0; i < f.pixels.size(); ++i) {
@@ -110,6 +116,7 @@ std::vector<std::uint8_t> frame_rgba(const SmkFrame& f) {
     return out;
 }
 
+// A sound track as a WAV file.
 std::vector<std::uint8_t> wav_file(std::span<const std::uint8_t> pcm, std::uint32_t rate, std::uint32_t channels) {
     std::vector<std::uint8_t> out;
     const auto put32 = [&](std::uint32_t v) {
@@ -143,6 +150,7 @@ std::vector<std::uint8_t> wav_file(std::span<const std::uint8_t> pcm, std::uint3
     return out;
 }
 
+// Where an export's files go.
 struct Sink {
     fs::path dir;
     bool force = false;
@@ -173,6 +181,7 @@ struct Sink {
     }
 };
 
+// The result of an export.
 CommandResult export_result(const Sink& s, std::string_view file, const SmkInfo& info) {
     CommandResult r;
     std::string files;
@@ -195,6 +204,7 @@ CommandResult export_result(const Sink& s, std::string_view file, const SmkInfo&
     return r;
 }
 
+// What a video export writes.
 struct ExportPlan {
     std::uint64_t first = 0;
     std::uint64_t last = 0;  // inclusive
@@ -204,10 +214,12 @@ struct ExportPlan {
     std::uint64_t track = 0;
 };
 
+// The file name of one frame.
 fs::path frame_name(std::string_view stem, std::uint32_t index) {
     return fs::path(std::format("{}_{:05d}.png", stem, index));
 }
 
+// Decodes and writes frames and sound.
 CommandResult do_export(const Clip& clip, const Args& args, const ExportPlan& plan, std::string_view usage) {
     auto d = SmkDecoder::open(clip.bytes, base_name(clip.path));
     if (!d) {
@@ -284,6 +296,7 @@ CommandResult do_export(const Clip& clip, const Args& args, const ExportPlan& pl
     return export_result(sink, base_name(clip.path), info);
 }
 
+// The `video frame` command.
 CommandResult run_video_frame(const CommandContext& ctx) {
     static constexpr OptionSpec kOptions[] = {{"--out", true}, {"--force", false}, {"--dry-run", false}};
     constexpr std::string_view kUsage = "(usage: openmoo2-tool video frame FILE N --out DIR [--force] [--dry-run])";
@@ -309,6 +322,7 @@ CommandResult run_video_frame(const CommandContext& ctx) {
                      kUsage);
 }
 
+// The `video export` command.
 CommandResult run_video_export(const CommandContext& ctx) {
     static constexpr OptionSpec kOptions[] = {{"--out", true},        {"--from", true},   {"--to", true},
                                               {"--every", true},      {"--audio", false}, {"--track", true},
@@ -366,6 +380,7 @@ CommandResult run_video_export(const CommandContext& ctx) {
 
 }  // namespace
 
+// Adds the video commands.
 void register_video_commands(Tool& tool) {
     tool.add({.area = "video",
               .action = "info",
