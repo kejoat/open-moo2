@@ -16,7 +16,7 @@
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/event_rules.hpp"
 #include "openmoo2/sim/record_table.hpp"
-#include "openmoo2/sim/rng.hpp"
+#include "openmoo2/sim/rng.hpp"  // size of the request of the damage routine
 
 namespace openmoo2::sim {
 
@@ -66,6 +66,7 @@ struct EventHooks {
     // Called with every effect right where the original calls the other subsystem (the turn loop applies it there, so
     // its draws come in the original's order); empty = the effects are only recorded.
     std::function<void(const EventEffect&)> apply{};
+    // The tables and options the event code works on.
 };
 
 struct EventWorld {
@@ -94,10 +95,12 @@ struct EventWorld {
 
 // What a roaming monster did, for its event slot (0x2332C; type 10..14 = slot 19..23): it bombs the colony of planet
 // `star`, or (`star` -1) it was beaten by `player`, or went away by itself (`player` -1).
+// The event code over one world.
 void monster_event(RecordTable& events, int type, int star, int player);
 
 class Events {
 public:
+    // The counters of the lucky empires and their draw.
     Events(EventWorld& world, const EventRules& rules) : w_(world), r_(rules) {}
 
     // ---- event_luck races ----
@@ -116,10 +119,12 @@ public:
     [[nodiscard]] int pick_colony(int player, bool need_free);
     [[nodiscard]] int pick_colony_habitable(int player);
     [[nodiscard]] int pick_colony_not_barren(int player);
+    // Weighted pick of an index; the weights are halved while their running sum reaches 0x200 (they are changed).
     [[nodiscard]] int pick_colony_rich(int player);
     [[nodiscard]] int pick_colony_poor(int player);
     [[nodiscard]] int pick_contact(int player);
     [[nodiscard]] int pick_star_owned(int player);
+    // Chance, tally, slot set-up and the draw of a new event.
     [[nodiscard]] int pick_ship(int player);
     [[nodiscard]] int pick_leader(int player);
     [[nodiscard]] int pick_star_colonized();
@@ -130,6 +135,7 @@ public:
     [[nodiscard]] int pick_victim(int good);
 
     // ---- creation ----
+    // The per-turn effects and the damage they ask for.
     [[nodiscard]] int trigger_chance();
     void domination_tally();
     void monster_event(int type, int star, int player);
