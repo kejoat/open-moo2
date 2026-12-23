@@ -170,9 +170,9 @@ ultra rich, normal gravity, zone 2.
 
 ## Remake options (issue #169)
 
-The remake's generator has nine optional switches (`opt.galaxy.*`, [`../design/rule-options.md`](../design/rule-options.md)):
+The remake's generator has optional switches (`opt.galaxy.*`, [`../design/rule-options.md`](../design/rule-options.md)):
 no black holes, nebulae, Orion, space monsters, splinter worlds, wormholes, a stronger neighbour planet, richer home
-systems and twice the stars (#163, [`../design/large-galaxies.md`](../design/large-galaxies.md)). With all off the draw
+systems and twice the stars (#163, [`../design/large-galaxies.md`](../design/large-galaxies.md)), later also 1.5 and 3 times the stars and a wide map (#435, #432). With all off the draw
 order is the one described here (parity unchanged); an option that is on changes the draws of the steps it touches
 (class pick, nebula count, special pick, Orion step, home planet attempts, all placement steps with twice the stars),
 so the galaxy of a seed differs by design. The stepped settings
