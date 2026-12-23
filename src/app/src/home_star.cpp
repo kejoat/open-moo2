@@ -27,13 +27,16 @@ void rename_star(Session& session, std::size_t star, const std::string& name) {
     session.save = std::move(next);
 }
 
+// A 16-bit number in a save record.
 std::int32_t s16_at(std::span<const std::uint8_t> raw, std::size_t at) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(raw[at] | (raw[at + 1] << 8)));
 }
 
 }  // namespace
 
+// The prompt that names the home star, shown once the map is up.
 void ask_home_star_name(Session& session, ui::GalaxyMapScreen& map, std::size_t star, std::string name) {
+    OPENMOO2_LOG_DEBUG("app", "home star prompt for star {}", star);
     auto art = ui::load_home_prompt_art(*session.assets);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "home star prompt: {}", art.error());
@@ -43,6 +46,7 @@ void ask_home_star_name(Session& session, ui::GalaxyMapScreen& map, std::size_t 
         self.set_turn_picture(false);
         return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
             art, name, [&self, &session, star](const std::string& chosen) -> ui::Transition {
+                OPENMOO2_LOG_DEBUG("app", "home star {} named", star);
                 self.rename_own_star(chosen);
                 rename_star(session, star, chosen);
                 return ui::Transition::pop();
@@ -50,6 +54,7 @@ void ask_home_star_name(Session& session, ui::GalaxyMapScreen& map, std::size_t 
     });
 }
 
+// The star of the viewer's capital.
 std::optional<std::size_t> capital_star(const Session& session) {
     if (!session.save || session.viewer >= session.save->players.size()) {
         return std::nullopt;
@@ -62,6 +67,7 @@ std::optional<std::size_t> capital_star(const Session& session) {
     return star < session.save->stars.size() ? std::optional{star} : std::nullopt;
 }
 
+// The same prompt for a loaded game.
 void ask_loaded_home_star_name(Session& session, ui::GalaxyMapScreen& map) {
     const auto star = capital_star(session);
     if (star && session.assets) {

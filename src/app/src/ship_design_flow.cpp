@@ -23,6 +23,7 @@ struct DesignSource {
     std::vector<std::string> ship_names{};
 };
 
+// Rules and default ship names for the working copies.
 Expected<std::shared_ptr<const DesignSource>, std::string> design_source(Session& session) {
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"ship design screen: no save, data or rule tables are loaded"};
@@ -39,6 +40,7 @@ Expected<std::shared_ptr<const DesignSource>, std::string> design_source(Session
     return std::shared_ptr<const DesignSource>{std::move(source)};
 }
 
+// The screen around one working copy of a design.
 Expected<std::unique_ptr<ui::Screen>, std::string> make_screen(Session& session,
                                                                std::shared_ptr<const DesignSource> source,
                                                                sim::DesignEditor design,
@@ -57,6 +59,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> make_screen(Session& session,
 
 }  // namespace
 
+// The ship design screen on design slot `slot`.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session, int slot,
                                                                            std::function<void()> stored) {
     OPENMOO2_LOG_SCOPE("app::open_ship_design_screen", "viewer={} slot={}", session.viewer, slot);
@@ -77,6 +80,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Sessi
         return Unexpected<std::string>{design.error().message};
     }
     auto open = [load](int k) -> std::optional<sim::DesignEditor> {
+        OPENMOO2_LOG_TRACE("app", "ship design: design slot {}", k);
         auto other = load(k);
         if (!other) {
             OPENMOO2_LOG_WARN("app", "{}", other.error().message);
@@ -88,6 +92,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Sessi
     // With Tactical Combat off the game designs the ships itself: the screen only shows them.
     if (state->options.tactical_combat_off == 0) {
         store = [&session, stored = std::move(stored)](const sim::DesignEditor& d) {
+            OPENMOO2_LOG_DEBUG("app", "ship design: store slot {}", d.slot());
             const sim::CommandResult r = issue_command(
                 session, sim::Command{.player = session.viewer,
                                       .order = sim::StoreDesign{.slot = static_cast<std::uint8_t>(d.slot()),
@@ -105,6 +110,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Sessi
     return make_screen(session, *source, std::move(*design), std::move(open), std::move(store));
 }
 
+// The design screen for refitting `ship`; BUILD hands the design back.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_refit_design_screen(Session& session, std::uint16_t ship,
                                                                             ui::BuildScreen::DesignChosen chosen) {
     OPENMOO2_LOG_SCOPE("app::open_refit_design_screen", "viewer={} ship={}", session.viewer, ship);
@@ -119,6 +125,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_refit_design_screen(Sess
     }
     return make_screen(session, *source, std::move(*design), {},
                        [chosen = std::move(chosen)](const sim::DesignEditor& d) {
+                           OPENMOO2_LOG_DEBUG("app", "refit design chosen");
                            chosen(d);
                            return ui::Transition::pop();
                        });

@@ -23,12 +23,14 @@ constexpr int kPlayerReserve = 0x32;
 
 }  // namespace
 
+// Builds the dialog; the answer goes to `reply`.
 Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(Session& session, const BattleQuestion& q,
                                                                          const save::SaveFile& game,
                                                                          std::function<void(BattleAnswer)> reply) {
     if (!session.rules) {
         return Unexpected<std::string>{"the monster's dialog: no rule tables are loaded"};
     }
+    OPENMOO2_LOG_TRACE("app", "monster demand for player {} at star {}", q.human, q.star);
     auto e = session.assets->e_strings();
     auto art = ui::load_monster_demand_art(*session.assets);
     auto map = save::to_colonies_list_view(game, static_cast<std::uint16_t>(q.human), session.rules->economy);
@@ -57,7 +59,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(Session
     model.star = star;
     model.map = std::move(*map);
     model.text_style = q.panel_style;
-    model.answer = [reply = std::move(reply)](int chosen) { reply({chosen, -1}); };
+    model.answer = [reply = std::move(reply)](int chosen) {
+        OPENMOO2_LOG_DEBUG("app", "monster demand: answer {}", chosen);
+        reply({chosen, -1});
+    };
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::MonsterDemandScreen>(std::move(*art), std::move(model))};
 }
 

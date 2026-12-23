@@ -11,10 +11,12 @@
 #include <utility>
 
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::app {
 namespace {
 
+// The words of a line, split at blanks.
 std::vector<std::string_view> split_words(std::string_view line) {
     std::vector<std::string_view> words;
     std::size_t i = 0;
@@ -34,12 +36,14 @@ std::vector<std::string_view> split_words(std::string_view line) {
     return words;
 }
 
+// The whole of `text` as a number.
 bool parse_int(std::string_view text, std::int64_t& out) {
     const auto* end = text.data() + text.size();
     const auto [ptr, ec] = std::from_chars(text.data(), end, out);
     return ec == std::errc{} && ptr == end;
 }
 
+// The key names a script may use.
 std::optional<ui::Key> named_key(std::string_view name) {
     struct Named {
         std::string_view name;
@@ -220,6 +224,7 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             script.events.push_back(se);
         }
     }
+    OPENMOO2_LOG_DEBUG("app", "input script '{}': {} events", source, script.events.size());
     std::stable_sort(script.events.begin(), script.events.end(),
                      [](const ScriptedEvent& a, const ScriptedEvent& b) { return a.tick < b.tick; });
     return script;

@@ -30,6 +30,7 @@ constexpr std::string_view kBuildKind =
     "debug build";
 #endif
 
+// The mode's name for the log and crash reports.
 std::string_view mode_name(const Options& o) {
     return o.presentation == Presentation::classic ? "classic" : "remake";
 }
@@ -43,6 +44,7 @@ fs::path log_folder(const Options& o, const ConfigLocation& at) {
     return at.file.parent_path() / "logs";
 }
 
+// The log's setup from the command line, the environment and the configuration file.
 log::Config log_config(const Options& o, const LogSettings& s, const fs::path& folder) {
     constexpr std::size_t kMegabyte = std::size_t{1024} * 1024;
     const auto megabytes = [](int n) { return static_cast<std::size_t>(n) * kMegabyte; };
@@ -77,6 +79,7 @@ log::Config log_config(const Options& o, const LogSettings& s, const fs::path& f
     return c;
 }
 
+// Crash reports go beside the log file, else to the temporary folder.
 fs::path crash_folder(const Options& o, const fs::path& logs) {
     if (!o.log_file.empty()) {
         return content::from_utf8(o.log_file).parent_path() / "crash";
@@ -115,6 +118,7 @@ void log_start(const Options& o, std::span<const std::string_view> args, const C
 
 }  // namespace
 
+// Reads options and configuration, sets up log and crash handler, runs the program; returns the exit code.
 int main_entry(std::span<const std::string_view> args) {
     const auto started = std::chrono::steady_clock::now();
     ParseResult parsed = parse_options(args);

@@ -32,6 +32,7 @@ constexpr std::size_t kHOff = 232;
 constexpr std::size_t kHBlocked = 234;
 constexpr std::size_t kHParsecs = 235;
 
+// A string of the H table.
 std::string h_text(Session& session, std::size_t number) {
     if (session.assets) {
         if (auto h = session.assets->h_strings()) {
@@ -44,6 +45,7 @@ std::string h_text(Session& session, std::size_t number) {
     return {};
 }
 
+// A notice box over the map.
 ui::Transition map_notice(Session& session, std::string text) {
     if (!session.assets) {
         return ui::Transition::stay();
@@ -74,6 +76,7 @@ ui::StarDistance star_distance(Session& session, std::size_t from, std::size_t t
 
 // F10: the game goes to the slot of the auto-save at once.
 ui::Transition save_at_once(Session& session) {
+    OPENMOO2_LOG_DEBUG("app", "map key F10: save at once");
     if (const std::string error = write_auto_save(session); !error.empty()) {
         OPENMOO2_LOG_WARN("app", "F10: {}", error);
         return map_notice(session, "The game could not be saved: " + error);
@@ -96,6 +99,7 @@ std::size_t relocation_count(const Session& session) {
 // F4 with two or more relocations: the star clicked becomes the goal of all of them. As the original, nothing is
 // checked (a goal behind a black hole or without a colony is taken).
 ui::Transition relocate_all(Session& session, std::size_t star) {
+    OPENMOO2_LOG_DEBUG("app", "map key: all relocations to star {}", star);
     const auto result = issue_command(
         session, sim::Command{.player = session.viewer,
                               .order = sim::RelocateShips{.from = -1, .to = static_cast<std::int16_t>(star)}});
@@ -122,6 +126,7 @@ ui::Transition toggle_option(Session& session, int key) {
     }
     bool& value = session.options.*kSwitches[k];
     value = !value;
+    OPENMOO2_LOG_DEBUG("app", "map key: switch {} now {}", key, value);
     if (session.remember_options) {
         session.remember_options(session.options);
     }
@@ -130,6 +135,7 @@ ui::Transition toggle_option(Session& session, int key) {
 
 }  // namespace
 
+// The original's function keys on the map (distance, relocation, switches, quick save).
 ui::GalaxyMapScreen::OriginalKeys original_map_keys(Session& session) {
     return {.own_star = [&session](std::size_t star) { return has_own_colony(session, star); },
             .relocations =

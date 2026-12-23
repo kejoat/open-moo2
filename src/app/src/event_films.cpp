@@ -20,6 +20,7 @@ constexpr std::size_t kHRewardTechs = 0x25;
 constexpr std::size_t kHRewardOfficer = 0x26;
 constexpr std::size_t kResearchFields = 83;  // the technology name list starts with the research fields
 
+// The box naming what the beaten guardian left behind.
 Expected<std::unique_ptr<ui::Screen>, std::string> reward_box(Session& session, const sim::BattleFilm& film) {
     auto h = session.assets->h_strings();
     auto names = session.assets->tech_names();
@@ -44,6 +45,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> reward_box(Session& session, 
 
 }  // namespace
 
+// The video of the player's data for each film.
 std::string_view battle_film_clip(sim::BattleFilm::Kind kind) noexcept {
     switch (kind) {
         case sim::BattleFilm::Kind::planet_destroyed:
@@ -58,6 +60,7 @@ std::string_view battle_film_clip(sim::BattleFilm::Kind kind) noexcept {
     return "ORIONFIN";
 }
 
+// The box's text: the message and one line per technology.
 std::string guardian_reward_text(std::string_view message, const std::vector<std::string>& techs) {
     std::string text{message};
     for (const std::string& name : techs) {
@@ -71,10 +74,12 @@ std::string guardian_reward_text(std::string_view message, const std::vector<std
     return text;
 }
 
+// One full-screen film in its frame.
 Expected<std::unique_ptr<ui::Screen>, std::string> event_film(Session& session, std::string_view clip) {
     if (!session.assets || !session.files || session.audio_sink == nullptr) {
         return Unexpected<std::string>{"no data files or no sound sink"};
     }
+    OPENMOO2_LOG_DEBUG("app", "film {}", clip);
     auto frame = ui::load_event_clip_frame(*session.assets);
     if (!frame) {
         return Unexpected<std::string>{frame.error()};
@@ -86,6 +91,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> event_film(Session& session, 
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::EventClipScreen>(std::move(*frame), std::move(*player))};
 }
 
+// The film after a battle, followed by the reward box when there is one.
 Expected<std::unique_ptr<ui::Screen>, std::string> battle_film_screen(Session& session, const sim::BattleFilm& film) {
     const std::string_view clip = battle_film_clip(film.kind);
     auto screen = event_film(session, clip);
