@@ -13,7 +13,9 @@
 // hologram of an audience runs on a clock of the original that a capture cannot be started with: up to N more ticks are
 // tried at the end, every third one, because a picture of the hologram stays for six at least, and the case holds when
 // the picture equals the capture at one of them), `skip:N` the game's
-// generator makes N steps (what the scene of a talk draws in the original; the wording of an answer depends on it).
+// generator makes N steps (what the original drew before by itself; the wording of an answer depends on it).
+// `save:<file.GAM>` at the end compares the game with a save the original wrote at that moment, every byte but those of
+// save_differences.hpp and of `free:0xFROM[-0xTO]`; the capture may then be `-` (no picture).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -33,6 +35,7 @@
 #include "openmoo2/sim/rng.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "save_differences.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -168,9 +171,15 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
         render::Rect region{0, 0, 640, 480};
         std::vector<render::Rect> ignore;
         int phase = 0;
+        std::vector<save_test::Range> free_bytes;
+        std::string saved;
         while (words >> word) {
             if (word.starts_with("phase:")) {
                 phase = std::stoi(word.substr(6));
+            } else if (word.starts_with("save:")) {
+                saved = word.substr(5);
+            } else if (word.starts_with("free:")) {
+                free_bytes.push_back(save_test::free_range(word.substr(5)));
             } else if (word.starts_with("skip:")) {
                 auto next = std::make_shared<save::SaveFile>(*session.save);
                 sim::Rng rng(next->header.rng_seed);
@@ -186,6 +195,20 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
             } else {
                 run_step(stack, word);
             }
+        }
+        if (!saved.empty()) {
+            const auto want = save::read_save_file(content::from_utf8(saved));
+            REQUIRE(want.has_value());
+            const auto ours = save::serialize_save(*session.save);
+            const auto theirs = save::serialize_save(*want);
+            REQUIRE(ours.has_value());
+            REQUIRE(theirs.has_value());
+            CHECK(save_test::differences(*ours, *theirs, free_bytes) == "");
+            ++checked;
+        }
+        if (capture == "-") {
+            REQUIRE_FALSE(saved.empty());
+            continue;
         }
         ui::Surface surface;
         std::ifstream cap(content::from_utf8(capture), std::ios::binary);

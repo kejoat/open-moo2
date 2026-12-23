@@ -122,9 +122,13 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     {
         // The scene picks the greeting's wording twice, builds the exchange lists (one draw) and picks once more: the
         // last pick stays on screen (captured). The scene only looks at the generator: opening it changes no game.
+        // With another human at the computer there are no lists: one draw less (docs/re/hotseat.md, #411).
+        constexpr std::size_t kControl = 0x28;
+        constexpr std::uint8_t kHuman = 100;
+        const bool human = other < save.players.size() && save.players[other].raw[kControl] == kHuman;
         sim::Rng opening = turn->rng;
         opening.set_log(nullptr);
-        for (int k = 0; k < 3; ++k) {
+        for (int k = 0; k < (human ? 2 : 3); ++k) {
             (void)opening.next_raw();
         }
         view.greeting_wording = opening.seed();

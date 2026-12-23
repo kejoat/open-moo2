@@ -897,7 +897,17 @@ bool AudienceScreen::ask_human_entry(const sim::Command& command, const std::vec
         });
     OPENMOO2_LOG_DEBUG("ui", "audience: order {} goes to the human of empire {} first: {}", command.order.index(),
                        view_.empire, other_side_ != nullptr);
+    if (other_side_ != nullptr) {
+        sides_changed();
+    }
     return other_side_ != nullptr;
+}
+
+// Tells the app that a new scene starts for the other side.
+void AudienceScreen::sides_changed() const {
+    if (handlers_.sides_changed) {
+        handlers_.sides_changed();
+    }
 }
 
 // The scene as it opens when the sides change: the room at its first picture, the hologram from its first frame.
@@ -911,6 +921,7 @@ void AudienceScreen::restart_scene() {
     state_.pointer.clear();
     ticks_ = 0;
     tracked_message_.clear();
+    sides_changed();
 }
 
 // Sends a command and shows what came of it. `ends`: the audience is over afterwards (war, surrender).

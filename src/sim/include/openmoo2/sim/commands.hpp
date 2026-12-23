@@ -272,6 +272,14 @@ struct ExchangeTech {
     friend bool operator==(const ExchangeTech&, const ExchangeTech&) = default;
 };
 
+// The scene of a talk with another human at the same computer opens (`opens`) or changes sides: no order of the player,
+// but the scene draws from the game's generator (docs/re/hotseat.md "Talks of two humans", #411).
+struct TalkScene {
+    std::uint8_t other = 0;
+    bool opens = false;
+    friend bool operator==(const TalkScene&, const TalkScene&) = default;
+};
+
 // ---- the right panel of the galaxy map (docs/re/galaxy-map.md "The boxes behind the panel values", issue #243)
 
 // The tax rate of the empire in percent of the industry: 0 to 50 in steps of 10.
@@ -320,7 +328,7 @@ struct Command {
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
-                 UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip, AnswerEmpire>
+                 UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip, AnswerEmpire, TalkScene>
         order{};
     // An order of the audience with another human at the same computer (game mode 1, docs/re/hotseat.md): what he
     // answered. Gifts, wars, ends of treaties and surrenders need no agreement, but he has to have been shown them.
