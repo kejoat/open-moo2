@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The planets list's rules on its view (planets_list_view.hpp): filters, the three sort orders and the ship that would
+// be sent to a planet.
 #include <algorithm>
 #include <utility>
 
@@ -24,6 +26,7 @@ int sort_key(const PlanetsListPlanet& p, PlanetsSort sort) noexcept {
 
 }  // namespace
 
+// Index of the ship of that kind with the smallest travel cost to the star, -1 none.
 std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::size_t star,
                           std::int32_t planet) noexcept {
     std::int32_t best = -1;
@@ -45,6 +48,7 @@ std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::s
     return best;
 }
 
+// The label of who guards the planet, empty when nobody does.
 std::string_view planet_guard(const PlanetsListView& view, std::uint16_t star, std::uint16_t planet) noexcept {
     for (const PlanetsListPlanet& p : view.planets) {
         if (p.star == star && p.planet == planet) {
@@ -54,6 +58,7 @@ std::string_view planet_guard(const PlanetsListView& view, std::uint16_t star, s
     return {};
 }
 
+// Whether a ship of that kind gets there, and whether only a black hole stops it.
 bool star_reachable(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept {
     return std::ranges::any_of(view.ships, [&](const PlanetsListShip& ship) {
         return ship.kind == kind && star < ship.eta.size() && ship.eta[star] != 255;
@@ -72,6 +77,7 @@ bool star_blocked_by_black_hole(const PlanetsListView& view, std::uint8_t kind, 
     return false;
 }
 
+// The switched-on filters all hold.
 bool planet_passes(const PlanetsListPlanet& planet, const PlanetsFilters& filters) noexcept {
     if (filters.in_range && !planet.in_range) {
         return false;
@@ -91,12 +97,14 @@ bool planet_passes(const PlanetsListPlanet& planet, const PlanetsFilters& filter
     return true;
 }
 
+// Sorts with the original's unstable qsort, the larger key first.
 void PlanetsListOrder::resort(const PlanetsListView& view, PlanetsSort sort) {
     watcom_qsort(order, [&](std::size_t a, std::size_t b) {
         return sort_key(view.planets[b], sort) - sort_key(view.planets[a], sort);
     });
 }
 
+// Filters the list anew; false when nothing changes.
 bool PlanetsListOrder::refilter(const PlanetsListView& view, const PlanetsFilters& filters, PlanetsSort sort) {
     std::vector<std::size_t> next;
     // one record per planet slot: 360 in the original, more in a larger Remake galaxy (#163)

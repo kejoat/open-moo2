@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Loads the economy tables (economy_rules.hpp) from the rule file.
 #include "openmoo2/sim/economy_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
 
 using namespace rule_read;
 
+// All economy.* rows with their allowed ranges.
 Expected<EconomyRules, std::string> EconomyRules::from_rule_file(const RuleFile& f) {
     EconomyRules r;
     OPENMOO2_TRY(row(f, "economy.mineral_industry", r.mineral_industry, 0, 100));
@@ -28,6 +31,7 @@ Expected<EconomyRules, std::string> EconomyRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(row(f, "economy.integration_rate", r.integration_rate, 0, 1000));
     OPENMOO2_TRY(row(f, "economy.ground_force_base", r.ground_force_base, 0, 1000));
     OPENMOO2_TRY(row(f, "economy.buy_rate", r.buy_rate, 0, 1000));
+    OPENMOO2_LOG_TRACE("sim", "economy rules read");
     return r;
 }
 

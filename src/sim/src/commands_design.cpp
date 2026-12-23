@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "command_design.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/design_editor.hpp"
 
 namespace openmoo2::sim::cmd {
@@ -35,6 +36,7 @@ void ship_to_scratch(RecordTable& players, const RecordTable& ships, int player,
 
 CommandResult store_design_order(TurnState& ts, const TurnRules& rules, PlayerId player, const StoreDesign& o) {
     const auto no = [](CommandRefusal why, std::string text) {
+        OPENMOO2_LOG_DEBUG("sim", "design order refused ({}): {}", to_string(why), text);
         return CommandResult{.refusal = why, .message = std::move(text), .bc = 0, .production = 0};
     };
     if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminatedByte) != 0) {
@@ -55,12 +57,15 @@ CommandResult store_design_order(TurnState& ts, const TurnRules& rules, PlayerId
     }
     store_design(rules.design, ds, player, o.slot, o.design);
     std::swap(ts.players, ds.players);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: design slot {} holds a new design of hull class {}", player, o.slot,
+                       o.design.hull);
     return {.refusal = CommandRefusal::none,
             .message = std::format("design slot {}: hull class {} stored", o.slot, o.design.hull),
             .bc = 0,
             .production = 0};
 }
 
+// A refit keeps the ship's hull class.
 std::optional<std::string> check_refit_design(const RecordTable& players, const RecordTable& ships, const TurnState& ts,
                                               const DesignRules& rules, int player, int ship, const DesignSpec& spec) {
     DesignState ds = design_state(ts);
@@ -72,6 +77,7 @@ std::optional<std::string> check_refit_design(const RecordTable& players, const 
 
 void store_refit_design(RecordTable& players, const RecordTable& ships, const TurnState& ts, const DesignRules& rules,
                         int player, int ship, const DesignSpec& spec) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: refit design of ship {} stored", player, ship);
     ship_to_scratch(players, ships, player, ship);
     DesignState ds = design_state(ts);
     std::swap(ds.players, players);

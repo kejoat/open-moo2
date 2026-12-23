@@ -3,6 +3,7 @@
 // Step 50 of the turn: the per-turn history record (the data of the history graphs).
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -23,6 +24,7 @@ constexpr std::uint32_t kScaleLimit = 250;  // a value / scale must fit this
 
 }  // namespace
 
+// One entry per empire in each of the four graphs (population, buildings, ships, technology), scaled to a byte.
 void record_history(TurnState& ts, const EconomyRules& eco) {
     constexpr int kMax = 8;
     std::uint32_t val[4][kMax] = {};
@@ -69,8 +71,10 @@ void record_history(TurnState& ts, const EconomyRules& eco) {
             val[g][p] /= scale[g];
         }
     }
+    // A raised scale rewrites the old entries.
     const bool changed = scale != stored;
     const int idx = ts.history_index;
+    OPENMOO2_LOG_TRACE("sim", "history entry {} of {} empires, scales changed: {}", idx, np, changed);
     for (int p = 0; p < np; ++p) {
         for (std::size_t g = 0; g < 4; ++g) {
             const int base = kGraphOffset[g];

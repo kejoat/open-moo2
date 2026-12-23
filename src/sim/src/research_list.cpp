@@ -17,6 +17,7 @@ constexpr int kRepeatAppOffset = 0x81;      // app of repeatable field f = f + 0
 
 constexpr int kDone = 3;  // field states: 0 out of reach, 2 open, 3 researched
 
+// A stored state byte as the list's state (anything else is closed), and the applications of a field.
 ResearchListState list_state(int value) noexcept {
     return value >= static_cast<int>(ResearchListState::closed) && value <= static_cast<int>(ResearchListState::target)
                ? static_cast<ResearchListState>(value)
@@ -38,6 +39,7 @@ std::vector<std::int32_t> apps_of(const ResearchRules& rules, std::int32_t field
 
 }  // namespace
 
+// The fields of a branch along its chain, with cost, state and known applications; `target` is shown in any case.
 Expected<std::vector<ResearchListGroup>, std::string> research_field_list(const ResearchState& state, int player,
                                                                           const ResearchRules& rules,
                                                                           std::int32_t column, int target) {

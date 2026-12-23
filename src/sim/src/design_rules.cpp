@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Loads the ship design tables (design_rules.hpp) from the rule file and checks that their ids stay inside them.
 #include "openmoo2/sim/design_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
 
 using namespace rule_read;
 
+// All design.* tables; the research columns are taken from the research tables.
 Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f) {
     DesignRules r;
     constexpr std::int32_t lo = -100000;
@@ -57,6 +60,7 @@ Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f
     r.field_cost = research->field_cost;
     r.app_field = research->app_field;
     r.app_kind = research->app_kind;
+    OPENMOO2_LOG_TRACE("sim", "design rules read");
     return r;
 }
 
