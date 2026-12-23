@@ -71,11 +71,13 @@ Shield shield_of(int full) {
 constexpr render::Size kCanvas{kPortraitSize, kPortraitSize};
 constexpr std::uint8_t kGapA = 1, kGapB = 2;  // colours that are taken away at the end
 
+// Where the ship lies in the 98 x 98 picture, by its facing.
 render::Point ship_at(int facing) {
     const int quarter = std::max((facing - 1) / 4, 0);
     return {quarter == 1 || quarter == 2 ? 14 : 16, 11};
 }
 
+// The shield outlines: gap, rings, the part each side has lost cut away, the ship drawn again.
 void draw_shield(render::Sprite& out, const BattlePortraitArt& art, const render::Sprite& ship,
                  const sim::RecordTable& ships, int index, int facing) {
     const Shield shield = shield_of(ships.i16(index, sf::shield_max));
@@ -119,6 +121,7 @@ void draw_shield(render::Sprite& out, const BattlePortraitArt& art, const render
     }
 }
 
+// A text style with a shadow.
 render::TextStyle text_style(std::size_t font, std::uint8_t first, std::uint8_t rest) {
     render::TextStyle s;
     s.font = font;
@@ -132,6 +135,7 @@ render::TextStyle text_style(std::size_t font, std::uint8_t first, std::uint8_t 
 
 }  // namespace
 
+// Loads the fonts, texts and shield masks.
 Expected<std::shared_ptr<const BattlePortraitArt>, std::string> load_battle_portrait_art(Assets& assets) {
     auto art = std::make_shared<BattlePortraitArt>();
     std::string error;
@@ -159,6 +163,7 @@ Expected<std::shared_ptr<const BattlePortraitArt>, std::string> load_battle_port
     return std::shared_ptr<const BattlePortraitArt>{std::move(art)};
 }
 
+// The planet with its troops and defences, or the ship with shield and the word for a ship that cannot move.
 void draw_battle_portrait(Surface& surface, const BattlePortraitArt& art, const render::Sprite& picture,
                           const sim::RecordTable& ships, int index, const sim::PlanetGarrison* garrison,
                           render::Point at) {

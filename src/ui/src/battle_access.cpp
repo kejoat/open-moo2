@@ -24,6 +24,7 @@ constexpr std::array<std::array<std::uint8_t, kBattleMarkSize>, 3> kMarks{{
     {0x11, 0x0A, 0x04, 0x0A, 0x11},
 }};
 
+// One pixel inside the clip.
 void put_clipped(Surface& surface, render::Point at, std::uint8_t colour) {
     const render::ClipRect area = surface.clip() ? *surface.clip() : whole_surface(surface);
     if (at.x >= area.x1 && at.x <= area.x2 && at.y >= area.y1 && at.y <= area.y2) {
@@ -33,6 +34,7 @@ void put_clipped(Surface& surface, render::Point at, std::uint8_t colour) {
 
 }  // namespace
 
+// The empire colour of a side; none for monsters.
 std::optional<std::size_t> battle_side_colour(const sim::TacticalState& state, int side) {
     const sim::RecordTable& players = state.combat.players;
     if (side < 0 || side >= kEmpires || side >= players.count()) {
@@ -41,6 +43,7 @@ std::optional<std::size_t> battle_side_colour(const sim::TacticalState& state, i
     return static_cast<std::size_t>(players.u8(side, kColourByte) & 7);
 }
 
+// With `signs`: the colour's shape, in a square or beside a picture's lower left pixel.
 void draw_battle_sign(Surface& surface, render::Point corner, std::int32_t size, std::size_t colour) {
     constexpr std::int32_t kHalf = kSignBox / 2;
     draw_empire_sign(surface, {corner.x + kHalf, corner.y + size - 1 - kHalf}, colour);
@@ -68,6 +71,7 @@ void draw_battle_sign_beside(Surface& surface, const render::Sprite& picture, re
     draw_empire_sign(surface, {at.x + left - kOut, at.y + bottom + kOut}, colour);
 }
 
+// With `signs` other sides' ships on the radar are diagonal crosses.
 bool radar_crossed(bool own) noexcept {
     return access_look().signs && !own;
 }
@@ -80,6 +84,7 @@ bool radar_cross_pixel(std::int32_t size, std::int32_t x, std::int32_t y) noexce
     return x >= 0 && y >= 0 && x < size && y < size && (x == y || x + y == size - 1);
 }
 
+// With `calm`: white corners round the moving ship instead of the pulse.
 void draw_radar_current(Surface& surface, render::Point at, std::int32_t size) {
     if (!access_look().calm) {
         return;
@@ -96,6 +101,7 @@ void draw_radar_current(Surface& surface, render::Point at, std::int32_t size) {
     }
 }
 
+// With `signs`: marks beside the panel's list lines.
 bool battle_mark_pixel(BattleMark mark, std::int32_t x, std::int32_t y) noexcept {
     if (mark == BattleMark::none || x < 0 || y < 0 || x >= kBattleMarkSize || y >= kBattleMarkSize) {
         return false;
@@ -117,6 +123,7 @@ void draw_battle_mark(Surface& surface, render::Point at, BattleMark mark, std::
     }
 }
 
+// With `line_colours` and `signs`: line colours in blue or orange, lost bar parts as a thin line.
 void access_battle_text(const Surface& surface, render::TextStyle& style, bool good, bool bright) {
     if (!access_look().line_colours) {
         return;
@@ -142,6 +149,7 @@ void draw_lost_bar(Surface& surface, render::ClipRect area) {
     }
 }
 
+// With `calm`: keep the picture, then mix the changed pixels back towards it.
 CalmFlashes::CalmFlashes(const Surface& surface) {
     if (access_look().calm) {
         before_ = surface.pixels();
