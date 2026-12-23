@@ -7,18 +7,22 @@
 #include <format>
 
 #include "command_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 
 namespace openmoo2::sim {
 
 namespace {
+// Offsets in the player record.
 constexpr int kEliminated = 0x24;
 constexpr int kTaxRate = 0x31;           // u8, percent
 constexpr int kFreighters = 0x36;        // s16, all freighters of the empire
 constexpr int kTransports = 0x40;        // s16, colonists on their way between star systems
 constexpr int kTransportFreighters = 5;  // freighters a transported colonist takes
 
+// A refused order.
 CommandResult refused(CommandRefusal why, std::string message) {
+    OPENMOO2_LOG_DEBUG("sim", "empire order refused ({}): {}", to_string(why), message);
     return {.refusal = why, .message = std::move(message)};
 }
 
@@ -26,12 +30,14 @@ bool plays(const TurnState& ts, PlayerId player) {
     return static_cast<int>(player) < ts.num_players && ts.players.u8(player, kEliminated) == 0;
 }
 
+// The empire's colonies and sums anew.
 void recalculate(TurnState& ts, const TurnRules& rules, PlayerId player) {
     const cmd::EconomyLoan loan(ts);
     Ai(ts.economy_shell, rules.economy, rules.ai).player_calculations(player);
 }
 }  // namespace
 
+// Freighters that no transported colonist occupies.
 int freighters_to_scrap(const TurnState& ts, PlayerId player) {
     return plays(ts, player) ? std::max(0, ts.players.i16(player, kFreighters) -
                                                ts.players.i16(player, kTransports) * kTransportFreighters)
@@ -57,6 +63,7 @@ CommandResult apply_empire_command(TurnState& ts, const TurnRules& rules, const 
         const int old = ts.players.u8(player, kTaxRate);
         ts.players.w8(player, kTaxRate, tax->percent);
         recalculate(ts, rules, player);
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: tax rate {} % (was {} %)", player, tax->percent, old);
         return {.refusal = CommandRefusal::none,
                 .message = std::format("empire {}: tax rate {} % (was {} %)", player, tax->percent, old)};
     }
@@ -70,6 +77,7 @@ CommandResult apply_empire_command(TurnState& ts, const TurnRules& rules, const 
     }
     ts.players.w16(player, kFreighters, all - count);
     recalculate(ts, rules, player);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: {} freighters scrapped, {} left", player, count, all - count);
     return {.refusal = CommandRefusal::none,
             .message = std::format("empire {}: {} freighters scrapped, {} left", player, count, all - count)};
 }
