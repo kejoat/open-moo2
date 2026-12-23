@@ -35,6 +35,7 @@ constexpr int kBombMiddle = 0x11, kBombHitMiddle = 0x0C;
 constexpr int kTransportStep = 20, kTransportReach = 60, kTransportFrames = 8;
 constexpr int kNumberAside = 8, kPeopleAside = 10;
 
+// Small, middle and large hulls (0, 1-2, 3 up) have their own explosion pictures and sounds.
 int hull_group(int hull) {
     return hull == 0 ? 0 : hull < 3 ? 1 : 2;
 }
@@ -61,6 +62,7 @@ struct MonsterBreakUp {
     int entry = 0;  // of the larger hull; the others have the next one
     Sound sound = Sound::monster_62;
 };
+// Picture and sound of a monster's break-up, by its side 10..14.
 MonsterBreakUp monster_break_up(int owner) {
     switch (owner) {
         case 11:
@@ -76,6 +78,7 @@ MonsterBreakUp monster_break_up(int owner) {
     }
 }
 
+// The launch sound of a missile weapon, some at another pitch.
 audio::EffectOrder launch_sound(int weapon) {
     switch (weapon) {
         case 14:
@@ -97,6 +100,7 @@ audio::EffectOrder launch_sound(int weapon) {
 
 }  // namespace
 
+// The scene as it is, and the same without the one ship that is drawn apart.
 std::shared_ptr<const TacticalScene> TacticalPlayer::whole(const sim::TacticalState& state) {
     return std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
 }
@@ -107,6 +111,7 @@ std::shared_ptr<const TacticalScene> TacticalPlayer::without(const sim::Tactical
     return s;
 }
 
+// How many pictures an explosion has, a fixed number without the player's data.
 int TacticalPlayer::pictures(int entry) const {
     const int n = effect_art_ ? effect_art_->frames(entry) : 0;
     return n > 0 ? n : kAnyCount;
@@ -159,6 +164,7 @@ void TacticalPlayer::in_turn(TacticalFrame& frame, const sim::TacticalState& sta
     }
 }
 
+// Missiles and fighters: launch sounds, their steps, the field round a ship, hits and fighter attacks.
 void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     const auto add = [&](TacticalFrame frame) {
         frame.effects = std::exchange(pending_, {});
@@ -166,6 +172,7 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
     };
     switch (event.kind) {
         case Kind::stacks_begin:
+            // They start to fly: keep the panel, with the stacks its radar had.
             before_fire_ = whole(state);  // the panel does not change while they fly
             answered_ = false;
             if (made_) {  // its radar has the stacks where they were when the panel was made, also those launched since
@@ -185,6 +192,7 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
                 add(std::move(f));
             }
             break;
+        // A field catches the stack: its pictures round the point.
         case Kind::stack_field: {
             const sim::RecordTable& S = state.combat.ships;
             const auto still = without(state, event.ship);
@@ -207,6 +215,7 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
             pending_.push_back({.effect = Sound::field_4, .kind = audio::EffectOrder::Kind::fade});
             break;
         }
+        // A hit: the shield lights up and the damage rises.
         case Kind::web_hit:
         case Kind::stack_hit: {
             TacticalVolley v = volley_of(event, state);
@@ -225,6 +234,7 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
             }
             break;
         }
+        // The fighters' beams, with the stack drawn apart while they fire.
         case Kind::fighter_attack: {
             const sim::RecordTable& K = state.combat.stacks;
             const int m = event.target;
@@ -276,6 +286,7 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
     }
 }
 
+// A ship breaks up: its explosion, the ship still under it for the first half; monsters have own pictures.
 void TacticalPlayer::record_break_up(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     const sim::RecordTable& S = state.combat.ships;
     const int owner = S.u8(event.ship, sf::original_owner);
@@ -311,6 +322,7 @@ void TacticalPlayer::record_break_up(const sim::TacticalEvent& event, const sim:
         count = pictures(op.entry);
         break_up_sounds(hull, event.roll, pending_);
     }
+    // One frame for every picture of the explosion.
     for (int k = 0; k < count; k += step) {
         TacticalFrame f = frame_of(state, kTick);
         const bool there = !monster && k < count / 2;
@@ -341,6 +353,7 @@ void TacticalPlayer::record_bombs(const sim::TacticalEvent& event, const sim::Ta
     const render::Point ship{event.x - state.view_x * kTacticalCell, event.y - state.view_y * kTacticalCell};
     const render::Point planet{event.x2 - state.view_x * kTacticalCell, event.y2 - state.view_y * kTacticalCell};
     const bool people = event.roll == 1;
+    // The panel is made anew before the bombs fall.
     if (made_) {
         auto now = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
         now->setup.as_made = true;
@@ -366,6 +379,7 @@ void TacticalPlayer::record_bombs(const sim::TacticalEvent& event, const sim::Ta
         f.effects = std::exchange(pending_, {});
         return f;
     };
+    // A transport (at_stack): first the line to the point near the planet where its load leaves.
     render::Point from = ship;
     if (event.at_stack) {
         const auto near = [&](render::Point p) {
@@ -398,6 +412,7 @@ void TacticalPlayer::record_bombs(const sim::TacticalEvent& event, const sim::Ta
         }
         pending_.push_back({.effect = Sound::blast_20, .kind = audio::EffectOrder::Kind::fade});
     }
+    // The bombs fly to the planet.
     const int facing = sim::TacticalBattle::facing16(from.x, from.y, planet.x, planet.y) & (kFacings - 1);
     const int entry = kBombPictures + facing + (people ? kFacings : 0);
     const int step = fast(state) ? kFastBombStep : kBombStep;
@@ -411,6 +426,7 @@ void TacticalPlayer::record_bombs(const sim::TacticalEvent& event, const sim::Ta
                          .frame = shown % std::max(1, pictures(entry))});
         frames_.push_back(std::move(f));
     }
+    // They go off; the damage number rises.
     pending_.push_back({.effect = Sound::explosion_small});
     const int blast = pictures(kEffectBombHit);
     for (int k = 0; k < blast || (event.damage > 0 && k < kNumberFrames); ++k) {
@@ -435,6 +451,7 @@ void TacticalPlayer::record_bombs(const sim::TacticalEvent& event, const sim::Ta
     pending_.push_back({.effect = Sound::explosion_small, .kind = audio::EffectOrder::Kind::fade});
 }
 
+// A blast: its sounds and map once, each step of the growing sphere, then the numbers of what it harmed.
 void TacticalPlayer::record_blast(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     const sim::RecordTable& S = state.combat.ships;
     const auto cell = [&](int ship) {
@@ -464,6 +481,7 @@ void TacticalPlayer::record_blast(const sim::TacticalEvent& event, const sim::Ta
             }
             blast_tick_ = tick_++;
             break;
+        // One step: the ship that goes off shrinks and turns, the harmed ships shake under the sphere.
         case Kind::blast_step: {
             if (!blast_scene_) {
                 break;
@@ -520,6 +538,7 @@ void TacticalPlayer::record_blast(const sim::TacticalEvent& event, const sim::Ta
             frames_.push_back(std::move(f));
             break;
         }
+        // The damage numbers over every harmed ship, each for nine pictures.
         case Kind::blast_harm: {
             const auto under = std::exchange(blast_scene_, nullptr);
             blast_stored_ = under;
