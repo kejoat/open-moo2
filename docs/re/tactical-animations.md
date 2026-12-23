@@ -39,17 +39,25 @@ Its own ships and, with AUTO, the player's. *Verified* with a recorded battle (s
   slot fired or not (0x455a4, 0x2f4ee). The next ship follows at once, also over the end of a round. Making the whole screen again (0x2c601)
   always shows it as a picture of its own: after a turn on the spot to face the target (0x3fa61), after a jump of the view, after the box of
   a boarding or a raid. A box that was closed also leaves the word 0x19194C, so the ship's turn ends with one picture more (0x4337b), with the
-  ship's own panel and after the draw of the self-destruct check.
+  ship's own panel and after the draw of the self-destruct check. The box that says that a monster has taken a ship (0x29790) does the same.
+  *Verified* 2026-12-23.
 - **The stored screen** (0x124dec stores, 0x124d41 brings it back): a flight stores its still picture, with the other ships and stacks in it, and it
   stays until the whole screen is made again. The pictures of a launch and those after a weapon slot (0xaf4b8, 0x2f4ee) draw all ships and stacks
-  over it once more, so an engine or a trembling fighter shows two of its frames at once.
-- **Stacks aimed at a turning ship** are drawn with the ship over the still picture. That picture only leaves them out when it is the current ship
-  that moves (0x3c3aa); when another one turns, as before its retreat, they are in both and show two frames at once. *Verified.*
+  over it once more, so an engine or a trembling fighter shows two of its frames at once. Every picture of a volley starts with it as well
+  (0xa833a, 0xa8957), so do the numbers of a hit (0xa94a9) and every step of a turn on the spot (0x3f7c0). *Verified.*
+- **Stacks aimed at a turning ship** are drawn with the ship over the still picture. Only the still picture of a flight leaves them out (word
+  0x191904, set at 0x3f05c); for a turn on the spot they are in both and show two frames at once. *Verified.*
+- **A stack that reaches a ship during its turn on the spot** hits it there and then: in the pictures of the hit the ship is drawn apart, over the
+  stored screen, with the panel as it was last made. *Verified.*
+- **A ship right of the view** is not drawn at all when no cell of it is in the view (0x33b19), though the picture of some hulls starts a pixel
+  further left. *Verified.*
 - **Colours of the weapon list:** when AUTO was just switched on, no line is lit or dark any more from the second picture on.
 - **The panel** is made when the ship's turn starts and when the whole screen is made again, not for each shot or step. Only after a shot the
   weapon list and the systems list are drawn once more, but on the page behind: they change in the second picture after the shot. The portrait
   and its bars stay.
-- **Weapon list:** all lines have the normal colour (0x2e2cd).
+  The portrait also keeps the facing of that moment. Ships without a drive that turn at the start of a round do not make it again. *Verified.*
+- **Weapon list:** all lines have the normal colour (0x2e2cd). After the current ship (or the planet) has shot at stacks, the lists are drawn again before
+  the pictures of the next fighter attack (word 0x1918f4), so weapons lost since are gone there; the portrait and its bars stay. *Verified.*
 - **Tabs and AUTO:** the screen is made without the tabs and with AUTO as the player at the screen has switched it (0x2c6ba). Each
   picture then draws the tabs and all buttons over it (0x34921, from the end of 0x2f4ee) if the word 0x191900 is 1: AUTO is on for the current ship.
   The ship order (0x455a4) sets that word only after the first picture of the new ship, so this one still goes by the ship before: the
@@ -59,7 +67,11 @@ Its own ships and, with AUTO, the player's. *Verified* with a recorded battle (s
   current ship's pulsing blob where the ship is now (0x2f4ee), so after a flight there are two blobs until the screen is made again. The old
   one keeps the pulse of the moment the flight began, because the flight's still picture becomes the stored screen (0x3ee0f, 0x124dec). Instead of that, for
   ships of a human player whose turn has had a pass without a move (word 0x1918da = 2), ships and stacks are drawn a second time as they
-  are now, the current ship not on top and without its pulse. So a missile just launched is a dot on its own ship.
+  are now, the current ship not on top and without its pulse. So a missile just launched is a dot on its own ship. The still picture of a flight draws
+  all things of the radar anew and the later pictures keep them. While stacks fly, the radar shows them where they were when the panel was
+  made. *Verified* 2026-12-23.
+- **The missile warning** takes the radar's place only in the turn of a ship of a human player (0x2fd2e): monsters, raiders and the computer keep the radar.
+  *Verified.*
 
 ## Beams (`tactical_beam_effect`, 0xa8197)
 
@@ -79,11 +91,14 @@ first, which is one frame of its own.
   on picks the first point, (0x1a, 0x18) is taken away and the rest is turned with the ship. Monsters fire from the middle.
 - **Misses** go past the target: each beam gets its own offset, drawn at its first frame, up to half the shield's diameter.
 - **At the target** an explosion of 17 x 17 pixels runs while the beam is there (`BEAMS.LBX` 0x41, 0x42), with sound 29 (a stack: 28).
-- **Shield:** a beam the shield stops ends a third of the shield's diameter before the target. The shield lights up there: ten pictures,
+- **Shield:** a beam the shield stops ends a third of the shield's diameter before the target. At the planet the diameter for this is that of slot 0's
+  hull class (63), not of the shield that is drawn (0xa6eae, 0xa96d2; *verified*). The shield lights up there: ten pictures,
   the middle ones again while beams arrive, then it fades. The pictures are five views (0, 22.5 .. 90 degrees), mirrored for the rest of
   the circle, in a set for each hull size; another set is taken when a shot got through, one picture covers the whole ship for the
   modification 0x100. Diameters: 25, 46, 63, 76 for the hull sizes, 117, 155, 193, 215 for planets. Sound 38.
-  The shield is glass of four colours (20 + 3 i percent); the ship is drawn once more below it, lightened by 30 + 4 k percent.
+  The shield is glass of four colours (20 + 3 i percent); the ship, or the planet (0xa9e69), is drawn once more below it, lightened by 30 + 4 k percent.
+- **A stack that is shot at** loses the units a beam has destroyed from the picture after the hit on (0xa8f5d). *Verified.*
+- **Colours:** the palette entries 144..175 of the last beams stay for all pictures that follow, also in the glass over other ships. *Verified.*
 - **Damage numbers** stay nine frames and move one pixel up and one aside in each: the damage behind the shield in the reds, what the
   shield took 20 pixels to the left in the blues, on the far side of the target.
 
@@ -171,6 +186,9 @@ The colours 144..175 at the start of a battle come from `SPHERSFX.LBX` entry 0.
   nothing taken by the shield only the number is shown, nine frames. *Verified.*
 - The sound of a shield (38) is deeper the larger the ship: 2500 samples a second less for each hull class, 15000 for a planet.
 
+- **Web:** the lasting damage at the start of a round (0x4a5ce) hits all four facings. If anything was done, the numbers of the four together rise as
+  for a stack's hit, but no shield lights up. The view goes to the ship first if a part of it is outside. *Verified* 2026-12-23.
+
 ### The units of a stack (`tactical_draw_stack`, 0x3c2dc)
 
 A stack is drawn as number / 5 + 1 units, up to 9 missiles or 4 torpedoes (18 flies like a missile); fighters as number / 4. An odd one
@@ -180,6 +198,7 @@ of the stardate. The units are drawn from stack 299 down to 0. Every unit drawn 
 unit n has frame (start + n) modulo the number of frames (4; weapon 19: 6). The start is 0, but (tick + stack) modulo 3 for a stack that is
 aimed at the current ship and for weapon 19. *Verified* for missiles and torpedoes.
 
+The clipped draw leaves out a run of pixels that would start in the last column (0x1489f4), so a unit that only reaches column 639 is not seen (*verified* 2026-12-23).
 A stack is drawn as a whole or not at all: only when the cell of its middle is on the screen (0x3ce4f). *Verified* with fighters at the left edge.
 
 ## States of a ship
@@ -228,7 +247,7 @@ target like the towing beam. With the fast speed option every second picture is 
   0 is the plain ship, 6 the cloak that stays; a pixel goes down by map x level / 4 steps up to level 4, then by map + level - 4. The level is
   picture / 4, 6 - picture / 4, picture / 3 (at most 20) and 12 - picture / 3; the map is picture modulo 16. The effects switch only counts for a
   ship that fires or boards.
-- **Teleporter** (0x3e598): 10 pictures without a wait, the ship loses 10 percent more of its pixels in each at the old place and gets them at the
+- **Teleporter** (0x3e598): when the new place is outside the view, the view jumps there first, which is one picture (*verified*). Then 10 pictures without a wait, the ship loses 10 percent more of its pixels in each at the old place and gets them at the
   new one; sound 55, lower by 2500 for each hull class above 2. In the first one the list of weapons is a black box. Each partly dissolved picture takes a draw from the game's random stream ([Q8](original-bugs.md)).
 
 ## Retreat (`0x32d94`)
@@ -248,7 +267,8 @@ battles for ships of both sides (hull class 0, 20 pictures each).
 
 ## Fighters (`tactical_fighter_attack_fx`, 0x3e1a4)
 
-Fighter stacks (weapons 28 to 31) launch and fly like missiles. A stack of fighters is drawn as number / 4 units (at most 9) in the
+Fighter stacks (weapons 28 to 31) launch and fly like missiles. The raiders (side 8) have pictures of their own for the first type, the block after
+those of the empires (0x4a269; *verified* 2026-12-23). A stack of fighters is drawn as number / 4 units (at most 9) in the
 same places as missiles; the picture of a unit goes on with the screen tick when the stack is aimed at the current ship. **In
 flight the units tremble:** in every picture whose screen tick is a multiple of 3 each unit is moved by rnd(3) - 2 pixels in both
 directions, from a generator that is seeded with the time of day (hundredths of a second) + the unit's number + the stack's number and
@@ -264,7 +284,8 @@ option is not (the rules run the same either way):
   one the rules use for the fighters' shot. It is the ordinary beam of that weapon (see "Beams") but *bare*: no flash at the
   muzzle, no explosion and no shield light at the target, nothing ends it short of the target, at least 2 frames
   (not 3) and, for a weapon without mixed colours, at most 20 pixels long at speed 5. The sound of the weapon starts with the
-  first frame of every unit. Every frame's beams put the random state back, so each frame draws its pixels from the same state.
+  first frame of every unit. The units' pictures go by the tick after the map's, and lists of the panel that were drawn again show from the second frame on
+  (*verified* 2026-12-23, an attack on the planet in its own turn). Every frame's beams put the random state back, so each frame draws its pixels from the same state.
   Frames are drawn until the beams are over, one empty frame included. *Verified* for the weapons 1, 3, 6, 10 as the fighters'
   beam, with 3 to 12 units, at the faster and slower speed of the beams.
 - **Damage:** then the damage numbers of the hit rise as for a stack that hits a ship (nine frames, to the right of the ship, the
@@ -304,6 +325,24 @@ is shown twice).
 
 *Verified:* the weapons 13, 36 and 44 and a destroyed drive, also with the fast speed option (weapons 13, 16 and 44). *Static:* a ship that
 destroys itself.
+
+- When a ship that this blast has destroyed explodes itself, its blast is drawn over the map of the one before: that map stays the stored screen until the
+  whole screen is made again. *Verified* 2026-12-23.
+
+## Bombs (`tactical_bomb_fx`, 0x33f60)
+
+Bombs (weapon kind 3) do their damage first; then the pictures of the slot follow, only with the effects on. *Verified* 2026-12-23 with one salvo of explosive
+bombs; what is marked *static* below was only read in the code.
+
+- The view goes to the firing ship if a part of it is outside. The whole screen is made again and every picture is drawn over it, one tick each. The first
+  one still has the lists of the panel from before.
+- **Way:** the bombs fly from the middle of the ship to the middle of the planet, 6 pixels a picture (12 with the fast speed option, *static*): `CMBTMISL.LBX` 0x90 + facing
+  (0..15), for biological loads 0xA0 + facing (*static*), the corner 17 pixels up and left of the point. The picture goes on with every draw.
+- **A ship with special 0x23** (*static*): a beam (0xad7f5, `CMBTSFX.LBX` 0x0F as a line, 8 pictures, sound 20) sets them down near the planet and they fall
+  from there. The point is found in steps of 20 pixels: the first one whose squared distance is at most the squares of half the planet picture's width and height
+  + 0xE10.
+- **At the planet:** `CMBTSFX.LBX` 7 (7 pictures, corner 12 pixels up and left of the middle) with sound 24. At the same time the damage rises from (8, -8) to
+  the right, nine pictures; people killed by a biological load 10 pixels further left in the greens from 0x50 on (table 0xa65d5, *static*).
 
 ## In the remake
 
@@ -358,10 +397,13 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 
 ## Open
 
-- After a message box in front of a monster's turn (0x77423) the turn probably ends with one more picture as well (word 0x19194C): *hypothesis*, not built.
+- **Shield light:** the brightest values of the light's mask (29, 31, 143) point far behind the sixteen tables that lighten a ship. What the original reads there is
+  undefined, so a few pixels in up to six pictures of a flash stay different. *Verified* with the memory of the running game; not copied.
+- **Bombs:** a replay from a battle state alone stops at the first bomb that hits the colony, because the colony's losses need the whole game. The pictures up to
+  there are equal but for the number, which then only counts the bombs before it.
 - The boxes after a boarding and a raid are in [`tactical-boarding.md`](tactical-boarding.md).
 - The pixels a teleporting ship loses are not the original's: it picks them with a table of noise from its program, the remake with noise of its own.
-- The routine that sends an enemy ship to a random place (0xabff3, with a beam of entry 0x0F) has no caller that was seen and is not built.
+- The routine that sends an enemy ship to a random place (0xabff3, with the beam 0xad7f5) has no caller that was seen and is not built.
 - The counter of the field that throws beams back is never set to 0 again, not even for the next battle. The remake counts for one battle.
 - Some shields begin with the picture that covers the whole ship for one frame when the beam is already over: the original reads the
   entry before the first one of its list (an undefined value). Not copied.

@@ -102,9 +102,14 @@ TEST_CASE("tactical: a destroyed monster breaks up without a blast", "[tactical]
 }
 
 TEST_CASE("tactical: the monster of side 11 takes over a ship without marines", "[tactical]") {
-    for (const int marines : {0, 5}) {
-        CAPTURE(marines);
+    std::vector<TacticalState> ends;  // without marines: unwatched, then watched
+    for (const auto& [marines, watched] : {std::pair{0, false}, std::pair{0, true}, std::pair{5, false}}) {
+        CAPTURE(marines, watched);
         Battle t(false);
+        std::vector<TacticalEvent::Kind> told;
+        if (watched) {
+            t.b->on_event([&](const TacticalEvent& e, const TacticalState&) { told.push_back(e.kind); });
+        }
         TacticalState& s = t.file.state;
         RecordTable& S = t.ships();
         s.combat.defender_player = 11;
@@ -139,7 +144,48 @@ TEST_CASE("tactical: the monster of side 11 takes over a ship without marines", 
             }
         }
         CHECK(taken == (marines == 0));
+        if (watched) {  // the box, then the whole screen and one more picture of the monster's turn
+            const auto box = std::ranges::find(told, TacticalEvent::Kind::control);
+            REQUIRE(told.end() - box > 2);
+            CHECK(box[1] == TacticalEvent::Kind::panel);
+            CHECK(box[2] == TacticalEvent::Kind::drawn);
+        }
+        if (marines == 0) {
+            ends.push_back(t.file.state);
+        }
     }
+    REQUIRE(ends.size() == 2);
+    CHECK(compare_tactical_states(ends[0], ends[1]).empty());
+}
+
+// The web's lasting damage is told after it is done, with what the four facings took together (0x4a5ce).
+TEST_CASE("tactical: a web tells its lasting damage once a round (#252)", "[tactical]") {
+    std::vector<TacticalState> ends;
+    for (const bool watched : {false, true}) {
+        Battle t(false);
+        RecordTable& S = t.ships();
+        S.w16(1, sf::web_damage, 12);
+        S.w16(1, sf::armour, 400);
+        for (int facing = 0; facing < 4; ++facing) {
+            S.w16(1, sf::shield_facing + 2 * facing, 0);
+        }
+        int told = 0;
+        if (watched) {
+            t.b->on_event([&](const TacticalEvent& e, const TacticalState& s) {
+                if (e.kind == TacticalEvent::Kind::web_hit) {
+                    ++told;
+                    CHECK(e.ship == 1);
+                    CHECK(e.damage + e.absorbed > 0);
+                    CHECK(s.combat.ships.i16(1, sf::web_damage) == 12);
+                }
+            });
+        }
+        t.round();
+        CHECK(told == (watched ? 1 : 0));
+        CHECK(S.i16(1, sf::web_damage) == 7);
+        ends.push_back(t.file.state);
+    }
+    CHECK(compare_tactical_states(ends[0], ends[1]).empty());
 }
 
 TEST_CASE("tactical: with the initiative option the ships of both sides act in falling initiative", "[tactical]") {

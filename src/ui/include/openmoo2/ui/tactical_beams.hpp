@@ -64,6 +64,7 @@ struct TacticalBeamOp {
     int diameter = 0;  // shield
     int value = 0;     // number
     bool absorbed = false;
+    bool killed = false;                  // number: people
     std::vector<std::uint8_t> colours{};  // line; dot: one
 };
 
@@ -75,6 +76,7 @@ struct TacticalBeamFrame {
     int balls = 0;           // as TacticalVolley::balls, after this frame
     int field_pictures = 0;  // as TacticalVolley::field_pictures, after this frame
     int unseen = 0;          // pictures the original drew just before this one but never showed; each took a tick
+    int units_lost = 0;      // the units a target stack had lost when the map of this picture was drawn
     // The units of the fighter stack are drawn apart, without their tremble, below the beams (a fighter attack).
     bool fighters_apart = false;
 };
@@ -87,6 +89,7 @@ struct TacticalBeamShip {
     int colour = 0;   // the owner's colour (the fire points' table)
     int picture = 0;  // design picture number
     int facing = 0;
+    int edge = -1;  // the size that ends a beam at the shield if it is another one: a planet has that of its hull class
 };
 struct TacticalVolley {
     sim::TacticalEvent event{};

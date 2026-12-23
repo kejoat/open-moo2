@@ -77,6 +77,7 @@ void TacticalPlayer::clear() {
     before_fire_.reset();
     bars_.reset();
     blast_scene_.reset();
+    blast_stored_.reset();
     turning_ = -1;
 }
 
@@ -104,12 +105,24 @@ void TacticalPlayer::keep_pulse() {
         if (*panel) {
             auto now = std::make_shared<TacticalScene>(**panel);
             now->setup.pulse_kept = still_tick_;
+            now->radar = background_;
             *panel = std::move(now);
         }
     }
 }
 
 void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::TacticalState& state) {
+    const std::size_t known = frames_.size();
+    record_event(event, state);
+    // The colours of the last beams stay for every picture after them: the glass over a ship uses them, too.
+    for (std::size_t k = known; k < frames_.size(); ++k) {
+        if (!frames_[k].beams) {
+            frames_[k].beams = TacticalBeamFrame{.colours = beam_colours_, .balls = beam_balls_};
+        }
+    }
+}
+
+void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     if (event.kind == Kind::panel) {
         panel_drawn();
     } else if (event.kind == Kind::turn_step && state.order_snap != 0 && event.ship == state.current && !old_facing_) {
@@ -122,6 +135,17 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
         frame.effects = std::exchange(pending_, {});
         frames_.push_back(std::move(frame));
     };
+    switch (event.kind) {
+        case Kind::view:
+        case Kind::fire_begin:
+        case Kind::volley:
+        case Kind::stack_field:
+        case Kind::stack_hit:
+        case Kind::fighter_attack:
+            break;  // what comes with the stacks that follow the ship while it turns
+        default:
+            turned_ = -1;
+    }
     // While the computer plays a ship only the making of the whole screen changes the panel, not each shot or step.
     const auto kept = [&] { return !event.computer ? nullptr : lists_ ? lists_ : made_; };
     switch (event.kind) {
@@ -153,6 +177,7 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             auto now = std::make_shared<TacticalScene>(*scene(state, event.ship, flying ? start_facing_ : event.from));
             now->setup.hidden_at = render::Point{state.combat.ships.u8(event.ship, sf::grid_x) * kTacticalCell,
                                                  state.combat.ships.u8(event.ship, sf::grid_y) * kTacticalCell};
+            now->setup.stacks_apart = false;  // only the still picture of a flight leaves them out (word 0x191904)
             now->setup.arcs_facing = event.facing;  // the lines of the shield arcs turn with the ship
             f.scene = std::move(now);
             f.tick = tick_++;
@@ -162,10 +187,14 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
                 f.panel = background_;
             } else if (turning_ == event.ship) {
                 f.panel = before_turn_;
+            } else {  // a ship without a drive at the start of a round: the panel is not made again
+                f.panel = lists_ ? lists_ : made_;
             }
             if (kept()) {
                 f.panel = kept();
             }
+            over_stored(f);  // a turn on the spot (0x3f7c0)
+            turned_ = flying ? -1 : event.ship;
             f.mover = {event.ship, x, y, event.facing, tick_};
             f.attackers = attackers(state, event.ship);
             f.wait = kTurnWait;
@@ -210,6 +239,7 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             // The panel is drawn before the shots and shows the weapons as they were until the volley is over; point
             // defence shoots with the panel (and its radar) from before the stacks have started.
             if (event.answer && flying_ < 0 && before_fire_) {
+                answered_ = event.ship == state.current;
                 break;
             }
             before_fire_ = kept() ? kept() : whole(state);
@@ -217,6 +247,7 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             shot_ = shot_ || (event.computer && event.ship == state.current);
             break;
         case Kind::view: {
+            blast_stored_.reset();
             before_fire_ = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
             bars_.reset();
             TacticalFrame f;
@@ -255,6 +286,22 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             add(std::move(f));
             break;
         }
+        case Kind::control: {  // the message box of a ship that a monster has taken
+            auto box = std::make_shared<TacticalBoardingBox>();
+            box->control = true;
+            const sim::RecordTable& S = state.combat.ships;
+            for (int k = 0; k < sim::sf::owner && S.u8(event.target, k) != 0; ++k) {
+                box->name += static_cast<char>(S.u8(event.target, k));
+            }
+            TacticalFrame f;
+            f.scene = whole(state);
+            f.panel = kept();
+            f.tick = tick_++;
+            f.modal = true;
+            f.boarding = std::move(box);
+            add(std::move(f));
+            break;
+        }
         case Kind::volley:
             record_volley(event, state);
             break;
@@ -263,6 +310,7 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::stacks_step:
         case Kind::stack_field:
         case Kind::stack_hit:
+        case Kind::web_hit:
         case Kind::fighter_attack:
             record_stacks(event, state);
             break;
@@ -273,6 +321,9 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::blast_step:
         case Kind::blast_harm:
             record_blast(event, state);
+            break;
+        case Kind::bombs:
+            record_bombs(event, state);
             break;
         case Kind::device:
             record_device(event, state);
@@ -294,6 +345,7 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             made_ = std::move(now);
             lists_.reset();
             stored_.reset();
+            blast_stored_.reset();
             break;
         }
         case Kind::drawn: {
@@ -329,6 +381,7 @@ TacticalBeamShip TacticalPlayer::beam_ship(const TacticalScene& scene, int slot)
         }
     }
     if (slot == 0) {
+        out.edge = out.size;
         out.size = kPlanetShieldSize.at(static_cast<std::size_t>(std::clamp(scene.setup.planet_size, 0, 4)));
     }
     return out;
@@ -347,7 +400,8 @@ TacticalVolley TacticalPlayer::volley_of(const sim::TacticalEvent& event, const 
 }
 
 void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state) {
-    const auto still = whole(state);
+    std::shared_ptr<const TacticalScene> still = whole(state);
+    int lost = 0;
     TacticalVolley v = volley_of(event, state);
     v.from = beam_ship(*still, event.ship);
     if (!event.at_stack) {
@@ -357,9 +411,24 @@ void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::T
     const bool thrown_back =
         event.ship == state.current && std::ranges::any_of(event.shots, &sim::TacticalShot::reflected);
     for (TacticalBeamFrame& beams : plan_beams(v, beam_art_.get())) {
+        if (event.at_stack && beams.units_lost > lost) {  // they are gone from the picture after the hit on (0xa8f5d)
+            lost = beams.units_lost;
+            auto fewer = std::make_shared<TacticalScene>(*still);
+            sim::RecordTable& K = fewer->state.combat.stacks;
+            const int left = state.combat.stacks.i16(event.target, sim::mf::count) - lost;
+            K.w16(event.target, sim::mf::count, std::max(left, 0));
+            if (left <= 0) {
+                K.w16(event.target, sim::mf::weapon, 0);
+            }
+            still = std::move(fewer);
+        }
         TacticalFrame f;
         f.scene = still;
-        if (beams.unseen > 0) {  // it is still there below the next one
+        const bool stored = flying_ < 0 && stored_;
+        over_stored(f);  // each picture of the volley starts with the stored screen (0xa833a, 0xa8957)
+        if (beams.unseen > 0 && stored) {
+            tick_ += beams.unseen;
+        } else if (beams.unseen > 0) {  // it is still there below the next one
             f.under = still;
             f.under_tick = tick_;
             tick_ += beams.unseen;
@@ -379,10 +448,6 @@ void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::T
         f.beams = std::move(beams);
         frames_.push_back(std::move(f));
     }
-}
-
-namespace {
-constexpr int kControl = sim::pf::control, kHuman = 0x64;  // who plays an empire
 }
 
 TacticalAutoLook tactical_auto_look(const sim::TacticalState& now, const sim::TacticalState& known, bool as_made,
@@ -409,7 +474,10 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     surface.clear_clip();
     const sim::TacticalState& known = in_panel != nullptr ? in_panel->state : state;
     const sim::TacticalState& in_portrait = status != nullptr ? status->state : known;
-    const std::optional<std::int32_t> facing = (in_panel != nullptr ? in_panel->setup : setup).portrait_facing;
+    std::optional<std::int32_t> facing = (in_panel != nullptr ? in_panel->setup : setup).portrait_facing;
+    if (!facing && in_panel != nullptr && shown >= 0 && shown < in_portrait.combat.count) {
+        facing = in_portrait.combat.ships.u8(shown, kFacing);  // as the panel was last made, not as the ship is now
+    }
     std::optional<sim::TacticalState> before{};  // the outlines of the shield follow the facing, too
     if (facing && shown >= 0 && shown < known.combat.count) {
         before = in_portrait;
@@ -428,13 +496,12 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     panel.view_cells = surface.width() / kTacticalCell;
     panel.viewer = setup.viewer;
     // The computer's turn with a ship of a human player: the word that also stands for the missile warning is 2.
-    const bool of_human = state.current >= 0 && state.current < state.combat.count &&
-                          state.combat.ships.u8(state.current, sf::owner) < 8 &&
-                          state.combat.players.u8(state.combat.ships.u8(state.current, sf::owner), kControl) == kHuman;
-    const bool all = state.step_word == 2 && of_human;
-    const TacticalRadarNow radar_now{.state = in_panel != nullptr || all ? &state : nullptr,
-                                     .all = all,
-                                     .pulse_kept = in_panel != nullptr ? in_panel->setup.pulse_kept : std::nullopt};
+    const bool all = state.step_word == 2 && tactical_human_ship(state);
+    const TacticalRadarNow radar_now{
+        .state = in_panel != nullptr || all ? &state : nullptr,
+        .all = all,
+        .still = in_panel != nullptr && in_panel->radar ? &in_panel->radar->state : nullptr,
+        .pulse_kept = in_panel != nullptr ? in_panel->setup.pulse_kept : std::nullopt};
     draw_on_tactical_panel(surface, [&](Surface& on) {
         draw_tactical_panel(
             on, *art.panel, panel, before ? *before : in_portrait, *art.combat, setup.tick,
@@ -445,13 +512,24 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     });
 }
 
+namespace {
+// The stored screen: a map, or a blast's map drawn over the one of the blast before it.
+void draw_under(Surface& surface, const TacticalFrameArt& art, const TacticalScene& scene, std::int32_t tick) {
+    TacticalSetup setup = scene.setup;
+    if (scene.below) {
+        draw_under(surface, art, *scene.below, scene.below_tick);
+        setup.over_picture = true;
+    }
+    setup.tick = tick;
+    draw_tactical_state(surface, art, setup, scene.state, scene.state.current, nullptr, {});
+}
+}  // namespace
+
 void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame) {
     const TacticalScene& scene = *frame.scene;
     TacticalSetup setup = scene.setup;
     if (frame.under) {
-        TacticalSetup under = frame.under->setup;
-        under.tick = frame.under_tick;
-        draw_tactical_state(surface, art, under, frame.under->state, frame.under->state.current, nullptr, {});
+        draw_under(surface, art, *frame.under, frame.under_tick);
         setup.over_picture = true;
     }
     setup.tick = frame.tick;
@@ -479,8 +557,8 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
         }
     }
     draw_tactical_effects(surface, *art.map, setup, frame.ops_tick, frame.ops);
-    if (frame.fighter >= 0 && frame.fighters && art.panel != nullptr) {
-        draw_tactical_fighters(surface, *art.panel, scene.state, *frame.fighters, frame.tick, frame.fighter,
+    if (frame.fighter >= 0 && frame.fighters && art.panel != nullptr) {  // after the map, which counts the tick up
+        draw_tactical_fighters(surface, *art.panel, scene.state, *frame.fighters, frame.tick + 1, frame.fighter,
                                setup.view_x);
     }
     if (frame.beams) {

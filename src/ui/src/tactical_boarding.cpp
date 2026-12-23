@@ -35,6 +35,7 @@ constexpr int title = 0x30, self_destructed = 0x31, captured = 0x32, eliminated 
               defender = 0x5D, killed = 0x64;
 constexpr int raid_title = 0x2A, drive_damaged = 0x2B, shield = 0x2C, damaged = 0x2D, destroyed = 0x2E, nothing = 0x2F,
               raider_killed = 0x5E, raiders_killed = 0x5F, marine_killed = 0x60, marines_killed = 0x61;
+constexpr int control = 0x4C;
 }  // namespace tm_boarding
 
 }  // namespace
@@ -86,6 +87,11 @@ void draw_tactical_boarding(Surface& surface, const TacticalPanelArt& art, const
     }
     const render::FontSet& fonts = *art.fonts;
     const std::int32_t dx = (surface.width() - 640) / 2;  // a wide canvas: the box stays in the middle
+    if (box.control) {
+        draw_notice_box(surface, *art.notice, fonts, art.texts.message(tm_boarding::control) + box.name,
+                        kNoticeTextBaseMap, {dx, 0});
+        return;
+    }
     if (box.raid) {
         draw_titled_box(surface, *art.notice, fonts, art.texts.message(tm_boarding::raid_title) + box.name,
                         raid_report_text(art.texts, *box.raid), kNoticeTextBaseMap, BoxPlace::screen, {}, dx);

@@ -155,3 +155,24 @@ TEST_CASE("tactical beams: the ball steps on from volley to volley", "[ui][tacti
     v.balls = first.back().balls;
     CHECK(ui::plan_beams(v, nullptr).back().balls == 2 * first.back().balls);
 }
+
+// The planet's shield is drawn in its own size, but beams end as at a shield of its hull class (0xa6eae).
+TEST_CASE("tactical beams: the planet stops a beam at the shield of its hull class (#252)", "[ui][tactical]") {
+    const auto last_x = [](int size, int edge) {
+        ui::TacticalVolley v = volley({{.weapon = 3, .count = 1, .absorbed = 9, .shield_hit = true}});
+        v.to.size = size;
+        v.to.edge = edge;
+        std::int32_t x = 0;
+        for (const auto& f : ui::plan_beams(v, nullptr)) {
+            for (const ui::TacticalBeamOp& op : f.ops) {
+                if (op.kind == Kind::line) {
+                    x = std::max({x, op.at.x, op.to.x});
+                }
+            }
+        }
+        return x;
+    };
+    REQUIRE(last_x(6, -1) > 0);
+    CHECK(last_x(6, -1) == last_x(6, 6));
+    CHECK(last_x(6, 3) > last_x(6, 6));  // nearer to the middle
+}

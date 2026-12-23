@@ -168,6 +168,7 @@ void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::Tactical
     start(state);
     switch (event.kind) {
         case Kind::volley:
+        case Kind::bombs:
         case Kind::device:
             show(target_of(event, state), state);
             break;
@@ -199,6 +200,7 @@ void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::launch:
         case Kind::stack_field:
         case Kind::stack_hit:
+        case Kind::web_hit:
             show(ship_at(state, event.ship), state);
             break;
         case Kind::flight_step:
@@ -211,6 +213,7 @@ void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::raid_begin:
         case Kind::raid:
         case Kind::boarding:  // a box over the screen as it is
+        case Kind::control:
         case Kind::panel:
         case Kind::drawn:
         case Kind::cloak:

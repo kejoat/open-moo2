@@ -20,6 +20,7 @@ struct TacticalBoardingBox {
     sim::BoardingReport report{};
     std::string name{};                     // the boarded ship's name, as the panel shows it
     std::optional<sim::RaidReport> raid{};  // set: the box of a raid, `report` is not used
+    bool control = false;                   // the message that a monster has taken the ship (0x4c), nothing else
 };
 
 // The texts of the box in the player's language: message numbers 0x30, 0x31..0x33, 0x5c, 0x5d and 0x64.

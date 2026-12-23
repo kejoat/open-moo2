@@ -16,6 +16,7 @@
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
+#include "openmoo2/ui/tactical_boarding.hpp"
 #include "openmoo2/ui/tactical_effects.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 #include "tactical_aura.hpp"
@@ -334,6 +335,12 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     if (setup.planet_type >= 0) {
         const std::size_t block = static_cast<std::size_t>(setup.planet_type) * kPlanetsPerType;
         art->planet = load(kPlanetArchive, block + static_cast<std::size_t>(setup.planet_size));
+        if (auto p =
+                tactical_sprite(assets, kPlanetArchive, block + static_cast<std::size_t>(setup.planet_size), 0, {})) {
+            art->planet_pixels = *p;
+        } else {
+            fail(p.error());
+        }
         art->planet_portrait = load(kPlanetArchive, block);
         if (auto p = assets.picture(kPlanetArchive, block + 5); p && (*p)->palette) {
             put_part(art->palette, *(*p)->palette, 0);
@@ -520,6 +527,9 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     for (const TacticalShip& s : setup.ships) {
         if (s.removed || s.slot == setup.hidden) {
             continue;
+        }
+        if (cell_x(s.x) > map.x2) {
+            continue;  // not a cell of it is in the view (0x33b19), though its picture may start a pixel earlier
         }
         if (s.slot == 0) {
             if (art.planet) {
@@ -879,7 +889,8 @@ void TacticalScreen::update() {
 }
 
 void TacticalScreen::close_box_sound() {
-    if (run_ && run_->sound && player_ && !player_->empty() && player_->front().boarding) {
+    if (run_ && run_->sound && player_ && !player_->empty() && player_->front().boarding &&
+        !player_->front().boarding->control) {
         run_->sound({.effect = audio::Effect::boarding, .kind = audio::EffectOrder::Kind::fade});
     }
 }
@@ -1277,11 +1288,9 @@ Transition TacticalScreen::click_panel(render::Point at) {
     }
     const sim::TacticalState& s = run_->state;
     if (!specials_ && at.x >= kTacticalRowX1 && at.x <= kTacticalRowX2 && at.y >= kTacticalRowY) {
-        int row = (at.y - kTacticalRowY) / kTacticalRowH;
-        for (int k = 0; k < 8; ++k) {  // the list leaves empty slots out
-            if (s.combat.ships.i16(s.current, sim::sf::weapon(k, sim::sf::w_id)) != 0 && row-- == 0) {
-                return order({Kind::weapon_state, k});
-            }
+        const int row = (at.y - kTacticalRowY) / kTacticalRowH;  // an empty slot leaves its line free
+        if (row < 8 && s.combat.ships.i16(s.current, sim::sf::weapon(row, sim::sf::w_id)) != 0) {
+            return order({Kind::weapon_state, row});
         }
         return Transition::stay();
     }
@@ -1456,6 +1465,7 @@ ScreenHelp TacticalScreen::help() const {
             specials_ ? line.slot : r.state.combat.ships.i16(shown, sim::sf::weapon(line.slot, sim::sf::w_id)));
         const int tech =
             r.design == nullptr ? 0 : (specials_ ? r.design->special.at(row)[0] : r.design->weapon.at(row)[0]);
+        lines.resize(static_cast<std::size_t>(line.row), -1);  // an empty slot has no help
         lines.push_back(static_cast<std::int16_t>(tech == 0 ? -1 : tech));
     }
     return TacticalPanelPlaces::for_width(canvas_width()).on_canvas(help::battle(lines, r.state.step_word == 1));
@@ -1474,6 +1484,10 @@ void TacticalScreen::draw(Surface& surface) {
     } else {
         const int shown = r.state.current;
         draw_tactical_state(surface, art, setup_, r.state, shown, battle_.get(), target());
+        if (player_ && art_->beams) {
+            draw_beam_frame(surface, *art_, nullptr, setup_,
+                            {.colours = player_->colours()});  // the last beams' colours
+        }
     }
     options_zoom_.reset();
     if (r.panel->options) {

@@ -142,7 +142,10 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
   ends by lost x 88 / full / 2 pixels. *Static.* **Bars of the planet:** the upper one is always empty; the lower one (0x58) shows its
   structure against 100 + the percentage of its owner's best armour, with the ends always covered by one pixel, and is empty without
   defences. *Verified* (a planet with four defences).
-- **Lists:** weapons with count, name, modifiers and arc, missiles and fighters with the ammunition; colour by state: fires at the
+- **Bars of a monster:** both are drawn whole, then the lost ends of the lower one, then those of the upper one; the line they share belongs to the upper
+  one (*verified* 2026-12-23, #252).
+- **Lists:** weapons with count, name, modifiers and arc, missiles and fighters with the ammunition; each of the eight slots has its line, an empty one leaves
+  it free (0x2e96f, *verified* 2026-12-23); colour by state: fires at the
   target under the pointer, ready, used, off. The count has the colour "used" when nothing is left to fire, the name only goes by the
   switch (*verified*, #252). Specials: damaged ones in the colour of "off".
 - **Under the pointer:** another ship replaces the systems list by its portrait, a stack by its picture, its target and its number. While the
