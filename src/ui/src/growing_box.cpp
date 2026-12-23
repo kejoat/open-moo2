@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The frame that grows from the clicked star to the box that opens.
 #include "openmoo2/ui/growing_box.hpp"
 
 #include <algorithm>
@@ -7,11 +8,13 @@
 #include <cstddef>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/rng.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Frame width, the map window and the random colour run.
 constexpr std::int32_t kThickness = 3;
 constexpr render::ClipRect kMapWindow{22, 22, 527, 421};
 constexpr std::size_t kCrackleSize = 1024;
@@ -20,6 +23,7 @@ using Crackle = std::array<std::uint8_t, kCrackleSize>;
 
 // The colours along the frame: a random walk over the eight shades 14, 16 .. 28. The first byte keeps the bare start
 // value, as in the original, so one pixel of every line of the frame may come out dark.
+// The random run of shades along the frame.
 Crackle make_crackle(std::uint8_t start, sim::Rng rng) {
     Crackle c{};
     c[0] = start;
@@ -42,6 +46,7 @@ Crackle make_crackle(std::uint8_t start, sim::Rng rng) {
 }
 
 // A horizontal or vertical line, always from its upper end; `first` is the place in the crackle of its first pixel.
+// One line of the frame, clipped to the map window.
 void crackle_line(Surface& surface, render::Point a, render::Point b, const Crackle& crackle, std::int32_t first) {
     if (std::max(a.x, b.x) < kMapWindow.x1 || std::min(a.x, b.x) > kMapWindow.x2 ||
         std::max(a.y, b.y) < kMapWindow.y1 || std::min(a.y, b.y) > kMapWindow.y2) {
@@ -65,6 +70,7 @@ void crackle_line(Surface& surface, render::Point a, render::Point b, const Crac
 
 }  // namespace
 
+// Where the frame stands at a step.
 GrowingFrame growing_frame(render::Point from, render::Rect box, int step) noexcept {
     const std::int32_t w = box.w - kThickness;
     const std::int32_t h = box.h - kThickness;
@@ -98,6 +104,7 @@ GrowingFrame growing_frame(render::Point from, render::Rect box, int step) noexc
         {inside(far_x, kMapWindow.x1, kMapWindow.x2) - fw, inside(far_y, kMapWindow.y1, kMapWindow.y2) - fh}, fw, fh};
 }
 
+// Draws the frame's three lines deep at a step.
 void draw_growing_frame(Surface& surface, render::Point from, render::Rect box, int step, std::uint32_t seed) {
     sim::Rng rng{seed};
     const auto start = static_cast<std::uint8_t>(rng.rnd(8) - 1);
@@ -117,11 +124,13 @@ void draw_growing_frame(Surface& surface, render::Point from, render::Rect box, 
     }
 }
 
+// One step per tick, then the box itself.
 Transition GrowingBoxScreen::tick() {
     if (step_ < kGrowingSteps) {
         ++step_;
         return Transition::stay();
     }
+    OPENMOO2_LOG_TRACE("ui", "growing box: done, the box opens");
     return Transition::replace(std::move(opened_));
 }
 

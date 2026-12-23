@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The full-screen clip of an event in its frame.
 #include "openmoo2/ui/event_clip_screen.hpp"
 
 #include <cstddef>
@@ -19,19 +20,23 @@ constexpr render::Point kFrameShift{3, 1};
 
 }  // namespace
 
+// Loads the frame picture.
 Expected<std::shared_ptr<const render::Sprite>, std::string> load_event_clip_frame(Assets& assets) {
     return assets.sprite(kFrameArchive, kFrameEntry, 0);
 }
 
+// The screen of one clip.
 EventClipScreen::EventClipScreen(std::shared_ptr<const render::Sprite> frame, std::unique_ptr<VideoPlayer> player)
     : frame_(std::move(frame)), player_(std::move(player)) {}
 
+// A key or click skips the clip.
 Transition EventClipScreen::handle(const InputEvent& event) {
     const bool key = event.type == InputEvent::Type::key_down;
     const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
     return !player_ || key || click ? Transition::pop() : Transition::stay();
 }
 
+// Plays the clip and closes when it ends.
 Transition EventClipScreen::tick() {
     constexpr std::uint64_t kScreenTickMicros = 1'000'000 / 60;
     if (!player_) {
@@ -44,6 +49,7 @@ Transition EventClipScreen::tick() {
     return player_->finished() ? Transition::pop() : Transition::stay();
 }
 
+// Draws the frame and the film's pixels with their colours.
 void EventClipScreen::draw(Surface& surface) {
     surface.clear_clip();
     if (frame_) {

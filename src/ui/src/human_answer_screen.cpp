@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// A human player's answer to another human's audience: the menu of the audience with a list of items.
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/human_answer_screen.hpp"
 
 #include <algorithm>
@@ -9,12 +11,14 @@ namespace openmoo2::ui {
 namespace {
 
 // The menu of the audience (audience_screen.cpp): entries every 21 pixels.
+// Places of the menu entries and items per page.
 constexpr std::int32_t kEntryTop = 137, kEntryPitch = 21;
 constexpr render::Rect kEntry{10, 0, 180, 19};
 constexpr std::size_t kPickPage = 11;  // as in the audience's lists
 
 }  // namespace
 
+// The scene without its entrance, with the answer menu or the item list.
 HumanAnswerScreen::HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art,
                                      std::string message, render::Point pointer, HumanAnswer answered, bool picker)
     : view_(std::move(view)), art_(std::move(art)), answered_(std::move(answered)), pointer_(pointer), picker_(picker) {
@@ -33,6 +37,7 @@ HumanAnswerScreen::HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<con
 
 // One page of the list: "previous page" after the first page, the items, "next page", then cancel.
 void HumanAnswerScreen::fill_page() {
+    OPENMOO2_LOG_DEBUG("ui", "answer list: page {}", page_);
     const auto& all = art_->counter_menu.entries;  // the items, then the cancel
     const std::size_t items = all.empty() ? 0 : all.size() - 1;
     AudienceMenuText& menu = state_.pick;
@@ -57,17 +62,21 @@ void HumanAnswerScreen::fill_page() {
     state_.selected = 0;
 }
 
+// Entries of the menu shown.
 std::int32_t HumanAnswerScreen::entries() const {
     return static_cast<std::int32_t>(picker_ ? state_.pick.entries.size() : art_->counter_menu.entries.size());
 }
 
+// Reports the answer once and leaves the screen.
 Transition HumanAnswerScreen::close(int entry) {
     if (!std::exchange(told_, true) && answered_) {
         answered_(entry, pointer_);
+        OPENMOO2_LOG_DEBUG("ui", "human answer: entry {}", entry);
     }
     return Transition::pop().fading(true, true);
 }
 
+// The entry under a point is marked.
 void HumanAnswerScreen::select(render::Point at) {
     for (std::int32_t i = 0; i < entries(); ++i) {
         const std::int32_t top = kEntryTop + kEntryPitch * i;
@@ -77,6 +86,7 @@ void HumanAnswerScreen::select(render::Point at) {
     }
 }
 
+// Arrows, Enter and clicks choose; the picker pages its list.
 Transition HumanAnswerScreen::handle(const InputEvent& e) {
     const std::int32_t count = entries();
     if (e.type == InputEvent::Type::mouse_move || e.type == InputEvent::Type::mouse_down) {
@@ -115,6 +125,7 @@ Transition HumanAnswerScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Animates the scene.
 Transition HumanAnswerScreen::tick() {
     if (AudienceScreen::next_frame(ticks_)) {
         ++state_.frame;
@@ -123,11 +134,13 @@ Transition HumanAnswerScreen::tick() {
     return Transition::stay();
 }
 
+// The audience room for the sides of a wide canvas.
 const render::Framebuffer8* HumanAnswerScreen::side_picture() const {
     draw_audience_room(side_, *art_, state_);
     return &side_;
 }
 
+// Draws the scene and menu.
 void HumanAnswerScreen::draw(Surface& surface) {
     draw_audience(surface, *art_, view_, state_);
 }

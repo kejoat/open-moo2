@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The encyclopedia's pages: areas, search and the page of a help record.
 #include "openmoo2/ui/encyclopedia_book.hpp"
 
 #include <algorithm>
@@ -11,6 +12,7 @@
 
 namespace openmoo2::ui {
 
+// The word for an area.
 std::string_view book_area_word(BookArea area, Language language) noexcept {
     constexpr std::array<Bilingual, kBookAreaCount> kWords{{{"Technologies", "Technologien"},
                                                             {"Buildings", "Gebäude"},
@@ -23,10 +25,12 @@ std::string_view book_area_word(BookArea area, Language language) noexcept {
     return kWords[static_cast<std::size_t>(area)].in(language);
 }
 
+// Areas listed in alphabetical order.
 bool book_area_sorted(BookArea area) noexcept {
     return area == BookArea::technologies || area == BookArea::buildings || area == BookArea::ship_parts;
 }
 
+// The pages of an area.
 std::vector<std::size_t> Book::in_area(BookArea area) const {
     std::vector<std::size_t> out;
     for (std::size_t i = 0; i < pages.size(); ++i) {
@@ -40,6 +44,7 @@ std::vector<std::size_t> Book::in_area(BookArea area) const {
     return out;
 }
 
+// Pages whose name matches the words, names that begin with them first.
 std::vector<std::size_t> Book::matches(std::string_view query) const {
     std::vector<std::pair<std::tuple<int, std::string, int>, std::size_t>> found;
     for (std::size_t i = 0; i < pages.size(); ++i) {
@@ -59,6 +64,7 @@ std::vector<std::size_t> Book::matches(std::string_view query) const {
     return out;
 }
 
+// The page of a help record.
 std::optional<std::size_t> Book::page_of_record(std::uint16_t record) const noexcept {
     for (std::size_t i = 0; record != 0 && i < pages.size(); ++i) {
         if (pages[i].record == record) {

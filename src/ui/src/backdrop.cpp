@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The star field shown around a screen that is smaller than the stage.
 #include "openmoo2/ui/backdrop.hpp"
 
 #include <algorithm>
@@ -20,11 +21,13 @@ constexpr std::int32_t kFarPercent = 60;
 
 }  // namespace
 
+// Brightness in percent at a distance from the screen.
 std::int32_t backdrop_brightness(std::int32_t distance) noexcept {
     const std::int32_t d = std::clamp(distance, 0, kFullDistance);
     return kNearPercent + (kFarPercent - kNearPercent) * d / kFullDistance;
 }
 
+// Loads the palette and the star layers.
 void Backdrop::load(Assets& assets) {
     loaded_ = true;
     picture_ = {};
@@ -50,6 +53,7 @@ void Backdrop::load(Assets& assets) {
     }
 }
 
+// The star field around the screen, darkened near it; kept until the size changes.
 const render::Rgba32Image& Backdrop::picture(render::Size stage, render::Rect hole) {
     if (picture_.size == stage && hole_ == hole && !picture_.bytes.empty()) {
         return picture_;

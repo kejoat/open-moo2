@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Accessibility looks of the Remake: empire signs and line colours for colour blindness.
 #include "openmoo2/ui/access.hpp"
 
 #include <algorithm>
 #include <array>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/blend.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// The switches in use and the language.
 AccessSettings g_switches{};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): one screen, one player
 Language g_language = Language::english;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
@@ -28,23 +31,27 @@ constexpr std::array<std::array<std::uint8_t, kSignSize>, kSignCount> kSigns{{
 
 // Blue and orange, far apart for every common kind of colour blindness (tests/ui/access_test.cpp), in 6-bit values,
 // from dim to bright.
+// Colour ramps and the pattern's shade order.
 constexpr std::array<formats::Vga6, 4> kBlue{{{8, 24, 42}, {14, 32, 50}, {22, 42, 58}, {34, 52, 63}}};
 constexpr std::array<formats::Vga6, 4> kOrange{{{42, 22, 0}, {52, 30, 0}, {60, 40, 4}, {63, 50, 14}}};
 
 // The original's patterns go from dim to bright and back over eight pixels.
 constexpr std::array<std::size_t, 8> kShadeOf{0, 1, 2, 3, 3, 2, 1, 0};
 
+// The palette's nearest colour.
 std::uint8_t closest(const Surface& surface, const formats::Vga6& c) noexcept {
     return render::closest_colour(surface.palette(), c.r, c.g, c.b);
 }
 
 }  // namespace
 
+// The switches and language set at start and by the settings.
 const AccessSettings& access_look() noexcept {
     return g_switches;
 }
 
 void set_access_look(const AccessSettings& switches, Language language) noexcept {
+    OPENMOO2_LOG_DEBUG("ui", "access look: signs {}, line colours {}", switches.signs, switches.line_colours);
     g_switches = switches;
     g_language = language;
 }
@@ -53,6 +60,7 @@ Language access_language() noexcept {
     return g_language;
 }
 
+// True when a pixel of the colour's sign is set.
 bool sign_pixel(std::size_t colour, std::int32_t x, std::int32_t y) noexcept {
     if (colour >= kSignCount || x < 0 || y < 0 || x >= kSignSize || y >= kSignSize) {
         return false;
@@ -60,6 +68,7 @@ bool sign_pixel(std::size_t colour, std::int32_t x, std::int32_t y) noexcept {
     return ((kSigns[colour][static_cast<std::size_t>(y)] >> (kSignSize - 1 - x)) & 1) != 0;
 }
 
+// The sign of an empire colour, white with a black rim.
 void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour) {
     if (!g_switches.signs || colour >= kSignCount) {
         return;
@@ -91,6 +100,7 @@ void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour
     }
 }
 
+// A line pattern in blue or orange, with a gap for bad.
 render::LinePattern access_line(const Surface& surface, bool good, const render::LinePattern& original) noexcept {
     render::LinePattern out = original;
     if (g_switches.line_colours) {
@@ -106,6 +116,7 @@ render::LinePattern access_line(const Surface& surface, bool good, const render:
     return out;
 }
 
+// A shade of blue or orange instead of the original colour.
 std::uint8_t access_shade(const Surface& surface, bool good, std::size_t step, std::uint8_t original) noexcept {
     if (!g_switches.line_colours) {
         return original;

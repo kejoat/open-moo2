@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Which ships of a fleet the mark keys select.
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/fleet_marks.hpp"
 
 #include <algorithm>
@@ -10,15 +12,18 @@ namespace {
 
 using ShipClass = std::pair<std::uint8_t, std::uint8_t>;  // kind, hull (only of warships)
 
+// Ships are of one class by kind, and warships also by hull.
 ShipClass class_of(const sim::FleetsShip& ship) {
     return {ship.kind, ship.kind == 0 ? ship.hull : std::uint8_t{0}};
 }
 
 }  // namespace
 
+// The new marks, nullopt when nothing fits; one class cycles through the listed classes.
 std::optional<std::vector<bool>> fleet_marks(const std::vector<sim::FleetsShip>& ships, FleetMark what,
                                              const std::vector<bool>& now, std::optional<std::size_t> pointed,
                                              const std::vector<bool>& listed) {
+    OPENMOO2_LOG_TRACE("ui", "fleet marks: rule {}, {} ships", static_cast<int>(what), ships.size());
     const auto pick = [&](const auto& wanted) {
         std::vector<bool> out(ships.size(), false);
         for (std::size_t i = 0; i < ships.size(); ++i) {

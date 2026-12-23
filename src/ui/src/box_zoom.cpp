@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Small boxes drawn enlarged on a big canvas.
 #include "openmoo2/ui/box_zoom.hpp"
 
 #include <algorithm>
@@ -9,6 +10,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// The screens that may be enlarged and the largest factor.
 constexpr std::array<std::string_view, 13> kBoxes{"help-box",      "confirm-box",   "notice-box",    "warning-box",
                                                   "key-help",      "tax-box",       "freighter-box", "planet-choice",
                                                   "leader-notice", "research-help", "combat-report", "battle-attacked",
@@ -18,10 +20,12 @@ constexpr std::int32_t kMostFactor = 3;
 
 }  // namespace
 
+// See the header.
 bool is_zoomable_box(std::string_view screen) noexcept {
     return std::ranges::find(kBoxes, screen) != kBoxes.end();
 }
 
+// The factor and place of the enlarged box, if at least 2 fits.
 std::optional<BoxZoom> zoom_for(render::Rect box, render::Size picture) noexcept {
     if (box.w <= 0 || box.h <= 0) {
         return std::nullopt;
@@ -38,6 +42,7 @@ std::optional<BoxZoom> zoom_for(render::Rect box, render::Size picture) noexcept
                    .factor = factor};
 }
 
+// Finds what the box painted and draws it enlarged over the screen below.
 std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<void(Surface&)>& draw, ZoomCopy copy) {
     const Surface below = surface;
     // Drawn twice, over pictures that differ in every pixel: what is equal afterwards, the box has painted.
@@ -80,6 +85,7 @@ std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<voi
     return zoom;
 }
 
+// The box's own point under a point of the enlarged one.
 render::Point zoom_source(const BoxZoom& zoom, render::Point at) noexcept {
     if (!zoom.dest.contains(at)) {
         return at;
