@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The registry of the rule options and the checks on a chosen set.
 #include "openmoo2/sim/rule_options.hpp"
 
 #include <algorithm>
 #include <array>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 
 namespace openmoo2::sim {
 namespace {
 
+// Short names for the two kinds in the table below.
 constexpr auto F = RuleOptionKind::fix;
 constexpr auto O = RuleOptionKind::opt;
 
@@ -397,6 +400,7 @@ constexpr std::array<RuleOptionDef, 65> kRegistry{{
      "bleiben verborgen."},
 }};
 
+// The ids a preset switches on, sorted.
 std::vector<std::string> collect(std::span<const RuleOptionDef> registry, RuleMode mode, bool recommended_only) {
     std::vector<std::string> out;
     for (const RuleOptionDef& d : registry) {
@@ -414,6 +418,7 @@ std::vector<std::string> collect(std::span<const RuleOptionDef> registry, RuleMo
     return out;
 }
 
+// Syntax of an option id.
 bool word_char(char c) noexcept {
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
 }
@@ -435,6 +440,7 @@ bool id_syntax_ok(std::string_view id, RuleOptionKind kind) noexcept {
 
 }  // namespace
 
+// The registry and the look-up by id.
 std::span<const RuleOptionDef> rule_option_registry() noexcept {
     return kRegistry;
 }
@@ -448,6 +454,7 @@ const RuleOptionDef* find_rule_option(std::span<const RuleOptionDef> registry, s
     return nullptr;
 }
 
+// Which options a mode offers, and which of those can be switched on.
 bool available_in(const RuleOptionDef& def, RuleMode mode) noexcept {
     return def.kind == RuleOptionKind::fix || mode == RuleMode::remake;
 }
@@ -456,6 +463,7 @@ bool selectable_in(const RuleOptionDef& def, RuleMode mode) noexcept {
     return def.implemented && available_in(def, mode);
 }
 
+// Presets: their names, their sets, and which preset a set equals.
 std::string_view to_string(RulePreset preset) noexcept {
     switch (preset) {
         case RulePreset::none:
@@ -502,6 +510,7 @@ RulePreset detect_preset(std::span<const RuleOptionDef> registry, RuleMode mode,
 
 Expected<std::vector<std::string>, std::string> validate_rule_options(std::span<const RuleOptionDef> registry,
                                                                       RuleMode mode, std::vector<std::string> enabled) {
+    // Every id once, known, offered in the mode and implemented; galaxy switches of one setting exclude each other.
     std::sort(enabled.begin(), enabled.end());
     const char* const mode_name = mode == RuleMode::classic ? "Classic" : "Remake";
     for (std::size_t i = 0; i < enabled.size(); ++i) {
@@ -530,11 +539,13 @@ Expected<std::vector<std::string>, std::string> validate_rule_options(std::span<
             }
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "rule options: {} accepted in {} mode", enabled.size(), mode_name);
     return enabled;
 }
 
 std::vector<std::string> sanitize_rule_options(std::span<const RuleOptionDef> registry, RuleMode mode,
                                                std::vector<std::string> remembered, std::size_t* dropped) {
+    // What cannot be switched on any more is dropped and counted.
     std::sort(remembered.begin(), remembered.end());
     remembered.erase(std::unique(remembered.begin(), remembered.end()), remembered.end());
     std::vector<std::string> kept;
@@ -554,9 +565,11 @@ std::vector<std::string> sanitize_rule_options(std::span<const RuleOptionDef> re
     if (dropped != nullptr) {
         *dropped = gone;
     }
+    OPENMOO2_LOG_DEBUG("sim", "rule options: {} of the remembered ones kept, {} dropped", kept.size(), gone);
     return kept;
 }
 
+// First fault of a registry: syntax, order, missing texts.
 std::string check_registry(std::span<const RuleOptionDef> registry) {
     for (std::size_t i = 0; i < registry.size(); ++i) {
         const RuleOptionDef& d = registry[i];
