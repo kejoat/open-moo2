@@ -1,0 +1,242 @@
+# Up to 13 empires (issue #434)
+
+Status 2026-12-23: design, no code yet. Decided by the owner: the Remake allows as many empires as there are races, **up
+to 13, each race once**; a custom race takes the place of the race whose picture it uses; **Classic stays at eight**.
+This is step 4 of [`large-galaxies.md`](large-galaxies.md) (#163). Offsets are those of
+[`../re/formats/save.md`](../re/formats/save.md). *Estimate* marks what was not measured.
+
+**In short:** a game with up to 8 empires keeps today's records, codes and saves, in both modes. Only a Remake game
+*started* with 9 to 13 uses a second record layout: the original record unchanged plus an extension at its end. All code
+reaches per-empire fields through helpers that take the old path for the empires 0 to 7.
+
+## 1. Where eight empires are built in
+
+### 1.1 Counts of the search
+
+Two throw-away scripts read the 854 tracked files under `src/`. Hits are raw lines; most are not about empires.
+
+| Pattern | Lines | Files | Of these about empires |
+|---|---|---|---|
+| named constants with the value 8 | 39 | 36 | nearly all (1.2) |
+| loops up to 8 | 116 | 45 | about 35 to 40; the rest are 8 weapons, devices, bits, points |
+| arrays of 8 | 166 | 92 | about 80 |
+| comparisons with 7 or 8 | 605 | 153 | the special owners and "is it an empire" tests (1.5) |
+| strides `* 8` | 98 | 46 | about 35, nearly all AI tables |
+| masks and shifts | 741 | 230 | about 150, mostly star marks |
+| comparisons with owners 9 to 15 | 35 | 22 | nearly all |
+| accesses to per-empire arrays of the player record | 841 | 52 | nearly all: `diplomacy.cpp` 285, `diplomacy_ai.cpp` 141, `diplomacy_talk.cpp` 116, `commands_diplomacy.cpp` 42, `diplomacy_player.cpp` 40, `turn_small.cpp` 25 |
+| accesses to per-empire masks of the player record | 25 | 14 | about half (+0x58C, +0xE60) |
+| accesses to per-empire arrays / masks of the star record | 49 / 154 | 23 / 57 | all / most |
+
+156 loops already run over the number of players and need nothing.
+
+**What the search cannot find** (each kind was seen while reading): a random draw over 8 slots
+(`galaxy_generator.cpp:2327`); sizes hidden in products (0xA200, 0x28800, 0x2D000 in `ai_fleets.hpp:42-47`; 0x31 = 1 + 6 x 8);
+`owner & 7`, which **silently turns empire 8 into empire 0**; codes such as `attacker + 8`; places for 5, 6 or 7
+others on a screen; formulas for picture numbers; texts with a fixed width; fields read past their end into the next
+array. So step 1 (section 5) adds checked helpers, and step 11 plays long games with 13 empires under the sanitizers.
+
+### 1.2 Constants
+
+Paths under `src/<module>/src` or `.../include`. Kind: replace by the capacity (13) or the game's own count. Risk low:
+a forgotten one shows as a range error or a missing row.
+
+- **sim:** `galaxy.hpp:25`, `economy.hpp:30`, `new_game.hpp:25,27`, `tactical.hpp:41`, `colonies_list_view.hpp:68`, `invaders.hpp:24`, `colony_view.hpp:27-28`, `ai_fleet_misc.cpp:29-30`, `battle_forecast.cpp:19`, `commands_fleet.cpp:42`, `diplomacy_galaxy.cpp:253`, `explore.cpp:13`, `fleet_details.cpp:23`, `score_view.cpp:16`, `ship_window.cpp:21`, `turn_reports.cpp:235`, `turn_small.cpp:69`
+- **save:** `save.hpp:35`, `leaders_screen.cpp:41`, `message_queue.cpp:17`, `planets_list.cpp:34`, `player_marks.cpp:13`, `races_screen.cpp:22`, `trip_planner.cpp:21`, `fleet_panel.cpp:27` (9 = eight and the invaders)
+- **ui:** `battle_access.cpp:17`, `hotseat_screens.cpp:304`, `map_star_names.cpp:19`, `ship_window.cpp:32`, `tactical_beams.cpp:52`, `tactical_devices.cpp:377`, `tactical_panel.cpp:29,872`, `access.hpp:36`, `fleet_panel_view.hpp:40` (9), `races_screen_view.hpp:18` (7), `council_screen.hpp:37` (6)
+- **app, core:** `battle_log.cpp:29-30`, `battle_questions.cpp:53`, `forecast.cpp:25`, `map_notes.hpp:20`, `build_lists.cpp:180`
+
+### 1.3 Record fields (change: an extension of the record, section 2)
+
+| Record | One number per empire | One bit per empire | Risk |
+|---|---|---|---|
+| star (0x71 bytes) | +0x17 last colony, +0x42 leader, +0x54 ship target (words), +0x67 promised to | +0x2A, +0x33 to +0x36, +0x38, +0x39, +0x3B to +0x41; +0x2B is eight masks of eight bits | **high**: the fields lie side by side, bit 8 is lost without an error |
+| player (0xEA9) | about 53 arrays between +0x584 and +0x897, spies +0xE57 | +0x58C new contacts, +0xE60 ignored | **high**: entry 8 of one array is entry 0 of the next |
+| player | +0x26 colour 0..7; +0xE71, +0xE72 hold one empire number | | low |
+| colony (0x169) | growth +0xB4, +0xC8: ten kinds of people (8 empires, androids, natives) | people words +0x0C: bits 0-3 kind, bits 4-6 home empire | **high**: three bits end at 7, and 8 and 9 are taken |
+| ship (0x81) | owner +0x63, builder +0x5D as bytes | | the codes 8 to 14 (1.5) |
+| leader, event, message | one empire number as a byte | | low, 13 fits |
+| end of the save | "something happened" 8, message shares 3 x 8, | reports done, messages shown, the event empire's mask | medium |
+
+### 1.4 Loops and arrays at run time (change: 13 or the game's own count; strides from the slot count)
+
+- **Economy, people:** `economy.cpp:20,327`, `colony_breakdown.hpp:58`, `colony_panel_view.hpp:62`. Medium.
+- **Turn:** `turn.cpp:871,883,936,2260,2489,2771-2773,2886,2909`, `turn.hpp:276`, `turn_small.cpp:252,305,477,521,558,577,601-603`, `turn_small.hpp:71,138`, `movement.hpp:69`, `movement_retreat.cpp:104`, `events.cpp:337,367,462`, `events.hpp:136`, `explore.hpp:21-22`, `espionage.hpp:40`. Medium.
+- **AI:** `ai.hpp:38-48,211`, `ai_fleets.hpp:40-54,62,293`, `ai_data.cpp:183,289`, `ai_fleet_data.cpp:361,807-813`, `ai_fleet_misc.cpp:960`; strides in `ai_fleet_colony.cpp:40`, `ai_fleet_data.cpp:151,258,589-626,780,916`, `ai_fleet_defence.cpp:106,140,237,475`, `ai_fleet_misc.cpp:207,291,932`, `ai_fleets.cpp:57-65`, `ai_needs.cpp:71`, `ai_power.cpp:351-416`, `ai_worth.cpp:226`, `ai_buildings.cpp:53`. **High**: a wrong stride still gives a plausible number.
+- **Battles:** `battles.hpp:35,119`, `battles.cpp:64-69,832`. Medium.
+- **Diplomacy, council, end:** `diplomacy.hpp:310`, `diplomacy_galaxy.hpp:18-19`, `diplomacy_ai.cpp:286,309`, `diplomacy_talk.cpp:908`, `council.hpp:94`, `endgame.hpp:88`, `endgame.cpp:171`, `score_view.cpp:112-114,208`. Medium.
+- **New game:** `galaxy_generator.cpp:920-926` (star fields), `:2315-2340,2404`, `:2900` (refuses more than 8), `new_game_start.cpp:412,425`, `new_game_state.cpp:338,466,647`. The banner draw (`new_game_start.cpp:307-347`) **would never end** with more players than banners.
+- **What a player may see:** `galaxy.hpp:37-42` with byte masks for seen, gates, known, allies; `player_view.cpp:33,53`. **High**: a lost bit shows or hides foreign things.
+- **Save:** `save.hpp:102`, `save.cpp:109-112`, `game_state.cpp:169-224,359`, `fleets.cpp:95`, `message_queue.cpp:73,96`, `player_marks.cpp:116`, `economy_state.cpp:50,108`, `remake_save.cpp:58`, ranges `0..7` of the sections `mlog`, `note`, `bwai`. Medium.
+- **App, ui:** `app.hpp:160`, `hotseat.hpp:38`, `new_game.cpp:216`, `scouts.cpp:50,98`, `new_game_screens.cpp:1065-1100`, `star_system_popup.cpp:1027`, `score_screen.cpp:340`, `tactical_panel.cpp:551`. Low.
+
+`owner & 7` and the 3-bit home empire (**high**, silent): `advanced_start.cpp:242,277,317`, `ai_colonies.cpp:363`, `ai_colonise.cpp:134,188-207,254,291-301`, `colony_loss.cpp:383,452-461`, `commands_colonise.cpp:126,245`, `commands_fleet.cpp:91,376`, `economy_production.cpp:171,418`, `economy_turn.cpp:24,179,234`, `movement.cpp:144-149`, `new_game_start.cpp:425`, `turn.cpp:739`, `turn_small.cpp:582,769`, `turn_windows.cpp:55,78`, `events.cpp:210,494`, `info_view.cpp:38`, ui `battle_access.cpp:43`, `tactical_beams.cpp:448`, `colony_boxes.cpp:330`, `galaxy_map.cpp:665`, `map_star_names.cpp:39`; app `battle_questions.cpp:309`.
+
+### 1.5 Owner codes from 8 on (change: named tests and codes, section 2)
+
+- **Ships and battles:** 8 invaders, 9 guardian, 10 to 14 monsters. Tests and small tables in `ai_power.cpp:179-197`, `battles.cpp:454,699-714,929,996,1088`, `colony_attack.cpp:199,319-357`, `movement.cpp:151`, `movement_retreat.cpp:114,148`, `ship_design.cpp:277-974`, `tactical_geometry.cpp:115,548`, `tactical_setup.cpp:177-195,354,388,1057`, `tactical_play.cpp:69,92,1618`, `tactical_end.cpp:223,333`, `player_view.cpp:148,422,516`, `galaxy_map.cpp:133`, `fleet_panel.cpp:243`, `planets_list_screen.cpp:826`; 8 also marks a free ship slot (`ai_fleet_misc.cpp:29,1118`). **High.**
+- **People:** 8 androids, 9 natives in `economy.cpp:93,177-203,338,411`, `economy_growth.cpp:40`, `economy_production.cpp:361-418`, `economy_turn.cpp:131,184,280`, `colony_breakdown.cpp:66,132-155`, `colony_loss.cpp:457,958`, `ai_worth.cpp:102`, `ai_buildings.cpp:414,638`, `turn_small.cpp:461,758`, `build_screen_view.cpp:261,294`, `score_view.cpp:52`. **High.**
+- **Stars:** the controller +0x37 uses 8 during its scan; the hand-over mark +0x67 is `attacker + 8` (`colony_attack.cpp:523`, cleared by `> 7` in `ai_data.cpp:405`). Medium.
+
+## 2. Data model
+
+**The layout is chosen once, when a game starts, and never changes:** up to 8 empires use layout 1 (always in Classic),
+9 to 13 use layout 2 with 13 slots. So a Remake game with 8 empires still exports to the original.
+
+**Layout 2 = the original record + an extension at its end.** Entries 0 to 7 stay at their offsets, entries 8 to 12 and
+the mask bits 8 to 12 lie in the extension: about 57 bytes per star, 390 per player, 20 per colony. The ship record keeps its size.
+
+```
+per_empire(record, field, e):  e < 8 -> field.base + e * field.size          (as today)
+                               else  -> field.extension + (e - 8) * field.size
+empire_bits(record, field)  -> 16 bits: the old byte, plus the extension byte in layout 2
+```
+
+| Other way | Why not |
+|---|---|
+| widen every array in place | all offsets move; every one of the hundreds of offsets becomes a run-time value |
+| new typed records for both modes | cleanest, but rewrites the simulation at once; no small steps |
+| layout 2 for every Remake game | two layouts for the same rules; loses the export to the original |
+
+**Speed in Classic:** one comparison per access; the table strides become variables. Each step measures the turn benchmark
+and may cost at most 1 %.
+
+**Codes** go through one small per-game description (`EmpireLayout`: slots, first special code, android code, native code):
+
+| Meaning | Layout 1 | Layout 2 |
+|---|---|---|
+| empires | 0..7 | 0..12 |
+| invaders, guardian, monsters | 8, 9, 10..14 | 24, 25, 26..30 (still positive as a signed byte; `code & 15` is the old one) |
+| androids, natives in a people word | 8, 9 | 13, 14 (fit the 4 bits; growth arrays get 15 entries) |
+| home empire in a people word | bits 4-6 | bits 4-6 and bit 11 (documented as unused, *hypothesis*: step 4 checks it over all reference saves) |
+| star promised / handed over | 0..7 / 8..15 | 0..12 / 16..28 |
+
+Code asks `is_empire(owner)`, `is_special(owner)`, `special_kind(owner)`; raw comparisons with 8 disappear, and a check script
+keeps them out. **Runtime views** simply grow: arrays to 13, masks to 16 bits. The AI tables take their strides from the slot
+count. With 142 stars and 13 empires the four largest need about 3.3 MB (*calculated*), no concern.
+
+One quirk: `events.cpp:210` reads the contact *array* as if it were *bits*. Layout 1 keeps that; layout 2 reads the entry of
+the empire, because there the old result would have no meaning.
+
+**Save:**
+- Layout 1 writes exactly today's bytes, in the original's format and in the Remake's.
+- Layout 2 exists only in the Remake format: record layout version 2 for star, player, colony and ship (the ship for its codes), 13 player slots, and one new critical section for the values per empire from the end of the original file. Older programs refuse such a file with a clear message, as the format already demands.
+- `SaveLayout` (`save.hpp:183`) gets the player slots and record sizes. Export to the original, and the original's own format, are refused with more than 8 empires, with the reason.
+- **Migration:** old files load as layout 1 and stay so; nothing is converted on disk. A function 1 -> 2 (append zeros or "none", translate the codes) exists for the generator and tests: *1 -> 2 -> 1 gives the same bytes*.
+
+## 3. Rules to choose (the three questions named here go to the decisions page)
+
+| Rule | Facts | Recommendation |
+|---|---|---|
+| Starting distance | measured with the project's model of the generator, see below | keep the formula and its minimum of 4.1 parsecs; the window offers only as many empires as the galaxy holds (question 1) |
+| No place found | the original makes a new galaxy, without a limit | layout 2: after 50 tries a clear message instead of a hang |
+| Races | the draw repeats until a free race comes, which still ends with 13 of 13 | keep it; a custom race marks its picture's race as taken, as in hot seat |
+| Banners | 8 colours for 13 empires | 13 colours (section 4) |
+| Council | from turn 25 every 25 turns; votes by population; two thirds elect; two candidates | same rules; up to 11 voters instead of 6 (question 2) |
+| Meeting others | contact by range; each contact opens an audience | same rule. More than two new contacts in one turn: one report with a list, the audiences on request |
+| Treaties, spies | every empire deals with every other: 156 instead of 56 directions | same rules; the list of spy reports (50) and the message shares (100 for all) grow in proportion |
+| Difficulty | bonuses per computer player, no dependence on their number | unchanged; more neighbours are harder early and leave more victims later: say so in the help text |
+| Colonies, ships | 250 and 500 slots for all: 19 colonies per empire instead of 31 | needs step 3 of `large-galaxies.md` first, or full tables stop the growth |
+| Turn time | tables per pair of empires grow 2.6 times, work per empire 1.6 times (*calculated*) | target: at most 3 times today's turn with 8 empires on the same map; measure in step 5, not at the end |
+
+Maps on which enough homes were found with the original's distance rule (100 seeds each):
+
+| Size (stars) | 8 empires | 10 empires | 13 empires | mean distance reached for 8 / 13, in parsecs |
+|---|---|---|---|---|
+| small (20) | 79 % | 8 % | **0 %** | 4.1 / - |
+| medium (36) | 100 % | 100 % | 99 % | 5.4 / 4.1 |
+| large (54) | 100 % | 100 % | 100 % | 8.6 / 5.7 |
+| huge (71) | 100 % | 100 % | 100 % | 15.8 / 10.8 |
+| small, 1.5 times the stars (30; 60 seeds) | 100 % | 100 % | 18 % | 4.1 / 4.1 |
+| small, twice the stars (40; 60 seeds) | 100 % | 100 % | 100 % | 5.2 / 4.1 |
+
+The model stops at the choice of homes; the later repair of a home's neighbourhood (a planet within 4, food within 6
+parsecs of every home) can still reject a map. A small galaxy also has fewer than two stars per empire with 13; from 1.5 times the stars on it holds 10, with twice the stars 13.
+
+## 4. Pictures
+
+### 4.1 Five more colours
+
+The player's data has every coloured picture eight times: fleet icons (`galaxy_map.cpp:448`), ships (50 per colour, `fleet_panel.cpp:20`, `fleets_screen.cpp:32`, `refit_popup.cpp:24`, `ship_design_screen.cpp:30`), battle ships (45 per colour, `tactical_screen.cpp:362`), banners per race and colour (`new_game_screens.cpp:1066`, `hotseat_screens.cpp:304`), and about ten small tables of palette entries (`map_star_names.hpp:18`, `fleets_panel.cpp:28`, `leaders_screen.cpp:59`, `star_system_popup.cpp:93`, `colony_panel.cpp:39`, `info_draw.hpp:26`, `races_screen.cpp:77`, `report_screen.cpp:35`, `ground_screen.cpp:41,51`, `planets_list_screen.cpp:480`).
+
+**Way:** at run time take the pictures of one existing colour and replace the entries of that colour's ramp, dark to light, by a ramp of the new colour. Nothing is added to the repository and nothing is written to disk. The ramp is found in the data itself: pixels that differ between two colour versions of one picture are the ramp. Where a picture carries its own palette part (ships), that part gets the new ramp; elsewhere the nearest entries of the screen's palette serve.
+
+How near the palettes come (largest error in four shades, 0 = exact, scale 0 to 63; above about 12 the colour looks different):
+
+| Colour | map | colony | battle | fleets | new game |
+|---|---|---|---|---|---|
+| cream white | 5 | 4 | 10 | 5 | 16 |
+| dark blue | 4 | 11 | 4 | 4 | 14 |
+| dark red | 3 | 5 | 10 | 3 | 5 |
+| pink | 10 | 11 | 11 | 10 | 18 |
+| olive | 11 | 8 | 12 | 11 | 14 |
+| turquoise | 26 | 17 | 25 | 26 | 35 |
+
+**Recommendation:** cream white, dark blue, dark red, pink, olive; no turquoise. The new-game palette has 129 black entries, where exact ramps may fit after a check that no picture uses them. Dark red is near red and dark blue near blue, so colour alone is not enough: the shapes of [`accessibility.md`](accessibility.md) get five more (for example star, hollow square, half circle, X, hourglass) and in a game with more than 8 empires they show for the empires 9 to 13 even with the switch off (question 3).
+
+### 4.2 Screens
+
+| Screen | Today | With 13 |
+|---|---|---|
+| Race relations | 7 panels | pages of 7, below |
+| Council | 6 seats, a head picture per race and seat | rounds of 6 voters, below |
+| New game: number | pictures for 2 to 8 | 9 to 13: the picture for 8 and the number as text; arrows go on to the allowed maximum |
+| New game: banner | 2 rows of 4 | 3 rows: 5, 4, 4, smaller spacing |
+| Hot seat: who is next | row 36 high, at most 10 rows fit 480 | above 10 humans rows of 27, small banners and font: 81 + 27 x 12 + 38 = 443 high |
+| Hot seat: box of humans | the numbers 1 to 8, 9 apart | two columns of 7 and 6 |
+| Information: curves | names 3 x 3 | names in 5 columns of 3 in a smaller font; a click lights one curve |
+| Information: statistics | cards by pages | more pages, no change |
+| Race report, audience | lists of names | lists of more than 8 lines scroll |
+| Score | up to 8 defeated, 44 apart | two rows of 6 |
+| Star box, gates | owners as text | the text wraps |
+| Lists, map, battle | colours only | the new colours and shapes; a battle has two sides, no change |
+
+Race relations (12 others; the arrows appear only when there are more than 7):
+
+```
++----------+----------------------+----------+
+| race 1   |  treaties, spies     | race 5   |
+| race 2   |                      | race 6   |
+| race 3   |                      | race 7   |
+| race 4   |                      |          |
++----------+--- < page 1 of 2 > --+----------+
+```
+
+Council (11 voters; the tally stays in sight over both rounds):
+
+```
+round 1:  [1] [2] [3] [4] [5] [6]      round 2:  [7] [8] [9] [10] [11] [ ]
+          candidate A  41 : 28 candidate B       candidate A  63 : 51 candidate B
+```
+
+## 5. Steps
+
+Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons with the original stay equal because no game uses layout 2 yet. The choice of more than 8 stays hidden until step 11.
+
+| # | Step | Effort | Tests |
+|---|---|---|---|
+| 1 | `EmpireLayout`, owner predicates and people-code helpers; replace raw 8 to 15 and `& 7`; check script against new raw ones | L | comparisons; the helpers in both layouts |
+| 2 | star fields through helpers, `+0x2B` and `+0x67` included | M | comparisons; each empire 0..12 writes only its own bytes |
+| 3 | player fields through helpers, one merge per file group (diplomacy; AI; rest) | L | the same; talk and AI cases |
+| 4 | people words and growth; check of bit 11 | M | economy comparisons; every kind of people with home empire 12 |
+| 5 | AI table strides from the slot count | L | AI comparisons; tables of 8 used slots in 13 equal those in 8; **turn time** |
+| 6 | run-time arrays and masks to 13; what a player may see | M | comparisons; empire 12 sees and hides like empire 3 |
+| 7 | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |
+| 8 | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
+| 9 | five colours and shapes | M | each picture kind in all 13 colours; Classic pixel-equal |
+| 10 | the screens of 4.2, one merge each | L | pictures with 8 (equal) and 13; English and German; 640 and wide |
+| 11 | the choice in the new-game window, help text, documents | S | Classic never offers it; 13 computer players for 400 turns with sanitizers; independent test |
+
+**The strongest test (from step 7 on):** play the same game with 8 empires in layout 1 and forced into layout 2 and compare every field after every turn. It proves the new layout against the original without any new reference data.
+
+**What keeps Classic safe:** layout 2 is unreachable in Classic (the start settings refuse more than 8, a loaded file with layout 2 is refused in Classic); a test proves both. The rule set's pinned hash does not change.
+
+**Files shared with other work:**
+
+| Work | Same files | Order |
+|---|---|---|
+| wide galaxy (#432) | `galaxy_generator.cpp`, `rule_options.cpp`, the new-game and rules windows, `galaxy_map.cpp`, the galaxy block of the save, `large-galaxies.md` | #432 first, then steps 8, 10 and 11 |
+| galaxy sizes in steps (#435) | generator dimensions, the option list, rules window, `large_galaxy_test.cpp`, `large-galaxies.md` | #435 before step 8: the allowed number of empires depends on the size |
+| more colony and ship slots (`large-galaxies.md` step 3) | `SaveLayout`, AI tables per colony and ship | before step 11; either side of steps 5 and 7, not at the same time |
+
+Steps 1 to 6 hardly touch those files and can start now. They touch most files of `src/sim` in small places, so other simulation work should be merged before each of them.
