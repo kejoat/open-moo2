@@ -133,8 +133,8 @@ Picked judge_pick(const TargetSetup& s, const ui::TargetPick& pick) {
 
 // A click in the target dialog: notice, treaty warning or the answer.
 ui::Transition on_pick(const std::shared_ptr<const TargetSetup>& s, const ui::TargetPick& pick) {
+    OPENMOO2_LOG_DEBUG("app", "target dialog: pick kind {} value {}", static_cast<int>(pick.kind), pick.value);
     if (pick.kind == ui::TargetPick::Kind::none) {
-        OPENMOO2_LOG_DEBUG("app", "target dialog: pick kind {} value {}", static_cast<int>(pick.kind), pick.value);
         s->reply(kNoBattleAnswer);
         return ui::Transition::pop();
     }

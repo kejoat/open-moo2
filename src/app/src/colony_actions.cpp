@@ -269,8 +269,8 @@ ui::Transition open_or_stay(Expected<std::unique_ptr<ui::Screen>, std::string> s
 ui::ColonyScreen::Actions::Picked pick_up(Visit& v, std::uint8_t pop) {
     const std::uint32_t word = colonist_word(*v.session.save, v.colony, pop);
     if ((word & 0xFU) == kNativeKind) {
-        return {.next = notice(v, v.text(kENativeStays))};
         OPENMOO2_LOG_DEBUG("app", "colony {}: colonist {} is a native and stays", v.colony, pop);
+        return {.next = notice(v, v.text(kENativeStays))};
     }
     v.in_hand = word;
     hold_colonists(v, pop);
@@ -368,8 +368,8 @@ ui::Transition sell(const VisitPtr& visit, std::uint8_t building, bool satellite
         *state, *rules,
         sim::Command{.player = v.session.viewer, .order = sim::SellBuilding{.colony = v.colony, .building = building}});
     if (r.refusal == sim::CommandRefusal::already_sold) {
-        return notice(v, v.text(kESoldThisTurn));
         OPENMOO2_LOG_DEBUG("app", "colony {}: a building was sold this turn already", v.colony);
+        return notice(v, v.text(kESoldThisTurn));
     }
     if (!r.ok()) {
         OPENMOO2_LOG_INFO("app", "building {} of colony {} is not for sale ({}): {}", building, v.colony,
