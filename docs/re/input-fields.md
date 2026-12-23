@@ -32,7 +32,8 @@ in the German program.
 | 13 | button whose picture lies elsewhere than its field (the bottom bar of the map: every picture shows its group of three) |
 | 14 | circle |
 
-Fields at 5000,5000 are out of reach of the mouse and only listen to their key.
+Fields at 5000,5000 are out of reach of the mouse and only listen to their key. A field that is switched off for now has a kind around -1000
+(the arrows of a race report with one page: -1001) and does not react.
 
 ## How a click works
 
@@ -43,8 +44,10 @@ Routine 0x1171AB (*static*, the pictures *verified*):
 - the click counts **on release**, for the field under the pointer then, wherever the button went down. Beside every field nothing happens;
 - a held switch shows the value it would get; a held radio button is drawn chosen and the chosen one of its group released; released beside
   the group, everything is as before;
+- the spy modes of the races screen count **while they are held**: let go beside them the new mode stays (*verified*; it is still set when the screen
+  is opened again);
 - a key draws its button pressed for one pass and acts;
-- Enter is a click at the pointer;
+- Enter is a click at the pointer, wherever it stands (*verified* on the colony screen and in a question);
 - the right button works in the same way and opens the help of the field where the screen has no use for it.
 
 ## Fields of the main screens
@@ -57,13 +60,26 @@ Rectangles as x, y, width x height.
 | Colonies list | RETURN 531,445 85x26; arrows 619,15 10x20 and 619,316 11x22 (keys + and -); sort buttons at y 446, 24 high, x 89, 140, 219, 262, 326, 393, 480 (keys N P F I S R B); bar 621,40 6x272 |
 | Colony | RETURN 556,459 73x20; LEADERS 556,427 73x20; CHANGE 519,123 62x22; BUY 590,123 39x23 (without a picture while the item cannot be bought) |
 | Planets list | RETURN 454,440 156x25; sort buttons at y 200, 24 high, x 441, 501, 567; five switches at x 441, 183 wide (keys 1 to 5); arrows 422,16 11x19 and 421,448 12x19 |
-| Fleets | ALL 348,380 74x28; RETURN 556,430 73x27; previous 19,249 32x19 and next 283,249 31x19 (keys , and .); RELOCATE 441,380 90x29; SUPPORT 425,435 61x19 and COMBAT 487,435 60x19 (switches) |
-| Leaders | the tabs 9,11 151x24 and 156,11 141x24; RETURN 538,441 80x27; previous 327,205 and next 568,205, 35x21; arrows 613,22 10x19 and 613,170 11x21 (ship page) |
-| Races | RETURN 535,433 73x18 |
+| Fleets | ALL 348,380 74x28; RETURN 556,430 73x27; previous 19,249 32x19 and next 283,249 31x19 (keys , and .); RELOCATE 441,380 90x29 (kind 7: never looks pressed); SCRAP 549,380 73x28 while a ship is marked; SUPPORT 425,435 61x19 and COMBAT 487,435 60x19 (switches) |
+| Leaders | the tabs 9,11 151x24 and 156,11 141x24; RETURN 538,441 80x27; HIRE 313,441 74x27 while a leader is on offer (key H), POOL 388,441 75x28 (P) and DISMISS 463,441 75x28 (D): the last two never look pressed; CANCEL 460,439 77x29 (X) in a mode; previous 327,205 and next 568,205, 35x21; arrows 613,22 10x19 and 613,170 11x21 (ship page) |
+| Races | RETURN 535,433 73x18; with a known empire also AUDIENCE 334,423 88x17, DECLARE WAR 334,444 88x17, REPORT 429,423 87x17, IGNORE 429,444 87x17 (switches) and the three modes of every empire (radio buttons) |
+| Race report | RETURN 534,433 106x47; the four tabs at y 427, 16 high (radio buttons); arrows 410,65 and 410,395, 13x15 |
 | Information | RETURN 535,434 91x30; the five pages at x 21, 164 wide, y 50, 77, 102, 128, 154 (radio buttons) |
+
+## Boxes
+
+| Box | Fields |
+|---|---|
+| Question | YES 235,302 52x22 (key Y) and NO 345,302 52x22 (key N), kind 7: **they never look pressed**. Escape does nothing, Enter only with the pointer on an answer (*verified* with the question before ships are scrapped) |
+| Notice, warning box | one field over the whole screen with the key Escape: any click, Enter and Escape close it, letters do not (*verified*); CLOSE never looks pressed |
+| Offer of a leader after a turn | REJECT 211,333 92x27, HIRE 342,333 85x27 |
+| Fleet panel | ALL 48x21 at the lower left of the grid, the wide buttons 195x32 (the box itself is a field behind them) |
+| Command summary, value notices | one field over the whole screen |
 
 ## In the remake
 
 `Screen::held_buttons()` names the buttons of a screen with their pressed pictures; `ScreenStack` holds a click on one of them back until the mouse
 button is let go and draws the picture on top. Both modes use it, on wide canvases too (`make_wide_part` widens the pictures of the map's bar like the bar).
-Fields without a picture still act on the press. The captures are compared by the test of the windows after a turn (`hold=x,y`).
+Fields without a picture still act on the press, except YES and NO. In Classic the keys follow the original too (`Screen::original_key_use`,
+`ScreenStack::set_original_keys`): Enter clicks at the pointer and a question knows only its letters; in Remake Enter means YES and Escape NO, and any key
+closes a notice. The captures are compared by the test of the windows after a turn (`hold=x,y`).

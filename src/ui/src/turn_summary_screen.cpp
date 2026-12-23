@@ -120,6 +120,15 @@ void TurnSummaryScreen::turn_page(int step) {
     page_ = std::clamp(page_ + step, 0, pages() - 1);
 }
 
+std::vector<HeldButton> TurnSummaryScreen::held_buttons() const {
+    if (!art_) {
+        return {};
+    }
+    return {held_button(art_->arrow_up[1], {kUpField.x, kUpField.y}),
+            held_button(art_->arrow_down[1], {kDownField.x, kDownField.y}),
+            held_button(art_->close[1], {kCloseField.x, kCloseField.y})};
+}
+
 Transition TurnSummaryScreen::handle(const InputEvent& event) {
     switch (event.type) {
         case InputEvent::Type::key_down:

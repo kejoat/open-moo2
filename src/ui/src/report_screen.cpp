@@ -29,7 +29,7 @@ constexpr std::int32_t kPortraitX = 70;
 constexpr std::int32_t kPortraitY = 28;
 constexpr std::array<std::int32_t, kReportTabs> kTabX{216, 318, 373, 438};
 constexpr std::int32_t kTabY = 427;
-constexpr render::Rect kReturnField{540, 430, 80, 40};
+constexpr render::Rect kReturnField{534, 433, 106, 47};
 
 constexpr std::array<std::uint8_t, 8> kFrameOuter{67, 139, 147, 38, 61, 95, 106, 47};
 constexpr std::array<std::uint8_t, 8> kFrameInner{70, 138, 149, 35, 59, 96, 110, 49};
@@ -618,6 +618,9 @@ ScreenHelp ReportScreen::help() const {
 
 std::vector<HeldButton> ReportScreen::held_buttons() const {
     std::vector<HeldButton> out;
+    out.push_back({.field = {kReturnField.x + state_.places.extra, kReturnField.y, kReturnField.w, kReturnField.h},
+                   .picture = art_->return_pressed.get(),
+                   .at = {kReturnField.x + state_.places.extra, kReturnField.y}});
     add_technology_buttons(*art_, state_, out);
     return out;
 }

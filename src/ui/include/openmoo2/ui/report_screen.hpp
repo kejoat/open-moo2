@@ -129,6 +129,9 @@ public:
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
     Transition tick() override;

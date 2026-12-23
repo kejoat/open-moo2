@@ -109,6 +109,8 @@ void single_turn(Game& g) {
     click.button = ui::MouseButton::left;
     click.pos = {580, 450};
     g.stack->handle(click);
+    click.type = ui::InputEvent::Type::mouse_up;
+    g.stack->handle(click);
     settle(g);
 }
 

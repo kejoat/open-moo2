@@ -79,6 +79,7 @@ struct FleetPanelArt {
     std::shared_ptr<const render::Sprite> scroll_bar, selection;
     std::array<std::shared_ptr<const render::Sprite>, 2> all{};  // frames: normal, pressed
     std::shared_ptr<const render::Sprite> arrow_up, arrow_down;  // BUFFER0.LBX 58, 59 (frame 0)
+    std::shared_ptr<const render::Sprite> up_pressed, down_pressed;
     // [large][PanelButton][frame]
     std::array<std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 6>, 2> buttons{};
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};  // SHIPS.LBX entry -> picture
@@ -180,6 +181,10 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::fleet_panel(layout_, canvas_width(), frame_x()); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition uncovered() override;
     [[nodiscard]] std::optional<LiveBox> live_box() const override { return LiveBox{.box = layout_.box}; }
     void draw(Surface& surface) override;

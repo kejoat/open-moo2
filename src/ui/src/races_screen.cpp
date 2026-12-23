@@ -433,22 +433,35 @@ bool knows_somebody(const sim::RacesView& view) {
 std::vector<HeldButton> RacesScreen::held_buttons() const {
     std::vector<HeldButton> out{
         held_button(art_->return_pressed, {kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y})};
-    for (std::size_t k = 0; spy_handler_ && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
-        const sim::RaceRow& row = view_.rows[k];
-        if (!row.contact || row.eliminated) {
-            continue;
-        }
-        const std::size_t chosen = std::min<std::size_t>(row.spy_mode, 2);
-        for (std::size_t m = 0; m < 3; ++m) {
-            out.push_back(held_choice(art_->mode_buttons[k][m][1], mode_button_at(k, m, state_.places),
-                                      art_->mode_buttons[k][chosen][0], mode_button_at(k, chosen, state_.places)));
-        }
-    }
     for (std::size_t b = 0; knows_somebody(view_) && b < kRacesButtons.size(); ++b) {
         out.push_back(
             held_button(art_->chosen_buttons[b], {kRacesButtons[b].x + state_.places.buttons_x(), kRacesButtons[b].y}));
     }
     return out;
+}
+
+// The spy mode buttons of a listed empire's panel (the strip's pictures are the hot rectangles). Unlike every other
+// button they count while they are held: the original keeps the mode also when the button is let go beside them
+// (verified 2026-12-23, the mode is still set after the screen was left).
+bool RacesScreen::choose_spy_mode(render::Point at) {
+    for (std::size_t k = 0; spy_handler_ && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
+        sim::RaceRow& row = view_.rows[k];
+        if (!row.contact || row.eliminated) {
+            continue;
+        }
+        for (std::uint8_t m = 0; m < 3; ++m) {
+            const auto& sprite = art_->mode_buttons[k][m][0];
+            const render::Point corner = mode_button_at(k, m, state_.places);
+            if (sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at)) {
+                if (!mode_held_ || row.spy_mode != m) {
+                    row.spy_mode = m;  // until the next view: a pointer that moves on it asks once
+                    spy_handler_(row.empire, m);
+                }
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 Transition RacesScreen::handle(const InputEvent& event) {
@@ -467,24 +480,19 @@ Transition RacesScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return Transition::pop();
     }
+    if (event.type == InputEvent::Type::mouse_up) {
+        mode_held_ = false;
+    } else if (event.type == InputEvent::Type::mouse_move && mode_held_) {
+        choose_spy_mode(event.pos);
+    }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         if (render::Rect{kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y, 73, 18}.contains(event.pos)) {
             return Transition::pop();
         }
-        // The spy mode buttons of a listed empire's panel (the strip's pictures are the hot rectangles).
-        for (std::size_t k = 0; spy_handler_ && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
-            const sim::RaceRow& row = view_.rows[k];
-            if (!row.contact || row.eliminated) {
-                continue;
-            }
-            for (std::uint8_t m = 0; m < 3; ++m) {
-                const auto& sprite = art_->mode_buttons[k][m][0];
-                const render::Point at = mode_button_at(k, m, state_.places);
-                if (sprite && render::Rect{at.x, at.y, sprite->size.w, sprite->size.h}.contains(event.pos)) {
-                    spy_handler_(row.empire, m);
-                    return Transition::stay();
-                }
-            }
+        mode_held_ = false;
+        mode_held_ = choose_spy_mode(event.pos);
+        if (mode_held_) {
+            return Transition::stay();
         }
         // The four buttons choose a mode; while one is on, a click on any of them only leaves it.
         for (std::size_t b = 0; knows_somebody(view_) && b < kRacesButtons.size(); ++b) {

@@ -59,6 +59,7 @@ struct RefitPopupArt {
     std::shared_ptr<const render::Sprite> ship_box_frame{};  // REFITPUP.LBX 0
     std::shared_ptr<const render::Sprite> design_frame{};    // REFITPUP.LBX 4
     std::array<std::shared_ptr<const render::Sprite>, 2> cancel{};
+    std::shared_ptr<const render::Sprite> up_pressed{}, down_pressed{};
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};  // by SHIPS.LBX entry, colours remapped
     std::shared_ptr<const render::FontSet> fonts{};
     BuildScreenTexts texts{};
@@ -82,12 +83,10 @@ struct RefitShipState {
     std::size_t first = 0;    // index of the first ship shown (a multiple of 5)
     int hover = -1;           // index into the view's ship list (the pointer is over its cell), -1 none
     std::uint32_t frame = 0;  // screen ticks (60 Hz) since the popup opened: the outline of the cell pulses
-    bool cancel_hover = false;
 };
 struct RefitDesignState {
     std::size_t ship = 0;  // index into the view's ship list
     int hover = -1;        // 0..4 a design row, 5 the "design screen" line, -1 none
-    bool cancel_hover = false;
 };
 
 // Draws a popup over what is on the surface (the build screen); separate from the screens for tests and captures.
@@ -116,11 +115,18 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::refit(); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter    ? KeyUse::click
+               : key.key == Key::escape ? KeyUse::nothing  // CANCEL has no key
+                                        : KeyUse::own;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const RefitShipState& state() const noexcept { return state_; }
 
 private:
+    void scroll(bool down);
     std::shared_ptr<const sim::BuildScreenView> view_;
     std::shared_ptr<const RefitPopupArt> art_;
     Chosen chosen_;
@@ -139,6 +145,12 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "refit-designs"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter    ? KeyUse::click
+               : key.key == Key::escape ? KeyUse::nothing  // CANCEL has no key
+                                        : KeyUse::own;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] const RefitDesignState& state() const noexcept { return state_; }
 

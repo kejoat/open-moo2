@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/ui/message_box.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -438,4 +440,50 @@ TEST_CASE("screen stack: a button is drawn pressed while it is held and acts on 
     mouse(Type::mouse_down, {105, 55}, ui::MouseButton::right);
     CHECK(s.clicks.size() == 3);
     CHECK_FALSE(pressed(105));
+}
+
+TEST_CASE("screen stack: with the original's keys Enter clicks at the pointer and a question has only its letters",
+          "[ui][screens]") {
+    bool original = false;
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    stack.set_original_keys([&original] { return original; });
+    stack.push(std::make_unique<Buttoned>());
+    std::vector<bool> answers;
+    const auto ask = [&] {
+        stack.push(std::make_unique<ui::ConfirmBoxScreen>(nullptr, nullptr, "?",
+                                                          [&answers](bool yes) { answers.push_back(yes); }));
+    };
+    const auto point = [&stack](render::Point at) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_move;
+        e.pos = at;
+        stack.handle(e);
+    };
+    ask();
+    stack.handle(key(ui::Key::escape));
+    ask();
+    stack.handle(key(ui::Key::enter));
+    CHECK(answers == std::vector<bool>{false, true});
+
+    original = true;
+    answers.clear();
+    ask();
+    point({320, 150});
+    stack.handle(key(ui::Key::escape));
+    stack.handle(key(ui::Key::enter));  // beside both answers
+    CHECK(answers.empty());
+    point({370, 312});
+    stack.handle(key(ui::Key::enter));
+    CHECK(answers == std::vector<bool>{false});
+    ask();
+    stack.handle(key(ui::Key::character, 'y'));
+    CHECK(answers == std::vector<bool>{false, true});
+
+    // A notice closes with Escape and a click, not with any other key.
+    stack.push(std::make_unique<ui::NoticeBoxScreen>(nullptr, nullptr, "!"));
+    stack.handle(key(ui::Key::character, 'x'));
+    CHECK(stack.size() == 2);
+    stack.handle(key(ui::Key::enter));
+    CHECK(stack.size() == 1);
 }

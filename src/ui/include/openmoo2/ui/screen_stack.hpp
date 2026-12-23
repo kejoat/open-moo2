@@ -38,6 +38,9 @@ public:
     using HelpOpener = std::function<std::unique_ptr<Screen>(std::size_t record, HelpLook look)>;
     void set_help_opener(HelpOpener opener) { help_ = std::move(opener); }
 
+    // Asked at every key: do the keys work as in the original (Classic)? Screen::original_key_use then decides.
+    void set_original_keys(std::function<bool()> asked) { original_keys_ = std::move(asked); }
+
     void handle(const InputEvent& event);
     void tick();
     // Cursor number the top screen wants at `at` (kPointerNone with no screen).
@@ -87,7 +90,9 @@ private:
     [[nodiscard]] render::Point unzoomed(render::Point at) const noexcept;
     std::optional<BoxZoom> zoom_{};
     const Screen* zoomed_ = nullptr;
-    render::Point pointer_{-1, -1};  // canvas pixels
+    render::Point pointer_{-1, -1};      // canvas pixels
+    render::Point raw_pointer_{-1, -1};  // the same as handle() got it
+    std::function<bool()> original_keys_{};
 
     enum class Phase : std::uint8_t { none, out, in };
     [[nodiscard]] std::int32_t fade_step() const noexcept;

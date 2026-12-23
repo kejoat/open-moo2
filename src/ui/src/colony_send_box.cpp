@@ -87,6 +87,9 @@ Expected<std::shared_ptr<const ColonySendArt>, std::string> load_colony_send_art
     art->cancel = load(kPanels, kCancelPicture);
     art->up = load(kPanels, kUpPicture);
     art->down = load(kPanels, kDownPicture);
+    art->cancel_pressed = pressed_picture(assets, kPanels, kCancelPicture);
+    art->up_pressed = pressed_picture(assets, kPanels, kUpPicture);
+    art->down_pressed = pressed_picture(assets, kPanels, kDownPicture);
     art->panel = std::move(panel);
     for (const SendRow& row : rows) {
         std::vector<ColonyPanelSprite>& icons = art->pops.emplace_back();
@@ -159,6 +162,16 @@ void ColonySendBox::scroll(std::int64_t rows) {
         std::max<std::int64_t>(0, static_cast<std::int64_t>(rows_.size()) - static_cast<std::int64_t>(kSendRows));
     first_ = static_cast<std::size_t>(std::clamp<std::int64_t>(static_cast<std::int64_t>(first_) + rows, 0, last));
     shared_->keep(rows_.size(), kSendRows, first_);
+}
+
+std::vector<HeldButton> ColonySendBox::held_buttons() const {
+    if (!art_) {
+        return {};
+    }
+    const std::int32_t dx = left();
+    return {held_button(art_->cancel_pressed, {kSendCancelAt.x + dx, kSendCancelAt.y}),
+            held_button(art_->up_pressed, {kSendUpAt.x + dx, kSendUpAt.y}),
+            held_button(art_->down_pressed, {kSendDownAt.x + dx, kSendDownAt.y})};
 }
 
 Transition ColonySendBox::handle(const InputEvent& input) {

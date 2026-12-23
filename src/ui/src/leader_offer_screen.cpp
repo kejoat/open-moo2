@@ -231,6 +231,19 @@ Transition LeaderOfferScreen::decide(bool hire) {
     return Transition::stay();
 }
 
+std::vector<HeldButton> LeaderOfferScreen::held_buttons() const {
+    if (state_ != LeaderOfferState::question || !art_ || !art_->box) {
+        return {};
+    }
+    const render::Point at{320 - art_->box->size.w / 2, 240 - art_->box->size.h / 2};
+    return {
+        HeldButton{
+            .field = kLeaderOfferHireField, .picture = pressed_[0].get(), .at = {at.x + kHireAt.x, at.y + kHireAt.y}},
+        HeldButton{.field = kLeaderOfferRejectField,
+                   .picture = pressed_[1].get(),
+                   .at = {at.x + kRejectAt.x, at.y + kRejectAt.y}}};
+}
+
 Transition LeaderOfferScreen::handle(const InputEvent& event) {
     const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
     const bool key = event.type == InputEvent::Type::key_down;
@@ -266,6 +279,12 @@ ClickSound LeaderOfferScreen::click_sound(render::Point at) const {
 void LeaderOfferScreen::draw(Surface& surface) {
     if (art_) {
         draw_leader_offer(surface, *art_, row_, kind_, mode_, state_, gifts_);
+        const PictureRemap remap = make_picture_remap(art_->palette, surface.palette());
+        const std::array pictures{art_->hire[1], art_->reject[1]};
+        for (std::size_t k = 0; k < pictures.size(); ++k) {
+            pressed_[k] =
+                pictures[k] ? std::make_shared<const render::Sprite>(remapped_sprite(*pictures[k], remap)) : nullptr;
+        }
     }
 }
 

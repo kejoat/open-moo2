@@ -99,6 +99,9 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return state_.places.help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
 
@@ -125,6 +128,8 @@ protected:
     void canvas_changed() override;
 
 private:
+    bool choose_spy_mode(render::Point at);
+    bool mode_held_ = false;  // the left button went down on a spy mode button
     sim::RacesView view_;
     std::shared_ptr<const RacesArt> art_;
     RacesState state_{};

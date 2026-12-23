@@ -127,6 +127,8 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
                 e.type = ui::InputEvent::Type::mouse_down;
                 e.button = word[0] == 'r' ? ui::MouseButton::right : ui::MouseButton::left;
                 steps.push_back(e);
+                e.type = ui::InputEvent::Type::mouse_up;
+                steps.push_back(e);
             } else if (word.rfind("star=", 0) == 0) {
                 star = static_cast<std::int16_t>(std::stoi(word.substr(5)));
             } else if (word.rfind("offer=", 0) == 0) {

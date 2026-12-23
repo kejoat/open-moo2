@@ -47,6 +47,10 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kTurnSummary); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] int page() const noexcept { return page_; }

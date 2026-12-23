@@ -473,7 +473,7 @@ std::vector<HeldButton> FleetsScreen::held_buttons() const {
         add(all, kAllButton);
     }
     if (state_.mode != FleetsMode::relocate_all) {
-        add(relocate, b.relocate);
+        out.push_back({.field = b.relocate});  // the original's RELOCATE never looks pressed (verified)
     }
     if (view_.own_ships > 0) {  // held, a filter shows what it would become
         out.push_back(held_button(art_->support[state_.support ? 0 : 1], {b.support.x, b.support.y}));

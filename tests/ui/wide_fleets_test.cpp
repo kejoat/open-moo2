@@ -261,6 +261,7 @@ TEST_CASE("wide fleets: every part is clicked where it is drawn", "[ui][fleets][
         CHECK_FALSE(screen.state().combat);
         stack.handle(press({*combat + 5, 440}));
         stack.handle(press({ui::kFleetsRelocateAt.x + (width - 640) / 2 + 5, 390}));
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, {ui::kFleetsRelocateAt.x + (width - 640) / 2 + 5, 390}));
         CHECK(screen.state().mode == ui::FleetsMode::relocate);
         stack.draw(s);
         CHECK(first_of(s, 390, kRelocateOn) == ui::kFleetsRelocateAt.x + (width - 640) / 2);

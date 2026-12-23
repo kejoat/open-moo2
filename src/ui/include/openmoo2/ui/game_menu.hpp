@@ -196,6 +196,10 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "warning-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // The original's box is one field over the whole screen with the key Escape.
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
+    }
     Transition tick() override;
     void draw(Surface& surface) override;
 

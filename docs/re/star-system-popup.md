@@ -256,8 +256,8 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
 
 ## Facts of a planet (right click, #250)
 
-*Verified* with 9 planets: all numbers equal; 7 boxes equal in every pixel but the see-through corners, 2 (both over the
-system with the open colour question above) differ only in the dark rows of the fill.
+*Verified* with 9 planets: all numbers equal; the boxes equal in every pixel but the see-through corners. The two over the system with
+an asteroid field once differed in the dark rows of the fill; since the asteroid field's colours count (above, #263) they are equal too.
 
 A right click on a planet (not on a gas giant or an asteroid field) opens the title box over the map
 ([`colonies-list.md`](colonies-list.md) "Boxes of the list"): title H 0x178 with the planet's name as the lists write it, then six rows:

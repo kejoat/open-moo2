@@ -97,6 +97,8 @@ std::map<std::string, int> read_windows(Game& g) {
             click.type = ui::InputEvent::Type::mouse_down;
             click.pos = {320, 240};
             g.stack.handle(click);
+            click.type = ui::InputEvent::Type::mouse_up;
+            g.stack.handle(click);
             last.clear();  // the next window, even of the same kind, is another one
         }
     }
@@ -188,6 +190,8 @@ void press_turn(Game& g) {
     click.type = ui::InputEvent::Type::mouse_down;
     click.button = ui::MouseButton::left;
     click.pos = {580, 450};
+    g.stack.handle(click);
+    click.type = ui::InputEvent::Type::mouse_up;
     g.stack.handle(click);
 }
 
