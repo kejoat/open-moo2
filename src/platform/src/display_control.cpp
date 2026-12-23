@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/platform/display_control.hpp"
+
+#include <algorithm>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::platform {
+namespace {
+
+// So long after a monitor came or went the system may still move windows; that is not the player's hand.
+constexpr std::int64_t kSettleMs = 3000;
+
+const Monitor* with_id(const std::vector<Monitor>& monitors, std::uint32_t id) noexcept {
+    const auto at = std::ranges::find(monitors, id, &Monitor::id);
+    return at == monitors.end() ? nullptr : &*at;
+}
+
+}  // namespace
+
+DisplayControl::DisplayControl(DisplayDevice& device, const StartPlan& plan, render::Size resolution,
+                               render::Size base_size)
+    : device_(device),
+      monitors_(device.monitors()),
+      window_(plan.window),
+      on_(plan.monitor),
+      resolution_(resolution),
+      base_size_(base_size),
+      full_screen_(plan.fullscreen),
+      maximized_(plan.maximized) {
+    if (const Monitor* m = monitor()) {
+        home_ = identity_of(*m);
+    }
+}
+
+const Monitor* DisplayControl::monitor() const noexcept {
+    const Monitor* m = with_id(monitors_, on_);
+    return m != nullptr ? m : main_monitor(monitors_);
+}
+
+const Monitor* DisplayControl::under(const Placement& now) const noexcept {
+    const Monitor* named = now.monitor != 0 ? with_id(monitors_, now.monitor) : nullptr;
+    return named != nullptr ? named : monitor_under(monitors_, now.window);
+}
+
+// The player is on this monitor from now on.
+void DisplayControl::adopt(const Monitor& monitor) {
+    home_ = identity_of(monitor);
+    on_ = monitor.id;
+    away_ = false;
+}
+
+// The window at the same distance from the corner of another monitor.
+void DisplayControl::move_home(const Monitor& to) {
+    const Monitor* from = monitor();
+    if (from != nullptr && from->id != to.id) {
+        const render::Rect place = away_ ? away_window_ : window_;
+        window_ = fit_window(
+            {place.x - from->bounds.x + to.bounds.x, place.y - from->bounds.y + to.bounds.y, place.w, place.h}, to);
+    }
+    adopt(to);
+}
+
+void DisplayControl::toggle() {
+    set_full_screen(!full_screen_);
+}
+
+void DisplayControl::set_full_screen(bool on) {
+    if (on == full_screen_) {
+        return;
+    }
+    if (on) {
+        const Placement now = device_.placement();
+        if (!now.minimized) {
+            maximized_ = now.maximized;
+            if (!now.maximized) {
+                window_ = now.window;
+            }
+            if (const Monitor* here = under(now)) {
+                adopt(*here);
+            }
+        }
+        if (!device_.fill_monitor(on_)) {
+            return;
+        }
+    } else {
+        if (away_) {
+            // The player settles for the monitor the picture is on.
+            if (const Monitor* here = monitor()) {
+                window_ = away_window_;
+                adopt(*here);
+            }
+        }
+        if (!device_.leave_full_screen()) {
+            return;
+        }
+        if (const Monitor* here = monitor(); here != nullptr && !reachable(window_, monitors_)) {
+            window_ = fit_window(window_, *here);
+        }
+        device_.place(window_, maximized_);
+    }
+    full_screen_ = on;
+    OPENMOO2_LOG_INFO("platform", "{} (monitor {} of {}), window {}x{} at {},{}", on ? "full screen" : "window", on_,
+                      monitors_.size(), window_.w, window_.h, window_.x, window_.y);
+}
+
+void DisplayControl::choose_monitor(std::uint32_t id) {
+    const Monitor* to = with_id(monitors_, id);
+    if (to == nullptr || (id == on_ && !away_)) {
+        return;
+    }
+    move_home(*to);
+    OPENMOO2_LOG_INFO("platform", "monitor {} chosen", id);
+    if (full_screen_) {
+        (void)device_.fill_monitor(id);
+    } else {
+        device_.place(window_, maximized_);
+    }
+}
+
+render::Size DisplayControl::automatic_size() const noexcept {
+    return automatic_window_size(base_size_, monitor());
+}
+
+bool DisplayControl::automatic_window() const noexcept {
+    return !maximized_ && window_size() == automatic_size();
+}
+
+// The window keeps its middle, as far as the monitor allows.
+void DisplayControl::choose_window_size(render::Size size) {
+    const Monitor* here = monitor();
+    if (size.w <= 0 || size.h <= 0) {
+        size = automatic_window_size(base_size_, here);
+    }
+    const render::Rect old = away_ ? away_window_ : window_;
+    window_ = {old.x + ((old.w - size.w) / 2), old.y + ((old.h - size.h) / 2), size.w, size.h};
+    if (here != nullptr) {
+        window_ = fit_window(window_, *here);
+        adopt(*here);
+    }
+    maximized_ = false;
+    OPENMOO2_LOG_INFO("platform", "window size {}x{} chosen", window_.w, window_.h);
+    if (!full_screen_) {
+        device_.place(window_, false);
+    }
+}
+
+void DisplayControl::choose_resolution(render::Size size) {
+    resolution_ = size;
+    OPENMOO2_LOG_INFO("platform", "resolution in full screen: {}x{} (0x0 = the monitor's own)", size.w, size.h);
+}
+
+render::Size DisplayControl::resolution() const noexcept {
+    const Monitor* here = monitor();
+    return full_screen_ && here != nullptr ? drawn_resolution(resolution_, here->pixels) : render::Size{};
+}
+
+void DisplayControl::look(std::int64_t now_ms) {
+    const Placement now = device_.placement();
+    const Monitor* here = under(now);
+    if (now.minimized || now.window.empty() || here == nullptr) {
+        return;
+    }
+    const bool settling = now_ms < settled_at_;
+    if (full_screen_) {
+        // The system's own keys can take the picture to another monitor.
+        if (!settling && here->id != on_ && now.window == here->bounds) {
+            move_home(*here);
+        }
+        return;
+    }
+    maximized_ = now.maximized;
+    if (away_) {
+        if (settling || now.window == away_window_) {
+            away_window_ = now.window;  // moved by the system, or not at all
+            on_ = here->id;
+            return;
+        }
+    } else if (settling && here->id != on_) {
+        return;
+    }
+    if (!now.maximized) {
+        window_ = now.window;
+    }
+    adopt(*here);
+}
+
+void DisplayControl::monitors_changed(std::int64_t now_ms) {
+    std::vector<Monitor> now = device_.monitors();
+    if (now.empty() || now == monitors_) {
+        return;  // all asleep: wait for them
+    }
+    monitors_ = std::move(now);
+    settled_at_ = now_ms + kSettleMs;
+    const Monitor* home = find_monitor(monitors_, home_);
+    if (home == nullptr) {
+        // The player's monitor is gone: wait on the main one, and remember the old place.
+        const Monitor* refuge = main_monitor(monitors_);
+        OPENMOO2_LOG_INFO("platform", "the window's monitor is missing, now on monitor {} of {}", refuge->id,
+                          monitors_.size());
+        const bool moved = !away_ || on_ != refuge->id;
+        away_ = true;
+        on_ = refuge->id;
+        away_window_ = fit_window({refuge->bounds.x + window_.x - home_.bounds.x,
+                                   refuge->bounds.y + window_.y - home_.bounds.y, window_.w, window_.h},
+                                  *refuge);
+        if (full_screen_) {
+            (void)device_.fill_monitor(on_);
+        } else if (moved && !maximized_) {
+            device_.place(away_window_, false);
+        }
+        return;
+    }
+    const bool back = away_;
+    const bool changed = !(home->bounds == home_.bounds);
+    if (changed) {
+        window_.x += home->bounds.x - home_.bounds.x;
+        window_.y += home->bounds.y - home_.bounds.y;
+    }
+    adopt(*home);
+    if (full_screen_) {
+        if (back || changed) {
+            OPENMOO2_LOG_INFO("platform", "full screen on monitor {} again", on_);
+            (void)device_.fill_monitor(on_);
+        }
+        return;
+    }
+    const bool lost = !reachable(window_, monitors_);
+    if (lost) {
+        window_ = fit_window(window_, *home);
+    }
+    if (back || lost || (changed && !maximized_)) {
+        OPENMOO2_LOG_INFO("platform", "window put to {},{} {}x{} on monitor {}", window_.x, window_.y, window_.w,
+                          window_.h, on_);
+        device_.place(window_, maximized_);
+    }
+}
+
+void DisplayControl::system_switched(bool full_screen) {
+    if (full_screen != full_screen_) {
+        OPENMOO2_LOG_INFO("platform", "the system switched to {}", full_screen ? "full screen" : "window");
+        full_screen_ = full_screen;
+    }
+}
+
+DisplayMemory DisplayControl::memory() const {
+    return {.fullscreen = full_screen_,
+            .maximized = maximized_,
+            .monitor = home_,
+            .window = {window_.x - home_.bounds.x, window_.y - home_.bounds.y, window_.w, window_.h},
+            .resolution = resolution_};
+}
+
+}  // namespace openmoo2::platform

@@ -9,6 +9,7 @@
 #include <iostream>
 #include <thread>
 
+#include "openmoo2/app/display_store.hpp"
 #include "openmoo2/app/import_flow.hpp"
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/input_script.hpp"
@@ -152,12 +153,15 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                                                                 : "empty");
 
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless});
+    const DisplayStart display_start = start_display(options);
     platform::Window window({.title = "OpenMOO2",
                              .size = options.window_size,
                              .base_size = render::kClassicSize,
                              .resizable = true,
-                             .fullscreen = options.fullscreen,
+                             .fullscreen = display_start.fullscreen,
+                             .memory = display_start.memory,
                              .vsync = options.vsync && !options.headless});
+    DisplayKeeper keeper(window, display_start);
     platform::FileDialog dialog;
     FlowConfig config;
     config.data_dir = data_dir;
@@ -223,7 +227,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     ui::Surface surface;
     render::Framebuffer8 canvas;
     const render::ScalingSettings scaling{.mode = render::AspectMode::fit, .fixed_size = render::kClassicSize};
-    render::Presentation p = window.layout(scaling);
+    render::Presentation p = window.layout(scaling, picture_resolution(options, window));
     using Clock = std::chrono::steady_clock;
     ui::TickPacer pacer{std::chrono::nanoseconds{1'000'000'000 / 60}};
     std::size_t next_event = 0;
@@ -247,11 +251,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                     running = false;
                     break;
                 case platform::EventType::key_down:
-                    if (e.key == platform::keys::f11) {
-                        window.toggle_fullscreen();
-                    } else {
-                        deliver(translate_key(e.key, e.modifiers));
-                    }
+                    deliver(translate_key(e.key, e.modifiers));
                     break;
                 case platform::EventType::mouse_move:
                 case platform::EventType::mouse_down:
@@ -288,7 +288,8 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                 running = false;
             }
         }
-        p = window.layout(scaling);
+        keeper.look();
+        p = window.layout(scaling, picture_resolution(options, window));
         screen.draw(surface);
         window.set_system_pointer_visible(true);
         if (canvas.size() != p.logical) {

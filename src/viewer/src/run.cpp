@@ -215,7 +215,7 @@ std::string_view viewer_usage() noexcept {
            "  --data DIR       imported data folder (default: the importer's folder, or $OPENMOO2_DATA_DIR)\n"
            "  --open A[:N]     start in archive A (e.g. MAINMENU.LBX), optionally on entry N\n"
            "  --window WxH     window size in pixels (default: largest multiple of 640x480 that fits)\n"
-           "  --fullscreen     borderless fullscreen (F11 toggles)\n"
+           "  --fullscreen     borderless fullscreen (F11 or Alt+Enter toggles)\n"
            "  --no-vsync       do not wait for the display refresh\n"
            "  --mute           never play sound (clips are only simulated; implied by --headless)\n"
            "  --headless       dummy video driver, no sound, software renderer (tests; no window appears)\n"
@@ -293,9 +293,7 @@ int run_window(const ViewerOptions& o) {
                 continue;
             }
             const KeyPress k = key_from_sdl(e.key);
-            if (k.key == Key::f11) {
-                window.toggle_fullscreen();
-            } else if (!model.on_key(k)) {
+            if (!model.on_key(k)) {
                 break;
             }
         }

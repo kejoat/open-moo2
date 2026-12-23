@@ -40,6 +40,7 @@
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/display_store.hpp"
 #include "openmoo2/app/edge_scroll.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/find_notes.hpp"
@@ -4318,16 +4319,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     // --window-shot needs the real video driver (and its graphics card), with a window that is never shown.
     const bool shots = !options.window_shot.empty();
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless && !shots});
+    const DisplayStart display_start = start_display(options);
     platform::Window window({.title = "OpenMOO2",
                              .size = options.window_size,
                              .base_size = uses_wide_stage(options, comfort.widescreen) && options.canvas_width == 0
                                               ? render::Size{854, 480}
                                               : render::kClassicSize,
                              .resizable = true,
-                             .fullscreen = options.fullscreen,
+                             .fullscreen = display_start.fullscreen,
+                             .memory = display_start.memory,
                              .vsync = options.vsync && !options.headless,
                              .hidden = shots,
                              .monitor = comfort.monitor.values()});
+    DisplayKeeper keeper(window, display_start);
     // Declared after the platform and before the stack: players close the sink when the stack goes away.
     std::unique_ptr<audio::AudioSink> sink;
     {
@@ -4578,7 +4582,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     // The setting and the window may change at any time (settings screen, resizing, F11).
     render::Size logged_stage{};
     const auto lay_out = [&]() {
-        const render::Presentation now = window.layout(run_scaling(options, comfort.widescreen, stack.fills_height()));
+        const render::Presentation now = window.layout(run_scaling(options, comfort.widescreen, stack.fills_height()),
+                                                       picture_resolution(options, window));
         stack.set_canvas(wide_canvas(options, comfort.widescreen, now));
         if (logged_stage != now.logical) {
             logged_stage = now.logical;
@@ -4641,11 +4646,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     running = false;
                     break;
                 case platform::EventType::key_down:
-                    if (e.key == platform::keys::f11) {
-                        window.toggle_fullscreen();  // the program's key, never a screen's
-                    } else {
-                        deliver_key(key_event(e.key, e.modifiers));
-                    }
+                    deliver_key(key_event(e.key, e.modifiers));
                     break;
                 case platform::EventType::mouse_move:
                 case platform::EventType::mouse_down:
@@ -4735,6 +4736,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         // Sound, layout, drawing and screenshots.
         sync_game_audio();
+        keeper.look();
         const render::Presentation before = p;
         p = lay_out();
         if (mouse_in_window && !(p == before)) {

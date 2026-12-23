@@ -33,6 +33,10 @@ What the command line says is never written into the file.
 - **Classic** keeps the original's look: comforts, map information and accessibility are off there, whatever the file says
   ([`design/settings.md`](design/settings.md)).
 - An update or an uninstallation of the program never changes or deletes the file.
+- **Monitor, full screen, size and place of the window** are remembered by the program in its own small file `window.ini` in the
+  user's folder ([`design/display.md`](design/display.md)). `start_as` and `window_size` here win over it.
+- **`fullscreen = false`** in a file of an older version is the old default and is passed over; `fullscreen = true` still counts.
+  The setting is now `start_as`.
 - The hall of fame stays in the user's folder (place 5), so another copy of the program shows the same one.
 - Command line only: switches for tests and for a single run (`openmoo2 --help`).
 
@@ -73,13 +77,16 @@ skip_intro = false
 [window]
 # The window and the picture.
 
-# Size of the window in pixels; auto = as large as the screen allows. --window wins.
+# Size of the window in pixels; auto = as you left it, the first time as large as the screen allows. --window
+# wins.
 # Values: auto or WIDTHxHEIGHT. Default: auto. Example: window_size = 1280x960
 window_size = auto
 
-# Start in full screen (F11 switches in the game). --fullscreen and --windowed win.
-# Values: true or false. Default: false. Example: fullscreen = true
-fullscreen = false
+# How the game starts: auto = as you left it, on the same monitor; the first time in full screen, or in a
+# window if window_size is set. F11 or Alt+Enter switches at any time. --fullscreen, --windowed and --window
+# win.
+# Values: auto, fullscreen or window. Default: auto. Example: start_as = window
+start_as = auto
 
 # Wait for the screen, so the picture does not tear. --vsync and --no-vsync win.
 # Values: true or false. Default: true. Example: vsync = false

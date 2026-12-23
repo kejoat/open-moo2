@@ -33,6 +33,7 @@ struct Key {
     bool optional = false;  // may be absent: the file shows it switched off with '#'
     bool several = false;   // one line per entry
     bool own_text = false;  // holds texts of the player: never in the log
+    bool old = false;       // only read, from files of older versions; never written or shown
 };
 
 struct Section {
@@ -248,7 +249,9 @@ Key language_key() {
 Key window_size_key() {
     return {.section = "window",
             .name = "window_size",
-            .meaning = "Size of the window in pixels; auto = as large as the screen allows. --window wins.",
+            .meaning =
+                "Size of the window in pixels; auto = as you left it, the first time as large as the screen allows. "
+                "--window wins.",
             .values = "auto or WIDTHxHEIGHT",
             .example = "1280x960",
             .read =
@@ -451,9 +454,17 @@ void add_program_keys(std::vector<Key>& t) {
 
 void add_window_keys(std::vector<Key>& t) {
     t.push_back(window_size_key());
-    t.push_back(flag_key("window", "fullscreen",
-                         "Start in full screen (F11 switches in the game). --fullscreen and --windowed win.",
-                         [](auto& c) -> auto& { return c.program.fullscreen; }));
+    t.push_back(choice_key("window", "start_as",
+                           "How the game starts: auto = as you left it, on the same monitor; the first time in full "
+                           "screen, or in a window if window_size is set. F11 or Alt+Enter switches at any time. "
+                           "--fullscreen, --windowed and --window win.",
+                           std::array<std::string_view, 3>{"auto", "fullscreen", "window"}, "window",
+                           [](auto& c) -> auto& { return c.program.start_as; }));
+    // Before start_as every file had the line `fullscreen = false`, written by the program itself. So `false` says
+    // nothing about the player's wish and is passed over; `true` was set by hand and still counts.
+    t.push_back(flag_key("window", "fullscreen", "Older form of start_as.",
+                         [](auto& c) -> auto& { return c.program.old_fullscreen; }));
+    t.back().old = true;
     t.push_back(flag_key("window", "vsync",
                          "Wait for the screen, so the picture does not tear. --vsync and --no-vsync win.",
                          [](auto& c) -> auto& { return c.program.vsync; }));
@@ -894,7 +905,7 @@ std::string format_config(const PlayerConfig& config) {
     for (const Section& section : kSections) {
         add_section_head(lines, section);
         for (const Key& key : table()) {
-            if (key.section == section.name) {
+            if (key.section == section.name && !key.old) {
                 lines.emplace_back();
                 const std::vector<std::string> block = key_block(key, key.write(config));
                 lines.insert(lines.end(), block.begin(), block.end());
@@ -914,6 +925,9 @@ std::string update_config(std::string_view text, const PlayerConfig& config) {
     const PlayerConfig before = parse_config(text).config;
     TextLines file = split_lines(text);
     for (const Key& key : table()) {
+        if (key.old) {
+            continue;
+        }
         const Lines wanted = key.write(config);
         const bool present = std::ranges::find(file.lines, &key, &Line::key) != file.lines.end();
         if (!present) {
@@ -956,6 +970,9 @@ std::vector<std::string> changed_settings(const PlayerConfig& config) {
 std::vector<ConfigKeyInfo> config_keys() {
     std::vector<ConfigKeyInfo> out;
     for (const Key& key : table()) {
+        if (key.old) {
+            continue;
+        }
         const Lines standard = key.write(PlayerConfig{});
         out.push_back({.section = std::string{key.section},
                        .key = key.name,

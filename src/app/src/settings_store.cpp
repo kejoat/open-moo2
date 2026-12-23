@@ -233,6 +233,10 @@ std::string save_settings(const fs::path& file, const ComfortSettings& settings)
     return updated == *text ? std::string{} : write_text(file, updated);
 }
 
+std::string replace_file(const fs::path& file, const std::string& text) {
+    return write_text(file, text);
+}
+
 // Fills what the command line leaves open from the [program] settings.
 void apply_program_settings(Options& o, const ProgramSettings& s, bool data_dir_in_env) {
     if (!o.mode_given) {
@@ -242,11 +246,16 @@ void apply_program_settings(Options& o, const ProgramSettings& s, bool data_dir_
         o.data_dir = s.data_dir;
         o.data_dir_from_config = true;
     }
+    if (!o.fullscreen_given && !(o.window_size == render::Size{})) {
+        o.fullscreen = false;  // --window alone asks for a window
+        o.fullscreen_given = true;
+    }
     if (o.window_size == render::Size{}) {
         o.window_size = {s.window_width, s.window_height};
     }
-    if (!o.fullscreen_given) {
-        o.fullscreen = s.fullscreen;
+    if (!o.fullscreen_given && (s.start_as != StartAs::automatic || s.old_fullscreen)) {
+        o.fullscreen = s.start_as != StartAs::window;
+        o.fullscreen_given = true;
     }
     if (!o.vsync_given) {
         o.vsync = s.vsync;

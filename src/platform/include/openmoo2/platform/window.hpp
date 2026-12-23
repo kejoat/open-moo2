@@ -7,11 +7,13 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "openmoo2/core/monitor_settings.hpp"
 #include "openmoo2/formats/palette.hpp"
+#include "openmoo2/platform/display_control.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/scaling.hpp"
@@ -23,12 +25,14 @@ namespace openmoo2::platform {
 // NOLINTBEGIN(readability-redundant-member-init): GCC -Wmissing-field-initializers needs them for designated init
 struct WindowOptions {
     std::string title = "OpenMOO2";
-    // Size in window coordinates. Empty = automatic: the largest multiple of `base_size` that fits into 90% of the
-    // primary display's usable area (2x when the display is unknown).
+    // Size in window coordinates. Empty = as remembered, else automatic: the largest multiple of `base_size` that fits
+    // into 90% of the monitor's usable area (2x when none is known).
     render::Size size{};
     render::Size base_size = render::kClassicSize;  // what the automatic size is a multiple of (widescreen: 854x480)
     bool resizable = true;
-    bool fullscreen = false;  // borderless desktop fullscreen
+    // Borderless full screen in the monitor's own resolution. Empty = as remembered (display_plan.hpp, plan_start).
+    std::optional<bool> fullscreen = false;
+    std::optional<DisplayMemory> memory{};  // how the player left the window the last time
     bool vsync = true;
     bool key_repeat = false;  // true: held keys produce repeated key_down events (menus, the asset viewer)
     bool hidden = false;      // never shown (test pictures of the look of an old monitor)
@@ -107,13 +111,16 @@ public:
     Window& operator=(Window&&) = delete;
     ~Window();
 
-    // All events queued since the last call: quit, key presses, resizes, mouse motion and buttons (window pixels).
+    // All events queued since the last call: quit, key presses, resizes, mouse motion and buttons (window pixels). F11
+    // and Alt+Enter switch full screen here and are not reported, so no screen sees them.
     [[nodiscard]] std::vector<Event> poll_events();
 
     // Size of the window's drawing area in pixels (high-DPI aware).
     [[nodiscard]] render::Size output_size() const;
-    // Presentation of the current output size under these scaling rules.
-    [[nodiscard]] render::Presentation layout(const render::ScalingSettings& settings) const;
+    // Presentation of the current output size under these scaling rules; with `resolution` as on a screen of that size,
+    // enlarged (render::present_at).
+    [[nodiscard]] render::Presentation layout(const render::ScalingSettings& settings,
+                                              render::Size resolution = {}) const;
 
     // Uploads the canvas through the palette and draws it at presentation.dest. The canvas must have the size
     // presentation.logical. Throws PlatformError.
@@ -122,7 +129,9 @@ public:
     // The same for a finished RGBA picture of the size presentation.logical.
     void present(const render::Rgba32Image& picture, const render::Presentation& presentation);
 
-    void toggle_fullscreen();
+    // Full screen, monitor, place and size, and what to remember of them.
+    [[nodiscard]] DisplayControl& display() noexcept;
+    [[nodiscard]] const DisplayControl& display() const noexcept;
     // The look of an old monitor (#307) on the finished picture, from the next present() on. It needs SDL's "gpu"
     // renderer: the renderer is changed when needed; where that is not possible the plain picture stays and
     // monitor_state() says why. layout() hands the curve on, so the mouse maps to what is seen.

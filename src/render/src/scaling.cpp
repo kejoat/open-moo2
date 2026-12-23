@@ -183,6 +183,29 @@ Presentation compute_presentation(Size output, const ScalingSettings& settings) 
     return native_or_ratio(output, settings, false);
 }
 
+Presentation present_at(Size chosen, Size output, const ScalingSettings& settings) noexcept {
+    if (chosen.w <= 0 || chosen.h <= 0 || output.w <= 0 || output.h <= 0 || chosen == output) {
+        return compute_presentation(output, settings);
+    }
+    Presentation p = compute_presentation(chosen, settings);
+    // The side that touches the screen's edge first gives the factor n / d.
+    const bool width_limits = std::int64_t{output.w} * chosen.h <= std::int64_t{output.h} * chosen.w;
+    const std::int64_t n = width_limits ? output.w : output.h;
+    const std::int64_t d = width_limits ? chosen.w : chosen.h;
+    const Size area{to_i32(chosen.w * n / d), to_i32(chosen.h * n / d)};
+    const Rect at = centre(output, area);
+    const auto edge = [&](std::int64_t v) { return floor_div(v * n, d); };
+    const std::int64_t left = edge(p.dest.x);
+    const std::int64_t top = edge(p.dest.y);
+    p.dest = {to_i32(at.x + left), to_i32(at.y + top), to_i32(edge(std::int64_t{p.dest.x} + p.dest.w) - left),
+              to_i32(edge(std::int64_t{p.dest.y} + p.dest.h) - top)};
+    const std::int32_t k = p.dest.w / p.logical.w;
+    const bool whole = k >= 1 && p.dest.w == p.logical.w * k && p.dest.h == p.logical.h * k;
+    p.scale = whole ? k : 0;
+    p.sharp = !whole && !p.smooth;
+    return p;
+}
+
 Point unbend(const Presentation& p, Point window_pixel) noexcept {
     if (p.curve <= 0 || p.dest.empty()) {
         return window_pixel;

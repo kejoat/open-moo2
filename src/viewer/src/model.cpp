@@ -279,7 +279,7 @@ std::vector<std::string> ViewerModel::help_lines() const {
                                       "",
                                       "Up Down PgUp PgDn Home End  move / scroll      Enter  open",
                                       "Backspace or Esc  back (Esc at the top quits)  Q  quit",
-                                      "[ ]  previous / next entry                     F11  fullscreen",
+                                      "[ ]  previous / next entry                     F11 Alt+Enter  fullscreen",
                                       "H  hide the status line and this overlay       F1  this help",
                                       "(--keys names: plus minus space tab esc pgup pgdn, letters, digits)",
                                       ""};

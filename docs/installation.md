@@ -63,7 +63,7 @@ Start OpenMOO2. Without imported game data it opens the **import screen** (also 
    **Back** returns to the list.
 
 Keys: Up/Down/Home/End choose a copy, Delete removes it from the list, `F`, `I` and `D` (German: `O`, `A`, `L`) add a
-folder, an image or a drive, Enter imports or continues, Esc leaves; the mouse does the same; F11 switches full screen.
+folder, an image or a drive, Enter imports or continues, Esc leaves; the mouse does the same; F11 or Alt+Enter switches full screen.
 The screen speaks English or German like the rest of the program (`--language en|de`, the settings, else the system's
 language), and so does everything the importer says itself (errors, notes, differences).
 
