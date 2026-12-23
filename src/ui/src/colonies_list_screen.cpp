@@ -15,6 +15,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colony_marks.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/colony_sorts.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -326,6 +327,7 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
             names.push_back(texts.item_name(row));
         }
     }
+    const bool morale_counts = view.government < 6;  // from 6 on there is no morale
     const auto before = [&](std::size_t a, std::size_t b) {
         const sim::ColoniesListRow& ra = view.rows[a];
         const sim::ColoniesListRow& rb = view.rows[b];
@@ -342,6 +344,12 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
                 return ra.science > rb.science;
             case ColoniesSort::bc:
                 return ra.bc > rb.bc;
+            case ColoniesSort::morale:
+                return morale_counts && ra.morale > rb.morale;
+            case ColoniesSort::growth:
+                return ra.growth > rb.growth;
+            case ColoniesSort::distance:
+                return ra.distance < rb.distance;
             case ColoniesSort::producing: {
                 if (ra.item_sort_type != rb.item_sort_type) {
                     return ra.item_sort_type > rb.item_sort_type;
@@ -455,6 +463,7 @@ Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
+    make_extra_sort_buttons(*art);
     OPENMOO2_LOG_DEBUG("ui", "colonies list art: {} rows, {} colonist icons", view.rows.size(), art->race_icons.size());
     return std::shared_ptr<const ColoniesListArt>{std::move(art)};
 }
@@ -706,9 +715,17 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
     draw_scroll_thumb(surface, state.order.size(), state.first, dx);
     draw_sprite(surface, art.scroll_up, moved(kListScrollUpAt, dx));
     draw_sprite(surface, art.scroll_down, moved(kListScrollDownAt, dx));
-    for (std::size_t i = 0; i < kSortCount; ++i) {
-        const bool on = static_cast<std::size_t>(state.sort) == i;
-        draw_sprite(surface, on ? art.sort_selected[i] : art.sort_normal[i], {layout.sort_x(i), kListSortY});
+    if (layout.sorts_in_one_row() || (layout.extra_sorts && state.more_sorts)) {
+        clear_sort_bar(surface, layout.extra());
+    }
+    for (std::size_t i = 0; i < kAllSortCount; ++i) {
+        if (sort_shown(i, layout, state.more_sorts)) {
+            const bool on = static_cast<std::size_t>(state.sort) == i;
+            draw_sprite(surface, sort_picture(art, i, layout.sorts_in_one_row(), on), {layout.sort_x(i), kListSortY});
+        }
+    }
+    if (layout.extra_sorts && !layout.sorts_in_one_row()) {
+        draw_more_sorts_mark(surface);
     }
     draw_sprite(surface, art.return_button, moved(kListReturnAt, dx));
     if (state.carried && state.box != ColoniesListState::Box::message) {
@@ -740,7 +757,10 @@ ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_p
 // Takes the sort order and scroll position that the colony screen shares with the list.
 void ColoniesListScreen::share_scroll(std::shared_ptr<ColonyScroll> scroll) {
     scroll_ = std::move(scroll);
-    state_.sort = static_cast<ColoniesSort>(scroll_->list_sort);
+    // A Remake order is not taken over where the Remake's buttons are not.
+    state_.sort = !extra_sorts_ && scroll_->list_sort >= kSortCount ? ColoniesSort::name
+                                                                    : static_cast<ColoniesSort>(scroll_->list_sort);
+    state_.more_sorts = static_cast<std::size_t>(state_.sort) >= kSortCount;
     state_.order = colonies_list_order(view_, art_->texts, state_.sort);
     if (!state_.order.empty()) {
         state_.selected = view_.rows[state_.order.front()].colony;
@@ -755,9 +775,16 @@ void ColoniesListScreen::show_from(std::size_t first) {
     scroll_->keep(state_.order.size(), kListRows, first);
 }
 
+// Switches the Remake's three sort keys on or off.
+void ColoniesListScreen::set_extra_sorts(bool on) {
+    extra_sorts_ = on;
+    layout_ = ColoniesListLayout::for_width(layout_.width, on);
+}
+
 // A sort button or hot key.
 void ColoniesListScreen::sort_by(ColoniesSort sort) {
     state_.sort = sort;
+    state_.more_sorts = static_cast<std::size_t>(sort) >= kSortCount;
     scroll_->list_sort = static_cast<std::uint8_t>(sort);
     OPENMOO2_LOG_DEBUG("ui", "colonies list: sorted by column {}", static_cast<int>(sort));
     colonies_list_sort(state_.order, view_, art_->texts, sort);
@@ -949,9 +976,17 @@ std::vector<HeldButton> ColoniesListScreen::held_buttons() const {
                                 held_button(art_->up_pressed, moved(kListScrollUpAt, layout_.extra())),
                                 held_button(art_->down_pressed, moved(kListScrollDownAt, layout_.extra()))};
     const auto chosen = static_cast<std::size_t>(state_.sort);
-    for (std::size_t i = 0; i < kSortCount; ++i) {
-        out.push_back(held_choice(art_->sort_selected[i], {layout_.sort_x(i), kListSortY}, art_->sort_normal[chosen],
-                                  {layout_.sort_x(chosen), kListSortY}));
+    const bool chosen_shown = sort_shown(chosen, layout_, state_.more_sorts);
+    for (std::size_t i = 0; i < kAllSortCount; ++i) {
+        if (sort_shown(i, layout_, state_.more_sorts)) {
+            const bool one_row = layout_.sorts_in_one_row();
+            out.push_back(held_choice(sort_picture(*art_, i, one_row, true), {layout_.sort_x(i), kListSortY},
+                                      chosen_shown ? sort_picture(*art_, chosen, one_row, false) : nullptr,
+                                      {layout_.sort_x(chosen), kListSortY}));
+        }
+    }
+    if (layout_.extra_sorts && !layout_.sorts_in_one_row()) {
+        out.push_back({.field = kListSortPlate});
     }
     // A row's name, building line and BUY count where the button is let go (fields of the original without a pressed
     // picture); the jobs follow the button themselves.
@@ -983,8 +1018,13 @@ Transition ColoniesListScreen::click(render::Point at) {
         scroll(1);
         return Transition::stay();
     }
-    for (std::size_t i = 0; i < kSortCount; ++i) {
-        if (hit(art_->sort_normal[i], {layout_.sort_x(i), kListSortY})) {
+    if (layout_.extra_sorts && !layout_.sorts_in_one_row() && kListSortPlate.contains(at)) {
+        state_.more_sorts = !state_.more_sorts;
+        OPENMOO2_LOG_DEBUG("ui", "colonies list: sort buttons, set {}", state_.more_sorts ? 2 : 1);
+        return Transition::stay();
+    }
+    for (std::size_t i = 0; i < kAllSortCount; ++i) {
+        if (sort_shown(i, layout_, state_.more_sorts) && hit(art_->sort_normal[i], {layout_.sort_x(i), kListSortY})) {
             sort_by(static_cast<ColoniesSort>(i));
             return Transition::stay();
         }
@@ -1047,8 +1087,9 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
             return Transition::stay();
         }
         if (event.key == Key::character) {
-            constexpr std::array<char, kSortCount> kHotkeys{'n', 'p', 'f', 'i', 's', 'r', 'b'};
-            for (std::size_t i = 0; i < kSortCount; ++i) {
+            // The original's seven letters, then morale, growth and distance of the Remake.
+            constexpr std::array<char, kAllSortCount> kHotkeys{'n', 'p', 'f', 'i', 's', 'r', 'b', 'm', 'g', 'd'};
+            for (std::size_t i = 0; i < (extra_sorts_ ? kAllSortCount : kSortCount); ++i) {
                 if (event.character == kHotkeys[i]) {
                     sort_by(static_cast<ColoniesSort>(i));
                 }
@@ -1094,7 +1135,7 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
 }
 
 void ColoniesListScreen::canvas_changed() {
-    layout_ = ColoniesListLayout::for_width(canvas_width());
+    layout_ = ColoniesListLayout::for_width(canvas_width(), extra_sorts_);
 }
 
 // The help fields, with the names of the rows where a right click opens the summary.
