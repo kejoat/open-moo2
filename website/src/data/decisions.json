@@ -44,20 +44,6 @@
 			"why": "It is expected today and costs hardly any speed."
 		},
 		{
-			"id": "Q20",
-			"when": "later",
-			"issue": 23,
-			"title": "Network play: leave out the services of Steam and GOG?",
-			"asked": "2026-12-15",
-			"about": "Both stores have their own services for friends and invitations. They need contracts and keys and only work for games sold there.",
-			"options": [
-				{ "key": "a", "name": "Leave them out", "means": "Network play works the same for everybody, no matter where the original was bought." },
-				{ "key": "b", "name": "Plan them", "means": "Invitations through friends lists, but contracts, fees and a dependency on the stores." }
-			],
-			"recommend": "a",
-			"why": "OpenMOO2 is not sold in these stores."
-		},
-		{
 			"id": "Q21",
 			"when": "later",
 			"issue": 288,
@@ -187,6 +173,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S52", "issue": 23, "date": "2026-12-23", "title": "Network play: services of Steam and GOG", "decision": "Left out for now, but the network part is built so that such a service can be added later without a rebuild.", "effect": "The game works the same wherever a player bought the original. Friends lists and invitations of a store could follow one day." },
 		{ "id": "S51", "issue": 23, "date": "2026-12-23", "title": "Network play: same version and mods", "decision": "Everybody needs exactly the same version, rules and mods.", "effect": "The program compares them at the start and says what differs, so a game does not break in the middle." },
 		{ "id": "S50", "issue": 23, "date": "2026-12-23", "title": "Network play: battles between two people", "decision": "The players agree on it before the game starts: battles live, with or without a time limit, or no battles on the battle screen, so all are calculated. It can also be allowed to save or leave during a battle.", "effect": "Every group chooses how long the others may have to wait. An interrupted battle can go on later." },
 		{ "id": "S49", "issue": 164, "date": "2026-12-23", "title": "Filling the whole height of the screen", "decision": "Neither strips nor uneven enlargement: every dot stays an exact square, and the frames and backgrounds are continued until the screen is full. Frames grow only at places where a repeating pattern is not noticed; patterns such as the green grid simply go on. Menus and their contents are not stretched.", "effect": "On Full HD, 4K and similar screens the Remake will fill the whole height sharply. Until it is built, the strips stay. Classic stays as it is." },

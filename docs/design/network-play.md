@@ -13,8 +13,9 @@ commercial licences).
 server (S46); turns at different times **and** live games are both worked on (S47); players meet with short codes, and the
 project's server passes the data on when no direct connection is possible (S48). The players agree before the game how battles are
 fought: live with or without a time limit, or all calculated, and whether a battle may be saved and left (S50, #440,
-#439). Everybody needs exactly the same version, rules and mods (S51). Network play belongs to 1.0 at low priority
-(2026-12-15).
+#439). Everybody needs exactly the same version, rules and mods (S51). Services of the
+stores (Steam, GOG) are left out for now; finding players and the connection stand behind one interface each, so that such a
+service can be added later (S52). Network play belongs to 1.0 at low priority (2026-12-15).
 
 ## 1. Terms in short
 
