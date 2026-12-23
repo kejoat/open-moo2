@@ -496,7 +496,7 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     }
     surface.set_clip(tactical_map_clip(surface));
     draw_tactical_stacks(surface, *art.panel, state, *art.combat, setup.tick, setup.stacks_apart ? setup.hidden : -1,
-                         art.clock, setup.view_x);
+                         art.clock, render::Point{setup.view_x, setup.view_y});
     surface.clear_clip();
     // The panel may still show older facings and damage than the map.
     const sim::TacticalState& known = in_panel != nullptr ? in_panel->state : state;
@@ -520,8 +520,10 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
         tactical_auto_look(state, known, in_panel != nullptr && in_panel->setup.as_made, shown, setup.viewer);
     panel.tabs = look.tabs;
     panel.pressed[static_cast<std::size_t>(TacticalButton::auto_play)] = look.pressed;
-    panel.view_x = in_panel != nullptr ? in_panel->setup.view_x : setup.view_x;
-    panel.view_cells = surface.width() / kTacticalCell;
+    const TacticalSetup& framed = in_panel != nullptr ? in_panel->setup : setup;
+    panel.view = render::Point{framed.view_x, framed.view_y};
+    panel.view_cells = {surface.width() / kTacticalCell,
+                        kTacticalViewRows + (surface.height() - kScreenSize.h) / kTacticalCell};
     panel.viewer = setup.viewer;
     // Remake, wide canvas: the special systems and the ship under the pointer can have windows of their own.
     const BattleWindowPlaces* places = art.windows.places;
@@ -611,13 +613,13 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
         draw_tactical_mover(surface, *art.map, setup, frame.mover);
         if (frame.attackers && art.panel != nullptr && art.combat != nullptr) {
             draw_tactical_attackers(surface, *art.panel, scene.state, *frame.attackers, *art.combat, frame.mover.tick,
-                                    frame.mover.slot, art.clock, setup.view_x);
+                                    frame.mover.slot, art.clock, render::Point{setup.view_x, setup.view_y});
         }
     }
     draw_tactical_effects(surface, *art.map, setup, frame.ops_tick, frame.ops);
     if (frame.fighter >= 0 && frame.fighters && art.panel != nullptr) {  // after the map, which counts the tick up
         draw_tactical_fighters(surface, *art.panel, scene.state, *frame.fighters, frame.tick + 1, frame.fighter,
-                               setup.view_x);
+                               render::Point{setup.view_x, setup.view_y});
     }
     if (frame.beams) {
         draw_beam_frame(surface, *art.map, art.panel, setup, *frame.beams);

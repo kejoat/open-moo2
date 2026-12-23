@@ -89,6 +89,13 @@ void draw_tactical_boarding(Surface& surface, const TacticalPanelArt& art, const
     if (!art.notice || !art.fonts) {
         return;
     }
+    if (const std::int32_t more = surface.height() - kScreenSize.h; more > 0) {  // the middle rows of a taller canvas
+        Surface rows;
+        rows.take_frame(surface, {0, more / 2}, {surface.width(), kScreenSize.h});
+        draw_tactical_boarding(rows, art, box);
+        rows.give_frame(surface, {0, more / 2});
+        return;
+    }
     const render::FontSet& fonts = *art.fonts;
     const std::int32_t dx = (surface.width() - 640) / 2;  // a wide canvas: the box stays in the middle
     if (box.control) {

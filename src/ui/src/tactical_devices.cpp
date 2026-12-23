@@ -477,7 +477,7 @@ void draw_sprite_line(Surface& surface, const Sprite& picture, Point a, Point b,
     }
     const int angle = angle_of(dx, dy);
     const Turn back(-angle);
-    render::ClipRect box{surface.width() - 1, kScreenSize.h - 1, 0, 0};
+    render::ClipRect box{surface.width() - 1, surface.height() - 1, 0, 0};
     for (const Turn& turn : {back, Turn(angle)}) {
         for (const Point corner : {Point{x1, top}, Point{x1, bottom}, Point{x2, top}, Point{x2, bottom}}) {
             const Point p = turn.of({corner.x - mid.x, corner.y - mid.y});

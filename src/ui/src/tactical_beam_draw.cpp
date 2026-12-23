@@ -271,8 +271,8 @@ void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPan
         } else if (!flashes) {
             flashes = std::make_unique<CalmFlashes>(surface);
         }
-        op.at.x += setup.shift;
-        op.to.x += setup.shift;
+        op.at = {op.at.x + setup.shift.x, op.at.y + setup.shift.y};
+        op.to = {op.to.x + setup.shift.x, op.to.y + setup.shift.y};
         std::shared_ptr<const Sprite> picture;
         if (map.beams) {
             if (const auto it = map.beams->pictures.find(op.entry);

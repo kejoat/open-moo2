@@ -259,8 +259,10 @@ void draw_tactical_effects(Surface& surface, const TacticalArt& map, const Tacti
         } else if (!flashes) {
             flashes = std::make_unique<CalmFlashes>(surface);
         }
-        op.at.x += setup.shift;
-        op.to.x += op.kind == Op::Kind::leaving ? 0 : setup.shift;
+        op.at = {op.at.x + setup.shift.x, op.at.y + setup.shift.y};
+        if (op.kind != Op::Kind::leaving) {  // there `to` is a way, not a place
+            op.to = {op.to.x + setup.shift.x, op.to.y + setup.shift.y};
+        }
         std::shared_ptr<const Sprite> picture;
         if (map.effects) {
             if (const auto it = map.effects->pictures.find(op.entry);
@@ -305,14 +307,16 @@ void draw_tactical_effects(Surface& surface, const TacticalArt& map, const Tacti
                 break;
             case Op::Kind::leaving:
                 if (const auto ship = tactical_portrait(map, setup, op.ship); picture && ship) {
-                    const int centre = op.at.x - setup.shift + op.turn;
-                    LeavingPlace place =
-                        leaving_place(*ship, *picture, {centre, op.at.y + op.turn}, of->owner == setup.attacker);
-                    draw({place.flash.x + setup.shift, place.flash.y});
+                    // Placed in the battle's own view, whose edges it keeps to.
+                    const Point centre{op.at.x - setup.shift.x + op.turn, op.at.y - setup.shift.y + op.turn};
+                    LeavingPlace place = leaving_place(*ship, *picture, centre, of->owner == setup.attacker);
+                    draw({place.flash.x + setup.shift.x, place.flash.y + setup.shift.y});
                     settle();
                     const auto clip = surface.clip();
-                    place.ship.x1 += setup.shift;
-                    place.ship.x2 += setup.shift;
+                    place.ship.x1 += setup.shift.x;
+                    place.ship.x2 += setup.shift.x;
+                    place.ship.y1 += setup.shift.y;
+                    place.ship.y2 += setup.shift.y;
                     surface.set_clip(place.ship);
                     draw_tactical_mover(surface, map, setup,
                                         {op.ship, op.at.x + op.to.x + setup.view_x * kTacticalCell,

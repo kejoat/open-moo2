@@ -3,6 +3,7 @@
 // Saving in a battle without game data (#439, docs/design/battle-save.md): the moves a screen writes down give the same
 // battle again, byte for byte, and a battle that is saved and loaded again and again ends like one played through.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
@@ -86,14 +87,15 @@ std::unique_ptr<ui::TacticalRun> battle(unsigned number) {
     return run;
 }
 
-std::unique_ptr<ui::TacticalScreen> open_screen(std::unique_ptr<ui::TacticalRun> run, std::int32_t width) {
+std::unique_ptr<ui::TacticalScreen> open_screen(std::unique_ptr<ui::TacticalRun> run, std::int32_t width,
+                                                std::int32_t height = 480) {
     if (!run->moves) {
         run->moves = std::make_shared<sim::TacticalMoves>();
     }
     auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
     auto screen =
         std::make_unique<ui::TacticalScreen>(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
-    screen->set_canvas_width(width);
+    screen->set_canvas({width, height});
     return screen;
 }
 
@@ -197,9 +199,11 @@ TEST_CASE("battle save: battles saved and loaded over and over end like battles 
     int stacks = 0;
     for (unsigned number = 0; number < 60; ++number) {
         INFO("battle " << number);
-        const std::int32_t width = number % 2 == 0 ? 640 : 1120;
-        const auto through = open_screen(battle(number), width);
-        auto again = open_screen(battle(number), width);
+        // The original's canvas, a wide one, a tall one and both.
+        constexpr std::array<render::Size, 4> kSizes{{{640, 480}, {1120, 480}, {640, 600}, {960, 540}}};
+        const auto [width, height] = kSizes.at(number % kSizes.size());
+        const auto through = open_screen(battle(number), width, height);
+        auto again = open_screen(battle(number), width, height);
         Random random(number + 1000);
         for (int k = 0; k < 120 && !through->ended(); ++k) {
             to_wait(*through);
@@ -215,10 +219,11 @@ TEST_CASE("battle save: battles saved and loaded over and over end like battles 
                 const auto saved = again->run()->moves;
                 again.reset();  // the player leaves
                 CHECK(saved->state == nullptr);
-                again = open_screen(loaded(number, *saved), width);
+                again = open_screen(loaded(number, *saved), width, height);
                 to_wait(*again);
-                // The wide view stands where it was, too.
+                // The larger view stands where it was, too.
                 CHECK(again->setup().view_x == through->setup().view_x);
+                CHECK(again->setup().view_y == through->setup().view_y);
                 CHECK(again->setup().layers == through->setup().layers);
             }
             const Order order = k > 90 ? Order{Order::Kind::auto_play} : any_order(through->run()->state, random);

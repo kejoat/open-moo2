@@ -204,25 +204,29 @@ void write_frame(const ui::Surface& surface, const formats::Palette& palette, co
     }
 }
 
-// The pixels of a frame (the first ones by their place) that are not the same on a canvas of `width` columns whose view
-// starts `cells` cells further left. Not compared: the radar, whose frame shows the wider view, and column 639, where
-// the original's clipping leaves stars out (render/sprite.hpp) that a wider map shows. Without the shield arcs: a line
-// that is cut at the window's edge has other steps than one that goes on (tests of their own: wide_tactical_test.cpp).
-std::string differ_on_wide_canvas(const ui::TacticalFrame& frame, const ui::TacticalFrameArt& art, std::int32_t width,
-                                  std::int32_t cells) {
-    const std::int32_t way = cells * ui::kTacticalCell;
+// The pixels of a frame (the first ones by their place) that are not the same on a larger canvas whose view starts
+// `cells` cells further left and above. Not compared: the radar, whose frame shows the larger view, and column 639,
+// where the original's clipping leaves stars out (render/sprite.hpp) that a wider map shows. Without the shield arcs: a
+// line that is cut at the window's edge has other steps than one that goes on (tests of their own:
+// wide_tactical_test.cpp).
+std::string differ_on_larger_canvas(const ui::TacticalFrame& frame, const ui::TacticalFrameArt& art, render::Size size,
+                                    render::Point cells) {
+    const render::Point way{cells.x * ui::kTacticalCell, cells.y * ui::kTacticalCell};
     const auto moved = [&](const std::shared_ptr<const ui::TacticalScene>& scene) {
         if (!scene) {
             return scene;
         }
         auto out = std::make_shared<ui::TacticalScene>(*scene);
         out->setup.arcs_at.reset();
-        out->setup.view_x -= cells;
+        out->setup.view_x -= cells.x;
+        out->setup.view_y -= cells.y;
         out->setup.shift = way;
         for (std::size_t k = 0; k < out->setup.layers.size(); k += 2) {
-            out->setup.layers.at(k) = (out->setup.layers.at(k) + way) % 640;
+            out->setup.layers.at(k) = (out->setup.layers.at(k) + way.x) % 640;
+            out->setup.layers.at(k + 1) = (out->setup.layers.at(k + 1) + way.y) % 480;
         }
-        out->setup.hover_x += out->setup.hover_x < 0 ? 0 : cells;
+        out->setup.hover_x += out->setup.hover_x < 0 ? 0 : cells.x;
+        out->setup.hover_y += out->setup.hover_y < 0 ? 0 : cells.y;
         return std::shared_ptr<const ui::TacticalScene>{std::move(out)};
     };
     const auto without_arcs = [](const std::shared_ptr<const ui::TacticalScene>& scene) {
@@ -244,10 +248,11 @@ std::string differ_on_wide_canvas(const ui::TacticalFrame& frame, const ui::Tact
     ui::Surface narrow;
     ui::draw_tactical_frame(narrow, art, plain);
     ui::Surface wide;
-    wide.set_width(width);
+    wide.set_size(size);
     ui::draw_tactical_frame(wide, art, f);
     ui::Surface panel;
-    ui::TacticalPanelPlaces::for_width(width).gather(panel, wide);
+    ui::draw_in_panel_rows(wide,
+                           [&](ui::Surface& rows) { ui::TacticalPanelPlaces::for_width(size.w).gather(panel, rows); });
     std::string differ = narrow.palette() == wide.palette() ? "" : "palette";
     for (std::int32_t y = 0; y < 480; ++y) {
         for (std::int32_t x = 0; x < (y < ui::kTacticalPanelAt.y ? 639 : 640); ++x) {
@@ -256,7 +261,7 @@ std::string differ_on_wide_canvas(const ui::TacticalFrame& frame, const ui::Tact
             if (!on_map && frame.boarding != nullptr) {
                 continue;  // a tall box reaches into the panel, whose parts stand elsewhere on a wide canvas
             }
-            const std::uint8_t got = on_map ? wide.pixels().at({x + way, y}) : panel.pixels().at({x, y});
+            const std::uint8_t got = on_map ? wide.pixels().at({x + way.x, y + way.y}) : panel.pixels().at({x, y});
             constexpr std::size_t kEnough = 100;
             if (got != narrow.pixels().at({x, y}) && (on_map || !kRadar.contains({x, y})) && differ.size() < kEnough) {
                 differ += ' ' + std::to_string(x) + ',' + std::to_string(y);
@@ -346,7 +351,20 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
                          player.front().scene->setup.view_x);
             CAPTURE(n, width, cells);
             if (!box || cells == free / 2) {
-                CHECK(differ_on_wide_canvas(player.front(), frame_art, width, cells) == "");
+                CHECK(differ_on_larger_canvas(player.front(), frame_art, {width, 480}, {cells, 0}) == "");
+            }
+            // The same with more rows, on a canvas with and without more columns.
+            constexpr std::array<std::int32_t, 4> kRows{45, 60, 240, 120};
+            const std::int32_t more = box ? kRows.back() : kRows.at(n / 2 % kRows.size());
+            const std::int32_t above = more / ui::kTacticalCell;
+            const std::int32_t up = std::min(box ? above / 2 : static_cast<std::int32_t>(n % 3) * above / 2,
+                                             player.front().scene->setup.view_y);
+            CAPTURE(more, up);
+            if (!box || (cells == free / 2 && up == above / 2)) {
+                CHECK(differ_on_larger_canvas(player.front(), frame_art, {width, 480 + more}, {cells, up}) == "");
+                if (!box) {
+                    CHECK(differ_on_larger_canvas(player.front(), frame_art, {640, 480 + more}, {0, up}) == "");
+                }
             }
             for (const auto& [number, picture] : c.frames) {
                 if (number != n) {
