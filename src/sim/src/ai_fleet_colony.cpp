@@ -7,6 +7,8 @@
 #include <utility>
 
 #include "ai_internal.hpp"
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
 #include "watcom_sort.hpp"
 
@@ -28,6 +30,7 @@ constexpr std::int32_t s32c(std::int64_t v) noexcept {
 }  // namespace
 
 // ---- shared helpers -------------------------------------------------------------------------------------------------
+// The data pass tables: a ship's strength against `foe`, the strength `p` can bring to a star, a colony's star.
 int AiFleets::table_strength(int ship, int foe, bool nebula) const {
     if (nebula) {
         const auto off = static_cast<std::size_t>(ship * 16 + foe * 2);
@@ -59,6 +62,7 @@ void AiFleets::drop_assigned_planets() {
 
 // ---- colony ship callees
 // ---------------------------------------------------------------------------------------------
+// A monster waits in orbit of the star.
 bool AiFleets::monster_in_orbit(int star) const {
     auto& sh = ai_.state().ships;
     for (int i = ai_.state().num_ships - 1; i >= 0; --i) {
@@ -69,6 +73,7 @@ bool AiFleets::monster_in_orbit(int star) const {
     return false;
 }
 
+// The index in `others` of a colony ship at the star or soonest under way to it, -1 none.
 int AiFleets::other_ship_to(const std::vector<int>& others, int star) const {
     const auto& sh = ai_.state().ships;
     int best = kNoTurns;
@@ -90,6 +95,7 @@ int AiFleets::other_ship_to(const std::vector<int>& others, int star) const {
     return res;
 }
 
+// {stop, turns}: the flight to `dest` directly or by way of the own colony star that is fastest; stop -1 = none.
 std::pair<int, int> AiFleets::trip_via_colony(const std::vector<int>& ships, int dest) {
     auto& e = st();
     auto& sh = e.ships;
@@ -141,6 +147,7 @@ std::pair<int, int> AiFleets::trip_via_colony(const std::vector<int>& ships, int
     return {-1, kNoTurns};
 }
 
+// Sends the own colony ship that gets to `star` soonest, and takes it off the list.
 void AiFleets::nearest_colony_ship(std::vector<int>& own, int star) {
     int best = kNoTurns;
     int best_k = -1;
@@ -154,15 +161,19 @@ void AiFleets::nearest_colony_ship(std::vector<int>& own, int star) {
         }
     }
     if (best_k == -1) {
+        OPENMOO2_LOG_TRACE("sim", "ai fleet colony: empire {} has no colony ship that reaches star {}", p_, star);
         return;
     }
     const std::vector<int> ships{own[static_cast<std::size_t>(best_k)]};
     const auto tr = plan_trip(ships, best_dest);
     set_destination(ships, best_dest, tr);
+    OPENMOO2_LOG_DEBUG("sim", "ai fleet colony: empire {} sends colony ship {} towards star {} by way of {} ({} turns)",
+                       p_, ships.front(), star, best_dest, best);
     own[static_cast<std::size_t>(best_k)] = own.back();
     own.pop_back();
 }
 
+// Enemy strength against this empire at the star by turn: per arrival turn and summed.
 void AiFleets::threat_at(int star, std::array<std::uint32_t, 10>& tmp, std::array<std::uint32_t, 10>& cum) const {
     auto& e = ai_.state();
     const bool neb = e.stars.u8(star, 0x6F) != 0;
@@ -189,6 +200,7 @@ void AiFleets::threat_at(int star, std::array<std::uint32_t, 10>& tmp, std::arra
     }
 }
 
+// Strength the planner counts for a ship at the star: the average over the enemies in reach, or a monster there.
 std::uint32_t AiFleets::ship_strength_at(int ship, int star) {
     auto& e = st();
     const bool neb = e.stars.u8(star, 0x6F) != 0;
@@ -231,18 +243,21 @@ std::uint32_t AiFleets::ship_strength_at(int ship, int star) {
     return static_cast<std::uint32_t>(e.ships.u8(ship, 0x10) + 1);
 }
 
+// Both ships are at the same place in space.
 bool AiFleets::same_place(int a, int b) const {
     const auto& sh = ai_.state().ships;
     return sh.u16(a, 0x65) == sh.u16(b, 0x65) && sh.i8(a, 0x64) < 3 && sh.u16(a, 0x67) == sh.u16(b, 0x67) &&
            sh.u16(a, 0x69) == sh.u16(b, 0x69);
 }
 
+// Picks the colony ship and escorts that reach `star` with enough strength soonest and sends them; false = none.
 bool AiFleets::escort(std::vector<int>& own, int star, int eta_limit) {
     auto& e = st();
     auto& sh = e.ships;
     std::array<std::uint32_t, 10> tmp{};
     std::array<std::uint32_t, 10> threat{};
     threat_at(star, tmp, threat);
+    // What hostile and computer empires can bring there by turn.
     std::array<std::uint32_t, 10> foe_reach{};
     for (int q = e.num_players - 1; q >= 0; --q) {
         if (q == p_) {
@@ -274,6 +289,7 @@ bool AiFleets::escort(std::vector<int>& own, int star, int eta_limit) {
         }
         return true;
     };
+    // Per colony ship: with a fleet at its star, with the ships at its place, or already on the way.
     for (int k = static_cast<int>(own.size()) - 1; k >= 0; --k) {
         const int cs = own[static_cast<std::size_t>(k)];
         int cnt1 = 0;
@@ -369,7 +385,9 @@ bool AiFleets::escort(std::vector<int>& own, int star, int eta_limit) {
             }
         }
     }
+    // Kind 0: already under way, 1: with the ships at its place, 2: with part of the star's fleet.
     if (best_k == -1) {
+        OPENMOO2_LOG_TRACE("sim", "ai fleet colony: empire {} finds no escort for star {}", p_, star);
         return false;
     }
     const int cs = own[static_cast<std::size_t>(best_k)];
@@ -395,11 +413,15 @@ bool AiFleets::escort(std::vector<int>& own, int star, int eta_limit) {
         const auto tr = plan_trip(group, best_dest);
         set_destination(group, best_dest, tr);
     }
+    OPENMOO2_LOG_DEBUG("sim",
+                       "ai fleet colony: empire {} sends colony ship {} to star {} with {} escorts (kind {}, {} turns)",
+                       p_, cs, star, group.size() - 1, kind, best_eta);
     own[static_cast<std::size_t>(best_k)] = own.back();
     own.pop_back();
     return true;
 }
 
+// Orders staging stars by the own strength that can be there at once.
 int AiFleets::staging_compare(int a, int b) const {
     const auto& e = ai_.state();
     const AiData& d = ai_.data();
@@ -418,10 +440,12 @@ int AiFleets::staging_compare(int a, int b) const {
 }
 
 // ---- the dispatch ---------------------------------------------------------------------------------------------------
+// Gives each claimed planet a colony ship, alone or escorted; ships left over go to the staging stars.
 void AiFleets::colony_ships() {
     auto& e = st();
     auto& sh = e.ships;
     const AiData& d = ai_.data();
+    // Own colony ships that can be ordered, and the other ones that are about.
     std::vector<int> own;
     std::vector<int> others;  // in ship order (the original pushes them downwards)
     for (int i = e.num_ships - 1; i >= 0; --i) {
@@ -436,6 +460,7 @@ void AiFleets::colony_ships() {
             others.insert(others.begin(), i);
         }
     }
+    // The list's last planet first (the list is sorted worst to best).
     auto& lst = colonisable_;
     while (!lst.empty() && !own.empty()) {
         const int star = e.planets.u8(lst.back().planet, 2);
@@ -459,6 +484,7 @@ void AiFleets::colony_ships() {
     if (own.empty()) {
         return;
     }
+    // Staging stars the empire has not visited.
     std::vector<int> cand;
     for (int s = env_.num_stars - 1; s >= 0; --s) {
         if (((e.stars.u8(s, 0x41) >> p_) & 1) != 0 && ((e.stars.u8(s, 0x2A) >> p_) & 1) == 0) {
@@ -478,6 +504,8 @@ void AiFleets::colony_ships() {
             const auto tr = plan_trip(ships, cand[static_cast<std::size_t>(i)]);
             if (tr[5] != 0) {
                 set_destination(ships, cand[static_cast<std::size_t>(i)], tr);
+                OPENMOO2_LOG_DEBUG("sim", "ai fleet colony: empire {} sends spare colony ship {} to staging star {}",
+                                   p_, ships.front(), cand[static_cast<std::size_t>(i)]);
                 cand[static_cast<std::size_t>(i)] = cand.back();
                 cand.pop_back();
                 break;

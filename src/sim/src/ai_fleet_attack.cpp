@@ -8,6 +8,8 @@
 #include <utility>
 
 #include "ai_internal.hpp"
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
 
 namespace openmoo2::sim {
@@ -24,6 +26,7 @@ constexpr std::uint32_t u32c(std::int64_t v) noexcept {
 constexpr std::int32_t s32c(std::int64_t v) noexcept {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(v & 0xFFFFFFFFU));
 }
+// Little endian words of the invasion plan's 10-byte structure.
 int get16(const std::array<std::uint8_t, 10>& t, int off) {
     return s16(t[static_cast<std::size_t>(off)] | t[static_cast<std::size_t>(off + 1)] << 8);
 }
@@ -33,6 +36,7 @@ void put16(std::array<std::uint8_t, 10>& t, int off, int v) {
 }
 }  // namespace
 
+// `a` may attack `b`: at war (treaty 4..6) without a pact.
 bool AiFleets::hostile(int a, int b) const {
     if (s16(a) == s16(b)) {
         return false;
@@ -45,6 +49,7 @@ bool AiFleets::hostile(int a, int b) const {
     return t >= 4 && t <= 6;
 }
 
+// 1 when p is at war with o or its personality is aggressive, else 0.
 int AiFleets::attitude(int p, int o) const {
     const auto& pl = ai_.state().players;
     const int t = pl.u8(p, 0x627 + o);
@@ -55,6 +60,7 @@ int AiFleets::attitude(int p, int o) const {
     return v <= 3 ? 1 : v <= 5 ? 0 : 1;
 }
 
+// What taking colony `c` is worth to p: the planet's worth to its owner and to p, weighted by the treaty.
 int AiFleets::colony_value(int c, int p) const {
     const auto& e = ai_.state();
     const int o = e.colonies.i8(c, 0);
@@ -73,6 +79,7 @@ int AiFleets::colony_value(int c, int p) const {
     return static_cast<int>(tdiv(static_cast<std::int64_t>(bw(o)) * wo + static_cast<std::int64_t>(bw(p)) * wp, 6));
 }
 
+// Stars with colonies of `o` within p's range of `star` and not behind a black hole.
 int AiFleets::rival_stars_near(int p, int o, int star) const {
     const auto& e = ai_.state();
     const auto& stt = e.stars;
@@ -93,6 +100,7 @@ int AiFleets::rival_stars_near(int p, int o, int star) const {
     return n;
 }
 
+// The colony's planetary shield, 0..3.
 int AiFleets::shield_level(int c) const {
     const auto& col = ai_.state().colonies;
     if (col.u8(c, 0x14D) != 0) {
@@ -104,6 +112,7 @@ int AiFleets::shield_level(int c) const {
     return col.u8(c, 0x152) != 0 ? 1 : 0;
 }
 
+// What it costs to buy the rest of item q with `prog` done.
 int AiFleets::buy_cost(int c, int q, int prog) const {
     const auto u = static_cast<std::uint32_t>(q);
     if (u >= 0xFFFFFFDAU && (u <= 0xFFFFFFDBU || u >= 0xFFFFFFFDU)) {
@@ -125,6 +134,7 @@ int AiFleets::buy_cost(int c, int q, int prog) const {
     return v + (half - tenth) * 5 + (tenth - prog) * 10;
 }
 
+// The planner's ships of the fleet at `star`, without the waiting ones away from the staging star.
 std::vector<int> AiFleets::fleet_group(int star) const {
     const auto& e = ai_.state();
     int idx = fleet(p_, star);
@@ -147,6 +157,7 @@ std::vector<int> AiFleets::fleet_group(int star) const {
     return out;
 }
 
+// Score of attacking colony `c` with `group` in `turns` turns; category 1 = ships and bombs win, 2 = only in space.
 AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int turns, int x,
                                        std::array<std::uint8_t, 10>* target) {
     auto& e = st();
@@ -156,6 +167,7 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
     const int star = e.planets.u8(planet, 2);
     const bool neb = e.stars.u8(star, 0x6F) != 0;
     const int h = attitude(p_, o);
+    // Colonies where the empire's own troops fight already are left out.
     const int n = col.u8(c, 0xA);
     if (n < x && col.u8(c, 6) == 0 && e.players.u8(p_, 0x27) != 1) {
         for (int i = n - 1; i >= 0; --i) {
@@ -164,6 +176,7 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
             }
         }
     }
+    // The group's strength, bombs and size; very large groups count more.
     const int lvl = shield_level(c);
     std::uint32_t fs = 0;
     std::uint32_t bombs = 0;
@@ -180,6 +193,7 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
             fs = v;
         }
     }
+    // The defender's strength: what can reach the star, plus what it can build or buy in time.
     std::uint32_t reach = reach_at(star, o, p_, turns);
     std::uint32_t defsum = 0;
     int cnt = 0;
@@ -210,12 +224,14 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
         }
     }
     reach += defsum;
+    // Too strong: mark the star for the later turns.
     if (bombs + fs == 0 || (reach << 2) > fs * 3U) {
         for (int t = turns; t < 10; ++t) {
             star_marks_[static_cast<std::size_t>(star * 10 + t)] = 1;
         }
         return {0, -1, true};
     }
+    // Base worth, the orbital base and the ground defence.
     const auto base = static_cast<std::uint32_t>(colony_value(c, p_));
     const auto ob = static_cast<std::uint32_t>(ai_.orbital_base(c, p_) & 0xFFFF);
     const auto gd = static_cast<std::uint32_t>(ai_.planet_defence(c, p_) & 0xFFFF);
@@ -223,6 +239,7 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
     std::uint32_t score = 0;
     int cat = 0;
     const auto hu = static_cast<std::uint32_t>(h);
+    // Ships and bombs win: score by both odds and the rival's stars near by.
     if (ecx < fs + hu && gd < bombs + hu) {
         cat = 1;
         if (ecx * 3U < fs) {
@@ -266,6 +283,7 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
                 put16(*target, 6, static_cast<int>(base));
             }
         }
+        // Only the space battle can be won.
     } else {
         cat = 2;
         if (reach * 3U < fs) {
@@ -289,6 +307,7 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
     return {std::min<std::uint32_t>(score, 0xFFFF), cat, false};
 }
 
+// Draws an index by the weights (a draw from the game's stream), -1 when all are 0.
 int AiFleets::weighted_choice(const std::vector<int>& weights) {
     std::uint32_t total = 0;
     for (const int w : weights) {
@@ -306,6 +325,8 @@ int AiFleets::weighted_choice(const std::vector<int>& weights) {
     return static_cast<int>(i);
 }
 
+// Scores every colony a fleet at `star` could reach and sends it to a drawn one of the best; with `target` only fills
+// it.
 void AiFleets::attack_from(int star, std::array<std::uint8_t, 10>* target, int kind, int x) {
     auto& e = st();
     const AiData& d = ai_.data();
@@ -319,6 +340,7 @@ void AiFleets::attack_from(int star, std::array<std::uint8_t, 10>* target, int k
     const std::vector<int> group = fleet_group(star);
     bool found = false;
     int best = 0;
+    // All colonies the empire may attack (or those of the target's owner).
     for (int c = e.num_colonies - 1; c >= 0; --c) {
         const int o = e.colonies.i8(c, 0);
         if (o == -1) {
@@ -377,6 +399,7 @@ void AiFleets::attack_from(int star, std::array<std::uint8_t, 10>* target, int k
     if (!found || target != nullptr) {
         return;
     }
+    // Only scores within a third of the best take part.
     for (int i = kScoreSlots - 1; i >= 0; --i) {
         if (scores[static_cast<std::size_t>(i)] * 3 < best * 2) {
             scores[static_cast<std::size_t>(i)] = 0;
@@ -388,11 +411,16 @@ void AiFleets::attack_from(int star, std::array<std::uint8_t, 10>* target, int k
     set_fleet(p_, star, -1);
     const auto tr = plan_trip(group, s);
     set_destination(group, s, tr);
+    OPENMOO2_LOG_DEBUG("sim",
+                       "ai fleet attack: empire {} sends the fleet at star {} (ships [{}]) against colony {} at star "
+                       "{} (category {}, score {}, best {})",
+                       p_, star, joined(group), pick, s, cat, scores[static_cast<std::size_t>(pick)], best);
     for (auto it = group.rbegin(); it != group.rend(); ++it) {
         e.ships.w8(*it, 0x7F, cat);
     }
 }
 
+// Every fleet of the planner's ship list, for one kind of attack (x = how populous a colony must be).
 void AiFleets::attack_fleets(int kind, int x) {
     for (int star = env_.num_stars - 1; star >= 0; --star) {
         if (fleet(p_, star) != -1) {
@@ -401,6 +429,7 @@ void AiFleets::attack_fleets(int kind, int x) {
     }
 }
 
+// The best colony of `victim` a fleet at `star` could take, without changing anything.
 AiFleets::WarTarget AiFleets::war_target(int empire, int victim, int min_ratio, int star) {
     constexpr int kMinDifficulty = 2, kPopLimit = 2;
     WarTarget best;
@@ -421,6 +450,8 @@ AiFleets::WarTarget AiFleets::war_target(int empire, int victim, int min_ratio, 
         best = {get16(found, 4), get16(found, 6), get16(found, 8)};
     }
     return best;
+    OPENMOO2_LOG_TRACE("sim", "ai war target: empire {} against empire {} from star {}: planet {}, value {}, ratio {}",
+                       empire, victim, star, best.planet, best.value, best.ratio);
 }
 
 AiFleets::NearTarget AiFleets::near_target(int empire, int rival) {
@@ -439,9 +470,12 @@ AiFleets::NearTarget AiFleets::near_target(int empire, int rival) {
         }
         const WarTarget t = war_target(empire, rival, kMinRatio, star);
         if (t.planet != -1) {
+            OPENMOO2_LOG_TRACE("sim", "ai near target: empire {} against empire {}: star {}, planet {}", empire, rival,
+                               star, t.planet);
             return {star, t};
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ai near target: empire {} against empire {}: none", empire, rival);
     return {};
 }
 
@@ -463,6 +497,7 @@ void AiFleets::note_war_targets() {
             pl.w32(a, kRatio + 4 * h, static_cast<std::uint32_t>(t.ratio));
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ai war targets noted for {} empires", n);
 }
 
 }  // namespace openmoo2::sim
