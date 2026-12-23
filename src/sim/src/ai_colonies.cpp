@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "watcom_sort.hpp"
@@ -13,6 +14,7 @@
 namespace openmoo2::sim {
 using namespace aiu;
 
+// Bits of a pop word (job, has worked, flagged) and the offset of the build queue in a colony record.
 namespace {
 constexpr std::uint32_t kJobMask = 0x180;
 constexpr std::uint32_t kWorking = 0x200;
@@ -23,6 +25,7 @@ constexpr std::uint64_t kLoopGuard =
 constexpr int kQueue = 0x115;
 }  // namespace
 
+// Sorts `count` pop words of a colony from `start`, with the original's library sort.
 // ---- the library sort on pop lists ------------------------------------------------------------------------------
 void Ai::sort_pops(int c, int start, int count, const std::function<int(std::uint32_t, std::uint32_t)>& cmp) {
     if (count < 2) {
@@ -41,6 +44,7 @@ void Ai::sort_pops(int c, int start, int count, const std::function<int(std::uin
     }
 }
 
+// What a pop yields in a job (0 food, 1 industry, 2 research), by race, loyalty and gravity; food counts half.
 // ---- production keys of a pop and the comparators ---------------------------------------------------------------
 int Ai::prod_kind(int c, std::uint32_t w, int kind) const {
     const int race = static_cast<int>(w & 0xF);
@@ -55,6 +59,7 @@ int Ai::prod_kind(int c, std::uint32_t w, int kind) const {
     return v;
 }
 
+// Orders of pops: androids and natives first, then by what they yield more in one job than in the other.
 int Ai::cmp_fixed(std::uint32_t a, std::uint32_t b) const {
     const int fa = ((a & 0xF) == 8 || (a & 0xF) == 9) ? 1 : 0;
     const int fb = ((b & 0xF) == 8 || (b & 0xF) == 9) ? 1 : 0;
@@ -140,6 +145,7 @@ int Ai::cmp_fir(const AiEntry& e, std::uint32_t a, std::uint32_t b) const {
     return wb - wa;
 }
 
+// Gives pop k of a colony a job and marks it as working.
 // ---- recalculation helpers --------------------------------------------------------------------------------------
 void Ai::set_job(int c, int k, int job) {
     std::uint32_t w = word(c, k) & ~kJobMask;
@@ -170,8 +176,11 @@ void Ai::pass_out_imports(int player, int colony) {
             econ_.specialty(colony);
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ai colonies: food shipping of empire {} redone, {} colonies were short", player,
+                       needy.size());
 }
 
+// The other recalculations of one colony, a star and an empire after jobs changed.
 // Recalculate one colony: the colony step, the food shipping of its owner and the owner's sums.
 void Ai::colony_calculation(int c) {
     const int owner = s_.colonies.i8(c, 0);
@@ -220,6 +229,7 @@ void Ai::player_calculations(int p) {
     post_production(p);
 }
 
+// The empire's working colonies, blockaded ones first (n_block of them).
 // ---- collection -------------------------------------------------------------------------------------------------
 void Ai::collect(int p) {
     entries.clear();
@@ -241,12 +251,15 @@ void Ai::collect(int p) {
             return static_cast<int>(econ_.blockaded(b.c)) - static_cast<int>(econ_.blockaded(a.c));
         },
         true);
+    OPENMOO2_LOG_TRACE("sim", "ai colonies: empire {}: {} colonies, {} blockaded", p, entries.size(), n_block);
 }
 
 // ---- the steps before the jobs ----------------------------------------------------------------------------------
 // Clear a colony's queue: seven times delete the first slot; a ship under construction is released (mode 5).
 void Ai::clear_queue(int c) {
     auto& col = s_.colonies;
+    OPENMOO2_LOG_TRACE("sim", "ai colonies: clearing the queue of colony {}", c);
+    // Ship production is a queue item below -99: the ship is released.
     for (int round = 0; round < 7; ++round) {
         const int q = col.i16(c, kQueue);
         if (q < -99) {
@@ -267,6 +280,7 @@ void Ai::clear_queue(int c) {
 void Ai::new_tech_queues(int p, int gained) {
     auto& pl = s_.players;
     auto& col = s_.colonies;
+    // Only queues that are empty or hold a standing item are changed, unless a technology is new.
     const int gov_class = static_cast<int>(tdiv(pl.i8(p, econ::pGovernment), 2));
     for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
         const AiEntry& e = *it;
@@ -281,6 +295,7 @@ void Ai::new_tech_queues(int p, int gained) {
         const int pop = col.u8(c, 0x0A);
         const auto has = [&](int b) { return col.u8(c, 0x136 + b) != 0; };
         const auto known = [&](int t) { return pl.u8(p, econ::pTech + t) == 3; };
+        // A weight per building the technology allows and the colony lacks; the group adds a condition.
         std::vector<int> w(50, 0);
         w[0x31] = r_.queue_nothing;
         for (const AiQueueRow& row : r_.queue_tech) {
@@ -316,6 +331,7 @@ void Ai::new_tech_queues(int p, int gained) {
             }
             w[static_cast<std::size_t>(b)] = weight;
         }
+        // The gravity generator only where the gravity hurts the race.
         if (known(r_.queue_gravity[0]) && !has(25)) {
             const int grav = s_.planets.u8(econ_.planet_of(c), 6);
             if (grav == 0) {
@@ -334,6 +350,7 @@ void Ai::new_tech_queues(int p, int gained) {
         if (pick >= 0 && pick < 0x31) {
             clear_queue(c);
             col.w16(c, kQueue, pick);
+            OPENMOO2_LOG_DEBUG("sim", "ai colonies: empire {} starts building {} at colony {}", p, pick, c);
         }
     }
 }
@@ -349,12 +366,14 @@ void Ai::freighter_cheat(int p) {
                                       : hint == 1;
         if (top_up) {
             pl.w16(p, 0x36, pl.u16(p, 0x36) + 5);
+            OPENMOO2_LOG_DEBUG("sim", "ai colonies: empire {} gets freighters, now {}", p, pl.u16(p, 0x36));
         } else if (pl.u16(p, 0x36) == 0 && s_.difficulty != 0) {
             pl.w16(p, 0x36, 5);
         }
     }
 }
 
+// Lets the design routine refit a waiting ship with the generator of this pass.
 void Ai::ship_upgrade_cheat(int p) {
     constexpr std::size_t kBlock = 0xBBA;
     if (env_ == nullptr || env_->design == nullptr || env_->refit_list == nullptr ||
@@ -381,6 +400,7 @@ void Ai::ship_upgrade_cheat(int p) {
     for (std::size_t i = 0; i < kBlock; ++i) {
         list[base + i] = static_cast<std::uint8_t>(queue.u8(0, static_cast<int>(i)));
     }
+    OPENMOO2_LOG_TRACE("sim", "ai colonies: empire {}: refit check done", p);
 }
 
 // ---- buying -----------------------------------------------------------------------------------------------------
@@ -416,6 +436,8 @@ void Ai::buy_outright(int p) {
     auto& col = s_.colonies;
     const int ncol = s_.num_colonies;
     const int upkeep = pl.i16(p, 0xB4);
+    OPENMOO2_LOG_TRACE("sim", "ai colonies: empire {} may buy outright: treasury {}, upkeep {}", p, treasury(p),
+                       upkeep);
     int reserve = static_cast<int>(tdiv(static_cast<std::int64_t>(treasury(p)) * 3, 4));
     reserve = reserve < 0x32 ? 0x32 : (reserve > 0x5DC ? 0x5DC : reserve);
     for (core::LoopGuard guard{"ai.colonies", kLoopGuard}; guard.step();) {
@@ -424,6 +446,7 @@ void Ai::buy_outright(int p) {
         bool any_flag = false;
         int best_plain = 0;
         int best_flag = 0;
+        // The colonies where the rest of the item can be paid; priority colonies may go below the reserve.
         for (int c = ncol - 1; c >= 0; --c) {
             if (col.i8(c, 0) != p || col.u16(c, 0x12C) != 0 || econ_.blockaded(c) || col.u16(c, kQueue) >= 0xFFFD) {
                 continue;
@@ -448,6 +471,7 @@ void Ai::buy_outright(int p) {
                 best_plain = std::max(best_plain, static_cast<int>(v));
             }
         }
+        // Only candidates within three quarters of the best weight stay.
         if (best_plain != 0 || best_flag != 0) {
             for (int c = ncol - 1; c >= 0; --c) {
                 int& wc = w[static_cast<std::size_t>(c)];
@@ -469,12 +493,15 @@ void Ai::buy_outright(int p) {
         }
         const std::int64_t paid = static_cast<std::int64_t>(cash) - cost_to_buy(pick);
         pl.w32(p, 0x32, paid);
+        OPENMOO2_LOG_DEBUG("sim", "ai colonies: empire {} buys the item of colony {}: treasury now {}", p, pick, paid);
         const int cost = s16(econ_.item_cost(pick, col.i16(pick, kQueue)));
         col.w16(pick, 0x12C, cost - col.i16(pick, 0x125));
     }
 }
 
+// The empire's steps before jobs are set.
 void Ai::before_jobs(int p) {
+    OPENMOO2_LOG_TRACE("sim", "ai colonies: empire {}: steps before the jobs", p);
     if (s_.difficulty >= 1 && war_level(p) < 3) {
         new_tech_queues(p, s_.players.u8(p, 0x323));
     }
@@ -542,6 +569,7 @@ void Ai::required(AiEntry& e) {
     e.limit = n;
 }
 
+// Jobs of a blockaded colony: it must feed itself, the others work or research.
 void Ai::do_blockaded(AiEntry& e) {
     const int c = e.c;
     const auto& col = s_.colonies;
@@ -574,8 +602,10 @@ void Ai::do_blockaded(AiEntry& e) {
         }
     }
     econ_.colony_pass(c);
+    OPENMOO2_LOG_TRACE("sim", "ai colonies: blockaded colony {}: {} pops, {} farmers fixed", c, n, e.farm_fixed);
 }
 
+// Jobs of a free colony: a fifth of the pops and enough for the upkeep as workers, the rest left for research_industry.
 void Ai::do_unblockaded(AiEntry& e) {
     const int c = e.c;
     const auto& col = s_.colonies;
@@ -600,6 +630,8 @@ void Ai::do_unblockaded(AiEntry& e) {
     e.poll = col.u8(c, 8);
     sort_pops(c, e.fixed, e.end - e.first, [this, c](std::uint32_t a, std::uint32_t b) { return cmp_ri(c, a, b); });
     min_max_ri(e);
+    OPENMOO2_LOG_TRACE("sim", "ai colonies: colony {}: {} workers, {} pops left to divide", c, e.work_fixed,
+                       e.end - e.first);
 }
 
 // Balance research and industry of the empire: move pops between research and industry until the empire's ratio of
@@ -759,6 +791,7 @@ void Ai::sanity(int p) {
     }
 }
 
+// All job steps of one empire; with `buildings` also the building planners.
 void Ai::jobs(int p, bool buildings) {
     for (auto i = static_cast<std::ptrdiff_t>(n_block) - 1; i >= 0; --i) {
         do_blockaded(entries[static_cast<std::size_t>(i)]);
@@ -775,6 +808,7 @@ void Ai::jobs(int p, bool buildings) {
         }
     }
     sanity(p);
+    OPENMOO2_LOG_TRACE("sim", "ai colonies: empire {}: jobs set, buildings {}", p, buildings);
     if (static_cast<std::ptrdiff_t>(entries.size()) > static_cast<std::ptrdiff_t>(n_block)) {
         farmers(p);
     } else {
@@ -782,6 +816,7 @@ void Ai::jobs(int p, bool buildings) {
     }
 }
 
+// The whole colony planner for every computer empire.
 void Ai::run_planners(int num_stars, bool buildings) {
     data_pass(num_stars);
     planner_pass(buildings);
@@ -796,11 +831,13 @@ void Ai::planner_pass(bool buildings) {
             priority[static_cast<std::size_t>(c)] = data_.colony[static_cast<std::size_t>(c * kAiColonyInfo + 5)];
         }
         collect(p);
+        OPENMOO2_LOG_DEBUG("sim", "ai colonies: planning empire {}", p);
         before_jobs(p);
         jobs(p, buildings);
     }
 }
 
+// Turns the marker 0xFFDB of the pass back into the trade goods item.
 void Ai::trade_goods_after_pass() {
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
         if (s_.colonies.u16(c, kQueue) == 0xFFDB) {
