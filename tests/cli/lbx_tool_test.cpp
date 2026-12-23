@@ -69,13 +69,14 @@ TEST_CASE("tool lbx: list and info of an archive", "[cli][lbx]") {
         "{\"ok\": true, \"data\": {\"file\": \"T.LBX\", \"kind\": \"archive\", \"size_bytes\": 90, \"entry_count\": 3, "
         "\"data_start\": 64, \"entries\": [{\"index\": 0, \"offset\": 64, \"size\": 10, \"type\": \"text\"}, "
         "{\"index\": 1, \"offset\": 74, \"size\": 0, \"type\": \"empty\"}, "
-        "{\"index\": 2, \"offset\": 74, \"size\": 16, \"type\": \"wav\"}]}}\n");
+        "{\"index\": 2, \"offset\": 74, \"size\": 16, \"type\": \"wav\"}]}, \"schema_version\": 1}\n");
 
     const Run info = run({"lbx", "info", path, "--json"});
     CHECK(info.code == 0);
     CHECK(info.out.find("\"entry_count\": 3, \"version\": 0, \"data_start\": 64, \"padding_bytes\": 40, "
                         "\"padding_all_zero\": true, \"trailing_bytes\": 0, \"empty_entries\": 1, "
-                        "\"entry_types\": {\"empty\": 1, \"text\": 1, \"wav\": 1}}}") != std::string::npos);
+                        "\"entry_types\": {\"empty\": 1, \"text\": 1, \"wav\": 1}}, \"schema_version\": 1}") !=
+          std::string::npos);
     const Run info_text = run({"lbx", "info", path});
     CHECK(info_text.out.find("entry_count: 3\n") != std::string::npos);
 }

@@ -1,7 +1,7 @@
 # openmoo2-tool
 
 The command-line tool for fans and modders, shipped with the releases (issue #31). Built from the `cli` layer; it needs
-no window and no game data for the commands below. The `lbx`, `image`, `palette`, `font`, `text`, `sound` and `video` commands read LBX files of your own game copy (see [`lbx.md`](lbx.md)); what they export is game data and is never committed or published.
+no window; `version`, `about` and `sound track` need no game data. The `lbx`, `image`, `palette`, `font`, `text`, `sound` and `video` commands read LBX files of your own game copy (see [`lbx.md`](lbx.md)); what they export is game data and is never committed or published.
 
 Rule tables (the numeric rule values, plain text files for modders) are described in [`rule-tables.md`](rule-tables.md).
 
@@ -12,6 +12,9 @@ openmoo2-tool <area> --help          # list the actions of an area
 openmoo2-tool <area> <action> --help # description, one usage line, examples
 ```
 
+**Programs and AI agents:** [`for-ai-agents.md`](for-ai-agents.md) has the call patterns, the JSON schema of every
+action and what may not be published.
+
 ## Conventions (every command follows them)
 
 - **No interactive prompts.** Everything comes from the command line; the tool never waits for input.
@@ -19,9 +22,10 @@ openmoo2-tool <area> <action> --help # description, one usage line, examples
 - **`--json`** (global, accepted before or after the command): the result on stdout is one JSON object with a stable
   schema: `{"ok": true, "data": {...}}` on success (simple commands: string fields; list-like commands document their
   own object in their page, e.g. [`lbx.md`](lbx.md)) or
-  `{"ok": false, "error": {"code": "<stable identifier>", "message": "<text with the values involved>"}}`. Field names
-  and error codes are part of the interface and only change with a major version. Without `--json`, results are
-  `key: value` lines and errors go to stderr.
+  `{"ok": false, "error": {"code": "<stable identifier>", "message": "<text with the values involved>"}}`, both with
+  `"schema_version": 1`. The number goes up when a field or an error code is renamed, removed or changes its meaning;
+  new fields may be added without it. Without `--json`, results are `key: value` lines and errors go to stderr.
+  `--help` always prints text.
 - Results go to stdout, diagnostics and progress to stderr (log level via `OPENMOO2_LOG`).
 
 ## Exit codes
@@ -43,6 +47,7 @@ openmoo2-tool <area> <action> --help # description, one usage line, examples
 | `lbx list FILE` | entries of an LBX archive: index, offset, size, guessed type ([`lbx.md`](lbx.md)) |
 | `lbx info FILE` | header facts: entry count, padding, video yes/no |
 | `lbx extract FILE --out DIR` | write the entries as files (`--dry-run`, `--force`) |
+| `import detect`, `import run`, `import verify` | find your game, copy its data files for OpenMOO2, check them ([`import.md`](import.md)) |
 | `image info FILE [ENTRY]`, `image export FILE ENTRY --out DIR` | picture headers; frames as PNG ([`image.md`](image.md)) |
 | `palette export FONTFILE --out DIR` | palettes and mouse cursors of a font archive as PNG ([`palette.md`](palette.md)) |
 | `text list FILE`, `text dump FILE [ENTRY]` | text and record tables; strings by number ([`text.md`](text.md)) |
@@ -52,6 +57,7 @@ openmoo2-tool <area> <action> --help # description, one usage line, examples
 | `save info FILE` | summary of a 1.31 save: date, empires, counts ([`save.md`](save.md)) |
 | `save dump FILE` | all named fields of the records (`--region`, `--all`) |
 | `save sidecar FILE` | the remake sidecar next to a save and whether it fits ([`save.md`](save.md)) |
+| `save convert IN OUT` | a 1.31 save into a remake save, or back ([`save.md`](save.md)) |
 
 New commands are added with `Tool::add()` (`src/cli/include/openmoo2/cli/tool.hpp`): area, action, one-line summary,
 examples text and a function returning a `CommandResult` (`data` for key/value results, `text` for a table in plain

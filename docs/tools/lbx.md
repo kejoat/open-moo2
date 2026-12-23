@@ -25,7 +25,8 @@ usage: openmoo2-tool [--json] lbx extract FILE --out DIR [--dry-run] [--force]
   zero, trailing bytes after the last entry, number of empty entries, entry count per guessed type; for a video the
   Smacker signature, size and frame count.
 - **extract**: writes entry `i` of `NAME.LBX` as `DIR/NAME_<i:04>.<ext>` (`wav`, `xmi`, `mid` for recognised audio, else
-  `bin`); empty entries become empty files. Creates `DIR`. The input is only read. An existing output file is an error
+  `bin`); empty entries become empty files. Creates `DIR`, which must not be the folder of the input file
+  (`output-in-source-folder`). The input is only read. An existing output file is an error
   (`output-exists`) unless `--force`; `--dry-run` lists what would be written and writes nothing. A video is refused
   (`not-an-archive`).
 
@@ -42,7 +43,7 @@ openmoo2-tool lbx extract SOUND.LBX --out out/sound --dry-run
 | Code | When |
 |---|---|
 | 0 | ok (a video is a valid result of `list` and `info`) |
-| 1 | the file is missing or not a valid LBX, output exists, output cannot be written |
+| 1 | the file is missing or not a valid LBX, output exists, `--out` is the folder of FILE, output cannot be written |
 | 2 | invalid command line (missing FILE or `--out`, unknown option) |
 
 ## JSON (`--json`)
@@ -67,7 +68,7 @@ names and error codes are stable (change only with a major version); new fields 
 `extract`: `file`, `out`, `dry_run` (bool), `entries`, `bytes` (total) and `files` (array of `{"path", "size"}`).
 
 Error codes: `usage`, `file-not-found`, `io`, `too-short`, `bad-magic`, `truncated-video`, `table-truncated`,
-`first-offset-in-table`, `offsets-out-of-order`, `offset-beyond-file`, `not-an-archive`, `output-exists`. The
+`first-offset-in-table`, `offsets-out-of-order`, `offset-beyond-file`, `not-an-archive`, `output-exists`, `output-in-source-folder`, `too-large`. The
 messages name the file, the byte offset and the values involved (e.g. which offset is smaller than its predecessor).
 
 ## For AI agents

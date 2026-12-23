@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The documentation of openmoo2-tool (issue #31): docs/tools names every command of the program and no command that
+// does not exist; and the behaviour the pages promise to scripts (schema version, exit codes, the player's folders).
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <set>
+#include <sstream>
+
+#include "../formats/lbx_builder.hpp"
+#include "../formats/smk_builder.hpp"
+#include "../save/synthetic_save.hpp"
+#include "../test_tmp.hpp"
+#include "openmoo2/cli/tool.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/remake_save.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+struct Run {
+    int code;
+    std::string out;
+    std::string err;
+};
+Run run(std::initializer_list<std::string_view> args) {
+    const std::vector<std::string_view> v(args);
+    std::ostringstream out;
+    std::ostringstream err;
+    const int code = cli::Tool{}.run(v, out, err);
+    return {code, out.str(), err.str()};
+}
+
+bool has(const std::string& text, std::string_view part) {
+    return text.find(part) != std::string::npos;
+}
+
+std::string read_text(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    REQUIRE(in.good());
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void write_bytes(const fs::path& path, const std::vector<std::uint8_t>& bytes) {
+    fs::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+}
+
+fs::path tools_docs() {
+    return fs::path(OPENMOO2_SOURCE_DIR) / "docs" / "tools";
+}
+
+// The first two words after "openmoo2-tool" (and an optional --json) on lines that are command lines.
+std::vector<std::pair<std::string, std::string>> command_lines(const std::string& page) {
+    std::vector<std::pair<std::string, std::string>> found;
+    std::istringstream lines(page);
+    for (std::string line; std::getline(lines, line);) {
+        for (std::size_t at = 0; (at = line.find("openmoo2-tool ", at)) != std::string::npos; at += 14) {
+            // code only: at the start of a line (a code block), after "usage: " or after a backtick
+            const std::string before = line.substr(0, at);
+            if (!before.empty() && before != "usage: " && before.back() != '`') {
+                continue;
+            }
+            std::istringstream words(line.substr(at + 14));
+            std::string area;
+            std::string action;
+            words >> area;
+            while (area == "--json" || area == "[--json]") {
+                words >> area;
+            }
+            words >> action;
+            if (!area.empty() && area.front() != '-' && area.front() != '<') {
+                found.emplace_back(area, action.substr(0, action.find('`')));
+            }
+        }
+    }
+    return found;
+}
+}  // namespace
+
+TEST_CASE("tool docs: every command is documented", "[cli][docs]") {
+    const std::string agents = read_text(tools_docs() / "for-ai-agents.md");
+    CHECK(has(read_text(tools_docs() / "README.md"), "for-ai-agents.md"));
+    std::string pages;
+    for (const auto& entry : fs::directory_iterator(tools_docs())) {
+        if (entry.path().extension() == ".md" && entry.path().filename() != "for-ai-agents.md") {
+            pages += read_text(entry.path());
+        }
+    }
+    const cli::Tool tool;
+    for (const cli::Command& c : tool.commands()) {
+        const std::string name = c.area + " " + c.action;
+        INFO(name);
+        CHECK(has(agents, "\n### " + name));
+        CHECK(has(pages, name));
+    }
+}
+
+TEST_CASE("tool docs: every command named in the pages exists", "[cli][docs]") {
+    std::set<std::string> areas;
+    std::set<std::string> names;
+    const cli::Tool tool;
+    for (const cli::Command& c : tool.commands()) {
+        areas.insert(c.area);
+        names.insert(c.area + " " + c.action);
+    }
+    std::size_t checked = 0;
+    for (const auto& entry : fs::directory_iterator(tools_docs())) {
+        if (entry.path().extension() != ".md") {
+            continue;
+        }
+        const std::string page = read_text(entry.path());
+        for (const auto& [area, action] : command_lines(page)) {
+            INFO(entry.path().filename().string() << ": openmoo2-tool " << area << " " << action);
+            CHECK(areas.contains(area));
+            if (!action.empty() && action.front() != '-' && action.front() != '#') {
+                CHECK(names.contains(area + " " + action));
+            }
+            ++checked;
+        }
+        // the headings of the page for AI agents
+        std::istringstream lines(page);
+        for (std::string line; std::getline(lines, line);) {
+            if (entry.path().filename() == "for-ai-agents.md" && line.starts_with("### ")) {
+                std::istringstream words(line.substr(4));
+                std::string area;
+                std::string action;
+                words >> area >> action;
+                INFO(line);
+                CHECK(names.contains(area + " " + action));
+            }
+        }
+    }
+    CHECK(checked > 40);
+}
+
+TEST_CASE("tool: every JSON answer carries the schema version", "[cli]") {
+    CHECK(has(run({"--json", "version", "show"}).out, "}, \"schema_version\": 1}\n"));
+    CHECK(has(run({"--json", "nonsense"}).out, "}, \"schema_version\": 1}\n"));
+    const Run version = run({"--json", "--version"});
+    CHECK(version.code == 0);
+    CHECK(version.out == run({"--json", "version", "show"}).out);
+}
+
+TEST_CASE("tool: an argument nobody asked for is a usage error", "[cli]") {
+    for (const auto* area : {"version", "about"}) {
+        const Run r = run({area, "show", "--bogus"});
+        CHECK(r.code == 2);
+        CHECK(has(r.err, "--bogus"));
+        CHECK(has(r.err, "usage: openmoo2-tool"));
+    }
+    const Run import = run({"import", "verify", "--bogus"});
+    CHECK(import.code == 2);
+    CHECK(has(import.err, "usage: openmoo2-tool import verify"));
+}
+
+TEST_CASE("tool lbx: extract never writes into the folder of the source", "[cli][lbx]") {
+    const fs::path dir = test::unique_root("lbx-tool-in-source");
+    write_bytes(dir / "T.LBX", test::make_lbx({test::bytes_of("0123456789")}, 0, 64));
+    const Run r = run({"--json", "lbx", "extract", (dir / "T.LBX").generic_string(), "--out", dir.generic_string()});
+    CHECK(r.code == 1);
+    CHECK(has(r.out, "\"code\": \"output-in-source-folder\""));
+    CHECK_FALSE(fs::exists(dir / "T_0000.bin"));
+}
+
+TEST_CASE("video tool: --from behind the clip is a frame that does not exist", "[cli][video]") {
+    namespace sk = openmoo2::tests::smk;
+    sk::FileSpec f;
+    const std::uint32_t solid = sk::descriptor(3, 3, 5);
+    f.trees.type.leaves = {solid};
+    sk::BitWriter v;
+    f.trees.type.code(v, solid);
+    f.frames = {{.palette = {0, 0, 0, 63, 0, 0, 0xFF, 0xFD}, .video = v.bytes()}, {.video = v.bytes()}};
+    const fs::path dir = test::unique_root("video-from");
+    write_bytes(dir / "game" / "TESTCLIP.LBX", sk::build(f));
+    const Run r = run({"--json", "video", "export", (dir / "game" / "TESTCLIP.LBX").generic_string(), "--out",
+                       (dir / "out").generic_string(), "--from", "9"});
+    CHECK(r.code == 1);
+    CHECK(has(r.out, "\"code\": \"bad-index\""));
+    CHECK(has(r.out, "frame 9 requested"));
+}
+
+TEST_CASE("tool save: convert keeps an existing sidecar and tells a script its warnings", "[cli][save]") {
+    const fs::path dir = test::unique_root("save-tool-convert");
+    // a save the importer accepts: free colony slots, as remake_save_test builds one
+    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(7), "s.gam");
+    REQUIRE(parsed);
+    parsed->header.header_u32_0 = save::kFormatVersion;
+    for (save::Colony& c : parsed->colonies) {
+        c.owner = save::kColonyFreeOwner;
+        c.raw[0] = save::kColonyFreeOwner;
+    }
+    parsed->header.colony_slot_high_water = 10;
+    parsed->tail[0x32698 - save::kTailOffset] = 0;
+    parsed->header.raw[save::kDifficultyOffset] = 2;
+    parsed->header.description = "Synthetic, test";
+    const auto bytes = save::serialize_save(*parsed, "s.gam");
+    REQUIRE(bytes);
+    write_bytes(dir / "IN.GAM", *bytes);
+    const std::string in = (dir / "IN.GAM").generic_string();
+    const std::string mid = (dir / "MID.omsave").generic_string();
+    const Run imported = run({"save", "convert", in, mid});
+    INFO(imported.err);
+    REQUIRE(imported.code == 0);
+
+    // an import the program never saved: exported without a sidecar, and the JSON says so
+    const Run plain = run({"--json", "save", "convert", mid, (dir / "A.GAM").generic_string()});
+    CHECK(plain.code == 0);
+    CHECK(has(plain.out, "\"sidecar\": \"none\""));
+    CHECK(has(plain.out, "\"warnings\": \"No rules hash"));
+
+    auto remake = save::read_remake_save_file(mid);
+    REQUIRE(remake);
+    remake->meta.rules_hash = std::string(64, 'a');
+    REQUIRE(save::write_remake_save_file(mid, *remake));
+    write_bytes(dir / "B.GAM.openmoo2", {'x'});
+    const std::string out = (dir / "B.GAM").generic_string();
+    const Run kept = run({"--json", "save", "convert", mid, out});
+    CHECK(kept.code == 1);
+    CHECK(has(kept.out, "\"code\": \"exists\""));
+    CHECK(read_text(dir / "B.GAM.openmoo2") == "x");
+    CHECK_FALSE(fs::exists(dir / "B.GAM"));
+    CHECK(run({"save", "convert", mid, out, "--overwrite"}).code == 0);
+}
+
+TEST_CASE("tool save: a file that is no save says so", "[cli][save]") {
+    const fs::path dir = test::unique_root("save-tool-no-save");
+    write_bytes(dir / "NOTE.TXT", test::bytes_of("hello"));
+    const Run r = run({"save", "info", (dir / "NOTE.TXT").generic_string()});
+    CHECK(r.code == 1);
+    CHECK(has(r.err, "not a 1.31 save game"));
+}

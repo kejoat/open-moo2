@@ -8,6 +8,7 @@
 #include <fstream>
 #include <map>
 
+#include "cli_common.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/lbx.hpp"
@@ -206,7 +207,8 @@ CommandResult run_extract(const CommandContext& ctx) {
         return usage_error(err + " (usage: openmoo2-tool lbx extract FILE --out DIR [--dry-run] [--force])");
     }
     if (!args.has_out) {
-        return usage_error("--out DIR is required (usage: openmoo2-tool lbx extract FILE --out DIR [--dry-run])");
+        return usage_error(
+            "--out DIR is required (usage: openmoo2-tool lbx extract FILE --out DIR [--dry-run] [--force])");
     }
     const std::string path{args.positional[0]};
     const auto file = load(path);
@@ -220,6 +222,10 @@ CommandResult run_extract(const CommandContext& ctx) {
     }
     const auto& a = f.archive;
     const fs::path out_dir{std::string{args.out}};
+    const std::string sources[] = {path};
+    if (auto bad = common::check_out_dir(out_dir, sources)) {
+        return *bad;
+    }
     const std::string stem = fs::path(path).stem().generic_string();
     struct Item {
         fs::path path;
@@ -303,10 +309,12 @@ void register_lbx_commands(Tool& tool) {
               .action = "extract",
               .summary = "write the entries of an LBX archive as files <NAME>_<index>.<ext>",
               .usage = "FILE --out DIR [--dry-run] [--force]",
-              .examples = "  openmoo2-tool lbx extract SHIPS.LBX --out out/ships\n"
-                          "  openmoo2-tool lbx extract SHIPS.LBX --out out/ships --dry-run\n"
-                          "The input is never modified. Existing output files are an error unless --force.\n"
-                          "The extracted files are game data: never commit or publish them.\n",
+              .examples =
+                  "  openmoo2-tool lbx extract SHIPS.LBX --out out/ships\n"
+                  "  openmoo2-tool lbx extract SHIPS.LBX --out out/ships --dry-run\n"
+                  "The input is never modified. --out must not be the folder of FILE. Existing output files are an\n"
+                  "error unless --force.\n"
+                  "The extracted files are game data: never commit or publish them.\n",
               .run = run_extract});
 }
 

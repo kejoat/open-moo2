@@ -11,7 +11,8 @@
 //   * no interactive prompts, ever; everything comes from the command line;
 //   * `--help` on every level prints a description and examples;
 //   * `--json` (global, before or after the command) switches the result on stdout to one JSON object with a stable
-//     schema: {"ok": true, "data": {...}} or {"ok": false, "error": {"code": "...", "message": "..."}};
+//     schema: {"ok": true, "data": {...}, "schema_version": N} or
+//     {"ok": false, "error": {"code": "...", "message": "..."}, "schema_version": N};
 //   * results go to stdout, diagnostics and progress to stderr;
 //   * exit codes: see ExitCode.
 #include <cstdint>
@@ -24,6 +25,10 @@
 #include <vector>
 
 namespace openmoo2::cli {
+
+// "schema_version" of every JSON answer. It goes up when a field or an error code is renamed, removed or changes its
+// meaning or type; new fields and new commands do not change it.
+inline constexpr int kJsonSchemaVersion = 1;
 
 enum class ExitCode : int {
     ok = 0,
@@ -63,6 +68,9 @@ class Tool {
 public:
     Tool();
     void add(Command command);
+
+    // Every registered command (the documentation test compares them with docs/tools).
+    [[nodiscard]] const std::vector<Command>& commands() const { return commands_; }
 
     // Runs the tool: args exclude the program name. Writes results to `out`, diagnostics and help for errors to `err`.
     int run(std::span<const std::string_view> args, std::ostream& out, std::ostream& err) const;
