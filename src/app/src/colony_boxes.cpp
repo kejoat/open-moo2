@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The information boxes of the colony screen (colony_boxes.hpp): how a number comes about, a building, the garrison.
 #include "colony_boxes.hpp"
 
 #include <algorithm>
@@ -45,6 +46,7 @@ constexpr std::size_t kRMoneyTitle = 41;
 
 constexpr std::size_t kApplicationName = 83;  // technology names: the applications follow the fields
 
+// Technology, building and record numbers the boxes name or read.
 constexpr int kTechLowGovernment = 0x93, kTechMorale = 0xC3;
 constexpr std::uint8_t kMoneyTechBuilding = 18;  // the money technology goes by the name of this building entry
 constexpr std::uint8_t kReplicator = 16, kDeepMine = 34;
@@ -74,6 +76,7 @@ std::string quotient(int value, int divisor, bool fixed) {
                         : std::format(".{}", scale * rest / divisor));
 }
 
+// Builds the lines "value, name" of a box; `fixed` = the rule option of the colony numbers.
 class Lines {
 public:
     explicit Lines(const ColonyOnScreen& at) : at_(at) {
@@ -130,6 +133,7 @@ private:
     std::string text_{};
 };
 
+// The morale box.
 std::string morale_text(Lines out, const sim::MoraleBreakdown& m) {
     if (m.none) {
         return out.word(kRNoMorale);
@@ -151,6 +155,7 @@ std::string morale_text(Lines out, const sim::MoraleBreakdown& m) {
     return out.take();
 }
 
+// The money box.
 std::string money_text(Lines out, const sim::MoneyBreakdown& m) {
     out.number(m.tax, out.word(kRTaxes));
     out.number(m.morale, out.word(m.morale > 0 ? kRMoraleGood : kRMoraleBad));
@@ -166,6 +171,7 @@ std::string money_text(Lines out, const sim::MoneyBreakdown& m) {
     return out.take();
 }
 
+// The box of food, industry or research; food is counted in half units.
 std::string job_text(Lines out, const ColonyOnScreen& at, const sim::JobBreakdown& b, ui::ColonyNumber job) {
     const bool food = job == ui::ColonyNumber::food;
     const bool industry = job == ui::ColonyNumber::industry;
@@ -222,6 +228,7 @@ std::string job_text(Lines out, const ColonyOnScreen& at, const sim::JobBreakdow
     return out.take();
 }
 
+// A box that cannot be shown: logs why.
 ui::Transition failed(std::string_view box, std::string_view why) {
     OPENMOO2_LOG_WARN("app", "{}: {}", box, why);
     return ui::Transition::stay();
@@ -240,6 +247,7 @@ ui::Transition text_box(Session& session, std::string title, std::string text) {
 }  // namespace
 
 std::string colony_number_text(const ColonyOnScreen& at, ui::ColonyNumber number) {
+    // The text of one number box.
     auto state = save::to_economy_state(at.game, at.session.save_name);
     if (!state) {
         OPENMOO2_LOG_WARN("app", "colony numbers: {}", state.error().message);
@@ -269,7 +277,9 @@ std::string colony_number_text(const ColonyOnScreen& at, ui::ColonyNumber number
     }
 }
 
+// The box of a clicked number with its title.
 ui::Transition colony_number_box(const ColonyOnScreen& at, ui::ColonyNumber number) {
+    OPENMOO2_LOG_DEBUG("app", "colony {}: number box {}", at.colony, static_cast<int>(number));
     std::size_t title = kRMoraleTitle;
     switch (number) {
         case ui::ColonyNumber::morale:
@@ -290,10 +300,12 @@ ui::Transition colony_number_box(const ColonyOnScreen& at, ui::ColonyNumber numb
     return text_box(at.session, Lines(at).word(title), colony_number_text(at, number));
 }
 
+// The help text of a clicked building.
 ui::Transition building_box(const ColonyOnScreen& at, std::uint8_t building) {
     if (building >= sim::kBuildingHelpRecord.size()) {
-        return ui::Transition::stay();
+            return ui::Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("app", "colony {}: building box {}", at.colony, building);
     auto text = at.session.assets->help_text(sim::kBuildingHelpRecord[building]);
     if (!text) {
         return failed("building", text.error());
@@ -301,8 +313,10 @@ ui::Transition building_box(const ColonyOnScreen& at, std::uint8_t building) {
     return text_box(at.session, at.panel.texts.building_name(building), std::move(*text));
 }
 
+// The defenders of the colony.
 ui::Transition garrison_box(const ColonyOnScreen& at) {
     Session& session = at.session;
+    OPENMOO2_LOG_DEBUG("app", "colony {}: garrison box", at.colony);
     auto state = save::to_economy_state(at.game, session.save_name);
     auto e = session.assets->e_strings();
     auto names = session.assets->tech_names();

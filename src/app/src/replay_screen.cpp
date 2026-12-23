@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The screen that plays a recorded game (replay_screen.hpp): the galaxy map with a button bar.
 #include "openmoo2/app/replay_screen.hpp"
 
 #include <algorithm>
@@ -18,6 +19,7 @@
 namespace openmoo2::app {
 namespace {
 
+// Layout of the bar and the play speeds.
 constexpr std::int32_t kBarTop = 428;
 constexpr std::int32_t kStatusDown = 6;
 constexpr std::int32_t kButtonsDown = 26;
@@ -26,6 +28,7 @@ constexpr std::int32_t kGap = 4;
 constexpr ui::TextLook kStatus{.font = 2, .shade = {0, 14, 0}, .body = {30, 54, 24}};
 constexpr std::array<int, kReplaySpeeds> kSpeedTicksTenths{15, 5, 1};  // a turn every 1.5 s, 0.5 s, 0.1 s
 
+// The buttons in a centred row.
 std::vector<render::Rect> rects(std::int32_t canvas) {
     std::int32_t total = -kGap;
     for (const std::int32_t w : kWidths) {
@@ -42,6 +45,7 @@ std::vector<render::Rect> rects(std::int32_t canvas) {
 
 }  // namespace
 
+// Opens the replay, or a box that says why not.
 ui::Transition open_replay(Session& session) {
     const bool de = session.language == Language::german;
     const std::string_view title = de ? "Wiederholung" : "Replay";
@@ -91,6 +95,7 @@ void ReplayScreen::canvas_changed() {
     refresh();
 }
 
+// Builds the map of the shown turn, for one empire or with everything known.
 void ReplayScreen::refresh() {
     Session& s = player_->session();
     auto map = build_galaxy_map(s, s.save_name);
@@ -128,6 +133,7 @@ void ReplayScreen::refresh() {
     }
 }
 
+// Which buttons can be pressed now.
 bool ReplayScreen::enabled(ReplayButton b) const {
     switch (b) {
         case ReplayButton::play:
@@ -176,6 +182,7 @@ std::string ReplayScreen::label(ReplayButton b) const {
     return {};
 }
 
+// The line above the buttons.
 std::string ReplayScreen::status() const {
     const Session& s = player_->session();
     const bool de = s.language == Language::german;
@@ -198,11 +205,13 @@ render::Rect ReplayScreen::button(ReplayButton b) const {
     return row_.rect(static_cast<std::size_t>(b));
 }
 
+// What a button does.
 void ReplayScreen::press(ReplayButton b) {
     if (!enabled(b)) {
         return;
     }
     const std::size_t turn = player_->turn();
+    OPENMOO2_LOG_DEBUG("app", "replay: button {} at turn {} of {}", static_cast<int>(b), turn + 1, player_->turns());
     switch (b) {
         case ReplayButton::play:
             playing_ = !playing_;
@@ -234,6 +243,7 @@ void ReplayScreen::press(ReplayButton b) {
     }
 }
 
+// Keys and buttons; closes after "Leave".
 ui::Transition ReplayScreen::handle(const ui::InputEvent& event) {
     using Type = ui::InputEvent::Type;
     if (event.type == Type::key_down) {
@@ -272,6 +282,7 @@ ui::Transition ReplayScreen::handle(const ui::InputEvent& event) {
     return leaving_ ? ui::Transition::pop() : ui::Transition::stay();
 }
 
+// Plays on by the chosen speed.
 ui::Transition ReplayScreen::tick() {
     if (!playing_) {
         return ui::Transition::stay();
