@@ -107,6 +107,7 @@ def bit_test(b: bytes | bytearray, base: int, n: int) -> int:
 
 @dataclass
 class Nebula:
+    """One nebula of the map with its picture size."""
     x: int
     y: int
     w: int          # picture width / height in cells (one cell = 3 units)
@@ -116,6 +117,7 @@ class Nebula:
 
 @dataclass
 class World:
+    """The tables of a game that movement works on, as the save stores them."""
     players: bytearray
     ships: bytearray
     stars: bytearray
@@ -153,6 +155,7 @@ class World:
         self.ships[r + 1] = (v >> 8) & 0xFF
 
     def t8(self, i: int, off: int) -> int:
+        """Byte of a star record."""
         return self.stars[i * REC_STAR + off]
 
     def tx(self, i: int) -> int:
@@ -164,6 +167,7 @@ class World:
         return self.stars[r] | self.stars[r + 1] << 8
 
     def p8(self, p: int, off: int) -> int:
+        """Byte of a player record."""
         return self.players[p * REC_PLAYER + off]
 
     def p16(self, p: int, off: int) -> int:
@@ -413,10 +417,12 @@ def officer_level(w: World, lid: int) -> int:
 
 
 def known(w: World, p: int, tech: int) -> bool:
+    """Whether the empire has researched the technology."""
     return w.players[p * REC_PLAYER + P_TECH + tech] == 3
 
 
 def best_drive(w: World, p: int) -> int:
+    """The best drive the empire knows."""
     best = 0
     for k in range(1, 7):
         if known(w, p, DRIVE_TECH[k]):

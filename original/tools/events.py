@@ -50,15 +50,19 @@ class Hooks:
     """Stand-ins for routines outside the event code; the oracle check plugs the same functions into both sides."""
 
     def tech_choices(self, player: int) -> list[int]:
+        """Stand-in of the hooks: the technologies to choose from (none)."""
         return []
 
     def fleet_pick(self, player: int) -> tuple[int, int, int]:
+        """Stand-in: the fleet an event picks."""
         return (0, 0, 0)
 
     def max_pop(self, colony: int, player: int) -> int:
+        """Stand-in: the largest population of a colony."""
         return 0
 
     def damage(self, req: bytes) -> bytes:
+        """Stand-in: the result of a damage request."""
         return bytes(0x49)
 
 
@@ -86,6 +90,7 @@ class Ev:
         return self.g.events.u8(k, 1)
 
     def set_st(self, k: int, v: int) -> None:
+        """State of the event kind k (its record holds subject, state, timer, target and two values)."""
         self.g.events.w8(k, 1, v)
 
     def subj(self, k: int) -> int:
@@ -111,6 +116,7 @@ class Ev:
         self.g.events.w8(k, 0, 0xFF)
 
     def rnd(self, n: int) -> int:
+        """One draw of the game's generator."""
         return self.rng.rnd(n)
 
     def running(self, k: int) -> bool:
@@ -164,6 +170,7 @@ def event_luck_tick(w: Ev) -> None:
 
 
 def event_luck_divisor(w: Ev) -> int:
+    """Divisor of the event chance, by the settings for events and invaders."""
     if w.opt_events == 0:
         return 10 if w.opt_invaders == 0 else 12
     return 6 if w.opt_invaders == 0 else 8
@@ -202,6 +209,7 @@ def slot9_running(w: Ev) -> bool:
 def colony_event(w: Ev, c: int) -> int:
     """0x23e60: kind of an active event bound to colony c (2, 16, 17) or to its star (25, 14, 24), else -1."""
     def act(k):
+        """Whether the event kind is active."""
         return w.st(k) in (2, 4, 6)
     if act(2) and c == w.tgt(2):
         return 2
@@ -222,6 +230,7 @@ def colony_event(w: Ev, c: int) -> int:
 def star_event(w: Ev, star: int) -> int:
     """0x242fc: kind of an active event bound to this star, else -1 (kinds 2, 16, 17 through their colony)."""
     def act(k):
+        """Whether the event kind is active."""
         return w.st(k) in (2, 4, 6)
     for k in (2, 16, 17):
         if act(k) and col_star(w, w.tgt(k)) == star:
@@ -747,6 +756,7 @@ def determine_event(w: Ev) -> None:
 
 def _fill_slot(w: Ev, kind: int, victim: int, tech_list: list[int], col: int, other: int, ship: int,
                fleet: tuple) -> None:
+    """Writes a new event of this kind into its slot."""
     g, ev, pl = w.g, w.g.events, w.g.players
     ev.w8(kind, 1, 1)
     ev.w8(kind, 2, 0xFF)
@@ -887,6 +897,7 @@ def damage_request(w: Ev, kind: str, colony: int) -> bytes:
 
 
 def apply_damage(w: Ev, kind: str, colony: int) -> bytes:
+    """Asks the hooks for the damage to a colony and records the request."""
     req = damage_request(w, kind, colony)
     w.effects.append(("damage", req))
     return w.hooks.damage(req)
@@ -902,6 +913,7 @@ def quake_step(w: Ev, k: int) -> None:
 
 
 def recalc(w: Ev, colony: int) -> None:
+    """Records that the colony has to be recalculated."""
     w.effects.append(("recalc", colony))
 
 
@@ -925,12 +937,14 @@ def turn_effects(w: Ev) -> None:
 
 
 def _effect(w: Ev, k: int) -> None:
+    """Carries out the running event of kind k for this turn."""
     w.stats[('run', k)] = w.stats.get(('run', k), 0) + 1
     g, ev, pl = w.g, w.g.events, w.g.players
     subj = s8(w.subj(k))
     tgt = w.tgt(k)
 
     def done():
+        """Ends the event with its news still to show."""
         w.set_st(k, EV_DONE_NEWS)
 
     def tick_end(roll_state: bool = True):
