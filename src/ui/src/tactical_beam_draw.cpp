@@ -48,6 +48,7 @@ struct Mask {
     }
 };
 
+// Is the pixel inside the clip and the screen, and set it there.
 bool inside(const Surface& surface, Point p) {
     const auto& clip = surface.clip();
     if (clip && (p.x < clip->x1 || p.x > clip->x2 || p.y < clip->y1 || p.y > clip->y2)) {
@@ -82,6 +83,7 @@ render::Size shown_size(const Sprite& s) {
     return right < 0 ? render::Size{} : render::Size{right - left + 1, bottom - top + 1};
 }
 
+// The shield and field pictures are drawn for one quarter and mirrored for the others.
 Mask turned(const Op& op, const Sprite& picture) {
     return {picture, op.facing >= 5 && op.facing <= 11, op.facing >= 9};
 }
@@ -137,6 +139,7 @@ void draw_shield(Surface& surface, const TacticalArt& map, const TacticalBeamArt
     draw_glass(surface, art, op, picture);
 }
 
+// A damage number in its frame's colours: hull damage, absorbed by the shield, or people killed.
 void draw_number(Surface& surface, const TacticalPanelArt& panel, const Op& op) {
     // Three colours of the digits for every frame: from bright to dark.
     constexpr std::array<std::array<std::uint8_t, 2>, 9> kDamage{{{0xB9, 0xBA},
@@ -181,6 +184,7 @@ void draw_number(Surface& surface, const TacticalPanelArt& panel, const Op& op) 
 
 }  // namespace
 
+// Loads the beam pictures, colour sets and fire points and builds the shield's glass and brightening tables.
 Expected<std::shared_ptr<const TacticalBeamArt>, std::string> load_tactical_beam_art(
     Assets& assets, const formats::Vga6Palette& palette, const formats::Vga6Palette& listed, bool starts_black) {
     auto art = std::make_shared<TacticalBeamArt>();
@@ -246,6 +250,7 @@ Expected<std::shared_ptr<const TacticalBeamArt>, std::string> load_tactical_beam
     return std::shared_ptr<const TacticalBeamArt>{std::move(art)};
 }
 
+// One picture of a volley: its colours into the palette, then every op in order.
 void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPanelArt* panel,
                      const TacticalSetup& setup, const TacticalBeamFrame& frame) {
     formats::Vga6Palette palette = surface.palette();
