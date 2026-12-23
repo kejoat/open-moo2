@@ -47,7 +47,7 @@ class Measure(unittest.TestCase):
         self.assertEqual(len(set(S.seen(red, "mono"))), 1)
 
     def test_six_bit_colours(self):
-        self.assertEqual(S.from_vga((0, 32, 63)), (0, 130, 255))
+        self.assertEqual(S.from_vga((0, 50, 63)), (0, 202, 255))
 
 
 class Search(unittest.TestCase):
@@ -65,6 +65,12 @@ class Search(unittest.TestCase):
         best = max(worst(g) for g in combinations([c for c in pool if c not in fixed], 3))
         self.assertAlmostEqual(least, best, delta=0.06)
         self.assertGreaterEqual(worst(group), least)
+
+    def test_also_counts_for_normal_sight_only(self):
+        red, green = (200, 60, 40), (110, 130, 40)  # alike for deutan eyes only
+        eyes = {"normal": 1.0, "deutan": 1.0}
+        self.assertLess(S.farthest([red], [green], 1, eyes)[0], 20)
+        self.assertGreater(S.farthest([], [green], 1, eyes, also=[red])[0], 40)
 
     def test_too_few(self):
         with self.assertRaisesRegex(ValueError, "too few"):

@@ -58,7 +58,7 @@ def parse_colour(text: str) -> Colour:
 
 def from_vga(c: tuple[int, int, int]) -> Colour:
     """A six-bit palette colour as the program shows it."""
-    return tuple(v << 2 | v >> 4 for v in c)  # type: ignore[return-value]
+    return tuple((v * 255 + 31) // 63 for v in c)  # type: ignore[return-value]
 
 
 def _linear(v: float) -> float:
@@ -125,17 +125,19 @@ def distance(a: Colour, b: Colour, eye: str = "normal") -> float:
 
 
 def farthest(fixed: list[Colour], candidates: list[Colour], count: int, weights: dict[str, float],
-             groups: int = 2000) -> tuple[float, list[Colour]]:
+             also: list[Colour] = (), groups: int = 2000) -> tuple[float, list[Colour]]:
     """The `count` candidates whose smallest distance to `fixed` and to each other is the largest one possible.
 
     A distance for an eye counts divided by its weight, so 0.5 asks that eye for half as much. Exact: the threshold is
-    halved until it is known to 0.05; among up to `groups` equal groups the one with the largest sum wins.
+    halved until it is known to 0.05. `also`: more given colours, kept apart for normal sight only. Among up to `groups`
+    equal groups the one with the largest sum wins.
     """
     def score(a: Colour, b: Colour) -> float:
         return min(distance(a, b, eye) / w for eye, w in weights.items())
 
     pool = sorted(set(candidates) - set(fixed))
-    alone = {c: min((score(c, f) for f in fixed), default=math.inf) for c in pool}
+    normal = weights.get("normal", 1.0)
+    alone = {c: min([score(c, f) for f in fixed] + [distance(c, f) / normal for f in also], default=math.inf) for c in pool}
     pairs = {p: score(*p) for p in combinations(pool, 2)}
 
     def cliques(least: float, most: int) -> list[list[Colour]]:
@@ -164,14 +166,15 @@ def farthest(fixed: list[Colour], candidates: list[Colour], count: int, weights:
         low, high = (middle, high) if cliques(middle, 1) else (low, middle)
 
     def total(group: list[Colour]) -> float:
-        return sum(alone[c] for c in group if fixed) + sum(pairs[p] for p in combinations(group, 2))
+        return sum(alone[c] for c in group if alone[c] < math.inf) + sum(pairs[p] for p in combinations(group, 2))
 
     best = max(cliques(low, groups), key=total)
     log.debug("smallest distance %.2f from %d candidates", low, len(pool))
     return low, best
 
 
-def confused(counts: Counter[Colour], eye: str, least: float, clear: float = 25.0) -> list[tuple[float, float, Colour, Colour]]:
+def confused(counts: Counter[Colour], eye: str, least: float,
+             clear: float = 25.0) -> list[tuple[float, float, Colour, Colour]]:
     """Pairs that a normal eye tells apart clearly and this eye does not: (distance, normal distance, colours)."""
     out = [(distance(a, b, eye), distance(a, b), a, b) for a, b in combinations(sorted(counts), 2)]
     return sorted(p for p in out if p[0] < least and p[1] >= clear)
@@ -240,6 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("search", help="colours farthest from given ones")
     p.add_argument("--fixed", type=Path, required=True)
+    p.add_argument("--also", type=Path, help="more given colours, kept apart for normal sight only")
     p.add_argument("--from", dest="source", type=Path, required=True)
     p.add_argument("--count", type=int, default=5)
     p.add_argument("--json", action="store_true")
@@ -263,7 +267,8 @@ def main(argv: list[str] | None = None) -> int:
                     rows.append({"eye": eye, "distance": round(d, 1), "colours": [hexed(a), hexed(b)]})
             _print(rows, args.json)
         else:
-            least, group = farthest(_read_list(args.fixed), _read_list(args.source), args.count, dict.fromkeys(COLOUR_EYES, 1.0))
+            least, group = farthest(_read_list(args.fixed), _read_list(args.source), args.count,
+                                    dict.fromkeys(COLOUR_EYES, 1.0), _read_list(args.also) if args.also else [])
             _print([{"distance": round(least, 1), "colours": [hexed(c) for c in group]}], args.json)
     except (OSError, ValueError) as e:
         print(f"colour_sight: {e}", file=sys.stderr)
