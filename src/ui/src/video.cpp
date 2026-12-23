@@ -192,12 +192,20 @@ void VideoSequenceScreen::end_current(bool skip_rest) {
         next_ = steps_.size();
     }
     start_next();
+    if (!player_ && fit_ == VideoFit::letterbox) {
+        black_ticks_ = kBlackTicks;
+    }
+}
+
+// No clip is left: closes the screen, after the moment of black if there is one.
+Transition VideoSequenceScreen::leave() {
+    return black_ticks_ > 0 ? Transition::stay() : Transition::pop();
 }
 
 // A key or a click skips the clip.
 Transition VideoSequenceScreen::handle(const InputEvent& event) {
     if (!player_) {
-        return Transition::pop();
+        return leave();
     }
     const bool key = event.type == InputEvent::Type::key_down;
     // Either button, as the original (docs/re/videos.md); the wheel does not.
@@ -207,7 +215,7 @@ Transition VideoSequenceScreen::handle(const InputEvent& event) {
         OPENMOO2_LOG_INFO("ui", "clip '{}' skipped by the player at frame {}", player_->name(), player_->frame_index());
         end_current(skip_rest_current_);
         if (!player_) {
-            return Transition::pop();
+            return leave();
         }
     }
     return Transition::stay();
@@ -215,21 +223,39 @@ Transition VideoSequenceScreen::handle(const InputEvent& event) {
 
 Transition VideoSequenceScreen::tick() {
     if (!player_) {
-        return Transition::pop();
+        black_ticks_ = std::max(black_ticks_ - 1, 0);
+        return leave();
     }
     player_->advance(kMicrosPerSecond / 60);
     if (player_->finished()) {
         end_current(false);
         if (!player_) {
-            return Transition::pop();
+            return leave();
         }
     }
     return Transition::stay();
 }
 
+// The picture for the whole window; black before the first one is due and after the last clip.
+std::optional<FilmFrame> VideoSequenceScreen::film() const {
+    if (fit_ != VideoFit::letterbox) {
+        return std::nullopt;
+    }
+    if (!player_ || !player_->has_picture()) {
+        return FilmFrame{};
+    }
+    return FilmFrame{.size = player_->size(),
+                     .pixels = player_->picture(),
+                     .palette = &player_->palette(),
+                     .number = (std::uint64_t{finished_} << 32) + player_->frame_index() + 1};
+}
+
 // The clip's picture scaled into its place, black bars around.
 void VideoSequenceScreen::draw(Surface& surface) {
     if (!player_ || !player_->has_picture()) {
+        if (fit_ == VideoFit::letterbox) {
+            surface.set_palette({});  // the colours of the clip before: its entry 0 need not be black
+        }
         surface.fill(0);
         return;
     }

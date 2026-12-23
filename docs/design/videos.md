@@ -172,20 +172,58 @@ LGPL-2.1, result of a source security review).
   before the screen the main menu will take over. `--skip-intro` plays none (as the original's `/skipintro`); a data
   folder without these clips plays none. Not done yet: the animated logo pictures of `LOGO.LBX` that the original
   shows first (a key there skips everything; the `skip_rest` flag is ready for it), and the fade in and out.
-- Placement: Classic and Modern default = unscaled, centred, black bars (the first black colour of the clip's palette;
-  index 0 is a key colour in the clips). `--video-letterbox` (Modern only; an error with `--classic`) scales with
-  nearest neighbour to the largest size of the clip's aspect ratio that fits 640x480 (480x160 -> 640x213).
+- Placement in Classic, and in the Remake with `video_letterbox = false`: unscaled, centred on the 640x480 screen, black
+  bars (the first black colour of the clip's palette; index 0 is a key colour in the clips). The Remake's default is
+  section 5b.
 - Endings: `ui::ending_steps(EndingCase)` is the table of `docs/re/videos.md` ("Endings"); the turn-end check that calls
   it comes with the simulation's end-of-turn logic. The event clips are not wired yet.
 - Tests: `tests/ui/video_test.cpp` (synthetic clips, fake sink), data-gated `tests/ui/video_data_test.cpp`
   (`MOO2_LBX_DIR`: the first 60 frames and the sound of every clip found equal the decoder's output).
 - `ui::Screen::tick()` now returns a `Transition` so that a screen can end by itself.
 
+## 5b. Films as large as the window (#520, Remake)
+
+The logo, the intro and the ending films use the window's own pixels: the largest size with their own proportions, so a
+film touches the sides or the top and bottom, whatever the shape of the window. Nothing is cut off. The switch is
+`video_letterbox` (F10 "Enlarge videos"), on by default; a saved `false` stays, Classic never does it. The clips of
+events play inside a frame of the game and stay as they are. The name stayed too: a letterbox is a film shown whole with
+bars, which is what it does.
+
+| Film | 1920x1080 | 3440x1440 | 5120x2160 |
+|---|---|---|---|
+| 480x160 | 1920x640 | 3440x1147 | 5120x1707 |
+| 640x480 | 1440x1080 | 1920x1440 | 2880x2160 |
+
+**Way of the picture:** `VideoSequenceScreen::film()` hands out the frame, `ui::ScreenStack::film()` passes it on when
+nothing lies over it, `app::FilmStage` makes the window's picture once for every frame, `platform::Window::present_film`
+shows it. `render/film.hpp` has the place (`film_place`) and the enlargement. `draw()` still puts a small version on the
+640x480 screen, which only snapshots (`--snap`, `--snap-at`) show; the window itself is `--window-shot`.
+
+**Enlargement:** two steps. First 2 to 4 times by the program with a soft cubic curve (Mitchell-Netravali, 4x4 pixels),
+then the rest by the graphics card with its smooth filter. Compared on frames of the intro at 6.4 and 10.7 times:
+
+| Way | What is seen |
+|---|---|
+| sharp pixels | blocks of 11x11 window pixels; round shapes are stairs, single stars are squares |
+| next whole number, then smooth reduction (the way of the other screens) | the same: at this size only the rims of the blocks change |
+| the card's smooth filter alone | no blocks, but a grid of small diamonds and stripes in bright areas |
+| cubic, sharper curve (Catmull-Rom) | dark rims, and the colour noise of the 256-colour frames stands out |
+| **cubic, Mitchell-Netravali** | even edges, no grid, no rims: chosen |
+| cubic, softest curve (B-spline) | clean, but visibly blurred; small stars vanish |
+
+Sharp pixels suit the game's screens, which were painted pixel by pixel; the films are reduced pictures of rendered scenes.
+
+**The look of an old monitor** lies over the whole window ([`monitor-look.md`](monitor-look.md)).
+
+**Change of scale:** after the last film the window is black for 8 ticks (0.13 s), then the next screen comes with its
+own scale. Keys and clicks in this time do nothing, so a second press does not reach the menu.
+
+@COST@
 ## 6. What the owner must decide
 
 1. **Decoder:** own decoder (recommended) or a third-party library (B, needs approval + security check)? Or the FFmpeg
    oracle once on the owner's PC, to verify the own decoder (a third-party tool, needs approval)?
 2. **Scope for 1.0:** all 11 clips including `SIMTEX` (present only in some editions; the viewer and the game then must
    cope with its absence)? Recommendation: yes, play whatever clip the player's own data has.
-3. **Modern mode extras** (optional, later): letterbox scaling of the 480x160 clips, audio resampling, subtitles
+3. **Modern mode extras** (optional, later): audio resampling, subtitles
    (not in the data, would be our own text).

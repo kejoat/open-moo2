@@ -190,8 +190,8 @@ std::vector<SettingRow> make_rows() {
          "Tempo."},
         kAnimationChoices, &ComfortSettings::animation_speed));
     rows.push_back(switch_row(G::display, {"Enlarge videos", "Videos vergrößern"},
-        {"Videos fill the window as far as their shape allows. Off = the size of the original.",
-         "Videos füllen das Fenster, soweit ihre Form es zulässt. Aus = Größe wie im Original."},
+        {"The intro and the endings are as large as the window allows. Off = the size of the original.",
+         "Intro und Endfilme sind so groß, wie das Fenster es zulässt. Aus = Größe wie im Original."},
         &ComfortSettings::video_letterbox));
     rows.push_back(switch_row(G::display, {"Skip the intro", "Intro überspringen"},
         {"The game starts with the main menu, without the videos before it.",

@@ -7,6 +7,7 @@
 // a stage are passed on to the stack unchanged.
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -42,6 +43,7 @@ public:
     [[nodiscard]] const render::Framebuffer8* side_picture() const override {
         return current_ ? current_->side_picture() : nullptr;
     }
+    [[nodiscard]] std::optional<FilmFrame> film() const override { return current_ ? current_->film() : std::nullopt; }
 
     [[nodiscard]] const Screen* current() const noexcept { return current_.get(); }
     [[nodiscard]] std::size_t stages_started() const noexcept { return started_; }

@@ -111,7 +111,7 @@ struct ComfortSettings {
     int animation_speed = 100;
     bool skip_intro = false;            // no start-up videos
     bool auto_save_every_turn = false;  // an own auto-save slot before every turn end, on top of the original's cadence
-    bool video_letterbox = false;       // Modern: scale videos to the largest size that fits
+    bool video_letterbox = true;        // Remake: films as large as the window allows (#520)
     OverlaySettings overlays{};         // Modern: information layers on the original screens (off = original look)
     ComfortFeatures comforts{};         // Modern: keys, quick save, warnings, wheel, tooltips (#234)
     // The tutorial (#306): whether it was offered at a first start, and the step it stands at. The switch is

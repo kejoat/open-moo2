@@ -121,6 +121,10 @@ public:
                  const render::Presentation& presentation);
     // The same for a finished RGBA picture of the size presentation.logical.
     void present(const render::Rgba32Image& picture, const render::Presentation& presentation);
+    // A film (#520): `picture` (null = only black) stretched smoothly to `place`, in window pixels, black around it. A
+    // picture that is not `fresh` is the one of the last call and is not uploaded again. The look of an old monitor
+    // covers the whole window as one screen, with the lines and the curve the main menu has.
+    void present_film(const render::Rgba32Image* picture, render::Rect place, bool fresh);
 
     void toggle_fullscreen();
     // The look of an old monitor (#307) on the finished picture, from the next present() on. It needs SDL's "gpu"
@@ -139,6 +143,12 @@ public:
 private:
     // The uploaded picture enlarged by the next whole number; null when the renderer cannot do it.
     SDL_Texture* enlarge(const render::Presentation& presentation);
+    // Draws a texture at presentation.dest over the cleared window, with the look of an old monitor if it is on.
+    void draw_picture(SDL_Texture* source, const render::Presentation& presentation);
+    // Hands the finished window to the waiting test picture and shows it.
+    void finish_frame();
+    // The film drawn into a picture of the window's size, for the look of an old monitor; null when that fails.
+    SDL_Texture* film_in_window(render::Rect place, render::Size out);
     void create_renderer(bool graphics_card);
 
     struct Impl;

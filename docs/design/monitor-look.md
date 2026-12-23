@@ -31,6 +31,8 @@ switched on; with the look off the picture is drawn as before.
   the settings page says so.
 - With the curve on, the mouse is mapped by the same formula (`render::unbend`, whole numbers) before it reaches the
   canvas. The corners outside the curved picture are black and count as outside.
+- A film that fills the window ([`videos.md`](videos.md) section 5b) gets the look over the whole window, as if the
+  window were the monitor: the lines of a 480 row screen, one curve, black bars included.
 - No graphics card that can do it, or a shader that does not load: plain picture, a warning in the log and a sentence
   on the settings page. Drawing fails: the same. Frames slower than 40 ms on average over 90 frames: first without
   colour stripes and curve, then off.
