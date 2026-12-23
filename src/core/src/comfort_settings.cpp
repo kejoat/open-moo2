@@ -24,6 +24,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.last_rules_remake = stored.last_rules_remake;
     s.build_lists = stored.build_lists;  // kept, not used: the switch is off
     s.widescreen = Widescreen::off;
+    s.video_letterbox = false;
     s.save_dir = stored.save_dir;
     s.monitor = stored.monitor;  // only the finished picture: Classic may have it (#307)
     s.game = stored.game;

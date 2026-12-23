@@ -60,6 +60,10 @@ const render::Framebuffer8* ScreenStack::side_picture() const {
     return screens_.empty() ? nullptr : screens_[visible_base()]->side_picture();
 }
 
+std::optional<FilmFrame> ScreenStack::film() const {
+    return screens_.empty() || !screens_.back()->opaque() ? std::nullopt : screens_.back()->film();
+}
+
 void ScreenStack::set_canvas(render::Size canvas) {
     canvas_ = {std::max(canvas.w / 2 * 2, kScreenSize.w), std::max(canvas.h, kScreenSize.h)};
     lay_out();

@@ -12,6 +12,8 @@
 
 #include "../formats/smk_builder.hpp"
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/ui/screen_chain.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 using namespace openmoo2;
@@ -368,6 +370,77 @@ TEST_CASE("video sequence: letterbox scales the picture up with nearest neighbou
     CHECK(surface.pixels().at({559, 479}) == 1);
     CHECK(surface.pixels().at({79, 100}) == 0);
     CHECK(surface.pixels().at({560, 100}) == 0);
+}
+
+TEST_CASE("video sequence: a film for the whole window, black before the first picture and after the last",
+          "[ui][video]") {
+    audio::NullSink sink;
+    const auto clips = loader_for({{"B", make_clip(30)}, {"C", make_clip(30)}}, sink);
+    ui::VideoSequenceScreen original({{.clip = "B"}}, clips, ui::VideoFit::native);
+    (void)original.tick();
+    CHECK_FALSE(original.film().has_value());
+
+    ui::VideoSequenceScreen screen({{.clip = "B"}, {.clip = "C"}}, clips, ui::VideoFit::letterbox);
+    REQUIRE(screen.film().has_value());
+    CHECK(screen.film()->pixels.empty());
+    for (int i = 0; i < 5; ++i) {
+        (void)screen.tick();
+    }
+    const auto red = screen.film();
+    REQUIRE(red.has_value());
+    CHECK(red->size == render::Size{8, 8});
+    REQUIRE(red->pixels.size() == 64);
+    CHECK(red->pixels[0] == 1);
+    REQUIRE(red->palette != nullptr);
+    CHECK(red->palette->colors[1] == formats::Rgb{255, 0, 0});
+
+    // The next clip: black until its first picture, which has another number although it is the same frame.
+    const std::uint64_t number = red->number;
+    CHECK(screen.handle(key()).kind == ui::Transition::Kind::stay);
+    CHECK(screen.film()->pixels.empty());
+    for (int i = 0; i < 5; ++i) {
+        (void)screen.tick();
+    }
+    CHECK(screen.film()->pixels.size() == 64);
+    CHECK(screen.film()->number != number);
+
+    // Skipped: some ticks of black, in which a second key does not reach the next screen, then the screen closes.
+    CHECK(screen.handle(key()).kind == ui::Transition::Kind::stay);
+    for (int i = 1; i < ui::VideoSequenceScreen::kBlackTicks; ++i) {
+        CAPTURE(i);
+        CHECK(screen.tick().kind == ui::Transition::Kind::stay);
+        REQUIRE(screen.film().has_value());
+        CHECK(screen.film()->pixels.empty());
+        CHECK(screen.handle(key()).kind == ui::Transition::Kind::stay);
+    }
+    CHECK(screen.tick().kind == ui::Transition::Kind::pop);
+
+    // Played to its end: the same. Nothing to play: no black.
+    ui::VideoSequenceScreen whole({{.clip = "B"}}, loader_for({{"B", make_clip(2)}}, sink), ui::VideoFit::letterbox);
+    int black = 0;
+    int ticks = 0;
+    while (whole.tick().kind == ui::Transition::Kind::stay && ++ticks < 100) {
+        black += whole.film()->pixels.empty() ? 1 : 0;
+    }
+    CHECK(black == ui::VideoSequenceScreen::kBlackTicks);
+    ui::VideoSequenceScreen none({{.clip = "X"}}, loader_for({}, sink), ui::VideoFit::letterbox);
+    CHECK(none.tick().kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("video sequence: the screen stack and a chain hand the film on", "[ui][video]") {
+    audio::NullSink sink;
+    std::vector<ui::ScreenChain::Stage> stages;
+    stages.emplace_back([&sink]() -> std::unique_ptr<ui::Screen> {
+        return std::make_unique<ui::VideoSequenceScreen>(std::vector<ui::VideoStep>{{.clip = "B"}},
+                                                         loader_for({{"B", make_clip(30)}}, sink),
+                                                         ui::VideoFit::letterbox);
+    });
+    ui::ScreenStack stack;
+    CHECK_FALSE(stack.film().has_value());
+    stack.push(std::make_unique<ui::ScreenChain>(std::move(stages)));
+    stack.tick();
+    REQUIRE(stack.film().has_value());
+    CHECK(stack.film()->pixels.size() == 64);
 }
 
 TEST_CASE("video: start-up and ending clip lists follow the original's rules", "[ui][video]") {

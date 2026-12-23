@@ -16,7 +16,7 @@ TEST_CASE("comfort settings: defaults are the original's behaviour", "[core][set
     CHECK(d.animation_speed == 100);
     CHECK_FALSE(d.skip_intro);
     CHECK_FALSE(d.auto_save_every_turn);
-    CHECK_FALSE(d.video_letterbox);
+    CHECK(d.video_letterbox);  // films fill the window (#520)
     CHECK_FALSE(d.game.ship_initiative);
 }
 

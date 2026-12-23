@@ -60,6 +60,8 @@ public:
     [[nodiscard]] std::int32_t picture_width() const noexcept { return picture_size().w; }
     // The bare painting of the screen that fills the picture (Screen::side_picture), null = it has none.
     [[nodiscard]] const render::Framebuffer8* side_picture() const;
+    // The film that fills the window now (Screen::film): that of the top screen, none when it is no full screen.
+    [[nodiscard]] std::optional<FilmFrame> film() const;
     // Draws into `surface`, which gets picture_size(); with no screen open it is filled with index 0.
     void draw(Surface& surface);
     // The fade of the whole picture: 10 = normal, 9 .. 0 while the old screen fades out, 1 .. 10 while the new one

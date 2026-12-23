@@ -32,6 +32,7 @@
 
 #include "battle_questions.hpp"
 #include "build_screen_parts.hpp"
+#include "film_stage.hpp"
 #include "fleet_handlers.hpp"
 #include "game_sound.hpp"
 #include "home_star.hpp"
@@ -3950,7 +3951,7 @@ bool plays_menu_opening(const Options& options) noexcept {
 
 // The clips at program start, nullptr when skipped or none is in the data.
 std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
-                                                audio::AudioSink& sink) {
+                                                audio::AudioSink& sink, ui::VideoFit fit) {
     if (options.skip_intro) {
         OPENMOO2_LOG_INFO("app", "start-up videos skipped (--skip-intro)");
         return nullptr;
@@ -3966,10 +3967,14 @@ std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content:
     if (steps.empty()) {
         return nullptr;
     }
-    const ui::VideoFit fit = options.presentation == Presentation::modern && options.video_letterbox
-                                 ? ui::VideoFit::letterbox
-                                 : ui::VideoFit::native;
     return std::make_unique<ui::VideoSequenceScreen>(std::move(steps), make_video_loader(files, sink), fit);
+}
+
+// Films fill the window in the Remake, unless the player has switched that off (#520).
+ui::VideoFit video_fit(const Options& options, const ComfortSettings& settings) noexcept {
+    return options.presentation == Presentation::modern && (options.video_letterbox || settings.video_letterbox)
+               ? ui::VideoFit::letterbox
+               : ui::VideoFit::native;
 }
 
 // The rule tables shipped with the program (or --rules DIR).
@@ -4042,7 +4047,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     }
     // Settings that also come from the file.
     options.skip_intro = options.skip_intro || comfort.skip_intro;
-    options.video_letterbox = options.video_letterbox || (comfort.video_letterbox && !classic_mode);
     const auto turn_dir = [&options](const ComfortSettings& c) {
         if (!c.auto_save_every_turn) {
             return std::filesystem::path{};
@@ -4372,9 +4376,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     }
     auto& volume_sink = static_cast<audio::VolumeSink&>(*sink);
     session.audio_sink = sink.get();
-    session.video_fit = options.presentation == Presentation::modern && options.video_letterbox
-                            ? ui::VideoFit::letterbox
-                            : ui::VideoFit::native;
+    session.video_fit = video_fit(cli_options, comfort);
     ui::ScreenStack stack;
     stack.set_fade_speed(comfort.fade_speed);
     stack.set_animation_speed(comfort.animation_speed);
@@ -4435,7 +4437,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 session.files = std::make_unique<content::DataFiles>(dir);
             }
             if (session.files->error().empty()) {
-                stack.push(open_startup_videos(options, *session.files, *sink));
+                stack.push(open_startup_videos(options, *session.files, *sink, session.video_fit));
             }
         }
     }
@@ -4488,6 +4490,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         session.language_chosen = session.language_chosen || picked;
         session.language = values.language;
         comfort = effective_comfort_settings(stored, classic_mode);
+        session.video_fit = video_fit(cli_options, comfort);
         window.set_monitor_look(comfort.monitor.values());
         volume_sink.set_volume(comfort.effects_volume);
         game_sound.set_volumes(comfort.music_volume, comfort.effects_volume);
@@ -4604,6 +4607,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     ui::Surface surface;
     render::Framebuffer8 canvas;
     WideStage wide_stage;
+    FilmStage film_stage;
     ui::Backdrop backdrop;
     const ui::Assets* backdrop_assets = nullptr;  // whose pictures the backdrop shows
     // The setting and the window may change at any time (settings screen, resizing, F11).
@@ -4787,7 +4791,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 });
             }
         }
-        if (wide_run()) {
+        if (const auto film = stack.film()) {
+            const FilmStage::Shown shown = film_stage.compose(*film, window.output_size());
+            window.present_film(shown.picture, shown.place, shown.fresh);
+        } else if (film_stage.forget(); wide_run()) {
             if (session.assets && session.assets.get() != backdrop_assets) {
                 backdrop_assets = session.assets.get();
                 backdrop.load(*session.assets);

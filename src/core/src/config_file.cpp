@@ -469,9 +469,11 @@ void add_window_keys(std::vector<Key>& t) {
                    "in the Remake.",
                    std::array<std::string_view, 3>{"off", "crisp", "fill"}, "fill",
                    [](auto& c) -> auto& { return c.comfort.widescreen; }));
-    t.push_back(flag_key("window", "video_letterbox",
-                         "Videos as large as the window allows. Only in the Remake; --video-letterbox does the same.",
-                         [](auto& c) -> auto& { return c.comfort.video_letterbox; }));
+    t.push_back(flag_key(
+        "window", "video_letterbox",
+        "Videos as large as the window allows, with their own proportions; false = the size of the original. Only in "
+        "the Remake; --video-letterbox switches it on for one run.",
+        [](auto& c) -> auto& { return c.comfort.video_letterbox; }));
     t.push_back(fade_key());
     t.push_back(number_key("window", "animation_speed",
                            "Speed of blinking and animations in percent of the original's. Only in the Remake.",

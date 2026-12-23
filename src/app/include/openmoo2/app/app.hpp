@@ -535,9 +535,12 @@ struct NewGameChoices {
 [[nodiscard]] bool plays_menu_opening(const Options& options) noexcept;
 
 // The start-up screen: the start-up clips of the player's data in the original's order, or null when the data folder
-// has none of them (nothing to play, no error) or `options.skip_intro` is set. Letterbox scaling only in Modern.
+// has none of them (nothing to play, no error) or `options.skip_intro` is set.
 [[nodiscard]] std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
-                                                              audio::AudioSink& sink);
+                                                              audio::AudioSink& sink, ui::VideoFit fit);
+
+// How films are shown with these options and settings: as large as the window allows only in the Remake (#520).
+[[nodiscard]] ui::VideoFit video_fit(const Options& options, const ComfortSettings& settings) noexcept;
 
 // Runs the program: parses nothing, expects valid options. Returns the process exit code (0 ok, 1 runtime error).
 int run(const Options& options);

@@ -204,9 +204,9 @@ TEST_CASE("settings: clicks switch, cycle and set volumes", "[ui][settings]") {
     CHECK(f.last.fade_speed == 0);
     const auto videos = ui::settings_line_rect(f.line_of("Enlarge videos"));
     f.click({videos.x + 4, videos.y + 4});  // on the switch itself
-    CHECK(f.last.video_letterbox);
-    f.click(middle(videos));
     CHECK_FALSE(f.last.video_letterbox);
+    f.click(middle(videos));
+    CHECK(f.last.video_letterbox);
 
     const render::Rect bar = ui::settings_volume_rect(f.line_of("Sound effects"));
     f.screen.handle(mouse(kDown, {bar.x + bar.w / 2 - 2, bar.y + 4}));

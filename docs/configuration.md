@@ -95,9 +95,10 @@ pointer = auto
 # Values: off, crisp or fill. Default: crisp. Example: widescreen = fill
 widescreen = crisp
 
-# Videos as large as the window allows. Only in the Remake; --video-letterbox does the same.
-# Values: true or false. Default: false. Example: video_letterbox = true
-video_letterbox = false
+# Videos as large as the window allows, with their own proportions; false = the size of the original. Only in
+# the Remake; --video-letterbox switches it on for one run.
+# Values: true or false. Default: true. Example: video_letterbox = false
+video_letterbox = true
 
 # Speed of the fades between screens in percent of the original's; 0 = no fades. Only in the Remake.
 # Values: 0 for no fades, or a whole number 25 to 400. Default: 100. Example: fade_speed = 200

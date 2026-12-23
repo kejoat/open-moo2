@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -86,6 +87,15 @@ struct Transition {
         t.pass = pass;
         return t;
     }
+};
+
+// The picture of a film that fills the window (#520): the app shows it with the window's own pixels instead of the
+// canvas.
+struct FilmFrame {
+    render::Size size{};
+    std::span<const std::uint8_t> pixels{};  // size.w * size.h indices; empty = the window is black
+    const formats::Palette* palette = nullptr;
+    std::uint64_t number = 0;  // another one for every other picture of the same screen
 };
 
 // The sound of a left click (docs/re/game-audio.md): the original plays one sound for a plain field and another one for
@@ -253,6 +263,8 @@ public:
     [[nodiscard]] virtual const render::Framebuffer8* side_picture() const { return nullptr; }
     // True for a picture that stands on black (a video): no star field around it in a widescreen window.
     [[nodiscard]] virtual bool black_surround() const noexcept { return false; }
+    // A film that uses the whole window (Remake): shown in place of what draw() draws, as long as nothing lies over it.
+    [[nodiscard]] virtual std::optional<FilmFrame> film() const { return std::nullopt; }
     // The size a wide screen draws in; for all others the size of the picture they are part of. Set by the screen
     // stack before anything else is called.
     [[nodiscard]] std::int32_t canvas_width() const noexcept { return canvas_.w; }

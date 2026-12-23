@@ -52,6 +52,11 @@ struct Window::Impl {
     // Sharp scaling (render::Presentation::sharp): the picture enlarged by a whole number, reduced smoothly from here.
     std::unique_ptr<SDL_Texture, TextureDeleter> enlarged;
     render::Size enlarged_size{};
+    // The film (#520), and the window as one picture for the look of an old monitor over it.
+    std::unique_ptr<SDL_Texture, TextureDeleter> film;
+    render::Size film_size{};
+    std::unique_ptr<SDL_Texture, TextureDeleter> film_window;
+    render::Size film_window_size{};
     render::Rgba32Image rgba;
     std::string renderer_name;
     bool fullscreen = false;
@@ -135,6 +140,10 @@ void Window::create_renderer(bool graphics_card) {
     impl_->passes.destroy();
     impl_->enlarged.reset();
     impl_->enlarged_size = {};
+    impl_->film.reset();
+    impl_->film_size = {};
+    impl_->film_window.reset();
+    impl_->film_window_size = {};
     impl_->texture.reset();
     impl_->texture_size = {};
     impl_->renderer.reset();
@@ -338,10 +347,17 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
     if (source == nullptr) {
         source = impl_->texture.get();
     }
+    draw_picture(source, presentation);
+    finish_frame();
+}
+
+// Clears the window and draws the picture, with the look of an old monitor when it is on.
+void Window::draw_picture(SDL_Texture* source, const render::Presentation& presentation) {
+    SDL_Renderer* renderer = impl_->renderer.get();
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     bool drawn = false;
-    if (monitor) {
+    if (impl_->monitor_drawn() && !presentation.dest.empty()) {
         const MonitorValues shown =
             render::monitor_values_for(impl_->monitor, presentation.dest.w, presentation.logical.w, impl_->cheap);
         if (!impl_->cheap) {
@@ -365,6 +381,11 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
                                                 presentation.dest.w, presentation.dest.h));
         }
     }
+}
+
+// The test picture, if one is asked for, and the frame goes to the screen.
+void Window::finish_frame() {
+    SDL_Renderer* renderer = impl_->renderer.get();
     if (impl_->grab) {
         const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> read{SDL_RenderReadPixels(renderer, nullptr),
                                                                                SDL_DestroySurface};
@@ -385,6 +406,79 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
     if (!SDL_RenderPresent(renderer)) {
         detail::throw_sdl_error("SDL_RenderPresent", "");
     }
+}
+
+// Shows a film with the window's own pixels.
+void Window::present_film(const render::Rgba32Image* picture, render::Rect place, bool fresh) {
+    SDL_Renderer* renderer = impl_->renderer.get();
+    impl_->watch_frame_time();
+    const render::Size out = output_size();
+    if (picture == nullptr || place.empty() || out.w <= 0 || out.h <= 0) {
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        finish_frame();
+        return;
+    }
+    const render::Size size = picture->size;
+    if (!impl_->film || impl_->film_size != size) {
+        impl_->film.reset(
+            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, size.w, size.h));
+        if (!impl_->film) {
+            detail::throw_sdl_error("SDL_CreateTexture", std::format("film {}x{}", size.w, size.h));
+        }
+        impl_->film_size = size;
+        fresh = true;
+        if (!SDL_SetTextureScaleMode(impl_->film.get(), SDL_SCALEMODE_LINEAR) ||
+            !SDL_SetTextureBlendMode(impl_->film.get(), SDL_BLENDMODE_NONE)) {
+            detail::warn_sdl_error("SDL_SetTextureScaleMode", "film, linear");
+        }
+    }
+    if (fresh &&
+        !SDL_UpdateTexture(impl_->film.get(), nullptr, picture->bytes.data(), static_cast<int>(picture->pitch()))) {
+        detail::throw_sdl_error("SDL_UpdateTexture", std::format("film {}x{}", size.w, size.h));
+    }
+    // Without the old monitor the film goes straight to its place.
+    SDL_Texture* whole = impl_->monitor_drawn() ? film_in_window(place, out) : nullptr;
+    if (whole == nullptr) {
+        const SDL_FRect dest{static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.w),
+                             static_cast<float>(place.h)};
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        if (!SDL_RenderTexture(renderer, impl_->film.get(), nullptr, &dest)) {
+            detail::throw_sdl_error("SDL_RenderTexture",
+                                    std::format("film at {},{} {}x{}", place.x, place.y, place.w, place.h));
+        }
+    } else {
+        render::Presentation tube = layout({.mode = render::AspectMode::wide, .fill = true});
+        tube.dest = {0, 0, out.w, out.h};
+        draw_picture(whole, tube);
+    }
+    finish_frame();
+}
+
+// The film at its place in a picture of the window's size; null when the renderer cannot do it.
+SDL_Texture* Window::film_in_window(render::Rect place, render::Size out) {
+    SDL_Renderer* renderer = impl_->renderer.get();
+    if (!impl_->film_window || impl_->film_window_size != out) {
+        impl_->film_window.reset(
+            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, out.w, out.h));
+        if (!impl_->film_window) {
+            detail::warn_sdl_error("SDL_CreateTexture", std::format("film window {}x{}", out.w, out.h));
+            return nullptr;
+        }
+        impl_->film_window_size = out;
+        SDL_SetTextureScaleMode(impl_->film_window.get(), SDL_SCALEMODE_LINEAR);
+    }
+    const SDL_FRect dest{static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.w),
+                         static_cast<float>(place.h)};
+    const bool ok = SDL_SetRenderTarget(renderer, impl_->film_window.get()) &&
+                    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) && SDL_RenderClear(renderer) &&
+                    SDL_RenderTexture(renderer, impl_->film.get(), nullptr, &dest);
+    if (!ok) {
+        detail::warn_sdl_error("SDL_SetRenderTarget", std::format("film window {}x{}", out.w, out.h));
+    }
+    SDL_SetRenderTarget(renderer, nullptr);
+    return ok ? impl_->film_window.get() : nullptr;
 }
 
 // The picture enlarged by a whole number, for sharp scaling and the curve.
