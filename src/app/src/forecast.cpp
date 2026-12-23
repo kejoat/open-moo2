@@ -106,12 +106,22 @@ std::string chance_words(Session& session, const save::SaveFile& game, const sim
     }
 }
 
-std::string assumption(const Session& session) {
-    return session.language == Language::german ? "Gegner mit seiner besten Ausrüstung gerechnet"
-                                                : "Enemy counted with its best equipment";
-}
-
 }  // namespace
+
+// Only an empire's ships get its best equipment; monsters and invaders are taken as they stand (#374).
+std::string forecast_assumption(Language language, const std::set<int>& enemies) {
+    const bool de = language == Language::german;
+    const bool empires = std::ranges::any_of(enemies, [](int owner) { return owner < kEmpires; });
+    const bool others = std::ranges::any_of(enemies, [](int owner) { return owner >= kEmpires; });
+    if (empires && others) {
+        return de ? "Reiche mit bester Ausrüstung gerechnet, andere wie sie sind"
+                  : "Empires counted with their best equipment, others as they are";
+    }
+    if (others) {
+        return de ? "Gegner so gerechnet, wie er ist" : "Enemy counted as it is";
+    }
+    return de ? "Gegner mit seiner besten Ausrüstung gerechnet" : "Enemy counted with its best equipment";
+}
 
 // Estimate lines for the "attack which target" dialog, one per possible target.
 std::vector<std::string> target_forecast(Session& session, const save::SaveFile& game, const sim::EconomyState& tables,
@@ -162,7 +172,7 @@ std::vector<std::string> target_forecast(Session& session, const save::SaveFile&
     }
     if (!out.empty()) {
         out.insert(out.begin(), render::utf8_to_font_text(de ? "Grobe Schätzung" : "Rough estimate"));
-        out.push_back(render::utf8_to_font_text(assumption(session)));
+        out.push_back(render::utf8_to_font_text(forecast_assumption(session.language, sides)));
     }
     return out;
 }
@@ -196,8 +206,10 @@ std::vector<std::string> panel_forecast(Session& session, const std::vector<std:
         OPENMOO2_LOG_WARN("app", "battle forecast: {}", tables.error().message);
         return out;
     }
+    std::set<int> enemies;
     for (const SeenFleet& fleet : *fleets) {
         if (fleet.owner != human && at_war(fleet.owner)) {
+            enemies.insert(fleet.owner);
             out.push_back(
                 side_name(session, game, fleet.owner) + ": " +
                 render::utf8_to_font_text(chance_words(session, game, *tables, attacker, &fleet, human, star)));
@@ -206,7 +218,7 @@ std::vector<std::string> panel_forecast(Session& session, const std::vector<std:
     if (!out.empty()) {
         out.insert(out.begin(), render::utf8_to_font_text(session.language == Language::german ? "Grobe Schätzung"
                                                                                                : "Rough estimate"));
-        out.push_back(render::utf8_to_font_text(assumption(session)));
+        out.push_back(render::utf8_to_font_text(forecast_assumption(session.language, enemies)));
     }
     return out;
 }
