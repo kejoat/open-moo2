@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -122,6 +123,7 @@ TEST_CASE("colonies list: the screen equals DOSBox captures of the original (nee
                 [&] { return std::make_unique<ui::ColoniesListScreen>(*view, *art, nullptr); });
         }
         ui::ColoniesListScreen screen(*view, *art, nullptr);
+        openmoo2::test::walk_held(screen);
         screen.set_hidden_features(right.has_value());
         for (const char c : keys) {
             ui::InputEvent e;

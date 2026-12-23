@@ -41,7 +41,13 @@ Routine 0x1171AB (*static*, the pictures *verified*):
 
 - while the left button is held, the field **under the pointer** is drawn pressed; off it, it is drawn released again, and another field under
   the pointer is pressed instead;
-- the click counts **on release**, for the field under the pointer then, wherever the button went down. Beside every field nothing happens;
+- the click counts **on release**, for the field under the pointer then, wherever the button went down. Beside every field nothing happens.
+  *Verified* 2026-12-23 (English): a press on empty ground of the map, on a row of the colonies list, on its scroll bar and on its
+  job cells, each let go on a button, clicks the button (no drag of these ends without a click). A row's name and building line act
+  on release too: a press held on one does nothing, and the line under the pointer at the release counts. A ship cell of the fleet
+  panel is marked **at the press** and stays marked when the button is let go elsewhere;
+- a click right after RETURN closed a screen reaches the map: a double click on RETURN, which lies over TURN, ends the turn
+  (*verified* with the colonies list, 0.05 and 0.5 s between the clicks);
 - a held switch shows the value it would get, and its old one again off it;
 - a held radio button is drawn chosen and the others of its group released, and **it stays chosen off the group too**: the variable behind the
   group changes while the button is held (*verified* 2026-12-23, English and German: tax rates, sort buttons of both lists, tabs of the race report, spy
@@ -52,7 +58,8 @@ Routine 0x1171AB (*static*, the pictures *verified*):
 - the lines of a menu (audience, English and German; vote in the council, English; *verified* 2026-12-23) light under the pointer, held or not, the last one stays lit
   beside them, and the line under the pointer counts on release;
 - a key draws its button pressed for one pass and acts;
-- Enter is a click at the pointer, wherever it stands (*verified* on the colony screen and in a question);
+- Enter is a click at the pointer, wherever it stands (*verified* on the colony screen, in a question, the GAME menu, the game
+  settings, the load window, the research box and the new game page);
 - the right button works in the same way and opens the help of the field where the screen has no use for it.
 
 ## Fields of the main screens
@@ -96,7 +103,11 @@ Rectangles as x, y, width x height.
 
 `Screen::held_buttons()` names the buttons of a screen with their pressed pictures; `ScreenStack` holds a click on one of them back until the mouse
 button is let go and draws the picture on top. Both modes use it, on wide canvases too (`make_wide_part` widens the pictures of the map's bar like the bar).
-Fields without a picture still act on the press, except YES and NO, the council's menus and messages, the score page and the hall of fame
-(`held_everywhere`). In Classic the keys follow the original too (`Screen::original_key_use`,
+Rows and lines without a picture are held too (colonies list, leader panels, star box, information screen, summary box, and the lists
+of the remake's own screens, as are YES and NO, the council, the score page and the hall of fame), so they count on release; the
+fleet panel's ship cells, the fleets grid and the job cells follow the button themselves. A press beside every button that is let
+go on one clicks it. **The Remake differs from the original** in two points, Classic does not: a drag of a screen's own (a scroll bar,
+colonists in hand, the panned map) does not click the button it ends on, and a click within half a second after a screen closed
+does not reach TURN (`Screen::drag_from`, `Screen::ends_turn_at`). In Classic the keys follow the original too (`Screen::original_key_use`,
 `ScreenStack::set_original_keys`): Enter clicks at the pointer and a question knows only its letters; in Remake Enter means YES and Escape NO, and any key
 closes a notice. The captures are compared by the test of the windows after a turn (`hold=x,y`).

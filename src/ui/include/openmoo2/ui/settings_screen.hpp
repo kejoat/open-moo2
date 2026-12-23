@@ -108,6 +108,13 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override {
+        return volume_drag_.has_value() || scroller_.dragging();
+    }
     void draw(Surface& surface) override;
 
     [[nodiscard]] const ComfortSettings& values() const noexcept { return values_; }

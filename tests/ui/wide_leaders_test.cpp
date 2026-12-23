@@ -11,6 +11,7 @@
 #include <optional>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "width_change.hpp"
@@ -250,6 +251,7 @@ TEST_CASE("wide leaders: the stars and the arrows of the colony page", "[ui][lea
     for (const std::int32_t width : kWidths) {
         CAPTURE(width);
         ui::LeadersScreen screen(view_of(3), art());
+        openmoo2::test::walk_held(screen);
         screen.set_canvas_width(width);
         const ui::LeadersLayout& l = screen.layout();
         ui::Surface s;

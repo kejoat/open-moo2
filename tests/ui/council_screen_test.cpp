@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
@@ -109,6 +110,7 @@ TEST_CASE("council screen: a result asks for the answer; refusing is reported wi
     win.winner = 1;
     auto screen = f.make(win);
     screen.set_remake(true);
+    openmoo2::test::walk_held(screen);
     for (int i = 0; i < 4; ++i) {  // opening, statements, two votes
         screen.handle(click());
     }

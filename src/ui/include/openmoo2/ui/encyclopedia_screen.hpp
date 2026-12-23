@@ -51,6 +51,13 @@ public:
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition tick() override;
+    // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
+        return held_list(buttons_, list_scroll_, page_scroll_);
+    }
+    [[nodiscard]] bool drag_from(render::Point press) const override {
+        return list_scroll_.track().contains(press) || page_scroll_.track().contains(press);
+    }
     void draw(Surface& surface) override;
 
     // This window lies over the tree: Back leads there, Close also closes what is below (through `close_all`).

@@ -13,6 +13,7 @@
 #include <set>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
@@ -342,6 +343,7 @@ TEST_CASE("wide colonies list: a colonist is carried to every job column and to 
         std::vector<std::int8_t> jobs;
         const auto art = colonies_art();
         ui::ColoniesListScreen list(colonies(), art, nullptr);
+        openmoo2::test::walk_held(list);
         list.set_canvas_width(width);
         list.set_colonist_handlers(
             {.pick_up = [&](ui::CarriedColonists) -> std::optional<ui::ColoniesListScreen::Update> {

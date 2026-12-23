@@ -254,6 +254,9 @@ public:
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] const render::Framebuffer8* side_picture() const override;
     // The theme of the other empire's race (standard races 0..12 = themes 1..13; any other race has none).

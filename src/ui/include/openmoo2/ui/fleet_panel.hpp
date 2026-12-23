@@ -187,6 +187,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition uncovered() override;
     [[nodiscard]] std::optional<LiveBox> live_box() const override { return LiveBox{.box = layout_.box}; }
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;
 
     [[nodiscard]] const PanelState& state() const noexcept { return state_; }

@@ -626,6 +626,23 @@ Transition SettingsScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+std::vector<HeldButton> SettingsScreen::held_buttons() const {
+    std::vector<HeldButton> out = held_list(buttons_, scroller_);
+    // A volume's segments follow the button, so they see the press; the other rows count where it is let go.
+    const HeldButton rest = out.back();
+    out.pop_back();
+    for (std::size_t v = 0; v < kSettingsLinesVisible; ++v) {
+        const SettingsLine* line = line_at(v);
+        if (line != nullptr && !line->heading && rows_[line->row].kind == SettingKind::volume) {
+            const render::Rect bar = settings_volume_rect(v);
+            const render::Rect row = settings_line_rect(v);
+            out.push_back({.field = {bar.x - 8, row.y, row.x + row.w - bar.x + 8, row.h}, .own = true});
+        }
+    }
+    out.push_back(rest);
+    return out;
+}
+
 ClickSound SettingsScreen::click_sound(render::Point at) const {
     if (const auto b = buttons_.at(at)) {
         return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;

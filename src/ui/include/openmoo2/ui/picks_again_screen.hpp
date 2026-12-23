@@ -40,6 +40,9 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const sim::PicksAgain& state() const noexcept { return state_; }

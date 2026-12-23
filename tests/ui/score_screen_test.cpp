@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "width_change.hpp"
 
@@ -38,6 +39,7 @@ TEST_CASE("score screen: a key or a left click goes on, nothing else does", "[ui
         ++followed;
         return ui::Transition::pop();
     });
+    openmoo2::test::walk_held(screen);
     ui::InputEvent move;
     move.type = ui::InputEvent::Type::mouse_move;
     CHECK(screen.handle(move).kind == ui::Transition::Kind::stay);

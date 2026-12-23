@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 
+#include "held_walk.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
@@ -89,6 +90,7 @@ TEST_CASE("build screen: OK sends the working copy, CANCEL and a right click sen
         last = c;
         return std::nullopt;
     });
+    openmoo2::test::walk_held(ok);
     // a click on the building list entry 2 (id 5 after trade goods and housing; names are equal, order by id)
     ok.handle(click(20, 20 + 19 * 2));
     CHECK(ok.editor().in_queue(5));
@@ -321,6 +323,7 @@ TEST_CASE("refit popup 2: the design screen line is hovered and clicked where it
             design_screen_opened = true;
             return ui::Transition::pop();
         });
+    openmoo2::test::walk_held(popup);
     const auto move = [&](std::int32_t x, std::int32_t y) {
         ui::InputEvent e;
         e.type = ui::InputEvent::Type::mouse_move;

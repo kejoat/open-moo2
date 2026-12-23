@@ -65,6 +65,7 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
     screens_.push_back(std::move(screen));
     holding_ = false;
     kept_.reset();
+    slide_.reset();
     lay_out();
 }
 
@@ -90,6 +91,7 @@ void ScreenStack::handle(const InputEvent& event) {
         return;
     }
     InputEvent e = event;
+    by_mouse_ = e.type != InputEvent::Type::key_down;
     if (e.type != InputEvent::Type::key_down) {
         raw_pointer_ = e.pos;
         e.pos = unzoomed(e.pos);
@@ -121,10 +123,26 @@ void ScreenStack::handle(const InputEvent& event) {
             }
         }
     }
+    // A double click on a RETURN that lies over TURN would end the turn, as in the original: not in the Remake.
+    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
+        swallow_release_ =
+            !original() && ticks_ - closed_at_ < kSecondClickTicks && screens_.back()->ends_turn_at(e.pos);
+        if (swallow_release_) {
+            return;
+        }
+    } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left &&
+               std::exchange(swallow_release_, false)) {
+        return;
+    }
     // The original's buttons wait for the release and act where the pointer is then (docs/re/input-fields.md).
     if (e.type == InputEvent::Type::mouse_down) {
-        holding_ = e.button == MouseButton::left && button_at(pointer_).has_value();
+        const auto pressed = e.button == MouseButton::left ? button_at(pointer_) : std::nullopt;
+        holding_ = pressed && !pressed->button.own;
         kept_.reset();
+        if (e.button == MouseButton::left) {
+            slide_ = holding_ ? std::nullopt : std::optional{e.pos};
+            slide_screen_ = screens_.back().get();
+        }
         if (holding_) {
             note_kept();
             InputEvent moved = e;
@@ -134,6 +152,19 @@ void ScreenStack::handle(const InputEvent& event) {
         }
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left && holding_) {
         release_held(e);
+        return;
+    } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left && slide_) {
+        // A press beside every button: the screen ends what it began, then the button under the pointer is clicked.
+        const Screen* const clicked = screens_.back().get();
+        const bool slid = slide_screen_ == clicked;
+        const render::Point press = *slide_;
+        slide_.reset();
+        const bool dragged = !original() && slid && clicked->drag_from(press);
+        apply(screens_.back()->handle(e));
+        if (slid && !dragged && !finished() && phase_ == Phase::none && screens_.back().get() == clicked &&
+            button_at(pointer_)) {
+            click_at_pointer(e);
+        }
         return;
     } else if (e.type == InputEvent::Type::mouse_move && holding_) {
         note_kept();
@@ -179,9 +210,10 @@ void ScreenStack::release_held(InputEvent event) {
     const Screen* const clicked = screens_.back().get();
     if (kept && !(on && on->button.stays)) {  // the chosen one of a group counts wherever the button is let go
         InputEvent choice = event;
-        choice.type = InputEvent::Type::mouse_down;
         choice.pos = {kept->x - clicked->frame_x(), kept->y};
-        apply(screens_.back()->handle(choice));
+        const render::Point at = std::exchange(pointer_, *kept);
+        click_at_pointer(choice);  // press and release: some screens act on the release
+        pointer_ = at;
         if (finished() || phase_ != Phase::none || screens_.back().get() != clicked) {
             return;
         }
@@ -190,7 +222,13 @@ void ScreenStack::release_held(InputEvent event) {
         apply(screens_.back()->handle(event));
         return;
     }
+    click_at_pointer(event);
+}
+
+void ScreenStack::click_at_pointer(InputEvent event) {
+    const Screen* const clicked = screens_.back().get();
     event.type = InputEvent::Type::mouse_down;
+    event.pos = {pointer_.x - clicked->frame_x(), pointer_.y};
     apply(screens_.back()->handle(event));
     if (finished() || phase_ != Phase::none || screens_.back().get() != clicked) {
         return;  // a screen that opens with the click knows nothing of its release
@@ -234,10 +272,19 @@ void ScreenStack::reset(std::unique_ptr<Screen> base) {
     pending_ = {};
     holding_ = false;
     kept_.reset();
+    closed_at_ = -1000;
+    swallow_release_ = false;
     push(std::move(base));
 }
 
+void ScreenStack::note_closed() {
+    if (by_mouse_) {
+        closed_at_ = ticks_;
+    }
+}
+
 void ScreenStack::tick() {
+    ++ticks_;
     if (phase_ != Phase::none) {
         ++fade_ticks_;
         if (1 + fade_ticks_ * 7 * fade_speed_ / 1200 >
@@ -305,7 +352,9 @@ void ScreenStack::draw(Surface& surface) {
 void ScreenStack::draw_one(Screen& s, Surface& surface) {
     const auto draw_screen = [&](Surface& target) {
         s.draw(target);
-        const auto held = holding_ ? button_at(pointer_) : std::nullopt;  // after draw(): it may colour the pictures
+        const bool pressing =
+            holding_ || (slide_ && !screens_.empty() && (original() || !screens_.back()->drag_from(*slide_)));
+        const auto held = pressing ? button_at(pointer_) : std::nullopt;  // after draw(): it may colour the pictures
         const auto kept = holding_ && kept_ && !(held && held->button.stays) ? button_at(*kept_) : std::nullopt;
         for (const auto& shown : {kept, held}) {
             if (!shown || shown->screen != &s) {
@@ -367,6 +416,7 @@ void ScreenStack::pass_below(const Transition& t) {
     if (t.pass == BoxPass::close || t.pass == BoxPass::none) {
         OPENMOO2_LOG_INFO("ui", "screen '{}' closed", screens_.back()->name());
         screens_.pop_back();
+        note_closed();
         apply(screens_.back()->handle(e));
         return;
     }
@@ -408,6 +458,10 @@ void ScreenStack::apply(Transition t) {
             }
             screens_.pop_back();
             holding_ = false;
+            slide_.reset();
+            if (t.kind == Transition::Kind::pop) {
+                note_closed();
+            }
             if (t.kind == Transition::Kind::replace) {
                 push(std::move(t.next));
             } else if (hidden_ != 0 && hidden_ == screens_.size()) {
@@ -428,6 +482,7 @@ void ScreenStack::apply(Transition t) {
             }
             push(std::move(t.next));
             push(std::move(t.above));
+            note_closed();
             return;
         case Transition::Kind::quit:
             OPENMOO2_LOG_INFO("ui", "screen '{}' asked to quit", screens_.back()->name());

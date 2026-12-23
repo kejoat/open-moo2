@@ -141,6 +141,9 @@ public:
     // a right click on a line of either opens the help of its technology.
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
 
     void set_pick_handler(PickHandler handler) { pick_ = std::move(handler); }

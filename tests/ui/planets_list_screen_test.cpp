@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -140,6 +141,7 @@ TEST_CASE("planets list: a planet settled from the list leaves it and the other 
     SECTION("the open screen goes on") {
         auto art = std::make_shared<const ui::PlanetsListArt>();
         ui::PlanetsListScreen screen(before, art);
+        openmoo2::test::walk_held(screen);
         bool changed = true;
         screen.set_refresh([&]() -> std::optional<ui::PlanetsListScreen::Update> {
             if (!changed) {

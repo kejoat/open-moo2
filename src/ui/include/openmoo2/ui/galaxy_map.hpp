@@ -199,6 +199,8 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::galaxy_map(canvas_width()); }
     // Escape closes the map (and so ends the read-only game); a left click logs the galaxy point under the mouse.
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] bool ends_turn_at(render::Point at) const override;
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return navigator_.dragged(); }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }

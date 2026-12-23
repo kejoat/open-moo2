@@ -216,6 +216,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     Transition tick() override;
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;
 
     [[nodiscard]] const LeadersState& state() const noexcept { return state_; }

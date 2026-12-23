@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -153,6 +154,7 @@ TEST_CASE("ship window: a right click on an own ship of the fleet panel opens it
             return ui::Transition::stay();
         };
         ui::FleetPanel panel(v, std::make_shared<ui::FleetPanelArt>(), {100, 100}, std::move(hooks));
+        openmoo2::test::walk_held(panel);
         panel.handle(click(cell.x + 10, cell.y + 10, ui::MouseButton::right));
         CHECK(opened == (own ? std::optional<int>{11} : std::nullopt));
     }

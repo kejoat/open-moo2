@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "held_walk.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/colony_marks.hpp"
@@ -287,6 +288,7 @@ ui::InputEvent mouse(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) 
 
 TEST_CASE("colonies list screen: opens scrolled to the end with the first colony selected", "[ui][colonies]") {
     ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
+    openmoo2::test::walk_held(screen);
     CHECK(screen.state().first == 2);
     CHECK(screen.state().sort == ui::ColoniesSort::name);
     CHECK(screen.state().selected == 100);

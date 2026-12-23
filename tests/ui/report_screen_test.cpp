@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <utility>
 
+#include "held_walk.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -31,6 +32,7 @@ TEST_CASE("race report: RETURN and escape leave, a click on a tab chooses it", "
         t[0] = std::make_shared<const render::Sprite>(tab);
     }
     ui::ReportScreen screen(sim::ReportView{}, art);
+    openmoo2::test::walk_held(screen);
     CHECK(screen.state().tab == 0);
     CHECK(screen.handle(click_at(320, 430)).kind == ui::Transition::Kind::stay);
     CHECK(screen.state().tab == 1);

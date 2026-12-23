@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "speed_fixture.hpp"
 
@@ -196,6 +197,7 @@ sim::FleetsView order_view() {
 
 TEST_CASE("fleets screen: marking, the filters and the arrows", "[ui][fleets]") {
     ui::FleetsScreen screen(order_view(), screen_art());
+    openmoo2::test::walk_held(screen);
     CHECK(screen.state().icon == 0);
     CHECK(screen.selected_slots().empty());
     screen.handle(press_at(ui::kFleetsAllAt));

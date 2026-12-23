@@ -148,6 +148,9 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return art_->main_menu; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter && !state_.edit ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] const GameMenuState& state() const noexcept { return state_; }

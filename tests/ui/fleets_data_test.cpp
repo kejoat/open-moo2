@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -121,6 +122,7 @@ TEST_CASE("fleets screen: the screen equals DOSBox captures of the original (nee
                 [&] { return std::make_unique<ui::FleetsScreen>(*view, *art); });
         }
         ui::FleetsScreen screen(*view, *art);
+        openmoo2::test::walk_held(screen);
         for (const ui::InputEvent& e : steps) {
             screen.handle(e);
         }

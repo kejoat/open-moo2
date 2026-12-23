@@ -10,6 +10,7 @@
 #include <memory>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/report_screen.hpp"
@@ -122,6 +123,7 @@ TEST_CASE("wide race report: the pages of the list stand side by side", "[ui][re
     for (const std::int32_t w : kWidths) {
         CAPTURE(w);
         ui::ReportScreen screen(sim::ReportView{}, art);
+        openmoo2::test::walk_held(screen);
         REQUIRE(screen.wide());
         screen.set_canvas_width(w);
         const ui::TechnologyPlaces& p = screen.state().places;
@@ -233,6 +235,7 @@ TEST_CASE("wide races: every field moves with its picture", "[ui][races][wide]")
         CAPTURE(w);
         const std::int32_t e = w - 640;
         ui::RacesScreen screen(view, art);
+        openmoo2::test::walk_held(screen);
         REQUIRE(screen.wide());
         std::vector<int> met;
         screen.set_report_handler([&](const sim::RaceRow& row) {

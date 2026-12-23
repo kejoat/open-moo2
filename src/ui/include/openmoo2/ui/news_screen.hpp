@@ -54,6 +54,9 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "news"; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] const render::Framebuffer8* side_picture() const override { return &side_; }
 

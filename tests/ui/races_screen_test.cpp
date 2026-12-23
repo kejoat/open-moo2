@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "held_walk.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -73,6 +74,7 @@ TEST_CASE("races screen: treaty text lines, units and the empty first line", "[u
 
 TEST_CASE("races screen: the pointer on a living met empire's slider hovers it", "[ui][races]") {
     ui::RacesScreen screen(two_empires(), std::make_shared<ui::RacesArt>());
+    openmoo2::test::walk_held(screen);
     screen.handle(mouse(ui::InputEvent::Type::mouse_move, 108, 100));
     CHECK(screen.state().hover == 0);
     screen.handle(mouse(ui::InputEvent::Type::mouse_move, 108, 200));  // the eliminated one has no slider

@@ -133,6 +133,8 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool disables_map() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     void draw(Surface& surface) override;
     [[nodiscard]] const std::string& text() const noexcept { return text_; }
 

@@ -313,7 +313,11 @@ void TutorialLayer::draw(Surface& surface) const {
                          .outline = 1,
                          .outline_colour = {9, 9, 11},
                          .bold = true};
-    painter.text(title, {at->box.x + at->box.w / 2, at->box.y + 14}, upper_utf8(box_->title), TextPlace::centre);
+    // The heading is in capitals. The font's capital umlauts look like small letters (German): such a heading keeps
+    // its own case.
+    const bool plain = std::ranges::all_of(box_->title, [](char c) { return static_cast<unsigned char>(c) < 0x80U; });
+    painter.text(title, {at->box.x + at->box.w / 2, at->box.y + 14}, plain ? upper_utf8(box_->title) : box_->title,
+                 TextPlace::centre);
     const TextLook body{.font = 2, .shade = {26, 27, 31}, .body = {52, 54, 58}};
     const render::Rect list = at->panel.list();
     render::Point line{list.x + kTextPad, list.y + 5};
