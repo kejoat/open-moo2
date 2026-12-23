@@ -169,7 +169,11 @@ void GameMenuScreen::start_edit(std::size_t row) {
     const SaveRow& r = state_.lists[0].rows[row];
     SaveNameEdit edit;
     edit.row = row;
-    edit.text = r.state == SaveRow::State::empty ? art_->empty_slot : r.name;
+    if (r.state != SaveRow::State::empty) {
+        edit.text = r.name;
+    } else if (!state_.fresh_names) {
+        edit.text = art_->empty_slot;  // the original types behind it
+    }
     edit.cursor = edit.text.size();
     edit.cursor_lit = true;
     state_.edit = std::move(edit);

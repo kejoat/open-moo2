@@ -277,6 +277,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     actions.volume = std::move(host.set_volume);
     ui::GameMenuState start;
     start.options = session.options;
+    start.fresh_names = session.program_mode != save::SidecarMode::classic;
     if (host.remake_settings) {
         start.more_settings = own_text(session, "Remake settings", "Remake-Einstellungen");
         actions.more_settings = std::move(host.remake_settings);
