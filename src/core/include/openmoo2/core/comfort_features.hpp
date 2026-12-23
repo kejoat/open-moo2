@@ -39,7 +39,15 @@ struct ComfortFeatures {
     bool tooltips = true;      // a short explanation when the pointer rests on a picture without a text
     bool tutorial = false;     // the guided first game (#306); off until asked for
     bool edge_scroll = false;  // the galaxy map scrolls while the pointer touches the window's edge (#437)
-    int autosave_slots = 1;    // how many files "auto-save every turn" keeps (1 = the last turn only)
+    // Windows in the free metal of a battle's panel on a wide window (#468); those that fit, the most important first.
+    bool battle_numbers = true;         // damage, volley and chance to hit beside the weapons
+    bool battle_specials = true;        // the special systems beside the weapons
+    bool battle_crew = true;            // attack, defence, evasion, marines
+    bool battle_ships_to_move = true;   // the ships that still have their turn
+    bool battle_target_systems = true;  // the ship under the pointer: shields, armour, structure, distance
+    bool battle_target_weapons = true;
+    bool battle_target_crew = true;
+    int autosave_slots = 1;           // how many files "auto-save every turn" keeps (1 = the last turn only)
     // The message log (#293) and "run turns" (#294). A key and a window that wait for the player: on by default.
     bool message_log = true;  // M opens the log of the last turns; the turns are recorded
     bool run_turns = true;    // Shift + T ends turns one after the other until something wants the player
@@ -75,6 +83,13 @@ struct ComfortFeatures {
                 .tooltips = false,
                 .tutorial = false,
                 .edge_scroll = false,
+                .battle_numbers = false,
+                .battle_specials = false,
+                .battle_crew = false,
+                .battle_ships_to_move = false,
+                .battle_target_systems = false,
+                .battle_target_weapons = false,
+                .battle_target_crew = false,
                 .autosave_slots = kAutosaveSlotsMin,
                 .message_log = false,
                 .run_turns = false,
@@ -102,7 +117,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 27> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 34> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -153,6 +168,27 @@ inline constexpr std::array<ComfortFlag, 27> kComfortFlags{{
     {"edge_scroll", &ComfortFeatures::edge_scroll, "Scroll the map at the edge", "Karte am Rand verschieben",
      "The zoomed galaxy map scrolls while the pointer touches the edge of the window.",
      "Die vergrößerte Sternenkarte verschiebt sich, solange der Zeiger den Fensterrand berührt."},
+    {"battle_numbers", &ComfortFeatures::battle_numbers, "Battle: weapons with numbers", "Kampf: Waffen mit Zahlen",
+     "Wide window: damage of a shot, of all shots and the chance to hit beside the weapons.",
+     "Breites Fenster: Schaden je Schuss und Salve und Trefferchance neben den Waffen."},
+    {"battle_specials", &ComfortFeatures::battle_specials, "Battle: special systems", "Kampf: Spezialsysteme",
+     "Wide window: the special systems of your ship stand beside its weapons.",
+     "Breites Fenster: die Spezialsysteme deines Schiffs stehen neben seinen Waffen."},
+    {"battle_crew", &ComfortFeatures::battle_crew, "Battle: crew", "Kampf: Besatzung",
+     "Wide window: attack, defense, evasion and marines of your ship.",
+     "Breites Fenster: Angriff, Abwehr, Ausweichen und Soldaten deines Schiffs."},
+    {"battle_ships_to_move", &ComfortFeatures::battle_ships_to_move, "Battle: ships still to move",
+     "Kampf: Schiffe noch am Zug", "Wide window: your ships that still have their turn; a click chooses one.",
+     "Breites Fenster: deine Schiffe, die noch am Zug sind; ein Klick wählt eines aus."},
+    {"battle_target_systems", &ComfortFeatures::battle_target_systems, "Battle: systems of the target",
+     "Kampf: Systeme des Ziels", "Wide window: shields, armor, structure and distance of the ship under the pointer.",
+     "Breites Fenster: Schilde, Panzerung, Struktur und Entfernung des Schiffs unter dem Zeiger."},
+    {"battle_target_weapons", &ComfortFeatures::battle_target_weapons, "Battle: weapons of the target",
+     "Kampf: Waffen des Ziels", "Wide window: the weapons of the ship under the pointer.",
+     "Breites Fenster: die Waffen des Schiffs unter dem Zeiger."},
+    {"battle_target_crew", &ComfortFeatures::battle_target_crew, "Battle: crew of the target",
+     "Kampf: Besatzung des Ziels", "Wide window: attack, defense, evasion and marines of the ship under the pointer.",
+     "Breites Fenster: Angriff, Abwehr, Ausweichen und Soldaten des Schiffs unter dem Zeiger."},
     {"message_log", &ComfortFeatures::message_log, "Message log", "Meldungsprotokoll",
      "M opens the messages of the last turns, newest first; a click goes to the place.",
      "M öffnet die Meldungen der letzten Spielzüge, die neuesten zuerst; ein Klick führt zum Ort."},

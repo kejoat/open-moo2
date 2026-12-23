@@ -151,11 +151,12 @@ struct TacticalPanelStack {
 // Everything the panel shows at one moment.
 struct TacticalPanel {
     TacticalPanelShip left{};
-    TacticalPanelShip right{};   // ship >= 0: drawn in place of the systems
-    TacticalPanelStack stack{};  // stack >= 0: the same
-    bool tabs = true;            // not drawn over the panel picture while the computer plays a ship of its own
-    bool specials = false;       // the list is the specials one
-    bool tab_specials = false;   // the SPECIALS tab is lit (the list may be older than the tab)
+    TacticalPanelShip right{};    // ship >= 0: drawn in place of the systems
+    TacticalPanelStack stack{};   // stack >= 0: the same
+    bool tabs = true;             // not drawn over the panel picture while the computer plays a ship of its own
+    bool specials = false;        // the list is the specials one
+    bool specials_apart = false;  // the specials have a window of their own (battle_windows.hpp): no tab for them
+    bool tab_specials = false;    // the SPECIALS tab is lit (the list may be older than the tab)
     std::vector<TacticalPanelLine> lines{};
     // Systems list: label, value (empty = label only), y offset from the first line.
     struct System {
@@ -185,6 +186,18 @@ struct TacticalTarget {
 [[nodiscard]] TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::TacticalBattle* battle,
                                            const sim::CombatRules& rules, const sim::DesignRules* design,
                                            const TacticalTexts& texts, int ship, bool specials, TacticalTarget target);
+
+// The two lists of any ship, one line per filled slot. `mounts`: how many it has, not how many can still fire.
+[[nodiscard]] std::vector<TacticalPanelLine> tactical_weapon_lines(const sim::TacticalState& state,
+                                                                   const sim::TacticalBattle* battle,
+                                                                   const sim::CombatRules& rules,
+                                                                   const TacticalTexts& texts, int ship,
+                                                                   TacticalTarget target, bool mounts = false);
+[[nodiscard]] std::vector<TacticalPanelLine> tactical_special_lines(const sim::TacticalState& state,
+                                                                    const TacticalTexts& texts, int ship);
+// How many mounts of a slot would fire now; 0 when nothing is left to fire.
+[[nodiscard]] int tactical_slot_shots(const sim::TacticalState& state, const sim::CombatRules& rules, int ship,
+                                      int slot);
 
 // The missile and fighter stacks over the map (clip: the map). `clock` seeds the random tremble of fighters (the
 // original's time of day, in hundredths of a second). `without`: the record whose attackers are left out. `left` here
@@ -220,6 +233,10 @@ using TacticalPortrait = std::function<std::shared_ptr<const render::Sprite>(int
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
                          const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick,
                          const TacticalPortrait& portrait, const TacticalRadarNow& radar_now = {});
+
+// The window of the ship under the pointer (portrait, name, bars) where the panel has it: over the systems.
+void draw_tactical_target(Surface& surface, const TacticalPanelArt& art, const TacticalPanelShip& ship,
+                          const sim::TacticalState& state, const TacticalPortrait& portrait);
 
 // The boarding popup (0x34fc3): a slider for the number of marines (0..max, max at first), RAID and CAPTURE; Escape
 // leaves without an answer.

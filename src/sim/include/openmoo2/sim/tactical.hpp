@@ -175,6 +175,17 @@ enum class TacticalRefusal : std::uint8_t {
 // battle's own tables; the record (BombRecord, sim/colony_attack.hpp) says what they destroyed.
 using ColonyHits = std::function<void(TacticalState& state, std::array<std::uint8_t, 0x49>& record)>;
 
+// What one shot of a weapon would do, before shields and what else the target has against it. No random number is
+// drawn.
+struct ShotForecast {
+    int chance = -1;  // percent of the shots that hit; -1 = not told (no target, or a weapon that does not roll here)
+    int low = 0;      // damage of one shot; both 0 = not a weapon with a damage of its own
+    int high = 0;
+    int shots = 1;  // shots of one mount
+    [[nodiscard]] bool damages() const noexcept { return high > 0; }
+    friend bool operator==(const ShotForecast&, const ShotForecast&) = default;
+};
+
 // One battle on a state the caller keeps: runs the turns and takes the orders.
 class TacticalBattle {
 public:
@@ -216,6 +227,13 @@ public:
     // Whether weapon slot k of the current ship is on, bears on the target (a record, or a stack) and reaches it: the
     // weapon list lights the slots that would fire at what is under the pointer.
     [[nodiscard]] bool slot_bears(int k, int target, bool is_stack) const;
+    // The same of any ship, whether the slot is switched on or not.
+    [[nodiscard]] bool slot_reaches(int ship, int k, int target, bool is_stack) const;
+    // A shot of `ship` with this weapon at a record or stack; `target` -1: the damage at distance 0. A shot that goes
+    // round the target counts all four sides, a missile that splits its four parts.
+    [[nodiscard]] ShotForecast shot_forecast(int ship, int weapon, int mods, int target, bool is_stack) const;
+    // Shield points ship `of` has left on the side towards ship `from`.
+    [[nodiscard]] int shield_towards(int of, int from) const;
     // The turn order: selects the next ship that may act; 1 when none is left or the battle is over.
     int next_ship();
     // The computer player's turn of the current ship.

@@ -204,6 +204,14 @@ struct TacticalAutoLook {
 [[nodiscard]] TacticalAutoLook tactical_auto_look(const sim::TacticalState& now, const sim::TacticalState& known,
                                                   bool as_made, int shown, int viewer);
 
+struct BattleWindowPlaces;
+// What the windows of a wide panel are drawn with (ui/battle_windows.hpp).
+struct TacticalFrameWindows {
+    const BattleWindowPlaces* places = nullptr;   // null: none
+    const sim::TacticalBattle* battle = nullptr;  // for distances and numbers, also while something moves
+    Language language = Language::english;
+    std::size_t first_waiting = 0;  // the first line of the list of ships
+};
 // What is drawn besides the art of the map.
 // The art a picture of a battle state is drawn with.
 struct TacticalFrameArt {
@@ -214,6 +222,7 @@ struct TacticalFrameArt {
     bool specials = false;      // the specials tab is on
     std::optional<bool> tab{};  // the lit tab, where the list is still the other one's (#347)
     std::int32_t clock = 0;     // the time of day for the tremble of fighters, hundredths of a second
+    TacticalFrameWindows windows{};
 };
 // The map with the stacks and the panel of a battle state: what the screen shows when nothing moves. `battle` and
 // `target` light the weapons that reach what is under the pointer; `in_panel`: the panel shows the ship and the view of

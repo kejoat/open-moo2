@@ -19,8 +19,8 @@ constexpr std::array<std::string_view, 11> kMainScreens{
 constexpr std::array<std::string_view, 8> kNoHelp{"video",        "settings",  "help-box",    "key-help",
                                                   "turn-battles", "run-turns", "message-log", "key-page"};
 
-constexpr std::array<std::string_view, 7> kWheelLists{"colonies-list", "planets-list", "fleets",     "fleet-panel",
-                                                      "refit-ships",   "info",         "ship-design"};
+constexpr std::array<std::string_view, 8> kWheelLists{"colonies-list", "planets-list", "fleets",      "fleet-panel",
+                                                      "refit-ships",   "info",         "ship-design", "tactical"};
 
 // A letter and what it does.
 struct LetterKey {
@@ -46,7 +46,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 32> kHelp{{
+constexpr std::array<KeyHelp, 33> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -76,6 +76,8 @@ constexpr std::array<KeyHelp, 32> kHelp{{
     {"M G D V", "M G D V", "List: morale, growth, distance, people", "Liste: Moral, Wachstum, Weite, Volk",
      &ComfortFeatures::screen_keys},
     {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Baulisten", &ComfortFeatures::build_lists},
+    {"Click, wheel", "Klick, Mausrad", "Battle, wide: ships to move", "Kampf, breit: Schiffe am Zug",
+     &ComfortFeatures::battle_ships_to_move},
     {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
      &ComfortFeatures::screen_keys},
     {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},

@@ -462,6 +462,8 @@ private:
         run->legal_boxes = ts.tactical_settings.legal_boxes != 0;
         run->grid = ts.tactical_settings.grid != 0;
         run->scan = battle_scan(session_);
+        run->comforts = &session_.comforts;
+        run->language = session_.language;
         run->colony_hits = setup.colony_hits;  // works on the turn's tables, which wait for the battle's end
         run->max_rounds = kMaxRounds;
         run->in_turn = true;
