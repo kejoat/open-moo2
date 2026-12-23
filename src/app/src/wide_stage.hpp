@@ -20,8 +20,10 @@ namespace openmoo2::app {
 // original's 640x480 unless --canvas-width asks for more, so their coordinates never depend on a window or a setting.
 [[nodiscard]] bool uses_wide_stage(const Options& options, Widescreen setting) noexcept;
 
-// The scaling of the run with the current setting.
-[[nodiscard]] render::ScalingSettings run_scaling(const Options& options, Widescreen setting) noexcept;
+// The scaling of the run with the current setting; `fills_height`: the visible screen asks for the whole height of the
+// window (ui::Screen::fills_height).
+[[nodiscard]] render::ScalingSettings run_scaling(const Options& options, Widescreen setting,
+                                                  bool fills_height = false) noexcept;
 
 // Columns a wide screen gets in a window with this presentation.
 [[nodiscard]] std::int32_t wide_canvas_width(const Options& options, Widescreen setting,

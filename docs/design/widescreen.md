@@ -403,15 +403,33 @@ bottom right stay together, RETURN stands at the right end; between them the pla
 
 ## The main menu
 
-`ui::MainMenuPlaces` and `make_wide_menu_painting` (`ui/wide_paintings.hpp`). The title and the ships stay at the left edge, the station with the
-menu's monitor, whose arm is fixed to the frame, goes to the right edge. The painting is cut along a fixed way through black space between
-them (`menu_painting_cut`), round the nebula and along the arm of the station:
+The original's painting stands **whole in the middle** (#438, decided 2026-12-23), our own space goes on beside it, the frame goes round the canvas and the
+monitor with the menu stands at the right edge, where its arm is fixed. `ui/menu_space.hpp`; e = canvas width - 640, m = e / 2:
 
-- The **space between them** is filled with squares of 12 pixels from a piece of the same painting that holds nothing but stars.
-- The piece of the nebula that the station's arm hides shows the rows above and below it, up and down again.
-- The **frame** is the one of the new-game screens. The device at its bottom stays in the middle; where it stood, the space goes on and the station's
-  foot gets its 13 hidden rows from its own last ones.
-- Buttons, version and help areas move with the station, the credits stay at the left. The load list stands in the middle over the same painting.
+| Part, from the back | From | Place |
+|---|---|---|
+| stars, nebula | own generator, colours measured at both edges of the player's painting at run time | beside the painting |
+| planet, moon | own generator; radius min(74, 0.36 m), none below m = 48 | left of the painting |
+| painting | columns 42-598; rows hidden by brackets and device show their neighbours | x + m |
+| the station's long arm | its own columns 562-579, up and down again, to the right edge | the monitor hides its end; seen from about 1070 columns on and in the opening |
+| frame: rails, sides, corner brackets | as on the screens of a new game | the edges of the canvas |
+| device at the bottom | the painting | x + m |
+| monitor | what the opening's picture shows other than the bare painting, with enclosed equal pixels, rows above 400 | x + e |
+| buttons, version text, help areas | `MainMenuPlaces::menu_x()` | x + e |
+| credits | `MainMenuPlaces::credits_x()` | x + m |
+
+- **Generator:** whole numbers only (16.16) and a fixed start number, so the picture is the same every time and on every platform. The sky is addressed by the
+  distance from the painting: a wider window shows more of the same one. It is computed once a run for 1280 columns on another thread, while the
+  videos run; the 8-bit canvas gets the nearest colours the painting uses. Each width then only puts the parts together. A release build takes about 125 ms for the space (one core, 2026-12-23) and 4 to 12 ms for each new width.
+- **Scale:** the menu and its load list fill the whole height (`Screen::fills_height()`): 854x480 at 1920x1080, 768x480 at 1920x1200, a whole number
+  where one fits exactly (2560x1440). Every other screen keeps its scale. The scale follows the visible screen, so it changes while the fade
+  is black; with fades switched off the jump is seen. The pointer keeps its place in the window.
+- The **load list** stands in the middle over the same picture.
+- **Another painting** (a mod): `is_known_menu_painting` compares a hash of picture and colours; all editions we know have the same archive. An unknown one
+  gets the plain wide layout, `make_wide_menu_painting` (`ui/wide_paintings.hpp`): title and ships at the left edge, station and
+  monitor at the right one, cut along a fixed way through black space (`menu_painting_cut`), the space between filled with squares of 12 pixels
+  from a piece of the painting that holds nothing but stars.
+- 640 columns and Classic: the original's picture, neither function is called.
 
 ## The screens of a new game
 
@@ -450,6 +468,8 @@ Looked at in full size at 854 and 1280 columns and not taken:
 | council, audience, news: the last column carried on into darkness | stripes |
 | main menu: mirror image | a second title in mirror writing |
 | main menu: the painting in a second, wider frame | the arm of the monitor ends in nothing |
+| main menu: painting cut in two, monitor kept on the station | the way before #438: space made of repeated squares, most of the station hidden |
+| main menu: station and monitor at the right edge | invented nebula behind the arm, an empty middle at 21:9 |
 | hall of fame: mirror image | two windows side by side |
 
 ## Tools

@@ -225,6 +225,9 @@ public:
     // A wide screen uses every column of the canvas: it draws into a surface of canvas_width() columns and gets mouse
     // positions on it. All others draw and get input at the original's 640x480 coordinates, wherever their frame is.
     [[nodiscard]] virtual bool wide() const noexcept { return false; }
+    // The window shows this screen as high as it is, also where that is no whole number of pixels: a painting without
+    // patterns that would suffer. All others keep whole pixels while these fill nearly all of the window.
+    [[nodiscard]] virtual bool fills_height() const noexcept { return false; }
     // A screen that is not wide but whose background goes on to the edges of the canvas (ui/frame_sides.hpp): it draws
     // and gets input at 640x480 as every other one, in the middle of the canvas.
     [[nodiscard]] virtual const FrameSides* sides() const noexcept { return nullptr; }

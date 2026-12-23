@@ -39,6 +39,10 @@ std::int32_t ScreenStack::picture_width() const noexcept {
     return !screens_.empty() && fills_canvas(*screens_[visible_base()]) ? canvas_width_ : kScreenSize.w;
 }
 
+bool ScreenStack::fills_height() const noexcept {
+    return !screens_.empty() && screens_[visible_base()]->fills_height();
+}
+
 const render::Framebuffer8* ScreenStack::side_picture() const {
     return screens_.empty() ? nullptr : screens_[visible_base()]->side_picture();
 }

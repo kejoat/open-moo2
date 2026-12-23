@@ -506,6 +506,19 @@ TEST_CASE("main menu: the credits begin again after another full screen", "[ui][
     stack.request(ui::Transition::pop());
     REQUIRE(stack.top() == menu);
     CHECK(menu->state().credit_step == -1);
+    CHECK(stack.fills_height());
+}
+
+TEST_CASE("main menu: an unknown painting keeps the plain wide layout, also in the opening", "[ui][newgame][wide]") {
+    ui::MainMenuScreen menu(drawable_menu_art(), nullptr);
+    menu.set_canvas_width(854);
+    menu.start_opening(nullptr);
+    ui::Surface surface;
+    surface.set_width(854);
+    menu.draw(surface);
+    // The made-up monitor is a block at the top left corner of its pictures: it stands 214 columns further right.
+    CHECK(surface.pixels().at({214 + 2, 2}) == 12);
+    CHECK(surface.pixels().at({2, 2}) == 9);
 }
 
 TEST_CASE("main menu: the credit roll starts after 1.8 seconds and steps 6 times a second", "[ui][newgame]") {

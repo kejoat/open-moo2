@@ -4542,7 +4542,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     // The setting and the window may change at any time (settings screen, resizing, F11).
     render::Size logged_stage{};
     const auto lay_out = [&]() {
-        const render::Presentation now = window.layout(run_scaling(options, comfort.widescreen));
+        const render::Presentation now = window.layout(run_scaling(options, comfort.widescreen, stack.fills_height()));
         stack.set_canvas_width(wide_canvas_width(options, comfort.widescreen, now));
         if (logged_stage != now.logical) {
             logged_stage = now.logical;
@@ -4561,7 +4561,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     // Snapshots and scripted positions are those of the whole canvas with --canvas-width, else of the screen picture.
     const bool whole_canvas = options.canvas_width > 0 || options.canvas_from_window;
     const bool original_pointer = pointer_style(options) == PointerStyle::original;
-    std::optional<render::Point> mouse;  // last mouse position in canvas pixels; none until the mouse moved
+    std::optional<render::Point> mouse;            // last mouse position in canvas pixels; none until the mouse moved
+    std::optional<render::Point> mouse_in_window;  // the same in window pixels; none = it came from a script
     const auto wide_run = [&]() { return uses_wide_stage(options, comfort.widescreen); };
     const auto compose = [&](bool with_pointer) -> const render::Rgba32Image& {
         std::optional<WideStage::Pointer> pointer;
@@ -4613,6 +4614,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     m.type = e.type == platform::EventType::mouse_move   ? ui::InputEvent::Type::mouse_move
                              : e.type == platform::EventType::mouse_down ? ui::InputEvent::Type::mouse_down
                                                                          : ui::InputEvent::Type::mouse_up;
+                    mouse_in_window = e.pos;
                     mouse = render::window_to_logical(p, e.pos);
                     edge_scroll.pointer(e.pos, window.output_size(), kEdgeWindowMargin);
                     m.pos = on_picture(*mouse);
@@ -4632,6 +4634,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 case platform::EventType::mouse_wheel: {
                     ui::InputEvent m;
                     m.type = ui::InputEvent::Type::mouse_wheel;
+                    mouse_in_window = e.pos;
                     mouse = render::window_to_logical(p, e.pos);
                     m.pos = on_picture(*mouse);
                     m.button = ui::MouseButton::middle;  // screens that only react to the left button ignore it
@@ -4655,6 +4658,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             if (scripted.type != ui::InputEvent::Type::key_down) {
                 // Like a platform mouse event: the pointer appears at the scripted position.
                 const render::Point o = origin();
+                mouse_in_window.reset();
                 mouse = whole_canvas ? scripted.pos : render::Point{scripted.pos.x + o.x, scripted.pos.y + o.y};
                 scripted.pos = on_picture(*mouse);
                 edge_scroll.pointer(*mouse, p.logical, kEdgeScriptMargin);
@@ -4691,7 +4695,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         // Sound, layout, drawing and screenshots.
         sync_game_audio();
+        const render::Presentation before = p;
         p = lay_out();
+        if (mouse_in_window && !(p == before)) {
+            mouse = render::window_to_logical(p, *mouse_in_window);  // the pointer stays where the hand has it
+        }
         stack.draw(surface);
         tutorial.draw(surface);
         comforts.draw(surface);

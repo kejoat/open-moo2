@@ -7,6 +7,7 @@
 #include "game_menu_layout.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/menu_space.hpp"
 #include "openmoo2/ui/wide_paintings.hpp"
 
 namespace openmoo2::ui {
@@ -17,6 +18,26 @@ using namespace game_menu;
 static render::Rect inner_part(render::Rect r) {
     constexpr std::int32_t kEdge = 4;
     return {r.x + kEdge, r.y + kEdge, r.w - 2 * kEdge, r.h - 2 * kEdge};
+}
+
+// The main menu behind the load list on a wide canvas, as the menu itself shows it.
+static render::Framebuffer8 widen_backdrop(const GameMenuArt& art, const render::Framebuffer8& with_monitor,
+                                           std::int32_t width) {
+    if (art.bare_backdrop) {
+        Surface bare;
+        bare.set_palette(art.palette);
+        if (art.backdrop_palette) {
+            bare.apply(*art.backdrop_palette);
+        }
+        bare.draw(*art.bare_backdrop, {0, 0});
+        const formats::Palette palette = bare.rgb_palette();
+        if (is_known_menu_painting(bare.pixels(), palette)) {
+            render::Framebuffer8 out = make_middle_menu_painting(bare.pixels(), palette, width);
+            put_menu_monitor(out, bare.pixels(), with_monitor);
+            return out;
+        }
+    }
+    return make_wide_menu_painting(with_monitor, with_monitor, width);
 }
 
 // Opens on the first page (the main menu goes straight to LOAD) and slides in over the map.
@@ -30,9 +51,7 @@ GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuS
                   s.draw(*art_->backdrop, {0, 0});
               }
           },
-          [](const render::Framebuffer8& bare, std::int32_t width) {
-              return make_wide_menu_painting(bare, bare, width);
-          },
+          [this](const render::Framebuffer8& bare, std::int32_t width) { return widen_backdrop(*art_, bare, width); },
           {inner_part(game_menu_panel(*art_, GameMenuPage::load))}) {
     open_page(art_->main_menu ? GameMenuPage::load : state_.page);
     if (!art_->main_menu && state_.options.animations) {

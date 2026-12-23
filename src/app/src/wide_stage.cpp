@@ -82,7 +82,7 @@ bool uses_wide_stage(const Options& options, Widescreen setting) noexcept {
 }
 
 // How the canvas is scaled into the window.
-render::ScalingSettings run_scaling(const Options& options, Widescreen setting) noexcept {
+render::ScalingSettings run_scaling(const Options& options, Widescreen setting, bool fills_height) noexcept {
     render::ScalingSettings s = scaling_for(options.presentation);
     if (!uses_wide_stage(options, setting)) {
         s.mode = render::AspectMode::fixed;  // 640x480 as large as whole pixels allow, as in Classic
@@ -94,7 +94,7 @@ render::ScalingSettings run_scaling(const Options& options, Widescreen setting) 
         return s;
     }
     s.mode = render::AspectMode::wide;
-    s.fill = setting == Widescreen::fill;
+    s.fill = setting == Widescreen::fill || fills_height;
     return s;
 }
 

@@ -1,6 +1,6 @@
 # Filling the height (issue #438)
 
-Status 2026-12-23: **plan, nothing is written yet.** The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-23: **plan; only the main menu is made, in another way (below).** The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
@@ -86,7 +86,6 @@ They have no pattern. Tried and looked at:
 
 | Scene | Way | Not taken |
 |---|---|---|
-| Main menu | the painting stands at the bottom, title and menu move down with it; above, the space goes on with stars from the same painting, the cables of the station and the nebula fade out within 90 rows | mirror image (a second station) |
 | Landing, ground combat, colony, build | the ground stays at the bottom, the sky gets the rows and the program draws its stars there; titles and boxes stay at the top | more ground: its pattern gets smaller with the distance |
 | Audience, invaders' room | mirror image above and below, half of the rows each, dark after 240 rows as at the sides: the ceiling closes like a vault, the floor shines | all rows at one side |
 | News, council | mirror image below only: it reads as a polished floor. The studio's screen and the ceiling of the hall end at the upper edge and must not come twice | half above |
@@ -103,7 +102,6 @@ No taller pictures were made of the score screen, encyclopedia, tree, replay and
 | Galaxy map, replay | any (tried 600) | any (tried 1920) | - . The whole galaxy looks small on a very large canvas: the whole view then starts one zoom step nearer |
 | Pipe frame with grid | any (tried 600) | any (tried 1920) | - . The frame stays at the edges, contents in the middle |
 | Battle | 1000 (the field has 68 rows of cells) | 1620 (81 columns of cells) | field in the middle, space goes on; the panel fills the width |
-| Main menu | 240 | 1706 | at 1920x1080 it looks empty: painting and frame in the middle, stars around |
 | Colonies, planets, fleets | 240, by whole rows also more | 1280 | in the middle on the darkened star field |
 | Information, report, ship design, encyclopedia, tree | 240 (much empty field) | 1280 | the same |
 | Colony, landing, ground combat, build | 240 | 1280; the continued picture has 1520 | the same |
@@ -142,9 +140,8 @@ than seven plates without scrolling (#163), a longer build queue, texts of the f
 - The rules' own view in a battle (32 x 18 cells) stays; only `TacticalCamera` gets rows, as it has columns.
 - New tests per screen: at 0, 45, 53, 60, 120, 240 rows each new row equals its source row; every button is hit in its middle and at its corners.
 
-**Main menu, decided 2026-12-23 (S67):** not the taller wide menu of step 8, but the original picture in the middle, enlarged to the full height of the
-window; the frame goes round the window; stars, nebula, a planet and a moon by our own generator, in the colours measured at the edge of the player's
-picture, fill the sides; the menu comes in from the right edge with its original arm. Remake only.
+**Main menu, made 2026-12-23 (S67):** not a taller wide menu, but the original picture whole in the middle at the full height of the window, own space beside it
+([`widescreen.md`](widescreen.md) "The main menu"). It has 480 rows at every window, so it needs none of the steps below. Remake only.
 
 ## Steps
 
@@ -160,7 +157,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 | 5 | Leaders, races, report, information, ship design, encyclopedia, tree | L |
 | 6 | Landscapes: colony, build, landing, ground combat | M |
 | 7 | Battle: rows in the camera, panel at the bottom | M |
-| 8 | Main menu, score, hall of fame, mirrored scenes | M |
+| 8 | Score, hall of fame, mirrored scenes | M |
 | 9 | Automatic rule on, 1920x1200 at a whole number; test by a separate agent at every window of the table | S |
 | 10 | Chosen step (#454): columns beyond 1280 for map, grid, battle, main menu; setting with the steps that fit | M |
 

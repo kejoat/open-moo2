@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/paragraph.hpp"
@@ -27,7 +28,6 @@
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
-#include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -73,8 +73,8 @@ inline constexpr render::ClipRect kCreditClip{66, 298, 300, 422};
 inline constexpr std::int32_t kCreditLeftX = 66;
 inline constexpr std::int32_t kCreditRightX = 194;
 
-// The opening (docs/re/new-game.md "The opening"): the monitor with the buttons moves in from the right edge, one picture
-// per tick of the original's timer. The last picture is the finished menu.
+// The opening (docs/re/new-game.md "The opening"): the monitor with the buttons moves in from the right edge, one
+// picture per tick of the original's timer. The last picture is the finished menu.
 inline constexpr std::size_t kMenuOpeningPictures = kMenuTitleFrames - 1;
 inline constexpr std::size_t kMenuMoveSoundPicture = 5;   // the sound of the movement begins with this picture
 inline constexpr std::size_t kMenuStopSoundPicture = 46;  // it ends and the one of the stop begins
@@ -107,6 +107,7 @@ public:
     void shown_again() override;
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] bool fills_height() const noexcept override { return true; }
     [[nodiscard]] const MainMenuState& state() const noexcept { return state_; }
     using Sound = std::function<void(const audio::EffectOrder&)>;
     // The menu begins with its opening: the first menu of a run (#473). With "calm pictures" it does not.
@@ -126,8 +127,16 @@ private:
     Action action_;
     MainMenuState state_{};
     MainMenuPlaces places_{};
-    render::Framebuffer8 painting_{};  // the background for a canvas wider than 640 columns, made when first drawn
-    bool held_ = false;                // the left mouse button went down on this screen
+    // For a canvas wider than 640 columns, made when first drawn.
+    void look_at_painting();
+    void make_background();
+    render::Framebuffer8 bare_{};                 // the original's painting without the monitor
+    formats::Palette colours_{};                  // its colours
+    bool known_ = false;                          // it can stand whole in the middle (menu_space.hpp)
+    render::Framebuffer8 wide_bare_{};            // the wide background without the monitor
+    render::Framebuffer8 painting_{};             // the same with the monitor
+    std::optional<std::size_t> shown_opening_{};  // the picture of the opening in it
+    bool held_ = false;                           // the left mouse button went down on this screen
     std::int32_t ticks_ = 0;
     Sound sound_{};
     PassClock opening_clock_{};
