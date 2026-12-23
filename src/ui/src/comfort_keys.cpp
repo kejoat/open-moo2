@@ -8,6 +8,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Which screens the extra keys work on.
 constexpr std::string_view kMap = "galaxy-map";
 
 constexpr std::array<std::string_view, 11> kMainScreens{
@@ -21,6 +22,7 @@ constexpr std::array<std::string_view, 8> kNoHelp{"video",        "settings",  "
 constexpr std::array<std::string_view, 7> kWheelLists{"colonies-list", "planets-list", "fleets",     "fleet-panel",
                                                       "refit-ships",   "info",         "ship-design"};
 
+// A letter and what it does.
 struct LetterKey {
     char letter;
     ComfortAction action;
@@ -43,6 +45,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'k', ComfortAction::mark_class},
                                                   {'o', ComfortAction::same_destination}}};
 
+// The list behind F1.
 constexpr std::array<KeyHelp, 31> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
@@ -82,6 +85,7 @@ constexpr std::array<KeyHelp, 31> kHelp{{
 
 }  // namespace
 
+// Screen groups for the extra keys and the wheel.
 bool is_main_screen(std::string_view screen) noexcept {
     return std::ranges::find(kMainScreens, screen) != kMainScreens.end();
 }
@@ -101,6 +105,7 @@ bool is_wheel_list(std::string_view screen) noexcept {
     return std::ranges::find(kWheelLists, screen) != kWheelLists.end();
 }
 
+// The screen a key's action opens, empty if it opens none.
 std::string_view screen_of(ComfortAction action) noexcept {
     switch (action) {
         case ComfortAction::colonies:
@@ -122,6 +127,7 @@ std::string_view screen_of(ComfortAction action) noexcept {
     }
 }
 
+// The Remake's action for a key on a screen, if the feature is on.
 std::optional<ComfortAction> comfort_action(std::string_view screen, const InputEvent& event,
                                             const ComfortFeatures& on) noexcept {
     if (event.type != InputEvent::Type::key_down || event.ctrl || event.alt) {
@@ -220,6 +226,7 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
     return std::nullopt;
 }
 
+// The lines of the key list.
 std::span<const KeyHelp> key_help() noexcept {
     return kHelp;
 }
