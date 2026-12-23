@@ -307,6 +307,7 @@ ui::InputEvent press(render::Point at, ui::MouseButton button = ui::MouseButton:
     e.pos = at;
     return e;
 }
+// Input events for the screen under test.
 ui::InputEvent typed(char c) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

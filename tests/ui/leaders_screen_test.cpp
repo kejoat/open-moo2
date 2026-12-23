@@ -35,6 +35,7 @@ ui::InputEvent key(char c) {
     return e;
 }
 
+// Input events for the screen under test.
 ui::InputEvent mouse(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
     ui::InputEvent e;
     e.type = type;

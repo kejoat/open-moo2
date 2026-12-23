@@ -20,6 +20,7 @@ ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
     return e;
 }
 
+// Input events for the screen under test.
 ui::Transition::Kind click(ui::MonsterDemandScreen& screen, render::Point at) {
     const auto down = screen.handle(mouse(ui::InputEvent::Type::mouse_down, at)).kind;
     const auto up = screen.handle(mouse(ui::InputEvent::Type::mouse_up, at)).kind;

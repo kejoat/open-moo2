@@ -25,6 +25,7 @@ ui::InputEvent click(render::Rect r) {
     return e;
 }
 
+// Input events for the screen under test.
 ui::InputEvent release(render::Rect r) {
     ui::InputEvent e = click(r);
     e.type = ui::InputEvent::Type::mouse_up;

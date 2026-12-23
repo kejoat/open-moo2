@@ -26,6 +26,7 @@ InputEvent mouse(InputEvent::Type type, render::Point at) {
     return e;
 }
 
+// Input events for the screen under test.
 InputEvent key(ui::Key k, char character = 0) {
     InputEvent e;
     e.key = k;

@@ -17,6 +17,7 @@ ui::InputEvent key(ui::Key k, char c = 0) {
     e.character = c;
     return e;
 }
+// Input events for the screen under test.
 ui::InputEvent mouse(ui::InputEvent::Type type, render::Point p, ui::MouseButton button = ui::MouseButton::left) {
     ui::InputEvent e;
     e.type = type;

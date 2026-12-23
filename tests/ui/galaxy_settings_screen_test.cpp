@@ -20,6 +20,7 @@ ui::InputEvent click(render::Rect r, ui::InputEvent::Type type = ui::InputEvent:
     return e;
 }
 
+// Input events for the screen under test.
 ui::InputEvent key(ui::Key k, char c = 0) {
     ui::InputEvent e;
     e.key = k;

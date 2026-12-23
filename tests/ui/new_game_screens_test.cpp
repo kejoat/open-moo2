@@ -36,6 +36,7 @@ ui::InputEvent mouse(ui::InputEvent::Type type, render::Point p, ui::MouseButton
 ui::InputEvent click_down(render::Point p) {
     return mouse(ui::InputEvent::Type::mouse_down, p);
 }
+// Input events for the screen under test.
 ui::InputEvent click_up(render::Point p) {
     return mouse(ui::InputEvent::Type::mouse_up, p);
 }
