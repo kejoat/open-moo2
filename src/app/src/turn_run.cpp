@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The turn on a worker thread and the screen that shows its battles and questions (turn_run.hpp); next_map() picks
+// what follows the turn.
 #include "turn_run.hpp"
 
 #include <array>
@@ -22,6 +24,7 @@
 #include "fleet_handlers.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/seats.hpp"
@@ -36,6 +39,7 @@
 
 namespace openmoo2::app {
 
+// Width and frames of the explosion pictures of the player's data.
 sim::EffectPictures load_effect_pictures(content::DataFiles& files) {
     // Explosion kind -> archive and entry (the pictures the original's explosion animation loads).
     struct Source {
@@ -70,6 +74,7 @@ class TurnWorker {
 public:
     enum class State : std::uint8_t { running, battle, question, done };
 
+    // Starts the turn at once.
     explicit TurnWorker(Session& session) : session_(session) {
         thread_ = std::thread([this] { run(); });
     }
@@ -109,6 +114,7 @@ public:
     [[nodiscard]] const sim::TurnState& turn() const { return *turn_; }
     // The waiting question (valid while wait() says `question`).
     [[nodiscard]] const BattleQuestion& question() const { return question_; }
+    // The screen's side of a pause.
     // The screen's answer: the winner check and the end state, or nothing (not ended, a path that is not ported).
     void answer(std::optional<int> result, const ui::TacticalRun* end) {
         const std::lock_guard lock(m_);
@@ -124,6 +130,7 @@ public:
         answered_ = true;
     }
     void reply(BattleAnswer value) {
+        // The answer to the waiting question.
         const std::lock_guard lock(m_);
         if (state_ == State::question) {
             reply_ = value;
@@ -135,6 +142,7 @@ public:
 private:
     [[nodiscard]] bool waiting() const noexcept { return state_ == State::battle || state_ == State::question; }
 
+    // The turn thread: every hook of the turn asks the screen thread and waits.
     void run() {
         using Kind = BattleQuestion::Kind;
         sim::TurnHooks hooks;
@@ -219,20 +227,24 @@ private:
         cv_.wait(lock, [this] { return state_ == State::running; });
     }
 
+    // tactical_play hook: the battle goes to the screen; empty = the auto-resolve fights it.
     std::optional<int> play(sim::TurnState& ts, sim::TacticalSetup& setup) {
         std::unique_lock lock(m_);
         if (cancel_) {
+            OPENMOO2_LOG_DEBUG("app", "turn thread: battle not played, the program is leaving");
             return std::nullopt;
         }
         setup_ = &setup;
         turn_ = &ts;
         result_.reset();
+        OPENMOO2_LOG_DEBUG("app", "turn thread: waits for a tactical battle");
         pause(lock, State::battle);
         setup_ = nullptr;
         turn_ = nullptr;
         return result_;
     }
 
+    // All other hooks: show the question and wait for the answer.
     BattleAnswer ask(BattleQuestion question) {
         std::unique_lock lock(m_);
         if (cancel_) {
@@ -240,8 +252,11 @@ private:
         }
         question_ = std::move(question);
         reply_ = kNoBattleAnswer;
+        OPENMOO2_LOG_DEBUG("app", "turn thread: waits at question kind {} (star {}, colony {})",
+                           static_cast<int>(question_.kind), question_.star, question_.colony);
         pause(lock, State::question);
         question_ = {};
+        OPENMOO2_LOG_DEBUG("app", "turn thread: answered {} {}", reply_.first, reply_.second);
         return reply_;
     }
 
@@ -276,12 +291,14 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
         }
         OPENMOO2_LOG_ERROR("app", "{}", seats.error());
     }
+    // Run of several turns: windows of a quiet turn are read away.
     const bool running = run_after_turn(session, err.empty());  // #294: reads the windows of a quiet turn
     auto next = build_galaxy_map(session, name);
     if (!next) {
         OPENMOO2_LOG_ERROR("app", "{}", next.error());
         return replace ? ui::Transition::quit() : ui::Transition::stay();
     }
+    // Start prompts of the new map: research, the next turn's prompt, the turn box.
     if (err.empty()) {
         arm_research_prompt(session, **next);
         arm_next_turn(session, **next);
@@ -314,6 +331,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-battles"; }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    // One step of the turn per tick: show what the turn waits for, or leave when it is done.
     ui::Transition tick() override {
         const TurnWorker::State state = worker_->wait();
         if (state == TurnWorker::State::question) {
@@ -372,6 +390,7 @@ private:
     }
     [[nodiscard]] int only_human(int a, int b) const {
         const auto seats = save::living_seats(*session_.save);
+        // -1 when both or neither are humans.
         const auto human = [&seats](int p) {
             return std::ranges::any_of(seats, [p](const save::Seat& s) { return static_cast<int>(s.empire) == p; });
         };
@@ -383,6 +402,7 @@ private:
             return nullptr;
         }
         at_computer_ = empire;
+        OPENMOO2_LOG_DEBUG("app", "hot seat: player {} is called to the computer", empire);
         backdrop_ = hand_over_screen(session_, -1);
         return hand_over_screen(session_, empire);
     }
@@ -423,6 +443,7 @@ private:
         return ui::Transition::push(std::move(*screen)).fading(fades, fades);
     }
 
+    // The tactical screen of the waiting battle; its end answers the turn.
     std::unique_ptr<ui::Screen> battle_screen() {
         const sim::TacticalSetup& setup = worker_->battle();
         const sim::TurnState& ts = worker_->turn();
@@ -486,6 +507,7 @@ private:
 
 }  // namespace
 
+// turn_screen() and turn_button(): see turn_run.hpp.
 std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& name) {
     return std::make_unique<TurnBattlesScreen>(session, name, std::make_shared<TurnWorker>(session));
 }
@@ -493,6 +515,7 @@ std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& nam
 ui::Transition turn_button(Session& session, const std::string& name) {
     auto worker = std::make_shared<TurnWorker>(session);
     if (worker->wait() == TurnWorker::State::done) {
+        OPENMOO2_LOG_DEBUG("app", "turn button: turn thread started for '{}'", log::path_str(content::from_utf8(name)));
         const std::string err = worker->error();
         worker.reset();
         return next_map(session, name, err, false);
