@@ -29,6 +29,7 @@ PLAYERS_AT = 0x1AA0E
 
 
 def run_model(rules, ring, q1, g1, g2, players, colony_slot):
+    """Runs the model on one captured battle from its recorded start."""
     def g(addr, size=2):
         return int.from_bytes(g1[addr - 0x191880:addr - 0x191880 + size], "little")
     n = g(0x1918C0)
@@ -44,6 +45,7 @@ def run_model(rules, ring, q1, g1, g2, players, colony_slot):
 
 
 def export(name: str, ring_dir: Path, save: Path, out: Path, rules) -> str:
+    """The C++ text of one captured battle."""
     ring = json.loads((ring_dir / "ring.json").read_text())
     q1, q2 = (ring_dir / "ring-1-q.bin").read_bytes(), (ring_dir / "ring-2-q.bin").read_bytes()
     g1, g2 = (ring_dir / "ring-1-g1.bin").read_bytes(), (ring_dir / "ring-1-g2.bin").read_bytes()

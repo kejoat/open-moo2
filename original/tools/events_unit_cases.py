@@ -39,6 +39,7 @@ class FixedHooks(V.Hooks):
     """Fixed functions of one parameter; the C++ test has the same ones."""
 
     def __init__(self, hs):
+        """Stand-ins for the hooks of the event model, derived from one seed."""
         self.hs = hs
 
     def tech_choices(self, p):
@@ -59,6 +60,7 @@ class FixedHooks(V.Hooks):
 
 
 def flat(e):
+    """One effect as numbers."""
     out = [EFFECT[e[0]]]
     for x in e[1:]:
         if isinstance(x, (tuple, list)):
@@ -76,6 +78,7 @@ class Model:
     """tables() = [events, players, colonies, planets, stars, ships, leaders]."""
 
     def __init__(self, params, seed, tables):
+        """One event case: tables and settings."""
         n, nc, nsh, ns, stardate, diff, oe, oi, mode, last, delay, hs = params
         self.tabs = [bytearray(t) for t in tables]
         ev, pl, co, pn, st, sh, ld = self.tabs
@@ -89,6 +92,7 @@ class Model:
         return self.tabs
 
     def run(self, name, *a):
+        """Runs one event operation on the model."""
         w = self.w
         res, lst = 0, []
         if name in ("determine_event", "turn_effects"):
@@ -112,11 +116,13 @@ class Model:
 
 
 def put(t, rec, size, off, v, n):
+    """Writes a number of n bytes into a record."""
     b = rec * size + off
     t[b:b + n] = (v & ((1 << (8 * n)) - 1)).to_bytes(n, "little")
 
 
 def rand_world(rng, creation=True):
+    """A random world for events."""
     n = rng.randint(2, 5)
     ns = rng.randint(3, 8)
     nplanets = 3 * ns
@@ -207,6 +213,7 @@ def rand_world(rng, creation=True):
 
 
 def pick_ops(rng, params, tables):
+    """A random series of event operations."""
     n, nc, nsh, ns = params[0], params[1], params[2], params[3]
     ops = []
 
@@ -267,6 +274,7 @@ def seeds_for(params, seed, tables, rng):
 
 
 def emit(count, path):
+    """Writes the case file."""
     cases = []
     for idx in range(count):
         rng = random.Random(13900 + idx)

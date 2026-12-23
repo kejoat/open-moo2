@@ -52,6 +52,7 @@ TABLES = ("strength_neb", "bomb", "colony_worth", "star_value", "star_threat", "
 
 
 def runs(t: bytes, fill: int) -> list[str]:
+    """Run-length text of a table: only the parts that differ from the fill byte."""
     out, i, n = [], 0, len(t)
     while i < n:
         if t[i] == fill:
@@ -66,6 +67,7 @@ def runs(t: bytes, fill: int) -> list[str]:
 
 
 def case(path: Path, rules, crew, ground) -> list[str] | None:
+    """The case of one save, None for a file that is not a 1.31 save."""
     data = path.read_bytes()
     if len(data) != E.SAVE_SIZE:
         return None

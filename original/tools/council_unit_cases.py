@@ -42,6 +42,7 @@ EEFFECT = {n: i for i, n in enumerate(("fleet_update_a", "fleet_update_b", "colo
 
 
 def _record(name):
+    """Stand-in for a diplomacy call that records its arguments."""
     def fn(d, *a):
         d.effects.append((name,) + tuple(a[:4] if name == "relation_event" else a))
     return fn
@@ -52,12 +53,14 @@ for _n in ("relation_event", "end_trade", "end_research", "end_tribute", "break_
 
 
 def put(t, base, v, n):
+    """Writes a number of n bytes into a table."""
     t[base:base + n] = (v & ((1 << (8 * n)) - 1)).to_bytes(n, "little")
 
 
 # --- council ---------------------------------------------------------------------------------------------------------
 class CouncilModel:
     def __init__(self, params, seed, tables):
+        """One council case: the tables and settings a C++ test rebuilds."""
         (n, session, winner, next_turn, c0, c1, side, state, chosen, voter, weight, total, t0, t1, cv0, cv1, dmode,
          current, difficulty, mode, suppress, star_count, marked, orion, stardate, nv, ns) = params
         self.tabs = [bytearray(t) for t in tables]
@@ -87,6 +90,7 @@ class CouncilModel:
         return out
 
     def run(self, name, *a):
+        """Runs one council operation on the model."""
         d, c = self.d, self.c
         res = 0
         if name in ("alive_count", "humans_alive"):
@@ -130,6 +134,7 @@ class CouncilModel:
 
 
 def council_world(rng):
+    """A random world for a council vote."""
     n = rng.randint(3, 6)
     ns = rng.randint(0, 10)
     pl = bytearray(8 * REC)
@@ -177,6 +182,7 @@ def council_world(rng):
 
 
 def council_ops(rng, params):
+    """A random series of council operations."""
     n = params[0]
     ops = []
 
@@ -207,6 +213,7 @@ def council_ops(rng, params):
 # --- end of the game ---------------------------------------------------------------------------------------------------
 class EndModel:
     def __init__(self, params, seed, tables):
+        """One end-of-game case: tables and settings."""
         n, nc, nsh, ns, current, size, stardate, gate_mod = params
         self.tabs = [bytearray(t) for t in tables]
         pl, co, pn, st, ld, sh, aux = self.tabs
@@ -220,6 +227,7 @@ class EndModel:
         return self.tabs[:6]
 
     def run(self, name, *a):
+        """Runs one end-of-game operation on the model."""
         w = self.w
         pl = w.g.players
         res, lst = 0, []
@@ -256,6 +264,7 @@ class EndModel:
 
 
 def end_world(rng):
+    """A random world for absorption, hand-over and elimination."""
     n = rng.randint(2, 6)
     ns = rng.randint(2, 8)
     nplanets = 3 * ns
@@ -343,6 +352,7 @@ def end_world(rng):
 
 
 def end_ops(rng, params):
+    """A random series of end-of-game operations."""
     n, nc, nsh, ns = params[:4]
     ops = []
 
@@ -369,6 +379,7 @@ def end_ops(rng, params):
 
 
 def emit_all(count, out_dir):
+    """Writes both case files."""
     cases = []
     for idx in range(count):
         rng = random.Random(14900 + idx)

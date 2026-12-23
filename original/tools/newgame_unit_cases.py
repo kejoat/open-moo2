@@ -25,17 +25,20 @@ RULES = N.read_rules(HERE.parents[1] / "data" / "rules" / "classic-1.31" / "newg
 
 
 def picks_table() -> list:
+    """Invented race picks for all races."""
     rnd = random.Random(3)
     return [[rnd.choice((0, 0, 1, 2, 3, -1)) for _ in range(31)] for _ in range(13)]
 
 
 def design(p: int, s: int, hull: int) -> bytes:
+    """An invented ship design."""
     d = bytearray(((p * 31 + s * 17 + i * 7) & 0xFF) for i in range(99))
     d[0x10] = hull
     return bytes(d)
 
 
 def fnv(b: bytes) -> int:
+    """FNV-1a hash (64 bit)."""
     h = 0xCBF29CE484222325
     for x in b:
         h = ((h ^ x) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF

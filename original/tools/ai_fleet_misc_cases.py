@@ -31,10 +31,12 @@ EFFECT = {"monster_message": 0, "war_declared": 1}
 
 
 def block(out: bytearray, name: str, data: bytes) -> None:
+    """Appends one named block (name, length, bytes) to the case file."""
     out += name.encode().ljust(16) + struct.pack("<I", len(data)) + bytes(data)
 
 
 def tables(f) -> dict:
+    """The raw tables of the game by name."""
     g = f.g
     return {"colony": g.colonies.data, "planet": g.planets.data, "star": g.stars.data, "leader": g.leaders.data,
             "player": g.players.data, "event": g.events.data, "ship": g.ships.data}

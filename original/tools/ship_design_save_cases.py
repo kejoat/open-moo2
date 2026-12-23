@@ -36,6 +36,7 @@ SEED_OFFSET = 0x257
 
 
 def case(path: Path):
+    """The case of one save, None for a file that is not a 1.31 save."""
     data = path.read_bytes()
     if len(data) != E.SAVE_SIZE:
         return None
@@ -45,6 +46,7 @@ def case(path: Path):
     n_players, n_ships = g0.num_players, g0.num_ships
 
     def stage(name, body):
+        """Runs one stage on the save and records the result."""
         g = E.Game.from_save(data)
         w = S.World(RULES, Strict(g.players.data), 0, 8, 0, 35000)
         ships = Strict(g.ships.data)

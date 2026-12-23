@@ -23,6 +23,7 @@ import galaxygen as G  # noqa: E402
 
 
 def races_from(players: bytes, n: int) -> list:
+    """The race picks read from player records."""
     out = []
     for k in range(n):
         p = players[k * 0xEA9:(k + 1) * 0xEA9]
@@ -35,6 +36,7 @@ def races_from(players: bytes, n: int) -> list:
 
 
 def load_run(d: Path):
+    """Seed and settings of one recorded run."""
     info = (d / 'info.txt').read_text().split()
     seed = int(info[info.index('galaxy_seed') + 1], 16)
     st = bytes.fromhex(info[info.index('settings(0x191caf..)') + 1])
@@ -57,6 +59,7 @@ def load_run(d: Path):
 
 
 def write_case(out, tag: str, seed: int, s: dict, races: list, leaders: list, data) -> None:
+    """Writes one case: the settings and the tables the model built."""
     gen = G.Generator(G.Settings(seed, s['size'], s['age'], s['players'], s['difficulty'], races, leaders,
                                  s.get('tech', 1)), data, trace=True).run()
     out.write(f"case {tag} seed {seed:#x} size {s['size']} age {s['age']} players {s['players']} "

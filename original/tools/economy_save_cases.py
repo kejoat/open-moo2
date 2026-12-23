@@ -33,6 +33,7 @@ SEED_OFFSET = 0x257
 
 
 def diff_lines(base: "E.Game", g: "E.Game") -> list[str]:
+    """The bytes of colonies and players that changed, as case lines."""
     out = []
     for table, a, b in ((0, base.colonies, g.colonies), (4, base.players, g.players)):
         for i in range(a.count):
@@ -43,6 +44,7 @@ def diff_lines(base: "E.Game", g: "E.Game") -> list[str]:
 
 
 def case(path: Path) -> list[str] | None:
+    """The case of one save, None for a file that is not a 1.31 save."""
     data = path.read_bytes()
     if len(data) != E.SAVE_SIZE:
         return None

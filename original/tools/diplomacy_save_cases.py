@@ -49,6 +49,7 @@ REC = D.REC
 
 
 def make_dip(data: bytes, players: bytearray, n: int, tables: D.Tables, rt) -> D.Dip:
+    """The diplomacy model on the player table of a save."""
     d = D.Dip(bytearray(players), n, Moo2Rng(int.from_bytes(data[SEED_OFFSET:SEED_OFFSET + 4], "little")), tables,
               stardate=int.from_bytes(data[STARDATE_OFFSET:STARDATE_OFFSET + 4], "little"), difficulty=data[OPT_DIFFICULTY],
               mode=0, galaxy_size=data[OPT_GALAXY], flux_state=0)
@@ -63,10 +64,12 @@ def make_dip(data: bytes, players: bytearray, n: int, tables: D.Tables, rt) -> D
 
 
 def diff_lines(before: bytes, after: bytes) -> list:
+    """The bytes of the player table that changed, as case lines."""
     return [f"d {i // REC} {i % REC} {b}" for i, (a, b) in enumerate(zip(before, after)) if a != b]
 
 
 def case(path: Path, tables: D.Tables, rt, building_cost: tuple) -> list | None:
+    """The case of one save, None for a file that is not a 1.31 save."""
     data = path.read_bytes()
     if len(data) != EC.SAVE_SIZE:
         return None
@@ -76,6 +79,7 @@ def case(path: Path, tables: D.Tables, rt, building_cost: tuple) -> list | None:
     lines = [f"save {path.name}"]
 
     def dip_stage() -> None:
+        """The diplomacy part of the turn."""
         d = make_dip(data, bytearray(start), n, tables, rt)
         try:
             D.pending_actions(d)
@@ -92,6 +96,7 @@ def case(path: Path, tables: D.Tables, rt, building_cost: tuple) -> list | None:
         lines.extend(diff_lines(start, bytes(d.t)))
 
     def esp_stage() -> None:
+        """The espionage part of the turn."""
         d = make_dip(data, bytearray(start), n, tables, rt)
         ro = R.Options(tactical_combat_off=data[OPT_TACTICAL_OFF], invader_attacks=data[OPT_INVADERS],
                        difficulty=data[OPT_DIFFICULTY], stardate_x10=d.stardate)

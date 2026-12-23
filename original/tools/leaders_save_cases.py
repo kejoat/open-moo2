@@ -67,6 +67,7 @@ def u32(d, o):
 
 
 def emit_stage(lines, name, before, after, rng, effects, lst):
+    """Writes one stage: generator state, effects and the changed bytes."""
     lines.append(f"stage {name}")
     lines.append(f"rng {rng}")
     for e in effects:
@@ -78,6 +79,7 @@ def emit_stage(lines, name, before, after, rng, effects, lst):
 
 
 def case(path: Path):
+    """The case of one save, None for a file that is not a 1.31 save."""
     data = path.read_bytes()
     if len(data) != E.SAVE_SIZE:
         return None
@@ -87,6 +89,7 @@ def case(path: Path):
     lines = [f"save {path.name}"]
 
     def stage(name, build, body):
+        """Runs one stage on a fresh copy of the save and records it."""
         g = E.Game.from_save(data)
         w = build(g)
         before = [bytearray(t) for t in w.tables()]
@@ -99,6 +102,7 @@ def case(path: Path):
         emit_stage(lines, name, before, w.tables(), rng, fx, lst)
 
     class Leaders:
+        """The leader part of the turn on a save."""
         def __init__(self, g):
             self.d = D.Dip(t=g.players.data, n=g.num_players, rng=Moo2Rng(seed))
             self.w = L.World(d=self.d, leaders=g.leaders.data, ships=g.ships.data, stars=g.stars.data, nstars=nstars,
@@ -114,6 +118,7 @@ def case(path: Path):
             return [[LU.EFFECT[e[0]], *[int(x) for x in e[1:]], *([0] * (3 - len(e)))] for e in self.w.effects]
 
     class Events:
+        """The event part of the turn on a save."""
         def __init__(self, g):
             self.g = g
             self.w = V.Ev(g=g, stardate=stardate, difficulty=g.difficulty, opt_events=data[OPT_EVENTS],
@@ -132,6 +137,7 @@ def case(path: Path):
             return [EU.flat(e) for e in self.w.effects]
 
     class Council:
+        """The council on a save."""
         def __init__(self, g):
             self.g = g
             n = g.num_players
@@ -160,6 +166,7 @@ def case(path: Path):
                     *c.voters, *c.votes]
 
     class Endgame:
+        """The end of the game on a save."""
         def __init__(self, g):
             human = next((p for p in range(g.num_players) if g.players.u8(p, 0x28) == 100), 0)
             self.w = G.End(g=g, current=human, num_stars=nstars, galaxy_size=data[0x2E + 0xD5] % 5, stardate=stardate,
