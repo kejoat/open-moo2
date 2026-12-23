@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
 
@@ -19,6 +20,7 @@ using BoxKind = DesignBoxHit::Kind;
 using render::Point;
 using render::Rect;
 
+// Row pitch, list tops and click fields of the screen.
 constexpr int kRowPitch = 13;
 constexpr int kWeaponRows = 169, kSpecialRows = 319;  // top of the first row
 constexpr Rect kNameField{18, 17, 135, 24};
@@ -38,6 +40,7 @@ constexpr int kWarningFrameTicks = 1;
 constexpr int kCursorTicks = 2;
 constexpr int kPulseTicks = 1;
 
+// A rectangle from its two corners, both inside.
 Rect corners(int x0, int y0, int x1, int y1) {
     return {x0, y0, x1 - x0 + 1, y1 - y0 + 1};
 }
@@ -48,6 +51,7 @@ int pulse_of(int ticks) {
     return step <= 5 ? step - 2 : 8 - step;
 }
 
+// Halves the light of what is behind an open box.
 void darken(Surface& surface) {
     if (const render::BlendTable* table = surface.blend_table()) {
         // The original's rectangle ends one column early.
@@ -59,12 +63,14 @@ void darken(Surface& surface) {
     }
 }
 
+// A message of the data with one word filled in.
 std::string text_message(const std::string& format, const std::string& a) {
     return format_game_text(format, std::array<FormatArg, 1>{a});
 }
 
 }  // namespace
 
+// The screen edits a copy; `open` fetches another design slot, `store` keeps the built design.
 ShipDesignScreen::ShipDesignScreen(sim::DesignEditor design, std::shared_ptr<const ShipDesignArt> art, Open open,
                                    Store store)
     : design_(std::move(design)),
@@ -78,6 +84,7 @@ void ShipDesignScreen::set_memory(std::shared_ptr<DesignScreenMemory> memory) {
     design_.set_name_changed(memory_->name_changed);
 }
 
+// A wide canvas stretches the background and spreads the parts.
 void ShipDesignScreen::canvas_changed() {
     places_ = DesignPlaces::for_width(canvas_width());
     wide_background_ =
@@ -92,6 +99,7 @@ bool ShipDesignScreen::can_build() const {
     return store_ && design_.view().can_build;
 }
 
+// The part of the screen under a point.
 ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
     if (Rect{kLeftAt.x, kLeftAt.y, 21, 14}.contains(at)) {
         return {Part::left};
@@ -106,6 +114,7 @@ ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
             return {Part::size, static_cast<int>(k)};
         }
     }
+    // Weapon rows: the count buttons, then the row itself.
     const sim::ShipDesignView view = design_.view();
     for (int row = 0; row < sim::kDesignPartSlots; ++row) {
         const int y = kWeaponRows + kRowPitch * row;
@@ -123,6 +132,7 @@ ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
             return {Part::weapon, row};
         }
     }
+    // Special rows.
     for (int row = 0; row < sim::kDesignPartSlots; ++row) {
         const int y = kSpecialRows + kRowPitch * row;
         if ((row < static_cast<int>(view.specials.size()) || design_.special_known()) &&
@@ -130,6 +140,7 @@ ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
             return {Part::special, row};
         }
     }
+    // The two read-outs on the right move with a wide canvas.
     const Point in_panel{
         at.x < kShieldField.x + places_.shield_x() ? -1 : std::max(at.x - places_.right_x(), kShieldField.x), at.y};
     if (kShieldField.contains(in_panel)) {
@@ -153,6 +164,7 @@ ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
     return {};
 }
 
+// Button or field sound by what is under the pointer.
 ClickSound ShipDesignScreen::click_sound(Point at) const {
     if (!warning_.empty() || !notice_.empty()) {
         return ClickSound::field;
@@ -181,15 +193,18 @@ ClickSound ShipDesignScreen::click_sound(Point at) const {
     }
 }
 
+// Opens the box with the running lights.
 void ShipDesignScreen::warn(std::string text) {
     warning_ = std::move(text);
     warning_tick_ = 0;
 }
 
+// Closes the open box and brings back the picture under it.
 void ShipDesignScreen::close_box() {
     part_.reset();
     special_.reset();
     weapon_.reset();
+    OPENMOO2_LOG_DEBUG("ui", "ship design: box closed");
     box_pressed_ = {};
     if (darkened_.width() > 0) {
         under_ = std::move(darkened_);
@@ -198,6 +213,7 @@ void ShipDesignScreen::close_box() {
     design_.set_name_changed(false);
 }
 
+// Ends typing the name; `keep` takes the typed text.
 void ShipDesignScreen::stop_typing(bool keep) {
     if (typing_ && keep) {
         design_.set_name(*typing_);
@@ -206,9 +222,11 @@ void ShipDesignScreen::stop_typing(bool keep) {
 }
 
 Transition ShipDesignScreen::build() {
+    OPENMOO2_LOG_DEBUG("ui", "ship design: build asked, allowed {}", can_build());
     return can_build() ? store_(design_) : Transition::stay();
 }
 
+// Keys: typing the name, then an open box, then the screen.
 Transition ShipDesignScreen::key(const InputEvent& e) {
     if (typing_) {
         char c = 0;
@@ -269,6 +287,7 @@ Transition ShipDesignScreen::key(const InputEvent& e) {
         return Transition::stay();
     }
     if (e.character == 'l') {
+        OPENMOO2_LOG_DEBUG("ui", "ship design: all parts cleared");
         design_.clear();
     } else if (e.character == 'b') {
         return build();
@@ -277,6 +296,7 @@ Transition ShipDesignScreen::key(const InputEvent& e) {
         if (auto other = open_(e.character - '1')) {
             design_ = std::move(*other);
             start_ = design_.spec();
+            OPENMOO2_LOG_DEBUG("ui", "ship design: showing design slot {}", e.character - '1');
         }
     }
     return Transition::stay();
@@ -310,6 +330,7 @@ Transition ShipDesignScreen::click(Point at) {
     }
 }
 
+// The size of the part held under the pointer is remembered while it moves on.
 void ShipDesignScreen::hold(Point at) {
     pressed_ = hit(at);
     if (pressed_.part == Part::plus || pressed_.part == Part::minus) {
@@ -319,17 +340,21 @@ void ShipDesignScreen::hold(Point at) {
     }
 }
 
+// What a release (or a count button) does.
 Transition ShipDesignScreen::act(const Hit& h) {
     switch (h.part) {
         case Part::left:
+            OPENMOO2_LOG_DEBUG("ui", "ship design: picture stepped back");
             design_.step_picture(-1);
             break;
         case Part::right:
             design_.step_picture(1);
             break;
         case Part::size:
+            OPENMOO2_LOG_DEBUG("ui", "ship design: hull size {} clicked", h.index);
             if (!design_.set_hull(h.index)) {
                 notice_ = art_->texts.refit_size;
+                OPENMOO2_LOG_DEBUG("ui", "ship design: hull size {} refused while refitting", h.index);
             }
             break;
         case Part::plus:
@@ -354,6 +379,7 @@ Transition ShipDesignScreen::act(const Hit& h) {
             design_.clear();
             break;
         case Part::cancel:
+            OPENMOO2_LOG_DEBUG("ui", "ship design: left without building");
             return Transition::pop();
         case Part::build:
             return build();
@@ -363,6 +389,7 @@ Transition ShipDesignScreen::act(const Hit& h) {
     return Transition::stay();
 }
 
+// All input: message boxes first, then keys, wheel, drags, press and release.
 Transition ShipDesignScreen::handle(const InputEvent& event) {
     using Type = InputEvent::Type;
     if (event.type != Type::key_down) {
@@ -372,6 +399,7 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
         if (event.type == Type::mouse_down || event.type == Type::key_down) {
             warning_.clear();
             notice_.clear();
+            OPENMOO2_LOG_DEBUG("ui", "ship design: message box closed");
         }
         return Transition::stay();
     }
@@ -438,6 +466,7 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
     return h.part != Part::name ? act(h) : Transition::stay();
 }
 
+// A pass of the screen loop: a held count button repeats.
 Transition ShipDesignScreen::tick() {
     memory_->name_changed = design_.name_changed();
     if (!passes_.tick()) {
@@ -478,32 +507,39 @@ void ShipDesignScreen::leave_out(int cost, int space) {
     behind_view_.can_build = behind_view_.can_build && store_;
 }
 
+// The box of the shields or computers; refused when there is nothing to choose.
 void ShipDesignScreen::open_part(bool computer) {
     if (computer ? !design_.computer_box_opens() : !design_.shield_box_opens()) {
+        OPENMOO2_LOG_DEBUG("ui", "ship design: the {} box does not open, nothing to choose", computer ? "computer" : "shield");
         warn(art_->texts.h_string(computer ? kHNoComputer : kHNoShield));
         return;
     }
     const auto load = computer ? std::pair{design_.computer_cost(), 0} : design_.shield_load();
     leave_out(load.first, load.second);
     const sim::ShipDesignView view = design_.view();
+    OPENMOO2_LOG_DEBUG("ui", "ship design: {} box opened", computer ? "computer" : "shield");
     part_ = DesignPartBox{.computer = computer,
                           .current = computer ? view.computer : view.shield,
                           .options = computer ? design_.computer_options() : design_.shield_options()};
 }
 
+// The box of one special slot.
 void ShipDesignScreen::open_special(int slot) {
     const auto [cost, space] = design_.special_load(slot);
     leave_out(design_.special_at(slot) > 0 ? cost : 0, design_.special_at(slot) > 0 ? space : 0);
     special_ = DesignSpecialBox{.slot = slot, .options = design_.special_options(slot)};
+    OPENMOO2_LOG_DEBUG("ui", "ship design: special box of slot {} opened", slot);
     special_->scroll = DesignListScroll(static_cast<int>(special_->options.size()), kListTrackSpecials);
 }
 
+// The box of one weapon slot.
 void ShipDesignScreen::open_weapon(int slot) {
     const auto [cost, space] = design_.weapon_load(slot);
     const int weapon = design_.weapon_at(slot);
     leave_out(weapon > 0 ? cost : 0, weapon > 0 ? space : 0);
     weapon_ = DesignWeaponBox{.slot = slot, .filter = memory_->filter, .choice = design_.weapon_choice(slot, weapon)};
     fill_weapon_rows(true);
+    OPENMOO2_LOG_DEBUG("ui", "ship design: weapon box of slot {} opened", slot);
 }
 
 // The list for the current filters. When it does not show the chosen weapon any more, "no weapon" is chosen.
@@ -540,6 +576,7 @@ void ShipDesignScreen::fill_weapon_rows(bool first_time) {
     refresh_weapon_rows();
 }
 
+// Cost, space and damage of every listed weapon.
 void ShipDesignScreen::refresh_weapon_rows() {
     DesignWeaponBox& b = *weapon_;
     b.kind = design_.weapon_kind(b.choice.weapon);
@@ -557,6 +594,7 @@ void ShipDesignScreen::refresh_weapon_rows() {
     }
 }
 
+// A click on a weapon row: the chosen one again takes it, another one is chosen.
 void ShipDesignScreen::choose_weapon(int row) {
     DesignWeaponBox& b = *weapon_;
     const int weapon = b.rows[static_cast<std::size_t>(row)].weapon;
@@ -569,16 +607,20 @@ void ShipDesignScreen::choose_weapon(int row) {
     refresh_weapon_rows();
 }
 
+// Stores the box's weapon in the slot.
 void ShipDesignScreen::accept_weapon() {
+    OPENMOO2_LOG_DEBUG("ui", "ship design: slot {} gets weapon {}, arc {}, rack {}, modifications {}", weapon_->slot, weapon_->choice.weapon, weapon_->choice.arc, weapon_->choice.rack, weapon_->choice.mods);
     design_.store_weapon(weapon_->slot, weapon_->choice);
     close_box();
 }
 
+// The part of the open box under a point.
 DesignBoxHit ShipDesignScreen::box_hit(Point at) const {
     at.x -= places_.middle();  // the boxes stand in the middle
     return part_ ? part_->hit(at) : special_ ? special_->hit(at) : weapon_ ? weapon_->hit(at) : DesignBoxHit{};
 }
 
+// "a" or "an" for the refusal text.
 std::string ShipDesignScreen::article(const std::string& word) const {
     constexpr std::string_view kVowels = "aeiou";
     const bool vowel =
@@ -587,6 +629,7 @@ std::string ShipDesignScreen::article(const std::string& word) const {
     return vowel ? "an" : "a";
 }
 
+// A press in an open box.
 void ShipDesignScreen::box_click(const DesignBoxHit& h) {
     switch (h.kind) {
         case BoxKind::outside:
@@ -606,20 +649,26 @@ void ShipDesignScreen::box_click(const DesignBoxHit& h) {
     }
     const ShipDesignTexts& tx = art_->texts;
     if (part_ && h.kind == BoxKind::row) {
+        // A shield or computer is taken at once.
         const int type = part_->options[static_cast<std::size_t>(h.index)].type;
         part_->computer ? design_.pick_computer(type) : design_.pick_shield(type);
+        OPENMOO2_LOG_DEBUG("ui", "ship design: {} {} picked", part_->computer ? "computer" : "shield", type);
         close_box();
     } else if (special_ && h.kind == BoxKind::row) {
+        // A special: taken, or why not.
         const sim::DesignSpecialOption o = special_->options[static_cast<std::size_t>(h.index)];
         const std::string name = tx.name(kDesignNameSpecial + static_cast<std::size_t>(o.special));
         switch (design_.pick_special(special_->slot, o.special)) {
             case sim::DesignPick::done:
+                OPENMOO2_LOG_DEBUG("ui", "ship design: special {} added to slot {}", o.special, special_->slot);
                 close_box();
                 break;
             case sim::DesignPick::taken:
+                OPENMOO2_LOG_DEBUG("ui", "ship design: special {} refused, already on the ship", o.special);
                 warn(text_message(tx.special_taken, name));
                 break;
             case sim::DesignPick::excluded: {
+                OPENMOO2_LOG_DEBUG("ui", "ship design: special {} refused, excluded by {}", o.special, o.excluded_by);
                 const std::string other = tx.name(kDesignNameSpecial + static_cast<std::size_t>(o.excluded_by));
                 warn(name == other
                          ? text_message(tx.special_taken_short, name)
@@ -643,6 +692,7 @@ void ShipDesignScreen::box_click(const DesignBoxHit& h) {
                 on = !on;
                 memory_->filter = b.filter;
                 fill_weapon_rows(false);
+                OPENMOO2_LOG_DEBUG("ui", "ship design: weapon list filtered (beams {}, missiles {}, bombs {}, others {}), {} rows", b.filter.beams, b.filter.missiles, b.filter.bombs, b.filter.specials, b.rows.size());
                 break;
             }
             case BoxKind::rack:
@@ -658,6 +708,7 @@ void ShipDesignScreen::box_click(const DesignBoxHit& h) {
                 // Only beams can be turned: bombs and the special weapons say so anywhere in the arc panel, torpedoes
                 // answer nothing.
                 if (h.index == 0 && b.kind >= 3) {
+                    OPENMOO2_LOG_DEBUG("ui", "ship design: weapon {} has no firing arc to choose", b.choice.weapon);
                     notice_ =
                         text_message(tx.no_arc, tx.name(kDesignNameWeapon + static_cast<std::size_t>(b.choice.weapon)));
                 }
@@ -672,6 +723,7 @@ void ShipDesignScreen::box_click(const DesignBoxHit& h) {
     }
 }
 
+// Buttons that act when let go.
 void ShipDesignScreen::box_release(const DesignBoxHit& h) {
     DesignListScroll* scroll = special_ ? &special_->scroll : weapon_ ? &weapon_->scroll : nullptr;
     if (h.kind == BoxKind::cancel) {
@@ -685,6 +737,7 @@ void ShipDesignScreen::box_release(const DesignBoxHit& h) {
     }
 }
 
+// The screen, an open box over its darkened picture, then the message boxes.
 void ShipDesignScreen::draw(Surface& surface) {
     if (box_open()) {
         behind_.under = &under_;
