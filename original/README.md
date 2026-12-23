@@ -866,6 +866,11 @@ For a player:
 - Council: the lines of the vote are at (253, 415 + 21 k), the refusal at (230, 436).
 - War declared on the races screen and an accepted demand act at the end of the turn and are dropped by a load.
 - Undefined bytes: the AI defence planner reads stack leftovers (U13): 2 of the recorded turns differ for that reason only.
+- Turn 95 of that game (#410, *verified* 2026-12-23): with one unset byte forced to 3 in the running original it gives the recorded save again in every compared byte. A
+  technology captured with a colony (0xE4204 in turn step 25) draws in this order: the computer empire's five new ship designs, then the reveal of a hidden application
+  (random research pick). An empire can capture up to four technologies with a colony, and its next ships already use them.
+- Method: an unset stack value can be forced in the running game: a few bytes of code in a zero-filled gap (0xC5200 was free) write it and jump on, a call at the start of the
+  routine is turned to them, all over the memory interface. Equal to the recording = no other hidden state plays a part.
 - Not rules: header 0x42 at the first save (slot text); leftovers in free ship records (status 5); the scratch design slot.
 - Audiences draw random numbers with every picture of the ambassador: orders with an audience cannot be compared byte for byte by clicks.
 - Opening an audience (#458, *verified* 2026-12-23): draws rnd(3), rnd(w), rnd(150), rnd(w) with the full menu, also in a war; rnd(3), rnd(w), rnd(w) with
@@ -1267,6 +1272,9 @@ with its rule values in our own published rule-table format (`data/rules/classic
 draw count and every field (data-gated test, case file from `tools/galaxygen_cases.py`, kept under `local/`).
 
 ## Economy (#68, [`docs/re/economy.md`](../docs/re/economy.md))
+
+**New costs are free in their first turn** (#495, *verified* 2026-12-23, played turns of the English 1.31): a new spy's upkeep is charged and given back (a building's
+likewise, static), a new ship over the command points counts from the next turn on. A colony that falls back to trade goods after its build earns them in the same turn.
 
 *Verified 2026-12-14:* `tools/economy.py` models the whole colony pass (per-colony food, industry, research, BC, upkeep,
 pollution, morale, replicators, tax, food shipping, starvation, growth per race, specialty, empire sums). Routine
