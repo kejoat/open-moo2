@@ -663,7 +663,15 @@ std::string_view own_function_name(std::string_view pretty) noexcept {
             ++i;
         }
     }
-    return name.substr(start);
+    name = name.substr(start);
+    // An operator's angle brackets hide the start of its parameters from short_function_name: cut them here. The
+    // parentheses of "operator()" are part of the name.
+    if (name.starts_with("operator")) {
+        const std::size_t call = name.find_first_not_of(' ', 8);
+        const bool is_call = call != std::string_view::npos && name.substr(call).starts_with("()");
+        name = name.substr(0, name.find('(', is_call ? call + 2 : 8));
+    }
+    return name;
 }
 
 std::string_view source_file_name(std::string_view path) noexcept {
