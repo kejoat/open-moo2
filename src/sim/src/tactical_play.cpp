@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <tuple>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ground.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/tactical_fighters.hpp"
@@ -15,6 +16,7 @@ namespace openmoo2::sim {
 
 namespace {
 constexpr int kSlot = 11;
+// Byte offset of a field of weapon slot k in a ship record (8 slots of 11 bytes).
 int slot_off(int k, int field) {
     return sf::weapon_base + kSlot * s16(k) + field;
 }
@@ -24,6 +26,7 @@ constexpr int kControlSide = 11;   // the monster that takes over ships without 
 constexpr int kSpRepair = 3, kSpFastMissiles = 12, kSpBeamRecharge = 16;
 }  // namespace
 
+// 0..5 from the officer's experience; 5 only for an empire with the trait byte +0x8BD.
 int TacticalBattle::officer_level(int officer) const {
     const int lid = s16(officer);
     bool famous = false;
@@ -46,6 +49,8 @@ int TacticalBattle::officer_level(int officer) const {
 }
 
 // ---- the view (0x3d259, 0x339a7, 0x33b19, 0x49d09) -----------------------------------------------------------------
+// The visibility tests of the 32 x 18 cell view: a cell; then a whole ship (planet and big hulls cover more cells);
+// then any part of it.
 int TacticalBattle::on_screen(int x, int y) const {
     x = s16(x);
     y = s16(y);
@@ -103,6 +108,7 @@ int TacticalBattle::partly_on_screen(int i) const {
     return v | on_screen(x + d, y + d);
 }
 
+// Centres the view on cell (x, y) and moves the six screen layers with it.
 void TacticalBattle::snap_view(int x, int y) {
     const int nx = std::min(std::max(s16(x - 0x10), 0), 0x31);
     const int ny = std::min(std::max(s16(y - 9), 0), 0x32);
@@ -130,6 +136,7 @@ void TacticalBattle::snap_view(int x, int y) {
     }
 }
 
+// The calls below only tell the listener (the screen) what happened; none of them changes the battle.
 void TacticalBattle::tell_drawn() const {
     if (effects_on()) {
         tell({.kind = TacticalEvent::Kind::drawn, .ship = s_.current});
@@ -205,6 +212,7 @@ void TacticalBattle::tell_device(const DeviceUse& use) const {
 }
 
 // ---- the fire loop (0x38b5e with the effects on, 0x3b332) ----------------------------------------------------------
+// Special weapons that go off before the guns: the energy store gives back what it absorbed (range under 8).
 void TacticalBattle::pre_weapon_specials(int i, int t, int flag) {
     if (s16(flag) != 0) {  // at a stack the range is taken but nothing discharges
         return;
@@ -222,6 +230,8 @@ void TacticalBattle::pre_weapon_specials(int i, int t, int flag) {
     }
 }
 
+// Fires every slot of ship i that is on, bears and reaches, at ship t (flag 0) or missile / fighter stack t (flag 1).
+// (dx, dy) and (x, y) are the firer's and the target's pixels. 1 = the last weapon tried did something.
 int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int flag) {
     RecordTable& S = ships();
     i = s16(i);
@@ -269,6 +279,8 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
     };
     tell(
         {.kind = TacticalEvent::Kind::fire_begin, .ship = i, .target = t, .at_stack = flag != 0, .answer = defending_});
+    OPENMOO2_LOG_TRACE("sim", "fire: ship {} at {} {} ({},{} -> {},{}), arcs {:#x}", i, flag != 0 ? "stack" : "ship", t,
+                       dx, dy, x, y, arc);
     pre_weapon_specials(i, t, flag);
     bool ok = false;
     if (flag == 1 || !c_.in_stasis(t)) {
@@ -276,6 +288,7 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
     }
     if (ok) {
         int k = 0;
+        // Slot by slot, until the target is dead or the firer is.
         while (k < 8 && done == 0 && c_.is_dead(i) == 0 && !stopped()) {
             int total = 0;
             const int wid = S.i16(i, slot_off(k, sf::w_id));
@@ -308,6 +321,7 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                         } else if (completely_on_screen(t) == 0) {
                             snap_view(S.u8(t, sf::grid_x), S.u8(t, sf::grid_y));
                             tell({.kind = TacticalEvent::Kind::view, .ship = i, .target = t});
+                            // Firing lifts the cloak for this turn.
                         }
                     }
                     if (kind != 0) {
@@ -334,6 +348,7 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                             ++shot.count;
                             shot.damage += b.total;
                             shot.absorbed += b.shield;
+                            // One pass per shot (beams) or one for the whole slot (missiles, bombs, specials).
                             shot.shield_hit = shot.shield_hit || (b.flags & 1) != 0;
                             shot.hull_hit = shot.hull_hit || (b.flags & 2) != 0;
                             total = s16(total + b.total);
@@ -393,6 +408,8 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                               .target = t,
                               .at_stack = c_.has_special(i, 0x23) != 0,
                               .x = S.u8(i, sf::grid_x) * 20 + center_offsets(i).first,
+                              // What the screen is told about this slot's beams; the reflected part comes back as a
+                              // volley of its own.
                               .y = S.u8(i, sf::grid_y) * 20 + center_offsets(i).second,
                               .x2 = S.u8(t, sf::grid_x) * 20 + center_offsets(t).first,
                               .y2 = S.u8(t, sf::grid_y) * 20 + center_offsets(t).second,
@@ -409,6 +426,9 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                             shots.push_back(thrown_back);
                         }
                     }
+                    OPENMOO2_LOG_DEBUG("sim",
+                                       "fire: ship {} slot {} weapon {} kind {}: damage {}, {} shots left, done {}", i,
+                                       k, wid, kind, total, S.u8(i, slot_off(k, sf::w_shots)), done);
                     if (kind == 0 && flag != 0 && fx) {
                         beam_kills.at(static_cast<std::size_t>(k)) = total;
                     }
@@ -426,11 +446,14 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
     if (done != 0 && flag == 0 && S.u8(t, sf::removed) == 0) {
         destroy_ship(t, x, y, done);
     }
+    OPENMOO2_LOG_DEBUG("sim", "fire: ship {} at {} {}: acted {}, firer dead {}, target dead {}", i,
+                       flag != 0 ? "stack" : "ship", t, acted, dead, done);
     s_.fire_word = -1;
     return acted;
 }
 
 // ---- stacks (0x3891e, 0x3bc80, 0x3ddd8, 0x3ceb7) -------------------------------------------------------------------
+// Ship i is gone: its own point-defence stacks die, the others aimed at it look for a new target.
 void TacticalBattle::retarget_missiles_at(int i) {
     i = s16(i);
     for (int k = 0; k < kTacticalStacks; ++k) {
@@ -445,6 +468,7 @@ void TacticalBattle::retarget_missiles_at(int i) {
     }
 }
 
+// Frees stack m; stacks aimed at it look for a new target.
 void TacticalBattle::kill_missile(int m) {
     for (int j = 0; j < kCombatStackRecord; ++j) {
         stacks().w8(m, j, 0);
@@ -456,6 +480,8 @@ void TacticalBattle::kill_missile(int m) {
     }
 }
 
+// A new target for stack m: fighters and some empires take the nearest legal enemy ship; fighters without one
+// go home, everything else dies.
 void TacticalBattle::retarget_missile(int m) {
     RecordTable& K = stacks();
     const RecordTable& S = ships();
@@ -485,10 +511,12 @@ void TacticalBattle::retarget_missile(int m) {
         }
         best = K.i16(m, mf::ship);
     }
+    OPENMOO2_LOG_TRACE("sim", "stack {}: new target ship {}", m, best);
     K.w8(m, mf::target_is_stack, 0);
     K.w16(m, mf::target, best);
 }
 
+// One step of stack m towards (x, y); stacks chasing it follow. Not 0 = it has arrived.
 int TacticalBattle::move_missile(int m, int x, int y, int step) {
     RecordTable& K = stacks();
     x = s16(x);
@@ -556,6 +584,7 @@ int TacticalBattle::move_missile(int m, int x, int y, int step) {
         K.w16(m, mf::flight, K.i16(m, mf::flight) - step);
         K.w8(m, mf::facing, facing16(K.i16(m, mf::x), K.i16(m, mf::y), x, y) & 0xFF);
     }
+    // Torpedoes of types 0x14 and 0x28 lose strength with the way and die when nothing is left.
     const int w = K.i16(m, mf::weapon);
     if ((w == 0x14 || w == 0x28) && hit == 0 && (K.u16(m, mf::mods) & 0x20) == 0) {
         const int sp = c_.missile_speed(w, K.u16(m, mf::mods), K.i16(m, mf::owner));
@@ -574,9 +603,11 @@ int TacticalBattle::move_missile(int m, int x, int y, int step) {
 }
 
 // ---- destruction and explosions (0x39e15, 0xaec7b, 0x38656, 0xade18) -----------------------------------------------
+// Ship i dies at pixel (x, y); `how` is the kind of death (1 small, others explosions, combat.md 7d).
 void TacticalBattle::destroy_ship(int i, int x, int y, int how) {
     RecordTable& S = ships();
     i = s16(i);
+    OPENMOO2_LOG_TRACE("sim", "destroy: ship {} at {},{}, kind {}", i, x, y, how);
     const int other = S.u8(i, sf::owner) == (s_.combat.attacker_player & 0xFFFF) ? s_.combat.defender_player
                                                                                  : s_.combat.attacker_player;
     S.w8(i, sf::retreating, 0);
@@ -589,6 +620,7 @@ void TacticalBattle::destroy_ship(int i, int x, int y, int how) {
     } else {
         S.w8(i, sf::removed, 5);
     }
+    // Without the controlling monster the ships it took go back.
     if (S.u8(i, sf::original_owner) == kControlSide) {
         for (int j = 1; j < count(); ++j) {
             if (S.u8(j, sf::owner) == kControlSide && j != i) {
@@ -601,6 +633,7 @@ void TacticalBattle::destroy_ship(int i, int x, int y, int how) {
     }
 }
 
+// The death of the ship as the rules and the screen see it: a small break-up, or the blast on its neighbours.
 void TacticalBattle::destroy_fx(int i, int x, int y, int how) {
     RecordTable& S = ships();
     if (effects_on() && completely_on_screen(i) == 0) {
@@ -634,6 +667,7 @@ void TacticalBattle::destroy_fx(int i, int x, int y, int how) {
     S.w8(i, sf::removed, 5);
 }
 
+// Strength of the blast of a ship: 5 x its hull value, three times with the death blast special.
 int TacticalBattle::explosion_shots(int i) const {
     const int hull = ships().u8(i, sf::hull_class);
     const int base = hull < 9 ? t_.hull_tactical[static_cast<std::size_t>(hull)][1] : 0;
@@ -641,6 +675,8 @@ int TacticalBattle::explosion_shots(int i) const {
     return c_.has_special(i, sp::death_blast) != 0 ? s16(v * 3) : v;
 }
 
+// A blast around ship a at pixel (x, y): kinds 0..2 are the sphere weapons, 3 and 4 an exploding ship. It hits the
+// ships and stacks within half the width of the effect picture.
 void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
     RecordTable& S = ships();
     a = s16(a);
@@ -662,6 +698,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
         int stage;
     };
     std::vector<Hit> hits;
+    // The ships inside the radius, with their ring (stage) for the shaking.
     for (int i = 1; i < count(); ++i) {
         if (S.u8(i, sf::removed) == 0 && !c_.in_stasis(i) && i != a && S.u8(i, sf::removed) != 5) {
             const auto [ox2, oy2] = center_offsets(i);
@@ -676,6 +713,8 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             }
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "blast around ship {}: kind {}, strength {}, {} ships in reach", a, kind, shots,
+                       hits.size());
     if (shown) {
         std::vector<TacticalHarm> reached;
         for (const Hit& h : hits) {
@@ -737,6 +776,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             s_.moving = -1;
         }
     }
+    // Damage at squared distance d2, and the percent lost with the distance.
     // the rules part (combat.md 7d)
     static constexpr std::array<int, 3> kSphereWeapon = {0x2C, 0x24, 0x0D};
     const auto damage = [&](std::int64_t d2) -> std::pair<int, int> {
@@ -754,6 +794,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
         }
         return {s16(shots), s16(d2 * 100 / r2)};
     };
+    // Missile and fighter stacks in reach lose units.
     for (int j = 0; j < kTacticalStacks; ++j) {
         RecordTable& K = stacks();
         const int mw = K.i16(j, mf::weapon);
@@ -786,6 +827,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             }
         }
     }
+    // The ships in reach, one hit per hull class + 1.
     std::vector<TacticalHarm> harm;
     for (const Hit& h : hits) {
         const auto [dmg, loss] = damage(h.d2);
@@ -807,6 +849,8 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             const ShipDamageResult r = c_.ship_damage(h.ship, tot, fac, 0, 0, 0, 0, 0);
             harm.push_back({h.ship, r.damage, r.absorbed});
         }
+        OPENMOO2_LOG_DEBUG("sim", "blast: ship {} takes {} (absorbed {})", h.ship, harm.back().damage,
+                           harm.back().absorbed);
     }
     if (shown) {
         tell({.kind = TacticalEvent::Kind::blast_harm, .ship = a, .harm = std::move(harm)});
@@ -825,6 +869,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
     }
 }
 
+// Releases what ship i holds: stasis, black hole, tractor beam.
 void TacticalBattle::end_held_effects(int i) {
     RecordTable& S = ships();
     for (int j = 0; j < count(); ++j) {
@@ -841,9 +886,11 @@ void TacticalBattle::end_held_effects(int i) {
     }
 }
 
+// Ship i leaves the battle: it turns to its side's edge under point defence fire, then is taken off the map.
 void TacticalBattle::retreat_ship(int i) {
     RecordTable& S = ships();
     i = s16(i);
+    OPENMOO2_LOG_DEBUG("sim", "retreat: ship {} leaves the map", i);
     if (rules_effects()) {
         // the flight off the map: the ship turns towards its side's edge with the enemies' point defence firing
         const bool played = std::exchange(computer_plays_, true);
@@ -883,6 +930,7 @@ void TacticalBattle::retreat_ship(int i) {
 }
 
 // ---- small checks of the ship turn (0x294df, 0x2864a, 0x285c6) -----------------------------------------------------
+// 1 = no weapon of ship i can still do anything (bombs count only for the attacker).
 int TacticalBattle::out_of_ammo(int i) {
     const RecordTable& S = ships();
     i = s16(i);
@@ -916,6 +964,7 @@ int TacticalBattle::out_of_ammo(int i) {
     return out;
 }
 
+// Enemies of `side` that are not held in stasis; if none is left the smallest held one is released.
 int TacticalBattle::stasis_count(int side) {
     const RecordTable& S = ships();
     side = s16(side);
@@ -936,6 +985,7 @@ int TacticalBattle::stasis_count(int side) {
     return s16(n - held);
 }
 
+// Releases the smallest hull of `owner` that is in stasis.
 void TacticalBattle::release_smallest(int owner) {
     const RecordTable& S = ships();
     int best = -1;
@@ -953,10 +1003,12 @@ void TacticalBattle::release_smallest(int owner) {
 }
 
 // ---- movement: flight (0x3ee0f), turning (0x3fa61, 0x3f628) --------------------------------------------------------
+// Move points per 1/16 turn: 0, 1 or 2 by the ship's specials.
 int TacticalBattle::turn_cost(int i) const {
     return c_.has_special(i, 0x12) != 0 ? 1 : c_.has_special(i, 0x11) != 0 ? 0 : 2;
 }
 
+// Moves the stacks aimed at ship i while it flies or turns; returns those that have arrived.
 std::vector<int> TacticalBattle::stacks_follow(int i, int cx, int cy, int base_step) {
     std::vector<int> hit;
     for (int k = 0; k < kTacticalStacks; ++k) {
@@ -972,6 +1024,7 @@ std::vector<int> TacticalBattle::stacks_follow(int i, int cx, int cy, int base_s
     return hit;
 }
 
+// Turns ship i to `facing` in 1/16 steps; stacks follow and point defence fires at every step.
 void TacticalBattle::rotate(int i, int facing, int px, int py) {
     RecordTable& S = ships();
     i = s16(i);
@@ -1017,6 +1070,7 @@ void TacticalBattle::rotate(int i, int facing, int px, int py) {
     s_.moving = saved;
 }
 
+// Turns ship i towards cell (x, y), as far as its move points pay for.
 void TacticalBattle::turn_to_face(int i, int x, int y) {
     RecordTable& S = ships();
     i = s16(i);
@@ -1055,10 +1109,13 @@ void TacticalBattle::turn_to_face(int i, int x, int y) {
         S.w16(i, sf::moves_left, left - n * per);
     }
     rotate(i, f, (S.u8(i, sf::grid_x) - s_.view_x) * 20, (S.u8(i, sf::grid_y) - s_.view_y) * 20);
+    OPENMOO2_LOG_DEBUG("sim", "turn: ship {} to facing {}, {} move points left", i, f, S.i16(i, sf::moves_left));
     fill_grid(i);
     screen_rebuild_shown();
 }
 
+// Flies ship i to cell (x, y) and returns the move points it cost. Devices that jump do so at once; otherwise the
+// ship turns first and flies under point defence fire.
 int TacticalBattle::move_ship(int i, int x, int y) {
     RecordTable& S = ships();
     i = s16(i);
@@ -1098,8 +1155,10 @@ int TacticalBattle::move_ship(int i, int x, int y) {
         S.w8(i, sf::grid_y, y & 0xFF);
         s_.moving = -1;
         s_.current = i;
+        OPENMOO2_LOG_DEBUG("sim", "move: ship {} jumps to {},{}", i, x, y);
         return 0;
     }
+    // Ships whose tractor beam may break by this move (the mover and those holding it).
     const auto [ox, oy] = center_offsets(i);
     std::vector<int> held;
     if (S.u8(i, sf::tractor_target) != 0xFF) {
@@ -1118,6 +1177,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
     const int sy = s16(S.u8(i, sf::grid_y) * 20);
     const int step = s_.network != 0 ? 6 : s_.super_fast == 1 ? 12 : 2;
     s_.moving = i;
+    // Flight states of the screen loop that the rules keep.
     if (s_.fast_forward == 0) {  // the screen pass before the flight leaves these two words set
         s_.fire_word = 0x29A;
         s_.moved_word = 1;
@@ -1125,6 +1185,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
     }
     int facing = S.u8(i, kFacing);
     int impact = 0;
+    // The missile impact test (a warning of the human's move): it may shorten the way.
     if (s_.impact_test == 1 && s_.move_c2 == 0 && s_.step_word != 2) {
         const Impact r = impact_test(i, ex, ey);
         impact = r.stopped;
@@ -1146,6 +1207,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
     if (S.u8(i, kFacing) != (facing & 0xFFFF)) {
         rotate(i, facing, s16(sx - s_.view_x * 20), s16(sy - s_.view_y * 20));
     }
+    // The flight, step by step: stacks follow, point defence fires every third step.
     if (S.u8(i, sf::removed) == 0 && impact == 0 && (sx != ex || sy != ey)) {
         int cx = sx;
         int cy = sy;
@@ -1185,15 +1247,20 @@ int TacticalBattle::move_ship(int i, int x, int y) {
             S.w8(j, sf::tractor_target, 0xFF);
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "move: ship {} from {},{} to {},{} cost {}, impact {}", i, sx / 20, sy / 20, ex / 20,
+                       ey / 20, cost, impact);
     return cost;
 }
 
 // ---- turn start and point defence (0x42b70, 0x37173, 0x36ed1) ------------------------------------------------------
+// Start of ship i's turn: a retreating ship leaves; the others get move points, shots and reloads.
 void TacticalBattle::turn_start(int i) {
     RecordTable& S = ships();
     i = s16(i);
     const int capt = s16(being_captured(i));
     S.w8(i, sf::flag_48, 0);
+    OPENMOO2_LOG_DEBUG("sim", "turn start: ship {}, retreating {}, departed {}, being captured {}", i,
+                       S.u8(i, sf::retreating), S.u8(i, sf::departed), capt);
     if (capt != 0) {
         S.w8(i, sf::flag_48, S.u8(i, sf::flag_48) | 0x10);
     }
@@ -1212,6 +1279,7 @@ void TacticalBattle::turn_start(int i) {
             S.w8(i, slot_off(k, sf::w_fired), 0);
         }
     } else {
+        // `held`: ships this one keeps in stasis; each needs one stasis field, which then cannot fire.
         int held = 0;
         for (int j = 1; j < count(); ++j) {
             if (S.u8(j, sf::stasis_by) == (i & 0xFFFF)) {
@@ -1257,6 +1325,7 @@ void TacticalBattle::turn_start(int i) {
     }
 }
 
+// Range at which the ship answers moving enemies: 24 with a beam ready, less when an enemy is slower away; -1 none.
 int TacticalBattle::max_defence_range(int i) {
     const RecordTable& S = ships();
     int best = -1;
@@ -1283,6 +1352,7 @@ int TacticalBattle::max_defence_range(int i) {
     return best;
 }
 
+// Point defence: ships of the other side may fire a beam at the mover on its way from (x1, y1) to (x2, y2).
 void TacticalBattle::overwatch(int mover, int x1, int y1, int x2, int y2) {
     RecordTable& S = ships();
     mover = s16(mover);
@@ -1299,6 +1369,7 @@ void TacticalBattle::overwatch(int mover, int x1, int y1, int x2, int y2) {
             int d1 = s16(range_to_xy(si, s16(x1 + ox), s16(y1 + oy)));
             const int d2 = s16(range_to_xy(si, s16(x2 + ox), s16(y2 + oy)));
             d1 = std::max(d1, 1);
+            // Within 9 and not moving away: the chance falls with the distance.
             if (d1 < 9 && d1 <= d2) {
                 const int k = (S.u8(si, sf::defence_range) + 2) / 3;
                 if (9 - k == 0) {
@@ -1307,6 +1378,7 @@ void TacticalBattle::overwatch(int mover, int x1, int y1, int x2, int y2) {
                 }
                 const int chance = s16((9 - d1) * 100 / (9 - k));
                 if (rnd(100) <= chance) {
+                    OPENMOO2_LOG_DEBUG("sim", "overwatch: ship {} fires at moving ship {}, distance {}", si, mover, d1);
                     std::array<int, 8> saved{};
                     for (int k2 = 0; k2 < 8; ++k2) {
                         const int st = S.u8(si, slot_off(k2, sf::w_state));
@@ -1332,6 +1404,8 @@ void TacticalBattle::overwatch(int mover, int x1, int y1, int x2, int y2) {
 }
 
 // ---- the planet slot (0x3a3c3, 0x3a6ca; docs/re/combat.md 7a) -------------------------------------------------------
+// A hit on the planet slot: biological weapons kill population, others wear the shield, the defence buildings and
+// then the colony. Returns the damage done and 1 if a shield stands.
 std::pair<int, int> TacticalBattle::planet_damage(int dmg, int mods, int wflags) {
     RecordTable& S = ships();
     (void)mods;
@@ -1373,6 +1447,7 @@ std::pair<int, int> TacticalBattle::planet_damage(int dmg, int mods, int wflags)
     if (S.u8(0, sf::shield_type) > 0) {
         flag = 1;
     }
+    // Damage on the defences first; every `di` points of it cost one building.
     if (si > 0 && (wflags & 8) == 0) {
         if ((wflags & 0x20) != 0) {
             si = s16(si * 2);
@@ -1385,6 +1460,7 @@ std::pair<int, int> TacticalBattle::planet_damage(int dmg, int mods, int wflags)
     } else {
         si = 0;
     }
+    // What is left over hurts the colony.
     if (s16(bx) <= 0) {
         bx = 0;
     } else if (s16(s_.combat.colony_slot) == -1) {
@@ -1417,6 +1493,7 @@ void TacticalBattle::lose_defences(int n) {
         return;
     }
     // building id, the weapon kinds it stands for (-1: none)
+    // Ground batteries, missile base, fighter garrison and the fourth defence (ids are building ids).
     constexpr std::array<std::array<int, 3>, 4> kDefences{{{0x1A, 1, 2}, {0x1B, 0, -1}, {0x2A, 5, -1}, {0x2F, 4, -1}}};
     std::vector<std::array<int, 3>> standing;
     for (const auto& d : kDefences) {
@@ -1429,6 +1506,7 @@ void TacticalBattle::lose_defences(int n) {
         const auto pick = standing.begin() + (rnd(static_cast<int>(standing.size())) - 1);
         const std::array<int, 3> lost = *pick;
         s_.combat.colony_tab.w8(colony, 0x136 + lost[0], 0);  // 0x145EA does nothing else for these kinds
+        OPENMOO2_LOG_DEBUG("sim", "planet: colony {} loses defence building {}", colony, lost[0]);
         for (int k = 0; k < 8; ++k) {
             const int kind = w_kind(S.i16(0, slot_off(k, sf::w_id)));
             if (kind == lost[1] || kind == lost[2]) {
@@ -1457,6 +1535,8 @@ int TacticalBattle::strike_colony(int bombs, int biological) {
     rec[5] = biological > 0 ? 1 : 0;
     rec[6] = static_cast<std::uint8_t>(biological & 0xFF);
     colony_hits_(s_, rec);
+    OPENMOO2_LOG_DEBUG("sim", "planet: hits on colony {}: bombs {}, biological {}", s_.combat.colony_slot, bombs,
+                       biological);
     if (bombs <= 0) {
         return 0;
     }
@@ -1474,8 +1554,10 @@ int TacticalBattle::strike_colony(int bombs, int biological) {
 }
 
 // ---- the bombardment with Tactical Combat on (0x42781) -------------------------------------------------------------
+// Ten rounds in which every ship fires everything at the planet slot (ships reloaded before each round).
 void TacticalBattle::bombard_planet() {
     RecordTable& S = ships();
+    OPENMOO2_LOG_TRACE("sim", "bombardment of the planet slot: {} records", count());
     for (int volley = 0; volley < 10 && !stopped(); ++volley) {
         for (int i = 0; i < count(); ++i) {
             for (int k = 0; k < 8; ++k) {
@@ -1493,6 +1575,7 @@ void TacticalBattle::bombard_planet() {
     }
 }
 
+// The bombs of one slot on the planet slot: a random damage per shot between the weapon's limits.
 int TacticalBattle::planet_salvo(int a, int slot) {
     RecordTable& S = ships();
     const int w = S.i16(a, slot_off(slot, sf::w_id));
@@ -1507,10 +1590,12 @@ int TacticalBattle::planet_salvo(int a, int slot) {
         const int res = planet_damage(static_cast<int>(d), 0, wp.flags).first;
         total += (d & ~0xFFFFLL) | (res & 0xFFFF);  // the routine overwrites only the low word of the damage
     }
+    OPENMOO2_LOG_TRACE("sim", "planet: ship {} slot {} drops weapon {}, result {}", a, slot, w, total);
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(static_cast<std::uint64_t>(total) & 0xFFFFFFFFULL));
 }
 
 // ---- boarding (0x2c129, 0x2bf73, 0x38312) --------------------------------------------------------------------------
+// Ground combat strength of a marines and of b marines with their bonuses.
 std::pair<int, int> TacticalBattle::boarding_strengths(int a_player, int a_count, int a_bonus, int b_player,
                                                        int b_count, int b_bonus) const {
     const auto [sa, sb] = ground::board_setup(r_, s_.combat.players, s_.combat.ground_level, a_player, a_count, a_bonus,
@@ -1518,6 +1603,7 @@ std::pair<int, int> TacticalBattle::boarding_strengths(int a_player, int a_count
     return {s16(sa[4] | sa[5] << 8), s16(sb[4] | sb[5] << 8)};
 }
 
+// Whether ship a would board ship t: 0 not, 1 raid, 2 capture (by the odds of one marine against one).
 int TacticalBattle::board_kind(int a, int t) {
     RecordTable& S = ships();
     a = s16(a);
@@ -1559,6 +1645,7 @@ int TacticalBattle::board_kind(int a, int t) {
     const int ours = s16(mine + c_.fleet_leader_bonus(own, true) + c_.crew_boarding_bonus(a));
     const int defence = s16(c_.fleet_leader_bonus(enemy, true) + c_.fleet_leader_bonus(enemy, false) +
                             c_.has_special(t, sp::security) * 0x14 + c_.crew_boarding_bonus(t) + theirs);
+    OPENMOO2_LOG_TRACE("sim", "board: ship {} against {}: ours {} defence {}", a, t, ours, defence);
     if (ours <= defence - 20) {
         return 0;
     }
@@ -1571,6 +1658,7 @@ int TacticalBattle::board_kind(int a, int t) {
     return 2;
 }
 
+// The computer boards with half its marines: raid (kind 1) or capture (kind 2).
 void TacticalBattle::ai_board(int a, int t, int kind) {
     RecordTable& S = ships();
     a = s16(a);
@@ -1596,6 +1684,11 @@ void TacticalBattle::ai_board(int a, int t, int kind) {
         unsupported("network battles");
         return;
     }
+    OPENMOO2_LOG_DEBUG("sim", "board: ship {} {} ship {} with {} marines", a,
+                       kind == 2   ? "captures"
+                       : kind == 1 ? "raids"
+                                   : "loses its way to",
+                       t, n);
     if (kind == 1) {
         set_flag48(a, 1);
         n = c_.resolve_raid(a, t, n);
@@ -1627,11 +1720,13 @@ void TacticalBattle::monster_control(int t) {
     screen_rebuild_shown();
 }
 
+// Ship t changes sides: its officer leaves, it may blow up instead, and it gets a place in the turn order.
 void TacticalBattle::take_ship(int t, int x, int y) {
     RecordTable& S = ships();
     RecordTable& L = s_.combat.leaders;
     RecordTable& CS = s_.combat.ship_tab;
     t = s16(t);
+    OPENMOO2_LOG_DEBUG("sim", "take: ship {} is taken (officer {}) at {},{}", t, ships().i16(t, sf::leader), x, y);
     const int ld = S.i16(t, sf::leader);
     if (ld > -1) {
         const int place = L.i16(ld, lf::ship);
@@ -1670,6 +1765,7 @@ void TacticalBattle::take_ship(int t, int x, int y) {
     while (n < kTacticalTurnList && s_.turn_list[static_cast<std::size_t>(n)] != -10) {
         ++n;
     }
+    // The turn list moves up by one so the taken ship is done for this round.
     for (int d = n; d >= 0; --d) {
         set_turn_entry(d + 1, turn_entry(d));
     }
@@ -1679,6 +1775,7 @@ void TacticalBattle::take_ship(int t, int x, int y) {
 }
 
 // ---- repairs (0x35e0c, 0x4cfe7, 0x35821) ---------------------------------------------------------------------------
+// Best engineer bonus among the side's ships in the battle.
 int TacticalBattle::engineer_bonus(int side) const {
     const RecordTable& S = ships();
     int best = 0;
@@ -1692,6 +1789,7 @@ int TacticalBattle::engineer_bonus(int side) const {
     return best;
 }
 
+// End-of-round repairs: the repair special, the engineer officers and an empire trait.
 void TacticalBattle::repair_all() {
     const RecordTable& S = ships();
     const int att = s_.combat.attacker_player;
@@ -1704,6 +1802,7 @@ void TacticalBattle::repair_all() {
     if (dfd < 8 && s_.combat.players.u8(dfd, pf::f8b0) != 0) {
         pd += 10;
     }
+    OPENMOO2_LOG_TRACE("sim", "repairs: side {} bonus {}, side {} bonus {}", att, pa, dfd, pd);
     for (int i = 0; i < count(); ++i) {
         if (S.u8(i, sf::removed) != 0 || S.u8(i, sf::departed) != 0 || c_.in_stasis(i)) {
             continue;
@@ -1716,6 +1815,7 @@ void TacticalBattle::repair_all() {
     }
 }
 
+// Repairs pct percent of structure, then armour, then of the damaged systems in their order.
 void TacticalBattle::repair_ship(int i, int pct) {
     RecordTable& S = ships();
     const auto structure = [this](int hull) {
@@ -1736,6 +1836,7 @@ void TacticalBattle::repair_ship(int i, int pct) {
         }
         return;
     }
+    // The full structure: from the campaign design if the ship has one, else from the hull (bases by their type).
     const int cs = S.i16(i, kShipIndex);
     int total = S.i16(i, sf::structure_max);
     const int arm = armour_bonus(S.u8(i, sf::armour_type));
@@ -1775,6 +1876,7 @@ void TacticalBattle::repair_ship(int i, int pct) {
     if (d < 1) {
         d = 1;
     }
+    OPENMOO2_LOG_DEBUG("sim", "repair: ship {} structure +{} ({} percent)", i, d, pct);
     S.w16(i, sf::structure_damage, S.i16(i, sf::structure_damage) - d);
     if (S.i16(i, sf::structure_damage) < 0) {
         const int over = S.i16(i, sf::structure_damage);
@@ -1784,6 +1886,7 @@ void TacticalBattle::repair_ship(int i, int pct) {
             S.w16(i, sf::armour, cx);
         }
     }
+    // Half of pct of the systems' points, spent on drive, computer, weapons, shields and specials.
     std::int64_t space = S.i16(i, sf::drive_max) / 2 + S.i16(i, sf::computer_max) + S.i16(i, sf::shield_hp_max);
     for (int k = 0; k < 8; ++k) {
         space += S.i16(i, 0xCE + 2 * k) + S.i16(i, 0xEE + 2 * k);
@@ -1821,6 +1924,8 @@ void TacticalBattle::repair_ship(int i, int pct) {
 }
 
 // ---- self-destruct (0x28168) ---------------------------------------------------------------------------------------
+// 1 = the computer blows ship i up: a random chance that grows with the enemies and missiles around and with the
+// odds of being captured.
 int TacticalBattle::self_destruct(int i) {
     const RecordTable& S = ships();
     i = s16(i);
@@ -1844,6 +1949,7 @@ int TacticalBattle::self_destruct(int i) {
     std::int64_t near_own = 0;
     std::int64_t near_enemy = 0;
     std::int64_t marines = 0;
+    // What stands near: own and enemy ships, and enemy marines that could board.
     for (int j = 1; j < count(); ++j) {
         if (S.u8(j, sf::removed) != 0 || j == i || c_.in_stasis(j)) {
             continue;
@@ -1865,6 +1971,7 @@ int TacticalBattle::self_destruct(int i) {
         }
         marines += S.u8(j, sf::marines) / 2;
     }
+    // Missiles and fighters within 2.
     std::int64_t mis_own = 0;
     std::int64_t fig_own = 0;
     std::int64_t mis_enemy = 0;
@@ -1916,6 +2023,7 @@ int TacticalBattle::self_destruct(int i) {
         }
     }
     const int sc = s16(score);
+    OPENMOO2_LOG_DEBUG("sim", "self-destruct check: ship {}: score {}", i, sc);
     if (sc > 0 && rnd(100) < sc && S.i16(i, sf::speed) == 0) {
         return 1;
     }
@@ -1923,12 +2031,14 @@ int TacticalBattle::self_destruct(int i) {
 }
 
 // ---- stack flight of a side (0x44ea4) ------------------------------------------------------------------------------
+// The stacks that move in this side's turn fly until each has arrived or cannot go on.
 void TacticalBattle::move_stacks(int side) {
     RecordTable& K = stacks();
     const RecordTable& S = ships();
     side = s16(side);
     const int side16 = side & 0xFFFF;
     const int defender = s_.combat.defender_player;
+    OPENMOO2_LOG_DEBUG("sim", "stacks of side {} fly", side);
     bool settled = false;
     if (effects_on()) {
         tell({.kind = TacticalEvent::Kind::stacks_begin});
@@ -1991,6 +2101,7 @@ void TacticalBattle::move_stacks(int side) {
             resolve_stack(k, x, y);
         }
     }
+    // One volley more used for the stacks that flew.
     for (int k = 0; k < kTacticalStacks; ++k) {
         const int w = K.i16(k, mf::weapon);
         const int tgt = K.i16(k, mf::target);
@@ -2007,6 +2118,7 @@ void TacticalBattle::move_stacks(int side) {
 }
 
 // ---- stacks of the played game: launch, launch animation, volley, point defence (0x3c892, 0xaf37e, 0x3d2df) ------
+// Whether the target of stack m is still there.
 int TacticalBattle::target_alive(int m) const {
     const RecordTable& K = stacks();
     if (K.u8(m, mf::target_is_stack) != 0) {
@@ -2016,6 +2128,7 @@ int TacticalBattle::target_alive(int m) const {
     return t == 0 || c_.is_dead(t) == 0 ? 1 : 0;
 }
 
+// 1 = fighters of ship i are out.
 int TacticalBattle::launched_fighters(int i) const {
     for (int k = 0; k < kTacticalStacks; ++k) {
         if (stacks().i16(k, mf::ship) == s16(i) && w_kind(stacks().i16(k, mf::weapon)) == 4) {
@@ -2025,6 +2138,7 @@ int TacticalBattle::launched_fighters(int i) const {
     return 0;
 }
 
+// Puts a new stack for weapon slot k of ship a on the map; equal stacks at the same place are merged.
 void TacticalBattle::launch_missile(int a, int t, int k, int flag) {
     RecordTable& K = stacks();
     const RecordTable& S = ships();
@@ -2069,6 +2183,8 @@ void TacticalBattle::launch_missile(int a, int t, int k, int flag) {
     K.w8(m, mf::facing, facing16(K.i16(m, mf::x), K.i16(m, mf::y), tx, ty));
     K.w8(m, mf::shots, s_.initiative != 0 ? 0xFF : 0);
     const int sp = c_.missile_speed(w, mods, owner);
+    OPENMOO2_LOG_DEBUG("sim", "launch: ship {} slot {} weapon {} x{} at {} {}", a, k, w, K.i16(m, mf::count),
+                       flag != 0 ? "stack" : "ship", t);
     K.w8(m, mf::speed, sp);
     K.w16(m, mf::flight, (sp & 0xFF) * 20);
     K.w8(m, mf::state, 1);
@@ -2097,6 +2213,7 @@ void TacticalBattle::launch_missile(int a, int t, int k, int flag) {
     }
 }
 
+// The first steps of a new stack while the launch is shown (and, for weapons 0x13 and 0x28, its whole way).
 void TacticalBattle::launch_fx(int m, int x, int y, int flag) {
     RecordTable& K = stacks();
     const int first = K.i16(m, mf::target);
@@ -2131,6 +2248,7 @@ void TacticalBattle::launch_fx(int m, int x, int y, int flag) {
     }
 }
 
+// Stack m has arrived: fighters land, attack or capture; missiles roll to hit and do damage.
 void TacticalBattle::resolve_stack(int m, int x, int y) {
     RecordTable& K = stacks();
     RecordTable& S = ships();
@@ -2139,7 +2257,11 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
         return;
     }
     const int t = K.i16(m, mf::target);
+    OPENMOO2_LOG_DEBUG("sim", "stack {} arrives: weapon {} x{} from ship {}, target {}, at stack {}", m,
+                       K.i16(m, mf::weapon), K.i16(m, mf::count), K.i16(m, mf::ship), K.i16(m, mf::target),
+                       K.u8(m, mf::target_is_stack));
     const int w = K.i16(m, mf::weapon);
+    // Fighters back at their ship refill the empty slots.
     if (K.i16(m, mf::ship) == t && K.u8(m, mf::target_is_stack) == 0) {
         int units = K.i16(m, mf::count) / 4;
         const int sh = K.i16(m, mf::ship);
@@ -2166,6 +2288,7 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
     int ev = 0;
     int facing = 0;
     int from = 0;  // where the stack comes from, as a facing
+    // Against a ship: the missile field, point defence, then the shield facing and the evasion.
     if (flag == 0) {
         if (c_.has_special(t, sp::missile_field) != 0) {
             for (int i = 0; i < K.i16(m, mf::count); ++i) {
@@ -2205,6 +2328,7 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
         fighter_attack(m, t, x, y, facing);
     } else {
         const int dmg = c_.missile_damage_per_hit(m);
+        // A roll per missile; a hit goes to one shield facing, or to all four.
         const int mods = s16(K.u16(m, mf::mods));
         const int drive_first = K.u16(m, mf::mods) & 0x2000;
         for (int i = 0; i < K.i16(m, mf::count) && !stopped(); ++i) {
@@ -2225,6 +2349,7 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
             }
         }
         kill_missile(m);
+        OPENMOO2_LOG_DEBUG("sim", "stack {}: ship {} takes {} (absorbed {}), evasion {}", m, t, done, shield_done, ev);
     }
     if (done + shield_done > 0 && flag == 0 && effects_on() && completely_on_screen(t) == 0) {
         snap_view(s16(x) / 20, s16(y) / 20);
@@ -2247,6 +2372,7 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
             destroy_ship(t, s16(x - ox), s16(y - oy), dead);
         }
     }
+    // Fighters with attacks left stay; spent ones fly home or are gone.
     if (fighter) {
         if (K.u8(m, mf::shots) == 0) {
             const int sh = K.i16(m, mf::ship);
@@ -2264,6 +2390,7 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
     }
 }
 
+// One attack of a fighter stack: capture (type 0x1C), else beams and/or bombs; each uses up one attack.
 void TacticalBattle::fighter_attack(int m, int t, int x, int y, int facing) {
     RecordTable& K = stacks();
     const int w = K.i16(m, mf::weapon);
@@ -2336,6 +2463,7 @@ void TacticalBattle::fighter_attack(int m, int t, int x, int y, int facing) {
     }
 }
 
+// Ship i fires its point defence slots at stack m as seen from (x, y); the slot switches are put back.
 void TacticalBattle::point_defence(int i, int x, int y, int m) {
     RecordTable& S = ships();
     const RecordTable& K = stacks();
@@ -2348,6 +2476,7 @@ void TacticalBattle::point_defence(int i, int x, int y, int m) {
     if (w_kind(K.i16(m, mf::weapon)) == 2 || K.i16(m, mf::count) <= 0) {
         return;
     }
+    OPENMOO2_LOG_DEBUG("sim", "point defence: ship {} against stack {}", i, m);
     std::array<int, 8> saved{};
     for (int k = 0; k < 8; ++k) {
         saved[static_cast<std::size_t>(k)] = s8(S.u8(i, slot_off(k, sf::w_state)));
@@ -2375,6 +2504,7 @@ void TacticalBattle::point_defence(int i, int x, int y, int m) {
 }
 
 // ---- the missile impact test of a move (0x3eaa5, 0x3e7a9, 0x3ea09) -------------------------------------------------
+// Whether a ship flying towards (ex, ey) may stop at pixel (x, y).
 int TacticalBattle::legal_square(int ship, int x, int y, int ex, int ey) const {
     x = s16(x);
     y = s16(y);
@@ -2384,6 +2514,7 @@ int TacticalBattle::legal_square(int ship, int x, int y, int ex, int ey) const {
     return v == kGridLegal || v == s16(ship) ? 1 : 0;
 }
 
+// Like stacks_follow() for a trial move: remembers each stack first. 1 = one would arrive and do damage.
 int TacticalBattle::follow_saved(int i, int cx, int cy, int base, std::vector<SavedStack>& saved) {
     RecordTable& K = stacks();
     const int speed = ships().i16(i, sf::speed);
@@ -2416,6 +2547,7 @@ void TacticalBattle::restore_saved(const std::vector<SavedStack>& saved) {
     }
 }
 
+// Trial turn to facing f: {1, last safe facing} if a stack would hit on the way, else {0, f}.
 std::pair<int, int> TacticalBattle::rotate_until_impact(int i, int f) {
     const RecordTable& S = ships();
     i = s16(i);
@@ -2451,6 +2583,8 @@ std::pair<int, int> TacticalBattle::rotate_until_impact(int i, int f) {
     return {hit, f};
 }
 
+// Trial flight of ship i to (ex, ey) with the stacks moving: {turn hit, x, y, facing}; the first cell before an
+// impact. The stacks are put back.
 TacticalBattle::Impact TacticalBattle::impact_test(int i, int ex, int ey) {
     const RecordTable& S = ships();
     i = s16(i);
@@ -2492,6 +2626,7 @@ TacticalBattle::Impact TacticalBattle::impact_test(int i, int ex, int ey) {
         }
     }
     restore_saved(saved);
+    OPENMOO2_LOG_TRACE("sim", "impact test: ship {}: turn hit {}, way hit {}, stops at {},{}", i, ret, impact, cx, cy);
     return {ret, cx, cy, f};
 }
 
