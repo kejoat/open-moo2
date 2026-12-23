@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 
 namespace openmoo2::sim {
@@ -16,6 +17,7 @@ constexpr int aColonyShips = 0x19F234, aWantedFreight = 0x19F24C, aTransports = 
               aShip = 0x19F294, aStrength = 0x19F454;
 }  // namespace
 
+// The needs table is bytes at the original's addresses; these read and write it, outside it reads 0.
 int AiNeeds::u8(int a) const {
     const int i = a - kAiNeedsBase;
     return (i < 0 || i >= static_cast<int>(m.size())) ? 0 : m[static_cast<std::size_t>(i)];
@@ -43,6 +45,7 @@ void AiNeeds::w32(int a, std::int64_t v) {
     }
 }
 
+// The worst open conflict of p: 0 none, 3 war.
 int Ai::war_level(int p) const {
     int level = 0;
     for (int j = s_.num_players - 1; j >= 0; --j) {
@@ -60,6 +63,7 @@ int Ai::war_level(int p) const {
     return level;
 }
 
+// A ship's strength averaged over the foes it may meet, pulled towards the weakest human.
 int Ai::mean_ship_strength(const std::vector<std::uint16_t>& strengths, int ship) const {
     const auto& pl = s_.players;
     const int owner = s_.ships.i8(ship, 0x63);
@@ -111,6 +115,7 @@ int Ai::mean_ship_strength(const std::vector<std::uint16_t>& strengths, int ship
     return static_cast<int>(min_a);
 }
 
+// What one empire wants, measured against the others it compares itself with.
 void Ai::compute_needs(AiNeeds& nm, int p) {
     auto& pl = s_.players;
     const int n = s_.num_players;
@@ -155,6 +160,7 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
     if (count == 0) {
         count = 1;
     }
+    // Transports, only with a tech that uses them and ships to escort.
     const int tneed = aTransports + 2 * p + 1;
     nm.w8(tneed, 0);
     if (pl.u8(p, 0x1D4) == 3 && nm.i32(rec + 0x34) > 1) {
@@ -182,6 +188,7 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
             nm.w8(tneed, 1);
         }
     }
+    // Warship strength: up to the others', cut down by money and peace.
     const std::int64_t goal = b16 != 0 ? max_str : tdiv(tdiv(sum_str, count) + max_str + 1, 2);
     const int need = own + 8;
     nm.w32(need, 0);
@@ -218,6 +225,7 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
     } else if (max_c8 < nm.i32(rec + 0x34)) {
         nm.w32(need, tdiv(nm.i32(need) * max_c8, nm.i32(rec + 0x34)));
     }
+    // Spies: match the others, more by the spy pick and chance, within the room left.
     const int sneed = aSpies + 2 * p + 1;
     nm.w8(sneed, 0);
     if (nm.i32(own) > 0) {
@@ -250,6 +258,7 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
             }
         }
     }
+    // Colony ships and freighter groups.
     if (nm.u8(aColonyShips + 3 * p) == 0) {
         nm.w8(aColonyShips + 3 * p + 1, 1);
     }
@@ -258,8 +267,11 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
     if (v < 0) {
         nm.w8(aWantedFreight + p, tdiv(4 - v, 5));
     }
+    OPENMOO2_LOG_TRACE("sim", "ai needs: empire {}: transports {}, warship strength {}, spies {}, freighters {}", p,
+                       nm.u8(tneed), nm.i32(need), nm.u8(sneed), nm.u8(aWantedFreight + p));
 }
 
+// Counts every empire's ships and spies, then the needs of each.
 AiNeeds Ai::compute_empire_needs(const std::vector<std::uint16_t>& strengths) {
     AiNeeds nm;
     const auto& sh = s_.ships;
