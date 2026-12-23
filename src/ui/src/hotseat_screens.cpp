@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The hot-seat screens: multi-player set-up, the human players of a new game, the hand-over and the next player's choice.
 #include "openmoo2/ui/hotseat_screens.hpp"
 
 #include <algorithm>
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/ui/access.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Archive and palette.
 constexpr std::string_view kArchive = "MULTIGM.LBX";
 constexpr std::size_t kPalette = 11;
 
@@ -37,6 +40,7 @@ constexpr std::uint8_t kSeatColours = 0x70;  // six palette entries per banner c
 constexpr std::uint8_t kSeatOpen = 4, kSeatDone = 2, kSeatHover = 3;
 constexpr int kPulseLimit = 2, kPulseTicks = 4;
 
+// Loads pictures of the archive and keeps the first error.
 class Loader {
 public:
     Loader(Assets& assets, std::string_view screen) : assets_(&assets), screen_(screen) {}
@@ -63,6 +67,7 @@ public:
         art.console = sprite(0);
     }
     void note(const std::string& e) {
+        OPENMOO2_LOG_WARN("ui", "{}: not loaded: {}", screen_, e);
         if (error_.empty()) {
             error_ = std::format("{}: {}", screen_, e);
         }
@@ -75,6 +80,7 @@ private:
     std::string error_;
 };
 
+// Background and palette of these screens.
 void start_screen(Surface& surface, const MultiplayerArt& art) {
     surface.set_palette(art.palette);
     surface.set_pointer_images(art.pointer_images);
@@ -82,6 +88,7 @@ void start_screen(Surface& surface, const MultiplayerArt& art) {
     surface.draw(*art.console, {0, 0});
 }
 
+// True when a point is on the picture drawn at `at`.
 bool hit(const std::shared_ptr<const render::Sprite>& sprite, render::Point at, render::Point p) {
     return sprite && render::Rect{at.x, at.y, sprite->size.w, sprite->size.h}.contains(p);
 }
@@ -94,6 +101,7 @@ char key_of(const InputEvent& e) {
 
 // ---- multi-player set-up ---------------------------------------------------------------------------------------
 
+// Loads the set-up screen.
 Expected<std::shared_ptr<const MultiplayerSetupArt>, std::string> load_multiplayer_setup_art(Assets& assets) {
     auto art = std::make_shared<MultiplayerSetupArt>();
     Loader l(assets, "multi-player set-up");
@@ -116,6 +124,7 @@ Expected<std::shared_ptr<const MultiplayerSetupArt>, std::string> load_multiplay
     return std::shared_ptr<const MultiplayerSetupArt>{std::move(art)};
 }
 
+// JOIN and the connection settings exist only for some modes.
 bool multiplayer_button_enabled(MultiplayerMode mode, MultiplayerButton button) noexcept {
     switch (button) {
         case MultiplayerButton::join:
@@ -127,10 +136,12 @@ bool multiplayer_button_enabled(MultiplayerMode mode, MultiplayerButton button) 
     }
 }
 
+// The set-up screen with the mode kept from before.
 MultiplayerSetupScreen::MultiplayerSetupScreen(std::shared_ptr<const MultiplayerSetupArt> art, MultiplayerMode mode,
                                                Action action)
     : art_(std::move(art)), mode_(mode), action_(std::move(action)), sides_(pipe_frame_sides(art_->base.console)) {}
 
+// The button under a point.
 std::optional<std::size_t> MultiplayerSetupScreen::button_at(render::Point p) const {
     for (std::size_t b = 0; b < kMultiplayerButtons; ++b) {
         if (multiplayer_button_enabled(mode_, static_cast<MultiplayerButton>(b)) &&
@@ -141,13 +152,16 @@ std::optional<std::size_t> MultiplayerSetupScreen::button_at(render::Point p) co
     return std::nullopt;
 }
 
+// A button's action, if it is enabled in this mode.
 Transition MultiplayerSetupScreen::press(MultiplayerButton button) {
     if (!multiplayer_button_enabled(mode_, button) || !action_) {
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "multi-player set-up: button {} in mode {}", static_cast<int>(button), static_cast<int>(mode_));
     return action_(mode_, button);
 }
 
+// Keys choose modes and buttons; clicks choose a mode, buttons act on release.
 Transition MultiplayerSetupScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         if (e.key == Key::escape) {
@@ -157,6 +171,7 @@ Transition MultiplayerSetupScreen::handle(const InputEvent& e) {
         for (std::size_t m = 0; m < kMultiplayerModes && c != '\0'; ++m) {
             if (kModeKeys[m] == c) {
                 mode_ = static_cast<MultiplayerMode>(m);
+                OPENMOO2_LOG_DEBUG("ui", "multi-player set-up: mode {} by key", m);
                 return Transition::stay();
             }
         }
@@ -174,6 +189,7 @@ Transition MultiplayerSetupScreen::handle(const InputEvent& e) {
         for (std::size_t m = 0; m < kMultiplayerModes; ++m) {
             if (hit(art_->modes[m][0], kModeAt[m], e.pos)) {
                 mode_ = static_cast<MultiplayerMode>(m);
+                OPENMOO2_LOG_DEBUG("ui", "multi-player set-up: mode {}", m);
             }
         }
         pressed_ = button_at(e.pos);
@@ -200,6 +216,7 @@ void MultiplayerSetupScreen::draw(Surface& surface) {
 
 // ---- the human players of a new game ---------------------------------------------------------------------------
 
+// Loads the screen for the number of human players.
 Expected<std::shared_ptr<const HotseatSetupArt>, std::string> load_hotseat_setup_art(Assets& assets) {
     auto art = std::make_shared<HotseatSetupArt>();
     Loader l(assets, "hotseat set-up");
@@ -216,6 +233,7 @@ Expected<std::shared_ptr<const HotseatSetupArt>, std::string> load_hotseat_setup
     return std::shared_ptr<const HotseatSetupArt>{std::move(art)};
 }
 
+// See the header.
 HotseatSetupScreen::HotseatSetupScreen(std::shared_ptr<const HotseatSetupArt> art, int humans, int players,
                                        Action action)
     : art_(std::move(art)),
@@ -224,6 +242,7 @@ HotseatSetupScreen::HotseatSetupScreen(std::shared_ptr<const HotseatSetupArt> ar
       action_(std::move(action)),
       sides_(pipe_frame_sides(art_->base.console)) {}
 
+// The button under a point.
 std::optional<std::size_t> HotseatSetupScreen::button_at(render::Point p) const {
     for (std::size_t b = 0; b < art_->buttons.size(); ++b) {
         if (hit(art_->buttons[b][0], kHotseatButtonAt[b], p)) {
@@ -233,8 +252,10 @@ std::optional<std::size_t> HotseatSetupScreen::button_at(render::Point p) const 
     return std::nullopt;
 }
 
+// Escape cancels; buttons act on release.
 Transition HotseatSetupScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down && e.key == Key::escape && action_) {
+        OPENMOO2_LOG_DEBUG("ui", "hot-seat set-up: cancelled by escape");
         return action_(HotseatButton::cancel);
     }
     if (e.button != MouseButton::left) {
@@ -245,6 +266,7 @@ Transition HotseatSetupScreen::handle(const InputEvent& e) {
     } else if (e.type == InputEvent::Type::mouse_up) {
         const auto pressed = std::exchange(pressed_, std::nullopt);
         if (pressed && button_at(e.pos) == pressed && action_) {
+            OPENMOO2_LOG_DEBUG("ui", "hot-seat set-up: button {}, {} humans of {}", *pressed, humans_, players_);
             return action_(static_cast<HotseatButton>(*pressed));
         }
     }
@@ -274,6 +296,7 @@ void HotseatSetupScreen::draw(Surface& surface) {
 
 // ---- the next player -------------------------------------------------------------------------------------------
 
+// Loads the next-player screen with a banner per seat.
 Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art(Assets& assets,
                                                                                  const std::vector<SeatRow>& rows) {
     constexpr std::size_t kFirstBanner = 46, kBannerColours = 8;
@@ -292,6 +315,7 @@ Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art
     return std::shared_ptr<const NextPlayerArt>{std::move(art)};
 }
 
+// Loads the hand-over screen.
 Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets) {
     MultiplayerArt art;
     Loader l(assets, "hand-over");
@@ -302,6 +326,7 @@ Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets) {
     return art;
 }
 
+// A key or a released click closes the hand-over.
 Transition HandOverScreen::handle(const InputEvent& e) {
     const bool closes =
         e.type == InputEvent::Type::key_down || (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left);
@@ -324,17 +349,20 @@ void HandOverScreen::draw(Surface& surface) {
     centred(line_, 234, kNumberShade, kNumberHuman);
 }
 
+// One row per human seat.
 NextPlayerScreen::NextPlayerScreen(std::shared_ptr<const NextPlayerArt> art, std::vector<SeatRow> rows, Choose choose)
     : art_(std::move(art)),
       rows_(std::move(rows)),
       choose_(std::move(choose)),
       sides_(pipe_frame_sides(art_->base.console)) {}
 
+// Top of the box, centred by the number of rows.
 std::int32_t NextPlayerScreen::top() const noexcept {
     const auto rows = static_cast<std::int32_t>(rows_.size());
     return std::max(0, (render::kClassicSize.h - art_->top->size.h - rows * kSeatPitch - art_->bottom->size.h) / 2);
 }
 
+// The open seat under a point.
 std::optional<std::size_t> NextPlayerScreen::row_at(render::Point p) const {
     for (std::size_t r = 0; r < rows_.size(); ++r) {
         const std::int32_t down = top() + kSeatPitch * static_cast<std::int32_t>(r);
@@ -346,6 +374,7 @@ std::optional<std::size_t> NextPlayerScreen::row_at(render::Point p) const {
     return std::nullopt;
 }
 
+// Hover pulses a row; a released click chooses the player.
 Transition NextPlayerScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::mouse_move) {
         const auto row = row_at(e.pos);
@@ -364,12 +393,14 @@ Transition NextPlayerScreen::handle(const InputEvent& e) {
     } else if (e.type == InputEvent::Type::mouse_up) {
         const auto pressed = std::exchange(pressed_, std::nullopt);
         if (pressed && row_at(e.pos) == pressed && choose_) {
+            OPENMOO2_LOG_DEBUG("ui", "next player: empire {} chosen", rows_[*pressed].empire);
             return choose_(rows_[*pressed].empire);
         }
     }
     return Transition::stay();
 }
 
+// Animates the hovered row.
 Transition NextPlayerScreen::tick() {
     if (!access_look().calm && hover_ && ++ticks_ % kPulseTicks == 0) {
         pulse_ += direction_;
@@ -380,6 +411,7 @@ Transition NextPlayerScreen::tick() {
     return Transition::stay();
 }
 
+// Draws the box with its seats.
 void NextPlayerScreen::draw(Surface& surface) {
     start_screen(surface, art_->base);
     std::int32_t y = top();
