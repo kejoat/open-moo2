@@ -34,6 +34,7 @@ struct Rules {
     sim::TacticalRules tactical;
 };
 
+// The classic rules from data/rules, loaded once.
 const Rules& classic() {
     static const Rules rules = [] {
         const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
@@ -48,6 +49,7 @@ const Rules& classic() {
     return rules;
 }
 
+// A battle of the generated cases in which a person plays one side.
 std::unique_ptr<ui::TacticalRun> human_run() {
     const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
     REQUIRE(file.has_value());
@@ -66,17 +68,20 @@ std::unique_ptr<ui::TacticalRun> human_run() {
     return run;
 }
 
+// The tactical screen on that battle, without art.
 std::unique_ptr<ui::TacticalScreen> open_screen(std::unique_ptr<ui::TacticalRun> run) {
     auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
     return std::make_unique<ui::TacticalScreen>(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
 }
 
+// Ticks until the screen waits for an order or the battle is over.
 void ticks_to_wait(ui::TacticalScreen& screen) {
     for (int k = 0; k < 5000 && !screen.waiting() && !screen.ended(); ++k) {
         screen.tick();
     }
 }
 
+// Input on the screen: a click, a typed character, the centre of a panel button.
 ui::Transition click(ui::TacticalScreen& screen, render::Point at, ui::MouseButton button = ui::MouseButton::left) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;
@@ -561,6 +566,7 @@ TEST_CASE(
 }
 
 namespace {
+// A one-colour picture.
 render::Sprite plain(render::Size size, std::uint8_t color) {
     render::Sprite s;
     s.size = size;

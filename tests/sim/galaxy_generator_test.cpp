@@ -26,6 +26,7 @@ fs::path rules_root() {
     return fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules";
 }
 
+// The classic galaxy tables from data/rules.
 sim::GalaxyRules classic_rules() {
     const auto r = content::load_galaxy_rules(rules_root());
     REQUIRE(r.has_value());
@@ -61,6 +62,7 @@ sim::GalaxyInputs synthetic_inputs() {
     return in;
 }
 
+// Settings for one generated galaxy.
 sim::GalaxySettings settings(std::uint32_t seed, std::uint8_t size, std::uint8_t players) {
     sim::GalaxySettings s;
     s.seed = seed;
@@ -236,8 +238,10 @@ TEST_CASE("galaxy generator: a changed rule value changes the galaxy", "[galaxy]
 
 namespace {
 
+// Seeds for the tests of the map options.
 constexpr std::array<std::uint32_t, 6> kOptionSeeds{0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666};
 
+// A galaxy from made-up inputs with the given options.
 sim::GeneratedGalaxy make(std::uint32_t seed, const sim::GalaxyOptions& opts, std::uint8_t size = 3,
                           std::uint8_t players = 4, std::uint8_t difficulty = 4) {
     const auto rules = classic_rules();
@@ -264,6 +268,7 @@ void option_case(Set set, Seen seen_off, Check check) {
     CHECK(baseline_has_feature);
 }
 
+// Distance of two stars in parsecs, as the tests check it.
 int parsecs_between(const sim::GeneratedStar& a, const sim::GeneratedStar& b) {
     const std::int64_t d2 =
         static_cast<std::int64_t>(a.x - b.x) * (a.x - b.x) + static_cast<std::int64_t>(a.y - b.y) * (a.y - b.y);
@@ -274,6 +279,7 @@ int parsecs_between(const sim::GeneratedStar& a, const sim::GeneratedStar& b) {
     return q;
 }
 
+// Number of orbits of a star that hold a planet (kind 3).
 int planets_at(const sim::GeneratedGalaxy& g, const sim::GeneratedStar& s) {
     int n = 0;
     for (const auto o : s.orbits) {
@@ -630,6 +636,7 @@ TEST_CASE("galaxy options: a star cluster puts the stars on the next smaller map
 
 namespace {
 
+// Sums over the bodies of a galaxy, to compare settings.
 struct Totals {
     int bodies = 0, planets = 0, size_sum = 0, mineral_sum = 0, food = 0, specials = 0, monsters = 0, home_planets = 0;
     std::int64_t min_home_d2 = 0;

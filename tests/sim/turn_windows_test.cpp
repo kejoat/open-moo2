@@ -17,6 +17,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// The classic turn rules from data/rules.
 TurnRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -52,6 +53,7 @@ std::unique_ptr<TurnState> quiet_state() {
     return t;
 }
 
+// The command that says a report has been read.
 Command read(ReadReport::Kind kind, int number = 0) {
     return {.player = kMe, .order = ReadReport{.kind = kind, .number = static_cast<std::uint8_t>(number)}};
 }

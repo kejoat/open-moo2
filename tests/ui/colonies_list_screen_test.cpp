@@ -31,6 +31,7 @@ constexpr const char* kSet2 =
     "\x1b"
     "2";
 
+// Made-up texts: empty strings except the formats the list uses.
 ui::ColoniesListTexts texts() {
     ui::ColoniesListTexts t;
     auto table = std::make_shared<formats::StringTable>();
@@ -64,6 +65,7 @@ ui::ColoniesListTexts texts() {
     return t;
 }
 
+// A list row with a planet name and the item being built.
 sim::ColoniesListRow row(std::uint16_t colony, std::string name, std::int16_t item = -2) {
     sim::ColoniesListRow r;
     r.colony = colony;
@@ -221,6 +223,7 @@ TEST_CASE("colonies list: the list opens scrolled to its end", "[ui][colonies]")
 
 namespace {
 
+// A one-colour picture.
 std::shared_ptr<const render::Sprite> block(std::int32_t w, std::int32_t h, std::uint8_t colour) {
     auto s = std::make_shared<render::Sprite>();
     s->size = {w, h};
@@ -229,6 +232,7 @@ std::shared_ptr<const render::Sprite> block(std::int32_t w, std::int32_t h, std:
     return s;
 }
 
+// Made-up art of the screen.
 std::shared_ptr<const ui::ColoniesListArt> test_art() {
     auto art = std::make_shared<ui::ColoniesListArt>();
     art->texts = texts();
@@ -253,6 +257,7 @@ std::shared_ptr<const ui::ColoniesListArt> test_art() {
     return art;
 }
 
+// More colonies than fit on one page.
 sim::ColoniesListView twelve_colonies() {
     sim::ColoniesListView view;
     for (std::uint16_t i = 0; i < 12; ++i) {
@@ -264,6 +269,7 @@ sim::ColoniesListView twelve_colonies() {
     return view;
 }
 
+// Key presses: a character, and a named key.
 ui::InputEvent key(char c) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;
@@ -277,6 +283,7 @@ ui::InputEvent key_named(ui::Key k) {
     e.key = k;
     return e;
 }
+// Mouse events of the screen.
 ui::InputEvent mouse(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
     ui::InputEvent e;
     e.type = type;

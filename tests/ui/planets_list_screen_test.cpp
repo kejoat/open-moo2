@@ -16,6 +16,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A list with `n` made-up planets.
 sim::PlanetsListView crowd(std::size_t n) {
     sim::PlanetsListView view;
     for (std::size_t i = 0; i < n; ++i) {
@@ -31,6 +32,7 @@ sim::PlanetsListView crowd(std::size_t n) {
     return view;
 }
 
+// A key press.
 ui::InputEvent key(ui::Key k, char c = 0) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

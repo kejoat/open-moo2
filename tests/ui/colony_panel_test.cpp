@@ -24,6 +24,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The made-up strings of colony_panel_fixture.hpp as screen texts.
 ui::ColonyPanelTexts texts() {
     ui::ColonyPanelTexts t;
     t.e = std::make_shared<const formats::StringTable>(formats::StringTable{.strings = test::panel_e_strings()});
@@ -32,6 +33,7 @@ ui::ColonyPanelTexts texts() {
     return t;
 }
 
+// One colonist as the panel sees it.
 sim::PopSight pop(std::uint8_t empire, std::uint8_t job, bool employed = true, bool conquered = false) {
     return {.race = 1,
             .job = job,
@@ -43,6 +45,7 @@ sim::PopSight pop(std::uint8_t empire, std::uint8_t job, bool employed = true, b
                                   : sim::PopKind::ordinary};
 }
 
+// A colony and its panel with made-up values.
 sim::ColonyView colony() {
     sim::ColonyView v;
     v.colony = 2;
@@ -291,6 +294,7 @@ public:
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::pop(); }
     void draw(ui::Surface& /*surface*/) override {}
 };
+// Events for the screen stack: push a box, press the mouse, type a character.
 ui::Transition box() {
     return ui::Transition::push(std::make_unique<Box>());
 }
@@ -423,6 +427,7 @@ struct Clicked {
     std::unique_ptr<ui::ColonyScreen> screen{};
 };
 
+// Places on the colony screen that the clicks of these tests aim at.
 constexpr render::Point kFirstFarmer{311, 63};
 constexpr render::Point kScientistRow{400, 130};
 constexpr render::Point kOtherPlanet{22, 24 + 24 + 14};

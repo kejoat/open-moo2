@@ -17,6 +17,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// The classic turn rules from data/rules.
 TurnRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -83,14 +84,17 @@ TurnState small_state() {
     return s;
 }
 
+// A command that buys the colony's current production.
 Command buy(int colony = kColony) {
     return {.player = kPlayer, .order = BuyProduction{.colony = static_cast<std::uint16_t>(colony)}};
 }
 
+// A command that sets the colony's build queue.
 Command queue(std::array<std::int16_t, kQueueSlots> items, bool autobuild = false) {
     return {.player = kPlayer, .order = SetBuildQueue{.colony = kColony, .items = items, .autobuild = autobuild}};
 }
 
+// The build queue as it stands in the colony record.
 std::array<std::int16_t, kQueueSlots> queue_of(const TurnState& s) {
     std::array<std::int16_t, kQueueSlots> q{};
     for (int k = 0; k < kQueueSlots; ++k) {
@@ -99,6 +103,7 @@ std::array<std::int16_t, kQueueSlots> queue_of(const TurnState& s) {
     return q;
 }
 
+// True when the game's record tables are byte for byte the same.
 bool same_tables(const TurnState& a, const TurnState& b) {
     return a.colonies.bytes() == b.colonies.bytes() && a.players.bytes() == b.players.bytes() &&
            a.ships.bytes() == b.ships.bytes() && a.planets.bytes() == b.planets.bytes() &&
@@ -468,6 +473,7 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
 
 // ---- colony jobs ----
 
+// A command that moves a colonist to another job.
 Command jobs(int pop, int job, int colony = kColony) {
     return {.player = kPlayer,
             .order = MoveColonists{.colony = static_cast<std::uint16_t>(colony),
@@ -475,6 +481,7 @@ Command jobs(int pop, int job, int colony = kColony) {
                                    .job = static_cast<std::uint8_t>(job)}};
 }
 
+// The 32-bit record of colonist `k`.
 std::uint32_t pop_word(const TurnState& s, int k) {
     return s.colonies.u32(kColony, 0x0C + 4 * k);
 }
