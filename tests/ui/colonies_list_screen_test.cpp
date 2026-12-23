@@ -13,6 +13,7 @@
 #include "openmoo2/ui/list_map_box.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/pop_icons.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -714,4 +715,52 @@ TEST_CASE("colonies list: a draw never moves anything, the picture follows the s
           "[ui][colonies][speed]") {
     speed_test::check_screen_speed(
         [] { return std::make_unique<ui::ColoniesListScreen>(twelve_colonies(), test_art(), nullptr); });
+}
+
+TEST_CASE("colonies list screen: a German farming note of one line stands in the middle of a wide row (#164)",
+          "[ui][colonies][wide]") {
+    auto fonts = std::make_shared<render::FontSet>();
+    for (render::FontFace& face : fonts->faces) {
+        face.height = 7;
+        face.hspace = 1;
+        for (std::size_t code = 33; code < 127; ++code) {
+            face.advance[code] = 3;
+            face.glyphs[code].push_back({.x = 0, .y = 0, .slot = 1});
+        }
+    }
+    sim::ColoniesListView view;
+    view.rows.push_back(row(5, ""));
+    view.rows[0].grows_food = false;
+    // The first changed row in the farmers' column when the note is drawn, at a canvas of `width` columns.
+    const auto top = [&](std::int32_t width, bool german) {
+        const auto picture = [&](std::string_view note) {
+            auto art = std::make_shared<ui::ColoniesListArt>(*test_art());
+            art->background = nullptr;
+            art->fonts = fonts;
+            art->german = german;
+            auto table = std::make_shared<formats::StringTable>(*art->texts.e);
+            table->strings[ui::kNoFarmingText] = note;
+            art->texts.e = table;
+            ui::ScreenStack stack;
+            stack.set_canvas_width(width);
+            stack.push(std::make_unique<ui::ColoniesListScreen>(view, art, nullptr));
+            ui::Surface surface;
+            stack.draw(surface);
+            return surface.pixels();
+        };
+        const render::Framebuffer8 with = picture("aaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbb");
+        const render::Framebuffer8 without = picture("");
+        for (std::int32_t y = 30; y < 70; ++y) {
+            for (std::int32_t x = 101; x < 220; ++x) {
+                if (with.at({x, y}) != without.at({x, y})) {
+                    return y;
+                }
+            }
+        }
+        return 0;
+    };
+    // The row begins at y 38. Two lines start one above it (German), one line five below (all languages).
+    CHECK(top(640, true) == 37);
+    CHECK(top(1280, true) == 43);
+    CHECK(top(1280, false) == 43);
 }
