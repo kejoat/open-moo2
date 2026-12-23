@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Disc images: ISO, BIN/CUE, IMG/CCD and MDS/MDF down to the user bytes of the data track.
 #include "openmoo2/formats/disc.hpp"
 
 #include <algorithm>
@@ -10,6 +11,8 @@
 #include <limits>
 #include <optional>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::formats {
 namespace {
 
@@ -19,11 +22,14 @@ constexpr std::uint64_t kFramesPerSecond = 75;
 constexpr std::uintmax_t kMaxCueBytes = 1U << 20;
 constexpr std::uintmax_t kMaxMdsBytes = 1U << 24;
 
+// Every refusal of this file goes through one of the two.
 Unexpected<DiscError> fail(DiscErrorCode code, std::string message) {
+    OPENMOO2_LOG_DEBUG("formats", "disc image {}: {}", to_string(code), log::untrusted(message));
     return Unexpected<DiscError>{DiscError{code, std::move(message)}};
 }
 
 DiscError make_error(DiscErrorCode code, std::string message) {
+    OPENMOO2_LOG_DEBUG("formats", "disc image {}: {}", to_string(code), log::untrusted(message));
     return DiscError{code, std::move(message)};
 }
 
@@ -47,6 +53,7 @@ char upper_char(char c) noexcept {
     return static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
 }
 
+// Lower and upper case copies, a path as UTF-8 and its lower-case extension.
 std::string lower(std::string_view s) {
     std::string r(s);
     std::ranges::transform(r, r.begin(), lower_char);
@@ -76,6 +83,7 @@ std::uint32_t sectors_in(std::uint64_t size, std::uint64_t offset, std::uint32_t
     return static_cast<std::uint32_t>(std::min<std::uint64_t>(n, std::numeric_limits<std::uint32_t>::max()));
 }
 
+// The start of a primary volume descriptor.
 bool is_pvd(std::span<const std::uint8_t> s) noexcept {
     return s.size() >= 7 && s[0] == 1 && s[1] == 'C' && s[2] == 'D' && s[3] == '0' && s[4] == '0' && s[5] == '1' &&
            s[6] == 1;
@@ -104,6 +112,7 @@ std::string base_name(std::string_view name) {
     return std::string(cut == std::string_view::npos ? name : name.substr(cut + 1));
 }
 
+// Helpers of the cue sheet: blanks cut off, a number, a time position.
 std::string_view trim(std::string_view s) {
     while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) {
         s.remove_prefix(1);
@@ -136,6 +145,7 @@ bool parse_msf(std::string_view s, std::uint64_t& frames) {
     return true;
 }
 
+// A file as a byte source.
 DiscResult<std::shared_ptr<const ByteSource>> open_file(const std::filesystem::path& path) {
     DiscStatus err;
     auto source = std::make_shared<FileSource>(path, &err);
@@ -311,6 +321,8 @@ DiscResult<DiscImage> sniff_disc_image(std::shared_ptr<const ByteSource> source)
             }
         }
         const DataTrack t{l.mode, l.stride, 0, sectors_in(source->size(), 0, l.stride)};
+        OPENMOO2_LOG_DEBUG("formats", "{}: {} in sectors of {} bytes, {} sectors", log::untrusted(source->name()),
+                           to_string(l.mode), l.stride, t.sectors);
         return DiscImage(std::move(source), t);
     }
     return fail(DiscErrorCode::not_a_volume, std::format("{}: not an ISO 9660 disc image (size {}); tried:{}",
@@ -424,6 +436,8 @@ DiscResult<CueTrack> parse_cue(std::string_view text, std::string_view where) {
     if (!have_index) {
         return fail(DiscErrorCode::bad_cue, std::format("{}: the data track has no INDEX 01", where));
     }
+    OPENMOO2_LOG_DEBUG("formats", "{}: cue sheet, data track {} at frame {}", log::untrusted(where),
+                       to_string(found.mode), found.index01_frames);
     return found;
 }
 
@@ -529,6 +543,8 @@ DiscResult<MdsTrack> parse_mds(std::span<const std::uint8_t> bytes, std::string_
                                     "supported)",
                                     where, o + 16, point, stride));
         }
+        OPENMOO2_LOG_DEBUG("formats", "{}: MDS track {} with {} sectors of {} bytes at offset {}",
+                           log::untrusted(where), point, t.sectors, stride, t.file_offset);
         return t;
     }
     return fail(
@@ -541,6 +557,8 @@ DiscResult<MdsTrack> parse_mds(std::span<const std::uint8_t> bytes, std::string_
 DiscResult<DiscImage> open_disc_image(const std::filesystem::path& path) {
     const std::string ext = extension_of(path);
     const std::string shown = path_text(path);
+    OPENMOO2_LOG_DEBUG("formats", "opening disc image {}", log::path_str(path));
+    // By extension: a cue sheet, an Alcohol pair, or a plain image whose sector layout is probed.
     if (ext == ".cue") {
         std::error_code ec;
         const auto size = std::filesystem::file_size(path, ec);
@@ -630,6 +648,7 @@ DiscResult<DiscImage> open_disc_image(const std::filesystem::path& path) {
                 return image;
             }
         }
+        OPENMOO2_LOG_DEBUG("formats", "no volume where the descriptor says, probing the data file");
         // The descriptor's offset does not lead to a volume (a layout variant of the tool that wrote it): look at
         // the data file itself; the error then lists what was tried.
         return sniff_disc_image(std::move(*source));

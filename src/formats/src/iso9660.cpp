@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// ISO 9660 reader for the data track of a disc image: volume descriptor, directory tree and file ranges.
 #include <algorithm>
 #include <format>
 #include <iterator>
 #include <set>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/disc.hpp"
 
 namespace openmoo2::formats {
@@ -15,10 +17,13 @@ constexpr std::uint32_t kMaxDirectoryBytes = 16U << 20;  // sanity limit against
 constexpr std::size_t kMaxDepth = 64;
 constexpr std::size_t kMaxEntries = 100000;
 
+// Every refusal of this file is made here.
 Unexpected<DiscError> fail(DiscErrorCode code, std::string message) {
+    OPENMOO2_LOG_DEBUG("formats", "ISO {}: {}", to_string(code), log::untrusted(message));
     return Unexpected<DiscError>{DiscError{code, std::move(message)}};
 }
 
+// Fixed-endian reads; callers check the size.
 std::uint16_t le16(std::span<const std::uint8_t> d, std::size_t o) {
     return static_cast<std::uint16_t>(d[o] | (d[o + 1] << 8));
 }
@@ -31,6 +36,7 @@ std::uint32_t be32(std::span<const std::uint8_t> d, std::size_t o) {
            (static_cast<std::uint32_t>(d[o + 1]) << 16) | (static_cast<std::uint32_t>(d[o]) << 24);
 }
 
+// One directory record.
 struct Record {
     std::uint32_t lba = 0;
     std::uint32_t size = 0;
@@ -132,6 +138,7 @@ DiscResult<Iso9660> Iso9660::open(DiscImage image) {
         return Unexpected<DiscError>{rec.error()};
     }
     fs.root_ = {rec->lba, rec->size};
+    OPENMOO2_LOG_DEBUG("formats", "ISO volume '{}': {} sectors", log::untrusted(fs.volume_id_), fs.volume_sectors_);
     return fs;
 }
 
@@ -227,6 +234,7 @@ DiscResult<std::vector<IsoFile>> Iso9660::list_files() const {
             stack.push_back(*it);  // reversed: the first sub directory is handled first
         }
     }
+    OPENMOO2_LOG_DEBUG("formats", "ISO: {} files in {} directories, {} entries", files.size(), visited.size(), entries);
     return files;
 }
 

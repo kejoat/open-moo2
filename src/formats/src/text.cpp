@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Text and record tables of the LBX entries: strings, messages, diplomacy slots and the layout guess.
 #include "openmoo2/formats/text.hpp"
 
 #include <algorithm>
@@ -13,7 +14,10 @@ namespace {
 using detail::Span;
 using detail::u16_at;
 
+// Every refusal of this file is made here.
 TextError make_error(TextErrorCode code, std::string_view name, std::uint64_t offset, const std::string& detail) {
+    OPENMOO2_LOG_DEBUG("formats", "{}: text {} at offset {}: {}", log::untrusted(name), to_string(code), offset,
+                       detail);
     return {.code = code,
             .name = std::string{name},
             .offset = offset,
@@ -31,6 +35,7 @@ std::string first_string(Span bytes) {
     return std::string{as_view(bytes.first(static_cast<std::size_t>(end - bytes.begin())))};
 }
 
+// Archive names (without number or extension) by the layout of their text entries.
 constexpr std::string_view kPackedStems[] = {"ESTRINGS", "ESTRFREN", "ESTRGERM", "ESTRITAL", "ESTRPOLI", "ESTRSPAN",
                                              "HESTRNGS", "HGSTRNGS", "HFSTRNGS", "HSSTRNGS", "HISTRNGS", "RSTRING"};
 constexpr std::string_view kMessageStems[] = {"BILLTEXT", "BILLTEX2", "JIMTEXT",  "JIMTEXT2", "KENTEXT",
@@ -44,6 +49,7 @@ constexpr std::string_view kTextRecordStems[] = {"RACENAME", "SHIPNAME", "STARNA
 constexpr std::string_view kMixedStems[] = {"HERODATA", "HERODATF", "HERODATG", "HERODATI", "HERODATS", "NDATA",
                                             "FIREPTS",  "FILEDATA", "RACESTUF", "PLAYSPEC", "CUSTMSTR", "TECHNAME"};
 
+// The name is in the list.
 bool in(std::span<const std::string_view> list, std::string_view stem) noexcept {
     return std::ranges::find(list, stem) != list.end();
 }
@@ -62,11 +68,13 @@ bool is_packed_stem(std::string_view stem) noexcept {
     });
 }
 
+// The name holds text or records at all.
 bool is_data_stem(std::string_view stem) noexcept {
     return in(kMessageStems, stem) || in(kDiplomacyStems, stem) || in(kTextRecordStems, stem) ||
            in(kMixedStems, stem) || is_packed_stem(stem);
 }
 
+// The fixed-size sentence slots of a diplomacy entry.
 Expected<std::vector<std::string>, TextError> diplomacy_slots(Span entry, std::string_view name) {
     const auto table = parse_text_table(entry, name);
     if (!table) {
@@ -224,6 +232,7 @@ Expected<StringTable, TextError> parse_string_table(std::span<const std::uint8_t
         return Unexpected{make_error(TextErrorCode::bad_layout, name, 0,
                                      std::format("a string table has count 1, this one {}", table->count))};
     }
+    OPENMOO2_LOG_TRACE("formats", "{}: string table, {} bytes", log::untrusted(name), table->record_size);
     return StringTable{.strings = packed_strings(table->payload), .block_size = table->record_size};
 }
 

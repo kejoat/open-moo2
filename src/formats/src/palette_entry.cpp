@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The palette entry of the game's data (256 VGA colours with marks, then the mouse cursors) and palette composing.
 #include "openmoo2/formats/palette_entry.hpp"
 
 #include <algorithm>
@@ -32,6 +33,7 @@ Expected<PaletteEntry, GfxError> parse_palette_entry(detail::Span e, std::string
         std::copy_n(e.begin() + static_cast<std::ptrdiff_t>(1024 + i * kCursorBytes), kCursorBytes,
                     entry->cursors[i].begin());
     }
+    OPENMOO2_LOG_TRACE("formats", "{}: palette entry, {} cursors", log::untrusted(name), kCursorCount);
     return std::move(*entry);
 }
 

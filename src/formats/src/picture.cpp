@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Pictures of the LBX entries: header, frame table, palette part and the RLE and raw frame codings.
 #include "openmoo2/formats/picture.hpp"
 
 #include <algorithm>
@@ -18,6 +19,7 @@ using detail::u32_at;
 constexpr std::size_t kPaletteHeaderSize = 4;   // s16 start, s16 count
 constexpr std::size_t kPaletteColourBytes = 4;  // mark, r, g, b
 
+// Short form of the shared error builder.
 GfxError err(GfxErrorCode code, std::string_view name, std::uint64_t offset, const std::string& detail) {
     return make_gfx_error(code, name, offset, detail);
 }
@@ -105,6 +107,7 @@ Expected<std::size_t, GfxError> draw_raw(Span e, const Picture& pic, std::size_t
     return n;
 }
 
+// Draws one frame by the picture's coding.
 Expected<std::size_t, GfxError> draw_frame(Span e, const Picture& pic, std::size_t index, std::vector<std::uint8_t>& px,
                                            std::vector<std::uint8_t>& mask, std::string_view name) {
     switch (pic.coding()) {
@@ -121,6 +124,7 @@ Expected<std::size_t, GfxError> draw_frame(Span e, const Picture& pic, std::size
                                       static_cast<unsigned>(pic.coding()), pic.flags))};
 }
 
+// An empty frame of the picture's size.
 Frame blank(const Picture& pic, std::size_t index) {
     Frame f;
     f.pixels.assign(pic.area(), 0);
@@ -129,6 +133,7 @@ Frame blank(const Picture& pic, std::size_t index) {
     return f;
 }
 
+// Whether a frame needs no earlier one, whether it starts anew, and whether the number exists.
 bool stands_alone(const Picture& pic) noexcept {
     return pic.coding() != FrameCoding::rle || pic.complete_frames();
 }
@@ -175,6 +180,7 @@ Expected<Picture, GfxError> parse_picture(Span e, std::string_view name) {
     pic.key_interval = e[9];
     pic.reserved = e[10];
     pic.flags = e[11];
+    // Refuse what is no picture, then the frame offsets and the optional palette part.
     const std::size_t n = pic.frame_count;
     if (n < 1 || pic.width == 0 || pic.height == 0) {
         return Unexpected{err(GfxErrorCode::not_a_picture, name, 0,
@@ -234,6 +240,8 @@ Expected<Picture, GfxError> parse_picture(Span e, std::string_view name) {
             err(GfxErrorCode::frame_overlap, name, pic.frame_starts[0],
                 std::format("frame 0 at {} overlaps the header ({} bytes)", pic.frame_starts[0], data_start))};
     }
+    OPENMOO2_LOG_TRACE("formats", "{}: picture {}x{}, {} frames, flags 0x{:02X}, {} bytes", log::untrusted(name),
+                       pic.width, pic.height, pic.frame_count, pic.flags, e.size());
     return pic;
 }
 

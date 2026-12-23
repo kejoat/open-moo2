@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Zip archives (stored and deflate) as far as the official patch archives need them, with our own inflate.
 #include "openmoo2/formats/zip.hpp"
 
 #include <algorithm>
 #include <array>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::formats {
 namespace {
 
+// Every refusal of this file is made here.
 Unexpected<DiscError> fail(DiscErrorCode code, std::string message) {
+    OPENMOO2_LOG_DEBUG("formats", "zip {}: {}", to_string(code), log::untrusted(message));
     return Unexpected<DiscError>{DiscError{code, std::move(message)}};
 }
 
+// CRC-32 table, and little-endian reads (callers check the size).
 constexpr std::array<std::uint32_t, 256> make_crc_table() {
     std::array<std::uint32_t, 256> t{};
     for (std::uint32_t i = 0; i < 256; ++i) {
@@ -44,6 +50,7 @@ struct Huffman {
     std::array<std::uint16_t, 288> symbol{};          // symbols ordered by code
 };
 
+// Inflates one deflate stream up to the declared size.
 class Inflater {
 public:
     Inflater(std::span<const std::uint8_t> in, std::uint64_t limit) : in_(in), limit_(limit) {}
@@ -105,6 +112,7 @@ private:
         out_.push_back(b);
     }
 
+    // The three block kinds: stored, fixed codes, codes of their own.
     void stored() {
         bitbuf_ = 0;
         bitcnt_ = 0;
@@ -389,6 +397,7 @@ DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source
     if (auto err = source->read(tail_at, tail)) {
         return Unexpected<DiscError>{*err};
     }
+    // Search backwards, then the central directory gives the entries.
     std::size_t at = tail.size() - kEocd;
     for (;; --at) {
         if (le32(tail, at) == 0x06054B50U) {
@@ -450,6 +459,8 @@ DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source
         zip.entries_.push_back(std::move(e));
         p += 46 + nlen + xlen + clen;
     }
+    OPENMOO2_LOG_DEBUG("formats", "zip {}: {} entries, {} bytes", log::untrusted(name), zip.entries_.size(),
+                       source->size());
     return zip;
 }
 

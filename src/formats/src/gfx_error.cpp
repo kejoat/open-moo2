@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Names of the graphics readers' error codes.
 #include "openmoo2/formats/gfx_error.hpp"
 
 namespace openmoo2::formats {

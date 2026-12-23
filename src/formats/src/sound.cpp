@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Sound entries: the WAV header, the name list of a sound archive and where a music track lies.
 #include "openmoo2/formats/sound.hpp"
 
 #include <algorithm>
@@ -31,6 +32,7 @@ Expected<WavInfo, SoundError> parse_wav(std::span<const std::uint8_t> entry, std
     using detail::u16_at;
     using detail::u32_at;
     const auto fail = [&](std::uint64_t offset, const std::string& detail) {
+        OPENMOO2_LOG_DEBUG("formats", "{}: WAV refused at offset {}: {}", log::untrusted(name), offset, detail);
         return Unexpected{SoundError{.code = SoundErrorCode::not_a_wav,
                                      .name = std::string{name},
                                      .offset = offset,
@@ -42,6 +44,7 @@ Expected<WavInfo, SoundError> parse_wav(std::span<const std::uint8_t> entry, std
     if (entry.size() < 12 || tag_at(0) != "RIFF" || tag_at(8) != "WAVE") {
         return fail(0, std::format("{} bytes, no RIFF/WAVE header", entry.size()));
     }
+    // Walk the chunks; each step is bounded by the entry, the data chunk's size is only noted.
     WavInfo info;
     info.riff_size_ok = u32_at(entry, 4) == entry.size() - 8;
     bool have_fmt = false;
@@ -68,6 +71,8 @@ Expected<WavInfo, SoundError> parse_wav(std::span<const std::uint8_t> entry, std
     if (!have_fmt) {
         return fail(12, "no usable fmt chunk");
     }
+    OPENMOO2_LOG_TRACE("formats", "{}: WAV {} Hz, {} channels, {} bits, {} data bytes", log::untrusted(name), info.rate,
+                       info.channels, info.bits, info.data_bytes);
     return info;
 }
 
@@ -82,6 +87,7 @@ std::vector<std::string> sound_names(std::span<const std::uint8_t> entry0) {
         names.emplace_back(reinterpret_cast<const char*>(slot.data()),  // NOLINT
                            static_cast<std::size_t>(end - slot.begin()));
     }
+    OPENMOO2_LOG_TRACE("formats", "sound name list: {} names in {} bytes", names.size(), entry0.size());
     return names;
 }
 

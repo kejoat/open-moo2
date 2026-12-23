@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Our own Smacker 2 decoder (clean room): header, Huffman trees, palette records, audio and 4x4 video blocks.
 #include "openmoo2/formats/smk.hpp"
 
 #include <algorithm>
@@ -40,7 +41,10 @@ constexpr std::uint8_t smk_colour(std::uint8_t v) noexcept {
     return static_cast<std::uint8_t>(((v & 0x3FU) << 2U) | ((v & 0x3FU) >> 4U));
 }
 
+// Every refusal of the decoder is made here.
 SmkError make_error(SmkErrorCode code, std::string_view name, std::uint64_t offset, const std::string& detail) {
+    OPENMOO2_LOG_DEBUG("formats", "{}: video {} at offset {}: {}", log::untrusted(name), to_string(code), offset,
+                       detail);
     return {.code = code,
             .name = std::string{name},
             .offset = offset,
@@ -78,6 +82,7 @@ private:
     bool overrun_ = false;
 };
 
+// The three recent values a 16-bit tree can refer to.
 using Cache = std::array<std::uint32_t, 3>;
 
 // Walks the tree with one bit per step (0 = first branch, 1 = second). With a cache the leaves marked as "recent
@@ -304,6 +309,7 @@ Expected<SmkDecoder, SmkError> SmkDecoder::open(Span file, std::string_view name
     d.file_ = file;
     d.name_ = std::string{name};
     SmkInfo& info = d.info_;
+    // Header values and limits.
     info.width = u32_at(file, 4);
     info.height = u32_at(file, 8);
     info.frames = u32_at(file, 12);
@@ -383,6 +389,12 @@ Expected<SmkDecoder, SmkError> SmkDecoder::open(Span file, std::string_view name
         }
     }
     d.picture_.assign(std::size_t{info.width} * info.height, 0);
+    OPENMOO2_LOG_DEBUG("formats",
+                       "{}: video {}x{}, {} frames of {} us, {} palette records, audio tracks {}{}{}{}{}{}{}",
+                       log::untrusted(name), info.width, info.height, info.frames, info.frame_micros,
+                       info.palette_records, info.tracks[0].present ? 1 : 0, info.tracks[1].present ? 1 : 0,
+                       info.tracks[2].present ? 1 : 0, info.tracks[3].present ? 1 : 0, info.tracks[4].present ? 1 : 0,
+                       info.tracks[5].present ? 1 : 0, info.tracks[6].present ? 1 : 0);
     return d;
 }
 
@@ -391,6 +403,7 @@ bool SmkDecoder::is_key_frame(std::uint32_t index) const noexcept {
 }
 
 void SmkDecoder::rewind() {
+    OPENMOO2_LOG_TRACE("formats", "{}: video rewound at frame {}", log::untrusted(name_), next_);
     next_ = 0;
     std::ranges::fill(picture_, std::uint8_t{0});
     palette_ = Palette{};
