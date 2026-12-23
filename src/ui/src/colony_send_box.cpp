@@ -6,12 +6,14 @@
 #include <tuple>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/wide_colony.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Pictures of the box.
 constexpr std::string_view kPanels = "COLPUPS.LBX";
 constexpr std::string_view kRaceIcons = "RACEICON.LBX";
 constexpr std::size_t kBoxPicture = 16;
@@ -19,6 +21,7 @@ constexpr std::size_t kCancelPicture = 17;
 constexpr std::size_t kUpPicture = 19;
 constexpr std::size_t kDownPicture = 20;
 
+// Places inside the box.
 constexpr std::int32_t kRowTop = 54;
 constexpr std::int32_t kNameX = 15;
 constexpr std::int32_t kNameWidth = 130;
@@ -40,6 +43,7 @@ std::vector<std::size_t> row_order(const std::vector<sim::PopSight>& pops) {
     return order;
 }
 
+// The list's scroll bar.
 void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first, std::int32_t left) {
     auto& fb = surface.pixels();
     const std::int32_t track = kSendTrack.x + left;
@@ -65,12 +69,14 @@ void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first, std
     }
 }
 
+// True when a point is on the picture drawn at `at`.
 bool inside(const std::shared_ptr<const render::Sprite>& sprite, render::Point at, render::Point p) {
     return sprite && render::Rect{at.x, at.y, sprite->size.w, sprite->size.h}.contains(p);
 }
 
 }  // namespace
 
+// Loads the box, its buttons and each row's colonist icons; the first failure is the error.
 Expected<std::shared_ptr<const ColonySendArt>, std::string> load_colony_send_art(
     Assets& assets, const std::vector<SendRow>& rows, std::shared_ptr<const ColonyPanelArt> panel) {
     auto art = std::make_shared<ColonySendArt>();
@@ -102,11 +108,13 @@ Expected<std::shared_ptr<const ColonySendArt>, std::string> load_colony_send_art
         }
     }
     if (!error.empty()) {
+        OPENMOO2_LOG_WARN("ui", "colony send box: not loaded: {}", error);
         return Unexpected<std::string>{error};
     }
     return std::shared_ptr<const ColonySendArt>{std::move(art)};
 }
 
+// Draws the box with the visible rows and the carried colonists.
 void draw_colony_send_box(Surface& surface, const ColonySendArt& art, const std::vector<SendRow>& rows,
                           std::size_t first, std::optional<render::Point> pointer, std::int32_t left) {
     surface.clear_clip();
@@ -131,6 +139,7 @@ void draw_colony_send_box(Surface& surface, const ColonySendArt& art, const std:
     }
 }
 
+// Keeps the list's scroll place across openings.
 ColonySendBox::ColonySendBox(std::shared_ptr<const ColonySendArt> art, std::vector<SendRow> rows, Pick pick,
                              std::optional<render::Point> pointer, std::shared_ptr<ColonyScroll> scroll)
     : art_(std::move(art)),
@@ -140,14 +149,17 @@ ColonySendBox::ColonySendBox(std::shared_ptr<const ColonySendArt> art, std::vect
       shared_(scroll ? std::move(scroll) : std::make_shared<ColonyScroll>()),
       first_(shared_->first(rows_.size(), kSendRows)) {}
 
+// The box draws its own carried colonists instead of the pointer.
 int ColonySendBox::pointer_cursor(render::Point /*at*/) const noexcept {
     return kPointerNone;
 }
 
+// The box's left edge on this canvas.
 std::int32_t ColonySendBox::left() const {
     return ColonyPlaces::for_width(canvas_width()).send_box_x();
 }
 
+// Help areas moved with the box.
 ScreenHelp ColonySendBox::help() const {
     ScreenHelp out = help::colony_send();
     for (HelpArea& a : out.areas) {
@@ -157,6 +169,7 @@ ScreenHelp ColonySendBox::help() const {
     return out;
 }
 
+// Scrolls the list within its ends.
 void ColonySendBox::scroll(std::int64_t rows) {
     const auto last =
         std::max<std::int64_t>(0, static_cast<std::int64_t>(rows_.size()) - static_cast<std::int64_t>(kSendRows));
@@ -164,6 +177,7 @@ void ColonySendBox::scroll(std::int64_t rows) {
     shared_->keep(rows_.size(), kSendRows, first_);
 }
 
+// Pictures shown while a button is held.
 std::vector<HeldButton> ColonySendBox::held_buttons() const {
     if (!art_) {
         return {};
@@ -174,11 +188,13 @@ std::vector<HeldButton> ColonySendBox::held_buttons() const {
             held_button(art_->down_pressed, {kSendDownAt.x + dx, kSendDownAt.y})};
 }
 
+// Escape and CANCEL close; a row picks its colony; keys, wheel and bar scroll.
 Transition ColonySendBox::handle(const InputEvent& input) {
     InputEvent event = input;  // in the box's own columns
     event.pos.x -= left();
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
+            OPENMOO2_LOG_DEBUG("ui", "colony send box: cancelled by escape");
             return Transition::pop();
         }
         if (event.key == Key::up || event.key == Key::down) {
@@ -202,6 +218,7 @@ Transition ColonySendBox::handle(const InputEvent& input) {
         return Transition::stay();
     }
     if (inside(art_->cancel, kSendCancelAt, event.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "colony send box: cancelled");
         return Transition::pop();
     }
     if (inside(art_->up, kSendUpAt, event.pos)) {
@@ -213,6 +230,7 @@ Transition ColonySendBox::handle(const InputEvent& input) {
         render::Rect field = kSendRowField;
         field.y += kSendRowPitch * static_cast<std::int32_t>(r);
         if (field.contains(event.pos)) {
+            OPENMOO2_LOG_DEBUG("ui", "colony send box: colony {} picked", rows_[first_ + r].colony);
             Transition next = pick_ ? pick_(rows_[first_ + r].colony) : Transition::stay();
             return next.kind == Transition::Kind::push && next.next ? Transition::replace(std::move(next.next))
                                                                     : Transition::pop();
@@ -221,12 +239,14 @@ Transition ColonySendBox::handle(const InputEvent& input) {
     return Transition::stay();
 }
 
+// Draws the box.
 void ColonySendBox::draw(Surface& surface) {
     if (art_) {
         draw_colony_send_box(surface, *art_, rows_, first_, pointer_, left());
     }
 }
 
+// The carried colonists stay above a held button.
 void ColonySendBox::draw_over_held(Surface& surface) {
     if (pointer_ && art_ && art_->panel) {
         draw_colony_carried(surface, *art_->panel, *pointer_);

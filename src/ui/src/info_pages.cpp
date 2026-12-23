@@ -11,10 +11,12 @@
 namespace openmoo2::ui::info {
 namespace {
 
+// Row pattern of the white plates.
 constexpr std::array<std::uint8_t, 3> kPlateRows{179, 177, 177};
 constexpr std::array<std::uint8_t, 3> kPlateLeft{180, 178, 178};
 constexpr std::array<std::uint8_t, 3> kPlateRight{178, 176, 176};
 
+// Plates of the history and technology pages.
 std::array<Plate, 2> history_plates(std::int32_t extra) {
     return {{{220, 60, 609 + extra, 122}, {220, 132, 609 + extra, 413}}};
 }
@@ -36,6 +38,7 @@ constexpr std::int32_t kGraphTop = 140;
 // The race cards: a plate and the corner of its text. There are never more than eight.
 constexpr std::size_t kMostCards = 8;
 constexpr std::int32_t kCardHeight = 164;
+// One race card of the races page.
 struct RaceCard {
     Plate plate{};
     render::Point at{};
@@ -49,6 +52,7 @@ RaceCard race_card(const InfoPlaces& places, std::size_t slot) {
     return {{x, y, x + pitch - 9, y + 170}, {x + 3, y + 4}, pitch - 196};
 }
 
+// The graph's axes, tick marks and year labels.
 void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
     std::size_t tick = 0;
     const std::int32_t right = kAxisX + state.places.graph();
@@ -80,6 +84,7 @@ void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     }
 }
 
+// The empires' names over the graph.
 void draw_names(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
     const std::size_t count = view.graph_empires.size();
     const std::int32_t left = state.places.middle() + (count <= 3 ? 351 : (count <= 6 ? 295 : 233));
@@ -93,6 +98,7 @@ void draw_names(Surface& surface, const InfoArt& art, const sim::InfoView& view,
     }
 }
 
+// The chosen curves, one per empire, with its sign at the end.
 void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
     if (std::ranges::none_of(state.graphs, [](bool on) { return on; })) {
         return;
@@ -125,6 +131,7 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
 
 }  // namespace
 
+// Drawing helpers shared by the pages (info_draw.hpp).
 void fill_rows(Surface& surface, const Plate& area, const std::array<std::uint8_t, 3>& rows) {
     for (std::int32_t y = area.y1; y <= area.y2; ++y) {
         const std::uint8_t colour = rows[static_cast<std::size_t>((y - area.y1) % 3)];
@@ -176,6 +183,7 @@ void draw(Surface& surface, const InfoSprite& sprite, render::Point at) {
     }
 }
 
+// The history graph page.
 void draw_history_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
     draw_plates(surface, history_plates(state.places.extra()));
     draw_names(surface, art, view, state);
@@ -183,11 +191,13 @@ void draw_history_page(Surface& surface, const InfoArt& art, const sim::InfoView
     draw_curves(surface, art, view, state);
 }
 
+// The technology page.
 void draw_technology_page(Surface& surface, const InfoArt& art, const InfoState& state) {
     draw_plates(surface, technology_plates(state.technology.places));
     draw_technology_lists(surface, art.technology, state.technology);
 }
 
+// The races page: a card per contacted empire with its traits.
 void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
     const render::FontSet& fonts = *art.fonts;
     const std::size_t cards = state.places.cards();
@@ -229,6 +239,7 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
     }
 }
 
+// Help places of the race cards.
 std::vector<help::StatisticsHelp> statistics_help(const sim::InfoView& view, const InfoState& state) {
     std::vector<help::StatisticsHelp> out;
     const std::size_t first = state.race_page * state.places.cards();
@@ -241,6 +252,7 @@ std::vector<help::StatisticsHelp> statistics_help(const sim::InfoView& view, con
     return out;
 }
 
+// One line per trait of a race that differs from the normal.
 std::vector<std::string> trait_lines(const sim::InfoEmpire& empire, const TraitTexts& texts) {
     // A line starts with the fonts' list mark ('^') and a blank.
     const auto label = [&](std::size_t k) { return k < texts.labels.size() ? texts.labels[k] : std::string{}; };
