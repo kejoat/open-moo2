@@ -53,6 +53,7 @@ auto mark(Session& session, Change change) {
 
 }  // namespace
 
+// With "auto select colony" on, a click on a star opens a colony there at once; none = show the star.
 std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t star) {
     constexpr std::uint8_t kBlackHole = 6;
     if (!session.options.auto_select_colony || !session.save || !session.assets || star >= session.save->stars.size() ||
@@ -65,6 +66,7 @@ std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t 
     if (!colony) {
         return std::nullopt;
     }
+    OPENMOO2_LOG_DEBUG("app", "auto select colony: colony {} at star {}", *colony, star);
     const save::Colony& record = session.save->colonies[*colony];
     if (record.raw[save::kColonyOutpostOffset] != 0) {
         auto art = ui::load_notice_box_art(*session.assets);
@@ -90,6 +92,7 @@ std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t 
     return ui::Transition::push(std::move(*screen));
 }
 
+// Opens a window with the growing frame when "expanding help" is on.
 ui::Transition grow_open(const Session& session, render::Point from, render::Rect box, ui::Transition opened,
                          std::int32_t frame_shift) {
     if (!session.options.expanding_help || opened.kind != ui::Transition::Kind::push || !opened.next || !session.save) {
@@ -101,6 +104,7 @@ ui::Transition grow_open(const Session& session, render::Point from, render::Rec
     return ui::Transition::push(std::move(frame));
 }
 
+// Takes the growing frame off again.
 ui::Transition box_at_once(ui::Transition opened) {
     if (auto* frame = dynamic_cast<ui::GrowingBoxScreen*>(opened.next.get())) {
         opened.next = frame->take_box();
@@ -108,16 +112,20 @@ ui::Transition box_at_once(ui::Transition opened) {
     return opened;
 }
 
+// Remembers which colony was opened last.
 void note_colony_opened(Session& session, std::uint16_t colony) {
+    OPENMOO2_LOG_TRACE("app", "colony {} noted as opened", colony);
     mark(session,
          [colony, viewer = session.viewer](save::SaveFile& game) { save::note_colony_opened(game, colony, viewer); });
 }
 
+// Colonists still in hand when the colony screen closes go back.
 void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_t pop) {
     std::shared_ptr<const sim::TurnRules> rules = session_turn_rules(session);
     if (!rules) {
         return;
     }
+    OPENMOO2_LOG_DEBUG("app", "colony {}: colonists in hand put back, pop {}", colony, pop);
     mark(session, [rules, colony, pop, viewer = session.viewer](save::SaveFile& game) {
         if (auto left = save::with_colonists_put_back(game, *rules, viewer, colony, pop)) {
             game = std::move(*left);
@@ -127,11 +135,13 @@ void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_
     });
 }
 
+// Recalculates one colony after a change on its screen.
 void calculate_colony(Session& session, std::uint16_t colony) {
     std::shared_ptr<const sim::TurnRules> rules = session_turn_rules(session);
     if (!rules) {
         return;
     }
+    OPENMOO2_LOG_TRACE("app", "colony {} calculated again", colony);
     mark(session, [rules, colony, viewer = session.viewer](save::SaveFile& game) {
         if (auto done = save::with_colony_calculated(game, *rules, viewer, colony)) {
             game = std::move(*done);
@@ -141,19 +151,24 @@ void calculate_colony(Session& session, std::uint16_t colony) {
     });
 }
 
+// The colony's notice has been seen.
 void clear_colony_notice(Session& session, std::uint16_t colony) {
+    OPENMOO2_LOG_TRACE("app", "colony {}: notice cleared", colony);
     mark(session, [colony](save::SaveFile& game) { save::clear_colony_notice(game, colony); });
 }
 
+// The info screen's chosen graphs and page stay in the game.
 ui::InfoScreen::Keep keep_info_screen(Session& session) {
     return {.graphs =
                 [&session](const std::array<bool, sim::kHistoryGraphs>& graphs) {
+                    OPENMOO2_LOG_DEBUG("app", "info screen: graphs chosen");
                     mark(session, [graphs, viewer = session.viewer](save::SaveFile& game) {
                         save::set_info_graphs(game, viewer, graphs);
                     });
                 },
             .page =
                 [&session](ui::InfoPage page) {
+                    OPENMOO2_LOG_DEBUG("app", "info screen: page {}", static_cast<int>(page));
                     mark(session, [page, viewer = session.viewer](save::SaveFile& game) {
                         save::set_info_page(game, viewer, static_cast<std::size_t>(page));
                     });

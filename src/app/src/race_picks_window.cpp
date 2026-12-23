@@ -15,6 +15,7 @@
 
 namespace openmoo2::app {
 
+// The window for choosing race picks again, when one waits.
 std::optional<ui::Transition> race_picks_window(Session& session) {
     if (!session.save || !session.assets || !session.rules || !turn_windows_wait(session)) {
         return std::nullopt;
@@ -33,6 +34,7 @@ std::optional<ui::Transition> race_picks_window(Session& session) {
     OPENMOO2_LOG_INFO("app", "empire {} chooses race picks again ({} picks left)", session.viewer,
                       owned->picks_left(rules.race) + sim::kPicksAgainBonus);
     auto accept = [&session](const std::array<std::int8_t, sim::kPickBytes>& picks) {
+        OPENMOO2_LOG_DEBUG("app", "race picks chosen again by empire {}", session.viewer);
         (void)issue_command(session,
                             sim::Command{.player = session.viewer, .order = sim::ChoosePicksAgain{.picks = picks}});
         return ui::Transition::pop().fading(true, true);

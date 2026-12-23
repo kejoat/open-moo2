@@ -13,7 +13,9 @@
 
 namespace openmoo2::app {
 
+// Key: marks ships of the open fleet panel or fleets screen.
 void Comforts::mark_ships(ui::FleetMark what) {
+    OPENMOO2_LOG_DEBUG("app", "key: mark ships, kind {}", static_cast<int>(what));
     bool done = false;
     if (auto* panel = dynamic_cast<ui::FleetPanel*>(stack_.top())) {
         done = panel->mark(what);
@@ -25,6 +27,7 @@ void Comforts::mark_ships(ui::FleetMark what) {
     }
 }
 
+// Key: sends the marked ships where the last ones went.
 void Comforts::send_to_last_destination() {
     auto* panel = dynamic_cast<ui::FleetPanel*>(stack_.top());
     auto* screen = dynamic_cast<ui::FleetsScreen*>(stack_.top());
@@ -47,6 +50,7 @@ void Comforts::send_to_last_destination() {
     if (view && event_place_known(session_, *view, {.place = EventPlace::star, .number = static_cast<int>(star)})) {
         name = data_name(session_, view->stars[star].name);
     }
+    OPENMOO2_LOG_DEBUG("app", "key: send {} ships to the last destination, star {}", ships.size(), star);
     const auto plan = plan_ships(session_, ships, star);
     const auto before = session_.save;
     stack_.request(panel != nullptr ? panel->send_to(star) : screen->send_to(star));
@@ -58,6 +62,7 @@ void Comforts::send_to_last_destination() {
     }
 }
 
+// Key: the marked ships start or stop exploring by themselves.
 void Comforts::toggle_exploring() {
     auto* panel = dynamic_cast<ui::FleetPanel*>(stack_.top());
     auto* screen = dynamic_cast<ui::FleetsScreen*>(stack_.top());
@@ -69,6 +74,7 @@ void Comforts::toggle_exploring() {
         message("No ship is marked", "Kein Schiff ist markiert");
         return;
     }
+    OPENMOO2_LOG_DEBUG("app", "key: exploring switched for {} ships", ships.size());
     const ScoutReport report = toggle_scouts(session_, ships);
     const std::string words = scout_words(session_, report);
     if (words.empty()) {

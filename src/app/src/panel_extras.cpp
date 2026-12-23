@@ -19,6 +19,7 @@ constexpr ui::TextLook kWords{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 1
 constexpr formats::Vga6 kEdgeGrey{22, 22, 24};  // a grey edge like the boxes'
 constexpr std::int32_t kStripWidth = 210, kLine = 16, kTextLine = 12, kEdge = 6, kButtonHeight = 23, kButtonWidth = 90;
 
+// The exploring ships among those of the panel.
 std::vector<std::uint16_t> exploring_of(const Session& session, const ui::FleetPanel& panel) {
     std::vector<std::uint16_t> out;
     for (const std::uint16_t ship : panel.slots()) {
@@ -56,6 +57,7 @@ std::vector<std::string> wrapped(const ui::NativePainter& painter, const std::ve
     return out;
 }
 
+// The panel's last forecast, kept until the game, the star or the marks change.
 struct ForecastCache {
     std::uint64_t revision = 0;
     std::size_t star = 0;
@@ -66,11 +68,13 @@ struct ForecastCache {
 
 }  // namespace
 
+// Draws the forecast under the "attack which target" dialog; empty when there is none.
 std::function<void(ui::Surface&)> forecast_footer(Session& session, std::vector<std::string> lines,
                                                   render::Point origin) {
     if (lines.empty() || !session.assets) {
         return {};
     }
+    OPENMOO2_LOG_TRACE("app", "forecast footer, {} lines", lines.size());
     auto art = ui::load_metal_art(*session.assets);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "battle forecast: {}", art.error());
@@ -92,10 +96,12 @@ std::function<void(ui::Surface&)> forecast_footer(Session& session, std::vector<
     };
 }
 
+// Hooks the scout letters and the footer strip into the fleet panel.
 void add_panel_extras(Session& session, ui::FleetPanelHooks& hooks) {
     if ((!session.comforts.scouts && !session.comforts.battle_forecast) || !session.assets) {
         return;
     }
+    OPENMOO2_LOG_TRACE("app", "fleet panel extras added");
     auto art = ui::load_metal_art(*session.assets);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "fleet panel extras: {}", art.error());
@@ -158,6 +164,7 @@ void add_panel_extras(Session& session, ui::FleetPanelHooks& hooks) {
         };
         if (!ships.empty()) {
             strip.open = [&session, ships](ui::FleetPanel&) {
+                OPENMOO2_LOG_DEBUG("app", "fleet panel: STOP for {} exploring ships", ships.size());
                 (void)toggle_scouts(session, ships);
                 return ui::Transition::stay();
             };

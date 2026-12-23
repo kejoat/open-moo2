@@ -19,6 +19,7 @@ namespace {
 
 constexpr std::size_t kHOnlyOneHuman = 0xA2, kHStart = 0xA3, kHComputerOne = 0xA4, kHPlayersMany = 0xA5;
 
+// A string of the H table; "" when missing.
 std::string h_text(const Session& session, std::size_t number) {
     if (auto h = session.assets->h_strings()) {
         if (auto s = (*h)->at(number)) {
@@ -28,7 +29,10 @@ std::string h_text(const Session& session, std::size_t number) {
     return {};
 }
 
+// All humans are chosen: starts the game and shows its map.
 ui::Transition open_map_or_seats(const Options& options, Session& session, const HotseatHumans& humans) {
+    OPENMOO2_LOG_DEBUG("app", "hot seat: start, {} humans of {} players", humans.chosen.size(),
+                       static_cast<int>(humans.settings.players));
     auto game = start_new_game(options, session, humans.settings, humans.chosen);
     if (!game) {
         OPENMOO2_LOG_WARN("app", "{}", game.error());
@@ -41,6 +45,7 @@ ui::Transition open_map_or_seats(const Options& options, Session& session, const
 ui::Transition ask_begin(const Options& options, Session& session, const std::shared_ptr<HotseatHumans>& humans) {
     const auto count = static_cast<int>(humans->chosen.size());
     const int computers = humans->settings.players - count;
+    OPENMOO2_LOG_TRACE("app", "hot seat: begin with {} humans, {} computers", count, computers);
     std::string text = h_text(session, kHOnlyOneHuman);
     if (count > 1) {
         const std::string many = h_text(session, kHPlayersMany);
@@ -82,6 +87,7 @@ ui::Transition no_network(Session& session) {
 
 }  // namespace
 
+// Leaves the set-up back to the multiplayer window.
 ui::Transition back_to_multiplayer_setup(const Options& options, Session& session) {
     auto menu = open_main_menu(options, session);
     auto setup = open_multiplayer_setup(options, session);
@@ -92,6 +98,7 @@ ui::Transition back_to_multiplayer_setup(const Options& options, Session& sessio
     return ui::Transition::restart(std::move(*menu), std::move(*setup)).fading(true, true);
 }
 
+// The window that chooses the kind of multiplayer game.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const Options& options, Session& session) {
     auto art = ui::load_multiplayer_setup_art(*session.assets);
     if (!art) {
@@ -100,6 +107,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const 
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::MultiplayerSetupScreen>(
         std::move(*art), ui::MultiplayerMode::hotseat,
         [&options, &session](ui::MultiplayerMode mode, ui::MultiplayerButton button) -> ui::Transition {
+            OPENMOO2_LOG_DEBUG("app", "multiplayer setup: mode {}, button {}", static_cast<int>(mode),
+                               static_cast<int>(button));
             if (button == ui::MultiplayerButton::cancel) {
                 return ui::Transition::pop().fading(true, true);
             }
@@ -117,7 +126,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const 
         })};
 }
 
+// Asks for the next human, or begins when all seats are taken.
 ui::Transition hotseat_players(const Options& options, Session& session, std::shared_ptr<HotseatHumans> humans) {
+    OPENMOO2_LOG_TRACE("app", "hot seat set-up: {} humans chosen", humans->chosen.size());
     if (humans->chosen.empty()) {
         return back_to_multiplayer_setup(options, session);
     }
@@ -129,19 +140,20 @@ ui::Transition hotseat_players(const Options& options, Session& session, std::sh
         OPENMOO2_LOG_WARN("app", "{}", art.error());
         return ui::Transition::stay();
     }
-    return ui::Transition::replace(std::make_unique<ui::HotseatSetupScreen>(
-                                       std::move(*art), static_cast<int>(humans->chosen.size()),
-                                       static_cast<int>(humans->settings.players),
-                                       [&options, &session, humans](ui::HotseatButton button) -> ui::Transition {
-                                           switch (button) {
-                                               case ui::HotseatButton::add_human:
-                                                   return choose_next_human(options, session, humans);
-                                               case ui::HotseatButton::begin:
-                                                   return ask_begin(options, session, humans);
-                                               default:
-                                                   return back_to_multiplayer_setup(options, session);
-                                           }
-                                       }))
+    return ui::Transition::replace(
+               std::make_unique<ui::HotseatSetupScreen>(
+                   std::move(*art), static_cast<int>(humans->chosen.size()), static_cast<int>(humans->settings.players),
+                   [&options, &session, humans](ui::HotseatButton button) -> ui::Transition {
+                       OPENMOO2_LOG_DEBUG("app", "hot seat set-up: button {}", static_cast<int>(button));
+                       switch (button) {
+                           case ui::HotseatButton::add_human:
+                               return choose_next_human(options, session, humans);
+                           case ui::HotseatButton::begin:
+                               return ask_begin(options, session, humans);
+                           default:
+                               return back_to_multiplayer_setup(options, session);
+                       }
+                   }))
         .fading(true, true);
 }
 

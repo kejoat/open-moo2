@@ -21,6 +21,7 @@
 namespace openmoo2::app {
 namespace {
 
+// A string of the H table; "" when missing.
 std::string h_text(Session& session, std::size_t number) {
     if (auto h = session.assets->h_strings()) {
         if (auto s = (*h)->at(number)) {
@@ -32,6 +33,7 @@ std::string h_text(Session& session, std::size_t number) {
 
 }  // namespace
 
+// The box with the facts of the planet in this orbit.
 ui::Transition planet_facts_box(Session& session, std::size_t star, std::uint8_t orbit) {
     constexpr std::size_t kTitle = 0x178, kPopulation = 0x170, kFood = 0x171, kIndustry = 0x172, kResearch = 0x173;
     constexpr std::size_t kNoUpkeep = 0x174, kUpkeepLess = 0x189, kUpkeepMore = 0x18A;
@@ -41,6 +43,7 @@ ui::Transition planet_facts_box(Session& session, std::size_t star, std::uint8_t
     if (!session.save || !session.rules || star >= session.save->stars.size() || orbit >= sim::kOrbitSlots) {
         return ui::Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("app", "planet facts: star {} orbit {}", star, orbit);
     const std::uint16_t planet = session.save->stars[star].orbit[orbit];
     auto facts =
         save::to_planet_facts(*session.save, session.viewer, planet, session.rules->economy, session.save_name);

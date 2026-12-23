@@ -11,6 +11,7 @@
 
 namespace openmoo2::app {
 
+// The window of a leader offering to join, when one waits.
 std::optional<ui::Transition> leader_offer_prompt(Session& session, std::function<void()> answered) {
     if (!session.save || !session.assets || !session.rules) {
         return std::nullopt;
@@ -34,6 +35,7 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
         return std::nullopt;
     }
     auto answer = [&session, answered = std::move(answered)](bool hire) {
+        OPENMOO2_LOG_DEBUG("app", "leader offer: hire={}", hire);
         (void)issue_command(session,
                             sim::Command{.player = session.viewer, .order = sim::AnswerLeaderOffer{.accept = hire}});
         answered();

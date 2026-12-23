@@ -63,10 +63,12 @@ void draw_mirror(render::Rgba32Image& picture, const render::Framebuffer8& side,
 
 }  // namespace
 
+// Brightness in percent of the mirror image at this distance from the picture.
 std::int32_t mirror_brightness(std::int32_t distance) noexcept {
     return std::clamp(100 * (kMirrorReach + 1 - distance) / kMirrorReach, 0, 100);
 }
 
+// Whether this run draws a widescreen stage: never in Classic, and in scripted runs only with a given width.
 bool uses_wide_stage(const Options& options, Widescreen setting) noexcept {
     if (options.presentation == Presentation::classic) {
         return false;
@@ -79,6 +81,7 @@ bool uses_wide_stage(const Options& options, Widescreen setting) noexcept {
     return setting != Widescreen::off && (options.canvas_from_window || !scripted);
 }
 
+// How the canvas is scaled into the window.
 render::ScalingSettings run_scaling(const Options& options, Widescreen setting) noexcept {
     render::ScalingSettings s = scaling_for(options.presentation);
     if (!uses_wide_stage(options, setting)) {
@@ -101,10 +104,12 @@ std::int32_t wide_canvas_width(const Options& options, Widescreen setting,
                                              : render::kClassicSize.w;
 }
 
+// Where the 640x480 picture stands on the stage.
 render::Point picture_origin(render::Size stage, std::int32_t columns) noexcept {
     return {(stage.w - columns) / 2, (stage.h - render::kClassicSize.h) / 2};
 }
 
+// Builds the stage: the picture, what is around it, and the pointer on top.
 const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render::Size stage, ui::Backdrop* backdrop,
                                               std::int32_t fade_level, const std::optional<Pointer>& pointer,
                                               const render::Framebuffer8* side) {

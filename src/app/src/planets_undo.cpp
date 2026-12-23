@@ -26,6 +26,7 @@ constexpr std::uint8_t kOutpostKind = 4;
 constexpr std::uint8_t kNoTrip = 255;
 constexpr std::size_t kStarBlockade = 0x2A;  // star record: one bit per empire whose ships are locked in
 
+// A notice box over the map.
 ui::Transition message(Session& session, const std::string& text) {
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
@@ -38,6 +39,7 @@ ui::Transition message(Session& session, const std::string& text) {
 
 }  // namespace
 
+// The star a colony or outpost ship goes back to: where it is, else the nearest own colony, else home.
 std::optional<std::uint16_t> undo_star(const Session& session, const sim::PlanetsListShip& ship) {
     if (ship.star >= 0) {
         return static_cast<std::uint16_t>(ship.star);
@@ -60,11 +62,13 @@ std::optional<std::uint16_t> undo_star(const Session& session, const sim::Planet
     return best;
 }
 
+// Asks whether to take back a colonise order and sends the ship away.
 ui::Transition undo_send_flow(Session& session, const sim::PlanetsListShip& ship,
                               const sim::PlanetsListPlanet& planet) {
     if (!session.save || !session.assets) {
         return ui::Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("app", "undo of an order: ship {}", ship.slot);
     const bool outpost = ship.kind == kOutpostKind;
     const std::string out_of_reach =
         format_game_text(h_text_of(session, outpost ? kHOutOfReachOutpost : kHOutOfReachColony),
@@ -90,6 +94,7 @@ ui::Transition undo_send_flow(Session& session, const sim::PlanetsListShip& ship
     auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(question), nullptr,
                                                       ui::box_text_base(ui::kQuestionKindBase, 0));
     box->set_follow_up([&session, slot = ship.slot, star = *star, out_of_reach](bool yes) -> ui::Transition {
+        OPENMOO2_LOG_DEBUG("app", "undo of the order of ship {}, star {}: yes={}", slot, star, yes);
         if (!yes) {
             return ui::Transition::stay();
         }

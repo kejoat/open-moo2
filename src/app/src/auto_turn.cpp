@@ -24,6 +24,7 @@ int star_of_place(int word) {
     return word >= 500 ? word - 500 : word;
 }
 
+// The note "next turn" over the map.
 ui::Transition show_note(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.save || !session.assets || session.viewer >= session.save->players.size()) {
         return ui::Transition::stay();
@@ -35,7 +36,9 @@ ui::Transition show_note(Session& session, ui::GalaxyMapScreen& map) {
         OPENMOO2_LOG_WARN("app", "{}", art.error());
         return ui::Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("app", "quiet turn: the next-turn note");
     return ui::Transition::push(std::make_unique<ui::TurnNoteScreen>(std::move(*art), [&map](bool go_on) {
+        OPENMOO2_LOG_DEBUG("app", "next-turn note closed, go on={}", go_on);
         if (go_on) {
             // The turn replaces the map, so it starts from the map's own tick once the note is gone.
             map.set_start_prompt([](ui::GalaxyMapScreen& self) { return self.press_turn(); });
@@ -45,6 +48,7 @@ ui::Transition show_note(Session& session, ui::GalaxyMapScreen& map) {
 
 }  // namespace
 
+// True when nothing on the map asks for the player.
 bool quiet_turn(const Session& session, const sim::GalaxyView& map) {
     const auto turn = save::to_turn_state(*session.save, session.save_name);
     if (!turn || session.viewer >= turn->interesting.size() || turn->interesting[session.viewer] != 0) {
@@ -63,6 +67,7 @@ bool quiet_turn(const Session& session, const sim::GalaxyView& map) {
     });
 }
 
+// With "turn wait" off, a quiet turn goes on by itself.
 void arm_next_turn(Session& session, ui::Screen& map) {
     auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
     if (session.options.turn_wait || session.game_end || !session.save || galaxy == nullptr ||

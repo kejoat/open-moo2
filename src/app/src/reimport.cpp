@@ -22,6 +22,7 @@ class ReimportScreen final : public ui::Screen {
 public:
     ReimportScreen(FlowConfig config, platform::Window* window, std::function<void()> restart)
         : window_(window), language_(config.language), flow_(std::move(config)), restart_(std::move(restart)) {
+        OPENMOO2_LOG_DEBUG("app", "import screen for another copy of the game");
         ImportScreenHost host;
         const Language language = language_;
         if (window_ != nullptr) {
@@ -43,6 +44,7 @@ public:
         }
         host.leave = [] { return ui::Transition::pop(); };
         host.start_game = [this] {
+            OPENMOO2_LOG_DEBUG("app", "another copy imported: the program restarts");
             restart_();
             return ui::Transition::quit();
         };
@@ -68,11 +70,13 @@ private:
 
 }  // namespace
 
+// The import screen as a screen of the running program.
 std::unique_ptr<ui::Screen> make_reimport_screen(FlowConfig config, platform::Window* window,
                                                  std::function<void()> restart) {
     return std::make_unique<ReimportScreen>(std::move(config), window, std::move(restart));
 }
 
+// Asks whether to import another copy of the game; saves a running game first.
 ui::Transition ask_reimport(Session& session, const Options& options, platform::Window& window,
                             std::function<void()> restart) {
     const bool de = session.language == Language::german;
@@ -107,6 +111,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
                                                            ui::box_text_base(ui::kQuestionKindBase, 0));
     // The answer comes through the follow-up: it replaces the box by the next one (or the screen), without a gap.
     question->set_follow_up([&session, de, art = *art, fonts = *fonts, open](bool yes) mutable -> ui::Transition {
+        OPENMOO2_LOG_DEBUG("app", "another copy of the game: yes={}", yes);
         if (!yes) {
             return ui::Transition::stay();
         }
@@ -119,7 +124,10 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
                         de ? std::format("Das Spiel konnte nicht gespeichert werden: {} Trotzdem weiter?", err)
                            : std::format("The game could not be saved: {} Go on anyway?", err)),
                     nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
-                again->set_follow_up([open](bool go) mutable { return go ? open() : ui::Transition::stay(); });
+                again->set_follow_up([open](bool go) mutable {
+                    OPENMOO2_LOG_DEBUG("app", "go on without saving: {}", go);
+                    return go ? open() : ui::Transition::stay();
+                });
                 return ui::Transition::push(std::move(again));
             }
         }
