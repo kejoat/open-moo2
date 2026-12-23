@@ -89,8 +89,9 @@ growth); no reports; no scanning. Source: [`../re/fixes-140b23.md`](../re/fixes-
 ### 0.2 For C2: the two rule changes a "1.40 rules" preset needs
 
 - **End-of-turn order.** In 1.31 each empire's money is booked after the colonies are calculated; 1.40 books it
-  before. Effect for the player: new costs (buildings, freighters, spies) are free in their first turn, and a research
-  breakthrough happens before the turn's battles. 1.40 did it to stop a colony with an empty queue from earning trade
+  before. Effect for the player: new costs are free in their first turn in both (1.31 gives a new building's or spy's
+   upkeep back and does not count a new ship yet; with 1.40's order that give-back is extra money), and with 1.40 a
+   research breakthrough happens before the turn's battles. 1.40 did it to stop a colony with an empty queue from earning trade
   goods and finishing a new item in the same turn. Same seed and save: identical for 5 turns, then the games drift
   apart (verified). Our recommendation: offer it as a rule change (off in "All fixes"), and a targeted fix of the
   double earning as a separate fix (A3 row 9).
