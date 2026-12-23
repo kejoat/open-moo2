@@ -117,7 +117,7 @@ turn"), so B is a stepping stone to C and D.
    format designed but optional.
 2. **1.1: asynchronous play by order files (B) and direct connect (C)** (IP:port, LAN discovery, UPnP/NAT-PMP, IPv6) on
    the host-authoritative engine. Cheap, no external services, covers LAN and friends.
-3. **1.2: P2P with join codes (D)** via libjuice (STUN only, configurable list of public STUN servers, clear messages
+3. **1.2: P2P with join codes (D)** via GameNetworkingSockets (STUN only, configurable list of public STUN servers, clear messages
    and fallback to C when hole punching fails), plus an optional relay address setting (E).
 4. **Strangers:** documentation pointing to existing community rooms (G), plus **optional community lobby server
    software (F)** only if a volunteer wants to run one; the owner never operates servers. Store platforms (I) and the
@@ -134,9 +134,10 @@ turn"), so B is a stepping stone to C and D.
    relay (no relay run by the owner)? Configurable STUN list, terms to be checked?
 5. **Strangers:** documentation pointing to existing communities only, or also ship open-source community lobby server
    software (volunteers host, no official server)?
-6. **Library for D** (question Q16, compared again 2026-12-23: GameNetworkingSockets now has its own ICE client without further
-   libraries, so it is the new recommendation): GameNetworkingSockets vs libjuice (small) vs libdatachannel; is an MPL-2.0
-   dependency acceptable under ADR 0002?
+6. **Library for D: decided (S66, 2026-12-23): GameNetworkingSockets** (BSD-3), used without Steam, with its own ICE client
+   (build option, off by default in its vcpkg package) and our join codes for the exchange of addresses. Before it is added: pinned
+   version, security check and report to the owner, also on protobuf and the encryption library; behind an interface of our own.
+   Compared with libjuice, libdatachannel, PJNATH, libnice, ENet and yojimbo.
 7. **Privacy and encryption:** IP exposure warning accepted; encrypted streams by default?
 8. **Human-vs-human tactical combat:** live on the host with a timeout, then auto-resolve?
 9. **Compatibility rule:** all players must have identical version, rule set and mod hashes?

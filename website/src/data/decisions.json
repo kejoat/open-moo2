@@ -2,22 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q16",
-			"when": "later",
-			"issue": 23,
-			"title": "Network play: which library makes the connection between two players?",
-			"asked": "2026-12-15",
-			"about": "Two computers at home cannot simply reach each other, because each router blocks calls from outside. Three things are needed: finding a way through both routers, encryption, and sending lost data again in the right order. All facts were looked up on 2026-12-23. Older and well-known libraries that can do the first part: Valve's GameNetworkingSockets (choice a); PJNATH, part of the telephone software PJSIP, in use since 2007, which is free only under the GPL, so it does not fit the commercial licence of this project without a paid one, and which has at least 100 published security reports; and libnice from the Linux world, which needs the large GLib library. ENet and yojimbo are well known for games too, but they do not find the way through routers. RakNet, once very common, is no longer kept up. Without any library we would have to write: asking a public server for the own outside address, exchanging and trying all possible addresses from both sides at the same moment, keeping the way open, sending lost data again and sorting it, and testing all this with many kinds of routers. Encryption should never be written by oneself, so a library for that would be needed anyway.",
-			"options": [
-				{ "key": "a", "name": "GameNetworkingSockets by Valve", "means": "Made by the company behind Steam, public since March 2018, more than 10,000 stars, version 1.6.1 of 3 October 2026, last change on 5 December, licence BSD-3 (free and sold programs allowed, name the author). github.com/ValveSoftware/GameNetworkingSockets. It does all three things and works without Steam. Weak points: it is the largest one and needs two more libraries (protobuf and one for encryption), and nearly all changes come from one person at Valve. Four serious security holes were found in 2020 and closed in version 1.2.0; a short search found no later ones." },
-				{ "key": "b", "name": "libjuice", "means": "A small library in C without further ones, public since January 2020, about 650 stars, version 1.7.6 of 29 November 2026, last change on 8 December, licence MPL-2.0 (changes to the library itself must be published). github.com/paullouisageneau/libjuice. It only finds the way through the routers: encryption needs a second library, and sending lost data again would be our own code. Nearly all the work comes from one person. No known security hole was found." },
-				{ "key": "c", "name": "libdatachannel", "means": "By the same author as libjuice, public since July 2019, about 2,800 stars, version 0.25.0 of 29 November 2026, last change on 21 December, licence MPL-2.0. github.com/paullouisageneau/libdatachannel. It does all three things with the technique of web browsers and needs several further libraries." },
-				{ "key": "d", "name": "No foreign code for the connection", "means": "The parts listed above are written here. No obligations, but by far the most work and the most faults at first, in a place that is open to the internet." }
-			],
-			"recommend": "a",
-			"why": "It is the best known one, made for games, and leaves the least code to write here. It would be tried out first, with a fixed version, a security check and a report to you, and it stands behind an interface of our own, so it can be replaced."
-		},
-		{
 			"id": "Q31",
 			"when": "now",
 			"issue": 438,
@@ -40,6 +24,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S66", "issue": 23, "date": "2026-12-23", "title": "Network play uses GameNetworkingSockets by Valve", "decision": "The connection between players is made with Valve's open library GameNetworkingSockets (licence BSD-3). It finds the way through home routers, encrypts, and sends lost data again; Steam is not needed.", "effect": "Before it becomes part of the game it is tried out with a fixed version, gets a security check, and you get a report on it and on the two libraries it needs. It stands behind an interface of our own, so it can be replaced." },
 		{ "id": "S65", "issue": 164, "date": "2026-12-23", "title": "Wide screens: keep them, use the empty places of two", "decision": "The colonies list, the planets list, ship design, the building screen and ground combat stay as they are on a wide window. The leaders screen and the bottom panel of the space battle shall use their empty places better, also with additional information.", "effect": "For these two you first get test pictures with several choices as a new question (#468, #469). With widescreen switched off, and in Classic, nothing changes." },
 		{ "id": "S64", "issue": 436, "date": "2026-12-23", "title": "Colonies list: also sort by the people who live there", "decision": "The list gets one more way to sort: colonies with the same people stand together, your own people first.", "effect": "Useful after conquests; a mixed colony counts for its largest group. Classic keeps the original's list (#466)." },
 		{ "id": "S63", "issue": 158, "date": "2026-12-23", "title": "Campaigns and mods of others: players pass them on themselves", "decision": "There are official campaigns, made or chosen by the project. Campaigns of others are not collected or checked by the project: players copy a file into the campaigns folder, or paste a link in the game, which loads the file into the same folder.", "effect": "The campaign browser shows name, description, version and a check number (hash) of each file, so players can compare. In a network game everybody needs exactly the same file; the game checks this before the start. No list, no upload server and no work with files of others (#464, #465)." },
