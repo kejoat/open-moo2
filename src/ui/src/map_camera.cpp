@@ -110,6 +110,15 @@ MapCamera scrolled(const MapCamera& camera, const MapExtent& extent, const MapLa
     return at_corner({corner.x + units(by.x, scale), corner.y + units(by.y, scale)}, scale, extent, layout);
 }
 
+// The edge of the window the pointer touches.
+render::Point edge_direction(render::Point at, render::Size area, std::int32_t margin) noexcept {
+    if (at.x < 0 || at.y < 0 || at.x >= area.w || at.y >= area.h) {
+        return {};
+    }
+    return {at.x < margin ? -1 : (at.x >= area.w - margin ? 1 : 0),
+            at.y < margin ? -1 : (at.y >= area.h - margin ? 1 : 0)};
+}
+
 // Wheel, drag and arrow keys; true when the event moved or started to move the map.
 bool MapNavigator::handle(const InputEvent& event, MapCamera& camera, const MapExtent& extent, const MapLayout& layout,
                           bool free_ground) {

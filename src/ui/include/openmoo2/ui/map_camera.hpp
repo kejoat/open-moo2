@@ -48,6 +48,12 @@ struct MapExtent {
 // Canvas pixels per press of an arrow key.
 inline constexpr std::int32_t kMapScrollStep = 48;
 
+// Canvas pixels per screen tick while the map scrolls at the window's edge (#437).
+inline constexpr std::int32_t kMapEdgeStep = 8;
+// Which way a pointer at `at` of a window of size `area` scrolls (-1, 0, 1 per axis): an edge is touched within
+// `margin` pixels; a pointer outside the window scrolls nothing.
+[[nodiscard]] render::Point edge_direction(render::Point at, render::Size area, std::int32_t margin) noexcept;
+
 // Turns input into camera movements: wheel = zoom at the pointer, dragging = scroll, arrow keys = scroll.
 class MapNavigator {
 public:

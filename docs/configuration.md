@@ -295,6 +295,10 @@ tooltips = false
 # Values: true or false. Default: false. Example: tutorial = true
 tutorial = false
 
+# The zoomed galaxy map scrolls while the pointer touches the edge of the window.
+# Values: true or false. Default: false. Example: edge_scroll = true
+edge_scroll = false
+
 # M opens the messages of the last turns, newest first; a click goes to the place.
 # Values: true or false. Default: true. Example: message_log = false
 message_log = true

@@ -15,6 +15,7 @@ openmoo2_add_module(app
         src/colony_boxes.cpp
         src/build_lists.cpp
         src/comforts.cpp
+        src/edge_scroll.cpp
         src/find_notes.cpp
         src/encyclopedia.cpp
         src/comforts_fleets.cpp

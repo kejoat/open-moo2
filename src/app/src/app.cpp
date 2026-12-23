@@ -39,6 +39,7 @@
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/edge_scroll.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/first_start.hpp"
@@ -4468,6 +4469,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         };
     }
     Comforts comforts(options, session, stack, comfort);
+    EdgeScroll edge_scroll;  // the map at the window's edge (#437, Remake)
     // The tutorial (#306): it only reads the game; its switch and step go to the settings file.
     TutorialGuide tutorial(session, stack, comfort, stored,
                            tutorial_may_offer(options, classic_mode) && !settings_file.empty(),
@@ -4594,6 +4596,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                              : e.type == platform::EventType::mouse_down ? ui::InputEvent::Type::mouse_down
                                                                          : ui::InputEvent::Type::mouse_up;
                     mouse = render::window_to_logical(p, e.pos);
+                    edge_scroll.pointer(e.pos, window.output_size(), kEdgeWindowMargin);
                     m.pos = on_picture(*mouse);
                     const auto b = mouse_button(e.button);
                     if (e.type != platform::EventType::mouse_move && !b) {
@@ -4621,6 +4624,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     }
                     break;
                 }
+                case platform::EventType::mouse_leave:
+                    edge_scroll.left();
+                    break;
                 case platform::EventType::resized:
                     break;
             }
@@ -4633,6 +4639,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 const render::Point o = origin();
                 mouse = whole_canvas ? scripted.pos : render::Point{scripted.pos.x + o.x, scripted.pos.y + o.y};
                 scripted.pos = on_picture(*mouse);
+                edge_scroll.pointer(*mouse, p.logical, kEdgeScriptMargin);
             }
             if (scripted.type == ui::InputEvent::Type::key_down) {
                 deliver_key(scripted);
@@ -4651,12 +4658,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         // Screen clock: fixed ticks of real time; headless runs take one tick per frame (reproducible snapshots).
         if (options.headless) {
             stack.tick();
+            edge_scroll.tick(stack, comfort.comforts);
             comforts.tick();
             tutorial.tick();
             session.undo.observe(session);
         } else {
             for (int n = pacer.due(Clock::now(), stack.top()); n > 0; --n) {
                 stack.tick();
+                edge_scroll.tick(stack, comfort.comforts);
                 comforts.tick();
                 tutorial.tick();
                 session.undo.observe(session);
