@@ -46,7 +46,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 31> kHelp{{
+constexpr std::array<KeyHelp, 32> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -73,6 +73,8 @@ constexpr std::array<KeyHelp, 31> kHelp{{
     {"W / K", "W / K", "Fleet: armed / one class", "Flotte: kampffähige / Klasse", &ComfortFeatures::fleet_keys},
     {"O", "O", "Fleet: to the last destination", "Flotte: zum letzten Ziel", &ComfortFeatures::fleet_keys},
     {"E", "E", "Fleet: explore by itself", "Flotte: selbst erkunden", &ComfortFeatures::scouts},
+    {"M G D", "M G D", "Colonies list: by morale, growth, distance", "Kolonieliste: nach Moral, Wachstum, Entfernung",
+     &ComfortFeatures::screen_keys},
     {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Baulisten", &ComfortFeatures::build_lists},
     {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
      &ComfortFeatures::screen_keys},

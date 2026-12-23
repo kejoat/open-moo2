@@ -6,6 +6,7 @@
 #include <numeric>
 
 #include "openmoo2/ui/colonies_list_screen.hpp"
+#include "openmoo2/ui/colony_sorts.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -132,9 +133,10 @@ render::Sprite make_holed_sprite(const render::Framebuffer8& on_zero, const rend
 // ---- the colonies list ------------------------------------------------------------------------------------------
 
 // Extra width takes as many further columns as fit; the rest goes to name, jobs and queue.
-ColoniesListLayout ColoniesListLayout::for_width(std::int32_t canvas_width) {
+ColoniesListLayout ColoniesListLayout::for_width(std::int32_t canvas_width, bool extra_sorts) {
     ColoniesListLayout l;
     l.width = canvas(canvas_width);
+    l.extra_sorts = extra_sorts;
     if (l.extra() == 0) {
         return l;
     }
@@ -187,7 +189,18 @@ const ColoniesListLayout::Column* ColoniesListLayout::column(ColonyColumn what) 
     return c == columns.end() ? nullptr : &*c;
 }
 
+bool ColoniesListLayout::sorts_in_one_row() const noexcept {
+    return extra_sorts && extra() >= kAllSortsNeed;
+}
+
 std::int32_t ColoniesListLayout::sort_x(std::size_t button) const noexcept {
+    if (sorts_in_one_row()) {
+        return one_row_sort_x(button, extra());
+    }
+    return button < kSortCount ? spread_sort_x(button) : page_sort_x(button - kSortCount, extra());
+}
+
+std::int32_t ColoniesListLayout::spread_sort_x(std::size_t button) const noexcept {
     return kListSortX[button] + extra() * static_cast<std::int32_t>(button) / static_cast<std::int32_t>(kSortCount - 1);
 }
 
@@ -228,7 +241,7 @@ std::vector<PictureBand> ColoniesListLayout::bands() const {
     std::vector<ColumnInsert> sort;
     for (std::size_t k = 1; k < kSortCount; ++k) {
         sort.push_back({.at = kListSortX[k],
-                        .count = sort_x(k) - kListSortX[k] - sort_x(k - 1) + kListSortX[k - 1],
+                        .count = spread_sort_x(k) - kListSortX[k] - spread_sort_x(k - 1) + kListSortX[k - 1],
                         .from = kListSortX[k]});
     }
 
