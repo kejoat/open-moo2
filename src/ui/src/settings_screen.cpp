@@ -351,7 +351,7 @@ bool step_setting(ComfortSettings& values, const SettingRow& row, int direction)
         return false;
     }
     row.set(values, next);
-    OPENMOO2_LOG_DEBUG("ui", "settings: '{}' changed from {} to {}", row.label.english, now, next);
+    OPENMOO2_LOG_DEBUG("ui", "settings: '{}' changed from {} to {}", row.label.en, now, next);
     return true;
 }
 
@@ -496,7 +496,7 @@ void SettingsScreen::set_volume(std::size_t row, std::int32_t pointer_x) {
         pointer_x < bar.x ? 0 : std::min(kVolumeMax, ((pointer_x - bar.x) * 10 / bar.w + 1) * kVolumeStep);
     if (rows_[row].get(values_) != value) {
         rows_[row].set(values_, value);
-        OPENMOO2_LOG_DEBUG("ui", "settings: '{}' set to {}", rows_[row].label.english, value);
+        OPENMOO2_LOG_DEBUG("ui", "settings: '{}' set to {}", rows_[row].label.en, value);
         changed();
     }
 }
