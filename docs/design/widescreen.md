@@ -136,6 +136,8 @@ How `extra` = width - 640 is used:
 - Clicks, carrying colonists, the wheel, keys, help, tooltips and the stars of the small maps use the same layout.
   The warning box and the planet window stand in the middle.
 - Months left are not a column: the building column already says them.
+- The text of a colony without farming takes two lines in the German original and starts higher for that. Where a
+  wider list holds it in one line, it stands where a one-line text does.
 
 ## The fleets screen
 
@@ -415,7 +417,9 @@ Options, race, custom race, ruler's name, banner, additional picks, the Rules wi
 green grid. `ui::FrameSides` (`ui/frame_sides.hpp`) puts the finished 640x480 screen in the middle and replaces every pixel that shows the bare
 background by the wide one; what the screen has drawn stays. So texts, clicks, hover and help have the places of before. `make_wide_pipe_frame`
 moves the corners to the edges of the canvas, continues the rails with their own ribs and the grid with its own lines (42 columns
-from one bright line to the next, without a step). The contents are not spread: they are panels and lists of a fixed size.
+from one bright line to the next, without a step). From row 432 down the device's cables stand above the rails, so in
+these rows the new columns take the same grid lines from the one period left of the cables. The contents are not spread:
+they are panels and lists of a fixed size.
 
 ## The score screen and the hall of fame
 

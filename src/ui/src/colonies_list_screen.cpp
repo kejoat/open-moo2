@@ -544,10 +544,15 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         const auto y = kListRowTop + kListRowPitch * static_cast<std::int32_t>(r);
         for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
             if (job == 0 && !row.grows_food && art.fonts) {
-                const render::Rect box{layout.pop_x[0], y + (art.german ? -1 : 5),
-                                       layout.pop_limit[0] - 10 - layout.pop_x[0], art.german ? 34 : 28};
-                draw_no_farming_text(surface, *art.fonts, list_style(3, false), art.texts.e_string(kNoFarmingText),
-                                     box);
+                render::Rect box{layout.pop_x[0], y + (art.german ? -1 : 5), layout.pop_limit[0] - 10 - layout.pop_x[0],
+                                 art.german ? 34 : 28};
+                const std::string text = art.texts.e_string(kNoFarmingText);
+                // The German text starts higher because it takes two lines. A wider list can hold it in one.
+                if (art.german && dx > 0 &&
+                    render::squeeze_paragraph(*art.fonts, list_style(3, false), text, box.w, box.h).lines.size() == 1) {
+                    box.y = y + 5;
+                }
+                draw_no_farming_text(surface, *art.fonts, list_style(3, false), text, box);
             }
             const std::vector<std::uint8_t> pops = pops_in_row(row.view.pops, job);
             const std::int32_t pitch = pop_pitch(layout, job, pops.size());

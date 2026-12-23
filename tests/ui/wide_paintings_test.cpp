@@ -116,6 +116,29 @@ TEST_CASE("pipe frame: the grid goes on without a step, the corners stand at the
     }
 }
 
+TEST_CASE("pipe frame: the cables of the bottom device stay with it at every width", "[ui][wide]") {
+    constexpr std::uint8_t kCable = 200;
+    render::Framebuffer8 bare = columns(42);
+    bare.fill_rect({160, 432, 320, 48}, kCable);  // the device with its cables
+    for (std::int32_t w = 640; w <= 1280; w += 2) {
+        for (const ui::PipeDevice device : {ui::PipeDevice::plain, ui::PipeDevice::buttons}) {
+            const render::Framebuffer8 wide = ui::make_wide_pipe_frame(bare, w, device);
+            const std::int32_t half = (w - 640) / 2;
+            const std::int32_t rail = device == ui::PipeDevice::buttons ? 441 : 443;
+            std::int32_t wrong = 0;
+            for (std::int32_t y = 38; y < rail; ++y) {
+                for (std::int32_t x = 92; x < w - 94; ++x) {
+                    const bool own = y >= 432 && x >= 160 + half && x < 480 + half;
+                    const std::int32_t grid = 1 + ((x - half) % 42 + 42) % 42;
+                    wrong += wide.at({x, y}) == (own ? kCable : grid) ? 0 : 1;
+                }
+            }
+            CAPTURE(w, rail);
+            CHECK(wrong == 0);
+        }
+    }
+}
+
 TEST_CASE("main menu painting: ships at the left, station at the right, stars between", "[ui][wide]") {
     render::Framebuffer8 painting(ui::kScreenSize, 7);  // space
     for (std::int32_t y = 0; y < 480; ++y) {

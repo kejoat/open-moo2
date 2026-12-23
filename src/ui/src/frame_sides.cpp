@@ -51,15 +51,22 @@ render::Framebuffer8 make_wide_pipe_frame(const render::Framebuffer8& bare, std:
     const std::int32_t rail = buttons ? 441 : 443;  // the first row of the lower rails
     // The new columns at the left end with the line that comes before column 92, those at the right begin after 545.
     const std::int32_t phase = kGridLeft + (kGrid - half % kGrid) % kGrid;
-    const std::array<PictureBand, 3> bands{
+    // From this row on the cables of the bottom device stand above the rails, from column 160 on. There the same grid
+    // columns are taken from the one period left of them: the tile begins at `phase` and wraps back to the first line.
+    constexpr std::int32_t kDeviceTop = 432;
+    const std::int32_t first = std::min(half, kGridLeft + kGrid - phase);
+    const ColumnInsert right{.at = kGridRight, .count = extra - half, .from = kGridRight - kGrid, .length = kGrid};
+    const std::array<PictureBand, 4> bands{
         {{0,
           38,
           {{.at = 130, .count = half, .from = 99, .length = 31},
            {.at = 509, .count = extra - half, .from = 509, .length = 29}}},
-         {38,
+         {38, kDeviceTop, {{.at = kGridLeft, .count = half, .from = phase, .length = kGrid}, right}},
+         {kDeviceTop,
           rail,
-          {{.at = kGridLeft, .count = half, .from = phase, .length = kGrid},
-           {.at = kGridRight, .count = extra - half, .from = kGridRight - kGrid, .length = kGrid}}},
+          {{.at = kGridLeft, .count = first, .from = phase, .length = kGrid},
+           {.at = kGridLeft, .count = half - first, .from = kGridLeft, .length = kGrid},
+           right}},
          buttons ? PictureBand{rail,
                                kScreenSize.h,
                                {{.at = 71, .count = half, .from = 67, .length = 4},
