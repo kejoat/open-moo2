@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/access.hpp"
 
@@ -15,6 +16,7 @@ namespace openmoo2::ui {
 namespace {
 
 constexpr std::string_view kRaces = "RACES.LBX";
+// Text numbers of the messages and treaty words.
 // Entries of RACES.LBX (docs/re/diplomacy-screen.md "Pictures").
 constexpr std::size_t kEntryBackground = 0;
 constexpr std::size_t kEntryKnob = 2;
@@ -41,6 +43,7 @@ constexpr std::size_t kMsgReceiving = 0x3C;
 constexpr unsigned char kNumberCode = 0x82;  // the number placeholder inside the messages
 constexpr std::size_t kETreaty = 0x275;      // + treaty number: the treaty words (E strings)
 
+// Places of one empire's panel.
 struct PanelPlace {
     std::int32_t portrait_x, portrait_y;  // the portrait picture
     std::int32_t bar_x, bar_y;            // the mood bar picture
@@ -79,6 +82,7 @@ using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 constexpr Colours kTextColours{176, 185, 181, 182, 184, 185, 185, 186};  // treaty lines, NO CONTACT, the spy line
 constexpr Colours kNameColours{176, 191, 183, 185, 187, 188, 191, 191};  // the leader name, IGNORED
 
+// A text style, with an outline where asked.
 render::TextStyle make_style(std::size_t font, const Colours& colours, unsigned outline = 0,
                              std::uint8_t outline_colour = 0) {
     render::TextStyle s;
@@ -89,6 +93,7 @@ render::TextStyle make_style(std::size_t font, const Colours& colours, unsigned 
     return s;
 }
 
+// Text centred on x.
 void print_centered(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
                     std::int32_t y, std::string_view text) {
     const auto& clip = surface.clip();
@@ -96,6 +101,7 @@ void print_centered(Surface& surface, const render::FontSet& fonts, const render
                       clip ? &*clip : nullptr);
 }
 
+// Draws a picture that may be missing.
 void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at) {
     if (sprite) {
         surface.draw(*sprite, at);
@@ -122,6 +128,7 @@ void draw_frame(Surface& surface, std::int32_t x, std::int32_t y, std::size_t co
     }
 }
 
+// Capitals for the treaty word.
 std::string upper(std::string text) {
     for (char& c : text) {
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -193,6 +200,7 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
         }
         return *s;
     };
+    // Palette and the blend colours.
     if (auto picture = assets.picture(kRaces, kEntryBackground)) {
         art->palette = (*picture)->palette;
     } else {
@@ -203,6 +211,7 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
     } else {
         fail(blends.error());
     }
+    // Background, slider, cross, portraits and spy icons.
     art->background = load(kEntryBackground);
     art->mood_bar = load(kEntryMoodBar);
     art->mood_knob = load(kEntryKnob);
@@ -211,6 +220,7 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
         art->portraits[race] = load(kEntryPortrait + race);
         art->spy_icons[race] = load(kEntrySpyIcon + race);
     }
+    // The three spy mode buttons of every panel, plain and chosen.
     for (std::size_t panel = 0; panel < sim::kRacePanels; ++panel) {
         for (std::size_t frame = 0; frame < 2; ++frame) {
             art->mode_buttons[panel][0][frame] = load(kEntryEspionage + panel, frame);
@@ -227,6 +237,7 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
     } else {
         fail(fonts.error());
     }
+    // Messages and treaty words.
     const auto message = [&](std::size_t number) -> std::string {
         auto m = assets.language_message("BILLTEXT.LBX", number);
         if (!m) {
@@ -324,6 +335,7 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
         return;
     }
     const render::FontSet& fonts = *art.fonts;
+    // Per empire: names, ignored mark, spy strip, spy icons and treaties.
     for (std::size_t k = 0; k < count; ++k) {
         const PanelPlace place = panel_place(k, places);
         const sim::RaceRow& row = view.rows[k];
@@ -422,8 +434,11 @@ render::Rect races_field_rect(std::size_t panel, const RacesPlaces& places) noex
 }
 
 RacesScreen::RacesScreen(sim::RacesView view, std::shared_ptr<const RacesArt> art)
-    : view_(std::move(view)), art_(std::move(art)) {}
+    : view_(std::move(view)), art_(std::move(art)) {
+    OPENMOO2_LOG_DEBUG("ui", "races screen: opened, {} empires listed", view_.rows.size());
+}
 
+// A wide canvas moves the panels and widens the background.
 void RacesScreen::canvas_changed() {
     state_.places = RacesPlaces::for_width(canvas_width());
     state_.wide_background =
@@ -440,6 +455,7 @@ bool knows_somebody(const sim::RacesView& view) {
 }
 }  // namespace
 
+// Return, the four mode buttons and the spy modes of the listed empires.
 std::vector<HeldButton> RacesScreen::held_buttons() const {
     std::vector<HeldButton> out{
         held_button(art_->return_pressed, {kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y})};
@@ -475,6 +491,7 @@ bool RacesScreen::choose_spy_mode(render::Point at) {
             if (sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at)) {
                 if (!mode_held_ || row.spy_mode != m) {
                     row.spy_mode = m;  // until the next view: a pointer that moves on it asks once
+                    OPENMOO2_LOG_DEBUG("ui", "races screen: spy mode {} set for empire {}", static_cast<int>(m), static_cast<int>(row.empire));
                     spy_handler_(row.empire, m);
                 }
                 return true;
@@ -484,10 +501,13 @@ bool RacesScreen::choose_spy_mode(render::Point at) {
     return false;
 }
 
+// A button switches its mode on; with one on, any button only leaves it.
 void RacesScreen::press_button(std::size_t b) {
     state_.mode = state_.mode == RacesMode::none ? static_cast<RacesMode>(b + 1) : RacesMode::none;
+    OPENMOO2_LOG_DEBUG("ui", "races screen: mode now {}", static_cast<int>(state_.mode));
 }
 
+// Slider hover, Escape and button keys, spy modes, buttons, then a portrait.
 Transition RacesScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
         // The mood slider fields exist for the met, living empires.
@@ -502,6 +522,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
         }
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        OPENMOO2_LOG_DEBUG("ui", "races screen: closed by Escape");
         return Transition::pop();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::character) {
@@ -519,6 +540,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         if (render::Rect{kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y, 73, 18}.contains(event.pos)) {
+            OPENMOO2_LOG_DEBUG("ui", "races screen: closed by the return button");
             return Transition::pop();
         }
         mode_held_ = false;
@@ -542,6 +564,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
             for (std::size_t k = 0; handler && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
                 const sim::RaceRow& row = view_.rows[k];
                 if (row.contact && !row.eliminated && races_portrait_rect(k, state_.places).contains(event.pos)) {
+                    OPENMOO2_LOG_DEBUG("ui", "races screen: empire {} picked in mode {}", static_cast<int>(row.empire), static_cast<int>(state_.mode));
                     state_.mode = RacesMode::none;  // the original starts the screen again after every action
                     return handler(row);
                 }
@@ -551,6 +574,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// Takes over a newer view when the caller has one.
 Transition RacesScreen::tick() {
     if (refresh_) {
         if (auto view = refresh_()) {

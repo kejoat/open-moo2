@@ -41,6 +41,7 @@ struct RacesTexts {
     std::array<std::string, 6> treaties{};  // the treaty words (H strings of the treaty line)
 };
 
+// Pictures and texts of the races screen.
 struct RacesArt {
     std::optional<formats::PalettePart> palette{};
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
@@ -73,6 +74,7 @@ struct RacesArt {
 // The button chosen at the bottom right: a click on a portrait then acts on that empire (docs/re/diplomacy-screen.md).
 enum class RacesMode : std::uint8_t { none, audience, report, declare_war, ignore };
 
+// What the screen shows besides the view: mode, pointed panel, places.
 struct RacesState {
     std::int32_t hover = -1;  // the panel under the pointer, -1 none
     RacesMode mode = RacesMode::none;
@@ -93,6 +95,7 @@ inline constexpr std::array<render::Rect, 4> kRacesButtons{
 
 void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state);
 
+// The races screen: one panel per met empire, spy orders and the four actions.
 class RacesScreen final : public Screen {
 public:
     RacesScreen(sim::RacesView view, std::shared_ptr<const RacesArt> art);
