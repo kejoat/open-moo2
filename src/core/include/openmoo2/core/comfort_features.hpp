@@ -34,11 +34,11 @@ struct ComfortFeatures {
     bool undo_orders = true;       // U takes back the orders of the turn (#302)
     bool replays = true;           // the game is recorded and can be watched again (#300)
     bool encyclopedia = true;      // H opens the encyclopedia and the technology tree (#305)
-    // Off by default: they show something the player did not ask for.
-    bool turn_warning = false;  // a question before ending a turn with idle colonies or without a research project
-    bool tooltips = false;      // a short explanation when the pointer rests on a picture without a text
-    bool tutorial = false;      // the guided first game (#306); off until asked for
-    int autosave_slots = 1;     // how many files "auto-save every turn" keeps (1 = the last turn only)
+    // They show something the player did not ask for, but help everybody: on by default (#433).
+    bool turn_warning = true;  // a question before ending a turn with idle colonies or without a research project
+    bool tooltips = true;      // a short explanation when the pointer rests on a picture without a text
+    bool tutorial = false;     // the guided first game (#306); off until asked for
+    int autosave_slots = 1;    // how many files "auto-save every turn" keeps (1 = the last turn only)
     // The message log (#293) and "run turns" (#294). A key and a window that wait for the player: on by default.
     bool message_log = true;  // M opens the log of the last turns; the turns are recorded
     bool run_turns = true;    // Shift + T ends turns one after the other until something wants the player
