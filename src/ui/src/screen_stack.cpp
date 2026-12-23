@@ -243,6 +243,7 @@ void ScreenStack::release_held(InputEvent event) {
     if (kept && !(on && on->button.stays)) {  // the chosen one of a group counts wherever the button is let go
         InputEvent choice = event;
         choice.pos = {kept->x - clicked->frame_x(), kept->y};
+        choice.off_group = true;
         const render::Point at = std::exchange(pointer_, *kept);
         click_at_pointer(choice);  // press and release: some screens act on the release
         pointer_ = at;

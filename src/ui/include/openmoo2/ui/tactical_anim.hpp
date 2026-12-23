@@ -211,8 +211,9 @@ struct TacticalFrameArt {
     const TacticalPanelArt* panel = nullptr;  // null: the bare panel and no stacks
     const sim::CombatRules* combat = nullptr;
     const sim::DesignRules* design = nullptr;
-    bool specials = false;   // the specials tab is on
-    std::int32_t clock = 0;  // the time of day for the tremble of fighters, hundredths of a second
+    bool specials = false;      // the specials tab is on
+    std::optional<bool> tab{};  // the lit tab, where the list is still the other one's (#347)
+    std::int32_t clock = 0;     // the time of day for the tremble of fighters, hundredths of a second
 };
 // The map with the stacks and the panel of a battle state: what the screen shows when nothing moves. `battle` and
 // `target` light the weapons that reach what is under the pointer; `in_panel`: the panel shows the ship and the view of

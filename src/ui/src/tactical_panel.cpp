@@ -659,6 +659,7 @@ TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::Tactica
                              int cur, bool specials, TacticalTarget target) {
     TacticalPanel p;
     p.specials = specials;
+    p.tab_specials = specials;
     const auto press = [&p](TacticalButton b, bool on) { p.pressed[static_cast<std::size_t>(b)] = on; };
     press(TacticalButton::auto_play, state.side_auto == 1);
     press(TacticalButton::scan, state.scan != 0);
@@ -1021,7 +1022,7 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
                          const TacticalPortrait& portrait, const TacticalRadarNow& radar_now) {
     const auto& fonts = *art.fonts;
     for (std::size_t k = 0; panel.tabs && k < art.tabs.size(); ++k) {
-        put(surface, art.tabs[k][(k == 1) == panel.specials ? 1 : 0], kTacticalTabs[k]);
+        put(surface, art.tabs[k][(k == 1) == panel.tab_specials ? 1 : 0], kTacticalTabs[k]);
     }
     for (std::size_t k = 0; k < kTacticalButtonCount; ++k) {
         if (panel.pressed[k]) {
