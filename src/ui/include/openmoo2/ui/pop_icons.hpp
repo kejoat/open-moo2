@@ -12,6 +12,10 @@
 
 namespace openmoo2::ui {
 
+// E strings that name the special inhabitants: androids and natives.
+inline constexpr std::size_t kAndroidWord = 0xB3;
+inline constexpr std::size_t kNativeWord = 0x255;
+
 // Entry of RACEICON.LBX: 13 pictures per race (two per job, the second one for an ordinary colonist, the last one for
 // conquered colonists), then one picture each for the two required kinds.
 [[nodiscard]] std::size_t pop_icon_entry(const sim::PopSight& pop) noexcept;

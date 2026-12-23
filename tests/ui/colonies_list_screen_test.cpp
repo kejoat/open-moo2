@@ -869,10 +869,49 @@ TEST_CASE("colonies list sort: morale and growth descend, distance ascends, equa
     CHECK(order == std::vector<std::size_t>{2, 0, 1});
 }
 
+TEST_CASE("colonies list sort: by people, own first, others by name, the largest group counts", "[ui][colonies]") {
+    ui::ColoniesListTexts t = texts();
+    auto e = std::make_shared<formats::StringTable>(*t.e);
+    e->strings[ui::kAndroidWord] = "Robot";
+    e->strings[ui::kNativeWord] = "Local";
+    t.e = e;
+    // `count` inhabitants of an empire (or of a special kind).
+    const auto live = [](sim::ColoniesListRow& r, int count, std::uint8_t empire, std::uint8_t race,
+                         sim::PopKind kind = sim::PopKind::ordinary) {
+        for (int i = 0; i < count; ++i) {
+            r.view.pops.push_back({.race = race, .empire = empire, .kind = kind});
+        }
+    };
+    sim::ColoniesListView view;
+    view.viewer = 1;
+    view.races[0] = "Zed";
+    view.races[1] = "Own";
+    view.races[2] = "Abc";
+    view.rows = {row(0, "f"), row(1, "e"), row(2, "d"), row(3, "c"), row(4, "b"), row(5, "a")};
+    live(view.rows[0], 2, 0, 3);  // Zed
+    live(view.rows[0], 1, 1, 5);
+    live(view.rows[1], 2, 2, 7);  // as many of Abc as own ones: own
+    live(view.rows[1], 2, 1, 5);
+    live(view.rows[2], 1, 1, 5);
+    live(view.rows[2], 3, 2, 7);  // Abc
+    live(view.rows[3], 2, 0, 9);  // Zed and Abc as large: the smaller race number, Abc (7)
+    live(view.rows[3], 2, 2, 7);
+    live(view.rows[4], 3, sim::kNativeEmpire, 5, sim::PopKind::native);    // Local
+    live(view.rows[5], 1, sim::kAndroidEmpire, 5, sim::PopKind::android);  // Robot
+    CHECK(ui::colony_people(view, view.rows[1], t).own);
+    CHECK(ui::colony_people(view, view.rows[3], t).name == "Abc");
+    std::vector<std::size_t> order{0, 1, 2, 3, 4, 5};
+    ui::colonies_list_sort(order, view, t, ui::ColoniesSort::people);
+    // own (e), Abc (c, d), Local (b), Robot (a), Zed (f)
+    CHECK(order == std::vector<std::size_t>{1, 3, 2, 4, 5, 0});
+    ui::colonies_list_sort(order, view, t, ui::ColoniesSort::people);
+    CHECK(order == std::vector<std::size_t>{1, 3, 2, 4, 5, 0});
+}
+
 TEST_CASE("colonies list sorts: Classic has no further keys, buttons or plate", "[ui][colonies][classic]") {
     ui::ColoniesListScreen screen(three_colonies(), art_with_extra_sorts(), nullptr);
     openmoo2::test::walk_held(screen);
-    for (const char c : {'m', 'g', 'd'}) {
+    for (const char c : {'m', 'g', 'd', 'v'}) {
         screen.handle(key(c));
         CHECK(screen.state().sort == ui::ColoniesSort::name);
     }
@@ -908,6 +947,9 @@ TEST_CASE("colonies list sorts: keys and the plate at 640 columns", "[ui][coloni
     CHECK(screen.state().sort == ui::ColoniesSort::growth);
     CHECK(screen.state().order == std::vector<std::size_t>{2, 1, 0});
     CHECK(screen.state().more_sorts);  // the chosen button is on show
+    screen.handle(key('v'));
+    CHECK(screen.state().sort == ui::ColoniesSort::people);
+    CHECK(screen.state().more_sorts);
     screen.handle(key('n'));
     CHECK_FALSE(screen.state().more_sorts);
     click_at(screen, ui::kListSortPlate.x + 4, ui::kListSortPlate.y + 4);
@@ -921,7 +963,7 @@ TEST_CASE("colonies list sorts: keys and the plate at 640 columns", "[ui][coloni
     CHECK(surface.pixels().at({ui::page_sort_x(2, 0) + 1, ui::kListSortY + 1}) == 10);  // lit
 }
 
-TEST_CASE("colonies list sorts: a wide canvas holds all ten buttons side by side", "[ui][colonies][wide]") {
+TEST_CASE("colonies list sorts: a wide canvas holds all eleven buttons side by side", "[ui][colonies][wide]") {
     for (const std::int32_t width : {640, 700, 854, 960, 1280}) {
         CAPTURE(width);
         const auto layout = ui::ColoniesListLayout::for_width(width, true);
@@ -929,8 +971,17 @@ TEST_CASE("colonies list sorts: a wide canvas holds all ten buttons side by side
         for (const bool more : {false, true}) {
             std::int32_t end = ui::kListSortX.front();
             const bool one_row = layout.sorts_in_one_row();  // there the last original one is narrower
-            const std::array<std::int32_t, ui::kAllSortCount> widths{50, 78, 42, 63, 66, 86, one_row ? 32 : 36,
-                                                                     62, 70, 80};
+            const std::array<std::int32_t, ui::kAllSortCount> widths{50,
+                                                                     78,
+                                                                     42,
+                                                                     63,
+                                                                     66,
+                                                                     86,
+                                                                     one_row ? 32 : 36,
+                                                                     one_row ? 46 : 62,
+                                                                     one_row ? 60 : 70,
+                                                                     one_row ? 68 : 80,
+                                                                     one_row ? 44 : 62};
             for (std::size_t i = 0; i < ui::kAllSortCount; ++i) {
                 if (ui::sort_shown(i, layout, more)) {
                     CHECK(layout.sort_x(i) >= end);

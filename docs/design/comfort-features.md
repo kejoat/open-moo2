@@ -42,7 +42,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
 | K11 | Own keys (change the key of an action) | medium | M | - | **built**, #299 ([`key-bindings.md`](key-bindings.md)) |
 | K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
-| K15 | **Colonies list sorted by morale, growth and distance** as well (#436, below) | medium, high for large empires | S | on | **built** (Remake only, no switch: nothing changes until it is used) |
+| K15 | **Colonies list sorted by morale, growth, distance and people** as well (#436, #466, below) | medium, high for large empires | S | on | **built** (Remake only, no switch: nothing changes until it is used) |
 | K16 | **The map scrolls while the pointer touches the window's edge** (#437, below) | medium | S | off | **built** (`edge_scroll`) |
 | K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 
@@ -138,9 +138,9 @@ So only this was missing, as keys (switch `keys_fleets`, on: nothing changes unt
   loaded or new game starts without one, and in a hot seat every human has his own. An unexplored star is not named.
 - G keeps its meaning over the panel (the GAME menu).
 
-## More sort keys of the colonies list (#436)
+## More sort keys of the colonies list (#436, #466)
 
-The original's seven sorts stay as they are. The Remake adds three, always on: nothing is sorted differently until the
+The original's seven sorts stay as they are. The Remake adds four, always on: nothing is sorted differently until the
 player uses one. Classic has none of them (no buttons, keys or mark).
 
 | Button | Key | Order |
@@ -148,13 +148,17 @@ player uses one. Classic has none of them (no buttons, keys or mark).
 | Morale | M | best first. Under a government without morale all colonies are equal, so nothing moves |
 | Growth | G | fastest growth first (the value of the scan text, "+73k"); a shrinking colony comes last |
 | Distance | D | nearest first: parsecs from the star of the **capital** to the colony's star (the F9 measure of the map); without a capital all are equal |
+| People | V | colonies with the same people stand together: the own people first, then the others by the people's name; inside a group by the colony's name |
 
 - Equal values keep the order the list had before, as in the original's sorts; so sorting by name and then by distance
   orders the colonies of one star by name. A second click changes nothing, as in the original.
-- **Where the buttons are.** The bar has no free room at 640 columns: a click on its "SORT" plate shows the three
+- **People** (#466): a mixed colony counts for its largest group (equal groups: the own people, else the smaller race
+  number). Natives and androids are peoples of their own (they come after the races in a tie). Races that bear the same
+  name are one people. This order does not depend on the order before.
+- **Where the buttons are.** The bar has no free room at 640 columns: a click on its "SORT" plate shows the four
   new buttons instead of the seven (and back, where a small arrow stands on the plate). The first set looks exactly
   as the original's (it is compared with its recorded pictures), so the way there is the F1 list and the keys. The
-  bar shows the set of the chosen sort on entry. From a canvas 212 columns wider than 640 (16:9) all ten stand side by side and there is no arrow. The buttons
+  bar shows the set of the chosen sort on entry. From a canvas 212 columns wider than 640 (16:9) all eleven stand side by side and there is no arrow (the four new ones narrower there, their words not bold). The buttons
   are built from the player's own lit "name" button and the game's font (no new art), in English or German.
 - A sort by **owner** was also asked for and is not built: in a list of one's own colonies every row has the same
   owner (question to the owner, #436).

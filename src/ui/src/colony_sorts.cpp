@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The buttons of the Remake's further sort keys of the colonies list: places, pictures, the mark on the plate.
+// The Remake's further sort keys of the colonies list: places, pictures, the mark on the plate, a colony's people.
 #include "openmoo2/ui/colony_sorts.hpp"
 
 #include <algorithm>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/pop_icons.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
@@ -30,12 +32,13 @@ constexpr std::size_t kLetterFont = 2;
 constexpr formats::Vga6 kLetterBody{50, 50, 52};
 constexpr formats::Vga6 kLetterShade{26, 26, 30};
 
-constexpr std::array<std::string_view, 3> kEnglish{"Morale", "Growth", "Distance"};
-constexpr std::array<std::string_view, 3> kGerman{"Moral", "Wachstum", "Entfernung"};
+constexpr std::array<std::string_view, 4> kEnglish{"Morale", "Growth", "Distance", "People"};
+constexpr std::array<std::string_view, 4> kGerman{"Moral", "Wachstum", "Entfernung", "Volk"};
 
-// One button picture on a background of colour `under`: the lit plate (if `lit`) and the word.
+// One button picture on a background of colour `under`: the lit plate (if `lit`) and the word, bold if wanted and
+// there is room.
 render::Framebuffer8 button_on(const ColoniesListArt& art, std::uint8_t under, const render::Sprite* lit,
-                               std::string_view word, std::int32_t width) {
+                               std::string_view word, std::int32_t width, bool bold) {
     const render::Size size{width, art.sort_normal.front()->size.h};
     Surface surface;
     surface.apply(*art.palette);
@@ -58,7 +61,7 @@ render::Framebuffer8 button_on(const ColoniesListArt& art, std::uint8_t under, c
         }
     }
     const NativePainter painter(surface, surface.palette(), art.fonts.get());
-    TextLook look{.font = kLetterFont, .shade = kLetterShade, .body = kLetterBody, .outline = 1, .bold = true};
+    TextLook look{.font = kLetterFont, .shade = kLetterShade, .body = kLetterBody, .outline = 1, .bold = bold};
     if (painter.width(look, word) > width - 4) {
         look.bold = false;
     }
@@ -90,6 +93,12 @@ render::Framebuffer8 part_on(const ColoniesListArt& art, std::uint8_t under, con
     return out;
 }
 
+std::shared_ptr<const render::Sprite> button_picture(const ColoniesListArt& art, const render::Sprite* lit,
+                                                     std::string_view word, std::int32_t width, bool bold) {
+    return std::make_shared<const render::Sprite>(
+        make_holed_sprite(button_on(art, 0, lit, word, width, bold), button_on(art, 1, lit, word, width, bold)));
+}
+
 std::shared_ptr<const render::Sprite> part_of(const ColoniesListArt& art, const render::Sprite& picture,
                                               std::int32_t width, bool words) {
     return std::make_shared<const render::Sprite>(
@@ -103,7 +112,7 @@ std::int32_t one_row_sort_x(std::size_t button, std::int32_t extra) noexcept {
         if (i == kSortCount - 1) {
             return kLastWidth;
         }
-        return i < kSortCount ? kOriginalWidth[i] : kExtraSortWidth[i - kSortCount];
+        return i < kSortCount ? kOriginalWidth[i] : kRowSortWidth[i - kSortCount];
     };
     std::int32_t all = 0;
     for (std::size_t i = 0; i < kAllSortCount; ++i) {
@@ -133,6 +142,12 @@ std::int32_t page_sort_x(std::size_t further, std::int32_t extra) noexcept {
 
 const std::shared_ptr<const render::Sprite>& sort_picture(const ColoniesListArt& art, std::size_t button, bool one_row,
                                                           bool lit) noexcept {
+    if (one_row && button >= kSortCount) {
+        const auto& narrow = lit ? art.row_selected[button - kSortCount] : art.row_normal[button - kSortCount];
+        if (narrow) {
+            return narrow;
+        }
+    }
     if (one_row && button < kSortCount) {
         if (!lit && art.sort_words[button]) {
             return art.sort_words[button];
@@ -157,12 +172,11 @@ void make_extra_sort_buttons(ColoniesListArt& art) {
     }
     for (std::size_t i = 0; i < kExtraSortWidth.size(); ++i) {
         const std::string_view word = art.german ? kGerman[i] : kEnglish[i];
-        const auto make = [&](const render::Sprite* lit) {
-            return std::make_shared<const render::Sprite>(make_holed_sprite(
-                button_on(art, 0, lit, word, kExtraSortWidth[i]), button_on(art, 1, lit, word, kExtraSortWidth[i])));
-        };
-        art.sort_normal[kSortCount + i] = make(nullptr);
-        art.sort_selected[kSortCount + i] = make(art.sort_selected.front().get());
+        const render::Sprite* lit = art.sort_selected.front().get();
+        art.sort_normal[kSortCount + i] = button_picture(art, nullptr, word, kExtraSortWidth[i], true);
+        art.sort_selected[kSortCount + i] = button_picture(art, lit, word, kExtraSortWidth[i], true);
+        art.row_normal[i] = button_picture(art, nullptr, word, kRowSortWidth[i], false);
+        art.row_selected[i] = button_picture(art, lit, word, kRowSortWidth[i], false);
     }
     for (std::size_t i = 0; i < kSortCount; ++i) {
         if (const auto& normal = art.sort_normal[i]) {
@@ -197,6 +211,51 @@ void draw_more_sorts_mark(Surface& surface) {
             surface.pixels().row(kAt.y + y)[static_cast<std::size_t>(kAt.x + x)] = colour;
         }
     }
+}
+
+ColonyPeople colony_people(const sim::ColoniesListView& view, const sim::ColoniesListRow& row,
+                           const ColoniesListTexts& texts) {
+    // One group per people's name; natives and androids are peoples of their own.
+    struct Group {
+        ColonyPeople people{};
+        std::int32_t number = 0;
+        std::int32_t count = 0;
+    };
+    std::vector<Group> groups;
+    for (const sim::PopSight& pop : row.view.pops) {
+        Group g{.people = {.own = false}, .number = pop.race, .count = 1};
+        if (pop.kind == sim::PopKind::native) {
+            g.people.name = texts.e_string(kNativeWord);
+            g.number = sim::kRaceCount;
+        } else if (pop.kind == sim::PopKind::android) {
+            g.people.name = texts.e_string(kAndroidWord);
+            g.number = sim::kRaceCount + 1;
+        } else {
+            g.people.own = pop.empire == view.viewer;
+            if (pop.empire < view.races.size()) {
+                g.people.name = view.races[pop.empire];
+            }
+        }
+        const auto same = std::ranges::find_if(groups, [&](const Group& o) { return o.people.name == g.people.name; });
+        if (same == groups.end()) {
+            groups.push_back(std::move(g));
+        } else {
+            ++same->count;
+            same->people.own = same->people.own || g.people.own;
+            same->number = std::min(same->number, g.number);
+        }
+    }
+    const auto less = [](const Group& a, const Group& b) {
+        if (a.count != b.count) {
+            return a.count < b.count;
+        }
+        if (a.people.own != b.people.own) {
+            return b.people.own;
+        }
+        return a.number > b.number;
+    };
+    const auto largest = std::ranges::max_element(groups, less);
+    return largest == groups.end() ? ColonyPeople{} : largest->people;
 }
 
 }  // namespace openmoo2::ui

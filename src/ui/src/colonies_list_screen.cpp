@@ -327,6 +327,12 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
             names.push_back(texts.item_name(row));
         }
     }
+    std::vector<ColonyPeople> people;
+    if (sort == ColoniesSort::people) {
+        for (const auto& row : view.rows) {
+            people.push_back(colony_people(view, row, texts));
+        }
+    }
     const bool morale_counts = view.government < 6;  // from 6 on there is no morale
     const auto before = [&](std::size_t a, std::size_t b) {
         const sim::ColoniesListRow& ra = view.rows[a];
@@ -350,6 +356,13 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
                 return ra.growth > rb.growth;
             case ColoniesSort::distance:
                 return ra.distance < rb.distance;
+            case ColoniesSort::people: {
+                if (people[a].own != people[b].own) {
+                    return people[a].own;
+                }
+                const int c = stricmp_ascii(people[a].name, people[b].name);
+                return c != 0 ? c < 0 : stricmp_ascii(ra.planet_name, rb.planet_name) < 0;
+            }
             case ColoniesSort::producing: {
                 if (ra.item_sort_type != rb.item_sort_type) {
                     return ra.item_sort_type > rb.item_sort_type;
@@ -776,7 +789,7 @@ void ColoniesListScreen::show_from(std::size_t first) {
     scroll_->keep(state_.order.size(), kListRows, first);
 }
 
-// Switches the Remake's three sort keys on or off.
+// Switches the Remake's four sort keys on or off.
 void ColoniesListScreen::set_extra_sorts(bool on) {
     extra_sorts_ = on;
     layout_ = ColoniesListLayout::for_width(layout_.width, on);
@@ -1025,7 +1038,8 @@ Transition ColoniesListScreen::click(render::Point at) {
         return Transition::stay();
     }
     for (std::size_t i = 0; i < kAllSortCount; ++i) {
-        if (sort_shown(i, layout_, state_.more_sorts) && hit(art_->sort_normal[i], {layout_.sort_x(i), kListSortY})) {
+        if (sort_shown(i, layout_, state_.more_sorts) &&
+            hit(sort_picture(*art_, i, layout_.sorts_in_one_row(), false), {layout_.sort_x(i), kListSortY})) {
             sort_by(static_cast<ColoniesSort>(i));
             return Transition::stay();
         }
@@ -1088,8 +1102,8 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
             return Transition::stay();
         }
         if (event.key == Key::character) {
-            // The original's seven letters, then morale, growth and distance of the Remake.
-            constexpr std::array<char, kAllSortCount> kHotkeys{'n', 'p', 'f', 'i', 's', 'r', 'b', 'm', 'g', 'd'};
+            // The original's seven letters, then morale, growth, distance and people of the Remake.
+            constexpr std::array<char, kAllSortCount> kHotkeys{'n', 'p', 'f', 'i', 's', 'r', 'b', 'm', 'g', 'd', 'v'};
             for (std::size_t i = 0; i < (extra_sorts_ ? kAllSortCount : kSortCount); ++i) {
                 if (event.character == kHotkeys[i]) {
                     sort_by(static_cast<ColoniesSort>(i));
