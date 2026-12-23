@@ -31,8 +31,8 @@ constexpr int kStOrbit = 0x4A, kStDeclined = 0x36, kStVisited = 0x33, kStColonis
 // colony record
 constexpr int kCoOwner = 0, kCoPlanet = 2, kCoOutpost = 6, kCoPopulation = 0xA, kCoFirstPop = 0xC, kCoBuildings = 0x136;
 constexpr int kLdLevel = 0x37;
-constexpr int kEventAnomaly = 25;   // event slot of the space anomaly (+1 state, +3 star)
-constexpr int kPresenceStars = 76;  // the original's per-star arrays (stars + the extra star + spare)
+constexpr int kEventAnomaly = 25;  // event slot of the space anomaly (+1 state, +3 star)
+constexpr int kPresenceSpare = 4;  // the original's per-star arrays have 76 rows for its 72 star slots
 
 // The low 16 bits as a signed number: the original's word arithmetic.
 int s16v(int v) {
@@ -44,6 +44,10 @@ int s16v(int v) {
 // ---- presence and the battle list -------------------------------------------------------------------------------
 BattleSearch::BattleSearch(EconomyState& state, int num_stars, int tactical_off, int game_mode, BattleEnv env)
     : s_(state), num_stars_(num_stars), tactical_off_(tactical_off), game_mode_(game_mode), env_(std::move(env)) {}
+
+int BattleSearch::presence_rows() const {
+    return s_.stars.count() + kPresenceSpare;
+}
 
 bool BattleSearch::human(int p) const {
     return layout_of(s_.players).empire(p) && s_.players.u8(p, kPlControl) == kHuman;
@@ -57,13 +61,14 @@ bool BattleSearch::anomaly_at(int star) const {
 // Who has what at each star: colonies and ships per empire, the sides that are not empires, and the list of stars
 // that may see a battle (not under the anomaly).
 void BattleSearch::build_presence() {
-    presence.player.assign(kPresenceStars, {});
-    presence.nonplayer.assign(kPresenceStars, 0);
-    presence.needs.assign(kPresenceStars, 0);
+    const int rows = presence_rows();
+    presence.player.assign(static_cast<std::size_t>(rows), {});
+    presence.nonplayer.assign(static_cast<std::size_t>(rows), 0);
+    presence.needs.assign(static_cast<std::size_t>(rows), 0);
     // The original indexes one flat array (star x 0x58 + empire x 11 + k); an index outside it is dropped here.
-    const auto flat = [this](int star, int e, int k) -> std::uint8_t* {
+    const auto flat = [this, rows](int star, int e, int k) -> std::uint8_t* {
         const long idx = static_cast<long>(star) * (8 * kBattlePresenceBytes) + e * kBattlePresenceBytes + k;
-        if (idx < 0 || idx >= static_cast<long>(kPresenceStars) * 8 * kBattlePresenceBytes) {
+        if (idx < 0 || idx >= static_cast<long>(rows) * 8 * kBattlePresenceBytes) {
             return nullptr;
         }
         return &presence.player[static_cast<std::size_t>(idx / (8 * kBattlePresenceBytes))]
@@ -79,15 +84,16 @@ void BattleSearch::build_presence() {
             }
         }
     }
-    if (num_stars_ >= 0 && num_stars_ < kPresenceStars) {
+    if (num_stars_ >= 0 && num_stars_ < rows) {
         presence.nonplayer[static_cast<std::size_t>(num_stars_)] |= 1;
     }
-    // Ships in orbit (trip below 0x48); ships under way that have arrived at a star's marker (500 + star).
+    // Ships in orbit (trip below the star slots, 72 in the original); ships under way that have arrived at a star's
+    // marker (500 + star).
     for (int i = 0; i < s_.num_ships; ++i) {
         const int trip = s_.ships.i16(i, kShTrip);
         const int owner = s_.ships.i8(i, kShOwner);
         const int kind = s_.ships.u8(i, kShKind);
-        if (trip < 0x48) {
+        if (trip < s_.stars.count()) {
             if (s_.ships.u8(i, kShMode) != 0 || trip < 0) {
                 continue;
             }
@@ -129,7 +135,7 @@ void BattleSearch::build_presence() {
         }
     }
     list_.clear();
-    for (int s = 0; s <= num_stars_ + 1 && s < kPresenceStars; ++s) {
+    for (int s = 0; s <= num_stars_ + 1 && s < rows; ++s) {
         if (presence.needs[static_cast<std::size_t>(s)] != 0 && !anomaly_at(s)) {
             list_.push_back(static_cast<std::uint8_t>(s));
         }
@@ -725,7 +731,7 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
         }
         if (star == num_stars_) {
             s_.players.w8(attacker, kPlAntares, 1);
-            std::fill(presence.needs.begin(), presence.needs.begin() + 72, std::uint16_t{0});
+            std::fill(presence.needs.begin(), presence.needs.begin() + s_.stars.count(), std::uint16_t{0});
         } else {
             collect_ships(star, attacker, defender, fa, fd);
             if (fa.empty()) {
