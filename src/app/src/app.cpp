@@ -1913,7 +1913,7 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
 // whether to give it up for half its cost (NO: the box opens again).
 std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q) {
     const bool base = q.ship == sim::kNoColoniseShip;
-    // planet -1: none; a colony base gives back half its cost.
+    // planet -1: none; building 11 gives back half its cost.
     auto settle = [&session, &map, q](std::int16_t planet) -> ui::Transition {
         const auto r = issue_command(session, sim::Command{.player = session.viewer,
                                                            .order = sim::SettleStar{.star = q.star, .planet = planet}});
@@ -1937,7 +1937,7 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
         auto question =
             std::make_unique<ui::ConfirmBoxScreen>(boxes->confirm, boxes->fonts, text, nullptr, ui::kQuestionTextBase);
         question->set_follow_up([&session, &map, q, settle](bool yes) -> ui::Transition {
-            OPENMOO2_LOG_DEBUG("app", "star_choice: give up the colony base of star {}: {}", q.star, yes);
+            OPENMOO2_LOG_DEBUG("app", "star_choice: give up building 11 at star {}: {}", q.star, yes);
             if (yes) {
                 return settle(-1);
             }

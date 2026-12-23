@@ -40,7 +40,7 @@ int Combat::missile_speed(int weapon, int mods, int owner) const {
     return v;
 }
 
-// Best fighter pilot skill of the side's officers.
+// Best skill for fighters among the side's officers.
 int Combat::fleet_pilot_bonus(int owner) const {
     int best = 0;
     for (int j = 0; j < s_.count; ++j) {
@@ -117,7 +117,7 @@ int Combat::missile_hit(int m, int dmg) {
     const std::optional<int> unit =
         missile_hits(K.i16(m, mf::weapon), s_.ships.u8(K.i16(m, mf::ship), sf::owner), K.u16(m, mf::mods));
     if (!unit) {
-        OPENMOO2_LOG_WARN("sim", "missile stack {}: weapon {} has no unit hit points, damage ignored", m,
+        OPENMOO2_LOG_WARN("sim", "missile stack {}: weapon {} lacks hit points for a unit, damage ignored", m,
                           K.i16(m, mf::weapon));
         fault();
         return 0;

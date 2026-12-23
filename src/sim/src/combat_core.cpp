@@ -88,7 +88,7 @@ int Combat::has_special(int i, int special) const {
     return bit(s_.ships, i, sf::specials, special) && !bit(s_.ships, i, sf::damaged_specials, special) ? 1 : 0;
 }
 
-// Frozen in a stasis field / caught in a black hole.
+// Frozen by a ship's device / caught in a black hole.
 bool Combat::in_stasis(int i) const {
     return s_.ships.u8(i, sf::stasis_by) != 0xFF;
 }

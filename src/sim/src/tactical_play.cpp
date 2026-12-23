@@ -869,7 +869,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
     }
 }
 
-// Releases what ship i holds: stasis, black hole, tractor beam.
+// Releases what ship i holds: frozen ships, black hole, pulled ships.
 void TacticalBattle::end_held_effects(int i) {
     RecordTable& S = ships();
     for (int j = 0; j < count(); ++j) {
@@ -1158,7 +1158,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
         OPENMOO2_LOG_DEBUG("sim", "move: ship {} jumps to {},{}", i, x, y);
         return 0;
     }
-    // Ships whose tractor beam may break by this move (the mover and those holding it).
+    // Ships whose pull may break by this move (the mover and those holding it).
     const auto [ox, oy] = center_offsets(i);
     std::vector<int> held;
     if (S.u8(i, sf::tractor_target) != 0xFF) {
@@ -1279,7 +1279,7 @@ void TacticalBattle::turn_start(int i) {
             S.w8(i, slot_off(k, sf::w_fired), 0);
         }
     } else {
-        // `held`: ships this one keeps in stasis; each needs one stasis field, which then cannot fire.
+        // `held`: ships this one keeps frozen; each needs one of its devices, which then cannot fire.
         int held = 0;
         for (int j = 1; j < count(); ++j) {
             if (S.u8(j, sf::stasis_by) == (i & 0xFFFF)) {
@@ -1493,7 +1493,7 @@ void TacticalBattle::lose_defences(int n) {
         return;
     }
     // building id, the weapon kinds it stands for (-1: none)
-    // Ground batteries, missile base, fighter garrison and the fourth defence (ids are building ids).
+    // The planet's four defences (ids are building ids).
     constexpr std::array<std::array<int, 3>, 4> kDefences{{{0x1A, 1, 2}, {0x1B, 0, -1}, {0x2A, 5, -1}, {0x2F, 4, -1}}};
     std::vector<std::array<int, 3>> standing;
     for (const auto& d : kDefences) {

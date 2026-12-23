@@ -387,7 +387,7 @@ void draw_tactical_ship_sign(Surface& surface, const TacticalArt& art, const Tac
                             static_cast<std::size_t>(colour));
 }
 
-// The public drawing: ship with sign, cloaking, field ball and tractor beams.
+// The public drawing: ship with sign, cloaking, field ball and pulling beams.
 void draw_tactical_ship(Surface& surface, const TacticalArt& art, const TacticalSetup& setup, const TacticalShip& ship,
                         const Sprite& picture, Point cell, std::int32_t tick, bool apart) {
     draw_ship_and_devices(surface, art, setup, ship, picture, cell, tick, apart);

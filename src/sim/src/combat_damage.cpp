@@ -194,7 +194,8 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
 }
 
 // ---- damage to a ship (0x494a8, 0x39985 and the internal-damage routines) ----------------------------------------
-// The strength of one shield facing from the hull class and the shield type (0 in a nebula without hard shields).
+// The strength of one shield facing from the hull class and the shield type (0 in a nebula unless the ship's special
+// keeps them up).
 int Combat::shield_strength(int i) const {
     const RecordTable& S = s_.ships;
     if (S.u8(i, sf::shield_type) == 0) {

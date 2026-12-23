@@ -522,7 +522,7 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
 
 // ---- leaders' fleet bonuses (0x40034 with 0x35f4d, 0x3607a)
 // ----------------------------------------------------------
-// The officer's ordnance skill (5 or 7.5 percent per level).
+// The officer's bonus for missiles and bombs (5 or 7.5 percent per level).
 int Combat::leader_skill_b(int officer) const {
     const int bits = s_.leaders.u8(officer, lf::skills_b);
     if ((bits & 4) != 0) {

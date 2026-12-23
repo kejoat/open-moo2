@@ -303,7 +303,7 @@ ui::Transition colony_number_box(const ColonyOnScreen& at, ui::ColonyNumber numb
 // The help text of a clicked building.
 ui::Transition building_box(const ColonyOnScreen& at, std::uint8_t building) {
     if (building >= sim::kBuildingHelpRecord.size()) {
-            return ui::Transition::stay();
+        return ui::Transition::stay();
     }
     OPENMOO2_LOG_DEBUG("app", "colony {}: building box {}", at.colony, building);
     auto text = at.session.assets->help_text(sim::kBuildingHelpRecord[building]);

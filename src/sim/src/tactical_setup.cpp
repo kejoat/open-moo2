@@ -466,8 +466,8 @@ void Setup::load_colony(int colony, bool with_base) {
     for (int k = 0; k < 8; ++k) {
         S.w16(0, slot_field(k, sf::w_id), 0);
     }
-    // The planet slot's weapons from the defence buildings: ground batteries (beams and point defence), the extra
-    // weapon, fighter garrison, missile base.
+    // The planet slot's weapons from the defence buildings: beams with point defence, the extra
+    // weapon, fighters, missiles.
     const ShipDesign sd(dr(), design_);
     int k = 0;
     const auto put = [&S](int slot, int w, int count, int mods, int ammo) {

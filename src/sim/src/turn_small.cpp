@@ -868,7 +868,7 @@ namespace {
 constexpr int kPicks = 0x89F, kChangedPicks = 0x8BE, kPickCount = 31, kPicksChanged = 0x8DD, kPicksInUse = 0x8DE;
 constexpr int kPickTechState = 0x155, kTechKnown = 3;
 
-// The picks stored at +0x8BE become the empire's race picks (Evolutionary Mutation).
+// The picks stored at +0x8BE become the empire's race picks.
 void use_changed_picks(RecordTable& players, int p) {
     for (int k = 1; k < kPickCount; ++k) {  // byte 0, the government, stays
         players.w8(p, kPicks + k, players.u8(p, kChangedPicks + k));

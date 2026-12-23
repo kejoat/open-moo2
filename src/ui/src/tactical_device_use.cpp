@@ -73,7 +73,7 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
     };
     const Op firing{.kind = Op::Kind::ship, .at = a_cell, .ship = event.ship};
     switch (event.weapon) {
-        // Stasis field: its beam, then the ball grows round the target.
+        // The freezing device: its beam, then the ball grows round the target.
         case sim::kWeaponFreeze: {
             const auto still = without(state, event.ship);
             use_colours(kEffectFieldBeam);
