@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <optional>
 
 #include "openmoo2/ui/screen.hpp"
 
@@ -33,6 +34,11 @@ constexpr std::array<ButtonCut, 6> kButtons = {
 constexpr std::int32_t kRibTile = 14;  // three ribs
 constexpr std::int32_t kLetterTop = 442;
 constexpr std::int32_t kLetterBottom = 451;
+// A pressed button of the bar has sunk: its lettering stands lower, and above it a row of lamps shines.
+constexpr std::int32_t kPressedLetterTop = 448;
+constexpr std::int32_t kPressedLetterBottom = 460;
+constexpr std::int32_t kLampTop = 444;
+constexpr std::int32_t kLampTile = 19;  // from lamp to lamp
 
 // Additional columns of button k: the three left of ZOOM share one half of the extra width, the three right of it the
 // other half, so ZOOM stays under the ornament of the top rail.
@@ -49,8 +55,8 @@ struct Insert {
     std::int32_t tile = 1;   // filled with this many columns left of `at`, repeated; 0 = nothing (transparent)
 };
 
-// Where the wide map screen takes new columns, by row.
-std::vector<Insert> inserts(std::int32_t extra, std::int32_t y) {
+// Where the wide map screen takes new columns, by row; `pressed`: the button of the bar that is down in the picture.
+std::vector<Insert> inserts(std::int32_t extra, std::int32_t y, std::optional<std::size_t> pressed) {
     if (y < kMapTopRow) {
         return {{kRailCutLeft, extra / 2, 1}, {kRailCutRight, extra - extra / 2, 1}};
     }
@@ -58,15 +64,18 @@ std::vector<Insert> inserts(std::int32_t extra, std::int32_t y) {
         return {{kPanelColumn, extra, 0}};
     }
     std::vector<Insert> out;
-    const bool letters = y >= kLetterTop && y <= kLetterBottom;
     for (std::size_t k = 0; k < kButtons.size(); ++k) {
         const std::int32_t n = button_growth(extra, k);
         const ButtonCut& b = kButtons.at(k);
+        const bool down = pressed == k;
+        const bool letters =
+            down ? y >= kPressedLetterTop && y <= kPressedLetterBottom : y >= kLetterTop && y <= kLetterBottom;
+        const bool lamps = down && y >= kLampTop && y < kPressedLetterTop;
         if (letters) {
             out.push_back({b.plate_left, n / 2, 1});
             out.push_back({b.plate_right, n - n / 2, 1});
         } else {
-            out.push_back({b.ribs, n, kRibTile});
+            out.push_back({b.ribs, n, lamps ? kLampTile : kRibTile});
         }
     }
     return out;
@@ -156,7 +165,7 @@ std::vector<PictureZone> MapLayout::zones() const {
 }
 
 // For each wide column of a row the source column, -1 for none.
-std::vector<std::int32_t> MapLayout::columns(std::int32_t y) const {
+std::vector<std::int32_t> MapLayout::columns(std::int32_t y, std::optional<std::size_t> pressed) const {
     std::vector<std::int32_t> out;
     out.reserve(static_cast<std::size_t>(width));
     std::int32_t next = 0;
@@ -165,7 +174,7 @@ std::vector<std::int32_t> MapLayout::columns(std::int32_t y) const {
             out.push_back(next);
         }
     };
-    for (const Insert& i : inserts(extra(), y)) {
+    for (const Insert& i : inserts(extra(), y, pressed)) {
         copy_to(i.at);
         for (std::int32_t n = 0; n < i.count; ++n) {
             out.push_back(i.tile == 0 ? -1 : i.at - i.tile + n % i.tile);
@@ -175,8 +184,12 @@ std::vector<std::int32_t> MapLayout::columns(std::int32_t y) const {
     return out;
 }
 
-// The frame picture continued to the layout's columns, then to its rows, with its transparency.
-WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, render::Point corner) {
+namespace {
+
+// A picture of the frame or of a pressed button, continued to the layout's columns, then to its rows, with its
+// transparency.
+WideFrame make_wide(const render::Sprite& frame, const MapLayout& layout, render::Point corner,
+                    std::optional<std::size_t> pressed) {
     // A pixel is transparent when two drawings over different grounds differ there.
     render::Framebuffer8 on_zero(kScreenSize, 0);
     render::Framebuffer8 on_one(kScreenSize, 1);
@@ -189,7 +202,7 @@ WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, 
         const auto zero = on_zero.row(y);
         const auto one = on_one.row(y);
         const auto to = out.pixels.row(y);
-        const std::vector<std::int32_t> from = layout.columns(y);
+        const std::vector<std::int32_t> from = layout.columns(y, pressed);
         for (std::size_t x = 0; x < from.size() && x < to.size(); ++x) {
             if (from[x] < 0) {
                 continue;
@@ -208,9 +221,23 @@ WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, 
     return out;
 }
 
+}  // namespace
+
+WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout) {
+    return make_wide(frame, layout, {}, std::nullopt);
+}
+
 // The same as a sprite of runs.
-render::Sprite make_wide_part(const render::Sprite& part, const MapLayout& layout, render::Point corner) {
-    const WideFrame wide = make_wide_frame(part, layout, corner);
+render::Sprite make_wide_part(const render::Sprite& part, const MapLayout& layout, render::Point corner,
+                              render::Rect field) {
+    std::optional<std::size_t> pressed;
+    for (std::size_t k = 0; k < kButtons.size(); ++k) {
+        const std::int32_t middle = field.x + field.w / 2;
+        if (field.y >= kBarTopRow && middle >= kButtons.at(k).plate_left && middle < kButtons.at(k).plate_right) {
+            pressed = k;
+        }
+    }
+    const WideFrame wide = make_wide(part, layout, corner, pressed);
     render::Sprite out;
     out.size = wide.pixels.size();
     const auto pixels = wide.pixels.pixels();

@@ -81,7 +81,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
   the cut, so no ornament is stretched:
   - top rail: cut left and right of the centre ornament, which stays in the middle;
   - button bar: each of the six buttons becomes wider by a sixth of `extra`. The plate grows equally on both sides of the
-    lettering, the ribbed lower part is tiled; ZOOM keeps its size;
+    lettering, the ribbed lower part is tiled (a pressed button has sunk: only its own rows are cut lower, its lamps go on); ZOOM keeps its size;
   - the corners, the left border and the right panel are copied unchanged.
 - The **buttons'** mouse rectangles come from the same cuts.
 - **Whole galaxy view**: at the whole-galaxy scale the galaxy fills the original's window, so a wider one shows it centred
@@ -469,7 +469,7 @@ monitor with the menu stands at the right edge, where its arm is fixed. `ui/menu
 | device at the bottom | the painting | x + m |
 | monitor | what the opening's picture shows other than the bare painting, with enclosed equal pixels, rows above 400 | x + e |
 | buttons, version text, help areas | `MainMenuPlaces::menu_x()` | x + e |
-| credits | `MainMenuPlaces::credits_x()` | x + m |
+| credits | `MainMenuPlaces::credits_x()`; how they come and go: below | x + m |
 
 - **Generator:** whole numbers only (16.16) and a fixed start number, so the picture is the same every time and on every platform. The sky is addressed by the
   distance from the painting: a wider window shows more of the same one. It is computed once a run for 1280 columns on another thread, while the
@@ -477,6 +477,10 @@ monitor with the menu stands at the right edge, where its arm is fixed. `ui/menu
 - **Scale:** the menu and its load list fill the whole height (`Screen::fills_height()`): 854x480 at 1920x1080, 768x480 at 1920x1200, a whole number
   where one fits exactly (2560x1440). Every other screen keeps its scale. The scale follows the visible screen, so it changes while the fade
   is black; with fades switched off the jump is seen. The pointer keeps its place in the window.
+- **Credits (#530), Remake only, at every size:** the original draws them only in the rows 298 to 422, so its lines are cut in empty
+  space above the frame (row 445) and its device (row 432). The Remake lets each line rise from behind both: what the frame covers is
+  found per column in the picture itself (three rows of grey metal), so it holds for every width; the first line starts hidden at row 450. In
+  the upper 28 rows a line fades into the picture. Pace and cycle are the original's. `MainMenuState::credits_behind`; Classic never sets it.
 - The **load list** stands in the middle over the same picture.
 - **Another painting** (a mod): `is_known_menu_painting` compares a hash of picture and colours; all editions we know have the same archive. An unknown one
   gets the plain wide layout, `make_wide_menu_painting` (`ui/wide_paintings.hpp`): title and ships at the left edge, station and

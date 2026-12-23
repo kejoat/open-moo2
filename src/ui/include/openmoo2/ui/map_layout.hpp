@@ -5,8 +5,10 @@
 // docs/design/tall-screens.md): where the parts of the original's screen go and how its frame picture is continued. The
 // picture is cut at plain places and the gaps are filled with columns or rows from beside the cut, so no ornament is
 // stretched. At 640x480 everything is the original's.
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "openmoo2/render/framebuffer.hpp"
@@ -43,7 +45,9 @@ struct MapLayout {
     // panel only move.
     [[nodiscard]] render::Rect place(render::Rect original) const noexcept;
     // For canvas row `y` the original's column every canvas column shows, -1 = nothing (the map window).
-    [[nodiscard]] std::vector<std::int32_t> columns(std::int32_t y) const;
+    // `pressed`: the button of the bar (0..5) that is down in the picture; its lettering stands lower.
+    [[nodiscard]] std::vector<std::int32_t> columns(std::int32_t y,
+                                                    std::optional<std::size_t> pressed = std::nullopt) const;
     // Where the new rows come in, by columns of the widened frame picture.
     [[nodiscard]] std::vector<PictureZone> zones() const;
 };
@@ -53,11 +57,12 @@ struct WideFrame {
     render::Framebuffer8 pixels;
     std::vector<std::uint8_t> opaque;  // one byte per pixel, row-major
 };
-[[nodiscard]] WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout,
-                                        render::Point corner = {});
+[[nodiscard]] WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout);
 // A picture that covers a part of the frame with its corner at `corner` (a pressed button), widened as the frame is
-// there: a picture of the whole canvas, to be drawn at (0, 0).
-[[nodiscard]] render::Sprite make_wide_part(const render::Sprite& part, const MapLayout& layout, render::Point corner);
+// there: a picture of the whole canvas, to be drawn at (0, 0). `field`: the original's field of the button that is
+// down in it; its word has sunk and is cut elsewhere than those of its neighbours.
+[[nodiscard]] render::Sprite make_wide_part(const render::Sprite& part, const MapLayout& layout, render::Point corner,
+                                            render::Rect field = {});
 void draw_wide_frame(render::Framebuffer8& fb, const WideFrame& frame) noexcept;
 
 // How far the 640x480 frame of a popup that belongs to the map point `star` moves from the centred position
