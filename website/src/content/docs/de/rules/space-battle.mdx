@@ -19,8 +19,8 @@ Gekämpft wird am Ende eines Zuges an Sternen, an denen ein Reich ein Kriegsschi
 - Nach einem Nein wirst du an diesem Stern erst wieder gefragt, wenn dort ein Kampf war.
 - Zwischen zwei Computerreichen wird der Kampf immer berechnet.
 
-**Der Verlierer** zieht sich zum nächsten Stern mit eigener Kolonie zurück. Hast du dort nur Transporter oder andere
-unbewaffnete Schiffe, sind alle verloren.
+**Der Verlierer** zieht sich zum nächsten Stern mit eigener Kolonie zurück. Er bleibt aber, wenn er am Stern des Kampfes
+selbst eine Kolonie hat. Hat er dort nur Transporter oder andere unbewaffnete Schiffe, sind alle verloren.
 
 Mit **taktischem Kampf** (eine Option des neuen Spiels) kämpfst du von Hand. Ohne ihn wird der Kampf sofort berechnet.
 
@@ -38,7 +38,7 @@ Immer ein Schiff ist am Zug; ein Ring zeigt es an.
 | Ein anderes eigenes Schiff nehmen | anklicken |
 | Das nächste Schiff vorlassen | WAIT (W) |
 | Den Zug des Schiffs beenden | DONE (D); T beendet den Zug für alle |
-| Den Computer kämpfen lassen | AUTO (A); ein Klick holt den Befehl zurück. Z: ohne Pausen |
+| Den Computer kämpfen lassen | AUTO (A); noch einmal gedrückt, hast du den Befehl wieder. Z: ohne Pausen |
 | Ein Schiff ansehen | SCAN, dann anklicken, eigenes oder fremdes |
 | Den Kampf verlassen | RETREAT (R) |
 
@@ -104,19 +104,20 @@ Punkte je Seite = Rumpfgröße x Schildstufe x 5; der größte Rumpf zählt als 
 
 - Raketen sind unterwegs. Sie treffen am Ende des Zuges der Seite, auf die sie zufliegen.
 - Störsender lenken sie ab. Mehrere in einem Schiff zählen nicht zusammen.
-- Abwehrwaffen und Abfangraketen schießen sie ab. Eine Abfangrakete trifft aus der Nähe mit 64 %, je Entfernungsstufe 4 %
-  weniger.
+- Abwehrwaffen und Abfangraketen schießen sie ab. Eine Abfangrakete trifft aus der Nähe mit 64 %, je Entfernungsstufe 3
+  bis 4 % weniger.
 - Die Raketenwarnung hält dein Schiff vor einem Treffer an. Klicke die Warnung an, um weiterzufliegen. Sie wirkt auch bei
   AUTO.
 - Jäger kehren zurück, wenn ihre Schüsse verbraucht sind, und starten neu.
 
 ## Entern
 
-BOARD geht bei einem Schiff neben deinem, das sich nicht bewegen kann, oder mit der passenden Transporttechnik auf ein paar Felder Entfernung, wenn die
-Schildseite zu dir hin leer ist. Höchstens die Hälfte deiner Soldaten geht mit, einmal je Schiff und Zug.
+BOARD geht bei einem Schiff neben deinem, das sich nicht bewegen kann, oder mit der passenden
+Transporttechnik auf ein paar Felder Entfernung, wenn die Schildseite zu dir hin leer ist. Höchstens die Hälfte deiner
+Soldaten geht mit, einmal je Schiff und Zug.
 
 - **Erobern:** Die Truppen kämpfen. Gewinnen deine, gehört das Schiff dir.
-- **Überfall:** Sie beschädigen Teile des Schiffs. Es kann daran zugrunde gehen.
+- **Überfall:** Sie beschädigen Teile des Schiffs. Dabei kann es zerstört werden.
 
 ## Rückzug
 

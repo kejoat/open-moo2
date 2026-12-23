@@ -2,7 +2,7 @@
 title: Your first game
 description: From your own copy of the original to the first turns - import, the options of a new game, what to do at the start and the mistakes that cost most.
 sidebar:
-  order: 0
+  order: 3
 ---
 
 import PageNotes from '../../../components/PageNotes.astro';
@@ -10,6 +10,10 @@ import Screenshot from '../../../components/Screenshot.astro';
 
 This page leads you from the installed program to a running game. There is no release to download yet; how to get the
 program is on [Install and first start](/open-moo2/start/install/).
+
+**What the game is about:** you lead an empire that begins with one planet. You settle other planets, research, build
+ships and deal with the other empires, until one of them, or you, rules the galaxy. All give their orders for the same
+turn; then the turn is played out. Money is counted in BC.
 
 ## 1. Bring in your copy
 
@@ -53,15 +57,16 @@ galaxy](/open-moo2/play/galaxy/) there. Then you choose a race, your name, your 
 3. **End the turn** (T). After the first turn the game asks for a research project. You can change it later without
    losing points: [Research](/open-moo2/rules/research/).
 4. **Settle.** Open the planets list (P) and click a planet: your nearest colony ship flies there. When it has arrived,
-   the game asks before it lands.
-5. **Look at your food.** A new colony that cannot farm starves at once if the others have no food to spare and no
-   freighters carry it.
+   the game asks before it lands. For a planet at the star where the ship already is, click the fleet and then the button
+   for colonising.
+5. **Look at your food.** A new colony that cannot farm goes hungry at once if the others have no food to spare or there
+   are no freighters to carry it. A hungry colony does not grow.
 
 ## Mistakes that cost most
 
 | Mistake | What happens | Better |
 | --- | --- | --- |
-| Something is queued behind trade goods or housing | it is never built, because those two never end | put them last |
+| Something is queued behind trade goods or housing | it is not built: trade goods never end, housing only when the planet is full | put them last |
 | Buying a building in its first turn | you pay 4 BC for each point | wait until half is done: then it is 2 BC a point ([table](/open-moo2/rules/colonies/#buying)) |
 | More ships than command points | each point too many costs 10 BC a turn | watch the second value at the right edge of the map |
 | Treasury below zero | ships are scrapped and buildings sold for half their price | raise the tax, sell trade goods |
