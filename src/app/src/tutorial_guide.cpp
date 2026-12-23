@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/tutorial_guide.hpp"
 
+#include <algorithm>
 #include <format>
 #include <utility>
 
@@ -14,6 +15,7 @@
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
+#include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
@@ -29,13 +31,37 @@ void mix(std::uint64_t& hash, std::uint64_t value) noexcept {
     hash = (hash ^ value) * 1099511628211ULL;
 }
 
-// A frame around a point of the map, when it lies in the map window.
+// The place around a point of the map, when it lies in the map window.
 std::optional<render::Rect> around(const ui::GalaxyMapScreen& map, render::Point at, render::Rect box) {
     const render::ClipRect area = map.map_area();
     if (at.x < area.x1 || at.x > area.x2 || at.y < area.y1 || at.y > area.y2) {
         return std::nullopt;
     }
     return box;
+}
+
+// The own fleet to mark: the first one, or the first with a colony ship.
+std::optional<std::size_t> fleet_to_mark(const ui::GalaxyMapScreen& map, TutorialPlace place, std::uint16_t viewer) {
+    const auto& fleets = map.view().fleets;
+    for (std::size_t i = 0; i < fleets.size(); ++i) {
+        if (fleets[i].owner == viewer && (place != TutorialPlace::colony_fleet || fleets[i].counts.colony_ships != 0) &&
+            map.icon_position(i)) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+// The button of a screen with this field, as a mark: its pressed picture is the lit one.
+ui::TutorialMark button_mark(const ui::Screen& screen, render::Rect field) {
+    ui::TutorialMark out{.kind = ui::TutorialMarkKind::button, .place = field};
+    for (const ui::HeldButton& b : screen.held_buttons()) {
+        if (b.field == field) {
+            out.lit = b.picture;
+            out.lit_at = b.at;
+        }
+    }
+    return out;
 }
 
 }  // namespace
@@ -129,6 +155,7 @@ const TutorialFacts& TutorialGuide::facts() {
 
 // Follows the settings switch and moves on to the next step when the screens show it was done.
 void TutorialGuide::tick() {
+    layer_.tick();
     // The settings screen hands back the values it was opened with when it closes: wait for that.
     if (stack_.finished() || stack_.empty() || stack_.top()->name() == "settings") {
         return;
@@ -163,49 +190,115 @@ void TutorialGuide::load_art() {
         layer_.set_art(nullptr);
         return;
     }
-    layer_.set_art(std::move(*art));
+    auto marks = ui::load_tutorial_mark_art(*session_.assets);
+    if (!marks) {
+        OPENMOO2_LOG_WARN("app", "{}", marks.error());  // the other marks go without it
+    }
+    layer_.set_art(std::move(*art), marks ? std::move(*marks) : nullptr);
 }
 
-// Where the current step's frame goes; nullopt when its place is not on screen.
-std::optional<render::Rect> TutorialGuide::frame(TutorialPlace place, render::Size picture) const {
+// The current step's place and how it is marked; nullopt when it is not on screen.
+std::optional<ui::TutorialMark> TutorialGuide::mark(TutorialPlace place, render::Size picture) const {
     const ui::Screen* top = stack_.top();
+    const ui::TutorialMarkKind kind = ui::tutorial_mark_kind(place);
     const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(top);
-    if (place == TutorialPlace::home_star) {
-        if (map == nullptr || home_star_ >= map->view().stars.size()) {
-            return std::nullopt;
+    if (kind == ui::TutorialMarkKind::star || kind == ui::TutorialMarkKind::fleet) {
+        std::optional<render::Rect> at;
+        if (map != nullptr && kind == ui::TutorialMarkKind::fleet) {
+            if (const auto fleet = fleet_to_mark(*map, place, session_.viewer)) {
+                const render::Point icon = *map->icon_position(*fleet);
+                const render::Size size = map->icon_size(*fleet);
+                at = around(*map, icon, {icon.x - 4, icon.y - 4, size.w + 8, size.h + 8});
+            }
+        } else if (map != nullptr && home_star_ < map->view().stars.size()) {
+            const sim::StarSight& star = map->view().stars[home_star_];
+            const render::Point middle = map->viewport().to_screen(star.x, star.y);
+            // As wide as in the star box, or as the star needs; they end above the name.
+            const std::int32_t star_half = ui::star_sprite_width(map->viewport().sprite_step(), star.size) / 2;
+            const std::int32_t half = std::max(17, star_half + 6);
+            const std::int32_t below = std::max(star_half - star.size, 6);
+            at = around(*map, middle, {middle.x - half, middle.y - half + 2, 2 * half + 1, half - 2 + below});
         }
-        const sim::StarSight& star = map->view().stars[home_star_];
-        const render::Point at = map->viewport().to_screen(star.x, star.y);
-        return around(*map, at, {at.x - 16, at.y - 16, 32, 32});
+        return at ? std::optional{ui::TutorialMark{.kind = kind, .place = *at}} : std::nullopt;
     }
-    if (place == TutorialPlace::own_fleet || place == TutorialPlace::colony_fleet) {
-        if (map == nullptr) {
-            return std::nullopt;
-        }
-        for (std::size_t i = 0; i < map->view().fleets.size(); ++i) {
-            const sim::FleetSight& fleet = map->view().fleets[i];
-            if (fleet.owner != session_.viewer ||
-                (place == TutorialPlace::colony_fleet && fleet.counts.colony_ships == 0)) {
-                continue;
-            }
-            if (const auto at = map->icon_position(i)) {
-                return around(*map, *at, {at->x - 2, at->y - 2, 24, 20});
-            }
-        }
-        return std::nullopt;
+    if (const auto* menu = dynamic_cast<const ui::MainMenuScreen*>(top);
+        menu != nullptr && place == TutorialPlace::new_game) {
+        const ui::HeldButton lit = menu->lit_button(ui::MenuButton::new_game);
+        return ui::TutorialMark{.kind = kind, .place = lit.field, .lit = lit.picture, .lit_at = lit.at};
     }
     if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top);
         list != nullptr && place == TutorialPlace::colony_names) {
-        // All lines of the name column, wherever the list stands.
-        return render::Rect{ui::kListNameField.x + list->frame_x(), ui::kListNameField.y + list->frame_y(),
-                            ui::kListNameField.w, 300 + list->layout().boxes_down()};
+        // The names of all colonies in sight, wherever the list stands.
+        const std::size_t rows = std::min(list->view().rows.size(), list->layout().rows());
+        const render::Rect first = ui::list_name_field(0, list->layout());
+        if (rows == 0) {
+            return std::nullopt;
+        }
+        ui::TutorialMark out{.kind = kind,
+                             .place = {first.x + list->frame_x(), first.y + list->frame_y(), first.w,
+                                       static_cast<std::int32_t>(rows - 1) * ui::kListRowPitch + first.h}};
+        for (std::size_t row = 0; row < rows; ++row) {  // the words without the lines of the table
+            const render::Rect field = ui::list_name_field(row, list->layout());
+            out.parts.push_back({field.x + list->frame_x(), field.y + list->frame_y() + 3, field.w - 3, field.h - 7});
+        }
+        return out;
+    }
+    if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top);
+        colony != nullptr && place == TutorialPlace::colony_item) {
+        const ui::HeldButton change = colony->change_button();
+        const render::Point at{colony->frame_x(), colony->frame_y()};
+        if (change.picture != nullptr) {
+            return ui::TutorialMark{
+                .kind = kind,
+                .place = {change.field.x + at.x, change.field.y + at.y, change.field.w, change.field.h},
+                .lit = change.picture,
+                .lit_at = {change.at.x + at.x, change.at.y + at.y}};
+        }
+    }
+    if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top);
+        colony != nullptr && place == TutorialPlace::colonists) {
+        if (const auto rows = ui::tutorial_place_rect(place, picture)) {
+            ui::TutorialMark out{.kind = kind, .place = *rows, .parts = colony->colonist_places()};
+            for (render::Rect& r : out.parts) {
+                r.x += colony->frame_x();
+                r.y += colony->frame_y();
+            }
+            return out;
+        }
     }
     auto rect = ui::tutorial_place_rect(place, top->wide() ? picture : ui::kScreenSize);
-    if (rect && !top->wide()) {
+    if (!rect) {
+        return std::nullopt;
+    }
+    if (map != nullptr && kind == ui::TutorialMarkKind::button) {
+        ui::TutorialMark out = button_mark(*map, *rect);
+        out.sinks = place != TutorialPlace::turn_button;  // the plates of the bar
+        return out;
+    }
+    if (!top->wide()) {
         rect->x += top->frame_x();
         rect->y += top->frame_y();
     }
-    return rect;
+    return ui::TutorialMark{.kind = kind, .place = *rect};
+}
+
+// Lets the map itself mark the step's star or fleet as if the pointer were on it; `none` ends that.
+void TutorialGuide::mark_on_map(TutorialPlace place) const {
+    auto* map = stack_.empty() ? nullptr : dynamic_cast<ui::GalaxyMapScreen*>(stack_.top());
+    if (map == nullptr) {
+        return;
+    }
+    const ui::TutorialMarkKind kind = ui::tutorial_mark_kind(place);
+    const bool star = kind == ui::TutorialMarkKind::star && home_star_ < map->view().stars.size();
+    map->point_out(star ? std::optional<std::size_t>{home_star_} : std::nullopt,
+                   kind == ui::TutorialMarkKind::fleet ? fleet_to_mark(*map, place, session_.viewer) : std::nullopt);
+}
+
+// The rolling credits rest while a box is over the main menu (#528).
+void TutorialGuide::rest_credits() {
+    if (auto* menu = stack_.empty() ? nullptr : dynamic_cast<ui::MainMenuScreen*>(stack_.top())) {
+        menu->rest_credits(layer_.shown().has_value());
+    }
 }
 
 // What the box of a step must not cover.
@@ -245,6 +338,7 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
                           : "Would you like a short guided game? This is asked only once; later F10 opens the "
                             "settings, where it can be switched on.";
         out.buttons = ui::tutorial_offer_labels(german);
+        out.keep.inside = ui::tutorial_inside(screen, picture);
         out.modal = true;
         return out;
     }
@@ -260,7 +354,7 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
     out.title = std::format("{} {}/{}", german ? "Einführung" : "Tutorial", run_.index() + 1, kTutorialSteps);
     out.text = german ? entry.german : entry.english;
     out.buttons = ui::tutorial_button_labels(german, run_.last());
-    out.frame = frame(*place, picture);
+    out.mark = mark(*place, picture);
     out.keep = keep_free(picture);
     return out;
 }
@@ -306,22 +400,25 @@ bool TutorialGuide::mouse(const ui::InputEvent& event) {
     return got.taken;
 }
 
-// Draws the box and frame over the screens.
+// Draws the box and the mark over the screens.
 void TutorialGuide::draw(ui::Surface& surface) {
-    if (!offering() && !(on_ && settings_.comforts.tutorial)) {
-        layer_.hide();  // off: the picture is not touched
-        return;
+    const bool wanted = offering() || (on_ && settings_.comforts.tutorial);
+    if (wanted) {
+        load_art();
     }
-    load_art();
-    auto next = has_art_ ? box(surface.pixels().size()) : std::nullopt;
+    auto next = wanted && has_art_ ? box(surface.pixels().size()) : std::nullopt;
+    const auto place = next && !next->modal ? run_.place_on(stack_.top()->name()) : std::nullopt;
+    mark_on_map(place.value_or(TutorialPlace::none));
     if (!next) {
-        layer_.hide();  // nothing is shown, so nothing takes a click
+        layer_.hide();  // off or no box here: the picture is not touched, nothing takes a click
+        rest_credits();
         return;
     }
     if (next->modal && !layer_.shown()) {
         OPENMOO2_LOG_INFO("app", "tutorial: offered over the main menu");
     }
     layer_.show(std::move(*next), surface.pixels().size());
+    rest_credits();
     layer_.draw(surface);
 }
 

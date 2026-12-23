@@ -1388,6 +1388,14 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
     return Transition::stay();
 }
 
+render::Size GalaxyMapScreen::icon_size(std::size_t icon) const {
+    if (!art_ || icon >= view_.fleets.size() || view_.fleets[icon].picture >= kFleetPictures) {
+        return {};
+    }
+    const auto& sprite = art_->fleet_icons[view_.fleets[icon].picture][viewport_.sprite_step()];
+    return sprite ? sprite->size : render::Size{};
+}
+
 Transition GalaxyMapScreen::open_fleet(std::size_t icon) {
     if (!fleet_handler_ || icon >= view_.fleets.size()) {
         return Transition::stay();
@@ -1456,8 +1464,8 @@ void GalaxyMapScreen::tick_below(std::optional<render::Point> pointer) {
 void GalaxyMapScreen::mark_pointer(std::optional<render::Point> pointer) {
     MapMarks& marks = viewport_.marks;
     marks.box_star = box_above() ? box_above()->star : std::nullopt;
-    marks.hover_star.reset();
-    marks.hover_fleet.reset();
+    marks.hover_star = pointed_star_;
+    marks.hover_fleet = access_look().calm ? std::nullopt : pointed_fleet_;
     if (!pointer || navigator_.dragging()) {
         return;
     }
@@ -1466,7 +1474,7 @@ void GalaxyMapScreen::mark_pointer(std::optional<render::Point> pointer) {
     const auto icon = icon_at(*pointer);
     if (star && (!icon || selected_)) {
         marks.hover_star = star;
-    } else {
+    } else if (icon) {
         marks.hover_fleet = icon;
     }
 }

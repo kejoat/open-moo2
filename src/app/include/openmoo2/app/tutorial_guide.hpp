@@ -22,7 +22,7 @@ namespace openmoo2::app {
 // What the program knows about the running game; `in_game` false when there is none or it cannot be read.
 [[nodiscard]] TutorialFacts tutorial_facts(const Session& session);
 
-// The tutorial beside the running game (#306): the step, its box and frame.
+// The tutorial beside the running game (#306): the step, its box and mark.
 class TutorialGuide {
 public:
     // Stores the switch, the step and that the offer was answered; the effective settings show the switch afterwards.
@@ -37,16 +37,18 @@ public:
     // True when the screens must not get the event.
     [[nodiscard]] bool key(const ui::InputEvent& event);
     [[nodiscard]] bool mouse(const ui::InputEvent& event);
-    // Puts the frame and the box over the finished picture.
+    // Puts the mark and the box over the finished picture.
     void draw(ui::Surface& surface);
 
     [[nodiscard]] const ui::TutorialLayer& layer() const noexcept { return layer_; }
 
 private:
-    // The offer to start, the step's box and frame, and the answer to them.
+    // The offer to start, the step's box and mark, and the answer to them.
     [[nodiscard]] bool offering() const noexcept;
     [[nodiscard]] std::optional<ui::TutorialBox> box(render::Size picture);
-    [[nodiscard]] std::optional<render::Rect> frame(TutorialPlace place, render::Size picture) const;
+    [[nodiscard]] std::optional<ui::TutorialMark> mark(TutorialPlace place, render::Size picture) const;
+    void mark_on_map(TutorialPlace place) const;
+    void rest_credits();
     [[nodiscard]] ui::TutorialKeep keep_free(render::Size picture) const;
     void answer(std::size_t button);
     const TutorialFacts& facts();
