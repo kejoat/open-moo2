@@ -40,6 +40,7 @@ def default_exe() -> Path:
 
 
 def read_tables(o: Oracle) -> R.Tables:
+    """The research tables read from the EXE."""
     import struct
     cost, flags = o.read(TABLE_COST, 83 * 23), o.read(TABLE_FLAGS, 212 * 13)
     crow = [dict(cost=struct.unpack_from("<I", cost, i * 23 + 18)[0], f8=struct.unpack_from("<H", cost, i * 23 + 8)[0],
@@ -55,6 +56,7 @@ def read_tables(o: Oracle) -> R.Tables:
 
 
 def setup(o: Oracle) -> None:
+    """Maps the player record and stubs what the routines call."""
     o.map(PLAYER & ~0xFFFF, bytes(0x10000))
     o.w32(PLAYERS_PTR, PLAYER)
     for a in STUBS:
@@ -64,6 +66,7 @@ def setup(o: Oracle) -> None:
 
 
 def rand_rec(rng: random.Random, t: R.Tables, mode: str) -> bytearray:
+    """A random player record."""
     rec = bytearray(R.REC_SIZE)
     for f in range(83):
         rec[R.OFF_FIELD_STATE + f] = rng.choice([0, 1, 1, 2, 3, 3])
@@ -90,6 +93,7 @@ def rand_rec(rng: random.Random, t: R.Tables, mode: str) -> bytearray:
 
 
 def pokes(o: Oracle, rec: bytearray, opts: R.Options, state: int) -> None:
+    """Writes record, options and generator state."""
     o.write(PLAYER, bytes(rec))
     o.write(G_RESTRICT, bytes([opts.tactical_combat_off]))
     o.write(G_FLAG34, bytes([opts.invader_attacks]))
@@ -97,6 +101,7 @@ def pokes(o: Oracle, rec: bytearray, opts: R.Options, state: int) -> None:
 
 
 def run(args) -> int:
+    """Runs all research checks, returns the number of failures."""
     o = Oracle.from_exe(args.exe)
     setup(o)
     t = read_tables(o)

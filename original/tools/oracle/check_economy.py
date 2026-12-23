@@ -225,6 +225,7 @@ def stub_effects(o: Oracle, production: bool) -> None:
 
 
 def diff_table(name: str, size: int, a: bytes, b: bytes, limit=12) -> list[str]:
+    """The records that differ, with their offsets."""
     out = []
     for i in range(0, len(a), size):
         ra, rb = a[i:i + size], b[i:i + size]
@@ -270,6 +271,7 @@ def officer_cases(o: Oracle, st: SaveState, g: "E.Game", rng: random.Random) -> 
 
 
 def run_case(o: Oracle, st: SaveState, save: bytes, stage: str, rng: random.Random) -> list[str]:
+    """One stage on a save in the original and the model; returns the differences."""
     st.load(save)
     for a in BASE_CACHES:
         o.w32(a, 0)
@@ -310,6 +312,7 @@ def run_case(o: Oracle, st: SaveState, save: bytes, stage: str, rng: random.Rand
 
 
 def diff_apply(o: Oracle, st: SaveState, g: "E.Game") -> list[str]:
+    """Differences of the colony and player tables."""
     errs = diff_table("colony", E.COLONY_SIZE, st.read_table("colony"), bytes(g.colonies.data))
     errs += diff_table("player", E.PLAYER_SIZE, st.read_table("player"), bytes(g.players.data))
     return errs

@@ -122,6 +122,7 @@ class FileOracle(Oracle):
 
 
 class Frames:
+    """Runs a captured battle in the emulator and records the screen pictures of one action."""
     max_insn = 2_000_000_000
 
     def __init__(self, dump: Path, data: Path | None = None) -> None:
@@ -174,6 +175,7 @@ class Frames:
             uc.reg_write(reg, 0x23)
 
     def _sound(self, o, r) -> int:
+        """Records a sound call."""
         self._handle += 1
         self.sounds.append(['play', r['eax'] & 0xFFFF, r['edx'] & 0xFFFF, self._handle])
         return self._handle
@@ -187,6 +189,7 @@ class Frames:
         o.write(PALETTE + DD + 4 * (r['eax'] & 0xFF) + 1, bytes(r[k] & 0xFF for k in ('edx', 'ebx', 'ecx')))
 
     def _load(self, o, r) -> int:
+        """Serves an LBX entry from the player's data."""
         name = o.read(r['eax'], 16).split(b'\0')[0].decode('ascii').upper()
         if name not in self._lbx:
             self._lbx[name] = lbx.parse_lbx((self.data / name).read_bytes(), name)
@@ -207,6 +210,7 @@ class Frames:
         return 0
 
     def _frame(self, o, r) -> int:
+        """Records one picture of the screen."""
         if self.box_closed:
             return 0
         page = o.read(o.r32(OFF_PAGE + DD), W * H)
@@ -225,6 +229,7 @@ class Frames:
         return self.o.r32(COMBAT_PTR + DD) + slot * REC
 
     def call(self, va: int, **kw) -> int:
+        """Calls a routine of the original; on failure with the stack trace."""
         try:
             return self.o.call(va + DC, max_insn=self.max_insn, **kw).eax
         except OracleError as e:
@@ -275,6 +280,7 @@ class Frames:
         self.call(0x3FA61, eax=ship, edx=x, ebx=y)
 
     def fire(self, ship: int, target: int) -> None:
+        """Plays a shot of one ship at another."""
         a, t = self.record(ship), self.record(target)
         r8 = self.o.r8
         self.call(0x38B5E, eax=ship, edx=r8(a + 0x21) * 20, ebx=r8(a + 0x22) * 20, ecx=target,
@@ -295,6 +301,7 @@ class Frames:
         self.call(CLOAK, eax=ship, edx=change)
 
     def capture(self, ship: int, target: int, marines: int) -> None:
+        """Plays a capture."""
         t = self.record(target)
         self.call(CAPTURE, eax=ship, edx=target, ebx=marines, ecx=self.o.r8(t + 0x21) * 20,
                   stack=(self.o.r8(t + 0x22) * 20,))

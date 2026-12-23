@@ -51,12 +51,14 @@ def faults_on_zero(o: Oracle) -> bool:
 
 
 def rnd_once(o: Oracle, state: int, n: int) -> tuple[int, int]:
+    """One draw of the original from a state: value and next state."""
     o.w32(RNG_STATE, state)
     r = o.call(RNG_RND, eax=n)
     return r.eax, o.r32(RNG_STATE)
 
 
 def check_pairs(o: Oracle, pairs) -> tuple[int, list]:
+    """Compares draws for pairs of state and limit."""
     bad = []
     total = 0
     for state, n in pairs:

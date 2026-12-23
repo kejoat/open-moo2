@@ -38,6 +38,7 @@ T_ARMOUR_RAW, T_RIFLE_RAW, T_SHIELD_RAW = 0x17763E, 0x14A88, 0x14A9A
 
 
 def ground_rules_from(o: Oracle) -> G.GroundRules:
+    """The ground fight rule tables read from the EXE."""
     r = G.GroundRules()
     for k in range(7):
         r.armour_tech[k] = G.s16(o.r16(T_ARMOUR_RAW + 0xF * k))
@@ -103,6 +104,7 @@ def _flip(control: bool, name: str, k: int = 0) -> int:
 
 
 def _random_side(rng: random.Random, small: bool = True) -> bytearray:
+    """A random fighting side record."""
     s = bytearray(rng.randbytes(G.BLOCK))
     cls = rng.choice([0, 1, 1, 2, 3, 4])
     s[0x16] = cls
@@ -118,6 +120,7 @@ def _random_side(rng: random.Random, small: bool = True) -> bytearray:
 
 
 def check_troops(g: Ground, n: int, rng: random.Random, control: bool):
+    """Troop blocks built from a player."""
     bad = []
     out = g.o.alloc(0x20)
     for _ in range(n):
@@ -140,6 +143,7 @@ def check_troops(g: Ground, n: int, rng: random.Random, control: bool):
 
 
 def check_setup(g: Ground, n: int, rng: random.Random, control: bool):
+    """Setting up the two sides."""
     bad = []
     for _ in range(n):
         S = _random_side(rng)
@@ -165,6 +169,7 @@ def check_setup(g: Ground, n: int, rng: random.Random, control: bool):
 
 
 def check_round(g: Ground, n: int, rng: random.Random, control: bool):
+    """One round of the ground fight."""
     bad = []
     for _ in range(n):
         A, B = _random_side(rng), _random_side(rng)
@@ -183,6 +188,7 @@ def check_round(g: Ground, n: int, rng: random.Random, control: bool):
 
 
 def check_board(g: Ground, n: int, rng: random.Random, control: bool):
+    """The set-up of both sides from the players."""
     bad = []
     for _ in range(n):
         players = g.random_players(rng)

@@ -163,6 +163,7 @@ def _checks():
 
 
 def _impact(t: TM.Tactical, a: list[int]) -> int:
+    """Adapters: call a model routine with the original's registers and pointers."""
     m = t.m
     r, x, y, f = t.cb.impact_test(a[0], m.i16(a[1]), m.i16(a[2]), m.i16(a[3]))
     m.w16(a[1], x)
@@ -217,6 +218,7 @@ def _offsets(t: TM.Tactical, a: list[int]) -> None:
 
 
 def regions(uc) -> list[tuple[int, int]]:
+    """The memory regions a routine may change."""
     out = [(DATA_LO + DD, DATA_HI - DATA_LO)]
     for ptr, n in HEAP:
         a = int.from_bytes(uc.mem_read(ptr + DD, 4), 'little')
@@ -242,6 +244,7 @@ SCREEN_ONLY = ((0x17A48E, 2), (0x180FC0, 0x30), (0x1955D0, 0x1CC), (0x19187A, 2)
 
 
 def _screen_only(lin: int) -> bool:
+    """Whether an address only holds screen state."""
     return any(va + DD <= lin < va + DD + n for va, n in SCREEN_ONLY)
 
 
@@ -255,10 +258,12 @@ def differs(a: bytes, b: bytes, base: int = -1) -> list[int]:
 
 
 def snap(uc, regs) -> list[bytes]:
+    """Copies of those regions."""
     return [bytes(uc.mem_read(a, n)) for a, n in regs] + [bytes(uc.mem_read(STACK_BASE, STACK_SIZE))]
 
 
 class Checker:
+    """Hooks the routines while the original plays and compares each call with the model."""
     def __init__(self, dump: Path, names: list[str], max_calls: int) -> None:
         self.ref = TacticalRef(dump)
         self.base = bytearray((dump / 'mem.bin').read_bytes())
@@ -292,6 +297,7 @@ class Checker:
         ref.side_turn = wrapped
 
     def _entry(self, name: str):
+        """The hook of one routine: records its arguments and memory."""
         va, nreg, nstk, conv, model = self.checks[name]
         o = self.ref.o
 
@@ -343,6 +349,7 @@ class Checker:
         return run
 
     def _compare(self, name, regs, before, after, args, stk, eax, conv, model, esp) -> None:
+        """Runs the model on the recorded call and compares."""
         for (a, n), blk in zip(regs, before):
             self.base[a:a + n] = blk
         m = TM.Mem(self.base, STACK_BASE, before[-1])

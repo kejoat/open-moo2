@@ -49,6 +49,7 @@ def default_exe() -> Path:
 
 
 class Check:
+    """The emulator set up for the movement routines."""
     def __init__(self, exe: Path, control: bool) -> None:
         self.o = Oracle.from_exe(exe)
         o = self.o
@@ -189,6 +190,7 @@ class Check:
                        list(s["nebs"]), s["mode"], s["restrict"], bytearray(s["moved"]), [], Moo2Rng(s["state"]))
 
     def poke(self, s: dict) -> None:
+        """Writes a case into the emulator."""
         o = self.o
         o.write(self.players, bytes(s["pl"]))
         o.write(self.ships, bytes(s["sh"]))
@@ -211,6 +213,7 @@ class Check:
         self.eff = []
 
     def compare(self, name: str, case, w: M.World, got=None, want=None, extra=None) -> None:
+        """Compares tables, effects and results after a routine."""
         o = self.o
         self.counts[name] = self.counts.get(name, 0) + 1
         s = self._s
@@ -440,6 +443,7 @@ class Check:
         return s2
 
     def run_retreat(self, rng: random.Random, s: dict, only) -> None:
+        """The retreat and recall passes."""
         o = self.o
         for name, addr, fn in (("retreat", ADDR["retreat"], lambda w: M.retreat_pass(w, w.rng)),
                                ("recall", ADDR["recall"], lambda w: M.recall_pass(w))):

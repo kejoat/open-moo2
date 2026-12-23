@@ -99,6 +99,7 @@ def rand_design(rng: random.Random, w: S.World) -> bytearray:
 
 
 class Check:
+    """The emulator set up for the design routines."""
     def __init__(self, exe: Path, control: bool) -> None:
         self.o = Oracle.from_exe(exe)
         o = self.o
@@ -135,6 +136,7 @@ class Check:
         self.bad: list = []
 
     def world(self, t: bytearray, cur: int, flag: int) -> S.World:
+        """The model's world for the same records."""
         return S.World(self.rules, bytearray(t), cur, 8, flag)
 
     def poke(self, t: bytearray, cur: int, flag: int) -> None:
@@ -145,11 +147,13 @@ class Check:
         o.w8(G_SPEED_FLAG, flag)
 
     def note(self, name: str, ok: bool, case, got, want) -> None:
+        """Counts a comparison and keeps a failure."""
         self.counts[name] = self.counts.get(name, 0) + 1
         if not ok:
             self.bad.append((name, case, got, want))
 
     def run_case(self, rng: random.Random, only: set | None) -> None:
+        """One random case through every design routine."""
         o = self.o
         t = rand_players(rng)
         for q in range(8):
@@ -366,6 +370,7 @@ class Check:
 
 
 def _strategic(self, rng, t, cur, flag, p, w, want) -> None:
+    """The strategic design update."""
     o = self.o
     self.poke(t, cur, flag)
     o.w32(G_STARDATE, 35000 + rng.randrange(3000))

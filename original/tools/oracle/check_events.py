@@ -82,6 +82,7 @@ class CaseHooks(EV.Hooks):
 
 
 class LogRng(Moo2Rng):
+    """A generator that logs what was drawn from it."""
     def __init__(self, state, log):
         super().__init__(state)
         self.log = log
@@ -96,6 +97,7 @@ def rpick(rng, *vals):
 
 
 class Check:
+    """The event routines in the emulator with stand-ins."""
     trace_rnd = False
 
     def __init__(self, exe: Path, save: bytes, control: bool) -> None:
@@ -267,6 +269,7 @@ class Check:
         return w
 
     def _slots(self, rng, w: EV.Ev, kinds: bool) -> None:
+        """Fills the event records with random running events."""
         g = w.g
         nc, ns, nsh = g.num_colonies, w.num_stars, g.num_ships
         ev = g.events
@@ -330,6 +333,7 @@ class Check:
         self.log.clear()
 
     def compare(self, w: EV.Ev, tag: str, res=None, want=None, extra=()) -> list[str]:
+        """Differences of all tables and the result."""
         o, st, g = self.o, self.st, w.g
         errs = []
         if res is not None and res != want:
@@ -357,6 +361,7 @@ class Check:
         return errs
 
     def run(self, name: str, fn, call, rng, n: int) -> None:
+        """Runs n random cases of one routine."""
         errs_total = 0
         for i in range(n):
             w = self.world(rng)

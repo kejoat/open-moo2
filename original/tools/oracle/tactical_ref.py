@@ -74,6 +74,7 @@ def install_dir() -> Path | None:
 
 
 def labels() -> tuple[list[int], list[str]]:
+    """Addresses and names of docs/re/labels.csv."""
     rows = []
     path = HERE.parents[2] / 'docs' / 're' / 'labels.csv'
     for r in csv.DictReader(open(path, encoding='utf8')):
@@ -98,6 +99,7 @@ def skip_ship_beams(o, delta: int = 0) -> None:
 
 
 class TacticalRef:
+    """A captured battle in the emulator, ready to call the original's routines."""
     max_insn = 400_000_000           # per call: an endless loop of the original stops here
 
     def __init__(self, dump: Path) -> None:
@@ -132,12 +134,14 @@ class TacticalRef:
         return 0
 
     def _on_beam(self, _uc, _addr, _size, begins: bool) -> None:
+        """Drops the draws made inside a generator save and restore."""
         if begins:
             self.main_draws = len(self.draws)
         elif self.main_draws is not None:
             del self.draws[self.main_draws:]     # the generator is put back too
 
     def _on_rnd(self, uc, _addr, _size, _):
+        """Records each draw."""
         self.draws.append((uc.reg_read(X.UC_X86_REG_EAX), self.o.r32(uc.reg_read(X.UC_X86_REG_ESP)) - DC))
 
     def _picture_header(self, o, r) -> int:
@@ -172,6 +176,7 @@ class TacticalRef:
         return self.o.read(self.o.r32(COMBAT_PTR + DD) + i * REC, REC)
 
     def call(self, va: int, **kw) -> int:
+        """Calls a routine of the original; on failure with the stack trace."""
         try:
             return self.o.call(va + DC, max_insn=self.max_insn, **kw).eax
         except OracleError as e:
@@ -246,10 +251,12 @@ class TacticalRef:
         return result, rounds
 
     def side_turn(self, side: int, phase: int) -> None:
+        """Lets one side take its turn."""
         self.call(0x42F7F, eax=side, edx=phase)
         self.mark('turn', side, phase)
 
     def mark(self, *what) -> None:
+        """Notes a step with the number of draws so far."""
         self.marks.append((len(self.draws),) + what)
         if self.log:
             print(len(self.draws), *what, self.ships())
