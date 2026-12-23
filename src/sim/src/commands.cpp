@@ -259,7 +259,7 @@ CommandResult check_items(const EconomyState& st, const Ai& ai, int c, const std
     return {};
 }
 
-// Move_Officer_To_Pool: the officer of a dropped ship goes back to the pool of free leaders (a ship leader is detached
+// The officer of a dropped ship goes back to the pool of free leaders (a ship leader is detached
 // from its ship; a leader marked "not available" stays as it is).
 void officer_to_pool(EconomyState& st, int leader) {
     if (leader < 0 || leader >= kLeaderSlotCount) {

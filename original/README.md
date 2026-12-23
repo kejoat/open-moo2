@@ -923,6 +923,41 @@ For a player:
 - (verified) During ground combat a click ends the show at once. (hypothesis) The result is the same as after watching it.
 - (verified) Escape closes the boarding window without sending anybody; BOARD stays lit.
 
+### What the played games left open (#235, 2026-12-23, 1.31 EN)
+
+*Verified* unless marked; `docs/re/original-bugs.md` (Q8, U13).
+
+- **Leaders screen, first star:** LEADERS on the galaxy map: star of the open system box if the player has a colony there, else the capital's star (without a colony there the next star with one: static, 0x85BDD). LEADERS on the fleets screen: the star whose system was shown last (0x1919C6; star box or leaders screen itself). Colony screen: that colony's star. 0x19453E = shown star, 0x194540 = chosen star.
+- **Battle option switches:** five bytes 0x191C90..94 (settings +0xB4: fast animations, legal moves, missile warning, shield arcs, grid) -> words 0x19187E, 0x1918EE, 0x1918C4, 0x1918CC, 0x1918E4 at a battle's start, back at its end. In MOX.SET and in saves (0xE2..0xE6), but a load does not take them from the save.
+- **Outpost lost in a battle:** the battle step reads the planet's colony again after the battle; with the outpost gone the player's ships without weapons at the star are destroyed (with a message), they do not withdraw.
+- **Fighter attack pictures** leave rnd(3) draws in the game's stream (0 to 12) when an earlier unit's beam is over while later units still fly (0xA9033, early return at 0xA90E9). Q8. Checked with 1500 made-up attacks in the oracle.
+- **Invaders' home:** ships with mode 1, +0x65 = 500 + star count, +0x6D = 1 arrive there. Film DIMTVFIN in the window over the map, tactical battle, then clips, score page (250 points for the home), praise box, table, main menu.
+- **Main menu in the middle of a recording** = the human lost the last colony.
+- **AUTO BUILD** by click and by key `a` (colony screen): 30 turns, 29 equal in the remake.
+- **U13 seen in play** (first covered turn of the defence planner, unset stack byte): in a running game the byte was a small positive number every time it mattered (series A2b turn 11, G1 turns 12, 15, 20, 22): a lone ship that blocks a star leaves. After a load it is 0 or 0xFF and the ship stays. Proven: the save loaded fresh into the original gives the port's turn, two turns in a row without a load give the recorded one, and the oracle gives the recorded orders with 1, 6 or 18 on the stack.
+- **Slider fields** (0x1156E2): value = start + (pointer - left) * (end - start) / width, then limited. The freighter box passes end = most + 1: (x - 212) * (most + 1) / 207. 20 clicks in the original.
+- **Star window, mouse fields** (0xA1C74): a planet's field = picture + 1 pixel, two pixels right and down of the picture (leaders screen: one left and up, static). A belt has none: the nearest of seven ellipses around box + (171, 134) decides (0xEBFCB), so it answers along its whole orbit.
+- **Colony base in the build list** (0xAFF9E): stands while the star has a planet without a colony *or with an outpost* and the build check is not 0 (2 is enough).
+- **Notice of a course on the planets list:** Escape closes the one of the first ship, not the one of the last free ship (3 live tries; reason open).
+- **Lore officer:** hiring him sets +0xE75, and the owner marks (star +0x14) are written again when the map comes back, now with empires nobody has met (verified: G1 turn 93, running game and fresh load).
+- **News after a turn:** the original swallowed nine clicks (about 18 s) in one recording, ours closes at the first; a replay must leave the swallowed clicks out (G2 turn 78 is then equal).
+- **Player records start at 0x1AA0E in a save**, one byte before the 0x1AA0F I first used; check with byte +0x28 = 100 for a human.
+- **U13, more cases:** G1 turns 96 and 97: a fresh load in the original gives our result, the running game did not.
+
+For a player:
+
+- *verified* Look at the star before you press LEADERS: from the fleets screen the leaders screen opens on the system you looked at last, from the map on the open system box if you own a colony there. A leader you send off goes to the star shown.
+- *verified* The switches of the battle's OPTIONS panel stay for later battles and after a restart. Loading a save does not bring old ones back.
+- *verified* With the missile warning on, ships stop before a missile hits them, also under AUTO.
+- *verified* An outpost shelters ships without weapons only while it stands: if it falls in the battle, colony ships, outpost ships and transports there are destroyed.
+- *verified* AUTO BUILD keeps the queue you made and adds a building of its own choice when the queue runs out; endless items (housing, trade goods) at the head of the queue give way to its pick.
+- *verified* Beating the invaders' home ends the game at once with a win and 250 extra points. 24 very strong ships of the largest class won in the first round.
+- *verified* The game ends as soon as you lose your last colony, whatever ships you have left.
+- *verified* (offered in the list; that it then settles there is read from the code) A colony base can also be built when every other planet of the system is taken, as long as one of them only carries an outpost of yours: the base turns the outpost into a colony.
+- *verified* In the window of a star you may point at any place of an asteroid belt's ring, not only at one spot.
+- *verified* A ship officer with the lore skill shows at once which stars belong to whom, also of empires you have not met.
+- *verified* You lose as soon as the last colony with people is gone; outposts do not count (six outposts were left).
+
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
 
 *Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the event-luck roll, the

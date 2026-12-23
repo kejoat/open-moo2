@@ -170,7 +170,7 @@ void Economy::complete_ship(int c, int code) {
     if (kind == 1 || kind == 4) {
         s_.stars.w8(star, kStarArrivals, s_.stars.u8(star, kStarArrivals) | (1 << (ships.u8(s, kShipOwner) & 7)));
     }
-    // Fix_Colony_Queue: close the gaps, then drop repeat markers that ended up first.
+    // Close the gaps, then drop repeat markers that ended up first.
     std::array<int, 7> q{};
     int n = 0;
     for (int k = 0; k < 7; ++k) {
