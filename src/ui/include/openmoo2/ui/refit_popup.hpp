@@ -55,6 +55,7 @@ inline constexpr int kRefitDesignLineField = 6;  // field index of the "design s
 inline constexpr std::int32_t kRefitDesignColonX = 320;
 inline constexpr std::int32_t kRefitDesignHullX = 458;  // right edge of the hull class name
 
+// Pictures and texts of the two refit popups.
 struct RefitPopupArt {
     std::shared_ptr<const render::Sprite> ship_box_frame{};  // REFITPUP.LBX 0
     std::shared_ptr<const render::Sprite> design_frame{};    // REFITPUP.LBX 4
@@ -79,11 +80,13 @@ struct RefitPopupArt {
 // SHIPS.LBX entry of a ship picture: its empire's colour * 50 + the picture byte.
 [[nodiscard]] std::size_t refit_ship_entry(std::uint8_t colour, std::uint8_t picture) noexcept;
 
+// State of the ship list: scroll position, pointed ship, pulse frame.
 struct RefitShipState {
     std::size_t first = 0;    // index of the first ship shown (a multiple of 5)
     int hover = -1;           // index into the view's ship list (the pointer is over its cell), -1 none
     std::uint32_t frame = 0;  // screen ticks (60 Hz) since the popup opened: the outline of the cell pulses
 };
+// State of the design choice: the ship and the pointed line.
 struct RefitDesignState {
     std::size_t ship = 0;  // index into the view's ship list
     int hover = -1;        // 0..4 a design row, 5 the "design screen" line, -1 none

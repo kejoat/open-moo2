@@ -44,6 +44,7 @@ inline constexpr std::size_t kMsgTime = 0x15E, kMsgPeople = 0x15C, kMsgNoneElimi
 inline constexpr std::array<std::size_t, 5> kDifficultyStrings{545, 280, 190, 318, 328};
 inline constexpr std::size_t kEStringRaceName = 645;  // + race number
 
+// Pictures and texts of the score screen.
 struct ScoreArt {
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> background{};
@@ -67,6 +68,7 @@ struct ScoreArt {
 void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& view, const ScorePlaces& places = {},
                 const render::Framebuffer8* wide = nullptr);
 
+// Pictures and words of the hall of fame.
 struct HallArt {
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> background{};

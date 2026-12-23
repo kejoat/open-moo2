@@ -8,12 +8,14 @@
 #include <utility>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/pop_icons.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Archives, pictures and font of the score screen and the hall of fame.
 constexpr std::string_view kScoreArchive = "SCORE.LBX";
 constexpr std::string_view kRaceIconArchive = "RACEICON.LBX";
 constexpr std::string_view kColonyArchive = "COLONY2.LBX";
@@ -45,6 +47,7 @@ Colours shifted(Colours c, int by) {
     return c;
 }
 
+// The screens' text style on one of the orange colours.
 render::TextStyle style(std::uint8_t base) {
     render::TextStyle s;
     s.font = kFont;
@@ -53,6 +56,7 @@ render::TextStyle style(std::uint8_t base) {
     return s;
 }
 
+// Orange text at a place.
 void text_at(Surface& surface, const render::FontSet& fonts, std::int32_t x, std::int32_t y, std::string_view text) {
     render::draw_text(surface.pixels(), fonts, style(0xD0), {x, y}, text, nullptr);
 }
@@ -83,6 +87,7 @@ void row(Surface& surface, const render::FontSet& fonts, const ScorePlaces& plac
     text_at(surface, fonts, total ? x : right - width, y, number);
 }
 
+// The same row with a plain number.
 void row(Surface& surface, const render::FontSet& fonts, const ScorePlaces& places, std::int32_t y,
          const std::string& label, int value) {
     row(surface, fonts, places, y, label, std::format("{}", value));
@@ -101,6 +106,7 @@ std::string total_text(const sim::FinalScore& parts) {
     return std::format("({} x {}) {}", sum, factor, score);
 }
 
+// A message of the data with its number filled in.
 std::string with_number(const std::string& format, int n) {
     return format_game_text(format, std::array<FormatArg, 1>{static_cast<std::int32_t>(n)});
 }
@@ -165,6 +171,7 @@ void draw_eliminated(Surface& surface, const ScoreArt& art, const render::FontSe
 Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& assets) {
     auto art = std::make_shared<ScoreArt>();
     const auto fail = [](const std::string& what) { return Unexpected<std::string>{"score screen: " + what}; };
+    // The screen's palette and background.
     auto picture = assets.picture(kScoreArchive, kScoreBackground);
     if (!picture) {
         return fail(picture.error());
@@ -200,6 +207,7 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
             icon_remap[part.start + i] = finder.closest(part.colours[i]);
         }
     }
+    // A copy of a picture in this screen's colours.
     const auto remapped = [&](const std::shared_ptr<const render::Sprite>& sprite) {
         render::Sprite copy = *sprite;
         for (std::uint8_t& value : copy.bytes) {
@@ -207,11 +215,13 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
         }
         return std::make_shared<const render::Sprite>(std::move(copy));
     };
+    // The cross over eliminated empires.
     auto cross = assets.sprite(kScoreArchive, kScoreCross);
     if (!cross) {
         return fail(cross.error());
     }
     art->cross = *cross;
+    // Portraits and race icons.
     std::vector<std::size_t> entries{kLastRaceIcon - 1, kLastRaceIcon};
     for (std::size_t r = 0; r < kPlayableRaces; ++r) {  // race 13 (the extra enemy) has no icons
         auto portrait = assets.sprite(kScoreArchive, kScorePortrait + r);
@@ -230,6 +240,7 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
         }
         art->pop_icons.emplace(entry, remapped(*icon));
     }
+    // Race names.
     auto estrings = assets.e_strings();
     if (!estrings) {
         return fail(estrings.error());
@@ -243,6 +254,7 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
         return fail(fonts.error());
     }
     art->fonts = *fonts;
+    // The box of the closing message, in the screen's colours.
     if (art->palette) {
         formats::Vga6Palette screen{};
         for (std::size_t i = 0; i < art->palette->colours.size() && art->palette->start + i < screen.size(); ++i) {
@@ -254,6 +266,7 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
             return fail(box.error());
         }
     }
+    // The rows' texts and the box's messages.
     auto hstrings = assets.h_strings();
     if (!hstrings) {
         return fail(hstrings.error());
@@ -304,6 +317,7 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     }
     const render::FontSet& fonts = *art.fonts;
     const auto count = [](std::size_t n) { return static_cast<int>(n); };
+    // Time and population.
     std::int32_t y = 143;
     row(surface, fonts, places, y, with_number(art.time, view.turns), view.parts.time);
     y += 22;
@@ -319,6 +333,7 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
         icon_at(i, pop_icon_entry(view.people_icons[i]));
     }
     y += height(!view.people_icons.empty());
+    // Eliminated empires: the row and their boxes.
     const std::size_t dead = view.eliminated.size();
     const std::string& elim = dead == 0 ? art.none_eliminated : dead == 1 ? art.one_eliminated : art.many_eliminated;
     row(surface, fonts, places, y, dead == 0 ? elim : with_number(elim, count(dead)), view.parts.conquest);
@@ -327,6 +342,7 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
                         {places.left() - 4 + static_cast<std::int32_t>(i) * 44, y + 13});
     }
     y += dead == 0 ? 17 : 67;
+    // Captured colonists.
     const std::string& cap = view.captured_colonists == 1 ? art.one_captured : art.many_captured;
     row(surface, fonts, places, y, with_number(cap, view.captured_colonists), view.parts.captured);
     // The golden icons show the races the colonists were taken from.
@@ -334,6 +350,7 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
         icon_at(i, view.captured_icons[i] * kRaceIconStride + kGoldIcon);
     }
     y += height(!view.captured_icons.empty());
+    // Technology, the two victories and the council.
     row(surface, fonts, places, y, art.technology, view.parts.tech);
     y += 17;
     row(surface, fonts, places, y, art.orion, view.parts.orion);
@@ -369,6 +386,7 @@ Expected<std::shared_ptr<const HallArt>, std::string> load_hall_art(Assets& asse
         return fail(background.error());
     }
     art->background = *background;
+    // Fonts and the words of the difficulty levels.
     auto fonts = assets.fonts();
     if (!fonts) {
         return fail(fonts.error());
@@ -388,10 +406,12 @@ Expected<std::shared_ptr<const HallArt>, std::string> load_hall_art(Assets& asse
 
 namespace {
 
+// Word spacing and the widths of the hall's two word columns.
 constexpr std::int32_t kWordSpacing = 2;
 constexpr std::int32_t kRaceWidth = 0x43;
 constexpr std::int32_t kDifficultyWidth = 0x56;
 
+// The word of the entry's difficulty.
 std::string_view difficulty_word(const HallArt& art, const sim::HallEntry& e) {
     return art.difficulty[std::min<std::size_t>(e.difficulty, art.difficulty.size() - 1)];
 }
@@ -415,6 +435,7 @@ render::TextStyle fitted_word(const render::FontSet& fonts, render::TextStyle s,
 
 }  // namespace
 
+// The marked row's colours step up and down.
 void HallGlow::pass() noexcept {
     if (!place_ || ++passes_ % kPassesPerStep != 0) {
         return;
@@ -514,18 +535,24 @@ bool goes_on(const InputEvent& event, EndPageKeys keys, bool box) {
 
 }  // namespace
 
+// The score screen; a message box, if given, comes before going on.
 ScoreScreen::ScoreScreen(sim::ScoreView view, std::shared_ptr<const ScoreArt> art, std::function<Transition()> next,
                          std::string message, EndPageKeys keys)
-    : view_(std::move(view)), art_(std::move(art)), next_(std::move(next)), message_(std::move(message)), keys_(keys) {}
+    : view_(std::move(view)), art_(std::move(art)), next_(std::move(next)), message_(std::move(message)), keys_(keys) {
+    OPENMOO2_LOG_DEBUG("ui", "score screen: opened, {} turns, {} eliminated", view_.turns, view_.eliminated.size());
+}
 
+// A click or key opens the message box, the next one goes on.
 Transition ScoreScreen::handle(const InputEvent& event) {
     if (!goes_on(event, keys_, message_open_)) {
         return Transition::stay();
     }
     if (!message_.empty() && !message_open_) {
+        OPENMOO2_LOG_DEBUG("ui", "score screen: message box opened");
         message_open_ = true;
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "score screen: done");
     return next_ ? next_() : Transition::pop();
 }
 
@@ -554,22 +581,28 @@ void ScoreScreen::draw(Surface& surface) {
     }
 }
 
+// The hall of fame.
 HallScreen::HallScreen(sim::HallOfFame hall, std::shared_ptr<const HallArt> art, std::function<Transition()> next,
                        EndPageKeys keys, HallGlow glow)
-    : hall_(std::move(hall)), art_(std::move(art)), next_(std::move(next)), keys_(keys), glow_(glow) {}
+    : hall_(std::move(hall)), art_(std::move(art)), next_(std::move(next)), keys_(keys), glow_(glow) {
+    OPENMOO2_LOG_DEBUG("ui", "hall of fame: opened");
+}
 
 Transition HallScreen::tick() {
     glow_.pass();
     return Transition::stay();
 }
 
+// A click or key goes on.
 Transition HallScreen::handle(const InputEvent& event) {
     if (!goes_on(event, keys_, false)) {
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "hall of fame: done");
     return next_ ? next_() : Transition::pop();
 }
 
+// A wide canvas needs new places and a new background.
 void HallScreen::canvas_changed() {
     places_ = ScorePlaces::for_width(canvas_width());
     background_ = {};

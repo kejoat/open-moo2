@@ -6,12 +6,14 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/design_info.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// The archive's entries and the data's text numbers.
 constexpr std::string_view kRefitArchive = "REFITPUP.LBX";
 constexpr std::size_t kShipFrameEntry = 0;
 constexpr std::size_t kScrollUpEntry = 1;
@@ -88,6 +90,7 @@ Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art
         }
         return *s;
     };
+    // Frames, cancel and arrow buttons.
     art->ship_box_frame = load(kRefitArchive, kShipFrameEntry);
     art->design_frame = load(kRefitArchive, kDesignFrameEntry);
     art->cancel[0] = load(kRefitArchive, kCancelEntry, 0);
@@ -106,6 +109,7 @@ Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art
             art->ships.emplace(entry, std::make_shared<const render::Sprite>(std::move(copy)));
         }
     }
+    // Fonts, texts and hull names.
     if (auto f = assets.fonts()) {
         art->fonts = *f;
     } else if (error.empty()) {
@@ -129,6 +133,7 @@ Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art
     } else if (error.empty()) {
         error = std::format("refit popups: {}", t.error());
     }
+    // The boxes for questions and notices.
     if (auto confirm = load_confirm_box_art(assets)) {
         art->confirm = *confirm;
     } else if (error.empty()) {
@@ -156,6 +161,7 @@ constexpr Colours kSetNormal{0xF5, 0xFD, 0xFC, 0, 0, 0, 0, 0};
 constexpr Colours kSetBright{0xF4, 0x85, 0x84, 0, 0, 0, 0, 0};
 constexpr Colours kSetRed{0xF4, 0x85, 0x84, 0, 0, 0, 0, 0};
 
+// Outlined text in one colour set.
 render::TextStyle style_of(std::size_t font, const Colours& colours) {
     render::TextStyle ts;
     ts.font = font;
@@ -165,6 +171,7 @@ render::TextStyle style_of(std::size_t font, const Colours& colours) {
     return ts;
 }
 
+// Text at a place, centred or right-aligned.
 void put(Surface& surface, const render::FontSet& fonts, const render::TextStyle& ts, render::Point at,
          std::string_view text) {
     render::draw_text(surface.pixels(), fonts, ts, at, text, nullptr);
@@ -178,6 +185,7 @@ void put_right(Surface& surface, const render::FontSet& fonts, const render::Tex
     put(surface, fonts, ts, {right - render::text_width(fonts, ts, text), top}, text);
 }
 
+// The bar beside the ship grid; none for less than a page.
 void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first) {
     if (count < static_cast<std::size_t>(kRefitCells)) {
         return;
@@ -223,6 +231,7 @@ formats::Vga6 refit_pulse(std::uint32_t frame) noexcept {
 void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,
                            const RefitShipState& state) {
     surface.clear_clip();
+    // Frame and cancel button.
     if (art.ship_box_frame) {
         surface.draw(*art.ship_box_frame, kRefitFrameAt);
     }
@@ -231,6 +240,7 @@ void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim
     }
     const render::FontSet& fonts = *art.fonts;
     draw_scroll_bar(surface, view.refit_ships.size(), state.first);
+    // The ships: picture and, where no refit is possible, why.
     for (int k = 0; k < kRefitCells; ++k) {
         const std::size_t index = state.first + static_cast<std::size_t>(k);
         if (index >= view.refit_ships.size()) {
@@ -258,6 +268,7 @@ void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim
             put_centred(surface, fonts, ts, cell.x + cell.w / 2, cell.y + cell.h / 2 - fonts.faces[2].height / 2, text);
         }
     }
+    // The pointed ship: a pulsing frame and its design's values.
     if (state.hover >= 0 && static_cast<std::size_t>(state.hover) < view.refit_ships.size() &&
         static_cast<std::size_t>(state.hover) >= state.first) {
         formats::Vga6Palette palette = surface.palette();
@@ -289,6 +300,7 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
     }
     const render::FontSet& fonts = *art.fonts;
     const sim::RefitShip* ship = state.ship < view.refit_ships.size() ? &view.refit_ships[state.ship] : nullptr;
+    // Colour set of a design row: dim unless the hull size fits the ship.
     const auto set_of = [&](int row) -> const Colours& {
         const bool match = ship != nullptr && view.refit_designs[static_cast<std::size_t>(row)].hull == ship->hull;
         const bool hover = state.hover == row;
@@ -300,6 +312,7 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
             format_game_text(art.texts.e_string(kEPickDesign), std::array<FormatArg, 1>{std::string_view{ship->name}});
         put_centred(surface, fonts, style_of(4, kSetNormal), kRefitDesignColonX, 20, title);
     }
+    // The five design slots.
     for (int row = 0; row < 5; ++row) {
         const sim::RefitDesign& d = view.refit_designs[static_cast<std::size_t>(row)];
         if (!d.named) {
@@ -312,10 +325,12 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
         const std::string hull = d.hull < art.hull_names.size() ? art.hull_names[d.hull] : std::string{};
         put_right(surface, fonts, ts, kRefitDesignHullX, y, hull);
     }
+    // The line that leads to the design screen.
     {
         const render::TextStyle ts = style_of(4, state.hover == 5 ? kSetBright : kSetNormal);
         put_centred(surface, fonts, ts, kRefitDesignColonX, (7 * 179) / 8 + 49, art.texts.e_string(kEGotoDesign));
     }
+    // Below: the pointed design's values, or the hint.
     if (state.hover >= 0 && state.hover < 5 && view.refit_designs[static_cast<std::size_t>(state.hover)].named) {
         draw_design_info(surface, fonts, art.texts, view.refit_designs[static_cast<std::size_t>(state.hover)].record,
                          kRefitInfoAt, nullptr);
@@ -366,12 +381,15 @@ Transition push_over(const Screen& popup, std::unique_ptr<Screen> box) {
 
 RefitShipScreen::RefitShipScreen(std::shared_ptr<const sim::BuildScreenView> view,
                                  std::shared_ptr<const RefitPopupArt> art, Chosen chosen)
-    : view_(std::move(view)), art_(std::move(art)), chosen_(std::move(chosen)) {}
+    : view_(std::move(view)), art_(std::move(art)), chosen_(std::move(chosen)) {
+    OPENMOO2_LOG_DEBUG("ui", "refit: ship list opened with {} ships", view_->refit_ships.size());
+}
 
 void RefitShipScreen::draw(Surface& surface) {
     draw_refit_ship_popup(surface, *art_, *view_, state_);
 }
 
+// Scrolls by one row of five; 15 cells are shown.
 void RefitShipScreen::scroll(bool down) {
     const auto count = view_->refit_ships.size();
     if (!down) {
@@ -379,6 +397,7 @@ void RefitShipScreen::scroll(bool down) {
     } else if (state_.first + 15 < count) {
         state_.first = std::min(state_.first + kRefitStep, (count + 4) / 5 * 5 - 15);
     }
+    OPENMOO2_LOG_DEBUG("ui", "refit: ship list from {}", state_.first);
 }
 
 std::vector<HeldButton> RefitShipScreen::held_buttons() const {
@@ -392,6 +411,7 @@ std::vector<HeldButton> RefitShipScreen::held_buttons() const {
     return out;
 }
 
+// Scroll bar, hover, keys, then clicks: cancel, arrows, a ship.
 Transition RefitShipScreen::handle(const InputEvent& event) {
     const auto notice = [&](std::size_t number) {
         return push_over(*this,
@@ -422,6 +442,7 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
+            OPENMOO2_LOG_DEBUG("ui", "refit: ship list closed by Escape");
             return Transition::pop();
         }
         // The keys of the arrows (verified in the field table): '+' goes on, '-' back.
@@ -436,12 +457,14 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.button == MouseButton::right) {
+        OPENMOO2_LOG_DEBUG("ui", "refit: ship list closed by right click");
         return Transition::pop();
     }
     if (event.button != MouseButton::left && !wheel_up && !wheel_down) {
         return Transition::stay();
     }
     if (cancel_rect().contains(event.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "refit: cancel field of the ship list used, by wheel {}", wheel_up || wheel_down);
         return wheel_up || wheel_down ? Transition::stay() : Transition::pop();
     }
     const auto count = view_->refit_ships.size();
@@ -461,31 +484,38 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
         const sim::RefitShip& s = view_->refit_ships[index];
         // The original's order: the special unit, the yard rule, captured ships; then the question about a leader.
         if (s.special_unit) {
+            OPENMOO2_LOG_DEBUG("ui", "refit: ship {} is the special unit, refused", index);
             return notice(kESpecialUnit);
         }
         if (!s.buildable) {
+            OPENMOO2_LOG_DEBUG("ui", "refit: ship {} has no yard that can build it, refused", index);
             return notice(kENoYard);
         }
         if (s.captured) {
+            OPENMOO2_LOG_DEBUG("ui", "refit: ship {} is captured, refused", index);
             return notice(kECapturedShip);
         }
         if (s.officer >= 0 && art_->confirm) {
             const std::string text = format_game_text(art_->texts.e_string(kEOfficerQuestion),
                                                       std::array<FormatArg, 1>{std::string_view{s.officer_name}});
+            OPENMOO2_LOG_DEBUG("ui", "refit: ship {} has an officer, asking", index);
             return push_over(*this,
                              std::make_unique<ConfirmBoxScreen>(art_->confirm, art_->fonts, text,
                                                                 [this, index](bool yes) { pending_ = {index, yes}; }));
         }
+        OPENMOO2_LOG_DEBUG("ui", "refit: ship {} chosen", index);
         return chosen_(index, false);
     }
     return Transition::stay();
 }
 
+// The answer about the officer is acted on in the next tick.
 Transition RefitShipScreen::tick() {
     ++state_.frame;
     if (pending_) {
         const auto [index, pool] = *pending_;
         pending_.reset();
+        OPENMOO2_LOG_DEBUG("ui", "refit: ship {} chosen, officer to the pool {}", index, pool);
         return chosen_(index, pool);
     }
     return Transition::stay();
@@ -499,6 +529,7 @@ RefitDesignScreen::RefitDesignScreen(std::shared_ptr<const sim::BuildScreenView>
       chosen_(std::move(chosen)),
       design_screen_(std::move(design_screen)) {
     state_.ship = ship;
+    OPENMOO2_LOG_DEBUG("ui", "refit: design choice opened for ship {}", ship);
 }
 
 void RefitDesignScreen::draw(Surface& surface) {
@@ -516,6 +547,7 @@ std::vector<HeldButton> RefitDesignScreen::held_buttons() const {
     return out;
 }
 
+// Hover, Escape or right click, cancel, the design screen line, or a design of the ship's hull size.
 Transition RefitDesignScreen::handle(const InputEvent& event) {
     const auto cancel_rect = [&] {
         return art_->cancel[0]
@@ -536,21 +568,25 @@ Transition RefitDesignScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down) {
+        OPENMOO2_LOG_DEBUG("ui", "refit: key in the design choice, closing {}", event.key == Key::escape);
         return event.key == Key::escape ? Transition::pop() : Transition::stay();
     }
     if (event.type != InputEvent::Type::mouse_down) {
         return Transition::stay();
     }
     if (event.button == MouseButton::right) {
+        OPENMOO2_LOG_DEBUG("ui", "refit: design choice closed by right click");
         return Transition::pop();
     }
     if (event.button != MouseButton::left) {
         return Transition::stay();
     }
     if (cancel_rect().contains(event.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "refit: design choice closed by cancel");
         return Transition::pop();
     }
     if (refit_design_row_rect(kRefitDesignLineField).contains(event.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "refit: design screen asked for");
         return design_screen_ ? design_screen_() : Transition::pop();
     }
     const sim::RefitShip& ship = view_->refit_ships[state_.ship];
@@ -560,8 +596,10 @@ Transition RefitDesignScreen::handle(const InputEvent& event) {
             continue;
         }
         if (d.hull == ship.hull) {
+            OPENMOO2_LOG_DEBUG("ui", "refit: design row {} chosen", row);
             return chosen_(row);
         }
+        OPENMOO2_LOG_DEBUG("ui", "refit: design row {} has another hull size, refused", row);
         return push_over(
             *this, std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(kEWrongSize)));
     }
