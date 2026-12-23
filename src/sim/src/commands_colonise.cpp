@@ -286,7 +286,6 @@ CommandResult no_question(int star) {
 }  // namespace
 
 std::optional<ColoniseQuestion> next_colonise_question(const TurnState& ts, PlayerId player) {
-    OPENMOO2_LOG_TRACE("sim", "next colonise question of empire {}", player);
     if (!plays(ts, player) || ts.stardate == 35000) {
         return std::nullopt;  // the original reports nothing at the start of a game
     }
@@ -362,7 +361,6 @@ CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, Play
 
 // What a colony on the planet would give the empire: the numbers of the planet choice.
 ColonyOutlook colony_outlook(const EconomyState& st, const EconomyRules& rules, int planet, int player) {
-    OPENMOO2_LOG_TRACE("sim", "colony outlook of planet {} for empire {}", planet, player);
     constexpr int kFoodTrait = 0x8A1, kIndustryTrait = 0x8A2, kResearchTrait = 0x8A3, kLowGravity = 0x8A9,
                   kHighGravity = 0x8AA, kAquatic = 0x8AB, kTolerant = 0x8B6;
     constexpr int kFarmTech = 0x134, kIndustryTech = 0x183, kResearchTech = 0x16B, kKnown = 3;
