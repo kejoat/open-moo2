@@ -14,6 +14,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
 #include "openmoo2/sim/leaders.hpp"
@@ -188,7 +189,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         out.map.x = static_cast<std::uint16_t>(star.x + shift.x);
         out.map.y = static_cast<std::uint16_t>(star.y + shift.y);
         out.map.name = star.name;
-        out.map.explored = ((star.raw[kStarVisitedOffset] >> viewer) & 1U) != 0 || all_seeing;
+        out.map.explored = sim::empire_mask_has(star.raw, kStarVisitedOffset, viewer) || all_seeing;
         out.map.black_hole = star.color == kBlackHole;
         const std::uint8_t owner = star.raw[kStarMarkOffset];
         const bool has_home = sim::layout_for_slots(save.players.size()).empire(owner) && owner < save.players.size();
@@ -202,7 +203,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         } else if (has_home) {
             out.map.marker = save.players[owner].raw[kPlayerColourOffset];
         }
-        const std::uint8_t lid = star.raw[kStarLeaderOffset + viewer];
+        const std::uint8_t lid = sim::empire_u8(star.raw, kStarLeaderOffset, viewer);
         if (lid < kLeaderRecords) {
             out.leader = record_name(leaders, lid);
             out.leader_eta = leaders.i8(lid, kTimerOffset);

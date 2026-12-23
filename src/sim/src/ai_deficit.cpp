@@ -172,7 +172,7 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
                 }
             }
         }
-        return star >= 0 && ((s_.stars.u8(star, kStColonised) >> (sh.i8(s, kShOwner) & 31)) & 1) != 0;
+        return star >= 0 && ((s_.stars.mask(star, kStColonised) >> (sh.i8(s, kShOwner) & 31)) & 1) != 0;
     };
     // 0xEDDF7: scraps the lowest-valued ship of a kind (ties: the highest slot) until the deficit is gone.
     const auto scrap = [&](const ScrapPass& pass) {

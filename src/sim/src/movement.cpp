@@ -73,7 +73,7 @@ bool Movement::in_nebula(int x, int y) const {
 
 // Whether a ship near the destination star enters a zone other empires hold there.
 bool Movement::in_zone(int owner, int x, int y, int star) const {
-    const std::uint32_t mask = static_cast<std::uint32_t>(s_.stars.u8(star, kStZoneMask));
+    const std::uint32_t mask = static_cast<std::uint32_t>(s_.stars.mask(star, kStZoneMask));
     if ((mask & ~(1U << (static_cast<unsigned>(owner) & 31U)) & 0xFFU) == 0) {
         return false;
     }
@@ -133,22 +133,22 @@ void Movement::arrive(int ship, int dest) {
     sh.w16(ship, kShY, st.u16(dest, kStY));
     sh.w8(ship, kShAiTask, 0);
     const int star = s16(sh.u16(ship, kShTrip));
-    st.w8(star, kStHold, 0);
+    st.set_mask(star, kStHold, 0);
     const int owner = s8(sh.u8(ship, kShOwner));
     if (!lay.special(owner)) {
         const auto bit = static_cast<unsigned>(owner) & 31U;
-        if (st.u8(dest, kStSpecial) == 11 && st.u8(dest, kStVisited) == 0) {
+        if (st.u8(dest, kStSpecial) == 11 && st.mask(dest, kStVisited) == 0) {
             s_.effects.push_back({MovementEffectKind::special_star, {owner}});
         }
         const int kind = sh.u8(ship, kShKind);
         if (kind == 1 || kind == 4) {
             const int at = s16(sh.u16(ship, kShTrip));
-            st.w8(at, kStGuard, st.u8(at, kStGuard) & ~lay.bit(owner) & 0xFF);
+            st.remove_from_mask(at, kStGuard, lay.bit(owner));
         }
         const int at = s16(sh.u16(ship, kShTrip));
-        if (((static_cast<unsigned>(st.u8(at, kStVisited)) >> bit) & 1U) == 0) {
-            st.w8(at, kStVisited, st.u8(at, kStVisited) | lay.bit(owner));
-            st.w8(at, kStArrived, st.u8(at, kStArrived) | lay.bit(owner));
+        if (((static_cast<unsigned>(st.mask(at, kStVisited)) >> bit) & 1U) == 0) {
+            st.add_to_mask(at, kStVisited, lay.bit(owner));
+            st.add_to_mask(at, kStArrived, lay.bit(owner));
         }
     } else if (lay.is(SpecialOwner::monster_4, owner)) {
         sh.w16(ship, kShBuilt, 0);
@@ -169,7 +169,7 @@ void Movement::movement_pass() {
     auto& sh = s_.ships;
     if (s_.game_mode >= 2 && s_.game_mode <= 3) {
         for (int s = 0; s < s_.num_stars; ++s) {
-            s_.stars.w8(s, kStArrived, 0);
+            s_.stars.set_mask(s, kStArrived, 0);
         }
     }
     for (int i = 0; i < s_.num_ships; ++i) {

@@ -224,7 +224,7 @@ int Ai::building_score(int c, int bid) const {
             if (z && r5 == 0) {
                 return 0;
             }
-            const int owned = (s_.stars.u8(star, 0x39) >> (p & 31)) & 1;
+            const int owned = (s_.stars.mask(star, 0x39) >> (p & 31)) & 1;
             if (owned == 0) {
                 if (bid == 3) {
                     x = r5 * 10 + s[0] + s[1] + s[2] * 3 + s[3];

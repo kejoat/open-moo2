@@ -675,7 +675,7 @@ void contact_recalc(MovementState& m, const Movement& mv) {
 namespace {
 constexpr int kShipKind = 0x11, kShipDrive = 0x13, kShipSpeed = 0x60, kShipOwner = 0x63, kShipMode = 0x64,
               kShipStar = 0x65;
-constexpr int kStarBlocked = 0x2A, kStarBlockers = 0x2B, kStarHold = 0x36, kStarColonies = 0x38;
+constexpr int kStarBlocked = 0x2A, kStarHold = 0x36, kStarColonies = 0x38, kAfterColonies = kStarColonies + 1;
 bool bit(int mask, int k) {
     return ((mask >> k) & 1) != 0;
 }
@@ -685,9 +685,11 @@ bool bit(int mask, int k) {
 void star_blockade_pass(TurnState& ts, const std::function<void(int, int, int, int)>& relation) {
     constexpr int kTreaty = 0x627;
     auto& st = ts.stars;
+    const EmpireLayout& lay = layout_of(ts.players);
     for (int star = ts.num_stars - 1; star >= 0; --star) {
-        for (int k = 0; k < 9; ++k) {
-            st.w8(star, kStarBlocked + k, 0);
+        st.set_mask(star, kStarBlocked, 0);
+        for (int k = 0; k < lay.slots; ++k) {
+            st.set_star_mask_of(star, k, 0);
         }
     }
     for (int s = ts.num_ships - 1; s >= 0; --s) {
@@ -696,26 +698,26 @@ void star_blockade_pass(TurnState& ts, const std::function<void(int, int, int, i
             continue;
         }
         const int owner = ts.ships.i8(s, kShipOwner);
-        const int colonies = st.u8(star, kStarColonies);
-        if (layout_of(ts.players).special(owner)) {
-            st.w8(star, kStarBlocked, colonies);
+        const int colonies = st.mask(star, kStarColonies);
+        if (lay.special(owner)) {
+            st.set_mask(star, kStarBlocked, colonies);
             continue;
         }
         for (int q = ts.num_players - 1; q >= 0; --q) {
             const int treaty = ts.players.u8(owner, kTreaty + q);
             if (q != owner && bit(colonies, q) && treaty > 3 && treaty < 7) {
-                st.w8(star, kStarBlocked, st.u8(star, kStarBlocked) | (1 << q));
-                st.w8(star, kStarBlockers + q, st.u8(star, kStarBlockers + q) | (1 << owner));
+                st.add_to_mask(star, kStarBlocked, 1 << q);
+                st.set_star_mask_of(star, q, st.star_mask_of(star, q) | (1 << owner));
             }
         }
     }
     for (int star = ts.num_stars - 1; star >= 0; --star) {
         for (int q = ts.num_players - 1; q >= 0; --q) {
-            if (!bit(st.u8(star, kStarBlocked), q)) {
+            if (!st.mask_has(star, kStarBlocked, q)) {
                 continue;
             }
             for (int o = ts.num_players - 1; o >= 0; --o) {
-                if (bit(st.u8(star, kStarBlockers + q), o) && !bit(st.u8(star, kStarColonies), o)) {
+                if (bit(st.star_mask_of(star, q), o) && !st.mask_has(star, kStarColonies, o)) {
                     const int amount = -static_cast<int>(ts.rng.rnd(5));
                     OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} blockades empire {} at star {} (relations {})",
                                        turn_text(ts.stardate), o, q, star, amount);
@@ -812,7 +814,7 @@ void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race
                                turn_text(ts.stardate), p, planet, colony);
             ++arrived[static_cast<std::size_t>(planet)];
             any = true;
-            if (!bit(ts.stars.u8(star, kStarBlocked), p) && star != closed && colony != -1 &&
+            if (!ts.stars.mask_has(star, kStarBlocked, p) && star != closed && colony != -1 &&
                 ts.colonies.u8(colony, 6) == 0 && ts.colonies.i8(colony, 0) == p) {
                 if (!pop_joins_colony(ts, colony, w, race_limit)) {
                     ++killed[static_cast<std::size_t>(planet)];
@@ -830,7 +832,7 @@ void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race
                 const auto i = static_cast<std::size_t>(planet);
                 if (arrived[i] != 0) {
                     const int star = ts.planets.u8(planet, 2);
-                    report(p, planet, arrived[i], killed[i], bit(ts.stars.u8(star, kStarBlocked), p));
+                    report(p, planet, arrived[i], killed[i], ts.stars.mask_has(star, kStarBlocked, p));
                 }
             }
         }
@@ -858,8 +860,12 @@ void ships_refresh(TurnState& ts, const std::array<int, 8>& drive, const std::fu
             }
         }
         const int star = sh.i16(s, kShipStar);
-        if (!roaming && (star < 0 || star >= ts.stars.count() || sh.u8(s, kShipKind) != 0 ||
-                         !bit(ts.stars.u8(star, kStarColonies + owner / 8), owner % 8))) {
+        // The original reads the bit of a side that is no empire in the byte after the mask of the colonies.
+        const auto at_home = [&] {
+            return lay.empire(owner) ? ts.stars.mask_has(star, kStarColonies, owner)
+                                     : bit(ts.stars.u8(star, kAfterColonies), lay.special_index(owner));
+        };
+        if (!roaming && (star < 0 || star >= ts.stars.count() || sh.u8(s, kShipKind) != 0 || !at_home())) {
             continue;
         }
         sh.w16(s, 0x7D, 0);
@@ -923,10 +929,10 @@ void star_hold_marks(TurnState& ts) {
     }
     for (int star = std::min(ts.num_stars, ts.stars.count()) - 1; star >= 0; --star) {
         for (int p = ts.num_players - 1; p >= 0; --p) {
-            const int hold = ts.stars.u8(star, kStarHold);
+            const int hold = ts.stars.mask(star, kStarHold);
             if (bit(hold, p) && (here[static_cast<std::size_t>(star)] & ~(1 << p)) == 0) {
                 OPENMOO2_LOG_TRACE("sim", "star {}: the hold mark of empire {} is cleared", star, p);
-                ts.stars.w8(star, kStarHold, hold & ~(1 << p));
+                ts.stars.set_mask(star, kStarHold, hold & ~(1 << p));
             }
         }
     }

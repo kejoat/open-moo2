@@ -35,7 +35,7 @@ void Movement::leader_release(int lid) {
                 s_.ships.w16(loc, kShOfficer, kNoShipLeader);
             }
         } else if (ld.u8(lid, kLdKind) == 1) {
-            s_.stars.w8(loc, kStLeaderSlot + s8(ld.u8(lid, kLdEmployer)), 0xFF);
+            s_.stars.w8_of(loc, kStLeaderSlot, s8(ld.u8(lid, kLdEmployer)), 0xFF);
         }
     }
     ld.w8(lid, kLdState, 0);
@@ -54,7 +54,7 @@ void Movement::leader_dismiss(int lid) {
         if (ld.u8(lid, kLdKind) == 1) {
             const int slot = s8(ld.u8(lid, kLdEmployer));
             if (slot > -1 && slot < 8) {
-                s_.stars.w8(loc, kStLeaderSlot + slot, 0xFF);
+                s_.stars.w8_of(loc, kStLeaderSlot, slot, 0xFF);
             }
         } else {
             s_.ships.w16(loc, kShOfficer, kNoShipLeader);
@@ -121,7 +121,8 @@ bool Movement::retreat_pass() {
                 pick = kExtraPointTarget;
                 int n = 0;
                 for (int k = star_count - 1; k >= 0; --k) {
-                    if (((static_cast<unsigned>(s_.stars.u8(k, kStJumpMask)) >> (static_cast<unsigned>(owner) & 31U)) &
+                    if (((static_cast<unsigned>(s_.stars.mask(k, kStJumpMask)) >>
+                          (static_cast<unsigned>(owner) & 31U)) &
                          1U) != 0) {
                         ++n;
                         if (s_.rng.rnd(static_cast<std::uint32_t>(n)) == 1U) {

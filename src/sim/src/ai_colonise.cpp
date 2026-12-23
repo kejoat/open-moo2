@@ -20,7 +20,7 @@ namespace {
 constexpr int kPlColony = 0, kPlStar = 2, kPlKind = 4, kPlSize = 5, kPlGravity = 6, kPlType = 8, kPlMinerals = 0xA,
               kPlFood = 0xB, kPlSpecial = 0xF;
 // star record (0x71 bytes)
-constexpr int kStColonised = 0x33, kStController = 0x37, kStMaskFirst = 0x38, kStSpecial = 0x28, kStOrbit = 0x4A;
+constexpr int kStColonised = 0x33, kStController = 0x37, kStSpecial = 0x28, kStOrbit = 0x4A;
 // ship record (0x81 bytes)
 constexpr int kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShTrip = 0x65, kShTask = 0x7F;
 constexpr int kColonyBaseBuilding = 11;
@@ -117,9 +117,10 @@ int Ai::free_planet_worth(int planet, int player) const {
 // Notes in the star record which systems and buildings the colonies of each empire have there.
 void Ai::star_masks(int star) {
     auto& st = s_.stars;
-    for (int k = 0; k < 9; ++k) {
-        st.w8(star, kStMaskFirst + k, 0);
+    for (const int off : {0x38, 0x39, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40}) {
+        st.set_mask(star, off, 0);
     }
+    st.w8(star, 0x3A, 0);  // a byte without a meaning that the original clears with its neighbours
     for (int slot = 4; slot >= 0; --slot) {
         const int planet = s16(st.u16(star, kStOrbit + 2 * slot));
         if (planet == -1) {
@@ -133,7 +134,7 @@ void Ai::star_masks(int star) {
         const auto& pp = s_.players;
         const int o = col.i8(c, 0);
         const int bit = layout_of(s_.players).bit(o);
-        auto or_in = [&](int off) { st.w8(star, off, st.u8(star, off) | bit); };
+        auto or_in = [&](int off) { st.add_to_mask(star, off, bit); };
         or_in(0x38);
         if (col.u8(c, 0x163) != 0) {
             or_in(0x39);
@@ -187,7 +188,7 @@ void Ai::found_colony(int planet, int owner) {
     col.w16(c, 4, 0xFFFF);
     col.w16(c, 2, planet);
     col.w8(c, 0, owner);
-    s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | lay.bit(owner));
+    s_.stars.add_to_mask(star, kStColonised, lay.bit(owner));
     for (int off = 0x115; off <= 0x121; off += 2) {
         col.w16(c, off, 0xFFFF);
     }
@@ -253,7 +254,7 @@ void Ai::found_outpost(int planet, int owner) {
     col.w8(c, 0x12F, 4);
     col.w8(c, 0xE2, pl.u8(planet, 8));  // the climate stays in the bare record
     const int star = pl.u8(planet, kPlStar);
-    s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | layout_of(s_.players).bit(owner));
+    s_.stars.add_to_mask(star, kStColonised, layout_of(s_.players).bit(owner));
     star_masks(star);
     OPENMOO2_LOG_DEBUG("sim", "ai colonise: empire {} founded outpost {} on planet {}", owner, c, planet);
 }
@@ -291,7 +292,7 @@ bool Ai::join_colony(int star, int owner) {
     col.w16(c, 4, 0xFFFF);
     col.w16(c, 2, planet);
     col.w8(c, 0, owner);
-    st.w8(star, kStColonised, st.u8(star, kStColonised) | lay.bit(owner));
+    st.add_to_mask(star, kStColonised, lay.bit(owner));
     for (int off = 0x115; off <= 0x121; off += 2) {
         col.w16(c, off, 0xFFFF);
     }

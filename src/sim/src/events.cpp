@@ -283,7 +283,7 @@ int Events::pick_star_colonized() {
     bool found = false;
     int t = 0;
     while (!found && t < r_.star_tries) {
-        if (w_.stars.u8(idx, starMask) == 0) {
+        if (w_.stars.mask(idx, starMask) == 0) {
             idx = rnd(w_.num_stars) - 1;
         } else {
             for (int k = 0; k < 5; ++k) {
@@ -468,7 +468,7 @@ void Events::domination_tally() {
     const int phase = ev.i16(30, 5);
     if (phase < 3) {
         for (int s = 0; s < w_.num_stars; ++s) {
-            const int m = w_.stars.u8(s, starMask);
+            const int m = w_.stars.mask(s, starMask);
             if (m == 0 || (m & (m - 1)) != 0) {
                 continue;  // only a star that exactly one empire sees counts
             }

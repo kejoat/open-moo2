@@ -13,6 +13,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::save {
@@ -196,24 +197,24 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         }
         std::array<std::uint16_t, sim::kMaxPlayers> relocation{};
         for (std::size_t e = 0; e < relocation.size(); ++e) {
-            const std::size_t r = kStarRelocationOffset + 2 * e;
-            relocation[e] = static_cast<std::uint16_t>(s.raw[r] | (s.raw[r + 1] << 8));
+            relocation[e] = sim::empire_u16(s.raw, kStarRelocationOffset, e);
         }
-        sim::Star star{.name = s.name,
-                       .x = s.x,
-                       .y = s.y,
-                       .size = s.size,
-                       .spectral = static_cast<sim::StarClass>(s.color),
-                       .owner = s.unk20,
-                       .explored_by = s.raw[kStarExploredOffset],
-                       .wormhole = s.raw[kStarWormholePartnerOffset],
-                       .colonies = colonies,
-                       .relocation = relocation,
-                       .outposts_only = outposts != 0 && others == 0,
-                       .gate_first_empires = s.raw[kStarGateFirstOffset],
-                       .gate_second_empires = s.raw[kStarGateSecondOffset]};
+        sim::Star star{
+            .name = s.name,
+            .x = s.x,
+            .y = s.y,
+            .size = s.size,
+            .spectral = static_cast<sim::StarClass>(s.color),
+            .owner = s.unk20,
+            .explored_by = static_cast<std::uint8_t>(sim::empire_mask(s.raw, kStarExploredOffset)),
+            .wormhole = s.raw[kStarWormholePartnerOffset],
+            .colonies = colonies,
+            .relocation = relocation,
+            .outposts_only = outposts != 0 && others == 0,
+            .gate_first_empires = static_cast<std::uint8_t>(sim::empire_mask(s.raw, kStarGateFirstOffset)),
+            .gate_second_empires = static_cast<std::uint8_t>(sim::empire_mask(s.raw, kStarGateSecondOffset))};
         for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
-            star.promised_to[n] = s.raw[kStarPromisedToOffset + n];
+            star.promised_to[n] = sim::empire_u8(s.raw, kStarPromisedToOffset, n);
         }
         g.galaxy.stars.push_back(std::move(star));
     }
@@ -364,7 +365,7 @@ std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& 
         rec.size = s.size;
         rec.color = static_cast<std::uint8_t>(s.spectral);
         rec.unk20 = s.owner;
-        rec.raw[kStarExploredOffset] = s.explored_by;
+        sim::set_empire_mask(rec.raw, kStarExploredOffset, s.explored_by);
     }
     out.star_count = static_cast<std::uint16_t>(g.stars.size());
     out.header.stardate_x10 = state.stardate_x10;

@@ -114,7 +114,7 @@ void ColonyLoss::star_masks(int star) {
     OPENMOO2_LOG_TRACE("sim", "star {}: masks rebuilt", star);
     auto& st = s_.stars;
     for (const int off : {0x38, 0x39, 0x3E, 0x3D, 0x3B, 0x3C, 0x3F, 0x40}) {
-        st.w8(star, off, 0);
+        st.set_mask(star, off, 0);
     }
     const auto& col = s_.colonies;
     const auto& pl = s_.players;
@@ -128,8 +128,8 @@ void ColonyLoss::star_masks(int star) {
             continue;
         }
         const int o = col.i8(c, kCoOwner);
-        const int bit = (1 << (o & 31)) & 0xFF;
-        const auto or_in = [&st, star, bit](int off) { st.w8(star, off, st.u8(star, off) | bit); };
+        const int bit = 1 << (o & 31);
+        const auto or_in = [&st, star, bit](int off) { st.add_to_mask(star, off, bit); };
         or_in(0x38);
         if (col.u8(c, 0x163) != 0) {
             or_in(0x39);
@@ -239,7 +239,7 @@ void ColonyLoss::new_home_planet(int owner, int colony) {
 int ColonyLoss::leader_at_lost_colony(int colony) {
     const int owner = s_.colonies.i8(colony, kCoOwner);
     const int star = s_.planets.u8(col_planet(colony), kPlStar);
-    const int lid = s_.stars.i8(star, kStGovernor + owner);
+    const int lid = s_.stars.i8_of(star, kStGovernor, owner);
     if (lid == -1) {
         return -1;
     }
@@ -262,7 +262,7 @@ int ColonyLoss::leader_at_lost_colony(int colony) {
         env_.officer_remove(lid);
         removed = lid;
     }
-    s_.stars.w8(star, kStGovernor + owner, 0xFF);
+    s_.stars.w8_of(star, kStGovernor, owner, 0xFF);
     return removed;
 }
 
@@ -289,7 +289,7 @@ void ColonyLoss::clear_colony_events(int colony) {
         if (running(k) && ev.i16(k, 3) == star) {
             int n = 0;
             for (int p = 0; p < s_.num_players; ++p) {
-                n += (s_.stars.u8(star, kStMasks) >> (p & 31)) & 1;
+                n += (s_.stars.mask(star, kStMasks) >> (p & 31)) & 1;
             }
             if (n < 2) {
                 done(k);

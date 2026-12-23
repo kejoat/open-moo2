@@ -294,8 +294,8 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
             reach = 1;
         }
         score = base * fs / (reach * 2U);
-        if (((e.stars.u8(star, 0x2A) >> (o & 31)) & 1) != 0) {
-            const int m = e.stars.u8(star, 0x2B + o);
+        if (e.stars.mask_has(star, 0x2A, o)) {
+            const int m = e.stars.star_mask_of(star, o);
             if ((m & ~(1 << p_)) != 0 || ((m >> p_) & 1) == 0) {
                 score = 0;
             }

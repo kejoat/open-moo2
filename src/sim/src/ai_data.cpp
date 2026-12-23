@@ -311,7 +311,7 @@ void Ai::data_pass(int num_stars) {
         }
         // Which empires with a world near the star count as friend, neutral or enemy for each empire seen there.
         for (int me = npl - 1; me >= 0; --me) {
-            if (!bit(st.u8(s, 0x38), me)) {
+            if (!st.mask_has(s, 0x38, me)) {
                 continue;
             }
             for (int other = npl - 1; other >= 0; --other) {
@@ -348,9 +348,9 @@ void Ai::data_pass(int num_stars) {
     };
     for (int me = npl - 1; me >= 0; --me) {
         for (int s = num_stars - 1; s >= 0; --s) {
-            if (bit(st.u8(s, 0x38), me)) {
+            if (st.mask_has(s, 0x38, me)) {
                 inc(me * kAiEmpireInfo + 6);
-                if (bit(st.u8(s, 0x2A), me)) {
+                if (st.mask_has(s, 0x2A, me)) {
                     inc(me * kAiEmpireInfo + 8);
                 }
             }
@@ -383,7 +383,7 @@ void Ai::data_pass(int num_stars) {
         const int o = col.i8(c, 0);
         if (o != -1) {
             inc(o * kAiEmpireInfo);
-            if (bit(st.u8(star_of(c), 0x2A), o)) {
+            if (st.mask_has(star_of(c), 0x2A, o)) {
                 inc(o * kAiEmpireInfo + 4);
             }
         }
@@ -404,13 +404,13 @@ void Ai::data_pass(int num_stars) {
     // offers of beaten empires: used and cleared before (`give_up_beaten_stars`); alone, the pass only clears them
     for (int p = npl - 1; p >= 0; --p) {
         for (int s = num_stars - 1; s >= 0; --s) {
-            if (layout_of(s_.players).is_handed_over(st.i8(s, 0x67 + p))) {
-                st.w8(s, 0x67 + p, 0xFF);
+            if (layout_of(s_.players).is_handed_over(st.i8_of(s, 0x67, p))) {
+                st.w8_of(s, 0x67, p, 0xFF);
             }
         }
     }
     for (int s = 0; s < num_stars; ++s) {
-        st.w8(s, 0x34, 0);
+        st.set_mask(s, 0x34, 0);
     }
     planet_worth_pass();
     OPENMOO2_LOG_TRACE("sim", "ai data: pass done for {} empires, {} colonies, {} ships, {} stars", npl, ncol,

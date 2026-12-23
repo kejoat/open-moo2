@@ -126,7 +126,7 @@ void Leaders::ai_assign_colony_leader(int player, int lid, const LeaderAssignTab
             continue;
         }
         const int star = t.planets->u8(col.i16(c, cPlanet), plStar);
-        if (star >= static_cast<int>(weight.size()) || s_.stars.i8(star, sLeader + player) != -1) {
+        if (star >= static_cast<int>(weight.size()) || s_.stars.i8_of(star, sLeader, player) != -1) {
             continue;
         }
         std::int32_t& w = weight[static_cast<std::size_t>(star)];

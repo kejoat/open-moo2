@@ -14,6 +14,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/player_view.hpp"
@@ -104,7 +105,7 @@ std::int32_t map_star_colony(const SaveFile& save, const Star& star, sim::Player
         return c < save.colonies.size() && save.colonies[c].used() ? static_cast<int>(c) : -1;
     };
     int planet = sim::layout_for_slots(save.players.size()).empire(viewer)
-                     ? static_cast<std::int8_t>(star.raw[kStarGoToOffset + viewer])
+                     ? static_cast<std::int8_t>(sim::empire_u8(star.raw, kStarGoToOffset, viewer))
                      : -1;
     const int first = colony_of(planet);
     if (first < 0 || save.colonies[static_cast<std::size_t>(first)].owner != 0) {
@@ -213,7 +214,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         for (std::size_t r = 0; r < 10; ++r) {
             row.growth = static_cast<std::int16_t>(row.growth + s16_at(colony.raw, kColonyGrowthOffset + 2 * r));
         }
-        row.blockaded = ((star.raw[kStarBlockadeOffset] >> viewer) & 1U) != 0;
+        row.blockaded = sim::empire_mask_has(star.raw, kStarBlockadeOffset, viewer);
         row.item = s16_at(colony.raw, kColonyQueueOffset);
         row.autobuild = colony.raw[kColonyAutobuildOffset] != 0;
         row.population = colony.raw[kColonyPopulationOffset];

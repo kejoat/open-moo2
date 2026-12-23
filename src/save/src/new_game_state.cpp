@@ -55,7 +55,7 @@ constexpr int kPlColony = 0, kPlStar = 2, kPlOrbit = 3, kPlKind = 4, kPlSize = 5
 constexpr int kStName = 0, kStX = 0xF, kStY = 0x11, kStSize = 0x13, kStOwner = 0x14, kStPicture = 0x15, kStClass = 0x16,
               kStLanes = 0x1F, kStSpecial = 0x28, kStWormhole = 0x29, kStVisited = 0x33, kStController = 0x37,
               kStColonised = 0x38, kStLeaders = 0x42, kStOrbit = 0x4A, kStWords = 0x54, kStMarks = 0x64,
-              kStNebula = 0x6F, kStArtifacts = 0x70;
+              kStPromised = 0x67, kStNebula = 0x6F, kStArtifacts = 0x70;
 constexpr int kSpecialArtifacts = 10, kSpecialGuarded = 11;
 constexpr int kStNameBytes = 15;
 
@@ -462,17 +462,17 @@ private:
             }
             st.w8(s, kStSpecial, gs.special);
             st.w8(s, kStWormhole, static_cast<std::uint8_t>(gs.wormhole));
-            st.w8(s, kStVisited, gs.visited);
+            st.set_mask(s, kStVisited, gs.visited);
             st.w8(s, kStController, 0xFF);
-            for (int k = 0; k < 8; ++k) {
-                st.w8(s, kStLeaders + k, 0xFF);
-                st.w16(s, kStWords + 2 * k, 0xFFFF);
+            for (int k = 0; k < sim::layout_of(es_.players).slots; ++k) {
+                st.w8_of(s, kStLeaders, k, 0xFF);
+                st.w16_of(s, kStWords, k, 0xFFFF);
             }
             for (int o = 0; o < 5; ++o) {
                 st.w16(s, kStOrbit + 2 * o, static_cast<std::uint16_t>(gs.orbits[static_cast<std::size_t>(o)]));
             }
             for (int e = 0; e < players(); ++e) {
-                st.w8(s, kStMarks + 3 + e, 0xFF);  // one mark per empire, -1 at the start
+                st.w8_of(s, kStPromised, e, 0xFF);  // one mark per empire, -1 at the start
             }
             st.w8(s, kStNebula, gs.in_nebula);
         }
@@ -645,9 +645,9 @@ private:
         co.w8(c, kCIntegration, 4);
         sim::set_up_start_colony(es_, *in_.economy, *in_.ai, *in_.new_game, c, is_home, in_.settings.tech_level);
         const int star = pl.u8(planet, kPlStar);
-        const auto bit = static_cast<std::uint8_t>(sim::layout_of(es_.players).bit(owner));
-        es_.stars.w8(star, kStColonised, es_.stars.u8(star, kStColonised) | bit);
-        es_.stars.w8(star, kStVisited, es_.stars.u8(star, kStVisited) | bit);
+        const int bit = sim::layout_of(es_.players).bit(owner);
+        es_.stars.add_to_mask(star, kStColonised, bit);
+        es_.stars.add_to_mask(star, kStVisited, bit);
     }
 
     // ---- leaders ------------------------------------------------------------------------------------------------
