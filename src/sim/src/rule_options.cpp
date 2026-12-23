@@ -197,10 +197,13 @@ constexpr std::array<RuleOptionDef, 68> kRegistry{{
      "Planeten des Systems. Fix: Sie bleiben."},
     {"fix.turn.economy_step_first", F, false, true, "Empire economy before colonies",
      "Imperiumswirtschaft vor den Kolonien",
-     "1.31: each empire's money is booked after its colonies are calculated, so new costs are free in their first "
-     "turn. Fix: the economy step runs first (as 1.40b23 does). Changes the turn results of every game.",
-     "1.31: Das Geld jedes Imperiums wird nach der Berechnung der Kolonien gebucht, neue Kosten fallen im ersten Zug "
-     "nicht an. Fix: Der Wirtschaftsschritt läuft zuerst. Ändert die Zugergebnisse jedes Spiels."},
+     "1.31: money is booked after the colonies are calculated: a finished build that leaves trade goods behind earns "
+     "them in the same turn, and new upkeep is not paid yet. Fix: money is booked first (as 1.40b23 does): no such "
+     "trade goods, and a new building or spy even brings in its upkeep once. Changes the turn results of every game.",
+     "1.31: Das Geld wird nach den Kolonien gebucht: Fällt eine Kolonie nach einem Bau auf Handelswaren, bringen diese "
+     "schon im selben Zug Geld, und neuer Unterhalt wird noch nicht gezahlt. Fix: Das Geld wird zuerst gebucht (wie "
+     "1.40b23): keine solchen Handelswaren, und ein neues Gebäude oder ein neuer Spion bringt seinen Unterhalt sogar "
+     "einmal ein. Ändert die Zugergebnisse jedes Spiels."},
     {"fix.ui.battle_report_names", F, true, true, "Monster names in the battle report",
      "Monsternamen im Gefechtsbericht",
      "1.31: the report of an automatic battle names monsters and invaders in English in every language. Fix: the names "

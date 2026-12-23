@@ -154,7 +154,13 @@ English 0, `docs/re/setup.md`). Against the exact English 1.31 EXE the code diff
 - **Player view:** in 1.40b23 the treasury grows by the income of the **start** of the turn (verified): new costs
   such as buildings, freighters and spies are free in their first turn ("free cash"), and a research breakthrough
   happens before the turn's battles (static: the research check is part of the moved step). Per the changelog this
-  stops a colony with an empty queue from earning trade goods and finishing a new item in the same turn (not tested).
+  stops a colony with an empty queue from earning trade goods and finishing a new item in the same turn.
+- **1.31 itself, verified 2026-12-23** (played turns of the English 1.31, start save 3500.1 with more money, a bought
+  item): new costs are free in their first turn **there too**. A bought spy: 2600 -> 2612 BC = the income calculated
+  after the build (15 gross, with the 3 BC of the trade goods the colony falls back to, less 4 upkeep, of which 1 the
+  spy) plus 1 BC that the completion gives back. A bought battleship 4 command points over: 6400 -> 6412 BC, the 10 BC
+  of its upkeep not charged yet, the trade goods counted. A completed building likewise gets its upkeep back
+  (static). The same spy turn in the remake: Classic None equals the original, with the fix see below.
   **Mapping:** "Credit cheat fix" and "Credit cheat rule change" (B1, B7).
 
 ### 13. Home system planet minimum (0x7b12d, 0x7b1f6)
