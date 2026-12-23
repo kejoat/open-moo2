@@ -67,18 +67,18 @@ Rows of the original's 480. "Left", "middle", "right" are the zones at 960 colum
 | Colonies list | 311 <- 280-310 (a row of 31); rest 437 <- 435-436 | one more line per 31 rows; rest in the lower boxes, small map centred |
 | Planets list | 421 <- 366-420 (a row of 55); rest over the 8 rows, 45+55i <- 43+55i, 44+55i; panel 130 <- 118-129; bar 440 <- 400-439; rails 290 <- 260-289 | one more planet per 55 rows, else rows up to 7 higher; the small map |
 | Fleets | cells 292 <- 232-291 (a row of 60); rest: plate laid at 372; data panel 440 <- 380-439; divider 300 <- 284-298; rails 330 <- 300-329 | one more row of ships per 60 rows; the data panel |
-| Leaders | the four gaps 143+109i <- 240-251; system 170 <- 150-169; map 380 <- 360-379; ship page 135 <- 75-134; rails 300 <- 260-299 | space between the four, both pictures on the right, ship rows |
-| Race relations | 147 <- 144-146, 254 <- 251-253, 360 <- 357-359 | the three spaces between the plates |
-| Race report | left border 400 <- 370-399; left box 310 <- 300-309; field 380 <- 350-379 | the green field |
-| Information | rail 330 <- 310-329; finance plate 341 <- 335-340; field 385 <- 364-384 | the green field; the bars keep their size |
-| Ship design | 272 <- 262-271 and 415 <- 403-414 | both lists |
+| Leaders (built) | the four gaps 140+109i <- the 5 rows above; the pipe beside them 131+109i <- 320-335; system 170 <- 45-169; map 380 <- 360-379; ship page 135 <- 75-134; rails 300 <- 260-299 | the places of the four, both pictures on the right, ship rows |
+| Race relations (built) | 147, 254, 360 <- 144-146; left pipe 290 <- 270-289, right pipe 207 <- 185-206 | the three spaces between the plates |
+| Race report (built) | pipes: left 393 <- 381-392, middle 241 <- 229-240, right 102 <- 97-101; left box 317 <- 309-316; field 385 <- 364-384 | the green field; the box with alliances and wars |
+| Information (built) | pipes: left 317 <- 301-316, middle 239 <- 227-238, right 221 <- 213-220; finance plate 338 <- 334-337; field 385 <- 364-384 | the green field; the bars keep their size |
+| Ship design (built) | 272 <- 262-271 and 415 <- 403-414 | both lists |
 | Build | sides 14 <- 10-13; middle 180 <- 160-179 | all new rows are sky; the names keep their distance from the top |
 | Colony | sky at 161, below the panel | sky; panel and title stay at the top, buttons and troops at the bottom |
 | Battle | none: more cells | the field, 3 cells for 60 rows; the panel stays at the bottom |
 | Pipe frame and grid | left 250 <- 226-249; right 236 <- 212-235; grid in its period of 42 | the grid; contents move down by half, title and buttons stay on the frame |
 | Hall of fame | table: before each of the ten lines, 1 row repeated; wall 432 <- 420-431; pipes 330 <- 306-329; corners 384 <- 360-383 | lines of the table become higher; the wall below the feet of the statues |
 | Score | frame as hall of fame; field before the sum | the space before the sum |
-| Encyclopedia, tree, replay, settings, key list | none: the program builds these frames itself from parts | lines of text; the replay's map |
+| Encyclopedia, tree (built), replay, settings, key list | none: the program builds these frames itself from parts | lines of text; the replay's map |
 
 ## Painted scenes
 
@@ -191,6 +191,22 @@ the layout the rows beside the columns (`for_width` becomes a function of both),
 **Side by side:** steps 2 to 8 share no layout, picture or screen file. Common are only `help_areas.cpp` (3 to 7) and `tutorial_layer.cpp` (3, 4, 5, 6), where each screen
 has functions of its own: small diffs, no waiting.
 
+### What step 5 built
+
+The layouts have `for_canvas(size)` beside `for_width`, and `down()` beside `extra()`; cuts, drawing, clicks, held buttons, help areas and the tutorial read them.
+
+| Screen | Largest | What new rows give |
+|---|---|---|
+| Leaders | 1280x600 | the place of each leader is a quarter of them higher and answers down to the next one. Ship page: one more row of ships per 60, the rest for the map. Colony page: half for the system display (in the middle of its box) and the list of posts, half for the map. The stars of the map go apart, as from left to right. The card about a leader has all of them |
+| Race relations | 1280x600 | a third each between the plates |
+| Race report, information | 1280x720 | longer pages of the technology lists, the turn summary and the reference; a higher graph (curves, axis and its marks); higher race cards, three rows of them from 183 new rows on |
+| Ship design | 1280x720 | half each for the weapons and the special systems, which have eight lines at most; the boxes over the screen stand in the middle |
+| Encyclopedia, tree | 1280x720 | more lines of the list, the page and the branches |
+
+- Pipes and plates have cuts of their own, where they are plain: a common cut would show a ring or a joint twice.
+- The two pages of the leaders screen share the rows in different ways, so `LeadersLayout` knows its page; bars and names on the map follow when it changes.
+- The tabs of the technology lists show the lines of the field between their letters: their pictures are made again for another number of rows.
+
 ## Steps
 
 Each step can be merged alone. Until step 9 the height is used only with `--canvas-height`; a screen without its own cuts reports 480 rows as its
@@ -202,7 +218,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 | 2 | Pipe frame and grid (all screens of a new game, rules, multi-player) | M |
 | 3 | Galaxy map with panel, map boxes, replay | M |
 | 4 | Colonies list, planets list, fleets | M |
-| 5 | Leaders, races, report, information, ship design, encyclopedia, tree | L |
+| 5 (built) | Leaders, races, report, information, ship design, encyclopedia, tree: "What step 5 built" | L |
 | 6 | Landscapes: colony, build, landing, ground combat | M |
 | 7 | Battle: rows in the camera, panel at the bottom | M |
 | 8 | Score, hall of fame, mirrored scenes | M |
