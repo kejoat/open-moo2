@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <vector>
 
 namespace openmoo2::ui {
 namespace {
@@ -17,6 +18,40 @@ constexpr std::array<std::string_view, 13> kBoxes{"help-box",      "confirm-box"
                                                   "tactical-board"};
 
 constexpr std::int32_t kMostFactor = 3;
+
+// Marks the pixels of `box` the box did not change that reach the rectangle's edge: its see-through corners, where the
+// screen below is meant to show at its own size (#413). `untouched` tells whether a pixel was left as it was.
+std::vector<std::uint8_t> outside_of(render::Rect box, const std::function<bool(render::Point)>& untouched) {
+    std::vector<std::uint8_t> out(static_cast<std::size_t>(box.w) * static_cast<std::size_t>(box.h), 0);
+    std::vector<render::Point> open;
+    const auto visit = [&](std::int32_t x, std::int32_t y) {
+        if (x < 0 || y < 0 || x >= box.w || y >= box.h) {
+            return;
+        }
+        std::uint8_t& mark = out[static_cast<std::size_t>((y * box.w) + x)];
+        if (mark == 0 && untouched({box.x + x, box.y + y})) {
+            mark = 1;
+            open.push_back({x, y});
+        }
+    };
+    for (std::int32_t x = 0; x < box.w; ++x) {
+        visit(x, 0);
+        visit(x, box.h - 1);
+    }
+    for (std::int32_t y = 0; y < box.h; ++y) {
+        visit(0, y);
+        visit(box.w - 1, y);
+    }
+    while (!open.empty()) {
+        const render::Point p = open.back();
+        open.pop_back();
+        visit(p.x - 1, p.y);
+        visit(p.x + 1, p.y);
+        visit(p.x, p.y - 1);
+        visit(p.x, p.y + 1);
+    }
+    return out;
+}
 
 }  // namespace
 
@@ -74,10 +109,17 @@ std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<voi
     }
     const Surface drawn = surface;
     surface.pixels() = below.pixels();
+    const std::vector<std::uint8_t> outside = outside_of(zoom->box, [&](render::Point p) {
+        return drawn.pixels().at(p) == below.pixels().at(p) &&
+               other.pixels().at(p) == static_cast<std::uint8_t>(below.pixels().at(p) ^ 1U);
+    });
     for (std::int32_t y = 0; y < zoom->dest.h; ++y) {
         for (std::int32_t x = 0; x < zoom->dest.w; ++x) {
             const render::Point from{zoom->box.x + x / zoom->factor, zoom->box.y + y / zoom->factor};
-            if (copy == ZoomCopy::box || drawn.pixels().at(from) == other.pixels().at(from)) {
+            const auto in_box = static_cast<std::size_t>((y / zoom->factor * zoom->box.w) + (x / zoom->factor));
+            const bool wanted =
+                copy == ZoomCopy::box ? outside[in_box] == 0 : drawn.pixels().at(from) == other.pixels().at(from);
+            if (wanted) {
                 surface.pixels().put({zoom->dest.x + x, zoom->dest.y + y}, drawn.pixels().at(from));
             }
         }

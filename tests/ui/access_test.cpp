@@ -242,6 +242,40 @@ TEST_CASE("access: the enlarged box takes clicks where it is seen", "[ui][access
     CHECK(clicked == render::Point{5, 5});
 }
 
+TEST_CASE("access: the see-through corners of an enlarged box stay as the screen below (#413)", "[ui][access]") {
+    ComfortSettings chosen;  // Classic never has it: its pictures stay the original's
+    chosen.access.large_boxes = true;
+    CHECK(effective_comfort_settings(chosen, false).access.large_boxes);
+    CHECK_FALSE(effective_comfort_settings(chosen, true).access.large_boxes);
+    ui::Surface surface;
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            surface.pixels().put({x, y}, static_cast<std::uint8_t>(20 + ((x + 3 * y) % 50)));
+        }
+    }
+    const ui::Surface below = surface;
+    // A box 100 x 60 at (270, 200) with corners cut off by 10 pixels and a hole in its middle.
+    const auto zoom = ui::draw_zoomed_box(surface, [](ui::Surface& on) {
+        for (std::int32_t y = 0; y < 60; ++y) {
+            for (std::int32_t x = 0; x < 100; ++x) {
+                const bool corner = (x < 10 || x >= 90) && (y < 10 || y >= 50);
+                const bool hole = x >= 40 && x < 60 && y >= 20 && y < 40;
+                if (!corner && !hole) {
+                    on.pixels().put({270 + x, 200 + y}, 7);
+                }
+            }
+        }
+    });
+    REQUIRE(zoom.has_value());
+    REQUIRE(zoom->box == render::Rect{270, 200, 100, 60});
+    REQUIRE(zoom->factor == 3);
+    const render::Point corner{zoom->dest.x + 3, zoom->dest.y + 3};
+    CHECK(surface.pixels().at(corner) == below.pixels().at(corner));  // not the enlarged background
+    CHECK(surface.pixels().at({zoom->dest.x + 60, zoom->dest.y + 3}) == 7);
+    // The hole is inside the outline: it goes along, enlarged.
+    CHECK(surface.pixels().at({zoom->dest.x + 3 * 50, zoom->dest.y + 3 * 30}) == below.pixels().at({320, 230}));
+}
+
 TEST_CASE("access: the battle's lines in blue and orange stay apart, off they keep their colours", "[ui][access]") {
     ui::Surface surface;
     surface.set_palette(cube());

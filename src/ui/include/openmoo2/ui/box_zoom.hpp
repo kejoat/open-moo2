@@ -14,8 +14,8 @@
 
 namespace openmoo2::ui {
 
-// What of the box's frame is enlarged: everything in it, or only what the box has painted (a panel with a gap
-// beside its handle would take the map behind it along).
+// What of the box's frame is enlarged: everything in it but the see-through corners round its outline (#413), or only
+// what the box has painted (a panel with a gap beside its handle would take the map behind it along).
 enum class ZoomCopy : std::uint8_t { box, painted };
 
 // A box and where its enlarged picture stands.
