@@ -101,6 +101,8 @@ struct HeldButton {
     // The screen follows the mouse button itself here (a drawn button of its own, the track of a bar): the press is
     // passed on to it, and a button further down the list is not looked for.
     bool own = false;
+    // While it is held the screen is not told where the pointer goes: what it shows under the pointer stands still.
+    bool still = false;
 };
 // A screen that a click anywhere takes on: one field over everything, whatever the canvas and the frame's place.
 [[nodiscard]] inline HeldButton held_everywhere() {

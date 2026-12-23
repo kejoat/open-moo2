@@ -181,6 +181,9 @@ void ScreenStack::handle(const InputEvent& event) {
         return;
     } else if (e.type == InputEvent::Type::mouse_move && holding_) {
         note_kept();
+        if (const auto from = button_at(held_from_); from && from->button.still) {
+            return;
+        }
     }
     apply(screens_.back()->handle(e));
 }

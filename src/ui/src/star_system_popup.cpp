@@ -1532,7 +1532,8 @@ std::vector<HeldButton> StarSystemPopup::held_buttons() const {
     // buttons of the map below go on working.
     return {HeldButton{.field = {close.x, close.y, kPopupCloseButton.w, kPopupCloseButton.h},
                        .picture = art_->close_pressed.get(),
-                       .at = close},
+                       .at = close,
+                       .still = true},
             HeldButton{.field = {origin_.x, origin_.y, kPopupSize.w, kPopupSize.h}}};
 }
 
