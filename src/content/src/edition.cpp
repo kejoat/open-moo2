@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Which edition a folder of game files is: sizes, archive layout and SHA-256 against our table of known files.
 #include "openmoo2/content/edition.hpp"
 
 #include <algorithm>
@@ -20,6 +21,7 @@
 namespace openmoo2::content {
 namespace {
 
+// Row types of the generated table (edition_table.inc): a bit of `mask` per profile that holds the file.
 struct ProfileRow {
     std::string_view id, label, language, english_texts;
     bool pre_131;
@@ -49,6 +51,7 @@ constexpr std::array<std::string_view, 6> kEnglishTextFiles{"HESTRNGS.LBX", "HEL
 constexpr std::array<std::string_view, 2> kGermanTextFiles{"HGSTRNGS.LBX", "GER_HELP.LBX"};
 constexpr std::array<std::string_view, 2> kGerman131Profiles{"digital-1.31-de", "patch-1.31-de"};
 
+// Share of equal files from which an edition counts as close or incomplete.
 constexpr double kCloseFraction = 0.9;
 
 // Known builds of the community patch's executable (name ORION150.EXE).
@@ -87,6 +90,8 @@ void detect_community_patch(Detection& d, const std::filesystem::path& exe) {
             }
         }
     }
+    OPENMOO2_LOG_DEBUG("content", "community patch {} build '{}': enabled folder {}, {} extra LBX files",
+                       d.community_patch, d.community_patch_build, d.community_patch_folder, d.community_patch_lbx);
 }
 
 }  // namespace
@@ -186,6 +191,7 @@ std::string hash_file(const std::filesystem::path& path) {
 
 namespace {
 
+// Index of a profile by its id.
 std::optional<std::size_t> profile_index(const EditionTable& table, std::string_view id) {
     for (std::size_t i = 0; i < table.profiles.size(); ++i) {
         if (table.profiles[i].id == id) {
@@ -225,6 +231,8 @@ void report_against_131(const EditionTable& table, Detection& d,
         }
     }
     std::ranges::sort(d.missing_for_131);
+    OPENMOO2_LOG_DEBUG("content", "against 1.31: {} files differ, {} missing", d.differs_from_131.size(),
+                       d.missing_for_131.size());
 }
 
 }  // namespace
@@ -232,6 +240,7 @@ void report_against_131(const EditionTable& table, Detection& d,
 Detection detect(const std::filesystem::path& data_root, const EditionTable& table, const ProgressFn& progress,
                  const FileFn& on_file) {
     OPENMOO2_LOG_SCOPE("content::detect", "root={}", to_utf8(data_root));
+    // The files of the folder by upper-case name.
     Detection d;
     d.data_root = data_root;
 
@@ -299,7 +308,7 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
         if (const auto layout = formats::check_lbx_layout(file.path); !layout) {
             file.damage_code = std::string(formats::to_string(layout.error().code));
             file.damage = layout.error().message;
-            OPENMOO2_LOG_INFO("content", "damaged: {}", file.damage);
+            OPENMOO2_LOG_INFO("content", "damaged: {}", log::untrusted(file.damage));
         }
         if (const auto rows = rows_by_name.find(name); rows != rows_by_name.end()) {
             const bool size_known =
@@ -322,6 +331,8 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
         }
     }
 
+    OPENMOO2_LOG_DEBUG("content", "{} LBX files, {} bytes, {} equal to a known one", d.files.size(), d.total_bytes,
+                       std::ranges::count_if(d.files, [](const SourceFile& f) { return f.known; }));
     // Score every profile.
     std::vector<std::size_t> profile_names(table.profiles.size(), 0);
     for (const auto& [name, mask] : name_mask) {
@@ -353,8 +364,11 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
         return a.distance() != b.distance() ? a.distance() < b.distance() : a.matching > b.matching;
     });
 
+    // The nearest profile decides the edition when enough files are equal.
     if (!d.scores.empty()) {
         const ProfileScore& best = d.scores.front();
+        OPENMOO2_LOG_DEBUG("content", "nearest profile '{}': {} equal, {} different, {} missing, {} extra",
+                           table.profiles[best.profile].id, best.matching, best.different, best.missing, best.extra);
         const auto n_source = static_cast<double>(d.files.size());
         const auto n_profile = static_cast<double>(profile_names[best.profile]);
         const auto matching = static_cast<double>(best.matching);

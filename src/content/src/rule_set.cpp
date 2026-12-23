@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Loads our own rule tables (data/rules/<set>/*.rules), applies overlays and parses them for the simulation.
 #include "openmoo2/content/rule_set.hpp"
 
 #include <algorithm>
@@ -8,10 +9,12 @@
 #include <system_error>
 
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::content {
 namespace {
 
+// Parses every *.rules file of a folder, in name order.
 Expected<std::vector<RuleFile>, std::string> read_folder(const std::filesystem::path& dir) {
     std::error_code ec;
     if (!std::filesystem::is_directory(dir, ec)) {
@@ -43,6 +46,7 @@ Expected<std::vector<RuleFile>, std::string> read_folder(const std::filesystem::
         }
         out.push_back(std::move(*parsed));
     }
+    OPENMOO2_LOG_DEBUG("content", "rules: {} files of {}", out.size(), log::path_str(dir));
     return out;
 }
 
@@ -54,6 +58,7 @@ Expected<RuleFile, std::string> load_rule_set(const std::filesystem::path& root,
     if (!base_files) {
         return Unexpected{base_files.error()};
     }
+    // The base files are merged, then each overlay set changes values.
     RuleFile merged;
     for (const auto& f : *base_files) {
         if (!f.extends.empty()) {
@@ -99,6 +104,8 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
     GameRules out;
     out.ruleset = std::string{base};
     out.rules_hash = rule_set_hash(*set);
+    OPENMOO2_LOG_DEBUG("content", "game rules: set '{}', {} overlays", log::untrusted(base), overlays.size());
+    // One rule struct per part of the simulation; the first that fails ends the load with its message.
     auto galaxy = sim::GalaxyRules::from_rule_file(*set);
     if (!galaxy) {
         return Unexpected{galaxy.error()};
@@ -203,8 +210,10 @@ Expected<std::filesystem::path, std::string> find_rule_root(const std::filesyste
         std::error_code ec;
         return std::filesystem::is_directory(dir / std::string(kClassicRuleSet), ec);
     };
+    // --rules, then OPENMOO2_RULES_DIR, then data/rules next to the program or above it.
     if (!explicit_root.empty()) {
         if (holds_base(explicit_root)) {
+            OPENMOO2_LOG_DEBUG("content", "rule tables of --rules: {}", log::path_str(explicit_root));
             return explicit_root;
         }
         return Unexpected{"rule tables: the folder '" + explicit_root.string() + "' (--rules) does not hold the set '" +
@@ -212,6 +221,8 @@ Expected<std::filesystem::path, std::string> find_rule_root(const std::filesyste
     }
     if (const std::string given = environment_variable("OPENMOO2_RULES_DIR"); !given.empty()) {
         if (holds_base(std::filesystem::path(given))) {
+            OPENMOO2_LOG_DEBUG("content", "rule tables of OPENMOO2_RULES_DIR: {}",
+                               log::path_str(std::filesystem::path(given)));
             return std::filesystem::path(given);
         }
         return Unexpected{"rule tables: OPENMOO2_RULES_DIR='" + given + "' does not hold the set '" +
@@ -222,6 +233,7 @@ Expected<std::filesystem::path, std::string> find_rule_root(const std::filesyste
     for (int up = 0; up < 8 && !dir.empty(); ++up) {
         const std::filesystem::path candidate = dir / "data" / "rules";
         if (holds_base(candidate)) {
+            OPENMOO2_LOG_DEBUG("content", "rule tables: {}", log::path_str(candidate));
             return candidate;
         }
         tried += "\n  " + candidate.string();

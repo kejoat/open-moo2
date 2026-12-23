@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The first start: portable mode, state of the data folder, discs in drives and the check of a picked source.
 #include "openmoo2/content/first_start.hpp"
 
 #include <algorithm>
@@ -28,6 +29,7 @@ namespace fs = std::filesystem;
 fs::path portable_root(const fs::path& program_dir) {
     std::error_code ec;
     if (!program_dir.empty() && fs::is_regular_file(program_dir / "portable.txt", ec)) {
+        OPENMOO2_LOG_TRACE("content", "portable mode: {}", log::path_str(program_dir));
         return program_dir / "userdata";
     }
     return {};
@@ -46,6 +48,7 @@ DataState data_state(const fs::path& dir, bool require_manifest) {
     if (fs::is_regular_file(dir / kManifestName, ec) || !require_manifest) {
         return DataState::usable;
     }
+    OPENMOO2_LOG_DEBUG("content", "{}: archives but no manifest, the import is unfinished", log::path_str(dir));
     return DataState::unfinished;
 }
 
@@ -104,9 +107,11 @@ std::vector<Candidate> discover_drives() {
         }
     }
 #endif
+    OPENMOO2_LOG_DEBUG("content", "{} drives or mounts to look at", mounts.size());
     return drives_among(mounts);
 }
 
+// Files of the nearest edition that the source does not have.
 std::vector<std::string> missing_files(const EditionTable& table, const Detection& detection) {
     std::set<std::string> have;
     for (const SourceFile& f : detection.files) {
@@ -141,12 +146,12 @@ SourceCheck check_source(const Candidate& source, const EditionTable& table, con
         out.error_code = e.code();
         out.error = e.what();
         out.error_message = e.message();
-        OPENMOO2_LOG_INFO("content", "source '{}' not usable: {}", out.label, e.what());
+        OPENMOO2_LOG_INFO("content", "source '{}' not usable: {}", log::untrusted(out.label), log::untrusted(e.what()));
     } catch (const std::exception& e) {
         out.error_code = "io-error";
         out.error = e.what();
         out.error_message = {"", {}, e.what()};
-        OPENMOO2_LOG_WARN("content", "source '{}': {}", out.label, e.what());
+        OPENMOO2_LOG_WARN("content", "source '{}': {}", log::untrusted(out.label), log::untrusted(e.what()));
     }
     return out;
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The import: copies the player's game files into the program's data folder, verifies them and writes a manifest.
 #include "openmoo2/content/importer.hpp"
 
 #include <algorithm>
@@ -25,6 +26,7 @@ namespace {
 
 constexpr std::size_t kCopyBuffer = 1U << 20;
 
+// Quotes, backslashes and control characters escaped for the manifest.
 std::string json_escape(std::string_view text) {
     std::string out;
     for (const char ch : text) {
@@ -75,6 +77,7 @@ std::string field(std::string_view line, std::string_view key) {
     return out;
 }
 
+// A quoted JSON string, and the whole manifest file as text (one file entry per line).
 std::string jstr(std::string_view v) {
     return '"' + json_escape(v) + '"';
 }
@@ -105,6 +108,7 @@ std::string manifest_text(const Manifest& m) {
     return t;
 }
 
+// Writes `text` to a *.part file and renames it over `target`.
 void write_atomically(const fs::path& target, const std::string& text) {
     const fs::path tmp = fs::path(target.string() + ".part");
     {
@@ -123,8 +127,10 @@ void write_atomically(const fs::path& target, const std::string& text) {
                           std::format("cannot rename '{}' to '{}': {}", to_utf8(tmp), to_utf8(target), ec.message()),
                           "cannot-rename", {to_utf8(tmp), to_utf8(target), ec.message()});
     }
+    OPENMOO2_LOG_DEBUG("content", "wrote {} ({} bytes)", log::path_str(target), text.size());
 }
 
+// `inner` is `outer` or lies below it.
 bool inside(const fs::path& inner, const fs::path& outer) {
     std::error_code ec;
     const fs::path a = fs::weakly_canonical(inner, ec);
@@ -189,8 +195,10 @@ void copy_bytes(const fs::path& from, const fs::path& to) {
                           std::format("cannot rename '{}' to '{}': {}", to_utf8(part), to_utf8(to), ec.message()),
                           "cannot-rename", {to_utf8(part), to_utf8(to), ec.message()});
     }
+    OPENMOO2_LOG_TRACE("content", "copied {} to {}: {} bytes", log::path_str(from), log::path_str(to), copied);
 }
 
+// "a, b, c" for messages.
 std::string join_names(const std::set<std::string>& names) {
     std::string out;
     for (const std::string& n : names) {
@@ -204,6 +212,7 @@ bool known_file(const EditionTable& table, std::string_view name, std::string_vi
     return std::ranges::any_of(table.files, [&](const KnownFile& k) { return k.name == name && k.sha256 == sha; });
 }
 
+// The file exists with this size and hash.
 bool file_is(const fs::path& p, std::uint64_t size, const std::string& sha) {
     std::error_code ec;
     if (!fs::is_regular_file(p, ec) || fs::file_size(p, ec) != size) {
@@ -224,6 +233,7 @@ Manifest read_manifest(const fs::path& data_dir) {
                                       to_utf8(path), to_utf8(data_dir)),
                           "no-manifest", {to_utf8(path), to_utf8(data_dir)});
     }
+    // Our own layout, read line by line: head fields first, then one file entry per line.
     Manifest m;
     std::string line;
     bool in_files = false;
@@ -280,6 +290,8 @@ Manifest read_manifest(const fs::path& data_dir) {
                           std::format("'{}' is not an OpenMOO2 import manifest (format 1)", to_utf8(path)),
                           "bad-manifest", {to_utf8(path)});
     }
+    OPENMOO2_LOG_DEBUG("content", "read manifest {}: edition '{}', {} files, English texts '{}'", log::path_str(path),
+                       log::untrusted(m.edition_id), m.files.size(), log::untrusted(m.english_texts));
     return m;
 }
 
@@ -291,7 +303,10 @@ enum class Target : std::uint8_t {
     unfinished,  // neither, but only names an import writes: check_unfinished() looks at the files
 };
 
+// Refuses a data folder because of `file`; nothing has been written.
 [[noreturn]] void refuse_target(const fs::path& dir, const std::string& file) {
+    OPENMOO2_LOG_DEBUG("content", "data folder {} refused: '{}' is not from an import", log::path_str(dir),
+                       log::untrusted(file));
     throw ImportError("target-not-ours",
                       std::format("the data folder '{}' holds files that no OpenMOO2 import put there (for example "
                                   "'{}'), maybe an installed game; nothing was written. Name an empty or a new folder: "
@@ -359,6 +374,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         r.note_messages.push_back(std::move(m));
     };
 
+    // The main source: unpacked if needed, its edition detected.
     PrepareOptions prepare;
     prepare.scratch_dir = options.scratch_dir;
     prepare.progress = options.progress;
@@ -374,6 +390,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     r.detection =
         options.detection != nullptr ? *options.detection : detect(root, table, options.progress, options.on_file);
     const Detection& d = r.detection;
+    // Refusals: unknown edition, a patch without a game, or a target that overlaps the source or holds other files.
     if (!d.importable() && !options.allow_unknown) {
         const std::string best = d.scores.empty() ? "none" : table.profiles[d.scores.front().profile].id;
         const ProfileScore s = d.scores.empty() ? ProfileScore{} : d.scores.front();
@@ -401,6 +418,8 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                           "target-inside-source", {to_utf8(r.data_dir), to_utf8(root)});
     }
     const Target target = check_target(r.data_dir);
+    OPENMOO2_LOG_DEBUG("content", "data folder {}: {}", log::path_str(r.data_dir),
+                       target == Target::ours ? "from an import" : (target == Target::fresh ? "new" : "unfinished"));
 
     // The plan: every file of the main source; the English text files may come from another source.
     struct Planned {
@@ -419,6 +438,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             if (std::ranges::any_of(d.damaged, [&](const DamagedFile& x) { return x.name == f.name; })) {
                 damaged_need.insert(f.name);
             } else {
+                OPENMOO2_LOG_WARN("content", "{} is damaged and not needed: not copied", log::untrusted(f.name));
                 add_note({"note-damaged-skipped",
                           {f.name},
                           std::format("{} is damaged and not needed for this game; it was not copied", f.name)});
@@ -463,6 +483,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     for (const std::string& name : german_present) {
         origin[name] = primary.label;
     }
+    // Further sources give official 1.31 texts and good copies of damaged files.
     std::vector<PreparedSource> donors;  // keep their scratch folders until everything is copied
     for (const fs::path& other : options.text_sources) {
         if (lacking.empty() && damaged_need.empty()) {
@@ -518,6 +539,8 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                     taken.push_back(name);
                 }
             }
+            OPENMOO2_LOG_DEBUG("content", "text source {}: {} text files taken, repaired a file {}",
+                               log::path_str(other), taken.size(), repaired);
             for (const std::string& n : taken) {
                 lacking.erase(n);
                 lacking_english.erase(n);
@@ -534,7 +557,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         } catch (const ImportError& e) {
             if (e.code() == "nothing-needed") {
                 // Not a failure: the main source already has the official versions of what this source holds.
-                OPENMOO2_LOG_INFO("content", "text source '{}': {}", to_utf8(other), e.what());
+                OPENMOO2_LOG_INFO("content", "text source '{}': {}", log::path_str(other), log::untrusted(e.what()));
                 add_note({"note-source-no-texts",
                           {to_utf8(other), join_names(lacking)},
                           std::format("'{}' holds none of the text files still missing ({}); they are not in "
@@ -546,7 +569,8 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                       {to_utf8(other)},
                       std::format("could not use '{}' for the English texts: {}", to_utf8(other), e.what()),
                       {e.message()}});
-            OPENMOO2_LOG_WARN("content", "text source '{}' skipped: {}", to_utf8(other), e.what());
+            OPENMOO2_LOG_WARN("content", "text source '{}' skipped: {}", log::path_str(other),
+                              log::untrusted(e.what()));
         }
     }
     if (!damaged_need.empty()) {
@@ -566,6 +590,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             }
         }
     }
+    // What the texts of the result are, and the notes that say so.
     std::ranges::sort(r.text_files_replaced);
     std::sort(r.damaged_replaced.begin(), r.damaged_replaced.end());
     std::ranges::sort(plan, [](const Planned& a, const Planned& b) { return a.name < b.name; });
@@ -622,6 +647,8 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                                                r.english_texts, join_names(lacking_english))};
     }
     r.english_texts_note = r.english_texts_message.text;
+    OPENMOO2_LOG_DEBUG("content", "texts: English {}, German '{}', {} files from further sources", r.english_texts,
+                       r.german_texts, r.text_files_replaced.size());
     if (d.pre_131) {
         std::string differ;
         for (std::size_t i = 0; i < d.differs_from_131.size() && i < 8; ++i) {
@@ -684,6 +711,8 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                              "The next import goes on from here and removes this file.\n");
         }
     }
+    // Copy what differs and read every copy back.
+    OPENMOO2_LOG_DEBUG("content", "plan: {} files", plan.size());
     std::size_t done = 0;
     for (const Planned& f : plan) {
         if (options.on_file) {
@@ -750,10 +779,14 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                     if (fs::remove(r.data_dir / f.name, e2)) {
                         ++r.removed;
                     }
+                    if (e2) {
+                        OPENMOO2_LOG_WARN("content", "cannot remove '{}' of an earlier import: {}",
+                                          log::untrusted(f.name), e2.message());
+                    }
                 }
             }
         } catch (const ImportError& e) {
-            OPENMOO2_LOG_DEBUG("content", "no earlier manifest to clean up: {}", e.what());
+            OPENMOO2_LOG_DEBUG("content", "no earlier manifest to clean up: {}", log::untrusted(e.what()));
         }
         write_atomically(r.manifest_path, manifest_text(m));
         fs::remove(mark, ec);
@@ -784,6 +817,8 @@ VerifyResult verify_data(const fs::path& data_dir, const ProgressFn& progress) {
             progress("verify", ++done, v.manifest.files.size());
         }
     }
+    OPENMOO2_LOG_DEBUG("content", "verified {}: {} ok, {} missing, {} different", log::path_str(data_dir), v.ok,
+                       v.missing.size(), v.different.size());
     return v;
 }
 

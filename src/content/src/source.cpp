@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Finding game data: GOG, Steam, launchers and Wine prefixes, and the data folder inside a given folder.
 #include "openmoo2/content/source.hpp"
 
 #include <algorithm>
@@ -118,6 +119,7 @@ private:
     std::size_t pos_ = 0;
 };
 
+// First child with this key.
 const VdfNode* find_child(const VdfNode& node, std::string_view key) {
     for (const VdfNode& c : node.children) {
         if (c.key == key) {
@@ -133,6 +135,7 @@ bool all_digits(std::string_view s) {
 
 // ---- Folders -----------------------------------------------------------------------------------------------------
 
+// *.LBX files directly in a folder.
 std::size_t count_lbx(const fs::path& dir) {
     std::error_code ec;
     std::size_t n = 0;
@@ -151,11 +154,12 @@ bool is_dir(const fs::path& p) {
     return fs::is_directory(p, ec);
 }
 
+// Keeps a candidate that has game files and is not listed yet.
 void add_candidate(std::vector<Candidate>& out, Candidate c) {
     c.root = c.root.lexically_normal();  // Steam writes forward slashes in the registry
     if (!is_dir(c.root) || count_lbx(c.root) == 0) {
-        OPENMOO2_LOG_DEBUG("content", "skip candidate '{}' ({}): not a folder with *.LBX files", to_utf8(c.root),
-                           c.note);
+        OPENMOO2_LOG_DEBUG("content", "skip candidate '{}' ({}): not a folder with *.LBX files", log::path_str(c.root),
+                           log::untrusted(c.note));
         return;
     }
     std::error_code ec;
@@ -165,21 +169,26 @@ void add_candidate(std::vector<Candidate>& out, Candidate c) {
         return fs::weakly_canonical(o.root, e2) == canon;
     });
     if (!dup) {
+        OPENMOO2_LOG_DEBUG("content", "candidate {} ({})", log::path_str(c.root), log::untrusted(c.note));
         out.push_back(std::move(c));
     }
 }
 
+// A launcher's file as text; empty when it cannot be opened (most of them do not exist).
 std::string read_text_file(const fs::path& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
+        OPENMOO2_LOG_TRACE("content", "not there: {}", log::path_str(path));
         return {};
     }
     std::ostringstream ss;
     ss << in.rdbuf();
+    OPENMOO2_LOG_DEBUG("content", "read {} ({} bytes)", log::path_str(path), ss.view().size());
     return ss.str();
 }
 
 #if defined(_WIN32)
+// A string value of the registry.
 std::optional<std::string> registry_string(HKEY root, const wchar_t* key, const wchar_t* value, REGSAM view) {
     HKEY handle = nullptr;
     if (RegOpenKeyExW(root, key, 0, KEY_READ | view, &handle) != ERROR_SUCCESS) {
@@ -219,6 +228,7 @@ std::vector<fs::path> sub_dirs(const fs::path& dir) {
     return out;
 }
 
+// The folder holds the GOG product's info file or is named like the game.
 bool is_gog_moo2_folder(const fs::path& dir) {
     std::error_code ec;
     return fs::exists(dir / std::format("goggame-{}.info", kGogProductId), ec) ||
@@ -259,6 +269,7 @@ void discover_unix_gog(const Locations& where, std::vector<Candidate>& out) {
             }
         }
     }
+    // Wine prefixes, then plain game folders.
     std::vector<fs::path> prefixes = where.wine_prefixes;
     for (const fs::path& parent : where.wine_prefix_parents) {
         for (const fs::path& a : sub_dirs(parent)) {
@@ -523,6 +534,8 @@ Locations system_locations() {
 #endif
     }
 #endif
+    OPENMOO2_LOG_TRACE("content", "places to look: {} GOG folders, {} Steam roots, {} Wine prefixes",
+                       where.gog_game_dirs.size(), where.steam_roots.size(), where.wine_prefixes.size());
     return where;
 }
 
@@ -549,6 +562,7 @@ std::vector<Candidate> discover_sources(const Locations& where) {
             }
         }
     }
+    OPENMOO2_LOG_DEBUG("content", "{} sources found", out.size());
     return out;
 }
 
@@ -595,6 +609,7 @@ fs::path find_data_root(const fs::path& given) {
         for (const fs::path& dir : level) {
             const std::size_t n = count_lbx(dir);
             if (n >= kEnough) {
+                OPENMOO2_LOG_DEBUG("content", "data folder {} ({} LBX files)", log::path_str(dir), n);
                 return dir;
             }
             if (n > best_count) {
@@ -622,6 +637,7 @@ fs::path find_data_root(const fs::path& given) {
                                       to_utf8(given)),
                           "no-lbx-found", {to_utf8(given)});
     }
+    OPENMOO2_LOG_DEBUG("content", "data folder {} (the most LBX files found: {})", log::path_str(best), best_count);
     return best;
 }
 

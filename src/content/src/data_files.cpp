@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The archives of the data folder, opened on first use and kept.
 #include "openmoo2/content/data_files.hpp"
 
 #include <format>
@@ -52,11 +53,14 @@ Expected<std::shared_ptr<const formats::LbxArchive>, std::string> DataFiles::arc
     }
     const auto path = paths_.find(up);
     if (path == paths_.end()) {
+        OPENMOO2_LOG_DEBUG("content", "archive {} is not there", log::untrusted(up));
         return Unexpected<std::string>{
             error_.empty() ? std::format("archive '{}' is not in the data folder '{}'", up, to_utf8(dir_)) : error_};
     }
     auto file = formats::read_lbx_file(path->second);
     if (!file) {
+        OPENMOO2_LOG_WARN("content", "archive {} refused: {}", log::untrusted(up),
+                          log::untrusted(file.error().message));
         return Unexpected<std::string>{file.error().message};
     }
     if (file->kind != formats::LbxFileKind::archive) {
@@ -75,6 +79,8 @@ Expected<std::span<const std::uint8_t>, std::string> DataFiles::entry(std::strin
         return Unexpected<std::string>{a.error()};
     }
     if (index >= (*a)->count()) {
+        OPENMOO2_LOG_DEBUG("content", "{}: entry {} of {} does not exist", log::untrusted(archive_name), index,
+                           (*a)->count());
         return Unexpected<std::string>{std::format("{} has {} entries, entry {} was requested",
                                                    to_upper_ascii(archive_name), (*a)->count(), index)};
     }

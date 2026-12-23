@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Paths: UTF-8 conversion, environment variables, the data folder and the program's folder.
 #include "openmoo2/content/paths.hpp"
 
 #include <cstdlib>
