@@ -232,3 +232,15 @@ TEST_CASE("options: the old monitor look and its test pictures (#307)", "[app][m
     CHECK_FALSE(parse({"--monitor-look", "crt"}).error.empty());
     CHECK_FALSE(parse({"--window-shot", "1", "a.png"}).error.empty());
 }
+
+TEST_CASE("options: both directions of what the configuration file also sets (#318)", "[app][options][config]") {
+    const app::ParseResult none = parse({});
+    CHECK_FALSE((none.options.mode_given || none.options.fullscreen_given || none.options.vsync_given));
+    const app::ParseResult off = parse({"--modern", "--windowed", "--no-vsync"});
+    CHECK((off.options.mode_given && off.options.fullscreen_given && off.options.vsync_given));
+    CHECK_FALSE((off.options.fullscreen || off.options.vsync));
+    const app::ParseResult on = parse({"--classic", "--fullscreen", "--vsync"});
+    CHECK((on.options.fullscreen && on.options.vsync));
+    CHECK(on.options.presentation == app::Presentation::classic);
+    CHECK(parse({"--print-config"}).options.print_config);
+}

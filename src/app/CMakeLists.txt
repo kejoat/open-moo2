@@ -5,6 +5,7 @@
 openmoo2_add_module(app
     SOURCES
         src/app.cpp
+        src/main_entry.cpp
         src/auto_turn.cpp
         src/battle_log.cpp
         src/battle_questions.cpp

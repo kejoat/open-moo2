@@ -34,4 +34,7 @@ void write_all_scopes(const RawOut& out) noexcept;
 // Returns the number of lines written.
 std::size_t write_recent_lines(const RawOut& out) noexcept;
 
+// Shortens the user's home folder to "~" in place and returns the new length. No heap after the first call.
+std::size_t hide_home(char* text, std::size_t size) noexcept;
+
 }  // namespace openmoo2::log::internal

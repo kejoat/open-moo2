@@ -4,7 +4,7 @@
 // Comfort settings (#161, docs/design/settings.md): per-user preferences that never change a game result, are never
 // stored in a save and are no rule options. The original's own game settings live here too (game_options.hpp), because
 // the original keeps them outside the saves as well; one of them changes battles: ship_initiative. This header is the
-// pure part (values, ranges, the text file format); reading and writing the file is app::settings_store.
+// pure part (values and ranges); the text form is core/config_file.hpp, reading and writing app::settings_store.
 #include <array>
 #include <optional>
 #include <string>
@@ -159,11 +159,10 @@ struct ComfortParse {
     std::vector<std::string> warnings{};  // one sentence per problem line: names the line, the key and the value
 };
 
-// The text file: `key = value` lines, `#` or `;` starts a comment line, keys are case-insensitive. An unknown key, a
-// value out of range or not understood, and a line without `=` give a warning and leave that setting at its default.
+// The comfort part of a configuration text (config_file.hpp has the format and the table of keys).
 [[nodiscard]] ComfortParse parse_comfort_settings(std::string_view text);
 
-// The text of the file for `settings`, with a comment per key (what it does and the allowed values).
+// A whole configuration file with these comfort settings and the defaults for the rest.
 [[nodiscard]] std::string format_comfort_settings(const ComfortSettings& settings);
 
 }  // namespace openmoo2

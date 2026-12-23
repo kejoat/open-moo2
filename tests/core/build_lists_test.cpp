@@ -46,7 +46,7 @@ TEST_CASE("build lists: the settings file keeps them", "[core][build-lists]") {
     CHECK(back.settings.build_lists == s.build_lists);
     CHECK(effective_comfort_settings(s, true).build_lists == s.build_lists);  // kept, but the switch is off
     CHECK_FALSE(effective_comfort_settings(s, true).comforts.build_lists);
-    CHECK(format_comfort_settings(ComfortSettings{}).find("build_list =") == std::string::npos);
+    CHECK(format_comfort_settings(ComfortSettings{}).find("\nbuild_list =") == std::string::npos);
 
     const ComfortParse bad = parse_comfort_settings(
         "build_list = every | 5 11 | number 11\nbuild_list = often | 5 | x\nbuild_list = none | 5\n"

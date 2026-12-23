@@ -26,8 +26,8 @@ nothing is published yet.
   uninstaller and no start menu entries. The setup is not code-signed yet, so Windows SmartScreen may warn about an
   unknown publisher. Unattended:
   `OpenMOO2-<version>-setup-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER [/DIR="..."] [/TASKS="portable,desktopicon"] [/LOG="setup.log"]`.
-  Uninstalling keeps saves, settings and the imported game (`%APPDATA%\OpenMOO2`, or `userdata` of a portable folder);
-  delete that folder by hand to remove them.
+  Updating and uninstalling keep saves, settings and the imported game (`%APPDATA%\OpenMOO2`, `openmoo2.ini` and `logs` in
+  the program folder, or `userdata` of a portable folder); delete them by hand to remove them.
 - **Linux (x64, also Steam Deck):** make `OpenMOO2-<version>-x86_64.AppImage` executable and run it. Its menu entry has
   the action *OpenMOO2 Classic*; `./OpenMOO2-<version>-x86_64.AppImage --classic` starts Classic, and
   `./OpenMOO2-<version>-x86_64.AppImage --tool import detect` runs the command line tool.
@@ -84,8 +84,10 @@ to list given sources instead of searching).
 |---|---|---|
 | imported game data | `%APPDATA%\OpenMOO2\data` | `~/.local/share/OpenMOO2/data` |
 | saves | `%APPDATA%\OpenMOO2\saves` | `~/.local/share/OpenMOO2/saves` |
-| settings | `%APPDATA%\OpenMOO2\settings.ini` | `~/.config/OpenMOO2/settings.ini` |
+| settings: [`openmoo2.ini`](configuration.md) | next to the program; if that folder cannot be written to (installed for all users): `%APPDATA%\OpenMOO2` | next to the program; AppImage: `~/.config/OpenMOO2` |
+| [logs](logging.md) and crash reports | the folder `logs` beside `openmoo2.ini` | the same |
+| hall of fame | `%APPDATA%\OpenMOO2` | `~/.config/OpenMOO2` |
 
-Portable mode (a `portable.txt` next to the program) keeps all three in `userdata` beside it. `OPENMOO2_DATA_DIR` and
+Portable mode (a `portable.txt` next to the program) keeps everything in `userdata` beside it. `OPENMOO2_DATA_DIR` and
 `OPENMOO2_CONFIG_DIR` override the folders. The same import without a window: `openmoo2-tool import run` (see
 [`tools/`](tools/README.md)).

@@ -1,35 +1,72 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The per-user comfort settings file (#161, docs/design/settings.md): where it lives, reading and writing it.
+// The configuration file openmoo2.ini on the disk (#318, docs/configuration.md): where it lies, the first start with
+// its take-over of an older settings.ini, reading and saving. Its text is core/config_file.hpp.
+#include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
-#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/app/options.hpp"
+#include "openmoo2/core/config_file.hpp"
 
 namespace openmoo2::app {
 
-// $OPENMOO2_CONFIG_DIR/settings.ini if the variable is set, else %APPDATA%\OpenMOO2\settings.ini (Windows),
-// ~/Library/Application Support/OpenMOO2/settings.ini (macOS) or $XDG_CONFIG_HOME/OpenMOO2/settings.ini,
-// ~/.config/OpenMOO2/settings.ini. Empty when no base folder is known (the program then runs on the defaults).
-[[nodiscard]] std::filesystem::path default_settings_file();
+inline constexpr std::string_view kConfigFileName = "openmoo2.ini";
+inline constexpr std::string_view kOldSettingsName = "settings.ini";  // before #318
 
-// The folder of the auto-save of every turn: next to the imported data folder (`.../OpenMOO2/saves`); empty when it
-// cannot be determined.
-[[nodiscard]] std::filesystem::path default_saves_dir();
+// What decides where the file lies; tests give their own values.
+struct ConfigPlaces {
+    std::filesystem::path env_dir{};      // $OPENMOO2_CONFIG_DIR
+    std::filesystem::path portable{};     // the folder `userdata` of portable mode
+    std::filesystem::path program_dir{};  // the program's folder; empty where nothing belongs (AppImage, macOS bundle)
+    std::filesystem::path user_dir{};     // %APPDATA%\OpenMOO2, ~/.config/OpenMOO2, ~/Library/.../OpenMOO2
+};
+[[nodiscard]] ConfigPlaces config_places();  // of this program run
 
-struct LoadedSettings {
-    ComfortSettings settings{};
+enum class ConfigPlace : std::uint8_t { none, command_line, environment, portable, program, user };
+
+struct ConfigLocation {
+    ConfigPlace place = ConfigPlace::none;
+    std::filesystem::path file{};                // empty = this run has no configuration file
+    std::vector<std::filesystem::path> older{};  // files to take over when `file` does not exist, best first
+    std::filesystem::path keep_dir{};            // where the hall of fame lies (the user's folder, not the program's)
+    std::string why{};                           // for the log: why this place
+};
+
+// Order: --settings, OPENMOO2_CONFIG_DIR, portable mode, next to the program if that folder can be written to, else the
+// user's folder. A headless run has a file only with one of the first two.
+[[nodiscard]] ConfigLocation locate_config(const Options& options, const ConfigPlaces& places);
+
+struct LoadedConfig {
+    PlayerConfig config{};
     std::vector<std::string> warnings{};  // problems of the file's lines, or why it could not be read
     bool found = false;                   // the file existed
 };
 
 // A missing file is no problem (defaults, found = false); an unreadable one gives defaults and a warning.
-[[nodiscard]] LoadedSettings load_settings(const std::filesystem::path& file);
+[[nodiscard]] LoadedConfig load_config(const std::filesystem::path& file);
 
-// Writes `settings` to `file` (creating its folder; through a temporary file, so a crash never leaves half a file).
-// Returns the error text (file and reason), empty on success.
+// The first start: when `at.file` is missing, writes it from the best older file, or with the defaults. The older file
+// stays as it is. Does nothing when the file exists. Sentences for the log; `problems` are warnings.
+struct ConfigCreation {
+    std::vector<std::string> done{};
+    std::vector<std::string> problems{};
+};
+[[nodiscard]] ConfigCreation create_config(const ConfigLocation& at);
+
+// Puts the comfort settings into `file` (creating it when missing). Comments, order, unknown lines and what the player
+// set in the other sections stay. Goes through a temporary file, so a crash never leaves half a file. Returns the error
+// text (file and reason), empty on success.
 [[nodiscard]] std::string save_settings(const std::filesystem::path& file, const ComfortSettings& settings);
+
+// The file's values for what the command line and the environment (OPENMOO2_DATA_DIR) left open.
+void apply_program_settings(Options& options, const ProgramSettings& settings, bool data_dir_in_env);
+
+// The default folder of the saved games: next to the imported data folder (`.../OpenMOO2/saves`); empty when it cannot
+// be determined.
+[[nodiscard]] std::filesystem::path default_saves_dir();
 
 }  // namespace openmoo2::app

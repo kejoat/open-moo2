@@ -28,6 +28,10 @@ Option 1:
 - Errors as values in parsers and the simulation; exceptions caught at module boundaries; never swallowed silently.
 - Logging never changes simulation results; hot-loop logging guarded by a cheap level check.
 
+**Addition (owner, 2026-12-23, #317):** by default only a small file is written (starts, exits, configuration problems, errors)
+beside the configuration file; the detailed log is switched on in `openmoo2.ini` or on the command line. Both rotate always.
+See [`../logging.md`](../logging.md).
+
 ## Reasons
 
 - Proven in a4; problems on other PCs must be diagnosable from the log alone.

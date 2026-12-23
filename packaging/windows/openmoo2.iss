@@ -79,7 +79,8 @@ Name: "desktopicon"; Description: "{cm:DesktopTask}"; Flags: unchecked
 Name: "portable"; Description: "{cm:PortableTask}"; Flags: unchecked
 
 [Files]
-Source: "{#StageDir}\bin\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+; The player's own files beside the program (settings, logs) are never part of the setup: an update must not touch them.
+Source: "{#StageDir}\bin\*"; DestDir: "{app}"; Excludes: "openmoo2.ini,settings.ini,logs,userdata"; Flags: ignoreversion recursesubdirs
 Source: "{#StageDir}\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs
 Source: "{#StageDir}\share\doc\OpenMOO2\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs
 Source: "{#IconFile}"; DestDir: "{app}"; DestName: "openmoo2.ico"; Flags: ignoreversion
@@ -95,8 +96,9 @@ Name: "{autodesktop}\OpenMOO2 Classic"; Filename: "{app}\openmoo2.exe"; Paramete
 [Run]
 Filename: "{app}\openmoo2.exe"; Description: "{cm:LaunchGame}"; Flags: nowait postinstall skipifsilent
 
-; Saves, settings and the imported game live in %APPDATA%\OpenMOO2 (or <app>\userdata in portable mode) and are never
-; removed by the uninstaller: a reinstall or an update keeps them.
+; Saves and the imported game live in %APPDATA%\OpenMOO2 (or <app>\userdata in portable mode), the settings in
+; <app>\openmoo2.ini with <app>\logs beside it (docs/configuration.md; for all users: %APPDATA%\OpenMOO2). The setup did
+; not install them, so the uninstaller never removes them: a reinstall or an update keeps them.
 
 [Code]
 // Portable mode writes into the program folder: refuse a folder that needs administrator rights.

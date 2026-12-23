@@ -9,7 +9,7 @@ How the original does it: [`../re/game-menu.md`](../re/game-menu.md). File forma
 | Order | Source |
 |---|---|
 | 1 | `--save-dir DIR` |
-| 2 | `save_dir` in `settings.ini` ([`settings.md`](settings.md)) |
+| 2 | `save_dir` in `openmoo2.ini` ([`settings.md`](settings.md)) |
 | 3 | the folder `saves` next to the program's data folder: Windows `%APPDATA%\OpenMOO2\saves`, Linux `~/.local/share/OpenMOO2/saves` |
 
 It is created when the first game is saved. **A headless run has no default folder**: without `--save-dir` it neither lists nor writes saves,
@@ -62,6 +62,6 @@ The screens are `ui/game_menu.hpp` (no knowledge of files) and `app/game_menu.hp
 
 ## The switches of the settings page
 
-Stored in `settings.ini` as `game_*` (ship initiative: `ship_initiative`, #228). All of them do what they do in the original
+Stored in `openmoo2.ini` as `game_*` (ship initiative: `ship_initiative`, #228). All of them do what they do in the original
 ([`../re/game-menu.md`](../re/game-menu.md) "The switches", #259), in Classic and in Remake. "Show the moves of other empires" is stored and shown
 but has no effect, because it has none in the original. The code is in `app/settings_effects.hpp`, `app/auto_turn.hpp` and the screens.

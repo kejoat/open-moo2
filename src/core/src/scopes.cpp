@@ -182,6 +182,7 @@ void set_scope_values(ScopeEntry& entry, std::string_view fmt, std::format_args 
         if (it.truncated() && end - first >= 3) {
             std::ranges::fill(end - 3, end, '.');
         }
+        end = first + internal::hide_home(first, static_cast<std::size_t>(end - first));
         *end = '\0';
     } catch (...) {
         constexpr std::string_view kError = "<scope format error>";

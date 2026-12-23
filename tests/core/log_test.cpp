@@ -3,7 +3,13 @@
 #include "openmoo2/core/log.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
+
+#include "../test_tmp.hpp"
+#include "openmoo2/core/crash.hpp"
 
 namespace {
 
@@ -19,6 +25,11 @@ openmoo2::log::Config test_config(std::string levels) {
 
 void log_from_helper(int value) {
     OPENMOO2_LOG_INFO("test", "helper value {}", value);
+}
+
+std::string read_file(const std::filesystem::path& path) {
+    std::ifstream in{path, std::ios::binary};
+    return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
 }
 
 }  // namespace
@@ -124,4 +135,66 @@ TEST_CASE("function names and source paths are shortened", "[core][log]") {
     INFO(relative);
     CHECK(relative.starts_with("tests"));
     CHECK(relative.ends_with("log_test.cpp"));
+}
+
+TEST_CASE("the small log holds starts and errors only, whatever the levels are (#317)", "[core][log]") {
+    const auto dir = openmoo2::test::unique_root("small-log");
+    auto config = test_config("off");
+    config.file = dir / "detail.log";
+    config.small_file = dir / "logs" / "small.log";
+    config.small_modules = {"start"};
+    REQUIRE(openmoo2::log::init(config));
+    OPENMOO2_LOG_INFO("start", "the program starts");
+    OPENMOO2_LOG_INFO("test", "a step");
+    OPENMOO2_LOG_WARN("test", "a warning");
+    OPENMOO2_LOG_ERROR("test", "an error with value {}", 5);
+    CHECK(openmoo2::log::log_files().size() == 2);
+    openmoo2::log::shutdown();
+    OPENMOO2_LOG_ERROR("test", "after the end");
+
+    const std::string text = read_file(config.small_file);
+    INFO(text);
+    CHECK(text.find("the program starts") != std::string::npos);
+    CHECK(text.find("an error with value 5") != std::string::npos);
+    CHECK(text.find("a step") == std::string::npos);
+    CHECK(text.find("a warning") == std::string::npos);
+    CHECK(text.find("after the end") == std::string::npos);
+    CHECK(read_file(config.file).empty());  // the detailed one follows the levels
+}
+
+TEST_CASE("the small log rotates and keeps the number of files asked for", "[core][log]") {
+    const auto dir = openmoo2::test::unique_root("small-log-rotation");
+    auto config = test_config("off");
+    config.small_file = dir / "small.log";
+    config.small_modules = {"start"};
+    config.small_max_bytes = 2000;
+    config.small_max_files = 2;
+    REQUIRE(openmoo2::log::init(config));
+    for (int i = 0; i < 200; ++i) {
+        OPENMOO2_LOG_INFO("start", "line {}", i);
+    }
+    const auto files = openmoo2::log::log_files();
+    openmoo2::log::shutdown();
+    CHECK(files.size() == 3);
+    std::size_t on_disk = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+        ++on_disk;
+        CHECK(entry.file_size() <= 2000);
+    }
+    CHECK(on_disk == 3);
+    CHECK(read_file(config.small_file).find("line 199") != std::string::npos);
+}
+
+TEST_CASE("the user's home folder never stands in a log line or breadcrumb", "[core][log]") {
+    const std::string home = openmoo2::crash::home_folder();
+    if (home.empty()) {
+        SKIP("no home folder is set");
+    }
+    REQUIRE(openmoo2::log::init(test_config("info")));
+    OPENMOO2_LOG_INFO("test", "file '{}/games/a.sav', other '{}x/b', again {}/c", home, home, home);
+    const std::string line = openmoo2::log::recent_lines().back();
+    INFO(line);
+    CHECK(line.ends_with("file '~/games/a.sav', other '" + home + "x/b', again ~/c"));
+    OPENMOO2_LOG_SCOPE("Home", "file={}/x", home);
+    CHECK(openmoo2::log::current_scopes().back().values == "file=~/x");
 }

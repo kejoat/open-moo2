@@ -246,21 +246,6 @@ void report_error(const std::string& text) {
     }
 }
 
-bool env_is_set(const char* name) {
-#if defined(_WIN32)
-    char* value = nullptr;
-    std::size_t size = 0;
-    if (_dupenv_s(&value, &size, name) != 0 || value == nullptr) {
-        return false;
-    }
-    const std::unique_ptr<char, decltype(&std::free)> owner{value, &std::free};
-    return value[0] != '\0';
-#else
-    const char* value = std::getenv(name);  // NOLINT(concurrency-mt-unsafe): read once at start
-    return value != nullptr && value[0] != '\0';
-#endif
-}
-
 }  // namespace
 
 std::vector<std::string> edition_notes(const content::Detection& d) {
@@ -426,7 +411,7 @@ void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool
             d = content::detect(dir, content::builtin_edition_table(), progress);
             cache_store(cache, key, d);
         }
-        OPENMOO2_LOG_INFO("app", "data folder '{}': edition {} ({})", log::path_str(dir),
+        OPENMOO2_LOG_INFO("start", "data folder '{}': edition {} ({})", log::path_str(dir),
                           d.edition_id.empty() ? "unknown" : d.edition_id, content::to_string(d.match));
         for (const std::string& note : edition_notes(d)) {
             OPENMOO2_LOG_WARN("app", "{}", note);
@@ -3724,26 +3709,25 @@ Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(cons
     return std::make_shared<const content::GameRules>(std::move(*rules));
 }
 
+void set_console_shows_errors(bool shown) noexcept {
+    g_console_shows_errors = shown;
+}
+
 // One run of the program; `restart_after_import` is set when the player chose another copy of the game in the settings
 // and imported it: run() then starts the program again with the new data (#292).
 static int run_once(const Options& cli_options, bool& restart_after_import) {
-    // Comfort settings (#161): the file of the user, then the command line on top. Headless runs read no file unless
-    // --settings names one, so tests never depend on or change the user's settings.
-    std::filesystem::path settings_file;
-    if (!cli_options.settings_file.empty()) {
-        settings_file = content::from_utf8(cli_options.settings_file);
-    } else if (!cli_options.headless) {
-        settings_file = default_settings_file();
-    }
+    // The comfort settings (#161) of the configuration file, then the command line on top. main_entry() names the file;
+    // none = the defaults, so tests never depend on or change the user's settings.
+    const std::filesystem::path settings_file = content::from_utf8(cli_options.settings_file);
     ComfortSettings stored = default_comfort_settings();
     if (!settings_file.empty()) {
-        const LoadedSettings loaded = load_settings(settings_file);
+        const LoadedConfig loaded = load_config(settings_file);
         for (const std::string& w : loaded.warnings) {
-            OPENMOO2_LOG_WARN("app", "settings: {}", w);
+            OPENMOO2_LOG_WARN("config", "{}", w);
         }
-        stored = loaded.settings;
-        OPENMOO2_LOG_INFO("app", "comfort settings {} '{}'", loaded.found ? "read from" : "not found, defaults;",
-                          log::path_str(settings_file));
+        stored = loaded.config.comfort;
+        OPENMOO2_LOG_DEBUG("config", "settings {} '{}'", loaded.found ? "read from" : "not found, defaults;",
+                           log::path_str(settings_file));
     }
     const bool classic_mode = cli_options.presentation == Presentation::classic;
     ComfortSettings comfort = effective_comfort_settings(stored, classic_mode);
@@ -3815,7 +3799,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     std::size_t next_event = 0;
     Session session;
     if (!settings_file.empty()) {
-        session.hall_file = settings_file.parent_path() / "HOF.M2";  // the hall of fame lives next to the settings
+        // The hall of fame stays in the user's folder, also when the configuration file is next to the program.
+        session.hall_file =
+            (cli_options.keep_dir.empty() ? settings_file.parent_path() : content::from_utf8(cli_options.keep_dir)) /
+            "HOF.M2";
     }
     session.main_menu = [&options, &session]() -> ui::Transition {
         auto menu = open_main_menu(options, session);
@@ -4517,65 +4504,6 @@ int run(const Options& cli_options) {
         OPENMOO2_LOG_INFO("app", "restarting after the import of another copy of the game");
         code = run_once(options, restart);
     }
-    return code;
-}
-
-int main_entry(std::span<const std::string_view> args) {
-    const ParseResult parsed = parse_options(args);
-    if (!parsed.error.empty()) {
-        std::cerr << "openmoo2: " << parsed.error << '\n';
-        return 2;
-    }
-    const Options& o = parsed.options;
-    if (o.show_help) {
-        std::cout << usage_text();
-        return 0;
-    }
-    if (o.show_version) {
-        std::cout << version_string() << '\n';
-        return 0;
-    }
-    log::Config log_config;
-    log_config.levels = o.log_levels;
-    log_config.console = true;
-    // Quiet by default: warnings and errors only on the console; the file keeps the ADR 0011 levels. --log or
-    // OPENMOO2_LOG ask for more.
-    if (o.log_levels.empty() && !env_is_set("OPENMOO2_LOG")) {
-        log_config.console_level = log::Level::warn;
-    }
-    if (!o.log_file.empty()) {
-        log_config.file = o.log_file;
-    }
-    std::string error;
-    if (!log::init(log_config, &error)) {
-        std::cerr << "openmoo2: logging: " << error << '\n';
-    }
-    g_console_shows_errors = log_config.console_level <= log::Level::error && log::level("app") <= log::Level::error;
-    crash::Options crash_options;
-    // Headless runs (tests) never write into the working directory.
-    crash_options.report_dir = !o.log_file.empty() ? std::filesystem::path{o.log_file}.parent_path() / "crash"
-                               : o.headless        ? std::filesystem::temp_directory_path() / "openmoo2-crash"
-                                                   : std::filesystem::path{"logs"} / "crash";
-    crash_options.app_info = [&o] {
-        return crash::AppInfo{{"presentation", o.presentation == Presentation::classic ? "classic" : "modern"},
-                              {"headless", o.headless ? "yes" : "no"},
-                              {"save", o.load.empty() ? "-" : o.load}};
-    };
-    if (!crash::install(crash_options, &error)) {
-        OPENMOO2_LOG_WARN("app", "crash handler not installed: {}", error);
-    }
-    OPENMOO2_LOG_INFO("app", "{} starting", version_string());
-    int code = 0;
-    try {
-        code = run(o);
-    } catch (const std::exception& e) {
-        OPENMOO2_LOG_FATAL("app", "unhandled error: {}", e.what());
-        if (!g_console_shows_errors) {
-            std::cerr << "openmoo2: unhandled error: " << e.what() << '\n';
-        }
-        code = 1;
-    }
-    log::shutdown();
     return code;
 }
 

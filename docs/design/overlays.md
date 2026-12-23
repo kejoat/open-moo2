@@ -10,7 +10,7 @@ drawing), `ui/settings_screen.*` (switches), `app/app.cpp` (wiring). Second grou
 
 ## Decision: comfort settings, not rule options
 
-Overlays are **comfort settings** (`overlay_*` keys of `settings.ini`, [`settings.md`](settings.md)), not `opt.ui.*`
+Overlays are **comfort settings** (`overlay_*` keys of `openmoo2.ini`, [`settings.md`](settings.md)), not `opt.ui.*`
 rule options ([`rule-options.md`](rule-options.md)). Reasons:
 
 1. An overlay only draws; it changes no result, no save content and no parity test. Rule options are chosen before a

@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The text of openmoo2.ini (#318): the table of keys, reading, writing, updating, and the example in the documentation.
+#include "openmoo2/core/config_file.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <set>
+
+using namespace openmoo2;
+
+namespace {
+
+bool has(std::string_view text, std::string_view part) {
+    return text.find(part) != std::string_view::npos;
+}
+
+std::size_t count(std::string_view text, std::string_view part) {
+    std::size_t n = 0;
+    for (std::size_t at = 0; (at = text.find(part, at)) != std::string_view::npos; at += part.size()) {
+        ++n;
+    }
+    return n;
+}
+
+// A configuration in which every kind of key has another value than the default.
+PlayerConfig changed_config() {
+    PlayerConfig c;
+    c.program = {.mode = GameMode::classic,
+                 .data_dir = "D:\\Games\\my {data} # = x",
+                 .window_width = 800,
+                 .window_height = 600,
+                 .fullscreen = true,
+                 .vsync = false,
+                 .pointer = PointerChoice::system,
+                 .log = {.small_size_mb = 2,
+                         .small_files = 1,
+                         .detailed = true,
+                         .level = "trace",
+                         .modules = "sim=trace, ui=info",
+                         .size_mb = 50,
+                         .files = 9}};
+    c.comfort.language = Language::german;
+    c.comfort.language_chosen = true;
+    c.comfort.music_volume = 3;
+    c.comfort.last_rules_remake = std::vector<std::string>{};
+    c.comfort.build_lists = {{.name = "One", .items = {1, 2}}, {.name = "Two", .items = {3}}};
+    c.comfort.keys.keys[1] = {key_of('x'), KeyChord{}};
+    return c;
+}
+
+}  // namespace
+
+TEST_CASE("configuration file: a new file reads back without a warning", "[core][config]") {
+    for (const PlayerConfig& c : {PlayerConfig{}, changed_config()}) {
+        const ConfigParse p = parse_config(format_config(c));
+        INFO((p.warnings.empty() ? std::string{} : p.warnings.front()));
+        CHECK(p.warnings.empty());
+        CHECK(p.config == c);
+    }
+}
+
+TEST_CASE("configuration file: every key stands once with meaning, values, default and a valid example",
+          "[core][config]") {
+    const std::string text = format_config({});
+    std::set<std::string> names;
+    for (const ConfigKeyInfo& k : config_keys()) {
+        INFO(k.key);
+        CHECK(names.insert(k.key).second);
+        CHECK_FALSE(k.meaning.empty());
+        CHECK_FALSE(k.values.empty());
+        CHECK(has(text, std::format("\n[{}]\n", k.section)));
+        // Active, or switched off with '#' when nothing is chosen.
+        CHECK(count(text, std::format("\n{} =", k.key)) + count(text, std::format("\n#{} =", k.key)) == 1);
+        const ConfigParse example = parse_config(std::format("{} = {}\n", k.key, k.example));
+        CHECK(example.warnings.empty());
+        if (k.section != "keys" && !k.key.starts_with("last_rules")) {
+            CHECK_FALSE(example.config == PlayerConfig{});  // the example shows a change
+        }
+    }
+    for (std::size_t at = 0; at < text.size();) {
+        const std::size_t end = text.find('\n', at);
+        CHECK(end - at <= 112);  // readable without scrolling sideways
+        at = end + 1;
+    }
+}
+
+TEST_CASE("configuration file: bad lines are named with line, key and allowed values", "[core][config]") {
+    const ConfigParse p = parse_config(
+        "[window]\nwindow_size = big\nvsync = maybe\n[log]\nlog_level = loud\nlog_modules = info\nlog_files = 0\n"
+        "mode = remake\n[nonsense]\nfoo = 1\n");
+    REQUIRE(p.warnings.size() == 6);
+    CHECK(p.warnings[0] == "line 2: window_size = 'big' is not valid (auto or WIDTHxHEIGHT); the default is kept");
+    CHECK(has(p.warnings[1], "line 3: vsync = 'maybe'"));
+    CHECK(has(p.warnings[4], "a whole number 1 to 20"));
+    CHECK(has(p.warnings[5], "line 10: unknown setting 'foo'"));
+    CHECK(p.config == PlayerConfig{});
+}
+
+TEST_CASE("configuration file: an update touches only the lines whose value changes", "[core][config]") {
+    std::string text = format_config({});
+    CHECK(update_config(text, {}) == text);
+
+    // A file as a player leaves it: own comments, own order and spelling, an unknown line, a wrong value.
+    const std::string own =
+        "# mine\r\n[sound]\r\n  Music_Volume=50\r\n; louder\r\neffects_volume = loud\r\n\r\n[mods]\r\nshiny = yes\r\n";
+    PlayerConfig c = parse_config(own).config;
+    c.comfort.music_volume = 60;
+    const std::string out = update_config(own, c);
+    CHECK(out.starts_with("# mine\r\n[sound]\r\n  Music_Volume=60\r\n; louder\r\neffects_volume = loud\r\n"));
+    CHECK(has(out, "[mods]\r\nshiny = yes\r\n"));
+    CHECK(count(out, "\n") == count(out, "\r\n"));
+    CHECK(has(out, "\r\nvoice_volume = 100\r\n"));               // missing keys came in
+    CHECK(out.find("voice_volume = 100") < out.find("[mods]"));  // in their section
+    CHECK(count(out, "[sound]") == 1);
+    CHECK(count(out, "[window]") == 1);
+    CHECK(parse_config(out).config == c);
+    CHECK(update_config(out, c) == out);  // stable from then on
+}
+
+TEST_CASE("configuration file: optional and repeated keys come and go", "[core][config]") {
+    const std::string fresh = format_config({});
+    const PlayerConfig c = changed_config();
+    const std::string full = update_config(fresh, c);
+    CHECK(parse_config(full).config == c);
+    CHECK(count(full, "\nbuild_list = ") == 2);
+    CHECK(has(full, "\nkey_colonies = X, none\n"));
+
+    PlayerConfig fewer = c;
+    fewer.comfort.build_lists.pop_back();
+    fewer.comfort.keys = {};
+    fewer.comfort.last_rules_remake.reset();
+    const std::string less = update_config(full, fewer);
+    CHECK(parse_config(less).config == fewer);
+    CHECK(count(less, "\nbuild_list = ") == 1);
+    CHECK(count(less, "key_colonies =") == 1);  // the line that shows the program's own keys
+
+    CHECK(update_config(full, {}) == fresh);
+
+    // The last of two lines counts, also after a change.
+    PlayerConfig loud;
+    loud.comfort.music_volume = 7;
+    CHECK(parse_config(update_config("music_volume = 1\nmusic_volume = 2\n", loud)).config == loud);
+    // No line end at the end of the file, and a byte order mark at its start.
+    const std::string odd = update_config("\xEF\xBB\xBFmusic_volume = 7", loud);
+    CHECK(odd.starts_with("\xEF\xBB\xBFmusic_volume = 7\n"));
+    CHECK(parse_config(odd).config == loud);
+}
+
+TEST_CASE("configuration file: the list of changes for the log holds no text of the player", "[core][config]") {
+    CHECK(changed_settings({}).empty());
+    const std::vector<std::string> changed = changed_settings(changed_config());
+    CHECK(std::ranges::find(changed, "mode = classic") != changed.end());
+    CHECK(std::ranges::find(changed, "build_list: 2 lines") != changed.end());
+    CHECK(std::ranges::none_of(changed, [](const std::string& s) { return has(s, "One"); }));
+}
+
+TEST_CASE("configuration file: the example in the documentation is the file the program writes", "[core][config]") {
+    std::ifstream in(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "docs" / "configuration.md", std::ios::binary);
+    REQUIRE(in.good());
+    std::string page((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::erase(page, '\r');
+    const std::string open = "```ini\n";
+    const std::size_t from = page.find(open);
+    REQUIRE(from != std::string::npos);
+    const std::size_t to = page.find("```", from + open.size());
+    REQUIRE(to != std::string::npos);
+    // Out of date? Put the output of `openmoo2 --print-config` between the marks.
+    CHECK(page.substr(from + open.size(), to - from - open.size()) == format_config({}));
+}

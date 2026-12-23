@@ -121,6 +121,7 @@ CI runners. **One command sets all of these** and runs them: [`tools/reference-s
 
 ## Logging and crash reports
 
+Files, sizes and bug reports: [`logging.md`](logging.md); which level for what: [`coding-style.md`](coding-style.md).
 [ADR 0011](decisions/0011-logging-and-crash-reports.md): `openmoo2/core/log.hpp` (levels, per-module levels via
 `--log info,platform=debug` or the environment variable `OPENMOO2_LOG`, breadcrumbs with `OPENMOO2_LOG_SCOPE`),
 `openmoo2/core/crash.hpp` (report with stack trace, breadcrumbs and last log lines; minidump on Windows).

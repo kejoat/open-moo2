@@ -15,10 +15,13 @@ The first start opens the import screen: it finds an installed copy by itself or
 image, checks it, imports it once and starts the game.
 
 Where your files are
-  Windows: %APPDATA%\OpenMOO2 (data, saves, settings.ini)
-  Linux:   ~/.local/share/OpenMOO2 (data, saves) and ~/.config/OpenMOO2 (settings.ini)
+  Settings: openmoo2.ini next to the program, with an explanation of every setting. If that folder cannot be written
+           to (an installation for all users, the AppImage): in the user's folder below. The logs lie beside it in
+           the folder "logs"; for a bug report see docs/logging.md on the project page.
+  Windows: %APPDATA%\OpenMOO2 (data, saves)
+  Linux:   ~/.local/share/OpenMOO2 (data, saves) and ~/.config/OpenMOO2 (openmoo2.ini, logs)
   Portable mode (a file portable.txt next to the program): the folder "userdata" beside it.
-Removing the program keeps these folders; delete them by hand if you do not want them any more.
+Updating or removing the program keeps these files and folders; delete them by hand if you do not want them any more.
 
 System
   Windows 10 (version 1903 or later) or Windows 11, 64 bit. The Visual C++ runtime comes with the program.
@@ -43,10 +46,13 @@ Beim ersten Start öffnet sich der Import: Er findet eine installierte Kopie sel
 dem Disc-Abbild, prüft sie, importiert sie einmal und startet das Spiel.
 
 Wo die eigenen Dateien liegen
-  Windows: %APPDATA%\OpenMOO2 (data, saves, settings.ini)
-  Linux:   ~/.local/share/OpenMOO2 (data, saves) und ~/.config/OpenMOO2 (settings.ini)
+  Einstellungen: openmoo2.ini neben dem Programm, mit einer (englischen) Erklärung zu jeder Einstellung. Kann dort
+           nicht geschrieben werden (Installation für alle Benutzer, AppImage): im Benutzerordner, siehe unten. Die
+           Protokolle liegen daneben im Ordner "logs"; für Fehlerberichte siehe docs/logging.md auf der Projektseite.
+  Windows: %APPDATA%\OpenMOO2 (data, saves)
+  Linux:   ~/.local/share/OpenMOO2 (data, saves) und ~/.config/OpenMOO2 (openmoo2.ini, logs)
   Portabler Modus (eine Datei portable.txt neben dem Programm): der Ordner "userdata" daneben.
-Beim Entfernen des Programms bleiben diese Ordner erhalten; wer sie nicht mehr braucht, löscht sie selbst.
+Beim Aktualisieren oder Entfernen des Programms bleiben diese Dateien und Ordner erhalten; wer sie nicht mehr braucht, löscht sie selbst.
 
 System
   Windows 10 (ab Version 1903) oder Windows 11, 64 Bit. Die Visual-C++-Laufzeit liegt bei.
