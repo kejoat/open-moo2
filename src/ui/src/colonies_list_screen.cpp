@@ -1090,4 +1090,10 @@ void ColoniesListScreen::draw(Surface& surface) {
     }
 }
 
+void ColoniesListScreen::draw_over_held(Surface& surface) {
+    if (state_.carried && state_.box != ColoniesListState::Box::message) {
+        draw_carried(surface, *art_, view_, state_);
+    }
+}
+
 }  // namespace openmoo2::ui

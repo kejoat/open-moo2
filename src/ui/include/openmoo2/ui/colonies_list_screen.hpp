@@ -206,6 +206,7 @@ public:
     }
     Transition tick() override;
     void draw(Surface& surface) override;
+    void draw_over_held(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] const ColoniesListLayout& layout() const noexcept { return layout_; }

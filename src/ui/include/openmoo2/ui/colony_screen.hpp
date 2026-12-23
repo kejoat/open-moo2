@@ -193,6 +193,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return frame_.carrying; }
     void draw(Surface& surface) override;
+    void draw_over_held(Surface& surface) override;
 
     [[nodiscard]] const sim::ColonyView& view() const noexcept { return view_; }
 
