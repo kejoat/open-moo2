@@ -187,7 +187,10 @@ TEST_CASE("galaxy shapes: 200 galaxies per size, distances and starting places",
         "| Size | Shape | Stars | Made | Without home | Planets | Nearest star | Home apart | best - worst | "
         "Near stars | best - worst | Nebula stars | Wormholes |\n");
     for (std::uint8_t size = 0; size < 4; ++size) {
-        for (const auto& [name, enabled] : runs) {
+        for (const auto& [name, changes] : runs) {
+            // With the fixes a new Remake game has: the original divides by zero in some advanced starts.
+            std::vector<std::string> enabled = changes;
+            enabled.insert(enabled.end(), {"fix.galaxy.generator_quirks", "fix.newgame.advanced_start_lists"});
             const sim::GalaxyOptions options = sim::galaxy_options_from(enabled);
             int made = 0, homeless = 0, homes = 0;
             double planets = 0, star_gap = 0, apart = 0, apart_gap = 0, near = 0, near_gap = 0, foggy = 0, holes = 0;
