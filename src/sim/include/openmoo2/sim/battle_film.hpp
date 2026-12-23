@@ -15,6 +15,7 @@
 
 namespace openmoo2::sim {
 
+// A film to play, who sees it and what follows it.
 struct BattleFilm {
     enum class Kind : std::uint8_t {
         guardian_beaten,   // the empire beat the guardian (side 9)

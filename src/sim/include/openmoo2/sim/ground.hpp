@@ -31,6 +31,7 @@ void side_setup(Block& s, const Troop& p, const Troop* q);
                                                   int b_bonus, int flag = 0);
 // One round: both sides roll 1..100 (A first) on top of the front class's strength; the lower total takes a hit.
 void fight_round(Rng& rng, Block& a, Block& b);
+// Little-endian word of a side block.
 [[nodiscard]] int word(const Block& b, int off) noexcept;
 
 }  // namespace openmoo2::sim::ground

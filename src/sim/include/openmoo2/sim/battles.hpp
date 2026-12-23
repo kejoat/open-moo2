@@ -27,6 +27,7 @@ inline constexpr int kPayingMonsterSide = 12;    // the one that asks for money 
 inline constexpr int kMonsterDemand = 500;       // BC
 inline constexpr int kBattlePresenceBytes = 11;  // per star and empire
 
+// Which sides are present at each star.
 // The per-step tables of the battle search (the original's arrays of the step).
 struct BattlePresence {
     // [star][empire * 11 + k]: k 0..4 = ships of kind k in orbit, 5 = a transport (kind 2) in orbit, 6 = ships in
@@ -100,6 +101,7 @@ struct BattleEnv {
     std::function<void(int empire)> eliminate = [](int) {};     // an empire without colonies leaves the game
 };
 
+// Finds and fights the battles of one turn.
 class BattleSearch {
 public:
     BattleSearch(EconomyState& state, int num_stars, int tactical_off, int game_mode, BattleEnv env);
@@ -129,6 +131,7 @@ public:
     int one_battle(int star, int attacker, int side, int planet, int flag);
 
 private:
+    // What the computer player compares when it picks a target.
     struct Strengths {
         std::array<std::uint32_t, kBattleSides> enemy{};  // the sides' strengths against the player
         std::array<std::uint32_t, kBattleSides> own{};    // the player's strength against each side
@@ -148,6 +151,7 @@ private:
     [[nodiscard]] bool human(int p) const;
     [[nodiscard]] bool ai_can_retreat(int p, int colony) const;
     [[nodiscard]] bool anomaly_at(int star) const;
+    // A random number 1..n from the game's generator.
     [[nodiscard]] int rnd(int n) { return static_cast<int>(s_.rng.rnd(static_cast<std::uint32_t>(n))); }
 
     EconomyState& s_;
@@ -167,6 +171,7 @@ class TechLookups {
 public:
     TechLookups(const RecordTable& players, const DesignRules& design, const CombatRules& combat)
         : pl_(players), d_(design), c_(combat) {}
+    // The best component of each kind the empire knows.
     [[nodiscard]] int missile(int p) const;
     [[nodiscard]] int beam(int p) const;
     [[nodiscard]] int bomb(int p) const;
@@ -178,6 +183,7 @@ public:
     [[nodiscard]] int hull_special(int p, int hull) const;
 
 private:
+    // The technology is known; the best known weapon of one of two kinds.
     [[nodiscard]] bool known(int p, int tech) const;
     [[nodiscard]] int best_weapon(int p, int kind_a, int kind_b, int fallback) const;
     const RecordTable& pl_;
