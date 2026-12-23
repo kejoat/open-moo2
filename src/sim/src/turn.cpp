@@ -2831,8 +2831,8 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     }
     ts.rng.set_log(nullptr);
     ts.economy_shell.job_memory = JobMemory{};
-    OPENMOO2_LOG_DEBUG("sim", "turn {} ends{}: ok={} draws={} effects={} notes={} colony slots={} ship slots={}",
-                       turn_text(ts.stardate), preview, rep.ok, ts.draws.size(), ts.effects.size(), ts.notes.size(),
+    OPENMOO2_LOG_DEBUG("sim", "turn {} ends: ok={} draws={} effects={} notes={} colony slots={} ship slots={}",
+                       turn_text(ts.stardate), rep.ok, ts.draws.size(), ts.effects.size(), ts.notes.size(),
                        ts.num_colonies, ts.num_ships);
     // The new date, the map's owner marks and what the human empires have to look at.
     if (rep.ok) {
