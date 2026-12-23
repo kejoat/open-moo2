@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -136,6 +137,7 @@ TEST_CASE("tactical options: the panel and the overlays equal DOSBox captures of
         }
         REQUIRE(screen.waiting());
         if (holding) {
+            CHECK(test::walk_held(screen) >= 9);  // seven buttons, two tabs
             using Type = ui::InputEvent::Type;
             const auto mouse = [&stack](Type type, render::Point at) {
                 ui::InputEvent e;

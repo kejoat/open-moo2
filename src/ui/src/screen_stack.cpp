@@ -141,6 +141,7 @@ void ScreenStack::handle(const InputEvent& event) {
         kept_.reset();
         if (e.button == MouseButton::left) {
             slide_ = holding_ ? std::nullopt : std::optional{e.pos};
+            held_from_ = pointer_;
             slide_screen_ = screens_.back().get();
         }
         if (holding_) {
@@ -206,11 +207,22 @@ void ScreenStack::note_kept() {
     }
 }
 
+bool ScreenStack::ends_drag(const Held& on) const {
+    const auto from = original() ? std::nullopt : button_at(held_from_);
+    return from && from->button.field != on.button.field &&
+           from->screen->drag_from({held_from_.x - from->screen->frame_x(), held_from_.y});
+}
+
 void ScreenStack::release_held(InputEvent event) {
     holding_ = false;
     const auto kept = std::exchange(kept_, std::nullopt);
     const auto on = button_at(pointer_);
     const Screen* const clicked = screens_.back().get();
+    // A drag that began on a field of the screen's own (the map of a battle) does not click another button at its end.
+    if (on && ends_drag(*on)) {
+        apply(screens_.back()->handle(event));
+        return;
+    }
     if (kept && !(on && on->button.stays)) {  // the chosen one of a group counts wherever the button is let go
         InputEvent choice = event;
         choice.pos = {kept->x - clicked->frame_x(), kept->y};
@@ -360,7 +372,7 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
         const auto held = pressing ? button_at(pointer_) : std::nullopt;  // after draw(): it may colour the pictures
         const auto kept = holding_ && kept_ && !(held && held->button.stays) ? button_at(*kept_) : std::nullopt;
         for (const auto& shown : {kept, held}) {
-            if (!shown || shown->screen != &s) {
+            if (!shown || shown->screen != &s || ends_drag(*shown)) {
                 continue;
             }
             target.clear_clip();

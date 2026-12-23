@@ -102,7 +102,7 @@ std::vector<HeldButton> TargetDialog::held_buttons() const {
     return {{.field = {at.x, at.y, kPopupCloseButton.w, kPopupCloseButton.h},
              .picture = art_->close_pressed.get(),
              .at = at},
-            held_screen()};
+            held_everywhere()};
 }
 
 Transition TargetDialog::handle(const InputEvent& event) {
@@ -398,7 +398,7 @@ std::vector<HeldButton> ColonyPopup::held_buttons() const {
                                                                        : pictures->second[1].get();
         out.push_back({.field = r, .picture = held, .at = {r.x, r.y}});
     }
-    out.push_back(held_screen());
+    out.push_back(held_everywhere());
     return out;
 }
 

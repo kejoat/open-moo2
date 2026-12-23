@@ -227,6 +227,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool drag_from(render::Point press) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] int marines() const noexcept { return value_; }
 

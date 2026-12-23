@@ -22,7 +22,7 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool renews_map() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
-    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_screen()}; }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     void draw(Surface& surface) override;
 
 private:

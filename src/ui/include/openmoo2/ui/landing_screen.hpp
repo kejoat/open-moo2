@@ -112,7 +112,7 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
-        return overlay_ ? std::vector<HeldButton>{} : std::vector{held_screen()};
+        return overlay_ ? std::vector<HeldButton>{} : std::vector{held_everywhere()};
     }
     Transition tick() override;
     void draw(Surface& surface) override;

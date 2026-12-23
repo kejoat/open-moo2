@@ -281,6 +281,7 @@ public:
     Transition handle(const InputEvent& event) override;
     // Every field of the original's battle acts when the mouse button is let go, where the pointer is then.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool drag_from(render::Point press) const override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override;
     Transition tick() override;
     void draw(Surface& surface) override;

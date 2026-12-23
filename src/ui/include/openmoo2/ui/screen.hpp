@@ -134,11 +134,6 @@ template <class Buttons, class... Scrollers>
     return out;
 }
 
-// The field over the whole screen, behind all others: a click beside the buttons counts when it is let go too.
-[[nodiscard]] inline HeldButton held_screen() {
-    return {.field = {-kScreenSize.w * 8, 0, kScreenSize.w * 16, kScreenSize.h}};
-}
-
 class Screen {
 public:
     Screen() = default;

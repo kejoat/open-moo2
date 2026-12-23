@@ -114,6 +114,7 @@ Rectangles as x, y, width x height.
 - everything counts on release: the buttons, the weapon rows, the radar, a flight or a shot on the map, and the turn of the ship with the
   **right** button, which does nothing when it is let go over the panel. All buttons and tabs have a pressed picture; SCAN and BOARD show the unlit
   one while they are lit. The ships' animations go on while a button is held;
+- a press on the map (also on a ship) that slides onto DONE lights DONE and clicks it (*verified*; the Remake does neither), as the slider of the boarding window let go on RAID starts the raid (*verified*; the Remake does not);
 - while **the options panel** is open only its five switches (264,383 144x14, 16 apart), SELF DESTRUCT 283,348 100x20, its close button
   298,301 68x19 (Escape; O does not close it), the radar, the weapon rows and the portrait work, also by key;
 - while **the computer plays** (AUTO or the other side) one field without a key lies over the whole screen: any click stops the player's AUTO;
@@ -128,7 +129,7 @@ Rows and lines without a picture are held too (colonies list, leader panels, sta
 of the remake's own screens, as are the council, the score page and the hall of fame), so they count on release; the
 fleet panel's ship cells, the fleets grid and the job cells follow the button themselves. A press beside every button that is let
 go on one clicks it. **The Remake differs from the original** in two points, Classic does not: a drag of a screen's own (a scroll bar,
-colonists in hand, the panned map) does not click the button it ends on, and a click within half a second after a screen closed
+colonists in hand, the panned map, the map of a battle, the boarding slider) does not click the button it ends on, and a click within half a second after a screen closed
 does not reach TURN (`Screen::drag_from`, `Screen::ends_turn_at`). The battle, its dialogs and the notices have the field over the whole screen, so a click beside the buttons counts on release too. In Remake O also
 closes the options panel of a battle, the arrow keys move the boarding slider, and letting go of the click that decided a ground combat does not leave it.
 In Classic the keys follow the original too (`Screen::original_key_use`,
