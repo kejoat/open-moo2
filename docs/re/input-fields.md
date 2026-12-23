@@ -118,6 +118,13 @@ Rectangles as x, y, width x height.
 - while **the options panel** is open only its five switches (264,383 144x14, 16 apart), SELF DESTRUCT 283,348 100x20, its close button
   298,301 68x19 (Escape; O does not close it), the radar, the weapon rows and the portrait work, also by key;
 - while **the computer plays** (AUTO or the other side) one field without a key lies over the whole screen: any click stops the player's AUTO;
+- **a tab (WEAPONS / SPECIALS) let go beside it** (*verified* 2026-12-23, #347): the tab lights and counts at once (a weapon row
+  clicked then follows the new tab), but the list is the old one until the panel is made again: an order (also a weapon's
+  switch, WAIT, DONE, a click on the radar) or a whole click on a tab; not SCAN or BOARD. While the pointer is over the map a
+  chosen SPECIALS tab draws its list anyway and shows the old one again when the pointer comes back to the panel; a chosen
+  WEAPONS tab does not;
+- **while CLOSE of the target choice or of the star system box is held** what was under the pointer stands still (#348,
+  *verified* 2026-12-23 in both: no planet box appears under a pointer dragged off CLOSE);
 - **the window of a scanned ship** closes when the left button is let go, or by Enter; not by Escape, other keys or the right button;
 - boarding refused: one field over the whole screen, Escape and Enter close it.
 
