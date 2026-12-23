@@ -320,6 +320,8 @@ inline constexpr std::int32_t kHelpBoxTextWidth = 344;
 inline constexpr TextLook kHelpBoxText{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
 render::Point draw_help_box(Surface& surface, const NativePainter& painter, const NoticeBoxArt& art,
                             std::string_view title, std::size_t lines);
+// The title of that box as font text, in as many lines as the box's width asks for.
+[[nodiscard]] std::vector<std::string> help_title_lines(const NativePainter& painter, std::string_view title);
 
 // The UTF-8 text shortened with "..." to fit `width` pixels.
 [[nodiscard]] std::string shortened(const NativePainter& painter, const TextLook& look, std::string text,
