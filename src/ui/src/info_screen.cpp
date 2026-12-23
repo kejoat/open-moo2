@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
 #include "info_draw.hpp"
 #include "openmoo2/content/new_game_data.hpp"
@@ -406,20 +407,23 @@ void InfoScreen::turn_to(InfoPage page) {
 
 // New size: the lists are cut anew and start at their first page.
 void InfoScreen::canvas_changed() {
-    state_.places = InfoPlaces::for_canvas(frame_size());
+    const std::int32_t before = std::exchange(state_.places, InfoPlaces::for_canvas(frame_size())).down();
+    const bool other_rows = state_.places.down() != before;
     place_technology_lists(art_->technology, state_.technology, frame_size());
     state_.wide_background = !state_.places.original_size() && art_->background
                                  ? std::make_shared<const render::Sprite>(make_wide_info_background(
                                        *art_->background, frame_size(), InfoFrame::information))
                                  : nullptr;
     auto placed = std::make_shared<InfoArt>(*art_);
-    if (art_->background) {
+    if (other_rows && art_->background) {
         set_released_tabs(placed->technology, *art_->background, state_.places.down());
     }
     if (art_->fonts) {
         info::place_summary(*placed, state_.places);
     }
-    info::place_reference(*placed, state_.places);
+    if (other_rows) {
+        info::place_reference(*placed, state_.places);
+    }
     art_ = std::move(placed);
     // Pages are cut differently now: the lists begin with their first one.
     state_.race_page = 0;
