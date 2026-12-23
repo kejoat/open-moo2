@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
@@ -12,6 +13,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// The screen's archives, text numbers, places and frame colours.
 constexpr std::string_view kReportArchive = "RACERPRT.LBX";
 constexpr std::int32_t kPlateWidth = 164;  // of the texts on the plates of the left side
 constexpr std::string_view kRacesArchive = "RACES.LBX";
@@ -69,6 +71,7 @@ Colours green() {
     return c;
 }
 
+// A text style in the greens of the plates.
 render::TextStyle style_of(std::size_t font) {
     render::TextStyle s;
     s.font = font;
@@ -104,6 +107,7 @@ void print_block(Surface& surface, const render::FontSet& fonts, std::size_t fon
     }
 }
 
+// A text style of the list with one of its colour tables.
 render::TextStyle list_style(std::size_t font, const Colours& colours) {
     render::TextStyle s;
     s.font = font;
@@ -111,6 +115,7 @@ render::TextStyle list_style(std::size_t font, const Colours& colours) {
     return s;
 }
 
+// The line from the group heading down to the chosen entry, with an arrow head.
 void draw_tree_mark(Surface& surface, std::int32_t left, std::int32_t group_y, std::int32_t entry_y) {
     auto& fb = surface.pixels();
     const std::int32_t tip_y = entry_y + 6;
@@ -159,6 +164,7 @@ void draw_panel_fill(Surface& surface, const TechnologyPlaces& places) {
     box(left, right, 265, 413);            // its description
 }
 
+// The two-line frame in the race's colour round the portrait.
 void draw_frame(Surface& surface, std::int32_t x, std::int32_t y, std::size_t colour) {
     auto& fb = surface.pixels();
     const auto ring = [&](std::int32_t inset, std::uint8_t value) {
@@ -193,6 +199,7 @@ ReportPaging page_report_groups(const std::vector<std::size_t>& entry_counts) {
 }
 
 namespace {
+// Entries per group, for paging.
 std::vector<std::size_t> counts_of(const std::vector<ReportListGroup>& groups) {
     std::vector<std::size_t> counts;
     for (const ReportListGroup& g : groups) {
@@ -251,6 +258,7 @@ std::string load_technology_lists(Assets& assets, const std::array<std::vector<s
             error = e;
         }
     };
+    // The grid behind the pictures and the names of all applications.
     if (auto grid = assets.sprite("APP_PICS.LBX", 0)) {
         art.grid = *grid;
     } else {
@@ -260,6 +268,7 @@ std::string load_technology_lists(Assets& assets, const std::array<std::vector<s
     if (!names) {
         return names.error();
     }
+    // Per tab the groups: heading, and per application name, help text, palette and picture.
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         for (const sim::ReportGroup& group : tabs[t]) {
             ReportListGroup out;
@@ -300,6 +309,7 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     const auto fail = [](const std::string& what) {
         return Unexpected<std::string>{std::format("report screen: {}", what)};
     };
+    // The screen's palette.
     if (auto picture = assets.picture(kReportArchive, 0)) {
         art->palette = (*picture)->palette;
     } else {
@@ -309,6 +319,7 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
                           std::size_t frame = 0) -> Expected<std::shared_ptr<const render::Sprite>, std::string> {
         return assets.sprite(archive, entry, frame);
     };
+    // Loaders of single pictures; the first error is kept.
     const auto set = [&](std::shared_ptr<const render::Sprite>& target, std::string_view archive, std::size_t entry,
                          std::size_t frame = 0) -> std::string {
         auto s = load(archive, entry, frame);
@@ -324,6 +335,7 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
             error = e;
         }
     };
+    // Background, race portrait, arrows and the two pictures of every tab.
     keep(set(art->background, kReportArchive, 0));
     keep(set(art->portrait, kRacesArchive, 32 + std::min<std::size_t>(view.race, 13)));
     keep(set(art->arrow_up, kReportArchive, 2));
@@ -342,6 +354,7 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     } else {
         return fail(fonts.error());
     }
+    // Fonts and messages.
     const auto message = [&](std::size_t number) -> std::string {
         auto m = assets.language_message("BILLTEXT.LBX", number);
         if (!m) {
@@ -401,6 +414,7 @@ void draw_description(Surface& surface, const render::FontSet& fonts, const std:
                            {436 + places.list, 268}, nullptr);
 }
 
+// The groups of the shown page, then the chosen entry's picture, name and description.
 void draw_report_list(Surface& surface, const ReportArt& art, const ReportState& state) {
     const render::FontSet& fonts = *art.fonts;
     const auto& groups = art.lists[state.tab];
@@ -509,6 +523,7 @@ void turn_technology_page(const ReportArt& art, ReportState& state, int step) {
     const std::vector<std::size_t> counts = counts_of(art.lists[state.tab]);
     const ReportPaging paging = page_report_groups(counts);
     if (page + step < 1 || page + step > state.places.shown_page(paging.pages)) {
+        OPENMOO2_LOG_DEBUG("ui", "technology list: tab {} has no further page", state.tab);
         return;
     }
     page += step;
@@ -517,6 +532,7 @@ void turn_technology_page(const ReportArt& art, ReportState& state, int step) {
         first += static_cast<int>(counts[g]);
     }
     state.chosen[state.tab] = first;
+    OPENMOO2_LOG_DEBUG("ui", "technology list: tab {} turned to page {}, entry {}", state.tab, page, first);
 }
 
 void set_released_tabs(ReportArt& art, const render::Sprite& background) {
@@ -564,11 +580,13 @@ bool click_technology_lists(const ReportArt& art, ReportState& state, render::Po
     }
     if (const int hit = entry_at(art, state, at); hit >= 0) {
         state.chosen[state.tab] = hit;
+        OPENMOO2_LOG_DEBUG("ui", "technology list: entry {} clicked", hit);
     }
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         const auto size = art.tabs[t][0] ? art.tabs[t][0]->size : render::Size{0, 0};
         if (render::Rect{kTabX[t], kTabY, size.w, size.h}.contains(at)) {
             state.tab = t;
+            OPENMOO2_LOG_DEBUG("ui", "technology list: tab {} chosen", t);
             return true;
         }
     }
@@ -624,14 +642,17 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     draw_technology_lists(surface, art, state);
 }
 
+// Opens on the tab used last.
 ReportScreen::ReportScreen(sim::ReportView view, std::shared_ptr<const ReportArt> art,
                            std::shared_ptr<std::size_t> remembered)
     : view_(std::move(view)), art_(std::move(art)), remembered_(std::move(remembered)) {
     if (remembered_ && *remembered_ < kReportTabs) {
         state_.tab = *remembered_;
     }
+    OPENMOO2_LOG_DEBUG("ui", "report screen: opened, race picture {}, tab {}", static_cast<int>(view_.race), state_.tab);
 }
 
+// A wide canvas moves the list's columns and stretches the background.
 void ReportScreen::canvas_changed() {
     place_technology_lists(*art_, state_, canvas_width());
     state_.wide_background =
@@ -640,6 +661,7 @@ void ReportScreen::canvas_changed() {
             : nullptr;
 }
 
+// The screen's one help area.
 ScreenHelp ReportScreen::help() const {
     ScreenHelp out = help::whole_screen(help::kRaceReport);
     for (HelpArea& a : out.areas) {
@@ -657,8 +679,10 @@ std::vector<HeldButton> ReportScreen::held_buttons() const {
     return out;
 }
 
+// Escape and the return field close; the pointer chooses entries, clicks turn pages and tabs.
 Transition ReportScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        OPENMOO2_LOG_DEBUG("ui", "report screen: closed by Escape");
         return Transition::pop();
     }
     if (event.type == InputEvent::Type::mouse_move) {
@@ -668,6 +692,7 @@ Transition ReportScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         if (kReturnField.contains({event.pos.x - state_.places.extra, event.pos.y})) {
+            OPENMOO2_LOG_DEBUG("ui", "report screen: closed by the return field");
             return Transition::pop();
         }
         if (click_technology_lists(*art_, state_, event.pos) && remembered_) {
@@ -677,6 +702,7 @@ Transition ReportScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// The chosen entry's colour pulses.
 Transition ReportScreen::tick() {
     if (pulse_clock_.tick()) {
         pulse_ = (pulse_ + 1) % kListPulseSteps;

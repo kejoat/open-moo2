@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -19,6 +20,7 @@ namespace {
 
 namespace sf = sim::sf;
 
+// The archive's entries, officer portraits, places of the box and limits.
 constexpr std::string_view kArchive = "COMBAT.LBX";
 constexpr std::size_t kEntryBox = 5, kEntryColours = 11;
 constexpr std::size_t kShipsPerColour = 50;
@@ -83,11 +85,13 @@ struct Colours {
     std::uint8_t damaged_dark = 0x48, damaged = 0x4A;
 };
 
+// What the window draws with; all positions are relative to the box.
 struct Canvas {
     Surface& surface;
     const render::FontSet& fonts;
     const Colours& colours;
 
+    // Text styles: three colours of the ramp and a shadow; headings, body, red and list rows.
     [[nodiscard]] render::TextStyle style(std::size_t font, std::uint8_t first, std::uint8_t second, std::uint8_t third,
                                           std::uint8_t rest) const {
         render::TextStyle s;
@@ -117,6 +121,7 @@ struct Canvas {
         return s;
     }
 
+    // Text at a place of the box, right-aligned or centred on it.
     void print(const render::TextStyle& s, std::int32_t x, std::int32_t y, std::string_view text) const {
         render::draw_text(surface.pixels(), fonts, s, {kX + x, kY + y}, text, nullptr);
     }
@@ -135,15 +140,18 @@ struct Canvas {
     }
 };
 
+// A message of the window with its numbers filled in.
 std::string format(const TacticalTexts& texts, int message, std::initializer_list<FormatArg> args) {
     const std::string text = texts.message(message);
     return format_game_text(text, std::span<const FormatArg>{args.begin(), args.size()});
 }
 
+// Hit points as (now/full).
 std::string hits(int now, int full) {
     return std::format("({}/{})", now, full);
 }
 
+// Bit n of a bit set in the record.
 bool bit(const sim::RecordTable& t, int offset, int n) {
     return ((t.u8(0, offset + (n >> 3)) >> (n & 7)) & 1) != 0;
 }
@@ -207,6 +215,7 @@ render::Sprite grey_picture(const render::Sprite& picture, const formats::Vga6Pa
     return out;
 }
 
+// The firing arc behind a weapon's name; nothing for arc value 1.
 std::string arc_text(const TacticalTexts& texts, int arc) {
     switch (arc) {
         case 1:
@@ -224,6 +233,7 @@ std::string arc_text(const TacticalTexts& texts, int arc) {
     }
 }
 
+// The weapon's modifications, or the word for none.
 std::string mods_text(const TacticalTexts& texts, int mods) {
     if (mods == 0) {
         return texts.message(msg::none);
@@ -248,6 +258,7 @@ void draw_reload(const Canvas& c, int reload, int left, std::int32_t y) {
     }
 }
 
+// The weapons table: count and name, arc, ammunition or reload, modifications.
 void draw_weapons(const Canvas& c, const ShipWindowArt& art, const sim::ShipWindowView& v, std::int32_t y) {
     const sim::RecordTable& r = v.record;
     const render::TextStyle heading = c.heading();
@@ -293,6 +304,7 @@ void draw_weapons(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
     }
 }
 
+// The specials in two columns, damaged ones red.
 void draw_specials(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r, std::int32_t y) {
     c.print(c.heading(), 5, y, art.texts.message(msg::specials));
     c.window(5, y + 13, 320, y + 59);
@@ -309,6 +321,7 @@ void draw_specials(const Canvas& c, const ShipWindowArt& art, const sim::RecordT
     }
 }
 
+// Attack, defence, evasion, crew level and marines.
 void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r) {
     const TacticalTexts& t = art.texts;
     const render::TextStyle heading = c.heading();
@@ -378,6 +391,7 @@ void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
     c.print(body, 168, 175, format(t, msg::shield_blocks, {r.i16(0, sf::shield_max) + v.best_shield}));
 }
 
+// Monsters: their own two headings, structure and speed.
 void draw_monster_systems(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r) {
     const TacticalTexts& t = art.texts;
     const render::TextStyle heading = c.heading();
@@ -394,6 +408,7 @@ void draw_monster_systems(const Canvas& c, const ShipWindowArt& art, const sim::
     c.print(body, 8, 132, std::format("^ {}{}", r.i16(0, sf::speed), t.message(msg::speed)));
 }
 
+// The ship's name out of the record.
 std::string name_of(const sim::RecordTable& record) {
     std::string out;
     for (int k = 0; k < sf::owner && record.u8(0, k) != 0; ++k) {
@@ -402,6 +417,7 @@ std::string name_of(const sim::RecordTable& record) {
     return out;
 }
 
+// The battle's colours, or the nearest ones of the screen underneath.
 Colours colours_for(const ShipWindowArt& art, const sim::ShipWindowView& v, const Surface& surface,
                     PictureRemap& remap) {
     remap = make_picture_remap(v.battle ? std::nullopt : art.colours, surface.palette());
@@ -428,6 +444,7 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
             error = std::format("ship window: {}", from.error());
         }
     };
+    // Fonts, names, the window's messages, box and colours.
     keep(art->fonts, assets.fonts());
     keep(art->texts.names, assets.tech_names());
     for (const int n : msg::kAll) {
@@ -442,6 +459,7 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
     if (colours) {
         art->colours = colours->palette;
     }
+    // The ship's picture: the one of the battle, or the ship of this colour.
     if (view.battle) {
         art->ship = std::move(battle_picture);
         keep(art->battle, load_battle_portrait_art(assets));
@@ -449,6 +467,7 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
         keep(art->ship, assets.sprite("SHIPS.LBX", static_cast<std::size_t>(std::max(view.picture, 0)) +
                                                        static_cast<std::size_t>(view.colour) * kShipsPerColour));
     }
+    // The officer's portrait, else the fleet icon of the owning empire.
     const int owner = view.record.u8(0, sf::owner);
     if (view.officer_portrait >= 0 && owner < (view.battle ? kGuardian : kEmpires)) {
         keep(art->portrait, assets.sprite("OFFICER.LBX", (view.battle ? kOfficerInBattle : kOfficerOnMap) +
@@ -471,6 +490,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     const Colours colours = colours_for(art, view, surface, remap);
     const Canvas c{surface, *art.fonts, colours};
 
+    // Striped background, then the windows for the two pictures.
     for (std::int32_t y = 0; y <= 387; ++y) {  // two rows of colour, one black
         surface.pixels().fill_rect({kX, kY + y, 326, 1},
                                    y % 3 == 2 ? std::uint8_t{0} : colours.ramp[view.battle ? 1 : 2]);
@@ -479,12 +499,14 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     if (owner < kEmpires) {
         c.window(236, 26, 308, 105);
     }
+    // The ship: as drawn in battle, or with the outlines of its shield.
     constexpr render::Point kShipAt{kX + 10, kY + 24};
     if (art.ship && view.battle && art.battle) {
         draw_battle_portrait(surface, *art.battle, *art.ship, r, 0, view.planet ? &view.garrison : nullptr, kShipAt);
     } else if (art.ship) {
         surface.draw(ship_picture(*art.ship, r.u8(0, sf::shield_type), colours.ramp), kShipAt);
     }
+    // Officer (grey in battle) or the empire's icon.
     if (art.portrait) {
         if (view.officer_portrait < 0) {
             surface.draw(remapped_sprite(*art.portrait, remap), {kX + 246, kY + 39});
@@ -500,6 +522,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
         c.print(c.red(4), 5, 3, text);
         c.right(c.red(4), 323, 3, text);
     }
+    // The name window; a ship of the map is renamed by a click on it.
     c.window(109, 3, 224, 19);
     if (view.battle) {
         c.centred(c.heading(4), 166, 4, name_of(r));
@@ -524,6 +547,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     }
 }
 
+// The window over a battle; index 0 is the planet.
 Expected<std::unique_ptr<Screen>, std::string> battle_ship_window(Assets& assets, const sim::TacticalState& state,
                                                                   const sim::CombatRules& combat,
                                                                   const sim::DesignRules& design, int index) {
@@ -558,7 +582,10 @@ Expected<std::unique_ptr<Screen>, std::string> battle_ship_window(Assets& assets
 }
 
 ShipWindowScreen::ShipWindowScreen(sim::ShipWindowView view, std::shared_ptr<const ShipWindowArt> art, Rename rename)
-    : view_(std::move(view)), art_(std::move(art)), rename_(std::move(rename)), name_(name_of(view_.record)) {}
+    : view_(std::move(view)), art_(std::move(art)), rename_(std::move(rename)), name_(name_of(view_.record)) {
+    OPENMOO2_LOG_DEBUG("ui", "ship window: opened, owner {}, in battle {}, picture {}",
+        static_cast<int>(view_.record.u8(0, sf::owner)), view_.battle, view_.picture);
+}
 
 void ShipWindowScreen::stop_typing(bool keep) {
     if (!typing_) {
@@ -571,18 +598,23 @@ void ShipWindowScreen::stop_typing(bool keep) {
             const auto at = static_cast<std::size_t>(k);
             view_.record.w8(0, k, at < name.size() ? static_cast<unsigned char>(name[at]) : 0);
         }
+        OPENMOO2_LOG_DEBUG("ui", "ship window: name changed");
     }
     typing_.reset();
 }
 
+// Closes and hands a changed name on.
 Transition ShipWindowScreen::close() {
     stop_typing(true);
     if (const std::string name = name_of(view_.record); rename_ && name != name_) {
+        OPENMOO2_LOG_DEBUG("ui", "ship window: new name handed on");
         rename_(name);
     }
+    OPENMOO2_LOG_DEBUG("ui", "ship window: closed");
     return Transition::pop();
 }
 
+// One key while the name is typed.
 void ShipWindowScreen::type(const InputEvent& e) {
     char c = 0;
     switch (e.key) {
@@ -590,6 +622,7 @@ void ShipWindowScreen::type(const InputEvent& e) {
             stop_typing(true);
             return;
         case Key::escape:
+            OPENMOO2_LOG_DEBUG("ui", "ship window: typing given up");
             stop_typing(false);
             return;
         case Key::backspace:
@@ -620,6 +653,7 @@ void ShipWindowScreen::type(const InputEvent& e) {
     }
 }
 
+// Keys and clicks: typing, the name field, closing.
 Transition ShipWindowScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
         if (typing_) {
@@ -636,6 +670,7 @@ Transition ShipWindowScreen::handle(const InputEvent& event) {
         if (!typing_) {
             typing_ = name_of(view_.record);
             fresh_ = true;
+            OPENMOO2_LOG_DEBUG("ui", "ship window: typing the name started");
             ticks_ = 0;
         }
         return Transition::stay();

@@ -21,6 +21,7 @@
 
 namespace openmoo2::ui {
 
+// Pictures and texts of the ship window.
 struct ShipWindowArt {
     std::shared_ptr<const render::FontSet> fonts{};
     TacticalTexts texts{};
@@ -43,6 +44,7 @@ inline constexpr render::Rect kShipNameField{0x106, 0x32, 0x67, 0x0C};
 void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::ShipWindowView& view,
                       const std::optional<std::string>& typing = std::nullopt, bool cursor = false);
 
+// The box with a ship's values; over the map its ship can be renamed.
 class ShipWindowScreen final : public Screen {
 public:
     using Rename = std::function<void(const std::string& name)>;

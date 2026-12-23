@@ -25,6 +25,7 @@ namespace openmoo2::ui {
 
 enum class RulesPage : std::uint8_t { fixes, changes };
 
+// Mode, page, chosen options and what the pointer is on.
 struct RulesState {
     sim::RuleMode mode = sim::RuleMode::remake;
     std::vector<std::string> enabled{};  // sorted ids
@@ -44,6 +45,7 @@ struct RulesLine {
 [[nodiscard]] std::size_t rules_group(std::string_view id) noexcept;
 [[nodiscard]] Bilingual rules_group_title(std::size_t group) noexcept;
 
+// The rules window before a new game: presets, bug fixes and rule changes.
 class RulesScreen final : public Screen {
 public:
     using Accept = std::function<Transition(const std::vector<std::string>&)>;

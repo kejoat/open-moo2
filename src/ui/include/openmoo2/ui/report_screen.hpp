@@ -39,6 +39,7 @@ struct ReportEntry {
     std::shared_ptr<const render::Sprite> picture{};
     std::optional<formats::PalettePart> palette{};  // the picture's own palette part
 };
+// One group of the technology list: heading and applications.
 struct ReportListGroup {
     std::string heading{};
     std::vector<ReportEntry> entries{};
@@ -50,12 +51,14 @@ struct ReportGroupPlace {
     int page = 1;
     int y = 64;
 };
+// Page and top line of every group.
 struct ReportPaging {
     std::vector<ReportGroupPlace> groups{};
     int pages = 1;
 };
 [[nodiscard]] ReportPaging page_report_groups(const std::vector<std::size_t>& entry_counts);
 
+// Pictures, texts and lists of the race report screen.
 struct ReportArt {
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> background{};                    // RACERPRT.LBX 0
@@ -80,6 +83,7 @@ struct ReportArt {
 [[nodiscard]] Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& assets,
                                                                                       const sim::ReportView& view);
 
+// Tab, page and chosen entry per tab.
 struct ReportState {
     std::size_t tab = 0;  // the chosen tab
     std::array<int, kReportTabs> chosen{-1, -1, -1,
@@ -123,6 +127,7 @@ inline constexpr int kListPulseSteps = 8;
 [[nodiscard]] int list_pulse_red(int step) noexcept;
 void apply_list_pulse(Surface& surface, int step);
 
+// The race report: one race's portrait, relations and known technology.
 class ReportScreen final : public Screen {
 public:
     // `remembered` (optional) holds the tab the screen opens on and gets the chosen tab (the original keeps it between
