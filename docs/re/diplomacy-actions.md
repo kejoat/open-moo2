@@ -179,8 +179,8 @@ peace proposal directly (*hypothesis*).
 ## Exchange technology (*verified*, part 4)
 
 The menu entry is usable while the exchange lists are not empty (0x17847). The lists (`Diplomacy::swap_lists`, 0x26D19, labels
-`diplomacy_swap_list_build`, `diplomacy_swap_ratio`) are built when the audience opens (after two draws of the greeting; the number of
-draws varies, one case of four had seven), and again after every accepted exchange or technology gift, which is the single
+`diplomacy_swap_list_build`, `diplomacy_swap_ratio`) are built when the audience opens (with one `rnd(150)` draw between the two of the
+greeting, [`diplomacy-audience.md`](diplomacy-audience.md) "Draws of an audience"), and again after every accepted exchange or technology gift, which is the single
 `rnd(150)` draw the earlier commands already made. One line = a technology of the empire the player gets (`take`) and the technology the
 empire gets for it (`give`):
 

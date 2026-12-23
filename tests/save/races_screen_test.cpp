@@ -221,6 +221,14 @@ TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind 
     // a viewer that votes for another empire in the council cannot surrender
     b[player_at(0) + save::kPlayerCouncilVoteOffset] = 1;
     CHECK_FALSE(flag(audience(), sim::AudienceEntry::surrender));
+    // without the exchange's lists (the restricted menu, or talks refused) one draw less before the greeting (#458)
+    sim::Rng less(save::parse_save(b, "crafted")->header.rng_seed);
+    (void)less.next_raw();
+    (void)less.next_raw();
+    b[player_at(2) + save::kPlayerRestrictedPickOffset] = 1;
+    CHECK(audience().greeting_wording == less.seed());
+    b[player_at(2) + save::kPlayerRestrictedPickOffset] = 0;
+    CHECK(audience().greeting_wording == rng.seed());
     // another human at the computer: the scene draws once less before the greeting (#411)
     b[player_at(2) + 0x28] = 100;
     sim::Rng two(save::parse_save(b, "crafted")->header.rng_seed);

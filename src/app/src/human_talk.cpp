@@ -289,13 +289,10 @@ void limit_talk(const Session& session, std::size_t other, sim::AudienceView& vi
     }
 }
 
-// The scene of two humans opens: its draws from the game's generator.
+// The audience's scene opens, with a human or a computer player: its draws from the game's generator.
 void begin_talk(Session& session, std::size_t other) {
-    if (is_human_seat(session, other)) {
-        (void)issue_command(session,
-                            {.player = session.viewer,
-                             .order = sim::TalkScene{.other = static_cast<std::uint8_t>(other), .opens = true}});
-    }
+    (void)issue_command(session, {.player = session.viewer,
+                                  .order = sim::TalkScene{.other = static_cast<std::uint8_t>(other), .opens = true}});
 }
 
 // How the scene asks the other human and describes a system.

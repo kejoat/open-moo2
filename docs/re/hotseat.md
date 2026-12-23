@@ -145,7 +145,7 @@ clock of its own. Because the room is copied to the screen as a whole, the outli
 **Draws of the generator** (*verified*, counted after every click): three when the audience opens, one at every change of sides (the music of the room,
 `rnd(3)`), one for the wording of an answer from the diplomacy messages. The fixed texts, the pickers and leaving draw nothing. The map may draw by itself.
 The three at the opening are the music and twice the greeting, first prepared and then shown; the shown one is the pick of the third (*verified* with a
-capture). A computer player's scene draws once more there, for the lists of the exchange (*static*). After a declaration of war: one to the
+capture). A computer player's scene draws once more there, for the lists of the exchange ([`diplomacy-audience.md`](diplomacy-audience.md) "Draws of an audience"). After a declaration of war: one to the
 other side, one back, one of the penalty in the relations and one for the wording of his answer; after a surrender one there and one back, then the scene ends without words, and RETURN on the races
 screen ends the turn of the one who surrendered (*verified* 2026-12-23). The remake makes these draws in play since #411: `sim::TalkScene`, given by the
 scene when it opens and at every change of sides, so they stand in the journal with the orders.
@@ -199,8 +199,6 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
 ## Open
 
 - The list of the LOAD button in the kind of game (only games of that kind, *static*) is the main menu's list in the remake.
-- The remake does not make the draws of the scene with a **computer player** (four when it opens), so the generator of a running game differs after such
-  an audience.
 - The question about a system appears without the fade of a change of sides.
 - One picture differs from its capture by one palette entry (*not examined*): the area behind the lines of the battle report in a game of two humans
   (`local/refs/ui-hotseat/open-291.txt`).

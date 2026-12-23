@@ -1273,6 +1273,17 @@ CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerI
     return out;
 }
 
+// The full menu of a computer player who talks: neither empire has the race pick of the restricted menu, and no
+// relation is at the bottom.
+bool audience_builds_lists(const TurnState& ts, PlayerId player, int other) {
+    if (static_cast<int>(player) >= ts.num_players || other < 0 || other >= ts.num_players) {
+        return false;
+    }
+    constexpr int kRestrictedPick = 0x8B2;
+    return !is_human(ts, other) && ts.players.u8(static_cast<int>(player), kRestrictedPick) != 1 &&
+           ts.players.u8(other, kRestrictedPick) != 1 && worst_relation(ts, player, other) >= -99;
+}
+
 // The orders that apply_diplomacy_command handles.
 bool is_diplomacy_order(const Command& command) {
     return std::holds_alternative<ProposeTreaty>(command.order) || std::holds_alternative<BreakTreaty>(command.order) ||
@@ -1284,20 +1295,29 @@ bool is_diplomacy_order(const Command& command) {
 
 namespace {
 
-// The draws of the scene between two humans (0x1B92E, 0x17C07): the music of the room every time it is built; when the
-// audience opens also the greeting's wording, first prepared and then shown.
+// The draws of the audience's scene (0x1B92E, 0x17C07): the music of the room every time it is built; when it opens
+// also the greeting's wording, first prepared and then shown, and in between the lists of the exchange where there are
+// some.
 CommandResult talk_scene(TurnState& ts, PlayerId player, const TalkScene& o) {
     if (auto r = check_pair(ts, player, o.other); !r.ok()) {
         return r;
     }
-    if (ts.game_mode != kHotseatMode || !is_human(ts, o.other)) {
+    const bool human = is_human(ts, o.other);
+    if (human && ts.game_mode != kHotseatMode) {
         return refuse(CommandRefusal::unsupported,
                       std::format("empire {} is no human at the same computer (game mode {})", o.other, ts.game_mode));
+    }
+    if (!human && !o.opens) {
+        return refuse(CommandRefusal::unsupported,
+                      std::format("the scene with computer empire {} never changes sides", o.other));
     }
     constexpr std::uint32_t kRoomMusic = 3;
     (void)ts.rng.rnd(kRoomMusic);
     if (o.opens) {
         (void)draw_wording(ts.rng);
+        if (audience_builds_lists(ts, player, o.other)) {
+            (void)draw_wording(ts.rng);  // the lists' own draw: one step of the generator
+        }
         (void)draw_wording(ts.rng);
     }
     CommandResult out;
