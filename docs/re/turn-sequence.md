@@ -411,7 +411,7 @@ colony planners with the empire building planner (`Ai::planner_pass`, `Ai::plan_
 `TurnState` and draw from `TurnState::rng`. The remaining hooks: `ai_ratings` (replaces the rating draws that open
 step 16, which the loop now makes itself with `AiFleets::empire_ratings`, #192), `ai_ship_strengths` (step 12: replaces the strengths of step 5,
 `TurnState::ai_strengths`, u16 per ship and empire), `after_player_research` (step 31: replaces the built-in design update
-of an empire that gained apps), `council_session` (step 46: the session itself needs the human),
+of an empire that gained apps), `council_vote` (step 46: the human's vote and answer after the AI votes, #481),
 `before_step` / `after_step` (the parity test). The nebula pictures (not in a save) go into
 `TurnState::movement_shell.nebulae`; the hyperspace-flux state is `TurnState::diplomacy.flux_state`.
 
@@ -422,8 +422,7 @@ bytes are written, so an unchanged state gives a byte-identical file. In the pro
 `run_turn` with `TurnRules` assembled from the session's rule tables, applies the result to a copy of the save and
 replaces `Session::save`; the galaxy map's TURN button (the original's mouse field,
 [`input-fields.md`](input-fields.md)) then rebuilds the map; `--turns N` and `--save-to FILE` do the same without a click and write the
-game with its sidecar. Known gaps: the unported steps stay hook points (battles, ship design rolls, council session
-dialogs); the AI data tables are rebuilt every turn (they are not in a save).
+game with its sidecar. Known gaps: the unported steps stay hook points (battles, ship design rolls); the AI data tables are rebuilt every turn (they are not in a save).
 
 Playable 2 (issue #178, `app::end_turn`; no change to `turn.cpp`): the nebula pictures (STARBG entry 9 + 4 * kind, cells from
 +0x10, as the galaxy generator reads them) go into `movement_shell.nebulae` before the loop, so the nebula slow-down
@@ -854,8 +853,8 @@ monsters never ask; a computer empire is attacked at once.
   nothing.
 - *Verified* live (English, German): all texts, the three states, the notice, the ships and the treasury after one and after two monsters.
 
-A council preview (the program runs the turn once ahead to know whether a council meets) does not ask these questions: a battle the human
-then decides differently can change the result of that preview.
+The council (step 46) meets after these questions in the same turn and asks the human there
+([`council-screens.md`](council-screens.md) section 3, #481).
 
 **The beaten colony** (2026-12-17, #187 part 5): see [`combat.md`](combat.md) 7h. **Verified:** with
 `battle_search_ref.py` running the colony attack, the building removal and the colony destruction for real (stand-ins: the

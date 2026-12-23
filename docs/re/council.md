@@ -213,7 +213,7 @@ cost record the final score reads is an input (`EndgameState::race_costs`, from 
 | File | Content |
 |---|---|
 | `sim/council_rules.hpp`, `src/council_rules.cpp` | `CouncilRules` and `EndgameRules::from_rule_file` |
-| `sim/council.hpp`, `src/council.cpp` | `CouncilState` (player table, generator, council globals, star marks) and `Council`: votes, trigger, voter score, cast vote, set-up, AI votes, human vote, result, surrender, answer, absorb pass, end check, `hold_council` |
+| `sim/council.hpp`, `src/council.cpp` | `CouncilState` (player table, generator, council globals, star marks) and `Council`: votes, trigger, voter score, cast vote, set-up, AI votes, human vote, result, surrender, answer, absorb pass, end check, `open` (up to the AI votes), `finish` (the rest), `hold_council` (both) |
 | `sim/endgame.hpp`, `src/endgame.cpp` | `EndgameState` and `Endgame`: final score (race modifier, parts), star owner mark, spies, elimination, absorption, star hand-over |
 
 The diplomacy routines the council calls (attitude event, ending trade / research / tribute, breaking a pact, declaring war) and the

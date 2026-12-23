@@ -505,6 +505,17 @@
    }
   },
   {
+   "id": "council-turn",
+   "why": "a council after the player's battles in the same turn (#481)",
+   "tests": [
+    "council in the turn*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_COUNCIL_TURN_CASES": "refs:council-turn/cases.txt"
+   }
+  },
+  {
    "id": "ui-audience",
    "why": "screens against DOSBox captures",
    "tests": [
