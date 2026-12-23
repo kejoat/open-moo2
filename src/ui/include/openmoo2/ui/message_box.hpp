@@ -141,6 +141,7 @@ private:
     std::string text_;
     Answer answer_;
     std::uint8_t text_base_ = kConfirmTextBase;
+    std::array<std::shared_ptr<const render::Sprite>, 2> held_{};  // YES and NO pressed, in the screen's colours
     FollowUp follow_up_{};
     ScreenHelp help_{};
 };

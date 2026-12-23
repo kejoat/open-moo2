@@ -691,8 +691,12 @@ or key; replayed by the port, compared before every order and at the end; cases 
 | h2 | 39: boarding mode 2, done 7, end the turn 1, fire 11, look 7, move 3, retreat 3, select 1, turn 1, wait 2, weapon 1 | equal | equal |
 | h3 | 39: raids, captures, self-destruct, refused boardings, retreat, beam fire | equal after a repair | equal |
 | h4 | 2: boarding mode, raid | equal after a repair | equal |
+| h5 | 23: select, fire, end the turn, self-destruct, look, raid, scan and boarding mode | equal | equal |
+| h9 | 13: fire, at a stack 3, end the turn, done, look | equal | equal |
 
-The repair: the move grid is filled once more after a message window (`tactical-boarding.md`). Teleport was not clicked live; it is
+Together 159 orders; every kind at least three times except ignoring the impact, which did not come up. The repair: the move grid is filled
+once more after a message window (`tactical-boarding.md`). The field of a stack holds places of the pointer's **corner**: over an own ship
+the pointer is an arrow, so a click a few pixels off a stack can choose the ship below it, in the original as in the remake. Teleport was not clicked live; it is
 only compared through the reference executor.
 
 Found on the way: the comparison of the side mode in section 3.

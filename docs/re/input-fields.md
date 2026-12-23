@@ -83,7 +83,7 @@ Rectangles as x, y, width x height.
 
 | Box | Fields |
 |---|---|
-| Question | YES 235,302 52x22 (key Y) and NO 345,302 52x22 (key N), kind 7: **they never look pressed**. Escape does nothing, Enter only with the pointer on an answer (*verified* with the question before ships are scrapped) |
+| Question | YES 235,302 52x22 (key Y) and NO 345,302 52x22 (key N), kind 7: **each looks pressed while it is held** (*verified* 2026-12-23 with the questions before ships are scrapped, before a war and before a ship destroys itself). Escape does nothing, Enter only with the pointer on an answer |
 | Notice, warning box | one field over the whole screen with the key Escape: any click, Enter and Escape close it, letters do not (*verified*); CLOSE never looks pressed |
 | Main menu | the six items at x 415, 153 wide; the item under the pointer is lit, held or not |
 | New game | pictures 68x66 at (136, 291, 446; 124) and (136, 291; 264); the plates below them do the same: 101x21 at (120, 276, 432; 209) and (120, 276; 354); switches 395,264 144x32, 395,300 144x30, 395,335 144x31; CANCEL 115,391 95x22; ACCEPT 433,392 95x23. A held switch shows the value it gets, a held picture or plate nothing |
@@ -125,7 +125,7 @@ Rectangles as x, y, width x height.
 `Screen::held_buttons()` names the buttons of a screen with their pressed pictures; `ScreenStack` holds a click on one of them back until the mouse
 button is let go and draws the picture on top. Both modes use it, on wide canvases too (`make_wide_part` widens the pictures of the map's bar like the bar).
 Rows and lines without a picture are held too (colonies list, leader panels, star box, information screen, summary box, and the lists
-of the remake's own screens, as are YES and NO, the council, the score page and the hall of fame), so they count on release; the
+of the remake's own screens, as are the council, the score page and the hall of fame), so they count on release; the
 fleet panel's ship cells, the fleets grid and the job cells follow the button themselves. A press beside every button that is let
 go on one clicks it. **The Remake differs from the original** in two points, Classic does not: a drag of a screen's own (a scroll bar,
 colonists in hand, the panned map) does not click the button it ends on, and a click within half a second after a screen closed

@@ -1094,14 +1094,16 @@ Transition TacticalScreen::ask(int message, const sim::TacticalOrder& order, boo
     }
     const TacticalPanelArt& art = *run_->panel;
     return Transition::push(std::make_unique<ConfirmBoxScreen>(
-        art.confirm, art.fonts, art.texts.message(message), [this, order, close_options](bool yes) {
+        art.confirm, art.fonts, art.texts.message(message),
+        [this, order, close_options](bool yes) {
             if (yes) {
                 if (close_options) {
                     options_.close();  // the original slides the panel away before the ship is destroyed
                 }
                 this->order(order);
             }
-        }));
+        },
+        box_text_base(kQuestionKindBase, 0)));
 }
 
 Transition TacticalScreen::order(const sim::TacticalOrder& order) {
