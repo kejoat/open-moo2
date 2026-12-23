@@ -79,11 +79,13 @@ struct TacticalSetupRules {
     [[nodiscard]] static Expected<TacticalSetupRules, std::string> from_rule_file(const RuleFile& file);
 };
 
-// The option bytes of the game settings the battle copies (0 / 1 each).
+// The option bytes of the game settings the battle copies (0 / 1 each), with the original's defaults: only the missile
+// warning is on. It counts in the rules: with it on a ship, also one moved by AUTO or the computer, stops before it is
+// hit.
 struct TacticalSettings {
     int speed = 0;           // the faster flight (word "super fast")
     int legal_boxes = 0;     // the move boxes on the grid (screen only)
-    int impact_warning = 0;  // the missile impact test of a move
+    int impact_warning = 1;  // the missile impact test of a move
     int shields = 0;         // the shield pictures (screen only, kept in a word the rules leave alone)
     int grid = 0;            // the grid lines (screen only)
     int initiative = 0;      // the ship initiative option (docs/re/tactical-ai.md section 19)

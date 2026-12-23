@@ -522,6 +522,7 @@ values). Offsets are inside the block (add 0x2E for the file offset).
 | +0x02 | 0x30 | 1 | `random_events`: the options screen's *random events* switch (1 = on, the default); named `options_restored` before #135: it is the only option byte the load takes from the save (the others in +0x00 .. +0x0D stay the player's) | verified live (new game options, #135) + load test |
 | +0x11 .. +0x14 | 0x3F | 4 | switch and volume pairs (volumes 50 by default; slider position = value x 155 / 100) | player options |
 | +0x15 | 0x43 | 1 | slot of the last save (255 = none); rewritten by the game on every save and load, ignore in diffs | verified |
+| +0xB4 .. +0xB8 | 0xE2 | 5 | the switches of the battle's options panel, copied when a battle is set up: fast animations, legal moves, **missile warning (default 1)**, shield arcs, grid ([`tactical-combat-screen.md`](../tactical-combat-screen.md)) | player options; +0xB6 = 1 verified in memory and in the saves (#235) |
 | +0xD2 | 0x100 | 1 | player option 0..4 (not restored, 0 in the saves seen) | player option |
 | +0xD3 | 0x101 | 1 | `invaders_enabled`: race 13 attacks option (default 1); the turn logic runs the race 13 invasion check only when it is not 0 | static, equals the earlier live note (#48) |
 | +0xD4 | 0x102 | 1 | `difficulty` 0 .. 4 (0 Tutor ... 4 Impossible, #48) | verified earlier |

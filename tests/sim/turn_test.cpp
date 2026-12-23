@@ -535,3 +535,10 @@ TEST_CASE("turn: the star event that runs out kills the star's colonies (#210)",
     CHECK(t.planets.u8(0, 8) == 1);
     CHECK(t.events.u8(24, 1) == 5);
 }
+
+TEST_CASE("turn: a battle starts with the missile warning on, as the original's settings do (#235)", "[sim][turn]") {
+    const TurnState t;
+    CHECK(t.tactical_settings.impact_warning == 1);
+    CHECK(t.tactical_settings.speed == 0);
+    CHECK(t.tactical_settings.initiative == 0);
+}
