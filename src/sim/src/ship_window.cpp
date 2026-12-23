@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "command_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/battles.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
 #include "openmoo2/sim/ship_design.hpp"
@@ -16,6 +17,7 @@
 namespace openmoo2::sim {
 namespace {
 
+// Offsets in the combat, player, leader and ship records.
 constexpr int kEmpires = 8;
 constexpr int kOwnerNone = 8;   // the guardian's side: its base has the largest hull row
 constexpr int kPicture = 0xC4;  // combat record
@@ -25,6 +27,7 @@ constexpr int kShKind = 0x11, kShLeader = 0x74, kShStructureDamage = 0x7D;
 constexpr int kShPicture = 0x5C;
 constexpr int kTripleArmour = 14, kFasterSpecial = 2;
 
+// Rule table cell with the row clamped, a special's bit, and whether it works.
 template <typename Matrix>
 int cell(const Matrix& matrix, int row, int column) {
     const int last = static_cast<int>(matrix.size()) - 1;
@@ -47,6 +50,7 @@ int hull_row(const RecordTable& r, int station) {
     return r.u8(0, sf::owner) == kOwnerNone ? 8 : station;
 }
 
+// Hull row of the colony's orbital base.
 int station_of(const RecordTable& colonies, int colony) {
     constexpr int kBuildings = 0x136;
     constexpr std::array<std::pair<int, int>, 3> kStations{{{40, 6}, {8, 7}, {41, 8}}};  // building, hull row
@@ -60,6 +64,7 @@ int station_of(const RecordTable& colonies, int colony) {
     return 6;
 }
 
+// The window's values from a combat record.
 void fill(ShipWindowView& v, const RecordTable& players, const RecordTable& leaders, const DesignRules& design,
           const CombatRules& combat, int station) {
     const RecordTable& r = v.record;
@@ -116,7 +121,9 @@ void fill_damaged_values(RecordTable& r, bool fast_owner) {
 
 }  // namespace
 
+// A ship of the galaxy: its battle record is built as for a fight; the ship table is put back afterwards.
 ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int ship) {
+    OPENMOO2_LOG_TRACE("sim", "ship window of ship {}", ship);
     ShipWindowView v;
     if (ship < 0 || ship >= ts.num_ships || ship >= ts.ships.count()) {
         return v;
@@ -159,6 +166,7 @@ ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int s
     return v;
 }
 
+// The fighting colony's people, troops and defences.
 PlanetGarrison planet_garrison(const TacticalState& state) {
     constexpr int kPopulation = 0x0A, kInfantry = 0x130, kTanks = 0x132, kBuildings = 0x136;
     constexpr std::array kDefences{0x1A, 0x1B, 0x2F, 0x2A};  // in the order of the lines
@@ -180,12 +188,14 @@ PlanetGarrison planet_garrison(const TacticalState& state) {
     return g;
 }
 
+// The planet's structure in percent with the owner's best armour.
 int planet_structure(const TacticalState& state, const CombatRules& combat, const DesignRules& design) {
     constexpr int kArmourPercent = 1;
     const TechLookups best(state.combat.players, design, combat);
     return 100 + cell(design.armour, best.armour(state.combat.ships.u8(0, sf::owner)), kArmourPercent);
 }
 
+// A ship of a running battle; index 0 is the planet, which adds the garrison and its best armour and shield.
 ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules& combat, const DesignRules& design,
                                   int index) {
     ShipWindowView v;

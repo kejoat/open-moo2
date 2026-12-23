@@ -13,6 +13,7 @@
 namespace openmoo2::sim {
 using namespace econ;
 
+// The colony's morale by source; governments of class 3 have none.
 MoraleBreakdown Economy::morale_breakdown(int c) const {
     const int own = owner(c);
     const int gov = s_.players.i8(own, pGovernment);
@@ -50,6 +51,7 @@ MoraleBreakdown Economy::morale_breakdown(int c) const {
     return m;
 }
 
+// The colony's BC: head tax, morale, planet special, trade goods, bonuses on top and the industry tax.
 MoneyBreakdown Economy::money_breakdown(int c) const {
     const auto& col = s_.colonies;
     MoneyBreakdown m;
@@ -174,6 +176,7 @@ void Economy::add_base_parts(JobBreakdown& out, int c, int job, int race) const 
     }
 }
 
+// One job's output by source: the colonists' parts, then the flat amounts of buildings and what is taken off.
 JobBreakdown Economy::job_breakdown(int c, int job, bool special_counts_twice) const {
     const auto& col = s_.colonies;
     JobBreakdown out;

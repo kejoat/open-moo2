@@ -14,6 +14,7 @@
 namespace openmoo2::sim {
 namespace {
 
+// The leader refusal as a command refusal.
 CommandRefusal refusal_of(LeaderRefusal r) {
     switch (r) {
         case LeaderRefusal::none:
@@ -53,6 +54,7 @@ CommandResult all_or_nothing(TurnState& ts, const TurnRules& rules, PlayerId pla
     return out;
 }
 
+// The words of the text form.
 struct ActionName {
     std::string_view word;
     LeaderAction action;
@@ -73,6 +75,7 @@ Expected<int, std::string> number(std::string_view text, std::string_view what, 
 
 }  // namespace
 
+// The two leader commands.
 CommandResult apply_leader_orders(TurnState& ts, const TurnRules& rules, PlayerId player, const LeaderOrders& order) {
     return all_or_nothing(ts, rules, player,
                           [&](TurnState& work) { return run_leader_steps(work, rules, player, order.steps, true); });
@@ -84,6 +87,7 @@ CommandResult apply_leader_answer(TurnState& ts, const TurnRules& rules, PlayerI
                           [&](TurnState& work) { return answer_leader_offer(work, rules, player, order.accept); });
 }
 
+// "leaders player action leader [target] ..."
 std::string leader_orders_text(PlayerId player, const LeaderOrders& order) {
     std::string out = std::format("leaders {}", player);
     for (const LeaderStep& step : order.steps) {
@@ -95,6 +99,7 @@ std::string leader_orders_text(PlayerId player, const LeaderOrders& order) {
     return out;
 }
 
+// Reads the two leader commands.
 Expected<Command, std::string> parse_leader_command(const std::vector<std::string_view>& words) {
     const std::string_view kind = words.front();
     if (words.size() < (kind == "leader-offer" ? 3U : 2U)) {

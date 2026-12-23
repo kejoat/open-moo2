@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "command_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/movement.hpp"
@@ -29,7 +30,9 @@ constexpr int kKillConquered = 0;
 constexpr int kIntegrate = 3;
 constexpr int kNotAsked = 4;
 
+// A refused order.
 CommandResult refuse(CommandRefusal why, std::string message) {
+    OPENMOO2_LOG_DEBUG("sim", "colony order refused ({}): {}", to_string(why), message);
     return {.refusal = why, .message = std::move(message)};
 }
 
@@ -58,6 +61,7 @@ void fleet_etas(TurnState& ts, EconomyState& st, const TurnRules& rules, int own
 
 }  // namespace
 
+// One building per colony and turn, for half its cost; the colony is recalculated.
 CommandResult sell_building(TurnState& ts, EconomyState& st, const TurnRules& rules, PlayerId player,
                             const SellBuilding& o) {
     const int c = o.colony;
@@ -88,11 +92,13 @@ CommandResult sell_building(TurnState& ts, EconomyState& st, const TurnRules& ru
     ColonyLoss(st, loss_rules, env).remove_building(c, o.building);
     st.rng = generator;
     ai.colony_calculation(c);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: colony {}: building {} sold for {} BC", player, c, o.building, refund);
     st.players.w32(player, pTreasury,
                    static_cast<std::int64_t>(static_cast<std::int32_t>(st.players.u32(player, pTreasury))) + refund);
     return {.message = std::format("colony {}: building {} sold for {} BC", c, o.building, refund), .bc = refund};
 }
 
+// Refund of a sale, whether the conquered people's fate can still be chosen, and whether killing is allowed.
 std::int32_t building_refund(const TurnRules& rules, std::uint8_t building) {
     return building < rules.economy.building_cost.size() && building != kCapitalBuilding
                ? rules.economy.building_cost[building] / 2
@@ -120,12 +126,15 @@ CommandResult treat_conquered(EconomyState& st, const TurnRules& rules, PlayerId
         return refuse(CommandRefusal::not_possible,
                       std::format("colony {}: the government of empire {} kills nobody", c, player));
     }
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: colony {}: the conquered people are {}", player, c,
+                       o.annihilate ? "killed" : "integrated");
     st.colonies.w8(c, cIntegrationState, o.annihilate ? kKillConquered : kIntegrate);
     Ai(st, rules.economy, rules.ai).colony_calculation(c);
     return {.message =
                 std::format("colony {}: the conquered people {}", c, o.annihilate ? "are killed" : "become citizens")};
 }
 
+// May colonist k take the job: fixed kinds, food on the planet and the room in the row.
 CommandResult cmd::check_new_job(const RecordTable& colonies, int c, int k, int job) {
     const std::uint32_t pop = colonies.u32(c, cPopList + 4 * k);
     const int state = pop_state(pop);
