@@ -3119,7 +3119,15 @@ ui::Transition notice(Session& session, const std::string& text) {
         return ui::Transition::stay();
     }
     // Over the planets list: the screen group of the galaxy map, the text ramp from 0xA0 (#205).
-    return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBaseMap));
+    auto box = std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBaseMap);
+    // Seen in the original (#409): once no ship is left to send, its notices here ignore Escape.
+    if (session.save && session.rules) {
+        const auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy);
+        if (view && ui::planets_list_none_free(*view)) {
+            box->ignore_escape();
+        }
+    }
+    return ui::Transition::push(std::move(box));
 }
 
 // Remake only (#313): the original keeps a ship that already stands at the star in orbit with "ETA 0 turns" and never

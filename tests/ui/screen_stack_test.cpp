@@ -10,6 +10,7 @@
 
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/planets_list_screen.hpp"
 
 using namespace openmoo2;
 
@@ -661,4 +662,31 @@ TEST_CASE("screen stack: a second click right after a screen closed does not end
     close();
     click({550, 450});
     CHECK(clicks == 3);
+}
+
+TEST_CASE("screen stack: a notice that ignores Escape stays with the original's keys, in the Remake it closes (#409)",
+          "[ui][screens]") {
+    for (const bool original : {true, false}) {
+        INFO("original keys " << original);
+        ui::ScreenStack stack;
+        stack.set_original_keys([original] { return original; });
+        stack.push(std::make_unique<Buttoned>());
+        auto box = std::make_unique<ui::NoticeBoxScreen>(nullptr, nullptr, "text");
+        box->ignore_escape();
+        stack.push(std::move(box));
+        ui::InputEvent escape;
+        escape.type = ui::InputEvent::Type::key_down;
+        escape.key = ui::Key::escape;
+        stack.handle(escape);
+        CHECK((stack.top()->name() == "notice-box") == original);
+    }
+}
+
+TEST_CASE("planets list: notices ignore Escape only when no ship is left to send (#409)", "[ui][screens]") {
+    sim::PlanetsListView view;
+    CHECK(ui::planets_list_none_free(view));
+    view.ships.resize(2);
+    CHECK(ui::planets_list_none_free(view));
+    view.ships[1].free = true;
+    CHECK_FALSE(ui::planets_list_none_free(view));
 }
