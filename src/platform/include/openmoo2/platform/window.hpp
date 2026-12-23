@@ -48,7 +48,16 @@ enum class MonitorState : std::uint8_t {
 };
 
 // What the window reports to the program.
-enum class EventType : std::uint8_t { quit, key_down, resized, mouse_move, mouse_down, mouse_up, mouse_wheel };
+enum class EventType : std::uint8_t {
+    quit,
+    key_down,
+    resized,
+    mouse_move,
+    mouse_down,
+    mouse_up,
+    mouse_wheel,
+    mouse_leave
+};
 
 // Modifier bits of Event::modifiers (either side of the keyboard).
 inline constexpr std::uint8_t kModShift = 1;
