@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reads drives, fuel cells and map distances from the rule file.
 #include "openmoo2/sim/movement_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -22,6 +24,7 @@ Expected<MovementRules, std::string> MovementRules::from_rule_file(const RuleFil
     OPENMOO2_TRY(scalar(f, "movement.zone_radius_sq", r.zone_radius_sq, 0, 1'000'000));
     OPENMOO2_TRY(scalar(f, "movement.nebula_solid", r.nebula_solid, 0, 255));
     OPENMOO2_TRY(scalar(f, "movement.black_hole_radius", r.black_hole_radius, 0, 1000));
+    OPENMOO2_LOG_TRACE("sim", "movement rules: read");
     return r;
 }
 

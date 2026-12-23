@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The sentence that lists a race's picks.
 #include "openmoo2/sim/race_description.hpp"
 
 #include <cstdlib>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 namespace openmoo2::sim {
 
+// "+2" or "-0.5": the amount of a pick, tenths where the group counts in tenths.
 std::string format_pick_amount(std::int32_t amount, bool tenths) {
     const char* sign = amount < 0 ? "-" : "+";
     if (!tenths) {
@@ -16,6 +19,7 @@ std::string format_pick_amount(std::int32_t amount, bool tenths) {
     return a % 10 == 0 ? std::format("{}{}", sign, a / 10) : std::format("{}{}.{}", sign, a / 10, a % 10);
 }
 
+// Bonuses by group, then the single picks, then the government.
 std::string describe_race(const std::array<std::int8_t, kPickBytes>& picks, const RaceRules& rules,
                           const RaceTexts& texts) {
     const auto label = [&](std::size_t k) { return k < texts.labels.size() ? texts.labels[k] : std::string{}; };
@@ -42,6 +46,7 @@ std::string describe_race(const std::array<std::int8_t, kPickBytes>& picks, cons
     if (!items.empty()) {
         out += texts.and_text;
     }
+    OPENMOO2_LOG_TRACE("sim", "race description: {} picks listed", items.size());
     return out + texts.governments[government];
 }
 

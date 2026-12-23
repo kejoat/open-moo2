@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reads and range-checks the random event numbers from the rule file.
 #include "openmoo2/sim/event_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -67,6 +69,7 @@ Expected<EventRules, std::string> EventRules::from_rule_file(const RuleFile& f) 
     OPENMOO2_TRY(scalar(f, "events.slot_period", r.slot_period, 1, 1000));
     OPENMOO2_TRY(scalar(f, "events.extra_roll", r.extra_roll, 1, 1000));
     OPENMOO2_TRY(scalar(f, "events.extra_turn", r.extra_turn, 0, 10000));
+    OPENMOO2_LOG_TRACE("sim", "event rules: read");
     return r;
 }
 

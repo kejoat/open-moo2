@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reads the computer players' tables from the rule file.
 #include "openmoo2/sim/ai_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -28,6 +30,7 @@ Expected<AiRules, std::string> AiRules::from_rule_file(const RuleFile& f) {
     OPENMOO2_TRY(row(f, "ai.queue_gravity", r.queue_gravity, 0, 1000));
     OPENMOO2_TRY(scalar(f, "ai.queue_nothing", r.queue_nothing, 0, 1000));
     OPENMOO2_TRY(row(f, "ai.base_hits", r.base_hits, 0, 10000));
+    // Every queue row must point into the building, technology and group tables.
     for (std::size_t i = 0; i < kAiQueueRows; ++i) {
         const AiQueueRow& q = r.queue_tech[i];
         if (q.building < 1 || q.building > 48 || q.tech > 255 || q.pop_term > 2 || q.group > 4 || q.tech < 0 ||
@@ -38,6 +41,7 @@ Expected<AiRules, std::string> AiRules::from_rule_file(const RuleFile& f) {
                               " outside the tables"};
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ai rules: read");
     return r;
 }
 

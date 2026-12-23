@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reads the race design screen's amounts and pick costs from the rule file.
 #include "openmoo2/sim/race_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -23,6 +25,7 @@ Expected<RaceRules, std::string> RaceRules::from_rule_file(const RuleFile& f) {
                             [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) { r.stat_cost[row][col] = v; }));
     OPENMOO2_TRY(row(f, "race.government_cost", r.government_cost, -100, 100));
     OPENMOO2_TRY(row(f, "race.ability_cost", r.ability_cost, -100, 100));
+    OPENMOO2_LOG_TRACE("sim", "race rules: read");
     return r;
 }
 

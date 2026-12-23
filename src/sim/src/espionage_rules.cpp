@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reads the spy bonus technologies and government defence from the rule file.
 #include "openmoo2/sim/espionage_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -15,6 +17,7 @@ Expected<EspionageRules, std::string> EspionageRules::from_rule_file(const RuleF
                                 (col == 0 ? r.bonus_tech : r.bonus_value)[row] = v;
                             }));
     OPENMOO2_TRY(row(f, "espionage.gov_defence", r.gov_defence, -1000, 1000));
+    OPENMOO2_LOG_TRACE("sim", "espionage rules: read");
     return r;
 }
 

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The research tree as the screen shows it, column by column.
 #include "openmoo2/sim/tech_tree.hpp"
 
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/research_view.hpp"
 
 namespace openmoo2::sim {
@@ -17,6 +19,7 @@ constexpr int kFieldDone = 3;
 
 }  // namespace
 
+// Follows each column's chain of fields; marks finished, passed over and current ones.
 std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRules& rules, const ResearchState* state,
                                                               int player) {
     const bool own = state != nullptr && player >= 0 && player < state->num_players;
@@ -63,6 +66,7 @@ std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRule
             field = next;
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "tech tree: built for empire {} (with its state: {})", player, own);
     return out;
 }
 
