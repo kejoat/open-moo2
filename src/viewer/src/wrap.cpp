@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Breaking a text into lines of at most a given width.
 #include "openmoo2/viewer/wrap.hpp"
 
 #include <algorithm>

@@ -9,6 +9,7 @@
 #include <format>
 
 #include "openmoo2/audio/audio.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/sound.hpp"
 #include "openmoo2/viewer/mini_font.hpp"
 #include "views.hpp"
@@ -16,9 +17,11 @@
 namespace openmoo2::viewer {
 namespace {
 
+// Size of the drawn waveform.
 constexpr std::int32_t kWaveW = 608;
 constexpr std::int32_t kWaveH = 100;
 
+// The three archives with sounds, and a duration as text.
 bool is_sound_archive(const std::string& name) {
     const std::string n = upper_ascii(name);
     return n == "SOUND.LBX" || n == "STREAM.LBX" || n == "STREAMHD.LBX";
@@ -41,6 +44,7 @@ public:
         elapsed_ms_ = 0;
         length_ms_ = static_cast<std::uint32_t>(clip.seconds() * 1000.0);
         active_ = device_->play(clip, error_);
+        OPENMOO2_LOG_DEBUG("viewer", "play clip of {} ms: {}{}", length_ms_, active_ ? "started" : "refused: ", error_);
     }
     void fail(std::string message) {
         stop();
@@ -127,6 +131,7 @@ std::vector<std::string> names_of(const OpenArchive& archive) {
     return formats::sound_names(archive.file.archive.entries[0]);
 }
 
+// One sound: format, waveform and play position.
 class SoundView final : public EntryView {
 public:
     SoundView(const EntryContext& c, formats::WavInfo info, audio::PcmClip clip, std::string title)
@@ -217,6 +222,7 @@ private:
     ClipPlayer player_;
 };
 
+// The name list of the sound effects, each playable.
 class SoundListView final : public EntryView {
 public:
     SoundListView(const EntryContext& c, std::vector<std::string> names)
@@ -349,6 +355,7 @@ private:
         const auto clip =
             audio::pcm_from_wav(archive_->file.archive.entries[entry], std::format("{}:{}", archive_->name, entry));
         if (!clip) {
+            OPENMOO2_LOG_DEBUG("viewer", "cannot play {}:{}: {}", archive_->name, entry, log::untrusted(clip.error()));
             player_.fail(clip.error());
             return;
         }
@@ -387,6 +394,7 @@ std::string sound_title(const EntryContext& c) {
 
 }  // namespace
 
+// The list view for the name entry, the sound view for every entry that decodes as a WAV.
 EntryViewProvider sound_list_provider() {
     return {.name = "sound-list",
             .accepts =

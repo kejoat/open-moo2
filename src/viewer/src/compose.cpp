@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Screen compositions: a small script of layers, texts and cursors, drawn and compared with a capture.
 #include "openmoo2/viewer/compose.hpp"
 
 #include <algorithm>
@@ -7,6 +8,7 @@
 #include <format>
 #include <sstream>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/font.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/formats/picture.hpp"
@@ -16,6 +18,7 @@ namespace {
 
 using Err = Unexpected<std::string>;
 
+// Whole numbers and "X,Y".
 bool to_uint(std::string_view s, std::uint64_t max, std::uint64_t& out) {
     std::uint64_t v = 0;
     const auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
@@ -79,12 +82,15 @@ std::vector<std::string> split_words(std::string_view line, bool& bad_quote) {
     return words;
 }
 
+// A refusal with its line number.
 std::string at(std::size_t line, const std::string& msg) {
+    OPENMOO2_LOG_DEBUG("viewer", "composition refused at line {}: {}", line, log::untrusted(msg));
     return std::format("composition line {}: {}", line, msg);
 }
 
 }  // namespace
 
+// One command per line: size, palette, ignore, layer, text, cursor.
 Expected<Composition, std::string> parse_composition(std::string_view text) {
     Composition spec;
     std::istringstream in{std::string(text)};
@@ -251,6 +257,7 @@ Expected<Composition, std::string> parse_composition(std::string_view text) {
     return spec;
 }
 
+// Three bytes per pixel.
 std::vector<std::uint8_t> canvas_to_rgb(const render::Framebuffer8& canvas, const formats::Palette& pal) {
     std::vector<std::uint8_t> out(canvas.pixels().size() * 3);
     std::size_t o = 0;
@@ -263,6 +270,7 @@ std::vector<std::uint8_t> canvas_to_rgb(const render::Framebuffer8& canvas, cons
     return out;
 }
 
+// Runs the steps in order; a layer with an own palette part changes the palette of the whole picture.
 Expected<Composed, std::string> compose(const Composition& spec, Catalog& catalog) {
     auto base = catalog.font_palette(spec.base_palette);
     if (!base) {
@@ -366,6 +374,7 @@ Expected<CompareResult, std::string> compare_with_capture(const Composition& spe
         return Err{std::format("the capture is {}x{} but the composition is {}x{}", capture.width, capture.height,
                                spec.size.w, spec.size.h)};
     }
+    // Each pixel counts as ignored, uncovered, equal or different; differences are red in the diff picture.
     CompareResult r;
     r.total = static_cast<std::size_t>(capture.width) * capture.height;
     r.diff_rgb.resize(r.total * 3);

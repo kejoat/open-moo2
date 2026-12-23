@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The viewer's own 3x5 font, so lists and messages need no game data.
 #include "openmoo2/viewer/mini_font.hpp"
 
 #include <array>
@@ -52,6 +53,7 @@ constexpr GlyphDef kGlyphs[] = {
 };
 constexpr std::array<const char*, 5> kUnknown = {"XXX", "X.X", "X.X", "X.X", "XXX"};
 
+// Lower case shows as upper case; unknown characters as a box.
 const std::array<const char*, 5>& glyph_for(char c) noexcept {
     if (c >= 'a' && c <= 'z') {
         c = static_cast<char>(c - 'a' + 'A');

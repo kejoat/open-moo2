@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/viewer/game_text.hpp"
 #include "openmoo2/viewer/mini_font.hpp"
@@ -16,17 +17,20 @@
 namespace openmoo2::viewer {
 namespace {
 
+// The number column left of the text.
 constexpr std::int32_t kLabelChars = 6;
 constexpr std::int32_t kLabelScale = 2;
 constexpr std::int32_t kTextX = 8 + kLabelChars * 4 * kLabelScale;
 constexpr std::size_t kTextWidth = 640 - 8 - kTextX;  // pixels left for the text
 
+// One line on screen.
 struct DisplayLine {
     std::string label{};  // number of the string / record / slot on its first line, empty on continuation lines
     std::string text{};
     bool heading = false;
 };
 
+// The archive's name without ".LBX", and the layouts that are texts.
 std::string stem_of(const std::string& archive_name) {
     std::string s = upper_ascii(archive_name);
     if (s.size() > 4 && s.ends_with(".LBX")) {
@@ -55,6 +59,7 @@ void add_item(std::vector<DisplayLine>& lines, const TextStyle& style, const std
     }
 }
 
+// The scrolling list of an entry's texts.
 class TextView final : public EntryView {
 public:
     TextView(std::string summary, std::vector<DisplayLine> lines, std::size_t items, TextStyle style)
@@ -261,6 +266,7 @@ std::string render_tokens(std::string_view text) {
     return out;
 }
 
+// Takes the entries of text archives that have a text layout.
 EntryViewProvider text_provider() {
     return {.name = "text",
             .accepts =
@@ -275,10 +281,14 @@ EntryViewProvider text_provider() {
                 std::size_t items = 0;
                 TextStyle style = TextStyle::open(c.catalog, stem_of(c.archive->name));
                 if (!build(c, style, summary, lines, items, error)) {
+                    OPENMOO2_LOG_DEBUG("viewer", "text of {}:{} cannot be shown: {}", c.archive->name, c.index,
+                                       log::untrusted(error));
                     lines.push_back({"", error, false});
                     summary = "cannot show";
                     items = 1;
                 }
+                OPENMOO2_LOG_DEBUG("viewer", "text view of {}:{}: {} items in {} lines", c.archive->name, c.index,
+                                   items, lines.size());
                 return std::make_unique<TextView>(std::move(summary), std::move(lines), items, std::move(style));
             }};
 }

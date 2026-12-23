@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The viewer program: command line, the window loop, compositions and PNG output.
 #include "openmoo2/viewer/run.hpp"
 
 #include <charconv>
@@ -29,6 +30,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
+// A whole number, and "WIDTHxHEIGHT".
 bool parse_int(std::string_view text, std::int64_t& out) {
     const auto* end = text.data() + text.size();
     const auto [ptr, ec] = std::from_chars(text.data(), end, out);
@@ -47,6 +49,7 @@ bool parse_size(std::string_view text, render::Size& out) {
     return true;
 }
 
+// The canvas or ready RGB bytes as a PNG file; false with `error` when it cannot be written.
 bool write_png(const fs::path& path, const render::Framebuffer8& canvas, const formats::Palette& pal,
                std::string& error) {
     const auto rgb = canvas_to_rgb(canvas, pal);
@@ -74,6 +77,7 @@ bool write_rgb_png(const fs::path& path, std::uint32_t w, std::uint32_t h, const
 // Output files may hold game pictures: never into the data folder, always an explicit path.
 bool check_output(const fs::path& path, const fs::path& data_dir, std::string& error) {
     if (is_inside(path, data_dir)) {
+        OPENMOO2_LOG_DEBUG("viewer", "output '{}' refused: inside the data folder", log::path_str(path));
         error = std::format("refusing to write '{}': it is inside the data folder '{}' (the viewer never changes it)",
                             path.string(), data_dir.string());
         return false;
@@ -87,6 +91,7 @@ fs::path data_dir_of(const ViewerOptions& o) {
 
 }  // namespace
 
+// Component by component, after resolving links and "..".
 bool is_inside(const fs::path& path, const fs::path& folder) {
     std::error_code ec;
     const fs::path p = fs::weakly_canonical(fs::absolute(path, ec), ec);
@@ -103,6 +108,7 @@ bool is_inside(const fs::path& path, const fs::path& folder) {
     return true;
 }
 
+// Every option, then the combinations that make no sense; the first problem stops it.
 ViewerParse parse_viewer_options(std::span<const std::string_view> args) {
     ViewerParse r;
     ViewerOptions& o = r.options;
@@ -225,6 +231,7 @@ std::string_view viewer_usage() noexcept {
            "Keys in the window: F1 shows them. Examples: docs/tools/viewer.md.\n";
 }
 
+// The window: scripted keys, then the event loop until quit or the frame count; optionally a last picture.
 int run_window(const ViewerOptions& o) {
     const fs::path data_dir = data_dir_of(o);
     if (!o.snap.empty()) {
@@ -312,11 +319,12 @@ int run_window(const ViewerOptions& o) {
             std::cerr << "openmoo2-viewer: " << error << '\n';
             return 1;
         }
-        OPENMOO2_LOG_INFO("viewer", "wrote {}", o.snap.string());
+        OPENMOO2_LOG_INFO("viewer", "wrote {}", log::path_str(o.snap));
     }
     return 0;
 }
 
+// Without a window: draw a composition, write it and/or count the pixels that differ from a capture.
 int run_compose(const ViewerOptions& o) {
     const fs::path data_dir = data_dir_of(o);
     std::string error;
@@ -354,6 +362,7 @@ int run_compose(const ViewerOptions& o) {
         }
         std::cout << "composition written to " << o.out.string() << '\n';
     }
+    OPENMOO2_LOG_DEBUG("viewer", "composition '{}': {} steps drawn", log::path_str(o.compose), spec->steps.size());
     if (o.compare.empty()) {
         return 0;
     }
@@ -373,6 +382,8 @@ int run_compose(const ViewerOptions& o) {
         std::cerr << "openmoo2-viewer: " << result.error() << '\n';
         return 1;
     }
+    OPENMOO2_LOG_DEBUG("viewer", "compared with '{}': {} equal, {} differ, {} ignored, {} uncovered",
+                       log::path_str(o.compare), result->equal, result->differ, result->ignored, result->uncovered);
     std::cout << std::format("{}: {} of {} pixels equal, {} differ, {} ignored, {} not covered by any layer\n",
                              o.compare.filename().string(), result->equal, result->total, result->differ,
                              result->ignored, result->uncovered);
@@ -383,6 +394,7 @@ int run_compose(const ViewerOptions& o) {
     return result->differ == 0 && result->equal > 0 ? 0 : 1;
 }
 
+// Parses, sets up logging and the crash handler, and runs one of the two modes.
 int viewer_main(std::span<const std::string_view> args) {
     const ViewerParse parsed = parse_viewer_options(args);
     if (!parsed.error.empty()) {

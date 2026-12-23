@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The viewer's keys, from SDL key codes and from the names of scripted key lists.
 #include "openmoo2/viewer/keys.hpp"
 
 namespace openmoo2::viewer {
@@ -8,6 +9,7 @@ namespace {
 constexpr std::uint32_t kScan = 1U << 30;
 }  // namespace
 
+// Named keys and printable ASCII (letters in lower case); anything else is no key.
 KeyPress key_from_sdl(std::uint32_t k) noexcept {
     switch (k) {
         case 0x0D:
@@ -57,6 +59,7 @@ KeyPress key_from_sdl(std::uint32_t k) noexcept {
     return {};
 }
 
+// A name of the --keys list.
 std::optional<KeyPress> parse_key_name(std::string_view n) noexcept {
     struct Named {
         std::string_view name;
