@@ -73,7 +73,7 @@ constexpr std::array<KeyHelp, 32> kHelp{{
     {"W / K", "W / K", "Fleet: armed / one class", "Flotte: kampffähige / Klasse", &ComfortFeatures::fleet_keys},
     {"O", "O", "Fleet: to the last destination", "Flotte: zum letzten Ziel", &ComfortFeatures::fleet_keys},
     {"E", "E", "Fleet: explore by itself", "Flotte: selbst erkunden", &ComfortFeatures::scouts},
-    {"M G D", "M G D", "Colonies list: by morale, growth, distance", "Kolonieliste: Moral, Wachstum, Entfernung",
+    {"M G D", "M G D", "Colonies list: morale, growth, distance", "Kolonieliste: Moral, Wachstum, Entfernung",
      &ComfortFeatures::screen_keys},
     {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Baulisten", &ComfortFeatures::build_lists},
     {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
