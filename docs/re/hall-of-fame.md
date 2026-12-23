@@ -103,7 +103,7 @@ palette, p runs -1, 0 .. 6, 5 .. -1, one step every 6 passes of the loop (0x9EE4
 18.2 Hz clock per step (the real speed on a PC of the time is *not known*). In the other languages (German: *live* 2026-12-19, #272) the race and difficulty words of
 all rows share one font: the smallest that any of them needs from font 4 and spacing 2 down (spacing 2, 1, then the next
 font) to be narrower than 67 (race) and 86 pixels (difficulty); the spacing is the smallest of each column, and their top is
-the row's y + 16 - the font's height. *Live* (2026-12-19, #235): the table text equals the capture pixel for pixel once the font colour set (base, limit) gives slot 2 the colour base + 1 (slot 0 = base, the others = limit); the row just entered equals too, with the phase of its glow (three English pictures, 2026-12-23).
+the row's y + 16 - the font's height. *Live* (2026-12-19, #235): the table text equals the capture pixel for pixel once the font colour set (base, limit) gives slot 2 the colour base + 1 (slot 0 = base, the others = limit); the row just entered equals too, with the phase of its glow (four English pictures, 2026-12-23).
 
 ## 4. The file `HOF.M2` (static + live)
 

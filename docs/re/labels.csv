@@ -919,7 +919,7 @@ address,name,comment
 0x00015be9,council_text,"code: () -> void; fills the council screen text for the state in 0x1920DE (screen only). Static (#115)."
 0x000153a0,council_wait,"code: () -> void; shows the council screen and waits for a click (screen only). Static (#115)."
 0x00015421,council_draw,"code: () -> void; draw callback of the council screen (screen only). Static (#115)."
-0x000169c9,council_win_ceremony,"code: () -> void; the winner's ceremony screen (screen only). Static (#115)."
+0x000169c9,council_win_ceremony,"code: () -> void; the winner's ceremony screen (the other candidate, then every voter; one click each); council_speech_pick draws the messages from the game generator. Verified live 2026-12-23 (#235)."
 0x00078398,orion_owner,"code: () -> owner byte of the first colonised normal planet at star 0 (the Orion star), 0xFF none. Oracle-verified 2026-12-15 (#115)."
 0x000e4d06,surrender_set,"code: (empire=EAX, to=EDX) -> void; sets the empire's master byte (+0xE72) and re-points everybody who served the empire (and the master's own servants) along the chain. Oracle-verified 2026-12-15 (#115)."
 0x000e4dc9,absorb_pass,"code: () -> void; every turn: star hand-over marks (star +0x67 + empire) -> star_handover; every empire with a master byte -> absorb_empire. Oracle-verified with both callees recorded (#115)."

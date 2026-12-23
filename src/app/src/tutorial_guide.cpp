@@ -247,6 +247,7 @@ void TutorialGuide::answer(std::size_t button) {
     if (offering()) {
         run_.go_to(0);
         on_ = button == 0;
+        OPENMOO2_LOG_INFO("app", "tutorial: offer {}", on_ ? "accepted" : "refused");
         keep_(on_, 0, true);
     } else if (!run_.last() && button == 0) {
         (void)run_.skip();
@@ -289,6 +290,9 @@ void TutorialGuide::draw(ui::Surface& surface) {
     if (!next) {
         layer_.hide();  // nothing is shown, so nothing takes a click
         return;
+    }
+    if (next->modal && !layer_.shown()) {
+        OPENMOO2_LOG_INFO("app", "tutorial: offered over the main menu");
     }
     layer_.show(std::move(*next), surface.pixels().size());
     layer_.draw(surface);
