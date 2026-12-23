@@ -15,11 +15,13 @@
 #include <string_view>
 #include <utility>
 
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/rng.hpp"
-
 namespace openmoo2::sim {
 
+// The rule option ids switched on for this game, as generator options; a pair of "less"/"more" ids gives -1, 0 or +1.
 GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     GalaxyOptions o;
@@ -51,6 +53,7 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     return o;
 }
 
+// The galaxy of a new game of size 0..3: star count, placement grid, map extent and table sizes.
 GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, const GalaxyOptions& options) {
     const auto& row = rules.size.at(size < kGalaxySizes ? size : kGalaxySizes - 1);
     GalaxyDimensions d;
@@ -92,6 +95,9 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
     }
     d.star_slots = std::max(kOriginalStarSlots, d.stars + 1);
     d.planet_slots = d.star_slots * kOrbitsPerStar;
+    OPENMOO2_LOG_TRACE(
+        "sim", "galaxy dimensions: size {}, {} stars, grid {}x{}, extent {}x{}, scale {}, planet limit {}",
+        static_cast<int>(size), d.stars, d.cols, d.rows, d.extent_x, d.extent_y, d.scale, d.planet_limit);
     return d;
 }
 namespace {
@@ -120,16 +126,19 @@ struct GenError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+// int to size_t index.
 std::size_t uz(int v) {
     return static_cast<std::size_t>(v);
 }
 std::int64_t c_div(std::int64_t a, std::int64_t b) {
     return a / b;
 }  // C++ truncates toward zero like the original
+// The low 16 bits as a signed number (the original's word arithmetic).
 int s16(std::int64_t v) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xFFFF));
 }
 
+// Integer square root, rounded down; 0 for v <= 0.
 std::int64_t isqrt(std::int64_t v) {
     if (v <= 0) {
         return 0;
@@ -142,6 +151,7 @@ std::int64_t isqrt(std::int64_t v) {
     }
     return r;
 }
+// The original's square root: results stop at 16 bits.
 std::int64_t isqrt_capped(std::int64_t v) {
     return v >= 0xFFFE0001LL ? 0xFFFF : isqrt(v);
 }
@@ -351,6 +361,7 @@ std::pair<int, int> step_toward(int x1, int y1, int x2, int y2, int step) {
     return {dx, s16(c_div(static_cast<std::int64_t>(dx) * dy_t, dx_t))};
 }
 
+// One generator run. Stars and planets are kept as byte records in the save's layout.
 class Generator {
 public:
     Generator(const GalaxyRules& rules, const GalaxyInputs& in, const GalaxySettings& cfg)
@@ -382,17 +393,23 @@ public:
         name_index_.assign(uz(star_slots_), -1);
     }
 
+    // All steps in the original's order; the order decides which number each random draw gets.
     GeneratedGalaxy run() {
         rng_.set_seed(cfg_.seed);
         bool first = true;
+        // Stars and home worlds are made again until a home star group is found.
         for (;;) {
             universe(first);
             first = false;
             if (home_worlds()) {
                 break;
             }
+            OPENMOO2_LOG_TRACE("sim",
+                               "galaxy: no home star group for {} players, the universe is made again (draws {})",
+                               static_cast<int>(cfg_.players), rng_.calls());
         }
         limit_planets(dims_.planet_limit);
+        // Black holes count as visited.
         for (int s = 0; s < star_total_; ++s) {
             if (cls(s) == BLACK_HOLE) {
                 sset(s, S_VISITED, 0xFF);
@@ -404,6 +421,7 @@ public:
         place_monsters();
         monsters_into_ships();
         wormholes();
+        // The leaders offered at an advanced start are drawn here.
         if (cfg_.leader_offers) {
             offers_ = cfg_.leader_offers(rng_);
             for (const auto& [leader, empire] : offers_) {
@@ -412,10 +430,12 @@ public:
         }
         maroon_heroes();
         block_lanes(R.lane_block_radius);
+        // Which stars lie in a nebula.
         for (int s = star_total_ - 1; s >= 0; --s) {
             sset(s, S_IN_NEBULA, in_nebula(x(s), y(s)) ? 1 : 0);
         }
         settle_colony_stars();
+        // Home star owner marks.
         for (int s = 0; s < star_total_;
              ++s) {  // at the home star name prompt only the first player's home keeps its mark
             sset(s, S_OWNER, 0xFF);
@@ -425,6 +445,8 @@ public:
         }
         rng_after_ = rng_.seed();
         rng_.set_seed(cfg_.seed);
+        OPENMOO2_LOG_TRACE("sim", "galaxy built: seed {}, {} stars, {} bodies, {} colonies, {} wormholes, {} draws",
+                           cfg_.seed, star_total_, bodies_used_, colonies_.size(), wormhole_count_, rng_.calls());
         return result();
     }
 
@@ -478,6 +500,7 @@ private:
     std::vector<int> adv_flag_, adv_owner_;
 
     // ---- random numbers ----------------------------------------------------------------------------------------
+    // A random number 1..n; throws when n <= 0 or the draw limit is passed.
     int rnd(int n) {
         if (n <= 0) {
             throw GenError("random draw with range " + std::to_string(n));
@@ -506,6 +529,7 @@ private:
         return static_cast<int>(i);
     }
 
+    // Byte and word fields of the star and planet records (S_* and P_* offsets).
     // ---- record access -----------------------------------------------------------------------------------------
     int sget(int s, int off) const { return stars_.at(uz(s * kStarRec + off)); }
     int sget_signed(int s, int off) const { return static_cast<std::int8_t>(sget(s, off)); }
@@ -533,6 +557,7 @@ private:
     int pget_word(int p, int off) const {
         return static_cast<std::int16_t>(static_cast<std::uint16_t>(pget(p, off) | (pget(p, off + 1) << 8)));
     }
+    // Star class and position (galaxy units).
     int cls(int s) const { return sget(s, S_CLASS); }
     int x(int s) const { return sw(s, S_X); }
     int y(int s) const { return sw(s, S_Y); }
@@ -542,6 +567,7 @@ private:
     int gx(int v) const {
         return static_cast<int>(c_div(static_cast<std::int64_t>(s16(v)) * scale_, 10));
     }  // pixels -> units
+    // Distance in parsecs (30 units each), rounded up.
     int parsecs(int a, int b) const { return parsecs_xy(x(a), y(a), x(b), y(b)); }
     static int parsecs_xy(int x1, int y1, int x2, int y2) {
         const std::int64_t d2 =
@@ -556,9 +582,11 @@ private:
         return static_cast<std::int64_t>(x(a) - x(b)) * (x(a) - x(b)) +
                static_cast<std::int64_t>(y(a) - y(b)) * (y(a) - y(b));
     }
+    // Star size 0..2 from a roll 0..9.
     static int star_size_from(int r) { return r < 3 ? 0 : (r < 7 ? 1 : 2); }
 
     // ---- universe ----------------------------------------------------------------------------------------------
+    // Names, nebulae and stars until every star can be reached; repeats the placement when it fails.
     void universe(bool first) {
         passes_ = 0;
         for (;;) {
@@ -575,6 +603,7 @@ private:
             }
             reset_tables();
             if (place_stars(true, true)) {
+                OPENMOO2_LOG_TRACE("sim", "galaxy: star placement failed, pass {} starts over", passes_);
                 continue;  // placement failed: start over (names are shuffled again)
             }
             for (int i = 0; i < star_total_; ++i) {
@@ -590,10 +619,13 @@ private:
                 }
                 place_stars(false, false);
             }
+            OPENMOO2_LOG_TRACE("sim", "galaxy universe: {} passes, {} nebulae, {} bodies", passes_, nebulae_.size(),
+                               bodies_used_);
             return;
         }
     }
 
+    // Empties the star and planet tables and their counters.
     void reset_tables() {
         bodies_used_ = 0;
         std::fill(planets_.begin(), planets_.end(), std::uint8_t{0});
@@ -602,6 +634,7 @@ private:
         monster_count_ = 0;
     }
 
+    // Shuffles the order in which the stars take names (n draws of two places).
     void shuffle_names() {
         const int n = static_cast<int>(in_.star_names.size());
         name_order_.resize(uz(n));
@@ -617,12 +650,14 @@ private:
         }
     }
 
+    // How many nebulae, by galaxy size.
     void nebula_count() {
         const auto& nc = R.nebula_count.at(cfg_.size);
         const int n = cfg_.options.no_nebulae ? 0 : rnd(nc[0]) + nc[1];
         nebulae_.assign(uz(std::max(n, 0)), Nebula{});
     }
 
+    // Kind and place of each nebula; after 100 attempts only one is kept.
     void place_nebulae() {
         const int count = static_cast<int>(nebulae_.size());
         std::vector<int> kinds;
@@ -643,6 +678,8 @@ private:
         for (;;) {
             ++attempt;
             if (attempt > 100) {
+                OPENMOO2_LOG_TRACE("sim", "galaxy: the nebulae do not fit after 100 attempts, one is kept (of {})",
+                                   count);
                 nebulae_.resize(1);
                 return;
             }
@@ -696,6 +733,7 @@ private:
         }
     }
 
+    // Swaps n * 3 / 2 random pairs.
     void shuffle_list(std::vector<int>& values) {
         const int n = static_cast<int>(values.size());
         for (int k = 0; k < n * 3 / 2; ++k) {
@@ -707,6 +745,7 @@ private:
         }
     }
 
+    // Points of the area at least sqrt(min_d2) pixels from (pxv, pyv), in shuffled order, at most `cap`.
     std::vector<Pair> far_points(int pxv, int pyv, int x0, int y0, int x1, int y1, std::int64_t min_d2,
                                  std::size_t cap) {
         // The original shuffles the 640 x 480 screen; a larger Remake map shuffles its own width and height.
@@ -741,6 +780,7 @@ private:
         return out;
     }
 
+    // A star class 0..6 drawn by the weights of the galaxy's age.
     int star_class() {
         std::array<std::int32_t, kStarClassCount> w{};
         for (std::size_t k = 0; k < kStarClassCount; ++k) {
@@ -752,6 +792,7 @@ private:
         return weighted(w);
     }
 
+    // Width of a label in the map font: decides how close two stars may be.
     int text_width(int font, const std::string& text) const {
         const auto& f = in_.fonts.at(uz(font));
         int total = 0;
@@ -780,6 +821,7 @@ private:
         const int half_box = R.star_box / 2;
         for (int i = 0; i < star_total_; ++i) {
             const int xbase = (i % cols_) * cell_w;
+            // First position of the grid cell this star belongs to.
             const int ybase = (cell_h * i) / cols_;
             if (color) {
                 sset(i, S_CLASS, star_class());
@@ -801,6 +843,7 @@ private:
                 width = 32 + rnd(8) + rnd(8) + rnd(8);
             }
             width = s16(width);
+            // Random positions until one is free; after 150 failures anywhere on the map, after 150 more give up.
             int tries = 0;
             for (;;) {
                 int xv = 0;
@@ -837,6 +880,7 @@ private:
                         }
                         ++tries;
                         if (tries > 150) {
+                            OPENMOO2_LOG_TRACE("sim", "galaxy: no free place for star {} of {}", i, star_total_);
                             return true;
                         }
                     }
@@ -847,6 +891,7 @@ private:
         return false;
     }
 
+    // Too close to an earlier star (black holes: 5 parsecs; others: points, labels, map edge).
     bool position_bad(int i, int width, int min_dist, int px_i) const {
         const int xi = px(x(i));
         const int yi = px(y(i));
@@ -871,6 +916,7 @@ private:
         return false;
     }
 
+    // Size, picture, bodies, special and monster count of one star.
     void star_contents(int i) {
         for (int k = 0; k < 8; ++k) {
             sws(i, S_WORDS8 + 2 * k, 0xFFFF);
@@ -900,6 +946,7 @@ private:
         sset(i, S_WORMHOLE, 0xFF);
     }
 
+    // An orbit without a body, drawn by the weights of the galaxy's age.
     int free_orbit(int s) {
         std::array<std::int32_t, kOrbitCount> weights{};
         for (std::size_t o = 0; o < kOrbitCount; ++o) {
@@ -913,6 +960,7 @@ private:
         }
     }
 
+    // Kind of the body in an orbit; a rare roll in orbit 0 makes a companion star instead.
     int body_kind(int s, int o) {
         for (;;) {
             const int r = rnd(10) - 1;
@@ -933,6 +981,7 @@ private:
         }
     }
 
+    // Puts a new body into a free orbit of the star.
     void add_body(int s) {
         const int o = free_orbit(s);
         const int kind = body_kind(s, o);
@@ -969,6 +1018,7 @@ private:
         secondary(s, p);
     }
 
+    // Climate zone of a planet from its orbit and the star class; a companion star moves it two orbits in.
     int zone(int p) const {
         int o = pget(p, P_ORBIT);
         const int c = cls(pget(p, P_STAR));
@@ -981,6 +1031,7 @@ private:
         return c < 6 ? R.zone.at(uz(c)).at(uz(o)) : 0;
     }
 
+    // Climate by zone and age weights; a food world draws only climates with food.
     int climate(int zn) {
         const auto& table = cfg_.age == 2 ? R.climate_weights_organic : R.climate_weights;
         std::array<std::int32_t, kClimateCount> weights{};
@@ -1010,6 +1061,7 @@ private:
         return weighted(weights);
     }
 
+    // Farms and food of the planet; none around a black hole.
     void secondary(int s, int p) {
         const bool livable = cls(s) < 6 || sget(s, S_SPECIAL) == SPECIAL_ORION;
         pset(p, P_FARMS, livable ? R.farms.at(uz(pget(p, P_SIZE))) : 0);
@@ -1017,6 +1069,7 @@ private:
         pset_word(p, P_COLONY, 0xFFFF);
     }
 
+    // Rolls whether the system gets a special and whether a monster is counted.
     void star_special(int s) {
         const int none_limit =
             R.special_none_limit - (cfg_.options.specials > 0 ? 24 : (cfg_.options.specials < 0 ? -18 : 0));
@@ -1029,6 +1082,7 @@ private:
         }
     }
 
+    // Draws a special that fits the star's planets (`excluded` = bit mask) and with `apply` puts it there; 0 = none.
     int pick_special(int s, bool apply, unsigned excluded) {
         std::array<std::int32_t, 5> free{};
         std::array<std::int32_t, 5> big{};
@@ -1107,15 +1161,18 @@ private:
             }
             ++tries;
             if (!done && tries > 100) {
+                OPENMOO2_LOG_TRACE("sim", "galaxy: star {} gets no special after {} tries", s, tries);
                 return 0;
             }
             if (done) {
+                OPENMOO2_LOG_TRACE("sim", "galaxy: star {}, special {} drawn (applied={})", s, k, apply);
                 return k;
             }
         }
     }
 
     // ---- nebulae, black holes, lanes -------------------------------------------------------------------------------
+    // Inside a nebula picture, sampled at a third of the units.
     bool in_nebula(int xv, int yv) const {
         for (const auto& n : nebulae_) {
             const int u = static_cast<int>(c_div(xv - n.x, 3));
@@ -1139,6 +1196,7 @@ private:
         return false;
     }
 
+    // A black hole that touches a nebula becomes an ordinary star with one body.
     void fix_black_holes() {
         const int a = R.black_hole_square;
         const int h = a / 2;
@@ -1170,11 +1228,15 @@ private:
                     }
                 }
                 add_body(s);
+                OPENMOO2_LOG_TRACE("sim",
+                                   "galaxy: the black hole at star {} touches a nebula and becomes a star of class {}",
+                                   s, cls(s));
                 sset(s, S_VISITED, 0);
             }
         }
     }
 
+    // Marks every star pair whose straight path passes a black hole.
     void block_lanes(int radius) {
         std::vector<int> holes;
         for (int s = 0; s < star_total_; ++s) {
@@ -1222,6 +1284,7 @@ private:
         return lane_ext_.at(uz(i * star_slots_ + j)) != 0;
     }
 
+    // Every star reaches every other in jumps of the join distance over unblocked lanes (random union-find).
     bool connected() {
         std::vector<int> parent(uz(star_total_), -1);
         const auto root = [&](int a) {
@@ -1270,10 +1333,12 @@ private:
                 ++roots;
             }
         }
+        OPENMOO2_LOG_TRACE("sim", "galaxy: {} connected groups of stars", roots);
         return roots == 1;
     }
 
     // ---- home worlds -------------------------------------------------------------------------------------------
+    // Picks one home star per player far enough apart, then makes the home worlds; false = no group found.
     bool home_worlds() {
         const int players = cfg_.players;
         int spacing = players + (players > 6 ? cfg_.size : 0);
@@ -1281,6 +1346,7 @@ private:
         std::fill(food_worlds_.begin(), food_worlds_.end(), -1);
         std::vector<int> group;
         for (;;) {
+            // The required distance shrinks as `spacing` grows.
             for (int s = 0; s < star_total_; ++s) {
                 sset(s, S_OWNER, 0xFF);
             }
@@ -1298,9 +1364,11 @@ private:
             }
             ++spacing;
             if (spacing > last) {
+                OPENMOO2_LOG_TRACE("sim", "galaxy: no home group up to spacing {}", last);
                 return false;
             }
         }
+        // Which player gets which of the stars.
         for (int k = 0; k < 100; ++k) {
             const int a = rnd(players) - 1;
             const int b = rnd(players) - 1;
@@ -1312,6 +1380,7 @@ private:
         for (int k = 0; k < players; ++k) {
             sset(group[uz(k)], S_OWNER, k);
         }
+        OPENMOO2_LOG_TRACE("sim", "galaxy: home stars [{}], spacing {}", joined(group), spacing);
         modify_homes();
         if (!cfg_.options.no_orion) {
             orion();
@@ -1319,6 +1388,7 @@ private:
         return true;
     }
 
+    // For each start star a group of stars far from each other; one group of enough stars is drawn.
     bool home_group(std::int64_t min_d2, std::vector<int>& out) {
         const int n = star_total_;
         std::vector<std::vector<int>> groups(uz(star_slots_));
@@ -1368,6 +1438,7 @@ private:
         return true;
     }
 
+    // Bodies of kind "planet" (3) at the star.
     int planets_of_kind3(int s) const {
         int n = 0;
         for (int o = 0; o < 5; ++o) {
@@ -1378,6 +1449,7 @@ private:
         return n;
     }
 
+    // An orbit that is free or holds no planet.
     int usable_orbit(int s) {
         int tries = 0;
         while (tries <= 100) {
@@ -1400,6 +1472,7 @@ private:
         return rnd(5) - 1;
     }
 
+    // A new planet in the orbit (with `food`: a climate with food); replaces a body already there.
     void make_planet(int s, int idx, int o, bool food) {
         if (food && cls(s) >= 5) {
             sset(s, S_CLASS, rnd(5) - 1);
@@ -1423,6 +1496,7 @@ private:
         }
     }
 
+    // Gives a home system the planets it must have (3 attempts; options ask for more).
     void three_planets(int s) {
         const int count = planets_of_kind3(s);
         // Richer homes: keep going until 4 or 5 planets exist (the attempt loop below is the original's 3 - count)
@@ -1461,11 +1535,13 @@ private:
         }
     }
 
+    // Food of the planet's climate; 0 around a black hole.
     int food_value(int s, int p) const {
         const bool livable = cls(s) < 6 || sget(s, S_SPECIAL) == SPECIAL_ORION;
         return livable ? R.food.at(uz(pget(p, P_CLIMATE))) : 0;
     }
 
+    // The home planet: a body with the wanted climate, else one is changed to it (its star too if no zone fits).
     int home_climate(int s, int climate_wanted) {
         std::vector<int> bodies;
         for (int o = 0; o < 5; ++o) {
@@ -1510,6 +1586,7 @@ private:
         return p;
     }
 
+    // Sets the mineral class of a home planet and changes the star class until it allows it.
     void mineral_richness(int p, int m) {
         pset(p, P_MINERALS, m);
         const int s = pget(p, P_STAR);
@@ -1530,6 +1607,7 @@ private:
         pset(p, P_GRAVITY, R.gravity.at(uz(m)).at(uz(pget(p, P_SIZE))));
     }
 
+    // Home worlds by the race traits, one colony each, then neighbour planets and food worlds.
     void modify_homes() {
         for (int s = 0; s < star_total_; ++s) {
             const int owner = sget_signed(s, S_OWNER);
@@ -1576,6 +1654,10 @@ private:
                 sset(s, S_SPECIAL, 0);
             }
         }
+        OPENMOO2_LOG_TRACE(
+            "sim",
+            "galaxy: empire {} has its home at star {}, planet {} (size {}, climate {}, minerals {}, gravity {})",
+            owner, s, p, pget(p, P_SIZE), pget(p, P_CLIMATE), pget(p, P_MINERALS), pget(p, P_GRAVITY));
         food_planets();
     }
 
@@ -1596,7 +1678,9 @@ private:
                     strengthen_neighbour(home, max_pc);
                 }
                 return;
+                OPENMOO2_LOG_TRACE("sim", "galaxy: home star {} has a planet within {} parsecs", home, max_pc);
             }
+            // Else the nearest star that is no home gets planets and is moved into range.
         }
         watcom_qsort(
             lst, [](const Pair& a, const Pair& b) { return a.first == b.first ? 0 : (b.first > a.first ? -1 : 1); },
@@ -1647,6 +1731,8 @@ private:
                 }
             }
         }
+        OPENMOO2_LOG_TRACE("sim", "galaxy: star {} is the planet neighbour of home star {} at {} parsecs", s, home,
+                           parsecs(home, s));
         if (cfg_.options.rich_neighbour_planet) {
             strengthen_neighbour(home, max_pc);
         }
@@ -1682,10 +1768,12 @@ private:
                 }
                 pset(p, P_GRAVITY, R.gravity.at(uz(pget(p, P_MINERALS))).at(uz(pget(p, P_SIZE))));
                 return;
+                OPENMOO2_LOG_TRACE("sim", "galaxy: the neighbour planet {} at star {} is improved", p, best);
             }
         }
     }
 
+    // A star with food within reach of every home that needs food.
     void food_planets() {
         std::vector<int> non_food;  // quirk: one list for all players, never cleared between them
         for (const auto& [owner, home_p] : colonies_) {
@@ -1749,6 +1837,7 @@ private:
                 } else if (near_star > -1) {
                     const int saved_count = bodies_used_;
                     if (non_food.empty() && cfg_.options.fix_generator_quirks) {
+                        OPENMOO2_LOG_TRACE("sim", "galaxy: empire {} gets no food world", owner);
                         continue;  // no body near this home can be changed (the original takes one of another home)
                     }
                     if (non_food.empty()) {
@@ -1777,10 +1866,12 @@ private:
                 result = pget(non_food[0], P_STAR);
             }
             food_worlds_.at(uz(owner)) = result;
+            OPENMOO2_LOG_TRACE("sim", "galaxy: food world of empire {} is star {}", owner, result);
         }
     }
 
     // ---- Orion ---------------------------------------------------------------------------------------------------
+    // A home planet is at this star.
     bool is_home(int s) const {
         for (int o = 0; o < 5; ++o) {
             const int p = orbit(s, o);
@@ -1791,12 +1882,14 @@ private:
         return false;
     }
 
+    // The star is some player's food world.
     bool is_food_world(int s) const {
         const auto end = food_worlds_.begin() +
                          static_cast<std::ptrdiff_t>(std::min<std::size_t>(cfg_.players, food_worlds_.size()));
         return std::find(food_worlds_.begin(), end, s) != end;
     }
 
+    // The star whose place Orion takes: one near the map's middle, else any that is no home or food world.
     int orion_star() {
         const int cx = static_cast<int>(c_div(static_cast<std::int64_t>(dims_.whole_scale) * 253, 10)) + 21;
         const int cy = static_cast<int>(c_div(static_cast<std::int64_t>(dims_.whole_scale) * 200, 10)) + 21;
@@ -1838,6 +1931,7 @@ private:
         }
     }
 
+    // Makes star 0 the Orion system and swaps its position with the chosen star.
     void orion() {
         const int target = orion_star();
         int chosen = -1;
@@ -1884,9 +1978,12 @@ private:
         pset(p, P_ORBIT, chosen);
         pset(p, P_FOOD, food_value(0, p));
         pset(p, P_FARMS, R.farms[4]);
+        OPENMOO2_LOG_TRACE("sim", "galaxy: Orion (star 0) takes the place of star {}, planet {} in orbit {}", target, p,
+                           chosen);
     }
 
     // ---- after the home worlds ---------------------------------------------------------------------------------
+    // Removes random bodies until the planet table is small enough, then renumbers.
     void limit_planets(int maximum) {
         int gas = 0;
         for (int s = 0; s < star_total_; ++s) {
@@ -1957,8 +2054,10 @@ private:
             set_orbit(copy.at(uz(rec + P_STAR)), copy.at(uz(rec + P_ORBIT)), fresh);
             ++fresh;
         }
+        OPENMOO2_LOG_TRACE("sim", "galaxy: planet limit {}: {} bodies reduced to {}", maximum, old, fresh);
     }
 
+    // A colony sits on a planet of the star.
     bool colonized(int s) const {
         for (int o = 0; o < 5; ++o) {
             if (orbit(s, o) > -1 && pget_word(orbit(s, o), P_COLONY) != -1) {
@@ -1968,6 +2067,7 @@ private:
         return false;
     }
 
+    // No body at all.
     bool empty(int s) const {
         for (int o = 0; o < 5; ++o) {
             if (orbit(s, o) != -1) {
@@ -2042,10 +2142,12 @@ private:
         return w > 0xFFFE ? 0xFFFF : static_cast<int>(w);
     }
 
+    // Colonies one empire may get at an advanced start.
     int adv_limit() const {
         return static_cast<int>((c_div(static_cast<std::int64_t>(star_total_ / 2) * 10, cfg_.players) + 9) / 10 - 1);
     }
 
+    // Bonus for a planet near the empire's own stars.
     int adv_proximity(int p, int pl) const {
         const AdvEmpire& a = adv_.at(uz(p));
         const int star = pget(pl, P_STAR);
@@ -2078,6 +2180,7 @@ private:
         return {static_cast<std::int32_t>(w + ex), flag, ex};
     }
 
+    // Average worth (times 10) of the empire's chosen planets.
     int adv_average(int p) const {
         std::int64_t total = 0;
         for (int pl = 0; pl < bodies_used_; ++pl) {
@@ -2205,6 +2308,7 @@ private:
         return -1;
     }
 
+    // Rounds in which every empire picks one planet, in shuffled order, until none can pick.
     void adv_choose() {
         const int n_pl = cfg_.players;
         const int limit = adv_limit();
@@ -2274,12 +2378,15 @@ private:
                         adv_flag_[uz(chosen[uz(p)])] = -1;
                     }
                 }
+                OPENMOO2_LOG_TRACE("sim", "advanced start: {} of {} empires found a planet, the round is taken back",
+                                   got, n_pl);
                 left = 0;
             }
             if (left <= 0) {
                 break;
             }
         }
+        OPENMOO2_LOG_TRACE("sim", "advanced start: {} chosen planets per empire at most", limit);
     }
 
     // Improves the chosen planets of the empires whose average worth is below the goal of the best empire's.
@@ -2341,6 +2448,7 @@ private:
                     }
                     if (s16(adv_average(p)) >= goal) {
                         done = true;
+                        OPENMOO2_LOG_TRACE("sim", "advanced start: planet {} of empire {} gets special {}", pl, p, sp);
                     }
                 }
                 for (int tries = 0; tries < R.advanced.improve_tries && !done && !stuck; ++tries) {
@@ -2366,6 +2474,7 @@ private:
         }
     }
 
+    // The extra colonies of an advanced start.
     void advanced_colonies() {
         const int n_pl = cfg_.players;
         rng_.set_seed(cfg_.seed);
@@ -2395,6 +2504,7 @@ private:
                 pset_word(pl, P_COLONY, static_cast<int>(colonies_.size()) - 1);
             }
         }
+        OPENMOO2_LOG_TRACE("sim", "advanced start: {} colonies in all", colonies_.size());
     }
 
     // What the original does for every colony after the galaxy: star specials 2 and 3 vanish, natives and splinter
@@ -2421,6 +2531,7 @@ private:
         }
     }
 
+    // Marks up to `monster_count_` free stars, spread apart, as guarded.
     void place_monsters() {
         const int n = std::min(monster_count_, static_cast<int>(R.monster_max));
         if (n <= 0) {
@@ -2468,6 +2579,7 @@ private:
                     break;
                 }
             }
+            OPENMOO2_LOG_TRACE("sim", "galaxy: {} of {} monsters placed, no star far enough", placed.size(), n);
             if (chosen == -1) {
                 return;
             }
@@ -2475,9 +2587,11 @@ private:
             sset(chosen, S_SPECIAL, SPECIAL_MONSTER);
             free[uz(chosen)] = 0;
             placed.push_back(chosen);
+            OPENMOO2_LOG_TRACE("sim", "galaxy: monster at star {}", chosen);
         }
     }
 
+    // Turns the marks into monster ships (and the Orion guardian) and enriches the guarded planet.
     void monsters_into_ships() {
         monster_ships_ = 0;
         monster_list_.clear();
@@ -2502,6 +2616,7 @@ private:
             sset(s, S_SPECIAL, sget(s, S_SAVED_SPECIAL));
             sset(s, S_SAVED_SPECIAL, 0);
             upgrade_guarded(p, kind);
+            OPENMOO2_LOG_TRACE("sim", "galaxy: monster kind {} guards planet {} at star {}", kind, p, s);
         }
         for (int s = 0; s < star_total_; ++s) {
             if (sget(s, S_SPECIAL) == SPECIAL_ORION) {
@@ -2513,6 +2628,7 @@ private:
         }
     }
 
+    // Raises size, minerals and climate of a guarded planet and gives the system a special.
     void upgrade_guarded(int p, int kind) {
         std::array<std::int32_t, 5> sizes{};
         std::array<std::int32_t, 5> minerals{};
@@ -2588,6 +2704,7 @@ private:
         }
     }
 
+    // Links one wormhole pair per counted special.
     void wormholes() {
         std::set<int> homes;
         for (const int p : home_planets_) {
@@ -2609,12 +2726,14 @@ private:
                     break;
                 }
             }
+            OPENMOO2_LOG_TRACE("sim", "galaxy: no star found for a wormhole end");
             if (a != -1) {
                 link_wormhole(a, homes);
             }
         }
     }
 
+    // Draws a partner star for `a` that is far enough away; without one the star keeps the mark 0.
     void link_wormhole(int a, const std::set<int>& homes) {
         std::array<int, 20> cand{};
         cand.fill(-1);
@@ -2663,6 +2782,7 @@ private:
         } else {
             sset(a, S_WORMHOLE, 0);
         }
+        OPENMOO2_LOG_TRACE("sim", "galaxy: wormhole from star {} to star {}", a, chosen);
     }
 
     // A leader for every star with the stranded-leader special: up to 100 picks among the first 38 leaders, a leader
@@ -2686,10 +2806,12 @@ private:
                 leader_state_[uz(taken)] = 5;
                 stranded_.emplace_back(taken, s);
             }
+            OPENMOO2_LOG_TRACE("sim", "galaxy: stranded leader {} at star {}", taken, s);
         }
     }
 
     // ---- output ----------------------------------------------------------------------------------------------
+    // Copies the records into the result.
     GeneratedGalaxy result() const {
         GeneratedGalaxy g;
         g.width = static_cast<std::uint16_t>(ext_x_);
@@ -2763,12 +2885,18 @@ private:
 
 }  // namespace
 
+// Checks the settings and runs the generator; any failure comes back as a text.
 Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules, const GalaxyInputs& inputs,
                                                        const GalaxySettings& settings) {
     if (settings.size >= kGalaxySizes || settings.age >= kGalaxyAges || settings.difficulty >= kDifficulties) {
-        return Unexpected{"galaxy settings out of range: size " + std::to_string(settings.size) + " (0..3), age " +
-                          std::to_string(settings.age) + " (0..2), difficulty " + std::to_string(settings.difficulty) +
-                          " (0..4)"};
+        return Unexpected {
+            "galaxy settings out of range: size " + std::to_string(settings.size) + " (0..3), age " +
+                std::to_string(settings.age) + " (0..2), difficulty " + std::to_string(settings.difficulty) +
+                OPENMOO2_LOG_TRACE("sim", "galaxy generator: settings out of range: size {}, age {}, difficulty {}",
+                                   static_cast<int>(settings.size), static_cast<int>(settings.age),
+                                   static_cast<int>(settings.difficulty));
+            " (0..4)"
+        };
     }
     if (settings.players < 1 || settings.players > 8) {
         return Unexpected{"players must be 1..8, is " + std::to_string(settings.players)};
@@ -2790,8 +2918,14 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
                           std::to_string(inputs.nebula_height) + " does not fit the map"};
     }
     try {
+        OPENMOO2_LOG_INFO(
+            "sim", "galaxy generator: seed {}, size {}, age {}, {} players, difficulty {}, start tech {}, options {}",
+            settings.seed, static_cast<int>(settings.size), static_cast<int>(settings.age),
+            static_cast<int>(settings.players), static_cast<int>(settings.difficulty), static_cast<int>(settings.tech),
+            settings.options.any() ? "changed" : "original");
         return Generator(rules, inputs, settings).run();
     } catch (const std::exception& e) {
+        OPENMOO2_LOG_TRACE("sim", "galaxy generator failed (seed {}): {}", settings.seed, e.what());
         return Unexpected{std::string("galaxy generator failed (seed ") + std::to_string(settings.seed) +
                           "): " + e.what()};
     }
