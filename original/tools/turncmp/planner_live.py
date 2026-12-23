@@ -53,20 +53,24 @@ def u32(x: int) -> bytes:
 
 
 def mov_imm(addr: int, v: int) -> bytes:
+    """x86: mov dword [addr], v."""
     return b"\xc7\x05" + u32(addr) + u32(v)
 
 
 def spin(flag: int, go: int) -> bytes:
+    """x86: stops the game in a loop until the host sets "go"."""
     c = mov_imm(flag, 1)
     c += b"\x83\x3d" + u32(go) + b"\x00" + b"\x74\xf7"           # L: cmp [go],0 ; je L
     return c + mov_imm(go, 0) + mov_imm(flag, 0)
 
 
 def rel(frm_next: int, to: int) -> bytes:
+    """Relative operand of a jump or call."""
     return struct.pack("<i", to - frm_next)
 
 
 def install(i) -> None:
+    """Patches the planner's call site so that the game stops before and after it."""
     i.put(CELLS, bytes(0x40))
     e = STUB
     # the planner call: spin, call, spin
@@ -109,6 +113,7 @@ def read_u32(i, a: int) -> int:
 
 
 def snapshot(i) -> dict:
+    """All tables and values the planner reads, as hex."""
     s: dict = {}
     for name, (ptr, size, n) in TABLES.items():
         base = read_u32(i, DD + ptr)
@@ -170,6 +175,7 @@ def poke(i, rnd, p: int) -> list:
 
 
 def run(iid: int, save: Path, out: Path, seed: int, max_calls: int, poke_seed: int | None = None) -> None:
+    """The live case: ends one turn of the save and records every planner call."""
     import session as S
     import turncmp as T
     out.mkdir(parents=True, exist_ok=True)
@@ -210,6 +216,7 @@ def run(iid: int, save: Path, out: Path, seed: int, max_calls: int, poke_seed: i
 
 
 def game_from(snap: dict):
+    """Builds the economy model's game object from a snapshot."""
     import economy as E
     from economy import Table
     d = {k: bytearray(bytes.fromhex(snap[k])) for k in TABLES}
@@ -223,6 +230,7 @@ def game_from(snap: dict):
 
 
 def compare(out: Path) -> int:
+    """Runs the model on each recorded call and compares its result with the original's."""
     import ai_buildings as B
     import ai_needs as N
     import ai_planner as P

@@ -14,6 +14,7 @@ IDX, RING = 0x91F00, 0x92000
 FORCE = []
 SNAP1, SNAP2, MSG = 0x93000, 0x9A000, 0x91E00
 def snap_code(dst):
+    """Machine code that copies the records and the generator state to dst."""
     c = b'\x60\x8b\x35' + u32(0x18FF98 + DD) + b'\xbf' + u32(dst) + b'\xb9' + u32(4692)
     c += b'\x8b\x06\x89\x07\x83\xc6\x04\x83\xc7\x04\x49\x75\xf3'
     c += b'\xa1' + u32(0x3CFE34) + b'\xa3' + u32(dst + 0x5000) + b'\xa1' + u32(0x18AFD8 + DD) + b'\xa3' + u32(dst + 0x5004)
@@ -26,6 +27,7 @@ HOOKS = [('entry', 0x4EB0F, 5, 'call'), ('pair_contact', 0x4EB49, 7, 'raw'), ('a
          ('war_talk', 0x4EF7B, 5, 'call'), ('wish_call', 0x4EFE7, 5, 'call'), ('gate_call', 0x501F6, 5, 'call'),
          ('gate_ret', 0x501FB, 5, 'raw'), ('after_wish', 0x4EFEC, 9, 'raw'), ('post', 0x137B5, 5, 'call')]
 def install(i):
+    """Writes the stubs and patches the hooked call sites of the running game."""
     code = bytearray(); patches = []
     for k, (name, site, n, kind) in enumerate(HOOKS):
         la = site + DC
@@ -53,8 +55,10 @@ def install(i):
     for la, e, n in patches:
         i.put(la, b'\xe9' + struct.pack('<i', e - (la + 5)) + b'\x90' * (n - 5))
 def counts(i):
+    """Calls counted per hook, and the second counter."""
     return {h[0]: int.from_bytes(i.mem(CNT + 4 * k, 4), 'little') for k, h in enumerate(HOOKS)}, int.from_bytes(i.mem(CNT + 0x80, 4), 'little')
 def setup(i, press):
+    """Sets up the case: every computer empire has met the human and gets the given pressure against them."""
     base = int.from_bytes(i.mem(0x18FF98 + DD, 4), 'little'); n = int.from_bytes(i.mem(0x191998 + DD, 2), 'little')
     rd = lambda p, off, k=1: i.mem(base + p * 0xEA9 + off, k)
     ctl = [rd(p, 0x28)[0] for p in range(n)]; h = ctl.index(100)

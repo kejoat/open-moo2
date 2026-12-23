@@ -27,11 +27,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
+# Absolute path; relative ones count from the repository root.
 function Resolve-RepoPath([string]$path) {
     if ([IO.Path]::IsPathRooted($path)) { return [IO.Path]::GetFullPath($path) }
     return [IO.Path]::GetFullPath((Join-Path $Repo $path))
 }
 
+# The Inno Setup compiler, in the order the help names.
 function Find-Iscc {
     if ($Iscc) { return $Iscc }
     if ($env:OPENMOO2_ISCC) { return $env:OPENMOO2_ISCC }

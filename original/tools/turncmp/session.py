@@ -36,6 +36,7 @@ START = T.REPO / 'local' / 'tmp' / 'savefields' / 'saves' / 'start-3500.1.GAM'
 
 
 def load(n: int, save: Path) -> T.Instance:
+    """Starts a fresh instance, loads the save and waits for the map."""
     i = T.Instance(n, print)
     i.stop()
     i.hl('start', '--id', n, '--fresh')
@@ -56,6 +57,7 @@ def load(n: int, save: Path) -> T.Instance:
 
 
 def end_turn(i: T.Instance) -> None:
+    """Ends one turn and waits until the new date is shown."""
     w, rgb = i.snap('session-t0')
     t0, d0 = T.crop_hash(rgb, w, T.TITLE_BOX), T.crop_hash(rgb, w, T.STARDATE_BOX)
     i.click(T.TURN_BUTTON, 0.5)
@@ -73,6 +75,7 @@ def end_turn(i: T.Instance) -> None:
 
 
 def fin(i: T.Instance, name: str, seed: int = DEFAULT_SEED) -> None:
+    """Fixes the generator state and saves the game before the action under test."""
     OUT.mkdir(parents=True, exist_ok=True)
     i.hl('mouse', '--id', i.id, 300, 300, 'move')
     time.sleep(1)

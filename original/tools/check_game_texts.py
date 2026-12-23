@@ -100,6 +100,7 @@ def archive_names(stem: str, data: bytes) -> set[str]:
 
 
 def load_names(install_dirs: list[Path]) -> set[str]:
+    """Collects the names from the archives of the given installs."""
     names: set[str] = set()
     for d in install_dirs:
         for p in sorted(d.iterdir()):
@@ -110,6 +111,7 @@ def load_names(install_dirs: list[Path]) -> set[str]:
 
 
 def read_ignore(paths: list[Path]) -> set[str]:
+    """Names to leave out: one per line, "#" starts a comment."""
     out: set[str] = set()
     for p in paths:
         if p.is_file():
@@ -155,6 +157,7 @@ def scan_line(line: str, rx, table: dict[str, str]) -> list[str]:
 
 
 def scan_text(text: str, label: str, rx, table) -> list[tuple[str, int, str, str]]:
+    """All name hits of a text as (label, line number, name, line)."""
     out = []
     for no, line in enumerate(text.splitlines(), 1):
         for name in scan_line(line, rx, table):
@@ -183,6 +186,7 @@ def scan_diff(text: str, rx, table) -> list[tuple[str, int, str, str]]:
 
 
 def repo_roots() -> list[Path]:
+    """Folders that may hold the game install: MOO2_REPO_ROOT, this checkout and the main tree of a worktree."""
     here = Path(__file__).resolve().parent
     roots = []
     env = os.environ.get("MOO2_REPO_ROOT")
@@ -199,6 +203,7 @@ def repo_roots() -> list[Path]:
 
 
 def default_installs() -> list[Path]:
+    """The installed 1.31 and 1.40b folders of the first root that has any."""
     for root in repo_roots():
         base = root / "original" / "install"
         if base.is_dir():

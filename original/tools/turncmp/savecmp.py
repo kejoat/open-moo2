@@ -25,6 +25,7 @@ EXPECTED_SIZE = 208000          # all 1.31 saves seen so far (verified 2026-12-1
 
 @dataclass(frozen=True)
 class Field:
+    """One named field of a record."""
     name: str
     off: int
     size: int
@@ -33,6 +34,7 @@ class Field:
 
 @dataclass(frozen=True)
 class Region:
+    """A table of the save: start, record size, count and its known fields."""
     name: str
     start: int
     elem_size: int
@@ -129,6 +131,7 @@ DESIGN_BASE, DESIGN_SIZE, DESIGN_SLOTS = 0x326, 99, 6   # ship designs inside th
 
 
 def _design_fields() -> tuple[Field, ...]:
+    """Fields of the design slots inside a player record."""
     out: list[Field] = []
     for k in range(DESIGN_SLOTS):
         b, n = DESIGN_BASE + DESIGN_SIZE * k, f'design{k}_'
@@ -153,6 +156,7 @@ DIPLO_K_NAMES = {0: 'war_declared_by_me', 1: 'attitude', 3: 'treaty_state', 4: '
 
 
 def _diplomacy_fields() -> tuple[Field, ...]:
+    """Fields of a player's relations to the others."""
     out: list[Field] = []
     for o in range(DIPLO_OTHERS):
         out += [Field(f'contact_{o}', 0x584 + o, 1), Field(f'trade_bc_{o}', 0x5A4 + 2 * o, 2, 'i'),
@@ -271,6 +275,7 @@ REGIONS = (HEADER, COLONY, PLANET_COUNT, PLANET, STAR_COUNT, STAR, LEADER, PLAYE
 
 
 def _value(buf: bytes, base: int, f: Field):
+    """Reads one field of a record as number, text or hex."""
     raw = buf[base + f.off: base + f.off + f.size]
     if f.kind == 's':
         return raw.split(b'\0', 1)[0].decode('latin-1')
@@ -390,6 +395,7 @@ def summary(res: dict, limit: int = 40) -> str:
 
 
 def load_save(path: str) -> bytes:
+    """Reads a save and checks its size."""
     p = Path(path)
     try:
         data = p.read_bytes()

@@ -59,12 +59,14 @@ function Get-LocalDir {
 $Local = Get-LocalDir
 Write-Verbose "tools/cache dir: $Local"
 
+# Runs a program and stops the script when it fails.
 function Invoke-Step([string]$exe, [string[]]$argv) {
     Write-Verbose "$exe $($argv -join ' ')"
     & $exe @argv
     if ($LASTEXITCODE -ne 0) { throw "$exe $($argv[0]) failed with exit code $LASTEXITCODE" }
 }
 
+# Takes over the environment of vcvars64.bat, unless this shell has it already.
 function Import-VsEnvironment {
     if ($env:VSCMD_VER) { Write-Verbose "VS environment already loaded ($env:VSCMD_VER)"; return }
     $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
@@ -83,6 +85,7 @@ function Import-VsEnvironment {
     foreach ($l in $lines) { if ($l -match '^([^=]+)=(.*)$') { Set-Item -Path "env:$($Matches[1])" -Value $Matches[2] } }
 }
 
+# Clones and bootstraps vcpkg on first use and points its caches into local\.
 function Initialize-Vcpkg {
     $vcpkg = Join-Path $Local 'tools\vcpkg'
     if (-not (Test-Path "$vcpkg\.git")) {

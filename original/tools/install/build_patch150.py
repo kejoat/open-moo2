@@ -24,6 +24,7 @@ MANIFEST = Path(__file__).with_name("manifest-patch-1.51.sha256")
 
 
 def main():
+    """Copies the 1.31 install and unpacks the patch over it."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zip", type=Path, required=True)
     ap.add_argument("--base", type=Path, default=REPO / "original/install/1.31-en")

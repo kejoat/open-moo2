@@ -42,6 +42,7 @@ def u32(x: int) -> bytes:
 
 
 def snap_code(dst: int) -> bytes:
+    """Machine code that copies the records and the listed globals to dst."""
     c = b'\x60\x8b\x35' + u32(0x18FF98 + DD) + b'\xbf' + u32(dst) + b'\xb9' + u32(NDW)
     c += b'\x8b\x06\x89\x07\x83\xc6\x04\x83\xc7\x04\x49\x75\xf3'
     for k, g in enumerate(GLOBALS):
@@ -53,6 +54,7 @@ BOMB_SITE, RING, IDX = 0x61B09, 0x92000, 0x91F00      # the call of the bomb hel
 
 
 def ring_stub(i, tgt_la: int) -> bytes:
+    """Stub that logs one call into the ring buffer."""
     c = b'\x9c\x60\xa1' + u32(IDX) + b'\xc1\xe0\x07\x05' + u32(RING) + b'\x89\xc7\x89\x0f\x0f\xb7\x03\x89\x47\x04\x8d\x7f\x08'
     c += b'\x89\xd6\xb9' + u32(0x63) + b'\xf3\xa4\xff\x05' + u32(IDX) + b'\x61\x9d'
     return c
@@ -64,6 +66,7 @@ RING2, IDX2, TMP2 = 0x92400, 0x91F10, 0x91F20
 
 
 def step_stub(la: int, e: int) -> bytes:
+    """Unused placeholder, returns no code."""
     orig_tgt = None
     return b''
 
@@ -92,6 +95,7 @@ def install_steps(i) -> None:
 
 
 def install(i) -> None:
+    """Patches the hooked call sites of the running game."""
     code = bytearray()
     patches = []
     la = BOMB_SITE + DC
@@ -126,6 +130,7 @@ def install(i) -> None:
 
 
 def run(iid: int, player: int, out: Path, rich: bool = False, accumulated: int = 100000) -> None:
+    """The live case: loads the save, lets the original refresh the designs and writes before and after as JSON."""
     import session as S
     import turncmp as T
     i = S.load(iid, S.START)
@@ -158,6 +163,7 @@ def run(iid: int, player: int, out: Path, rich: bool = False, accumulated: int =
 
 
 def compare(path: Path) -> int:
+    """Runs our model on the "before" records of a live case and compares with the original's "after"."""
     import ship_design as S
     import ship_design_ai as A
     from moo2rng import Moo2Rng
