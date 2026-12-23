@@ -200,7 +200,12 @@ CommandResult check_items(const EconomyState& st, const Ai& ai, int c, const std
         return std::ranges::find(old_queue, q) != old_queue.end() ||
                std::ranges::find(refit_codes, q) != refit_codes.end();
     };
-    const auto available = [&](int q) { return was_queued(q) || ai.can_build(c, q) == 1; };
+    const auto available = [&](int q) {
+        const int answer = ai.can_build(c, q);
+        // building 11 may also take an own outpost's planet: there the check says 2, and the ship list offers it
+        // (0xAFF9E)
+        return was_queued(q) || answer == 1 || (q == kColonyBaseBuilding && answer == 2);
+    };
     int colony_bases = 0;
     for (std::size_t k = 0; k < items.size(); ++k) {
         const int q = items[k];

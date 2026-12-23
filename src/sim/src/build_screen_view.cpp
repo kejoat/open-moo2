@@ -99,7 +99,8 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
             v.building_ids.push_back(static_cast<std::int16_t>(id));
         }
     }
-    v.building11_listed = ai.can_build(c, kColonyBaseBuilding) == 1;
+    // "Not now" (2) counts here: only planets with an outpost are left, and a base settles on an own one.
+    v.building11_listed = ai.can_build(c, kColonyBaseBuilding) != 0;
     // The separators below count building 11 as listed when it is offered for the queue as it is now.
     const int queued_bases =
         static_cast<int>(std::ranges::count(v.queue, static_cast<std::int16_t>(kColonyBaseBuilding)));

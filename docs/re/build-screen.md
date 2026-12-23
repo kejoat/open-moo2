@@ -103,7 +103,9 @@ box moves (*verified* 2026-12-19, #253).
 
 - **Building list:** trade goods (-2), housing (-3), then every building id 1..48 except 11 for which the build check
   answers 1, sorted by the building's name (a plain character compare of the name strings, the original's library sort).
-- **Ship list:** building 11 while fewer are queued than the star has free planets and the check says 1;
+- **Ship list:** building 11 while fewer are queued than the star has free planets and the check does not say 0
+  (it says 2 when every planet has a colony; a planet with an outpost still counts as free, so the entry stands there too: *verified*
+  2026-12-23 with a recorded click, #235);
   freighters (-15) when the technology flag (player +0x15C) is 3 and the check allows; then, when the empire has designs
   (player +0x324 > 0) and the shipyard flag (+0x5A0): the automatic colony ship (-12, technology +0x140), outpost ship
   (-17, +0x184), transport (-11, technology +0x1D4 and the colony's +0x14C building); a gap; the design slots -50..-54 whose
