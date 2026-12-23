@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q39",
+			"when": "now",
+			"issue": 532,
+			"title": "Tutorial: does SKIP STEP do the step for the player?",
+			"asked": "2026-12-24",
+			"about": "Later steps need the earlier ones: without the second colony no other empire is met and there is no battle.",
+			"options": [
+				{ "key": "a", "name": "Yes, the guide does it", "means": "Skipping never leads to a dead end; the player sees the result and goes on." },
+				{ "key": "b", "name": "No, it only leaves the step out", "means": "The game is not touched, but later steps can become impossible and are left out too." }
+			],
+			"recommend": "a",
+			"why": "The way to the battle stays open whatever the player skips."
+		},
+		{
 			"id": "Q38",
 			"when": "now",
 			"issue": 532,
