@@ -433,7 +433,7 @@ TEST_CASE("tall fleets: every part is clicked where it is drawn", "[ui][fleets][
             CHECK(leaders == 1);
             const auto support = first_of(s, 440 + more, kSupportOn);
             REQUIRE(support);
-            click({*support + 5, 440 + more});
+            stack.handle(press({*support + 5, 440 + more}));  // the art has no picture of the filter off
             CHECK_FALSE(screen.state().support);
             click({ui::kFleetsRelocateAt.x + dx / 2 + 5, 390 + more});
             CHECK(screen.state().mode == ui::FleetsMode::relocate);

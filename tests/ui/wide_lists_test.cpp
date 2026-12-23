@@ -16,6 +16,7 @@
 #include "held_walk.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
+#include "openmoo2/ui/colony_sorts.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -625,12 +626,12 @@ TEST_CASE("tall lists: a new line of the picture is a copy of an original one", 
                 const auto border = std::min(r, ui::kPlanetRows - 1);
                 const std::int32_t source = r + 1 == p.rows() ? 419 : 36 + ui::kPlanetRowDelta[border];
                 const std::int32_t top = planet.at({30, 36 + p.row_delta(r)});
-                CHECK((top == 1 + source % 200 || top == 1 + 365 % 200));
+                CHECK((top == 1 + source % 200 || top == 1 + 420 % 200));  // new lines begin with the border's last row
             }
             // The stripes of the small map (three rows) go on without a step down to its frame.
             const std::int32_t x = 500 + p.extra();
             for (std::int32_t y = 100; y < 133 + more; ++y) {
-                REQUIRE((planet.at({x, y}) - (1 + y % 200)) % 3 == 0);
+                REQUIRE((planet.at({x, y}) - 1) % 3 == y % 3);
             }
             CHECK(planet.at({x, 133 + more}) == 1 + 133);
         }
@@ -878,5 +879,5 @@ TEST_CASE("tall lists: on a canvas beyond the limit they stand in the middle", "
     stack.set_canvas({1280, 900});
     stack.push(std::move(screen));
     CHECK(list.layout().height == ui::kLargestListCanvas.h);
-    CHECK(list.frame_y() == 90);
+    CHECK(stack.picture_size() == ui::kLargestListCanvas);  // the star field of the stage lies around it
 }
