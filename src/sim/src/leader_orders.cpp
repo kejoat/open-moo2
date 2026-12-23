@@ -6,6 +6,7 @@
 #include <functional>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "turn_leaders.hpp"
 
 namespace openmoo2::sim {
@@ -20,10 +21,13 @@ constexpr int kPlanetStar = 2;
 constexpr int kIdle = 0, kAtWork = 1, kPooled = 2, kOffered = 4;
 constexpr int kTravelTurns = 5;
 
+// A refused order.
 LeaderOrderResult refuse(LeaderRefusal why, std::string message, std::int32_t bc = 0) {
+    OPENMOO2_LOG_DEBUG("sim", "leader order refused: {}", message);
     return {.refusal = why, .message = std::move(message), .bc = bc};
 }
 
+// The capital's star (the leaders' pool is there), and the star at a map position.
 int capital_star(const TurnState& ts, int player) {
     const int planet = ts.players.i16(player, kCapitalPlanet);
     return planet >= 0 && planet < ts.num_planets ? ts.planets.u8(planet, kPlanetStar) : -1;
@@ -51,6 +55,7 @@ LeaderOrderResult check_player(const TurnState& ts, int player) {
     return {};
 }
 
+// May this leader take that post: a ship officer a combat ship, a colony leader a star with an own colony.
 LeaderOrderResult check_target(const TurnState& ts, int player, int lid, int target) {
     if (ts.leaders.u8(lid, kKind) == 0) {
         if (target >= ts.num_ships || ts.ships.i8(target, kShipOwner) != player ||
@@ -98,6 +103,7 @@ void pay(TurnState& ts, int player, int bc) {
 
 }  // namespace
 
+// Where every leader was when the screen opened; travel times count from that.
 LeaderVisit open_leader_visit(const TurnState& ts, PlayerId player) {
     LeaderVisit visit;
     const int capital = capital_star(ts, player);
@@ -113,6 +119,7 @@ LeaderVisit open_leader_visit(const TurnState& ts, PlayerId player) {
     return visit;
 }
 
+// Turns until the leader serves at the new post: none at home, the rest of a trip already begun, else five.
 int leader_travel_turns(const TurnState& ts, const LeaderVisit& visit, PlayerId player, int lid, int target) {
     const LeaderVisit::Entry& e = visit.at[static_cast<std::size_t>(lid)];
     const int capital = capital_star(ts, player);
@@ -131,6 +138,7 @@ int leader_travel_turns(const TurnState& ts, const LeaderVisit& visit, PlayerId 
     return e.place == target ? e.timer : kTravelTurns;
 }
 
+// The leader that waits for the empire's answer.
 std::optional<int> pending_leader_offer(const TurnState& ts, PlayerId player) {
     if (player >= ts.num_players) {
         return std::nullopt;
@@ -163,6 +171,8 @@ LeaderOrderResult run_leader_steps(TurnState& ts, const TurnRules& rules, Player
         const int status = ts.leaders.u8(lid, kStatus);
         const bool serves = status == kIdle || status == kAtWork || status == kPooled;
         LeaderOrderResult r;
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {}: action {}, target {}", me, lid, static_cast<int>(step.action),
+                           step.target);
         switch (step.action) {
             case LeaderAction::hire: {
                 if (status != kOffered) {
@@ -234,6 +244,7 @@ LeaderOrderResult run_leader_steps(TurnState& ts, const TurnRules& rules, Player
     return done;
 }
 
+// Yes or no to the offered leader; a no keeps the offer for the leaders screen.
 LeaderOrderResult answer_leader_offer(TurnState& ts, const TurnRules& rules, PlayerId player, bool accept) {
     const int me = static_cast<int>(player);
     if (auto bad = check_player(ts, me); !bad.ok()) {
@@ -261,6 +272,7 @@ LeaderOrderResult answer_leader_offer(TurnState& ts, const TurnRules& rules, Pla
         recalculate_empire(ts, rules, me);
     }
     ts.players.w8(me, kPendingOffer, 0xFF);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: offer of leader {} answered: hired {}, cost {} BC", me, *lid, accept, cost);
     LeaderOrderResult done;
     done.bc = accept ? cost : 0;
     return done;

@@ -6,6 +6,7 @@
 #include <format>
 #include <vector>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/design_editor.hpp"
 #include "ship_design_internal.hpp"
 
@@ -14,6 +15,7 @@ using namespace dsg;
 
 namespace {
 
+// Parsing helpers of the text form.
 std::vector<std::string_view> split(std::string_view text, char mark) {
     std::vector<std::string_view> out;
     for (;;) {
@@ -39,6 +41,7 @@ std::uint8_t byte(int v) {
     return static_cast<std::uint8_t>(v & 0xFF);
 }
 
+// A design name the order accepts: 1..max printable characters, no blank at the ends.
 bool name_ok(const std::string& name) {
     return !name.empty() && name.size() <= static_cast<std::size_t>(kDesignNameMax) && name.front() != ' ' &&
            name.back() != ' ' && std::ranges::all_of(name, [](char c) {
@@ -93,6 +96,7 @@ std::string name_to_text(std::string_view name) {
     return out;
 }
 
+// The reverse of name_to_text; nothing on a broken %XX.
 std::optional<std::string> name_from_text(std::string_view text) {
     std::string out;
     for (std::size_t i = 0; i < text.size(); ++i) {
@@ -108,6 +112,7 @@ std::optional<std::string> name_from_text(std::string_view text) {
     return out;
 }
 
+// A spec as order text and back (form above name_to_text). The text holds the design name: never log it.
 std::string design_to_text(const DesignSpec& spec) {
     std::string out = std::format("{}:{}:{}:{}/", spec.hull, spec.picture, spec.shield, spec.computer);
     std::size_t n = spec.weapons.size();
@@ -197,6 +202,7 @@ Expected<DesignSpec, std::string> design_from_text(std::string_view text) {
     return s;
 }
 
+// The player's decisions read out of a template.
 DesignSpec dsg::spec_of_template(const RecordTable& t) {
     DesignSpec s;
     for (int i = 0; i < kDHull && t.u8(0, i) != 0; ++i) {
@@ -222,6 +228,7 @@ DesignSpec dsg::spec_of_template(const RecordTable& t) {
 
 std::optional<std::string> check_design(const DesignRules& rules, DesignState state, int player, int slot,
                                         const DesignSpec& spec, int hull) {
+    OPENMOO2_LOG_TRACE("sim", "empire {}: design check for slot {}, hull {}", player, slot, spec.hull);
     state.current = player;
     state.speed_flag = 1;
     ShipDesign sd(rules, state);
@@ -247,6 +254,7 @@ std::optional<std::string> check_design(const DesignRules& rules, DesignState st
         (spec.computer >= kDesignComputers || !known(rules.computer[static_cast<std::size_t>(spec.computer)][0]))) {
         return std::format("computer type {} is not known", spec.computer);
     }
+    // Weapons: a combination the slot already had stays allowed, anything else must be offered by the box.
     int once = 0;
     for (std::size_t j = 0; j < spec.weapons.size(); ++j) {
         const DesignWeaponSpec& w = spec.weapons[j];
@@ -284,6 +292,7 @@ std::optional<std::string> check_design(const DesignRules& rules, DesignState st
     if (once > 1) {
         return std::format("weapon {} fits a design only once", kWeaponOncePerDesign);
     }
+    // Special systems, and at the end whether the whole design fits the hull.
     const RecordTable t = template_of(sd, player, slot, spec);
     const auto kept_special = [&](int id) { return std::ranges::find(old.specials, id) != old.specials.end(); };
     for (int k = 0; k < kSlots; ++k) {
@@ -318,6 +327,7 @@ void store_design(const DesignRules& rules, DesignState& state, int player, int 
     ShipDesign sd(rules, state);
     RecordTable t = template_of(sd, player, slot, spec);
     sd.update_player_design(player, slot, t);
+    OPENMOO2_LOG_TRACE("sim", "empire {}: design of hull {} written to slot {}", player, spec.hull, slot);
 }
 
 }  // namespace openmoo2::sim
