@@ -316,3 +316,22 @@ TEST_CASE("star system view: an all-seeing viewer may view an unexplored star (n
         CHECK(v->explored);
     }
 }
+
+TEST_CASE("star system view: a wormhole to a star above 127 shows in a larger galaxy", "[save][colony][large]") {
+    save::SaveFile s = parsed(colony_save());
+    s.stars[kStar].raw[0x29] = 200;
+    auto damaged = save::to_star_system_view(s, kStar, 0, "test");
+    REQUIRE(damaged);
+    CHECK_FALSE(damaged->wormhole);  // no star of this galaxy
+    s.stars.resize(214);
+    s.star_count = 213;
+    s.stars[200].name = "Far";
+    auto v = save::to_star_system_view(s, kStar, 0, "test");
+    REQUIRE(v);
+    CHECK(v->wormhole);
+    CHECK(v->wormhole_end_name == "Far");
+    s.stars[kStar].raw[0x29] = 0xFF;
+    auto none = save::to_star_system_view(s, kStar, 0, "test");
+    REQUIRE(none);
+    CHECK_FALSE(none->wormhole);
+}
