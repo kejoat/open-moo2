@@ -48,6 +48,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// One case folder: the settings, the draws, the stand-in calls and the replayed answers.
 struct BattleCase {
     std::string fight;
     int tactical_off = 1;

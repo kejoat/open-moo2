@@ -15,6 +15,7 @@ using sim::PlanetProspects;
 
 namespace {
 
+// The facts with the classic rules.
 PlanetProspects facts(const PlanetProspectInput& in) {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

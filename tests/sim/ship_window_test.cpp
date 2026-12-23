@@ -26,6 +26,7 @@ TurnRules classic_rules() {
 
 constexpr int kHull = 0x10, kShield = 0x12, kDrive = 0x13, kSpecials = 0x17, kOwner = 0x63, kLeader = 0x74;
 
+// A state with one warship.
 TurnState one_warship() {
     TurnState s;
     s.num_players = 1;

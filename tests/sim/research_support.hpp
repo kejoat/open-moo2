@@ -16,6 +16,7 @@
 
 namespace openmoo2::sim::test {
 
+// The classic research rules from data/rules.
 inline ResearchRules classic_research_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

@@ -16,6 +16,7 @@ using namespace openmoo2::sim::test;
 
 namespace {
 
+// Sum of all parts of one job's breakdown.
 int parts_total(const JobBreakdown& b, int half) {
     int sum = b.base + b.water_dwellers + b.special + b.empire_tech + b.natives + b.androids;
     sum = std::accumulate(b.races.begin(), b.races.end(), sum);

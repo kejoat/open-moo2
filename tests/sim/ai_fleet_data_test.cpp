@@ -28,6 +28,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The rule groups the data pass reads.
 struct Rules {
     MovementRules movement;
     LeaderRules leaders;

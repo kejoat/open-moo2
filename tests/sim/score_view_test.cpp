@@ -35,6 +35,7 @@ TurnState small_game(int people) {
     return s;
 }
 
+// The score view of player 0, with or without the fixes.
 ScoreView view_of(const TurnState& s, bool fixed) {
     return make_score_view(s, EndgameRules{}, {}, 0, fixed);
 }

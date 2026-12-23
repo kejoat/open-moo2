@@ -12,6 +12,7 @@ using namespace openmoo2::sim::test;
 
 namespace openmoo2::sim::test {
 
+// Runs one operation of a generated case.
 void run_core_op(Diplomacy& d, DiplomacyState& s, const dip_cases::Op& op, DipOutcome& out) {
     (void)s;
     const auto& a = op.args;

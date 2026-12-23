@@ -14,6 +14,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// Writes a text into a record.
 void name(RecordTable& t, int record, int offset, std::string_view text) {
     for (std::size_t k = 0; k < text.size(); ++k) {
         t.w8(record, offset + static_cast<int>(k), text[k]);
@@ -60,6 +61,7 @@ TurnState small_state() {
     return s;
 }
 
+// A turn summary record from single bytes.
 MessageRecord record(std::initializer_list<int> bytes) {
     MessageRecord r{};
     std::size_t k = 0;
@@ -69,6 +71,7 @@ MessageRecord record(std::initializer_list<int> bytes) {
     return r;
 }
 
+// The values a record can stand for: a number, a name, a planet.
 SummaryValue number(int n) {
     return {.kind = SummaryValue::Kind::number, .value = n};
 }

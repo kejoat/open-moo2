@@ -21,6 +21,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// The rule groups of a battle.
 struct Rules {
     CombatRules combat;
     TacticalRules tactical;
@@ -41,12 +42,14 @@ const Rules& classic() {
     return rules;
 }
 
+// One operation of a generated case: name, arguments, expected values.
 struct Op {
     std::string name;
     std::vector<std::int64_t> args;
     std::vector<std::string> want;
 };
 
+// Parses the operation lines of a case.
 std::vector<Op> ops(const char* text) {
     std::vector<Op> out;
     std::istringstream in(text);
@@ -71,11 +74,13 @@ std::vector<Op> ops(const char* text) {
     return out;
 }
 
+// Argument `k` as int.
 int arg(const Op& op, std::size_t k) {
     REQUIRE(k < op.args.size());
     return static_cast<int>(op.args[k]);
 }
 
+// The first `n` bytes of a table as hex.
 std::string hex_of(const RecordTable& t, int n) {
     static const char* const kHex = "0123456789abcdef";
     std::string out;

@@ -69,12 +69,14 @@ TurnState diplomacy_state() {
     return s;
 }
 
+// Lowers the computer player's opinion of the human.
 void make_hostile(TurnState& s) {
     s.players.w8(kAi, dip::kRep + kHuman, 0x9C);
     s.players.w8(kAi, dip::kAtt + kHuman, 0x9C);
     s.players.w8(kAi, dip::kAttTarget + kHuman, 0x9C);
 }
 
+// A command of a player.
 Command cmd(auto order, int player = kHuman) {
     return Command{.player = static_cast<PlayerId>(player), .order = std::move(order)};
 }

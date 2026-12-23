@@ -12,6 +12,7 @@ using namespace openmoo2::sim::test;
 
 namespace openmoo2::sim::test {
 
+// Runs one operation of a generated case.
 void run_ai_op(Diplomacy& d, DiplomacyState& s, const dip_cases::Op& op, DipOutcome& out) {
     const auto& a = op.args;
     const auto arg = [&a](std::size_t i) { return static_cast<int>(a.at(i)); };

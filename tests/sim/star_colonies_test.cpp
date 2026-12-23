@@ -12,6 +12,7 @@ using sim::GrowthMark;
 
 namespace {
 
+// A colonies list row with the figures the overlays sum up.
 sim::ColoniesListRow colony(std::uint16_t star, std::int16_t growth, std::uint8_t population, std::int16_t item,
                             std::int16_t turns) {
     sim::ColoniesListRow r;

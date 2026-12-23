@@ -47,6 +47,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// The rule groups the misc part reads.
 struct Rules {
     EconomyRules economy;
     AiRules ai;
@@ -190,6 +191,7 @@ TEST_CASE("fleet planner: the invasion target is dropped at war and war is decla
 
 namespace {
 
+// The named byte blocks of one case.
 struct Blocks {
     std::map<std::string, std::vector<std::uint8_t>> b;
     [[nodiscard]] const std::vector<std::uint8_t>& at(const std::string& k) const {
@@ -199,6 +201,7 @@ struct Blocks {
     }
 };
 
+// 32-bit little-endian value number `i`.
 std::uint32_t le32(const std::vector<std::uint8_t>& v, std::size_t i) {
     return static_cast<std::uint32_t>(v[i * 4]) | static_cast<std::uint32_t>(v[i * 4 + 1]) << 8 |
            static_cast<std::uint32_t>(v[i * 4 + 2]) << 16 | static_cast<std::uint32_t>(v[i * 4 + 3]) << 24;
@@ -236,6 +239,7 @@ std::vector<Blocks> read_cases(const std::string& path) {
     return out;
 }
 
+// Copies a block into a table or array, as far as both reach.
 void fill(RecordTable& t, const std::vector<std::uint8_t>& v) {
     auto& b = t.bytes();
     std::copy_n(v.begin(), std::min(v.size(), b.size()), b.begin());

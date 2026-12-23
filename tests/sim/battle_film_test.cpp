@@ -32,6 +32,7 @@ const TurnRules& rules() {
     return r;
 }
 
+// A state with one guardian ship at a star.
 EconomyState with_guardian() {
     EconomyState s;
     s.ships = RecordTable(0x81, 4);
@@ -47,6 +48,7 @@ EconomyState with_guardian() {
     return s;
 }
 
+// What the reward hooks were asked to do.
 struct Log {
     std::vector<std::pair<int, int>> gifts{};
     std::vector<int> gained{};

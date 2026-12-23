@@ -49,6 +49,7 @@ std::vector<std::uint8_t> unhex(const std::string& s) {
     return out;
 }
 
+// What the original had for one player of a recorded new game.
 struct ExpectedPlayer {
     int race = 0;
     int banner = 0;
@@ -60,6 +61,7 @@ struct ExpectedPlayer {
     std::array<std::vector<std::uint8_t>, 6> design;
 };
 
+// One recorded new game.
 struct Case {
     std::string tag;
     std::uint32_t seed = 0;

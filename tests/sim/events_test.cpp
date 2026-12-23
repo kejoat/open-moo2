@@ -28,6 +28,7 @@ EventRules classic_event_rules() {
     return *rules;
 }
 
+// Runs the operations of a generated case on the event port.
 struct EventAdapter {
     const EventRules& rules;
 

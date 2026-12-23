@@ -47,6 +47,7 @@ struct Stage {
     std::vector<std::pair<int, int>> effects;  // kind, value
     std::vector<research_cases::Diff> diffs;
 };
+// The model's list of choices for a human.
 struct HumanList {
     bool error = false;
     std::vector<int> list;

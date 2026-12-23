@@ -25,6 +25,7 @@ RaceRules classic_race_rules() {
     return *rules;
 }
 
+// Made-up texts, numbered.
 RaceTexts synthetic_texts() {
     RaceTexts t;
     for (std::size_t k = 0; k < 32; ++k) {

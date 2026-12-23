@@ -35,6 +35,7 @@ TurnRules classic_rules() {
     return *rules;
 }
 
+// The technology a weapon needs.
 int weapon_tech(const DesignRules& rules, int weapon) {
     return rules.weapon[static_cast<std::size_t>(weapon)][0];
 }
@@ -52,6 +53,7 @@ int weapon_of_kind(const DesignRules& rules, int kind) {
     return found;
 }
 
+// An empire with what the design screen needs: rules, state and a beam weapon.
 struct Yard {
     TurnRules rules = classic_rules();
     TurnState state{};

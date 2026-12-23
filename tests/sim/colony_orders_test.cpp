@@ -87,6 +87,7 @@ TurnState three_colonies() {
     return s;
 }
 
+// A command of a player, a colonist's record and a comparison of all tables.
 template <typename Order>
 Command order(Order o, int player = 0) {
     return {.player = static_cast<PlayerId>(player), .order = o};

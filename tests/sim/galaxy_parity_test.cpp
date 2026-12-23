@@ -37,6 +37,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// Nine bytes as hex, as the case file writes them.
 std::string hex9(const std::array<std::uint8_t, 9>& b) {
     static const char* digits = "0123456789abcdef";
     std::string s;
@@ -47,6 +48,7 @@ std::string hex9(const std::array<std::uint8_t, 9>& b) {
     return s;
 }
 
+// One case: settings and the model's result.
 struct Case {
     std::string tag;
     sim::GalaxySettings settings;

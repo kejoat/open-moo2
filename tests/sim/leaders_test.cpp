@@ -28,6 +28,7 @@ LeaderRules classic_leader_rules() {
     return *rules;
 }
 
+// Runs the operations of a generated case on the leader port.
 struct LeaderAdapter {
     const LeaderRules& rules;
 

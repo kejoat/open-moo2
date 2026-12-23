@@ -28,6 +28,7 @@ TurnRules classic_rules() {
 
 constexpr int kOfficer = 3, kOfficer2 = 4, kGovernor = 10, kGovernor2 = 11, kOffer = 12, kForeign = 20;
 
+// Fills one leader record.
 void leader(TurnState& s, int lid, int kind, int status, int employer, int place, int timer = 0) {
     s.leaders.w8(lid, 0x23, kind);
     s.leaders.w16(lid, 0x32, 2);  // hire value
@@ -99,6 +100,7 @@ TurnState state() {
     return s;
 }
 
+// The command with the given steps, and an assign step.
 Command orders(std::vector<LeaderStep> steps) {
     return {.player = 0, .order = LeaderOrders{.steps = std::move(steps)}};
 }

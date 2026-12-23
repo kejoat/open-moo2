@@ -96,6 +96,7 @@ std::vector<SaveCase> read_cases(const std::string& path) {
     return out;
 }
 
+// Made-up hull names, one per hull class.
 const std::vector<std::string>& hull_names() {
     static const std::vector<std::string> names{"Qa0", "Qb1", "Qc2", "Qd3", "Qe4", "Qf5"};
     return names;
@@ -106,6 +107,7 @@ int u16_at(const std::vector<std::uint8_t>& b, std::size_t o) {
     return static_cast<int>(b[o] | (b[o + 1] << 8));
 }
 
+// Compares the tables after a stage with the start tables plus the model's changes.
 void expect_stage(const DesignState& start, const DesignState& got, const std::vector<std::int32_t>& list,
                   const Stage& want, const std::string& tag) {
     INFO(tag);

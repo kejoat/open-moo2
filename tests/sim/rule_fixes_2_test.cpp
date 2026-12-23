@@ -37,6 +37,7 @@ std::unique_ptr<TurnRules> with(const std::vector<std::string>& ids) {
     return r;
 }
 
+// The classic rules with one fix switched on or off.
 std::unique_ptr<TurnRules> with_if(bool fix, const char* id) {
     return with(fix ? std::vector<std::string>{id} : std::vector<std::string>{});
 }
@@ -149,6 +150,7 @@ void q_ship(CombatState& s, int i, int owner, int hull, int hits) {
     s.q.w16(i, qf::hit_points, hits);
 }
 
+// The first weapon of a kind that does damage.
 int kind_weapon(const CombatRules& r, int kind) {
     for (int w = 1; w < 40; ++w) {
         if (r.weapon(w).kind == kind && r.weapon(w).dmax > 0) {

@@ -33,6 +33,7 @@ const TurnRules& classic() {
     }();
     return rules;
 }
+// The rules of the race picks.
 const RaceRules& race_rules() {
     return classic().picks_again.race;
 }
@@ -41,6 +42,7 @@ using Click = CustomRace::Click;
 constexpr std::size_t kGrowth = 0, kFood = 1;
 constexpr std::size_t kLightGravity = 0, kHeavyGravity = 1, kRichHome = 5, kMachineBody = 8, kRockEater = 9;
 
+// The picks of a race as one text, to compare them.
 std::string key(const CustomRace& race) {
     std::string out;
     for (const std::int8_t p : race.to_picks()) {

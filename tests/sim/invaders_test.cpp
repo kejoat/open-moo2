@@ -30,6 +30,7 @@ const TurnRules& rules() {
     return r;
 }
 
+// Short for the invaders' rules.
 const InvaderRules& ir() {
     return rules().small.invaders;
 }

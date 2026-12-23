@@ -9,6 +9,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// A full table with made-up names and falling scores.
 HallOfFame table() {
     HallOfFame h;
     for (std::size_t i = 0; i < kHallEntries; ++i) {

@@ -14,6 +14,7 @@
 using namespace openmoo2::sim;
 
 namespace {
+// Fills one report slot.
 void set_slot(RecordTable& t, int k, int state, int subject, int timer, int target, int a, int b) {
     t.w8(k, 0, subject);
     t.w8(k, 1, state);
@@ -36,6 +37,7 @@ const RecordTable& planets() {
     }();
     return t;
 }
+// The arguments of a story report.
 StoryArgs args(int kind, int state, int subject, int timer, int target, int a, int b) {
     return story_args(kind, state, subject, timer, target, a, b, planets());
 }

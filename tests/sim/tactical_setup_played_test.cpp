@@ -46,6 +46,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// One recorded battle set-up: the fight, the viewer, the settings and what the original made of it.
 struct SetupCase {
     BattleFight fight;
     int viewer = 0;

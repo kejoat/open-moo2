@@ -15,6 +15,7 @@
 
 namespace openmoo2::sim::test {
 
+// The classic economy rules from data/rules.
 inline EconomyRules classic_economy_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

@@ -14,6 +14,7 @@ using namespace openmoo2::sim::test;
 
 namespace {
 
+// Slots of the colonies that exist.
 std::vector<int> live_colonies_of(const EconomyState& s) {
     std::vector<int> out;
     for (int c = 0; c < s.num_colonies; ++c) {
@@ -37,6 +38,7 @@ std::vector<int> case_items() {
     return v;
 }
 
+// Counts the values that differ between the model's list and ours.
 int count_list_mismatches(std::span<const std::int32_t> want, const std::vector<std::int32_t>& got,
                           const std::string& tag, bool report) {
     int bad = want.size() == got.size() ? 0 : 1;
@@ -54,6 +56,7 @@ int count_list_mismatches(std::span<const std::int32_t> want, const std::vector<
     return bad;
 }
 
+// Runs the building stages of all generated cases and counts the differences.
 int run_building_stages(const AiRules& rules, bool report) {
     const EconomyRules er = classic_economy_rules();
     int bad = 0;

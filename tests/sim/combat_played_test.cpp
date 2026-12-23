@@ -38,6 +38,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// Writes a hex string into the start of a table.
 void load_hex(std::vector<std::uint8_t>& bytes, const std::string& hex) {
     REQUIRE(hex.size() / 2 <= bytes.size());
     for (std::size_t i = 0; i + 1 < hex.size(); i += 2) {

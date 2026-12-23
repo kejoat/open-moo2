@@ -43,6 +43,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// One case folder: which routine, on which colony, and what the original did.
 struct HandoverCase {
     std::string op;
     int colony = 0;
@@ -83,6 +84,7 @@ std::array<const RecordTable*, kTables> tables_of(const TurnState& t) {
     return {&t.players, &t.colonies, &t.planets, &t.stars, &t.ships};
 }
 
+// Reports the tables that differ and returns the number of differing bytes.
 std::size_t compare_tables(const std::string& name, const TurnState& ours, const TurnState& orig) {
     std::size_t total = 0;
     const auto a = tables_of(ours);

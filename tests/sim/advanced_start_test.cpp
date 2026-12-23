@@ -18,6 +18,7 @@ namespace {
 
 constexpr int kFields = 0xC4, kApps = 0x117, kPicks = 0x89F, kBuildings = 0x136, kPopList = 0x0C;
 
+// The program's rule tables, loaded once.
 const content::GameRules& rules() {
     static const content::GameRules r = [] {
         auto loaded = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
@@ -27,6 +28,7 @@ const content::GameRules& rules() {
     return r;
 }
 
+// Two players, one with the given government.
 sim::ResearchState research_state(int government) {
     sim::ResearchState s;
     s.num_players = 2;
@@ -41,6 +43,7 @@ sim::ResearchState research_state(int government) {
     return s;
 }
 
+// Number of research fields the player has finished (state 3).
 int known_fields(const sim::ResearchState& s, int p) {
     int n = 0;
     for (int f = 1; f < sim::kResearchFields; ++f) {
@@ -73,12 +76,14 @@ sim::EconomyState one_colony(int size, int climate, int food) {
     return s;
 }
 
+// Gives player 0 every application.
 void learn_everything(sim::EconomyState& s) {
     for (int app = 1; app < sim::kResearchApps; ++app) {
         s.players.w8(0, kApps + app, 3);
     }
 }
 
+// Number of buildings in colony 0.
 int buildings(const sim::EconomyState& s) {
     int n = 0;
     for (int id = 1; id < 49; ++id) {
@@ -87,6 +92,7 @@ int buildings(const sim::EconomyState& s) {
     return n;
 }
 
+// Sets up a start colony of the given level, as home world or not.
 void set_up(sim::EconomyState& s, bool home, int level) {
     sim::set_up_start_colony(s, rules().economy, rules().ai, rules().new_game, 0, home, level);
 }
