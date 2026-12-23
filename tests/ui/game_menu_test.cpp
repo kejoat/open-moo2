@@ -275,6 +275,32 @@ TEST_CASE("game menu: typing the name of a save", "[ui][game-menu]") {
         CHECK(screen.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::pop);
         CHECK(log.last() == "save 4 ''");
     }
+    SECTION("Classic types behind the text of an empty slot, as the original") {
+        click(screen, row_at(4));
+        screen.handle(letter('z'));
+        screen.handle(key(ui::Key::enter));
+        CHECK(log.last() == "save 4 'emptyz'");
+    }
+    SECTION("the Remake starts an empty slot with an empty line, an old name stays (#453)") {
+        ui::GameMenuState remake = still();
+        remake.fresh_names = true;
+        ui::GameMenuScreen own(blank_art(false), remake, actions(log));
+        own.handle(letter('s'));
+        click(own, row_at(4));
+        CHECK(own.state().edit->text.empty());
+        CHECK(own.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::pop);
+        CHECK(log.last() == "save 4 ''");  // the default name
+        ui::GameMenuScreen again(blank_art(false), remake, actions(log));
+        again.handle(letter('s'));
+        click(again, row_at(4));
+        again.handle(letter('z'));
+        again.handle(key(ui::Key::enter));
+        CHECK(log.last() == "save 4 'z'");
+        ui::GameMenuScreen used(blank_art(false), remake, actions(log));
+        used.handle(letter('s'));
+        click(used, row_at(0));
+        CHECK(used.state().edit->text == "first");
+    }
     SECTION("the first backspace clears the old name, typing then builds a new one") {
         click(screen, row_at(0));
         screen.handle(key(ui::Key::backspace));

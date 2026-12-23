@@ -113,6 +113,7 @@ struct GameMenuState {
     std::int32_t effects = kGameMenuSliderMax;
     GameOptions options{};
     std::string more_settings{};    // Remake: the line that opens the remake's own settings; empty = none (Classic)
+    bool fresh_names = false;       // Remake: a name typed into an empty slot takes the place of the slot's text (#453)
     std::vector<SaveRows> lists{};  // the load page shows one at a time, the save page always the first
     std::size_t list = 0;
     int last_slot = 0;  // 1 .. 10: drawn bright in the first list; 0 = none
