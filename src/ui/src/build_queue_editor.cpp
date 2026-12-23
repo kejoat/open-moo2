@@ -83,8 +83,9 @@ void BuildQueueEditor::squish(int slot) {
 }
 
 void BuildQueueEditor::defragment() {
-    // The original squeezes every empty slot out, twice over the queue.
-    for (int pass = 0; pass < 2; ++pass) {
+    // The original goes over the queue twice, which leaves a gap when an item was put four or more places behind the
+    // last one (possible only with an empty slot picked up); a queue here never has one.
+    for (int pass = 0; pass < sim::kQueueSlots; ++pass) {
         for (int i = 0; i < sim::kQueueSlots; ++i) {
             if (queue_[static_cast<std::size_t>(i)] == sim::kQueueEmpty) {
                 squish(i);
@@ -248,15 +249,14 @@ BuildNotice BuildQueueEditor::click_slot(int slot) {
     if (slot < 0 || slot >= sim::kQueueSlots) {
         return BuildNotice::none;
     }
-    const auto s = static_cast<std::size_t>(slot);
     if (picked_ == -1) {
         if (bought_first() && slot == 0) {
             return BuildNotice::bought_locked;
         }
-        // An empty slot cannot be picked up (the original's field has no item).
-        if (queue_[s] != sim::kQueueEmpty) {
-            picked_ = slot;
-        }
+        // An empty slot is picked up like any other (0xB2542 does not look at it): the next click only ends that.
+        // REPEAT BUILD ends with a click on the queue, and the pick with it.
+        picked_ = repeat_mode_ ? -1 : slot;
+        repeat_mode_ = false;
         return BuildNotice::none;
     }
     const int from = picked_;
@@ -273,6 +273,7 @@ BuildNotice BuildQueueEditor::click_slot(int slot) {
         defragment();
     }
     picked_ = -1;
+    repeat_mode_ = false;
     return BuildNotice::none;
 }
 

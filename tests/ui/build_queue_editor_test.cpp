@@ -60,9 +60,24 @@ TEST_CASE("build queue editor: slots are moved before another slot or deleted by
     CHECK(e.click_slot(1) == ui::BuildNotice::none);
     CHECK(e.click_slot(1) == ui::BuildNotice::none);  // the same slot twice: removed
     CHECK(e.queue() == Queue{9, 7, kE, kE, kE, kE, kE});
-    // an empty slot cannot be picked up
-    CHECK(e.click_slot(4) == ui::BuildNotice::none);
+}
+
+TEST_CASE("build queue editor: an empty slot can be picked up, the next click only ends that", "[ui][build]") {
+    const Queue one{7, kE, kE, kE, kE, kE, kE};
+    ui::BuildQueueEditor e(view_with(one));
+    CHECK(e.click_slot(2) == ui::BuildNotice::none);
+    CHECK(e.picked() == 2);
+    CHECK(e.click_slot(0) == ui::BuildNotice::none);  // not a pick of slot 0: what is added now goes to the end
     CHECK(e.picked() == -1);
+    CHECK(e.queue() == one);
+    CHECK(e.click_slot(3) == ui::BuildNotice::none);
+    CHECK(e.click_slot(3) == ui::BuildNotice::none);
+    CHECK(e.picked() == -1);
+    CHECK(e.queue() == one);
+    CHECK(e.click_slot(5) == ui::BuildNotice::none);
+    CHECK(e.click_ship(kSpy) == ui::BuildNotice::none);  // the empty places in front are closed up
+    CHECK(e.picked() == -1);
+    CHECK(e.queue() == Queue{7, kSpy, kE, kE, kE, kE, kE});
 }
 
 TEST_CASE("build queue editor: a repeat marker follows its item and is removed with it", "[ui][build]") {
