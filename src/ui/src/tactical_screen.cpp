@@ -1385,7 +1385,14 @@ std::vector<HeldButton> TacticalScreen::held_buttons() const {
             for (std::size_t k = 0; k < kTacticalTabs.size(); ++k) {
                 const render::Point at{places.on_canvas(kTacticalTabs[k].x), kTacticalTabs[k].y};
                 const render::Point other{places.on_canvas(kTacticalTabs[lit].x), kTacticalTabs[lit].y};
-                out.push_back(held_choice(art.tabs[k][1], at, art.tabs[lit][0], other));
+                HeldButton tab = held_choice(art.tabs[k][1], at, art.tabs[lit][0], other);
+                if (k == 0) {  // SPECIALS lies over the edge of WEAPONS, held or not
+                    tab.other = art.tabs[0][1].get();
+                    tab.other_at = at;
+                    tab.picture = art.tabs[1][0].get();
+                    tab.at = {places.on_canvas(kTacticalTabs[1].x), kTacticalTabs[1].y};
+                }
+                out.push_back(tab);
             }
         } else if (options_.is_open() && !options_zoom_ && art.options) {
             const std::int32_t dx = (canvas_width() - kScreenSize.w) / 2;

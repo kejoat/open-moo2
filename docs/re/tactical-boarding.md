@@ -39,6 +39,13 @@ Sound entry 67 starts with the box and fades out (10 steps) when it closes. The 
 once more with the boarding mode off**, as after every message window of the battle (*verified* 2026-12-23: after raids closed with a click and
 with Escape, and after a second boarding was refused; the scripted reference executor has no windows, so its cases keep the grid of the mode).
 
+## The window before a boarding
+
+The question is centred over 261 pixels with blanks two pixels wider than in the other wrapped texts (*verified* by captures of the
+English 1.31, 2026-12-23; the cause of the wider blanks is not known, the German text was not compared). The bar of the slider runs
+from x 186 over value x 216 / maximum pixels (y 253 to 263, colour 0xC1) and ends with one black column (0x34f5f). RAID, CAPTURE and the two arrows have
+held pictures; the window equals the captures pixel by pixel with each of them held.
+
 ## When a boarding is refused
 
 With BOARD lit, a click on a ship that cannot be boarded opens the **red-lit warning box** (0x77433, the picture of `WARNING.LBX`) with the

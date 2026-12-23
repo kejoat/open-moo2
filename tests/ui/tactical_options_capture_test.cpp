@@ -6,9 +6,11 @@
 //
 //   <state.txt> <capture.png> <panel open|closed> <switches: five digits, 1 = on, in the order missile warning, fast
 //   animations, legal moves, shield arcs, grid> [ignore=x,y,w,h]...
+//   <state.txt> <capture.png> held [whole] [click=x,y]... held=x,y [ignore=x,y,w,h]...
 //
-// The state is the battle at the moment of the capture (tactical_frames.py --as-is); the screen gets there by its own
-// clicks: open the panel, flip the lamps that differ from the battle's start, close it again when asked.
+// held: the clicks of the player, then the left mouse button is held at a place; whole: the panel's texts are compared
+// too. The state is the battle at the moment of the capture (tactical_frames.py --as-is); the screen gets there by its
+// own clicks: open the panel, flip the lamps that differ from the battle's start, close it again when asked.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -24,6 +26,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_options.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -80,17 +83,33 @@ TEST_CASE("tactical options: the panel and the overlays equal DOSBox captures of
         }
         std::stringstream words(line);
         std::string state_path, capture_path, open, bits;
-        words >> state_path >> capture_path >> open >> bits;
-        REQUIRE(bits.size() == 5);
+        words >> state_path >> capture_path >> open;
+        const bool holding = open == "held";
+        if (!holding) {
+            words >> bits;
+            REQUIRE(bits.size() == 5);
+        }
         std::vector<render::Rect> ignore = kTextWindows;
+        std::vector<render::Point> clicks;
+        render::Point held{-1, -1};
         std::string word;
         while (words >> word) {
-            REQUIRE(word.rfind("ignore=", 0) == 0);
-            std::stringstream numbers(word.substr(7));
+            if (word == "whole") {
+                ignore.clear();
+                continue;
+            }
+            const std::string key = word.substr(0, word.find('=') + 1);
+            REQUIRE((key == "ignore=" || (holding && (key == "click=" || key == "held="))));
+            std::stringstream numbers(word.substr(key.size()));
             std::string part;
             std::vector<int> v;
             while (std::getline(numbers, part, ',')) {
                 v.push_back(std::stoi(part));
+            }
+            if (key != "ignore=") {
+                REQUIRE(v.size() == 2);
+                key == "held=" ? void(held = {v[0], v[1]}) : clicks.push_back({v[0], v[1]});
+                continue;
             }
             REQUIRE(v.size() == 4);
             ignore.push_back({v[0], v[1], v[2], v[3]});
@@ -107,34 +126,57 @@ TEST_CASE("tactical options: the panel and the overlays equal DOSBox captures of
         auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
         auto map_art = ui::load_tactical_art(assets, setup);
         REQUIRE(map_art);
-        ui::TacticalScreen screen(std::move(setup), *map_art, std::move(run));
+        auto opened = std::make_unique<ui::TacticalScreen>(std::move(setup), *map_art, std::move(run));
+        ui::TacticalScreen& screen = *opened;
+        ui::ScreenStack stack;
+        stack.set_fade_speed(0);
+        stack.push(std::move(opened));
         for (int k = 0; k < 5000 && !screen.waiting() && !screen.ended(); ++k) {
             screen.tick();
         }
         REQUIRE(screen.waiting());
-        const render::ClipRect& button =
-            ui::kTacticalButtons[static_cast<std::size_t>(ui::TacticalButton::options)].hit;
-        click(screen, {(button.x1 + button.x2) / 2, (button.y1 + button.y2) / 2});
-        for (int k = 0; k < 40; ++k) {
-            screen.tick();
-        }
-        REQUIRE(screen.options().is_open());
-        for (std::size_t k = 0; k < ui::kTacticalSwitchCount; ++k) {
-            const auto which = static_cast<ui::TacticalSwitch>(k);
-            if (screen.options().switches[which] != (bits[k] == '1')) {
-                const auto& rows = ui::kLampZoneY[k];
-                click(screen, {ui::kLampZoneX1 + 10, (rows[0] + rows[1]) / 2});
+        if (holding) {
+            using Type = ui::InputEvent::Type;
+            const auto mouse = [&stack](Type type, render::Point at) {
+                ui::InputEvent e;
+                e.type = type;
+                e.pos = at;
+                e.button = ui::MouseButton::left;
+                stack.handle(e);
+                for (int k = 0; k < 40; ++k) {
+                    stack.tick();
+                }
+            };
+            for (const render::Point& at : clicks) {
+                mouse(Type::mouse_down, at);
+                mouse(Type::mouse_up, at);
             }
-        }
-        if (open == "closed") {
-            click(screen, ui::kOptionsInfoAt);
+            mouse(Type::mouse_down, held);
+        } else {
+            const render::ClipRect& button =
+                ui::kTacticalButtons[static_cast<std::size_t>(ui::TacticalButton::options)].hit;
+            click(screen, {(button.x1 + button.x2) / 2, (button.y1 + button.y2) / 2});
             for (int k = 0; k < 40; ++k) {
                 screen.tick();
             }
-            REQUIRE_FALSE(screen.options().shown());
+            REQUIRE(screen.options().is_open());
+            for (std::size_t k = 0; k < ui::kTacticalSwitchCount; ++k) {
+                const auto which = static_cast<ui::TacticalSwitch>(k);
+                if (screen.options().switches[which] != (bits[k] == '1')) {
+                    const auto& rows = ui::kLampZoneY[k];
+                    click(screen, {ui::kLampZoneX1 + 10, (rows[0] + rows[1]) / 2});
+                }
+            }
+            if (open == "closed") {
+                click(screen, ui::kOptionsInfoAt);
+                for (int k = 0; k < 40; ++k) {
+                    screen.tick();
+                }
+                REQUIRE_FALSE(screen.options().shown());
+            }
         }
         ui::Surface surface;
-        screen.draw(surface);
+        stack.draw(surface);
         const formats::Palette pal = surface.rgb_palette();
         const std::string bytes = read_all(capture_path);
         auto png = formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));

@@ -27,7 +27,7 @@ std::string without_soft_hyphens(std::string_view word) {
 std::vector<WrappedLine> wrap_text(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text,
                                    std::int32_t width) {
     const render::FontFace& face = fonts.faces[style.font];
-    const std::int32_t space = face.advance[static_cast<std::uint8_t>(' ')];
+    const std::int32_t space = style.space_width.value_or(face.advance[static_cast<std::uint8_t>(' ')]);
     // The gap after the last glyph of a line does not count against the width.
     const std::int32_t gap = style.hspace.value_or(face.hspace);
     std::vector<std::string> words;
@@ -88,7 +88,8 @@ std::vector<WrappedLine> wrap_text(const render::FontSet& fonts, const render::T
 std::size_t draw_wrapped_text(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style,
                               render::Point at, std::int32_t width, std::int32_t pitch, std::string_view text,
                               TextAlign align) {
-    const std::int32_t space = fonts.faces[style.font].advance[static_cast<std::uint8_t>(' ')];
+    const std::int32_t space =
+        style.space_width.value_or(fonts.faces[style.font].advance[static_cast<std::uint8_t>(' ')]);
     const std::vector<WrappedLine> lines = wrap_text(fonts, style, text, width);
     std::int32_t y = at.y;
     for (const WrappedLine& line : lines) {
