@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The reports of a turn (turn_reports.hpp): the arguments of the news stories, the news items, the messages of the turn
+// summary with their record form and the warning of an invader wave.
 #include "openmoo2/sim/turn_reports.hpp"
 
 #include <cstdint>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
 
 namespace {
+// Offsets in an event record.
 constexpr int kSlotSubject = 0, kSlotState = 1, kSlotTimer = 2, kSlotTarget = 3, kSlotA = 5, kSlotB = 7;
 }  // namespace
 
+// What a story's text shows, by event kind: the meaning of the record's target and two values changes with it.
 StoryArgs story_args(int kind, int state, int subject, int timer, int target, int a, int b,
                      const RecordTable& planets) {
     StoryArgs r;
@@ -123,6 +128,7 @@ StoryArgs story_args(int kind, int state, int subject, int timer, int target, in
     return r;
 }
 
+// The events with news, in slot order; the draws pick the story variant and the broadcast's intro.
 std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng, bool broadcast) {
     std::vector<NewsItem> items;
     for (int k = 0; k < events.count(); ++k) {
@@ -157,11 +163,13 @@ std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& plane
             const int pick = static_cast<int>(rng.rnd(4)) - 1;
             it.intro_entry = (items.empty() ? 0 : 4) + pick;
         }
+        OPENMOO2_LOG_DEBUG("sim", "news: event {} (state {}, variant {}, target {})", k, state, it.variant, it.target);
         items.push_back(it);
     }
     return items;
 }
 
+// Message records of the turn summary.
 Message rising_message(int colony_planet, int rebel_empire, int rebels, int rebels_lost) {
     return colony_message(ColonyNote::rising, colony_planet).b(4, rebel_empire).b(5, rebels).b(6, rebels_lost);
 }
@@ -174,6 +182,7 @@ Message beast_message(int ship, int star, int leader, int fate, bool victim) {
     return make_message(MessageKind::warp_beast).w(2, ship).b(4, star).b(5, leader).b(6, fate).b(7, victim ? 1 : 0);
 }
 
+// Whether a message alone brings up the summary; the quiet switch of the options hides the minor ones.
 bool message_opens_summary(const Message& m, int viewer, bool quiet_switch) {
     switch (static_cast<MessageKind>(m.kind)) {
         case MessageKind::colony: {
@@ -199,6 +208,7 @@ bool message_opens_summary(const Message& m, int viewer, bool quiet_switch) {
     }
 }
 
+// The record form of a message and back.
 MessageRecord message_bytes(const Message& m) {
     MessageRecord b{};
     b[0] = static_cast<std::uint8_t>(m.kind);
@@ -219,6 +229,7 @@ Message message_from_bytes(const MessageRecord& b) {
     return m;
 }
 
+// The turn after a wave started: a warning when it heads for a colony of the viewer (six chances in ten).
 std::optional<InvaderNotice> invader_notice(const RecordTable& ships, int num_ships, const RecordTable& stars,
                                             std::int64_t stardate, std::int64_t last_wave, int viewer, Rng& rng) {
     constexpr int kInvaders = 8, kTravelling = 1, kStarBase = 500;
@@ -242,7 +253,9 @@ std::optional<InvaderNotice> invader_notice(const RecordTable& ships, int num_sh
     return InvaderNotice{.room = true, .line = block + static_cast<int>(rng.rnd(4)) - 1};
 }
 
+// A message travels through the turn as an effect and is read back by message_of.
 void push_message(TurnState& state, int empire, const Message& m) {
+    OPENMOO2_LOG_TRACE("sim", "message of kind {} for empire {}", m.kind, empire);
     std::vector<std::int64_t> v{empire, m.kind, m.priority};
     v.insert(v.end(), m.f.begin(), m.f.end());
     state.effects.push_back({state.step, "message", std::move(v)});

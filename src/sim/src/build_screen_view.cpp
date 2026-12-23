@@ -8,6 +8,7 @@
 #include <format>
 
 #include "command_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/ship_design.hpp"
@@ -18,6 +19,7 @@ using namespace cmd;
 
 namespace {
 
+// Offsets in the player, star, colony and planet records, and in a design record.
 constexpr int kEliminated = 0x24;
 constexpr int kStarBlockade = 0x2A;
 constexpr int kPlayerDesignCount = 0x324;  // s16
@@ -43,6 +45,7 @@ constexpr int kTechDone = 3;
 
 }  // namespace
 
+// The whole view; the state is only lent to the routines, every byte they touch is put back.
 Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const TurnRules& rules, PlayerId viewer,
                                                          std::uint16_t colony, bool tactical_off) {
     EconomyLoan loan(state);
@@ -59,9 +62,11 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
         return Unexpected<std::string>{
             std::format("build screen: colony {} belongs to empire {}, not to empire {}", c, owner, viewer)};
     }
+    OPENMOO2_LOG_TRACE("sim", "build screen view of colony {} for empire {}", c, viewer);
     Ai ai(st, rules.economy, rules.ai);
     Economy economy(st, rules.economy);
     BuildScreenView v;
+    // Head: the colony's place, queue, money, industry and gravity.
     v.viewer = viewer;
     v.colony = colony;
     const int planet = st.colonies.i16(c, cPlanet);
@@ -269,6 +274,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
             v.refit_ships.push_back(std::move(r));
         }
     }
+    // The viewer's colour, then the ships already in the queue (queue codes -100 - ship slot).
     {
         const int colour = st.players.u8(owner, 0x26);
         v.viewer_colour = static_cast<std::uint8_t>(colour);
@@ -318,7 +324,9 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     return v;
 }
 
+// What BUY would do, tried on a copy of the state.
 CommandResult preview_buy(TurnState& state, const TurnRules& rules, PlayerId viewer, std::uint16_t colony) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: the purchase at colony {} is tried on a copy (no order)", viewer, colony);
     TurnState copy = state;
     return apply_command(copy, rules, Command{.player = viewer, .order = BuyProduction{.colony = colony}});
 }
