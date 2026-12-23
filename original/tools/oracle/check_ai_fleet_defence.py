@@ -38,6 +38,7 @@ STALE_OFF = 12 + 0x82 + 0x92
 
 
 def mutate_threats(save: bytes, rng: random.Random, p: int) -> bytes:
+    """A save variation with more threats against the empire."""
     b = bytearray(mutate_fleets(save, rng))
     g = E.Game.from_save(bytes(b))
     if rng.random() < 0.4:                                  # more colonised stars of the empire
@@ -183,6 +184,7 @@ def write_case(out, name: str, p: int, tactical: int, f, stale: bytes, marks: by
 
 
 def write_want(out, f) -> None:
+    """Writes the expected state for the C++ test."""
     g, fd = f.g, f.fd
     out.write(f"want ships {bytes(g.ships.data[:g.num_ships * 0x81]).hex()}\n")
     out.write(f"want fleet {bytes(fd.t['fleet']).hex()}\n")
@@ -191,6 +193,7 @@ def write_want(out, f) -> None:
 
 
 def check_ratios(env: FleetEnv, rng: random.Random, n: int, control: bool) -> int:
+    """Compares the strength ratio routine on extreme numbers."""
     o, bad = env.o, 0
     pick = (0, 1, 2, 3, 5, 7, 10, 100, 1000, 65535, 70000, 0x7FFFFFFF, 0xFFFFFFFF)
     for _ in range(n):

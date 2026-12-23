@@ -48,6 +48,7 @@ SEGMENT_OPS = ((0x133E76, 3), (0x133E9A, 1), (0x133E9E, 1), (0x133E9F, 2), (0x13
 
 
 def patch_segment_ops(o: Oracle) -> None:
+    """Removes the segment loads that fail in the flat emulator."""
     for addr, n in SEGMENT_OPS:
         o.write(addr, b"\x90" * n)
 
@@ -132,6 +133,7 @@ def compare_cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_c
 
 
 def entries_bytes(entries) -> bytes:
+    """The planner's entries in the original's record layout."""
     out = bytearray()
     for e in entries:
         out += struct.pack("<BBBBBBBBhhB", e.c, e.farm_fixed, e.work_fixed, e.fixed, e.first, e.end, e.limit, e.poll,

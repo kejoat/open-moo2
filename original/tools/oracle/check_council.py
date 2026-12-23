@@ -60,6 +60,7 @@ def seed_for(rng: random.Random, want: int) -> int:
 
 
 class Check(CD.Check):
+    """The diplomacy check extended by the council's globals and stubs."""
     def __init__(self, exe: Path, control: bool) -> None:
         super().__init__(exe, False)
         self.cctl = control
@@ -131,6 +132,7 @@ class Check(CD.Check):
                 o.w8(self.stars + k * 0x71 + 0x67 + p, v)
 
     def snapshot(self) -> dict:
+        """The council globals in the emulator."""
         o = self.o
         r = {k: o.r16(G[k]) for k in ("e2", "e0", "e4", "d4", "d6", "c8", "ca", "b4", "b6")}
         r.update({k: o.r8(G[k]) for k in ("d8", "d9", "da", "db", "dc", "dd", "de")})
@@ -143,6 +145,7 @@ class Check(CD.Check):
         return r
 
     def model_snapshot(self, c: C.Council) -> dict:
+        """The same values from the model."""
         r = dict(e2=c.session & 0xFFFF, e0=c.winner & 0xFFFF, e4=c.next_turn & 0xFFFF, d4=c.weight & 0xFFFF,
                  d6=c.total & 0xFFFF, c8=c.tally[0] & 0xFFFF, ca=c.tally[1] & 0xFFFF, b4=c.cand_votes[0] & 0xFFFF,
                  b6=c.cand_votes[1] & 0xFFFF, d8=c.cand[0], d9=c.cand[1], da=c.voter, db=len(c.voters), dc=c.chosen,
@@ -173,6 +176,7 @@ class Check(CD.Check):
         return t
 
     def rand_council(self, rng: random.Random, n: int) -> C.Council:
+        """A random council state."""
         c = C.Council()
         c.session = rng.choice([0, 1, 2, 3, 0, 5])
         c.winner = rng.choice([-1, -1, 0, 1, 2, 3, n - 1, 5])

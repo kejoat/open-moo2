@@ -56,6 +56,7 @@ def rand_att(rng: random.Random) -> int:
 
 
 def rand_table(rng: random.Random, n: int) -> bytearray:
+    """A random player table."""
     t = bytearray(SIZE)
     for p in range(D.SLOTS):
         base = p * D.REC
@@ -103,6 +104,7 @@ def pair(rng: random.Random, n: int) -> tuple:
 
 
 class Check:
+    """The emulator set up for the diplomacy routines."""
     def __init__(self, exe: Path, control: bool) -> None:
         self.o = Oracle.from_exe(exe)
         self.control = control
@@ -122,6 +124,7 @@ class Check:
         self.o.replace(STUB_NEAR, self._near_stub, ret_pop=4)
 
     def _tables(self) -> D.Tables:
+        """The rule tables read from the EXE."""
         o = self.o
         att = struct.unpack("<196h", o.read(0x178ED4, 196 * 2))
         rel = struct.unpack("<8h", o.read(0x178CCC, 16))
@@ -134,6 +137,7 @@ class Check:
         return self.leader.get(regs["eax"] & 0xFFFF, 0) & 0xFFFFFFFF
 
     def _near_stub(self, o, regs):
+        """Stand-in for the nearest planet routine."""
         key = (regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF)
         planet, far, value, _pop = self.near.get(key, (-1, -1, 0, None))
         o.w32(o.r32(regs["esp"] + 4), planet)
@@ -156,6 +160,7 @@ class Check:
         return d
 
     def poke(self, t, n, state, stardate, diff, mode) -> None:
+        """Writes table and globals into the emulator."""
         o = self.o
         o.write(self.player, bytes(t))
         o.w16(G_COUNT, n)
@@ -165,6 +170,7 @@ class Check:
         o.w32(RNG_STATE, state)
 
     def compare(self, name, case, d: D.Dip, regs=None, want_regs=None) -> None:
+        """Compares table, generator state and registers after a routine."""
         self.counts[name] = self.counts.get(name, 0) + 1
         got = self.o.read(self.player, SIZE)
         gs = self.o.r32(RNG_STATE)

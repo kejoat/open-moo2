@@ -97,6 +97,7 @@ def mutate_data(save: bytes, rng: random.Random) -> bytes:
 
 
 def setup_stubs(o: Oracle, allocs: list[int], pool: list[int]) -> None:
+    """Stands in for the original's memory allocation with fixed buffers."""
     for a in pool:
         o.write(a, bytes(0x30000))
 
@@ -113,6 +114,7 @@ def setup_stubs(o: Oracle, allocs: list[int], pool: list[int]) -> None:
 
 def cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cases: int, control: bool,
           pool: list[int]) -> list[str]:
+    """Compares the whole data pass on changed saves."""
     errs = []
     for k in range(n_cases + 1):
         save = base if k == 0 else mutate_data(base, rng)

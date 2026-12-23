@@ -132,6 +132,7 @@ def mutate_can_build(save: bytes, rng: random.Random) -> bytes:
 
 
 def can_cases(o, st, base, rng, n_cases, control, info, counts) -> list[str]:
+    """Compares "may this colony build it" on changed saves."""
     errs = []
     for k in range(n_cases + 1):
         save = mutate_can_build(base, rng)
@@ -162,6 +163,7 @@ def random_ai_data(g: "E.Game", rng: random.Random) -> B.AiData:
 
 
 def write_ai_data(o: Oracle, info: int, counts: int, g: "E.Game", ai: B.AiData) -> None:
+    """Writes the AI data tables into the emulator's memory."""
     o.write(info, bytes(E.COLONY_SLOTS * 7))
     o.write(counts, bytes(E.STAR_SLOTS * STAR_COUNT_STRIDE))
     for c, r in ai.colony.items():
@@ -171,6 +173,7 @@ def write_ai_data(o: Oracle, info: int, counts: int, g: "E.Game", ai: B.AiData) 
 
 
 def setup(o: Oracle, st: SaveState, save: bytes, rng: random.Random, info: int, counts: int):
+    """Loads a changed save and lets the original build its AI data."""
     g = prepare(o, st, save, run_step=False)
     o.call(0xE2B31, max_insn=80_000_000)
     for name, t in (("colony", g.colonies), ("player", g.players), ("planet", g.planets), ("star", g.stars)):
@@ -181,6 +184,7 @@ def setup(o: Oracle, st: SaveState, save: bytes, rng: random.Random, info: int, 
 
 
 def score_cases(o, st, base, rng, n_cases, control, info, counts) -> list[str]:
+    """Compares the weight of every building."""
     errs = []
     for k in range(n_cases + 1):
         g, ai = setup(o, st, mutate_can_build(base, rng), rng, info, counts)
@@ -206,6 +210,7 @@ def choose_real_cases(o, st, base, rng, n_cases, control, info, counts) -> list[
 
 
 def choose_cases(o, st, base, rng, n_cases, control, info, counts, real=False) -> list[str]:
+    """Compares the choice and the draws, with the original's or random weights."""
     errs = []
     for k in range(n_cases + 1):
         g, ai = setup(o, st, (mutate_can_build if real else mutate_buildings)(base, rng), rng, info, counts)

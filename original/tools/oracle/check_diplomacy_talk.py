@@ -41,6 +41,7 @@ G_RIVALS = 0x1A310C
 
 
 class TalkCheck(C.Check):
+    """The check of the AI talks with stand-ins for the galaxy queries."""
     def __init__(self, exe, control, forced=False):
         super().__init__(exe, control)
         self.forced = forced
@@ -170,6 +171,7 @@ class TalkCheck(C.Check):
         o.write(G_RIVALS, bytes(24))
 
     def run_case_talk(self, rng: random.Random, only) -> None:
+        """One random case through every talk routine."""
         o = self.o
         n = rng.choice([2, 3, 4, 5, 6, 7, 8])
         t = C.rand_table(rng, n)

@@ -38,6 +38,7 @@ def put(b: bytearray, off: int, fmt: str, v: int) -> None:
 
 
 def mutate_needs(save: bytes, rng: random.Random) -> bytes:
+    """A save variation that matters for the needs."""
     b = bytearray(mutate_ai(save, rng))
     g = E.Game.from_save(bytes(b))
     n = g.num_players
@@ -72,6 +73,7 @@ def mutate_needs(save: bytes, rng: random.Random) -> bytes:
 
 
 def random_info(rng: random.Random) -> bytes:
+    """Random per-empire info records."""
     d = bytearray(8 * 0x3A)
     for p in range(8):
         for off in (0, 2, 4, 6, 8, 0xA, 0xC):
@@ -83,6 +85,7 @@ def random_info(rng: random.Random) -> bytes:
 
 def cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cases: int, control: bool,
           info_addr: int, str_addr: int) -> list[str]:
+    """Compares the needs pass on changed saves."""
     errs = []
     for k in range(n_cases + 1):
         save = base if k == 0 else mutate_needs(base, rng)

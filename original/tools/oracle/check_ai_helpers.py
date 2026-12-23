@@ -57,6 +57,7 @@ def put(b: bytearray, off: int, fmt: str, v: int) -> None:
 
 
 def bump(key: str, n: int = 1) -> None:
+    """Counts coverage."""
     COVER[key] = COVER.get(key, 0) + n
 
 
@@ -136,6 +137,7 @@ class Env:
 
 
 def load_case(env: Env, save: bytes, rng: random.Random):
+    """Loads a save with random AI data into the emulator and the model."""
     g = prepare(env.o, env.st, save, run_step=False)
     ai = worth_ai_data(g, rng)
     write_ai_data(env.o, env.rec, env.counts, g, ai)
@@ -147,6 +149,7 @@ def load_case(env: Env, save: bytes, rng: random.Random):
 
 
 def stage_uncolonized(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: worth of an uncolonised planet."""
     errs, o = [], env.o
     for k in range(n + 1):
         g, _, _ = load_case(env, env.saves[k % len(env.saves)] if k == 0 else mutate_worth(env.saves[k % len(env.saves)], rng), rng)
@@ -164,6 +167,7 @@ def stage_uncolonized(env: Env, rng: random.Random, n: int, control: str | None)
 
 
 def stage_colony(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: worth of a colony."""
     errs, o = [], env.o
     for k in range(n + 1):
         g, ai, diff = load_case(env, env.saves[k % len(env.saves)] if k == 0 else mutate_worth(env.saves[k % len(env.saves)], rng), rng)
@@ -186,6 +190,7 @@ def stage_colony(env: Env, rng: random.Random, n: int, control: str | None) -> l
 
 
 def stage_proximity(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: how close a planet is to an empire."""
     errs, o = [], env.o
     for k in range(n + 1):
         g, ai, diff = load_case(env, env.saves[k % len(env.saves)] if k == 0 else mutate_worth(env.saves[k % len(env.saves)], rng), rng)
@@ -205,6 +210,7 @@ def stage_proximity(env: Env, rng: random.Random, n: int, control: str | None) -
 
 
 def stage_base(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: the base worth table."""
     errs, o = [], env.o
     for k in range(n + 1):
         g, ai, diff = load_case(env, env.saves[k % len(env.saves)] if k == 0 else mutate_worth(env.saves[k % len(env.saves)], rng), rng)
@@ -246,6 +252,7 @@ def mutate_tech(save: bytes, rng: random.Random) -> bytes:
 
 
 def stage_techrec(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: the record of the AI's technology ratings."""
     errs, o = [], env.o
     rules = S.read_rules()
     ground = combat_rules.read_rules()[1]
@@ -290,6 +297,7 @@ def stage_techrec(env: Env, rng: random.Random, n: int, control: str | None) -> 
 
 
 def stage_refit(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: how much a refit is wanted."""
     errs, o = [], env.o
     rules = S.read_rules()
     buf = o.alloc(8 * T.REC + 16)
@@ -374,12 +382,14 @@ def poke_nebulae(env: Env, rng: random.Random) -> list:
 
 
 def movement_world(g: "E.Game", nebs: list) -> "M.World":
+    """The movement model's world from the game object."""
     return M.World(bytearray(g.players.data), bytearray(g.ships.data), bytearray(g.stars.data), bytearray(0),
                    bytearray(g.colonies.data), bytearray(g.planets.data), g.num_ships, g.num_stars, g.num_players,
                    g.num_colonies, list(nebs))
 
 
 def stage_turns(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: travel turns between stars."""
     errs, o = [], env.o
     for k in range(n + 1):
         save = env.saves[k % len(env.saves)] if k == 0 else mutate_travel(env.saves[k % len(env.saves)], rng)
@@ -405,6 +415,7 @@ def stage_turns(env: Env, rng: random.Random, n: int, control: str | None) -> li
 
 
 def stage_stopturns(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: travel turns with a stop, and their cache."""
     errs, o = [], env.o
     tbl = o.alloc(V.TABLE_SIZE + 16)
     cache = o.alloc(V.CACHE_SIZE + 16)
@@ -469,6 +480,7 @@ def mutate_stage(save: bytes, rng: random.Random) -> bytes:
 
 
 def stage_stage(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: the choice of staging stars."""
     errs, o = [], env.o
     star_w, base_w, tbl, rngb = (o.alloc(72 * 0x20 + 16), o.alloc(72 * 0x20 + 16), o.alloc(V.TABLE_SIZE + 16), o.alloc(80))
     o.w32(G_STAR_STAGE, star_w)
@@ -562,12 +574,14 @@ def mutate_power(save: bytes, rng: random.Random) -> bytes:
 
 
 def power_world(env: Env, g: "E.Game", tactical_off: int, control: str | None = None) -> "PW.PowerWorld":
+    """The strength model's world, optionally with a planted error."""
     crew = [list(r) for r in combat_rules.parse_tables()["combat.crew"]]
     drive = PW.DRIVE_DEFENCE if control != "quirk" else (0, 6, 8, 10, 12, 14, 17)      # a planted table error
     return PW.PowerWorld(g, S.read_rules(), crew, tactical_off, drive)
 
 
 def stage_strength(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: space strength of a ship."""
     errs, o = [], env.o
     rules = S.read_rules()
     for tech, typ in enumerate(S.tech_types(rules)):
@@ -611,6 +625,7 @@ def stage_strength(env: Env, rng: random.Random, n: int, control: str | None) ->
 
 
 def stage_bombstrength(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """Stage: bomb strength of a ship."""
     errs, o = [], env.o
     out = o.alloc(16)
     for k in range(n + 1):
