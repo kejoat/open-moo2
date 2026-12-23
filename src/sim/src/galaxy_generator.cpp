@@ -1677,8 +1677,8 @@ private:
                 if (cfg_.options.rich_neighbour_planet) {
                     strengthen_neighbour(home, max_pc);
                 }
-                return;
                 OPENMOO2_LOG_TRACE("sim", "galaxy: home star {} has a planet within {} parsecs", home, max_pc);
+                return;
             }
             // Else the nearest star that is no home gets planets and is moved into range.
         }
@@ -1767,8 +1767,8 @@ private:
                     pset(p, P_MINERALS, 3);
                 }
                 pset(p, P_GRAVITY, R.gravity.at(uz(pget(p, P_MINERALS))).at(uz(pget(p, P_SIZE))));
-                return;
                 OPENMOO2_LOG_TRACE("sim", "galaxy: the neighbour planet {} at star {} is improved", p, best);
+                return;
             }
         }
     }
