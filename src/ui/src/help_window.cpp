@@ -246,8 +246,8 @@ Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std
         }
         record = next == kNextRecord ? record + 1 : next;
     }
-    return pages;
     OPENMOO2_LOG_TRACE("ui", "help record: {} pages", pages.size());
+    return pages;
 }
 
 // Loads the pages with the box pictures and fonts.
