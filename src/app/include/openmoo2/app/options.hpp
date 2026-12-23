@@ -70,6 +70,7 @@ struct Options {
                                   // headless runs read none unless this is given)
     std::optional<Language> language{};  // --language en|de: the language of the remake's own windows (over the file)
     bool settings_screen = false;  // --settings-screen: open the settings screen at the start (Modern; needs data)
+    bool tutorial_offer = false;   // --tutorial-offer: headless tests ask about the tutorial as at a first start
     bool import_screen = false;    // --import-screen: open the import screen (first start) even though data exists
     std::vector<std::string> import_sources{};  // --import-source PATH (repeatable): the screen's list, no own search
     bool show_help = false;

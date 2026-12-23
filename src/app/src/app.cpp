@@ -1102,11 +1102,6 @@ GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules) {
     std::swap(co.players, state.players);
     const bool no_human = sim::Council(co, rules.council).humans_alive() < 1;
     const bool over = sim::Council(co, rules.council).end_check();
-    // The empires of the human players (control byte 100) decide whose clips play (docs/re/videos.md "Endings").
-    std::vector<bool> human(static_cast<std::size_t>(std::max(0, co.num_players)), false);
-    for (int p = 0; p < co.num_players; ++p) {
-        human[static_cast<std::size_t>(p)] = co.players.u8(p, kControlByte) == 100;
-    }
     std::swap(co.players, state.players);
     GameEnd end;
     end.over = over;
@@ -1144,15 +1139,6 @@ GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules) {
         // turn end (docs/re/videos.md "Endings").
         end.ending =
             co.winner == co.current ? ui::EndingCase::council_won_by_self : ui::EndingCase::council_won_by_other;
-    }
-    // The Antares clips play only for a human empire that took the star.
-    if (end.ending == ui::EndingCase::antaran_homeworld) {
-        const bool any_human = std::any_of(end.score_empires.begin(), end.score_empires.end(), [&](int who) {
-            return who >= 0 && static_cast<std::size_t>(who) < human.size() && human[static_cast<std::size_t>(who)];
-        });
-        if (!any_human) {
-            end.ending.reset();
-        }
     }
     co.effects.clear();
     return end;
@@ -3542,7 +3528,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::HallScreen>(load_hall(session), std::move(*art))};
+    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::HallScreen>(load_hall(session), std::move(*art), std::function<ui::Transition()>{},
+                                         classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& session,
@@ -3568,22 +3557,26 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
         return Unexpected<std::string>{hall_art.error()};
     }
     std::vector<ui::ScreenChain::Stage> stages;
-    // 1. The ending clips of the outcome (docs/re/videos.md "Endings"), when the program has a sound sink.
-    if (end.ending && session.audio_sink != nullptr) {
-        auto steps = ui::ending_steps(*end.ending);
-        if (!steps.empty()) {
-            content::DataFiles& files = *session.files;
-            audio::AudioSink& sink = *session.audio_sink;
-            const ui::VideoFit fit = session.video_fit;
-            stages.push_back([steps = std::move(steps), &files, &sink, fit]() -> std::unique_ptr<ui::Screen> {
-                return std::make_unique<ui::VideoSequenceScreen>(steps, make_video_loader(files, sink), fit);
-            });
-        }
-    }
-    // 2. A score screen per empire, each entered into the hall of fame first (the original enters it before it shows
-    // the message that follows the first click).
+    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    const ui::EndPageKeys keys = classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key;
+    // One round per empire of the score list: the ending clips (docs/re/videos.md "Endings"), its score screen, the
+    // table. Only the invaders' home star can have several, also computer empires (docs/re/hall-of-fame.md section 1).
     sim::HallOfFame hall = load_hall(session);
     for (const sim::ScoreView& view : scores) {
+        // The clips need a sound sink.
+        if (end.ending && session.audio_sink != nullptr) {
+            auto steps = ui::ending_steps(*end.ending);
+            if (!steps.empty()) {
+                content::DataFiles& files = *session.files;
+                audio::AudioSink& sink = *session.audio_sink;
+                const ui::VideoFit fit = session.video_fit;
+                stages.push_back([steps = std::move(steps), &files, &sink, fit]() -> std::unique_ptr<ui::Screen> {
+                    return std::make_unique<ui::VideoSequenceScreen>(steps, make_video_loader(files, sink), fit);
+                });
+            }
+        }
+        // The score enters the hall of fame first: the original does it before the message that follows the first
+        // click.
         sim::HallEntry entry;
         entry.leader = view.leader;
         entry.score = static_cast<std::int16_t>(view.parts.score);
@@ -3594,20 +3587,21 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
         OPENMOO2_LOG_INFO("app", "hall of fame: empire {} scored {}: {}", view.empire, entry.score,
                           outcome.inserted ? "entered" : "not entered");
         std::string message;
-        if (outcome.message != sim::HallMessage::none) {
+        if (outcome.message == sim::HallMessage::cheated) {
+            message = (*score_art)->cheat_message;
+        } else if (outcome.message != sim::HallMessage::none) {
             const std::string& format =
                 outcome.message == sim::HallMessage::best ? (*score_art)->best_message : (*score_art)->good_message;
             message = format_game_text(format, std::array<FormatArg, 1>{std::string_view{view.leader}});
         }
-        stages.push_back([view, art = *score_art, message]() -> std::unique_ptr<ui::Screen> {
-            return std::make_unique<ui::ScoreScreen>(view, art, std::function<ui::Transition()>{}, message);
+        stages.push_back([view, art = *score_art, message, keys]() -> std::unique_ptr<ui::Screen> {
+            return std::make_unique<ui::ScoreScreen>(view, art, std::function<ui::Transition()>{}, message, keys);
+        });
+        stages.push_back([hall, art = *hall_art, keys]() -> std::unique_ptr<ui::Screen> {
+            return std::make_unique<ui::HallScreen>(hall, art, std::function<ui::Transition()>{}, keys);
         });
     }
     save_hall(session, hall);
-    // 3. The table.
-    stages.push_back([hall, art = *hall_art]() -> std::unique_ptr<ui::Screen> {
-        return std::make_unique<ui::HallScreen>(hall, art);
-    });
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::ScreenChain>(std::move(stages), std::move(finish))};
 }
 

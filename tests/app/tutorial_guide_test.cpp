@@ -54,6 +54,12 @@ TEST_CASE("app: only a start by a person in the Remake offers the tutorial", "[a
     o = {};
     o.load = "SAVE1.GAM";
     CHECK_FALSE(app::tutorial_may_offer(o, false));
+    // A headless test can ask for the offer, but Classic never has it.
+    o = {};
+    o.headless = true;
+    o.tutorial_offer = true;
+    CHECK(app::tutorial_may_offer(o, false));
+    CHECK_FALSE(app::tutorial_may_offer(o, true));
 }
 
 TEST_CASE("app: switched off the tutorial draws nothing and takes nothing", "[app][tutorial]") {

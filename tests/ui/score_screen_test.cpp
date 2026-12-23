@@ -21,10 +21,10 @@ ui::InputEvent click(ui::MouseButton button) {
     return e;
 }
 
-ui::InputEvent key() {
+ui::InputEvent key(ui::Key which = ui::Key::space) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;
-    e.key = ui::Key::space;
+    e.key = which;
     return e;
 }
 
@@ -52,6 +52,40 @@ TEST_CASE("hall of fame screen: any key or left click closes it, or goes to the 
     CHECK(plain.handle(key()).kind == ui::Transition::Kind::pop);
     ui::HallScreen chained(sim::HallOfFame{}, std::make_shared<ui::HallArt>(), [] { return ui::Transition::quit(); });
     CHECK(chained.handle(click(ui::MouseButton::left)).kind == ui::Transition::Kind::quit);
+}
+
+TEST_CASE("score screen and table: the original's keys in Classic", "[ui][score]") {
+    using Kind = ui::Transition::Kind;
+    const auto art = std::make_shared<ui::ScoreArt>();
+    const auto opened = [&art] {
+        return ui::ScoreScreen(sim::ScoreView{}, art, {}, "text", ui::EndPageKeys::original);
+    };
+    // The page: Escape, Enter and the left button open the message; other keys and the right button do nothing.
+    for (const ui::InputEvent& e : {key(ui::Key::escape), key(ui::Key::enter), click(ui::MouseButton::left)}) {
+        auto screen = opened();
+        CHECK(screen.handle(e).kind == Kind::stay);
+        CHECK(screen.message_open());
+    }
+    auto screen = opened();
+    CHECK(screen.handle(key()).kind == Kind::stay);
+    CHECK(screen.handle(click(ui::MouseButton::right)).kind == Kind::stay);
+    CHECK_FALSE(screen.message_open());
+    // The message box: Enter and either button close it, Escape and other keys do not.
+    REQUIRE(screen.handle(key(ui::Key::enter)).kind == Kind::stay);
+    REQUIRE(screen.message_open());
+    CHECK(screen.handle(key(ui::Key::escape)).kind == Kind::stay);
+    CHECK(screen.handle(key()).kind == Kind::stay);
+    CHECK(screen.handle(click(ui::MouseButton::middle)).kind == Kind::stay);
+    CHECK(screen.handle(key(ui::Key::enter)).kind == Kind::pop);
+    CHECK(screen.handle(click(ui::MouseButton::left)).kind == Kind::pop);
+    CHECK(screen.handle(click(ui::MouseButton::right)).kind == Kind::pop);
+
+    ui::HallScreen table(sim::HallOfFame{}, std::make_shared<ui::HallArt>(), {}, ui::EndPageKeys::original);
+    CHECK(table.handle(key()).kind == Kind::stay);
+    CHECK(table.handle(click(ui::MouseButton::right)).kind == Kind::stay);
+    CHECK(table.handle(key(ui::Key::escape)).kind == Kind::pop);
+    CHECK(table.handle(key(ui::Key::enter)).kind == Kind::pop);
+    CHECK(table.handle(click(ui::MouseButton::left)).kind == Kind::pop);
 }
 
 TEST_CASE("score screen: drawing without fonts or pictures does not fail", "[ui][score]") {

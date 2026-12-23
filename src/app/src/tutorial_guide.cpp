@@ -40,6 +40,9 @@ std::optional<render::Rect> around(const ui::GalaxyMapScreen& map, render::Point
 }  // namespace
 
 bool tutorial_may_offer(const Options& o, bool classic) noexcept {
+    if (o.tutorial_offer) {
+        return !classic;  // a test asks for it (--tutorial-offer)
+    }
     return !classic && !o.headless && o.frames == 0 && o.input_script.empty() && o.snap_at.empty() && o.snap.empty() &&
            o.window_shot.empty() && o.load.empty() && o.tactical.empty() && !o.settings_screen;
 }

@@ -287,12 +287,10 @@ TEST_CASE("video sequence: a key or click ends only the current clip", "[ui][vid
     CHECK(screen.current()->name() == "C");
     ui::InputEvent click;
     click.type = ui::InputEvent::Type::mouse_down;
-    click.button = ui::MouseButton::right;  // only the left button skips (#98)
-    CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
     click.button = ui::MouseButton::middle;
     CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
     CHECK(screen.current()->name() == "C");
-    click.button = ui::MouseButton::left;
+    click.button = ui::MouseButton::right;  // either button skips, as the original (#235)
     CHECK(screen.handle(click).kind == ui::Transition::Kind::pop);
     CHECK(screen.finished_clips() == 2);
 }

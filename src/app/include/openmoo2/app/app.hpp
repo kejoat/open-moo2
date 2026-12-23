@@ -383,9 +383,9 @@ struct CouncilPreview {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(
     Session& session, CouncilPreview preview, std::function<ui::Transition()> then);
 
-// The screen sequence of the end of the game for `session.game_end` (clips of its ending, the score screen of every
-// empire in `session.end_scores`, then the hall of fame), entering each score into the hall file. `finish` is what
-// follows the last screen (the main menu in the program). Clears `session.game_end`. Errors name the missing data.
+// The screen sequence of the end of the game for `session.game_end` (for every empire in `session.end_scores`
+// the clips of the ending, its score screen and the hall of fame), entering each score into the hall file. `finish` is
+// what follows the last screen (the main menu in the program). Clears `session.game_end`. Errors name the missing data.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(
     Session& session, std::function<ui::Transition()> finish);
 

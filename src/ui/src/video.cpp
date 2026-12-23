@@ -191,7 +191,9 @@ Transition VideoSequenceScreen::handle(const InputEvent& event) {
         return Transition::pop();
     }
     const bool key = event.type == InputEvent::Type::key_down;
-    const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;  // #98
+    // Either button, as the original (docs/re/videos.md); the wheel does not.
+    const bool click = event.type == InputEvent::Type::mouse_down &&
+                       (event.button == MouseButton::left || event.button == MouseButton::right);
     if (key || click) {
         OPENMOO2_LOG_INFO("ui", "clip '{}' skipped by the player at frame {}", player_->name(), player_->frame_index());
         end_current(skip_rest_current_);

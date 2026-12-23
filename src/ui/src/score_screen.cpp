@@ -282,6 +282,7 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
     art->total = message(kMsgTotal);
     art->best_message = message(kMsgBestScore);
     art->good_message = message(kMsgGoodScore);
+    art->cheat_message = message(kMsgCheat);
     if (!error.empty()) {
         return fail(error);
     }
@@ -479,14 +480,27 @@ static const render::Framebuffer8* wide_background(render::Framebuffer8& kept, c
     return &kept;
 }
 
+namespace {
+
+// Does this input go on? `box`: the message box is open.
+bool goes_on(const InputEvent& event, EndPageKeys keys, bool box) {
+    if (event.type == InputEvent::Type::mouse_down) {
+        return event.button == MouseButton::left || (box && event.button == MouseButton::right);
+    }
+    if (event.type != InputEvent::Type::key_down) {
+        return false;
+    }
+    return keys == EndPageKeys::any_key || event.key == Key::enter || (!box && event.key == Key::escape);
+}
+
+}  // namespace
+
 ScoreScreen::ScoreScreen(sim::ScoreView view, std::shared_ptr<const ScoreArt> art, std::function<Transition()> next,
-                         std::string message)
-    : view_(std::move(view)), art_(std::move(art)), next_(std::move(next)), message_(std::move(message)) {}
+                         std::string message, EndPageKeys keys)
+    : view_(std::move(view)), art_(std::move(art)), next_(std::move(next)), message_(std::move(message)), keys_(keys) {}
 
 Transition ScoreScreen::handle(const InputEvent& event) {
-    const bool go = event.type == InputEvent::Type::key_down ||
-                    (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left);
-    if (!go) {
+    if (!goes_on(event, keys_, message_open_)) {
         return Transition::stay();
     }
     if (!message_.empty() && !message_open_) {
@@ -521,13 +535,12 @@ void ScoreScreen::draw(Surface& surface) {
     }
 }
 
-HallScreen::HallScreen(sim::HallOfFame hall, std::shared_ptr<const HallArt> art, std::function<Transition()> next)
-    : hall_(std::move(hall)), art_(std::move(art)), next_(std::move(next)) {}
+HallScreen::HallScreen(sim::HallOfFame hall, std::shared_ptr<const HallArt> art, std::function<Transition()> next,
+                       EndPageKeys keys)
+    : hall_(std::move(hall)), art_(std::move(art)), next_(std::move(next)), keys_(keys) {}
 
 Transition HallScreen::handle(const InputEvent& event) {
-    const bool go = event.type == InputEvent::Type::key_down ||
-                    (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left);
-    if (!go) {
+    if (!goes_on(event, keys_, false)) {
         return Transition::stay();
     }
     return next_ ? next_() : Transition::pop();

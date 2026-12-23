@@ -29,8 +29,8 @@ struct HallEntry {
 };
 
 // Which message the original shows after an entry: the score beats every entry of the table (the "best" text,
-// H string 39) or it does not (H string 40).
-enum class HallMessage : std::uint8_t { none, best, good };
+// H string 39), it does not (H string 40), or the empire used a cheat code and is refused its place (H string 23).
+enum class HallMessage : std::uint8_t { none, best, good, cheated };
 
 class HallOfFame {
 public:
@@ -50,7 +50,7 @@ public:
     // The rule of the score screen routine: the entry that is the last (highest) one whose score is at most `score`
     // is replaced after shifting every lower entry down by one place; a score below every entry changes nothing.
     // Returns the message to show and whether the table changed. `cheated` = the empire's cheat byte: nothing is
-    // entered and no message is shown.
+    // entered, and a score that would have had a place gets the message about it.
     struct Outcome {
         bool inserted = false;
         HallMessage message = HallMessage::none;
