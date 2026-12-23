@@ -6,12 +6,14 @@
 #include <utility>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Pictures, texts and places of the hire box.
 constexpr std::string_view kPopups = "MAINPUPS.LBX";
 constexpr std::string_view kOfficer = "OFFICER.LBX";
 constexpr std::size_t kEntryBox = 0x30;
@@ -63,6 +65,7 @@ void draw_centred(Surface& surface, const render::FontSet& fonts, std::string_vi
     }
 }
 
+// Without the leading blanks.
 std::string trimmed(std::string text) {
     const auto first = text.find_first_not_of(' ');
     return first == std::string::npos ? std::string{} : text.substr(first);
@@ -70,6 +73,7 @@ std::string trimmed(std::string text) {
 
 }  // namespace
 
+// The pictures of the box for this mode, the leader's portrait and the texts.
 Expected<std::shared_ptr<const LeaderOfferArt>, std::string> load_leader_offer_art(Assets& assets,
                                                                                    const sim::LeaderRow& row,
                                                                                    const sim::LeaderRules& rules,
@@ -112,6 +116,7 @@ Expected<std::shared_ptr<const LeaderOfferArt>, std::string> load_leader_offer_a
     return std::shared_ptr<const LeaderOfferArt>{std::move(art)};
 }
 
+// The sentence naming the technologies a leader brings along.
 std::string leader_gift_text(Assets& assets, std::span<const std::uint8_t> gifts) {
     constexpr std::size_t kEGiftHeader = 0xD0;   // before the first technology
     constexpr std::size_t kEGift = 7;            // one technology
@@ -135,6 +140,7 @@ std::string leader_gift_text(Assets& assets, std::span<const std::uint8_t> gifts
     return out;
 }
 
+// The hire box: portrait, skills, the question or the answer, name and buttons.
 void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::size_t kind,
                        LeaderOfferMode mode, LeaderOfferState state, std::string_view gifts) {
     surface.clear_clip();
@@ -183,6 +189,7 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
     }
 }
 
+// The same box as a card with a given title and text.
 void draw_leader_card(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::string_view title,
                       std::string_view text) {
     surface.clear_clip();
@@ -203,6 +210,7 @@ void draw_leader_card(Surface& surface, const LeaderOfferArt& art, const sim::Le
     draw_centred(surface, *art.fonts, title, box(kTitleBox));
 }
 
+// The offer of a leader; too little money shows at once.
 LeaderOfferScreen::LeaderOfferScreen(std::shared_ptr<const LeaderOfferArt> art, sim::LeaderRow row, std::size_t kind,
                                      LeaderOfferMode mode, std::int32_t treasury, std::string gifts, Answer answer)
     : art_(std::move(art)),
@@ -211,19 +219,25 @@ LeaderOfferScreen::LeaderOfferScreen(std::shared_ptr<const LeaderOfferArt> art, 
       mode_(mode),
       gifts_(std::move(gifts)),
       answer_(std::move(answer)) {
+    OPENMOO2_LOG_DEBUG("ui", "hire box: opened for leader {}, mode {}, cost {}, treasury {}", row_.record,
+        static_cast<int>(mode_), row_.cost, treasury);
     if (treasury < row_.cost) {
         state_ = LeaderOfferState::too_expensive;
     }
 }
 
+// Hands the answer on and closes.
 Transition LeaderOfferScreen::close(bool hire) {
     if (answer_) {
+        OPENMOO2_LOG_DEBUG("ui", "hire box: closed, hired {}", hire);
         answer_(hire);
     }
     return Transition::pop();
 }
 
+// After a turn the box stays to show the answer.
 Transition LeaderOfferScreen::decide(bool hire) {
+    OPENMOO2_LOG_DEBUG("ui", "hire box: hire {} chosen", hire);
     if (mode_ == LeaderOfferMode::leaders_screen) {
         return close(hire);
     }
@@ -244,6 +258,7 @@ std::vector<HeldButton> LeaderOfferScreen::held_buttons() const {
                    .at = {at.x + kRejectAt.x, at.y + kRejectAt.y}}};
 }
 
+// Buttons and the keys h and r; then any click closes.
 Transition LeaderOfferScreen::handle(const InputEvent& event) {
     const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
     const bool key = event.type == InputEvent::Type::key_down;

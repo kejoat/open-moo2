@@ -10,6 +10,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Outline, spacing and colour limits of the names on the map.
 constexpr std::uint8_t kNameOutline = 2;
 constexpr std::uint8_t kNameOutlineSlot0 = 1;  // outline of the text's colour-slot-0 pixels
 constexpr unsigned kNameOutlineStyle = 4;
@@ -23,6 +24,7 @@ constexpr std::int32_t kGateGap = 4;
 
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 
+// The colours of a plain name, or of an empire's, at a step of the glow.
 Colours plain_colours(int shine) {
     Colours out;
     const int text =
@@ -41,6 +43,7 @@ Colours empire_colours(std::size_t colour, int shine) {
     return out;
 }
 
+// The name as shown: in brackets when unexplored, small letters for outposts only.
 std::string shown_name(const sim::StarSight& s) {
     std::string name = s.foreign_unexplored ? "(" + s.name + ")" : s.name;
     if (s.outposts_only) {
@@ -82,6 +85,7 @@ void draw_shared_name(Surface& surface, const GalaxyMapArt& art, render::TextSty
 
 }  // namespace
 
+// The glow step for this name; with several owners it moves on.
 MapMarks::Shine MapMarks::take_name(bool several) noexcept {
     if (access_look().calm) {
         return {.name = 2, .glow = 0};
@@ -100,6 +104,7 @@ MapMarks::Shine MapMarks::take_name(bool several) noexcept {
     return out;
 }
 
+// The animation frame of a fleet icon.
 std::uint8_t MapMarks::take_icon(std::uint8_t picture, bool marked) noexcept {
     if (picture >= icon_frame.size()) {
         return 0;
@@ -109,6 +114,7 @@ std::uint8_t MapMarks::take_icon(std::uint8_t picture, bool marked) noexcept {
     return frame;
 }
 
+// One pass of the map's animations for the pointed star and the fleets.
 void MapMarks::pass(const sim::GalaxyView& view, std::optional<std::size_t> trip_star) noexcept {
     for (const auto& star : {trip_star, hover_star, box_star}) {
         if (star && has_map_name(view, *star)) {
@@ -130,6 +136,7 @@ void MapMarks::pass(const sim::GalaxyView& view, std::optional<std::size_t> trip
     }
 }
 
+// Whether a star has a name on the map.
 bool has_map_name(const sim::GalaxyView& view, std::size_t star) noexcept {
     return star < view.stars.size() && view.stars[star].spectral != sim::StarClass::black_hole &&
            view.stars[star].name_tone != sim::NameTone::hidden;
@@ -139,6 +146,7 @@ std::size_t name_font(std::uint16_t scale) noexcept {
     return scale == 10 ? 3 : (scale == 30 ? 1 : 2);
 }
 
+// A star's name below it, with the signs of its owners and of a promise.
 void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport,
                     std::size_t star, const std::optional<MapMarks::Shine>& shine) {
     if (!art.fonts || !has_map_name(view, star)) {
@@ -210,6 +218,7 @@ void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
     }
 }
 
+// The warning of the hyperspace flux at the top of the map.
 void draw_flux_label(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, std::uint8_t pulse) {
     if (!view.hyperspace_flux || !art.fonts || art.flux_text.empty()) {
         return;
@@ -238,6 +247,7 @@ void draw_flux_label(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     line(below + 1, kDark);
 }
 
+// The marks of jump gates at their stars.
 void draw_gate_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                      const MapViewport& viewport) {
     const std::size_t small = viewport.sprite_step() != 0 ? 1 : 0;

@@ -11,6 +11,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Decoding lead, fallback frame rate and limits for a clock that stands.
 constexpr std::uint64_t kMicrosPerSecond = 1'000'000;
 constexpr std::uint32_t kLeadFrames = 6;  // frames (and their sound) decoded ahead of the picture that is due
 constexpr std::uint64_t kFallbackFrameMicros = 76'923;  // 13 frames per second, the rate of all clips
@@ -22,6 +23,7 @@ constexpr std::uint64_t kOverrunMicros = 2 * kMicrosPerSecond;
 
 }  // namespace
 
+// Where a clip stands on the screen.
 render::Rect video_destination(render::Size clip, VideoFit fit) noexcept {
     const render::Size screen = kScreenSize;
     if (clip.w <= 0 || clip.h <= 0) {
@@ -55,6 +57,7 @@ VideoPlayer::~VideoPlayer() {
     }
 }
 
+// Opens a clip and its sound.
 Expected<std::unique_ptr<VideoPlayer>, std::string> VideoPlayer::open(std::vector<std::uint8_t> file, std::string name,
                                                                       audio::AudioSink& sink) {
     std::unique_ptr<VideoPlayer> p(new VideoPlayer(std::move(file), std::move(name), sink));
@@ -82,6 +85,7 @@ render::Size VideoPlayer::size() const noexcept {
     return {static_cast<std::int32_t>(decoder_->info().width), static_cast<std::int32_t>(decoder_->info().height)};
 }
 
+// Decodes up to a few frames ahead of the one that is due and queues their sound.
 void VideoPlayer::decode_ahead(std::uint32_t due) {
     while (!decoder_->done() && decoder_->next_index() <= due + kLeadFrames) {
         auto frame = decoder_->decode_next();
@@ -101,6 +105,7 @@ void VideoPlayer::decode_ahead(std::uint32_t due) {
     }
 }
 
+// Moves the clip on by the elapsed time; the sound position leads when it advances.
 void VideoPlayer::advance(std::uint64_t micros) {
     if (finished_) {
         return;
@@ -152,11 +157,13 @@ void VideoPlayer::advance(std::uint64_t micros) {
 
 // --- sequence screen ---
 
+// Plays the clips of a sequence one after the other.
 VideoSequenceScreen::VideoSequenceScreen(std::vector<VideoStep> steps, VideoLoader loader, VideoFit fit)
     : steps_(std::move(steps)), loader_(std::move(loader)), fit_(fit) {
     start_next();
 }
 
+// Opens the next clip that loads; missing ones are skipped.
 void VideoSequenceScreen::start_next() {
     player_.reset();
     while (next_ < steps_.size()) {
@@ -178,6 +185,7 @@ void VideoSequenceScreen::start_next() {
     }
 }
 
+// Ends the clip, and with it the rest when asked.
 void VideoSequenceScreen::end_current(bool skip_rest) {
     ++finished_;
     if (skip_rest) {
@@ -186,6 +194,7 @@ void VideoSequenceScreen::end_current(bool skip_rest) {
     start_next();
 }
 
+// A key or a click skips the clip.
 Transition VideoSequenceScreen::handle(const InputEvent& event) {
     if (!player_) {
         return Transition::pop();
@@ -218,6 +227,7 @@ Transition VideoSequenceScreen::tick() {
     return Transition::stay();
 }
 
+// The clip's picture scaled into its place, black bars around.
 void VideoSequenceScreen::draw(Surface& surface) {
     if (!player_ || !player_->has_picture()) {
         surface.fill(0);
@@ -253,6 +263,7 @@ void VideoSequenceScreen::draw(Surface& surface) {
     }
 }
 
+// The clips at the start and after the end of a game.
 std::vector<VideoStep> startup_steps() {
     return {{.clip = "SIMTEX", .optional = true, .skip_rest = false},
             {.clip = "INTRO", .optional = false, .skip_rest = false}};

@@ -20,17 +20,20 @@ namespace openmoo2::ui {
 
 enum class TreeLineKind : std::uint8_t { field, cost, open, known, researching, passed_over, gap };
 
+// One line of a branch.
 struct TreeLine {
     TreeLineKind kind = TreeLineKind::gap;
     std::string text{};                 // font codes
     std::optional<std::size_t> page{};  // of the encyclopedia
     bool unfinished = false;            // the first line of the first field the empire has not finished
 };
+// One research branch of the tree.
 struct TreeBranch {
     std::string heading{};  // font codes
     std::vector<TreeLine> lines{};
 };
 
+// Places of the tree screen's parts.
 struct TreeLayout {
     MetalPanel panel{};
     render::Rect headings{};
@@ -48,6 +51,7 @@ struct TreeLayout {
 [[nodiscard]] TreeLayout tree_layout(std::int32_t width, std::size_t branches) noexcept;
 inline constexpr std::int32_t kTreeLine = 13;
 
+// The research tree of all branches side by side.
 class TechTreeScreen final : public Screen {
 public:
     // `open_page` opens a page of the encyclopedia over the tree. Close sets `close_all`, so that the window below
