@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/display_store.hpp"
+
+#include <array>
+#include <charconv>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <utility>
+
+#include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/config_file.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/platform/window.hpp"
+
+namespace openmoo2::app {
+namespace fs = std::filesystem;
+namespace {
+
+constexpr int kStillFrames = 60;  // about a second without a change, so a dragged window is written once
+
+std::string_view trim(std::string_view s) {
+    const auto first = s.find_first_not_of(" \t\r");
+    return first == std::string_view::npos ? std::string_view{}
+                                           : s.substr(first, s.find_last_not_of(" \t\r") - first + 1);
+}
+
+// "x y w h", each within a desktop's possible range.
+std::optional<render::Rect> parse_rect(std::string_view text) {
+    constexpr std::int32_t kFar = 100000;
+    std::array<std::int32_t, 4> n{};
+    for (std::int32_t& v : n) {
+        text = trim(text);
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), v);
+        if (error != std::errc{} || v < -kFar || v > kFar) {
+            return std::nullopt;
+        }
+        text.remove_prefix(static_cast<std::size_t>(end - text.data()));
+    }
+    const render::Rect r{n[0], n[1], n[2], n[3]};
+    return trim(text).empty() && !r.empty() ? std::optional{r} : std::nullopt;
+}
+
+std::string rect_text(render::Rect r) {
+    return std::format("{} {} {} {}", r.x, r.y, r.w, r.h);
+}
+
+// The name of a monitor on one line.
+std::string one_line(std::string name) {
+    for (char& c : name) {
+        if (static_cast<unsigned char>(c) < ' ') {
+            c = ' ';
+        }
+    }
+    return std::string{trim(name)};
+}
+
+}  // namespace
+
+std::string format_display_memory(const platform::DisplayMemory& m) {
+    return std::format(
+        "# OpenMOO2: how the window was left. Written by the program; delete it to start as the first time.\n"
+        "# Your own settings are in openmoo2.ini.\n"
+        "state = {}\nmaximized = {}\nmonitor = {}\nmonitor_place = {}\nwindow = {}\nresolution = {}\n",
+        m.fullscreen ? "fullscreen" : "window", m.maximized ? "true" : "false", one_line(m.monitor.name),
+        rect_text(m.monitor.bounds), rect_text(m.window),
+        m.resolution.w > 0 ? std::format("{}x{}", m.resolution.w, m.resolution.h) : "auto");
+}
+
+std::optional<platform::DisplayMemory> parse_display_memory(std::string_view text) {
+    platform::DisplayMemory m;
+    bool state = false;
+    while (!text.empty()) {
+        const auto end = text.find('\n');
+        const std::string_view line = trim(text.substr(0, end));
+        text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
+        const auto eq = line.find('=');
+        if (line.starts_with('#') || eq == std::string_view::npos) {
+            continue;
+        }
+        const std::string_view key = trim(line.substr(0, eq));
+        const std::string_view value = trim(line.substr(eq + 1));
+        if (key == "state") {
+            state = value == "fullscreen" || value == "window";
+            m.fullscreen = value == "fullscreen";
+        } else if (key == "maximized") {
+            m.maximized = value == "true";
+        } else if (key == "monitor") {
+            m.monitor.name = value;
+        } else if (key == "monitor_place") {
+            m.monitor.bounds = parse_rect(value).value_or(render::Rect{});
+        } else if (key == "window") {
+            m.window = parse_rect(value).value_or(render::Rect{});
+        } else if (key == "resolution") {
+            (void)parse_window_size(value, m.resolution.w, m.resolution.h);  // "auto" stays empty
+        }
+    }
+    return state ? std::optional{std::move(m)} : std::nullopt;
+}
+
+DisplayStart start_display(const Options& o) {
+    DisplayStart start;
+    start.size_given = o.window_size.w > 0;
+    const bool by_machine = o.headless || o.frames > 0 || !o.input_script.empty() || !o.snap.empty() ||
+                            !o.snap_at.empty() || !o.window_shot.empty();
+    if (by_machine) {
+        start.fullscreen = o.fullscreen && o.window_shot.empty();
+        return start;
+    }
+    start.fullscreen = o.fullscreen_given ? std::optional{o.fullscreen} : std::nullopt;
+    const fs::path dir = !o.keep_dir.empty()        ? content::from_utf8(o.keep_dir)
+                         : !o.settings_file.empty() ? content::from_utf8(o.settings_file).parent_path()
+                                                    : fs::path{};
+    if (dir.empty()) {
+        return start;
+    }
+    start.file = dir / kDisplayFileName;
+    if (std::ifstream in(start.file, std::ios::binary); in) {
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        start.memory = parse_display_memory(text);
+        if (!start.memory) {
+            OPENMOO2_LOG_WARN("config", "'{}' is damaged; the window starts as the first time",
+                              log::path_str(start.file));
+        }
+    }
+    return start;
+}
+
+platform::DisplayMemory worth_remembering(const DisplayStart& start, const platform::DisplayMemory& at_start,
+                                          platform::DisplayMemory now) {
+    const platform::DisplayMemory before = start.memory.value_or(platform::DisplayMemory{});
+    if (start.fullscreen && now.fullscreen == at_start.fullscreen) {
+        now.fullscreen = before.fullscreen;
+    }
+    if (start.size_given && start.memory && now.window == at_start.window && now.monitor == at_start.monitor) {
+        now.window = before.window;
+        now.maximized = before.maximized;
+        now.monitor = before.monitor;
+    }
+    return now;
+}
+
+render::Size picture_resolution(const Options& options, const platform::Window& window) {
+    return options.presentation == Presentation::classic ? render::Size{} : window.display().resolution();
+}
+
+DisplayKeeper::DisplayKeeper(const platform::Window& window, DisplayStart start)
+    : window_(window),
+      start_(std::move(start)),
+      at_start_(window.display().memory()),
+      seen_(at_start_),
+      written_(start_.memory) {}
+
+DisplayKeeper::~DisplayKeeper() {
+    seen_ = window_.display().memory();
+    save();
+}
+
+void DisplayKeeper::look() {
+    platform::DisplayMemory now = window_.display().memory();
+    if (!(now == seen_)) {
+        seen_ = std::move(now);
+        still_frames_ = 0;
+    } else if (still_frames_ <= kStillFrames && ++still_frames_ == kStillFrames) {
+        save();
+    }
+}
+
+// A failure is only logged: the game goes on without remembering.
+void DisplayKeeper::save() {
+    if (start_.file.empty()) {
+        return;
+    }
+    platform::DisplayMemory keep = worth_remembering(start_, at_start_, seen_);
+    if (written_ == keep) {
+        return;
+    }
+    if (const std::string error = replace_file(start_.file, format_display_memory(keep)); !error.empty()) {
+        OPENMOO2_LOG_WARN("config", "the window's place is not remembered: {}", error);
+    } else {
+        OPENMOO2_LOG_DEBUG("config", "window remembered in '{}'", log::path_str(start_.file));
+    }
+    written_ = std::move(keep);
+}
+
+}  // namespace openmoo2::app

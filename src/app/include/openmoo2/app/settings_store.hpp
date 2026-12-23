@@ -65,6 +65,9 @@ struct ConfigCreation {
 // text (file and reason), empty on success.
 [[nodiscard]] std::string save_settings(const std::filesystem::path& file, const ComfortSettings& settings);
 
+// Writes `text` to `file` through a temporary file; the error text, empty on success.
+[[nodiscard]] std::string replace_file(const std::filesystem::path& file, const std::string& text);
+
 // The file's values for what the command line and the environment (OPENMOO2_DATA_DIR) left open.
 void apply_program_settings(Options& options, const ProgramSettings& settings, bool data_dir_in_env);
 

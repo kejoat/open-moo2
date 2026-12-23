@@ -36,7 +36,7 @@ formats  picture/palette/font/LBX decoders, RLE runs, PNG
 | `ui::InputEvent` | Key (named keys, letters/digits, F1-F12, modifiers) or mouse (move, down, up; button) | Mouse positions are **screen pixels** (0..639, 0..479; outside on the Modern bars). Screens never see SDL keycodes or window pixels |
 | Mouse pointer | `Screen::pointer_cursor(pos)` (default 1 = normal, 0 = none), `Surface::pointer_images()` (the screen palette's 20 images, set in `draw`), `ui::draw_pointer` | The pointer is an overlay of the presented canvas (not in the 640x480 picture or `--snap`); top-left on the mouse, no hot spot, index 0 transparent. Classic = original pictures, Modern = system pointer, `--pointer original\|system` overrides ([`../re/mouse-pointer.md`](../re/mouse-pointer.md)) |
 | `ui::Assets` | Decoded pictures (`Sprite`), picture headers and font palettes, cached | Errors name the archive, the entry and the problem |
-| app main loop | Owns the platform window, the stack, the surface and the session | Global keys (F11 fullscreen) are handled before routing; window pixel -> canvas pixel (`render::window_to_logical`) -> screen pixel (minus the centring offset). The screen clock ticks 60 times per second of real time (headless runs: one tick per frame, so snapshots are reproducible) |
+| app main loop | Owns the platform window, the stack, the surface and the session | The window itself handles F11 and Alt+Enter ([`display.md`](display.md)); global keys (F10) are handled before routing; window pixel -> canvas pixel (`render::window_to_logical`) -> screen pixel (minus the centring offset). The screen clock ticks 60 times per second of real time (headless runs: one tick per frame, so snapshots are reproducible) |
 
 ## Presentation
 

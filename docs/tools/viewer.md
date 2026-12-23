@@ -25,7 +25,7 @@ openmoo2-viewer --data DIR --compose SPEC --compare CAPTURE.png [--diff diff.png
 
 `--data` defaults to the importer's folder (`$OPENMOO2_DATA_DIR`, else the per-user data folder, see [`import.md`](import.md));
 a folder with `*.LBX` files (an installed game works too) is enough. The window shows the 640x480 canvas at the largest
-whole-number factor that fits, centred with black bars (the Classic rule of ADR 0004; F11 toggles fullscreen). `--headless` uses
+whole-number factor that fits, centred with black bars (the Classic rule of ADR 0004; F11 or Alt+Enter toggles fullscreen). `--headless` uses
 the dummy video driver and the software renderer (nothing appears, no sound; use it for scripts and tests). **Sound:**
 `--mute`, `--headless` and the environment variable `OPENMOO2_MUTE=1` keep the viewer silent: a sound "plays" only as a
 simulated clock (status line says `(muted)`), nothing reaches the sound card. Tests and agents always use one of them.
@@ -45,7 +45,7 @@ so `--keys space --frames 30` plays 30 frames of an animation, whatever the spee
 | Backspace, Esc | back (Esc in the archive list quits) |
 | `[` `]` | previous / next entry |
 | H | hide the status line and overlays (picture exactly as drawn at 640x480) |
-| F1, F11, Q | help, fullscreen, quit |
+| F1, F11 or Alt+Enter, Q | help, fullscreen, quit |
 
 Per view:
 

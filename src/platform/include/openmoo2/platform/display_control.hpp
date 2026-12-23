@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Full screen, monitor and place of the window while the program runs (#534, #535, #536): what a key, the settings, the
+// player's mouse or a monitor that goes or comes does, and what is remembered. It acts through DisplayDevice: SDL in
+// the program (window.cpp), made-up monitors in the tests.
+#include <cstdint>
+#include <vector>
+
+#include "openmoo2/platform/display_plan.hpp"
+
+namespace openmoo2::platform {
+
+// What the window looks like to the system.
+struct Placement {
+    render::Rect window{};
+    bool maximized = false;
+    bool minimized = false;
+    std::uint32_t monitor = 0;  // only where the system does not tell places (Wayland): the monitor it names
+};
+
+// The system's side.
+class DisplayDevice {
+public:
+    DisplayDevice() = default;
+    DisplayDevice(const DisplayDevice&) = delete;
+    DisplayDevice& operator=(const DisplayDevice&) = delete;
+    DisplayDevice(DisplayDevice&&) = delete;
+    DisplayDevice& operator=(DisplayDevice&&) = delete;
+    virtual ~DisplayDevice() = default;
+
+    [[nodiscard]] virtual std::vector<Monitor> monitors() const = 0;
+    [[nodiscard]] virtual Placement placement() const = 0;
+    // Borderless full screen on that monitor, also from another one. The desktop's resolution never changes.
+    virtual bool fill_monitor(std::uint32_t monitor) = 0;
+    virtual bool leave_full_screen() = 0;
+    virtual void place(render::Rect window, bool maximized) = 0;
+};
+
+// Keeps the state of the window and what the player chose.
+class DisplayControl {
+public:
+    DisplayControl(DisplayDevice& device, const StartPlan& plan, render::Size resolution, render::Size base_size);
+
+    // F11, Alt+Enter and the settings. Full screen opens on the monitor that shows most of the window; back again the
+    // window has its old size and place.
+    void toggle();
+    void set_full_screen(bool on);
+    void choose_monitor(std::uint32_t monitor);
+    void choose_window_size(render::Size size);  // empty = automatic
+    void choose_resolution(render::Size size);   // empty = automatic
+
+    // Once per round of events: takes over where the player moved the window. `now_ms`: any steady clock.
+    void look(std::int64_t now_ms);
+    // A monitor came, went, moved or turned.
+    void monitors_changed(std::int64_t now_ms);
+    // The system switched full screen by itself.
+    void system_switched(bool full_screen);
+
+    [[nodiscard]] bool full_screen() const noexcept { return full_screen_; }
+    [[nodiscard]] const std::vector<Monitor>& monitors() const noexcept { return monitors_; }
+    // The monitor the window is on now; null when none is known.
+    [[nodiscard]] const Monitor* monitor() const noexcept;
+    [[nodiscard]] render::Size window_size() const noexcept { return {window_.w, window_.h}; }
+    [[nodiscard]] bool maximized() const noexcept { return maximized_; }
+    [[nodiscard]] render::Size automatic_size() const noexcept;  // of a window on this monitor
+    [[nodiscard]] bool automatic_window() const noexcept;        // the window has it
+    // The player's resolution, and the one to draw at (empty in a window or when the monitor does not hold it).
+    [[nodiscard]] render::Size chosen_resolution() const noexcept { return resolution_; }
+    [[nodiscard]] render::Size resolution() const noexcept;
+    // For the next start. While the player's monitor is missing this still names it.
+    [[nodiscard]] DisplayMemory memory() const;
+
+private:
+    [[nodiscard]] const Monitor* under(const Placement& now) const noexcept;
+    void adopt(const Monitor& monitor);
+    void move_home(const Monitor& to);
+
+    DisplayDevice& device_;
+    std::vector<Monitor> monitors_;
+    MonitorIdentity home_;  // the monitor the player chose
+    render::Rect window_;   // the window on the desktop when it is a plain window
+    std::uint32_t on_ = 0;  // the monitor it is on now; another than home_ while that is missing
+    render::Size resolution_;
+    render::Size base_size_;
+    bool full_screen_;
+    bool maximized_;
+    bool away_ = false;            // home_ is missing
+    render::Rect away_window_;     // where the window waits
+    std::int64_t settled_at_ = 0;  // until then the system moves windows by itself
+};
+
+}  // namespace openmoo2::platform

@@ -69,6 +69,11 @@ struct Presentation {
 // output = drawable size of the window in pixels (not points; high-DPI aware).
 [[nodiscard]] Presentation compute_presentation(Size output, const ScalingSettings& settings) noexcept;
 
+// The picture of a chosen resolution on a screen of another size (#536): laid out as on a screen of `chosen`, then
+// enlarged to the largest size that keeps its shape, centred with bars. The dots are enlarged only once, so their edges
+// stay sharp. An empty `chosen` = compute_presentation(output, settings).
+[[nodiscard]] Presentation present_at(Size chosen, Size output, const ScalingSettings& settings) noexcept;
+
 // The bulge of the picture at curve 100: a point at the edge's middle stays, a corner moves 8 % further out.
 inline constexpr std::int32_t kCurvePercentAtFull = 8;
 

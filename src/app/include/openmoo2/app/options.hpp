@@ -37,7 +37,9 @@ struct Options {
     bool canvas_from_window =
         false;  // --canvas-width window: scripted runs take the size from the window and the setting
     bool fullscreen = false;
-    bool fullscreen_given = false;  // --fullscreen or --windowed: over the configuration file
+    // --fullscreen, --windowed, or --window alone (a window); then the configuration file's start_as. False = as the
+    // player left it (app/display_store.hpp).
+    bool fullscreen_given = false;
     bool vsync = true;
     bool vsync_given = false;             // --vsync or --no-vsync, as above
     std::string log_levels{};             // e.g. "info,platform=debug"

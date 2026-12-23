@@ -3,6 +3,8 @@
 // The SDL window layer, headless with SDL's dummy video driver: presentation, scaling and error messages.
 #include "openmoo2/platform/window.hpp"
 
+#include <SDL3/SDL.h>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/app/app.hpp"
@@ -59,4 +61,35 @@ TEST_CASE("present rejects a canvas of the wrong size with the sizes in the mess
 TEST_CASE("a second Platform at the same time is refused", "[platform]") {
     platform::Platform first({.app_name = "a", .headless = true});
     CHECK_THROWS_AS(platform::Platform({.app_name = "b", .headless = true}), platform::PlatformError);
+}
+
+TEST_CASE("F11 and Alt+Enter switch full screen in the window and reach no screen", "[platform][display]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    REQUIRE(platform.info().video_driver == "dummy");
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false, .key_repeat = true});
+    REQUIRE_FALSE(window.display().full_screen());
+    (void)window.poll_events();
+    const auto press = [&](SDL_Keycode key, SDL_Keymod mod, bool repeat) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_KEY_DOWN;
+        e.key.key = key;
+        e.key.mod = mod;
+        e.key.repeat = repeat;
+        REQUIRE(SDL_PushEvent(&e));
+        std::size_t keys = 0;
+        for (const platform::Event& got : window.poll_events()) {
+            keys += got.type == platform::EventType::key_down ? 1 : 0;
+        }
+        return keys;
+    };
+    const render::Size before = window.display().window_size();
+    CHECK(press(SDLK_RETURN, SDL_KMOD_LALT, false) == 0);
+    CHECK(window.display().full_screen());
+    CHECK(press(SDLK_RETURN, SDL_KMOD_LALT, true) == 0);  // held down: no switching to and fro
+    CHECK(window.display().full_screen());
+    CHECK(press(SDLK_F11, SDL_KMOD_NONE, false) == 0);
+    CHECK_FALSE(window.display().full_screen());
+    CHECK(window.display().window_size() == before);
+    CHECK(press(SDLK_RETURN, SDL_KMOD_NONE, false) == 1);
+    CHECK_FALSE(window.display().full_screen());
 }

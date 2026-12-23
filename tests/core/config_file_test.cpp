@@ -35,7 +35,7 @@ PlayerConfig changed_config() {
                  .data_dir = "D:\\Games\\my {data} # = x",
                  .window_width = 800,
                  .window_height = 600,
-                 .fullscreen = true,
+                 .start_as = StartAs::fullscreen,
                  .vsync = false,
                  .pointer = PointerChoice::system,
                  .log = {.small_size_mb = 2,

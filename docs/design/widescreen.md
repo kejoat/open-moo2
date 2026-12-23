@@ -18,7 +18,7 @@ The plan for filling the height as well: [`tall-screens.md`](tall-screens.md) (#
 
 ## Size and scale
 
-The window decides; nothing about the size is stored. With the setting on, `render::AspectMode::wide` gives:
+The window decides (how it opens and what is remembered: [`display.md`](display.md)). With the setting on, `render::AspectMode::wide` gives:
 
 1. `fit` = the largest scale at which 640x480 fits into the window.
 2. **Whole-number scale** (nearest neighbour, every game pixel is a square block) when the largest whole number that fits

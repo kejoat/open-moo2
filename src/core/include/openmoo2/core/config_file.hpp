@@ -14,6 +14,7 @@
 namespace openmoo2 {
 
 enum class GameMode : std::uint8_t { remake, classic };
+enum class StartAs : std::uint8_t { automatic, fullscreen, window };      // automatic: as the player left it
 enum class PointerChoice : std::uint8_t { automatic, original, system };  // automatic: by the mode
 
 // Section [log]; docs/logging.md. The small log is always written, the detailed one on request.
@@ -34,7 +35,8 @@ struct ProgramSettings {
     std::string data_dir{};  // UTF-8; empty = the per-user default folder
     int window_width = 0;    // 0 = automatic
     int window_height = 0;
-    bool fullscreen = false;
+    StartAs start_as = StartAs::automatic;
+    bool old_fullscreen = false;  // a line `fullscreen = true` of a file from before start_as (#535)
     bool vsync = true;
     PointerChoice pointer = PointerChoice::automatic;
     LogSettings log{};

@@ -167,7 +167,7 @@ TEST_CASE("configuration store: the command line wins over the file", "[app][con
                                .data_dir = "from-file",
                                .window_width = 800,
                                .window_height = 600,
-                               .fullscreen = true,
+                               .start_as = StartAs::fullscreen,
                                .vsync = false,
                                .pointer = PointerChoice::system};
     app::Options open = parsed({});

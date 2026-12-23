@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <format>
 #include <string>
+#include <string_view>
 
 #include "monitor_gpu.hpp"
 #include "openmoo2/core/log.hpp"
@@ -30,15 +31,114 @@ struct TextureDeleter {
     void operator()(SDL_Texture* t) const noexcept { SDL_DestroyTexture(t); }
 };
 
-// Largest whole multiple of `base` that fits into 90% of the usable display area (at least 1x).
-render::Size automatic_size(render::Size base) {
-    const SDL_DisplayID display = SDL_GetPrimaryDisplay();
-    SDL_Rect usable{};
-    if (display == 0 || !SDL_GetDisplayUsableBounds(display, &usable) || usable.w <= 0 || usable.h <= 0) {
-        return {base.w * 2, base.h * 2};
+// A resolution in pixels (some systems count modes in larger points).
+render::Size mode_pixels(const SDL_DisplayMode& mode) {
+    const float density = mode.pixel_density > 0.0F ? mode.pixel_density : 1.0F;
+    return {static_cast<std::int32_t>(std::lround(static_cast<float>(mode.w) * density)),
+            static_cast<std::int32_t>(std::lround(static_cast<float>(mode.h) * density))};
+}
+
+// Every monitor as SDL reports it now.
+std::vector<Monitor> list_monitors() {
+    constexpr float kTitleBar = 32.0F;  // at 100 % scaling
+    std::vector<Monitor> out;
+    int count = 0;
+    const std::unique_ptr<SDL_DisplayID, decltype(&SDL_free)> ids{SDL_GetDisplays(&count), SDL_free};
+    for (int i = 0; ids && i < count; ++i) {
+        const SDL_DisplayID id = ids.get()[i];
+        SDL_Rect r{};
+        if (!SDL_GetDisplayBounds(id, &r)) {
+            detail::warn_sdl_error("SDL_GetDisplayBounds", std::format("monitor {}", id));
+            continue;
+        }
+        Monitor m{.id = id, .bounds = {r.x, r.y, r.w, r.h}, .primary = id == SDL_GetPrimaryDisplay()};
+        const char* name = SDL_GetDisplayName(id);
+        // SDL gives a nameless monitor its number as a name; that changes and identifies nothing.
+        m.name = name != nullptr && std::to_string(id) != name ? name : "";
+        m.usable = SDL_GetDisplayUsableBounds(id, &r) ? render::Rect{r.x, r.y, r.w, r.h} : m.bounds;
+        const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(id);
+        m.pixels = desktop != nullptr ? mode_pixels(*desktop) : render::Size{m.bounds.w, m.bounds.h};
+        const float scale = SDL_GetDisplayContentScale(id);
+        m.title_bar = static_cast<std::int32_t>(std::lround(kTitleBar * (scale > 0.0F ? scale : 1.0F)));
+        int modes = 0;
+        const std::unique_ptr<SDL_DisplayMode*, decltype(&SDL_free)> list{SDL_GetFullscreenDisplayModes(id, &modes),
+                                                                          SDL_free};
+        for (int k = 0; list && k < modes; ++k) {
+            m.modes.push_back(mode_pixels(*list.get()[k]));
+        }
+        out.push_back(std::move(m));
     }
-    const int k = std::max(1, std::min(usable.w * 9 / 10 / base.w, usable.h * 9 / 10 / base.h));
-    return {base.w * k, base.h * k};
+    return out;
+}
+
+// The window as the display control moves it.
+class SdlDisplay final : public DisplayDevice {
+public:
+    explicit SdlDisplay(SDL_Window* window) : window_(window) {}
+
+    [[nodiscard]] std::vector<Monitor> monitors() const override { return list_monitors(); }
+
+    [[nodiscard]] Placement placement() const override {
+        Placement p;
+        SDL_GetWindowPosition(window_, &p.window.x, &p.window.y);
+        SDL_GetWindowSize(window_, &p.window.w, &p.window.h);
+        const SDL_WindowFlags flags = SDL_GetWindowFlags(window_);
+        p.maximized = (flags & SDL_WINDOW_MAXIMIZED) != 0;
+        p.minimized = (flags & SDL_WINDOW_MINIMIZED) != 0;
+        if (const char* driver = SDL_GetCurrentVideoDriver();
+            driver != nullptr && std::string_view{driver} == "wayland") {
+            p.monitor = SDL_GetDisplayForWindow(window_);
+        }
+        return p;
+    }
+
+    bool fill_monitor(std::uint32_t monitor) override {
+        // SDL takes the monitor of the last position asked for. No mode is set, so the desktop keeps its resolution.
+        if (monitor != 0 && ((SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN) != 0 ||
+                             SDL_GetDisplayForWindow(window_) != monitor)) {
+            const auto middle = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(monitor));
+            if (!SDL_SetWindowPosition(window_, middle, middle)) {
+                OPENMOO2_LOG_DEBUG("platform", "window not moved to monitor {}: {}", monitor, SDL_GetError());
+            }
+        }
+        return switch_to(true);
+    }
+
+    bool leave_full_screen() override { return switch_to(false); }
+
+    void place(render::Rect r, bool maximized) override {
+        if ((SDL_GetWindowFlags(window_) & SDL_WINDOW_MAXIMIZED) != 0 && !SDL_RestoreWindow(window_)) {
+            detail::warn_sdl_error("SDL_RestoreWindow", "");
+        }
+        // The place first: the size then counts on the new monitor, which may be scaled differently.
+        // Not every system lets a program choose the place (Wayland).
+        if (!SDL_SetWindowPosition(window_, r.x, r.y)) {
+            OPENMOO2_LOG_DEBUG("platform", "window not moved to {},{}: {}", r.x, r.y, SDL_GetError());
+        }
+        if (!SDL_SetWindowSize(window_, r.w, r.h)) {
+            detail::warn_sdl_error("SDL_SetWindowSize", std::format("{}x{}", r.w, r.h));
+        }
+        if (maximized && !SDL_MaximizeWindow(window_)) {
+            detail::warn_sdl_error("SDL_MaximizeWindow", "");
+        }
+        SDL_SyncWindow(window_);
+    }
+
+private:
+    bool switch_to(bool full_screen) {
+        if (!SDL_SetWindowFullscreen(window_, full_screen)) {
+            detail::warn_sdl_error("SDL_SetWindowFullscreen", full_screen ? "true" : "false");
+            return false;
+        }
+        SDL_SyncWindow(window_);
+        return true;
+    }
+
+    SDL_Window* window_;
+};
+
+std::int64_t now_ms() {
+    return static_cast<std::int64_t>(SDL_GetTicks());
 }
 
 }  // namespace
@@ -59,7 +159,8 @@ struct Window::Impl {
     render::Size film_window_size{};
     render::Rgba32Image rgba;
     std::string renderer_name;
-    bool fullscreen = false;
+    std::unique_ptr<SdlDisplay> device;
+    std::unique_ptr<DisplayControl> display;
     bool key_repeat = false;
     bool pointer_visible = true;
     bool vsync = true;
@@ -107,32 +208,54 @@ struct Window::Impl {
 // Creates the window and its renderer.
 Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
     OPENMOO2_LOG_SCOPE("Window::Window", "title={} size={}x{} fullscreen={}", options.title, options.size.w,
-                       options.size.h, options.fullscreen);
-    const render::Size size =
-        (options.size.w > 0 && options.size.h > 0) ? options.size : automatic_size(options.base_size);
+                       options.size.h,
+                       !options.fullscreen   ? "as remembered"
+                       : *options.fullscreen ? "yes"
+                                             : "no");
+    const StartPlan plan = plan_start(list_monitors(), {.fullscreen = options.fullscreen,
+                                                        .size = options.size,
+                                                        .base_size = options.base_size,
+                                                        .memory = options.memory});
+    const render::Size size{plan.window.w, plan.window.h};
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (options.resizable) {
         flags |= SDL_WINDOW_RESIZABLE;
     }
-    if (options.fullscreen) {
+    if (plan.fullscreen) {
         flags |= SDL_WINDOW_FULLSCREEN;
+    } else if (plan.maximized) {
+        flags |= SDL_WINDOW_MAXIMIZED;
     }
     if (options.hidden) {
         flags |= SDL_WINDOW_HIDDEN;
     }
-    impl_->window.reset(SDL_CreateWindow(options.title.c_str(), size.w, size.h, flags));
+    // Made at its place at once: full screen then opens on the right monitor, and the window waits behind it.
+    const SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, options.title.c_str());
+    if (plan.monitor != 0) {
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, plan.window.x);
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, plan.window.y);
+    }
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, size.w);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, size.h);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, static_cast<Sint64>(flags));
+    impl_->window.reset(SDL_CreateWindowWithProperties(props));
+    SDL_DestroyProperties(props);
     if (!impl_->window) {
         detail::throw_sdl_error("SDL_CreateWindow", std::format("title={} size={}x{} flags={:#x}", options.title,
                                                                 size.w, size.h, static_cast<std::uint64_t>(flags)));
     }
-    impl_->fullscreen = options.fullscreen;
+    impl_->device = std::make_unique<SdlDisplay>(impl_->window.get());
+    impl_->display = std::make_unique<DisplayControl>(
+        *impl_->device, plan, options.memory ? options.memory->resolution : render::Size{}, options.base_size);
     impl_->key_repeat = options.key_repeat;
     impl_->vsync = options.vsync;
     create_renderer(options.monitor.enabled());
     set_monitor_look(options.monitor);
     const render::Size out = output_size();
-    OPENMOO2_LOG_INFO("platform", "window {}x{} (output {}x{} pixels), renderer '{}'", size.w, size.h, out.w, out.h,
-                      impl_->renderer_name);
+    OPENMOO2_LOG_INFO("platform", "{} on monitor {} of {}, window {}x{} at {},{} (output {}x{} pixels), renderer '{}'",
+                      plan.fullscreen ? "full screen" : "window", plan.monitor, impl_->display->monitors().size(),
+                      size.w, size.h, plan.window.x, plan.window.y, out.w, out.h, impl_->renderer_name);
 }
 
 // Makes the renderer (anew): the graphics card's for the monitor look, else SDL's default, else software.
@@ -223,6 +346,7 @@ const std::string& Window::renderer_name() const noexcept {
 // SDL's events as the program's own.
 std::vector<Event> Window::poll_events() {
     std::vector<Event> events;
+    bool monitors_changed = false;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
@@ -230,14 +354,32 @@ std::vector<Event> Window::poll_events() {
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
                 events.push_back({.type = EventType::quit});
                 break;
-            case SDL_EVENT_KEY_DOWN:
-                if (!e.key.repeat || impl_->key_repeat) {
-                    std::uint8_t mods = 0;
-                    mods |= (e.key.mod & SDL_KMOD_SHIFT) != 0 ? kModShift : 0;
-                    mods |= (e.key.mod & SDL_KMOD_CTRL) != 0 ? kModCtrl : 0;
-                    mods |= (e.key.mod & SDL_KMOD_ALT) != 0 ? kModAlt : 0;
+            case SDL_EVENT_KEY_DOWN: {
+                std::uint8_t mods = 0;
+                mods |= (e.key.mod & SDL_KMOD_SHIFT) != 0 ? kModShift : 0;
+                mods |= (e.key.mod & SDL_KMOD_CTRL) != 0 ? kModCtrl : 0;
+                mods |= (e.key.mod & SDL_KMOD_ALT) != 0 ? kModAlt : 0;
+                if (is_fullscreen_key(e.key.key, mods)) {
+                    if (!e.key.repeat) {  // held down it switches once
+                        impl_->display->toggle();
+                    }
+                } else if (!e.key.repeat || impl_->key_repeat) {
                     events.push_back({.type = EventType::key_down, .key = e.key.key, .modifiers = mods});
                 }
+                break;
+            }
+            case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+            case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+                impl_->display->system_switched((SDL_GetWindowFlags(impl_->window.get()) & SDL_WINDOW_FULLSCREEN) != 0);
+                break;
+            case SDL_EVENT_DISPLAY_ADDED:
+            case SDL_EVENT_DISPLAY_REMOVED:
+            case SDL_EVENT_DISPLAY_MOVED:
+            case SDL_EVENT_DISPLAY_ORIENTATION:
+            case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
+            case SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED:
+            case SDL_EVENT_DISPLAY_USABLE_BOUNDS_CHANGED:
+                monitors_changed = true;
                 break;
             case SDL_EVENT_MOUSE_MOTION:
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -282,6 +424,10 @@ std::vector<Event> Window::poll_events() {
                 break;
         }
     }
+    if (monitors_changed) {
+        impl_->display->monitors_changed(now_ms());
+    }
+    impl_->display->look(now_ms());
     return events;
 }
 
@@ -296,8 +442,8 @@ render::Size Window::output_size() const {
 }
 
 // Where the picture goes in the window, with the curve the look bends it by.
-render::Presentation Window::layout(const render::ScalingSettings& settings) const {
-    render::Presentation p = render::compute_presentation(output_size(), settings);
+render::Presentation Window::layout(const render::ScalingSettings& settings, render::Size resolution) const {
+    render::Presentation p = render::present_at(resolution, output_size(), settings);
     p.curve = impl_->monitor_drawn() && !impl_->cheap ? impl_->monitor.curve : 0;
     return p;
 }
@@ -529,14 +675,12 @@ void Window::set_system_pointer_visible(bool visible) {
     }
 }
 
-// Switches between window and borderless fullscreen.
-void Window::toggle_fullscreen() {
-    impl_->fullscreen = !impl_->fullscreen;
-    OPENMOO2_LOG_INFO("platform", "fullscreen {}", impl_->fullscreen ? "on" : "off");
-    if (!SDL_SetWindowFullscreen(impl_->window.get(), impl_->fullscreen)) {
-        detail::warn_sdl_error("SDL_SetWindowFullscreen", impl_->fullscreen ? "true" : "false");
-        impl_->fullscreen = !impl_->fullscreen;
-    }
+DisplayControl& Window::display() noexcept {
+    return *impl_->display;
+}
+
+const DisplayControl& Window::display() const noexcept {
+    return *impl_->display;
 }
 
 }  // namespace openmoo2::platform

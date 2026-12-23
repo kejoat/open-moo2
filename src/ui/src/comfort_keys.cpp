@@ -88,7 +88,8 @@ constexpr std::array<KeyHelp, 35> kHelp{{
     {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},
     {"Arrow keys", "Pfeiltasten", "Scroll the zoomed map", "Vergrößerte Karte verschieben", nullptr},
     {"F5 / F9", "F5 / F9", "Quick save / quick load", "Sofort speichern / laden", &ComfortFeatures::quick_save},
-    {"F10 / F11", "F10 / F11", "Settings / full screen", "Einstellungen / Vollbild", nullptr},
+    {"F10 / F11", "F10 / F11", "Settings / full screen (Alt + Enter)", "Einstellungen / Vollbild (Alt + Enter)",
+     nullptr},
     {"Esc", "Esc", "Back, game menu", "Zurück, Spielmenü", nullptr},
 }};
 
