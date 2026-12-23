@@ -203,7 +203,9 @@ void draw_refusal(Surface& surface, const render::FontSet& fonts, const render::
         printed -= line.hyphenated && printed > 0 ? 1 : 0;
         std::size_t used = 0;
         for (; used < text.size() && printed > 0; ++used) {
-            printed -= text[used] == '\b' ? 0 : 1;
+            if (text[used] != '\b') {
+                --printed;
+            }
         }
         text.remove_prefix(std::min(used + 1, text.size()));
         y += whole.pitch;
