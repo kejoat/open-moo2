@@ -52,100 +52,100 @@ std::pair<int, int> Combat::beam_modifiers(int i, int band, int mods, int weapon
     return {hit, s16(pct)};
 }
 
-// One weapon mount fires at ship t (or missile stack t): roll, damage, shields, reflection, damage to the systems.
-BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile) {
-    RecordTable& S = s_.ships;
+// What a mount brings to a shot: modifications, distance, attack against defence, the limits of the damage.
+BeamAim Combat::beam_aim(int a, int t, int weapon, int mods, int at_missile) const {
+    const RecordTable& S = s_.ships;
     const CombatWeapon w = r_.weapon(weapon);
-    const int wflags = w.flags;
+    BeamAim aim{.mods = mods & 0xFFFF, .flags = w.flags};
     // Weapon bits that act like modifications: shield piercing, enveloping, accurate.
-    mods &= 0xFFFF;
-    if ((wflags & 0x100) != 0) {
-        mods |= 0x40;
+    if ((aim.flags & 0x100) != 0) {
+        aim.mods |= 0x40;
     }
-    if ((wflags & 0x200) != 0) {
-        mods |= 0x100;
+    if ((aim.flags & 0x200) != 0) {
+        aim.mods |= 0x100;
     }
-    if ((wflags & 0x40) != 0) {
-        mods |= 0x10;
+    if ((aim.flags & 0x40) != 0) {
+        aim.mods |= 0x10;
     }
-    int facing = 0;
     int band = 0;
-    if (at_missile == 0) {
-        facing = facing_shield(hooks.bearing(t, a));
+    if (t >= 0 && at_missile == 0) {
+        aim.facing = facing_shield(hooks.bearing(t, a));
         band = hooks.range_to_ship(a, t);
-    } else {
+    } else if (t >= 0) {
         band = hooks.range_to_missile(a, t);
     }
-    const auto [to_hit, pct] = beam_modifiers(a, band, mods, weapon);
-    int diff = 0;
-    if (at_missile == 0) {
-        diff = s16(S.i16(a, sf::beam_attack) - S.i16(t, sf::beam_defence));
-    } else {
+    const auto [to_hit, pct] = beam_modifiers(a, band, aim.mods, weapon);
+    if (t >= 0 && at_missile == 0) {
+        aim.diff = s16(S.i16(a, sf::beam_attack) - S.i16(t, sf::beam_defence));
+    } else if (t >= 0) {
         const int mw = s_.stacks.i16(t, mf::weapon);
         const int owner = S.u8(s_.stacks.i16(t, mf::ship), sf::owner);
-        diff = s16(S.i16(a, sf::beam_attack) - hooks.missile_defence(mw, owner, s_.stacks.u16(t, mf::mods)));
+        aim.diff = s16(S.i16(a, sf::beam_attack) - hooks.missile_defence(mw, owner, s_.stacks.u16(t, mf::mods)));
     }
-    int shots = 1;
-    if ((mods & 0x80) != 0) {  // auto fire: three shots at -20
-        shots = 3;
-        diff = s16(diff - 20);
+    if ((aim.mods & 0x80) != 0) {  // auto fire: three shots at -20
+        aim.shots = 3;
+        aim.diff = s16(aim.diff - 20);
     }
-    if ((mods & 0x10) != 0) {
-        diff = s16(diff + 25);
+    if ((aim.mods & 0x10) != 0) {
+        aim.diff = s16(aim.diff + 25);
     }
     const std::int64_t factor =
         static_cast<std::int64_t>(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15]) - 100 + pct;
-    std::int64_t lo = tdiv(factor * w.dmin + 50, 100);
-    if (lo <= 1) {
-        lo = 1;
-    }
+    const std::int64_t lo = std::max<std::int64_t>(tdiv(factor * w.dmin + 50, 100), 1);
     std::int64_t hi = tdiv(factor * w.dmax + 50, 100);
     if (hi < s16(lo)) {
         hi = s16(lo);
     }
-    const int spread = s16(hi - lo);
-    int threshold = 40 - to_hit;
-    if (threshold > 95) {
-        threshold = 95;
+    aim.low = s16(lo);
+    aim.high = static_cast<int>(hi);
+    aim.threshold = s16(std::min(40 - to_hit, 95));
+    return aim;
+}
+
+// The original tests the ship record with the target's number even for a missile target. Behind the last ship the
+// record block is cleared (it holds kRecordBlock records), so nothing is installed there.
+bool Combat::dodges_beams(int t, int at_missile) const {
+    const bool no_record = at_missile != 0 && t >= s_.ships.count() && t < kRecordBlock;
+    return !no_record && (at_missile == 0 || !r_.fix_damage_quirks) && has_special(t, sp::miss_chance) != 0;
+}
+
+// The last five throws always count as 100; one weapon always rolls 100.
+int Combat::beam_roll(const BeamAim& aim, int thrown) noexcept {
+    if ((aim.flags & 0x400) != 0 || s16(thrown) > 95) {
+        return 100;
     }
-    threshold = s16(threshold);
-    // The original tests the ship record with the target's number even for a missile target. Behind the last ship the
-    // record block is cleared (it holds kRecordBlock records), so nothing is installed there.
-    const bool no_record = at_missile != 0 && t >= S.count() && t < kRecordBlock;
+    const int roll = s16(thrown + aim.diff);
+    return std::min(roll, 100);
+}
+
+// The better the roll, the more of the range between the limits.
+int Combat::beam_damage(const BeamAim& aim, int roll) noexcept {
+    std::int64_t dmg = aim.low;
+    if (const int spread = s16(aim.high - aim.low); spread > 0) {
+        // the threshold is at most 95
+        dmg = static_cast<std::int64_t>(spread + 1) * (s16(roll) - aim.threshold) / (100 - aim.threshold) + aim.low;
+    }
+    return s16(dmg) > s16(aim.high) ? s16(aim.high) : s16(dmg);
+}
+
+// One weapon mount fires at ship t (or missile stack t): roll, damage, shields, reflection, damage to the systems.
+BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile) {
+    const BeamAim aim = beam_aim(a, t, weapon, mods, at_missile);
+    const int wflags = aim.flags;
+    const int facing = aim.facing;
+    mods = aim.mods;
     BeamResult res;
     bool go = true;
     // One pass per shot: three with auto fire.
-    for (int shot = 0; shot < shots && go; ++shot) {
-        int roll = rnd(100);
-        if ((wflags & 0x400) != 0) {
-            roll = 100;
-        }
-        if (s16(roll) > 95) {
-            roll = 100;
-        } else {
-            roll = s16(roll + diff);
-            if (roll > 100) {
-                roll = 100;
-            }
-        }
-        // the original tests the ship record even for a missile target (t is the stack's number then)
-        if (!no_record && (at_missile == 0 || !r_.fix_damage_quirks) && has_special(t, sp::miss_chance) != 0 &&
-            rnd(100) <= 30) {
+    for (int shot = 0; shot < aim.shots && go; ++shot) {
+        int roll = beam_roll(aim, rnd(100));
+        if (dodges_beams(t, at_missile) && rnd(100) <= 30) {
             roll = -1000;
         }
-        if (s16(roll) < threshold) {
+        if (s16(roll) < aim.threshold) {
             continue;
         }
-        std::int64_t dmg = 0;
-        if (spread > 0) {
-            dmg = tdiv(static_cast<std::int64_t>(spread + 1) * (s16(roll) - threshold), 100 - threshold) + s16(lo);
-        } else {
-            dmg = lo;
-        }
-        if (s16(dmg) > s16(hi)) {
-            dmg = hi;
-        }
-        int d = s16(dmg);
+        int d = beam_damage(aim, roll);
         if (at_missile == 0) {
             if (t == 0) {
                 d = static_cast<int>(d / 2);  // the planet slot takes half

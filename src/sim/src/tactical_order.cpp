@@ -564,20 +564,8 @@ void TacticalBattle::scroll_view(int dx, int dy) {
 // Whether slot k of the current ship would fire at the target (for the weapon list of the screen).
 bool TacticalBattle::slot_bears(int k, int target, bool is_stack) const {
     const int cur = s_.current;
-    if (k < 0 || k >= 8 || cur < 0 || cur >= count() || target < 0 ||
-        target >= (is_stack ? kTacticalStacks : count())) {
-        return false;
-    }
-    const RecordTable& S = ships();
-    if (S.i16(cur, sf::weapon(k, sf::w_id)) == 0 || S.i8(cur, sf::weapon(k, sf::w_state)) != kStateOn) {
-        return false;
-    }
-    const int b =
-        is_stack ? bearing_xy(cur, stacks().i16(target, mf::x), stacks().i16(target, mf::y)) : bearing(cur, target);
-    const int flag = is_stack ? 1 : 0;
-    return (S.u8(cur, sf::weapon(k, sf::w_arc)) & arc_of_bearing(b)) != 0 &&
-           weapon_in_range(k, cur, target, flag, 0) != 0 &&
-           target_legal(S.i16(cur, sf::weapon(k, sf::w_id)), S.u16(cur, sf::weapon(k, sf::w_mods)), target, flag) != 0;
+    return k >= 0 && k < 8 && cur >= 0 && cur < count() && ships().i8(cur, sf::weapon(k, sf::w_state)) == kStateOn &&
+           slot_reaches(cur, k, target, is_stack);
 }
 
 // The side plays by hand again.

@@ -168,17 +168,22 @@ int Combat::missile_evasion(int t, int owner, int mods, int weapon) const {
     return v;
 }
 
-// Damage of one unit: ordnance percent; two torpedoes lose strength with the distance flown; half on the planet.
+// Damage of one unit when it starts: ordnance percent, more with one modification.
+int Combat::missile_start_damage(int weapon, int mods, int owner) const {
+    int ordn = s16(s_.ordnance[static_cast<std::size_t>(owner) & 15]);
+    if ((mods & 0x4000) != 0) {
+        ordn += 50;
+    }
+    return static_cast<int>(tdiv(static_cast<std::int64_t>(s16(ordn)) * r_.weapon(weapon).dmax, 100));
+}
+
+// Damage of one unit at its target: two torpedoes lose strength with the distance flown; half on the planet.
 int Combat::missile_damage_per_hit(int m) {
     RecordTable& K = s_.stacks;
     const int w = K.i16(m, mf::weapon);
     const int mods = K.u16(m, mf::mods);
     const int owner = K.i16(m, mf::owner);
-    int ordn = s16(s_.ordnance[static_cast<std::size_t>(owner) & 15]);
-    if ((mods & 0x4000) != 0) {
-        ordn += 50;
-    }
-    std::int64_t dmg = tdiv(static_cast<std::int64_t>(s16(ordn)) * r_.weapon(w).dmax, 100);
+    std::int64_t dmg = missile_start_damage(w, mods, owner);
     if ((w == 0x14 || w == 0x28) && (mods & 0x20) == 0) {
         std::int64_t cut = 0;
         if (w == 0x14) {

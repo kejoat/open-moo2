@@ -299,6 +299,34 @@ tutorial = false
 # Values: true or false. Default: false. Example: edge_scroll = true
 edge_scroll = false
 
+# Wide window: damage of a shot, of all shots and the chance to hit beside the weapons.
+# Values: true or false. Default: true. Example: battle_numbers = false
+battle_numbers = true
+
+# Wide window: the special systems of your ship stand beside its weapons.
+# Values: true or false. Default: true. Example: battle_specials = false
+battle_specials = true
+
+# Wide window: attack, defense, evasion and marines of your ship.
+# Values: true or false. Default: true. Example: battle_crew = false
+battle_crew = true
+
+# Wide window: your ships that still have their turn; a click chooses one.
+# Values: true or false. Default: true. Example: battle_ships_to_move = false
+battle_ships_to_move = true
+
+# Wide window: shields, armor, structure and distance of the ship under the pointer.
+# Values: true or false. Default: true. Example: battle_target_systems = false
+battle_target_systems = true
+
+# Wide window: the weapons of the ship under the pointer.
+# Values: true or false. Default: true. Example: battle_target_weapons = false
+battle_target_weapons = true
+
+# Wide window: attack, defense, evasion and marines of the ship under the pointer.
+# Values: true or false. Default: true. Example: battle_target_crew = false
+battle_target_crew = true
+
 # M opens the messages of the last turns, newest first; a click goes to the place.
 # Values: true or false. Default: true. Example: message_log = false
 message_log = true
