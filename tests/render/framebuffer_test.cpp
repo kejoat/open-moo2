@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The 8 bit framebuffer (render/framebuffer.hpp): drawing, clipping and the conversion to RGBA.
 #include "openmoo2/render/framebuffer.hpp"
 
 #include <array>

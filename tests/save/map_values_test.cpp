@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The sums of the player record that the galaxy map shows (save/map_values.hpp), on a synthetic save.
 #include "openmoo2/save/map_values.hpp"
 
 #include <catch2/catch_test_macros.hpp>

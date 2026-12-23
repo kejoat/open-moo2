@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Lines with a colour pattern (render/pattern_line.hpp), as the map draws movement lines.
 #include "openmoo2/render/pattern_line.hpp"
 
 #include <catch2/catch_test_macros.hpp>

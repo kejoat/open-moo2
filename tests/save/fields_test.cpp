@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The generated field tables of the save format (save/fields.hpp) on a synthetic save (synthetic_save.hpp).
 #include "openmoo2/save/fields.hpp"
 
 #include <algorithm>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The SDL window layer, headless with SDL's dummy video driver: presentation, scaling and error messages.
 #include "openmoo2/platform/window.hpp"
 
 #include <catch2/catch_test_macros.hpp>

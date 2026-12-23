@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The real audio device layer with SDL's dummy driver or muted; nothing is heard.
 #include "openmoo2/platform/audio_device.hpp"
 
 #include <catch2/catch_test_macros.hpp>

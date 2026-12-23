@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The geometry and the choices of the monitor look (render/monitor_look.hpp): curve, mouse mapping, what is left out on
+// small windows and slow cards.
 #include "openmoo2/render/monitor_look.hpp"
 
 #include <catch2/catch_test_macros.hpp>

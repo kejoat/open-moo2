@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The command line of the program (app/options.hpp): every option, its values and the errors. No player data.
 #include "openmoo2/app/options.hpp"
 
 #include <array>

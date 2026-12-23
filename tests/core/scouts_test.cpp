@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// A scout as a line of text and back (core/scouts.hpp).
 #include "openmoo2/core/scouts.hpp"
 
 #include <catch2/catch_test_macros.hpp>
