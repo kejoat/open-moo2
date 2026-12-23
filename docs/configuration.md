@@ -284,12 +284,12 @@ undo_orders = true
 replays = true
 
 # Ask before a turn ends while a colony builds nothing or no research is chosen.
-# Values: true or false. Default: false. Example: turn_warning = true
-turn_warning = false
+# Values: true or false. Default: true. Example: turn_warning = false
+turn_warning = true
 
 # Explain a picture without a text when the pointer rests on it.
-# Values: true or false. Default: false. Example: tooltips = true
-tooltips = false
+# Values: true or false. Default: true. Example: tooltips = false
+tooltips = true
 
 # A short guided game, one step at a time; switching it on starts at the first step.
 # Values: true or false. Default: false. Example: tutorial = true
