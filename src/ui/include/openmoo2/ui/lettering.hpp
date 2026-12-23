@@ -70,9 +70,9 @@ inline constexpr LetterStyle kHeadingLetters{.height = 8,
 // The narrow upright capitals of the game menu (#538) and the heavy ones of the main menu's monitor (#539).
 inline constexpr LetterStyle kMenuLetters{.height = 10,
                                           .width = 7,
-                                          .stem = {10, 10, 9, 8, 7},
-                                          .shrink = {0, 0, 1, 1, 2},
-                                          .gap = {2, 1, 1, 1, 1},
+                                          .stem = {10, 9, 9, 8, 7},
+                                          .shrink = {0, 1, 1, 2, 2},
+                                          .gap = {1, 1, 1, 1, 1},
                                           .bar = 6,
                                           .space = 4,
                                           .special = 50};
