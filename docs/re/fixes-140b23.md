@@ -160,7 +160,7 @@ English 0, `docs/re/setup.md`). Against the exact English 1.31 EXE the code diff
   after the build (15 gross, with the 3 BC of the trade goods the colony falls back to, less 4 upkeep, of which 1 the
   spy) plus 1 BC that the completion gives back. A bought battleship 4 command points over: 6400 -> 6412 BC, the 10 BC
   of its upkeep not charged yet, the trade goods counted. A completed building likewise gets its upkeep back
-  (static). Both turns in the remake: Classic None books the original's sums, 2612 and 6412; with
+  (static), and a new freighter fleet pays 5 BC (static). Both turns in the remake: Classic None books the original's sums, 2612 and 6412; with
   `fix.turn.economy_step_first` they are 2609 (the start-of-turn income 9) and 6409. There the remake does **not** copy
   1.40b23: with the income booked first nothing was taken for a new building, freighter fleet or spy, so their
   completion pays no money back (#495; 1.40b23 keeps the payment, static: the step only moves).
