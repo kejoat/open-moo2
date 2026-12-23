@@ -33,10 +33,12 @@ constexpr std::size_t kHSupportShip = 0x12C;   // no officers on support ships
 constexpr std::uint8_t kOffered = 4;
 constexpr std::uint8_t kAtWork = 1;
 
+// The clickable area of a picture at a place; empty without the picture.
 render::Rect rect_of(const std::shared_ptr<const render::Sprite>& s, render::Point at) {
     return s ? render::Rect{at.x, at.y, s->size.w, s->size.h} : render::Rect{};
 }
 
+// A text of the data with its numbers and names filled in.
 std::string text_of(const LeadersTexts& texts, std::size_t number, std::initializer_list<FormatArg> args) {
     return format_game_text(texts.h_string(number), std::vector<FormatArg>{args});
 }
@@ -46,6 +48,7 @@ bool on_panel(std::size_t s, render::Point at, std::int32_t growth) {
     const std::int32_t y = kLeaderPanelTop + kLeaderPanelPitch * static_cast<std::int32_t>(s);
     return render::Rect{92, y, 205 + growth, 109}.contains(at) || render::Rect{8, y, 84, 97}.contains(at);
 }
+// The portrait alone.
 bool on_portrait(std::size_t s, render::Point at) {
     return render::Rect{8, kLeaderPanelTop + kLeaderPanelPitch * static_cast<std::int32_t>(s), 84, 97}.contains(at);
 }
@@ -68,6 +71,7 @@ std::int32_t fleet_icon_at(const sim::LeadersView& view, const LeadersArt& art, 
 
 }  // namespace
 
+// The listed leader of a record number, on the shown page.
 const sim::LeaderRow* LeadersScreen::row_of(std::int32_t record) const noexcept {
     for (const sim::LeaderRow& row : view_.rows[page()]) {
         if (row.record == record) {
@@ -77,6 +81,7 @@ const sim::LeaderRow* LeadersScreen::row_of(std::int32_t record) const noexcept 
     return nullptr;
 }
 
+// The ships of the fleet icon shown, only for an own fleet.
 const std::vector<sim::FleetsShip>* LeadersScreen::shown_ships() const noexcept {
     const auto icon = static_cast<std::size_t>(state_.fleet_icon);
     if (state_.fleet_icon < 0 || icon >= view_.fleets.ships.size() || view_.fleets.icons[icon].owner != view_.viewer) {
@@ -85,6 +90,7 @@ const std::vector<sim::FleetsShip>* LeadersScreen::shown_ships() const noexcept 
     return &view_.fleets.ships[icon];
 }
 
+// Opens the colony page at a star, to send a leader there.
 void LeadersScreen::open_at_star(std::int16_t star) {
     state_.page = 1;
     state_.star = star;
@@ -93,11 +99,13 @@ void LeadersScreen::open_at_star(std::int16_t star) {
     state_.chosen = star >= 0 && i < view_.has_colony.size() && view_.has_colony[i] ? star : std::int16_t{-1};
 }
 
+// The app's hooks; the shown star gets its system pictures.
 void LeadersScreen::set_host(LeadersHost host) {
     host_ = std::move(host);
     show_system(state_.star);
 }
 
+// Shows this star's system on the colony page.
 void LeadersScreen::show_system(std::int16_t star) {
     state_.star = star;
     if (state_.page == 1 && host_.star_shown) {
@@ -111,6 +119,7 @@ int LeadersScreen::pointer_cursor(render::Point) const noexcept {
 
 // ---- the steps of the visit
 
+// Adds a step (hire, assign ...) if the app accepts it; the steps are applied on leaving.
 bool LeadersScreen::run(const sim::LeaderStep& step) {
     if (!host_.preview) {
         return false;
@@ -121,11 +130,14 @@ bool LeadersScreen::run(const sim::LeaderStep& step) {
     if (!view) {
         return false;
     }
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: step action {} for leader {} refused", static_cast<int>(step.action), step.leader);
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: step action {} for leader {}, target {}", static_cast<int>(step.action), step.leader, step.target);
     steps_ = std::move(next);
     view_ = std::move(*view);
     return true;
 }
 
+// The view again with the steps so far.
 void LeadersScreen::refresh() {
     if (!host_.preview) {
         return;
@@ -137,6 +149,7 @@ void LeadersScreen::refresh() {
 
 // Also without a step: leaving the screen recalculates the empire.
 Transition LeadersScreen::leave() {
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: left with {} steps", steps_.size());
     if (host_.commit) {
         host_.commit(std::exchange(steps_, {}));
     }
@@ -151,6 +164,7 @@ void LeadersScreen::end_scan() noexcept {
     state_.hover_ship = -1;
 }
 
+// A question box; `follow_up` gets the answer.
 Transition LeadersScreen::ask(std::string text, std::function<Transition(bool)> follow_up) {
     end_scan();
     auto box = load_confirm_box_art(*host_.assets);
@@ -164,6 +178,7 @@ Transition LeadersScreen::ask(std::string text, std::function<Transition(bool)> 
     return Transition::push(std::move(screen));
 }
 
+// A message box with one OK.
 Transition LeadersScreen::notice(std::string text) {
     end_scan();
     auto box = load_notice_box_art(*host_.assets);
@@ -174,6 +189,7 @@ Transition LeadersScreen::notice(std::string text) {
     return Transition::push(std::make_unique<NoticeBoxScreen>(*box, art_->fonts, std::move(text), kNoticeTextBaseMap));
 }
 
+// The warning box with the running lights.
 Transition LeadersScreen::warning(std::string text) {
     end_scan();
     return Transition::push(std::make_unique<AttackNoticeScreen>(host_.assets, art_->fonts, std::move(text)));
@@ -181,14 +197,17 @@ Transition LeadersScreen::warning(std::string text) {
 
 // ---- hire, pool, dismiss, assign
 
+// Refuses unless offered and affordable; else the offer box.
 Transition LeadersScreen::hire(const sim::LeaderRow& row) {
     const std::string full = leader_full_name(art_->texts, row, page());
     state_.selected = row.record;  // the panel stays lit under the box
     state_.drop_selection = true;
     if (row.status != kOffered) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: hire of leader {} refused, not on offer (status {})", row.record, row.status);
         return notice(text_of(art_->texts, kHInService, {std::string_view{full}}));
     }
     if (view_.treasury < row.cost) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: hire of leader {} refused, cost {} over treasury {}", row.record, row.cost, view_.treasury);
         return notice(text_of(art_->texts, kHTooExpensive, {view_.treasury, std::string_view{full}, row.cost}));
     }
     auto art = load_leader_offer_art(*host_.assets, row, art_->rules, LeaderOfferMode::leaders_screen);
@@ -196,10 +215,12 @@ Transition LeadersScreen::hire(const sim::LeaderRow& row) {
         OPENMOO2_LOG_WARN("ui", "leaders screen: {}", art.error());
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: offer of leader {} opened, cost {}", row.record, row.cost);
     state_.drop_selection = false;
     end_scan();
     state_.popup_open = true;
     auto answer = [this, record = row.record](bool yes) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: offer of leader {} answered {}", record, yes ? "hire" : "no");
         state_.selected = -1;
         state_.popup_open = false;
         if (yes && run({.action = sim::LeaderAction::hire, .leader = record})) {
@@ -210,8 +231,10 @@ Transition LeadersScreen::hire(const sim::LeaderRow& row) {
                                                                 view_.treasury, std::string{}, std::move(answer)));
 }
 
+// Sends a leader to the pool; an offered one cannot go there.
 Transition LeadersScreen::pool(const sim::LeaderRow& row) {
     if (row.status == kOffered) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: leader {} is only on offer, not to the pool", row.record);
         return warning(
             text_of(art_->texts, kHPoolRefused, {std::string_view{leader_rank_name(art_->texts, row, page())}}));
     }
@@ -221,6 +244,7 @@ Transition LeadersScreen::pool(const sim::LeaderRow& row) {
     return Transition::stay();
 }
 
+// Asks before sending a leader to a star or ship, and once more when the post is taken.
 Transition LeadersScreen::assign(const sim::LeaderRow& row, std::int32_t post) {
     const bool ship = state_.page == 0;
     const auto index = static_cast<std::size_t>(post);
@@ -254,7 +278,9 @@ Transition LeadersScreen::assign(const sim::LeaderRow& row, std::int32_t post) {
     }
     const sim::LeaderStep step{
         .action = sim::LeaderAction::assign, .leader = row.record, .target = static_cast<std::uint16_t>(post)};
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: asks to send leader {} to post {} ({} turns, post taken {})", row.record, post, turns, holder != nullptr);
     auto done = [this, step](bool yes) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: answer for leader {}: {}", step.leader, yes ? "send" : "no");
         if (yes) {
             run(step);
         }
@@ -269,16 +295,19 @@ Transition LeadersScreen::assign(const sim::LeaderRow& row, std::int32_t post) {
                [this, replace = std::move(replace), done](bool yes) { return yes ? ask(replace, done) : done(false); });
 }
 
+// A click on a leader's panel, by the mode (hire, dismiss, pool) or the selection.
 Transition LeadersScreen::click_panel(std::int32_t record) {
     const sim::LeaderRow* row = row_of(record);
     if (row == nullptr || !host_.assets) {
         return Transition::stay();
     }
     if (state_.selected == record) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: leader {} deselected", record);
         state_.selected = -1;
         return Transition::stay();
     }
     state_.selected = record;
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: leader {} clicked, status {}, mode {}", record, row->status, static_cast<int>(state_.mode));
     const bool idle = row->status == 0 || row->status == 2;
     switch (state_.mode) {
         case LeadersMode::hire:
@@ -318,6 +347,7 @@ Transition LeadersScreen::click_panel(std::int32_t record) {
     return assign(*row, state_.chosen);
 }
 
+// Selects a ship; with a leader selected the question to assign follows.
 Transition LeadersScreen::click_ship(std::int32_t slot) {
     if (state_.selected_ship == slot) {
         state_.selected_ship = -1;
@@ -329,17 +359,22 @@ Transition LeadersScreen::click_ship(std::int32_t slot) {
         return Transition::stay();
     }
     if (ship->kind != 0) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: ship {} is a support ship, no officer", slot);
         return warning(art_->texts.h_string(kHSupportShip));
     }
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: ship {} selected", slot);
     state_.selected_ship = slot;
     const sim::LeaderRow* row = row_of(state_.selected);
     return row != nullptr && row->status != kOffered ? assign(*row, slot) : Transition::stay();
 }
 
+// Switches a mode on, or off when it is on.
 void LeadersScreen::toggle(LeadersMode mode) noexcept {
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: mode {} {}", static_cast<int>(mode), state_.mode == mode ? "off" : "on");
     state_.mode = state_.mode == mode ? LeadersMode::none : mode;
 }
 
+// HIRE: hires the selected leader, else switches the mode.
 Transition LeadersScreen::press_hire() {
     if (const sim::LeaderRow* row = row_of(state_.selected)) {
         return hire(*row);
@@ -350,6 +385,7 @@ Transition LeadersScreen::press_hire() {
     return Transition::stay();
 }
 
+// POOL: pools the selected leader, else switches the mode.
 Transition LeadersScreen::press_pool() {
     const sim::LeaderRow* row = row_of(state_.selected);
     if (state_.mode != LeadersMode::pool && row != nullptr) {
@@ -361,10 +397,12 @@ Transition LeadersScreen::press_pool() {
 
 // ---- the display
 
+// 0 = ship officers, 1 = colony leaders.
 void LeadersScreen::show_page(std::size_t page) {
     if (state_.page == page) {
         return;
     }
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: page {} shown", page);
     state_.page = page;
     state_.selected = -1;
     state_.selected_ship = -1;
@@ -388,6 +426,7 @@ void LeadersScreen::cycle(std::int32_t direction) {
             if (static_cast<std::size_t>(star) < view_.has_colony.size() &&
                 view_.has_colony[static_cast<std::size_t>(star)]) {
                 show_system(static_cast<std::int16_t>(star));
+                OPENMOO2_LOG_DEBUG("ui", "leaders screen: star {} shown and chosen", star);
                 state_.chosen = state_.star;
                 return;
             }
@@ -397,6 +436,7 @@ void LeadersScreen::cycle(std::int32_t direction) {
     const std::int32_t icon = view_.fleets.next_fleet(
         state_.fleet_icon, direction, [&](std::size_t i) { return view_.fleets.icons[i].owner == view_.viewer; });
     if (icon >= 0) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: fleet icon {} shown", icon);
         state_.fleet_icon = icon;
         state_.first_row = 0;
         state_.hover_ship = -1;
@@ -404,6 +444,7 @@ void LeadersScreen::cycle(std::int32_t direction) {
     }
 }
 
+// Scrolls the ship grid.
 void LeadersScreen::scroll(std::int32_t rows) noexcept {
     const auto* ships = shown_ships();
     const std::int32_t count = layout_.rows_of(ships ? ships->size() : 0);
@@ -412,6 +453,7 @@ void LeadersScreen::scroll(std::int32_t rows) noexcept {
     state_.first_row = state_.bar.first;
 }
 
+// Dragging the bar of the ship grid; true when the event was taken.
 bool LeadersScreen::hold_bar(const InputEvent& event) {
     const auto* ships = shown_ships();
     const std::int32_t count = layout_.rows_of(ships ? ships->size() : 0);
@@ -436,6 +478,7 @@ void LeadersScreen::canvas_changed() {
     scroll(0);
 }
 
+// What the pointer scans: a panel, the system display or a ship, and a star marker.
 void LeadersScreen::track_pointer(render::Point at) {
     // The panel fields exist for the listed leaders only; the pointer on one scans it.
     state_.hover = -1;
@@ -482,6 +525,7 @@ render::Rect shifted(render::Rect r, std::int32_t dx) noexcept {
 }
 }  // namespace
 
+// Fields that act when let go; only some look pressed.
 std::vector<HeldButton> LeadersScreen::held_buttons() const {
     enum Picture : std::uint8_t {
         up,
@@ -538,11 +582,13 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
     return out;
 }
 
+// A left click: RETURN, the buttons, a panel, then tabs, arrows, map and ships.
 Transition LeadersScreen::click(render::Point at) {
     const std::int32_t left = layout_.rows_growth;
     const std::int32_t right = layout_.extra();
     const auto moved = [](render::Point p, std::int32_t dx) { return render::Point{p.x + dx, p.y}; };
     if (rect_of(art_->return_button, moved(kLeaderReturnAt, right)).contains(at)) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: RETURN");
         return leave();
     }
     const auto& rows = view_.rows[page()];
@@ -583,6 +629,7 @@ Transition LeadersScreen::click(render::Point at) {
         cycle(1);
     } else if (layout_.map().box.contains(at)) {
         if (const std::int32_t icon = fleet_icon_at(view_, *art_, layout_.map(), at); icon >= 0 && state_.page == 0) {
+            OPENMOO2_LOG_DEBUG("ui", "leaders screen: fleet icon {} chosen on the small map", icon);
             state_.fleet_icon = icon;
             state_.first_row = 0;
             state_.hover_ship = -1;
@@ -596,8 +643,10 @@ Transition LeadersScreen::click(render::Point at) {
                 view_.has_colony[i]) {
                 show_system(static_cast<std::int16_t>(i));
                 if (state_.chosen == state_.star) {
+                    OPENMOO2_LOG_DEBUG("ui", "leaders screen: star {} unchosen", i);
                     state_.chosen = -1;
                 } else {
+                    OPENMOO2_LOG_DEBUG("ui", "leaders screen: star {} chosen", i);
                     state_.chosen = state_.star;
                     state_.selected = -1;
                 }
@@ -622,6 +671,7 @@ Transition LeadersScreen::click(render::Point at) {
 
 // A right click on a portrait asks where the leader is: the display moves to its ship's fleet or its star.
 Transition LeadersScreen::locate(const sim::LeaderRow& row) {
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: asks where leader {} is (status {})", row.record, row.status);
     const std::string name = leader_rank_name(art_->texts, row, page());
     if (row.status != kAtWork) {
         return warning(text_of(art_->texts, row.status == 0 ? kHInPool : kHNoPlace, {std::string_view{name}}));
@@ -648,9 +698,11 @@ Transition LeadersScreen::locate(const sim::LeaderRow& row) {
             return notice(text_of(art_->texts, kHShowFleet, {std::string_view{row.place}}));
         }
     }
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: the ship of leader {} is in no fleet shown", row.record);
     return warning(text_of(art_->texts, kHNotLocated, {std::string_view{name}}));
 }
 
+// Hot keys.
 Transition LeadersScreen::key(const InputEvent& event) {
     if (event.key == Key::escape) {
         return leave();
@@ -707,6 +759,7 @@ Transition LeadersScreen::key(const InputEvent& event) {
     return Transition::stay();
 }
 
+// All input of the screen.
 Transition LeadersScreen::handle(const InputEvent& event) {
     if (std::exchange(state_.drop_selection, false)) {
         state_.selected = -1;
