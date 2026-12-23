@@ -6,17 +6,20 @@
 #include <numeric>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
 
 namespace {
+// No weight goes above this.
 constexpr int kMaxWeight = 1000;
 constexpr int kPGovernment = econ::pGovernment;
 constexpr int kOrbits = 5;
 }  // namespace
 
+// The records of the data pass; an index outside gives zeros.
 const std::uint8_t* AiData::colony_rec(int c) const {
     static const std::array<std::uint8_t, kAiColonyInfo> zero{};
     if (c < 0 || c >= kColonySlotCount) {
@@ -34,6 +37,7 @@ const std::uint8_t* AiData::counts(int star_id, int player) const {
            static_cast<std::size_t>(player) * kAiStarRec;
 }
 
+// New slot counts clear the per-star and per-planet tables.
 void AiData::size_for(int stars, int planets) {
     if (stars == star_slots && planets == planet_slots) {
         return;
@@ -48,6 +52,7 @@ void AiData::size_for(int stars, int planets) {
     range_ext.assign(s, 0);
     planet_worth.assign(8 * static_cast<std::size_t>(planets), 0);
     planet_base_worth.assign(8 * static_cast<std::size_t>(planets), 0);
+    OPENMOO2_LOG_TRACE("sim", "ai data: tables sized for {} stars and {} planets", stars, planets);
 }
 
 int AiData::empire_s16(int p, int off) const {
@@ -55,6 +60,7 @@ int AiData::empire_s16(int p, int off) const {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(empire[i] | (empire[i + 1] << 8)));
 }
 
+// Draws an index by weight, -1 when all weights are 0.
 int Ai::weighted_choice(const std::vector<int>& weights) {
     std::int64_t total = 0;
     for (const int w : weights) {
@@ -72,6 +78,8 @@ int Ai::weighted_choice(const std::vector<int>& weights) {
     return static_cast<int>(i);
 }
 
+// The wish of a colony for one building (item id `bid`), 0..1000: by the empire's kind, ships near its star, its pops,
+// pollution and the planet.
 int Ai::building_score(int c, int bid) const {
     const auto& col = s_.colonies;
     const auto& pl = s_.players;
@@ -84,6 +92,7 @@ int Ai::building_score(int c, int bid) const {
     const int f3 = kind == 3 ? 1 : 0;
     const auto treasury = static_cast<std::int32_t>(pl.u32(p, 0x32));
     int n = treasury < 0x5DC ? 0 : isqrt(tdiv(pl.i16(p, 0xB2), 64));
+    // r = the colony's 7 bytes of the data pass, s = the 6 ship counters of the empire at the star.
     const int planet = col.i16(c, 2);
     const int star = pln.u8(planet, 2);
     const std::uint8_t* r = data_.colony_rec(c);
@@ -98,6 +107,7 @@ int Ai::building_score(int c, int bid) const {
             flag_b = true;
         }
     }
+    // z: a cheaper growth or research building is still missing, so military items wait without a threat (r5).
     const bool z = flag_a || flag_b;
     n = std::min(n, 10);
     const int pop = col.u8(c, 0x0A);
@@ -114,6 +124,7 @@ int Ai::building_score(int c, int bid) const {
     if (bid < 1 || bid > 47) {
         return 0;
     }
+    // One weight rule per item.
     switch (bid) {
         case 1:
         case 11:
@@ -393,6 +404,7 @@ int Ai::building_score(int c, int bid) const {
     return x > 0 ? std::min(x, kMaxWeight) : 0;
 }
 
+// A pop of a race whose empire is at war with the owner makes the colony conquered.
 bool Ai::colony_is_conquered(int c) const {
     const auto& col = s_.colonies;
     const auto& pl = s_.players;
@@ -411,9 +423,11 @@ bool Ai::colony_is_conquered(int c) const {
 }
 
 void Ai::delete_from_queue(int c, int item) {
+    OPENMOO2_LOG_TRACE("sim", "ai buildings: item {} deleted from the queue of colony {}", item, c);
     queue_delete_item(s_.colonies, c, item);
 }
 
+// The weights of all items the colony can build; 50 is trade goods, 49 housing.
 std::array<int, 51> Ai::choice_weights(int c) const {
     std::array<int, 51> w{};
     for (int b = 1; b < 49; ++b) {
@@ -433,6 +447,7 @@ std::array<int, 51> Ai::choice_weights(int c) const {
     best = std::max(best, 1);
     const int p = s_.colonies.i8(c, 0);
     const int diff = s_.players.u8(p, econ::pKind) == 100 ? 4 : s_.difficulty;
+    // Weights below the best divided by 6 - difficulty drop out.
     for (int i = 50; i >= 0; --i) {
         auto& wi = w[static_cast<std::size_t>(i)];
         if ((6 - diff) * wi < best) {
@@ -450,6 +465,7 @@ std::array<int, 51> Ai::choice_weights(int c) const {
 void Ai::choose_colony_building(int c) {
     const auto w = choice_weights(c);
     const int pick = weighted_choice(std::vector<int>(w.begin(), w.end()));
+    OPENMOO2_LOG_DEBUG("sim", "ai buildings: colony {} draws item {} (-1 = nothing)", c, pick);
     if (pick >= 0 && pick < 0x31) {
         delete_from_queue(c, pick);
         s_.colonies.w16(c, 0x115, pick);
@@ -460,6 +476,7 @@ void Ai::choose_colony_building(int c) {
     }
 }
 
+// A colony that builds nothing, housing or trade goods gets a new choice.
 void Ai::assign_colony_building(int c) {
     const int head = s_.colonies.u16(c, 0x115);
     if (s_.colonies.u8(c, 6) == 0 && s_.colonies.u8(c, 0x0A) != 0 &&
@@ -468,6 +485,7 @@ void Ai::assign_colony_building(int c) {
     }
 }
 
+// Whether one more pop of `race` fits under the population limits of all races on the colony.
 bool Ai::room_for_another_pop(int c, int race) const {
     const auto& col = s_.colonies;
     std::array<int, 0x2A> flags{};
@@ -511,6 +529,7 @@ bool Ai::room_for_another_pop(int c, int race) const {
     return !full;
 }
 
+// 0 no, 1 yes, 2 later: technology, buildings already there, the planet and the star's other planets.
 int Ai::can_build(int c, int item_in) const {
     const auto& col = s_.colonies;
     const auto& pln = s_.planets;
@@ -535,6 +554,7 @@ int Ai::can_build(int c, int item_in) const {
             col.u8(c, 0x136 + item) != 0) {
             return 0;
         }
+        // Conditions of single buildings.
         switch (item) {
             case 0x12:
                 return 0;
@@ -651,6 +671,7 @@ int Ai::can_build(int c, int item_in) const {
                 return 1;
         }
     }
+    // Ships: the hull and kind of the design decide what is needed.
     // ship items and special queue codes
     if (item <= -50) {
         if (pl.i16(owner, 0x324) == 0 || pl.u8(owner, 0x5A0) == 0) {
@@ -693,6 +714,7 @@ int Ai::can_build(int c, int item_in) const {
         }
         return 0;
     }
+    // Special queue codes: housing, trade goods, spies and the like, and the three that add a pop.
     if (item == -0x26 || item == -0x25) {
         return 1;
     }
