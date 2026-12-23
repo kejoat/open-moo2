@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The player's notes on stars of the galaxy map: signs, texts and their line form.
 #include "openmoo2/core/map_notes.hpp"
 
 #include <algorithm>
@@ -7,6 +8,8 @@
 #include <charconv>
 #include <format>
 #include <utility>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2 {
 namespace {
@@ -31,6 +34,7 @@ const SignInfo& info(NoteSign sign) noexcept {
     return kSigns[std::min(static_cast<std::size_t>(sign), kNoteSignCount - 1)];
 }
 
+// Cut to the longest note without splitting a character, control characters and outer blanks removed.
 std::string tidy(std::string_view text) {
     std::size_t end = std::min(text.size(), kNoteTextMax);
     while (end > 0 && end < text.size() && (static_cast<unsigned char>(text[end]) & 0xC0U) == 0x80U) {
@@ -77,6 +81,8 @@ void MapNotes::set(MapNote note) {
         return;
     }
     note.text = tidy(note.text);
+    OPENMOO2_LOG_TRACE("core", "note set at star {}: sign {}, {} bytes of text", note.star, note_sign_key(note.sign),
+                       note.text.size());
     const auto it = std::ranges::lower_bound(notes_, note.star, {}, &MapNote::star);
     if (it != notes_.end() && it->star == note.star) {
         *it = std::move(note);
@@ -86,6 +92,7 @@ void MapNotes::set(MapNote note) {
 }
 
 void MapNotes::erase(std::uint16_t star) {
+    OPENMOO2_LOG_TRACE("core", "note erased at star {}", star);
     std::erase_if(notes_, [star](const MapNote& n) { return n.star == star; });
 }
 

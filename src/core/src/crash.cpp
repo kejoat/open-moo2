@@ -79,6 +79,7 @@ public:
         length_ += n;
         buffer_[length_] = Char{};
     }
+    // ASCII text and numbers, also into a wide string.
     void append_ascii(std::string_view text) noexcept {
         for (const char c : text) {
             if (length_ + 1 >= N) {
@@ -120,6 +121,7 @@ struct UtcTime {
     unsigned month, day, hour, minute, second;
 };
 
+// The current time without any library call that is unsafe while crashing.
 UtcTime utc_now() noexcept {
     const std::int64_t t = std::time(nullptr);
     const std::int64_t days = t >= 0 ? t / 86400 : (t - 86399) / 86400;
@@ -255,6 +257,7 @@ private:
 #endif
 };
 
+// Unbuffered write to the error stream.
 void write_stderr(std::string_view text) noexcept {
 #if defined(_WIN32)
     const HANDLE err = GetStdHandle(STD_ERROR_HANDLE);
@@ -279,6 +282,7 @@ struct State {
     bool installed = false;
 };
 
+// The one installed state.
 State& state() {
     static State instance;
     return instance;
@@ -347,6 +351,7 @@ constexpr std::size_t kMaxFrames = 128;
 std::array<cpptrace::frame_ptr, kMaxFrames> g_frames{};
 cpptrace::safe_object_frame g_object_frame{};  // 4 KB: static, the crash path runs on one thread at a time
 
+// Id of this process.
 std::uint64_t process_id() noexcept {
 #if defined(_WIN32)
     return GetCurrentProcessId();
@@ -555,6 +560,7 @@ void report_crash(std::string_view reason, void* exception) noexcept {
     // The owner stays set: the process is about to die, and a second fault must not write another report.
 }
 
+// The reason text of std::terminate, and the handler itself.
 std::string describe_current_exception() {
     const std::exception_ptr current = std::current_exception();
     if (!current) {
@@ -588,6 +594,7 @@ std::string describe_current_exception() {
 constexpr DWORD kMsvcCppException = 0xE06D7363;  // "msc" SEH code of a thrown C++ exception
 LPTOP_LEVEL_EXCEPTION_FILTER g_previous_filter = nullptr;
 
+// Windows: exception names, the exception filter, the abort handler and their installation.
 std::string_view seh_name(DWORD code) noexcept {
     switch (code) {
         case EXCEPTION_ACCESS_VIOLATION:
@@ -662,6 +669,7 @@ void install_platform_handlers() {
 constexpr std::array<int, 5> kSignals{SIGSEGV, SIGABRT, SIGFPE, SIGILL, SIGBUS};
 alignas(16) std::array<std::byte, std::size_t{1024} * 1024> g_alt_stack{};  // symbolization needs a lot of stack
 
+// POSIX: signal names, the handler and its installation on an own stack.
 std::string_view signal_name(int sig) noexcept {
     switch (sig) {
         case SIGSEGV:
@@ -721,6 +729,7 @@ void install_platform_handlers() {
 
 #endif
 
+// The time as used in file names.
 std::string utc_stamp() {
     FixedString<char, 32> stamp;
     append_stamp(stamp, utc_now());

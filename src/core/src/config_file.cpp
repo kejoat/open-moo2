@@ -63,6 +63,7 @@ constexpr std::array<Section, 13> kSections{{
 
 // --- small helpers --------------------------------------------------------------------------------------------------
 
+// Trimmed, lower case, whole number, yes or no.
 std::string_view trim(std::string_view s) {
     constexpr std::string_view kBlank = " \t\r";
     const auto first = s.find_first_not_of(kBlank);
@@ -215,6 +216,7 @@ Key folder_key(std::string_view section, std::string_view name, std::string_view
             .write = [field](const PlayerConfig& c) { return Lines{field(c)}; }};
 }
 
+// The keys that need their own reading.
 Key language_key() {
     return {.section = "program",
             .name = "language",
@@ -426,6 +428,7 @@ constexpr std::array<std::string_view, kGameOptionCount> kGameOptionMeanings{
     "Tactical battles: the ships of both sides act in falling initiative. This one changes battles.",
 };
 
+// The table's rows, added by group.
 void add_program_keys(std::vector<Key>& t) {
     t.push_back(
         choice_key("program", "mode",
@@ -602,6 +605,7 @@ const std::vector<Key>& table() {
     return keys;
 }
 
+// The key of this name, or null.
 const Key* find_key(std::string_view name) {
     const auto at = std::ranges::find(table(), name, &Key::name);
     return at == table().end() ? nullptr : &*at;
@@ -609,6 +613,7 @@ const Key* find_key(std::string_view name) {
 
 // --- lines of a file ------------------------------------------------------------------------------------------------
 
+// One line of an existing file and what it is.
 struct Line {
     std::string text{};          // without the line end
     const Key* key = nullptr;    // a line `known key = value`
@@ -625,6 +630,7 @@ std::optional<std::pair<std::string, std::string_view>> split(std::string_view t
     return std::pair{lower(trim(text.substr(0, eq))), trim(text.substr(eq + 1))};
 }
 
+// Recognises a section head, a key line and a switched-off optional key.
 Line classify(std::string text) {
     Line line{.text = std::move(text)};
     std::string_view body = trim(line.text);
@@ -663,6 +669,7 @@ void add_comment(std::vector<std::string>& out, std::string_view text) {
     }
 }
 
+// "name = value".
 std::string assignment(const Key& key, std::string_view value) {
     return value.empty() ? key.name + " =" : std::format("{} = {}", key.name, value);
 }
@@ -691,6 +698,7 @@ std::vector<std::string> key_block(const Key& key, const Lines& values) {
     return out;
 }
 
+// The head of a section, and a file split into lines with its line end and byte order mark.
 void add_section_head(std::vector<std::string>& out, const Section& section) {
     out.emplace_back();
     out.push_back(std::format("[{}]", section.name));
@@ -763,6 +771,7 @@ std::size_t place_for(const std::vector<Line>& lines, const Key& key) {
     return std::string::npos;
 }
 
+// Inserts classified lines at a position.
 void insert_lines(std::vector<Line>& lines, std::size_t at, const std::vector<std::string>& texts) {
     std::vector<Line> fresh;
     for (const std::string& text : texts) {
@@ -799,6 +808,7 @@ void change_key(std::vector<Line>& lines, const Key& key, const Lines& values) {
     insert_lines(lines, place, texts);
 }
 
+// Writes a key the file does not have yet, in its section.
 void add_key(std::vector<Line>& lines, const Key& key, const Lines& values) {
     // An optional key shown as `#key = ...`: its line goes right below.
     if (const auto shown = std::ranges::find(lines, &key, &Line::shown); shown != lines.end()) {
@@ -861,6 +871,7 @@ ConfigParse parse_config(std::string_view text) {
                                                   parts->first, parts->second, line.key->values));
         }
     }
+    OPENMOO2_LOG_TRACE("core", "configuration read: {} lines, {} warnings", line_no, result.warnings.size());
     return result;
 }
 
@@ -890,14 +901,17 @@ std::string format_config(const PlayerConfig& config) {
 }
 
 std::string update_config(std::string_view text, const PlayerConfig& config) {
+    // Only keys that are missing or whose value differs from what the file says now are touched.
     const PlayerConfig before = parse_config(text).config;
     TextLines file = split_lines(text);
     for (const Key& key : table()) {
         const Lines wanted = key.write(config);
         const bool present = std::ranges::find(file.lines, &key, &Line::key) != file.lines.end();
         if (!present) {
+            OPENMOO2_LOG_TRACE("core", "configuration: key {} added", key.name);
             add_key(file.lines, key, wanted);
         } else if (key.write(before) != wanted) {
+            OPENMOO2_LOG_DEBUG("core", "configuration: key {} changed", key.name);
             change_key(file.lines, key, wanted);
         }
     }

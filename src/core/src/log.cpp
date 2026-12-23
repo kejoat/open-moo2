@@ -135,6 +135,7 @@ struct LogFile {
     std::size_t max_files = 0;
 };
 
+// Everything the logger keeps: modules and their levels, the two files and the ring.
 struct State {
     State()
         : dist{std::make_shared<spdlog::sinks::dist_sink_mt>()},
@@ -165,11 +166,13 @@ struct State {
     RingBuffer ring;
 };
 
+// The one instance, created on first use.
 State& state() {
     static State instance;
     return instance;
 }
 
+// A module's level, and the levels of its three sinks (the lock is held).
 Level effective_level(const State& st, std::string_view name) {
     for (const auto& [mod, lvl] : st.overrides) {
         if (mod == name) {
@@ -353,6 +356,7 @@ std::optional<LevelSpec> parse_level_spec(std::string_view text, std::string* er
     return spec;
 }
 
+// Info in release builds, debug otherwise.
 Level build_default_level() noexcept {
 #ifdef NDEBUG
     return Level::info;
