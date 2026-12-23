@@ -124,7 +124,7 @@ the empire, because there the old result would have no meaning.
 - `SaveLayout` (`save.hpp:183`) gets the player slots and record sizes. Export to the original, and the original's own format, are refused with more than 8 empires, with the reason.
 - **Migration:** old files load as layout 1 and stay so; nothing is converted on disk. A function 1 -> 2 (append zeros or "none", translate the codes) exists for the generator and tests: *1 -> 2 -> 1 gives the same bytes*.
 
-## 3. Rules to choose (question 1 and 2 decided on 2026-12-23, question 3 is Q29 on the decisions page)
+## 3. Rules to choose (all decided on 2026-12-23: S59, S60, S62)
 
 | Rule | Facts | Recommendation |
 |---|---|---|
@@ -172,7 +172,7 @@ How near the palettes come (largest error in four shades, 0 = exact, scale 0 to 
 | olive | 11 | 8 | 12 | 11 | 14 |
 | turquoise | 26 | 17 | 25 | 26 | 35 |
 
-**Recommendation:** cream white, dark blue, dark red, pink, olive; no turquoise. The new-game palette has 129 black entries, where exact ramps may fit after a check that no picture uses them. Dark red is near red and dark blue near blue, so colour alone is not enough: the shapes of [`accessibility.md`](accessibility.md) get five more (for example star, hollow square, half circle, X, hourglass) and in a game with more than 8 empires they show for the empires 9 to 13 even with the switch off (question 3).
+**Decided (S62, 2026-12-23): only new colours, no signs that show by themselves.** They are chosen by measurement, not from the list above by eye: the largest smallest distance to the eight old ones and to each other, in a perceptual colour space, also calculated for the common kinds of colour blindness, with enough brightness against the dark map. The candidates above are the start; dark red and dark blue are near red and blue and must win against others or go. The new-game palette has 129 black entries, where exact ramps may fit after a check that no picture uses them. The optional shapes of [`accessibility.md`](accessibility.md) get five more (#463). The owner sees pictures of all 13 colours first.
 
 ### 4.2 Screens
 
@@ -189,7 +189,7 @@ How near the palettes come (largest error in four shades, 0 = exact, scale 0 to 
 | Race report, audience | lists of names | lists of more than 8 lines scroll |
 | Score | up to 8 defeated, 44 apart | two rows of 6 |
 | Star box, gates | owners as text | the text wraps |
-| Lists, map, battle | colours only | the new colours and shapes; a battle has two sides, no change |
+| Lists, map, battle | colours only | the new colours; a battle has two sides, no change |
 
 Race relations (12 others; the arrows appear only when there are more than 7):
 
@@ -223,7 +223,7 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | 6 | run-time arrays and masks to 13; what a player may see | M | comparisons; empire 12 sees and hides like empire 3 |
 | 7 | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |
 | 8 | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
-| 9 | five colours and shapes | M | each picture kind in all 13 colours; Classic pixel-equal |
+| 9 | five colours, chosen by measurement; optional shapes for them (#463) | M | each picture kind in all 13 colours; Classic pixel-equal |
 | 10 | the screens of 4.2, one merge each | L | pictures with 8 (equal) and 13; English and German; 640 and wide |
 | 11 | the choice in the new-game window, help text, documents | S | Classic never offers it; 13 computer players for 400 turns with sanitizers; independent test |
 

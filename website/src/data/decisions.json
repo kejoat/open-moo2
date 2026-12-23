@@ -67,36 +67,6 @@
 			"why": "It is the best known one, made for games, and leaves the least code to write here. It would be tried out first, with a fixed version, a security check and a report to you, and it stands behind an interface of our own, so it can be replaced."
 		},
 		{
-			"id": "Q25",
-			"when": "later",
-			"issue": 287,
-			"title": "Campaign: scripts in the campaign editor?",
-			"asked": "2026-12-19",
-			"about": "Scripts are small programs by the author of a campaign, for things the editor has no block for. This is common: the editor of StarCraft II turns its blocks into scripts and takes own ones too, Warcraft III has them in its maps, OpenRA, Factorio and Battle for Wesnoth use the language Lua. It can be made safe, but never perfectly: Warcraft III (up to 1.24b), Factorio (before 1.1.101) and Wesnoth (up to 1.14.3) each had a hole through which a prepared map or save could run any program on the computer; all three were repaired. In Factorio the way in was loading ready-made machine-like code instead of readable text; Wesnoth forbids that today, and our plan does so from the start. Planned for this game: Lua without access to files, network or the system, only readable script text, a limit on time and memory (OpenRA does the same), and a security check of its own with many automatic attack tests.",
-			"options": [
-				{ "key": "a", "name": "Yes, in the editor, in a closed room", "means": "Most of a campaign is still built from ready blocks. A script is one more block for what the blocks cannot do. It can only use the functions of the game that we allow, and the player is told before a campaign with scripts starts for the first time. A campaign without scripts opens without a question." },
-				{ "key": "b", "name": "Only through a separate mod", "means": "A campaign is only data and always harmless. Who wants scripts makes a mod beside it, which players must install as well." },
-				{ "key": "c", "name": "No scripts at all", "means": "The safest and least work. Authors have only the ready blocks." }
-			],
-			"recommend": "a",
-			"why": "Authors get full freedom, and the closed room is needed for the mods anyway. The ready blocks come first; scripts are switched on only after the security check is passed."
-		},
-		{
-			"id": "Q29",
-			"when": "later",
-			"issue": 434,
-			"title": "How do you tell 13 empires apart?",
-			"asked": "2026-12-23",
-			"about": "Remake only, and only in games with more than eight empires. The game has eight colours. Five more can be mixed (cream white, dark blue, dark red, pink, olive), but some are close to the old ones. The game already has a small shape for every empire, which can be switched on for players who see colours badly.",
-			"options": [
-				{ "key": "a", "name": "New colours, and a small shape for the five additional empires", "means": "The first eight look as always. The additional ones carry a small shape beside their names and fleets, always." },
-				{ "key": "b", "name": "New colours and shapes for all 13", "means": "Everybody has a shape in such games. Clearest, but the map gets fuller." },
-				{ "key": "c", "name": "Only new colours", "means": "The map stays calm. Dark red and red, or dark blue and blue, are easily mixed up. The shapes can still be switched on in the settings." }
-			],
-			"recommend": "a",
-			"why": "Nobody is mixed up, and the map stays readable."
-		},
-		{
 			"id": "Q30",
 			"when": "later",
 			"issue": 158,
@@ -148,6 +118,8 @@
 		}
 	],
 	"solved": [
+		{ "id": "S62", "issue": 434, "date": "2026-12-23", "title": "13 empires are told apart by new colours only", "decision": "The five additional empires get new colours and no signs of their own. The colours are as far from the existing eight and from each other as possible, easy to see on the dark map, and chosen with colour-blind players in mind.", "effect": "The map stays calm. The distance between the colours is measured, also as seen with the kinds of colour blindness, and you get pictures of all 13. With 13 colours no choice is clear for every eye, so the optional signs are extended to all 13 empires as part of the new colour-blind support for the whole game (#463)." },
+		{ "id": "S61", "issue": 287, "date": "2026-12-23", "title": "Campaign: scripts in the campaign editor, in a closed room", "decision": "Campaign authors can write scripts in Lua. A script can use only the functions of the game that are made for it: no files, no network, no other programs, no way to more rights on the computer.", "effect": "Most of a campaign is still built from ready blocks; a script is one more block for what they cannot do. Only readable script text is accepted, time and memory are limited, and the player is told before a campaign with scripts starts for the first time. Before it is released the closed room gets its own security check with automatic attack tests." },
 		{ "id": "S60", "issue": 434, "date": "2026-12-23", "title": "Council with more than six voters", "decision": "Two rounds in the chamber: six vote, then the others take the seats, and the count goes on over both rounds.", "effect": "Every race is seen, in the original's look. Only for games with more than eight empires in the Remake." },
 		{ "id": "S59", "issue": 434, "date": "2026-12-23", "title": "Number of empires in small galaxies", "decision": "Only as many as fit with a fair distance between the home worlds; the window says why the number ends there.", "effect": "In the Remake the smallest galaxy stays at eight empires; most larger ones take up to 13. Classic stays at eight." },
 		{ "id": "S58", "issue": 287, "date": "2026-12-23", "title": "Campaign: sharing", "decision": "Both ways: players pass on a campaign as one file and import it, and the project's server offers campaigns too. The server takes no uploads from players.", "effect": "Campaigns can be shared freely, also without the internet. How strangers find each other's campaigns without uploads is question Q30." },

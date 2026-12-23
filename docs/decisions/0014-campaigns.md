@@ -99,6 +99,8 @@ uploads (S58), how players find those of others is Q30. The low priority stays.
    *Recommendation: yes; authors can make a defeat part of the story.*
 6. **Rule options:** fixed by the author for the whole campaign, the player chooses the difficulty only?
    *Recommendation: yes, the goals are balanced for them.*
-7. **Scripts:** campaigns without Lua, scripts only through a named mod? *Recommendation: yes.*
+7. **Scripts:** campaigns without Lua, scripts only through a named mod? **Decided (S61): Lua is allowed in campaigns too**, as one
+   more block, in a sandbox: only functions of the game made for it, no files, network or system, text only (no bytecode),
+   limits on time and memory, a question to the player before the first start, an own security check.
 8. **Sharing:** a file that players pass on themselves; an online list together with #158? *Recommendation: yes, nothing
    of its own in the campaign screen for now.*
