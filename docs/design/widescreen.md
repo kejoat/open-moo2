@@ -357,7 +357,7 @@ them. They stand in the plates beside the buttons; nothing else of the panel mov
   four sides, three shots of auto fire count in the volley. The chance stands only at a foreign target the slot reaches (arc,
   distance, legal). Missiles, torpedoes and bombs have no chance; missiles show the damage at the start (two kinds lose some on
   the way). Fighters and devices show nothing. Ranges too long for their column are written in thousands ("20k-50k").
-- **Cloaked enemy ships** are left out of every window; the list of ships has only the viewer's.
+- **Cloaked enemy ships** are left out of every window, whatever `battle_hide_cloaked` says; the list of ships has only the viewer's.
 - **Look:** title, edges and rows are the systems window's own columns, its plain column goes on; black insides are those of the
   weapon list.
 

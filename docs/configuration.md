@@ -327,6 +327,10 @@ battle_target_weapons = true
 # Values: true or false. Default: true. Example: battle_target_crew = false
 battle_target_crew = true
 
+# The pointer does not find a cloaked enemy ship, so nothing tells its name.
+# Values: true or false. Default: true. Example: battle_hide_cloaked = false
+battle_hide_cloaked = true
+
 # M opens the messages of the last turns, newest first; a click goes to the place.
 # Values: true or false. Default: true. Example: message_log = false
 message_log = true
