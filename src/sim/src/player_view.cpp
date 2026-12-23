@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// What one empire sees of the game (player_view.hpp): the stars with their marks and owners' colours, the fleets it can
+// detect with their icons and movement lines, and the data of the map overlays. Read-only on the game state.
 #include "openmoo2/sim/player_view.hpp"
 
 #include <algorithm>
@@ -9,6 +11,7 @@
 #include <tuple>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/map_overlay.hpp"
 
 namespace openmoo2::sim {
@@ -78,6 +81,7 @@ constexpr unsigned kFuelSpecial = 11;                  // half as much range aga
 constexpr unsigned kScannerSpecial = 5;                // a working special of this number adds 2 to a ship's scan range
 constexpr unsigned kStealthSpecials[3] = {31, 6, 23};  // damaged-bit tests of the 1.31 stealth value (see docs)
 
+// Bit `n` of a ship's special or damaged mask.
 bool bit_set(const std::array<std::uint8_t, kSpecialBytes>& bits, unsigned n) noexcept {
     return n / 8 < bits.size() && ((bits[n / 8] >> (n % 8)) & 1U) != 0;
 }
@@ -94,6 +98,7 @@ int parsecs(int units) noexcept {
     return (units + 29) / 30;
 }
 
+// Parsecs a colony or ship scans, from the three scanner technologies.
 int base_scan_range(const Empire& e) noexcept {
     int range = 2;
     if (e.scanner_state[0] == 3) {
@@ -162,6 +167,7 @@ bool ship_seen(const GameState& state, PlayerId viewer, const Ship& ship, int be
            ((state.galaxy.stars[ship.star_or_trip].explored_by >> viewer) & 1U) != 0;
 }
 
+// One fleet of the map.
 struct Group {
     std::vector<const Ship*> ships;
 };
@@ -184,6 +190,7 @@ std::vector<Group> group_ships(const GameState& state) {
     return groups;
 }
 
+// The star at exactly this map position.
 std::optional<std::uint16_t> star_at(const GameState& state, std::uint16_t x, std::uint16_t y) {
     for (std::size_t i = 0; i < state.galaxy.stars.size(); ++i) {
         if (state.galaxy.stars[i].x == x && state.galaxy.stars[i].y == y) {
@@ -385,9 +392,11 @@ FleetCounts fleet_counts(const GameState& state, const Ship& head) {
     return c;
 }
 
+// The fleets the viewer sees, each with its icon place at or between the stars, its destination and arrival time.
 std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, const Empire& me,
                                      const ViewOptions& options) {
     std::vector<Group> groups = group_ships(state);
+    // Foreign ships that stay undetected are dropped from their fleets.
     if (!me.all_seeing) {
         for (Group& g : groups) {
             if (g.ships.front()->owner == viewer) {
@@ -403,6 +412,7 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
         std::size_t primary = 0;
         std::uint8_t count = 2;  // the next foreign fleet takes icon slot `count` (2, then 3 for all further ones)
     };
+    // At each star the first fleet takes the primary icon place; the viewer's own takes it over from a foreign one.
     std::vector<StarSlot> slots(state.galaxy.stars.size());
     const auto spot_of = [](std::uint8_t count) { return count <= 2 ? FleetSpot::star_second : FleetSpot::star_third; };
     std::vector<FleetSight> out;
@@ -518,6 +528,8 @@ ViewOptions view_options_from(const std::vector<std::string>& enabled) {
 }
 
 GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOptions& options) {
+    OPENMOO2_LOG_TRACE("sim", "galaxy view of empire {}: {} stars, {} ships", viewer, state.galaxy.stars.size(),
+                       state.ships.size());
     GalaxyView v;
     v.viewer = viewer;
     v.width = state.galaxy.width;
@@ -590,6 +602,7 @@ std::vector<Arrival> own_arrivals(const GalaxyView& view) {
 }
 
 MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view) {
+    OPENMOO2_LOG_TRACE("sim", "map overlay of empire {}", view.viewer);
     MapOverlayView out;
     out.stars.assign(view.stars.size(), {});
     const Empire none{};
@@ -610,6 +623,7 @@ MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view) 
     }
     out.arrivals = own_arrivals(view);
     out.ship_range = me.fuel_range;
+    // Supply stars: a colony of the viewer or of an ally.
     const auto supplies = [&](const Star& star) {
         for (std::size_t n = 0; n < star.colonies.size(); ++n) {
             if (star.colonies[n] > 0 && (n == view.viewer || ((me.allies >> n) & 1U) != 0)) {
