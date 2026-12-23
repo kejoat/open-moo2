@@ -89,7 +89,7 @@ void draw_scene(render::Framebuffer8& canvas);
 
 // Identifies the folder with the importer's edition detection and logs each note of edition_notes() as a warning.
 // `cancel` (optional) stops the hashing early. Hashing the *.LBX files is slow, so the verdict is cached in
-// `cache_file` (default: next to the importer's data folder) keyed by the names, sizes and times of the files; an
+// `cache_file` (default: a file in the system's temporary folder) keyed by the names, sizes and times of the files; an
 // unchanged folder is then judged in milliseconds. The session runs the check on a thread.
 void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool>* cancel = nullptr,
                         const std::filesystem::path& cache_file = {});
@@ -188,6 +188,8 @@ struct Session {
     // The hall of fame file (the original's HOF.M2, 452 bytes); empty = kept in memory only. The program keeps it
     // in the user's folder (Options::keep_dir).
     std::filesystem::path hall_file{};
+    // The cache of the edition check, in the same folder; empty = the temporary folder (headless runs, tests).
+    std::filesystem::path edition_cache{};
     // The sound sink and the video fit for the ending clips (set by run(); null = no clips are played).
     audio::AudioSink* audio_sink = nullptr;
     ui::VideoFit video_fit = ui::VideoFit::native;

@@ -395,7 +395,7 @@ void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool
     try {
         std::filesystem::path cache = cache_file;
         if (cache.empty()) {
-            cache = content::default_data_dir().parent_path() / "edition-check.cache";
+            cache = std::filesystem::temp_directory_path() / "openmoo2-edition-check.cache";
         }
         const std::string key = cache_key(dir);
         content::Detection d;
@@ -427,8 +427,8 @@ void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool
 struct Session::EditionCheck {
     std::atomic<bool> cancel{false};
     std::thread worker;
-    explicit EditionCheck(std::filesystem::path dir)
-        : worker([this, d = std::move(dir)] { check_data_edition(d, &cancel); }) {}
+    EditionCheck(std::filesystem::path dir, std::filesystem::path cache)
+        : worker([this, d = std::move(dir), c = std::move(cache)] { check_data_edition(d, &cancel, c); }) {}
     EditionCheck(const EditionCheck&) = delete;
     EditionCheck& operator=(const EditionCheck&) = delete;
     ~EditionCheck() {
@@ -440,7 +440,7 @@ struct Session::EditionCheck {
 };
 
 void Session::start_edition_check(const std::filesystem::path& dir) {
-    edition_check = std::make_unique<EditionCheck>(dir);
+    edition_check = std::make_unique<EditionCheck>(dir, edition_cache);
 }
 
 void Session::finish_edition_check(bool wait) {
@@ -3798,9 +3798,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     Session session;
     if (!settings_file.empty()) {
         // The hall of fame stays in the user's folder, also when the configuration file is next to the program.
-        session.hall_file =
-            (cli_options.keep_dir.empty() ? settings_file.parent_path() : content::from_utf8(cli_options.keep_dir)) /
-            "HOF.M2";
+        const std::filesystem::path keep =
+            cli_options.keep_dir.empty() ? settings_file.parent_path() : content::from_utf8(cli_options.keep_dir);
+        session.hall_file = keep / "HOF.M2";
+        session.edition_cache = keep / "edition-check.cache";
     }
     session.main_menu = [&options, &session]() -> ui::Transition {
         auto menu = open_main_menu(options, session);
