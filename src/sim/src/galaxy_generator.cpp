@@ -34,7 +34,10 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.rich_neighbour_planet = on("opt.galaxy.rich_neighbour_planet");
     o.richer_home_systems = on("opt.galaxy.richer_home_systems");
     o.star_cluster = on("opt.galaxy.star_cluster");
-    o.double_stars = on("opt.galaxy.double_stars");
+    o.star_step = on("opt.galaxy.triple_stars")      ? std::uint8_t{3}
+                  : on("opt.galaxy.double_stars")    ? std::uint8_t{2}
+                  : on("opt.galaxy.half_more_stars") ? std::uint8_t{1}
+                                                     : std::uint8_t{0};
     o.wide = on("opt.galaxy.wide");
     const auto step = [&](std::string_view less, std::string_view more) {
         return static_cast<std::int8_t>(on(more) ? 1 : (on(less) ? -1 : 0));
@@ -53,6 +56,19 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.fix_advanced_start_lists = on("fix.newgame.advanced_start_lists");
     return o;
 }
+
+namespace {
+// What a step of the star count multiplies: the stars and the planet limit, both sides of the map and its scale (in
+// tenths; every scale 10, 15, 20, 30 stays a whole number) and the columns of the placement grid (thousandths of the
+// root of the first). The area grows about as much as the stars (1.44, 1.96 and 3.24 times).
+struct StarStep {
+    int stars;
+    int sides;
+    int columns;
+};
+constexpr std::array<StarStep, kStarSteps> kStarStepFactors{
+    {{10, 10, 1000}, {15, 12, 1225}, {20, 14, 1414}, {30, 18, 1732}}};
+}  // namespace
 
 // The galaxy of a new game of size 0..3: star count, placement grid, map extent and table sizes.
 GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, const GalaxyOptions& options) {
@@ -74,17 +90,17 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
         d.whole_scale = smaller[5];
         d.scale = smaller[5] * 3 / 4;
     }
-    if (options.double_stars) {
-        // Twice the stars on 1.96 times the area: both sides and the whole-map scale grow by 1.4 (10/15/20/30 become
-        // 14/21/28/42), the grid gets about 1.41 times the columns and as many rows as the stars need. Placement keeps
-        // the row's scale, so the stars keep the original's spacing in map pixels. The planet limit doubles too.
-        d.stars *= 2;
-        d.extent_x = d.extent_x * 14 / 10;
-        d.extent_y = d.extent_y * 14 / 10;
-        d.whole_scale = d.whole_scale * 14 / 10;
-        d.cols = (d.cols * 1414 + 999) / 1000;
+    const bool more_stars = options.star_step > 0;
+    if (more_stars) {
+        // Placement keeps the row's scale, so the stars keep the original's spacing in map pixels.
+        const StarStep& step = kStarStepFactors.at(std::min<std::size_t>(options.star_step, kStarSteps - 1));
+        d.stars = d.stars * step.stars / 10;
+        d.extent_x = d.extent_x * step.sides / 10;
+        d.extent_y = d.extent_y * step.sides / 10;
+        d.whole_scale = d.whole_scale * step.sides / 10;
+        d.cols = (d.cols * step.columns + 999) / 1000;
         d.rows = (d.stars + d.cols - 1) / d.cols;
-        d.planet_limit *= 2;
+        d.planet_limit = d.planet_limit * step.stars / 10;
     }
     d.even_x = d.extent_x;
     d.even_y = d.extent_y;
@@ -99,7 +115,7 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
     // map is its extent at the placement scale.
     d.map_width = 506;
     d.map_height = 400;
-    if ((options.double_stars || cluster || options.wide) && d.scale > 0) {
+    if ((more_stars || cluster || options.wide) && d.scale > 0) {
         d.map_width = d.extent_x * 10 / d.scale;
         d.map_height = d.extent_y * 10 / d.scale;
     }
@@ -2924,6 +2940,10 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
     }
     const GalaxyDimensions dims = galaxy_dimensions(rules, settings.size, settings.options);
     const int stars = dims.stars;
+    if (stars > kMostStars) {
+        return Unexpected{"the galaxy would have " + std::to_string(stars) + " stars, at most " +
+                          std::to_string(kMostStars) + " are possible"};
+    }
     if (inputs.star_names.size() < static_cast<std::size_t>(stars) || inputs.star_names.size() > 4096) {
         return Unexpected{"the star name list has " + std::to_string(inputs.star_names.size()) + " names, at least " +
                           std::to_string(stars) + " are needed"};
