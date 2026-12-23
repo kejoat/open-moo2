@@ -46,7 +46,7 @@ opens it). `build_screen_run` (0xb4041):
 | a queue slot, then another slot | the first item is moved **before** the second (`build_queue_move_before`, 0xb230d); a repeat marker moves with its item, with side effects ([`build-screen.md`](build-screen.md) "Editing") | verified (slot 2 moved before slot 0) |
 | a queue slot twice | the item is removed (`build_queue_delete_slot`, 0xb1e77); a following repeat marker goes with it; a ship under construction is released (mode 5, destination 0xFFFF; a confirmation when it is a refit, mode 4) | static |
 | REPEAT BUILD, then an item | the item followed by the repeat marker (-10) | static |
-| AUTO BUILD | toggles the automatic-build flag (written to +0x129 at OK) | static |
+| AUTO BUILD | toggles the automatic-build flag (written to +0x129 at OK); key `a` on the colony screen does the same | verified 2026-12-23 (#235: switched on for three colonies in two games, 15 turns each; 29 of 30 turns equal in the remake, the other one differs elsewhere) |
 | BUY | commits the working copy (as OK) and runs the checked buy below | static |
 | OK | see below | verified |
 | CANCEL / right click | ships created in this visit and not in the colony's queue are released; the colony keeps its old queue | static |

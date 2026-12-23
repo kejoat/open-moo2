@@ -1079,7 +1079,6 @@ void Setup::run() {
     const RecordTable& ships = t_.ships;
     take_tables();
     const bool home = f_.star == c_.num_stars;  // the extra star, defended by side 8
-    out_.extra_star = home;
     if (f_.fa.empty()) {
         out_.unsupported = "a battle without attacking ships";
         return;

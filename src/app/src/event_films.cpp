@@ -50,6 +50,8 @@ std::string_view battle_film_clip(sim::BattleFilm::Kind kind) noexcept {
             return "PLNTDFIN";
         case sim::BattleFilm::Kind::colony_devoured:
             return "AMEBAFIN";
+        case sim::BattleFilm::Kind::invaders_home:
+            return "DIMTVFIN";
         case sim::BattleFilm::Kind::guardian_beaten:
             break;
     }

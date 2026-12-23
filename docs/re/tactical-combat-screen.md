@@ -240,10 +240,15 @@ drawn over the finished screen). Everything below is *verified* in the English 1
   (the field table, 2026-12-23): 144 x 14 pixels from (264, 383) on, 16 apart. A click flips the switch's word at once; the map shows it at the next picture.
 - **Words:** missile warning 0x1918C4 (the original also keeps a copy at 0x191906), fast animations 0x19187E (the flight speed
   of `tactical-animations.md`), legal moves 0x1918EE, shield arcs 0x1918CC, grid 0x1918E4. At the start of a battle all five
-  are off except the warning, which is on (the game's settings; written back after the battle: *static*).
+  come from the player's settings (a new settings file: all off except the warning, which is on).
+- **Where they are kept** (*verified* 2026-12-23, #235: memory, saves and settings file around several battles): five bytes in the order
+  fast animations, legal moves, missile warning, shield arcs, grid (0x191C90..94 = settings block +0xB4). A battle copies them into
+  the words at its start and writes the words back at its end, so the next battle starts as the last one ended, also after a restart of the program.
+  A save has them at 0xE2..0xE6, but **loading does not take them from it**. OpenMOO2 does the same: `battle_*` in its settings
+  file ([`../design/settings.md`](../design/settings.md)), the bytes written into saves; a replay carries the two that count in a turn.
   **The missile warning changes battles fought with AUTO, too** (*verified* 2026-12-23, #235: memory of a running battle at its first
   round, then the whole battle in the oracle): the ships of both sides stop where a missile would hit them. OpenMOO2 had it off at
-  the start of every battle until then. Open: OpenMOO2 does not keep the switches from one battle to the next.
+  the start of every battle until then.
 - **Grid:** lines of palette colour 4 at every 20th pixel column and row **starting at 0**, over the whole map area (y 0..350),
   above the star layers and below the ships and the arcs.
 - **Legal moves:** a box of the ship's size (20, 40, 60 or 80 pixels) from the top left of every cell the waiting ship can

@@ -32,7 +32,7 @@ TEST_CASE("event films: a clip that cannot be played is an error, never a crash"
 TEST_CASE("event films: a film that is left out logs a warning and the turn goes on", "[app][films]") {
     app::Session session;
     for (const auto kind : {sim::BattleFilm::Kind::guardian_beaten, sim::BattleFilm::Kind::planet_destroyed,
-                            sim::BattleFilm::Kind::colony_devoured}) {
+                            sim::BattleFilm::Kind::colony_devoured, sim::BattleFilm::Kind::invaders_home}) {
         const sim::BattleFilm film{.kind = kind, .empire = 0, .techs = {}};
         const auto screen = app::battle_film_screen(session, film);
         CHECK_FALSE(screen.has_value());  // nothing left to show
@@ -44,6 +44,7 @@ TEST_CASE("event films: every kind has its own clip", "[app][films]") {
     CHECK(app::battle_film_clip(sim::BattleFilm::Kind::guardian_beaten) == "ORIONFIN");
     CHECK(app::battle_film_clip(sim::BattleFilm::Kind::planet_destroyed) == "PLNTDFIN");
     CHECK(app::battle_film_clip(sim::BattleFilm::Kind::colony_devoured) == "AMEBAFIN");
+    CHECK(app::battle_film_clip(sim::BattleFilm::Kind::invaders_home) == "DIMTVFIN");
 }
 
 TEST_CASE("event films: the box after the guardian lists a line per technology", "[app][films]") {
