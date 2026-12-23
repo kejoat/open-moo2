@@ -136,12 +136,12 @@ std::vector<PictureBand> LeadersLayout::bands(std::size_t shown) const {
     // Beside the posts it keeps its size; their box is painted into the gap.
     const bool posts = shown == 1 && posts_box().w > 0;
     const ColumnInsert box = shown == 0 ? ColumnInsert{.at = 548, .count = map, .from = 486, .length = 62}
-                             : posts   ? ColumnInsert{.at = kBoxesEnd, .count = map, .from = 300, .length = 2}
-                                       : ColumnInsert{.at = 465, .count = map, .from = 315, .length = 150};
+                             : posts    ? ColumnInsert{.at = kBoxesEnd, .count = map, .from = 300, .length = 2}
+                                        : ColumnInsert{.at = 465, .count = map, .from = 315, .length = 150};
     const ColumnInsert middle_part{.at = 466, .count = map, .from = 440, .length = 20};
     const ColumnInsert tabs{.at = 157, .count = rows_growth, .from = 155};
     const ColumnInsert top = shown == 0 ? ColumnInsert{.at = 548, .count = grid, .from = 486, .length = 62}
-                                       : ColumnInsert{.at = 465, .count = grid, .from = 315, .length = 150};
+                                        : ColumnInsert{.at = 465, .count = grid, .from = 315, .length = 150};
     const ColumnInsert card_part{.at = kBoxesEnd, .count = card, .from = 300, .length = 2};
     return {{0,
              9,
