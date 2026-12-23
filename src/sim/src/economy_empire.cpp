@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "economy_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::sim {
@@ -158,6 +159,7 @@ void Economy::player_upkeep(int player) {
         total += pl.i16(player, 0xB8 + 2 * k);
     }
     pl.w32(player, 0xB4, total);
+    OPENMOO2_LOG_TRACE("sim", "empire {}: upkeep {} BC, {} of {} command points used", player, total, used, cp);
 }
 
 // Empire sums: +0xA6 population, +0xA8 food, +0xAA industry, +0xAC research (at most 0x7FFF), +0xAE gross BC, +0xB0
@@ -174,6 +176,7 @@ void Economy::player_stats(int player) {
     std::int64_t industry = 0;
     std::int64_t research = 0;
     std::int64_t bc = 0;
+    // The empire's colonies, then research ships, officers and what the treaties and tributes pay.
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
         if (col.i8(c, cOwner) != player || col.u8(c, cInactive) != 0) {
             continue;
@@ -245,10 +248,13 @@ void Economy::player_stats(int player) {
     pl.w16(player, 0xAE, bc);
     player_upkeep(player);
     pl.w16(player, 0xB2, bc - pl.u16(player, 0xB4));
+    OPENMOO2_LOG_TRACE("sim", "empire {}: population {}, food balance {}, research {}, gross {} BC, net {} BC", player,
+                       pop, net, research, bc, pl.i16(player, 0xB2));
 }
 
 // The original's whole colony pass (run at every turn end, after loading and after changes on the screens).
 void Economy::all_colony_calculations() {
+    OPENMOO2_LOG_TRACE("sim", "colony pass: {} colony slots, {} empires", s_.num_colonies, s_.num_players);
     for (const int c : live_colonies()) {
         colony_pass(c);
     }
@@ -262,6 +268,7 @@ void Economy::all_colony_calculations() {
     for (int p = 0; p < s_.num_players; ++p) {
         player_stats(p);
     }
+    // Counters per empire: known technologies, colonies above 4 pops, size sum of its ships.
     auto& pl = s_.players;
     const auto& col = s_.colonies;
     const auto& sh = s_.ships;

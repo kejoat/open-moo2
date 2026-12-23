@@ -5,6 +5,7 @@
 #include <array>
 
 #include "economy_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::sim {
@@ -52,6 +53,7 @@ int Economy::race_max_pop(int size, int ptype, int race) const {
     return v;
 }
 
+// The colony's limit for a race: planet, climate and the population technology and building.
 int Economy::colony_race_max_pop(int c, int race) const {
     int v = race_max_pop(s_.planets.u8(planet_of(c), 5), s_.colonies.u8(c, cEffectiveType), race);
     if (knows(owner(c), techPopPlus5)) {
@@ -94,6 +96,9 @@ void Economy::food_shipping(int player) {
         }
     }
     pl.w16(player, 0xB0, surplus - need);
+    OPENMOO2_LOG_TRACE("sim", "empire {}: food shipping, surplus {}, need {}, freighter capacity {}", player, surplus,
+                       need, cap);
+    // Enough food and freighters: every short colony is filled up.
     if (s16(surplus) >= s16(need) && cap >= s16(need)) {
         for (const int c : needy) {
             col.w16(c, cFoodReceived, col.u8(c, cFoodUpkeep) - col.u16(c, cFood));
@@ -199,6 +204,7 @@ void Economy::population_growth(int c) {
     for (int o = 0xC8; o < 0xDC; ++o) {
         col.w8(c, o, 0);
     }
+    // Losses of the unfed: the owner's race, race 8 (0xD8), the other races by their share, race 9 (0xDA).
     const int own = owner(c);
     const int unfed_own = i_own + f_own;
     col.w16(c, cGrowth + 2 * own, unfed_own > 0 ? -25 * unfed_own : 0);
@@ -217,6 +223,7 @@ void Economy::population_growth(int c) {
         }
     }
     col.w16(c, 0xDA, f_special > 0 ? -25 * f_special : 0);
+    // Growth of each player race with pops here.
     std::array<int, 16> count{};
     std::array<int, 16> flagged{};
     for (const std::uint32_t p : pops(c)) {
@@ -270,6 +277,7 @@ void Economy::population_growth(int c) {
             grow = extra + td(static_cast<std::int64_t>(root) * pct, 100);
         }
         col.w16(c, cGrowth + 2 * r, col.i16(c, cGrowth + 2 * r) + grow);
+        OPENMOO2_LOG_TRACE("sim", "colony {}: race {} grows by {}/1000 ({} of at most {})", c, r, grow, n, limit);
     }
 }
 
