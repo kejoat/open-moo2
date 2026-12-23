@@ -1,6 +1,6 @@
 ---
 title: "Kolonien: Nahrung, Industrie, Geld"
-description: Was eine Kolonie herstellt und was sie kostet - Nahrung nach Klima, Industrie nach Mineralien, Verschmutzung, Steuer, Unterhalt, Handelsgüter, Kaufen und Frachter, mit Zahlen und Beispielen.
+description: Was eine Kolonie herstellt und was sie kostet - Nahrung nach Klima, Industrie nach Mineralien, Verschmutzung, Steuer, Unterhalt, Handelswaren, Kaufen und Frachter, mit Zahlen und Beispielen.
 sidebar:
   order: 1
 ---
@@ -9,7 +9,7 @@ import PageNotes from '../../../../components/PageNotes.astro';
 import Screenshot from '../../../../components/Screenshot.astro';
 
 Jeder Kolonist hat eine Arbeit: Farmer, Arbeiter oder Wissenschaftler. Du verteilst sie im Kolonieschirm oder in der
-Kolonieliste: Klicke einen Kolonisten an, dann die Reihe, in der er arbeiten soll. Wie sich die Leute vermehren und was
+Kolonieliste: Klicke einen Kolonisten an, dann die Reihe mit der neuen Arbeit. Wie sich die Leute vermehren und was
 die Stimmung bewirkt, steht unter [Wachstum und Moral](/open-moo2/de/rules/population/).
 
 <Screenshot shot="colonies-list" alt="Tabelle der Kolonien mit Farmern, Arbeitern, Wissenschaftlern und ihren Erträgen" caption="Die Kolonieliste (englische Spieldaten). Ein Klick auf einen Kolonisten nimmt ihn und alle gleichen rechts von ihm in die Hand." />
@@ -20,7 +20,7 @@ die Stimmung bewirkt, steht unter [Wachstum und Moral](/open-moo2/de/rules/popul
 
 | Klima | Nahrung |
 | --- | --- |
-| giftig, verstrahlt, öde | 0 (kein Ackerbau möglich) |
+| toxisch, verstrahlt, unfruchtbar | 0 (kein Ackerbau möglich) |
 | Wüste, Tundra, trocken | 1 |
 | Ozean, Sumpf, erdähnlich | 2 |
 | das beste Klima | 3 |
@@ -77,25 +77,27 @@ Ein Planet schluckt einen Teil des Schmutzes. Von allem darüber geht die Hälft
 
 ## Geld
 
+Das Geld des Spiels heißt MC, in der englischen Fassung BC.
+
 | Einnahme | Betrag |
 | --- | --- |
-| Jeder Kolonist | etwa 1 BC je Zug, 5 % mehr oder weniger je Moralstufe |
-| Steuer | der gewählte Anteil der Industrie, 1 BC je Punkt |
-| Handelsgüter oder leere Bauliste | 1 BC für 2 Industrie |
-| Übrige Nahrung | je ein halber BC |
-| Planet mit Gold, mit Edelsteinen | +5, +10 BC |
+| Jeder Kolonist | etwa 1 MC je Zug, 5 % mehr oder weniger je Moralstufe |
+| Steuer | der gewählte Anteil der Industrie, 1 MC je Punkt |
+| Handelswaren oder leere Bauliste | 1 MC für 2 Industrie |
+| Übrige Nahrung | je ein halber MC |
+| Planet mit Gold, mit Edelsteinen | +5, +10 MC |
 
-Händlervölker bekommen 1 BC für jeden Punkt Handelsgüter und jede Nahrung.
+Händlervölker bekommen 1 MC für jeden Punkt Handelswaren und jede Nahrung.
 
 | Ausgabe | Betrag |
 | --- | --- |
-| Gebäude | ihr Unterhalt; auf giftigen Planeten 50 % mehr, auf verstrahlten und Wüstenplaneten 25 % mehr |
-| Frachter im Einsatz | je ein halber BC; freie kosten nichts |
-| Jeder Kommandopunkt zu viel | 10 BC |
-| Jeder Spion | 1 BC |
+| Gebäude | ihr Unterhalt; auf toxischen Planeten 50 % mehr, auf verstrahlten und Wüstenplaneten 25 % mehr |
+| Frachter im Einsatz | je ein halber MC; freie kosten nichts |
+| Jeder Kommandopunkt zu viel | 10 MC |
+| Jeder Spion | 1 MC |
 | Anführer | etwa ein Hundertstel ihres Preises |
 
-> **Beispiel.** Nach dem Eigenbedarf der Kolonie bleiben 20 Industrie, die Steuer ist 20 %: 4 BC gehen in die Kasse, 16
+> **Beispiel.** Nach dem Eigenbedarf der Kolonie bleiben 20 Industrie, die Steuer ist 20 %: 4 MC gehen in die Kasse, 16
 > Industrie bauen.
 
 **Unter null:** Wäre die Kasse nach den Einnahmen negativ, verschrottet das Reich zuerst Schiffe und verkauft Gebäude zum
@@ -106,17 +108,18 @@ halben Preis. Reicht das nicht, kommen Spione heim und Anführer werden entlasse
 Ein Reich beginnt mit 5 Punkten. Stationen im Orbit geben mehr. Der kleinste Rumpf braucht 1 Punkt, jede Größe darüber
 einen mehr, der größte 6.
 
-> **Beispiel.** 8 Punkte und Schiffe, die 11 brauchen: 3 zu viel kosten 30 BC je Zug.
+> **Beispiel.** 8 Punkte und Schiffe, die 11 brauchen: 3 zu viel kosten 30 MC je Zug.
 
 ## Bauen
 
 - Die Bauliste hat 7 Plätze. Klicke einen Auftrag und dann einen anderen Platz an: Er rückt davor. Zweimal angeklickt wird
   er gelöscht.
-- **Handelsgüter, Wohnungsbau und wiederholte Aufträge enden nie.** Was dahinter steht, wird nie gebaut. Stell sie ans Ende.
+- **Handelswaren und wiederholte Aufträge enden nie**, Wohnungsbau erst, wenn der Planet voll ist. Was dahinter steht, wird
+  nicht gebaut. Stell sie ans Ende. Verlässt du die Bauliste mit OK, bietet das Spiel an, so einen Auftrag zu streichen.
 - Was beim Fertigwerden übrig ist, zählt für den nächsten Auftrag.
 - Klicke im Kolonieschirm ein Gebäude an, um es zum halben Preis zu verkaufen, eines je Kolonie und Zug.
 - Ein Gebäude besiedelt einen anderen Planeten desselben Systems (200 Industrie). Am Ende des Zuges wählst du den Planeten.
-  Schließt du das Fenster, kannst du die Hälfte der Kosten zurückbekommen.
+  Schließt du das Fenster, bietet dir das Spiel die Hälfte der Kosten zurück.
 
 ### Kaufen
 
@@ -124,18 +127,18 @@ Du zahlst die fehlenden Punkte des ersten Auftrags. Je weniger fertig ist, desto
 
 | Teil des Auftrags | Preis je Punkt |
 | --- | --- |
-| erstes Zehntel | 10 BC |
-| vom Zehntel bis zur Hälfte | 5 BC |
-| zweite Hälfte | 2 BC |
+| erstes Zehntel | 10 MC |
+| vom Zehntel bis zur Hälfte | 5 MC |
+| zweite Hälfte | 2 MC |
 
 | Auftrag mit 100 Punkten | Preis für den Rest |
 | --- | --- |
-| 0 fertig | 400 BC |
-| 10 fertig | 300 BC |
-| 50 fertig | 100 BC |
-| 80 fertig | 40 BC |
+| 0 fertig | 400 MC |
+| 10 fertig | 300 MC |
+| 50 fertig | 100 MC |
+| 80 fertig | 40 MC |
 
-Ein Kauf je Kolonie und Zug. Nicht möglich bei Blockade und nicht für Handelsgüter oder Wohnungsbau. Die Industrie des
+Ein Kauf je Kolonie und Zug. Nicht möglich bei Blockade und nicht für Handelswaren oder Wohnungsbau. Die Industrie des
 Zuges zählt trotzdem und geht an den nächsten Auftrag.
 
 **Tipp:** Lass einen Auftrag bis zur Hälfte laufen, dann kaufe.
@@ -148,4 +151,4 @@ Jeder Kolonist isst 1 Nahrung je Zug; manche Völker essen die Hälfte oder nich
 Frachter bringen auch Kolonisten zu anderen Sternen: fünf je Kolonist für die ganze Reise. Innerhalb eines Systems ziehen
 die Leute sofort um und brauchen keine.
 
-<PageNotes checked="Formeln mit der Berechnung des Originals in Version 1.31 verglichen, über 15.000 Fälle (2026-12-14, 2026-12-15); Bauliste, Kaufen und Verkaufen im laufenden Original (2026-12-16 bis 2026-12-19)." words="Wirtschaft, Nahrung, Farmen, Industrie, Produktion, Umweltverschmutzung, Abfall, Steuern, BC, Geld, Einkommen, Handelsgüter, Unterhalt, Frachter, Kommandopunkte, kaufen, Bauliste, Kasse, Schulden" />
+<PageNotes checked="Formeln mit der Berechnung des Originals in Version 1.31 verglichen, über 15.000 Fälle (2026-12-14, 2026-12-15); Bauliste, Kaufen und Verkaufen im laufenden Original (2026-12-16 bis 2026-12-19)." words="Wirtschaft, Nahrung, Farmen, Industrie, Produktion, Umweltverschmutzung, Abfall, Steuern, MC, BC, Geld, Einkommen, Handelswaren, Handelsgüter, Unterhalt, Frachter, Kommandopunkte, kaufen, Bauliste, Kasse, Schulden" />
