@@ -289,6 +289,15 @@ void limit_talk(const Session& session, std::size_t other, sim::AudienceView& vi
     }
 }
 
+// The scene of two humans opens: its draws from the game's generator.
+void begin_talk(Session& session, std::size_t other) {
+    if (is_human_seat(session, other)) {
+        (void)issue_command(session,
+                            {.player = session.viewer,
+                             .order = sim::TalkScene{.other = static_cast<std::uint8_t>(other), .opens = true}});
+    }
+}
+
 // How the scene asks the other human and describes a system.
 void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers& handlers) {
     if (!is_human_seat(session, other)) {
@@ -304,6 +313,10 @@ void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers
             return nullptr;
         }
         return std::move(*screen);
+    };
+    handlers.sides_changed = [&session, other] {
+        (void)issue_command(
+            session, {.player = session.viewer, .order = sim::TalkScene{.other = static_cast<std::uint8_t>(other)}});
     };
     handlers.describe_system = [&session](std::int32_t number) {
         return describe_system(session, session.viewer, static_cast<std::size_t>(number));

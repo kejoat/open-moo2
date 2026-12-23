@@ -1122,6 +1122,8 @@ std::string to_text(const Command& command) {
                 return std::format("leader-offer {} {}", command.player, order.accept ? 1 : 0);
             } else if constexpr (std::is_same_v<T, ExchangeTech>) {
                 return std::format("exchange {} {} {} {}", command.player, order.other, order.give, order.take);
+            } else if constexpr (std::is_same_v<T, TalkScene>) {
+                return std::format("talk {} {} {}", command.player, order.other, order.opens ? 1 : 0);
             } else if constexpr (std::is_same_v<T, MoveShips>) {
                 std::string out = std::format("move {} {} {}", command.player, order.star, order.colonise_planet);
                 for (const std::uint16_t ship : order.ships) {
@@ -1245,7 +1247,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() != 5 && !(kind == "propose" && words.size() == 7)) {  // (a human's better offer: kind, value)
             return bad_count(4);
         }
-    } else if (kind == "break" || kind == "war" || kind == "spy-mode") {
+    } else if (kind == "break" || kind == "war" || kind == "spy-mode" || kind == "talk") {
         if (words.size() != 4) {
             return bad_count(3);
         }
@@ -1256,7 +1258,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     } else {
         return Unexpected<std::string>{std::format(
             "unknown command \"{}\" (known: build-queue, buy, jobs, send, sell, research, move, colonise, settle, "
-            "found, name-star, design, read, answer, race-picks, "
+            "found, name-star, design, read, answer, talk, race-picks, "
             "propose, break, "
             "war, surrender, ignore, spy-mode, demand, gift, exchange, tax, scrap-freighters"
             ", leaders, leader-offer, scrap, relocate, engage, unload, portal-attack)",
@@ -1400,6 +1402,16 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         }
         out.player = static_cast<PlayerId>(*player);
         out.order = StoreDesign{.slot = static_cast<std::uint8_t>(*slot), .design = std::move(*design)};
+        return out;
+    }
+    if (kind == "talk") {
+        auto other = number(words[2], "other empire", 0, 7);
+        auto opens = number(words[3], "opening", 0, 1);
+        if (!other || !opens) {
+            return Unexpected<std::string>{!other ? other.error() : opens.error()};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order = TalkScene{.other = static_cast<std::uint8_t>(*other), .opens = *opens == 1};
         return out;
     }
     if (kind == "answer") {
