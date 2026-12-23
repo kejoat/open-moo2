@@ -91,6 +91,9 @@ struct EconomyState {
     std::vector<std::pair<int, Message>> messages{};  // the turn summary's records: empire, record
     std::vector<std::string> notes{};  // unmodelled situations met (ship completion, repeated buildings, ...)
     JobMemory job_memory{};
+    // A completed building, freighter fleet or spy pays money at once (1.31: what its first turn costs comes back). The
+    // turn clears it with fix.turn.economy_step_first, which books the income before anything new exists (#495).
+    bool completion_pays_back = true;
 
     // What the original's load routine changes after reading the tables (economy-relevant part): a non-zero u16 at
     // player +0x2E moves into the u32 research store, and the player bytes +0x897.. become 0xFF.
@@ -293,6 +296,7 @@ private:
     [[nodiscard]] bool room_for_another(int c, int race) const;
     [[nodiscard]] std::pair<bool, bool> complete_troop(int c, int q);
     void treasury_add(int player, int amount);
+    void completion_money(int player, int amount);
     void complete_ship(int c, int code);
     void building_completed(int c, int id);
     bool autobuild(int c);

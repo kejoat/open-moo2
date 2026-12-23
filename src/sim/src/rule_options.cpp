@@ -199,11 +199,12 @@ constexpr std::array<RuleOptionDef, 68> kRegistry{{
      "Imperiumswirtschaft vor den Kolonien",
      "1.31: money is booked after the colonies are calculated: a finished build that leaves trade goods behind earns "
      "them in the same turn, and new upkeep is not paid yet. Fix: money is booked first (as 1.40b23 does): no such "
-     "trade goods, and a new building or spy even brings in its upkeep once. Changes the turn results of every game.",
+     "trade goods, and new buildings, spies and freighters cost and bring nothing in their first turn. Changes the "
+     "turn results of every game.",
      "1.31: Das Geld wird nach den Kolonien gebucht: Fällt eine Kolonie nach einem Bau auf Handelswaren, bringen diese "
      "schon im selben Zug Geld, und neuer Unterhalt wird noch nicht gezahlt. Fix: Das Geld wird zuerst gebucht (wie "
-     "1.40b23): keine solchen Handelswaren, und ein neues Gebäude oder ein neuer Spion bringt seinen Unterhalt sogar "
-     "einmal ein. Ändert die Zugergebnisse jedes Spiels."},
+     "1.40b23): keine solchen Handelswaren, und neue Gebäude, Spione und Frachter kosten und bringen im ersten Zug "
+     "nichts. Ändert die Zugergebnisse jedes Spiels."},
     {"fix.ui.battle_report_names", F, true, true, "Monster names in the battle report",
      "Monsternamen im Gefechtsbericht",
      "1.31: the report of an automatic battle names monsters and invaders in English in every language. Fix: the names "

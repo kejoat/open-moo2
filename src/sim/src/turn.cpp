@@ -2499,7 +2499,8 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                        ts.game_mode);
     ts.draws.clear();
     ts.rng.set_log(&ts.draws);
-    ts.economy_shell.job_memory = JobMemory{!rules.small.fix_job_memory, {}};  // fix.economy.job_memory: no memory
+    ts.economy_shell.job_memory = JobMemory{!rules.small.fix_job_memory, {}};     // fix.economy.job_memory: no memory
+    ts.economy_shell.completion_pays_back = !rules.small.fix_economy_step_first;  // nothing was booked for it
     // The AI data pass (step 5, not ported) stores per empire the number of empires it is in contact with (empire info
     // +10, labels.csv empire_stat_ptr); the AI spy plan only starts when it is positive. Computed here from the contact
     // table, which is what the pass reads (hypothesis, checked against the recorded spy draws).
@@ -2855,6 +2856,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     }
     ts.rng.set_log(nullptr);
     ts.economy_shell.job_memory = JobMemory{};
+    ts.economy_shell.completion_pays_back = true;
     OPENMOO2_LOG_DEBUG("sim", "turn {} ends: ok={} draws={} effects={} notes={} colony slots={} ship slots={}",
                        turn_text(ts.stardate), rep.ok, ts.draws.size(), ts.effects.size(), ts.notes.size(),
                        ts.num_colonies, ts.num_ships);

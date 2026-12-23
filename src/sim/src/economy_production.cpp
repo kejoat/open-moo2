@@ -430,6 +430,17 @@ void Economy::treasury_add(int player, int amount) {
                        static_cast<std::int32_t>(s_.players.u32(player, pTreasury)));
 }
 
+// The money 1.31 pays when a new building, freighter fleet or spy is done; none with fix.turn.economy_step_first (the
+// refunds of replaced buildings and of a spy without room are paid anyway).
+void Economy::completion_money(int player, int amount) {
+    if (s_.completion_pays_back) {
+        treasury_add(player, amount);
+    } else {
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: no {} BC back for a completion, the income was booked before it", player,
+                           amount);
+    }
+}
+
 // One more spy at home; the pool holds 63.
 bool Economy::add_spy(int player) {
     constexpr int kSpies = 0xE57;
@@ -907,7 +918,7 @@ void Economy::apply_production(int c, bool spy_added) {
             if (building_routines_) {
                 add_building(c, qs);
             }
-            treasury_add(own, s16(r_.building_upkeep[static_cast<std::size_t>(qs)]));
+            completion_money(own, s16(r_.building_upkeep[static_cast<std::size_t>(qs)]));
             building_completed(c, qs);
         } else if (qs < -99) {
             complete_ship(c, qs);
@@ -916,7 +927,7 @@ void Economy::apply_production(int c, bool spy_added) {
             bool replaced = false;
             if (q == 0xFFF1) {
                 pl.w16(own, 0x36, pl.u16(own, 0x36) + 5);
-                treasury_add(own, 5);
+                completion_money(own, 5);
             } else if (q == 0xFFF9) {
                 if (!spy_added && !(spy_routine_ && add_spy(own))) {
                     treasury_add(own, 100);
@@ -926,7 +937,7 @@ void Economy::apply_production(int c, bool spy_added) {
                         queue_delete_item(col, c, -7);
                     }
                 }
-                treasury_add(own, 1);
+                completion_money(own, 1);
             } else if (q >= 0xFFFA && q <= 0xFFFC) {
                 std::tie(refund, replaced) = complete_troop(c, q);
             }
