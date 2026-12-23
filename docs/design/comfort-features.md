@@ -33,10 +33,10 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K2 | **Next idle colony** (Tab), **next idle fleet** (Shift + Tab) | high: the most asked for | S | on | **built** (`keys_idle`) |
 | K3 | **Quick save** (F5) and **quick load** (F9) | high | S | on | **built** (`quick_save`) |
 | K4 | **Several auto-save files** | high: one bad turn no longer overwrites the last good one | S | 1 file | **built** (`autosave_slots`, 1 to 10; used by `auto_save_every_turn`) |
-| K5 | **Question before a turn ends** while a colony builds nothing or no research is chosen | high | S | off | **built** (`turn_warning`) |
+| K5 | **Question before a turn ends** while a colony builds nothing or no research is chosen | high | S | on | **built** (`turn_warning`, on since #433) |
 | K6 | **Mouse wheel in every list** | medium | S | on | **built** (`wheel_lists`) |
 | K7 | **Zoom and scroll the map** with the wheel and the keys | medium, high in large galaxies | M | on | built with the wide map (#164, [`widescreen.md`](widescreen.md)), not here |
-| K8 | **Tooltips** where the original shows only a picture | high for new players | S | off | **built** (`tooltips`): the map's panel, the colony screen, the lists |
+| K8 | **Tooltips** where the original shows only a picture | high for new players | S | on | **built** (`tooltips`, on since #433): the map's panel, the colony screen, the lists |
 | K9 | **Run turns**: end turns one after the other until something wants the player (Shift + T) | medium | M | on | **built** (`run_turns`, `stop_*`, #294, [`message-log.md`](message-log.md)) |
 | K10 | **Build lists**: own named lists put on one or several colonies and on new ones | high | L | on | **built** (`build_lists`, #295, [`build-lists.md`](build-lists.md)) |
 | K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
@@ -63,11 +63,10 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | Achievements and challenges | #309 | X.X |
 | More languages | #310 | X.X |
 
-**Defaults.** Decided by the owner on 2026-12-23: the question before a turn ends (K5) and the short explanations (K8) are on
-at the start, the overlays off (decisions S36, S37; Remake only). The rule used before: what waits for a key or the wheel is **on**, because nothing
-looks or happens differently until the player uses it; what shows something unasked (K5, K8, the overlays) is
-**off**. ADR 0006 says "Remake Recommended = every enhancement unless the owner removes it"; following it would switch
-K5, K8 and more auto-save files on. The defaults are in `core/comfort_features.hpp`.
+**Defaults.** What waits for a key or the wheel is **on**, because nothing looks or happens differently until the player
+uses it. The question before a turn ends (K5) and the short explanations (K8) are on too (decided on 2026-12-23, S37,
+#433; a player's saved `false` stays). Everything else that shows something unasked (the overlays, S36) is **off**, and
+one auto-save file is kept. Classic has none of them. The defaults are in `core/comfort_features.hpp`.
 
 ## Keys
 

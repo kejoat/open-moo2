@@ -184,8 +184,13 @@ TEST_CASE("comfort settings: the comforts round-trip, stay in their range and ar
           "[core][settings][comforts]") {
     const ComfortSettings d = default_comfort_settings();
     CHECK(d.comforts.screen_keys);
-    CHECK_FALSE(d.comforts.turn_warning);  // shows something unasked: the player switches it on
-    CHECK_FALSE(d.comforts.tooltips);
+    CHECK(d.comforts.turn_warning);  // both on at the start (#433)
+    CHECK(d.comforts.tooltips);
+    CHECK_FALSE(effective_comfort_settings(d, true).comforts.turn_warning);  // Classic never has them
+    CHECK_FALSE(effective_comfort_settings(d, true).comforts.tooltips);
+    const ComfortParse saved = parse_comfort_settings("turn_warning = false\ntooltips = false\n");
+    CHECK_FALSE(saved.settings.comforts.turn_warning);  // the player's saved choice stays
+    CHECK_FALSE(saved.settings.comforts.tooltips);
     CHECK(d.comforts.autosave_slots == 1);
     ComfortSettings s;
     for (const ComfortFlag& f : kComfortFlags) {
