@@ -17,39 +17,6 @@
 			"why": "It uses the hours in which nobody is at the PC without a word from you, and never takes anything from a game."
 		},
 		{
-			"id": "Q33",
-			"when": "now",
-			"issue": 468,
-			"title": "Space battle: what fills the empty metal beside the buttons?",
-			"asked": "2026-12-23",
-			"about": "On a wide window the panel at the bottom of the space battle has two empty metal plates, left and right of the buttons. All choices leave the buttons, the ship, the weapon list and the radar in their places and add windows in the same look. Nothing is stretched. A normal window stays as it is, and Classic never changes. Nothing secret is shown: the game already tells all of this about a ship when SCAN is used. A cloaked enemy ship is left out.",
-			"pictures": [
-				{ "title": "Today", "note": "The two plates beside the buttons are bare metal.", "images": [
-					{ "file": "q33-today-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Space battle, Today, Full HD (1920 x 1080)", "width": 960, "height": 480 },
-					{ "file": "q33-today-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Space battle, Today, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
-				] },
-				{ "title": "a. Everything open at once", "note": "Special systems beside the weapons, the ship under the pointer in its own window.", "images": [
-					{ "file": "q33-a-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Space battle, a. Everything open at once, Full HD (1920 x 1080)", "width": 960, "height": 480 },
-					{ "file": "q33-a-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Space battle, a. Everything open at once, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
-				] },
-				{ "title": "b. Weapons with numbers", "note": "Damage and chance to hit for the ship under the pointer. The numbers are examples.", "images": [
-					{ "file": "q33-b-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Space battle, b. Weapons with numbers, Full HD (1920 x 1080)", "width": 960, "height": 480 },
-					{ "file": "q33-b-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Space battle, b. Weapons with numbers, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
-				] },
-				{ "title": "c. Ships still to move", "note": "Your ships that still have their turn. The bars are examples.", "images": [
-					{ "file": "q33-c-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Space battle, c. Ships still to move, Full HD (1920 x 1080)", "width": 960, "height": 480 },
-					{ "file": "q33-c-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Space battle, c. Ships still to move, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Everything open at once", "means": "The special systems stand beside the weapons, without switching. The ship under the pointer gets its own window; today it covers your own systems. On very wide windows also your crew's values and the weapons of the ship under the pointer. No new calculations. Effort: S to M." },
-				{ "key": "b", "name": "Weapons with numbers", "means": "The weapon list gets three columns: damage of one shot, damage of all shots together, and the chance to hit the ship under the pointer. The damage is counted for the distance to that ship, before its shields. Missiles, torpedoes and bombs show no chance to hit. A window at the right shows the shields, armour, structure, defence and distance of that ship. On Full HD the special systems stay behind their tab; on very wide windows they are open too. Effort: M." },
-				{ "key": "c", "name": "Ships still to move", "means": "The special systems stand beside the weapons. At the right is a list of your ships that still have their turn, with small bars for armour and structure; a click chooses the ship, as a click on the map does today. A long list can be scrolled. The ship under the pointer still covers your own systems. Effort: M." }
-			],
-			"recommend": "b",
-			"why": "It answers what one asks before every shot: is it worth it, and will it hit? Today that needs SCAN and one's own arithmetic. It also uses the space best on both widths."
-		},
-		{
 			"id": "Q34",
 			"when": "now",
 			"issue": 469,
@@ -84,6 +51,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S68", "issue": 468, "date": "2026-12-23", "title": "Space battle: all new windows of the bottom panel, each with its own switch", "decision": "All proposed windows are built, and each can be switched on and off in the settings of the Remake. Own ship, by importance: weapons with numbers, special systems, crew, list of the ships that still have their turn (without bars). Ship under the pointer: systems, weapons, crew.", "effect": "The panel shows as many of the switched-on windows as fit, the most important ones first, so an ultrawide display shows more than Full HD. Nothing new is given away: in the original SCAN and a click already show all of this for every ship in a battle, also foreign ones, without any technology. Cloaked enemy ships are left out. Classic and the normal window stay as they are (#468)." },
 		{ "id": "S67", "issue": 438, "date": "2026-12-23", "title": "Main menu: the original picture in the middle, with new space, a planet and a moon", "decision": "The original picture stands in the middle in the full height of the window. The metal frame goes round the whole window, and stars, nebula, a planet and a small moon drawn by the game itself fill the sides. The menu comes in from the right edge as in the original, without longer beams.", "effect": "No strips and no empty middle, on Full HD as on ultrawide. New test pictures with the menu at the right edge come first, then it is built (#438). Classic keeps the original menu." },
 		{ "id": "S66", "issue": 23, "date": "2026-12-23", "title": "Network play uses GameNetworkingSockets by Valve", "decision": "The connection between players is made with Valve's open library GameNetworkingSockets (licence BSD-3). It finds the way through home routers, encrypts, and sends lost data again; Steam is not needed.", "effect": "Before it becomes part of the game it is tried out with a fixed version, gets a security check, and you get a report on it and on the two libraries it needs. It stands behind an interface of our own, so it can be replaced." },
 		{ "id": "S65", "issue": 164, "date": "2026-12-23", "title": "Wide screens: keep them, use the empty places of two", "decision": "The colonies list, the planets list, ship design, the building screen and ground combat stay as they are on a wide window. The leaders screen and the bottom panel of the space battle shall use their empty places better, also with additional information.", "effect": "For these two you first get test pictures with several choices as a new question (#468, #469). With widescreen switched off, and in Classic, nothing changes." },

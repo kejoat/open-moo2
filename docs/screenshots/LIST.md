@@ -8,14 +8,6 @@ pictures, fonts, sounds, text dumps) are never committed.
 | File | What | Source |
 |---|---|---|
 | remake-galaxy-map.png | galaxy map of a game loaded from an original save, 640x480 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-17 |
-| decisions/q33-a-1280.webp | space battle, test picture of a choice, put together from captures, for question Q33 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
-| decisions/q33-a-960.webp | space battle, test picture of a choice, put together from captures, for question Q33 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
-| decisions/q33-b-1280.webp | space battle, test picture of a choice, put together from captures, for question Q33 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
-| decisions/q33-b-960.webp | space battle, test picture of a choice, put together from captures, for question Q33 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
-| decisions/q33-c-1280.webp | space battle, test picture of a choice, put together from captures, for question Q33 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
-| decisions/q33-c-960.webp | space battle, test picture of a choice, put together from captures, for question Q33 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
-| decisions/q33-today-1280.webp | space battle, as it is today, for question Q33 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
-| decisions/q33-today-960.webp | space battle, as it is today, for question Q33 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
 | decisions/q34-a-1280.webp | leaders, test picture of a choice, put together from captures, for question Q34 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
 | decisions/q34-a-960.webp | leaders, test picture of a choice, put together from captures, for question Q34 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
 | decisions/q34-b-1280.webp | leaders, test picture of a choice, put together from captures, for question Q34 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-23 |
