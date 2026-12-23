@@ -104,6 +104,7 @@ struct EffectOrder {
     int pitch = 0;  // played so many samples a second faster or slower
     friend bool operator==(const EffectOrder&, const EffectOrder&) = default;
 };
+// The SOUND.LBX entry of an effect, and names for the log.
 [[nodiscard]] std::uint8_t effect_entry(Effect e) noexcept;
 [[nodiscard]] std::string_view effect_name(Effect e) noexcept;
 [[nodiscard]] std::string_view cue_name(MusicCue c) noexcept;
@@ -145,6 +146,7 @@ public:
     virtual void tick() {}
 };
 
+// Turns the screens' wishes into calls of the backend.
 class GameAudio {
 public:
     // `pick` replaces the random source (default: a small generator seeded with `seed`).

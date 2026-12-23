@@ -17,6 +17,7 @@
 
 namespace openmoo2::audio {
 
+// The samples of one WAV entry.
 struct PcmClip {
     std::uint16_t channels = 0;
     std::uint32_t rate = 0;
@@ -32,6 +33,7 @@ struct PcmClip {
 [[nodiscard]] Expected<PcmClip, std::string> pcm_from_wav(std::span<const std::uint8_t> entry,
                                                           std::string_view name = "<entry>");
 
+// What the programs play whole clips through.
 class AudioDevice {
 public:
     AudioDevice() = default;
@@ -49,6 +51,7 @@ public:
     [[nodiscard]] virtual bool muted() const = 0;
 };
 
+// The silent device: keeps the state of a playing clip and nothing more.
 class NullAudioDevice final : public AudioDevice {
 public:
     bool play(const PcmClip& clip, std::string& error) override;

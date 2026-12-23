@@ -9,6 +9,7 @@
 
 namespace openmoo2::audio {
 
+// The clip's length.
 double PcmClip::seconds() const noexcept {
     const std::size_t fb = frame_bytes();
     if (fb == 0 || rate == 0) {
@@ -45,6 +46,7 @@ Expected<PcmClip, std::string> pcm_from_wav(std::span<const std::uint8_t> entry,
     return Unexpected{std::format("{}: no data chunk in the WAV entry", name)};
 }
 
+// The silent device only counts time.
 bool NullAudioDevice::play(const PcmClip& clip, std::string& /*error*/) {
     playing_ = true;
     remaining_ = clip.seconds();

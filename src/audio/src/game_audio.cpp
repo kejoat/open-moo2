@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Which music belongs to a screen and which sound to an action; the app's backend plays it.
 #include "openmoo2/audio/game_audio.hpp"
 
 #include <array>
@@ -11,6 +12,7 @@
 namespace openmoo2::audio {
 namespace {
 
+// Track numbers by their use.
 constexpr TrackId kBackgroundFirst = 1;  // STREAM.LBX 1-3
 constexpr TrackId kBackgroundCount = 3;
 constexpr TrackId kCombatFirst = 4;  // STREAM.LBX 4-6
@@ -24,6 +26,7 @@ constexpr TrackId kAntaranTrack = 120;      // STREAMHD.LBX 20
 constexpr int kThemeFirst = 1;              // STREAMHD.LBX 1-13 = race themes, 14-16 = generic themes
 constexpr int kThemeLast = 16;
 
+// Effect names for the log, in the order of audio::Effect.
 struct EffectInfo {
     std::uint8_t entry;
     std::string_view name;
@@ -83,6 +86,7 @@ constexpr std::array<EffectInfo, 51> kEffects{{
     {0, "?"},
 }};
 
+// A small generator of its own: the music's choice never touches the game's random numbers.
 [[nodiscard]] std::function<unsigned(unsigned)> default_pick(std::uint32_t seed) {
     auto state = std::make_shared<std::uint32_t>(seed == 0 ? 1U : seed);
     return [state](unsigned n) -> unsigned {
@@ -230,6 +234,7 @@ void GameAudio::set_volumes(int music_percent, int effects_percent) {
     const bool was_on = music_ > 0;
     music_ = music_percent < 0 ? 0 : (music_percent > 100 ? 100 : music_percent);
     effects_ = effects_percent < 0 ? 0 : (effects_percent > 100 ? 100 : effects_percent);
+    OPENMOO2_LOG_DEBUG("audio", "volumes: music {} %, effects {} %", music_, effects_);
     if (was_on && music_ == 0) {
         if (track_ != 0) {
             backend_.stop_music();
@@ -243,6 +248,7 @@ void GameAudio::set_volumes(int music_percent, int effects_percent) {
     }
 }
 
+// Starts the planned track, unless it is playing already.
 void GameAudio::start(const MusicPlan& plan, MusicCue cue) {
     if (cue_ == cue && track_ == plan.track && backend_.music_playing()) {
         return;
@@ -258,12 +264,14 @@ void GameAudio::start(const MusicPlan& plan, MusicCue cue) {
     pending_follow_ = plan.then_background && track_ != 0;
 }
 
+// Takes a screen's wish; applied only when it changes something.
 void GameAudio::request_music(MusicCue cue, int theme) {
     if (cue == requested_ && (cue != MusicCue::diplomacy || theme == theme_)) {
         return;
     }
     requested_ = cue;
     theme_ = theme;
+    OPENMOO2_LOG_TRACE("audio", "music asked: cue {}, theme {}", cue_name(cue), theme);
     if (music_ == 0) {
         return;  // remembered, applied when the music volume rises above 0
     }
@@ -284,6 +292,7 @@ void GameAudio::request_music(MusicCue cue, int theme) {
     }
 }
 
+// Plays one effect unless effects are off.
 void GameAudio::effect(Effect e, int pitch) {
     if (effects_ == 0) {
         return;
@@ -292,26 +301,28 @@ void GameAudio::effect(Effect e, int pitch) {
     if (entry == 0) {
         return;
     }
-    OPENMOO2_LOG_INFO("audio", "effect: {} (entry {})", effect_name(e), entry);
+    OPENMOO2_LOG_DEBUG("audio", "effect: {} (entry {})", effect_name(e), entry);
     backend_.play_effect(entry, pitch);
 }
 
+// An effect order of a screen: play, fade or stop all.
 void GameAudio::order(const EffectOrder& o) {
     switch (o.kind) {
         case EffectOrder::Kind::play:
             effect(o.effect, o.pitch);
             break;
         case EffectOrder::Kind::fade:
-            OPENMOO2_LOG_INFO("audio", "effect: {} (entry {}) fades", effect_name(o.effect), effect_entry(o.effect));
+            OPENMOO2_LOG_DEBUG("audio", "effect: {} (entry {}) fades", effect_name(o.effect), effect_entry(o.effect));
             backend_.fade_effect(effect_entry(o.effect));
             break;
         case EffectOrder::Kind::stop_all:
-            OPENMOO2_LOG_INFO("audio", "effects stop");
+            OPENMOO2_LOG_DEBUG("audio", "effects stop");
             backend_.stop_effects();
             break;
     }
 }
 
+// Feeds the backend; a finished one-shot track is followed by background music.
 void GameAudio::tick() {
     backend_.tick();
     if (pending_follow_ && music_ > 0 && !backend_.music_playing()) {
