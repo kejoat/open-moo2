@@ -48,7 +48,10 @@ struct ComfortFeatures {
     bool battle_target_weapons = true;
     bool battle_target_crew = true;
     bool battle_hide_cloaked = true;  // the pointer does not find a cloaked enemy ship (#470)
-    int autosave_slots = 1;           // how many files "auto-save every turn" keeps (1 = the last turn only)
+    // The leaders screen on a wide window (#469).
+    bool leader_names = true;  // names of the own colonies and their leaders on its star map
+    bool leader_card = true;   // everything about one leader, where the window is very wide
+    int autosave_slots = 1;    // how many files "auto-save every turn" keeps (1 = the last turn only)
     // The message log (#293) and "run turns" (#294). A key and a window that wait for the player: on by default.
     bool message_log = true;  // M opens the log of the last turns; the turns are recorded
     bool run_turns = true;    // Shift + T ends turns one after the other until something wants the player
@@ -92,6 +95,8 @@ struct ComfortFeatures {
                 .battle_target_weapons = false,
                 .battle_target_crew = false,
                 .battle_hide_cloaked = false,
+                .leader_names = false,
+                .leader_card = false,
                 .autosave_slots = kAutosaveSlotsMin,
                 .message_log = false,
                 .run_turns = false,
@@ -119,7 +124,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 35> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 37> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -194,6 +199,12 @@ inline constexpr std::array<ComfortFlag, 35> kComfortFlags{{
     {"battle_hide_cloaked", &ComfortFeatures::battle_hide_cloaked, "Battle: cloaked ships stay hidden",
      "Kampf: getarnte Schiffe verborgen", "The pointer does not find a cloaked enemy ship, so nothing tells its name.",
      "Der Zeiger findet ein getarntes feindliches Schiff nicht; nichts verrät seinen Namen."},
+    {"leaders_map_names", &ComfortFeatures::leader_names, "Names on the leaders' map", "Namen auf der Anführerkarte",
+     "Leaders screen, wide window: your colonies and their leaders by name on the star map. Also its key N.",
+     "Anführerschirm, breites Fenster: deine Kolonien und ihre Anführer mit Namen auf der Karte. Auch Taste N."},
+    {"leaders_card", &ComfortFeatures::leader_card, "Leader card", "Steckbrief der Anführer",
+     "Leaders screen, very wide window: one leader in full, with what every skill does. Also its key K.",
+     "Anführerschirm, sehr breites Fenster: ein Anführer mit der Wirkung aller Fähigkeiten. Auch Taste K."},
     {"message_log", &ComfortFeatures::message_log, "Message log", "Meldungsprotokoll",
      "M opens the messages of the last turns, newest first; a click goes to the place.",
      "M öffnet die Meldungen der letzten Spielzüge, die neuesten zuerst; ein Klick führt zum Ort."},

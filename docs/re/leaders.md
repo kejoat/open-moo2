@@ -146,7 +146,7 @@ pairs (plain / improved). **Role** is what the consumers do (section number of t
 
 | idx | word, mask | value | pts | role |
 |---|---|---|---|---|
-| 0 | common 0x01 | 20 | 2 | spy hunting (weak; asked by the AI wish list, no other consumer found, hypothesis) |
+| 0 | common 0x01 | 20 | 2 | asked by the AI wish list and by the mind control rule: a leader with it at the star keeps its colonies from being taken over (0xC6052). It hunts no spies: that pass asks for 0x02 only |
 | 1 | common 0x02 | 30 | 4 | spy hunting: 3 x (level + 1) percent per turn to uncover an enemy spy ([`espionage.md`](espionage.md)) |
 | 2, 3 | common 0x04, 0x08 | 20, 30 | - | commando: ground combat attack (level + 1) x 2 / x 3 ([`combat.md`](combat.md) 7c) |
 | 4, 5 | common 0x10, 0x20 | 100, 150 | 1, 2 | diplomatic bonus: 10 x (level + 1) or 15 x (level + 1) added to the answer score of an AI that deals with the empire ([`diplomacy.md`](diplomacy.md), callee 0xE5E09) |
@@ -155,13 +155,13 @@ pairs (plain / improved). **Role** is what the consumers do (section number of t
 | 32, 33 | common 0x400, 0x800 | 20, 30 | 2, 4 | command points: level x 2 + 2 / (level + 1) x 3 ([`economy.md`](economy.md)) |
 | 36, 37 | common 0x1000, 0x2000 | 50, 75 | 2, 4 | research: (level + 1) x 5 / x 7.5 research points per turn ([`economy.md`](economy.md)) |
 | 44, 45 | common 0x4000, 0x8000 | 20, 30 | 3, 6 | spy attack: (level + 1) x 2 / x 3 ([`espionage.md`](espionage.md)) |
-| 48, 49 | common 0x10000, 0x20000 | 20, 30 | 2, 4 | spy defence: level x 2 / x 3 ([`espionage.md`](espionage.md)) |
-| 50, 51 | common 0x40000, 0x80000 | 100, 150 | 2, 4 | espionage strength: + (level + 1) x 10 / x 15 percent to the empire's spy strength factor (0x101BA4; static) |
+| 48, 49 | common 0x10000, 0x20000 | 20, 30 | 2, 4 | spy defence: level x 2 / x 3 ([`espionage.md`](espionage.md)), so nothing at level 0; the screen prints (level + 1) x 2 / x 3 |
+| 50, 51 | common 0x40000, 0x80000 | 100, 150 | 2, 4 | trade treaties: + (level + 1) x 10 / x 15 percent of the treaty's base value for its target, the best leader of the empire counts (0x101BA4; the port's treaty step) |
 | 6, 7 | officer 0x01, 0x02 | 20, 30 | 3, 6 | engineering: combat bonus ((level + 1) x 2 / x 3) |
-| 14, 15 | officer 0x04, 0x08 | 50, 75 | 3, 6 | a combat bonus of (level + 1) x 5 / x 7.5 used by one battle routine (0x35EAE; not named in combat.md) |
+| 14, 15 | officer 0x04, 0x08 | 50, 75 | 3, 6 | fighters of the side: attack and defence + (level + 1) x 5 / x 7.5, the best officer counts (0x35EAE) |
 | 18, 19 | officer 0x10, 0x20 | 50, 75 | 2, 4 | galactic lore: combat bonus; hiring one sets the empire's `+0xE75` |
 | 20, 21 | officer 0x40, 0x80 | 50, 75 | 4, 8 | helm: combat bonus (level + 1) x 5 / x 7.5 |
-| 30, 31 | officer 0x100, 0x200 | 10, 15 (div 2) | 1, 2 | navigation: a fleet with the officer moves faster: level / 4 + 1 (0x100) or level / 3 + 1 (0x200) extra speed points (0xFF799; static) |
+| 30, 31 | officer 0x100, 0x200 | 10, 15 (div 2) | 1, 2 | navigation: a fleet with the officer moves faster: level / 4 + 1 (0x100) or level / 3 + 1 (0x200) extra speed points (0xFF799; static); the screen prints another number, (level + 2) / 2 x 1 / x 1.5 |
 | 34, 35 | officer 0x400, 0x800 | 50, 75 | 3, 6 | ordnance: combat bonus |
 | 40, 41 | officer 0x1000, 0x2000 | 20, 30 | 1, 2 | security: ground combat defence (level + 1) x 2 / x 3 ([`combat.md`](combat.md) 7c) |
 | 52, 53 | officer 0x4000, 0x8000 | 50, 75 | 3, 6 | weapons: combat bonus |
@@ -172,7 +172,7 @@ pairs (plain / improved). **Role** is what the consumers do (section number of t
 | 24, 25 | colony 0x100, 0x200 | 100, 150 | 3, 6 | industry: +(level + 1) x 2 / x 3 per worker group |
 | 26, 27 | colony 0x400, 0x800 | 100, 150 | 2, 4 | population growth: +(level + 1) x 10 % / x 15 % |
 | 38, 39 | colony 0x1000, 0x2000 | 100, 150 | 3, 6 | research: +(level + 1) x 2 / x 3 per scientist group |
-| 42, 43 | colony 0x4000, 0x8000 | 50, 75 | 4, 8 | morale: level + 1 / level x 3 / 2 + 2 per colony |
+| 42, 43 | colony 0x4000, 0x8000 | 50, 75 | 4, 8 | morale in steps of 5 %: level + 1 / (level x 3 + 4) / 2 per colony; for the improved skill the screen prints (level + 1) x 7.5 % |
 | 46, 47 | colony 0x10000, 0x20000 | 20, 30 | 2, 4 | (no consumer found yet) |
 
 (Where a row says "+(level + 1) x N" for colony skills the formula is the one of [`economy.md`](economy.md); the table's value

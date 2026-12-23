@@ -7,12 +7,19 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "held_walk.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/map_names.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "width_change.hpp"
 
@@ -263,7 +270,14 @@ TEST_CASE("wide leaders: the stars and the arrows of the colony page", "[ui][lea
         screen.draw(s);
         const render::Point third = ui::leaders_star_at(view_of(3), 2, l);
         CHECK(s.pixels().at(third) == kStar);
-        CHECK(third.x == ui::leaders_star_at(view_of(3), 2).x + l.middle());
+        // The map reaches over the whole box: the stars go apart from left to right, never up or down.
+        const render::Rect box = l.map().box;
+        CHECK(box.x == ui::kLeaderMapBox.x + l.rows_growth);
+        CHECK(box.x + box.w == ui::kLeaderMapBox.x + ui::kLeaderMapBox.w + l.right());
+        CHECK(third.y == ui::leaders_star_at(view_of(3), 2).y);
+        const std::int32_t whole = (third.x - box.x) * ui::kLeaderMapBox.w;
+        const std::int32_t narrow = (ui::leaders_star_at(view_of(3), 2).x - ui::kLeaderMapBox.x) * box.w;
+        CHECK(std::abs(whole - narrow) <= 2 * box.w);
         screen.handle(press(third));
         CHECK(screen.state().star == 2);
         CHECK(screen.state().chosen == 2);
@@ -312,6 +326,11 @@ TEST_CASE("wide leaders: the help areas move with what they explain", "[ui][lead
             CHECK(record(295 + left, 130) == (ship_page ? 328 : 316));
             CHECK(record(330 + left, 215) == (ship_page ? 330 : 319));
             CHECK(record(466 + l.middle(), 215) == (ship_page ? 329 : 318));
+            CHECK(record(310 + left, 30) == (ship_page ? std::nullopt : std::optional<std::size_t>{315}));
+            // Beside the display stands the list of posts, which the original's help does not know.
+            if (!ship_page && l.posts_box().w > 0) {
+                CHECK(record(l.posts_box().x + 5, 100) == std::nullopt);
+            }
             CHECK(record(572 + dx, 215) == (ship_page ? 331 : 320));
             CHECK(record(310 + left, 300) == (ship_page ? 332 : 321));
             CHECK(record(620 + dx, 300) == (ship_page ? 332 : 321));
@@ -329,6 +348,240 @@ TEST_CASE("wide leaders: the help areas move with what they explain", "[ui][lead
             CHECK(ship_page.record_at({at.x + 28, at.y + 28}) ==
                   (cell < 3 ? std::nullopt : std::optional<std::size_t>{333}));
         }
+    }
+}
+
+namespace {
+
+// A view with `posts` own stars in a row, a leader at the third one and one on the way to the first.
+sim::LeadersView view_with_posts(std::size_t posts) {
+    sim::LeadersView v = view_of(30);
+    v.stars.clear();
+    v.fleets.stars.clear();
+    v.fleets.star_facts.clear();
+    v.has_colony.assign(posts, true);
+    for (std::size_t i = 0; i < posts; ++i) {
+        sim::LeadersStar star;
+        star.map.x = static_cast<std::uint16_t>(20 + 700 * i / posts);
+        star.map.y = static_cast<std::uint16_t>(40 + 90 * (i % 4));
+        star.map.name = "S" + std::string(1, static_cast<char>('z' - i % 26));
+        v.stars.push_back(star);
+        v.fleets.stars.push_back(star.map);
+    }
+    v.fleets.star_facts.resize(posts);
+    v.stars[2].leader = "There";
+    v.stars[0].leader = "Coming";
+    v.stars[0].leader_eta = 3;
+    v.rows[1][0].status = 1;
+    v.rows[1][0].place_index = 2;
+    return v;
+}
+
+// A screen on a canvas with the Remake's extras, which a test changes like the settings.
+struct Extras {
+    ui::LeadersExtras now{.names = true, .card = true, .keys = true};
+    std::unique_ptr<ui::LeadersScreen> screen;
+
+    Extras(sim::LeadersView view, std::int32_t width) {
+        screen = std::make_unique<ui::LeadersScreen>(std::move(view), art());
+        ui::LeadersHost host;
+        host.extras = [this] { return now; };
+        host.keep_extras = [this](const ui::LeadersExtras& e) { now = e; };
+        screen->set_canvas_width(width);
+        screen->set_host(std::move(host));
+    }
+};
+
+ui::InputEvent letter(char c) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::character;
+    e.character = c;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("wide leaders: map and posts first, the card where there is room", "[ui][leaders][wide]") {
+    for (std::int32_t width = 640; width <= 1280; width += 2) {
+        CAPTURE(width);
+        const auto l = ui::LeadersLayout::for_width(width, true);
+        const render::Rect posts = l.posts_box();
+        const render::Rect card = l.card_box();
+        CHECK(l.map().box.w == ui::kLeaderMapBox.w + l.panel());
+        CHECK((posts.w > 0) == (width >= 824));
+        CHECK((card.w > 0) == (width >= 1134));
+        if (posts.w > 0) {
+            CHECK(posts.w >= 122);
+            CHECK(posts.x + posts.w == 628 + l.right());
+            CHECK(l.system() == l.rows_growth);
+        }
+        if (card.w > 0) {
+            CHECK(card.w == 246);
+            CHECK(posts.w >= 184);
+            CHECK(card.x + card.w == 628 + l.extra());
+            CHECK(card.x >= posts.x + posts.w);
+        }
+        CHECK(l.cell_at(l.columns - 1).x + 57 < ui::kLeaderScrollBar.x + l.right());
+        for (std::size_t page = 0; page < 2; ++page) {
+            for (const ui::PictureBand& band : l.bands(page)) {
+                REQUIRE(ui::inserted_columns(band.inserts).size() == static_cast<std::size_t>(width));
+            }
+        }
+    }
+    CHECK(ui::LeadersLayout::for_width(960).posts_box().w == 246);  // Full HD
+}
+
+TEST_CASE("wide leaders: a post is chosen in the list as on the map", "[ui][leaders][wide]") {
+    CHECK(ui::leader_posts(view_with_posts(5)) == std::vector<std::int16_t>{2, 0, 4, 3, 1});
+    for (const std::int32_t width : {854, 960, 1148, 1280}) {
+        CAPTURE(width);
+        Extras e(view_with_posts(30), width);
+        ui::LeadersScreen& screen = *e.screen;
+        const std::vector<std::int16_t> order = ui::leader_posts(screen.view());
+        const ui::PostsPlaces places = ui::posts_places(screen.layout(), order.size());
+        REQUIRE(places.bar);
+        REQUIRE(places.visible >= 6);
+        const auto middle = [&](std::int32_t row) {
+            const render::Rect r = places.row(row);
+            return render::Point{r.x + r.w / 2, r.y + r.h / 2};
+        };
+        screen.handle(move(middle(1)));
+        CHECK(screen.state().scanned == order[1]);  // boxed on the map too
+        screen.handle(press(middle(4)));
+        CHECK(screen.state().star == order[4]);
+        CHECK(screen.state().chosen == order[4]);
+        screen.handle(press(middle(4)));
+        CHECK(screen.state().chosen == -1);
+        // The arrows, the wheel and the bar of the list.
+        const std::int32_t right = screen.layout().right();
+        screen.handle(press({ui::kLeaderScrollDownAt.x + right + 3, ui::kLeaderScrollDownAt.y + 5}));
+        CHECK(screen.state().first_post == 1);
+        screen.handle(press(middle(0)));
+        CHECK(screen.state().star == order[1]);
+        ui::InputEvent wheel = move(middle(0));
+        wheel.type = ui::InputEvent::Type::mouse_wheel;
+        wheel.wheel = -2;
+        screen.handle(wheel);
+        CHECK(screen.state().first_post == 3);
+        screen.handle(press({ui::kLeaderBarField.x + right + 5, 166}));
+        CHECK(screen.state().first_post == 30 - places.visible);
+        // Every row and the arrows act when let go.
+        CHECK(openmoo2::test::walk_held(screen) > 0);
+    }
+    // A short list has no bar, and a click on an empty row does nothing.
+    Extras few(view_with_posts(3), 960);
+    const ui::PostsPlaces places = ui::posts_places(few.screen->layout(), 3);
+    CHECK_FALSE(places.bar);
+    const std::int16_t before = few.screen->state().star;
+    few.screen->handle(press({places.row(4).x + 5, places.row(4).y + 5}));
+    CHECK(few.screen->state().star == before);
+}
+
+TEST_CASE("wide leaders: the card shows the leader under the pointer, else the chosen one", "[ui][leaders][wide]") {
+    Extras e(view_with_posts(5), 1280);
+    ui::LeadersScreen& screen = *e.screen;
+    const auto shown = [&screen] {
+        const sim::LeaderRow* row = ui::leaders_card_row(screen.view(), screen.state());
+        return row == nullptr ? -1 : static_cast<int>(row->record);
+    };
+    screen.open_at_star(2);
+    CHECK(shown() == 10);  // the leader of the shown star
+    screen.handle(move({100, 34 + 109 + 5}));
+    CHECK(shown() == 11);
+    screen.handle(move({800, 300}));
+    CHECK(shown() == 11);  // it stays when the pointer leaves
+    ui::LeadersState state = screen.state();
+    state.selected = 12;
+    CHECK(ui::leaders_card_row(screen.view(), state)->record == 12);
+    CHECK(ui::leaders_card_row(sim::LeadersView{}, state) == nullptr);
+}
+
+TEST_CASE("wide leaders: the card is switched in the settings or with K, the grid takes its place",
+          "[ui][leaders][wide]") {
+    Extras e(view_with_posts(5), 1280);
+    ui::LeadersScreen& screen = *e.screen;
+    ui::Surface s;
+    s.set_width(1280);
+    screen.draw(s);
+    CHECK(screen.layout().columns == 10);
+    e.now.card = false;  // as F10 does it
+    screen.draw(s);
+    CHECK(screen.layout().columns == 14);
+    CHECK(screen.layout().card_box().w == 0);
+    screen.handle(letter('k'));
+    CHECK(e.now.card);
+    CHECK(screen.layout().columns == 10);
+    screen.handle(letter('n'));
+    CHECK_FALSE(e.now.names);
+    e.now.keys = false;  // the keys for screens are switched off
+    screen.handle(letter('n'));
+    CHECK_FALSE(e.now.names);
+    // Nothing to switch at the original's width.
+    Extras narrow(view_with_posts(5), 640);
+    narrow.screen->handle(letter('k'));
+    narrow.screen->handle(letter('n'));
+    CHECK(narrow.now == ui::LeadersExtras{.names = true, .card = true, .keys = true});
+}
+
+TEST_CASE("wide leaders: 640 columns stay the original's with every extra on, Classic has none",
+          "[ui][leaders][wide][classic]") {
+    const auto pixels = [](bool extras, bool ship_page) {
+        Extras e(view_with_posts(12), 640);
+        if (!extras) {
+            e.now = {};
+        }
+        if (ship_page) {
+            e.screen->handle(letter('s'));
+        }
+        ui::Surface s;
+        e.screen->draw(s);
+        CHECK(e.screen->layout() == ui::LeadersLayout{});
+        return std::vector<std::uint8_t>(s.pixels().pixels().begin(), s.pixels().pixels().end());
+    };
+    CHECK(pixels(true, false) == pixels(false, false));
+    CHECK(pixels(true, true) == pixels(false, true));
+    CHECK_FALSE(ComfortFeatures::none().leader_names);
+    CHECK_FALSE(ComfortFeatures::none().leader_card);
+    ComfortSettings stored;
+    CHECK((stored.comforts.leader_names && stored.comforts.leader_card));
+    const ComfortSettings classic = effective_comfort_settings(stored, true);
+    CHECK_FALSE((classic.comforts.leader_names || classic.comforts.leader_card));
+}
+
+TEST_CASE("wide leaders: names stand on the map without touching a star, an icon or each other (needs MOO2_LBX_DIR)",
+          "[ui][leaders][wide][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto fonts = assets.fonts();
+    REQUIRE(fonts);
+    auto a = std::make_shared<ui::LeadersArt>(*art());
+    a->fonts = *fonts;
+    const sim::LeadersView view = view_with_posts(40);
+    CHECK(ui::leaders_map_labels(view, *a, ui::LeadersLayout::for_width(640)).empty());
+    for (const std::int32_t width : {854, 960, 1280}) {
+        CAPTURE(width);
+        const auto l = ui::LeadersLayout::for_width(width, true);
+        const auto labels = ui::leaders_map_labels(view, *a, l);
+        CHECK(labels.size() >= 35);
+        REQUIRE_FALSE(labels.empty());
+        CHECK(labels.front().star == 2);
+        CHECK(labels.front().text == "Sx (There)");
+        int touched = 0;
+        for (const ui::LeadersMapLabel& label : labels) {
+            for (std::size_t i = 0; i < view.stars.size(); ++i) {
+                const render::Point star = ui::leaders_star_at(view, i, l);
+                touched += ui::overlaps(label.box, {star.x - 5, star.y - 5, 11, 12}) ? 1 : 0;
+            }
+            for (const ui::LeadersMapLabel& other : labels) {
+                touched += &other != &label && ui::overlaps(label.box, other.box) ? 1 : 0;
+            }
+        }
+        CHECK(touched == 0);
     }
 }
 

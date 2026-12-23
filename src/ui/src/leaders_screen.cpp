@@ -5,69 +5,18 @@
 #include <algorithm>
 #include <format>
 
+#include "leaders_parts.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
 namespace openmoo2::ui {
-namespace {
 
-constexpr std::string_view kOfficer = "OFFICER.LBX";
-// Entries of OFFICER.LBX (docs/re/leaders-screen.md "Pictures").
-constexpr std::size_t kEntryBackground = 0;
-constexpr std::size_t kEntryFleetBox = 1;
-constexpr std::size_t kEntryColonyBox = 2;
-constexpr std::size_t kEntryColonyTab = 3;
-constexpr std::size_t kEntryShipTab = 4;
-constexpr std::size_t kEntryScrollUp = 5;
-constexpr std::size_t kEntryScrollDown = 6;
-constexpr std::size_t kEntryPrev = 7;
-constexpr std::size_t kEntryNext = 8;
-constexpr std::size_t kEntryHire = 9;
-constexpr std::size_t kEntryPool = 10;
-constexpr std::size_t kEntryDismiss = 11;
-constexpr std::size_t kEntryReturn = 12;
-constexpr std::size_t kEntryCancel = 13;
-constexpr std::size_t kEntrySelectedBox = 14;
-constexpr std::size_t kEntryThumb = 16;
-constexpr std::size_t kEntryHireBar = 17;
-constexpr std::size_t kEntryDullHire = 18;
-constexpr std::size_t kEntryDullPool = 19;
-constexpr std::size_t kEntryDullDismiss = 20;
-constexpr std::size_t kEntryPortrait = 21;       // + record
-constexpr std::size_t kEntryDarkPortrait = 143;  // + record
-constexpr std::size_t kEntrySkillIcons = 88;     // + skill / 2
-constexpr std::size_t kEntrySmallIcons = 115;    // + fleet picture (colours 0..7, owner 8, monsters 9..14)
-constexpr std::size_t kEntryMapStars = 130;      // + marker class
-
-// H string numbers.
-constexpr std::size_t kHToHire = 0x108;
-constexpr std::size_t kHMaint = 0x109;
-constexpr std::size_t kHNoMaint = 0x10A;
-constexpr std::size_t kHPool = 0x10B;
-constexpr std::size_t kHMoving = 0x10C;
-constexpr std::size_t kHForHire = 0x10D;
-constexpr std::size_t kHPrice = 0x121;  // HIRE mode: cost and upkeep of the leader under the pointer
-constexpr std::size_t kHPriceNoUpkeep = 0x129;
-constexpr std::size_t kHTitleJoiner = 0x110;
-constexpr std::size_t kHEta = 0x12F;
-constexpr std::size_t kHStarLeaderEta1 = 0x92;
-constexpr std::size_t kHStarLeaderEta = 0x93;
-constexpr std::size_t kHUnknownStar = 0x94;  // the scanned star line of a star the viewer knows nothing about
-// The colour ramps of the empires' text (docs/re/star-system-popup.md): slot 0 = base, the others = base + 5.
-constexpr std::array<std::uint8_t, 8> kEmpireTextBase{73, 98, 110, 32, 62, 148, 45, 85};
-// E string numbers: the rank names (ship officers 776.., colony leaders 782..).
-constexpr std::size_t kEShipRank = 776;
-constexpr std::size_t kEColonyRank = 782;
-
-using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
-constexpr Colours kNormal = kLeaderTextNormal;
-constexpr Colours kHover{0x3E, 0x47, 0x45, 0x47, 0x47, 0x47, 0x47, 0x47};
-constexpr Colours kRed{0x4B, 0x81, 0x4D, 0x81, 0x81, 0x81, 0x81, 0x81};
+namespace leaders_parts {
 
 // A text style with black outline when asked for.
-render::TextStyle make_style(std::size_t font, const Colours& colours, std::int32_t spacing, unsigned outline = 0) {
+render::TextStyle make_style(std::size_t font, const Colours& colours, std::int32_t spacing, unsigned outline) {
     render::TextStyle s;
     s.font = font;
     s.colours = colours;
@@ -75,14 +24,6 @@ render::TextStyle make_style(std::size_t font, const Colours& colours, std::int3
     s.outline_colour = 0;
     s.hspace = spacing;
     return s;
-}
-
-std::int32_t face_height(const render::FontSet& fonts, std::size_t font) {
-    return fonts.faces[font].height;
-}
-
-std::int32_t face_default_spacing(const render::FontSet& fonts, std::size_t font) {
-    return fonts.faces[font].hspace;
 }
 
 // The original's fitted font (docs/re/planets-list.md "Fitted font"): spacing down to 1, then the next smaller font.
@@ -131,10 +72,6 @@ void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& 
     }
 }
 
-std::string format_h(const LeadersTexts& texts, std::size_t number, std::int32_t value) {
-    return format_game_text(texts.h_string(number), std::array<FormatArg, 1>{value});
-}
-
 // The value of a skill line in the format of its table row (docs/re/leaders-screen.md "Skill lines").
 std::string skill_value_text(std::int32_t format, std::int32_t value) {
     switch (format) {
@@ -153,6 +90,87 @@ std::string skill_value_text(std::int32_t format, std::int32_t value) {
         default:
             return "+15BC";
     }
+}
+
+// The scroll thumb of the ship grid (the bar picture's own thumb fills the track while three rows are enough): the same
+// colour steps as the fleets screen's.
+void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll, std::int32_t dx) {
+    render::Rect bar = kLeaderScrollBar;
+    bar.x += dx;
+    const std::int32_t h = scroll.height();
+    const std::int32_t offset = scroll.top();
+    std::int32_t colour = 166;
+    for (std::int32_t k = 0; k < 12; ++k) {
+        for (std::int32_t y = bar.y + offset + 1; y <= std::min(bar.y + offset + h, bar.y + bar.h); ++y) {
+            surface.pixels().put({bar.x + 1 + k, y}, static_cast<std::uint8_t>(colour));
+        }
+        colour -= k % 2 == 0 ? 1 : 0;
+    }
+    draw_sprite(surface, art.thumb, {bar.x, bar.y});
+}
+
+}  // namespace leaders_parts
+
+using namespace leaders_parts;
+
+namespace {
+
+constexpr std::string_view kOfficer = "OFFICER.LBX";
+// Entries of OFFICER.LBX (docs/re/leaders-screen.md "Pictures").
+constexpr std::size_t kEntryBackground = 0;
+constexpr std::size_t kEntryFleetBox = 1;
+constexpr std::size_t kEntryColonyBox = 2;
+constexpr std::size_t kEntryColonyTab = 3;
+constexpr std::size_t kEntryShipTab = 4;
+constexpr std::size_t kEntryScrollUp = 5;
+constexpr std::size_t kEntryScrollDown = 6;
+constexpr std::size_t kEntryPrev = 7;
+constexpr std::size_t kEntryNext = 8;
+constexpr std::size_t kEntryHire = 9;
+constexpr std::size_t kEntryPool = 10;
+constexpr std::size_t kEntryDismiss = 11;
+constexpr std::size_t kEntryReturn = 12;
+constexpr std::size_t kEntryCancel = 13;
+constexpr std::size_t kEntrySelectedBox = 14;
+constexpr std::size_t kEntryThumb = 16;
+constexpr std::size_t kEntryHireBar = 17;
+constexpr std::size_t kEntryDullHire = 18;
+constexpr std::size_t kEntryDullPool = 19;
+constexpr std::size_t kEntryDullDismiss = 20;
+constexpr std::size_t kEntryPortrait = 21;       // + record
+constexpr std::size_t kEntryDarkPortrait = 143;  // + record
+constexpr std::size_t kEntrySkillIcons = 88;     // + skill / 2
+constexpr std::size_t kEntrySmallIcons = 115;    // + fleet picture (colours 0..7, owner 8, monsters 9..14)
+constexpr std::size_t kEntryMapStars = 130;      // + marker class
+
+// H string numbers.
+constexpr std::size_t kHToHire = 0x108;
+constexpr std::size_t kHMaint = 0x109;
+constexpr std::size_t kHNoMaint = 0x10A;
+constexpr std::size_t kHPool = 0x10B;
+constexpr std::size_t kHMoving = 0x10C;
+constexpr std::size_t kHForHire = 0x10D;
+constexpr std::size_t kHPrice = 0x121;  // HIRE mode: cost and upkeep of the leader under the pointer
+constexpr std::size_t kHPriceNoUpkeep = 0x129;
+constexpr std::size_t kHTitleJoiner = 0x110;
+constexpr std::size_t kHEta = 0x12F;
+constexpr std::size_t kHStarLeaderEta1 = 0x92;
+constexpr std::size_t kHStarLeaderEta = 0x93;
+constexpr std::size_t kHUnknownStar = 0x94;  // the scanned star line of a star the viewer knows nothing about
+// E string numbers: the rank names (ship officers 776.., colony leaders 782..).
+constexpr std::size_t kEShipRank = 776;
+constexpr std::size_t kEColonyRank = 782;
+
+std::int32_t face_height(const render::FontSet& fonts, std::size_t font) {
+    return fonts.faces[font].height;
+}
+
+std::int32_t face_default_spacing(const render::FontSet& fonts, std::size_t font) {
+    return fonts.faces[font].hspace;
+}
+
+std::string format_h(const LeadersTexts& texts, std::size_t number, std::int32_t value) {
+    return format_game_text(texts.h_string(number), std::array<FormatArg, 1>{value});
 }
 
 // One panel (docs/re/leaders-screen.md "Panels"): `s` is the panel number, `kind` 0 ship officers, 1 colony leaders.
@@ -243,23 +261,6 @@ void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderR
                             row_width, later);
 }
 
-// The scroll thumb of the ship grid (the bar picture's own thumb fills the track while three rows are enough): the same
-// colour steps as the fleets screen's.
-void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll, std::int32_t dx) {
-    render::Rect bar = kLeaderScrollBar;
-    bar.x += dx;
-    const std::int32_t h = scroll.height();
-    const std::int32_t offset = scroll.top();
-    std::int32_t colour = 166;
-    for (std::int32_t k = 0; k < 12; ++k) {
-        for (std::int32_t y = bar.y + offset + 1; y <= std::min(bar.y + offset + h, bar.y + bar.h); ++y) {
-            surface.pixels().put({bar.x + 1 + k, y}, static_cast<std::uint8_t>(colour));
-        }
-        colour -= k % 2 == 0 ? 1 : 0;
-    }
-    draw_sprite(surface, art.thumb, {bar.x, bar.y});
-}
-
 // A 12 x 12 frame around a star of the small map.
 void draw_box(Surface& surface, render::Point centre, std::uint8_t colour) {
     auto& fb = surface.pixels();
@@ -290,18 +291,15 @@ std::string star_text(const LeadersArt& art, const sim::LeadersStar& star) {
 void draw_map(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersLayout& layout) {
     const render::Rect box = layout.map().box;
     surface.set_clip({box.x, box.y, box.x + box.w - 1, box.y + box.h - 1});
-    const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
-    const std::int32_t divisor_x = 0x7B890 / box.w;
-    const std::int32_t divisor_y = 400000 / box.h;
     // The marker colours come from the empire marks recomputed from the colonies (as the fleets screen does; the mark
     // byte in a save is only the last turn's).
     const bool recomputed = view.fleets.stars.size() == view.stars.size();
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         const sim::LeadersStar& star = view.stars[i];
-        const std::int32_t cx = box.x + (star.map.x * 1000 / scale) * 10 / divisor_x;
-        const std::int32_t cy = box.y + (star.map.y * 1000 / scale) * 10 / divisor_y;
+        const render::Point centre = leaders_star_at(view, i, layout);
         const std::uint8_t marker = recomputed ? view.fleets.stars[i].marker : star.map.marker;
-        draw_sprite(surface, art.map_stars[std::min<std::size_t>(marker, art.map_stars.size() - 1)], {cx - 2, cy - 2});
+        draw_sprite(surface, art.map_stars[std::min<std::size_t>(marker, art.map_stars.size() - 1)],
+                    {centre.x - 2, centre.y - 2});
     }
     surface.clear_clip();
 }
@@ -343,8 +341,9 @@ void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, con
 render::Point leaders_star_at(const sim::LeadersView& view, std::size_t index, const LeadersLayout& layout) {
     const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
     const sim::LeadersStar& star = view.stars[index];
-    return {layout.map().box.x + (star.map.x * 1000 / scale) * 10 / (0x7B890 / kLeaderMapBox.w),
-            kLeaderMapBox.y + (star.map.y * 1000 / scale) * 10 / (400000 / kLeaderMapBox.h)};
+    const FleetsMapLayout map = layout.map();
+    return {map.box.x + (star.map.x * 1000 / scale) * 10 / map.divisor_x,
+            map.box.y + (star.map.y * 1000 / scale) * 10 / map.divisor_y};
 }
 
 // Texts of the data by number; empty when the table or entry is missing.
@@ -520,7 +519,8 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
 
 // Portraits, background, system or ship grid, small map, panels, star lines and buttons.
 void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
-                  const LeadersLayout& layout, const render::Framebuffer8* wide_background) {
+                  const LeadersLayout& layout, const render::Framebuffer8* wide_background, Language language,
+                  std::span<const LeadersMapLabel> labels) {
     surface.clear_clip();
     surface.fill(0);
     surface.set_blend_colours(art.blend_colours);
@@ -530,7 +530,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     const auto& rows = view.rows[page];
     const std::int32_t left = layout.rows_growth;
     const std::int32_t middle = layout.middle();
-    const std::int32_t right = layout.extra();
+    const std::int32_t right = layout.right();
     const auto moved = [](render::Point at, std::int32_t dx) { return render::Point{at.x + dx, at.y}; };
     if (wide_background != nullptr) {
         surface.pixels().blit(*wide_background, {0, 0});
@@ -560,15 +560,15 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     }
     if (page == 1 && state.star >= 0) {
         if (const auto found = art.systems.find(static_cast<std::uint16_t>(state.star)); found != art.systems.end()) {
-            if (right == 0) {
+            if (layout.extra() == 0) {
                 draw_star_system_popup(surface, *found->second, kLeadersSystemOrigin, state.system_frame,
                                        state.system_hover);
             } else {  // it knows the original's places only: drawn in a frame of that size
                 Surface frame;
-                frame.take_frame(surface, middle);
+                frame.take_frame(surface, layout.system());
                 draw_star_system_popup(frame, *found->second, kLeadersSystemOrigin, state.system_frame,
                                        state.system_hover);
-                frame.give_frame(surface, middle);
+                frame.give_frame(surface, layout.system());
             }
         }
     }
@@ -606,6 +606,11 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
         fleets_draw_small_icons(surface, *art.fleets, view.fleets, layout.map(), page == 0 ? state.fleet_icon : -1,
                                 state.fleet_flash % kLeadersSmallFrames);
     }
+    if (page == 1) {
+        draw_map_labels(surface, art, view, labels);
+        draw_posts(surface, art, view, state, layout, language);
+    }
+    draw_card(surface, art, view, state, layout, language);
 
     if (art.fonts) {
         for (std::size_t s = 0; s < rows.size(); ++s) {
@@ -725,13 +730,15 @@ ScreenHelp LeadersScreen::help() const {
 
 // A wide canvas stretches the background per page.
 void LeadersScreen::draw(Surface& surface) {
+    follow_extras();
     const auto& box = state_.page == 0 ? art_->fleet_box : art_->colony_box;
     const bool wide = layout_.extra() > 0 && surface.width() == layout_.width && art_->background && box;
     render::Framebuffer8& background = wide_backgrounds_[page()];
     if (wide && background.width() != layout_.width) {
-        background = make_wide_leaders_picture(*art_->background, *box, art_->hire_bar.get(), page(), layout_);
+        background = make_wide_leaders_picture(*art_->background, *box, art_->hire_bar.get(), art_->colony_box.get(),
+                                               page(), layout_);
     }
-    draw_leaders(surface, *art_, view_, state_, layout_, wide ? &background : nullptr);
+    draw_leaders(surface, *art_, view_, state_, layout_, wide ? &background : nullptr, extras_.language, labels_);
 }
 
 // A pass of the screen loop: icons, courses, the system display and the flashing box.

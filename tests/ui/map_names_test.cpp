@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Names on a small star map (#469): they never touch each other, a star or the edge, however crowded the map is.
+#include "openmoo2/ui/map_names.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+using namespace openmoo2;
+
+namespace {
+
+// Numbers that look random and are the same on every computer.
+class Numbers {
+public:
+    explicit Numbers(std::uint32_t seed) : state_(seed) {}
+    std::int32_t below(std::int32_t limit) {
+        state_ = state_ * 1664525U + 1013904223U;
+        return static_cast<std::int32_t>((state_ >> 16) % static_cast<std::uint32_t>(limit));
+    }
+
+private:
+    std::uint32_t state_;
+};
+
+struct Map {
+    render::Rect inside{};
+    std::vector<ui::MapNameWish> wishes{};
+    std::vector<render::Rect> taken{};
+};
+
+// `stars` stars on a map, the first `own` of them with names; every third of those also with a leader's name.
+Map crowded(std::uint32_t seed, std::int32_t width, std::int32_t stars, std::int32_t own) {
+    Numbers next(seed);
+    Map m;
+    m.inside = {372, 236, width, 167};
+    for (std::int32_t i = 0; i < stars; ++i) {
+        const render::Point at{m.inside.x + 3 + next.below(width - 6), m.inside.y + 3 + next.below(161)};
+        if (i >= own) {
+            m.taken.push_back({at.x - 3, at.y - 3, 7, 7});
+            continue;
+        }
+        m.taken.push_back({at.x - 5, at.y - 5, 11, 12});
+        ui::MapNameWish wish{.star = at};
+        const std::int32_t bare = 20 + next.below(50);
+        if (i % 3 == 0) {
+            wish.texts.push_back({bare + 30 + next.below(50), 10});
+        }
+        wish.texts.push_back({bare, 10});
+        m.wishes.push_back(wish);
+    }
+    return m;
+}
+
+// Checks the rule and returns how many names stand on the map.
+int check(const Map& m) {
+    const auto places = ui::place_map_names(m.wishes, m.taken, m.inside);
+    REQUIRE(places.size() == m.wishes.size());
+    int shown = 0;
+    int bad = 0;
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        if (places[i].text < 0) {
+            continue;
+        }
+        ++shown;
+        const render::Rect& r = places[i].box;
+        const render::Size& size = m.wishes[i].texts.at(static_cast<std::size_t>(places[i].text));
+        bad += r.w != size.w || r.h != size.h ? 1 : 0;
+        bad += r.x < m.inside.x || r.y < m.inside.y || r.x + r.w > m.inside.x + m.inside.w ||
+                       r.y + r.h > m.inside.y + m.inside.h
+                   ? 1
+                   : 0;
+        for (std::size_t k = 0; k < places.size(); ++k) {  // nor right beside the star of another name
+            const render::Point other = m.wishes[k].star;
+            bad += k != i && ui::overlaps(r, {other.x - 14, other.y - 6, 29, 13}) ? 1 : 0;
+        }
+        for (const render::Rect& t : m.taken) {
+            bad += ui::overlaps(r, t) ? 1 : 0;
+        }
+        for (std::size_t k = i + 1; k < places.size(); ++k) {
+            bad += places[k].text >= 0 && ui::overlaps(r, places[k].box) ? 1 : 0;
+        }
+    }
+    CHECK(bad == 0);
+    return shown;
+}
+
+}  // namespace
+
+TEST_CASE("map names: a lonely star has its whole name at the right", "[ui][leaders][wide]") {
+    const std::vector<ui::MapNameWish> wish{{.star = {500, 300}, .texts = {{80, 10}, {30, 10}}}};
+    const render::Rect inside{372, 236, 500, 167};
+    const std::vector<render::Rect> star{{495, 295, 11, 12}};
+    const auto places = ui::place_map_names(wish, star, inside);
+    REQUIRE(places.size() == 1);
+    CHECK(places[0] == ui::MapNamePlace{0, {508, 295, 80, 10}});
+    // At the right edge it goes to the left, and a name that fits nowhere is left out.
+    const std::vector<ui::MapNameWish> edge{{.star = {865, 300}, .texts = {{80, 10}, {30, 10}}}};
+    CHECK(ui::place_map_names(edge, {}, inside).at(0).box.x == 865 - 7 - 80);
+    const std::vector<ui::MapNameWish> huge{{.star = {500, 300}, .texts = {{600, 10}}}, {.star = {700, 300}}};
+    CHECK(ui::place_map_names(huge, {}, inside).at(0).text == -1);
+    CHECK(ui::place_map_names(huge, {}, inside).at(1).text == -1);  // no text at all
+}
+
+TEST_CASE("map names: a name moves aside for the next star, a long one gets shorter", "[ui][leaders][wide]") {
+    // The second star has room at its left only, where the name of the first one would stand.
+    const render::Rect inside{0, 0, 200, 40};
+    const std::vector<ui::MapNameWish> two{{.star = {60, 20}, .texts = {{60, 10}}},
+                                           {.star = {190, 20}, .texts = {{100, 10}}}};
+    std::vector<render::Rect> taken{{55, 15, 11, 12}, {185, 15, 11, 12}, {70, 0, 130, 14}, {70, 27, 130, 13}};
+    const auto places = ui::place_map_names(two, taken, inside);
+    CHECK(places.at(1).text == 0);
+    CHECK(places.at(0).text == 0);
+    CHECK(places.at(0).box.x < 60);
+    const std::vector<ui::MapNameWish> both{{.star = {20, 20}, .texts = {{170, 10}, {40, 10}}},
+                                            {.star = {110, 20}, .texts = {{70, 10}}}};
+    taken = {{0, 0, 200, 12}, {0, 28, 200, 12}, {105, 15, 11, 12}};
+    const auto shorter = ui::place_map_names(both, taken, inside);
+    CHECK(shorter.at(0).text == 1);  // its leader has no room
+    CHECK(shorter.at(1).text == 0);
+}
+
+TEST_CASE("map names: never over each other, a star or the edge on crowded maps", "[ui][leaders][wide]") {
+    // The map's width at 854, 960 and 1280 columns (with and without the card); 72 stars are the original's most,
+    // 216 the Remake's.
+    for (const std::int32_t width : {440, 564, 626, 874}) {
+        for (const std::int32_t stars : {20, 72, 144, 216}) {
+            int shown = 0;
+            for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+                CAPTURE(width, stars, seed);
+                shown += check(crowded(seed, width, stars, 8));
+                check(crowded(seed, width, stars, stars / 2));
+                check(crowded(seed, width, stars, stars));
+            }
+            // A small empire's names: nearly all in the original's galaxies, and still many where 216 stars leave next
+            // to no room.
+            CAPTURE(width, stars);
+            CHECK(shown >= 12 * 8 * (stars <= 72 ? 90 : 35) / 100);
+        }
+    }
+}

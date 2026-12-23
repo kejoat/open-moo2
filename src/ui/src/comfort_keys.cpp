@@ -19,8 +19,9 @@ constexpr std::array<std::string_view, 11> kMainScreens{
 constexpr std::array<std::string_view, 8> kNoHelp{"video",        "settings",  "help-box",    "key-help",
                                                   "turn-battles", "run-turns", "message-log", "key-page"};
 
-constexpr std::array<std::string_view, 8> kWheelLists{"colonies-list", "planets-list", "fleets",      "fleet-panel",
-                                                      "refit-ships",   "info",         "ship-design", "tactical"};
+constexpr std::array<std::string_view, 9> kWheelLists{"colonies-list", "planets-list", "fleets",
+                                                      "fleet-panel",   "refit-ships",  "info",
+                                                      "ship-design",   "tactical",     "leaders"};
 
 // A letter and what it does.
 struct LetterKey {
@@ -46,7 +47,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 33> kHelp{{
+constexpr std::array<KeyHelp, 34> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -74,6 +75,8 @@ constexpr std::array<KeyHelp, 33> kHelp{{
     {"O", "O", "Fleet: to the last destination", "Flotte: zum letzten Ziel", &ComfortFeatures::fleet_keys},
     {"E", "E", "Fleet: explore by itself", "Flotte: selbst erkunden", &ComfortFeatures::scouts},
     {"M G D V", "M G D V", "List: morale, growth, distance, people", "Liste: Moral, Wachstum, Weite, Volk",
+     &ComfortFeatures::screen_keys},
+    {"N / K", "N / K", "Leaders, wide: names / card", "Anführer, breit: Namen / Steckbrief",
      &ComfortFeatures::screen_keys},
     {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Baulisten", &ComfortFeatures::build_lists},
     {"Click, wheel", "Klick, Mausrad", "Battle, wide: ships to move", "Kampf, breit: Schiffe am Zug",

@@ -2751,6 +2751,20 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         });
     };
     host.star_shown = [&session](std::int16_t now) { session.shown_star = now; };
+    host.extras = [&session] {
+        return ui::LeadersExtras{.names = session.comforts.leader_names,
+                                 .card = session.comforts.leader_card,
+                                 .keys = session.comforts.screen_keys && session.remember_comforts != nullptr,
+                                 .language = session.language};
+    };
+    host.keep_extras = [&session](const ui::LeadersExtras& extras) {
+        ComfortFeatures comforts = session.comforts;
+        comforts.leader_names = extras.names;
+        comforts.leader_card = extras.card;
+        if (session.remember_comforts) {
+            session.remember_comforts(comforts);
+        }
+    };
     host.preview = [&session, rules, opened, shown_star = star.value_or(-1)](
                        const std::vector<sim::LeaderStep>& steps) -> std::optional<sim::LeadersView> {
         const log::Mark mark{"[preview, nothing is changed] "};
@@ -4149,6 +4163,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         comfort.build_lists = lists;
         store_settings();
     };
+    if (!classic_mode) {
+        session.remember_comforts = [&](const ComfortFeatures& values) {
+            stored.comforts.leader_names = comfort.comforts.leader_names = values.leader_names;
+            stored.comforts.leader_card = comfort.comforts.leader_card = values.leader_card;
+            session.comforts = comfort.comforts;
+            store_settings();
+        };
+    }
     session.remember_options = [&](const GameOptions& values) {
         stored.game = values;
         store_settings();
