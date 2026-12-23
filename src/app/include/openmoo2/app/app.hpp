@@ -107,7 +107,6 @@ struct GameEnd {
     std::vector<int> score_empires{};  // every empire whose score screen follows, in order (several with Antares)
 };
 
-// The game's data while a save is open: the data folder and the decoded pictures, kept for the whole session.
 // A box over the map that was open when the turn ended (app/src/turn_box.hpp).
 struct TurnBox {
     bool fleet = false;        // a fleet panel, else a star box
@@ -116,6 +115,8 @@ struct TurnBox {
 
 struct SeatMemory;  // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
 
+// The game's data while a save is open: the data folder, the decoded pictures and everything the screens keep, for the
+// whole session.
 struct Session {
     std::unique_ptr<content::DataFiles> files;
     std::unique_ptr<ui::Assets> assets;
@@ -345,11 +346,11 @@ struct Session {
 // the colonies without a project; docs/re/turn-reports.md section 1). Does nothing for other screens or when nothing
 // waits.
 void arm_research_prompt(Session& session, ui::Screen& map);
-// The same for a game that was just loaded: as in the original only when the save says that the reports of its turn are
-// not through yet (save 0x31FC8; so it is in the automatic save, which is written before them).
 // Opens the pictures and texts of `session.files`; a session whose player chose no language then speaks the data's
 // (German data: German, any other: English).
 void open_assets(Session& session);
+// The same for a game that was just loaded: as in the original only when the save says that the reports of its turn are
+// not through yet (save 0x31FC8; so it is in the automatic save, which is written before them).
 void arm_loaded_reports(Session& session, ui::Screen& map);
 
 // Ends the turn of the loaded game (issue #174): runs sim::run_turn with the session's rule tables on the state of
