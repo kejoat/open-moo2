@@ -81,10 +81,16 @@ void replay(ui::ShipDesignScreen& screen, const std::string& step) {
     }
     const bool right = step.rfind("r:", 0) == 0;
     const bool move = step.rfind("m:", 0) == 0;
-    e.pos = point(right || move ? step.substr(2) : step);
+    const bool hold = step.rfind("d:", 0) == 0;  // the left button goes down and stays down
+    const bool let_go = step.rfind("u:", 0) == 0;
+    e.pos = point(right || move || hold || let_go ? step.substr(2) : step);
     e.type = Type::mouse_move;
     screen.handle(e);
-    if (!move) {
+    if (hold || let_go) {
+        e.button = ui::MouseButton::left;
+        e.type = hold ? Type::mouse_down : Type::mouse_up;
+        screen.handle(e);
+    } else if (!move) {
         e.button = right ? ui::MouseButton::right : ui::MouseButton::left;
         e.type = Type::mouse_down;
         screen.handle(e);

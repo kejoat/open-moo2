@@ -407,6 +407,7 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         out.push_back(
             held_choice(art_->page_buttons[p][1], kPageButtonAt[p], art_->page_buttons[page][0], kPageButtonAt[page]));
+        out.back().stays = false;  // let go beside them the page stays (the original lights the first button then)
     }
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {

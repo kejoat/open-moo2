@@ -524,30 +524,36 @@ void set_released_tabs(ReportArt& art, const render::Sprite& background) {
     draw_panel_fill(
         page, TechnologyPlaces{});  // seen through the holes of the background (the information screen's is equal)
     page.draw(background, {0, 0});
-    for (std::size_t t = 0; t < kReportTabs; ++t) {
-        if (!art.tabs[t][0]) {
-            continue;
-        }
-        const render::Size size = art.tabs[t][0]->size;
-        page.draw(*art.tabs[t][0], {kTabX[t], kTabY});
-        // One run a row: every pixel covers, also colour 0 (a raw picture would let the chosen tab show through there).
-        render::Sprite out{.size = size, .coding = render::Sprite::Coding::rle};
-        for (std::int32_t y = 0; y < size.h; ++y) {
+    // The tab on the background. One run a row: every pixel covers, also colour 0 (a raw picture would let the tab
+    // below show through there).
+    const auto covering = [&page](const render::Sprite& tab, render::Point at) {
+        Surface with{page};
+        with.draw(tab, at);
+        render::Sprite out{.size = tab.size, .coding = render::Sprite::Coding::rle};
+        for (std::int32_t y = 0; y < tab.size.h; ++y) {
             out.runs.push_back({.row = y,
                                 .offset = static_cast<std::uint32_t>(out.bytes.size()),
-                                .count = static_cast<std::uint32_t>(size.w)});
-            for (std::int32_t x = 0; x < size.w; ++x) {
-                out.bytes.push_back(page.pixels().at({kTabX[t] + x, kTabY + y}));
+                                .count = static_cast<std::uint32_t>(tab.size.w)});
+            for (std::int32_t x = 0; x < tab.size.w; ++x) {
+                out.bytes.push_back(with.pixels().at({at.x + x, at.y + y}));
             }
         }
-        art.tabs_released[t] = std::make_shared<const render::Sprite>(std::move(out));
+        return std::make_shared<const render::Sprite>(std::move(out));
+    };
+    for (std::size_t t = 0; t < kReportTabs; ++t) {
+        if (art.tabs[t][0]) {
+            art.tabs_released[t] = covering(*art.tabs[t][0], {kTabX[t], kTabY});
+        }
+        if (art.tabs[t][1]) {
+            art.tabs_held[t] = covering(*art.tabs[t][1], {kTabX[t], kTabY});
+        }
     }
 }
 
 void add_technology_buttons(const ReportArt& art, const ReportState& state, std::vector<HeldButton>& out) {
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         out.push_back(
-            held_choice(art.tabs[t][1], {kTabX[t], kTabY}, art.tabs_released[state.tab], {kTabX[state.tab], kTabY}));
+            held_choice(art.tabs_held[t], {kTabX[t], kTabY}, art.tabs_released[state.tab], {kTabX[state.tab], kTabY}));
     }
 }
 

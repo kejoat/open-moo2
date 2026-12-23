@@ -94,6 +94,8 @@ struct HeldButton {
     render::Point at{};
     const render::Sprite* other = nullptr;  // drawn first (held_choice)
     render::Point other_at{};
+    // One of a group: once held it stays the chosen one, off it too, and counts when the button is let go beside all.
+    bool stays = false;
 };
 // A button whose field is its picture's place (no field without a picture).
 [[nodiscard]] inline HeldButton held_button(const std::shared_ptr<const render::Sprite>& pressed, render::Point at) {
@@ -108,6 +110,7 @@ struct HeldButton {
     HeldButton out = held_button(pressed, at);
     out.other = other.get();
     out.other_at = other_at;
+    out.stays = true;
     return out;
 }
 

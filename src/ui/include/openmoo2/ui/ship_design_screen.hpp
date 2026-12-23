@@ -113,6 +113,7 @@ struct ShipDesignLook {
     const render::Framebuffer8* under = nullptr;
     std::shared_ptr<const render::Sprite> pressed{};  // a button held down
     render::Point pressed_at{};
+    int held_size = -1;  // the hull size chosen while the button is held; the design changes when it is let go
     // A canvas wider than 640 columns: where the parts stand, and the background in that width.
     DesignPlaces places{};
     const render::Sprite* wide_background = nullptr;
@@ -243,7 +244,10 @@ private:
     std::string notice_{};       // the message box with CLOSE
     std::string warning_{};
     int warning_tick_ = 0;
+    void hold(render::Point at);
     Hit pressed_{};
+    bool holding_ = false;  // the left button is down and the field under the pointer counts when it is let go
+    int held_size_ = -1;    // the last hull size it was held on: chosen wherever it is let go
     DesignBoxHit box_pressed_{};
     int held_ = 0;  // passes a count button is down
     render::Point pointer_{-1, -1};

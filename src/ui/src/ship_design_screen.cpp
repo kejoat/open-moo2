@@ -341,7 +341,8 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
 
     // The hull size list: the slot's hull class in its chosen frame, the others normal.
     for (std::size_t k = 0; k < 6; ++k) {
-        const bool chosen = k == static_cast<std::size_t>(view.hull) && !look.behind_box && !view.refit;
+        const bool chosen = k == static_cast<std::size_t>(look.held_size >= 0 ? look.held_size : view.hull) &&
+                            !look.behind_box && !view.refit;
         draw_sprite(surface, art.size_buttons[k][chosen ? 1 : 0], {kDesignSizeListX, kDesignSizeListY[k]});
     }
     // The ship picture, centred in its frame.

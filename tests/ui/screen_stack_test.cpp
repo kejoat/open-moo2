@@ -391,8 +391,9 @@ public:
     void draw(ui::Surface& s) override { s.fill(9); }
     [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
         return {{.field = {100, 50, 20, 10}, .picture = &picture_, .at = {100, 50}},
-                {.field = {120, 50, 20, 10}, .picture = &picture_, .at = {120, 50}}};
+                {.field = {120, 50, 20, 10}, .picture = &picture_, .at = {120, 50}, .stays = group}};
     }
+    bool group = false;  // the second button is one of a group
     std::vector<render::Point> clicks{};
 
 private:
@@ -440,6 +441,45 @@ TEST_CASE("screen stack: a button is drawn pressed while it is held and acts on 
     mouse(Type::mouse_down, {105, 55}, ui::MouseButton::right);
     CHECK(s.clicks.size() == 3);
     CHECK_FALSE(pressed(105));
+}
+
+TEST_CASE("screen stack: one of a group stays chosen beside it and counts wherever it is let go", "[ui][screens]") {
+    ui::ScreenStack stack;
+    auto screen = std::make_unique<Buttoned>();
+    Buttoned& s = *screen;
+    s.group = true;
+    stack.push(std::move(screen));
+    const auto mouse = [&stack](ui::InputEvent::Type type, render::Point at) {
+        ui::InputEvent e;
+        e.type = type;
+        e.button = ui::MouseButton::left;
+        e.pos = at;
+        stack.handle(e);
+    };
+    using Type = ui::InputEvent::Type;
+    const auto pressed = [&stack](std::int32_t x) {
+        ui::Surface surface;
+        stack.draw(surface);
+        return surface.pixels().at({x, 55}) == 33;
+    };
+    mouse(Type::mouse_down, {125, 55});
+    mouse(Type::mouse_move, {90, 55});
+    CHECK(pressed(125));
+    CHECK(s.clicks.empty());
+    mouse(Type::mouse_up, {90, 55});
+    CHECK(s.clicks == std::vector<render::Point>{{125, 55}});
+    CHECK_FALSE(pressed(125));
+    // let go on another button both count
+    mouse(Type::mouse_down, {125, 55});
+    mouse(Type::mouse_move, {105, 55});
+    CHECK(pressed(125));
+    CHECK(pressed(105));
+    mouse(Type::mouse_up, {105, 55});
+    CHECK(s.clicks == std::vector<render::Point>{{125, 55}, {125, 55}, {105, 55}});
+    // a press beside the group knows nothing of the last one
+    mouse(Type::mouse_down, {105, 55});
+    mouse(Type::mouse_up, {90, 55});
+    CHECK(s.clicks.size() == 3);
 }
 
 TEST_CASE("screen stack: with the original's keys Enter clicks at the pointer and a question has only its letters",

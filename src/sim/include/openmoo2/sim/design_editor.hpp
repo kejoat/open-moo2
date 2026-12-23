@@ -96,7 +96,8 @@ public:
     [[nodiscard]] bool name_changed() const noexcept { return name_changed_; }
     void set_name_changed(bool changed) noexcept { name_changed_ = changed; }
     [[nodiscard]] std::string name() const;
-    bool set_hull(int hull);    // false: refused (a refit keeps its hull)
+    // false: refused (a refit keeps its hull). rename: a click on the size also gives the default name.
+    bool set_hull(int hull, bool rename = true);
     void step_picture(int by);  // -1 or +1 through the hull's eight pictures
     bool add_weapon(int slot);  // one more weapon of the stack; false: none or no room
     bool remove_weapon(int slot);
