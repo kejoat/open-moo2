@@ -1,6 +1,21 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q37",
+			"when": "later",
+			"issue": 495,
+			"title": "Rule 'Empire economy before colonies': should a new building or spy bring in money once?",
+			"asked": "2026-12-23",
+			"about": "In the original, the money of a turn is counted after the colonies have been worked out. A colony that has just finished a building and falls back to trade goods therefore earns from them in the same turn. Fans called this a money trick, and their later version 1.40 counts the money first. The Remake has this as a fix, on by default; Classic keeps the original unless you switch the fix on. The fix has a side effect, seen in played turns: the original gives the upkeep of a new building or spy back in its first turn so that it costs nothing yet. With the fix this money is given back although it was never taken, so every new building or spy brings in its own upkeep once. It is a small amount each time: in the test a new spy brought 1 BC. The fans' version has the same side effect.",
+			"options": [
+				{ "key": "a", "name": "Repair the side effect in the Remake", "means": "The money trick stays closed, and new buildings and spies cost and bring nothing in their first turn, as in the original. The Remake then differs here from the fans' version. A small change with a test." },
+				{ "key": "b", "name": "Leave it as it is", "means": "Exactly the order of the fans' version, with a few BC extra for each new building or spy. No work." },
+				{ "key": "c", "name": "Switch the fix off by default", "means": "The Remake counts money as the original does, money trick included. Who wants the fix switches it on in the rules before a game." }
+			],
+			"recommend": "a",
+			"why": "The fix is meant to close a money trick, so it should not open another one. The amount is small, but it adds up over a whole game with many buildings."
+		}
 	],
 	"solved": [
 		{ "id": "S71", "issue": 463, "date": "2026-12-23", "title": "Colours of the empires 9 to 13: light and clear", "decision": "The five additional empires get cyan, lime, lilac, salmon and cream.", "effect": "The most similar two of the 13 colours are clearly easier to tell apart than the most similar two of the original's eight, also for colour-blind players. A screen without a free place for a colour shows the nearest one it has. Classic does not change (#434, #463)." },
