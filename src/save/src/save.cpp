@@ -214,15 +214,11 @@ void write_u16(MutSpan out, std::size_t off, std::uint16_t v) {
     out[off + 1] = static_cast<std::uint8_t>(v >> 8);
 }
 
-// A detail as it may be logged: cut before a quoted text, which can be a name from the game.
-std::string_view without_quoted(std::string_view detail) {
-    return detail.substr(0, std::min(detail.find(" '"), detail.find(" \"")));
-}
-
-// Every refusal of this file is made here; the message names the file and the offset.
+// Every refusal of this file is made here. The log gets the detail up to a quoted text (it can be a name from the
+// game).
 SaveError make_error(SaveErrorCode code, std::string_view file, std::uint64_t offset, const std::string& detail) {
     OPENMOO2_LOG_DEBUG("save", "{} refused ({}) at offset 0x{:X}: {}", log::untrusted(file), to_string(code), offset,
-                       without_quoted(detail));
+                       std::string_view{detail}.substr(0, std::min(detail.find(" '"), detail.find(" \""))));
     return {.code = code,
             .file = std::string{file},
             .offset = offset,

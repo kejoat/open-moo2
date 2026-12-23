@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <numeric>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
@@ -104,11 +105,10 @@ void write_queued_messages(SaveFile& save, std::span<const std::pair<int, sim::M
         set_tail_byte(save, kMessageCountOffset + static_cast<std::size_t>(e), static_cast<std::uint8_t>(list.size()));
     }
     set_tail_byte(save, kMessagesShownOffset, 0);
-    std::size_t kept = 0;
-    for (const auto& list : lists) {
-        kept += list.size();
-    }
-    OPENMOO2_LOG_DEBUG("save", "message queue written: {} of {} messages kept", kept, messages.size());
+    OPENMOO2_LOG_DEBUG("save", "message queue written: {} of {} messages kept",
+                       std::accumulate(lists.begin(), lists.end(), std::size_t{0},
+                                       [](std::size_t sum, const auto& list) { return sum + list.size(); }),
+                       messages.size());
 }
 
 bool messages_shown(const SaveFile& save, int empire) {
