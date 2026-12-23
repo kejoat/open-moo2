@@ -56,6 +56,7 @@ inline constexpr std::int32_t kListSortY = 446;
 inline constexpr std::array<std::int32_t, 3> kListPopX{101, 236, 378};      // columns: farmers, workers, scientists
 inline constexpr std::array<std::int32_t, 3> kListPopLimit{236, 378, 512};  // start of the next column
 
+// The sort buttons in their order; `producing` sorts by the queue's first item.
 enum class ColoniesSort : std::uint8_t { name, population, food, industry, science, producing, bc };
 inline constexpr std::size_t kSortCount = 7;
 
@@ -96,6 +97,7 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
                                                            const ColoniesListTexts& texts,
                                                            ColoniesSort sort = ColoniesSort::name);
 
+// Everything the list draws with, loaded once.
 struct ColoniesListArt {
     std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
@@ -157,6 +159,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
                         const ColoniesListState& state, const OverlaySettings* overlays = nullptr,
                         const ColoniesListLayout& layout = {}, const render::Framebuffer8* background = nullptr);
 
+// The list screen: scrolls, sorts, carries colonists and opens colonies, the build screen and BUY.
 class ColoniesListScreen final : public Screen {
 public:
     // `open_colony` is called with the colony slot of a clicked row's name; the app pushes the colony screen.
@@ -220,14 +223,17 @@ protected:
     void canvas_changed() override;
 
 private:
+    // Sorting, scrolling and taking new numbers from the game.
     void sort_by(ColoniesSort sort);
     void enter_again();
     void show_from(std::size_t first);
     void scroll(std::int32_t rows);
     void refresh();
     void show(Update update);
+    // Colonists in hand: put back, or taken and dropped.
     void leave_carried();
     void carry(std::optional<CarriedColonists> colonists);
+    // The pointer and clicks on the rows.
     void hover(render::Point at);
     Transition click(render::Point at);
     Transition click_row(std::size_t row, render::Point at);
