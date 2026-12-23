@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+namespace render = openmoo2::render;
 using openmoo2::render::AspectMode;
 using openmoo2::render::compute_presentation;
 using openmoo2::render::Point;
@@ -244,4 +245,36 @@ TEST_CASE("wide mode: every window size gives an even canvas and maps clicks bac
     CHECK(widescreen_canvas_width({100, 100}) == 640);
     CHECK(openmoo2::render::widescreen_canvas_height({100, 100}) == 480);
     CHECK(openmoo2::render::widescreen_canvas_height({960, 525}) == 525);
+}
+
+TEST_CASE("a chosen resolution is laid out at its size and enlarged once", "[render][display]") {
+    using render::present_at;
+    const render::ScalingSettings fixed{.mode = render::AspectMode::fixed};
+    const render::ScalingSettings wide{.mode = render::AspectMode::wide};
+    // Nothing chosen, or the screen's own: as always.
+    CHECK(present_at({}, {2560, 1440}, wide) == render::compute_presentation({2560, 1440}, wide));
+    CHECK(present_at({2560, 1440}, {2560, 1440}, wide) == render::compute_presentation({2560, 1440}, wide));
+    // Exactly twice: whole dots.
+    const render::Presentation twice = present_at({1280, 960}, {2560, 1920}, fixed);
+    CHECK(twice.dest == render::Rect{0, 0, 2560, 1920});
+    CHECK(twice.scale == 4);
+    CHECK_FALSE(twice.sharp);
+    // 4:3 on 16:9: bars at the sides, the edges of the dots stay sharp.
+    const render::Presentation bars = present_at({1024, 768}, {1920, 1080}, fixed);
+    CHECK(bars.logical == render::Size{640, 480});
+    CHECK(bars.dest.x > 240);
+    CHECK(bars.dest.w == 900);
+    CHECK(bars.scale == 0);
+    CHECK(bars.sharp);
+    // The mouse still finds the corners of the picture.
+    CHECK(render::window_to_logical(bars, {bars.dest.x, bars.dest.y}) == render::Point{0, 0});
+    CHECK(render::window_to_logical(bars, {bars.dest.x + bars.dest.w - 1, bars.dest.y + bars.dest.h - 1}) ==
+          render::Point{639, 479});
+    for (const render::Size chosen : {render::Size{1920, 1080}, {1280, 720}, {800, 600}, {640, 480}, {1080, 1920}}) {
+        const render::Presentation p = present_at(chosen, {3440, 1440}, wide);
+        const render::Presentation at_size = render::compute_presentation(chosen, wide);
+        CHECK(p.logical == at_size.logical);
+        CHECK(p.dest.w > 0);
+        CHECK(p.dest.h <= 1440 + (2 * 1440 / chosen.h) * 2);
+    }
 }

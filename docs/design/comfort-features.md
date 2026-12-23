@@ -100,7 +100,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | F5, F9 | quick save, quick load; in a battle too, where Esc opens the GAME menu (#439) |
 | Q | colony, build screen, colonies list: the build lists (#295) |
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
-| F10, F11 | settings, full screen (from before) |
+| F10, F11 or Alt+Enter | settings, full screen ([`display.md`](display.md)) |
 | G, Escape on the map | the GAME menu (#236; Escape in Remake only, the original ignores it there) |
 | E (fleet box, fleets screen) | the marked warships explore by themselves, or stop ([`scouts.md`](scouts.md)) |
 
