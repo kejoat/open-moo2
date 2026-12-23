@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The option cycles of the new game screen, the race's traits and the galaxy shown from a generated one.
 #include "openmoo2/sim/new_game.hpp"
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 
+// How many values an option has, which one is set, and the step to the next.
 std::uint8_t option_value_count(OptionKind kind) noexcept {
     switch (kind) {
         case OptionKind::difficulty:
@@ -57,6 +61,7 @@ void cycle_option(NewGameSettings& s, OptionKind kind) noexcept {
     }
 }
 
+// The picks the galaxy generator and the advanced start read.
 RaceTraits race_traits_from_picks(const std::array<std::int8_t, 31>& p) noexcept {
     // Pick byte k is player record byte +0x89F + k (galaxy generator: +0x8A9 light gravity .. +0x8B1 no food world).
     RaceTraits t;
@@ -75,6 +80,7 @@ RaceTraits race_traits_from_picks(const std::array<std::int8_t, 31>& p) noexcept
     return t;
 }
 
+// The generator's settings from the screen's.
 GalaxySettings make_galaxy_settings(const NewGameSettings& s, const std::vector<RaceTraits>& traits,
                                     std::uint32_t seed) {
     GalaxySettings g;
@@ -86,9 +92,12 @@ GalaxySettings make_galaxy_settings(const NewGameSettings& s, const std::vector<
     g.tech = s.tech_level;
     g.races = traits;
     g.races.resize(s.players);
+    OPENMOO2_LOG_TRACE("sim", "new game: galaxy settings: seed {}, size {}, age {}, {} players, difficulty {}, tech {}",
+                       g.seed, g.size, g.age, g.players, g.difficulty, g.tech);
     return g;
 }
 
+// A generated galaxy as the first player sees it, with names and the start fleet.
 GalaxyView new_game_galaxy_view(const GeneratedGalaxy& galaxy, const std::vector<std::string>& star_names,
                                 const std::vector<std::string>& home_names, std::uint8_t colour) {
     GalaxyView v;

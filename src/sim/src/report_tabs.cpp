@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The four technology lists of the INFO screen, grouped as the original orders them.
 #include "openmoo2/sim/report_tabs.hpp"
 
 #include <initializer_list>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 
 namespace {
 
+// A heading with its technology numbers.
 struct TableGroup {
     std::uint8_t heading;
     std::vector<std::uint8_t> techs;
@@ -58,6 +62,7 @@ const std::array<std::vector<TableGroup>, kReportTabs>& tables() {
 
 }  // namespace
 
+// The groups of one tab, only the technologies the empire knows.
 std::vector<ReportGroup> report_tab(const RecordTable& players, int empire, int tab) {
     std::vector<ReportGroup> out;
     if (tab < 0 || tab >= kReportTabs || empire < 0) {
@@ -75,6 +80,7 @@ std::vector<ReportGroup> report_tab(const RecordTable& players, int empire, int 
             out.push_back(std::move(shown));
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "report tabs: empire {}, tab {}: {} groups", empire, tab, out.size());
     return out;
 }
 

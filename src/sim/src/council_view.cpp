@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The data of the council screen and the outcome of a vote, computed on a copy of the state.
 #include "openmoo2/sim/council_view.hpp"
 
 namespace openmoo2::sim {
+#include "openmoo2/core/log.hpp"
 namespace {
 
 constexpr int pLeaderName = 0x01, pRaceName = 0x15, pRaceId = 0x25, pLastVote = 0xE71, kNameBytes = 20,
               kRaceNameBytes = 16;
 
+// Name fields of the player record.
 std::string text_of(const RecordTable& t, int record, int offset) {
     std::string s;
     for (int i = 0; i < kNameBytes - 1 && (offset != pRaceName || i < kRaceNameBytes - 1); ++i) {
@@ -29,6 +32,7 @@ std::string race_name_of(const RecordTable& t, int record) {
 
 }  // namespace
 
+// Candidates, voters with their last vote, the tally and the votes needed.
 CouncilView council_view(const CouncilState& s, const CouncilRules& rules) {
     CouncilView v;
     v.candidate = s.cand;
@@ -66,6 +70,7 @@ CouncilView council_view(const CouncilState& s, const CouncilRules& rules) {
     return v;
 }
 
+// Runs the player's choice on a copy: the count, the winner and the ceremony.
 CouncilOutcome council_outcome(const CouncilState& snapshot, const CouncilRules& rules, int choice) {
     CouncilState copy = snapshot;
     Council council(copy, rules);
@@ -80,6 +85,8 @@ CouncilOutcome council_outcome(const CouncilState& snapshot, const CouncilRules&
             out.ceremony = council_ceremony(copy.rng, copy.voters.size());
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "council view: choice {}: winner {} (player wins: {})", choice, out.winner,
+                       out.human_wins);
     return out;
 }
 

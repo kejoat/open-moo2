@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The hall of fame file: ten entries, read, written and inserted as the original does.
 #include "openmoo2/sim/hall_of_fame.hpp"
 
 #include <algorithm>
 #include <format>
 #include <numeric>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::sim {
 namespace {
 
+// Byte offsets of the file's arrays.
 constexpr std::size_t kNamesAt = 2;
 constexpr std::size_t kScoresAt = kNamesAt + kHallEntries * kHallNameBytes;  // 202
 constexpr std::size_t kRacesAt = kScoresAt + kHallEntries * 2;               // 222
@@ -16,6 +20,7 @@ constexpr std::size_t kDifficultyAt = kRacesAt + kHallEntries * 2;           // 
 constexpr std::size_t kRaceNamesAt = kDifficultyAt + kHallEntries;           // 252
 static_assert(kRaceNamesAt + kHallEntries * kHallNameBytes == kHallFileBytes);
 
+// Little-endian words and fixed name fields.
 std::int16_t word(std::span<const std::uint8_t> b, std::size_t at) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(b[at] | (b[at + 1] << 8)));
 }
@@ -41,6 +46,7 @@ void put_name(std::vector<std::uint8_t>& out, std::size_t at, const std::string&
 
 }  // namespace
 
+// Reads the file; a wrong size or marker is an error.
 Expected<HallOfFame, std::string> HallOfFame::parse(std::span<const std::uint8_t> file) {
     if (file.size() != kHallFileBytes) {
         return Unexpected<std::string>{
@@ -60,9 +66,11 @@ Expected<HallOfFame, std::string> HallOfFame::parse(std::span<const std::uint8_t
         e.race_name = name_at(file, kRaceNamesAt + i * kHallNameBytes);
     }
     h.normalise();
+    OPENMOO2_LOG_TRACE("sim", "hall of fame: read, best score {}", h.best_score());
     return h;
 }
 
+// Writes the file.
 std::vector<std::uint8_t> HallOfFame::serialize() const {
     std::vector<std::uint8_t> out(kHallFileBytes, 0);
     put_word(out, 0, kHallMarker);
@@ -77,6 +85,7 @@ std::vector<std::uint8_t> HallOfFame::serialize() const {
     return out;
 }
 
+// The entries stay in ascending order of score.
 void HallOfFame::normalise() {
     std::stable_sort(entries.begin(), entries.end(),
                      [](const HallEntry& a, const HallEntry& b) { return a.score < b.score; });
@@ -90,6 +99,7 @@ std::int16_t HallOfFame::best_score() const {
     return best;
 }
 
+// Puts a score in its place, dropping the lowest; a cheated game gets only the message.
 HallOfFame::Outcome HallOfFame::insert(const HallEntry& entry, bool cheated) {
     Outcome out;
     // The last entry in ascending order whose score is at most the new one.
@@ -113,6 +123,7 @@ HallOfFame::Outcome HallOfFame::insert(const HallEntry& entry, bool cheated) {
     entries[static_cast<std::size_t>(place)] = entry;
     out.inserted = true;
     out.place = static_cast<std::size_t>(place);
+    OPENMOO2_LOG_DEBUG("sim", "hall of fame: score {} entered at place {}", entry.score, place);
     return out;
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Order and paging of the fleet screen's list.
 #include "openmoo2/sim/fleets_view.hpp"
 
 #include <algorithm>
@@ -25,6 +26,7 @@ std::int16_t sort_key(const FleetsShip& s) {
 
 }  // namespace
 
+// The first fleet icon of the viewer, -1 none.
 std::int32_t FleetsView::first_own_icon() const noexcept {
     for (std::size_t i = 0; i < icons.size(); ++i) {
         if (icons[i].owner == viewer) {
@@ -34,6 +36,7 @@ std::int32_t FleetsView::first_own_icon() const noexcept {
     return -1;
 }
 
+// Fleets in the order of their lowest ship slot.
 std::vector<std::int32_t> FleetsView::table_order() const {
     const auto lowest_slot = [&](std::int32_t icon) {
         return std::ranges::min(ships[static_cast<std::size_t>(icon)], {}, &FleetsShip::slot).slot;
@@ -48,6 +51,7 @@ std::vector<std::int32_t> FleetsView::table_order() const {
     return order;
 }
 
+// The next fleet `step` places further that passes the filter, -1 none.
 std::int32_t FleetsView::next_fleet(std::int32_t icon, std::int32_t step,
                                     const std::function<bool(std::size_t)>& wanted) const {
     std::vector<std::int32_t> order = table_order();
@@ -61,6 +65,7 @@ std::int32_t FleetsView::next_fleet(std::int32_t icon, std::int32_t step,
     return order[static_cast<std::size_t>(next)];
 }
 
+// Largest hulls first, then colony, outpost and transport ships.
 void sort_fleet_ships(std::vector<FleetsShip>& ships) {
     if (ships.size() < 2) {
         return;

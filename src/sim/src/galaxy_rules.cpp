@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reads and checks the galaxy generator's numbers from the rule file.
 #include "openmoo2/sim/galaxy_rules.hpp"
 
 #include <functional>
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -13,6 +15,7 @@ using namespace rule_read;
 Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f) {
     GalaxyRules r;
     constexpr std::int32_t kMax = 100000;
+    // Star counts and map extents.
     OPENMOO2_TRY(matrix(f, "galaxy.size", r.size, 1, kMax));
     for (const auto& s : r.size) {
         const std::string name = "galaxy.size";
@@ -22,6 +25,7 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
                               "the scale must be 1..1000"};
         }
     }
+    // Nebula counts, placement and weight tables.
     OPENMOO2_TRY(matrix(f, "galaxy.nebula_count", r.nebula_count, -4, 4));
     for (const auto& n : r.nebula_count) {
         if (n[0] < 1 || n[0] + n[1] < 0 || n[0] + n[1] > 4) {
@@ -44,6 +48,7 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(matrix(f, "galaxy.minerals", r.minerals, 0, 4));
     OPENMOO2_TRY(matrix(f, "galaxy.gravity", r.gravity, 0, 2));
     OPENMOO2_TRY(matrix(f, "galaxy.zone", r.zone, 0, 3));
+    // The size limits must rise and end at 10.
     OPENMOO2_TRY(row(f, "galaxy.size_limits", r.size_limits, 1, 10));
     for (std::size_t k = 1; k < r.size_limits.size(); ++k) {
         if (r.size_limits[k] < r.size_limits[k - 1]) {
@@ -54,6 +59,7 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
         return Unexpected{at(*f.find("galaxy.size_limits"), "galaxy.size_limits") +
                           ": the last limit must be 10 so every roll gets a size"};
     }
+    // Food, climate, special and monster numbers.
     OPENMOO2_TRY(row(f, "galaxy.farms", r.farms, 0, 255));
     OPENMOO2_TRY(row(f, "galaxy.food", r.food, 0, 255));
     OPENMOO2_TRY(matrix(f, "galaxy.climate_weights", r.climate_weights, 0, kMax));
@@ -73,6 +79,7 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(scalar(f, "galaxy.home_near_planet_parsecs", r.home_near_planet_parsecs, 1, 100));
     OPENMOO2_TRY(scalar(f, "galaxy.home_food_parsecs", r.home_food_parsecs, 1, 100));
     OPENMOO2_TRY(scalar(f, "galaxy.planet_limit", r.planet_limit, 1, 360));
+    // The numbers of the advanced start's fairness pass.
     auto& a = r.advanced;
     OPENMOO2_TRY(scalar(f, "galaxy.advanced_near_parsecs", a.near_parsecs, 1, 100));
     OPENMOO2_TRY(scalar(f, "galaxy.advanced_reach_percent", a.reach_percent, 0, 1000));
@@ -109,6 +116,7 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
         }
     }
     OPENMOO2_TRY(scalar(f, "galaxy.advanced_worth_div", a.worth_div, 1, 1000));
+    OPENMOO2_LOG_TRACE("sim", "galaxy rules: read");
     return r;
 }
 
