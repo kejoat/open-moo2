@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The program (openmoo2 / openmoo2.exe): loading a game, the screens reached from the galaxy map and what their
+// buttons do, and the run loop with its input. Order here: helpers, edition check, saves, the galaxy map, the other
+// screens, Session setup, run(). Features with their own logic live in the other files of this folder.
 #include "openmoo2/app/app.hpp"
 
 #include <algorithm>
@@ -144,6 +147,7 @@ namespace {
 
 constexpr int kControlByte = 0x28;  // player record: 100 = human, else the kind of computer player
 
+// Canvas of runs without game data: a fixed test picture.
 // Placeholder until the main menu exists: the skeleton's test picture; Escape quits.
 class TestPatternScreen final : public ui::Screen {
 public:
@@ -165,6 +169,7 @@ public:
     }
 };
 
+// SDL button numbers 1-3; other buttons are ignored.
 std::optional<ui::MouseButton> mouse_button(std::uint8_t sdl_button) noexcept {
     switch (sdl_button) {
         case 1:
@@ -185,6 +190,7 @@ struct SnapPointer {
     render::Point at{};
 };
 
+// Writes an RGB picture as PNG (--snapshot); false when the file cannot be written.
 bool write_png(const std::string& path, render::Size size, const std::vector<std::uint8_t>& rgb) {
     const auto png =
         formats::encode_png_rgb(static_cast<std::uint32_t>(size.w), static_cast<std::uint32_t>(size.h), rgb);
@@ -192,6 +198,7 @@ bool write_png(const std::string& path, render::Size size, const std::vector<std
     out.write(reinterpret_cast<const char*>(png.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
               static_cast<std::streamsize>(png.size()));
     if (!out) {
+        OPENMOO2_LOG_DEBUG("app", "screenshot not written: {}", path);
         return false;
     }
     OPENMOO2_LOG_INFO("app", "screenshot written: {} ({}x{})", path, size.w, size.h);
@@ -208,6 +215,7 @@ bool write_snapshot(const render::Rgba32Image& picture, const std::string& path)
     return write_png(path, picture.size, rgb);
 }
 
+// The pointer of a snapshot, only with --snap-pointer and a known mouse position.
 std::optional<SnapPointer> pointer_for_snapshot(const Options& options, const ui::ScreenStack& stack,
                                                 const std::optional<render::Point>& mouse) {
     if (!options.snap_pointer || !mouse) {
@@ -216,6 +224,7 @@ std::optional<SnapPointer> pointer_for_snapshot(const Options& options, const ui
     return SnapPointer{stack.pointer_cursor(*mouse), *mouse};
 }
 
+// Snapshot of the 640x480 screen with its palette (faded to fade_level) and, if asked, the pointer on top.
 bool write_snapshot(const ui::Surface& surface, const std::string& path, const std::optional<SnapPointer>& pointer,
                     std::int32_t fade_level) {
     const formats::Palette pal = surface.rgb_palette(fade_level);
@@ -238,7 +247,8 @@ bool write_snapshot(const ui::Surface& surface, const std::string& path, const s
 // True while the console log shows errors: then a failure is printed by the log line alone (once).
 bool g_console_shows_errors = false;
 
-// An error the user must see exactly once: the log line (console and file) when the console shows errors, else stderr.
+// An error the user must see exactly once: the log line (console and file) when the console shows errors, else
+// stderr.
 void report_error(const std::string& text) {
     OPENMOO2_LOG_ERROR("app", "{}", text);
     if (!g_console_shows_errors) {
@@ -246,8 +256,23 @@ void report_error(const std::string& text) {
     }
 }
 
+// The step trail of a bug report: which key or button reached which screen. What is typed is not logged.
+void log_input(const ui::InputEvent& e, ui::ScreenStack& stack) {
+    const std::string_view screen = stack.top() != nullptr ? stack.top()->name() : std::string_view{"none"};
+    if (e.type == ui::InputEvent::Type::key_down) {
+        // Key and number are those of ui::Key (input.hpp); a character key shows only that it was one.
+        OPENMOO2_LOG_DEBUG("app", "screen '{}': key {} number {} shift={} ctrl={} alt={}", screen,
+                           static_cast<int>(e.key), e.number, e.shift, e.ctrl, e.alt);
+    } else if (e.type == ui::InputEvent::Type::mouse_down) {
+        OPENMOO2_LOG_DEBUG("app", "screen '{}': mouse button {} at {},{}", screen, static_cast<int>(e.button), e.pos.x,
+                           e.pos.y);
+    } else if (e.type == ui::InputEvent::Type::mouse_wheel) {
+        OPENMOO2_LOG_TRACE("app", "screen '{}': wheel {}", screen, e.wheel);
+    }
+}
 }  // namespace
 
+// What to warn about when the data folder is not the official 1.31 English one; empty when it is.
 std::vector<std::string> edition_notes(const content::Detection& d) {
     std::vector<std::string> notes;
     const std::string closest = d.edition_id.empty() ? "none" : d.edition_id;
@@ -275,10 +300,12 @@ std::vector<std::string> edition_notes(const content::Detection& d) {
     return notes;
 }
 
+// Thrown out of the progress callback to stop a running check.
 namespace {
 struct EditionCheckCancelled {};
 }  // namespace
 
+// Count and hash of name, size and time of the folder's LBX files: changes when a data file changes.
 std::string edition_fingerprint(const std::filesystem::path& dir) {
     std::vector<std::string> parts;
     std::error_code ec;
@@ -329,6 +356,7 @@ std::vector<std::string> cache_lines(const std::filesystem::path& file) {
     return lines;
 }
 
+// The cached detection for this key (5 tab separated fields); nullopt when there is none.
 std::optional<content::Detection> cache_load(const std::filesystem::path& file, const std::string& key,
                                              const std::filesystem::path& dir) {
     for (const std::string& line : cache_lines(file)) {
@@ -357,6 +385,7 @@ std::optional<content::Detection> cache_load(const std::filesystem::path& file, 
 // Writes the whole file to a temporary one beside it and renames it over the cache, so a reader sees the old or the
 // new file, never half of one (#311).
 void cache_store(const std::filesystem::path& file, const std::string& key, const content::Detection& d) {
+    OPENMOO2_LOG_TRACE("app", "cache_store: {} entry for edition '{}'", log::path_str(file), d.edition_id);
     std::vector<std::string> keep;
     for (const std::string& line : cache_lines(file)) {
         if (!line.starts_with(key + "\t") && keep.size() < 20) {
@@ -377,6 +406,7 @@ void cache_store(const std::filesystem::path& file, const std::string& key, cons
             << d.language_hint << '\n';
         out.flush();
         if (!out) {
+            OPENMOO2_LOG_DEBUG("app", "edition check cache not written: {}", log::path_str(tmp));
             std::filesystem::remove(tmp, ec);
             return;
         }
@@ -386,10 +416,11 @@ void cache_store(const std::filesystem::path& file, const std::string& key, cons
         OPENMOO2_LOG_WARN("app", "edition check cache not written: {}", ec.message());
         std::filesystem::remove(tmp, ec);
     }
-}
+}  // namespace
 
 }  // namespace
 
+// Finds out (or reads from the cache) which edition the data folder holds and warns when 1.31 saves expect another.
 void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool>* cancel,
                         const std::filesystem::path& cache_file) {
     try {
@@ -443,6 +474,7 @@ void Session::start_edition_check(const std::filesystem::path& dir) {
     edition_check = std::make_unique<EditionCheck>(dir, edition_cache);
 }
 
+// wait: let a running check finish first; else it is cancelled.
 void Session::finish_edition_check(bool wait) {
     if (edition_check && wait && edition_check->worker.joinable()) {
         edition_check->worker.join();
@@ -455,6 +487,7 @@ Session::Session(Session&&) noexcept = default;
 Session& Session::operator=(Session&&) noexcept = default;
 Session::~Session() = default;
 
+// Classic scales the fixed 640x480 picture; Modern takes the window's size, never below 640x480.
 render::ScalingSettings scaling_for(Presentation presentation) noexcept {
     render::ScalingSettings s;
     s.mode = presentation == Presentation::classic ? render::AspectMode::fixed : render::AspectMode::native;
@@ -463,10 +496,12 @@ render::ScalingSettings scaling_for(Presentation presentation) noexcept {
     return s;
 }
 
+// Top left corner of the 640x480 picture centred on a larger canvas.
 render::Point screen_origin(render::Size canvas) noexcept {
     return {(canvas.w - render::kClassicSize.w) / 2, (canvas.h - render::kClassicSize.h) / 2};
 }
 
+// Puts the screen into the middle of the canvas; the bars around it get bar_index.
 void place_screen(const render::Framebuffer8& screen, render::Framebuffer8& canvas, std::uint8_t bar_index) {
     if (canvas.size() == screen.size()) {
         canvas.blit(screen, {0, 0});
@@ -476,12 +511,14 @@ void place_screen(const render::Framebuffer8& screen, render::Framebuffer8& canv
     canvas.blit(screen, screen_origin(canvas.size()));
 }
 
+// The test picture on a canvas of any size.
 void draw_scene(render::Framebuffer8& canvas) {
     render::Framebuffer8 picture(render::kClassicSize);
     render::draw_test_pattern(picture);
     place_screen(picture, canvas, render::kPatternFiller);
 }
 
+// A key of the platform as the screens' input event; keys without a meaning become Key::other.
 ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept {
     namespace k = platform::keys;
     ui::InputEvent e;
@@ -558,6 +595,7 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
     return e;
 }
 
+// The game was saved with fix.invaders.tables_in_save: the invaders' tables travel in the sidecar.
 bool invader_tables_saved(const Session& session) {
     return session.sidecar &&
            std::ranges::find(session.sidecar->options, "fix.invaders.tables_in_save") != session.sidecar->options.end();
@@ -600,9 +638,12 @@ std::optional<sim::InvaderPrices> parse_invader_prices(const std::string& text) 
     return p;
 }
 
+// The companion data of a save: mode, options, journal, message log, notes, waits, scouts, replay, rule tables.
+// written is the save the replay is encoded against (nullptr: the session's).
 save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written) {
     save::Sidecar sc;
     const Version v = version();
+    OPENMOO2_LOG_TRACE("app", "make_sidecar: mode {}", static_cast<int>(session.game_mode));
     sc.remake_version = std::format("{}.{}.{}", v.major, v.minor, v.patch);
     sc.mode = session.game_mode;
     if (session.sidecar) {
@@ -632,8 +673,10 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
 
 std::string write_game_save(const Session& session, const save::SaveFile& save, const std::filesystem::path& path) {
     if (!session.rules) {
+        OPENMOO2_LOG_DEBUG("app", "save refused, no rule tables loaded: {}", log::path_str(path));
         return std::format("{}: cannot write the save sidecar, no rule tables are loaded", path.string());
     }
+    // Classic: an original save file with its sidecar. Remake: its own format.
     if (session.game_mode == save::SidecarMode::classic) {
         return save::write_save_with_sidecar(path, save, make_sidecar(session, &save));
     }
@@ -654,6 +697,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
             existing.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()));
             const auto got = static_cast<std::size_t>(existing.gcount());
             if (got > 0 && !save::is_remake_save(std::span<const std::uint8_t>{head.data(), got})) {
+                OPENMOO2_LOG_DEBUG("app", "save refused, {} holds an original save", log::path_str(path));
                 return std::format(
                     "{}: refusing to overwrite an original save with a Remake save (the original cannot load it); "
                     "choose a '{}' file name",
@@ -661,16 +705,21 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
             }
         }
     }
+    OPENMOO2_LOG_DEBUG("app", "writing {} save to {}",
+                       session.game_mode == save::SidecarMode::classic ? "Classic" : "Remake", log::path_str(path));
     const std::string origin = session.origin.empty() ? std::string{save::kOriginNewGame} : session.origin;
     return save::write_remake_game(path, save, make_sidecar(session, &save), origin, session.origin_sha256);
 }
 
+// dir/stem with the suffix of the game's mode: .GAM in Classic, the Remake suffix else.
 std::filesystem::path game_save_path(const Session& session, const std::filesystem::path& dir, std::string_view stem) {
     std::string file{stem};
     file += session.game_mode == save::SidecarMode::classic ? std::string_view{".GAM"} : save::kRemakeSuffix;
     return dir / file;
 }
 
+// Loads the save of options.load into the session and returns the galaxy map (hot seat: the next player's screen);
+// the message says what failed.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_galaxy_map", "save={} data={}", options.load, options.data_dir);
     auto save_read = save::load_save_with_sidecar(content::from_utf8(options.load));
@@ -681,6 +730,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         OPENMOO2_LOG_WARN("app", "{}", warning);
     }
     if (!save_read->remake) {
+        // Fix-ups the original applies when it loads one of its saves.
         save::apply_load_fixups(save_read->save);
     }
     // The mode the program runs in (set by the caller from the command line). An original save plays on in Classic;
@@ -708,6 +758,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
         save_read->sidecar->mode = save::SidecarMode::modern;
     }
+    OPENMOO2_LOG_DEBUG("app", "{}: {} save read, imported={}, sidecar={}, mode={}",
+                       log::path_str(content::from_utf8(options.load)), save_read->remake ? "Remake" : "original",
+                       import_run, save_read->sidecar.has_value(), static_cast<int>(save_read->mode()));
     session.forget_game();
     session.rules_choice_pending = offer_rules;
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007), except an import above.
@@ -744,6 +797,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     if (!block) {
         return Unexpected<std::string>{block.error().message};
     }
+    // The data folder: --data, else the imported one.
     std::filesystem::path dir;
     if (!options.data_dir.empty()) {
         dir = content::from_utf8(options.data_dir);
@@ -773,6 +827,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         OPENMOO2_LOG_INFO("app", "{}: {} leader titles taken from the data's language {}", options.load, n,
                           session.assets->language());
     }
+    // as_read is in place only while the replay loads its recording; then the adjusted copy stays.
     session.in_game = true;
     session.save = save;
     session.save_name = options.load;
@@ -783,6 +838,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.save = save;
     restore_seat_logs(session);  // a hot seat: the log of every human
     note_known_fleets(session);  // the first turn after a load must not take known fleets for new ones
+    OPENMOO2_LOG_DEBUG("app", "{}: game of player {} loaded, hot seat={}",
+                       log::path_str(content::from_utf8(options.load)), session.viewer, hotseat_game(session));
     if (hotseat_game(session)) {
         return open_next_player(session, options.load);
     }
@@ -793,6 +850,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     return map;
 }
 
+// Declared here, defined with the turn further down.
 static std::span<const std::string> active_rule_options(const Session& session);
 static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules& g,
                                                        std::span<const std::string> options = {});
@@ -802,6 +860,7 @@ static sim::ViewOptions session_view_options(const Session& session) {
     return sim::view_options_from(std::vector<std::string>(ids.begin(), ids.end()));
 }
 
+// The viewer's view of the loaded save; nullopt without one.
 std::optional<sim::GalaxyView> session_galaxy_view(const Session& session) {
     if (!session.save) {
         return std::nullopt;
@@ -832,11 +891,13 @@ struct MapPopupPlace {
     std::int32_t shift = 0;
     render::Point anchor{};
 };
+// A popup near an edge of a wide canvas is shifted to stay on it.
 static MapPopupPlace map_popup_place(const ui::GalaxyMapScreen& map, render::Point at) noexcept {
     const std::int32_t shift = ui::map_frame_shift(map.canvas_width(), at.x);
     return {shift, {at.x - ui::frame_left(map.canvas_width(), shift), at.y}};
 }
 
+// The galaxy map of the loaded save with all its handlers: what each button of the map opens.
 Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& session, const std::string& name) {
     if (!session.save || !session.assets) {
         return Unexpected<std::string>{"galaxy map: no save or data is loaded"};
@@ -863,6 +924,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     sim::MapOverlayView overlay_data = sim::map_overlay_view(*state, view);
     auto map = std::make_unique<ui::GalaxyMapScreen>(
         std::move(view), ui::MapViewport::whole_galaxy(scale, block->zoom_cap), std::move(*art));
+    // Overlays, lines, zoom (Remake: camera; Classic: the original's zoom and keys).
     map->set_overlays(&session.overlays, std::move(overlay_data));
     map->set_relocation_lines(&session.options.relocation_lines);
     if (session.game_mode == save::SidecarMode::modern) {
@@ -911,6 +973,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_fleet_handler([&session, name](ui::GalaxyMapScreen& galaxy, std::size_t icon, render::Point anchor) {
         ui::Transition panel = open_fleet_panel(session, name, galaxy, icon, anchor);
         const auto at = galaxy.icon_position(icon);
+        // The panel grows out of the icon.
         const auto* opened = dynamic_cast<const ui::FleetPanel*>(panel.next.get());
         if (!at || opened == nullptr) {
             return panel;
@@ -1014,12 +1077,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         });
     }
     // The TURN button ends the turn and shows the map of the new state in place of this one. When a galactic council
-    // convenes in this turn end, the council screen comes first (the human's vote and answer go into the turn). The
     // turn pauses for the human's tactical battles (turn_run.hpp, #187); a game end opens the end-of-game screens
-    // (#207).
+    // (#207). Hot seat: the button ends this player's seat.
     const auto run_turn = [&session, name]() -> ui::Transition {
         return hotseat_game(session) ? end_seat(session, name) : turn_button(session, name);
     };
+    // The vote byte of a player is 0xFF unless they surrendered.
     const auto surrendered = [&session] {
         return session.save && session.viewer < session.save->player_count &&
                session.save->players[session.viewer].raw[save::kPlayerCouncilVoteOffset] != 0xFF;
@@ -1032,6 +1095,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         if (hotseat_game(session)) {
             return run_turn();  // no council with several humans at one computer (docs/re/hotseat.md)
         }
+        // The council convenes in the coming turn: its screen first, run_turn after it.
         auto preview = preview_council(session);
         if (!preview) {
             OPENMOO2_LOG_WARN("app", "{}", preview.error());
@@ -1047,6 +1111,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     return std::unique_ptr<ui::Screen>{std::move(map)};
 }
 
+// The cells of the nebula pictures of a game's nebulae, which the trip planner needs.
 Expected<std::vector<sim::MovementNebula>, std::string> load_movement_nebulae(content::DataFiles& files,
                                                                               const sim::GameState& galaxy) {
     std::vector<sim::MovementNebula> out;
@@ -1081,6 +1146,8 @@ Expected<std::vector<sim::MovementNebula>, std::string> load_movement_nebulae(co
     return out;
 }
 
+// Is the game over after this turn, why, which ending plays and whose score counts. The effects of the council's check
+// are read and dropped; state.players is unchanged.
 GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules) {
     sim::CouncilState& co = state.council;
     co.num_players = state.num_players;
@@ -1192,6 +1259,7 @@ static void fill_ship_texts(const Session& session, sim::TurnState& state) {
     if (auto tech = session.assets->tech_names()) {
         const auto text = [&](std::size_t k) { return k < (*tech)->size() ? (**tech)[k] : std::string{}; };
         state.hull_names.clear();
+        // Entries of the technology name table: the six hull classes, then colony ship, outpost ship, transport.
         for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 547U}) {
             state.hull_names.push_back(text(k));
         }
@@ -1218,6 +1286,8 @@ static void fill_ship_texts(const Session& session, sim::TurnState& state) {
     }
 }
 
+// Gives one order of the player to the rules; on success the session's save, journal, undo and replay take it. The
+// result says why an order was refused.
 sim::CommandResult issue_command(Session& session, const sim::Command& command) {
     const std::string text = sim::to_text(command);
     OPENMOO2_LOG_SCOPE("app::issue_command", "command={}", text);
@@ -1232,6 +1302,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     if (!state) {
         return failed(state.error().message);
     }
+    // Orders that move ships or answer an empire need the nebulae.
     if ((std::holds_alternative<sim::MoveShips>(command.order) ||
          std::holds_alternative<sim::PortalAttack>(command.order) ||
          std::holds_alternative<sim::ColoniseShip>(command.order) ||
@@ -1255,6 +1326,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
             state->ship_names = std::move(*names);
         }
     }
+    // Whether the order drew random numbers matters to the undo.
     const std::uint32_t generator = state->rng.seed();
     sim::CommandResult result =
         sim::apply_command(*state, *make_turn_rules(*session.rules, active_rule_options(session)), command);
@@ -1372,6 +1444,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     }
     auto view = save::to_fleet_panel_view(*session.save, session.viewer, icon, name);
     if (!view) {
+        OPENMOO2_LOG_DEBUG("app", "open_fleet_panel: icon {} of player {}", icon, session.viewer);
         OPENMOO2_LOG_WARN("app", "fleet panel: {}", view.error().message);
         return ui::Transition::stay();
     }
@@ -1384,6 +1457,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         OPENMOO2_LOG_WARN("app", "{}", art.error());
         return ui::Transition::stay();
     }
+    // What the panel asks the program to do: look up stars, plan trips, give orders, open windows.
     ui::FleetPanelHooks hooks;
     if (!rule_option_on(session, "fix.ui.panel_place")) {
         hooks.last_width = session.panel_width;  // the original's place on the right side
@@ -1446,6 +1520,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
                       const std::vector<std::uint16_t>& ships, std::size_t star,
                       const std::vector<std::uint16_t>& fleet,
                       std::optional<std::size_t> unmarked) -> std::optional<sim::FleetPanelView> {
+        // A click on a star with marked ships: the move order.
         const sim::CommandResult result = issue_command(
             session, sim::Command{.player = session.viewer,
                                   .order = sim::MoveShips{.ships = ships, .star = static_cast<std::uint8_t>(star)}});
@@ -1453,6 +1528,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
             return std::nullopt;
         }
         refresh_map(session, map);
+        // Which fleet the panel shows now.
         const std::uint16_t next = shown_after_order(session, fleet, unmarked, unmarked.value_or(0));
         const auto now = save::fleet_of_slot(*session.save, map.view(), next);
         map.set_selected_fleet(now);
@@ -1470,6 +1546,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
 
 }  // namespace
 
+// The art of the system box of a star as `viewer` sees it (also the arrival report's); *view gets its contents.
 Expected<std::shared_ptr<const ui::StarSystemPopupArt>, std::string> system_box_art(
     Session& session, const save::SaveFile& game, std::uint16_t star, std::uint16_t viewer, ui::PopupOptions options,
     sim::StarSystemView* view) {
@@ -1505,8 +1582,8 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
     if (!session.save || !session.assets) {
         return ui::Transition::stay();
     }
-    auto popup_art =
-        system_box_art(session, *session.save, static_cast<std::uint16_t>(star), session.viewer, std::move(options));
+    auto popup_art = OPENMOO2_LOG_DEBUG("app", "star_popup: star {} for player {}", star, session.viewer);
+    system_box_art(session, *session.save, static_cast<std::uint16_t>(star), session.viewer, std::move(options));
     if (!popup_art) {
         OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());
         return ui::Transition::stay();
@@ -1536,11 +1613,11 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
 ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_to_map = false);
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map);
 
+// Numbers in the player's string files (E, H, R).
 constexpr std::size_t kRStringColoniseQuestion = 175;  // "colonise the preselected planet of <star>?"
-constexpr std::size_t kRStringOutpostQuestion = 176;
-constexpr std::size_t kRStringGiveUpBase = 174;  // the base could not land: take its price back?
-constexpr std::size_t kHStringPrime =
-    0xA0;  // the word shown instead of the numeral "I"   // "build an outpost on the preselected planet of <star>?"
+constexpr std::size_t kRStringOutpostQuestion = 176;   // "build an outpost on the preselected planet of <star>?"
+constexpr std::size_t kRStringGiveUpBase = 174;        // the base could not land: take its price back?
+constexpr std::size_t kHStringPrime = 0xA0;            // the word shown instead of the numeral "I"
 
 // The planet's name as the original prints it: the star's name and the planet's place among the star's planets (roman
 // numeral; "I" is a word of the H strings), as the build screen does. `first_as_word` = false keeps the numeral "I":
@@ -1570,6 +1647,7 @@ std::string planet_display_name(Session& session, std::uint16_t star_number, std
 }
 }  // namespace
 
+// planet_display_name for the files outside this one.
 std::string printed_planet_name(Session& session, std::uint16_t star, std::uint16_t planet) {
     return planet_display_name(session, star, planet);
 }
@@ -1596,6 +1674,7 @@ void fill_battle_texts(Session& session, sim::TurnState& state) {
     }
 }
 
+// The next window after a turn (or a colonise answer) over the map; when none is left, the turn box.
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.save) {
         return ui::Transition::stay();
@@ -1609,16 +1688,21 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         again();
         return window;
     };
+    // The landing scene of a colony just founded comes before the turn's windows.
     if (session.pending_landing) {
         const std::uint16_t planet = *session.pending_landing;
         session.pending_landing.reset();
+        OPENMOO2_LOG_DEBUG("app", "turn_prompt: landing scene of planet {}", planet);
         return show(landing_scene(session, planet));
     }
     // From here the original's order (docs/re/turn-reports.md section 1).
     if (session.pending_invaders) {
+        OPENMOO2_LOG_DEBUG("app", "turn_prompt: invader notice");
         return show(next_invader_notice(session));
     }
     if (!session.pending_reports.empty() || !session.pending_news.empty()) {
+        OPENMOO2_LOG_DEBUG("app", "turn_prompt: report, {} reports and {} news left", session.pending_reports.size(),
+                           session.pending_news.size());
         return show(next_turn_report(session));  // the news of the turn, one box after the other
     }
     if (auto window = research_window(session)) {
@@ -1636,10 +1720,13 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         again();
     };
     if (auto offer = leader_offer_prompt(session, offer_answered)) {
+        OPENMOO2_LOG_DEBUG("app", "turn_prompt: leader offer");
         return std::move(*offer);
     }
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
         if (const auto question = sim::next_colonise_question(*state, session.viewer)) {
+            OPENMOO2_LOG_DEBUG("app", "turn_prompt: colonise question for star {}, planet {}, outpost {}",
+                               question->star, question->planet, question->outpost);
             return colonise_question(session, map, *question);
         }
     }
@@ -1665,6 +1752,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (auto window = conquered_window(session)) {
         return show(std::move(*window));
     }
+    OPENMOO2_LOG_DEBUG("app", "turn_prompt: no window left, the turn box");
     finish_turn_windows(session);
     map.set_turn_picture(true);
     return open_turn_box(session, map);
@@ -1699,6 +1787,7 @@ struct MapBoxes {
         return s ? std::string{*s} : std::string{};
     }
 };
+// The pictures and string files of those boxes, loaded from the player's data.
 std::optional<MapBoxes> map_boxes(Session& session) {
     if (!session.assets || !session.save) {
         return std::nullopt;
@@ -1762,6 +1851,7 @@ constexpr std::size_t kEChooseOutpost = 459, kEChooseBase = 461, kEChooseColonyS
 // The same box for the transports of the fleet panel, which go to an own colony.
 constexpr std::size_t kEChooseTroops = 463, kECannotDrop = 571;
 
+// The system box as a planet choice; nullptr when its pictures or the star are missing.
 std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, bool outpost, std::size_t title,
                                           std::function<ui::Transition(std::uint16_t planet)> pick,
                                           std::function<ui::Transition()> close) {
@@ -1779,6 +1869,7 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
     }
     auto on_pick = [&session, boxes = *boxes, star, outpost, troops = title == kEChooseTroops, pick = std::move(pick)](
                        ui::PlanetChoiceScreen& self, std::uint8_t orbit) -> ui::Transition {
+        // Orbit 0-4 to the planet; what counts as valid depends on what is chosen.
         const save::SaveFile& game = *session.save;
         const std::uint16_t planet = orbit < 5 ? game.stars[star].orbit[orbit] : std::uint16_t{0xFFFF};
         if (planet >= game.planets.size()) {
@@ -1791,9 +1882,12 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
                         : outpost ? p.colony == 0xFFFFU
                                   : p.kind == 3 && (p.colony == 0xFFFFU || on_outpost);
         if (!ok) {
+            OPENMOO2_LOG_DEBUG("app", "planet_choice: planet {} at star {} is not allowed", planet, star);
             return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
                 boxes.notice, boxes.fonts, boxes.e(troops ? kECannotDrop : kECannotBuild), ui::kNoticeTextBaseMap));
         }
+        OPENMOO2_LOG_DEBUG("app", "planet_choice: planet {} at star {} picked, outpost={}, troops={}", planet, star,
+                           outpost, troops);
         if (outpost || troops) {
             return pick(planet);
         }
@@ -1802,6 +1896,7 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
                                                                nullptr, ui::kQuestionTextBase);
         question->set_help(ui::help::whole_screen(ui::help::kNewColony, ui::HelpLook::map));
         question->set_follow_up([&self, pick, planet](bool yes) {
+            OPENMOO2_LOG_DEBUG("app", "planet_choice: colony on planet {} confirmed={}", planet, yes);
             if (yes) {
                 self.finish(pick(planet));
             }
@@ -1817,6 +1912,7 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
 // whether to give it up for half its cost (NO: the box opens again).
 std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q) {
     const bool base = q.ship == sim::kNoColoniseShip;
+    // planet -1: none; a colony base gives back half its cost.
     auto settle = [&session, &map, q](std::int16_t planet) -> ui::Transition {
         const auto r = issue_command(session, sim::Command{.player = session.viewer,
                                                            .order = sim::SettleStar{.star = q.star, .planet = planet}});
@@ -1840,6 +1936,7 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
         auto question =
             std::make_unique<ui::ConfirmBoxScreen>(boxes->confirm, boxes->fonts, text, nullptr, ui::kQuestionTextBase);
         question->set_follow_up([&session, &map, q, settle](bool yes) -> ui::Transition {
+            OPENMOO2_LOG_DEBUG("app", "star_choice: give up the colony base of star {}: {}", q.star, yes);
             if (yes) {
                 return settle(-1);
             }
@@ -1856,6 +1953,7 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
         [settle](std::uint16_t planet) { return settle(static_cast<std::int16_t>(planet)); }, close);
 }
 
+// The question of one ship that arrived with a colonise order; without a set planet the planet choice.
 ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q) {
     if (q.planet == sim::kNoColonisePlanet) {
         auto choice = star_choice(session, map, q);
@@ -1870,6 +1968,8 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
         format_game_text(boxes->r(q.outpost ? kRStringOutpostQuestion : kRStringColoniseQuestion),
                          std::array<FormatArg, 1>{std::string_view{planet_name}});
     auto answer = [&session, &map, q](bool yes) {
+        OPENMOO2_LOG_DEBUG("app", "colonise_question: ship {}, planet {}, outpost {}: yes={}", q.ship, q.planet,
+                           q.outpost, yes);
         const auto r = issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::ColoniseShip{.ship = q.ship, .accept = yes}});
         refresh_map(session, map);
@@ -1898,6 +1998,7 @@ void reopen_panel(Session& session, const std::string& name, ui::GalaxyMapScreen
     if (left == fleet.end()) {
         return;
     }
+    OPENMOO2_LOG_TRACE("app", "reopen_panel: none of {} ships left", fleet.size());
     map.set_start_prompt([&session, name, anchor, place, slot = *left](ui::GalaxyMapScreen& self) -> ui::Transition {
         const auto icon = save::fleet_of_slot(*session.save, self.view(), slot);
         ui::Transition panel = icon ? open_fleet_panel(session, name, self, *icon, anchor) : ui::Transition::stay();
@@ -1914,6 +2015,7 @@ ui::Transition engage_from_panel(Session& session, const std::string& name, ui::
                                  ui::FleetPanel& panel) {
     const std::uint16_t slot = panel.slots().front();
     const auto icon = save::fleet_of_slot(*session.save, map.view(), slot);
+    OPENMOO2_LOG_DEBUG("app", "engage_from_panel: ship {}", slot);
     if (!icon) {
         return ui::Transition::stay();
     }
@@ -1943,6 +2045,7 @@ ui::Transition unload_from_panel(Session& session, const std::string& name, ui::
         constexpr std::size_t kHMultiPlayer = 0x20, kHNoTransport = 0xE3;
         return note_box(session, h_text_of(session, fixed ? kHNoTransport : kHMultiPlayer), ui::kNoticeMapShift);
     }
+    OPENMOO2_LOG_DEBUG("app", "unload_from_panel: {} marked transports at star {}", ships.size(), panel.view().star);
     std::ranges::sort(ships);  // the original unloads in table order
     const std::uint16_t star = panel.view().star;
     const std::vector<std::uint16_t> fleet = panel.slots();
@@ -1981,6 +2084,7 @@ ui::Transition attack_from_panel(Session& session, const std::string& name, ui::
     std::string question =
         format_game_text(h_text_of(session, count == 1 ? kHSendOne : kHSendMany), std::array<FormatArg, 1>{count});
     return question_box(session, std::move(question), [&session, name, &map, &panel, ships, current](bool yes) {
+        OPENMOO2_LOG_DEBUG("app", "attack_from_panel: {} ships through the portal: yes={}", ships.size(), yes);
         const auto fleet = panel.slots();
         const auto stays = std::ranges::find_if(
             fleet, [&](std::uint16_t slot) { return std::ranges::find(ships, slot) == ships.end(); });
@@ -2002,12 +2106,14 @@ ui::Transition attack_from_panel(Session& session, const std::string& name, ui::
     });
 }
 
+// ENGAGE, transport and attack buttons of the fleet panel.
 ui::Transition press_war_button(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
                                 render::Point anchor, ui::FleetPanel& panel, ui::PanelButton button,
                                 const std::shared_ptr<std::size_t>& current) {
     if (!session.save || panel.view().ships.empty()) {
         return ui::Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("app", "press_war_button: button {}", static_cast<int>(button));
     switch (button) {
         case ui::PanelButton::engage:
             return engage_from_panel(session, name, map, panel);
@@ -2037,6 +2143,8 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
             founder = slot;
         }
     }
+    OPENMOO2_LOG_DEBUG("app", "settle_from_panel: star {}, outpost {}, ship {}", star, outpost,
+                       founder ? static_cast<int>(*founder) : -1);
     auto reopen = [&session, name, &map, anchor, place, fleet] {
         reopen_panel(session, name, map, anchor, place, fleet);
     };
@@ -2083,6 +2191,7 @@ constexpr std::size_t kColonyClimateOffset = 0xE2;
 // The colony screen of a colony just founded, with the original's notice on entry over it (the colony's pending
 // notice code -39, which the ColoniseShip command already cleared like the original's screen does).
 ui::Transition new_colony_screen(Session& session, std::uint16_t colony, const std::string& planet_name) {
+    OPENMOO2_LOG_DEBUG("app", "new_colony_screen: colony {}", colony);
     auto screen = open_colony_screen(session, colony);
     if (!screen) {
         OPENMOO2_LOG_WARN("app", "landing: {}", screen.error());
@@ -2170,6 +2279,8 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
             return to_colony();
         }
         auto accept = [&session, star, to_colony](const std::string& name) -> ui::Transition {
+            // What was typed is not logged.
+            OPENMOO2_LOG_DEBUG("app", "star name prompt: star {} named", star);
             (void)issue_command(
                 session, sim::Command{.player = session.viewer, .order = sim::NameStar{.star = star, .name = name}});
             return to_colony();
@@ -2191,6 +2302,7 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
 
 }  // namespace
 
+// Sets the map's start prompt when something waits for the player (reports, windows, a colonise question).
 void arm_research_prompt(Session& session, ui::Screen& map) {
     auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
     if (galaxy == nullptr || !session.save) {
@@ -2206,6 +2318,7 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     }
 }
 
+// The ui assets of the open data folder; the language follows the data unless --lang chose one.
 void open_assets(Session& session) {
     constexpr unsigned kGermanData = 1;
     session.assets = std::make_unique<ui::Assets>(*session.files);
@@ -2214,6 +2327,7 @@ void open_assets(Session& session) {
     }
 }
 
+// After a load: the home star name prompt at turn 0, else the turn's reports when this player has not seen them.
 void arm_loaded_reports(Session& session, ui::Screen& map) {
     constexpr std::size_t kReportsAt = save::kReportsDoneOffset - save::kTailOffset;
     if (!session.save || session.viewer >= 8 || session.save->tail.size() <= kReportsAt) {
@@ -2226,6 +2340,7 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
         }
         return;
     }
+    // One bit per player in the save: reports read.
     const bool through = ((session.save->tail[kReportsAt] >> session.viewer) & 1) != 0;
     if (!through) {
         arm_research_prompt(session, map);
@@ -2265,6 +2380,7 @@ struct PreparedTurn {
 };
 
 Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
+    // The state and rules of the turn from the save, with everything that is not stored in it.
     if (!session.save || !session.rules) {
         return Unexpected<std::string>{"end turn: no save or rule tables are loaded"};
     }
@@ -2311,6 +2427,7 @@ Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
 
 }  // namespace
 
+// Runs the coming turn on a copy as far as the council meeting; empty when none convenes or the human takes no part.
 Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& session) {
     OPENMOO2_LOG_SCOPE("app::preview_council", "save={}", session.save_name);
     auto prepared = prepare_turn(session);
@@ -2329,6 +2446,7 @@ Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& se
     const sim::CouncilState& snap = *state.council_snapshot;
     // The meeting needs the human only when he is alive and takes part (a voter or a candidate).
     const bool alive = snap.players.u8(snap.current, 0x24) == 0 && snap.players.u8(snap.current, kControlByte) == 100;
+    OPENMOO2_LOG_DEBUG("app", "council preview: a meeting, player {} takes part: {}", snap.current, alive);
     if (!alive) {
         return std::optional<CouncilPreview>{};
     }
@@ -2360,10 +2478,13 @@ sim::TurnHooks watch_decisions(const sim::TurnHooks& hooks, bool& decided) {
 
 }  // namespace
 
+// The whole turn end: auto-saves, the turn's rules on a copy of the game, the end-of-game checks, the reports and
+// the writes. Returns "" or what failed; hooks ask the player during the turn.
 std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
     session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
     auto prepared = prepare_turn(session);
+    const auto turn_started = std::chrono::steady_clock::now();
     if (!prepared) {
         return prepared.error();
     }
@@ -2383,6 +2504,8 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     const std::int64_t stardate_before = state->stardate;
     // The auto-save comes first and writes the state before the turn (turn_advance of the original: game modes 0 and 1,
     // stardate x 10 a multiple of 4, slot 10).
+    OPENMOO2_LOG_DEBUG("app", "end turn: stardate {}.{}, player {}, game mode {}", stardate_before / 10,
+                       stardate_before % 10, session.viewer, state->game_mode);
     std::string auto_save_error;
     if (state->game_mode <= 1 && stardate_before % 4 == 0) {
         auto_save_error = auto_save(session, stardate_before);
@@ -2439,6 +2562,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (session.files) {
         state->effect_pictures = load_effect_pictures(*session.files);
     }
+    // The turn itself; afterwards the battle switches the player left are remembered.
     const sim::TurnReport report = sim::run_turn(*state, rules, watched);
     const sim::TacticalSettings& left = state->tactical_settings;
     if (const BattleSwitches now{.fast = left.speed != 0,
@@ -2488,6 +2612,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     store_turn_messages(session, *next, *state);
     if (seats) {
+        // Hot seat: the next round of seats begins.
         begin_seats(*next);
         keep_notice(session);
     }
@@ -2495,9 +2620,11 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     for (const std::string& note : state->notes) {
         OPENMOO2_LOG_INFO("app", "turn note: {}", note);
     }
-    OPENMOO2_LOG_INFO("app", "turn ended: stardate {}.{} -> {}.{}, {} of {} steps ran, {} draws, {} effects",
-                      stardate_before / 10, stardate_before % 10, state->stardate / 10, state->stardate % 10, ran,
-                      report.runs.size(), state->draws.size(), state->effects.size());
+    OPENMOO2_LOG_INFO(
+        "app", "turn ended: stardate {}.{} -> {}.{}, {} of {} steps ran, {} draws, {} effects, {} ms",
+        stardate_before / 10, stardate_before % 10, state->stardate / 10, state->stardate % 10, ran, report.runs.size(),
+        state->draws.size(), state->effects.size(),
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - turn_started).count());
     session.save = std::move(next);
     session.invader_prices = state->invaders.prices;
     ++session.revision;
@@ -2532,6 +2659,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     return {};
 }
 
+// The leaders screen; star: the star whose leader assignment it shows first.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session,
                                                                        std::optional<std::int16_t> star) {
     OPENMOO2_LOG_SCOPE("app::open_leaders_screen", "viewer={}", session.viewer);
@@ -2558,6 +2686,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     // One visit is one order (docs/design/commands.md "Leaders"): every step is shown on a copy of the game, RETURN
     // sends them all.
     ui::LeadersHost host;
+    // What the screen asks the program to do: ship window, preview of the steps, commit.
     host.assets = session.assets.get();
     auto opened = std::make_shared<std::shared_ptr<const save::SaveFile>>(session.save);
     // The ship's window lies over this screen, so the screen outlives it.
@@ -2590,6 +2719,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+// The diplomacy screen (RACES) with its audience, report, war, ignore and spy buttons.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_diplomacy_screen", "viewer={}", session.viewer);
     if (!session.save || !session.assets || !session.rules) {
@@ -2611,6 +2741,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
             (void)issue_command(
                 session, sim::Command{.player = session.viewer, .order = sim::ToggleIgnore{.other = row.empire}});
         }
+        OPENMOO2_LOG_DEBUG("app", "races screen: audience with empire {}, ignored={}", row.empire, row.ignored);
         auto scene = open_audience_screen(session, row.empire);
         if (!scene) {
             OPENMOO2_LOG_WARN("app", "{}", scene.error());
@@ -2619,6 +2750,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         return ui::Transition::push(std::move(*scene)).fading(true, false);
     });
     screen->set_report_handler([&session](const sim::RaceRow& row) -> ui::Transition {
+        OPENMOO2_LOG_DEBUG("app", "races screen: report on empire {}", row.empire);
         auto report = open_report_screen(session, row.empire);
         if (!report) {
             OPENMOO2_LOG_WARN("app", "{}", report.error());
@@ -2632,6 +2764,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         auto confirm_art = ui::load_confirm_box_art(*session.assets);
         auto fonts = session.assets->fonts();
         auto text = session.assets->language_message("BILLTEX2.LBX", 0x1A);
+        // Treaty 4 or more: already at war, no question.
+        if (!confirm_art || !fonts || !text) {
+            OPENMOO2_LOG_WARN("app", "declare war on empire {}: the question's pictures or text are missing",
+                              row.empire);
+        }
         if (!confirm_art || !fonts || !text || row.treaty >= 4) {
             return ui::Transition::stay();
         }
@@ -2644,7 +2781,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
             }
         }
         const std::uint8_t empire = row.empire;
+        OPENMOO2_LOG_DEBUG("app", "races screen: declare war on empire {}? (treaty {})", empire, row.treaty);
         auto answer = [&session, empire](bool yes) {
+            OPENMOO2_LOG_DEBUG("app", "declare war on empire {}: yes={}", empire, yes);
             if (yes) {
                 (void)issue_command(session, sim::Command{.player = session.viewer,
                                                           .order = sim::DeclareWar{.other = empire, .at_once = false}});
@@ -2654,11 +2793,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
             std::make_unique<ui::ConfirmBoxScreen>(*confirm_art, *fonts, std::move(question), std::move(answer)));
     });
     screen->set_ignore_handler([&session](const sim::RaceRow& row) -> ui::Transition {
+        OPENMOO2_LOG_DEBUG("app", "races screen: ignore toggled for empire {}", row.empire);
         (void)issue_command(session,
                             sim::Command{.player = session.viewer, .order = sim::ToggleIgnore{.other = row.empire}});
         return ui::Transition::stay();
     });
     screen->set_spy_mode_handler([&session](std::uint8_t empire, std::uint8_t mode) {
+        OPENMOO2_LOG_DEBUG("app", "races screen: spies against empire {} set to mode {}", empire, mode);
         (void)issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::SetSpyMode{.other = empire, .mode = mode}});
     });
@@ -2678,6 +2819,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+// The race report on another empire.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_report_screen(Session& session, std::size_t empire) {
     OPENMOO2_LOG_SCOPE("app::open_report_screen", "empire={}", empire);
     if (!session.save || !session.assets) {
@@ -2695,6 +2837,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_report_screen(Session& s
         std::make_unique<ui::ReportScreen>(std::move(*view), std::move(*art), session.report_tab)};
 }
 
+// The INFO screen; page >= 0 opens it at that page.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& session, int page) {
     OPENMOO2_LOG_SCOPE("app::open_info_screen", "viewer={} page={}", session.viewer, page);
     if (!session.save || !session.assets) {
@@ -2728,6 +2871,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+// The audience with another empire; what is said goes to the game as commands.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session, std::size_t empire) {
     OPENMOO2_LOG_SCOPE("app::open_audience_screen", "viewer={} empire={}", session.viewer, empire);
     if (!session.save || !session.assets || !session.rules) {
@@ -2759,6 +2903,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     // command itself changes the session's game; the scene then asks for its view again.
     ui::AudienceHandlers handlers;
     handlers.send = [&session](const sim::Command& command, bool preview) -> sim::CommandResult {
+        OPENMOO2_LOG_DEBUG("app", "audience with empire {}: order sent, preview={}", empire, preview);
         if (!preview) {
             return issue_command(session, command);
         }
@@ -2784,6 +2929,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+// The FLEETS screen.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_fleets_screen", "viewer={}", session.viewer);
     if (!session.save || !session.assets) {
@@ -2805,6 +2951,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& s
 
 namespace {
 
+// The number at `from` of a test case line; 0 when there is none.
 int case_number(std::string_view line, std::size_t from) {
     int v = 0;
     const std::string_view s = line.substr(from);
@@ -2839,6 +2986,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
             (in_end ? end : start) += line + "\n";
         }
     }
+    // Start state and, for a test case, the original's end state.
     auto file = sim::parse_tactical_state(start);
     if (!file) {
         return Unexpected<std::string>{std::format("{}: {}", options.tactical, file.error())};
@@ -2902,6 +3050,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
 
 }  // namespace
 
+// The tactical screen of --tactical: a battle state file or a screen set-up.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Options& options, Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_tactical_screen", "setup={}", options.tactical);
     if (!session.files) {
@@ -2957,6 +3106,7 @@ std::string star_name_of(Session& session, std::uint16_t star) {
     return star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
 }
 
+// A notice box over the planets list.
 ui::Transition notice(Session& session, const std::string& text) {
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
@@ -2987,6 +3137,7 @@ ui::Transition settle_here_question(Session& session, std::uint16_t ship, std::u
         if (!yes) {
             return ui::Transition::stay();
         }
+        OPENMOO2_LOG_DEBUG("app", "settle at once: ship {} on planet {}: yes={}", ship, planet, yes);
         const sim::CommandResult r = issue_command(
             session,
             sim::Command{.player = session.viewer,
@@ -3004,6 +3155,7 @@ ui::Transition settle_here_question(Session& session, std::uint16_t ship, std::u
     return ui::Transition::push(std::move(box));
 }
 
+// The order of the SEND flow (ship to a planet of a star) and the message after it.
 ui::Transition send_order(Session& session, std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
     if (send_settles_here(*session.save, ship, star,
                           session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic)) {
@@ -3018,6 +3170,7 @@ ui::Transition send_order(Session& session, std::uint16_t ship, std::uint16_t st
                                                       .colonise_planet = static_cast<std::int16_t>(planet)}});
     if (!r.ok()) {
         // The only refusal the list can run into is the hyperspace flux (the list offers reachable planets only).
+        OPENMOO2_LOG_DEBUG("app", "send_order: ship {} to star {} refused: {}", ship, star, r.message);
         return r.message.find("hyperspace flux") != std::string::npos ? notice(session, h_text_of(session, kHFlux))
                                                                       : ui::Transition::stay();
     }
@@ -3027,6 +3180,7 @@ ui::Transition send_order(Session& session, std::uint16_t ship, std::uint16_t st
                                                                      std::string_view{star_name}, eta}));
 }
 
+// The questions before the order, then send_order.
 ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
     if (!session.save || !session.assets || ship >= session.save->ships.size()) {
         return ui::Transition::stay();
@@ -3038,6 +3192,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     const bool outpost = rec.raw[0x11] == 4;
     const std::string ship_name = rec.name;
     // Questions in the original's order (static reading); the first YES goes on to the next, a NO leaves all as it was.
+    OPENMOO2_LOG_DEBUG("app", "send_flow: ship {} to star {}, planet {}", ship, star, planet);
     // 1. a second ship of the kind for a planet that one already flies to;
     bool second = false;
     for (std::size_t i = 0; i < session.save->ships.size(); ++i) {
@@ -3097,6 +3252,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
         return ui::Transition::stay();
     }
     // The questions are asked one after the other; the chain ends in the order.
+    OPENMOO2_LOG_DEBUG("app", "send_flow: {} questions before the order", questions.size());
     auto ask = std::make_shared<std::function<ui::Transition(std::size_t)>>();
     *ask = [&session, confirm_art = *confirm_art, fonts = *fonts, questions, ask, ship, star,
             planet](std::size_t index) -> ui::Transition {
@@ -3104,6 +3260,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
         auto box = std::make_unique<ui::ConfirmBoxScreen>(confirm_art, fonts, questions[index], nullptr,
                                                           ui::box_text_base(ui::kQuestionKindBase, 0));
         box->set_follow_up([&session, questions, ask, ship, star, planet, index](bool yes) -> ui::Transition {
+            OPENMOO2_LOG_DEBUG("app", "send_flow: question {} of ship {}: yes={}", index + 1, ship, yes);
             if (!yes) {
                 return ui::Transition::stay();
             }
@@ -3140,6 +3297,7 @@ Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
 
 }  // namespace
 
+// The PLANETS screen with its SEND and undo handlers.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_planets_list", "viewer={}", session.viewer);
     if (!session.save || !session.assets || !session.rules) {
@@ -3184,6 +3342,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+// The COLONIES screen; its rows open the colony, buy and build screens.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_colonies_list", "viewer={}", session.viewer);
     if (!session.save || !session.assets || !session.rules) {
@@ -3242,6 +3401,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+// The research box; a click on a line is the research order.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_research_screen", "viewer={}", session.viewer);
     if (!session.save || !session.assets || !session.rules) {
@@ -3271,6 +3431,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
     return std::unique_ptr<ui::Screen>{std::move(box)};
 }
 
+// Is this rule option on in the running game?
 bool rule_option_on(const Session& session, std::string_view id) {
     const auto options = active_rule_options(session);
     return std::ranges::find(options, id) != options.end();
@@ -3280,6 +3441,7 @@ std::unique_ptr<sim::TurnRules> session_turn_rules(const Session& session) {
     return make_turn_rules(*session.rules, active_rule_options(session));
 }
 
+// The BUY button: the question with the price, or the notice why not.
 ui::Transition buy_flow(Session& session, std::uint16_t colony) {
     OPENMOO2_LOG_SCOPE("app::buy_flow", "colony={}", colony);
     if (!session.save || !session.assets || !session.rules) {
@@ -3349,6 +3511,7 @@ ui::Transition buy_flow(Session& session, std::uint16_t colony) {
     return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*notice_art, *fonts, text(number, value)));
 }
 
+// The build screen's view of a colony.
 Expected<sim::BuildScreenView, std::string> read_build_view(const Session& session, std::uint16_t colony) {
     auto view =
         save::to_build_screen_view(*session.save, *make_turn_rules(*session.rules, active_rule_options(session)),
@@ -3389,6 +3552,7 @@ Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std:
 
 }  // namespace
 
+// Sends the queue as edited on the build screen, unless nothing changed; false when it was refused.
 bool store_build_edits(Session& session, const ui::BuildScreen& screen) {
     const sim::SetBuildQueue order = screen.editor().command();
     const save::Colony& colony = session.save->colonies[order.colony];
@@ -3400,6 +3564,7 @@ bool store_build_edits(Session& session, const ui::BuildScreen& screen) {
     return issue_command(session, sim::Command{.player = session.viewer, .order = order}).ok();
 }
 
+// Shows the game's queue on the screen again.
 void show_build_queue(Session& session, ui::BuildScreen& screen) {
     auto next = read_build_view(session, screen.editor().command().colony);
     if (!next) {
@@ -3409,6 +3574,7 @@ void show_build_queue(Session& session, ui::BuildScreen& screen) {
     screen.queue_changed(std::move(*next));
 }
 
+// The build screen of a colony with its buy, previous/next, design and refit handlers.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony,
                                                                      bool from_colonies_list) {
     OPENMOO2_LOG_SCOPE("app::open_build_screen", "colony={}", colony);
@@ -3486,12 +3652,14 @@ sim::HallOfFame load_hall(const Session& session) {
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
     auto parsed = sim::HallOfFame::parse(bytes);
     if (!parsed) {
+        OPENMOO2_LOG_DEBUG("app", "no hall of fame file yet: {}", log::path_str(session.hall_file));
         OPENMOO2_LOG_WARN("app", "'{}' is ignored: {}", log::path_str(session.hall_file), parsed.error());
         return hall;
     }
     return std::move(*parsed);
 }
 
+// Writes the table; a failure is logged and the program goes on.
 void save_hall(const Session& session, const sim::HallOfFame& hall) {
     if (session.hall_file.empty()) {
         return;
@@ -3505,10 +3673,12 @@ void save_hall(const Session& session, const sim::HallOfFame& hall) {
     if (!out) {
         OPENMOO2_LOG_WARN("app", "hall of fame: cannot write '{}'", log::path_str(session.hall_file));
     }
+    OPENMOO2_LOG_DEBUG("app", "hall of fame written to {}", log::path_str(session.hall_file));
 }
 
 }  // namespace
 
+// The council screen; then runs with the human's vote and answer in the session.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& session, CouncilPreview preview,
                                                                        std::function<ui::Transition()> then) {
     OPENMOO2_LOG_SCOPE("app::open_council_screen", "candidates={},{}", preview.view.candidate[0],
@@ -3534,6 +3704,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+// The hall of fame alone (main menu).
 Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_hall_of_fame", "file={}", log::path_str(session.hall_file));
     if (!session.assets) {
@@ -3549,6 +3720,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
                                          classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key)};
 }
 
+// The end of a game: per empire of the score list the ending clips, the score and the hall of fame; then finish.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& session,
                                                                     std::function<ui::Transition()> finish) {
     OPENMOO2_LOG_SCOPE("app::open_end_of_game", "scores={}", session.end_scores.size());
@@ -3621,6 +3793,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::ScreenChain>(std::move(stages), std::move(finish))};
 }
 
+// Opens <clip>.LBX of the data folder as a video player.
 ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& sink) {
     return [&files, &sink](std::string_view clip) -> Expected<std::unique_ptr<ui::VideoPlayer>, std::string> {
         const auto path = files.file_path(std::format("{}.LBX", clip));
@@ -3670,6 +3843,7 @@ std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::M
     return std::nullopt;
 }
 
+// The settings screen with its key page; needs the game's pictures.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session& session, const ComfortSettings& values,
                                                                         ui::SettingsHandler handler,
                                                                         const platform::Window& window,
@@ -3698,6 +3872,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session&
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+// The clips at program start, nullptr when skipped or none is in the data.
 std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
                                                 audio::AudioSink& sink) {
     if (options.skip_intro) {
@@ -3721,6 +3896,7 @@ std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content:
     return std::make_unique<ui::VideoSequenceScreen>(std::move(steps), make_video_loader(files, sink), fit);
 }
 
+// The rule tables shipped with the program (or --rules DIR).
 Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(const Options& options) {
     const auto root = content::find_rule_root(content::executable_dir(), content::from_utf8(options.rules_dir));
     if (!root) {
@@ -3734,6 +3910,7 @@ Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(cons
     return std::make_shared<const content::GameRules>(std::move(*rules));
 }
 
+// Set by the start code when the console log prints errors itself.
 void set_console_shows_errors(bool shown) noexcept {
     g_console_shows_errors = shown;
 }
@@ -3761,6 +3938,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         comfort.monitor.preset = *options.monitor_look;  // over the file, never written back
     }
     // First start (#292): without game data the import screen comes first (never in headless or scripted runs).
+    // Without data folder: the import screen; the access settings chosen there are saved at once.
     {
         const bool chosen = options.language.has_value() || comfort.language_chosen;
         const Language language = options.language.value_or(
@@ -3786,6 +3964,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 break;
         }
     }
+    // Settings that also come from the file.
     options.skip_intro = options.skip_intro || comfort.skip_intro;
     options.video_letterbox = options.video_letterbox || (comfort.video_letterbox && !classic_mode);
     const auto turn_dir = [&options](const ComfortSettings& c) {
@@ -3797,6 +3976,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     OPENMOO2_LOG_SCOPE("app::run", "mode={} headless={} frames={} load={}",
                        options.presentation == Presentation::classic ? "classic" : "modern", options.headless,
                        options.frames, options.load);
+    // --input: scripted keys and clicks for headless runs.
     InputScript script;
     std::int64_t frame_limit = options.frames;
     if (!options.input_script.empty()) {
@@ -3822,6 +4002,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         frame_limit = last + 1;
     }
     std::size_t next_event = 0;
+    // The session: paths, mode, settings and the callbacks the screens use to remember things.
     Session session;
     if (!settings_file.empty()) {
         // The hall of fame stays in the user's folder, also when the configuration file is next to the program.
@@ -3850,6 +4031,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     } catch (const content::ImportError&) {
         OPENMOO2_LOG_DEBUG("app", "no data folder yet, no saves of the original game listed");
     }
+    // Save folder and rule tables.
     if (std::string problem = save_folder_problem(session.save_dir); !problem.empty()) {
         OPENMOO2_LOG_WARN("app", "{}", problem);
     }
@@ -3868,6 +4050,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     session.last_rules_classic = comfort.last_rules_classic;
     session.last_rules_remake = comfort.last_rules_remake;
     session.build_lists = comfort.build_lists;
+    // Callbacks that write a value back into the configuration file.
     session.remember_rules = [&](bool classic, const std::vector<std::string>& ids) {
         (classic ? stored.last_rules_classic : stored.last_rules_remake) = ids;
         (classic ? session.last_rules_classic : session.last_rules_remake) = ids;
@@ -3904,6 +4087,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         return ui::Transition::push(std::move(*menu));
     };
+    // The first screen: --tactical, the main menu (no --load) or the galaxy map of the save.
     std::unique_ptr<ui::Screen> base;
     std::unique_ptr<ui::Screen> colony;    // --colony: the colony screen over the map
     std::unique_ptr<ui::Screen> research;  // --research: the research box over the map
@@ -3927,6 +4111,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             bar_index = render::kPatternFiller;
         }
     } else {
+        // --load: then --order, --turns and the screen switches.
         session.save_to = content::from_utf8(options.save_to);
         if (!options.save_to.empty() && options.turns == 0) {
             OPENMOO2_LOG_WARN("app",
@@ -3959,6 +4144,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             // council the player abstains and refuses a ruling, so the votes of the others still count.
             for (std::int64_t t = 0; t < options.turns; ++t) {
                 session.council_plan = sim::CouncilPlan{.vote = 2, .answer = 1};
+                OPENMOO2_LOG_DEBUG("app", "--turns: turn {} of {}", t + 1, options.turns);
                 if (const std::string err = end_turn(session); !err.empty()) {
                     report_error(err);
                     return 1;
@@ -3976,6 +4162,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 arm_loaded_reports(session, *base);
             }
         }
+        // --colony, --research, ... open a screen over the map.
         if (options.colony >= 0) {
             auto colony_screen = open_colony_screen(session, static_cast<std::uint16_t>(options.colony));
             if (!colony_screen) {
@@ -4066,6 +4253,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
     }
 
+    // Window, audio sink (silent with --mute or headless) and the screen stack.
     // --window-shot needs the real video driver (and its graphics card), with a window that is never shown.
     const bool shots = !options.window_shot.empty();
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless && !shots});
@@ -4110,6 +4298,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     });
     stack.set_original_keys(
         [&session] { return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic; });
+    // Order on the stack: base, end of game, research, colony or list, rule choice, start videos.
     stack.push(std::move(base));
     if (session.game_end) {
         // A scripted run (--turns) that ended the game: the end screens come up at once.
@@ -4287,6 +4476,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     // Keys go through here: F10 opens the settings screen (also from an input script), the comforts take their keys
     // (Remake only), everything else goes to the stack.
     const auto deliver_key = [&](const ui::InputEvent& ev) {
+        log_input(ev, stack);
         if (ev.type == ui::InputEvent::Type::key_down && comforts.interrupt_run()) {
             return;  // a key stops a run of turns and does nothing else
         }
@@ -4312,10 +4502,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         stack.handle(meant);
         session.undo.observe(session);
     };
+    // --settings-screen (headless tests).
     if (options.settings_screen && !open_settings()) {
         report_error("--settings-screen: the screen could not be opened (it needs the game's data folder)");
         return 1;
     }
+    // What draws: the surface of the screens, the canvas around it, the wide stage with its backdrop.
     ui::Surface surface;
     render::Framebuffer8 canvas;
     WideStage wide_stage;
@@ -4361,12 +4553,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         const std::optional<render::Point> at = mouse ? std::optional{on_picture(*mouse)} : std::nullopt;
         return write_snapshot(surface, path, pointer_for_snapshot(options, stack, at), stack.fade_level());
     };
+    // The main loop: events, scripted input, screen ticks, sound, drawing.
     using Clock = std::chrono::steady_clock;
     const auto tick_length = std::chrono::nanoseconds{1'000'000'000 / ui::ScreenStack::kTicksPerSecond};
     ui::TickPacer pacer{tick_length};
     std::int64_t frame = 0;
     bool running = true;
     while (running && (frame_limit == 0 || frame < frame_limit)) {
+        // Platform events become screen events.
         for (const platform::Event& e : window.poll_events()) {
             switch (e.type) {
                 case platform::EventType::quit:
@@ -4400,6 +4594,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                         break;  // extra mouse buttons: no meaning yet
                     }
                     m.button = b.value_or(ui::MouseButton::left);
+                    log_input(m, stack);
                     click_sound(m);
                     if (!tutorial.mouse(m) && !comforts.mouse(m)) {
                         stack.handle(m);
@@ -4414,6 +4609,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     m.pos = on_picture(*mouse);
                     m.button = ui::MouseButton::middle;  // screens that only react to the left button ignore it
                     m.wheel = e.wheel;
+                    log_input(m, stack);
                     if (!tutorial.mouse(m) && !comforts.mouse(m)) {
                         stack.handle(m);
                     }
@@ -4435,6 +4631,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             if (scripted.type == ui::InputEvent::Type::key_down) {
                 deliver_key(scripted);
             } else {
+                log_input(scripted, stack);
                 click_sound(scripted);
                 if (!tutorial.mouse(scripted) && !comforts.mouse(scripted)) {
                     stack.handle(scripted);
@@ -4459,6 +4656,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 session.undo.observe(session);
             }
         }
+        // Sound, layout, drawing and screenshots.
         sync_game_audio();
         p = lay_out();
         stack.draw(surface);
@@ -4514,6 +4712,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     return 0;
 }
 
+// Runs the program; again after an import of another copy of the game.
 int run(const Options& cli_options) {
     Options options = cli_options;
     bool restart = false;
