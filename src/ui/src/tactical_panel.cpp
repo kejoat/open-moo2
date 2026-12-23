@@ -58,6 +58,7 @@ render::TextStyle style_of(std::size_t font, std::uint8_t first, std::uint8_t re
     s.outline_colour = 0;
     return s;
 }
+// The titles' and list lines' text styles; a line's colours say lit, used, off or normal.
 render::TextStyle title_style(std::size_t font) {
     return style_of(font, 0x81, 0x89);
 }
@@ -81,6 +82,7 @@ render::TextStyle line_style(Look look) {
     return s;
 }
 
+// Text drawing: left, right aligned and centred at x.
 void print(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
            std::int32_t y, std::string_view text) {
     const auto& clip = surface.clip();
@@ -94,6 +96,7 @@ void print_centred(Surface& surface, const render::FontSet& fonts, const render:
                    std::int32_t y, std::string_view text) {
     print(surface, fonts, style, x - render::text_width(fonts, style, text) / 2, y, text);
 }
+// Small drawing helpers: a sprite, one pixel, a straight line of pixels.
 void put(Surface& surface, const Sprite& sprite, render::Point at) {
     if (sprite) {
         surface.draw(*sprite, at);
@@ -127,6 +130,7 @@ void blip(Surface& surface, std::int32_t x, std::int32_t y, int size, int ramp) 
     }
 }
 
+// Where a map cell lies on the radar.
 render::Point radar_at(int cell_x, int cell_y) {
     return {kTacticalRadarAt.x + cell_x * 3 / 2, kTacticalRadarAt.y + cell_y * 3 / 2};
 }
@@ -159,6 +163,7 @@ void fighter_sign(Surface& surface, const sim::TacticalState& state, const sim::
     }
 }
 
+// A weapon's kind from the rules, 0 for an unknown id.
 int weapon_kind(const sim::CombatRules& rules, int weapon) {
     return weapon >= 0 && weapon < static_cast<int>(rules.weapons.size())
                ? rules.weapons[static_cast<std::size_t>(weapon)][0]
@@ -189,6 +194,7 @@ int stack_type(int weapon) {
     }
 }
 
+// The word or number a weapon's firing arc is shown as.
 std::string arc_text(const TacticalTexts& texts, int arc) {
     switch (arc) {
         case 1:
@@ -216,6 +222,7 @@ bool slot_spent(const sim::TacticalState& state, int cur, int slot, int kind) {
            (shots == 0 && S.u8(cur, sf::weapon(slot, sf::w_fired)) != 1);
 }
 
+// How a weapon line is coloured: off or used switch, lit when it bears on what the pointer is on.
 Look weapon_look(const sim::TacticalState& state, const sim::TacticalBattle* battle, int cur, int slot,
                  TacticalTarget target) {
     const sim::RecordTable& S = state.combat.ships;
@@ -232,6 +239,7 @@ Look weapon_look(const sim::TacticalState& state, const sim::TacticalBattle* bat
                                                                                                        : Look::normal;
 }
 
+// One line of the weapon list: shots, name with modification, and ammunition, reload or arc.
 TacticalPanelLine weapon_line(const sim::TacticalState& state, const sim::TacticalBattle* battle,
                               const sim::CombatRules& rules, const TacticalTexts& texts, int cur, int slot,
                               TacticalTarget target) {
@@ -265,6 +273,7 @@ TacticalPanelLine weapon_line(const sim::TacticalState& state, const sim::Tactic
     return l;
 }
 
+// Sum of the internal points of a ship, now or when whole.
 int internal_space(const sim::RecordTable& S, int i, bool full) {
     int v = S.i16(i, full ? sf::drive_max : sf::drive_hp) / 2 + S.i16(i, full ? sf::computer_max : sf::computer_hp) +
             S.i16(i, full ? sf::shield_hp_max : sf::shield_hp);
@@ -275,6 +284,7 @@ int internal_space(const sim::RecordTable& S, int i, bool full) {
     return v;
 }
 
+// Bit n of a bit field in a record.
 bool bit(const sim::RecordTable& t, int i, int offset, int n) {
     return ((t.u8(i, offset + (n >> 3)) >> (n & 7)) & 1) != 0;
 }
@@ -352,6 +362,7 @@ std::int32_t stack_half(int kind, int weapon) {
     return kind == 4 || kind == 1 || weapon == kMissileLike ? 12 : 23;
 }
 // The clipped draw of the original leaves out a run of pixels that starts in the last column (0x1489f4).
+// Draws a stack's picture at its place.
 void put_unit(Surface& surface, const Sprite& sprite, render::Point at) {
     constexpr std::int32_t kLastColumn = kScreenSize.w - 1;
     const std::int32_t column = kLastColumn - at.x;
@@ -394,6 +405,7 @@ void put_units(Surface& surface, const TacticalPanelArt& art, const sim::Tactica
 
 }  // namespace
 
+// A text of the player's archives, empty when not loaded.
 std::string TacticalTexts::message(int number) const {
     const auto it = messages.find(number);
     return it == messages.end() ? std::string{} : it->second;
@@ -402,6 +414,7 @@ std::string TacticalTexts::name(std::size_t index) const {
     return names && index < names->size() ? (*names)[index] : std::string{};
 }
 
+// The message shown for a refused order, -1 for none.
 int tactical_refusal_message(sim::TacticalRefusal refusal) noexcept {
     using R = sim::TacticalRefusal;
     switch (refusal) {
@@ -440,6 +453,7 @@ int tactical_refusal_message(sim::TacticalRefusal refusal) noexcept {
     }
 }
 
+// Loads every picture and text of the bottom panel.
 Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_panel_art(Assets& assets) {
     auto art = std::make_shared<TacticalPanelArt>();
     std::string error;
@@ -580,11 +594,13 @@ Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_pan
     keep(art->notice, load_notice_box_art(assets));
     keep(art->confirm, load_confirm_box_art(assets));
     if (!error.empty()) {
+        OPENMOO2_LOG_WARN("ui", "battle panel pictures not loaded: {}", error);
         return Unexpected<std::string>{error};
     }
     return std::shared_ptr<const TacticalPanelArt>{std::move(art)};
 }
 
+// What the ship window of the panel shows: name, crew stars, officer and the damage bars.
 TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship, const sim::DesignRules* design,
                                       const sim::CombatRules* combat) {
     const sim::RecordTable& S = state.combat.ships;
@@ -637,6 +653,7 @@ TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship,
     return p;
 }
 
+// Everything the panel shows for the current ship and what the pointer is on.
 TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::TacticalBattle* battle,
                              const sim::CombatRules& rules, const sim::DesignRules* design, const TacticalTexts& texts,
                              int cur, bool specials, TacticalTarget target) {
@@ -706,6 +723,7 @@ TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::Tactica
 }
 
 namespace {
+// Draws one stack on the map.
 void draw_stack(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                 const sim::RecordTable& K, const sim::CombatRules& rules, std::int32_t tick, int m, std::int32_t clock,
                 std::int32_t left) {
@@ -725,6 +743,7 @@ void draw_stack(Surface& surface, const TacticalPanelArt& art, const sim::Tactic
 }
 }  // namespace
 
+// All stacks on the map (without = the target whose attackers are drawn apart).
 void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                           const sim::CombatRules& rules, std::int32_t tick, int without, std::int32_t clock,
                           std::optional<std::int32_t> left) {
@@ -736,6 +755,7 @@ void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const s
     }
 }
 
+// The fighters of one stack where it stands.
 void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                             const sim::RecordTable& stacks, std::int32_t tick, int stack,
                             std::optional<std::int32_t> left) {
@@ -745,6 +765,7 @@ void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const
     fighter_sign(surface, state, stacks, stack, at);
 }
 
+// The stacks that fly at one target.
 void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                              const sim::RecordTable& stacks, const sim::CombatRules& rules, std::int32_t tick,
                              int target, std::int32_t clock, std::optional<std::int32_t> left) {
@@ -757,6 +778,7 @@ void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, cons
 
 namespace {
 
+// A ship window: name, portrait, sign, damage bars, stars and officer.
 void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const TacticalPanelShip& ship, std::int32_t x,
                      std::int32_t name_x, const sim::TacticalState& state, const TacticalPortrait& portrait) {
     const auto& fonts = *art.fonts;
@@ -826,6 +848,7 @@ void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const Tactic
     }
 }
 
+// The window of a stack under the pointer.
 void draw_panel_stack(Surface& surface, const TacticalPanelArt& art, const TacticalPanelStack& stack,
                       const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick) {
     const auto& fonts = *art.fonts;
@@ -871,6 +894,7 @@ void radar_planet(Surface& surface, const TacticalPanelArt& art, const sim::Tact
     }
 }
 
+// A ship on the radar, as a blob or with `signs` as a cross for foreign ships.
 void radar_ship(Surface& surface, const sim::TacticalState& state, int i, int darker, int viewer) {
     const sim::RecordTable& S = state.combat.ships;
     const int hull = S.u8(i, sf::hull_class);
@@ -932,6 +956,7 @@ void radar_things(Surface& surface, const TacticalPanelArt& art, const sim::Tact
     }
 }
 
+// The radar with the pulse of the current ship and the frame of the view.
 void draw_radar(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
                 const sim::TacticalState& state, std::int32_t tick, const TacticalRadarNow& now) {
     constexpr std::array<int, 4> kPulse{0, 2, 5, 2};  // the current ship's blob pulses
@@ -971,6 +996,7 @@ void draw_radar(Surface& surface, const TacticalPanelArt& art, const TacticalPan
 
 }  // namespace
 
+// The current ship belongs to a human player.
 bool tactical_human_ship(const sim::TacticalState& state) {
     constexpr int kHuman = 0x64;
     const int ship = state.current;
@@ -981,6 +1007,7 @@ bool tactical_human_ship(const sim::TacticalState& state) {
     return owner < 8 && state.combat.players.u8(owner, sim::pf::control) == kHuman;
 }
 
+// The computer moves this ship: not a human's, or the side is on AUTO.
 bool tactical_computer_plays(const sim::TacticalState& state, int ship) {
     constexpr int kHuman = 0x64;
     const int owner = state.combat.ships.u8(ship, sf::owner);
@@ -988,6 +1015,7 @@ bool tactical_computer_plays(const sim::TacticalState& state, int ship) {
     return !human || state.side_auto == 1;
 }
 
+// Draws the bottom panel: tabs, pressed buttons, radar or warning, ship windows, list and systems.
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
                          const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick,
                          const TacticalPortrait& portrait, const TacticalRadarNow& radar_now) {
