@@ -693,11 +693,11 @@ Totals totals(std::size_t setting, std::size_t step) {
 }  // namespace
 
 TEST_CASE("galaxy settings: the ids of the steps map to the generator options", "[galaxy][options]") {
-    REQUIRE(sim::galaxy_settings().size() == 8);
+    REQUIRE(sim::galaxy_settings().size() == 10);
     for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
         std::vector<std::string> enabled;
         CHECK_FALSE(sim::galaxy_options_from(enabled).any());
-        for (std::size_t step = 0; step < sim::kGalaxySettingSteps; ++step) {
+        for (std::size_t step = 0; step < s.count; ++step) {
             sim::set_galaxy_setting(enabled, s, step);
             CHECK(sim::galaxy_setting_step(s, enabled) == step);
             CHECK(enabled.size() == (step == s.original() ? 0U : 1U));

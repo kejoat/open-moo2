@@ -65,7 +65,7 @@ sim::GalaxySettings galaxy_settings(std::uint8_t size, std::uint8_t players, std
     gs.seed = seed;
     gs.size = size;
     gs.players = players;
-    gs.options.double_stars = doubled;
+    gs.options.star_step = doubled ? 2 : 0;
     return gs;
 }
 
@@ -154,8 +154,10 @@ TEST_CASE("large galaxy: the option is registered as a Remake rule change in no 
     CHECK_FALSE(sim::available_in(*def, sim::RuleMode::classic));
     CHECK(def->implemented);
     CHECK_FALSE(def->recommended);
-    CHECK(sim::galaxy_options_from({"opt.galaxy.double_stars"}).double_stars);
-    CHECK_FALSE(sim::galaxy_options_from({}).double_stars);
+    CHECK(sim::galaxy_options_from({"opt.galaxy.double_stars"}).star_step == 2);  // older settings and saves keep it
+    CHECK(sim::galaxy_options_from({"opt.galaxy.half_more_stars"}).star_step == 1);
+    CHECK(sim::galaxy_options_from({"opt.galaxy.triple_stars"}).star_step == 3);
+    CHECK(sim::galaxy_options_from({}).star_step == 0);
 }
 
 TEST_CASE("large galaxy: without the option the dimensions are the size table's", "[galaxy][large]") {
@@ -184,7 +186,7 @@ TEST_CASE("large galaxy: twice the stars on 1.4 times the extent, every size", "
     for (std::uint8_t size = 0; size < 4; ++size) {
         INFO("size " << int{size});
         sim::GalaxyOptions on;
-        on.double_stars = true;
+        on.star_step = 2;
         const auto d = sim::galaxy_dimensions(rules().galaxy, size, on);
         CHECK(d.stars == kStars[size]);
         CHECK(d.whole_scale == kWholeScale[size]);
@@ -364,10 +366,10 @@ TEST_CASE("wide galaxy: a Remake rule change in no preset, off = the same galaxy
 TEST_CASE("wide galaxy: the same stars and area in the shape of a wide window, every size", "[galaxy][large][wide]") {
     const auto inputs = synthetic_inputs();
     for (std::uint8_t size = 0; size < 4; ++size) {
-        for (const bool doubled : {false, true}) {
-            INFO("size " << int{size} << " doubled " << doubled);
+        for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
+            INFO("size " << int{size} << " star step " << int{step});
             sim::GalaxyOptions plain;
-            plain.double_stars = doubled;
+            plain.star_step = step;
             sim::GalaxyOptions on = plain;
             on.wide = true;
             const auto p = sim::galaxy_dimensions(rules().galaxy, size, plain);
@@ -386,7 +388,7 @@ TEST_CASE("wide galaxy: the same stars and area in the shape of a wide window, e
             CHECK(d.extent_y * 10 / d.whole_scale <= 400);
             CHECK(d.star_slots > sim::kOriginalStarSlots);
             for (const std::uint32_t seed : {0x1234U, 0xBADF00DU, 77U}) {
-                auto gs = galaxy_settings(size, 8, seed, doubled);
+                auto gs = galaxy_settings(size, 8, seed, false);
                 gs.options = on;
                 const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
                 if (!g) {
@@ -452,4 +454,79 @@ TEST_CASE("wide galaxy: turns, the Remake save and its shape, no original save",
     CHECK(view->galaxy.width == 607);
     CHECK(view->galaxy.height == 333);
     CHECK_FALSE(save::to_original_save(*parsed, "wide").has_value());
+}
+
+TEST_CASE("more stars: every step of every size fits, keeps the distances and has homes for all (#435)",
+          "[galaxy][large]") {
+    const auto inputs = synthetic_inputs();
+    constexpr std::array<std::array<int, 4>, sim::kStarSteps> kStars{
+        {{20, 36, 54, 71}, {30, 54, 81, 106}, {40, 72, 108, 142}, {60, 108, 162, 213}}};
+    constexpr std::array<int, sim::kStarSteps> kSides{10, 12, 14, 18};
+    for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
+        for (std::uint8_t size = 0; size < 4; ++size) {
+            INFO("size " << int{size} << " star step " << int{step});
+            const auto& row = rules().galaxy.size[size];
+            sim::GalaxyOptions on;
+            on.star_step = step;
+            const auto d = sim::galaxy_dimensions(rules().galaxy, size, on);
+            CHECK(d.stars == kStars[step][size]);
+            CHECK(d.stars <= sim::kMostStars);
+            CHECK(d.extent_x == row[3] * kSides[step] / 10);
+            CHECK(d.extent_y == row[4] * kSides[step] / 10);
+            CHECK(d.whole_scale * 10 == row[5] * kSides[step]);
+            CHECK(d.extent_x * 10 / d.whole_scale <= 506);
+            CHECK(d.cols * d.rows >= d.stars);
+            const double room = static_cast<double>(d.extent_x) * d.extent_y / d.stars;
+            const double before = static_cast<double>(row[3]) * row[4] / row[0];
+            CHECK(room / before > 0.95);
+            CHECK(room / before < 1.09);
+            auto gs = galaxy_settings(size, 8, 0x51F15EU + size, false);
+            gs.options = on;
+            const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
+            if (!g) {
+                FAIL(g.error());
+            }
+            CHECK(g->stars.size() == static_cast<std::size_t>(d.stars));
+            CHECK(std::ranges::count(g->home_planets, -1) == 0);
+        }
+    }
+}
+
+TEST_CASE("more stars: the largest wide galaxy runs 20 turns and survives the save round trip (#435)",
+          "[galaxy][large][save]") {
+    const auto in = make_input(8, 3, 0x2468ACE0, {"opt.galaxy.triple_stars", "opt.galaxy.wide"});
+    auto built = save::build_new_game_save(in, "largest");
+    REQUIRE(built.has_value());
+    CHECK(built->star_count == 213);
+    const save::SaveLayout layout = save::SaveLayout::of(*built);
+    CHECK(layout.star_slots == 214);
+    CHECK(layout.planet_slots == 1070);
+    const auto block = save::read_galaxy_block(*built, "largest");
+    REQUIRE(block.has_value());
+    CHECK(block->galaxy_width == 3278);
+    CHECK(block->galaxy_height == 1800);
+    CHECK(block->whole_galaxy_scale == 65);
+    auto state = save::to_turn_state(*built, "largest");
+    REQUIRE(state.has_value());
+    const sim::TurnRules tr = turn_rules();
+    for (int turn = 0; turn < 20; ++turn) {
+        const sim::TurnReport report = sim::run_turn(*state, tr);
+        INFO("turn " << turn << ": " << report.error);
+        REQUIRE(report.ok);
+    }
+    CHECK(state->stars.faults() == 0);
+    CHECK(state->planets.faults() == 0);
+    REQUIRE_FALSE(save::apply_turn_state(*built, *state, "largest").has_value());
+    const auto remake = save::from_original_save(*built, std::nullopt, save::kOriginNewGame, "", "largest");
+    REQUIRE(remake.has_value());
+    const auto bytes = save::serialize_remake_save(*remake, "largest");
+    REQUIRE(bytes.has_value());
+    const auto parsed = save::parse_remake_save(*bytes, "largest");
+    REQUIRE(parsed.has_value());
+    const auto game = save::to_game_save(*parsed, "largest");
+    REQUIRE(game.has_value());
+    CHECK(*save::serialize_save(*game, "again") == *save::serialize_save(*built, "largest"));
+    auto again = save::to_turn_state(*game, "again");
+    REQUIRE(again.has_value());
+    CHECK(sim::run_turn(*again, tr).ok);
 }
