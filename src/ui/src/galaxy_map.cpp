@@ -1001,6 +1001,17 @@ bool GalaxyMapScreen::navigate(const InputEvent& event) {
     return true;
 }
 
+// Scrolls one step; the camera keeps itself inside the galaxy.
+bool GalaxyMapScreen::scroll_edge(render::Point direction) {
+    if (camera_ == nullptr || navigator_.dragging() || disabled_by_box() || box_above()) {
+        return false;
+    }
+    const MapCamera before = *camera_;
+    *camera_ = scrolled(*camera_, extent(), map_layout_, {direction.x * kMapEdgeStep, direction.y * kMapEdgeStep});
+    look();
+    return !(*camera_ == before);
+}
+
 // Opens the system window of a star through the app's handler.
 Transition GalaxyMapScreen::open_star(std::size_t star) {
     if (!star_handler_ || star >= view_.stars.size()) {
