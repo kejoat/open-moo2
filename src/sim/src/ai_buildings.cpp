@@ -490,8 +490,8 @@ void Ai::assign_colony_building(int c) {
 bool Ai::room_for_another_pop(int c, int race) const {
     const auto& col = s_.colonies;
     std::array<int, 0x2A> flags{};
-    std::array<int, 10> count{};
-    std::array<int, 10> lim{};
+    std::array<int, 16> count{};
+    std::array<int, 16> lim{};
     lim.fill(-1);
     // A negative limit would index from the end of the original model's array: same here.
     const auto flag_index = [](int v) { return static_cast<std::size_t>(v < 0 ? v + 0x2A : v); };
@@ -504,8 +504,8 @@ bool Ai::room_for_another_pop(int c, int race) const {
     mark(lim[static_cast<std::size_t>(race)]);
     for (int i = col.u8(c, 0x0A) - 1; i >= 0; --i) {
         const int r = static_cast<int>(col.u32(c, 0x0C + 4 * i) & 0xF);
-        if (r > 9) {
-            continue;  // the model's table has 10 entries
+        if (r >= layout_of(s_.players).people_kinds()) {
+            continue;  // the model's table has an entry per kind
         }
         ++count[static_cast<std::size_t>(r)];
         if (lim[static_cast<std::size_t>(r)] == -1) {
@@ -517,7 +517,7 @@ bool Ai::room_for_another_pop(int c, int race) const {
     for (int v = lim[static_cast<std::size_t>(race)]; v < 0x2A; ++v) {
         if (v >= -0x2A && flags[flag_index(v)] != 0) {
             int tot = 0;
-            for (std::size_t k = 0; k < 10; ++k) {
+            for (std::size_t k = 0; k < count.size(); ++k) {
                 if (count[k] > 0 && lim[k] <= v) {
                     tot += count[k];
                 }

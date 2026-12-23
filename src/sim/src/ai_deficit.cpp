@@ -316,14 +316,14 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             if (pl.u8(k, pAlive) != 0) {
                 continue;
             }
-            const int at = kPSpies + k;
-            const int n = pl.u8(p, at) & 0x3F;
+            const int spies = pl.u8_of(p, kPSpies, k);
+            const int n = spies & 0x3F;
             if (n == 0) {
                 continue;
             }
             const int keep = left < n ? static_cast<int>(n - left) : 0;
             left = left < n ? 0 : left - n;
-            pl.w8(p, at, (pl.u8(p, at) & 0xC0) | (keep & 0x3F));
+            pl.w8_of(p, kPSpies, k, (spies & 0xC0) | (keep & 0x3F));
             OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} recalls spies against empire {}: {} left of {}", p, k, keep,
                                n);
         }

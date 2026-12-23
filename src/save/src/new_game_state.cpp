@@ -629,7 +629,7 @@ private:
     void make_colony(int c, int owner, int planet) {
         auto& co = es_.colonies;
         auto& pl = es_.planets;
-        for (int i = 0; i < sim::kColonyRecord; ++i) {
+        for (int i = 0; i < co.record_size(); ++i) {
             co.w8(c, i, 0);
         }
         co.w8(c, kCOwner, owner);

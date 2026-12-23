@@ -211,8 +211,9 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
                       .gravity = planet.gravity,
                       .mineral = planet.richness};
         row.max_population = static_cast<std::int16_t>(economy.max_population(colony.planet, viewer));
-        for (std::size_t r = 0; r < 10; ++r) {
-            row.growth = static_cast<std::int16_t>(row.growth + s16_at(colony.raw, kColonyGrowthOffset + 2 * r));
+        const auto kinds = static_cast<std::size_t>(sim::layout_for_slots(save.players.size()).people_kinds());
+        for (std::size_t r = 0; r < kinds; ++r) {
+            row.growth = static_cast<std::int16_t>(row.growth + sim::empire_u16(colony.raw, kColonyGrowthOffset, r));
         }
         row.blockaded = sim::empire_mask_has(star.raw, kStarBlockadeOffset, viewer);
         row.item = s16_at(colony.raw, kColonyQueueOffset);

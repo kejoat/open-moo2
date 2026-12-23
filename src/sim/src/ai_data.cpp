@@ -182,7 +182,7 @@ void Ai::data_pass(int num_stars) {
         }
         std::array<std::uint8_t, kAiColonyInfo> r{};
         const int pops = col.u8(c, 0x0A);
-        std::array<int, 8> cnt{};
+        std::array<int, wide::kSlots> cnt{};
         int total = 0;
         for (int i = 0; i < pops; ++i) {
             const std::uint32_t w = col.u32(c, 0x0C + i * 4);
@@ -200,12 +200,12 @@ void Ai::data_pass(int num_stars) {
         int best = npl - 1;
         for (int k = best; k > 0;) {
             --k;
-            if (cnt[static_cast<std::size_t>(std::clamp(best, 0, 7))] < cnt[static_cast<std::size_t>(k)]) {
+            if (cnt[static_cast<std::size_t>(std::clamp(best, 0, lay.slots - 1))] < cnt[static_cast<std::size_t>(k)]) {
                 best = k;
             }
         }
-        const int own_cnt = cnt[static_cast<std::size_t>(std::clamp(o, 0, 7))];
-        const int best_cnt = cnt[static_cast<std::size_t>(std::clamp(best, 0, 7))];
+        const int own_cnt = cnt[static_cast<std::size_t>(std::clamp(o, 0, lay.slots - 1))];
+        const int best_cnt = cnt[static_cast<std::size_t>(std::clamp(best, 0, lay.slots - 1))];
         int dom = best;
         if (total < best_cnt * 2) {
             dom = best;

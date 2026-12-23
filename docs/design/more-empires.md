@@ -1,6 +1,6 @@
 # Up to 13 empires (issue #434)
 
-Status 2026-12-23: step 1 of section 5 is built (the codes, section 2.1); no game uses more than 8 empires. Decided by the owner: the Remake allows as many empires as there are races, **up
+Status 2026-12-23: the steps 1 to 4 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2); no game uses more than 8 empires. Decided by the owner: the Remake allows as many empires as there are races, **up
 to 13, each race once**; a custom race takes the place of the race whose picture it uses; **Classic stays at eight**.
 This is step 4 of [`large-galaxies.md`](large-galaxies.md) (#163). Offsets are those of
 [`../re/formats/save.md`](../re/formats/save.md). *Estimate* marks what was not measured.
@@ -84,7 +84,7 @@ a forgotten one shows as a range error or a missing row.
 9 to 13 use layout 2 with 13 slots. So a Remake game with 8 empires still exports to the original.
 
 **Layout 2 = the original record + an extension at its end.** Entries 0 to 7 stay at their offsets, entries 8 to 12 and
-the mask bits 8 to 12 lie in the extension: about 57 bytes per star, 390 per player, 20 per colony. The ship record keeps its size.
+the mask bits 8 to 12 lie in the extension: 57 bytes per star, 487 per player, 30 per colony. The ship record keeps its size.
 
 ```
 per_empire(record, field, e):  e < 8 -> field.base + e * field.size          (as today)
@@ -108,7 +108,7 @@ and may cost at most 1 %.
 | empires | 0..7 | 0..12 |
 | invaders, guardian, monsters | 8, 9, 10..14 | 24, 25, 26..30 (still positive as a signed byte; `code & 15` is the old one) |
 | androids, natives in a people word | 8, 9 | 13, 14 (fit the 4 bits; growth arrays get 15 entries) |
-| home empire in a people word | bits 4-6 | bits 4-6 and bit 11 (documented as unused, *hypothesis*: step 4 checks it over all reference saves) |
+| home empire in a people word | bits 4-6 | bits 4-6 and bit 11 (never set in the 6,248 people words of the 136 reference saves, nor in the same games 40 turns later; no code writes it) |
 | star promised / handed over | 0..7 / 8..15 | 0..12 / 16..28 |
 
 Code asks `is_empire(owner)`, `is_special(owner)`, `special_kind(owner)`; raw comparisons with 8 disappear, and a check script
@@ -152,6 +152,43 @@ quartiles 2 to 5 % around the median. 136 saves played 40 turns gave the same by
 masks, which have one bit per owner *code* in 16 bits and need `slots + special_index` as the bit (steps 5 and 6);
 `1 << player` on star masks (step 2); fields read with `field + owner` (steps 2 and 3); the drawing code in `src/ui`,
 `battle_log.cpp` and `forecast.cpp`, which still compare owners with 8 to 14 (step 10), `colour & 7` in `src/ui` (step 9), and the owner codes of the guards that the generator lists (step 8).
+
+### 2.2 What steps 2 to 4 built
+
+`openmoo2/sim/empire_fields.hpp` lists every field with an entry or a bit per empire: 4 arrays, 14 masks and the array of
+masks of the star, 65 arrays and 2 masks of the player, 4 arrays of the colony (growth and its rest per kind of people; food
+and industry used up per empire, +0x104 and +0x10C). The places in the extension follow from the order of the lists. Only a
+record for 13 empires has another size, so the size of a table's records tells its layout.
+
+| Asked | Instead of |
+|---|---|
+| `table.u8_of(record, array, e)`, also `i8`, `u16`, `i16`, `u32` and `w8_of` ... | `u8(record, array + e)`, `i16(record, array + 2 * e)` |
+| `table.mask(record, field)`, `mask_has(record, field, e)`, `set_mask`, `add_to_mask`, `remove_from_mask` | `u8(record, field)` and shifts |
+| `table.star_mask_of(star, e)`, `set_star_mask_of` | `u8(star, 0x2B + e)` |
+| `empire_u8(raw, array, e)`, `empire_u16`, `empire_mask`, `empire_mask_has`, `set_empire_u8`, `set_empire_mask` | the same for the records of a save |
+
+- In a record of the original's size every access is the original's plain offset, also for a number that is no empire (the
+  original then reads the neighbouring field). In a wide record such a number has no place: the access is written to the log
+  as an error, reads 0 and writes nothing.
+- The quirk of the contact bytes read as bits (above) stays in layout 1 only. Another one stays in both, because it does not
+  ask for an empire: the ships of a side that is no empire count as at home when a bit of the byte *after* the mask of the
+  colonies is set.
+- The places that still cut a home empire to three bits or named the androids and natives by 8 and 9 ask the layout now.
+- `check_empire_codes.py` reads the lists and refuses a plain offset of such a field in `src/sim` and `src/save`. It
+  knows short names of a table (`auto& st = s_.stars`), but does not see offsets that come from a loop or a parameter.
+  A throw-away build that reported every plain access while it ran found the rest: the masks in the tables of the
+  computer players' fleets, the spies called home, the treaties of an empire that is out. Played: 136 saves over 40
+  turns in both modes, the unit tests and the comparison of the rules with the original.
+
+**Checked:** each empire 0 to 12 writes only its own bytes and bits, in every field; all generated economy cases give
+the same in wide records, three turns long; colonies of an empire 12 with foreign people, androids and natives give
+what those of an empire 0 give; 136 saves played 40 turns give the same bytes in both modes; turn time in Classic:
+median +1.8 %, +1.4 % and -0.8 % CPU cycles against the program before step 1 (30 runs of 300 turns on three saves;
+the quartiles lie 1 to 19 % around the median).
+
+**Left for later steps on purpose:** the views of the map with 8-bit masks (step 6: `explored_by`, the gates, `known`,
+`allies`), arrays of 8 at run time (6), the generator's own star fields (8), and a record table of the right size when a game
+starts or is loaded (7).
 
 ## 3. Rules to choose (all decided on 2026-12-23: S59, S60, S62)
 
@@ -245,9 +282,9 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | # | Step | Effort | Tests |
 |---|---|---|---|
 | 1 (built) | `EmpireLayout`, owner predicates and people-code helpers; replace raw 8 to 15 and `& 7`; check script against new raw ones | L | comparisons; the helpers in both layouts |
-| 2 | star fields through helpers, `+0x2B` and `+0x67` included | M | comparisons; each empire 0..12 writes only its own bytes |
-| 3 | player fields through helpers, one merge per file group (diplomacy; AI; rest) | L | the same; talk and AI cases |
-| 4 | people words and growth; check of bit 11 | M | economy comparisons; every kind of people with home empire 12 |
+| 2 (built) | star fields through helpers, `+0x2B` and `+0x67` included | M | comparisons; each empire 0..12 writes only its own bytes |
+| 3 (built) | player fields through helpers, one merge per file group (diplomacy; AI; rest) | L | the same; talk and AI cases |
+| 4 (built) | people words and growth; check of bit 11 | M | economy comparisons; every kind of people with home empire 12 |
 | 5 | AI table strides from the slot count | L | AI comparisons; tables of 8 used slots in 13 equal those in 8; **turn time** |
 | 6 | run-time arrays and masks to 13; what a player may see | M | comparisons; empire 12 sees and hides like empire 3 |
 | 7 | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |

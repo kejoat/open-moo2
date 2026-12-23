@@ -287,8 +287,8 @@ void Endgame::empire_eliminate(int e) {
             spy_return_home(k, e);
         }
         for (const int base : {pTreaty, pTreaty2, pTreaty3}) {
-            pl.w8(k, base + e, 0);
-            pl.w8(e, base + k, 0);
+            pl.w8_of(k, base, e, 0);
+            pl.w8_of(e, base, k, 0);
         }
         pl.w16_of(k, pTreaty4, e, 0);
         pl.w16_of(e, pTreaty4, k, 0);
