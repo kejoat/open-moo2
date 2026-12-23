@@ -39,6 +39,7 @@ N_STARS = 14
 
 
 def check_tech(w: K.World, n: int, rng: random.Random):
+    """The best known equipment."""
     o = w.o
     for f in F_BEST.values():
         o.unreplace(f)
@@ -69,6 +70,7 @@ def check_tech(w: K.World, n: int, rng: random.Random):
 
 
 def check_structure(w: K.World, n: int, rng: random.Random):
+    """Structure points of a hull."""
     o = w.o
     bad = []
     for k in range(n):
@@ -90,6 +92,7 @@ def check_structure(w: K.World, n: int, rng: random.Random):
 
 
 def check_antaran(w: K.World, n: int, rng: random.Random):
+    """Equipment of the monsters."""
     o = w.o
     bad = []
     for k in range(n):
@@ -115,6 +118,7 @@ def check_antaran(w: K.World, n: int, rng: random.Random):
 
 
 def check_net(w: K.World, n: int, rng: random.Random):
+    """The warp net of a star."""
     o = w.o
     star = o.alloc(X.STAR_REC)
     bad = []
@@ -132,6 +136,7 @@ def check_net(w: K.World, n: int, rng: random.Random):
 
 
 def _officer_world(w: K.World, rng: random.Random):
+    """Random leaders, ships and stars for the officer routines."""
     leaders = bytearray(rng.randbytes(K.N_LEADERS * C.LEADER_REC))
     ships = bytearray(rng.randbytes(12 * 0x81))
     stars = bytearray(rng.randbytes(N_STARS * X.STAR_REC))
@@ -148,6 +153,7 @@ def _officer_world(w: K.World, rng: random.Random):
 
 
 def _officer_case(w: K.World, rng: random.Random, f_orig: int, model_fn, extra=None):
+    """One officer routine on both sides."""
     o = w.o
     o.w32(P_STARS, w.stars)
     log: list = []
@@ -175,6 +181,7 @@ def _officer_case(w: K.World, rng: random.Random, f_orig: int, model_fn, extra=N
 
 
 def check_officers(w: K.World, n: int, rng: random.Random):
+    """The officer routines."""
     bad = []
     for k in range(n):
         pool = k % 2 == 0
@@ -190,6 +197,7 @@ def check_officers(w: K.World, n: int, rng: random.Random):
 
 
 def check_shipkill(w: K.World, n: int, rng: random.Random):
+    """Removal of a destroyed ship from the campaign."""
     bad = []
     for k in range(n):
         def model(l, s, st, i, cb):

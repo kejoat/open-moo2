@@ -39,10 +39,12 @@ COVER: dict[str, int] = {}
 
 
 def bump(k: str, v: int = 1) -> None:
+    """Counts coverage."""
     COVER[k] = COVER.get(k, 0) + v
 
 
 def make_env(exe: Path, saves: list, msgs: list) -> FleetEnv:
+    """The fleet oracle with stand-ins that record monster messages."""
     env = FleetEnv(exe, saves)
     o = env.o
     name = o.alloc(0x100)
@@ -74,6 +76,7 @@ def make_env(exe: Path, saves: list, msgs: list) -> FleetEnv:
 
 def run_case(env: FleetEnv, save: bytes, rng: random.Random, stage: str, msgs: list, control: bool,
              fixed: tuple | None = None) -> list[str]:
+    """One save variation through the whole fleet pass on both sides."""
     o = env.o
     env.load(save)
     d, flux = fixed if fixed else (rng.choice((0, 1, 2, 3, 4)), rng.choice((0, 0, 0, 0, 2, 3)))

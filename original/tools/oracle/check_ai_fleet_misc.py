@@ -46,6 +46,7 @@ TEST_NAME = b"TESTMON\0"          # placeholder text for the design routine (no 
 
 
 def mutate_misc(save: bytes, rng: random.Random) -> bytes:
+    """A save variation with scattered ships and stars for these parts."""
     b = bytearray(mutate_fleets(save, rng))
     g = E.Game.from_save(bytes(b))
     n, ns, nst = g.num_players, g.num_ships, g.num_stars
@@ -164,6 +165,7 @@ def mutate_misc(save: bytes, rng: random.Random) -> bytes:
 
 
 def poke(env: FleetEnv, f: "AF.Fleets", name: str, off: int, data: bytes) -> None:
+    """Writes the same change into a data table of the original and of the model."""
     gaddr = next(g for nm, g, _ in AF.DATA_TABLES if nm == name)
     env.o.write(env.o.r32(gaddr) + off, data)
     f.fd.t[name][off:off + len(data)] = data
@@ -250,10 +252,12 @@ def setup(env: FleetEnv, case, rng: random.Random, stage: str, bufs: dict) -> in
 
 
 class DataPassFailed(Exception):
+    """The variation breaks the original's own data pass, so it is no case."""
     pass
 
 
 def run_case(env: FleetEnv, save: bytes, rng: random.Random, stage: str, bufs: dict, msgs: list) -> list[str]:
+    """One stage of one case on both sides; returns the differences."""
     try:
         case = env.case(save)
     except OracleError as e:          # some variations break the original's data pass itself: not a case
@@ -290,6 +294,7 @@ def run_case(env: FleetEnv, save: bytes, rng: random.Random, stage: str, bufs: d
 
 
 def make_env(exe: Path, saves: list, msgs: list) -> tuple[FleetEnv, dict]:
+    """The fleet oracle with the buffers and message stand-ins these stages need."""
     env = FleetEnv(exe, saves)
     o = env.o
     base = o.alloc(0x2000)

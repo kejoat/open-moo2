@@ -42,6 +42,7 @@ def memmove(o, r) -> int:
 
 
 def make_env(exe: str, saves: list) -> FleetEnv:
+    """The fleet oracle with memmove done in Python."""
     env = FleetEnv(exe, saves)
     env.o.replace(FN_MEMMOVE, memmove)
     # 0xA1C0D (called by every move order of a colony or outpost ship: it clears the ship's target, +0x1C and +0x24) runs
@@ -172,6 +173,7 @@ def setup(env: FleetEnv, f: "AF.Fleets", p: int, difficulty: int, seed: int, mem
 
 
 def read_list(env: FleetEnv, mem: dict) -> list:
+    """The original's list of colonisable planets."""
     o = env.o
     n = struct.unpack("<h", struct.pack("<H", o.r16(G_COLONISABLE_N)))[0]
     raw = o.read(mem["list"], 6 * max(n, 0))
@@ -179,6 +181,7 @@ def read_list(env: FleetEnv, mem: dict) -> list:
 
 
 def run_list(env: FleetEnv, f: "AF.Fleets", mem: dict) -> None:
+    """Lets the original build and sort that list."""
     o = env.o
     o.call(FN_LIST, eax=mem["list"], edx=G_COLONISABLE_N)
     o.call(FN_SORT, eax=mem["list"], edx=o.r16(G_COLONISABLE_N), ebx=6, ecx=FN_WORTH_CMP)
@@ -188,6 +191,7 @@ def run_list(env: FleetEnv, f: "AF.Fleets", mem: dict) -> None:
 
 
 def run(env: FleetEnv, saves: list, n: int, seed: int, only: str | None, control: bool) -> list[str]:
+    """Compares each colony ship routine on changed saves."""
     rng = random.Random(seed)
     o = env.o
     mem = {"list": o.alloc(6 * 400), "marks": o.alloc(AF.STAR_SLOTS * 10), "monsters": o.alloc(AF.STAR_SLOTS)}

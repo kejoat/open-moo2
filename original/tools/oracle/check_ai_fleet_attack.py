@@ -130,6 +130,7 @@ def boost(env: FleetEnv, f: "AF.Fleets", p: int, rng: random.Random) -> None:
 
 
 def run(env: FleetEnv, saves: list, n: int, seed: int, only: str | None, control: bool) -> list[str]:
+    """Compares each attack routine on changed saves and returns the differences."""
     rng = random.Random(seed)
     o = env.o
     mem = {"list": o.alloc(6 * 400), "marks": o.alloc(AF.STAR_SLOTS * 10), "monsters": o.alloc(AF.STAR_SLOTS),

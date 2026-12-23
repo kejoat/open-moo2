@@ -106,6 +106,7 @@ def planner_table(rng: random.Random, t: bytearray, n: int):
 
 
 class _Log(list):
+    """A list that also appends to another one, to keep both sides' effects."""
     def __init__(self, target):
         super().__init__()
         self.target = target
@@ -119,6 +120,7 @@ class ForcedRng:
     reached. The emulator's generator routine is replaced by the same function (`forced` mode)."""
 
     def __init__(self, seed: int, state: int = 0):
+        """A generator stand-in that records what was asked."""
         self.r = random.Random(seed)
         self.state = state
         self.calls: list = []
@@ -136,6 +138,7 @@ class ForcedRng:
 
 
 class AiCheck(C.Check):
+    """The check of the AI initiative, optionally with forced draws."""
     def __init__(self, exe, control, forced=False):
         super().__init__(exe, control)
         self.forced = forced
@@ -233,6 +236,7 @@ class AiCheck(C.Check):
         return d
 
     def run_case_ai(self, rng: random.Random, only) -> None:
+        """One random case through every routine."""
         o = self.o
         n = rng.choice([2, 3, 4, 5, 6, 7, 8])
         t = C.rand_table(rng, n)

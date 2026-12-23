@@ -89,6 +89,7 @@ class World:
     """One emulator with the combat blocks allocated once; `load` copies a model state in, `diff` compares."""
 
     def __init__(self, exe: str, n_missiles: int = N_MISSILES) -> None:
+        """The emulator with battle records at fixed places."""
         self.o = Oracle.from_exe(exe)
         self.n_missiles = n_missiles
         self.ships = self.o.alloc(N_SHIPS * C.SHIP_REC)
@@ -115,6 +116,7 @@ class World:
         self.o.replace(F_BEST_ARMOUR, lambda o, r: best_armour(C.s16(r["eax"])))
 
     def load(self, b: C.Battle) -> None:
+        """Writes the model's battle into the emulator."""
         o = self.o
         o.write(self.ships, b.buf)
         o.write(self.missiles, b.missile_buf)
@@ -280,6 +282,7 @@ class Standins:
     """Grid geometry, planet damage and missile damage replaced by simple functions of fixed test values."""
 
     def __init__(self, w: World) -> None:
+        """Stand-ins for range, bearing and damage that both sides share."""
         self.band = 0
         self.bearing = 0
         o = w.o
@@ -311,6 +314,7 @@ class Standins:
         return None
 
     def attach(self, b: C.Battle) -> None:
+        """Puts the stand-ins on the model's battle."""
         b.range_to_ship = lambda a, t: self.band
         b.range_to_missile = lambda a, m: self.band
         b.bearing = lambda t, a: self.bearing
@@ -1057,6 +1061,7 @@ def building_strength(colony: int, kind: int) -> int:
 
 
 def _prep_rounds(rng: random.Random, b: C.Battle) -> None:
+    """A random state for the combat rounds."""
     b.count = rng.choice([rng.randrange(1, N_SHIPS + 1), rng.randrange(4, N_SHIPS + 1)])
     b.attacker_count = rng.choice([rng.randrange(0, b.count + 1), rng.randrange(1, max(2, b.count))])
     b.colony_flags = rng.choice([0, 15, rng.randrange(16), rng.randrange(256)])

@@ -113,6 +113,7 @@ def mutate_planner(save: bytes, rng: random.Random, target: int) -> bytes:
 
 
 def random_needs(rng: random.Random) -> bytearray:
+    """A random needs block."""
     m = bytearray(N.END - N.BASE)
 
     def w8(a, v):
@@ -135,6 +136,7 @@ def random_needs(rng: random.Random) -> bytearray:
 
 
 def random_info(rng: random.Random) -> bytes:
+    """Random per-empire info records."""
     d = bytearray(8 * 0x3A)
     for p in range(8):
         for off in (0, 2, 4, 6, 8, 0xA, 0xC):
@@ -145,6 +147,7 @@ def random_info(rng: random.Random) -> bytes:
 
 
 def doom_record(seed: int, index: int) -> bytes:
+    """A random ship design that stands in for the design AI."""
     r = random.Random(seed * 1000 + index)
     d = bytearray(r.getrandbits(8) for _ in range(99))
     struct.pack_into("<h", d, 0x5E, r.choice((0, 0, 3, 40, 300, 3000, 31000)))
@@ -152,6 +155,7 @@ def doom_record(seed: int, index: int) -> bytes:
 
 
 def cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cases: int, control: bool, mem: dict) -> list[str]:
+    """Compares the planner for single colonies."""
     errs = []
     rules = S.read_rules()
     for k in range(n_cases + 1):

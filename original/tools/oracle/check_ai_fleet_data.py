@@ -85,6 +85,7 @@ def mutate_data(save: bytes, rng: random.Random) -> bytes:
 
 
 def plant(f: "AF.Fleets", control: str) -> None:
+    """Plants a fault into the model's tables for the control run."""
     fd = f.fd
     if control == "reach":
         fd.t["reach"][4] ^= 1
@@ -99,6 +100,7 @@ def plant(f: "AF.Fleets", control: str) -> None:
 
 
 def run_checks(a) -> int:
+    """Compares the whole data pass of the original and the model."""
     saves = [p.read_bytes() for p in a.saves]
     env = FleetEnv(a.exe, saves)
     rng = random.Random(a.seed)
