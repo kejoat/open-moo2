@@ -73,7 +73,7 @@ TEST_CASE("turn messages: a full list gives up its lowest priority for a higher 
     CHECK(read(s, 1) == std::vector<sim::Message>{numbered(1, 2), numbered(2, 1), numbered(5, 3)});
 }
 
-TEST_CASE("turn messages: the living empires share the queue, an eliminated one gets no place (#410)",
+TEST_CASE("turn messages: the living empires share the queue, an eliminated one gets no place (#518)",
           "[save][messages]") {
     save::SaveFile before = save_with_lists(8, 12);
     before.player_count = 7;
