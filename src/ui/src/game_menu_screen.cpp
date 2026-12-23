@@ -6,6 +6,7 @@
 
 #include "game_menu_layout.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/wide_paintings.hpp"
 
 namespace openmoo2::ui {
@@ -18,6 +19,7 @@ static render::Rect inner_part(render::Rect r) {
     return {r.x + kEdge, r.y + kEdge, r.w - 2 * kEdge, r.h - 2 * kEdge};
 }
 
+// Opens on the first page (the main menu goes straight to LOAD) and slides in over the map.
 GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuState start, GameMenuActions actions)
     : art_(std::move(art)),
       actions_(std::move(actions)),
@@ -38,6 +40,7 @@ GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuS
     }
 }
 
+// The button of the page under a point.
 std::optional<GameMenuButton> GameMenuScreen::button_at(render::Point at) const {
     const render::Rect o = game_menu_panel(*art_, state_.page);
     const auto hit = [&](const GameMenuArt::Button& b, render::Point p) {
@@ -72,6 +75,7 @@ std::optional<GameMenuButton> GameMenuScreen::button_at(render::Point at) const 
     return std::nullopt;
 }
 
+// The option or save row under a point.
 std::optional<std::size_t> GameMenuScreen::row_at(render::Point at) const {
     const render::Rect o = game_menu_panel(*art_, state_.page);
     const auto find = [&](std::size_t rows, render::Rect first, std::int32_t pitch) -> std::optional<std::size_t> {
@@ -96,12 +100,14 @@ std::optional<std::size_t> GameMenuScreen::row_at(render::Point at) const {
     return std::nullopt;
 }
 
+// The pager of the load lists.
 bool GameMenuScreen::on_pager(render::Point at) const {
     const render::Rect o = game_menu_panel(*art_, state_.page);
     return state_.page == GameMenuPage::load && state_.lists.size() > 1 &&
            render::Rect{o.x + kPager.x, o.y + kPager.y, kPager.w, kPager.h}.contains(at);
 }
 
+// Turns to the next or previous save list.
 void GameMenuScreen::turn_list(bool forward) {
     const std::size_t n = state_.lists.size();
     if (n > 1) {
@@ -109,8 +115,10 @@ void GameMenuScreen::turn_list(bool forward) {
     }
 }
 
+// Changes the page and takes what it shows: volumes, save lists, last slot.
 void GameMenuScreen::open_page(GameMenuPage page) {
     state_.page = page;
+    OPENMOO2_LOG_DEBUG("ui", "game menu: page {}", static_cast<int>(page));
     state_.pressed.reset();
     state_.edit.reset();
     held_row_.reset();
@@ -131,7 +139,9 @@ void GameMenuScreen::open_page(GameMenuPage page) {
     }
 }
 
+// Slides the panel out, or closes at once.
 Transition GameMenuScreen::close() {
+    OPENMOO2_LOG_DEBUG("ui", "game menu closes");
     if (!art_->main_menu && state_.options.animations) {
         closing_ = true;
         slide_step_ = 0;
@@ -140,15 +150,18 @@ Transition GameMenuScreen::close() {
     return Transition::pop();
 }
 
+// Loads a slot, or tells why it cannot be loaded.
 Transition GameMenuScreen::load_row(std::size_t row) {
     if (state_.list >= state_.lists.size()) {
         return Transition::stay();
     }
     const bool ready = state_.lists[state_.list].rows[row].state == SaveRow::State::ready;
+    OPENMOO2_LOG_DEBUG("ui", "game menu: load list {} row {}: ready {}", state_.list, row, ready);
     const auto& action = ready ? actions_.load : actions_.not_loadable;
     return action ? action(state_.list, row) : Transition::stay();
 }
 
+// Starts typing the name of a save slot.
 void GameMenuScreen::start_edit(std::size_t row) {
     if (state_.lists.empty()) {
         return;
@@ -161,8 +174,10 @@ void GameMenuScreen::start_edit(std::size_t row) {
     edit.cursor_lit = true;
     state_.edit = std::move(edit);
     ticks_ = 0;
+    OPENMOO2_LOG_DEBUG("ui", "game menu: name edit of slot row {}", row);
 }
 
+// Saves into the edited slot, else into the last used one.
 Transition GameMenuScreen::save_chosen() {
     if (state_.lists.empty() || !actions_.save) {
         return Transition::stay();
@@ -182,11 +197,13 @@ Transition GameMenuScreen::save_chosen() {
     } else {
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "game menu: save to row {}", row);
     std::optional<Transition> problem = actions_.save(row, name);
     open_page(GameMenuPage::save);  // the list as it is on the disk now
     return problem ? std::move(*problem) : close();
 }
 
+// Adds one typed character while the name fits.
 void GameMenuScreen::type(char c) {
     SaveNameEdit& e = *state_.edit;
     e.touched = true;
@@ -200,16 +217,20 @@ void GameMenuScreen::type(char c) {
     ++e.cursor;
 }
 
+// Switches a game option and hands all to the app.
 void GameMenuScreen::toggle(std::size_t option) {
     bool& value = state_.options.*(kGameOptionFields[option].field);
     value = !value;
     if (actions_.options) {
+        OPENMOO2_LOG_DEBUG("ui", "game menu: option {} set to {}", option, value);
         actions_.options(state_.options);
     }
 }
 
+// What a menu button does.
 Transition GameMenuScreen::act(GameMenuButton button) {
     const auto call = [](const std::function<Transition()>& action) { return action ? action() : Transition::stay(); };
+    OPENMOO2_LOG_DEBUG("ui", "game menu: button {}", static_cast<int>(button));
     switch (button) {
         case GameMenuButton::save:
             open_page(GameMenuPage::save);
@@ -247,10 +268,12 @@ Transition GameMenuScreen::act(GameMenuButton button) {
     return Transition::stay();
 }
 
+// Keys while a save name is typed.
 Transition GameMenuScreen::edit_key(const InputEvent& e) {
     SaveNameEdit& edit = *state_.edit;
     switch (e.key) {
         case Key::escape:
+            OPENMOO2_LOG_DEBUG("ui", "game menu: save name edit cancelled");
             open_page(GameMenuPage::main);
             break;
         case Key::enter:
@@ -291,6 +314,7 @@ Transition GameMenuScreen::edit_key(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Escape, page keys, option keys and hot letters.
 Transition GameMenuScreen::key(const InputEvent& e) {
     if (state_.edit) {
         return edit_key(e);
@@ -306,6 +330,7 @@ Transition GameMenuScreen::key(const InputEvent& e) {
         const auto option = std::ranges::find(kOptionKeys, static_cast<int>(e.number));
         if (option != kOptionKeys.end()) {
             toggle(static_cast<std::size_t>(option - kOptionKeys.begin()));
+            OPENMOO2_LOG_DEBUG("ui", "game menu: option key F{}", e.number);
         }
         return Transition::stay();
     }
@@ -331,12 +356,14 @@ Transition GameMenuScreen::key(const InputEvent& e) {
     }};
     for (const HotKey& k : kHotKeys) {
         if (k.page == state_.page && k.key == e.character) {
+            OPENMOO2_LOG_DEBUG("ui", "game menu: hot key '{}'", e.character);
             return act(k.button);
         }
     }
     return Transition::stay();
 }
 
+// Moves a volume slider.
 void GameMenuScreen::drag(render::Point at, bool released) {
     const std::int32_t x = at.x - game_menu_panel(*art_, state_.page).x - kSliderX;
     std::int32_t& pos = *slider_ == 0 ? state_.music : state_.effects;
@@ -347,6 +374,7 @@ void GameMenuScreen::drag(render::Point at, bool released) {
     }
 }
 
+// The volume slider under a point.
 std::optional<int> GameMenuScreen::slider_at(render::Point at) const {
     const render::Rect o = game_menu_panel(*art_, state_.page);
     for (std::size_t i = 0; state_.page == GameMenuPage::main && i < kSliderY.size(); ++i) {
@@ -357,6 +385,7 @@ std::optional<int> GameMenuScreen::slider_at(render::Point at) const {
     return std::nullopt;
 }
 
+// Sounds for buttons and fields; silent while the panel moves.
 ClickSound GameMenuScreen::click_sound(render::Point at) const {
     if (closing_ || state_.slide) {
         return ClickSound::none;
@@ -368,6 +397,7 @@ ClickSound GameMenuScreen::click_sound(render::Point at) const {
     return leaves || row_at(at) || slider_at(at) || on_pager(at) ? ClickSound::field : ClickSound::none;
 }
 
+// What the pointer holds down.
 void GameMenuScreen::hold(render::Point at) {
     const render::Rect o = game_menu_panel(*art_, state_.page);
     state_.pressed = button_at(at);
@@ -376,6 +406,7 @@ void GameMenuScreen::hold(render::Point at) {
     held_outside_ = !art_->main_menu && !o.contains(at);
 }
 
+// Mouse down: hold, or start to drag a slider.
 void GameMenuScreen::press(render::Point at) {
     hold(at);
     slider_ = slider_at(at);
@@ -385,6 +416,7 @@ void GameMenuScreen::press(render::Point at) {
     }
 }
 
+// Mouse up: the field under the pointer counts.
 Transition GameMenuScreen::release(render::Point at) {
     if (std::exchange(holding_, false)) {
         hold(at);  // the field under the pointer counts, wherever the button went down (docs/re/input-fields.md)
@@ -395,6 +427,7 @@ Transition GameMenuScreen::release(render::Point at) {
     const bool outside = std::exchange(held_outside_, false);
     const bool pager = std::exchange(held_pager_, false);
     if (slider_) {
+        OPENMOO2_LOG_DEBUG("ui", "game menu: slider {} released", *slider_);
         drag(at, true);
         slider_.reset();
     } else if (button) {
@@ -420,6 +453,7 @@ Transition GameMenuScreen::release(render::Point at) {
     return Transition::stay();
 }
 
+// Input; nothing while the panel moves.
 Transition GameMenuScreen::handle(const InputEvent& event) {
     if (closing_ || state_.slide) {
         return Transition::stay();  // while the panel moves
@@ -447,6 +481,7 @@ Transition GameMenuScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// Blinks the edit cursor and moves the panel.
 Transition GameMenuScreen::tick() {
     ++ticks_;
     if (state_.edit) {
@@ -466,15 +501,19 @@ Transition GameMenuScreen::tick() {
     return closing_ ? Transition::pop() : Transition::stay();
 }
 
+// Draws the menu.
 void GameMenuScreen::draw(Surface& surface) {
     draw_game_menu(surface, *art_, state_);
 }
 
 // ---- the warning box -------------------------------------------------------------------------------------------
 
+// The box keeps its text and closes on a key or a click.
 WarningBoxScreen::WarningBoxScreen(std::shared_ptr<const WarningBoxArt> art,
                                    std::shared_ptr<const render::FontSet> fonts, std::string text)
-    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)) {}
+    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)) {
+    OPENMOO2_LOG_DEBUG("ui", "warning box opens: {} characters", text_.size());
+}
 
 Transition WarningBoxScreen::handle(const InputEvent& event) {
     // The release of the button that opened the box does not close it.
@@ -491,6 +530,7 @@ Transition WarningBoxScreen::tick() {
     return Transition::stay();
 }
 
+// Animates the box's frames back and forth.
 void WarningBoxScreen::draw(Surface& surface) {
     if (art_ && fonts_) {
         const std::size_t last = kWarningBoxFrames - 1;

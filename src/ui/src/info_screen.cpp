@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The information screen: loading its pictures and texts, drawing the chart and pages, and its input.
 #include "openmoo2/ui/info_screen.hpp"
 
 #include <algorithm>
 #include <format>
 
 #include "info_draw.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Archives, picture entries and message numbers.
 constexpr std::string_view kArchive = "INFO.LBX";
 constexpr std::string_view kTexts = "BILLTEXT.LBX";
 // Picture entries.
@@ -37,6 +40,7 @@ constexpr std::size_t kMsgValue = 19;  // + value of the chart
 constexpr std::size_t kMsgNetIncome = 27;
 constexpr std::size_t kEStringGovernment = 636;  // + government
 
+// Places of the buttons.
 constexpr std::array<render::Point, sim::kInfoPages> kPageButtonAt{
     {{21, 50}, {21, 77}, {21, 102}, {21, 128}, {21, 154}}};
 constexpr std::array<std::int32_t, sim::kHistoryGraphs> kGraphButtonX{233, 323, 404, 457};
@@ -44,6 +48,7 @@ constexpr std::int32_t kGraphButtonY = 427;
 constexpr render::Point kMoreAt{385, 427};
 constexpr render::Rect kReturnField{535, 434, 91, 30};
 
+// The chart: seven colours per bar and eight per legend text.
 // The chart: seven colours per bar and eight per legend text.
 constexpr std::array<std::array<std::uint8_t, 7>, sim::kInfoChartValues> kBarColours{{
     {176, 152, 153, 154, 155, 156, 157},
@@ -69,6 +74,7 @@ constexpr std::int32_t kBarHeight = 108;
 constexpr std::int32_t kCapTop = 99;  // rows of the bar's picture
 constexpr std::int32_t kBaseTop = 102;
 
+// Replaces the palette values 1..7 of a picture by the chart value's colours.
 using BarColours = std::array<std::uint8_t, 7>;
 
 void recolour(std::vector<std::uint8_t>& bytes, const BarColours& colours) {
@@ -116,6 +122,7 @@ InfoSprite make_bar(const render::Framebuffer8& column, const render::Framebuffe
     return std::make_shared<const render::Sprite>(std::move(out));
 }
 
+// Income chart: one bar per value, the legends and the net income.
 void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view) {
     const render::FontSet& fonts = *art.fonts;
     const sim::InfoChart chart = sim::info_chart(view.chart);
@@ -172,6 +179,7 @@ std::shared_ptr<const formats::PaletteEntry> pointer_from(const render::Sprite& 
 
 }  // namespace
 
+// Loads everything the screen draws; the first failure is the error, the pictures are made last.
 Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& assets, const sim::InfoView& view) {
     auto art = std::make_shared<InfoArt>();
     std::string error;
@@ -280,6 +288,7 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
     }
     keep(info::load_reference(assets, *art));
     if (!error.empty()) {
+        OPENMOO2_LOG_WARN("ui", "information screen: not loaded: {}", error);
         return Unexpected<std::string>{std::format("information screen: {}", error)};
     }
     const sim::InfoChart chart = sim::info_chart(view.chart);
@@ -295,12 +304,14 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
     return std::shared_ptr<const InfoArt>{std::move(art)};
 }
 
+// Showing the history page with no graph chosen switches all on.
 static void switch_graphs_on(InfoState& state) {
     if (state.page == InfoPage::history && std::ranges::none_of(state.graphs, [](bool on) { return on; })) {
         state.graphs.fill(true);
     }
 }
 
+// Opens on the page and graphs kept from last time.
 InfoState initial_info_state(const sim::InfoView& view) {
     InfoState state;
     state.page = static_cast<InfoPage>(std::min(view.page, sim::kInfoPages - 1));
@@ -309,6 +320,7 @@ InfoState initial_info_state(const sim::InfoView& view) {
     return state;
 }
 
+// The whole screen with the chosen page.
 void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
     surface.clear_clip();
     surface.fill(0);
@@ -353,9 +365,13 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     }
 }
 
+// See the header.
 InfoScreen::InfoScreen(sim::InfoView view, std::shared_ptr<const InfoArt> art)
-    : view_(std::move(view)), art_(std::move(art)), state_(initial_info_state(view_)) {}
+    : view_(std::move(view)), art_(std::move(art)), state_(initial_info_state(view_)) {
+    OPENMOO2_LOG_DEBUG("ui", "info screen opens: page {}", static_cast<int>(state_.page));
+}
 
+// The app's storage of page and graph choice.
 void InfoScreen::set_keep(Keep keep) {
     keep_ = std::move(keep);
     if (keep_.graphs && state_.graphs != view_.graphs) {
@@ -363,8 +379,10 @@ void InfoScreen::set_keep(Keep keep) {
     }
 }
 
+// Turns to a page.
 void InfoScreen::turn_to(InfoPage page) {
     state_.page = page;
+    OPENMOO2_LOG_DEBUG("ui", "info screen: page {}", static_cast<int>(page));
     const auto before = state_.graphs;
     switch_graphs_on(state_);
     if (keep_.graphs && state_.graphs != before) {
@@ -372,6 +390,7 @@ void InfoScreen::turn_to(InfoPage page) {
     }
 }
 
+// New width: the lists are cut anew and start at their first page.
 void InfoScreen::canvas_changed() {
     state_.places = InfoPlaces::for_width(canvas_width());
     const std::int32_t width = state_.places.width;
@@ -393,13 +412,16 @@ void InfoScreen::canvas_changed() {
     state_.chosen_entry = 0;
 }
 
+// Closes and keeps the page.
 Transition InfoScreen::leave() {
+    OPENMOO2_LOG_DEBUG("ui", "info screen closes on page {}", static_cast<int>(state_.page));
     if (keep_.page) {
         keep_.page(state_.page);
     }
     return Transition::pop();
 }
 
+// Buttons react on release.
 std::vector<HeldButton> InfoScreen::held_buttons() const {
     std::vector<HeldButton> out{
         held_button(art_->return_pressed, {kReturnField.x + state_.places.extra(), kReturnField.y})};
@@ -423,6 +445,7 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
     return out;
 }
 
+// A left click: page buttons first, then what the page offers.
 Transition InfoScreen::click(render::Point at) {
     const auto hits = [&](const InfoSprite& sprite, render::Point corner) {
         return sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at);
@@ -438,6 +461,7 @@ Transition InfoScreen::click(render::Point at) {
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
             if (hits(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY})) {
+                OPENMOO2_LOG_DEBUG("ui", "info screen: graph {} {}", g, state_.graphs[g] ? "off" : "on");
                 state_.graphs[g] = !state_.graphs[g];
                 if (keep_.graphs) {
                     keep_.graphs(state_.graphs);
@@ -453,6 +477,7 @@ Transition InfoScreen::click(render::Point at) {
         const int message = info::message_at(*art_, state_, at);
         const int colony = message >= 0 ? art_->summary.messages[static_cast<std::size_t>(message)].colony : -1;
         if (colony >= 0 && colony_handler_) {
+            OPENMOO2_LOG_DEBUG("ui", "info screen: message leads to colony {}", colony);
             return colony_handler_(colony);
         }
         info::click_summary(*art_, state_, at);
@@ -473,6 +498,7 @@ void InfoScreen::scroll(bool up) {
     }
 }
 
+// The pointer chooses entries of the lists.
 void InfoScreen::hover(render::Point at) {
     if (state_.page == InfoPage::technology) {
         if (const int hit = entry_at(art_->technology, state_.technology, at); hit >= 0) {
@@ -485,6 +511,7 @@ void InfoScreen::hover(render::Point at) {
     }
 }
 
+// Escape and RETURN leave; wheel, pointer and clicks act on the page.
 Transition InfoScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return leave();
@@ -506,6 +533,7 @@ Transition InfoScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// The help fields.
 ScreenHelp InfoScreen::help() const {
     ScreenHelp out = help::information(state_, info::statistics_help(view_, state_));
     if (!out.areas.empty()) {  // the last one is the page
@@ -514,6 +542,7 @@ ScreenHelp InfoScreen::help() const {
     return out;
 }
 
+// Pulses the chosen list entry.
 Transition InfoScreen::tick() {
     if (pulse_clock_.tick()) {
         pulse_ = (pulse_ + 1) % kListPulseSteps;
@@ -521,6 +550,7 @@ Transition InfoScreen::tick() {
     return Transition::stay();
 }
 
+// Draws the screen.
 void InfoScreen::draw(Surface& surface) {
     draw_info(surface, *art_, view_, state_);
     apply_list_pulse(surface, pulse_);
