@@ -102,7 +102,8 @@ std::vector<HeldButton> TargetDialog::held_buttons() const {
     const render::Point at{kArrivalReportOrigin.x + kPopupCloseButton.x, kArrivalReportOrigin.y + kPopupCloseButton.y};
     return {{.field = {at.x, at.y, kPopupCloseButton.w, kPopupCloseButton.h},
              .picture = art_->close_pressed.get(),
-             .at = at},
+             .at = at,
+             .still = true},
             held_everywhere()};
 }
 
