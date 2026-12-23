@@ -42,6 +42,7 @@ struct ColonySendArt {
     std::shared_ptr<const render::Sprite> box{};
     std::shared_ptr<const render::Sprite> up{};
     std::shared_ptr<const render::Sprite> down{};
+    std::shared_ptr<const render::Sprite> cancel_pressed{}, up_pressed{}, down_pressed{};
     std::shared_ptr<const render::Sprite> cancel{};
     std::vector<std::vector<ColonyPanelSprite>> pops{};  // the colonists of every row; y counts from the row's top
     std::shared_ptr<const ColonyPanelArt> panel{};       // the fonts and the carried colonists
@@ -68,6 +69,10 @@ public:
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] std::size_t first() const noexcept { return first_; }
 

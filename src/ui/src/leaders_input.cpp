@@ -485,8 +485,9 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
         return out;
     }
     if (acts && !view_.rows[page()].empty()) {
-        add(pool, kLeaderPoolAt, left);
-        add(dismiss, kLeaderDismissAt, left);
+        // POOL and DISMISS never look pressed (fields without a picture in the original, verified 2026-12-23).
+        out.push_back({.field = {kLeaderPoolAt.x + left, kLeaderPoolAt.y, 75, 28}});
+        out.push_back({.field = {kLeaderDismissAt.x + left, kLeaderDismissAt.y, 75, 28}});
         if (view_.offer_waiting[page()]) {
             add(hire, kLeaderHireAt, left);
         }

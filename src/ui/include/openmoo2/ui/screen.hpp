@@ -139,6 +139,11 @@ public:
     [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }
     // The sound of a left click at a screen pixel; the app plays it when the mouse button goes down.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
+    // What a key does in the original where the remake's own use of it is a convenience (Classic,
+    // ScreenStack::set_original_keys, docs/re/input-fields.md): Enter clicks at the pointer on every screen of the
+    // original, and a question has no key but its letters.
+    enum class KeyUse : std::uint8_t { own, click, nothing };
+    [[nodiscard]] virtual KeyUse original_key_use(const InputEvent& /*key*/) const { return KeyUse::own; }
     // The buttons that can be pressed now. The stack holds a click on one back until the mouse button is let go:
     // handle() gets the press and the release then. The first one that has the point wins. Screens that follow the
     // mouse button themselves have none here.

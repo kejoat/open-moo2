@@ -195,6 +195,9 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;

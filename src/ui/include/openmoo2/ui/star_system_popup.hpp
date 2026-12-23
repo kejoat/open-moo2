@@ -231,6 +231,9 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::map_popup(canvas_width(), frame_x()); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     Transition uncovered() override { return map_.reopen ? map_.reopen() : Transition::stay(); }
     [[nodiscard]] std::optional<LiveBox> live_box() const override {
         return map_.pass ? std::optional{LiveBox{.box = {origin_.x, origin_.y, kPopupSize.w, kPopupSize.h},

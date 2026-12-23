@@ -279,6 +279,10 @@ Transition ConfirmBoxScreen::answer(bool yes) {
     return Transition::pop();
 }
 
+std::vector<HeldButton> ConfirmBoxScreen::held_buttons() const {
+    return {HeldButton{.field = kConfirmYesField}, HeldButton{.field = kConfirmNoField}};  // they never look pressed
+}
+
 Transition ConfirmBoxScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::enter || (event.key == Key::character && event.character == 'y')) {

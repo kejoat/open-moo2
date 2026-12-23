@@ -26,8 +26,8 @@ enum class LeaderOfferMode : std::uint8_t {
     notice,          // no buttons: the notice of a new level, a leader who joins or goes (`LeaderNoticeScreen`)
 };
 
-inline constexpr render::Rect kLeaderOfferRejectField{212, 334, 80, 24};
-inline constexpr render::Rect kLeaderOfferHireField{343, 334, 80, 24};
+inline constexpr render::Rect kLeaderOfferRejectField{211, 333, 92, 27};
+inline constexpr render::Rect kLeaderOfferHireField{342, 333, 85, 27};
 
 struct LeaderOfferArt {
     std::optional<formats::PalettePart> palette{};
@@ -67,6 +67,10 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "leader-offer"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] LeaderOfferState state() const noexcept { return state_; }
@@ -81,6 +85,8 @@ private:
     std::string gifts_;
     Answer answer_;
     LeaderOfferState state_ = LeaderOfferState::question;
+    // HIRE and REJECT held down, in the colours of the screen below (made by draw()).
+    std::array<std::shared_ptr<const render::Sprite>, 2> pressed_{};
 };
 
 }  // namespace openmoo2::ui

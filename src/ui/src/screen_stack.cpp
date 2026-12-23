@@ -89,9 +89,24 @@ void ScreenStack::handle(const InputEvent& event) {
     }
     InputEvent e = event;
     if (e.type != InputEvent::Type::key_down) {
+        raw_pointer_ = e.pos;
         e.pos = unzoomed(e.pos);
         pointer_ = e.pos;
         e.pos.x -= screens_.back()->frame_x();
+    } else if (original_keys_ && original_keys_()) {
+        const Screen::KeyUse use = screens_.back()->original_key_use(e);
+        if (use == Screen::KeyUse::click) {
+            InputEvent click;
+            click.pos = raw_pointer_;
+            click.button = MouseButton::left;
+            click.type = InputEvent::Type::mouse_down;
+            handle(click);
+            click.type = InputEvent::Type::mouse_up;
+            handle(click);
+        }
+        if (use != Screen::KeyUse::own) {
+            return;
+        }
     }
     // The help areas come before everything else a right click does (docs/re/help-areas.md).
     if (help_ && e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right) {
@@ -264,9 +279,9 @@ void ScreenStack::draw(Surface& surface) {
 }
 
 void ScreenStack::draw_one(Screen& s, Surface& surface) {
-    const auto held = holding_ ? button_at(pointer_) : std::nullopt;
     const auto draw_screen = [&](Surface& target) {
         s.draw(target);
+        const auto held = holding_ ? button_at(pointer_) : std::nullopt;  // after draw(): it may colour the pictures
         if (held && held->screen == &s) {
             target.clear_clip();
             if (held->button.other != nullptr) {

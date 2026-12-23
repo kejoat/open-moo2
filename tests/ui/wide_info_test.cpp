@@ -264,6 +264,15 @@ TEST_CASE("wide races: every field moves with its picture", "[ui][races][wide]")
             CHECK(120 + dx + p.mode_x(1, mode) < 310 + e / 2);
             CHECK(332 + dx + p.mode_x(6, mode) < 520 + e);
         }
+        // A held mode button counts at once, and so does the next one the pointer comes to; let go, none does.
+        screen.handle(click(130 + p.mode_x(1, 0), 236));
+        screen.handle(move(120 + 86 + p.mode_x(1, 1), 236));
+        CHECK(spies == std::pair{1, 1});
+        ui::InputEvent up = move(5, 5);
+        up.type = ui::InputEvent::Type::mouse_up;
+        screen.handle(up);
+        screen.handle(move(120 + 159 + p.mode_x(1, 2), 236));
+        CHECK(spies == std::pair{1, 1});
         const ui::ScreenHelp wide = screen.help();
         const ui::ScreenHelp narrow = ui::help::races();
         for (const auto& [there, here] : {std::pair{render::Point{319 + e / 2, 100}, render::Point{319, 100}},

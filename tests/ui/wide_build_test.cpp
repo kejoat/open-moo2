@@ -351,7 +351,8 @@ TEST_CASE("wide build: a question over the screen stands over the middle panel a
         REQUIRE(stack.top() != screen);
         const std::int32_t frame = stack.top()->frame_x();
         CHECK(frame == ui::BuildLayout::for_width(w).landscape_x());
-        stack.handle(down({250 + frame, 310}));  // YES
+        stack.handle(down({250 + frame, 310}));
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, {250 + frame, 310}));  // YES
         CHECK(stack.top() == screen);
         CHECK(screen->editor().queue()[1] == sim::kQueueSpecialPopFirst);
     }
@@ -385,7 +386,8 @@ TEST_CASE("wide build: both refit boxes and a question over them stand over the 
         stack.handle(down({ui::kRefitShipCentre.x + frame, ui::kRefitShipCentre.y}));
         REQUIRE(stack.top() != ships);  // the question about the leader
         CHECK(stack.top()->frame_x() == frame);
-        stack.handle(down({360 + frame, 310}));  // NO
+        stack.handle(down({360 + frame, 310}));
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, {360 + frame, 310}));  // NO
         stack.tick();
         const auto* designs = dynamic_cast<const ui::RefitDesignScreen*>(stack.top());
         REQUIRE(designs != nullptr);

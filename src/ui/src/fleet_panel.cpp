@@ -186,6 +186,8 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
     art->scroll_bar = load(kBuffer0, kEntryScrollBar);
     art->arrow_up = load(kBuffer0, 58);
     art->arrow_down = load(kBuffer0, 59);
+    art->up_pressed = pressed_picture(assets, kBuffer0, 58);
+    art->down_pressed = pressed_picture(assets, kBuffer0, 59);
     art->selection = load(kBuffer0, kEntrySelection);
     for (std::size_t f = 0; f < 2; ++f) {
         art->all[f] = load(kBuffer0, kEntryAll, f);
@@ -637,6 +639,24 @@ std::optional<std::pair<PanelFooter, render::Rect>> FleetPanel::footer() const {
     }
     const render::Rect rect{x, y, strip->size.w, strip->size.h};
     return std::pair{std::move(*strip), rect};
+}
+
+std::vector<HeldButton> FleetPanel::held_buttons() const {
+    std::vector<HeldButton> out;
+    const auto add = [&out](const render::Rect& field, const std::shared_ptr<const render::Sprite>& picture) {
+        out.push_back({.field = field, .picture = picture.get(), .at = {field.x, field.y}});
+    };
+    for (std::size_t k = 0; k < layout_.buttons.size(); ++k) {
+        add(layout_.button(k), art_->buttons[layout_.large ? 1 : 0][static_cast<std::size_t>(layout_.buttons[k])][1]);
+    }
+    if (layout_.large) {
+        add(layout_.scroll_up(), art_->up_pressed);
+        add(layout_.scroll_down(), art_->down_pressed);
+    }
+    if (takes_orders()) {
+        add(layout_.all_button(), art_->all[1]);
+    }
+    return out;
 }
 
 Transition FleetPanel::handle(const InputEvent& event) {

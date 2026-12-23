@@ -37,6 +37,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -210,7 +211,9 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             const ui::Screen* covered = stack.empty() ? nullptr : stack.top();
             click(stack, at.x, at.y);
             wait(2);
-            wait_for_turn(stack);
+            if (ui::kTurnButton.contains(at)) {
+                wait_for_turn(stack);
+            }
             if (settle && !stack.empty() && stack.top()->name() != "tactical") {  // a click in a battle runs no turn
                 for (int ms = 0; ms < 3000 && !stack.empty() && stack.top() == covered; ++ms) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(1));

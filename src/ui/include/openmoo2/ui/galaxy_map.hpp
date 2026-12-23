@@ -199,6 +199,9 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::galaxy_map(canvas_width()); }
     // Escape closes the map (and so ends the read-only game); a left click logs the galaxy point under the mouse.
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     // The pattern of the movement lines, the marks and the glow of the values move one step in every pass of the
     // original (one timer tick, 18.2 a second; measured, docs/re/animation-speeds.md).
     Transition tick() override;

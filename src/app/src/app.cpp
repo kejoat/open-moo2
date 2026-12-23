@@ -4095,6 +4095,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         return out;
     });
+    stack.set_original_keys(
+        [&session] { return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic; });
     stack.push(std::move(base));
     if (session.game_end) {
         // A scripted run (--turns) that ended the game: the end screens come up at once.

@@ -55,6 +55,9 @@ public:
     [[nodiscard]] bool disables_map() const noexcept override { return true; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] int percent() const noexcept { return percent_; }
 
@@ -99,6 +102,9 @@ public:
     [[nodiscard]] bool disables_map() const noexcept override { return true; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] int value() const noexcept { return value_; }
     void set_value(int value) noexcept;

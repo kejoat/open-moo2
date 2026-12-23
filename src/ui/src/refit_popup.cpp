@@ -92,6 +92,8 @@ Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art
     art->design_frame = load(kRefitArchive, kDesignFrameEntry);
     art->cancel[0] = load(kRefitArchive, kCancelEntry, 0);
     art->cancel[1] = load(kRefitArchive, kCancelEntry, 1);
+    art->up_pressed = pressed_picture(assets, kRefitArchive, kScrollUpEntry);
+    art->down_pressed = pressed_picture(assets, kRefitArchive, kScrollDownEntry);
     // Ship pictures: the picture's colours 1..31 and the two 16-colour ranges at 0xC0 and 0xD0 are replaced by the
     // gray ramp from 0x51 on (the original's remap before it draws the small ship).
     for (const sim::RefitShip& s : view.refit_ships) {
@@ -224,8 +226,8 @@ void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim
     if (art.ship_box_frame) {
         surface.draw(*art.ship_box_frame, kRefitFrameAt);
     }
-    if (art.cancel[state.cancel_hover ? 1 : 0]) {
-        surface.draw(*art.cancel[state.cancel_hover ? 1 : 0], kRefitCancelAt);
+    if (art.cancel[0]) {
+        surface.draw(*art.cancel[0], kRefitCancelAt);
     }
     const render::FontSet& fonts = *art.fonts;
     draw_scroll_bar(surface, view.refit_ships.size(), state.first);
@@ -282,8 +284,8 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
     if (art.design_frame) {
         surface.draw(*art.design_frame, kRefitFrameAt);
     }
-    if (art.cancel[state.cancel_hover ? 1 : 0]) {
-        surface.draw(*art.cancel[state.cancel_hover ? 1 : 0], kRefitCancelAt);
+    if (art.cancel[0]) {
+        surface.draw(*art.cancel[0], kRefitCancelAt);
     }
     const render::FontSet& fonts = *art.fonts;
     const sim::RefitShip* ship = state.ship < view.refit_ships.size() ? &view.refit_ships[state.ship] : nullptr;
@@ -370,6 +372,21 @@ void RefitShipScreen::draw(Surface& surface) {
     draw_refit_ship_popup(surface, *art_, *view_, state_);
 }
 
+void RefitShipScreen::scroll(bool down) {
+    const auto count = view_->refit_ships.size();
+    if (!down) {
+        state_.first = state_.first >= kRefitStep ? state_.first - kRefitStep : 0;
+    } else if (state_.first + 15 < count) {
+        state_.first = std::min(state_.first + kRefitStep, (count + 4) / 5 * 5 - 15);
+    }
+}
+
+std::vector<HeldButton> RefitShipScreen::held_buttons() const {
+    return {held_button(art_->cancel[1], kRefitCancelAt),
+            held_button(art_->up_pressed, {kRefitScrollUp.x, kRefitScrollUp.y}),
+            held_button(art_->down_pressed, {kRefitScrollDown.x, kRefitScrollDown.y})};
+}
+
 Transition RefitShipScreen::handle(const InputEvent& event) {
     const auto notice = [&](std::size_t number) {
         return push_over(*this,
@@ -390,7 +407,6 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_move) {
         state_.hover = -1;
-        state_.cancel_hover = cancel_rect().contains(event.pos);
         for (int k = 0; k < kRefitCells; ++k) {
             const std::size_t index = state_.first + static_cast<std::size_t>(k);
             if (index < view_->refit_ships.size() && refit_cell_rect(k).contains(event.pos)) {
@@ -400,7 +416,14 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down) {
-        return event.key == Key::escape ? Transition::pop() : Transition::stay();
+        if (event.key == Key::escape) {
+            return Transition::pop();
+        }
+        // The keys of the arrows (verified in the field table): '+' goes on, '-' back.
+        if (event.key == Key::character && (event.character == '+' || event.character == '-')) {
+            scroll(event.character == '+');
+        }
+        return Transition::stay();
     }
     const bool wheel_up = event.type == InputEvent::Type::mouse_wheel && event.wheel > 0;
     const bool wheel_down = event.type == InputEvent::Type::mouse_wheel && event.wheel < 0;
@@ -418,13 +441,11 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
     }
     const auto count = view_->refit_ships.size();
     if (wheel_down || (!wheel_up && kRefitScrollDown.contains(event.pos))) {
-        if (state_.first + 15 < count) {
-            state_.first = std::min(state_.first + kRefitStep, (count + 4) / 5 * 5 - 15);
-        }
+        scroll(true);
         return Transition::stay();
     }
     if (wheel_up || kRefitScrollUp.contains(event.pos)) {
-        state_.first = state_.first >= kRefitStep ? state_.first - kRefitStep : 0;
+        scroll(false);
         return Transition::stay();
     }
     for (int k = 0; k < kRefitCells; ++k) {
@@ -479,6 +500,10 @@ void RefitDesignScreen::draw(Surface& surface) {
     draw_refit_design_popup(surface, *art_, *view_, state_);
 }
 
+std::vector<HeldButton> RefitDesignScreen::held_buttons() const {
+    return {held_button(art_->cancel[1], kRefitCancelAt)};
+}
+
 Transition RefitDesignScreen::handle(const InputEvent& event) {
     const auto cancel_rect = [&] {
         return art_->cancel[0]
@@ -487,7 +512,6 @@ Transition RefitDesignScreen::handle(const InputEvent& event) {
     };
     if (event.type == InputEvent::Type::mouse_move) {
         state_.hover = -1;
-        state_.cancel_hover = cancel_rect().contains(event.pos);
         for (int row = 0; row < 5; ++row) {
             if (view_->refit_designs[static_cast<std::size_t>(row)].named &&
                 refit_design_row_rect(row).contains(event.pos)) {
