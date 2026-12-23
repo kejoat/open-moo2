@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The rules of ship design: miniaturization, component costs and space, the design template, the best component of a
+// player, the strategic designs, structure points and the equipment refresh (ship_design.hpp). The AI's own design
+// routine is in ship_design_ai.cpp.
 #include "openmoo2/sim/ship_design.hpp"
 
 #include <algorithm>
 #include <array>
 
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
 #include "ship_design_internal.hpp"
 
@@ -14,6 +19,7 @@ using namespace dsg;
 
 namespace {
 
+// Weapons and specials that miniaturization does not shrink, special ids, their bit numbers in the special masks.
 constexpr std::array<int, 4> kNoMiniWeapons{28, 29, 30, 31};
 constexpr std::array<int, 5> kNoMiniSpecials{2, 11, 14, 27, 36};
 constexpr int kSpecialDamper = 7;
@@ -97,6 +103,8 @@ std::int64_t ShipDesign::mini_level(int p, int tech) const {
         }
     }
     ++faults_;  // the chain loops (a damaged table)
+    OPENMOO2_LOG_DEBUG("sim", "miniaturization of technology {} of empire {}: the field chain loops, level {}", tech, p,
+                       n);
     return n;
 }
 
@@ -423,6 +431,7 @@ bool ShipDesign::has_special(const RecordTable& t, int sid) {
     return false;
 }
 
+// Recomputes all costs, spaces and totals of a template after a change.
 void ShipDesign::update_calculated(int p, RecordTable& t) {
     if (has_special(t, kSpecialDamper)) {
         p16(t, kTShield, 0);
@@ -506,6 +515,7 @@ RecordTable ShipDesign::design_template(int p, const RecordTable& design) {
             ++n;
         }
     }
+    // Speed after the weight of the components, then the template's totals.
     int sp = static_cast<int>(base_speed(t) & 0xFF);
     if (has_special(t, kSpecialSpeed) && s_.speed_flag != 0) {
         sp += 5;
@@ -534,6 +544,7 @@ RecordTable ShipDesign::slot_copy(int p, int slot) const {
 }
 
 void ShipDesign::slot_store(int p, int slot, const RecordTable& d) {
+    OPENMOO2_LOG_TRACE("sim", "empire {}: design slot {} stored (hull {})", p, slot, d.u8(0, kDHull));
     const int o = slot_off(p, slot);
     for (int i = 0; i < kDesignRecord; ++i) {
         s_.players.w8(0, o + i, d.u8(0, i));
@@ -541,6 +552,8 @@ void ShipDesign::slot_store(int p, int slot, const RecordTable& d) {
 }
 
 RecordTable ShipDesign::initial_template(int p, int slot) {
+    // The working copy the design screen starts with: the slot's hull and weapons, the best components otherwise.
+    OPENMOO2_LOG_TRACE("sim", "empire {}: template of design slot {}", p, slot);
     RecordTable t(kDesignTemplate, 1);
     const RecordTable d = slot_copy(p, slot);
     int i = 0;
@@ -576,6 +589,7 @@ RecordTable ShipDesign::initial_template(int p, int slot) {
         t.w8(0, kTWArc + j, d.u8(0, b + 4));
         t.w8(0, kTWAmmo + j, d.u8(0, b + 7));
         const auto kind = at(r_.weapon, wid, 1);
+        // Torpedoes, and missiles without an arc, get the all-round arc.
         if (kind == 2 || (kind == 1 && (d.u8(0, b + 4) & 0xF) == 0)) {
             t.w8(0, kTWArc + j, 0x10);
         }
@@ -628,6 +642,9 @@ void ShipDesign::update_player_design(int p, int slot, RecordTable& t) {
         }
         put_name(old);
     }
+    // The template goes back into the player's design slot, in the record layout.
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: design slot {} saved (hull {}, cost {})", p, slot, t.u8(0, kTHull),
+                       g32(t, kTCost));
     const int o = slot_off(p, slot);
     auto& d = s_.players;
     int len = 0;
@@ -672,6 +689,7 @@ void ShipDesign::update_player_design(int p, int slot, RecordTable& t) {
 }
 
 // ---- the tech lookups ---------------------------------------------------------------------------------------------
+// Empires (p < 8) get the best they have researched, the monster owners (8 and up) fixed equipment.
 int ShipDesign::look_missile(int p) const {
     if (p < 8) {
         int best = 14;
@@ -872,6 +890,7 @@ std::int64_t ShipDesign::strat_count(int p, int hull, int col) const {
     return n;
 }
 
+// Fills the weapon groups (beam, missile, hull special, bomb) and the specials of a design without a design screen.
 void ShipDesign::strategic_weapons(RecordTable& d, int p, int hull) const {
     int n = 0;
     const std::array<std::array<std::int64_t, 3>, 4> list{{{look_beam(p), strat_count(p, hull, 4), 5},
@@ -904,6 +923,7 @@ std::int64_t ShipDesign::strategic_design_cost(int p, int hull) const {
     return govt_discount(p, cdiv(static_cast<std::int64_t>(s16(at(r_.hull, hull, 0))) * 3, 2));
 }
 
+// The design of hull class `slot` with Tactical Combat off: named after the class, always the best components.
 void ShipDesign::auto_strategic_design(int p, int slot, const std::vector<std::string>& hull_names) {
     RecordTable d = slot_copy(p, slot);
     const std::string nm =
@@ -950,6 +970,8 @@ void ShipDesign::update_strategic_ship(int ship) {
     if (p >= 8 || s_.tactical_off == 0) {
         return;
     }
+    // An existing ship of an empire takes the newest equipment.
+    OPENMOO2_LOG_TRACE("sim", "ship {} of empire {}: strategic equipment renewed", ship, p);
     auto& sh = s_.ships;
     sh.w8(0, o + kDDrive, look_drive(p) & 0xFF);
     sh.w8(0, o + kDFtl, ftl_speed(p, sh.u8(0, o + kDDrive)) & 0xFF);
@@ -999,7 +1021,9 @@ std::int64_t ShipDesign::ship_armour_hits(int ship) const {
 }
 
 // ---- automatic equipment ------------------------------------------------------------------------------------------
+// Puts a better drive into the record at offset `o`; the speed keeps its bonus over the old drive's full speed.
 void ShipDesign::new_drive(RecordTable& rec, int o, int p, int drive) const {
+    OPENMOO2_LOG_TRACE("sim", "empire {}: drive {} replaces drive {} of a record", p, drive, rec.u8(0, o + kDDrive));
     const std::int64_t old_full = at(r_.drive, rec.u8(0, o + kDDrive), 13 + rec.u8(0, o + kDHull));
     const std::int64_t spd = (rec.u8(0, o + kDSpeed) - s8(old_full)) & 0xFFFF;
     rec.w8(0, o + kDDrive, drive & 0xFF);
@@ -1010,6 +1034,7 @@ void ShipDesign::new_drive(RecordTable& rec, int o, int p, int drive) const {
 void ShipDesign::refresh_player_designs(int p) {
     const int armour = look_armour(p);
     const int drive = look_drive(p);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: designs refreshed to armour {} and drive {}", p, armour, drive);
     for (int j = 0; j < 6; ++j) {
         const int o = slot_off(p, j);
         s_.players.w8(0, o + kDArmour, armour & 0xFF);
@@ -1025,6 +1050,7 @@ void ShipDesign::refresh_ships_in_production(int p) {
     if (s_.players.u8(p, kPlEmpireFlag) != 0) {
         return;
     }
+    // Ships in refit (4) or under construction (6) get the newest armour and drive.
     const int armour = look_armour(p);
     const int drive = look_drive(p);
     for (int i = 0; i < s_.num_ships; ++i) {
@@ -1035,12 +1061,16 @@ void ShipDesign::refresh_ships_in_production(int p) {
                 new_drive(s_.ships, o, p, drive);
             }
             s_.ships.w8(0, o + kDArmour, armour & 0xFF);
+            OPENMOO2_LOG_TRACE("sim", "empire {}: ship {} in production gets armour {} and drive {}", p, i, armour,
+                               drive);
         }
     }
 }
 
 void ShipDesign::update_player_ship_designs(int p, const std::vector<std::string>& hull_names, bool ai, int difficulty,
                                             int no_design_global) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: ship designs updated (strategic={}, computer={})", p, s_.tactical_off == 1,
+                       ai);
     if (s_.tactical_off == 1) {
         update_strategic_designs(p, hull_names);
     } else if (s_.players.u8(p, kPlControl) == 100) {
@@ -1060,6 +1090,8 @@ void ShipDesign::update_player_ship_designs(int p, const std::vector<std::string
 
 void ShipDesign::init_player_ship_designs(int p, const std::vector<std::string>& hull_names, bool advanced_start,
                                           int difficulty) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: first ship designs (strategic={}, advanced start={})", p,
+                       s_.tactical_off == 1, advanced_start);
     const RecordTable empty(kDesignRecord, 1);
     if (s_.tactical_off == 1) {
         for (int slot = 0; slot < 6; ++slot) {
