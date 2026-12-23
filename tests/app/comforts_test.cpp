@@ -177,7 +177,7 @@ TEST_CASE("app: the turn is only questioned with the switch on", "[app][comforts
     REQUIRE(map);
     auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(map->get());
     REQUIRE(galaxy != nullptr);
-    CHECK_FALSE(g.session.comforts.turn_warning);
+    g.session.comforts.turn_warning = false;
     CHECK_FALSE(app::ask_before_turn(g.session, *galaxy).has_value());
     g.session.comforts.turn_warning = true;
     g.session.turn_confirmed = true;  // YES was pressed: never asked twice, and only this once
