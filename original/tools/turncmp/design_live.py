@@ -65,12 +65,6 @@ PREC = 0x9F100
 RING2, IDX2, TMP2 = 0x92400, 0x91F10, 0x91F20
 
 
-def step_stub(la: int, e: int) -> bytes:
-    """Unused placeholder, returns no code."""
-    orig_tgt = None
-    return b''
-
-
 def install_steps(i) -> None:
     """Record budget (ECX before) and return value (EAX after) of the helper calls of the ship kinds with fighters."""
     i.put(IDX2, bytes(4))
