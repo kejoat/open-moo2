@@ -60,12 +60,14 @@ struct DesignHeader {
     int ammo = 0;
 };
 
+// Three beam weapons the AI chose, with their modifiers and arcs.
 struct BeamChoice {
     std::array<int, 3> id{};
     std::array<int, 3> mods{};
     std::array<int, 3> arc{};
 };
 
+// The design routines on one DesignState. `p` = player, `hull` = hull class 0..5, `t` = a design template.
 class ShipDesign {
 public:
     ShipDesign(const DesignRules& rules, DesignState& state);
@@ -75,6 +77,7 @@ public:
     [[nodiscard]] std::uint32_t faults() const noexcept { return faults_; }
 
     // ---- miniaturization ----
+    // Researched successors of a technology (the level), its category (which space table) and the shrunk values.
     [[nodiscard]] std::int64_t mini_level(int p, int tech) const;
     [[nodiscard]] std::int64_t tech_level(int p, int tech) const;
     [[nodiscard]] int mini_category(int tech) const;
@@ -82,6 +85,7 @@ public:
     [[nodiscard]] static std::int64_t space_given_m(std::int64_t v, std::int64_t level, int cat) noexcept;
 
     // ---- weapons ----
+    // Extra cost and space of ammunition, of modifiers (special and regular, percent pairs cost/space) and arcs.
     [[nodiscard]] static int ammo_add(int ammo) noexcept;
     [[nodiscard]] static int lowest_bit(int mask, int limit = 15) noexcept;
     [[nodiscard]] std::pair<int, int> special_mods(int mods) const;
@@ -93,6 +97,8 @@ public:
     [[nodiscard]] std::int64_t weapon_space_no_mini(int wid, int arc, int ammo, int mods) const;
 
     // ---- the template (record 0 of a 0x125-byte table) ----
+    // Fuel cell, hull space and the government's discount; then the template's parts, totals and speed. `cost_of_design`
+    // builds the template of a design record; `update_player_design` writes a template back into a slot.
     [[nodiscard]] int best_fuel(int p) const;
     [[nodiscard]] std::int64_t hull_space(int hull) const;
     [[nodiscard]] std::int64_t govt_discount(int p, std::int64_t v) const;
@@ -121,6 +127,7 @@ public:
     [[nodiscard]] int look_hull_special(int p, int hull) const;
 
     // ---- strategic designs ----
+    // The designs the game builds itself with Tactical Combat off; `col` = the weapon column of the hull table.
     [[nodiscard]] int best_special(int p, int kinds, bool skip22 = false) const;
     [[nodiscard]] int best_shield_special(int p) const;
     [[nodiscard]] std::int64_t strat_count(int p, int hull, int col) const;
@@ -131,11 +138,13 @@ public:
     void update_strategic_ship(int ship);
 
     // ---- structure points ----
+    // Hit points of a hull with its armour, tripled by the heavy armour system.
     [[nodiscard]] std::int64_t design_structure(const RecordTable& design, int tactical_off) const;
     [[nodiscard]] std::int64_t hull_structure(int hull, int flag, int p) const;
     [[nodiscard]] std::int64_t ship_armour_hits(int ship) const;
 
     // ---- automatic equipment ----
+    // New armour and drive go into the designs and into ships in refit or under construction.
     void refresh_player_designs(int p);
     void refresh_ships_in_production(int p);
     // `ai`: an AI empire runs its own design routine for the five warship classes (with Tactical Combat on).
@@ -149,6 +158,8 @@ public:
     void refresh_ai_designs(int p, const std::vector<std::string>& hull_names, int difficulty, int no_design_global);
 
     // ---- the AI's design routine ----
+    // Its steps: what is available, the hull and specials, then bombs, fighters, missiles and beams into the space left
+    // (`budget`), writing weapon slot `ctr` of the design record `d`.
     [[nodiscard]] bool ai_fighters_available(int p) const;
     [[nodiscard]] bool ai_special_weapons_available(int p) const;
     [[nodiscard]] bool ai_devices_available(int p) const;
@@ -202,6 +213,8 @@ public:
                                                  const DesignHeader& h);
 
 private:
+    // Name writers, the technology state (3 = known), checked table reads (`at`, `cdiv`: 0 and a fault when out of
+    // range) and the AI's sorting by technology tier.
     static void put_name(RecordTable& d, const std::string& name);
     void name_from_race_list(int p, RecordTable& d) const;
     [[nodiscard]] int state_of(int p, int tech) const { return s_.players.u8(p, 0x117 + tech); }
