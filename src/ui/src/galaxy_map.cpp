@@ -1524,7 +1524,8 @@ void GalaxyMapScreen::draw(Surface& surface) {
             wide_frame_ = make_wide_frame(*art_->frame, map_layout_);
             for (std::size_t k = 0; k < kMapButtons; ++k) {
                 if (art_->pressed[k]) {
-                    wide_pressed_[k] = make_wide_part(*art_->pressed[k], map_layout_, kMapButtonPictureAt[k]);
+                    wide_pressed_[k] =
+                        make_wide_part(*art_->pressed[k], map_layout_, kMapButtonPictureAt[k], kMapButtonFields[k]);
                 }
             }
         }
