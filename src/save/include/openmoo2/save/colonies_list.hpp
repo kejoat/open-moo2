@@ -41,6 +41,11 @@ inline constexpr std::size_t kPlayerDesignNamesOffset = 0x326;  // design record
                                                                   sim::PlayerId viewer, std::uint16_t colony,
                                                                   std::uint8_t pop, std::string_view name = "<save>");
 
+// The build screen of the colony is opened: its sums and its empire's are calculated anew (sim::calculate_colony).
+[[nodiscard]] Expected<SaveFile, SaveError> with_colony_calculated(const SaveFile& save, const sim::TurnRules& rules,
+                                                                   sim::PlayerId viewer, std::uint16_t colony,
+                                                                   std::string_view name = "<save>");
+
 // The player leaves the list with these colonists in hand: they work again, but the colony and its empire keep the sums
 // without them, as the original leaves them until the next calculation (docs/re/colonies-list.md "Moving colonists").
 [[nodiscard]] Expected<SaveFile, SaveError> with_colonists_put_back(const SaveFile& save, const sim::TurnRules& rules,

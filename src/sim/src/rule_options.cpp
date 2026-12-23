@@ -207,10 +207,11 @@ constexpr std::array<RuleOptionDef, 65> kRegistry{{
     {"fix.ui.list_put_back", F, true, true, "Colonists put back in the colonies list",
      "Zurückgelegte Kolonisten in der Kolonieliste",
      "1.31: leaving the colonies list with colonists in hand leaves the numbers of their colony and empire without "
-     "their work until the next calculation. Fix: the numbers are calculated again. The turn itself is not affected.",
+     "their work until the next calculation. Fix: the numbers are calculated at once. Without it a turn ended right "
+     "then counts their work as missing.",
      "1.31: Wer die Kolonieliste mit Kolonisten in der Hand verlässt, sieht bis zur nächsten Berechnung die Zahlen der "
-     "Kolonie und des Reiches ohne deren Arbeit. Fix: Die Zahlen werden neu berechnet. Die Runde selbst ist nicht "
-     "betroffen."},
+     "Kolonie und des Reiches ohne deren Arbeit. Fix: Die Zahlen werden sofort neu berechnet. Ohne ihn fehlt "
+     "ihre Arbeit auch der Runde, die gleich danach beendet wird."},
     {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled",
      "Modem-Info-Schaltfläche gesperrt",
      "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled. The "

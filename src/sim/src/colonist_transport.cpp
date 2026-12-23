@@ -282,6 +282,17 @@ SettlePlan plan_send_colonists(const TurnState& state, const TurnRules& rules, P
     return plan;
 }
 
+CommandResult calculate_colony(TurnState& state, const TurnRules& rules, PlayerId player, std::uint16_t colony) {
+    const int c = colony;
+    if (static_cast<int>(player) >= state.num_players || c >= state.num_colonies ||
+        state.colonies.i8(c, cOwner) != static_cast<int>(player)) {
+        return refuse(CommandRefusal::not_owner, std::format("colony {} is not one of empire {}", c, player));
+    }
+    EconomyLoan loan(state);
+    Ai(state.economy_shell, rules.economy, rules.ai).colony_calculation(c);
+    return {};
+}
+
 CommandResult lift_colonists(TurnState& state, const TurnRules& rules, PlayerId player, std::uint16_t colony,
                              std::uint8_t pop) {
     const int c = colony;

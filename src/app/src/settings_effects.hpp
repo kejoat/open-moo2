@@ -31,6 +31,8 @@ void note_colony_opened(Session& session, std::uint16_t colony);
 // The colonies list is left with colonists in hand (`fix.ui.list_put_back` off): the sums stay without their work until
 // the next calculation.
 void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_t pop);
+// The build screen calculates its colony, which ends that state.
+void calculate_colony(Session& session, std::uint16_t colony);
 
 // The player has read what the colony screen told on entry (docs/re/colony-screen.md "Notice on entry").
 void clear_colony_notice(Session& session, std::uint16_t colony);

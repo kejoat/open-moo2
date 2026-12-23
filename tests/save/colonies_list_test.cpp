@@ -269,6 +269,16 @@ TEST_CASE("colonists put back without a calculation leave the colony's sums with
     CHECK(rest == lifted->colonies[kSlot].raw);
     CHECK(rest != people);
     CHECK_FALSE(save::with_colonists_put_back(*game, *rules, 1, kSlot, 0, "s.gam").has_value());
+    // The build screen calculates the colony: as if nobody had been picked up.
+    auto stale = *back;
+    constexpr std::size_t kIndustry = 0xE9;
+    stale.colonies[kSlot].raw[kIndustry] ^= 0x15;
+    const auto calculated = save::with_colony_calculated(stale, *rules, 0, kSlot, "s.gam");
+    const auto untouched = save::with_colony_calculated(*game, *rules, 0, kSlot, "s.gam");
+    REQUIRE(calculated.has_value());
+    REQUIRE(untouched.has_value());
+    CHECK(calculated->colonies[kSlot].raw == untouched->colonies[kSlot].raw);
+    CHECK_FALSE(save::with_colony_calculated(*game, *rules, 1, kSlot, "s.gam").has_value());
 }
 
 TEST_CASE("colonies list: a viewer outside the players is an error", "[save][colonies]") {

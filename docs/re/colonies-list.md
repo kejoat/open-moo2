@@ -31,8 +31,11 @@ texts here: texts are given as string-table numbers and formats are described by
   have +6 non-zero), at most 250 entries, the rest filled with "none". *Verified* with a save of 13 colonies of the
   current player plus one outpost of the current player (not listed).
 - **Sorting** is a 250 x 250 bubble pass, so it is stable, and it **sorts the list as it is**: equal keys keep the
-  order the previous sort left (the list is built in slot order and sorted by name once on entry, so after pressing
-  "population" ties appear in name order). The sort index is one of 7 buttons (0 name, 1 population, 2 food,
+  order the previous sort left (the list is built in slot order and sorted once on entry, by name in the beginning, so
+  after pressing "population" ties appear in name order). **The chosen order stays while the program runs**: every entry, also
+  the way back from a colony or its build screen, builds the list in slot order and sorts it once by the order chosen last, with
+  the numbers of that moment, so ties are then in slot order (0xC4562 calls build and sort, nothing sets the index back; *verified*
+  2026-12-23, #235: after "industry" on one turn the clicks of later turns met the rows in that order). The sort index is one of 7 buttons (0 name, 1 population, 2 food,
   3 industry, 4 science, 5 producing, 6 BC), 0 at the start; hotkeys `n p f i s r b`. *Verified* for all seven orders
   (capture after each hotkey, the keys below).
 
@@ -133,7 +136,10 @@ map, which react to neither hover nor click. Classic does the same as the origin
 - **Leaving with colonists in hand** (*verified* by saves, 2026-12-23, #235): RETURN, Escape and a click on a building
   entry put the colonists back to work, but **do not calculate the colony again** (0xB9A8C only sets the "employed" bits). The
   colony's stored sums and the empire's (food, research, income) stay without their work until the next calculation; a
-  save made before that holds them. The turn itself calculates afresh. The option `fix.ui.list_put_back` calculates at
+  save made before that holds them. **The end of the turn uses them, too** (growth and starvation come before the first calculation; the
+  recorded turns that began with such sums are equal, a turn of a race that lives on industry would starve its colony: *hypothesis*, seen in
+  the remake only). The build screen of the colony calculates it anew in every pass (0xB2542 calls 0xBB1A6; *verified* 2026-12-23: five
+  workers put back, the build screen opened and left, TURN: no starvation), and so does another order for the colony. The option `fix.ui.list_put_back` calculates at
   once (recommended); preset "None" leaves the sums as the original does.
 - Hovering a pop icon without colonists in hand tints the icon with a pulse of about 0.3 s per step (blend class 2).
 
