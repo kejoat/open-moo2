@@ -8,6 +8,7 @@
 #include "economy_internal.hpp"
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -207,7 +208,8 @@ int Events::pick_contact(int player) {
     int cnt = 0;
     for (int p = 0; p < w_.num_players; ++p) {
         if (w_.players.u8(p, pElim) == 0) {
-            const int bit = (w_.players.u8(player, pContact + (p >> 3)) >> (p & 7)) & 1;
+            const int bits = w_.players.u8(player, pContact + (p >> 3));
+            const int bit = (bits >> (p & 7)) & 1;  // not an empire's bit: quirk, contact bytes read as bits
             if (bit != 0 && p != player) {
                 ++cnt;
                 if (rnd(cnt) == 1) {
@@ -491,9 +493,9 @@ void Events::domination_tally() {
         int best = 0;
         int who_best = 0;
         for (int p = 0; p < w_.num_players; ++p) {
-            if (best < cnt[static_cast<std::size_t>(p & 7)]) {
+            if (best < empire_entry(cnt, p)) {
                 who_best = p;
-                best = cnt[static_cast<std::size_t>(p & 7)];
+                best = empire_entry(cnt, p);
             }
         }
         const int lim = td((phase + 2) * half, 4);
@@ -509,11 +511,11 @@ void Events::domination_tally() {
 }
 
 // Writes the slot of a roaming monster (19..23) for what it just did.
-void monster_event(RecordTable& events, int type, int star, int player) {
-    if (type < 10 || type > 14) {
+void monster_event(RecordTable& events, const EmpireLayout& lay, int type, int star, int player) {
+    if (!lay.monster(type)) {
         return;
     }
-    const int k = 19 + (type - 10);
+    const int k = 19 + lay.monster_kind(type);
     events.w8(k, 0, player & 0xFF);
     if (s16(star) != -1) {
         events.w16(k, 3, star);
@@ -528,7 +530,7 @@ void monster_event(RecordTable& events, int type, int star, int player) {
 }
 
 void Events::monster_event(int type, int star, int player) {
-    sim::monster_event(w_.events, type, star, player);
+    sim::monster_event(w_.events, layout_of(w_.players), type, star, player);
 }
 
 // Arms a slot that only carries a message.

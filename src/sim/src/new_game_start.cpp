@@ -8,6 +8,7 @@
 #include <span>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/new_game.hpp"
 
 namespace openmoo2::sim {
@@ -409,7 +410,7 @@ std::vector<std::uint8_t> advanced_start_slots(const NewGameRules& rules, std::i
 // The ships each empire starts with: the fixed average fleet, or one bought from the smallest command point budget.
 std::vector<StartShip> start_ships(const NewGameRules& rules, const FleetInputs& in) {
     std::vector<StartShip> out;
-    std::vector<std::uint16_t> counters(8 * 16, 0);  // ships made per empire and hull class (the name numbers)
+    std::array<std::array<std::uint16_t, 16>, 8> counters{};  // ships made per empire and hull class (the name numbers)
     const auto add = [&](std::uint16_t slot, const HomeStar& h, std::uint8_t design_slot) {
         StartShip s;
         s.slot = slot;
@@ -422,7 +423,7 @@ std::vector<StartShip> start_ships(const NewGameRules& rules, const FleetInputs&
         const std::uint8_t hull = h.player < in.design_hulls.size() && design_slot < 6
                                       ? in.design_hulls[h.player][design_slot]
                                       : static_cast<std::uint8_t>(0);
-        std::uint16_t& counter = counters[(static_cast<std::size_t>(h.player) & 7U) * 16 + (hull & 15U)];
+        std::uint16_t& counter = empire_entry(counters, h.player)[hull & 15U];
         s.name_number = counter++;
         out.push_back(s);
     };

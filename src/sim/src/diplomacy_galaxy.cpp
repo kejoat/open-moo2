@@ -9,6 +9,7 @@
 #include "diplomacy_math.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "watcom_sort.hpp"
@@ -37,7 +38,7 @@ OfficerBonuses officer_bonuses(TurnState& ts, RecordTable& players, const TurnRu
     const Leaders leaders(st, rules.leaders);
     for (int lid = 0; lid < kLeaderSlotCount; ++lid) {
         const int owner = st.leaders.i8(lid, kLeaderOwner);
-        if (owner < 0 || owner >= 8) {
+        if (!layout_of(st.players).empire(owner)) {
             continue;
         }
         const int status = st.leaders.u8(lid, kLeaderStatus);
@@ -167,15 +168,16 @@ void hand_over(TurnState& ts, int star, int giver, int taker) {
 
 // Offers made in a battle are carried out here when both sides still live.
 void give_up_beaten_stars(TurnState& ts, const TurnRules& rules) {
-    constexpr int kAsked = 8, kPlayerDead = 0x24;  // a mark of 8 + empire is an offer made in a battle
+    constexpr int kPlayerDead = 0x24;
+    const EmpireLayout& lay = layout_of(ts.players);
     for (int p = ts.num_players - 1; p >= 0; --p) {
         for (int s = ts.num_stars - 1; s >= 0; --s) {
             const int mark = ts.stars.i8(s, kStarClaim + p);
-            if (mark < kAsked) {
+            if (!lay.is_handed_over(mark)) {
                 continue;
             }
             ts.stars.w8(s, kStarClaim + p, 0xFF);
-            const int taker = mark - kAsked;
+            const int taker = mark - lay.promise_base;
             if (taker < ts.num_players && ts.players.u8(p, kPlayerDead) == 0 &&
                 ts.players.u8(taker, kPlayerDead) == 0 && may_hand_over(ts, ts.players, rules, s, p, taker)) {
                 OPENMOO2_LOG_DEBUG("sim", "diplomacy: star {} handed by empire {} to {} after a battle", s, p, taker);
@@ -250,8 +252,7 @@ void set_galaxy_lookups(DiplomacyHooks& hooks, TurnState& ts, const TurnRules& r
         }
     };
     set(hooks.leader_bonus, [&ts, &rules](int p) {
-        constexpr int kEmpires = 8;
-        return p >= 0 && p < kEmpires
+        return layout_of(ts.diplomacy.core.players).empire(p)
                    ? officer_bonuses(ts, ts.diplomacy.core.players, rules).diplomacy[static_cast<std::size_t>(p)]
                    : 0;
     });

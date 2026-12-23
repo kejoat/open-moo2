@@ -9,6 +9,7 @@
 
 #include "diplomacy_math.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -242,7 +243,8 @@ void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I 
     kind = s16(kind);
     const I other64 = s16(other_in);
     const I subj64 = s16(subj_in);
-    if (other64 >= 8 || subj64 >= 8 || other64 > n() || subj64 > n() || other64 == subj64 || amount == 0) {
+    if (other64 >= kLayout8.slots || subj64 >= kLayout8.slots || other64 > n() || subj64 > n() || other64 == subj64 ||
+        amount == 0) {
         return;
     }
     if (other64 < 0 || subj64 < 0) {

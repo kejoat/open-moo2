@@ -8,6 +8,7 @@
 
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 
 namespace openmoo2::sim {
@@ -100,6 +101,7 @@ void Movement::lose_leader(int ship, std::array<int, 3>& stat, bool release_firs
 
 // Sends every retreating group to the nearest colony, or loses it.
 bool Movement::retreat_pass() {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& sh = s_.ships;
     std::array<int, 8> target{};
     target.fill(-1);
@@ -111,7 +113,7 @@ bool Movement::retreat_pass() {
         const int owner = s8(sh.u8(i, kShOwner));
         // Ships at the extra map point (number = star count) go to one drawn jump star per owner.
         if (star == star_count) {
-            if (owner < 0 || owner >= 8) {
+            if (!lay.empire(owner)) {
                 continue;  // outside the table of the pick (the model stops here)
             }
             auto& pick = target[static_cast<std::size_t>(owner)];
@@ -145,14 +147,14 @@ bool Movement::retreat_pass() {
         }
         // Monsters and other non-players that stopped may leave the map.
         if (sh.u8(i, kShMode) != kModeRetreat) {
-            if (owner == 8 && sh.u8(i, kShMode) == 0) {
+            if (lay.is(SpecialOwner::invaders, owner) && sh.u8(i, kShMode) == 0) {
                 s_.effects.push_back({MovementEffectKind::monster_left, {sh.u8(i, 0x10)}});
                 remove_ship(i);
-            } else if (owner >= 8 && sh.u8(i, kShMode) == 0 && sh.u8(i, 0x14) != 0) {
+            } else if (lay.special(owner) && sh.u8(i, kShMode) == 0 && sh.u8(i, 0x14) != 0) {
                 bool gone = false;
-                if (owner < 0xB) {
-                    gone = owner == 10;
-                } else if (owner == 0xB || owner == 0xC || owner == 0xE) {
+                if (lay.is(SpecialOwner::monster_1, owner)) {
+                    gone = true;
+                } else if (lay.monster(owner) && !lay.is(SpecialOwner::monster_4, owner)) {
                     gone = s_.rng.rnd(2U) == 1U;
                 }
                 if (gone) {
