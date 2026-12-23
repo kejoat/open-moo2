@@ -5,11 +5,13 @@
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Places of the rows, steps, buttons and help text.
 constexpr std::int32_t kNameX = 58;
 constexpr std::int32_t kStepX = 232;
 constexpr std::int32_t kStepPitch = 122;
@@ -25,6 +27,7 @@ constexpr std::size_t kHelpLines = 6;
 constexpr render::Point kNameBarAt{131, 0};
 constexpr render::Point kTitleAt{321, 15};
 
+// Texts of the Remake in both languages.
 constexpr Bilingual kTitle{"Galaxy", "Galaxie"};
 constexpr Bilingual kBack{"Back", "Zurück"};
 constexpr Bilingual kOriginal{"Original", "Original"};
@@ -32,6 +35,7 @@ constexpr Bilingual kAccept{"Accept", "Weiter"};
 
 }  // namespace
 
+// Rectangles of a setting's row, a step and a button.
 render::Rect galaxy_row_rect(std::size_t setting) noexcept {
     return {kNameX - 2, kRowTop + static_cast<std::int32_t>(setting) * kRowPitch, kStepX + 3 * kStepPitch - kNameX,
             kRowHeight};
@@ -44,6 +48,7 @@ render::Rect galaxy_button_rect(std::size_t index) noexcept {
     return index == 1 ? console_middle_button() : rules_button_rect(index == 0 ? 0 : 1);
 }
 
+// The galaxy settings of a new game, starting from the enabled rule changes.
 GalaxySettingsScreen::GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art, std::vector<std::string> enabled,
                                            Accept accept, Language language)
     : art_(std::move(art)),
@@ -63,20 +68,25 @@ GalaxySettingsScreen::GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art
     std::sort(enabled_.begin(), enabled_.end());
 }
 
+// Chooses a step of one setting.
 void GalaxySettingsScreen::set_step(std::size_t setting, std::size_t step) {
     const auto settings = sim::galaxy_settings();
     if (setting < settings.size() && step < sim::kGalaxySettingSteps) {
         sim::set_galaxy_setting(enabled_, settings[setting], step);
+        OPENMOO2_LOG_DEBUG("ui", "galaxy settings: setting {} step {}", setting, step);
         cursor_ = setting;
     }
 }
 
+// Back to the original's values.
 void GalaxySettingsScreen::reset() {
+    OPENMOO2_LOG_TRACE("ui", "galaxy settings: all back to the original");
     for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
         sim::set_galaxy_setting(enabled_, s, s.original());
     }
 }
 
+// The step or row under a point.
 std::optional<GalaxySettingsScreen::Place> GalaxySettingsScreen::place_at(render::Point p) const noexcept {
     for (std::size_t s = 0; s < sim::galaxy_settings().size(); ++s) {
         for (std::size_t k = 0; k < sim::kGalaxySettingSteps; ++k) {
@@ -97,10 +107,13 @@ std::optional<std::size_t> GalaxySettingsScreen::row_at(render::Point p) const n
     return std::nullopt;
 }
 
+// ACCEPT: hands the chosen changes on.
 Transition GalaxySettingsScreen::done() const {
+    OPENMOO2_LOG_DEBUG("ui", "galaxy settings accepted: {} rule changes enabled", enabled_.size());
     return accept_ ? accept_(enabled_) : Transition::stay();
 }
 
+// Opens the help box of a setting.
 Transition GalaxySettingsScreen::help_at(std::size_t setting) const {
     if (!art_ || !art_->help) {
         return Transition::stay();
@@ -111,11 +124,13 @@ Transition GalaxySettingsScreen::help_at(std::size_t setting) const {
                                                             std::string{de ? s.help_de : s.help_en}));
 }
 
+// Arrows move and change, Home resets, Enter accepts, Escape goes back.
 Transition GalaxySettingsScreen::key(const InputEvent& e) {
     const auto settings = sim::galaxy_settings();
     const std::size_t step = sim::galaxy_setting_step(settings[cursor_], enabled_);
     switch (e.key) {
         case Key::escape:
+            OPENMOO2_LOG_DEBUG("ui", "galaxy settings: left by escape");
             return Transition::pop();
         case Key::enter:
             return done();
@@ -143,6 +158,7 @@ Transition GalaxySettingsScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Buttons and clicks; a right click shows help or goes back.
 Transition GalaxySettingsScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
@@ -151,8 +167,10 @@ Transition GalaxySettingsScreen::handle(const InputEvent& e) {
     if (const auto clicked = buttons_.handle(e)) {
         if (*clicked == 1) {
             reset();
+            OPENMOO2_LOG_DEBUG("ui", "galaxy settings: ORIGINAL pressed");
             return Transition::stay();
         }
+        OPENMOO2_LOG_DEBUG("ui", "galaxy settings: button {}", *clicked);
         return *clicked == 0 ? Transition::pop() : done();
     }
     if (button_held || buttons_.active()) {
@@ -174,11 +192,13 @@ Transition GalaxySettingsScreen::handle(const InputEvent& e) {
             cursor_ = *row;
             return help_at(*row);
         }
+        OPENMOO2_LOG_DEBUG("ui", "galaxy settings: left by right click");
         return Transition::pop();
     }
     return Transition::stay();
 }
 
+// Which sound a click there makes.
 ClickSound GalaxySettingsScreen::click_sound(render::Point at) const {
     if (buttons_.at(at)) {
         return ClickSound::button;
@@ -186,6 +206,7 @@ ClickSound GalaxySettingsScreen::click_sound(render::Point at) const {
     return place_at(at) ? ClickSound::field : ClickSound::none;
 }
 
+// Draws the rows, the help of the marked one and the buttons.
 void GalaxySettingsScreen::draw(Surface& surface) {
     if (!art_) {
         return;

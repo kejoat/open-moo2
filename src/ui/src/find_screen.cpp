@@ -9,11 +9,13 @@
 #include <utility>
 
 #include "metal_list.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/text_input.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Places inside the find panel.
 constexpr std::int32_t kWide = kFindPanel.extra.w;
 constexpr std::int32_t kScrollLeft = 344 + (kWide - 106);
 constexpr std::int32_t kListDown = 2 * kMetalRowPitch;  // below the input line
@@ -24,12 +26,14 @@ constexpr std::int32_t kNameWidth = 200;
 
 }  // namespace
 
+// The word for a kind of entry.
 std::string_view find_kind_word(FindKind kind, Language language) noexcept {
     constexpr std::array<Bilingual, kFindKindCount> kWords{
         {{"Star", "Stern"}, {"Colony", "Kolonie"}, {"Fleet", "Flotte"}, {"Leader", "Anführer"}}};
     return kWords[static_cast<std::size_t>(kind)].in(language);
 }
 
+// Entries matching the words, best first: name start, inside the name, then the detail.
 std::vector<std::size_t> find_matches(const std::vector<FindEntry>& entries, std::string_view query) {
     std::vector<std::pair<std::tuple<int, int, std::string>, std::size_t>> found;
     for (std::size_t i = 0; i < entries.size(); ++i) {
@@ -49,6 +53,7 @@ std::vector<std::size_t> find_matches(const std::vector<FindEntry>& entries, std
     return out;
 }
 
+// Places of a row, the scroll bar and CLOSE.
 render::Rect find_row_rect(std::size_t visible_row) noexcept {
     const render::Rect list = kFindPanel.list();
     return {list.x,
@@ -66,6 +71,7 @@ render::Rect find_close_rect() noexcept {
     return kFindPanel.button(250, 144);
 }
 
+// The find-by-name window.
 FindScreen::FindScreen(std::shared_ptr<const MetalArt> art, std::vector<FindEntry> entries, Language language,
                        std::string title, Pick pick)
     : art_(std::move(art)),
@@ -78,17 +84,21 @@ FindScreen::FindScreen(std::shared_ptr<const MetalArt> art, std::vector<FindEntr
     refilter();
 }
 
+// Searches again and starts at the top.
 void FindScreen::refilter() {
     shown_ = find_matches(entries_, query_);
     scroller_.set_total(shown_.size());
     scroller_.scroll_to(0);
     focus_ = 0;
+    OPENMOO2_LOG_TRACE("ui", "find: {} characters typed, {} of {} entries", query_.size(), shown_.size(), entries_.size());
 }
 
+// Goes to the chosen entry.
 Transition FindScreen::choose(std::size_t row) {
     if (row >= shown_.size() || !pick_) {
         return Transition::stay();
     }
+    OPENMOO2_LOG_TRACE("ui", "find: entry {} of kind {} chosen", shown_[row], static_cast<int>(entries_[shown_[row]].kind));
     Transition next = pick_(entries_[shown_[row]]);
     if (next.kind == Transition::Kind::push && next.next) {
         return Transition::replace(std::move(next.next));
@@ -96,6 +106,7 @@ Transition FindScreen::choose(std::size_t row) {
     return Transition::pop();
 }
 
+// The entry under a point.
 std::optional<std::size_t> FindScreen::row_at(render::Point at) const noexcept {
     for (std::size_t v = 0; v < kFindRowsVisible; ++v) {
         const std::size_t i = scroller_.first() + v;
@@ -106,11 +117,13 @@ std::optional<std::size_t> FindScreen::row_at(render::Point at) const noexcept {
     return std::nullopt;
 }
 
+// Arrows, paging, Enter and Escape; other keys type.
 Transition FindScreen::key(const InputEvent& e) {
     constexpr auto kPage = static_cast<std::size_t>(kFindRowsVisible) - 1;
     const std::size_t last = shown_.empty() ? 0 : shown_.size() - 1;
     switch (e.key) {
         case Key::escape:
+            OPENMOO2_LOG_DEBUG("ui", "find: closed by escape");
             return Transition::pop();
         case Key::enter:
             return choose(focus_);
@@ -142,12 +155,14 @@ Transition FindScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
+// CLOSE, a right click or a click outside closes; a row goes there.
 Transition FindScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
     const bool held = buttons_.active();
     if (buttons_.handle(e)) {
+        OPENMOO2_LOG_DEBUG("ui", "find: closed by its button");
         return Transition::pop();
     }
     if (held || buttons_.active()) {
@@ -164,6 +179,7 @@ Transition FindScreen::handle(const InputEvent& e) {
         return Transition::stay();
     }
     if (e.button == MouseButton::right || (e.button == MouseButton::left && !kFindPanel.rect().contains(e.pos))) {
+        OPENMOO2_LOG_DEBUG("ui", "find: closed by a click");
         return Transition::pop();
     }
     if (e.button == MouseButton::left) {
@@ -174,6 +190,7 @@ Transition FindScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Which sound a click there makes.
 ClickSound FindScreen::click_sound(render::Point at) const {
     if (buttons_.at(at)) {
         return ClickSound::button;
@@ -181,6 +198,7 @@ ClickSound FindScreen::click_sound(render::Point at) const {
     return row_at(at) || !kFindPanel.rect().contains(at) ? ClickSound::field : ClickSound::none;
 }
 
+// Draws the panel with the matching rows.
 void FindScreen::draw(Surface& surface) {
     if (!art_) {
         return;

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
@@ -12,12 +13,14 @@
 namespace openmoo2::ui {
 namespace {
 
+// Margins of the hint and message boxes.
 constexpr std::size_t kFont = 2;
 constexpr std::int32_t kPadX = 7;
 constexpr std::int32_t kPadY = 5;
 constexpr std::int32_t kPointerGap = 14;  // the box starts this far below the pointer's tip
 constexpr std::int32_t kMessageTop = 6;   // the message stands at the top edge: the buttons of windows are below
 
+// Style, line breaking and size of a hint.
 render::TextStyle hint_style() {
     render::TextStyle style;
     style.font = kFont;
@@ -55,6 +58,7 @@ render::Size text_size(const render::FontSet& fonts, const render::TextStyle& st
     return size;
 }
 
+// A dark box with a light edge and the lines.
 void draw_box(Surface& surface, const render::FontSet& fonts, render::TextStyle style, render::Rect box,
               const std::vector<std::string>& lines, std::int32_t pitch) {
     // The colours of the original's dark panels, as close as the screen's palette has them.
@@ -79,6 +83,7 @@ void draw_box(Surface& surface, const render::FontSet& fonts, render::TextStyle 
 
 }  // namespace
 
+// Where the hint box goes: below the pointer, above it near the bottom edge.
 render::Rect hint_rect(render::Size text, render::Point at, render::Size screen) noexcept {
     render::Rect box{at.x + 4, at.y + kPointerGap, text.w + 2 * kPadX, text.h + 2 * kPadY};
     if (box.y + box.h > screen.h - 2) {
@@ -89,6 +94,7 @@ render::Rect hint_rect(render::Size text, render::Point at, render::Size screen)
     return box;
 }
 
+// The hint at the pointer, and the message at the top.
 void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Point at) {
     const render::TextStyle style = hint_style();
     const std::int32_t pitch = fonts.faces[kFont].height + 3;
@@ -107,11 +113,14 @@ void draw_message(Surface& surface, const render::FontSet& fonts, std::string_vi
              {(screen.w - size.w) / 2 - kPadX, kMessageTop, size.w + 2 * kPadX, size.h + 2 * kPadY}, lines, pitch);
 }
 
+// Shows a message for a while.
 void ComfortLayer::message(std::string text) {
+    OPENMOO2_LOG_DEBUG("ui", "message shown: {} characters", text.size());
     message_ = std::move(text);
     message_ticks_ = kMessageTicks;
 }
 
+// A moved pointer restarts the wait for a tooltip.
 void ComfortLayer::pointer(render::Point at) {
     if (at.x == pointer_.x && at.y == pointer_.y) {
         return;
@@ -124,17 +133,20 @@ void ComfortLayer::pointer(render::Point at) {
     rest_ = 0;
 }
 
+// Hides the tooltip until the pointer moves.
 void ComfortLayer::hide_tooltip() noexcept {
     tooltip_.clear();
     rest_ = -1;
 }
 
+// Removes tooltip and message.
 void ComfortLayer::dismiss() noexcept {
     hide_tooltip();
     message_.clear();
     message_ticks_ = 0;
 }
 
+// Times the message out and the tooltip in.
 void ComfortLayer::tick() {
     if (!access_look().messages_stay && message_ticks_ > 0 && --message_ticks_ == 0) {
         message_.clear();
@@ -146,6 +158,7 @@ void ComfortLayer::tick() {
     }
 }
 
+// Draws both over the screen.
 void ComfortLayer::draw(Surface& surface) const {
     if (!fonts_) {
         return;
