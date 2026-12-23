@@ -10,6 +10,7 @@
 #include <string>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/watcom_qsort.hpp"
@@ -107,7 +108,9 @@ private:
         return w >= 0 && w < kDesignWeapons ? dr().weapon_flags[static_cast<std::size_t>(w)][2] : 0;
     }
     [[nodiscard]] int mod_level(int k) const { return dr().weapon_mod[static_cast<std::size_t>(k)][0]; }
-    [[nodiscard]] bool knows(int p, int col) const { return p >= 0 && p < 8 && t_.players.u8(p, col) == 3; }
+    [[nodiscard]] bool knows(int p, int col) const {
+        return layout_of(t_.players).empire(p) && t_.players.u8(p, col) == 3;
+    }
     [[nodiscard]] int has_special(int i, int sp) const {
         return bit_of(cs_.ships, i, sf::specials, sp) && !bit_of(cs_.ships, i, sf::damaged_specials, sp) ? 1 : 0;
     }
@@ -142,17 +145,17 @@ private:
 
 // The best non-torpedo missile of side o (monsters and the invaders have a fixed one).
 int Setup::best_missile_nt(int o) const {
-    if (o >= 8) {
-        switch (o) {
-            case 8:
-            case 10:
-            case 11:
-            case 13:
-            case 14:
+    if (layout_of(t_.players).special(o)) {
+        switch (layout_of(t_.players).special_kind(o)) {
+            case SpecialOwner::invaders:
+            case SpecialOwner::monster_1:
+            case SpecialOwner::monster_2:
+            case SpecialOwner::monster_4:
+            case SpecialOwner::monster_5:
                 return 0x11;
-            case 9:
+            case SpecialOwner::guardian:
                 return 0x14;
-            case 12:
+            case SpecialOwner::monster_3:
                 return 0x28;
             default:
                 return 0xE;
@@ -172,9 +175,10 @@ int Setup::best_missile_nt(int o) const {
 
 // 0x58387: the structure of an empire's ship is that of its design; the monsters have fixed values (guard / roaming).
 int Setup::ship_structure(int ship) const {
+    const EmpireLayout& lay = layout_of(t_.players);
     const RecordTable& sh = cs_.ship_tab;
     const int owner = sh.i8(ship, kShOwner);
-    if (owner <= 9) {
+    if (!layout_of(t_.players).from_monsters(owner)) {
         RecordTable d(kDesignRecord, 1);
         for (int k = 0; k < kDesignRecord; ++k) {
             d.w8(0, k, sh.u8(ship, k));
@@ -184,15 +188,15 @@ int Setup::ship_structure(int ship) const {
     }
     static constexpr std::array<std::array<int, 2>, 5> kMonster = {
         {{400, 750}, {500, 2500}, {500, 2500}, {300, 1000}, {500, 1500}}};
-    if (owner <= 14) {
-        return kMonster[static_cast<std::size_t>(owner - 10)][sh.u8(ship, kShDrive) != 0 ? 1 : 0];
+    if (lay.monster(owner)) {
+        return kMonster[static_cast<std::size_t>(lay.monster_kind(owner))][sh.u8(ship, kShDrive) != 0 ? 1 : 0];
     }
     return ship * kShipRecord;  // the caller's register (no such side in a battle)
 }
 
 // The point defence weapon of the side: the strongest beam it knows with the bit for it (the fighters' weapon).
 int Setup::best_point_defence(int p) const {
-    if (p >= 8) {
+    if (layout_of(t_.players).special(p)) {
         return 4;
     }
     const ShipDesign sd(dr(), design_);
@@ -297,6 +301,7 @@ void Setup::special_devices(int i) {
 
 // 0x4954A
 void Setup::load_ship(int ship, int i) {
+    const EmpireLayout& lay = layout_of(t_.players);
     RecordTable& S = R();
     const RecordTable& sh = cs_.ship_tab;
     for (int k = 0; k < 0x1E; ++k) {  // the name, up to its end
@@ -312,7 +317,7 @@ void Setup::load_ship(int ship, int i) {
     S.w16(i, kCampaignShip, ship);
     S.w8(i, sf::shield_type, sh.u8(ship, kShShield));
     S.w8(i, sf::computer, sh.u8(ship, kShComputer));
-    S.w8(i, sf::drive, owner < 8 ? sh.u8(ship, kShDrive) : tech_.drive(owner));
+    S.w8(i, sf::drive, !lay.special(owner) ? sh.u8(ship, kShDrive) : tech_.drive(owner));
     S.w8(i, sf::base_speed, sh.u8(ship, kShBaseSpeed));
     S.w8(i, sf::removed, 0);
     S.w8(i, sf::hull_class, sh.u8(ship, kShHull));
@@ -351,7 +356,7 @@ void Setup::load_ship(int ship, int i) {
     S.w8(i, sf::crew_level, sh.u8(ship, kShCrew));
     const int leader = sh.i16(ship, kShLeader);
     S.w16(i, sf::leader, leader < 0 || cs_.leaders.u8(leader, lf::unavailable) != 0 ? -1 : leader);
-    if (sh.u8(ship, kShKind) == 0 && sh.i8(ship, kShOwner) < 9) {
+    if (sh.u8(ship, kShKind) == 0 && !lay.from_guardian(sh.i8(ship, kShOwner))) {
         const int hull = S.u8(i, sf::hull_class);
         S.w8(i, sf::marines, dr().hull[static_cast<std::size_t>(std::min(hull, 8))][3]);
         if (bit_of(S, i, sf::specials, 0x24) && !bit_of(S, i, sf::damaged_specials, 0x24)) {
@@ -369,7 +374,7 @@ void Setup::load_ship(int ship, int i) {
     if (structure < sh.i16(ship, kShStructureDamage)) {
         S.w16(i, sf::structure_damage, structure - 1);
     }
-    if (S.u8(i, sf::hull_class) == 5 && owner < 8) {
+    if (S.u8(i, sf::hull_class) == 5 && !lay.special(owner)) {
         S.w16(i, kPicture, 0x2B);
     } else {
         S.w16(i, kPicture, sh.i8(ship, kShPicture));
@@ -385,18 +390,18 @@ void Setup::load_ship(int ship, int i) {
     for (int k = 0; k < 4; ++k) {
         S.w16(i, sf::shield_facing + 2 * k, S.i16(i, sf::shield_max));
     }
-    if (S.u8(i, sf::owner) > 8 && S.u8(i, sf::drive) == 0) {
-        switch (S.u8(i, sf::owner)) {
-            case 9:
-            case 0xB:
+    if (lay.from_guardian(S.u8(i, sf::owner)) && S.u8(i, sf::drive) == 0) {
+        switch (lay.special_kind(S.u8(i, sf::owner))) {
+            case SpecialOwner::guardian:
+            case SpecialOwner::monster_2:
                 S.w8(i, sf::drive, 4);
                 break;
-            case 10:
-            case 0xE:
+            case SpecialOwner::monster_1:
+            case SpecialOwner::monster_5:
                 S.w8(i, sf::drive, 2);
                 break;
-            case 0xC:
-            case 0xD:
+            case SpecialOwner::monster_3:
+            case SpecialOwner::monster_4:
                 S.w8(i, sf::drive, 6);
                 break;
             default:
@@ -1054,9 +1059,9 @@ void Setup::bombard(EconomyState& tables, BombRecord& rec) {
     // when that battle was fought at this star.
     cs_.nebula = env_.in_nebula(t_.stars.i16(f_.star, kStX), t_.stars.i16(f_.star, kStY)) ? 1 : 0;
     for (const int side : {cs_.attacker_player, cs_.defender_player}) {
-        if (side >= 0 && side < 9) {
-            cs_.fighter_beam_weapon[static_cast<std::size_t>(side)] = best_point_defence(side);
-            cs_.fighter_bomb_weapon[static_cast<std::size_t>(side)] = tech_.bomb(side);
+        if (side >= 0 && !layout_of(t_.players).from_guardian(side)) {
+            empire_entry(cs_.fighter_beam_weapon, side) = best_point_defence(side);
+            empire_entry(cs_.fighter_bomb_weapon, side) = tech_.bomb(side);
         }
     }
     out_.attackers = f_.fa;
@@ -1109,6 +1114,7 @@ void Setup::bombard(EconomyState& tables, BombRecord& rec) {
 
 // The whole set-up of a battle between the fleets of `f_` (and the colony or the extra star).
 void Setup::run() {
+    const EmpireLayout& lay = layout_of(t_.players);
     const RecordTable& ships = t_.ships;
     take_tables();
     const bool home = f_.star == c_.num_stars;  // the extra star, defended by side 8
@@ -1142,7 +1148,7 @@ void Setup::run() {
     cs_.count = 1;
     cs_.attacker_player = ships.i8(f_.fa.front(), kShOwner);
     if (home) {
-        cs_.defender_player = 8;
+        cs_.defender_player = layout_of(t_.players).code(SpecialOwner::invaders);
     } else if (f_.colony == -1) {
         cs_.defender_player = f_.fd.empty() ? 0 : ships.i8(f_.fd.front(), kShOwner);
         if (f_.fd.empty()) {
@@ -1180,7 +1186,8 @@ void Setup::run() {
     // The defender's net hits the attackers; a side without warships and defences has lost without a fight.
     bool decided = false;
     const int def = cs_.defender_player;
-    if (def < 8 && f_.star < c_.num_stars && ((t_.stars.u8(f_.star, kStNet) >> (def & 31)) & 1) != 0) {
+    if (!layout_of(t_.players).special(def) && f_.star < c_.num_stars &&
+        ((t_.stars.u8(f_.star, kStNet) >> (def & 31)) & 1) != 0) {
         decided = apply_net() != 0;
         out_.result = -1;
     }
@@ -1210,13 +1217,13 @@ void Setup::run() {
         return;
     }
     const int att = cs_.attacker_player;
-    if (att < 9) {
-        cs_.fighter_beam_weapon[static_cast<std::size_t>(att)] = best_point_defence(att);
-        cs_.fighter_bomb_weapon[static_cast<std::size_t>(att)] = tech_.bomb(att);
+    if (!lay.from_guardian(att)) {
+        empire_entry(cs_.fighter_beam_weapon, att) = best_point_defence(att);
+        empire_entry(cs_.fighter_bomb_weapon, att) = tech_.bomb(att);
     }
-    if (def <= 8) {
-        cs_.fighter_beam_weapon[static_cast<std::size_t>(def)] = best_point_defence(def);
-        cs_.fighter_bomb_weapon[static_cast<std::size_t>(def)] = tech_.bomb(def);
+    if (!lay.from_guardian(def)) {
+        empire_entry(cs_.fighter_beam_weapon, def) = best_point_defence(def);
+        empire_entry(cs_.fighter_bomb_weapon, def) = tech_.bomb(def);
     }
     if (home) {
         load_home();

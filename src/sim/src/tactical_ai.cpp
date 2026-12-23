@@ -7,6 +7,7 @@
 #include <cstdlib>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/tactical.hpp"
 
 namespace openmoo2::sim {
@@ -117,6 +118,7 @@ int TacticalBattle::weapon_in_range(int k, int i, int t, int flag, int rng) cons
 
 // 1 = this weapon may be used against target t at all (immunities, the planet, monsters).
 int TacticalBattle::target_legal(int weapon, int mods, int t, int flag) const {
+    const EmpireLayout& lay = layout_of(s_.combat.players);
     const int w = weapon & 0xFFFF;
     if (s16(flag) == 1) {
         int r = can_fire_at_stacks(w, mods);
@@ -134,8 +136,9 @@ int TacticalBattle::target_legal(int weapon, int mods, int t, int flag) const {
     const int orig_owner = ships().u8(t, sf::original_owner);
     const int owner = ships().u8(t, sf::owner);
     int r = 1;
-    if (c_.in_stasis(t) || ((flags & 8) != 0 && orig_owner >= 8 && orig_owner != 9) || (kind == 3 && s16(t) != 0) ||
-        w == 0x21) {
+    if (c_.in_stasis(t) ||
+        ((flags & 8) != 0 && lay.special(orig_owner) && !lay.is(SpecialOwner::guardian, orig_owner)) ||
+        (kind == 3 && s16(t) != 0) || w == 0x21) {
         r = 0;
     } else if (s16(t) == 0) {
         if (w == 0x1C) {
@@ -144,7 +147,7 @@ int TacticalBattle::target_legal(int weapon, int mods, int t, int flag) const {
         if (kind == 5 && (w == 0xD || w == 0x20 || (w >= 0x22 && w <= 0x25) || w == 0x27 || w == 0x2C || w == 0x2D)) {
             r = 0;
         }
-    } else if (w == 0x1C && owner >= 9) {
+    } else if (w == 0x1C && lay.from_guardian(owner)) {
         r = 0;
     }
     if (ships().u8(t, sf::vortex_turns) != 0 && w == 0x25) {
@@ -325,7 +328,7 @@ int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int
     }
     d = tdiv64(static_cast<std::int64_t>(s16(d)) * ordnance(owner), 100);
     int md = S.i16(t, sf::missile_defence);
-    if (owner < 8) {
+    if (!layout_of(s_.combat.players).special(owner)) {
         const RecordTable& P = s_.combat.players;
         if (P.u8(owner, pf::scanner_70) == 3) {
             md -= 70;
@@ -803,7 +806,8 @@ int TacticalBattle::avg_kills(int e, int c, int n, int w, int& left, int k) {
 int TacticalBattle::retreat_check(int side) {
     const RecordTable& S = ships();
     side = s16(side);
-    if (side >= 8 || s_.combat.players.u8(side, pf::control) == 0x64 || s_.ai_retreat != 1) {
+    if (layout_of(s_.combat.players).special(side) || s_.combat.players.u8(side, pf::control) == 0x64 ||
+        s_.ai_retreat != 1) {
         return 0;
     }
     if (dissipator_present(side) != 0) {
@@ -1377,7 +1381,7 @@ void TacticalBattle::ai_ship_turn() {
     const int mode = owner < kTacticalSides ? s_.side_mode[static_cast<std::size_t>(owner)] : 0;
     OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} of side {}, mode {}", cur, owner, mode);
     if ((out_of_ammo(cur) != 0 || mode == 0xFF) && S.u8(cur, sf::drive) != 0 && dissipator_present(owner) == 0 &&
-        owner < 8 && s_.ai_retreat == 1) {
+        !layout_of(s_.combat.players).special(owner) && s_.ai_retreat == 1) {
         S.w8(cur, sf::retreating, 1);
         S.w8(cur, 0x47, 0xFF);
         OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} will retreat (mode {}, out of ammunition {})", cur, mode,

@@ -6,12 +6,12 @@
 #include <cstddef>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 namespace {
 
 // The guardian's owner and star, the fixed prize technology and the field of the random ones.
-constexpr int kGuardianSide = 9;
 constexpr int kGuardianStar = 0;
 constexpr int kRewardTech = 0x2F;
 constexpr int kRewardField = 0x4A;  // the random technologies belong to this field
@@ -84,7 +84,7 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
     // The lost battle leaves the guardian's record in the table (its mode says it is gone): the prize takes it.
     int ship = -1;
     for (int k = 0; k < s.num_ships && ship < 0; ++k) {
-        if (s.ships.u8(k, kShOwner) == kGuardianSide) {
+        if (layout_of(s.players).is(SpecialOwner::guardian, s.ships.u8(k, kShOwner))) {
             ship = k;
         }
     }

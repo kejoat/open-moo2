@@ -11,6 +11,7 @@
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 
 namespace openmoo2::sim {
@@ -20,7 +21,6 @@ namespace {
 constexpr int kShHull = 0x10, kShShield = 0x12, kShComputer = 0x15, kShWeapons = 0x1C, kShSpeedByte = 0x60,
               kShCrew = 0x71, kShExperience = 0x72, kShDamagedSpecials = 0x76, kShStructDamage = 0x7B,
               kShArmourDamage = 0x7D;
-constexpr int kEmpires = 8;
 constexpr int kPlayerAttack = 0x8A6, kPlayerDefence = 0x8A5, kPlayerEvasive = 0x8BC;
 constexpr int kSpecials = 39;
 // The specials with a say in a ship's beam values.
@@ -105,7 +105,7 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
     const RecordTable& sh = ts.ships;
     const auto special = [&](int bit) { return mov::bit_test(sh, ship, mov::kShSpecials, bit) != 0; };
     const int owner = sh.i8(ship, mov::kShOwner);
-    const bool empire = owner >= 0 && owner < kEmpires;
+    const bool empire = layout_of(ts.players).empire(owner);
     ShipDetails d;
     d.crew = static_cast<std::uint8_t>(std::min<int>(sh.u8(ship, kShCrew), 4));
     d.experience = static_cast<std::uint16_t>(sh.u16(ship, kShExperience));

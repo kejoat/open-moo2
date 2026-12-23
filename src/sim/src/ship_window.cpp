@@ -10,6 +10,7 @@
 #include "command_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
@@ -18,8 +19,7 @@ namespace openmoo2::sim {
 namespace {
 
 // Offsets in the combat, player, leader and ship records.
-constexpr int kEmpires = 8;
-constexpr int kOwnerNone = 8;   // the guardian's side: its base has the largest hull row
+constexpr int kNoColour = 8;    // the ship was not built by an empire
 constexpr int kPicture = 0xC4;  // combat record
 constexpr int kPlRace = 0x25, kPlColour = 0x26, kPlFast = 0x8BC;
 constexpr int kLdPortrait = 0x31;
@@ -43,11 +43,11 @@ bool works(const RecordTable& t, int special) {
 }
 
 // The hull row with the hit points of the record: a ship's class, or the kind of an orbital base.
-int hull_row(const RecordTable& r, int station) {
+int hull_row(const EmpireLayout& lay, const RecordTable& r, int station) {
     if (r.u8(0, sf::drive) != 0) {
         return r.u8(0, sf::hull_class);
     }
-    return r.u8(0, sf::owner) == kOwnerNone ? 8 : station;
+    return lay.is(SpecialOwner::invaders, r.u8(0, sf::owner)) ? 8 : station;
 }
 
 // Hull row of the colony's orbital base.
@@ -68,18 +68,19 @@ int station_of(const RecordTable& colonies, int colony) {
 void fill(ShipWindowView& v, const RecordTable& players, const RecordTable& leaders, const DesignRules& design,
           const CombatRules& combat, int station) {
     const RecordTable& r = v.record;
+    const EmpireLayout& lay = layout_of(players);
     const int owner = r.u8(0, sf::owner);
-    const bool empire = owner < kEmpires && owner < players.count();
+    const bool empire = !lay.special(owner) && owner < players.count();
     v.picture = r.i16(0, kPicture);
     const int builder = r.u8(0, sf::original_owner);  // its pictures; the palette has the owner's colours
-    v.colour = builder < kEmpires && builder < players.count() ? players.u8(builder, kPlColour) : kEmpires;
+    v.colour = !lay.special(builder) && builder < players.count() ? players.u8(builder, kPlColour) : kNoColour;
     v.race_picture = players.u8(empire ? owner : 0, kPlRace);
     const int leader = r.i16(0, sf::leader);
     v.officer_portrait = leader >= 0 && leader < leaders.count() ? leaders.u8(leader, kLdPortrait) : -1;
     constexpr int kParsecs = 25, kAttack = 7, kHits = 2, kArmourPercent = 1, kWeaponKind = 1;
     v.drive_parsecs = cell(design.drive, r.u8(0, sf::drive), kParsecs);
     v.computer_attack = cell(design.computer, r.u8(0, sf::computer), kAttack);
-    const int hull = cell(design.hull, hull_row(r, station), kHits);
+    const int hull = cell(design.hull, hull_row(lay, r, station), kHits);
     v.full_armour = hull + cell(design.armour, r.u8(0, sf::armour_type), kArmourPercent) * hull / 100;
     if (bit(r, sf::specials, kTripleArmour)) {
         v.full_armour *= 3;
@@ -156,7 +157,7 @@ ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int s
     constexpr int kLargestHull = 5, kLargestPicture = 0x2B;
     r.w16(0, kPicture, r.u8(0, sf::hull_class) == kLargestHull ? kLargestPicture : ts.ships.i8(ship, kShPicture));
     const int owner = r.u8(0, sf::owner);
-    fill_damaged_values(r, owner < kEmpires && ts.players.u8(owner, kPlFast) != 0);
+    fill_damaged_values(r, !layout_of(ts.players).special(owner) && ts.players.u8(owner, kPlFast) != 0);
     const ShipDetails d = ship_details(ts, rules, ship);
     r.w16(0, sf::beam_attack, d.attack);
     r.w16(0, sf::beam_defence, d.defence);
@@ -215,7 +216,8 @@ ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules&
         const TechLookups best(c.players, design, combat);
         v.best_armour_structure = planet_structure(state, combat, design);
         const int shield = best.shield(owner);
-        v.best_shield = owner == kOwnerNone || shield >= static_cast<int>(combat.shield_level.size())
+        v.best_shield = layout_of(c.players).is(SpecialOwner::invaders, owner) ||
+                                shield >= static_cast<int>(combat.shield_level.size())
                             ? 0
                             : static_cast<int>(combat.shield_level[static_cast<std::size_t>(shield)]);
     }

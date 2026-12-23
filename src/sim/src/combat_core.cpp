@@ -7,6 +7,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -110,6 +111,7 @@ bool Combat::on_side(int j, int owner) const {
 // ---- current speed (0x4528f) ---------------------------------------------------------------------------------------
 // Combat speed: drive damage, bonuses and slowing beams (0 without a drive or in a black hole).
 int Combat::speed_now(int i) const {
+    const EmpireLayout& lay = layout_of(s_.players);
     const RecordTable& S = s_.ships;
     if (S.u8(i, sf::drive) != 0 && !in_black_hole(i)) {
         int base = S.u8(i, sf::base_speed);
@@ -120,7 +122,7 @@ int Combat::speed_now(int i) const {
         const int owner = S.u8(i, sf::owner);
         const int drive_hp = S.i16(i, sf::drive_hp);
         const int drive_max = S.i16(i, sf::drive_max);
-        if (owner < 10) {
+        if (!lay.from_monsters(owner)) {
             // A damaged drive loses speed; players' ships stop at half damage.
             const int half = static_cast<int>(tdiv(drive_max, 2));
             v = tdiv(static_cast<std::int64_t>(drive_hp - half) * s16(base), drive_max - half);
@@ -130,7 +132,7 @@ int Combat::speed_now(int i) const {
         if (s16(v) < 0) {
             v = 0;
         }
-        if (owner < 8 && s_.players.u8(owner, pf::fast_ships) != 0) {
+        if (!lay.special(owner) && s_.players.u8(owner, pf::fast_ships) != 0) {
             v += 4;
         }
         v = s16(v);
@@ -189,7 +191,8 @@ int Combat::leader_skill(int officer, int skill) const {
 
 // Attack bonus of the side: station, best officers, the special of computer-only fights.
 int Combat::fleet_attack_bonus(int owner) const {
-    const bool nonplayer = s_.attacker_player > 8 || s_.defender_player > 8;
+    const EmpireLayout& lay = layout_of(s_.players);
+    const bool nonplayer = lay.from_guardian(s_.attacker_player) || lay.from_guardian(s_.defender_player);
     int station = 0, best_w = 0, best_l = 0, extra = 0;
     for (int j = 0; j < s_.count; ++j) {
         if (!on_side(j, owner)) {
@@ -284,7 +287,7 @@ int Combat::attack_bonus(int i) const {
     }
     const int owner = s_.ships.u8(i, sf::owner);
     v += fleet_attack_bonus(owner);
-    if (owner < 8) {
+    if (!layout_of(s_.players).special(owner)) {
         v += s_.players.i8(owner, pf::race_attack);
     }
     return s16(v);
@@ -314,7 +317,8 @@ int Combat::defence_bonus(int i, int missile) const {
     } else {
         side -= jam_f;
     }
-    const int race = (S.u8(i, sf::drive) != 0 && owner < 8) ? s_.players.i8(owner, pf::race_defence) : 0;
+    const int race =
+        (S.u8(i, sf::drive) != 0 && !layout_of(s_.players).special(owner)) ? s_.players.i8(owner, pf::race_defence) : 0;
     return s16(base + crew + spec + side + race);
 }
 

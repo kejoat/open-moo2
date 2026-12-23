@@ -6,6 +6,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -13,6 +14,7 @@ namespace openmoo2::sim {
 // Returns above 0 when the attacker won, below 0 when the defender did.
 int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vector<int>& fd, int nd, int star,
                              int colony, int arg3, int arg4) {
+    const EmpireLayout& lay = layout_of(s_.players);
     RecordTable& SB = s_.ship_tab;
     RecordTable& Q = s_.q;
     std::array<int, 20> cnt{};
@@ -35,20 +37,20 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
     std::fill(Q.bytes().begin(), Q.bytes().end(), std::uint8_t{0});  // 0x127776 clears the block of the records first
     s_.attacker_player = SB.i8(fa.at(0), 0x63);
     if (s16(star) == s_.num_stars) {
-        s_.defender_player = 8;
+        s_.defender_player = layout_of(s_.players).code(SpecialOwner::invaders);
     } else if (nd == 0) {
         s_.defender_player = s_.colony_tab.i8(s_.colony_slot, 0);
     } else {
         s_.defender_player = SB.i8(fd.at(0), 0x63);
     }
     // Owner 9 against another computer-only side: the other side's ships just go.
-    if (s_.attacker_player == 9 && s_.defender_player >= 8) {
+    if (lay.is(SpecialOwner::guardian, s_.attacker_player) && lay.special(s_.defender_player)) {
         for (int k = 0; k < nd; ++k) {
             strategic.kill_ship(fd.at(static_cast<std::size_t>(k)));
         }
         return 1;
     }
-    if (s_.defender_player == 9 && s_.attacker_player >= 8) {
+    if (lay.is(SpecialOwner::guardian, s_.defender_player) && lay.special(s_.attacker_player)) {
         for (int k = 0; k < na; ++k) {
             strategic.kill_ship(fa.at(static_cast<std::size_t>(k)));
         }
@@ -65,7 +67,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
     strategic.load(SideKind::attacker, fa, na, bon);
     s_.attacker_count = s16(s_.count - 1);
     // A player's star defence may decide the battle before it starts.
-    if (s_.defender_player < 8 && s16(star) < s_.num_stars) {
+    if (!lay.special(s_.defender_player) && s16(star) < s_.num_stars) {
         if ((strategic.has_artemis(s_.defender_player, star) & 0xFF) != 0) {
             artemis = strategic.apply_artemis(1) & 0xFF;
             if (artemis != 0) {
@@ -100,7 +102,8 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         if (Q.i16(i, qf::ship) != -1) {
             const int ship = Q.i16(i, qf::ship);
             const int o = Q.u8(i, qf::owner);
-            if (counter(o) > 0 || (o < 8 && (s_.players.u8(o, pf::f11b) == 3 || s_.players.u8(o, pf::f8b0) != 0))) {
+            if (counter(o) > 0 ||
+                (!lay.special(o) && (s_.players.u8(o, pf::f11b) == 3 || s_.players.u8(o, pf::f8b0) != 0))) {
                 Q.w16(i, qf::damage, 0);
                 SB.w16(ship, 0x7D, 0);
             } else if (s_.ship_damage_mode == 1) {
@@ -134,7 +137,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         }
     }
     // A battle between two players harms their relations.
-    if (s_.attacker_player < 8 && s_.defender_player < 8) {
+    if (!lay.special(s_.attacker_player) && !lay.special(s_.defender_player)) {
         if (s_.colony_slot != -1) {
             strategic.relations(-10000, s_.attacker_player, s_.defender_player, 0xA, s16(star), 1);
         }
@@ -172,11 +175,12 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
     // Remove the destroyed ships.
     for (int i = 0; i < s16(s_.count); ++i) {
         const int hull = Q.u8(i, qf::hull_class);
-        if (s16(star) == s_.num_stars && Q.u8(i, qf::owner) == 8 && Q.u8(i, qf::state) != 0 && hull < 6) {
+        if (s16(star) == s_.num_stars && lay.is(SpecialOwner::invaders, Q.u8(i, qf::owner)) &&
+            Q.u8(i, qf::state) != 0 && hull < 6) {
             strategic.kill_antaran_defence(hull);
         } else if (Q.u8(i, qf::state) != 0 && Q.i16(i, qf::ship) != -1) {
             const int ship = Q.i16(i, qf::ship);
-            if (Q.u8(i, qf::owner) == 8) {
+            if (lay.is(SpecialOwner::invaders, Q.u8(i, qf::owner))) {
                 strategic.kill_antaran_offence(hull);
             }
             if (SB.i16(ship, 0x74) > -1) {
@@ -186,11 +190,13 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         }
     }
     // A lost side of owner 10 or higher (a monster) is told to the game.
-    if (result >= 1 && s_.attacker_player < 8 && s_.defender_player >= 10 && SB.u8(fd.at(0), 0x13) != 0) {
+    if (result >= 1 && !lay.special(s_.attacker_player) && lay.from_monsters(s_.defender_player) &&
+        SB.u8(fd.at(0), 0x13) != 0) {
         result = 1;
         strategic.monster(s_.defender_player, -1, s_.attacker_player);
     }
-    if (result <= -1 && s_.defender_player < 8 && s_.attacker_player >= 10 && SB.u8(fa.at(0), 0x13) != 0) {
+    if (result <= -1 && !lay.special(s_.defender_player) && lay.from_monsters(s_.attacker_player) &&
+        SB.u8(fa.at(0), 0x13) != 0) {
         result = -1;
         strategic.monster(s_.attacker_player, -1, s_.defender_player);
     }

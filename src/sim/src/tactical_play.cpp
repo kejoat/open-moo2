@@ -8,6 +8,7 @@
 #include <tuple>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ground.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/tactical_fighters.hpp"
@@ -21,8 +22,7 @@ int slot_off(int k, int field) {
     return sf::weapon_base + kSlot * s16(k) + field;
 }
 constexpr int kFacing = 0x23, kSpecialSlotOk = 0xB8, kShipIndex = 0x1E, kSpTransporter = 0x23;
-constexpr int kFirstMonster = 10;  // sides 10..14
-constexpr int kControlSide = 11;   // the monster that takes over ships without marines
+constexpr int kControlSide = 11;  // the monster that takes over ships without marines
 constexpr int kSpRepair = 3, kSpFastMissiles = 12, kSpBeamRecharge = 16;
 }  // namespace
 
@@ -66,7 +66,8 @@ int TacticalBattle::completely_on_screen(int i) const {
         return 0;
     }
     if (i == 0) {
-        const int size = s_.combat.defender_player == 8 ? 2 : planet_size();
+        const int size =
+            layout_of(s_.combat.players).is(SpecialOwner::invaders, s_.combat.defender_player) ? 2 : planet_size();
         if (size <= 4) {
             static constexpr std::array<int, 5> kFar = {2, 3, 5, 6, 7};
             const int d = kFar[static_cast<std::size_t>(size)];
@@ -89,7 +90,8 @@ int TacticalBattle::partly_on_screen(int i) const {
     const int v = on_screen(x, y);
     int d = 0;
     if (i == 0) {
-        const int size = s_.combat.defender_player == 8 ? 2 : planet_size();
+        const int size =
+            layout_of(s_.combat.players).is(SpecialOwner::invaders, s_.combat.defender_player) ? 2 : planet_size();
         if (size > 4) {
             return v;
         }
@@ -488,7 +490,8 @@ void TacticalBattle::retarget_missile(int m) {
     const int weapon = K.i16(m, mf::weapon);
     const int owner = S.u8(K.i16(m, mf::ship), sf::owner);
     int best = -1;
-    if (w_kind(weapon) == 4 || (owner < 8 && s_.combat.players.u8(owner, pf::mode_145) == 3)) {
+    if (w_kind(weapon) == 4 ||
+        (!layout_of(s_.combat.players).special(owner) && s_.combat.players.u8(owner, pf::mode_145) == 3)) {
         int bestd = 30000;
         const int other = owner == s_.combat.attacker_player ? s_.combat.defender_player : s_.combat.attacker_player;
         for (int j = 0; j < count(); ++j) {
@@ -640,7 +643,7 @@ void TacticalBattle::destroy_fx(int i, int x, int y, int how) {
         snap_view(s16(x) / 20, s16(y) / 20);
         tell({.kind = TacticalEvent::Kind::view, .ship = i});
     }
-    if (S.u8(i, sf::original_owner) >= kFirstMonster) {
+    if (layout_of(s_.combat.players).from_monsters(S.u8(i, sf::original_owner))) {
         // a monster breaks up in its own picture whatever destroyed it: no draws and no blast at its neighbours
         S.w16(i, sf::web_damage, 0);
         if (effects_on()) {
@@ -1605,6 +1608,7 @@ std::pair<int, int> TacticalBattle::boarding_strengths(int a_player, int a_count
 
 // Whether ship a would board ship t: 0 not, 1 raid, 2 capture (by the odds of one marine against one).
 int TacticalBattle::board_kind(int a, int t) {
+    const EmpireLayout& lay = layout_of(s_.combat.players);
     RecordTable& S = ships();
     a = s16(a);
     t = s16(t);
@@ -1614,9 +1618,9 @@ int TacticalBattle::board_kind(int a, int t) {
     const int rng = s16(range_to_ship(a, t));
     const int reach = c_.has_special(a, kSpTransporter) != 0 ? 4 : 1;
     const int cur = s_.current;
-    bool ok =
-        !(S.u8(t, sf::owner) > 8 || S.u8(a, sf::owner) > 8 || c_.functional(t) == 0 || S.u8(t, sf::cloak_state) == 4 ||
-          flag48(a, 1) != 0 || t == 0 || S.u8(t, sf::owner) == S.u8(cur, sf::owner) || rng > reach);
+    bool ok = !(lay.from_guardian(S.u8(t, sf::owner)) || lay.from_guardian(S.u8(a, sf::owner)) ||
+                c_.functional(t) == 0 || S.u8(t, sf::cloak_state) == 4 || flag48(a, 1) != 0 || t == 0 ||
+                S.u8(t, sf::owner) == S.u8(cur, sf::owner) || rng > reach);
     if (ok && reach != 4 && s16(c_.current_speed(t)) > 0) {
         ok = false;
     }
@@ -1635,10 +1639,11 @@ int TacticalBattle::board_kind(int a, int t) {
     const int own = S.u8(a, sf::owner);
     const int enemy =
         own == (s_.combat.attacker_player & 0xFFFF) ? s_.combat.defender_player : s_.combat.attacker_player;
-    if (s_.combat.attacker_player > 8 || s_.combat.defender_player > 8 || flag48(a, 1) != 0) {
+    if (lay.from_guardian(s_.combat.attacker_player) || lay.from_guardian(s_.combat.defender_player) ||
+        flag48(a, 1) != 0) {
         return 0;
     }
-    if (own == 8) {
+    if (lay.is(SpecialOwner::invaders, own)) {
         return 1;
     }
     const auto [mine, theirs] = boarding_strengths(own, 1, 0, enemy, 1, 0);
@@ -1756,7 +1761,7 @@ void TacticalBattle::take_ship(int t, int x, int y) {
     S.w8(t, sf::owner, nw);
     retarget_missiles_at(t);
     end_held_effects(t);
-    if (s16(nw) >= 8 || s_.combat.players.u8(s16(nw), 0x8B8) == 0) {
+    if (layout_of(s_.combat.players).special(s16(nw)) || s_.combat.players.u8(s16(nw), 0x8B8) == 0) {
         S.w8(t, sf::departed, 1);
     }
     S.w8(t, sf::retreating, 0);
@@ -1791,15 +1796,16 @@ int TacticalBattle::engineer_bonus(int side) const {
 
 // End-of-round repairs: the repair special, the engineer officers and an empire trait.
 void TacticalBattle::repair_all() {
+    const EmpireLayout& lay = layout_of(s_.combat.players);
     const RecordTable& S = ships();
     const int att = s_.combat.attacker_player;
     const int dfd = s_.combat.defender_player;
     int pa = engineer_bonus(att);
     int pd = engineer_bonus(dfd);
-    if (att < 8 && s_.combat.players.u8(att, pf::f8b0) != 0) {
+    if (!lay.special(att) && s_.combat.players.u8(att, pf::f8b0) != 0) {
         pa += 10;
     }
-    if (dfd < 8 && s_.combat.players.u8(dfd, pf::f8b0) != 0) {
+    if (!lay.special(dfd) && s_.combat.players.u8(dfd, pf::f8b0) != 0) {
         pd += 10;
     }
     OPENMOO2_LOG_TRACE("sim", "repairs: side {} bonus {}, side {} bonus {}", att, pa, dfd, pd);
@@ -1929,7 +1935,7 @@ void TacticalBattle::repair_ship(int i, int pct) {
 int TacticalBattle::self_destruct(int i) {
     const RecordTable& S = ships();
     i = s16(i);
-    if (S.u8(i, sf::owner) > 8 || i == 0 || S.u8(i, sf::drive) == 0) {
+    if (layout_of(s_.combat.players).from_guardian(S.u8(i, sf::owner)) || i == 0 || S.u8(i, sf::drive) == 0) {
         return 0;
     }
     const int own = S.u8(i, sf::owner);

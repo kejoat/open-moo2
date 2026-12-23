@@ -3,6 +3,7 @@
 // Combat: boarding and raids (docs/re/combat.md section 7c). Follows original/tools/combat.py.
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ground.hpp"
 
 namespace openmoo2::sim {
@@ -40,7 +41,7 @@ int Combat::crew_boarding_bonus(int i) const {
 
 // The owner is a human player.
 bool Combat::human_slot(int owner) const {
-    return owner < 8 && s_.players.u8(owner, pf::control) == 0x64;
+    return !layout_of(s_.players).special(owner) && s_.players.u8(owner, pf::control) == 0x64;
 }
 
 // Whether the boarding message waits for the player (a human side not on auto).
@@ -101,7 +102,9 @@ void Combat::resolve_capture(int a, int t, int n, int x, int y) {
     // The numbers shown are the class 1 strengths, less the difficulty offset (troop byte 0xf) of a computer side.
     const auto shown = [this](const ground::Block& b, int owner) {
         const int strength = s16(static_cast<int>(b[4]) | static_cast<int>(b[5]) << 8);
-        return owner >= 8 || s_.players.u8(owner, pf::control) != 0x64 ? s16(strength - s8(b[0x33])) : strength;
+        return layout_of(s_.players).special(owner) || s_.players.u8(owner, pf::control) != 0x64
+                   ? s16(strength - s8(b[0x33]))
+                   : strength;
     };
     report.bonus_a = shown(sa, owner_a);
     report.bonus_b = shown(sb, owner_t);

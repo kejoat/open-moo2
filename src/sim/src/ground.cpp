@@ -4,6 +4,7 @@
 #include "openmoo2/sim/ground.hpp"
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim::ground {
 namespace {
@@ -81,7 +82,7 @@ int word(const Block& b, int off) noexcept {
 Troop troop_block(const CombatRules& rules, const RecordTable& players, int level, int player, int flag) {
     Troop b{};
     const int p = s16v(player);
-    if (p >= 8) {
+    if (layout_of(players).special(p)) {
         b[0] = 10;
         b[1] = 10;
         b[2] = 1;

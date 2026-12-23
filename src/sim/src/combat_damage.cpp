@@ -6,6 +6,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -243,7 +244,8 @@ int Combat::is_dead(int i) const {
     const RecordTable& S = s_.ships;
     int r = 0;
     if (S.i16(i, sf::structure_damage) < S.i16(i, sf::structure_max)) {
-        if (S.i16(i, sf::drive_hp) == 0 && S.u8(i, sf::owner) < 10 && S.u8(i, sf::drive) != 0) {
+        if (S.i16(i, sf::drive_hp) == 0 && !layout_of(s_.players).from_monsters(S.u8(i, sf::owner)) &&
+            S.u8(i, sf::drive) != 0) {
             r = 3;
         }
     } else {
@@ -295,7 +297,7 @@ std::pair<int, int> Combat::select_internal(int i, int bypass, int ion, int ap_p
     } else {
         chance = 100;
     }
-    if (S.u8(i, sf::owner) > 9 && s16(chance) > 25) {
+    if (layout_of(s_.players).from_monsters(S.u8(i, sf::owner)) && s16(chance) > 25) {
         chance = 25;
     }
     if (s16(chance) < s16(roll)) {
@@ -574,7 +576,7 @@ ShipDamageResult Combat::ship_damage(int t, int dmg, int facing, int mods, int w
     }
     // Monsters and the structure-only weapons.
     const int ion = wflags & 8;
-    if (ion != 0 && S.u8(t, sf::owner) > 9) {
+    if (ion != 0 && layout_of(s_.players).from_monsters(S.u8(t, sf::owner))) {
         dmg = dmg / 4;  // monsters take a quarter from these weapons
     }
     if (dmg > 0) {
