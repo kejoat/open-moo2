@@ -12,6 +12,7 @@
 
 namespace {
 
+// Routes the C runtime's reports to stderr as soon as the program starts.
 struct QuietCrtDialogs {
     QuietCrtDialogs() noexcept {
 #ifdef _DEBUG  // the report functions are empty macros in release builds

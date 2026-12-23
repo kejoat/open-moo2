@@ -15,6 +15,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Whether a text holds a part, and how often.
 bool has(std::string_view text, std::string_view part) {
     return text.find(part) != std::string_view::npos;
 }

@@ -9,6 +9,7 @@
 
 namespace {
 
+// Nests log scopes `remaining` deep and notes the deepest count.
 void nest(int remaining, std::size_t& deepest_seen) {
     OPENMOO2_LOG_SCOPE("Nest", "remaining={}", remaining);
     deepest_seen = std::max(deepest_seen, openmoo2::log::current_scopes().size());

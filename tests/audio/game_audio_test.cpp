@@ -52,6 +52,7 @@ public:
     }
 };
 
+// A fixed choice instead of the random one.
 unsigned pick_second(unsigned n) {
     return n > 1 ? 1U : 0U;
 }

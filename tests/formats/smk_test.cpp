@@ -64,6 +64,7 @@ sk::FileSpec basic_spec() {
     return f;
 }
 
+// Opens a decoder on bytes and shows its error on failure.
 Expected<SmkDecoder, SmkError> open_bytes(const Bytes& b) {
     auto d = SmkDecoder::open(b, "test.smk");
     if (!d) {

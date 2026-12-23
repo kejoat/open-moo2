@@ -22,6 +22,7 @@ using namespace openmoo2;
 namespace fs = std::filesystem;
 
 namespace {
+// Exit code and output of one call of the tool, run in this process.
 struct Run {
     int code;
     std::string out;
@@ -35,6 +36,7 @@ Run run(std::initializer_list<std::string_view> args) {
     return {code, out.str(), err.str()};
 }
 
+// File helpers and the folder of the tools' docs.
 bool has(const std::string& text, std::string_view part) {
     return text.find(part) != std::string::npos;
 }

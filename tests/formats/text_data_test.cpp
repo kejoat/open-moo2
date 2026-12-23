@@ -45,6 +45,7 @@ std::string env_value(const char* name) {
 
 using Digests = std::map<std::string, std::string>;  // line without its last token -> last token
 
+// Reads the reference list of checksums.
 Digests load_reference(const std::string& path) {
     Digests d;
     std::ifstream in(path);
@@ -62,6 +63,7 @@ Digests load_reference(const std::string& path) {
     return d;
 }
 
+// The upper case name without extension, and a checksum as text.
 std::string upper_stem(const fs::path& p) {
     std::string s = p.stem().string();
     std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });

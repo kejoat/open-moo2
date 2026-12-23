@@ -23,6 +23,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string environment(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;

@@ -16,6 +16,7 @@ using namespace openmoo2::viewer;
 
 namespace {
 
+// Key presses.
 KeyPress key(Key k) {
     return {k, 0};
 }
@@ -23,6 +24,7 @@ KeyPress ch(char c) {
     return {Key::character, c};
 }
 
+// The whole file, a search in lines and options for a run without a window.
 std::vector<std::uint8_t> read_file(const std::filesystem::path& p) {
     std::ifstream in(p, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};

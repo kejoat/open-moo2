@@ -22,6 +22,7 @@ render::FontSet test_fonts() {
     return *set;
 }
 
+// A text style with made-up colours.
 render::TextStyle style() {
     render::TextStyle t;
     t.colours = {10, 11, 12, 13, 14, 15, 16, 17};

@@ -31,6 +31,7 @@ render::FontSet test_fonts() {
     return set;
 }
 
+// A paragraph style with made-up colours, and the laid out lines as text.
 render::ParagraphStyle style(std::size_t font = 2) {
     render::ParagraphStyle s;
     s.font = font;

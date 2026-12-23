@@ -11,6 +11,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A game in progress, and the number of a tutorial step.
 TutorialFacts game() {
     TutorialFacts f;
     f.in_game = true;

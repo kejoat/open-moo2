@@ -13,6 +13,7 @@ using namespace openmoo2;
 namespace fs = std::filesystem;
 
 namespace {
+// Exit code and output of one call of the tool, run in this process.
 struct Run {
     int code;
     std::string out;
@@ -26,6 +27,7 @@ Run run(std::initializer_list<std::string_view> args) {
     return {code, out.str(), err.str()};
 }
 
+// File helpers.
 fs::path write_file(const fs::path& path, const formats::Bytes& bytes) {
     fs::create_directories(path.parent_path());
     std::ofstream(path, std::ios::binary)
@@ -38,6 +40,7 @@ formats::Bytes read_file(const fs::path& path) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
+// The entries of the made-up archive.
 std::vector<formats::Bytes> entries() {
     return {test::bytes_of("0123456789"), {}, test::bytes_of(std::string_view("RIFF\0\0\0\0WAVEdata", 16))};
 }

@@ -16,6 +16,7 @@ using namespace openmoo2::viewer;
 
 namespace {
 
+// Key presses, and a canvas with palette to draw the model into.
 KeyPress key(Key k, char c = 0) {
     return {k, c};
 }
@@ -25,6 +26,7 @@ struct Screen {
     formats::Palette palette;
 };
 
+// Set pixels, a fixed size text record and the data folder with texts and sounds.
 std::size_t lit_pixels(const render::Framebuffer8& fb) {
     std::size_t n = 0;
     for (std::int32_t y = 0; y < fb.size().h; ++y) {
@@ -74,6 +76,7 @@ std::filesystem::path make_text_sound_data(const std::string& name) {
     return dir;
 }
 
+// The silent audio device of the model.
 audio::NullAudioDevice& silent(ViewerModel& m) {
     auto* d = dynamic_cast<audio::NullAudioDevice*>(&m.audio());
     REQUIRE(d != nullptr);
@@ -271,6 +274,7 @@ formats::Bytes german_font_entry() {
     return e;
 }
 
+// The data folder with fonts, with or without the German one.
 std::filesystem::path make_font_data(const std::string& name, bool with_german_font) {
     const auto dir = make_text_sound_data(name);
     test::write_file(dir / "FONTS.LBX", test::make_lbx({german_font_entry()}));

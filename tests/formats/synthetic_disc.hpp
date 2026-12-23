@@ -190,6 +190,7 @@ inline std::vector<std::uint8_t> build_mds(const std::vector<MdsBlock>& blocks) 
     return d;
 }
 
+// Write a binary or text file, creating its folder; bytes of a string.
 inline void write_bytes(const std::filesystem::path& p, const std::vector<std::uint8_t>& data) {
     std::filesystem::create_directories(p.parent_path());
     std::ofstream out(p, std::ios::binary | std::ios::trunc);

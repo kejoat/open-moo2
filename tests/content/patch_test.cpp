@@ -26,6 +26,7 @@ namespace t = openmoo2::test;
 
 namespace {
 
+// A fresh scratch folder and file helpers.
 fs::path scratch(const std::string& name) {
     const fs::path p = t::unique_root("moo2-patch-" + name);
     std::error_code ec;
@@ -46,6 +47,7 @@ std::string read_file(const fs::path& p) {
     return ss.str();
 }
 
+// A made-up data file; `variant` gives another content under the same name.
 std::string dummy(const std::string& name, int variant) {
     // Starts with a valid empty LBX header: the dummies are sound archives (#292).
     return std::string("\0\0\xAD\xFE\0\0\0\0\x0C\0\0\0", 12) + "dummy of " + name + " variant " +
@@ -93,6 +95,7 @@ void make_cd(const fs::path& dir) {
     }
 }
 
+// The entries of a made-up English patch archive.
 std::vector<t::ZipItem> english_patch_items() {
     return {{"HESTRNGS.LBX", t::bytes_of(dummy("HESTRNGS.LBX", 1)), {}},
             {"HELP.LBX", t::bytes_of(dummy("HELP.LBX", 1)), {}},

@@ -15,6 +15,7 @@ using namespace openmoo2;
 namespace fs = std::filesystem;
 
 namespace {
+// Exit code and output of one call of the tool, run in this process.
 struct Run {
     int code;
     std::string out;
@@ -28,6 +29,7 @@ Run run(std::initializer_list<std::string_view> args) {
     return {code, out.str(), err.str()};
 }
 
+// File helpers.
 fs::path write_file(const fs::path& path, const formats::Bytes& bytes) {
     fs::create_directories(path.parent_path());
     std::ofstream(path, std::ios::binary)
@@ -45,6 +47,7 @@ std::uint32_t be32(const formats::Bytes& b, std::size_t at) {
            b[at + 3];
 }
 
+// Made-up archives of pictures and fonts for the gfx commands.
 struct Files {
     std::string pictures;  // PIC.LBX: entry 0 = 4x3 picture with 2 frames, entry 1 = picture with a palette part
     std::string fonts;     // FONTS.LBX: entry 0 = font file, entries 1-2 = palettes

@@ -16,6 +16,7 @@ using namespace openmoo2;
 namespace fs = std::filesystem;
 
 namespace {
+// The rule tables of the repository.
 fs::path repo_rules() {
     return fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules";
 }

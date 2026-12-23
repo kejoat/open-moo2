@@ -15,6 +15,7 @@
 
 namespace {
 
+// Catch listener that prints after a test case how deep the stack has grown.
 class StackReport : public Catch::EventListenerBase {
 public:
     using EventListenerBase::EventListenerBase;

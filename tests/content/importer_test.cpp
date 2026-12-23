@@ -26,6 +26,7 @@ namespace c = openmoo2::content;
 
 namespace {
 
+// File helpers, and a fresh scratch folder.
 void write_file(const fs::path& p, const std::string& content) {
     fs::create_directories(p.parent_path());
     std::ofstream(p, std::ios::binary) << content;

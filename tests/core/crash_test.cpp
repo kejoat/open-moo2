@@ -27,6 +27,7 @@ fs::path scratch(const std::string& name) {
     return dir;
 }
 
+// The whole file.
 std::string read_file(const fs::path& path) {
     std::ifstream in{path, std::ios::binary};
     return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};

@@ -15,6 +15,7 @@ using namespace openmoo2::test;
 
 namespace {
 
+// Made-up files, one of them larger than a sector.
 std::vector<DiscFile> sample_files() {
     std::vector<std::uint8_t> big(5000);
     for (std::size_t i = 0; i < big.size(); ++i) {

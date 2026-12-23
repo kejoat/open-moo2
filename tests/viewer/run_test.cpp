@@ -12,6 +12,7 @@ using namespace openmoo2;
 using namespace openmoo2::viewer;
 
 namespace {
+// Parses the viewer's command line.
 ViewerParse parse(std::vector<std::string_view> args) {
     return parse_viewer_options(args);
 }

@@ -16,6 +16,7 @@
 using namespace openmoo2::formats;
 
 namespace {
+// Parse an entry as picture, palette or font and use the result.
 void fuzz_picture(std::span<const std::uint8_t> e) {
     const auto pic = parse_picture(e, "fuzz");
     if (!pic.has_value()) {

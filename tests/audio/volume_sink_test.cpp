@@ -9,6 +9,7 @@
 using namespace openmoo2;
 
 namespace {
+// A sink that records what it gets.
 class Recorder final : public audio::AudioSink {
 public:
     std::vector<std::uint8_t>* out;
