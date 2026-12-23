@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/watcom_qsort.hpp"
 
@@ -158,10 +159,11 @@ bool TacticalBattle::side_begin(int side, int phase) {
     if (stopped()) {
         return false;
     }
+    const auto mode_of = [this](int s) {
+        return s >= 0 && s < kTacticalSides ? static_cast<int>(s_.side_mode[static_cast<std::size_t>(s)]) : -1;
+    };
     OPENMOO2_LOG_DEBUG("sim", "battle round {}: turn of side {}, phase {} (modes: attacker {}, defender {})", s_.round,
-                       side, phase,
-                       att < kTacticalSides ? static_cast<int>(s_.side_mode[static_cast<std::size_t>(att & 7)]) : -1,
-                       dfd < kTacticalSides ? static_cast<int>(s_.side_mode[static_cast<std::size_t>(dfd & 7)]) : -1);
+                       side, phase, mode_of(att), mode_of(dfd));
     s_.end_flags.fill(0);
     // Phase 1 is only for the ships with the time special; with initiative the ships of both sides take part.
     const auto takes_part = [&](int i) {
@@ -228,7 +230,7 @@ bool TacticalBattle::side_has_ship() const {
 // The current ship is played by the computer: no human side, or AUTO.
 bool TacticalBattle::computer_ship() const {
     const int owner = ships().u8(s_.current, sf::owner);
-    const bool human = owner < 8 && s_.combat.players.u8(owner, pf::control) == 0x64;
+    const bool human = !layout_of(s_.combat.players).special(owner) && s_.combat.players.u8(owner, pf::control) == 0x64;
     return (!human || s_.side_auto == 1) && s_.computer_off == 0;
 }
 
@@ -403,11 +405,15 @@ void TacticalBattle::after_part() {
 
 // The extra opponent (side 8) acts first as a defender, else the attacker.
 int TacticalBattle::first_side() const {
-    return s_.combat.defender_player == 8 ? s_.combat.defender_player : s_.combat.attacker_player;
+    return layout_of(s_.combat.players).is(SpecialOwner::invaders, s_.combat.defender_player)
+               ? s_.combat.defender_player
+               : s_.combat.attacker_player;
 }
 
 int TacticalBattle::second_side() const {
-    return s_.combat.defender_player == 8 ? s_.combat.attacker_player : s_.combat.defender_player;
+    return layout_of(s_.combat.players).is(SpecialOwner::invaders, s_.combat.defender_player)
+               ? s_.combat.attacker_player
+               : s_.combat.defender_player;
 }
 
 // Goes on to the next ship turn (or the end of a side's turn, or of the round): first side, second side, then both
