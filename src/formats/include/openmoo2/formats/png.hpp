@@ -14,6 +14,7 @@
 
 namespace openmoo2::formats {
 
+// 8-bit RGB picture.
 struct RgbImage {
     std::uint32_t width = 0;
     std::uint32_t height = 0;
@@ -23,6 +24,7 @@ struct RgbImage {
 // Largest accepted side (a hostile header must not ask for gigabytes).
 inline constexpr std::uint32_t kMaxPngSide = 8192;
 
+// Reads an 8-bit non-interlaced PNG.
 [[nodiscard]] Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data);
 // rgb holds width * height * 3 bytes; a mismatch gives an empty result.
 [[nodiscard]] std::vector<std::uint8_t> encode_png_rgb(std::uint32_t width, std::uint32_t height,

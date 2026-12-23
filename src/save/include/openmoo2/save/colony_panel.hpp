@@ -21,6 +21,7 @@ namespace openmoo2::save {
 // The planet's place among the star's planets: the occupied orbit slots up to and including its own (1-based).
 [[nodiscard]] std::size_t planet_place(const Star& star, std::uint16_t planet) noexcept;
 
+// The colony screen's panel for one colony.
 [[nodiscard]] Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& save,
                                                                              const sim::EconomyRules& rules,
                                                                              std::uint16_t colony, sim::PlayerId viewer,

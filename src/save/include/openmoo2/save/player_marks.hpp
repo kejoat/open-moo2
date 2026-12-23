@@ -21,6 +21,7 @@ inline constexpr std::size_t kColonyOutpostOffset = 0x06;  // not 0 = an outpost
 
 // A click on a graph button writes the four graph bits, leaving the screen writes the page; bit 7 stays as it is.
 void set_info_graphs(SaveFile& save, int empire, const std::array<bool, 4>& graphs);
+// Remembers the info screen's page.
 void set_info_page(SaveFile& save, int empire, std::size_t page);
 
 // The colony that opens for a click on the star: the one looked at last, else the first colony (no outpost) in orbit
@@ -34,6 +35,7 @@ inline constexpr std::int16_t kNoColonyNotice = -1;
 inline constexpr std::int16_t kNoticeFounded = -39;
 inline constexpr std::int16_t kNoticeConquered = -40;
 inline constexpr std::int16_t kNoticeLiberated = -41;
+// The notice a colony carries.
 [[nodiscard]] std::int16_t colony_notice(const SaveFile& save, std::size_t colony) noexcept;
 // The player has read it.
 void clear_colony_notice(SaveFile& save, std::size_t colony) noexcept;

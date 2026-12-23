@@ -22,6 +22,7 @@ namespace openmoo2::formats {
 inline constexpr std::uint64_t kMaxZipEntryBytes = 256ULL << 20;
 inline constexpr std::size_t kMaxZipEntries = 20000;
 
+// One entry of the central directory.
 struct ZipEntry {
     std::string name{};        // as stored ('/' separated; a trailing '/' marks a folder)
     std::uint16_t method = 0;  // 0 stored, 8 deflate
@@ -32,6 +33,7 @@ struct ZipEntry {
     [[nodiscard]] bool is_directory() const noexcept { return !name.empty() && name.back() == '/'; }
 };
 
+// A zip archive opened for reading.
 class ZipArchive {
 public:
     // Reads the end-of-central-directory record and the central directory.
@@ -53,6 +55,7 @@ private:
 [[nodiscard]] DiscResult<std::vector<std::uint8_t>> inflate_raw(std::span<const std::uint8_t> input,
                                                                 std::uint64_t expected, std::string_view where);
 
+// CRC-32 as zip uses it.
 [[nodiscard]] std::uint32_t crc32_of(std::span<const std::uint8_t> data, std::uint32_t crc = 0) noexcept;
 
 }  // namespace openmoo2::formats

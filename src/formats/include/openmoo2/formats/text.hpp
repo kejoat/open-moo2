@@ -28,6 +28,7 @@ enum class TextErrorCode : std::uint8_t {
     bad_index,    // record, string or slot number out of range
     bad_name,     // an archive name that is not a text archive
 };
+// What the text readers refuse.
 [[nodiscard]] std::string_view to_string(TextErrorCode code) noexcept;
 
 struct TextError {
@@ -53,6 +54,7 @@ struct TextTable {
     [[nodiscard]] std::span<const std::uint8_t> record(std::size_t index) const noexcept;  // empty when out of range
 };
 
+// A table: count, record size, records; the sizes must fit exactly.
 [[nodiscard]] Expected<TextTable, TextError> parse_text_table(std::span<const std::uint8_t> entry,
                                                               std::string_view name = "<entry>");
 
@@ -68,6 +70,7 @@ struct TextTable {
 
 // ---- string tables addressed by number (E, H and R strings) ------------------------------------------------------
 
+// The game's string archives and languages.
 enum class StringTableKind : std::uint8_t { e_strings, h_strings, r_strings };
 enum class Language : std::uint8_t { english = 0, german = 1, french = 2, spanish = 3, italian = 4, polish = 5 };
 
@@ -86,6 +89,7 @@ public:
     [[nodiscard]] Expected<std::string_view, TextError> at(std::size_t number) const;
 };
 
+// The packed strings of a one-record table.
 [[nodiscard]] Expected<StringTable, TextError> parse_string_table(std::span<const std::uint8_t> entry,
                                                                   std::string_view name = "<entry>");
 
@@ -105,6 +109,7 @@ struct DiplomacyEntry {
 
     [[nodiscard]] std::size_t non_empty() const noexcept;
 };
+// A diplomacy entry's flags and sentence slots.
 [[nodiscard]] Expected<DiplomacyEntry, TextError> parse_diplomacy(std::span<const std::uint8_t> entry,
                                                                   std::string_view name = "<entry>");
 
@@ -113,11 +118,13 @@ struct NamedRecord {
     std::string name{};
     std::string text{};
 };
+// Records that are a name followed by a text.
 [[nodiscard]] Expected<std::vector<NamedRecord>, TextError> parse_named_records(
     const TextTable& table, std::size_t name_size = kNamedRecordNameSize, std::string_view name = "<entry>");
 
 // ---- layout classification (which archive holds what) ------------------------------------------------------------
 
+// How an entry of a text archive is laid out.
 enum class LayoutKind : std::uint8_t {
     empty,
     other,  // not a text archive
@@ -159,6 +166,7 @@ struct EntryLayout {
 inline constexpr std::uint8_t kPlaceholderFirst = 0x80;
 inline constexpr std::uint8_t kPlaceholderLast = 0x95;
 
+// Parts of a text: plain letters and codes.
 enum class TokenKind : std::uint8_t {
     literal,      // a run of bytes 0x20-0x7F
     control,      // one byte below 0x20 (line break, hyphenation point, ...)

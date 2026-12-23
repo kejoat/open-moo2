@@ -29,10 +29,12 @@ struct PlanetFactsBox {
     sim::PlanetProspects prospects{};
     std::int32_t max_population = 0;
 };
+// The info box of one planet.
 [[nodiscard]] Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::PlayerId viewer,
                                                                   std::uint16_t planet, const sim::EconomyRules& rules,
                                                                   std::string_view name = "<save>");
 
+// Production lost by a race on a planet of this gravity.
 [[nodiscard]] int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity) noexcept;
 
 // Fails like to_economy_state for a bad table count and like read_galaxy_block for a damaged galaxy block.

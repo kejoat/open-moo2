@@ -17,6 +17,7 @@
 
 namespace openmoo2::save {
 
+// Original save or Modern save.
 enum class SaveFormat : std::uint8_t { original, remake };
 
 struct LoadedSave {

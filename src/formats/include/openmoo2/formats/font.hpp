@@ -30,6 +30,7 @@ struct BlendColour {
     std::uint8_t b = 0;
 };
 
+// One font: sizes, widths and glyph offsets.
 struct Font {
     std::int16_t height = 0;                   // rows per glyph
     std::int16_t hspace = 0;                   // pixels added after every glyph
@@ -38,6 +39,7 @@ struct Font {
     std::array<std::uint32_t, 256> offsets{};  // glyph offsets from the glyph data start
 };
 
+// A font entry: blend table, fonts and their glyph bytes.
 struct FontFile {
     std::array<BlendColour, kFontBlendCount> blends{};
     std::array<Font, kFontCount> fonts{};
@@ -58,15 +60,18 @@ struct TextPixel {
     std::uint8_t colour = 0;
 };
 
+// Text as a list of coloured pixels.
 struct RenderedText {
     std::uint32_t advance = 0;  // pen position after the last glyph (widths + horizontal spacing)
     std::uint32_t height = 0;
     std::vector<TextPixel> pixels{};  // drawing order: later pixels cover earlier ones at the same position
 };
 
+// Reads a font entry; a bad height or a short entry is an error.
 [[nodiscard]] Expected<FontFile, GfxError> parse_font_file(std::span<const std::uint8_t> entry,
                                                            std::string_view name = "<entry>");
 
+// Pixel rows of one character.
 [[nodiscard]] Expected<Glyph, GfxError> decode_glyph(const FontFile& file, std::size_t font, std::size_t code,
                                                      std::string_view name = "<font>");
 

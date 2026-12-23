@@ -24,6 +24,7 @@ inline constexpr std::size_t kSidecarCommandMax = 200;  // longest journal line 
 inline constexpr std::string_view kSidecarSuffix = ".openmoo2";
 inline constexpr std::string_view kClassicRulesetId = "classic-1.31";
 
+// The rules mode a sidecar file names.
 enum class SidecarMode : std::uint8_t { classic, modern };
 
 // The invaders' cost and maximum tables as text (fix.invaders.tables_in_save, #223): 9 costs, 9 maxima of the attack
@@ -41,6 +42,7 @@ enum class SidecarErrorCode : std::uint8_t {
     missing_key,    // a required key is absent
     inconsistent,   // Classic with overlays/options or another rule set than the base
 };
+// Why a sidecar file is refused.
 [[nodiscard]] std::string_view to_string(SidecarErrorCode code) noexcept;
 
 struct SidecarError {
@@ -50,6 +52,7 @@ struct SidecarError {
     std::string message{};   // complete text: file, line and the values involved
 };
 
+// The small file beside an original save.
 struct Sidecar {
     std::uint32_t format_version = kSidecarFormatVersion;
     std::string remake_version{};  // "major.minor.patch" of the writer
@@ -97,6 +100,7 @@ struct Sidecar {
 // SHA-256 (hex) of the bytes of a save file, for Sidecar::save_sha256.
 [[nodiscard]] std::string save_digest(std::span<const std::uint8_t> save_bytes);
 
+// Whether the sidecar belongs to the save.
 enum class SidecarMatch : std::uint8_t {
     none,   // no sidecar: Classic
     ok,     // the sidecar belongs to these save bytes
