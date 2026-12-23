@@ -1,0 +1,82 @@
+---
+title: Saving, undo and replay
+description: Save slots, automatic and quick saves, where the files are, which saves of the original can be loaded, how to take back an order and how to watch a game again.
+sidebar:
+  order: 3
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+
+## Save and load
+
+Open the menu with **G** or Escape on the map, or with the button at the top. It has ten slots.
+
+<Screenshot shot="quick-save" alt="Galaxy map with the message Game saved at the top" caption="F5 saves at once; a short message says so." />
+
+| Save | When | Slot or file |
+| --- | --- | --- |
+| Yours | when you save in the menu | slots 1 to 9 |
+| Automatic save of the original | before the end of every 4th turn, and when you quit from the menu | slot 10 |
+| Quick save (Remake) | F5; F9 loads it after a question | `QUICKSAVE` |
+| Save every turn (Remake, off at first) | before the end of every turn | `AUTOSAVE`, `AUTOSAVE2`, ... |
+
+To switch "Save every turn" on: F10, group "Game". There you also choose how many of these files are kept, 1 to 10. With
+five files you can go back five turns.
+
+:::caution
+- Saving over a used slot does **not** ask.
+- Loading from the menu starts at once. Turns you have not saved are lost.
+- Do not keep a game in slot 10: the program overwrites it.
+:::
+
+**Naming a save:** click a slot and type. Backspace as the first key clears the old name. Enter saves, Escape gives up.
+
+## Where the files are
+
+| System | Folder |
+| --- | --- |
+| Windows | `%APPDATA%\OpenMOO2\saves` |
+| Linux | `~/.local/share/OpenMOO2/saves` |
+| Portable version | the folder `userdata` beside the program |
+
+`save_dir` in `openmoo2.ini` names another folder. The folder of the original game is never written to.
+
+## Saves of the original
+
+The load pages also list the saves of your original game. Both modes can load them.
+
+| | Classic | Remake |
+| --- | --- | --- |
+| Writes | the original's format (`.GAM`) and a small file beside it | its own format (`.omsave`) |
+| Loads | both | both |
+
+Notes, the message log and the replay need the Remake's format. A game with more stars or the wide galaxy can only be
+saved there.
+
+## Take back an order
+
+Press **U**. The last order of this turn is undone, then the one before it, up to 100 steps. A message says what came
+back. Purchases, sold buildings and scrapped ships come back too, with the money as it was.
+
+It ends where something has really happened:
+
+| Not taken back | Why |
+| --- | --- |
+| the end of a turn | it is over |
+| a founded colony or outpost, a named star | it has happened |
+| anything said to another empire | the others have heard it |
+| an order that used chance, such as scrapping a captured ship | you have seen the result |
+| the answer to a leader's offer | asked only once |
+
+On the fleets screen, U is a filter of the original. Undo works on the map, on a colony and in the lists.
+
+## Watch a game again
+
+The Remake records every game in its save. **V** on the map plays it from the first recorded turn, only to watch. You can
+pause, jump 1 or 10 turns and choose one of three speeds. While the game is running you see what you could see then. When
+it is over you can switch between the empires and the whole map.
+
+A recording works only with the program version, the rules and the language it was made with.
+
+<PageNotes checked="slots, automatic save and names in the original 1.31 (2026-12-19); files, undo and replay in OpenMOO2 (2026-12-22, 2026-12-23)." words="save game, load, autosave, quicksave, F5, F9, undo, take back, slot 10, GAM, omsave, folder, replay, recording, continue" />

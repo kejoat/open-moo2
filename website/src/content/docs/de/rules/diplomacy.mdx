@@ -1,0 +1,100 @@
+---
+title: Diplomatie und Rat
+description: Wie andere Reiche dich mögen oder hassen lernen, was jeder Vertrag bringt, was Fragen kostet, wie Kriege beginnen und enden und wie der Rat einen Herrscher wählt.
+sidebar:
+  order: 7
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+import Screenshot from '../../../../components/Screenshot.astro';
+
+## Der Bildschirm
+
+Du öffnest ihn mit dem Knopf für die Völker (R im Remake). Er zeigt jedes Reich, dem du begegnet bist.
+
+<Screenshot shot="race-relations" alt="Bildschirm mit einem Feld je Reich, einem Balken für die Stimmung und Knöpfen für Spione" caption="Zwei Reiche sind bekannt (englische Spieldaten). Der Balken neben dem Bild zeigt ihre Stimmung." />
+
+- Der Balken neben dem Bild ist die Stimmung: Grün ist freundlich, Rot feindlich. Zeige darauf, um das Wort zu lesen.
+- **Audienz:** erst den Knopf anklicken, dann das Bild.
+- **Bericht:** zeigt die Technologien des Reichs, seine Kriege und Verbündeten.
+- **Krieg erklären** gilt auf diesem Schirm ab dem Ende des Zuges, in einer Audienz sofort.
+- **Ignorieren:** Seine Vorschläge siehst du dann nicht mehr.
+
+Du begegnest einem Reich, wenn eure Reichweiten sich berühren. Geht der Kontakt verloren, enden Handels- und
+Forschungsverträge, und alle Spione kommen heim.
+
+## Verträge
+
+| Vertrag | Bringt | Dauer |
+| --- | --- | --- |
+| Kein Angriff | Frieden und eine Zeit, in der er geschützt ist | bis ihn jemand bricht |
+| Bündnis | dasselbe für länger, dazu die Reichweite des anderen | bis es jemand bricht |
+| Frieden | beendet einen Krieg | 30 Züge, dann endet er von selbst |
+| Handel | BC in jedem Zug | bis ihn jemand beendet |
+| Forschung | Forschungspunkte in jedem Zug | bis ihn jemand beendet |
+| Tribut | 5 oder 10 % der Einnahmen, jeden Zug | bis er beendet wird |
+
+**Handel und Forschung beginnen mit einem Verlust.** Im Remake gesehen: etwa vier Züge bis zum Ausgleich, etwa acht bis zum
+vollen Wert. Schließ sie also früh und behalte sie lange. Solange ein Forschungsvertrag im Minus ist, kostet er BC.
+
+Ein Bündnis zieht dich in die Kriege der anderen: Lehnst du Hilfe ab, endet es.
+
+## Was Fragen kostet
+
+**Nach jedem Vorschlag mag dich das Reich weniger**, auch wenn es Ja sagt.
+
+| Du | Wirkung |
+| --- | --- |
+| schlägst etwas vor | etwas weniger Wohlwollen |
+| forderst etwas | viel weniger Wohlwollen |
+| machst ein Geschenk | mehr Wohlwollen; je größer es für dich ist, desto mehr |
+| brichst einen Pakt oder ein Bündnis | sehr schlechtes Verhältnis, und alle anderen trauen dir weniger |
+| beendest Handel oder Forschung | ein wenig davon |
+
+Ist das Wohlwollen zu klein, empfängt dich das Reich nicht mehr. Zwei Forderungen hintereinander können genügen.
+
+- Ein Reich sagt leichter Ja, wenn es dich mag, wenn du der Stärkere bist und wenn du wenig verlangst.
+- Es kann einen Preis nennen: Geld, Tribut oder eine Technologie. Du kannst zustimmen oder es lassen.
+- Verlangt ein Reich Tribut und du lehnst ab, ist **sofort Krieg**. Lehnst du eine Technologie ab, droht es nur.
+- Handel, Forschung oder Frieden abzulehnen hat nicht sofort eine Wirkung.
+
+**Tipps**
+
+- Frag einmal, dann warte einige Züge. Schlechte Gefühle heilen mit der Zeit.
+- Mach vor einer wichtigen Frage ein Geschenk.
+- Auf den zwei schwersten Stufen mögen dich bei vielen Verträgen alle übrigen Reiche etwas weniger.
+
+## Krieg
+
+Auf den zwei schwersten Stufen ist ein Krieg mit dir ein totaler Krieg: Verträge sind nicht möglich, und das Reich empfängt
+dich nicht.
+
+Auf den leichteren Stufen kann ein Reich, das seit mindestens zehn Zügen gegen dich Krieg führt, selbst Gespräche anbieten,
+eher dann, wenn es schlecht für es steht.
+
+## Der Rat
+
+Der Rat wählt einen Herrscher der Galaxie.
+
+| Regel | Wert |
+| --- | --- |
+| Erste Sitzung | frühestens nach 25 Zügen |
+| Weitere Sitzungen | mindestens 25 Züge Abstand |
+| Braucht | drei lebende Reiche und Kolonien, von denen du weißt, an der Hälfte der Sterne |
+| Stimmen eines Reichs | ein Zehntel seiner Bevölkerung, aufgerundet |
+| Kandidaten | die zwei Reiche mit den meisten Stimmen |
+| Zum Sieg | zwei Drittel aller Stimmen, aufgerundet |
+
+> **Beispiel.** 30 Stimmen insgesamt: 20 sind nötig. Mit 78 Leuten hast du 8 Stimmen, mit 81 sind es 9.
+
+- Du kannst für einen der Kandidaten stimmen oder dich enthalten, auch wenn du selbst Kandidat bist.
+- Ein **Verbündeter stimmt für dich**, außer er ist mit beiden Kandidaten verbündet. Ein Feind nie. Pakte, Handels- und
+  Forschungsverträge und gute Stimmung helfen.
+- Gewinnt jemand, wirst du gefragt, ob du die Wahl annimmst. **Ja beendet das Spiel**; es ist ein Sieg, wenn du gewählt
+  wurdest.
+- **Nein:** Alle anderen Reiche schließen sich dem Herrscher an, und er erklärt dir den Krieg.
+- In einem Spiel mit mehreren Leuten an einem Computer gibt es keinen Rat.
+
+**Tipp:** Verbünde dich vor der Sitzung mit den Reichen, die viele Leute haben. Sie entscheiden.
+
+<PageNotes checked="Verhältnis, Verträge und Stimmen mit der Berechnung des Originals in Version 1.31 verglichen (2026-12-15); Bildschirme, Audienzen und Rat im laufenden Original (2026-12-15 bis 2026-12-19); der Verlauf der Handelsverträge im Remake." words="Diplomatie, Vertrag, Bündnis, Allianz, Frieden, Krieg, Handel, Tribut, Geschenk, Forderung, Beziehungen, Rat, Abstimmung, Wahl, Botschafter, Audienz, Nichtangriffspakt, Technologietausch" />

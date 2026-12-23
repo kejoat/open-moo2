@@ -1,0 +1,78 @@
+---
+title: Research
+description: How projects are chosen and finished, why the chance matters, what the projects cost, and what to do with the technologies you did not take.
+sidebar:
+  order: 3
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+
+## Choosing a project
+
+Click the research box at the right of the map (S in the Remake). There are eight branches. Each one shows its next
+project, the points that are still missing and up to four technologies.
+
+<Screenshot shot="research" alt="Window with eight research branches, each with a project and its technologies" caption="The research choice. A click on a technology makes it your goal." />
+
+- You research one project at a time and get **one** technology of it: the one you clicked.
+- Some races get **all** technologies of a project. The six cheapest projects give everything to everybody.
+- Other races cannot choose: only one technology of each project is offered to them.
+- **Changing costs nothing.** The points you have collected go on to the new project.
+- A click on the title of a branch lists all its projects with what they give.
+
+## When a project is done
+
+Each turn your points are added up. As long as they are not above the cost, nothing can happen. After that there is a
+chance every turn:
+
+**chance = points above the cost / cost**, at least 1 %, at most 100 %.
+
+> **Example.** Cost 250. You have 300 points: 50 above, so 20 % this turn. With 60 points a turn it is 44 % next turn,
+> then 68 %.
+
+- When it is done, **all points are used up**, also those above the cost.
+- The turns the game shows are an expectation. It can be earlier or later.
+
+**Tip:** the research box shows the chance. If a project is likely to be done this turn, a few scientists can work in the
+factories instead.
+
+## What projects cost
+
+Costs depend only on the project, not on the size of the galaxy or the difficulty:
+
+50, 80, 150, 250, 400, 650, 900, 1150, 1500, 2000, 2750, 3500, 4500, 6000, 7500, 10000 and 15000.
+
+At the end of every branch stands a project that can be repeated. It costs 15000 at first and 10000 more each time.
+
+## Where research comes from
+
+| Source | Points |
+| --- | --- |
+| Scientist | 3, plus race, buildings and percentages ([Colonies](/open-moo2/rules/colonies/)) |
+| Four buildings | +5, +10, +15 and +30 for the colony; three of them also +1, +2 and +3 for each scientist |
+| Planet with old finds | +2 or +5 for each scientist |
+| Leader | 5 or 7.5 for each rank |
+| Research treaty | see [Diplomacy](/open-moo2/rules/diplomacy/) |
+
+The government counts a lot: from -50 % to +75 %.
+
+## The technologies you did not take
+
+They cannot be researched any more. There are other ways:
+
+- **Exchange** them with another empire.
+- **Steal** them with [spies](/open-moo2/rules/spies/).
+- **Conquer** a colony: up to four technologies ([Ground battle](/open-moo2/rules/ground-battle/)).
+- **Scrap a captured ship** at one of your colonies: one technology you do not know for sure, more with luck.
+- Some leaders bring one when you hire them.
+
+If you get a technology of the project you are working on from outside, the project is over and the points are lost.
+Races that get everything go on with the rest.
+
+## Tips
+
+- Take what the whole empire uses first: food, industry, research. Weapons follow when you need them.
+- The Remake can show the expected turns of every project: F10, "Map and lists". H opens the technology tree.
+
+<PageNotes checked="choice, chance, costs and loss of points in the original 1.31 (2026-12-15), over 30,000 cases compared with its own calculation; the research window on 2026-12-15 and 2026-12-17. The tips are advice, not rules." words="technology, tech tree, science, research points, RP, breakthrough, scientist, laboratory, project, field, choose" />

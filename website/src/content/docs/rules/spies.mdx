@@ -1,0 +1,86 @@
+---
+title: Spies
+description: How to train and send spies, how likely theft and sabotage are, how to protect yourself and what a spy costs - with a table of chances.
+sidebar:
+  order: 8
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+
+## In short
+
+- A spy is built like a ship in a colony's queue. He costs 100 industry and then 1 BC a turn.
+- He starts **at home** and protects you there against all empires.
+- On the races screen you send spies to an empire and choose their task.
+- You can have at most 63 in one place.
+
+| Task | What happens |
+| --- | --- |
+| Espionage | steals a technology |
+| Sabotage | destroys a building |
+| Hide | does nothing, but is much harder to catch |
+
+**Only the spies at home protect you.** Those you have sent away do not.
+
+## Strength
+
+The first spies count most:
+
+| Spies | Strength |
+| --- | --- |
+| 1 | 2 |
+| 3 | 6 |
+| 5 | 10 |
+| 10 | 15 |
+| 20 | 20 |
+| 63 | 41 |
+
+This is added:
+
+| Reason | Amount |
+| --- | --- |
+| Four technologies | +10 each, a fifth one +5 |
+| Race | its bonus |
+| Leader for attack | 2 or 3 for each rank |
+| Leader for defence | 2 or 3 for each rank from the second on |
+| Government, only for defence | +10 or +15 for some, -10 for two |
+
+## Chances
+
+Every turn, each empire with spies at you rolls against your spies at home. What counts is the **lead**: strength of the
+attacker minus strength of the defender.
+
+| Lead | Theft | Sabotage | One of the attacker's spies dies |
+| --- | --- | --- | --- |
+| 0 | 3 % | 5 % | 9 % |
+| 30 | 13 % | 19 % | 1.5 % |
+
+> **Example.** You send 10 spies (15) and know two of the technologies (+20): 35. The other empire has one spy at home
+> (2) and nothing else. Lead 33: about one theft in seven turns.
+
+- **Hidden** spies die at lead 0 only with 3 %.
+- With a large lead the attacker also kills the defender's spies at home.
+- With a very large lead the deed is blamed on a third empire that both know.
+
+## What is stolen or destroyed
+
+- **Theft:** a technology the other one has and you may get. Those of expensive projects are more likely. The project you
+  are working on is left out.
+- **Sabotage:** expensive buildings are more likely. The capital building cannot be destroyed.
+- Both make the victim angry with the one who gets the blame.
+
+## Tips
+
+- Keep some spies at home first. With none, everybody has an easy game.
+- The first five spies at home count 10 points; the next twenty-five together only 15 more.
+- Send many spies to **one** empire instead of one to each.
+- Do not queue anything behind spies when you already have 63 at home: the next item in the queue is lost then, and you
+  get 100 BC back for the spy.
+- If contact with an empire is lost, your spies come home at the end of the turn.
+
+## What the computer does
+
+On the easiest level it has no spies at all. On the harder ones it starts after turn 30 at the earliest and sends them
+where the most useful technologies are poorly guarded.
+
+<PageNotes checked="strength, chances and prizes compared with the original's own calculation, version 1.31, in thousands of cases, and seen in the running original (2026-12-15); the full home pool on 2026-12-23. The percentages are worked out from the rules." words="spy, espionage, steal technology, sabotage, agent, counter-espionage, security, hide" />

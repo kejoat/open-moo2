@@ -1,0 +1,18 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* End of a wiki page: how and when its facts were checked, and further words the site search finds the page by. */
+import { langOf } from '../data/site';
+
+interface Props {
+	checked: string;
+	words: string;
+}
+const { checked, words } = Astro.props;
+const de = langOf(Astro.locals.starlightRoute.lang) === 'de';
+---
+
+<aside class="mo-pagenotes not-content">
+	<p><strong>{de ? 'Geprüft:' : 'Checked:'}</strong> {checked}</p>
+	<p><strong>{de ? 'Suchwörter:' : 'Search words:'}</strong> {words}</p>
+</aside>

@@ -113,35 +113,35 @@
    "labels": {
     "en": {
      "title": "GAME MECHANICS",
-     "sizeClass": 0,
+     "sizeClass": 1,
      "x": 109.0,
      "y": 39.0,
      "name": [
       109.0,
-      72.0
+      79.6
      ],
      "anchor": "middle",
      "count": [
       109.0,
-      87.0
+      94.6
      ],
-     "clear": 18
+     "clear": 12
     },
     "de": {
      "title": "SPIELMECHANIK",
-     "sizeClass": 0,
-     "x": 109.0,
-     "y": 39.0,
+     "sizeClass": 1,
+     "x": 121.0,
+     "y": 33.0,
      "name": [
-      109.0,
-      72.0
+      121.0,
+      73.6
      ],
      "anchor": "middle",
      "count": [
-      109.0,
-      87.0
+      121.0,
+      88.6
      ],
-     "clear": 26
+     "clear": 18
     }
    }
   },

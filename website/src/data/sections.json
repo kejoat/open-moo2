@@ -11,25 +11,25 @@
       "slot": "gs", "ring": 1,
       "en": { "title": "Get started", "blurb": "Install, your own game copy and the versions the import supports." },
       "de": { "title": "Einstieg", "blurb": "Installation, deine eigene Spielkopie und die Versionen, die der Import unterstützt." },
-      "pages": ["start/install", "start/versions"]
+      "pages": ["start/first-game", "start/install", "start/versions"]
     },
     {
       "slot": "pl", "ring": 1,
-      "en": { "title": "Player wiki", "blurb": "How the game works for a player: colonies, ships, combat, diplomacy, tips." },
-      "de": { "title": "Spieler-Wiki", "blurb": "Wie das Spiel für Spieler funktioniert: Kolonien, Schiffe, Kampf, Diplomatie, Tipps." },
-      "pages": []
+      "en": { "title": "Player wiki", "blurb": "Screens, keys, comforts, saving and the settings of a new galaxy." },
+      "de": { "title": "Spieler-Wiki", "blurb": "Bildschirme, Tasten, Komfort, Speichern und die Einstellungen einer neuen Galaxie." },
+      "pages": ["play/screens", "play/comforts", "play/saving", "play/galaxy"]
     },
     {
       "slot": "gm", "ring": 1,
-      "en": { "title": "Game mechanics", "blurb": "Formulas and rules, each checked in the running original." },
-      "de": { "title": "Spielmechanik", "blurb": "Formeln und Regeln, jede im laufenden Original geprüft." },
-      "pages": []
+      "en": { "title": "Game mechanics", "blurb": "How colonies, research, ships, battles and diplomacy work: checked rules with numbers and examples." },
+      "de": { "title": "Spielmechanik", "blurb": "Wie Kolonien, Forschung, Schiffe, Kämpfe und Diplomatie funktionieren: geprüfte Regeln mit Zahlen und Beispielen." },
+      "pages": ["rules/colonies", "rules/population", "rules/research", "rules/ships", "rules/space-battle", "rules/ground-battle", "rules/diplomacy", "rules/spies", "rules/leaders"]
     },
     {
       "slot": "rm", "ring": 2,
       "en": { "title": "Remake", "blurb": "What OpenMOO2 is, its two modes and where the work stands." },
       "de": { "title": "Remake", "blurb": "Was OpenMOO2 ist, seine zwei Modi und wo die Arbeit steht." },
-      "pages": ["remake/status"]
+      "pages": ["remake/status", "remake/modes"]
     },
     {
       "slot": "mp", "ring": 2,

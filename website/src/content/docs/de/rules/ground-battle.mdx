@@ -1,0 +1,86 @@
+---
+title: Bomben und Bodenkampf
+description: Was mit einer besiegten Kolonie geschieht - Bomben, Invasion, die Stärke der Truppen, was du gewinnst und verlierst und wie du eigene Kolonien schützt.
+sidebar:
+  order: 6
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+import Screenshot from '../../../../components/Screenshot.astro';
+
+Ein gewonnener Raumkampf ist noch keine gewonnene Kolonie. Das Spiel fragt, was deine Schiffe im Orbit tun sollen. Ein
+besiegter Außenposten verschwindet einfach.
+
+| Wahl | Braucht | Ergebnis |
+| --- | --- | --- |
+| Bombardieren | bewaffnete Schiffe | zerstört Gebäude, Truppen und Leute |
+| Einmarschieren | Truppenschiffe im Orbit | die Kolonie wird deine |
+| Gedanken übernehmen | ein Volk mit dieser Gabe und ein Schiff ab Größe 3 | die Kolonie wird ohne Kampf deine |
+| Planeten zerstören | die Waffe dafür | der Planet ist weg |
+
+Alles davon macht den Besitzer sehr wütend.
+
+## Bombardieren
+
+- Jeder Treffer nimmt ein Ziel: ein Gebäude, einen Soldaten, den laufenden Bauauftrag oder einen Kolonisten. Zähe Truppen
+  halten mehrere Treffer aus.
+- Der letzte Kolonist stirbt erst, wenn sonst nichts mehr da ist. Eine Kolonie ohne Leute ist weg.
+- Du kannst jederzeit aufhören und dann einmarschieren. Die übrigen Treffer verfallen.
+- Die Zahl der Treffer im Fenster ist eine Schätzung.
+- Biologische Waffen töten Leute und Truppen. Alle anderen Computerreiche mögen dich danach weniger.
+
+**Tipp:** Wirf Bomben, bis nur noch wenige Truppen da sind, dann marschiere ein. So bleiben Gebäude und Leute übrig.
+
+## Einmarsch
+
+Jedes Truppenschiff landet **4 Fußsoldaten**. Sie kämpfen gegen die Kampfwagen der Kolonie, ihre Fußtruppen und eine Miliz: einer
+von je fünf freien Kolonisten.
+
+<Screenshot shot="ground-battle" alt="Bodenkampf mit einem Feld voller Werte für jede Seite und kleinen Soldaten in einer Landschaft" caption="Links die Angreifer, rechts die Verteidiger, jeweils mit Boni, Zahl der Soldaten, Treffern und Stärke (englische Spieldaten)." />
+
+In jeder Runde würfeln beide Seiten 1 bis 100 und zählen die Stärke ihres vordersten Soldaten dazu. Die kleinere Summe
+bekommt einen Treffer, bei Gleichstand beide.
+
+| Erhöht die Stärke | Betrag |
+| --- | --- |
+| Panzerung | 5 je Stufe |
+| Gewehr | 0, 5, 10, 20, 30 |
+| Schild für Soldaten | 20 |
+| Kampfwagen | 10 mehr als Fußtruppen |
+| Miliz | 10 weniger als Fußtruppen |
+| Volk | sein Bonus |
+| Offizier, der Bodenkämpfe gut führt, in deiner Flotte oder als Anführer der Kolonie | 2 oder 3 je Rang |
+
+Kampfwagen halten einen Treffer mehr aus als Fußtruppen. Auch manche Ausrüstung und manche Völker geben einen Treffer dazu.
+
+> **Beispiel** (im Original gesehen). Drei Truppenschiffe, 12 Fußsoldaten, gegen 3 Fußsoldaten mit denselben Waffen:
+> gewonnen, 9 blieben übrig.
+
+- **Gewonnen:** Deine überlebenden Truppen landen, und je vier von ihnen bleibt ein Truppenschiff.
+- **Verloren:** Alle Truppenschiffe im Orbit sind weg.
+- Das Ergebnis steht fest, bevor das Bild aufgeht. Der erste Klick zeigt das Ende, der zweite schließt.
+
+## Was du bekommst
+
+- Die Kolonie mit ihren Leuten. Leute deines eigenen Volkes sind sofort Bürger, die anderen [werden es nach und
+  nach](/open-moo2/de/rules/population/#eroberte-leute).
+- Bis zu **vier Technologien**, die dir fehlen. Viele Gebäude und viele Leute erhöhen die Chance.
+- Truppen, Kasernen und Bauliste sind weg.
+
+## Eigene Kolonien schützen
+
+- **Kasernen** bilden alle 5 Züge einen Fußsoldaten aus, höchstens halb so viele, wie Leute da sind.
+- Das zweite Gebäude bildet Kampfwagen aus, höchstens ein Viertel der Bevölkerung.
+- Truppen fangen auch Bomben ab und schützen so die letzten Kolonisten.
+- Truppenschiffe bringen Fußtruppen in eigene Kolonien: je 4, das Schiff ist dann verbraucht.
+- Stationen, Batterien und Schilde halten den Gegner im Raum fest. Gewinnt er dort nicht, kann er nicht landen.
+
+**Tipp:** Gib Kolonien an der Grenze früh Kasernen. Unter den einfacheren Regierungen helfen sie auch der
+[Moral](/open-moo2/de/rules/population/#moral).
+
+## Was der Computer tut
+
+Er bombardiert nur so lange, bis ein Einmarsch wahrscheinlich gelingt: Sieben von zehn Probekämpfen müssen gewonnen sein.
+Truppenschiffe, die im nächsten Zug ankommen, zählen mit. Monster bombardieren nur.
+
+<PageNotes checked="Bomben, Truppen, Einmarsch und Beute mit der Berechnung des Originals in Version 1.31 verglichen (2026-12-15, 2026-12-17); Fenster und Beispielkampf im laufenden Original (2026-12-18)." words="Invasion, Einmarsch, Truppen, Fußtruppen, Kampfwagen, Miliz, Kaserne, Truppenschiffe, Bombardierung, Bomben, erobern, Kolonie einnehmen, Gedankenkontrolle, Bodenkampf, Planetenverteidigung" />
