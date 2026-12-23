@@ -170,6 +170,49 @@
 			],
 			"recommend": "a",
 			"why": "The mods need the same list, so it is built only once."
+		},
+		{
+			"id": "Q27",
+			"when": "later",
+			"issue": 434,
+			"title": "How many empires may a small galaxy have?",
+			"asked": "2026-12-23",
+			"about": "Remake only. Home worlds keep a distance from each other, so nobody is attacked at once. On the smallest map with its 20 stars there is no room for 13 such homes, and for 10 only on every twelfth try. All larger maps hold 13.",
+			"options": [
+				{ "key": "a", "name": "Only as many as fit", "means": "The smallest map stays at eight, with half as many stars again it takes ten, everything larger takes 13. The window says why the number ends there." },
+				{ "key": "b", "name": "Always up to 13, homes closer together", "means": "Every map takes 13. On the smallest one an empire has one or two stars for itself and war starts in the first turns." }
+			],
+			"recommend": "a",
+			"why": "The start stays fair, and whoever wants a crowd takes the next larger map."
+		},
+		{
+			"id": "Q28",
+			"when": "later",
+			"issue": 434,
+			"title": "How does the council show more than six voters?",
+			"asked": "2026-12-23",
+			"about": "Remake only, and only in games with more than eight empires. The council chamber has seats for six voters, and the game has pictures for exactly these six seats. With 13 empires up to eleven vote.",
+			"options": [
+				{ "key": "a", "name": "Two rounds in the chamber", "means": "Six vote, then the next five take the seats. The count goes on over both rounds. It looks like the original and takes a little longer." },
+				{ "key": "b", "name": "A list beside the chamber", "means": "Six sit in the chamber, the others vote as lines in a list. Faster, but some races are only names." }
+			],
+			"recommend": "a",
+			"why": "Every race is seen, and it needs no new pictures."
+		},
+		{
+			"id": "Q29",
+			"when": "later",
+			"issue": 434,
+			"title": "How do you tell 13 empires apart?",
+			"asked": "2026-12-23",
+			"about": "Remake only, and only in games with more than eight empires. The game has eight colours. Five more can be mixed (cream white, dark blue, dark red, pink, olive), but some are close to the old ones. The game already has a small shape for every empire, which can be switched on for players who see colours badly.",
+			"options": [
+				{ "key": "a", "name": "New colours, and a small shape for the five additional empires", "means": "The first eight look as always. The additional ones carry a small shape beside their names and fleets, always." },
+				{ "key": "b", "name": "New colours and shapes for all 13", "means": "Everybody has a shape in such games. Clearest, but the map gets fuller." },
+				{ "key": "c", "name": "Only new colours", "means": "The map stays calm. Dark red and red, or dark blue and blue, are easily mixed up. The shapes can still be switched on in the settings." }
+			],
+			"recommend": "a",
+			"why": "Nobody is mixed up, and the map stays readable."
 		}
 	],
 	"solved": [
