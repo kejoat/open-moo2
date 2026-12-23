@@ -4,10 +4,13 @@
 // everything outside the round loop is a hook (StrategicHooks).
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
 
 namespace openmoo2::sim {
 
+// Auto-resolves a battle: loads both sides, runs the rounds, writes damage, losses, officers and relations back.
+// Returns above 0 when the attacker won, below 0 when the defender did.
 int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vector<int>& fd, int nd, int star,
                              int colony, int arg3, int arg4) {
     RecordTable& SB = s_.ship_tab;
@@ -38,6 +41,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
     } else {
         s_.defender_player = SB.i8(fd.at(0), 0x63);
     }
+    // Owner 9 against another computer-only side: the other side's ships just go.
     if (s_.attacker_player == 9 && s_.defender_player >= 8) {
         for (int k = 0; k < nd; ++k) {
             strategic.kill_ship(fd.at(static_cast<std::size_t>(k)));
@@ -50,12 +54,17 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         }
         return -1;
     }
+    OPENMOO2_LOG_TRACE("sim",
+                       "auto-resolve: attacker {} ({} ships) against defender {} ({} ships) at star {}, colony {}",
+                       s_.attacker_player, na, s_.defender_player, nd, star, colony);
     s_.count = 1;
     s_.colony_flags = 0;
+    // The attacker's records.
     std::array<int, 5> bon = strategic.bonuses(fa, na, s_.attacker_player);
     counter(s_.attacker_player) = bon[4];
     strategic.load(SideKind::attacker, fa, na, bon);
     s_.attacker_count = s16(s_.count - 1);
+    // A player's star defence may decide the battle before it starts.
     if (s_.defender_player < 8 && s16(star) < s_.num_stars) {
         if ((strategic.has_artemis(s_.defender_player, star) & 0xFF) != 0) {
             artemis = strategic.apply_artemis(1) & 0xFF;
@@ -79,6 +88,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         saved_flags = s_.colony_flags;
         result = s16(q_rounds(r_.weapon(38).dmax));
     }
+    // Back into the game: lost planet buildings, remaining damage, officers of lost ships.
     for (int i = 0; i < s16(s_.count); ++i) {
         const int hull = Q.u8(i, qf::hull_class);
         if (Q.u8(i, qf::state) > 0 && hull > 4 && s16(star) != s_.num_stars) {
@@ -102,6 +112,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
                 SB.w16(ship, 0x7D, tdiv(static_cast<std::int64_t>(s16(ax)) * pct, 100));
             }
         }
+        // Destroyed ships: count the loss and decide the officer's fate.
         if (Q.u8(i, qf::state) > 0 && Q.i16(i, qf::ship) != -1) {
             const int ship = Q.i16(i, qf::ship);
             if (Q.u8(i, qf::owner) != (s_.attacker_player & 0xFFFF)) {
@@ -122,6 +133,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
             }
         }
     }
+    // A battle between two players harms their relations.
     if (s_.attacker_player < 8 && s_.defender_player < 8) {
         if (s_.colony_slot != -1) {
             strategic.relations(-10000, s_.attacker_player, s_.defender_player, 0xA, s16(star), 1);
@@ -129,6 +141,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         strategic.relations(static_cast<std::int32_t>(losses * -15), s_.attacker_player, s_.defender_player, 0xB,
                             s16(star), 0);
     }
+    // Officers who got away move to a surviving ship of their side.
     for (const int off : pending) {
         int found = 0;
         int moved = 0;
@@ -156,6 +169,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
             }
         }
     }
+    // Remove the destroyed ships.
     for (int i = 0; i < s16(s_.count); ++i) {
         const int hull = Q.u8(i, qf::hull_class);
         if (s16(star) == s_.num_stars && Q.u8(i, qf::owner) == 8 && Q.u8(i, qf::state) != 0 && hull < 6) {
@@ -171,6 +185,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
             strategic.kill_ship(ship);
         }
     }
+    // A lost side of owner 10 or higher (a monster) is told to the game.
     if (result >= 1 && s_.attacker_player < 8 && s_.defender_player >= 10 && SB.u8(fd.at(0), 0x13) != 0) {
         result = 1;
         strategic.monster(s_.defender_player, -1, s_.attacker_player);
@@ -179,6 +194,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         result = -1;
         strategic.monster(s_.attacker_player, -1, s_.defender_player);
     }
+    // The summary of the battle.
     {
         CombatSummary sum;
         sum.attacker = s_.attacker_player;
@@ -210,6 +226,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         }
         strategic.summary(sum);
     }
+    // The message; a colony with nothing left is destroyed.
     strategic.message(arg3, arg4, s16(star), saved_flags, s16(result));
     if (s_.colony_slot != -1) {
         const RecordTable& CT = s_.colony_tab;
@@ -225,6 +242,7 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "auto-resolve: result {}", s16(result));
     return s16(result);
 }
 

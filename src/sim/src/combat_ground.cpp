@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Combat: boarding and raids (docs/re/combat.md section 7c). Follows original/tools/combat.py.
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/ground.hpp"
 
 namespace openmoo2::sim {
 
+// Best boarding bonus of the side's officers, from one of two skills.
 int Combat::fleet_leader_bonus(int owner, bool commando) const {
     int best = 0;
     for (int j = 0; j < s_.count; ++j) {
@@ -30,15 +32,18 @@ int Combat::fleet_leader_bonus(int owner, bool commando) const {
     return s16(best);
 }
 
+// Crew experience bonus in boarding.
 int Combat::crew_boarding_bonus(int i) const {
     const int level = s_.ships.u8(i, sf::crew_level);
     return level < 5 ? r_.crew[static_cast<std::size_t>(level)][3] : 0;
 }
 
+// The owner is a human player.
 bool Combat::human_slot(int owner) const {
     return owner < 8 && s_.players.u8(owner, pf::control) == 0x64;
 }
 
+// Whether the boarding message waits for the player (a human side not on auto).
 bool Combat::boarding_box_waits(int owner_a, int owner_t) const {
     const auto global = [this](std::uint32_t addr) {
         const auto it = s_.extra.find(addr);
@@ -48,6 +53,7 @@ bool Combat::boarding_box_waits(int owner_a, int owner_t) const {
     return (auto_t == 0 && human_slot(owner_t)) || (global(0x191900) == 0 && human_slot(owner_a));
 }
 
+// All hits of a raid.
 int RaidReport::hits() const noexcept {
     int n = drive + shield + computer;
     for (std::size_t k = 0; k < weapons.size(); ++k) {
@@ -56,6 +62,7 @@ int RaidReport::hits() const noexcept {
     return n;
 }
 
+// Boarding to capture: n marines against the ship's crew, round by round until one side is gone.
 void Combat::resolve_capture(int a, int t, int n, int x, int y) {
     RecordTable& S = s_.ships;
     const int owner_a = S.u8(a, sf::owner);
@@ -106,10 +113,15 @@ void Combat::resolve_capture(int a, int t, int n, int x, int y) {
     } else {
         S.w8(t, sf::marines, count_b);
     }
+    OPENMOO2_LOG_DEBUG(
+        "sim",
+        "boarding: ship {} ({} marines, bonus {}) against ship {} ({} marines, bonus {}): {} and {} left, result {}", a,
+        n, bonus_a, t, marines, bonus_t, report.left_a, report.left_b, report.result);
     hooks.boarding_report(report);
     hooks.screen_rebuild();  // after the message
 }
 
+// The internal system a raider hits; smaller systems are picked more often.
 std::pair<int, int> Combat::select_raid_internal(int i) {
     const RecordTable& S = s_.ships;
     (void)rnd(100);  // one roll is drawn and thrown away
@@ -153,6 +165,7 @@ std::pair<int, int> Combat::select_raid_internal(int i) {
     return {-1, 0};
 }
 
+// Raid (boarding without capture): each raider may wreck systems, kill a marine or die; returns those left.
 int Combat::resolve_raid(int a, int t, int n) {
     RecordTable& S = s_.ships;
     const int owner_a = S.u8(a, sf::owner);
@@ -220,6 +233,7 @@ int Combat::resolve_raid(int a, int t, int n) {
             hooks.destroy_ship(t, dead);
         }
     }
+    // What the ship has left, for the report.
     report.shield_gone = S.i16(t, sf::shield_hp) < 1;
     report.computer_gone = S.i16(t, sf::computer_hp) < 1;
     for (int k = 0; k < 8; ++k) {
@@ -233,6 +247,8 @@ int Combat::resolve_raid(int a, int t, int n) {
     report.lost_a = n - raiders;
     report.lost_b = S.u8(t, sf::marines) - marines;
     report.wait = boarding_box_waits(owner_a, owner_t);
+    OPENMOO2_LOG_DEBUG("sim", "raid: ship {} on ship {}: {} raiders, {} lost, {} marines lost, {} hits", a, t, n,
+                       report.lost_a, report.lost_b, report.hits());
     hooks.raid_report(report);
     S.w8(t, sf::marines, marines);
     hooks.screen_rebuild();  // after the message

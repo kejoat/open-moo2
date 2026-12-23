@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The combat and ground rule values, read from the rule file.
 #include "openmoo2/sim/combat_rules.hpp"
 
 #include "rule_read.hpp"
@@ -8,6 +9,7 @@ namespace openmoo2::sim {
 
 using namespace rule_read;
 
+// Reads every table; fails on a missing row or a value out of range.
 Expected<CombatRules, std::string> CombatRules::from_rule_file(const RuleFile& f) {
     CombatRules r;
     OPENMOO2_TRY(row(f, "combat.range_to_hit", r.range_to_hit, -200, 200));

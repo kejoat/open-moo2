@@ -3,10 +3,12 @@
 // Combat: missiles, torpedoes and fighter stacks (docs/re/combat.md section 7). Follows original/tools/combat.py.
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
 
 namespace openmoo2::sim {
 
+// Speed of a stack by weapon; better drives and the fast ships trait add, one modification +4.
 int Combat::missile_speed(int weapon, int mods, int owner) const {
     const int w = weapon & 0xFFFF;
     owner = s16(owner);
@@ -38,6 +40,7 @@ int Combat::missile_speed(int weapon, int mods, int owner) const {
     return v;
 }
 
+// Best fighter pilot skill of the side's officers.
 int Combat::fleet_pilot_bonus(int owner) const {
     int best = 0;
     for (int j = 0; j < s_.count; ++j) {
@@ -55,6 +58,7 @@ int Combat::fleet_pilot_bonus(int owner) const {
     return best;
 }
 
+// Missile defence value of a stack: speed times 5 plus the type's bonus.
 int Combat::missile_dcv(int weapon, int owner, int mods) const {
     // the original asks for the speed without the stack's modifiers: a faster stack is no harder to hit
     int v = missile_speed(weapon, r_.fix_damage_quirks ? mods : 0, owner) * 5;
@@ -74,6 +78,7 @@ int Combat::missile_dcv(int weapon, int owner, int mods) const {
     return s16(v);
 }
 
+// Beam attack of the owner's fighters.
 int Combat::fighter_attack(int owner) const {
     int v = fleet_attack_bonus(owner);
     const int c = hooks.best_computer(owner);
@@ -84,6 +89,7 @@ int Combat::fighter_attack(int owner) const {
     return s16(v + fleet_pilot_bonus(owner) + 50);
 }
 
+// Hit points of one unit of a stack (one modification doubles them); nullopt = the weapon has no units.
 std::optional<int> Combat::missile_hits(int weapon, int owner, int mods) const {
     const int w = weapon & 0xFFFF;
     int v = 0;
@@ -105,11 +111,14 @@ std::optional<int> Combat::missile_hits(int weapon, int owner, int mods) const {
     return v;
 }
 
+// Turns damage into destroyed units and keeps the rest for the next hit.
 int Combat::missile_hit(int m, int dmg) {
     RecordTable& K = s_.stacks;
     const std::optional<int> unit =
         missile_hits(K.i16(m, mf::weapon), s_.ships.u8(K.i16(m, mf::ship), sf::owner), K.u16(m, mf::mods));
     if (!unit) {
+        OPENMOO2_LOG_WARN("sim", "missile stack {}: weapon {} has no unit hit points, damage ignored", m,
+                          K.i16(m, mf::weapon));
         fault();
         return 0;
     }
@@ -122,6 +131,7 @@ int Combat::missile_hit(int m, int dmg) {
     int kills = 0;
     while (hits <= dmg) {
         if (hits <= 0) {
+            OPENMOO2_LOG_WARN("sim", "missile stack {}: units with {} hit points, counting stops", m, hits);
             fault();  // a unit with 0 hit points would never end this loop in the original
             break;
         }
@@ -129,9 +139,11 @@ int Combat::missile_hit(int m, int dmg) {
         dmg = s16(dmg - hits);
     }
     K.w16(m, mf::partial, dmg);
+    OPENMOO2_LOG_TRACE("sim", "missile stack {}: {} units destroyed, {} damage carried", m, kills, dmg);
     return kills;
 }
 
+// The ship's missile defence against this stack, after the attacker's scanners and the modifications.
 int Combat::missile_evasion(int t, int owner, int mods, int weapon) const {
     int v = s_.ships.i16(t, sf::missile_defence);
     if (s16(owner) < 8) {
@@ -156,6 +168,7 @@ int Combat::missile_evasion(int t, int owner, int mods, int weapon) const {
     return v;
 }
 
+// Damage of one unit: ordnance percent; two torpedoes lose strength with the distance flown; half on the planet.
 int Combat::missile_damage_per_hit(int m) {
     RecordTable& K = s_.stacks;
     const int w = K.i16(m, mf::weapon);
@@ -186,6 +199,7 @@ int Combat::missile_damage_per_hit(int m) {
     return s16(dmg);
 }
 
+// The shield facing with the fewest points.
 int Combat::weakest_shield(int t) const {
     int low = 200;
     int best = 0;
@@ -199,6 +213,7 @@ int Combat::weakest_shield(int t) const {
     return best;
 }
 
+// A stack arrives at its target: final fire, rolls and damage, or the fighters' attack.
 void Combat::resolve_missile(int m, int x, int y) {
     RecordTable& K = s_.stacks;
     RecordTable& S = s_.ships;
@@ -225,6 +240,7 @@ void Combat::resolve_missile(int m, int x, int y) {
             }
             ++k;
         }
+        OPENMOO2_LOG_DEBUG("sim", "missile stack {} returns to its launcher, ship {}", m, K.i16(m, mf::ship));
         hooks.kill_missile(m);
         return;
     }
@@ -234,6 +250,7 @@ void Combat::resolve_missile(int m, int x, int y) {
     int ev = 0;
     int facing = 0;
     const bool fighter = r_.weapon(s16(K.i16(m, mf::weapon))).kind == 4;
+    // Against a ship: the missile field takes units, then final fire, then the side that is hit.
     if (K.u8(m, mf::target_is_stack) == 0) {
         if (has_special(t, sp::missile_field) != 0) {
             int i = 0;
@@ -257,10 +274,13 @@ void Combat::resolve_missile(int m, int x, int y) {
         hooks.kill_missile(m);
         return;
     }
+    // One modification splits each missile into four.
     const int mods_u = K.u16(m, mf::mods);
     if ((mods_u & 0x200) != 0) {
         K.w16(m, mf::count, K.i16(m, mf::count) * 4);
     }
+    OPENMOO2_LOG_DEBUG("sim", "missile stack {} (weapon {}) reaches target {}: {} units, evasion {}, facing {}", m,
+                       K.i16(m, mf::weapon), t, K.i16(m, mf::count), ev, facing);
     if (fighter) {
         fighter_attack_stack(m, t, x, y, facing);
         return;
@@ -268,6 +288,7 @@ void Combat::resolve_missile(int m, int x, int y) {
     const int dmg = missile_damage_per_hit(m);
     const int mods = s16(mods_u);
     const int drive_first = mods_u & 0x2000;
+    // One roll per unit; devices and the cloak can turn a hit into a miss.
     int i = 0;
     while (i < K.i16(m, mf::count)) {
         int roll = rnd(100);
@@ -288,6 +309,7 @@ void Combat::resolve_missile(int m, int x, int y) {
         }
         ++i;
     }
+    OPENMOO2_LOG_TRACE("sim", "missile stack {}: hits on target {} applied, {} damage each", m, t, dmg);
     hooks.kill_missile(m);
     if (K.u8(m, mf::target_is_stack) == 0) {
         const int dead = is_dead(t);
@@ -305,6 +327,7 @@ void Combat::fighter_attack_stack(int m, int t, int x, int y, int facing) {
     const int at_missile = K.u8(m, mf::target_is_stack);
     const int w = s16(K.i16(m, mf::weapon));
     K.w8(m, mf::state, 0);
+    OPENMOO2_LOG_DEBUG("sim", "fighter stack {} (weapon {}) attacks target {}", m, w, t);
     if (w == 28) {
         hooks.capture(K.i16(m, mf::ship), t, s16(K.i16(m, mf::count)), x, y);
         K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
@@ -337,11 +360,14 @@ void Combat::fighter_attack_stack(int m, int t, int x, int y, int facing) {
         K.w8(m, mf::target_is_stack, 0);
         K.w8(m, mf::state, 1);
         K.w16(m, mf::target, ship);
+        OPENMOO2_LOG_DEBUG("sim", "fighter stack {} returns to ship {}", m, ship);
         return;
     }
+    OPENMOO2_LOG_DEBUG("sim", "fighter stack {} is used up", m);
     hooks.kill_missile(m);
 }
 
+// Point defence shoots down units of a stack, one roll per shot.
 int Combat::missile_killer(int i, int slot, int m, int range_units) {
     RecordTable& S = s_.ships;
     RecordTable& K = s_.stacks;
@@ -363,6 +389,8 @@ int Combat::missile_killer(int i, int slot, int m, int range_units) {
             ++kills;
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "ship {} weapon slot {} shoots down {} units of missile stack {} (chance {})", i, slot,
+                       kills, m, chance);
     return kills;
 }
 

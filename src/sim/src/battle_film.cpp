@@ -5,9 +5,12 @@
 #include <algorithm>
 #include <cstddef>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::sim {
 namespace {
 
+// The guardian's owner and star, the fixed prize technology and the field of the random ones.
 constexpr int kGuardianSide = 9;
 constexpr int kGuardianStar = 0;
 constexpr int kRewardTech = 0x2F;
@@ -25,6 +28,7 @@ constexpr int kAssigned = 1, kGone = 6;
 
 }  // namespace
 
+// The design of the ship the fallen guardian leaves as the prize.
 std::array<std::uint8_t, 0x63> prize_ship_design(const std::string& name, const DesignRules* design) {
     struct Weapon {
         std::uint8_t id = 0;
@@ -46,6 +50,7 @@ std::array<std::uint8_t, 0x63> prize_ship_design(const std::string& name, const 
         d.at(i) = static_cast<std::uint8_t>(name[i]);
     }
     d[0x10] = kHull;
+    // Three devices of the bit field.
     d[0x13] = kDrive;
     d[0x14] = 8;
     d[0x15] = 5;  // computer
@@ -53,6 +58,7 @@ std::array<std::uint8_t, 0x63> prize_ship_design(const std::string& name, const 
     for (const std::size_t device : {std::size_t{7}, std::size_t{0x18}, std::size_t{0x21}}) {
         d.at(0x17 + device / 8) |= static_cast<std::uint8_t>(1U << (device % 8));
     }
+    // The weapons, 8 bytes each.
     std::size_t at = 0x1C;
     for (const Weapon& w : kWeapons) {
         d.at(at) = w.id;
@@ -70,6 +76,7 @@ std::array<std::uint8_t, 0x63> prize_ship_design(const std::string& name, const 
     return d;
 }
 
+// The prize after the guardian falls: its ship, its officer and technologies.
 BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_name, int max_officers,
                            const ResearchRules& research, const DesignRules& design, const GuardianRewardCalls& calls) {
     BattleFilm out;
@@ -95,6 +102,7 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
         s.ships.w16(ship, kShY, s.stars.u16(kGuardianStar, kStY));
         s.ships.w16(ship, kShOfficer, kGuardianOfficer);
     }
+    // The officer joins when there is room, else leaves the game.
     out.officer = ship >= 0 && calls.officers(empire) < max_officers;
     if (out.officer) {
         s.leaders.w8(kGuardianOfficer, kLeStatus, kAssigned);
@@ -109,6 +117,7 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
             s.ships.w16(ship, kShOfficer, 0xFFFF);
         }
     }
+    // The fixed technology and up to three random ones of the field.
     const auto gain = [&](int app) {
         calls.gain_tech(empire, app);
         out.techs.push_back(app);
@@ -129,6 +138,8 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
         pool.pop_back();
     }
     return out;
+    OPENMOO2_LOG_INFO("sim", "guardian prize for empire {}: ship record {}, officer joins {}, {} technologies", empire,
+                      ship, out.officer, out.techs.size());
 }
 
 }  // namespace openmoo2::sim
