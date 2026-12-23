@@ -816,7 +816,10 @@ void Diplomacy::first_contact() {
             const bool both_human = u8(o, kCtl) == kHumanCtl;
             if (u8(p, kWarFlag, o) == 0) {
                 set8(p, kWarFlag, o, 1);
-                OPENMOO2_LOG_DEBUG("sim", "diplomacy: empires {} and {} meet for the first time", p, o);
+                // An empire counts as its own contact from the start, so the original sets up that pair too.
+                if (p != o) {
+                    OPENMOO2_LOG_DEBUG("sim", "diplomacy: empires {} and {} meet for the first time", p, o);
+                }
                 set8(p, kTreaty, o, 0);
                 set8(o, kTreaty, p, 0);
                 set8(p, kBond, o, u8(p, kBond, o) + bond_unit(p, o) * 2);
