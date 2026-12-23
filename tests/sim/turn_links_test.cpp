@@ -221,6 +221,36 @@ TEST_CASE("turn links: an abandoned colony without buildings is destroyed, with 
     CHECK(told);
 }
 
+TEST_CASE("turn links: a roaming monster that went away by itself ends its event", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kSlot = 19, kMonster = 10, kRoaming = 0x14, kRunning = 2, kNews = 4, kStayOver = 20;
+    TurnState t = two_empires();
+    t.events.w8(kSlot, 1, kRunning);
+    t.num_ships = 1;
+    t.ships.w8(0, 0x63, kMonster);
+    t.ships.w8(0, 0x64, 0);
+    t.ships.w16(0, 0x65, 1);
+    t.ships.w16(0, 0x67, 400);
+    t.ships.w16(0, 0x69, 200);
+    t.ships.w8(0, kRoaming, 1);
+    t.colonies.w8(0, 0, 0);
+    t.colonies.w8(1, 0, 1);  // empire 1 lives at star 0; nobody is at the monster's star
+    t.colonies.w16(1, 2, kNone16);
+    t.planets.w16(1, 0, kNone16);
+    t.stars.w8(0, 0x38, 3);
+    t.stars.w8(1, 0x38, 0);
+    TurnHooks hooks;
+    for (int s = 1; s <= kTurnStepCount; ++s) {
+        if (s != kStepTurnBattleSearch) {
+            hooks.replace[static_cast<std::size_t>(s)] = [](TurnState&) {};
+        }
+    }
+    REQUIRE(run_turn(t, rules, hooks).ok);
+    CHECK(t.events.u8(kSlot, 1) == kNews);
+    CHECK(t.events.u8(kSlot, 2) == kStayOver);
+    CHECK(t.ships.u8(0, 0x64) >= 5);
+}
+
 TEST_CASE("turn links: people above the limit leave when a deficit sells the building that housed them",
           "[sim][turn]") {
     const TurnRules rules = classic_rules();

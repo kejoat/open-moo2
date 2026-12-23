@@ -474,22 +474,25 @@ void Events::domination_tally() {
     }
 }
 
-void Events::monster_event(int type, int star, int player) {
+void monster_event(RecordTable& events, int type, int star, int player) {
     if (type < 10 || type > 14) {
         return;
     }
     const int k = 19 + (type - 10);
-    auto& ev = w_.events;
-    ev.w8(k, 0, player & 0xFF);
+    events.w8(k, 0, player & 0xFF);
     if (s16(star) != -1) {
-        ev.w16(k, 3, star);
+        events.w16(k, 3, star);
     } else {
-        ev.w16(k, 5, player);
+        events.w16(k, 5, player);
         if (s16(player) == -1) {
-            ev.w8(k, 2, 0x14);
+            events.w8(k, 2, 0x14);
         }
     }
-    ev.w8(k, 1, ev_run_news);
+    events.w8(k, 1, ev_run_news);
+}
+
+void Events::monster_event(int type, int star, int player) {
+    sim::monster_event(w_.events, type, star, player);
 }
 
 void Events::set_message_event(int k, int subject, bool has_target, int target) {

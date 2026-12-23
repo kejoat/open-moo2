@@ -276,6 +276,9 @@ void movement_message(Ctx& c, const MovementEffect& e) {
         c.ts.events.w8(kNewsSlot, 0, static_cast<int>(e.v[0]));
         c.ts.events.w8(kNewsSlot, 1, 1);
     }
+    if (e.kind == MovementEffectKind::owner_left && !e.v.empty()) {  // a roaming monster went away by itself
+        monster_event(c.ts.events, static_cast<int>(e.v[0]), -1, -1);
+    }
     if (e.kind == MovementEffectKind::message && e.v.size() == 5) {
         c.message(e.v[0],
                   make_message(MessageKind::retreat_losses).b(2, e.v[1]).b(3, e.v[2]).w(4, e.v[3]).b(6, e.v[4]));
@@ -1260,6 +1263,10 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
                                                  l.leader == -1 ? 0 : l.fate, emp == v(0)));
                 }
             });
+            {
+                EventLendBack back(ts);
+                refresh_owner_marks(c);  // the end of 0x100618: a colony founded this turn is marked here already
+            }
             break;
         case EventEffectKind::tech_choices:
         case EventEffectKind::max_pop:
@@ -1752,7 +1759,10 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         c.message(owner, m);
         c.message(rebels, m);
     };
-    e.monster_update = [&c](int side, int x, int other) { c.effect("battles", {6, side, x, other}); };
+    e.monster_update = [&c, &st](int side, int x, int other) {
+        c.effect("battles", {6, side, x, other});
+        monster_event(st.events, side, x, other);
+    };
     e.antaran_restock = [&c](int hull) {
         invader_ship_home(c.ts.invaders, hull);
         c.effect("battles", {12, hull});
@@ -1866,7 +1876,10 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         c.effect("battles", {5, colony, 1});
         loss.destroy_colony(colony, 1);
     };
-    env.monster = [&c](int side, int, int other) { c.effect("battles", {6, side, other}); };
+    env.monster = [&c, &st](int side, int x, int other) {
+        c.effect("battles", {6, side, other});
+        monster_event(st.events, side, x, other);
+    };
     env.antaran = [&c](int hull, bool defence) { invader_lost(c, hull, defence); };
     TacticalSetup setup = tactical_setup(st, f, tc, env);
     setup.colony_hits = battle_colony_hits(loss, st);
@@ -1996,7 +2009,10 @@ void battle_step(Ctx& c) {
             c.effect("battles", {5, colony, 1});
             loss.destroy_colony(colony, 1);
         };
-        ce.monster = [&c](int side, int, int other) { c.effect("battles", {6, side, other}); };
+        ce.monster = [&c, &st](int side, int x, int other) {
+            c.effect("battles", {6, side, other});
+            monster_event(st.events, side, x, other);
+        };
         ce.antaran = [&c](int hull, bool defence) { invader_lost(c, hull, defence); };
         ce.home_ships = [&ts] { return home_fleet(ts); };
         BattleEnv be;
