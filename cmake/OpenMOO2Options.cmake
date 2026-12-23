@@ -60,7 +60,8 @@ function(openmoo2_configure_target target)
         if(MSVC)
             # MSVC supports AddressSanitizer only. Its container annotations must match all linked libraries;
             # vcpkg builds the dependencies without ASan, so the annotations are switched off everywhere.
-            target_compile_options(${target} PRIVATE /fsanitize=address)
+            # /bigobj: the instrumented large test files have more sections than a normal object file can hold (C1128).
+            target_compile_options(${target} PRIVATE /fsanitize=address /bigobj)
             target_compile_definitions(${target} PRIVATE
                 _DISABLE_STRING_ANNOTATION _DISABLE_VECTOR_ANNOTATION _DISABLE_OPTIONAL_ANNOTATION)
         else()
