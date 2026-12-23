@@ -18,6 +18,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Input: a left press and a digit key.
 ui::InputEvent click() {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;
@@ -34,6 +35,7 @@ ui::InputEvent digit(char c) {
     return e;
 }
 
+// A made-up council with two candidates.
 sim::CouncilView view() {
     sim::CouncilView v;
     v.candidate = {1, 2};
@@ -43,6 +45,7 @@ sim::CouncilView view() {
     return v;
 }
 
+// The screen's callbacks, counting what it asked for.
 struct Fixture {
     int calls = 0;
     int vote = -1;
@@ -178,6 +181,7 @@ TEST_CASE("council screen: message placeholders are filled from the meeting (iss
 
 namespace {
 
+// A mouse event at a canvas position.
 ui::InputEvent at(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
     ui::InputEvent e;
     e.type = type;

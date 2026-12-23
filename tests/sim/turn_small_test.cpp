@@ -21,6 +21,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// The classic turn rules from data/rules.
 TurnRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -45,6 +46,7 @@ TurnState free_ships_state(int players) {
     return t;
 }
 
+// Fills the owner, mode, star and kind fields of a ship record.
 void set_ship(TurnState& t, int i, int owner, int mode, int star, int kind = 0) {
     t.ships.w8(i, 0x63, owner);
     t.ships.w8(i, 0x64, mode);

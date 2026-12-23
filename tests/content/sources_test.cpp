@@ -46,6 +46,7 @@ std::string read_file(const fs::path& p) {
     return ss.str();
 }
 
+// A made-up data file; `variant` gives another content under the same name.
 std::string dummy(const std::string& name, int variant) {
     // Starts with a valid empty LBX header: the dummies are sound archives (#292).
     return std::string("\0\0\xAD\xFE\0\0\0\0\x0C\0\0\0", 12) + "dummy of " + name + " variant " +
@@ -82,6 +83,7 @@ c::EditionTable text_table() {
     return table;
 }
 
+// A path as it stands in a JSON string.
 std::string json_escaped(const fs::path& p) {
     std::string out;
     for (const char ch : c::to_utf8(p)) {
@@ -90,6 +92,7 @@ std::string json_escaped(const fs::path& p) {
     return out;
 }
 
+// The files of a made-up disc: two archives and the English text files.
 std::vector<std::string> cd_names() {
     std::vector<std::string> v{"FONTS.LBX", "ONLYCD.LBX"};
     for (const std::string_view n : c::english_text_files()) {
@@ -112,6 +115,7 @@ void make_folder(const fs::path& dir, bool english, int text_variant) {
     }
 }
 
+// The files of a folder, placed in the game folder of a disc image.
 std::vector<t::DiscFile> disc_files_of(const fs::path& dir) {
     std::vector<t::DiscFile> out;
     for (const auto& e : fs::directory_iterator(dir)) {

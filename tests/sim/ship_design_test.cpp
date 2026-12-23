@@ -17,6 +17,7 @@ using namespace openmoo2::sim::world_cases;
 
 namespace {
 
+// The classic rules from data/rules.
 content::GameRules classic_rules() {
     const auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
@@ -29,6 +30,7 @@ const std::vector<std::string>& hull_names() {
     return names;
 }
 
+// The tables one design case works on.
 struct Sim {
     DesignState st;
     RecordTable tmpl;
@@ -38,6 +40,7 @@ struct Sim {
     RecordTable enroute;  // 10 bytes per star: human arrivals
 };
 
+// Runs the operations of a case on the C++ port.
 struct DesignAdapter {
     const DesignRules& rules;
 
@@ -356,6 +359,7 @@ struct DesignAdapter {
     }
 };
 
+// Runs all cases and counts those that differ from the model.
 int count_bad(const content::GameRules& rules, bool report) {
     DesignAdapter ad{rules.design};
     int bad = 0;

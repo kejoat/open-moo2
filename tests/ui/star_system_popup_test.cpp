@@ -17,6 +17,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A palette in which every index has its own colour.
 formats::Vga6Palette test_palette() {
     formats::Vga6Palette p{};
     for (std::size_t i = 0; i < p.size(); ++i) {
@@ -26,6 +27,7 @@ formats::Vga6Palette test_palette() {
     return p;
 }
 
+// A made-up star system, explored or not.
 sim::StarSystemView test_view(bool explored) {
     sim::StarSystemView v;
     v.star = 7;
@@ -55,8 +57,10 @@ sim::StarSystemView test_view(bool explored) {
     return v;
 }
 
+// Top left corner of the popup in these tests.
 constexpr render::Point kOrigin{180, 148};
 
+// Loads the popup's art; the data folders are kept alive for the whole run.
 std::shared_ptr<const ui::StarSystemPopupArt> load(const sim::StarSystemView& view, const char* name) {
     static std::vector<std::unique_ptr<content::DataFiles>> keep;
     static std::vector<std::unique_ptr<ui::Assets>> keep_assets;
@@ -67,6 +71,7 @@ std::shared_ptr<const ui::StarSystemPopupArt> load(const sim::StarSystemView& vi
     return *art;
 }
 
+// The colour index at a position inside the popup.
 std::uint8_t at(const ui::Surface& s, std::int32_t x, std::int32_t y) {
     return s.pixels().at({kOrigin.x + x, kOrigin.y + y});
 }
@@ -364,6 +369,7 @@ TEST_CASE("planet choice: a click picks any body, CLOSE and Escape close, the qu
 }
 
 namespace {
+// A screen below the popup.
 struct DummyScreen final : ui::Screen {
     [[nodiscard]] std::string_view name() const noexcept override { return "dummy"; }
     [[nodiscard]] bool opaque() const noexcept override { return true; }

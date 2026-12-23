@@ -23,6 +23,7 @@ constexpr int kElim = 0x24, kController = 0x28, kHuman = 100, kTreasury = 0x32, 
               kSpies = 0xE57, kMaster = 0xE72, kNone8 = 0xFF, kNone16 = 0xFFFF;
 constexpr int kPicksNow = 0x89F, kPicksNew = 0x8BE, kPicksChanged = 0x8DD, kPicksInUse = 0x8DE, kPicksPerRace = 31;
 
+// The classic turn rules from data/rules.
 TurnRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -78,6 +79,7 @@ TurnState two_empires() {
     return t;
 }
 
+// Runs one turn with only the given step switched on.
 TurnReport run_only(TurnState& t, const TurnRules& rules, int step) {
     TurnHooks hooks;
     for (int s = 1; s <= kTurnStepCount; ++s) {

@@ -36,6 +36,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -52,18 +53,21 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// One recorded draw: range, generator state and the routine of the original that drew.
 struct RecDraw {
     std::uint32_t n = 0;
     std::uint32_t state = 0;
     std::string routine;
 };
 
+// A recorded turn: the start state and the draws of every step.
 struct Recording {
     std::uint32_t start = 0;
     std::map<int, std::vector<RecDraw>> by_step;  // all runs of a step, concatenated
     int last_step = 0;
 };
 
+// Parses a `NAME.draws` file.
 Recording read_recording(const fs::path& path) {
     std::ifstream in(path);
     Recording rec;
@@ -99,6 +103,7 @@ bool may_differ(const std::string& recording, int step) {
     return recording == "battle1" && step == 25;
 }
 
+// One line of the result table: a step and how its draws compare.
 struct Row {
     int step = 0;
     const char* label = "";
@@ -112,6 +117,7 @@ struct Row {
 
 // ---- table contents after the turn (turn pairs with an after-save) ----
 constexpr int kTableCount = 7;
+// The record tables of a turn state, by name, in the order of tables_of().
 const char* const kTableNames[kTableCount] = {"players", "colonies", "planets", "stars", "leaders", "events", "ships"};
 
 std::array<const RecordTable*, kTableCount> tables_of(const TurnState& t) {
@@ -120,6 +126,7 @@ std::array<const RecordTable*, kTableCount> tables_of(const TurnState& t) {
 
 using Snapshot = std::array<std::vector<std::uint8_t>, kTableCount>;
 
+// A copy of the tables, taken before a step.
 Snapshot snapshot_of(const TurnState& t) {
     Snapshot s;
     const auto tabs = tables_of(t);
@@ -135,6 +142,7 @@ struct Writers {
     std::map<int, std::array<std::size_t, kTableCount>> changed;  // step -> changed bytes per table
 };
 
+// Prints which record bytes the step changed differently than the original.
 void report_tables(const std::string& name, const Snapshot& before, const TurnState& ours, const TurnState& orig,
                    const Writers& w) {
     const Snapshot mine = snapshot_of(ours);

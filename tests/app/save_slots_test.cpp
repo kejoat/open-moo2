@@ -29,6 +29,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// A program with its own temporary data and save folders.
 struct Game {
     fs::path root;
     fs::path data;
@@ -36,6 +37,7 @@ struct Game {
     app::Session session;
 };
 
+// A synthetic save with its own seed and stardate.
 save::SaveFile synthetic_game(std::uint32_t seed, std::uint16_t stardate) {
     auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(seed), "s.gam");
     REQUIRE(parsed.has_value());
@@ -78,6 +80,7 @@ Game running_game(const std::string& name, save::SidecarMode mode, std::uint16_t
     return g;
 }
 
+// The session's game as save bytes.
 save::Bytes state_of(const app::Session& s) {
     auto bytes = save::serialize_save(*s.save, "state");
     INFO((bytes ? std::string{} : bytes.error().message));

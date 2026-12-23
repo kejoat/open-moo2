@@ -28,6 +28,7 @@ namespace {
 
 constexpr std::array<std::int32_t, 4> kWidths{640, 854, 1120, 1280};
 
+// A one-colour picture.
 std::shared_ptr<const render::Sprite> block(std::int32_t w, std::int32_t h, std::uint8_t colour) {
     auto s = std::make_shared<render::Sprite>();
     s->size = {w, h};
@@ -45,6 +46,7 @@ std::shared_ptr<const render::Sprite> striped_background() {
     return s;
 }
 
+// Mouse events at a canvas position.
 ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
     ui::InputEvent e;
     e.type = type;
@@ -63,6 +65,7 @@ void click(ui::ScreenStack& stack, const ui::InputEvent& down) {
     stack.handle(up);
 }
 
+// Views and art of the two lists with made-up rows.
 sim::ColoniesListView colonies() {
     sim::ColoniesListView view;
     for (std::uint16_t i = 0; i < 12; ++i) {
@@ -153,6 +156,7 @@ std::optional<std::array<std::int32_t, 2>> span_of(const ui::Surface& s, std::in
     return out;
 }
 
+// The help areas of the wide screen are the original's, moved with their parts.
 void check_help(const ui::ScreenHelp& wide, const ui::ScreenHelp& original, std::int32_t width) {
     REQUIRE(wide.areas.size() == original.areas.size());
     for (std::size_t i = 0; i < wide.areas.size(); ++i) {
