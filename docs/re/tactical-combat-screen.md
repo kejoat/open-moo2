@@ -162,6 +162,10 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
   the radar. Not by SCAN, BOARD, scrolling, a weapon's switch or the tabs. A ship without a drive (a base) turns by two steps when its side's turn
   starts, after the panel was drawn, so its portrait keeps the facing from before until then. *Verified* 2026-12-22 (English and German
   recordings: no pixel changes with SCAN and BOARD, the portrait changes with the click on the radar; #252).
+- **A cloaked enemy ship** (state 4) is treated like any other (*verified* 2026-12-23, #470, English, a battle against one ship whose
+  state was set to 0 and 4): the pointer over it becomes the one for firing, the panel shows its name, picture and bars and
+  lights the weapons that reach it, SCAN opens its data window. On the map only thin outlines are drawn in the player's turn.
+  Only the shot is refused. Classic does the same; the Remake hides the ship from pointer, panel and SCAN (`battle_hide_cloaked`).
 - **Radar** (0x2f172): cell x 1.5 at (500, 364). Ships are blobs of 2, 3, 4 or 5 pixels (hull class 0, 1..2, 3, 4..5) in the
   side's colour ramp, the current one pulses (+0, 2, 5, 2, two ticks each) and is drawn last; the colony's picture pulses in its own turn, too (its sixteen colours from 0x60 on go down by the same numbers, not below 0x60); stacks single dots of colour 0x1c; the colony a small planet picture
   (`COMBAT.LBX` 0x36 + colour x 4 + planet size, at - (7 - size)), the smallest size a blob of 4. The view is four corners of 8 pixels, 50 x 29,
@@ -275,7 +279,6 @@ panel's text windows as in the other screen cases.
 
 ## Open points
 
-- Cloaked ships.
 - The options panel's slide: 21 pages of 7 pixels without any wait in the routine (0x34c42). Measured with two small stubs at its start and end that
   store the timer word 0x46C (headless DOSBox, three times open and three times closed, 2026-12-20): 1 timer tick each time, so the page flip does not
   wait for the display there and the speed is the machine's. The remake draws one step for each of its 60 pictures a second (0.35 s).

@@ -45,6 +45,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K15 | **Colonies list sorted by morale, growth and distance** as well (#436, below) | medium, high for large empires | S | on | **built** (Remake only, no switch: nothing changes until it is used) |
 | K16 | **The map scrolls while the pointer touches the window's edge** (#437, below) | medium | S | off | **built** (`edge_scroll`) |
 | K17 | **Windows in the free metal of a battle's panel** on a wide window (#468, [`widescreen.md`](widescreen.md)) | high: is a shot worth it, will it hit? | L | on | **built** (`battle_numbers` and six more, one per window) |
+| K18 | **Cloaked enemy ships stay hidden** from the pointer, SCAN and the panel of a battle (#470) | medium | S | on | **built** (`battle_hide_cloaked`) |
 | K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 
 **Second list (owner, 2026-12-19),** from a comparison with the sister project and other remakes; each one has its issue:
