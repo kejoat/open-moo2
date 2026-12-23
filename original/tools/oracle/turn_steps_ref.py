@@ -58,8 +58,9 @@ MAX_INSN = 8_000_000_000
 ICON = 33
 # stand-ins of the battle reference that must run for real in a whole turn
 # (0x646F9 ..: invader ships lost and sent home; 0x8A4C4: the owner marks of the stars, without the fleet icons;
-# 0xE4AB3: a star given up in a battle changes hands)
-REAL = (0xE2D72, 0xE45FF, 0x233AB, 0x646F9, 0x6474B, 0x6485F, 0x8A4C4, 0xE4AB3)
+# 0xE4AB3: a star given up in a battle changes hands;
+# 0x980DB: what the beaten guardian of the special star leaves)
+REAL = (0xE2D72, 0xE45FF, 0x233AB, 0x646F9, 0x6474B, 0x6485F, 0x8A4C4, 0xE4AB3, 0x980DB)
 NO_EFFECT = {0x1191CA: "progress callback", 0xEEB3A: "progress bar", 0xD574D: "frame pop", 0x123E6C: "mouse fields",
              0xA0305: "fleet icons", 0xA07C8: "fleet icons 2"}
 EVENTS, EVENT_REC = 0x192BA4, 9
@@ -141,10 +142,22 @@ class TurnRunner(BS.Runner):
         at, n = TAIL_OFF["nebula"], save[TAIL_OFF[NEBULA_COUNT]]
         return [(*struct.unpack_from("<HH", save, at + 5 * k), self.pictures[save[at + 5 * k + 4]]) for k in range(n)]
 
+    def _empire_minus_one(self) -> None:
+        """An empire's planner may declare war on "empire -1", the owner of a target that belongs to nobody any more: the
+        original then reads and writes in front of the empire table. Zeros stand there (in the game: unknown memory)."""
+        first = self.o.r32(0x18FF98) - 0xEA9
+        page = first & ~0xFFF
+        try:
+            self.o.write(first, bytes(0xEA9))
+        except OracleError:
+            self.o.uc.mem_map(page, (self.o.r32(0x18FF98) & ~0xFFF) - page)
+            self.o.write(first, bytes(0xEA9))
+
     def prepare(self, save: bytes) -> None:
         o = self.o
         o.write(STACK_BASE, bytes(STACK_SIZE))  # unset stack bytes (the defence planner reads some) are 0, not a leftover
         self.st.load(save)
+        self._empire_minus_one()
         for k, (_x, _y, pic) in enumerate(self.nebulae(save)):
             o.write(self.grids[k], pic)
             o.w32(NEBULA_GRIDS + 16 * k, self.grids[k])

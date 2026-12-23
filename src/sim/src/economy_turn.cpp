@@ -323,14 +323,17 @@ void Economy::produce_ground_military(int c) {
 }
 
 // A colony without pops: every building has a 1 in 10 chance per turn to disappear; with no building left (and no
-// empire ordering a settler to this planet) the colony is destroyed (effects only).
+// empire ordering a settler to this planet) the colony is destroyed. Both changes belong to the owner of
+// `set_abandoned_colony`; without it only the effects are listed.
 void Economy::empty_colony(int c) {
     int left = 0;
     for (int bid = 0x30; bid >= 0; --bid) {
         if (has_building(c, bid)) {
             if (s_.rng.rnd(10) == 1) {
-                s_.effects.push_back(
-                    {EffectKind::remove_building, c, bid});  // the building routine's changes: not modelled
+                s_.effects.push_back({EffectKind::remove_building, c, bid});
+                if (abandoned_remove_) {
+                    abandoned_remove_(c, bid);
+                }
             } else {
                 ++left;
             }
@@ -346,6 +349,9 @@ void Economy::empty_colony(int c) {
             }
         }
         s_.effects.push_back({EffectKind::destroy_colony, c, 0});
+        if (abandoned_destroy_) {
+            abandoned_destroy_(c);
+        }
     }
 }
 

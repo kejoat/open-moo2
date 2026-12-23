@@ -425,14 +425,9 @@ std::array<int, 5> crew_experience(const RuleMatrix<5, 4>& crew) {
     return out;
 }
 
-template <class Fn>
-void with_economy(Ctx& c, Fn fn) {
-    TurnState& ts = c.ts;
-    EconomyState& st = ts.economy_shell;
-    Lend lend;
-    lend_economy(lend, ts);
-    Stream stream(ts, st.rng);
-    Economy e(st, c.r.economy);
+// What the economy step of a turn needs besides the tables.
+void set_up_economy(const Ctx& c, EconomyState& st, Economy& e) {
+    const TurnState& ts = c.ts;
     e.set_ship_completion(crew_experience(c.r.crew), ts.options.tactical_combat_off != 0);
     e.set_ship_name_formats(ts.ship_name_format, ts.ship_name_format_short);
     e.set_design_cost([&c, &st](int player, const std::array<std::uint8_t, 99>& design) {
@@ -449,6 +444,17 @@ void with_economy(Ctx& c, Fn fn) {
     });
     e.use_spy_routine(true);
     e.use_building_routines(true);
+}
+
+template <class Fn>
+void with_economy(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    EconomyState& st = ts.economy_shell;
+    Lend lend;
+    lend_economy(lend, ts);
+    Stream stream(ts, st.rng);
+    Economy e(st, c.r.economy);
+    set_up_economy(c, st, e);
     fn(e);
     economy_effects(c);
 }
@@ -1293,9 +1299,12 @@ void event_step(Ctx& c, bool create) {
     h = EventHooks{};
 }
 
+ColonyAttackRules colony_rules(const Ctx& c);
+ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, ColonyLoss*& loss);
+
 // The deficit sale of one empire before its income is added (0xEE0B0, `Ai::cover_deficit`). The research-fallback flag
 // sells buildings even without a deficit, so the Ai only starts when either holds. Leaders go back to the pool through
-// the leader port on the same tables; a sold building id 45 recounts the other empires' fleet travel times afterwards.
+// the leader port on the same tables; a sold building takes everything with it that hangs on it (0x145EA).
 void deficit_sale(Ctx& c, int p) {
     TurnState& ts = c.ts;
     const std::int64_t sum = static_cast<std::int64_t>(static_cast<std::int32_t>(ts.players.u32(p, kTreasury))) +
@@ -1304,7 +1313,6 @@ void deficit_sale(Ctx& c, int p) {
     if (!deficit && ts.players.u8(p, 0x59D) == 0) {
         return;
     }
-    const std::size_t first = ts.effects.size();
     with_ai(c, [&c, p](Ai& ai) {
         TurnState& t = c.ts;
         EconomyState& st = ai.state();
@@ -1332,17 +1340,17 @@ void deficit_sale(Ctx& c, int p) {
             c.effect("deficit", {player, m[0], m[1], m[2], m[3]});
             c.message(player, make_message(static_cast<MessageKind>(m[0])).w(2, m[1]).w(4, m[2]).w(6, m[3]));
         };
+        const AiFleetEnv env = fleet_env(c);
+        t.movement_shell.restrict_mode = t.diplomacy.flux_state;
+        AiFleets fl(ai, t.movement_shell, c.r.movement, c.r.leaders, t.ai_fleet_data, env);
+        ColonyLoss* loss_ptr = nullptr;
+        const ColonyAttackRules rules = colony_rules(c);
+        const ColonyAttackEnv cae = colony_env(c, ai, fl, st, loss_ptr);
+        ColonyLoss loss(st, rules, cae);
+        loss_ptr = &loss;
+        h.remove_building = [&loss](int colony, int id) { loss.remove_building(colony, id); };
         ai.cover_deficit(p, h);
     });
-    for (std::size_t i = first; i < ts.effects.size(); ++i) {
-        const TurnEffect& e = ts.effects[i];
-        if (e.source == "economy" && e.v.size() == 3 && e.v[0] == static_cast<std::int64_t>(EffectKind::fleet_etas)) {
-            const int skip = static_cast<int>(e.v[2]);
-            if (!with_movement(c, [skip](Movement& m) { return m.recompute_etas(skip); })) {
-                c.fail("movement", "a fleet travel time the original would not finish");
-            }
-        }
-    }
 }
 
 void player_economy_step(Ctx& c) {
@@ -2117,6 +2125,32 @@ void battle_step(Ctx& c) {
     });
 }
 
+// Step 22: every colony's growth, ground troops and production. An abandoned colony loses its buildings with all that
+// hangs on them and is destroyed at the end; its message goes between those of the other colonies.
+void colony_step(Ctx& c) {
+    with_ai(c, [&c](Ai& ai) {
+        TurnState& ts = c.ts;
+        EconomyState& st = ai.state();
+        const AiFleetEnv env = fleet_env(c);
+        ts.movement_shell.restrict_mode = ts.diplomacy.flux_state;
+        AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
+        ColonyLoss* loss_ptr = nullptr;
+        const ColonyAttackRules rules = colony_rules(c);
+        ColonyAttackEnv cae = colony_env(c, ai, fl, st, loss_ptr);
+        cae.message = [&st](int planet, int cause, int leader, int outpost, int owner) {
+            st.messages.emplace_back(
+                owner, make_message(MessageKind::colony_lost).w(2, planet).w(4, cause).w(6, leader).b(8, outpost));
+        };
+        ColonyLoss loss(st, rules, cae);
+        loss_ptr = &loss;
+        Economy& e = ai.economy();
+        set_up_economy(c, st, e);
+        e.set_abandoned_colony([&loss](int colony, int building) { loss.remove_building(colony, building); },
+                               [&loss](int colony) { loss.destroy_colony(colony, 3); });
+        e.apply_all_colony_changes();
+    });
+}
+
 void council_colony_routines(Ctx& c, int colony, int owner, bool destroy) {
     TurnState& ts = c.ts;
     with_ai(c, [&](Ai& ai) {
@@ -2472,7 +2506,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     break;
                 case kStepTurnColonyStep: {
                     const std::size_t first = ts.effects.size();
-                    with_economy(c, [](Economy& e) { e.apply_all_colony_changes(); });
+                    colony_step(c);
                     // A completed building id 45 makes the original recount the travel turns of every other empire's
                     // fleets in flight (0x10041C, inside the building routine; no colony step reads them).
                     for (std::size_t i = first; i < ts.effects.size(); ++i) {

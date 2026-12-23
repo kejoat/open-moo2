@@ -273,6 +273,9 @@ the port).
    == 1` takes the later one. Worth (0xED9EC) = cost, x 8 for 7 and 15, x 7 for 12, x 6 for 21, x 4 for 25, x 7 for 20
    and 31 unless government / 2 is 3, x 8 for 2 (22) when government / 2 is 0 or 1 and the colony lacks 22 (2). The
    sale brings half the cost, removes the building (0x145EA), recalculates the colony (0xE2A70); message kind 0.
+   Removing it takes with it what hangs on the building: after 15, 23, 24 and 28 the colony's environment is worked out
+   anew and the **people above the new limit leave**, in random order (0xEC97C, one draw per person); after 9 another
+   colony becomes the capital. *Verified* 2026-12-23 (oracle: 12 turns of long games that were unequal before).
 6. **A computer empire** gets the difficulty level (0..4) in BC on top of every scrap and every sale.
 7. **Order:** when the command points used (+0x3C) exceed tdiv(4 x points (+0x3A), 3): scrap passes (paying, idle, kind)
    (1,1,4) (1,0,4) (1,1,2) (1,1,0) (0,1,4) (0,0,4) (0,1,2) (0,1,0). Then: sale of buildings with upkeep whose enabling

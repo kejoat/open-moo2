@@ -7,12 +7,12 @@
 
 For every save SERIES/tNNN.GAM the program (openmoo2, headless, Classic without fixes) plays one turn; its save is compared
 with SERIES/tNNN+1.GAM. One line per turn that differs, as `table+record:offsets`. The game was recorded without
-anybody playing, but the script had to answer boxes, so three kinds of differences are no differences of the rules and are counted
+anybody playing, but the script had to answer boxes, so two kinds of differences are no differences of the rules and are counted
 apart:
   screen marks   places of the map's boxes, marks of news already shown, unused bytes of message and spy records, the
                  text of the save slot
-  answers        an officer sent away, a research target chosen, an empire's message listened to (the generator moves on)
-  unset bytes    colony +0x115: the original leaves what was in memory
+  answers        an officer sent away, a research target chosen, an empire's message listened to (the generator moves
+                 on), a colony screen opened (the empty queue of a colony becomes trade goods, +0x115)
 A turn whose only other trace is an audience the script clicked through is listed: look at it.
 Exit code 0 when no turn is listed. The saves are the player's game data: keep them and OUTDIR under local/.
 """
@@ -49,7 +49,7 @@ def differences(ours: bytes, theirs: bytes) -> list[tuple[str, int, list[int]]]:
 
 
 def rules_only(found: list[tuple[str, int, list[int]]]) -> list[tuple[str, int, list[int]]]:
-    """The differences left without screen marks, answers and unset bytes."""
+    """The differences left without screen marks and answers."""
     def drop(name: str, record: int, j: int) -> bool:
         if name == 'header':
             return j in SLOT_TEXT or j in GENERATOR
@@ -59,7 +59,7 @@ def rules_only(found: list[tuple[str, int, list[int]]]) -> list[tuple[str, int, 
             return j == 0x39
         if name == 'player':
             return j in ANSWER_HUMAN if record == 0 else j == 0x657
-        return name == 'colony' and j in (0x115, 0x116)
+        return name == 'colony' and j == 0x115
     left = [(name, i, [j for j in js if not drop(name, i, j)]) for name, i, js in found]
     return [x for x in left if x[2]]
 

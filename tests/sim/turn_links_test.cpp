@@ -203,6 +203,40 @@ TEST_CASE("turn links: a star a computer empire gave up in a battle belongs to t
     CHECK(t.stars.u8(1, kMark + 1) == kNone8);
 }
 
+TEST_CASE("turn links: an abandoned colony without buildings is destroyed, with the news", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kPops = 0x0A, kLostKind = 7;
+    TurnState t = two_empires();
+    t.colonies.w8(1, kPops, 0);
+    REQUIRE(run_only(t, rules, kStepTurnColonyStep).ok);
+    CHECK(t.colonies.u8(1, 0) == kNone8);
+    CHECK(t.colonies.u16(1, 2) == kNone16);
+    CHECK(t.planets.u16(1, 0) == kNone16);
+    CHECK(t.stars.u8(1, 0x38) == 0);  // nobody has a colony at the star
+    CHECK(t.colonies.u8(0, 0) == 0);  // the other colony stays
+    bool told = false;
+    for (const TurnEffect& e : t.effects) {
+        told = told || (e.source == "message" && e.v.size() > 1 && e.v[0] == 1 && e.v[1] == kLostKind);
+    }
+    CHECK(told);
+}
+
+TEST_CASE("turn links: people above the limit leave when a deficit sells the building that housed them",
+          "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kPops = 0x0A, kBuildings = 0x136, kHousing = 15, kMany = 40, kPopRecords = 0x0C;
+    TurnState t = two_empires();
+    t.players.w32(1, kTreasury, 0xFFFFF000U);  // far in debt
+    t.colonies.w8(1, kBuildings + kHousing, 1);
+    t.colonies.w8(1, kPops, kMany);
+    for (int k = 0; k < kMany; ++k) {
+        t.colonies.w32(1, kPopRecords + 4 * k, 0x10);
+    }
+    REQUIRE(run_only(t, rules, kStepTurnPlayerEconomyStep).ok);
+    CHECK(t.colonies.u8(1, kBuildings + kHousing) == 0);
+    CHECK(t.colonies.u8(1, kPops) < kMany);
+}
+
 TEST_CASE("turn links: an empire without a colony leaves the game after the battles, with the news (#172)",
           "[sim][turn]") {
     const TurnRules rules = classic_rules();
