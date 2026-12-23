@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q42",
+			"when": "now",
+			"issue": 538,
+			"title": "New menus: what does the button Mods do until there are mods?",
+			"asked": "2026-12-24",
+			"about": "The new game menu and the options screen get a button for mods, but the game cannot load mods yet (#158).",
+			"options": [
+				{ "key": "a", "name": "Dimmed", "means": "The button is shown dimmed, the way the original dims buttons; the help text says that mods come later." },
+				{ "key": "b", "name": "A page that says so", "means": "The button works and opens a page that only says that there are no mods yet." }
+			],
+			"recommend": "a",
+			"why": "No button leads into nothing."
+		},
+		{
 			"id": "Q41",
 			"when": "now",
 			"issue": 532,
