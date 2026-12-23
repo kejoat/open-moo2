@@ -102,5 +102,6 @@ uploads (S58), how players find those of others is Q30. The low priority stays.
 7. **Scripts:** campaigns without Lua, scripts only through a named mod? **Decided (S61): Lua is allowed in campaigns too**, as one
    more block, in a sandbox: only functions of the game made for it, no files, network or system, text only (no bytecode),
    limits on time and memory, a question to the player before the first start, an own security check.
-8. **Sharing:** a file that players pass on themselves; an online list together with #158? *Recommendation: yes, nothing
-   of its own in the campaign screen for now.*
+8. **Sharing:** **Decided (S63):** official campaigns come from the project; others are passed on by the players: a file copied into the
+   campaigns folder, or a link pasted in the game, which loads the file there (#464). No list, no upload server, no checking of others'
+   files. The browser shows name, description, version and hash; a network game needs the same file for everybody (#465).

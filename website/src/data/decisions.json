@@ -67,21 +67,6 @@
 			"why": "It is the best known one, made for games, and leaves the least code to write here. It would be tried out first, with a fixed version, a security check and a report to you, and it stands behind an interface of our own, so it can be replaced."
 		},
 		{
-			"id": "Q30",
-			"when": "later",
-			"issue": 158,
-			"title": "How do players find campaigns and mods of others, without uploads to your server?",
-			"asked": "2026-12-23",
-			"about": "Your server shall not store files of strangers, because of malware, legal trouble and traffic. A proven way is a list that holds only descriptions, addresses and checksums, while the files lie elsewhere. CKAN, the mod manager of Kerbal Space Program, has worked like that for years and is changed daily (looked up on 2026-12-23). A checksum is a fingerprint of the file: it proves that nobody changed the file after it was accepted, but not that the file is harmless. That comes from the game itself: a campaign is only data, is read under strict limits, and nothing in it is run. The same list would serve mods.",
-			"options": [
-				{ "key": "a", "name": "A list of links; the files stay with their authors", "means": "The author puts the file on a page of their own choice, for example GitHub, and proposes an entry: name, description, picture, address and checksum. You or a helper accept it. The game shows the list, loads the file from the author's address and refuses it when the checksum is wrong. Your server holds only the small list and the campaigns you picked yourself. Weak points: somebody must look at the proposals, and a file can vanish." },
-				{ "key": "b", "name": "The service mod.io", "means": "A company made for this. It stores the files and scans every upload for malware, and players can report bad content; the handling of the reports stays with you. It has an open interface for programs. Weak points: a foreign company in the middle, players need an account for some functions, and the price is not published; for a free game it must be asked for." },
-				{ "key": "c", "name": "No common list", "means": "Players pass on files where they like, and the server has only the campaigns you picked. No work and no risk, but good campaigns are hard to find." }
-			],
-			"recommend": "a",
-			"why": "No files of strangers on your server, hardly any traffic, no foreign company, and an entry can be removed at once. Importing a file by hand works in any case."
-		},
-		{
 			"id": "Q31",
 			"when": "now",
 			"issue": 438,
@@ -101,23 +86,11 @@
 			],
 			"recommend": "a",
 			"why": "The painting stays together as it was drawn, and it looks right in the test pictures."
-		},
-		{
-			"id": "Q32",
-			"when": "later",
-			"issue": 436,
-			"title": "Colonies list: what should sorting by owner do?",
-			"asked": "2026-12-23",
-			"about": "You decided that the colonies list can also be sorted by owner. While building it, a mistake in my question came to light: the list holds only your own colonies, so all rows have the same owner and nothing would change. Morale, growth and distance are being built as decided.",
-			"options": [
-				{ "key": "a", "name": "Leave it out", "means": "The list gets the three useful new ways: morale, growth and distance." },
-				{ "key": "b", "name": "Sort by the people who live there", "means": "Colonies with people of other races come first, the most of them on top. Useful after conquests. The button is then called Races, not Owner." }
-			],
-			"recommend": "a",
-			"why": "It keeps the row of buttons short. The other meaning can be added at any time."
 		}
 	],
 	"solved": [
+		{ "id": "S64", "issue": 436, "date": "2026-12-23", "title": "Colonies list: also sort by the people who live there", "decision": "The list gets one more way to sort: colonies with the same people stand together, your own people first.", "effect": "Useful after conquests; a mixed colony counts for its largest group. Classic keeps the original's list (#466)." },
+		{ "id": "S63", "issue": 158, "date": "2026-12-23", "title": "Campaigns and mods of others: players pass them on themselves", "decision": "There are official campaigns, made or chosen by the project. Campaigns of others are not collected or checked by the project: players copy a file into the campaigns folder, or paste a link in the game, which loads the file into the same folder.", "effect": "The campaign browser shows name, description, version and a check number (hash) of each file, so players can compare. In a network game everybody needs exactly the same file; the game checks this before the start. No list, no upload server and no work with files of others (#464, #465)." },
 		{ "id": "S62", "issue": 434, "date": "2026-12-23", "title": "13 empires are told apart by new colours only", "decision": "The five additional empires get new colours and no signs of their own. The colours are as far from the existing eight and from each other as possible, easy to see on the dark map, and chosen with colour-blind players in mind.", "effect": "The map stays calm. The distance between the colours is measured, also as seen with the kinds of colour blindness, and you get pictures of all 13. With 13 colours no choice is clear for every eye, so the optional signs are extended to all 13 empires as part of the new colour-blind support for the whole game (#463)." },
 		{ "id": "S61", "issue": 287, "date": "2026-12-23", "title": "Campaign: scripts in the campaign editor, in a closed room", "decision": "Campaign authors can write scripts in Lua. A script can use only the functions of the game that are made for it: no files, no network, no other programs, no way to more rights on the computer.", "effect": "Most of a campaign is still built from ready blocks; a script is one more block for what they cannot do. Only readable script text is accepted, time and memory are limited, and the player is told before a campaign with scripts starts for the first time. Before it is released the closed room gets its own security check with automatic attack tests." },
 		{ "id": "S60", "issue": 434, "date": "2026-12-23", "title": "Council with more than six voters", "decision": "Two rounds in the chamber: six vote, then the others take the seats, and the count goes on over both rounds.", "effect": "Every race is seen, in the original's look. Only for games with more than eight empires in the Remake." },
