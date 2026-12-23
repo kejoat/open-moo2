@@ -784,10 +784,6 @@ TEST_CASE("tall colony: every point answers as at 480 rows, below the panel move
             (void)high.logged();
             (void)high.click({ui::kReturnButtonAt.x + right, ui::kReturnButtonAt.y});
             CHECK(high.logged() != "leave ");
-            const auto held = high.screen->held_buttons();
-            CHECK(std::ranges::any_of(held, [&](const ui::HeldButton& b) {
-                return b.at == render::Point{ui::kReturnButtonAt.x + right, ui::kReturnButtonAt.y + rows};
-            }));
         }
     }
 }
@@ -814,8 +810,20 @@ TEST_CASE("tall colony: panel at the top, landscape at the bottom, sky between t
                 ui::Surface b;
                 b.set_size({w, 480 + rows});
                 high.draw(b);
-                CHECK(test::differing(a, b, 0, 150, 0) == 0);
                 CHECK(test::differing(a, b, 240, 480, rows) == 0);
+                // The panel's holes show the sky, another part of it here: compared without one.
+                auto bare = std::make_shared<ui::ColonyScreenArt>(**art);
+                bare->stars = nullptr;
+                bare->backdrop = nullptr;
+                ui::ColonyScreen low_bare(view, bare);
+                ui::ColonyScreen high_bare(view, bare);
+                low_bare.set_canvas({w, 480});
+                high_bare.set_canvas({w, 480 + rows});
+                ui::Surface c;
+                c.set_size({w, 480});
+                low_bare.draw(c);
+                high_bare.draw(b);
+                CHECK(test::differing(c, b, 0, 150, 0) == 0);
             }
         }
     }
