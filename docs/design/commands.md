@@ -118,6 +118,9 @@ before the order (`agreed propose 0 1 7 0`). Without it every order of an audien
 mode 1. The answer takes the place of the computer player's decision, the effects are the same; gifts and ends of treaties do not touch the memory
 only computer players have.
 
+`TalkScene{other, opens}` (text form `talk P O 0|1`, #411) is no order of the player: the scene of two humans gives it when it opens (1) and when it changes
+sides (0). It only makes the draws the original's scene makes (three, one) and is refused outside game mode 1 and with a computer player.
+
 **Requests of other empires (#270, 2026-12-19):** `AnswerEmpire{empire, accept, take}` (text form `answer P EMPIRE 0|1 TECH`) answers the
 question an empire came with after a turn; `take` is the technology the player chooses in an exchange (0 otherwise). Refusals: `not_possible`
 (the empire asks nothing, or does not offer that technology). Effects per message and the replies:

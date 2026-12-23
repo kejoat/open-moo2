@@ -221,6 +221,12 @@ TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind 
     // a viewer that votes for another empire in the council cannot surrender
     b[player_at(0) + save::kPlayerCouncilVoteOffset] = 1;
     CHECK_FALSE(flag(audience(), sim::AudienceEntry::surrender));
+    // another human at the computer: the scene draws once less before the greeting (#411)
+    b[player_at(2) + 0x28] = 100;
+    sim::Rng two(save::parse_save(b, "crafted")->header.rng_seed);
+    (void)two.next_raw();
+    (void)two.next_raw();
+    CHECK(audience().greeting_wording == two.seed());
 }
 
 TEST_CASE("race report view: title bytes, allies and wars come from the empire's record", "[save][report]") {
