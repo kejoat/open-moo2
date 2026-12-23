@@ -6,12 +6,14 @@
 
 #include <algorithm>
 #include <array>
+#include <vector>
 
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "pop_words.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -674,7 +676,6 @@ namespace {
 constexpr int kShipKind = 0x11, kShipDrive = 0x13, kShipSpeed = 0x60, kShipOwner = 0x63, kShipMode = 0x64,
               kShipStar = 0x65;
 constexpr int kStarBlocked = 0x2A, kStarBlockers = 0x2B, kStarHold = 0x36, kStarColonies = 0x38;
-constexpr int kStars = 72;  // the original's largest galaxy
 bool bit(int mask, int k) {
     return ((mask >> k) & 1) != 0;
 }
@@ -691,7 +692,7 @@ void star_blockade_pass(TurnState& ts, const std::function<void(int, int, int, i
     }
     for (int s = ts.num_ships - 1; s >= 0; --s) {
         const int star = ts.ships.i16(s, kShipStar);
-        if (ts.ships.u8(s, kShipMode) != 0 || star >= kStars || ts.ships.u8(s, kShipKind) != 0) {
+        if (ts.ships.u8(s, kShipMode) != 0 || star >= ts.stars.count() || ts.ships.u8(s, kShipKind) != 0) {
             continue;
         }
         const int owner = ts.ships.i8(s, kShipOwner);
@@ -780,20 +781,20 @@ bool pop_joins_colony(TurnState& ts, int c, std::uint32_t pop, const std::functi
     return true;
 }
 
-namespace {
-constexpr int kPopPlanets = 256;  // the planet of a transport is a byte
-}  // namespace
+namespace {}  // namespace
 
 // Colonists under way (the empire's list at +0x42): count down the turns, then join the colony or die.
 void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race_limit,
                          const std::function<void(int, int, int, int, bool)>& report) {
     constexpr int kCount = 0x40, kList = 0x42, kClosedBy = 25;
     auto& pl = ts.players;
+    const int planets = ts.planets.count() > cmd::kOriginalPlanetSlots ? 2048 : 256;  // all a word can name
     const int state = ts.events.u8(kClosedBy, 1);
     const int closed = state == 2 || state == 4 || state == 6 ? ts.events.i16(kClosedBy, 3) : -1;
     for (int p = ts.num_players - 1; p >= 0; --p) {
         int k = 0;
-        std::array<int, kPopPlanets> arrived{}, killed{};
+        std::vector<int> arrived(static_cast<std::size_t>(planets), 0);
+        std::vector<int> killed(static_cast<std::size_t>(planets), 0);
         bool any = false;
         while (k < pl.i16(p, kCount)) {
             std::uint32_t w = pl.u32(p, kList + 4 * k);
@@ -804,7 +805,7 @@ void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race
                 ++k;
                 continue;
             }
-            const int planet = static_cast<int>((w >> 8) & 0xFF);
+            const int planet = cmd::transport_planet(w, ts.planets.count());
             const int star = ts.planets.u8(planet, 2);
             const int colony = ts.planets.i16(planet, 0);
             OPENMOO2_LOG_DEBUG("sim", "turn {}: a transport of empire {} arrives at planet {} (colony {})",
@@ -825,7 +826,7 @@ void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race
         }
         // One message per planet that pops arrived at, highest planet first (docs/re/turn-reports.md section 4).
         if (any && report) {
-            for (int planet = kPopPlanets - 1; planet >= 0; --planet) {
+            for (int planet = planets - 1; planet >= 0; --planet) {
                 const auto i = static_cast<std::size_t>(planet);
                 if (arrived[i] != 0) {
                     const int star = ts.planets.u8(planet, 2);
@@ -857,7 +858,7 @@ void ships_refresh(TurnState& ts, const std::array<int, 8>& drive, const std::fu
             }
         }
         const int star = sh.i16(s, kShipStar);
-        if (!roaming && (star < 0 || star >= kStars || sh.u8(s, kShipKind) != 0 ||
+        if (!roaming && (star < 0 || star >= ts.stars.count() || sh.u8(s, kShipKind) != 0 ||
                          !bit(ts.stars.u8(star, kStarColonies + owner / 8), owner % 8))) {
             continue;
         }
@@ -903,22 +904,24 @@ void ai_changes_picks(RecordTable& players, int p) {
 }
 
 void star_hold_marks(TurnState& ts) {
-    std::array<int, kStars> here{};  // bit per owner with a ship in orbit or a colony
+    std::vector<int> here(static_cast<std::size_t>(ts.stars.count()),
+                          0);  // bit per owner with a ship in orbit or a colony
     for (int s = ts.num_ships - 1; s >= 0; --s) {
         const int star = ts.ships.i16(s, kShipStar);
-        if (ts.ships.i8(s, kShipOwner) != -1 && ts.ships.u8(s, kShipMode) == 0 && star >= 0 && star < kStars) {
+        if (ts.ships.i8(s, kShipOwner) != -1 && ts.ships.u8(s, kShipMode) == 0 && star >= 0 &&
+            star < ts.stars.count()) {
             here[static_cast<std::size_t>(star)] |= 1 << (ts.ships.u8(s, kShipOwner) & 0xF);
         }
     }
     for (int c = ts.num_colonies - 1; c >= 0; --c) {
         if (ts.colonies.u8(c, 0) != 0xFF) {
             const int star = ts.planets.u8(ts.colonies.i16(c, 2), 2);
-            if (star < kStars) {
+            if (star < ts.stars.count()) {
                 here[static_cast<std::size_t>(star)] |= 1 << (ts.colonies.u8(c, 0) & 0xF);
             }
         }
     }
-    for (int star = std::min(ts.num_stars, kStars) - 1; star >= 0; --star) {
+    for (int star = std::min(ts.num_stars, ts.stars.count()) - 1; star >= 0; --star) {
         for (int p = ts.num_players - 1; p >= 0; --p) {
             const int hold = ts.stars.u8(star, kStarHold);
             if (bit(hold, p) && (here[static_cast<std::size_t>(star)] & ~(1 << p)) == 0) {
