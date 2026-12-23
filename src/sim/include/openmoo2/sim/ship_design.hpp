@@ -99,8 +99,9 @@ public:
     [[nodiscard]] std::int64_t weapon_space_no_mini(int wid, int arc, int ammo, int mods) const;
 
     // ---- the template (record 0 of a 0x125-byte table) ----
-    // Fuel cell, hull space and the government's discount; then the template's parts, totals and speed. `cost_of_design`
-    // builds the template of a design record; `update_player_design` writes a template back into a slot.
+    // Fuel cell, hull space and the government's discount; then the template's parts, totals and speed.
+    // `cost_of_design` builds the template of a design record; `update_player_design` writes a template back into a
+    // slot.
     [[nodiscard]] int best_fuel(int p) const;
     [[nodiscard]] std::int64_t hull_space(int hull) const;
     [[nodiscard]] std::int64_t govt_discount(int p, std::int64_t v) const;

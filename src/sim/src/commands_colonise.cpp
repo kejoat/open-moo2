@@ -266,7 +266,10 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
         set_star_done(ts, w.star);
     }
     OPENMOO2_LOG_DEBUG("sim", "empire {}: star {} answered: {} on planet {} (base refund {} BC)", player, w.star,
-                       planet < 0 ? "nothing" : outpost ? "outpost" : "colony", planet, refund);
+                       planet < 0 ? "nothing"
+                       : outpost  ? "outpost"
+                                  : "colony",
+                       planet, refund);
     finish_turn_reports(ts, rules);
     return {.refusal = CommandRefusal::none,
             .message =
