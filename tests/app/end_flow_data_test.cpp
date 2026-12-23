@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The order of the screens at the end of a game with the player's own data (docs/re/hall-of-fame.md section 1). Needs
+// MOO2_LBX_DIR, the data folder; no saves and no captures.
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/audio/stream.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/screen_chain.hpp"
+#include "openmoo2/ui/video.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// Closes one screen after the other with Enter and notes what came: a clip's name, "score", "hall-of-fame".
+std::vector<std::string> run_to_the_end(app::Session& session) {
+    bool finished = false;
+    auto flow = app::open_end_of_game(session, [&finished] {
+        finished = true;
+        return ui::Transition::pop();
+    });
+    INFO((flow ? std::string{} : flow.error()));
+    REQUIRE(flow.has_value());
+    auto* chain = dynamic_cast<ui::ScreenChain*>(flow->get());
+    REQUIRE(chain != nullptr);
+    std::vector<std::string> seen;
+    ui::InputEvent enter;
+    enter.type = ui::InputEvent::Type::key_down;
+    enter.key = ui::Key::enter;
+    for (int guard = 0; guard < 40 && !finished; ++guard) {
+        if (const auto* clips = dynamic_cast<const ui::VideoSequenceScreen*>(chain->current())) {
+            seen.emplace_back(clips->current() != nullptr ? clips->current()->name() : std::string_view{"no clip"});
+        } else {
+            seen.emplace_back(chain->name());
+        }
+        (void)chain->handle(enter);
+    }
+    CHECK(finished);
+    return seen;
+}
+
+}  // namespace
+
+TEST_CASE("app: the screens at the end of a game come in the original's order (needs MOO2_LBX_DIR)",
+          "[app][endgame][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    audio::NullSink sink;
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    session.audio_sink = &sink;
+    session.game_mode = save::SidecarMode::classic;
+    const auto view = [](int empire, int score, bool cheated) {
+        sim::ScoreView v;
+        v.empire = empire;
+        v.parts.score = score;
+        v.cheated = cheated;
+        v.leader = "Leader";
+        v.race_name = "Race";
+        return v;
+    };
+    using Names = std::vector<std::string>;
+
+    // Two empires took the invaders' home star: the clips, the score and the table of each. The first score enters an
+    // empty table, the second one is too low for a message only when every place is taken: both have one here.
+    app::GameEnd end;
+    end.over = true;
+    end.ending = ui::EndingCase::antaran_homeworld;
+    session.game_end = end;
+    session.end_scores = {view(2, 300, false), view(0, 200, false)};
+    CHECK(run_to_the_end(session) == Names{"ANWINFIN", "GENWINFN", "score", "score", "hall-of-fame",  //
+                                           "ANWINFIN", "GENWINFN", "score", "score", "hall-of-fame"});
+
+    // A score below the table has no message box; the table here is empty, so only a negative score is below it.
+    end.ending = ui::EndingCase::no_human_left;
+    session.game_end = end;
+    session.end_scores = {view(0, -5, false)};
+    CHECK(run_to_the_end(session) == Names{"LOSERFIN", "score", "hall-of-fame"});
+
+    // After a cheat code the message comes all the same (another text).
+    end.ending = ui::EndingCase::council_self_turn_end;
+    session.game_end = end;
+    session.end_scores = {view(0, 500, true)};
+    CHECK(run_to_the_end(session) == Names{"score", "score", "hall-of-fame"});
+}

@@ -101,5 +101,7 @@ TEST_CASE("hall of fame: a score below every entry changes nothing; a cheat flag
     CHECK(h.entries == table().entries);
     const auto cheat = h.insert({"Cheat", 500, 0, 0, "R"}, true);
     CHECK_FALSE(cheat.inserted);
+    CHECK(cheat.message == HallMessage::cheated);  // it would have had a place: the message says why it has none
     CHECK(h.entries == table().entries);
+    CHECK(h.insert({"Cheat", 50, 0, 0, "R"}, true).message == HallMessage::none);
 }

@@ -102,6 +102,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             } else if (result.error.empty()) {
                 o.window_shot.emplace_back(n, std::string{path});
             }
+        } else if (a == "--tutorial-offer") {
+            o.tutorial_offer = true;
         } else if (a == "--settings-screen") {
             o.settings_screen = true;
         } else if (a == "--import-screen") {
@@ -287,6 +289,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     if (result.error.empty() && (!o.input_script.empty() || !o.snap_at.empty()) && !o.headless) {
         result.error = "--input-script and --snap-at are test features and need --headless";
     }
+    if (result.error.empty() && o.tutorial_offer && !o.headless) {
+        result.error = "--tutorial-offer is a test feature and needs --headless";
+    }
     if (result.error.empty() && !o.window_shot.empty() && !o.headless) {
         result.error = "--window-shot is a test feature and needs --headless";
     }
@@ -358,6 +363,7 @@ std::string_view usage_text() noexcept {
            "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
            "  --input-script F headless tests: scripted keys and clicks at ticks (docs/tools/input-script.md)\n"
            "  --snap-at N PATH headless tests: write the screen as PNG after tick N (repeatable)\n"
+           "  --tutorial-offer headless tests: ask about the tutorial as at a player's first start\n"
            "  --window-shot N PATH  headless tests: the window itself as PNG after tick N, with the look of an old\n"
            "                   monitor (needs a graphics card and a desktop; the window is never shown)\n"
            "  --snap-pointer   --snap/--snap-at pictures also show the original's pointer (last mouse position; test "

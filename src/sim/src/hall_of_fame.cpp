@@ -92,9 +92,6 @@ std::int16_t HallOfFame::best_score() const {
 
 HallOfFame::Outcome HallOfFame::insert(const HallEntry& entry, bool cheated) {
     Outcome out;
-    if (cheated) {
-        return out;
-    }
     // The last entry in ascending order whose score is at most the new one.
     int place = -1;
     for (std::size_t i = 0; i < kHallEntries; ++i) {
@@ -103,6 +100,10 @@ HallOfFame::Outcome HallOfFame::insert(const HallEntry& entry, bool cheated) {
         }
     }
     if (place < 0) {
+        return out;
+    }
+    if (cheated) {
+        out.message = HallMessage::cheated;
         return out;
     }
     out.message = entry.score < best_score() ? HallMessage::good : HallMessage::best;

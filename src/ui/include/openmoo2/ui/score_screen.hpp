@@ -38,7 +38,8 @@ inline constexpr std::size_t kHallBackground = 15;  // the table's picture
 inline constexpr std::size_t kMsgTime = 0x15E, kMsgPeople = 0x15C, kMsgNoneEliminated = 0x158,
                              kMsgOneEliminated = 0x159, kMsgManyEliminated = 0x15A, kMsgOneCaptured = 0x154,
                              kMsgManyCaptured = 0x155, kMsgTechnology = 0x15D, kMsgOrion = 0x15B, kMsgAntares = 0x153,
-                             kMsgCouncil = 0x156, kMsgTotal = 0x157, kMsgBestScore = 0x27, kMsgGoodScore = 0x28;
+                             kMsgCouncil = 0x156, kMsgTotal = 0x157, kMsgBestScore = 0x27, kMsgGoodScore = 0x28,
+                             kMsgCheat = 0x17;
 // E string numbers of the five difficulty words (0 .. 4).
 inline constexpr std::array<std::size_t, 5> kDifficultyStrings{545, 280, 190, 318, 328};
 inline constexpr std::size_t kEStringRaceName = 645;  // + race number
@@ -56,6 +57,7 @@ struct ScoreArt {
     std::string time, people, none_eliminated, one_eliminated, many_eliminated, one_captured, many_captured, technology,
         orion, antares, council, total;
     std::string best_message, good_message;              // formats with the leader's name
+    std::string cheat_message;                           // instead of them after a cheat code, no name in it
     std::shared_ptr<const WarningBoxArt> warning_box{};  // the box the message appears in
 };
 
@@ -78,13 +80,17 @@ struct HallArt {
 void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall, const ScorePlaces& places = {},
                const render::Framebuffer8* wide = nullptr);
 
-// The score screen: a key or click goes on (the original waits for a click; docs/re/hall-of-fame.md). With a
-// `message` (the hall of fame's "well done" text with the leader's name) the first click opens it in the warning box
-// over the screen and the next one goes on. `next` = what follows, empty = pop.
+// Which input goes on from the score screen and the table (docs/re/hall-of-fame.md, section 1). `original` = as the
+// original does (Classic): Escape, Enter or a left click; its message box takes Enter and either mouse button but not
+// Escape. `any_key` = every key and a left click (Remake), the box also a right click.
+enum class EndPageKeys : std::uint8_t { any_key, original };
+
+// The score screen. With a `message` (the hall of fame's text with the leader's name) the first input opens it in the
+// warning box over the screen and the next one goes on. `next` = what follows, empty = pop.
 class ScoreScreen final : public Screen {
 public:
     ScoreScreen(sim::ScoreView view, std::shared_ptr<const ScoreArt> art, std::function<Transition()> next = {},
-                std::string message = {});
+                std::string message = {}, EndPageKeys keys = EndPageKeys::any_key);
     [[nodiscard]] std::string_view name() const noexcept override { return "score"; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
@@ -102,15 +108,17 @@ private:
     render::Framebuffer8 background_{};  // for a canvas wider than 640 columns, made when first drawn
     std::function<Transition()> next_;
     std::string message_;
+    EndPageKeys keys_ = EndPageKeys::any_key;
     bool message_open_ = false;
     PassClock lights_{PassClock::kHalfTimerPasses};  // the lights of the message box
     std::size_t light_passes_ = 0;
 };
 
-// The table; any key or click closes it (`next` = what follows, empty = pop).
+// The table, closed by the same input as the score screen (`next` = what follows, empty = pop).
 class HallScreen final : public Screen {
 public:
-    HallScreen(sim::HallOfFame hall, std::shared_ptr<const HallArt> art, std::function<Transition()> next = {});
+    HallScreen(sim::HallOfFame hall, std::shared_ptr<const HallArt> art, std::function<Transition()> next = {},
+               EndPageKeys keys = EndPageKeys::any_key);
     [[nodiscard]] std::string_view name() const noexcept override { return "hall-of-fame"; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
@@ -125,6 +133,7 @@ private:
     ScorePlaces places_{};
     render::Framebuffer8 background_{};
     std::function<Transition()> next_;
+    EndPageKeys keys_ = EndPageKeys::any_key;
 };
 
 }  // namespace openmoo2::ui
