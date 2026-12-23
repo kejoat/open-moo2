@@ -13,6 +13,7 @@
 
 namespace openmoo2::save {
 
+// What the build screen of a colony shows.
 [[nodiscard]] Expected<sim::BuildScreenView, SaveError> to_build_screen_view(const SaveFile& save,
                                                                              const sim::TurnRules& rules,
                                                                              sim::PlayerId viewer, std::uint16_t colony,

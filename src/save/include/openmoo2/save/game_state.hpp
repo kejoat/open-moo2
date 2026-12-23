@@ -45,6 +45,7 @@ inline constexpr std::size_t kShipShieldOffset = 0x14;
 inline constexpr std::size_t kShipSpecialsOffset = 0x17;         // 5 bytes, installed specials
 inline constexpr std::size_t kShipDamagedSpecialsOffset = 0x76;  // 5 bytes, damaged specials
 
+// Map size and nebulae of the block behind the stars.
 struct NebulaRecord {
     std::uint16_t x = 0;
     std::uint16_t y = 0;

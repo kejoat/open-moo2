@@ -15,6 +15,7 @@ inline constexpr std::size_t kSeatControlOffset = 0x28;     // u8: 100 = a human
 inline constexpr std::size_t kSeatDoneOffset = 0x2D;        // u8: 1 = his turn is over, cleared by the turn's end
 inline constexpr std::uint8_t kHumanControl = 100;
 
+// Game mode as the save stores it.
 enum class GameMode : std::uint8_t { single = 0, hotseat = 1, network = 2, modem = 3 };
 
 [[nodiscard]] GameMode game_mode(const SaveFile& save);
@@ -25,6 +26,7 @@ struct Seat {
     std::uint16_t empire = 0;
     bool done = false;
 };
+// The humans still in the game, and the marks of a hotseat round.
 [[nodiscard]] std::vector<Seat> living_seats(const SaveFile& save);
 void set_turn_done(SaveFile& save, std::uint16_t empire, bool done);
 // A new turn: every mark goes, also those of the empires that are gone, as in the original.

@@ -29,6 +29,7 @@ inline constexpr int kMessageSlots = 100;
 // list gives up its lowest priority when the new record's is higher), the summary counts as not shown.
 void write_queued_messages(SaveFile& save, std::span<const std::pair<int, sim::Message>> messages);
 
+// Whether the empire has seen its messages.
 [[nodiscard]] bool messages_shown(const SaveFile& save, int empire);
 void set_messages_shown(SaveFile& save, int empire);
 

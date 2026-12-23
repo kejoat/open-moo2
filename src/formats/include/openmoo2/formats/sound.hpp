@@ -22,6 +22,7 @@ enum class SoundErrorCode : std::uint8_t {
     not_a_wav,  // no RIFF/WAVE header, or no fmt chunk
     bad_index,  // music track number out of range
 };
+// What the sound readers refuse.
 [[nodiscard]] std::string_view to_string(SoundErrorCode code) noexcept;
 
 struct SoundError {
@@ -31,6 +32,7 @@ struct SoundError {
     std::string message{};
 };
 
+// Chunks and format of a WAV entry.
 struct WavChunk {
     std::string tag{};  // four characters, e.g. "fmt ", "data", "LIST"
     std::uint32_t size = 0;
@@ -58,6 +60,7 @@ struct WavInfo {
 // SOUND.LBX entry 0: 20-byte NUL padded names; name i belongs to WAV entry i + 1. The list ends at the first empty
 // slot; later bytes are stale leftovers.
 inline constexpr std::size_t kSoundNameSize = 20;
+// Names in entry 0 of a sound archive, up to the first empty one.
 [[nodiscard]] std::vector<std::string> sound_names(std::span<const std::uint8_t> entry0);
 
 // Where a music track number lives.

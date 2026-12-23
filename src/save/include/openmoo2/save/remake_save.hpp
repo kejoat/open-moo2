@@ -63,6 +63,7 @@ enum class RemakeErrorCode : std::uint8_t {
     too_large,        // above one of the limits
     does_not_fit,     // converting: the game does not fit the original's (or the simulation's) limits
 };
+// Why a Modern save is refused.
 [[nodiscard]] std::string_view to_string(RemakeErrorCode code) noexcept;
 
 struct RemakeError {
@@ -72,6 +73,7 @@ struct RemakeError {
     std::string message{};     // complete text: file, section, field and the values involved
 };
 
+// Parts of a Modern save: mods, tables of records, byte blobs, sections.
 struct RemakeMod {
     std::string id{};
     std::string version{};
@@ -117,6 +119,7 @@ struct RemakeSection {
     friend bool operator==(const RemakeSection&, const RemakeSection&) = default;
 };
 
+// A Modern save in memory.
 struct RemakeSave {
     std::uint16_t format_major = kRemakeFormatMajor;
     std::uint16_t format_minor = kRemakeFormatMinor;
@@ -150,10 +153,12 @@ struct RemakeSave {
 // True when `data` starts with the magic (no other check).
 [[nodiscard]] bool is_remake_save(std::span<const std::uint8_t> data) noexcept;
 
+// Limits of the reader.
 struct RemakeReadOptions {
     // Off only for the fuzz target, so it can reach the sections behind the checksum.
     bool check_integrity = true;
 };
+// Parses a Modern save from memory or from a file.
 [[nodiscard]] Expected<RemakeSave, RemakeError> parse_remake_save(std::span<const std::uint8_t> data,
                                                                   std::string_view name = "<memory>",
                                                                   RemakeReadOptions options = {});

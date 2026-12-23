@@ -23,6 +23,7 @@ inline constexpr std::size_t kCursorCount = 20;
 
 using Vga6Palette = std::array<Vga6, Palette::kColors>;
 
+// A palette entry: marks, VGA colours and mouse cursors.
 struct PaletteEntry {
     Vga6Palette colours{};
     std::array<std::uint8_t, Palette::kColors> marks{};  // first byte of every colour (1 in the files)

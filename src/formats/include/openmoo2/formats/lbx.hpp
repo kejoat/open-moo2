@@ -41,6 +41,7 @@ enum class LbxErrorCode : std::uint8_t {
     too_large,              // serialising: the data would not fit 32-bit offsets
     io,                     // the file could not be read
 };
+// What the LBX reader refuses.
 [[nodiscard]] std::string_view to_string(LbxErrorCode code) noexcept;
 
 struct LbxError {
@@ -75,6 +76,7 @@ enum class EntryType : std::uint8_t {
 [[nodiscard]] std::string_view file_extension(EntryType type) noexcept;
 [[nodiscard]] EntryType guess_entry_type(std::span<const std::uint8_t> entry) noexcept;
 
+// An archive in memory, kept so that it can be written back byte for byte.
 class LbxArchive {
 public:
     std::uint16_t version = 0;  // u16 at offset 6 (0 in all known files)
@@ -103,6 +105,7 @@ struct SmackerInfo {
     std::uint32_t frames = 0;
 };
 
+// A file named .LBX is an archive or a video.
 enum class LbxFileKind : std::uint8_t { archive, video };
 
 struct LbxFile {

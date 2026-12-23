@@ -18,6 +18,7 @@ namespace openmoo2::save {
 
 inline constexpr std::uint8_t kNoEta = 0xFF;
 
+// Turns to a star and why the ship may not go.
 struct TripPlan {
     bool ok = false;            // the ship can go there
     std::uint8_t eta = kNoEta;  // turns; kNoEta when not ok

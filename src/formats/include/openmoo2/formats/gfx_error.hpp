@@ -27,6 +27,7 @@ enum class GfxErrorCode : std::uint8_t {
     glyph_truncated,     // glyph data ends inside a glyph
     bad_index,           // font number or character code out of range
 };
+// What a picture, palette or font reader refuses.
 [[nodiscard]] std::string_view to_string(GfxErrorCode code) noexcept;
 
 struct GfxError {

@@ -8,6 +8,7 @@
 
 namespace openmoo2::formats {
 
+// An 8-bit colour; 256 of them make a palette.
 struct Rgb {
     std::uint8_t r = 0;
     std::uint8_t g = 0;

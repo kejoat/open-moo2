@@ -32,6 +32,7 @@ inline constexpr std::uint8_t kFlagPalette = 0x10;      // palette part after th
 inline constexpr std::uint8_t kFlagLoopMode = 0x20;     // other end-of-animation rule
 inline constexpr std::uint8_t kBlendFirst = 0xF0;
 
+// How a picture's frames are stored.
 enum class FrameCoding : std::uint8_t { rle = 0, raw = 1, screen = 2, invalid = 3 };
 [[nodiscard]] std::string_view to_string(FrameCoding coding) noexcept;
 
@@ -50,6 +51,7 @@ struct PalettePart {
     std::vector<std::uint8_t> marks{};  // first byte of every 4-byte colour (0 in the files)
 };
 
+// Header of a picture entry with its frame table and optional palette part.
 struct Picture {
     std::uint16_t width = 0;
     std::uint16_t height = 0;

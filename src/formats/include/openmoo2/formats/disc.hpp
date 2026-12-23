@@ -42,6 +42,7 @@ enum class DiscErrorCode : std::uint8_t {
     bad_filesystem,      // malformed ISO 9660 structure (directory records, extents, loops, limits)
     out_of_range,        // a read outside the image or the track
 };
+// Code and error of the disc image and archive readers.
 [[nodiscard]] std::string_view to_string(DiscErrorCode code) noexcept;
 
 struct DiscError {
@@ -58,6 +59,7 @@ using DiscStatus = std::optional<DiscError>;  // nullopt = success
 // Not thread-safe (the file source keeps one stream).
 class ByteSource {
 public:
+    // Random access to the bytes of an image or archive; reads are all or nothing.
     ByteSource() = default;
     ByteSource(const ByteSource&) = delete;
     ByteSource& operator=(const ByteSource&) = delete;
@@ -68,6 +70,7 @@ public:
     [[nodiscard]] virtual DiscStatus read(std::uint64_t offset, std::span<std::uint8_t> out) const = 0;
 };
 
+// Bytes already in memory.
 class MemorySource final : public ByteSource {
 public:
     MemorySource(std::string name, std::span<const std::uint8_t> bytes)
@@ -81,6 +84,7 @@ private:
     std::vector<std::uint8_t> bytes_;
 };
 
+// Bytes of a file on disk.
 class FileSource final : public ByteSource {
 public:
     // `error` (if not null) gets the reason when the file cannot be opened; then size() is 0 and every read fails.
@@ -97,6 +101,7 @@ private:
 
 // ---- the data track ---------------------------------------------------------------------------------------------
 
+// Sector layout of a data track.
 enum class SectorMode : std::uint8_t {
     cooked,     // MODE1/2048: user data only (plain ISO)
     mode1_raw,  // MODE1/2352: sync(12) header(4) data(2048) EDC/ECC(288)
@@ -104,6 +109,7 @@ enum class SectorMode : std::uint8_t {
 };
 [[nodiscard]] std::string_view to_string(SectorMode mode) noexcept;
 
+// Where the data track lies in the image file.
 struct DataTrack {
     SectorMode mode = SectorMode::cooked;
     std::uint32_t sector_size = kUserSectorSize;  // stride in the file: 2048, 2352 or 2448 (2352 + subchannel)
@@ -114,6 +120,7 @@ struct DataTrack {
 // A data track in a byte source. Sector n is the n-th sector of the volume (ISO 9660 extent addresses count from it).
 class DiscImage {
 public:
+    // The user bytes of a data track, sector by sector.
     DiscImage(std::shared_ptr<const ByteSource> source, DataTrack track) : source_(std::move(source)), track_(track) {}
 
     [[nodiscard]] const std::string& name() const noexcept { return source_->name(); }
@@ -162,6 +169,7 @@ struct MdsTrack {
 
 // ---- ISO 9660 ---------------------------------------------------------------------------------------------------
 
+// A file of the volume.
 struct IsoFile {
     std::string path{};      // '/'-separated from the root, as stored (usually upper case), without ";1" suffix
     std::uint32_t lba = 0;   // first sector of the extent (counted from the start of the volume)
@@ -174,6 +182,7 @@ public:
     // Reads and checks the primary volume descriptor (sector 16) and the root directory record.
     [[nodiscard]] static DiscResult<Iso9660> open(DiscImage image);
 
+    // Name and size of the volume, and the image under it.
     [[nodiscard]] const std::string& volume_id() const noexcept { return volume_id_; }
     [[nodiscard]] std::uint32_t volume_sectors() const noexcept { return volume_sectors_; }
     [[nodiscard]] const DiscImage& image() const noexcept { return image_; }
@@ -186,6 +195,7 @@ public:
     [[nodiscard]] DiscStatus read_file(const IsoFile& file, std::uint64_t offset, std::span<std::uint8_t> out) const;
 
 private:
+    // A run of sectors on the volume.
     struct Extent {
         std::uint32_t lba = 0;
         std::uint32_t size = 0;

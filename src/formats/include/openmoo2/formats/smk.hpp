@@ -32,6 +32,7 @@ enum class SmkErrorCode : std::uint8_t {
     bad_audio,    // audio chunk malformed
     bad_index,    // frame number out of range
 };
+// What the video decoder refuses.
 [[nodiscard]] std::string_view to_string(SmkErrorCode code) noexcept;
 
 struct SmkError {
@@ -45,6 +46,7 @@ inline constexpr std::size_t kSmkTracks = 7;
 inline constexpr std::uint32_t kSmkMaxDimension = 4096;
 inline constexpr std::uint32_t kSmkMaxAudioChunk = 1U << 20;  // unpacked bytes of one frame's chunk of one track
 
+// One audio track of the header.
 struct SmkTrack {
     bool present = false;
     bool compressed = false;  // Huffman DPCM (else raw PCM)
@@ -54,6 +56,7 @@ struct SmkTrack {
     [[nodiscard]] std::uint32_t channels() const noexcept { return stereo ? 2U : 1U; }
 };
 
+// The video's header.
 struct SmkInfo {
     std::uint32_t width = 0;
     std::uint32_t height = 0;
@@ -76,6 +79,7 @@ struct SmkFrame {
     std::array<std::vector<std::uint8_t>, kSmkTracks> audio{};  // unsigned 8-bit PCM, channels interleaved
 };
 
+// Decodes a clip frame by frame from bytes the caller keeps.
 class SmkDecoder {
 public:
     // `file` must outlive the decoder. Parses the header, the tables and the Huffman trees; frames are decoded later.

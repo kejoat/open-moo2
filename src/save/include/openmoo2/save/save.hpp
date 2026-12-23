@@ -72,6 +72,7 @@ enum class SaveErrorCode : std::uint8_t {
     not_original_layout,  // writing for the original: the save is not a 1.31 file the original would load
     remake_save,          // a Remake save (remake_save.hpp) that cannot be read or does not fit the simulation
 };
+// Why a save is refused.
 [[nodiscard]] std::string_view to_string(SaveErrorCode code) noexcept;
 
 struct SaveError {
@@ -255,6 +256,7 @@ struct FieldValue {
 // within their tables, a description that fits (not_original_layout / count_out_of_range / value_out_of_range, with
 // the offset and values). parse_save() and serialize_save() accept more (any file from the end of the ship table).
 inline constexpr std::uint32_t kFormatVersion = 0xE0;
+// An error when the save has more stars or planets than the original's.
 [[nodiscard]] std::optional<SaveError> check_original_layout(const SaveFile& save, std::string_view name = "<memory>");
 // check_original_layout() + serialize_save(): the bytes of a file the original loads.
 [[nodiscard]] Expected<Bytes, SaveError> serialize_original_save(const SaveFile& save,

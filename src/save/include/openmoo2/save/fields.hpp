@@ -19,6 +19,7 @@
 
 namespace openmoo2::save {
 
+// Value types of the described fields.
 enum class FieldKind : std::uint8_t {
     unsigned_int,  // 1..8 bytes little-endian
     signed_int,    // 1..8 bytes little-endian, two's complement
@@ -26,6 +27,7 @@ enum class FieldKind : std::uint8_t {
     hex,           // raw bytes shown and set as a hex string of 2 x size digits
 };
 
+// One field of a record.
 struct FieldDef {
     std::string_view name;
     std::uint32_t offset;  // inside the record
@@ -42,6 +44,7 @@ struct RegionDef {
     std::span<const FieldDef> fields;
 };
 
+// The described regions, and lookup by name.
 [[nodiscard]] std::span<const RegionDef> regions() noexcept;
 [[nodiscard]] const RegionDef* find_region(std::string_view name) noexcept;
 [[nodiscard]] const FieldDef* find_field(const RegionDef& region, std::string_view name) noexcept;
@@ -52,6 +55,7 @@ struct RegionDef {
                                                                            std::string_view region, std::size_t index,
                                                                            std::string_view file = "<memory>");
 
+// One field of one record, by names and index.
 [[nodiscard]] Expected<FieldValue, SaveError> get_field(const SaveFile& save, std::string_view region,
                                                         std::size_t index, std::string_view field,
                                                         std::string_view file = "<memory>");

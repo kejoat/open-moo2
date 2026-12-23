@@ -27,6 +27,7 @@ namespace openmoo2::save {
                                                                       const sim::CombatRules& combat,
                                                                       const std::vector<std::string>& ship_names,
                                                                       std::string_view name = "<save>");
+// An editor that starts from an existing ship.
 [[nodiscard]] Expected<sim::DesignEditor, SaveError> to_refit_editor(const SaveFile& save, sim::PlayerId viewer,
                                                                      int ship, const sim::DesignRules& design,
                                                                      const sim::CombatRules& combat,
