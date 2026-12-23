@@ -901,6 +901,11 @@ For a player:
 
 ### Buttons, keys and dialogs of a battle (#252, 2026-12-23, 1.31 EN)
 
+- Refit box (#227, *verified* 2026-12-23, 1.31 EN): the reasons "no base" and "captured" are red, small, centred over the ship and wrapped to the cell; while the
+  notice of a refusal is open the cell under the pointer has no outline (one refusal seen).
+- Prepared saves (#227): for a wave of invaders let one turn pass first (it reserves their ship slots), then set the attack counter (0x32850) and the built ships
+  (0x32868): the wave leaves at once. Ship +0x6F = damage of the drive in percent: 85 = cannot move, 100 = blows up at the next check.
+
 *Verified* unless marked; `docs/re/input-fields.md`, `docs/re/tactical-combat-screen.md`.
 
 - All fields of the battle screen, target choice, report, bombing menu, landing scene and scan window act when the left button is LET GO, wherever it was pressed. Buttons have held pictures; lit SCAN and BOARD show the unlit picture while held.
@@ -973,6 +978,11 @@ monster's strength is research x (2 x difficulty + `rnd(8)`). Rules per kind (pr
 doc. Open: forced creation live (covered by the oracle only); a few callees are stand-ins.
 
 ## Leaders (#112, [`docs/re/leaders.md`](../docs/re/leaders.md))
+
+**Skills whose effect differs from the printed number** (#469, *read in the port, which is checked against the original*, 2026-12-23): the plain spy hunter
+catches no spies (the pass asks for the improved bit), but at a star it keeps telepaths from taking over a colony; defence against spies = level x 2 / 3, so nothing at
+level 0; improved morale = (level x 3 + 4) / 2 steps of 5 %; navigation = level / 4 + 1 or level / 3 + 1; skills 50 and 51 raise the target of trade treaties, not the
+spies; 14 and 15 are attack and defence of the side's fighters. A colony leader helps every own colony of the star, only after arriving.
 
 *Verified 2026-12-15:* `tools/leaders.py` models the offer chance, pick and roll, experience and levels, release,
 timers, death, hiring (at most four per kind, gift techs), hire cost, the AI's hire decision, rescue of marooned
