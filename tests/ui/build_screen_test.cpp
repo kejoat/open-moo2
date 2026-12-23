@@ -349,6 +349,30 @@ TEST_CASE("refit popup 2: the design screen line is hovered and clicked where it
     CHECK(design_screen_opened);
 }
 
+TEST_CASE("refit popup 1: no outline of the pointed cell while a box lies over the popup", "[ui][build][refit]") {
+    auto shared_view = std::make_shared<sim::BuildScreenView>();
+    shared_view->refit_ships.push_back({.ship = 1, .name = "One"});
+    auto art = std::make_shared<ui::RefitPopupArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    ui::RefitShipScreen popup(shared_view, art, [](std::size_t, bool) { return ui::Transition::pop(); });
+    ui::InputEvent move;
+    move.type = ui::InputEvent::Type::mouse_move;
+    move.pos = ui::kRefitShipCentre;
+    (void)popup.handle(move);
+    const render::Rect cell = ui::refit_cell_rect(0);
+    const auto corner = [&] {
+        ui::Surface surface;
+        popup.draw(surface);
+        return surface.pixels().row(cell.y)[static_cast<std::size_t>(cell.x)];
+    };
+    const ui::NoticeBoxScreen notice(std::make_shared<ui::NoticeBoxArt>(), nullptr, "text");
+    CHECK(corner() == 0xFF);
+    popup.set_box_above(&notice);
+    CHECK(corner() != 0xFF);
+    popup.set_box_above(nullptr);
+    CHECK(corner() == 0xFF);
+}
+
 TEST_CASE("build screen: REFIT without a design of the hull class goes to the design screen, its design is ordered",
           "[ui][build][refit]") {
     const auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");

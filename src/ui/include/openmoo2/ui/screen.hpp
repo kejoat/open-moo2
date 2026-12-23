@@ -201,6 +201,7 @@ public:
     [[nodiscard]] virtual bool renews_map() const noexcept { return false; }
     // By the screen stack: what is right above this screen.
     void set_box_above(const Screen* above) {
+        covered_ = above != nullptr;
         box_above_ = above != nullptr ? above->live_box() : std::nullopt;
         disabled_ = above != nullptr && (above->disables_map() || above->after_disabling_);
         renewed_ = above != nullptr && above->renews_map();
@@ -257,11 +258,14 @@ protected:
 
     [[nodiscard]] const std::optional<LiveBox>& box_above() const noexcept { return box_above_; }
 
+    // True while another screen lies on this one.
+    [[nodiscard]] bool covered() const noexcept { return covered_; }
     [[nodiscard]] bool disabled_by_box() const noexcept { return disabled_; }
     [[nodiscard]] bool renewed_by_box() const noexcept { return renewed_; }
 
 private:
     std::optional<LiveBox> box_above_{};
+    bool covered_ = false;
     bool disabled_ = false;
     bool renewed_ = false;
     bool after_disabling_ = false;

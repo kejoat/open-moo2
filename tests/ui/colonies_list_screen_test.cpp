@@ -851,6 +851,25 @@ void click_at(ui::ColoniesListScreen& screen, std::int32_t x, std::int32_t y) {
 
 }  // namespace
 
+TEST_CASE("colonies list: the lit further sort buttons leave the bar's frame of the name button out",
+          "[ui][colonies]") {
+    auto art = std::make_shared<ui::ColoniesListArt>(*test_art());
+    art->palette.emplace();
+    art->fonts = std::make_shared<render::FontSet>();
+    // The lit "name" picture: three columns of frame, then the plate.
+    auto name = std::make_shared<render::Sprite>(*block(50, 24, 10));
+    for (std::size_t y = 0; y < 24; ++y) {
+        std::fill_n(name->bytes.begin() + static_cast<std::ptrdiff_t>(y * 50), 3, std::uint8_t{20});
+    }
+    art->sort_selected[0] = name;
+    ui::make_extra_sort_buttons(*art);
+    const auto& lit = art->sort_selected[ui::kSortCount];
+    REQUIRE(lit);
+    ui::Surface surface;
+    surface.draw(*lit, {0, 0});
+    CHECK(surface.pixels().row(12)[0] == 10);
+}
+
 TEST_CASE("colonies list sort: morale and growth descend, distance ascends, equal rows keep the order",
           "[ui][colonies]") {
     const ui::ColoniesListTexts t = texts();

@@ -85,6 +85,7 @@ struct RefitShipState {
     std::size_t first = 0;    // index of the first ship shown (a multiple of 5)
     int hover = -1;           // index into the view's ship list (the pointer is over its cell), -1 none
     std::uint32_t frame = 0;  // screen ticks (60 Hz) since the popup opened: the outline of the cell pulses
+    bool outline = true;      // false while a notice or a question lies over the popup
 };
 // State of the design choice: the ship and the pointed line.
 struct RefitDesignState {

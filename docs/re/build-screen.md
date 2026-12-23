@@ -207,9 +207,11 @@ dragging over the field (468, 69), 12 x 337, as the colonies list's does, in who
 picture centred at (188 + 60 c, 77 + 61 r): `SHIPS.LBX` entry `colour * 50 + picture byte (+0x5C)` with the colour of the empire in
 byte +0x5D (8 when that is 8 or more), every colour 1..31 and the two 16-colour ranges at 0xC0 and 0xD0 replaced by the gray ramp
 from 0x51 (`c + 0x50`, `0x51 + 2 (c - 0xC0)`, `0x51 + 2 (c - 0xD0)`) before drawing. A ship that cannot be refitted says why in its
-cell, in the red set of font 2 (*static*): the colony's build check for the ship's hull class fails (the yard rule: hull class 2 and
+cell, in font 1 and the red colour set `EC EF EE` with the outline 0x50, printed by the squeeze printer into the whole cell
+(wrapped to 55 pixels, every line and the block centred; *verified* pixel for pixel in English and German, 2026-12-23, #497): the colony's build check for the ship's hull class fails (the yard rule: hull class 2 and
 up need a yard building) -> E 0x18B; built by another empire (+0x5D differs) -> E 0xD8; the special unit (+0x5C = 0x2C) -> E 0x16A.
-Hovering a cell draws a box around it that pulses from the six-bit colour (19, 16, 9) to (32, 40, 21) and back (steps of 2,
+While the notice of a refusal or the question about a leader is open no cell has the box (the design paragraph stays;
+*verified* 2026-12-23, #498). Hovering a cell draws a box around it that pulses from the six-bit colour (19, 16, 9) to (32, 40, 21) and back (steps of 2,
 label `refit_cell_outline`, *verified*) and the **design paragraph** below (x 168, y 248): first the line
 "ship name : crew" (+ a blank line; with a leader "name : leader - crew", crew = H string 138 + crew level +0x71; a leader index of 0
 counts as none, as in the original), then one line per fact, label at the paragraph's left edge and value at the tab stop **+124**
