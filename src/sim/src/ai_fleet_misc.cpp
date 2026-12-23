@@ -1039,8 +1039,8 @@ int AiFleets::monster_target(int ship, const std::vector<std::uint8_t>& marked) 
             }
         }
     }
-    return best;
     OPENMOO2_LOG_TRACE("sim", "monster {}: next target star {} ({} candidates)", ship, best, k);
+    return best;
 }
 
 // The roaming variants of the monster designs (0x57C0B, 0x57E1B, 0x57A02, 0x57D14, 0x57B1C for the owners 10..14). The
@@ -1145,8 +1145,8 @@ int AiFleets::create_ship(int owner, const std::array<std::uint8_t, 0x63>& desig
     sh.w16(slot, kShX, x);
     sh.w16(slot, kShY, y);
     sh.w16(slot, kShBuilt, env_.stardate);
-    return slot;
     OPENMOO2_LOG_TRACE("sim", "ship {} of owner {} appears at star {} ({}, {})", slot, owner, star, x, y);
+    return slot;
 }
 
 // Roaming monsters in orbit choose their next star; breeders count turns and breed.
@@ -1294,8 +1294,8 @@ int AiFleets::monster_arrives(int type, int star) {
     }
     s.ships.w8(slot, kShMode, 1);
     s.ships.w16(slot, kShLoc, star + kTripBase);
-    return slot;
     OPENMOO2_LOG_DEBUG("sim", "monster of owner {} appears as ship {} and flies to star {}", type, slot, star);
+    return slot;
 }
 
 // One ship of an invader wave; the others start where the first (`leader`) is.
@@ -1317,9 +1317,9 @@ int AiFleets::invader_arrives(const std::array<std::uint8_t, 0x63>& design, int 
         s.ships.w8(slot, kCrewLevel, crew_level);
         s.ships.w16(slot, kCrewExperience, crew_experience);
     }
-    return slot;
     OPENMOO2_LOG_DEBUG("sim", "invader ship {} flies to star {} (crew level {}, trip ok={})", slot, star, crew_level,
                        trip[5] != 0);
+    return slot;
 }
 
 // One of the empire's ships in flight is lost, drawn evenly.
@@ -1380,9 +1380,9 @@ int AiFleets::lose_ship_in_flight(int empire) {
         }
     }
     sh.w8(lost, kShMode, 8);  // the clean-up of the next turn removes it
-    return lost;
     OPENMOO2_LOG_DEBUG("sim", "empire {} loses ship {} in flight: officer {}, fate {}", empire, lost, officer,
                        flight_loss_.fate);
+    return lost;
 }
 
 }  // namespace openmoo2::sim

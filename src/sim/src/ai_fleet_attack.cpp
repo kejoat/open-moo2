@@ -449,9 +449,9 @@ AiFleets::WarTarget AiFleets::war_target(int empire, int victim, int min_ratio, 
     if (get16(found, 4) != -1) {
         best = {get16(found, 4), get16(found, 6), get16(found, 8)};
     }
-    return best;
     OPENMOO2_LOG_TRACE("sim", "ai war target: empire {} against empire {} from star {}: planet {}, value {}, ratio {}",
                        empire, victim, star, best.planet, best.value, best.ratio);
+    return best;
 }
 
 AiFleets::NearTarget AiFleets::near_target(int empire, int rival) {
