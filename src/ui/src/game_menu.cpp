@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The game menu's data and pictures; its input is in game_menu_screen.cpp.
-#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 
 #include <algorithm>
@@ -9,6 +8,7 @@
 #include <utility>
 
 #include "game_menu_layout.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::ui {
 namespace {

@@ -9,8 +9,8 @@
 #include <format>
 #include <utility>
 
-#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -557,9 +557,11 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
     } else {
         fail(notice.error());
     }
+    OPENMOO2_LOG_DEBUG(
+        "ui", "build screen art of colony {}: {} buildings, {} ship entries, {} descriptions, {} ship pictures",
+        view.colony, view.building_ids.size(), view.ships.size(), art->descriptions.size(), art->ship_icons.size());
     if (!error.empty()) {
         return Unexpected<std::string>{error};
-        OPENMOO2_LOG_DEBUG("ui", "build screen art of colony {}: {} buildings, {} ship entries, {} descriptions, {} ship pictures", view.colony, view.building_ids.size(), view.ships.size(), art->descriptions.size(), art->ship_icons.size());
     }
     return std::shared_ptr<const BuildScreenArt>{std::move(art)};
 }
@@ -908,7 +910,8 @@ BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildS
       other_colony_(std::move(other_colony)),
       open_design_(std::move(open_design)),
       editor_(view_) {}
-OPENMOO2_LOG_DEBUG("ui", "build screen opens: colony {}, {} ship entries, design buttons {}", view_.colony, view_.ships.size(), view_.design_buttons);
+OPENMOO2_LOG_DEBUG("ui", "build screen opens: colony {}, {} ship entries, design buttons {}", view_.colony,
+                   view_.ships.size(), view_.design_buttons);
 
 // The layout and the widened frame follow the canvas width.
 void BuildScreen::canvas_changed() {
@@ -921,7 +924,8 @@ void BuildScreen::canvas_changed() {
 // See the header.
 Transition BuildScreen::cancel() {
     if (state_.design_mode || editor_.repeat_mode() || editor_.picked() >= 0) {
-        OPENMOO2_LOG_DEBUG("ui", "build screen: cancel leaves the mode (design {}, repeat {}, picked slot {})", state_.design_mode, editor_.repeat_mode(), editor_.picked());
+        OPENMOO2_LOG_DEBUG("ui", "build screen: cancel leaves the mode (design {}, repeat {}, picked slot {})",
+                           state_.design_mode, editor_.repeat_mode(), editor_.picked());
         state_.design_mode = false;
         editor_.stop_repeat();
         editor_.drop_pick();
@@ -974,13 +978,15 @@ bool BuildScreen::finish(bool commit) {
     const std::optional<sim::SetBuildQueue> order = commit ? editor_.command() : editor_.cancel_command();
     if (order && commit_) {
         if (const auto refused = commit_(*order)) {
-            OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: queue refused, notice {}; the screen stays open", view_.colony, *refused);
+            OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: queue refused, notice {}; the screen stays open",
+                               view_.colony, *refused);
             pending_notice_ = *refused;
             return false;
         }
     }
     leaving_ = true;
-    OPENMOO2_LOG_DEBUG("ui", "build screen closes: colony {}, commit {}, order sent {}", view_.colony, commit, order.has_value() && commit_ != nullptr);
+    OPENMOO2_LOG_DEBUG("ui", "build screen closes: colony {}, commit {}, order sent {}", view_.colony, commit,
+                       order.has_value() && commit_ != nullptr);
     return true;
 }
 
@@ -1050,7 +1056,8 @@ Transition BuildScreen::refit_chosen(std::size_t ship, bool officer_to_pool) {
     const sim::RefitShip& s = popup_view_->refit_ships[ship];
     const bool any = std::ranges::any_of(popup_view_->refit_designs,
                                          [&](const sim::RefitDesign& d) { return d.named && d.hull == s.hull; });
-    OPENMOO2_LOG_DEBUG("ui", "build screen: refit of ship slot {} chosen, officer to pool {}, a design of its hull {}", s.ship, officer_to_pool, any);
+    OPENMOO2_LOG_DEBUG("ui", "build screen: refit of ship slot {} chosen, officer to pool {}, a design of its hull {}",
+                       s.ship, officer_to_pool, any);
     if (!any) {
         return own_design(ship, officer_to_pool);
     }
@@ -1151,7 +1158,8 @@ Transition BuildScreen::on_ok() {
         return Transition::stay();
     }
     if (drop_endless_) {
-        OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: endless orders before items are deleted without a question", view_.colony);
+        OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: endless orders before items are deleted without a question",
+                           view_.colony);
         while (editor_.first_marker_before_item() >= 0) {
             editor_.delete_markers_before_items();
         }
@@ -1324,7 +1332,10 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
     if (code <= sim::kQueueSpecialPopFirst && code >= sim::kQueueSpecialPopFirst - 2 && editor_.first_empty() >= 0) {
         const int queued = editor_.count_of(-4) + editor_.count_of(-5) + editor_.count_of(-6);
         if (view_.max_population <= view_.population + queued + 1) {
-            OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: asks before adding a special pop (code {}) to a colony that will be full", view_.colony, code);
+            OPENMOO2_LOG_DEBUG(
+                "ui",
+                "build screen: colony {}: asks before adding a special pop (code {}) to a colony that will be full",
+                view_.colony, code);
             return ask(kPopulationQuestion, [this, code](bool yes) {
                 if (yes) {
                     static_cast<void>(editor_.click_ship(code));
@@ -1335,7 +1346,10 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
         }
     }
     const BuildNotice n = editor_.click_ship(code);
-    OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: ship entry {} clicked, notice {}, queue {} {} {} {} {} {} {}", view_.colony, code, static_cast<int>(n), editor_.queue()[0], editor_.queue()[1], editor_.queue()[2], editor_.queue()[3], editor_.queue()[4], editor_.queue()[5], editor_.queue()[6]);
+    OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: ship entry {} clicked, notice {}, queue {} {} {} {} {} {} {}",
+                       view_.colony, code, static_cast<int>(n), editor_.queue()[0], editor_.queue()[1],
+                       editor_.queue()[2], editor_.queue()[3], editor_.queue()[4], editor_.queue()[5],
+                       editor_.queue()[6]);
     if (n == BuildNotice::not_buildable && art_->notice) {
         return open_over(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts,
                                                            art_->texts.e_string(unbuildable_notice(code))));
@@ -1353,7 +1367,9 @@ Transition BuildScreen::click_queue(int slot) {
     // Taking a ship that is being refitted out of the queue deletes it: the original asks first.
     const int removed = editor_.removal_at(slot);
     if (removed >= 0 && refit_item(editor_.queue()[static_cast<std::size_t>(removed)])) {
-        OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: asks before taking a refit out of slot {} (the ship is lost)", view_.colony, slot);
+        OPENMOO2_LOG_DEBUG("ui",
+                           "build screen: colony {}: asks before taking a refit out of slot {} (the ship is lost)",
+                           view_.colony, slot);
         return ask(kRefitDeleteQuestion, [this, slot](bool yes) {
             if (yes) {
                 static_cast<void>(editor_.click_slot(slot));
@@ -1422,7 +1438,8 @@ Transition BuildScreen::handle(const InputEvent& event) {
         }
         if (event.key == Key::character && (event.character == '<' || event.character == '>') && other_colony_) {
             // The original's '<' steps to the next colony index and '>' to the previous one (its colony search).
-            OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: key '{}': to the other colony", view_.colony, event.character);
+            OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: key '{}': to the other colony", view_.colony,
+                               event.character);
             if (!finish(true)) {
                 return Transition::stay();
             }
@@ -1462,7 +1479,8 @@ Transition BuildScreen::handle(const InputEvent& event) {
     const auto buildings = build_building_list(art_->texts, view_);
     const auto ships = build_ship_list(view_, editor_);
     const BuildSpot spot = spot_at(event.pos, layout_, buildings.size(), ships.size());
-    OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: click at {},{}: list {}, row {}", view_.colony, event.pos.x, event.pos.y, static_cast<int>(spot.field), spot.row);
+    OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: click at {},{}: list {}, row {}", view_.colony, event.pos.x,
+                       event.pos.y, static_cast<int>(spot.field), spot.row);
     if (spot.field == BuildField::buildings && spot.row < buildings.size() && !state_.design_mode) {
         return notice(editor_.click_building(buildings[spot.row]));
     }

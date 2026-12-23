@@ -8,8 +8,8 @@
 #include <format>
 #include <utility>
 
-#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -578,7 +578,8 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
         return Unexpected<std::string>{error};
     }
     place_colony_panel(*art, {});
-    OPENMOO2_LOG_TRACE("ui", "colony panel art: {} marines, {} armour, morale {}, queue head {}, officer {}", view.marines, view.armour, view.morale, view.head.item, view.officer);
+    OPENMOO2_LOG_TRACE("ui", "colony panel art: {} marines, {} armour, morale {}, queue head {}, officer {}",
+                       view.marines, view.armour, view.morale, view.head.item, view.officer);
     return std::shared_ptr<const ColonyPanelArt>{std::move(art)};
 }
 

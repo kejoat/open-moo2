@@ -8,8 +8,8 @@
 #include <cstring>
 #include <format>
 
-#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -733,7 +733,8 @@ ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_p
         state_.scanned_star = view_.rows[state_.order.front()].star;
     }
     real_ = {.view = view_, .art = art_};
-    OPENMOO2_LOG_DEBUG("ui", "colonies list opens: {} colonies, first {}, selected colony {}", view_.rows.size(), state_.first, state_.selected);
+    OPENMOO2_LOG_DEBUG("ui", "colonies list opens: {} colonies, first {}, selected colony {}", view_.rows.size(),
+                       state_.first, state_.selected);
 }
 
 // Takes the sort order and scroll position that the colony screen shares with the list.
@@ -813,7 +814,8 @@ void ColoniesListScreen::carry(std::optional<CarriedColonists> colonists) {
 // The list is left with colonists in hand: they go back to their work.
 void ColoniesListScreen::leave_carried() {
     if (state_.carried && colonists_.leave) {
-        OPENMOO2_LOG_DEBUG("ui", "colonies list: carried colonists of colony {} go back to their work", state_.carried->colony);
+        OPENMOO2_LOG_DEBUG("ui", "colonies list: carried colonists of colony {} go back to their work",
+                           state_.carried->colony);
         colonists_.leave(*state_.carried);
     }
 }
@@ -879,7 +881,8 @@ void ColoniesListScreen::hover(render::Point at) {
 Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
     const std::uint16_t colony = row_at(row)->colony;
     const auto put_down = [&](std::int8_t job) {
-        OPENMOO2_LOG_DEBUG("ui", "colonies list: colonist {} carried from colony {} put down on colony {}, job {}", state_.carried->pop, state_.carried->colony, colony, job);
+        OPENMOO2_LOG_DEBUG("ui", "colonies list: colonist {} carried from colony {} put down on colony {}, job {}",
+                           state_.carried->pop, state_.carried->colony, colony, job);
         return colonists_.drop(*state_.carried, colony, job, [this](std::optional<CarriedColonists> left) {
             if (state_.box != ColoniesListState::Box::none) {
                 state_.box = ColoniesListState::Box::message;
@@ -1081,7 +1084,8 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         for (std::size_t row = 0; hidden_features_ && row < kListRows; ++row) {
             if (row_at(row) != nullptr && list_name_field(row, layout_).contains(event.pos)) {
                 state_.summary = true;
-                OPENMOO2_LOG_DEBUG("ui", "colonies list: planet summary of the selected colony {} opens", state_.selected);
+                OPENMOO2_LOG_DEBUG("ui", "colonies list: planet summary of the selected colony {} opens",
+                                   state_.selected);
                 return Transition::stay();
             }
         }

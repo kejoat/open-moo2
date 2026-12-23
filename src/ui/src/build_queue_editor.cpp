@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // What clicks on the build screen do to the working copy of the queue.
-#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/build_queue_editor.hpp"
 
 #include <algorithm>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -128,7 +129,8 @@ BuildNotice BuildQueueEditor::add(std::int16_t code) {
             const int next = first_empty();
             if (next < 0) {
                 defragment();
-                OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: item {} and its repeat marker do not fit", colony_, code);
+                OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: item {} and its repeat marker do not fit", colony_,
+                                   code);
                 return BuildNotice::queue_full;
             }
             queue_[static_cast<std::size_t>(next)] = sim::kQueueRepeat;
@@ -298,7 +300,9 @@ BuildNotice BuildQueueEditor::click_slot(int slot) {
         defragment();
     }
     picked_ = -1;
-    OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: slot {} clicked with slot {} picked: queue {} {} {} {} {} {} {}", colony_, slot, from, queue_[0], queue_[1], queue_[2], queue_[3], queue_[4], queue_[5], queue_[6]);
+    OPENMOO2_LOG_DEBUG(
+        "ui", "build queue of colony {}: slot {} clicked with slot {} picked: queue {} {} {} {} {} {} {}", colony_,
+        slot, from, queue_[0], queue_[1], queue_[2], queue_[3], queue_[4], queue_[5], queue_[6]);
     repeat_mode_ = false;
     return BuildNotice::none;
 }

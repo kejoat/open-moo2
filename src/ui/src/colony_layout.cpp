@@ -409,7 +409,8 @@ private:
 
 // The layouts of the colony screen and of the ground battle.
 ColonyLayout build_colony_layout(const sim::ColonyView& view, const PlantSizeFn& plant_size) {
-    OPENMOO2_LOG_TRACE("ui", "colony layout: colony {}, population {}, planet type {}", view.colony, view.population, view.planet_type);
+    OPENMOO2_LOG_TRACE("ui", "colony layout: colony {}, population {}, planet type {}", view.colony, view.population,
+                       view.planet_type);
     return Builder(view, plant_size).run();
 }
 

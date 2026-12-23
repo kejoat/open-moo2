@@ -367,7 +367,8 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
         return Unexpected<std::string>{error};
     }
     place_colony_art(*art, {});
-    OPENMOO2_LOG_TRACE("ui", "colony screen art of colony: {} colonists, {} satellites, {} roads", view.pops.size(), art->satellites.size(), art->roads.size());
+    OPENMOO2_LOG_TRACE("ui", "colony screen art of colony: {} colonists, {} satellites, {} roads", view.pops.size(),
+                       art->satellites.size(), art->roads.size());
     return std::shared_ptr<const ColonyScreenArt>{std::move(art)};
 }
 
@@ -723,7 +724,8 @@ void draw_colony_screen(Surface& surface, const ColonyScreenArt& art, const Colo
 ColonyScreen::ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art, Buy buy, Change change)
     : view_(std::move(view)), buy_(std::move(buy)), change_(std::move(change)) {
     take(std::move(art));
-    OPENMOO2_LOG_DEBUG("ui", "colony screen opens: colony {}, {} colonists, planet type {}", view_.colony, view_.pops.size(), view_.planet_type);
+    OPENMOO2_LOG_DEBUG("ui", "colony screen opens: colony {}, {} colonists, planet type {}", view_.colony,
+                       view_.pops.size(), view_.planet_type);
 }
 
 // Places the art anew for the canvas width.
@@ -815,7 +817,8 @@ Transition ColonyScreen::key(const InputEvent& event) {
     if ((event.character == '<' || event.character == '>') && actions_.next) {
         // As on the build screen: '<' steps to the next colony and '>' to the previous one.
         leave();
-        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: to the other colony, key '{}'", view_.colony, event.character);
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: to the other colony, key '{}'", view_.colony,
+                           event.character);
         return actions_.next(view_.colony, event.character == '<');
     }
     // The letter on the CHANGE button does nothing in 1.31: a hidden field with the same key comes first.
@@ -881,7 +884,8 @@ Transition ColonyScreen::right_click(render::Point at) {
     }
     const ColonyHover under = colony_hover_at(*art_, at);
     if (under.kind == ColonyHover::Kind::satellite) {
-        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: describes satellite {}", view_.colony, art_->layout.satellites[under.a]);
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: describes satellite {}", view_.colony,
+                           art_->layout.satellites[under.a]);
         return covered(actions_.describe(view_.colony, art_->layout.satellites[under.a]));
     }
     if (under.kind == ColonyHover::Kind::building) {
@@ -918,7 +922,8 @@ Transition ColonyScreen::click(render::Point at) {
         const sim::PanelPlanet& planet = panel->view.planets[s];
         const bool settled = planet.colony != sim::kNoColony;
         if (frame_.carrying) {
-            OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: carried colonists go to planet slot {}, settled {}", colony, s, settled);
+            OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: carried colonists go to planet slot {}, settled {}",
+                               colony, s, settled);
             return actions_.send ? covered(actions_.send(colony, settled ? std::optional{planet.colony} : std::nullopt))
                                  : Transition::stay();
         }
@@ -985,7 +990,8 @@ Transition ColonyScreen::click(render::Point at) {
         const auto slot = std::min<std::size_t>(in_row.size() - 1, static_cast<std::size_t>((at.x - pops_x) / pitch));
         Actions::Picked picked = actions_.pick_up(colony, in_row[slot]);
         frame_.carrying = picked.carrying;
-        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: colonist {} of row {} picked up: {}", colony, in_row[slot], row, picked.carrying);
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: colonist {} of row {} picked up: {}", colony, in_row[slot],
+                           row, picked.carrying);
         return covered(std::move(picked.next));
     }
     const ColonyHover under = colony_hover_at(*art_, at);
@@ -1001,7 +1007,8 @@ Transition ColonyScreen::click(render::Point at) {
         return Transition::stay();
     }
     if (under.kind == ColonyHover::Kind::satellite) {
-        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: sell satellite {}?", colony, art_->layout.satellites[under.a]);
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: sell satellite {}?", colony,
+                           art_->layout.satellites[under.a]);
         return covered(actions_.sell(colony, art_->layout.satellites[under.a], true));
     }
     if (under.kind == ColonyHover::Kind::building) {

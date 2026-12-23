@@ -5,8 +5,8 @@
 #include <algorithm>
 #include <format>
 
-#include "openmoo2/ui/access.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/fleet_figures.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/help_areas.hpp"
@@ -95,7 +95,8 @@ FleetsScreen::FleetsScreen(sim::FleetsView view, std::shared_ptr<const FleetsArt
       hooks_(std::move(hooks)),
       state_(fleets_initial_state(view_)),
       revision_(hooks_.revision ? hooks_.revision() : 0) {
-    OPENMOO2_LOG_DEBUG("ui", "fleets screen opens: viewer {}, {} icons, {} own ships, shown icon {}", view_.viewer, view_.icons.size(), view_.own_ships, state_.icon);
+    OPENMOO2_LOG_DEBUG("ui", "fleets screen opens: viewer {}, {} icons, {} own ships, shown icon {}", view_.viewer,
+                       view_.icons.size(), view_.own_ships, state_.icon);
 }
 
 // Takes the SUPPORT / COMBAT filters kept by the app.
@@ -534,7 +535,8 @@ Transition FleetsScreen::click(render::Point at) {
         return scrap();
     }
     if (kAllButton.contains(at)) {
-        OPENMOO2_LOG_DEBUG("ui", "fleets screen: ALL: own fleet {}, mode {}", own_fleet(), static_cast<int>(state_.mode));
+        OPENMOO2_LOG_DEBUG("ui", "fleets screen: ALL: own fleet {}, mode {}", own_fleet(),
+                           static_cast<int>(state_.mode));
         if (own_fleet() && state_.mode == FleetsMode::orders) {
             for (const std::size_t k : fleets_listed(view_, state_)) {
                 state_.selected[k] = true;
@@ -565,7 +567,9 @@ Transition FleetsScreen::click(render::Point at) {
     if (const std::int32_t k = own_fleet() && state_.mode != FleetsMode::relocate ? cell_at(at) : -1; k >= 0) {
         const auto ship = static_cast<std::size_t>(k);
         state_.selected[ship] = !state_.selected[ship];
-        OPENMOO2_LOG_DEBUG("ui", "fleets screen: ship slot {} marked {}", view_.ships[static_cast<std::size_t>(state_.icon)][ship].slot, static_cast<bool>(state_.selected[ship]));
+        OPENMOO2_LOG_DEBUG("ui", "fleets screen: ship slot {} marked {}",
+                           view_.ships[static_cast<std::size_t>(state_.icon)][ship].slot,
+                           static_cast<bool>(state_.selected[ship]));
         drag_ = state_.selected[ship];  // held, it gives the ships it crosses the same mark
         return Transition::stay();
     }
@@ -600,7 +604,8 @@ Transition FleetsScreen::click_star(std::size_t star) {
     }
     const std::string_view name{mark.name};
     if (const auto plan = hooks_.plan(ships, star); plan && !plan->ok) {
-        OPENMOO2_LOG_DEBUG("ui", "fleets screen: move to star {} not possible: blocked {}, out of range {}, refused {}", star, plan->blocked, plan->out_of_range, plan->refused);
+        OPENMOO2_LOG_DEBUG("ui", "fleets screen: move to star {} not possible: blocked {}, out of range {}, refused {}",
+                           star, plan->blocked, plan->out_of_range, plan->refused);
         if (plan->blocked) {
             return box(FleetsHooks::Box::warning, std::format("{} to {}", t.h_string(kHLaneBlocked), name));
         }
@@ -612,7 +617,8 @@ Transition FleetsScreen::click_star(std::size_t star) {
     }
     const sim::CommandResult result = hooks_.order(sim::Command{
         .player = view_.viewer, .order = sim::MoveShips{.ships = ships, .star = static_cast<std::uint8_t>(star)}});
-    OPENMOO2_LOG_DEBUG("ui", "fleets screen: move of {} ships to star {}: ok {}: {}", ships.size(), star, result.ok(), result.message);
+    OPENMOO2_LOG_DEBUG("ui", "fleets screen: move of {} ships to star {}: ok {}: {}", ships.size(), star, result.ok(),
+                       result.message);
     if (!result.ok()) {
         // Ships on their way take no new orders.
         const sim::FleetsShip* ship = ship_of(view_.ships[static_cast<std::size_t>(state_.icon)], ships.front());
@@ -684,7 +690,8 @@ Transition FleetsScreen::pick_relocation(int star) {
     const int from = state_.relocate_from;
     std::string monster;
     const sim::RelocationIssue issue = hooks_.relocation_goal(from, star, monster);
-    OPENMOO2_LOG_DEBUG("ui", "fleets screen: relocation {} to {}: issue {}, guarded {}", from, star, static_cast<int>(issue), !monster.empty());
+    OPENMOO2_LOG_DEBUG("ui", "fleets screen: relocation {} to {}: issue {}, guarded {}", from, star,
+                       static_cast<int>(issue), !monster.empty());
     if (issue == sim::RelocationIssue::black_hole) {
         return refuse(t.h_string(kHRelocateToHole));
     }
@@ -760,7 +767,8 @@ Transition FleetsScreen::open_leaders() {
 Transition FleetsScreen::scrap() {
     const std::vector<std::uint16_t> ships = selected_slots();
     if (ships.empty() || state_.mode == FleetsMode::relocate || !hooks_.scrap_facts || !hooks_.ask) {
-        OPENMOO2_LOG_DEBUG("ui", "fleets screen: scrap refused: {} ships marked, mode {}", ships.size(), static_cast<int>(state_.mode));
+        OPENMOO2_LOG_DEBUG("ui", "fleets screen: scrap refused: {} ships marked, mode {}", ships.size(),
+                           static_cast<int>(state_.mode));
         return Transition::stay();
     }
     const FleetsTexts& t = art_->texts;

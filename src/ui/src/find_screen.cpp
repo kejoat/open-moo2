@@ -90,7 +90,8 @@ void FindScreen::refilter() {
     scroller_.set_total(shown_.size());
     scroller_.scroll_to(0);
     focus_ = 0;
-    OPENMOO2_LOG_TRACE("ui", "find: {} characters typed, {} of {} entries", query_.size(), shown_.size(), entries_.size());
+    OPENMOO2_LOG_TRACE("ui", "find: {} characters typed, {} of {} entries", query_.size(), shown_.size(),
+                       entries_.size());
 }
 
 // Goes to the chosen entry.
@@ -98,7 +99,8 @@ Transition FindScreen::choose(std::size_t row) {
     if (row >= shown_.size() || !pick_) {
         return Transition::stay();
     }
-    OPENMOO2_LOG_TRACE("ui", "find: entry {} of kind {} chosen", shown_[row], static_cast<int>(entries_[shown_[row]].kind));
+    OPENMOO2_LOG_TRACE("ui", "find: entry {} of kind {} chosen", shown_[row],
+                       static_cast<int>(entries_[shown_[row]].kind));
     Transition next = pick_(entries_[shown_[row]]);
     if (next.kind == Transition::Kind::push && next.next) {
         return Transition::replace(std::move(next.next));

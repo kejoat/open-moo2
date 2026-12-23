@@ -12,8 +12,8 @@
 #include <string_view>
 #include <utility>
 
-#include "openmoo2/formats/text.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/formats/text.hpp"
 #include "openmoo2/sim/rng.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 
@@ -101,7 +101,8 @@ std::optional<std::string> add_audience_request(Assets& assets, const sim::Audie
 // The greeting makes room for the request and its answers.
 // The greeting makes room for the request and its answers.
 void AudienceScreen::open_request() {
-    OPENMOO2_LOG_DEBUG("ui", "audience: request message {} of empire {} is put to the player", view_.request.message, view_.empire);
+    OPENMOO2_LOG_DEBUG("ui", "audience: request message {} of empire {} is put to the player", view_.request.message,
+                       view_.empire);
     state_.message = art_->request_text;
     request_ = Request::asked;
     if (view_.request.message == kNoQuestion) {
@@ -134,7 +135,9 @@ Transition AudienceScreen::answer_request(bool accept, std::uint16_t take) {
     const sim::CommandResult result = handlers_.send(
         {.player = view_.viewer, .order = sim::AnswerEmpire{.empire = view_.empire, .accept = accept, .take = take}},
         false);
-    OPENMOO2_LOG_DEBUG("ui", "audience: request of empire {} answered: accept {}, technology {}: refusal {}, reply {} {}", view_.empire, accept, take, static_cast<int>(result.refusal), result.reply, result.message);
+    OPENMOO2_LOG_DEBUG("ui",
+                       "audience: request of empire {} answered: accept {}, technology {}: refusal {}, reply {} {}",
+                       view_.empire, accept, take, static_cast<int>(result.refusal), result.reply, result.message);
     if (!result.ok() || result.reply == 0) {
         return Transition::pop();
     }

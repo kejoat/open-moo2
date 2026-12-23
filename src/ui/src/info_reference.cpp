@@ -245,7 +245,8 @@ std::string load_reference(Assets& assets, InfoArt& art) {
         out.categories.push_back(std::move(category));
     }
     out.topics = list_of(kTopicList);
-    OPENMOO2_LOG_TRACE("ui", "reference page loaded: {} categories, {} topics", out.categories.size(), out.topics.size());
+    OPENMOO2_LOG_TRACE("ui", "reference page loaded: {} categories, {} topics", out.categories.size(),
+                       out.topics.size());
     return error;
 }
 

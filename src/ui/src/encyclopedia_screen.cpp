@@ -78,7 +78,8 @@ EncyclopediaScreen::EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std:
     } else if (!shown_.empty()) {
         show(shown_.front());
     }
-    OPENMOO2_LOG_DEBUG("ui", "encyclopedia opens: {} pages, start page {}, tech tree {}", book_->pages.size(), start.value_or(book_->pages.size()), static_cast<bool>(tree_));
+    OPENMOO2_LOG_DEBUG("ui", "encyclopedia opens: {} pages, start page {}, tech tree {}", book_->pages.size(),
+                       start.value_or(book_->pages.size()), static_cast<bool>(tree_));
 }
 
 // New width: places anew and keeps the scroll places.
@@ -226,7 +227,8 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
             }
             if (type_into(query_, e, kQueryMax)) {
                 refilter();
-                OPENMOO2_LOG_DEBUG("ui", "encyclopedia: search of {} characters, {} pages", query_.size(), shown_.size());
+                OPENMOO2_LOG_DEBUG("ui", "encyclopedia: search of {} characters, {} pages", query_.size(),
+                                   shown_.size());
                 if (!query_.empty() && !shown_.empty()) {
                     open(shown_.front());
                 }

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // A human player's answer to another human's audience: the menu of the audience with a list of items.
-#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/human_answer_screen.hpp"
 
 #include <algorithm>
 #include <utility>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::ui {
 namespace {
