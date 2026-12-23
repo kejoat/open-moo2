@@ -1576,6 +1576,7 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
         // Outside the box the map's stars, fleets, buttons and pictures work, its ground does nothing (#117, #242).
         InputEvent e = event;
         e.pos.x += frame_x();
+        e.pos.y += frame_y();
         const BoxPass pass = map_.pass ? map_.pass(e) : BoxPass::none;
         OPENMOO2_LOG_DEBUG("ui", "star system box: {} beside the box, passed to the map {}", click ? "click" : "key",
                            pass != BoxPass::none);

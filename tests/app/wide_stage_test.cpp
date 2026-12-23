@@ -32,18 +32,67 @@ render::Presentation layout(const app::Options& o, Widescreen setting, render::S
 TEST_CASE("widescreen: the command line option", "[app][options][wide]") {
     CHECK(parse({"--canvas-width", "854"}).options.canvas_width == 854);
     CHECK(parse({"--canvas-width", "window"}).options.canvas_from_window);
-    for (const std::string_view bad : {"853", "638", "1282", "x", "-640"}) {
+    for (const std::string_view bad : {"853", "638", "16386", "x", "-640"}) {
         CHECK(parse({"--canvas-width", bad}).error.find(bad) != std::string::npos);
     }
     CHECK(parse({"--canvas-width", "854", "--classic"}).error.find("--classic") != std::string::npos);
+    CHECK(parse({"--canvas-width", "1706"}).options.canvas_width == 1706);  // screens end at 1280, stars around
+}
+
+TEST_CASE("height of the canvas: the command line option", "[app][options][tall]") {
+    const app::ParseResult both = parse({"--canvas-width", "854", "--canvas-height", "525"});
+    CHECK(both.error.empty());
+    CHECK(both.options.canvas_height == 525);
+    for (const std::string_view bad : {"479", "16385", "x", "-540"}) {
+        CHECK(parse({"--canvas-width", "854", "--canvas-height", bad}).error.find(bad) != std::string::npos);
+    }
+    CHECK(parse({"--canvas-height", "540"}).error.find("--canvas-width") != std::string::npos);
+    CHECK(parse({"--canvas-width", "window", "--canvas-height", "540"}).error.find("--canvas-width") !=
+          std::string::npos);
+    CHECK(parse({"--classic", "--canvas-height", "540"}).error.find("--classic") != std::string::npos);
+}
+
+TEST_CASE("height of the canvas: only with the test option, never in Classic", "[app][scaling][tall]") {
+    const auto canvas = [](const app::Options& o, Widescreen setting, render::Size window) {
+        return app::wide_canvas(o, setting, layout(o, setting, window));
+    };
+    app::Options fixed;
+    fixed.headless = true;
+    fixed.canvas_width = 1706;
+    fixed.canvas_height = 720;
+    CHECK(layout(fixed, Widescreen::off, {640, 480}).logical == render::Size{1706, 720});
+    CHECK(canvas(fixed, Widescreen::off, {640, 480}) == render::Size{1706, 720});
+    app::Options window_run;
+    window_run.headless = true;
+    window_run.canvas_from_window = true;
+    CHECK(canvas(window_run, Widescreen::crisp, {1920, 1080}) == render::Size{960, 540});
+    CHECK(canvas(window_run, Widescreen::fill, {1920, 1080}) == render::Size{854, 480});
+
+    app::Options classic;
+    classic.presentation = app::Presentation::classic;
+    for (const render::Size window : {render::Size{1920, 1080}, render::Size{1920, 1200}, render::Size{3840, 2160},
+                                      render::Size{640, 480}, render::Size{800, 1200}}) {
+        for (const Widescreen setting : {Widescreen::off, Widescreen::crisp, Widescreen::fill}) {
+            CAPTURE(window.w, window.h, static_cast<int>(setting));
+            CHECK(canvas({}, setting, window).h == 480);    // a player's window: until every screen has its cuts
+            for (const bool from_window : {false, true}) {  // the command line refuses it; it would change nothing
+                classic.canvas_from_window = from_window;
+                classic.canvas_width = from_window ? 0 : 960;
+                classic.canvas_height = from_window ? 0 : 540;
+                CHECK(canvas(classic, setting, window) == render::Size{640, 480});
+                CHECK(layout(classic, setting, window) ==
+                      render::compute_presentation(window, app::scaling_for(app::Presentation::classic)));
+            }
+        }
+    }
 }
 
 TEST_CASE("widescreen: who gets more than 640 columns", "[app][scaling][wide]") {
     const render::Size window{1920, 1080};
     app::Options o;  // a player's run
     CHECK(layout(o, Widescreen::crisp, window).logical == render::Size{960, 540});
-    CHECK(app::wide_canvas_width(o, Widescreen::crisp, layout(o, Widescreen::crisp, window)) == 960);
-    CHECK(app::wide_canvas_width(o, Widescreen::fill, layout(o, Widescreen::fill, window)) == 854);
+    CHECK(app::wide_canvas(o, Widescreen::crisp, layout(o, Widescreen::crisp, window)).w == 960);
+    CHECK(app::wide_canvas(o, Widescreen::fill, layout(o, Widescreen::fill, window)).w == 854);
     // Off: 640x480 with bars, as large as whole pixels allow, as in Classic.
     for (const auto& [size, zoom] : {std::pair{window, 2}, std::pair{render::Size{1280, 960}, 2},
                                      std::pair{render::Size{2560, 1440}, 3}, std::pair{render::Size{3840, 2160}, 4}}) {
@@ -53,7 +102,7 @@ TEST_CASE("widescreen: who gets more than 640 columns", "[app][scaling][wide]") 
         CHECK(off.scale == zoom);
         CHECK(off == render::compute_presentation(size, app::scaling_for(app::Presentation::classic)));
     }
-    CHECK(app::wide_canvas_width(o, Widescreen::off, layout(o, Widescreen::off, window)) == 640);
+    CHECK(app::wide_canvas(o, Widescreen::off, layout(o, Widescreen::off, window)).w == 640);
 
     app::Options classic;
     classic.presentation = app::Presentation::classic;
@@ -76,7 +125,7 @@ TEST_CASE("widescreen: who gets more than 640 columns", "[app][scaling][wide]") 
     scripted.canvas_from_window = false;
     scripted.canvas_width = 1120;
     CHECK(layout(scripted, Widescreen::off, window).logical == render::Size{1120, 480});
-    CHECK(app::wide_canvas_width(scripted, Widescreen::off, layout(scripted, Widescreen::off, window)) == 1120);
+    CHECK(app::wide_canvas(scripted, Widescreen::off, layout(scripted, Widescreen::off, window)).w == 1120);
 }
 
 TEST_CASE("widescreen: the main menu fills the height, buttons and pointer follow", "[app][scaling][wide][menu]") {
@@ -137,8 +186,9 @@ TEST_CASE("widescreen: the screen in the middle, darkened stars around it, the p
     const auto red = [](const render::Rgba32Image& p, render::Point at) {
         return p.bytes[static_cast<std::size_t>(at.y) * p.pitch() + static_cast<std::size_t>(at.x) * 4];
     };
-    CHECK(app::picture_origin({960, 540}, 640) == render::Point{160, 30});
-    CHECK(app::picture_origin({960, 540}, 960) == render::Point{0, 30});
+    CHECK(app::picture_origin({960, 540}, {640, 480}) == render::Point{160, 30});
+    CHECK(app::picture_origin({960, 540}, {960, 480}) == render::Point{0, 30});
+    CHECK(app::picture_origin({961, 541}, {960, 540}) == render::Point{0, 0});
     {
         const render::Rgba32Image& p = stage.compose(surface, {960, 540}, &backdrop, 10, std::nullopt);
         CHECK(p.size == render::Size{960, 540});
@@ -162,6 +212,27 @@ TEST_CASE("widescreen: the screen in the middle, darkened stars around it, the p
     const render::Rgba32Image& p = stage.compose(surface, {960, 540}, &backdrop, 10, pointer);
     CHECK(red(p, {4, 5}) == 255);  // the pointer is visible outside the screen too
     CHECK(red(p, {3, 5}) == 0);
+}
+
+TEST_CASE("height of the canvas: a tall picture fills the stage", "[app][tall]") {
+    ui::Surface surface;
+    surface.set_size({960, 525});
+    formats::Vga6Palette white{};
+    white.fill({63, 63, 63});
+    surface.set_palette(white);
+    app::WideStage stage;
+    const auto red = [](const render::Rgba32Image& p, render::Point at) {
+        return p.bytes[static_cast<std::size_t>(at.y) * p.pitch() + static_cast<std::size_t>(at.x) * 4];
+    };
+    const render::Rgba32Image& full = stage.compose(surface, {960, 525}, nullptr, 10, std::nullopt);
+    CHECK(red(full, {0, 0}) == 255);
+    CHECK(red(full, {959, 524}) == 255);
+    // On a larger stage it stands in the middle, black around it without a star field.
+    const render::Rgba32Image& middle = stage.compose(surface, {1000, 545}, nullptr, 10, std::nullopt);
+    CHECK(red(middle, {20, 10}) == 255);
+    CHECK(red(middle, {979, 534}) == 255);
+    CHECK(red(middle, {20, 9}) == 0);
+    CHECK(red(middle, {20, 535}) == 0);
 }
 
 TEST_CASE("backdrop: darkest beside the screen", "[ui][wide]") {

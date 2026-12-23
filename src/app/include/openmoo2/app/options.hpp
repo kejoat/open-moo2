@@ -31,8 +31,11 @@ struct Options {
     bool headless = false;                  // offscreen video, dummy audio, software renderer (tests, CI)
     std::int64_t frames = 0;                // > 0: exit after this many frames (smoke tests); 0 = run until closed
     render::Size window_size{};             // empty = automatic
-    std::int32_t canvas_width = 0;  // --canvas-width N: Modern only, columns of the picture (even, 640..1280); 0 = off
-    bool canvas_from_window = false;  // --canvas-width window: scripted runs take it from the window and the setting
+    std::int32_t canvas_width =
+        0;  // --canvas-width N: Modern only, columns of the picture (even, 640 or more); 0 = off
+    std::int32_t canvas_height = 0;  // --canvas-height N: rows of the picture (480 or more), with canvas_width; 0 = 480
+    bool canvas_from_window =
+        false;  // --canvas-width window: scripted runs take the size from the window and the setting
     bool fullscreen = false;
     bool fullscreen_given = false;  // --fullscreen or --windowed: over the configuration file
     bool vsync = true;

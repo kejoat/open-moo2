@@ -206,7 +206,7 @@ std::string Comforts::tooltip(render::Point at) {
         return {};
     }
     const ui::Screen* top = stack_.top();
-    at.x -= top->frame_x();  // the pointer is in pixels of the whole picture, a 640 column screen has its own
+    at = top->in_frame(at);  // the pointer is in pixels of the whole picture, a 640x480 screen has its own
     if (const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(top)) {
         if (const auto icon = map->icon_at(at); icon && *icon < map->view().fleets.size()) {
             return ui::fleet_tooltip(map->view().fleets[*icon], session_.viewer, session_.language);

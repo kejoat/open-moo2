@@ -224,7 +224,7 @@ void LandingScreen::canvas_changed() {
     places_ = ScenePlaces::for_width(canvas_width());
     wide_backdrop_ = places_.extra() > 0 ? wide_landing_backdrop(*art_) : nullptr;
     if (overlay_) {
-        overlay_->set_canvas_width(canvas_width());
+        overlay_->set_canvas({canvas_width(), canvas_height()});
     }
 }
 
@@ -241,7 +241,7 @@ Transition LandingScreen::handle(const InputEvent& event) {
     if (overlay_) {
         InputEvent in_frame = event;
         if (in_frame.type != InputEvent::Type::key_down) {
-            in_frame.pos.x -= overlay_->frame_x();
+            in_frame.pos = overlay_->in_frame(event.pos);
         }
         return pass_on(overlay_->handle(in_frame));
     }
@@ -257,7 +257,7 @@ Transition LandingScreen::handle(const InputEvent& event) {
     Transition next = done_ ? done_() : Transition::pop();
     if (next.kind == Transition::Kind::push && next.next) {
         overlay_ = std::move(next.next);
-        overlay_->set_canvas_width(canvas_width());
+        overlay_->set_canvas({canvas_width(), canvas_height()});
         return Transition::stay();
     }
     return next;
@@ -283,10 +283,11 @@ Transition LandingScreen::tick() {
 
 void LandingScreen::draw(Surface& surface) {
     draw_landing_scene(surface, *art_, texts_, frame_, places_, wide_backdrop_.get());
-    if (overlay_ && places_.extra() > 0) {
-        box_.take_frame(surface, overlay_->frame_x());
+    if (overlay_ && surface.pixels().size() != kScreenSize) {
+        const render::Point corner{overlay_->frame_x(), overlay_->frame_y()};
+        box_.take_frame(surface, corner);
         overlay_->draw(box_);
-        box_.give_frame(surface, overlay_->frame_x());
+        box_.give_frame(surface, corner);
     } else if (overlay_) {
         overlay_->draw(surface);
     }

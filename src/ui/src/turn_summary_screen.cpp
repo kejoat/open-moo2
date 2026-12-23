@@ -150,11 +150,11 @@ std::vector<HeldButton> TurnSummaryScreen::held_buttons() const {
             out.push_back({.field = {kRowLeft, places_[i].y, kRowRight - kRowLeft + 1, places_[i].height}});
         }
     }
-    constexpr std::int32_t kFar = 2000;  // the wide canvas too
-    out.push_back({.field = {-kFar, 0, kFar + kWindowField.x, 480}});
-    out.push_back({.field = {kWindowField.x + kWindowField.w, 0, kFar, 480}});
-    out.push_back({.field = {-kFar, 0, 2 * kFar, kWindowField.y}});
-    out.push_back({.field = {-kFar, kWindowField.y + kWindowField.h, 2 * kFar, 480}});
+    constexpr std::int32_t kFar = 4000;  // a larger canvas too
+    out.push_back({.field = {-kFar, -kFar, kFar + kWindowField.x, 2 * kFar}});
+    out.push_back({.field = {kWindowField.x + kWindowField.w, -kFar, kFar, 2 * kFar}});
+    out.push_back({.field = {-kFar, -kFar, 2 * kFar, kFar + kWindowField.y}});
+    out.push_back({.field = {-kFar, kWindowField.y + kWindowField.h, 2 * kFar, kFar}});
     return out;
 }
 

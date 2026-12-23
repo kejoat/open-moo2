@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/scaling.hpp"
 
 namespace openmoo2::app {
@@ -255,12 +256,22 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             std::int64_t n = 0;
             if (v == "window") {
                 o.canvas_from_window = true;
-            } else if (result.error.empty() &&
-                       (!parse_int(v, n) || n < render::kClassicSize.w || n > render::kMaxWideWidth || n % 2 != 0)) {
+            } else if (result.error.empty() && (!parse_int(v, n) || n < render::kClassicSize.w ||
+                                                n > render::kMaxFramebufferSide || n % 2 != 0)) {
                 result.error = std::format("--canvas-width needs an even number {}..{} or 'window', got '{}'",
-                                           render::kClassicSize.w, render::kMaxWideWidth, v);
+                                           render::kClassicSize.w, render::kMaxFramebufferSide, v);
             } else {
                 o.canvas_width = static_cast<std::int32_t>(n);
+            }
+        } else if (a == "--canvas-height") {
+            const std::string_view v = value();
+            std::int64_t n = 0;
+            if (result.error.empty() &&
+                (!parse_int(v, n) || n < render::kClassicSize.h || n > render::kMaxFramebufferSide)) {
+                result.error = std::format("--canvas-height needs a whole number {}..{}, got '{}'",
+                                           render::kClassicSize.h, render::kMaxFramebufferSide, v);
+            } else {
+                o.canvas_height = static_cast<std::int32_t>(n);
             }
         } else if (a == "--snap-pointer") {
             o.snap_pointer = true;
@@ -304,6 +315,12 @@ std::string option_conflict(const Options& o) {
     }
     if (o.presentation == Presentation::classic && (o.canvas_width > 0 || o.canvas_from_window)) {
         return "--canvas-width does not work with --classic (Classic always shows the original's 640x480)";
+    }
+    if (o.presentation == Presentation::classic && o.canvas_height > 0) {
+        return "--canvas-height does not work with --classic (Classic always shows the original's 640x480)";
+    }
+    if (o.canvas_height > 0 && o.canvas_width == 0) {
+        return "--canvas-height needs --canvas-width with a number of columns ('window' takes both from the window)";
     }
     if (o.snap_pointer && o.snap.empty() && o.snap_at.empty()) {
         return "--snap-pointer needs --snap or --snap-at";
@@ -397,10 +414,13 @@ std::string_view usage_text() noexcept {
            "file)\n"
            "  --pointer STYLE  mouse pointer: original (the game's own pictures; the default in Classic) or system\n"
            "                   (the default in Modern)\n"
-           "  --canvas-width N picture N columns wide (even, 640..1280) for widescreen tests; 'window' = as wide as "
-           "the\n"
-           "                   window and the widescreen setting say. Without it, runs with --headless, --snap,\n"
+           "  --canvas-width N picture N columns wide (even, 640 or more) for widescreen tests; 'window' = as large "
+           "as\n"
+           "                   the window and the widescreen setting say. Without it, runs with --headless, --snap,\n"
            "                   --snap-at or --input-script use 640x480 (not with --classic)\n"
+           "  --canvas-height N  with --canvas-width N: picture N rows high (480 or more); a screen that cannot use "
+           "more\n"
+           "                   than 480 rows stands in the middle\n"
            "  --window WxH     window size in pixels (default: largest multiple of 640x480 that fits)\n"
            "  --fullscreen     borderless fullscreen; --windowed: a window, whatever the configuration file says\n"
            "  --no-vsync       do not wait for the display refresh; --vsync: wait\n"

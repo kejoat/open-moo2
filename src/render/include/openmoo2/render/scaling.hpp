@@ -30,7 +30,7 @@ inline constexpr Size kClassicSize{640, 480};
 // Window height per zoom step in the automatic rule (1080p -> 2, 1440p -> 2, 2160p -> 4).
 inline constexpr std::int32_t kAutoZoomStep = 540;
 
-// Widest canvas of mode wide: 21:9 needs 1148 columns at 1440p and 1280 at 1080p.
+// Widest canvas the screens fill by themselves: 21:9 needs 1148 columns at 1440p and 1280 at 1080p.
 inline constexpr std::int32_t kMaxWideWidth = 1280;
 
 enum class AspectMode : std::uint8_t { native, ratio, fixed, fit, wide };
@@ -60,6 +60,8 @@ struct Presentation {
 
 // Width of the 480 row canvas inside a stage of mode wide: even, 640 .. kMaxWideWidth.
 [[nodiscard]] std::int32_t widescreen_canvas_width(Size stage) noexcept;
+// Its partner for a canvas that fills the height too (docs/design/tall-screens.md): 480 or more, also odd.
+[[nodiscard]] std::int32_t widescreen_canvas_height(Size stage) noexcept;
 
 // ADR 0004 automatic zoom: max(1, floor(height / 540)).
 [[nodiscard]] std::int32_t auto_zoom(std::int32_t output_height) noexcept;

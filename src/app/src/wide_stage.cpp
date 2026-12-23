@@ -90,7 +90,7 @@ render::ScalingSettings run_scaling(const Options& options, Widescreen setting, 
     }
     if (options.canvas_width > 0) {
         s.mode = render::AspectMode::fixed;
-        s.fixed_size = {options.canvas_width, render::kClassicSize.h};
+        s.fixed_size = {options.canvas_width, std::max(options.canvas_height, render::kClassicSize.h)};
         return s;
     }
     s.mode = render::AspectMode::wide;
@@ -98,23 +98,31 @@ render::ScalingSettings run_scaling(const Options& options, Widescreen setting, 
     return s;
 }
 
-std::int32_t wide_canvas_width(const Options& options, Widescreen setting,
-                               const render::Presentation& presentation) noexcept {
-    return uses_wide_stage(options, setting) ? render::widescreen_canvas_width(presentation.logical)
-                                             : render::kClassicSize.w;
+// The canvas of the wide screens; Classic and a run without the setting keep the original's.
+render::Size wide_canvas(const Options& options, Widescreen setting,
+                         const render::Presentation& presentation) noexcept {
+    if (!uses_wide_stage(options, setting)) {
+        return render::kClassicSize;
+    }
+    if (options.canvas_width > 0) {
+        return presentation.logical;  // as asked for
+    }
+    return {
+        render::widescreen_canvas_width(presentation.logical),
+        options.canvas_from_window ? render::widescreen_canvas_height(presentation.logical) : render::kClassicSize.h};
 }
 
-// Where the 640x480 picture stands on the stage.
-render::Point picture_origin(render::Size stage, std::int32_t columns) noexcept {
-    return {(stage.w - columns) / 2, (stage.h - render::kClassicSize.h) / 2};
+// Where the picture of the screens stands on the stage.
+render::Point picture_origin(render::Size stage, render::Size picture) noexcept {
+    return {(stage.w - picture.w) / 2, (stage.h - picture.h) / 2};
 }
 
 // Builds the stage: the picture, what is around it, and the pointer on top.
 const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render::Size stage, ui::Backdrop* backdrop,
                                               std::int32_t fade_level, const std::optional<Pointer>& pointer,
                                               const render::Framebuffer8* side) {
-    const render::Point at = picture_origin(stage, surface.width());
-    const render::Rect hole{at.x, at.y, surface.width(), render::kClassicSize.h};
+    const render::Point at = picture_origin(stage, surface.pixels().size());
+    const render::Rect hole{at.x, at.y, surface.width(), surface.height()};
     const formats::Palette palette = surface.rgb_palette(fade_level);
     if (canvas_.size() != stage) {
         canvas_.resize(stage);

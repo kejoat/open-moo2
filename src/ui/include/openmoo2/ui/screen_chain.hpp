@@ -32,6 +32,9 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return current_ ? current_->help() : ScreenHelp{}; }
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return current_ && current_->wide(); }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override {
+        return current_ ? current_->largest_canvas() : Screen::largest_canvas();
+    }
     [[nodiscard]] const FrameSides* sides() const noexcept override { return current_ ? current_->sides() : nullptr; }
     [[nodiscard]] const render::Framebuffer8* side_picture() const override {
         return current_ ? current_->side_picture() : nullptr;
