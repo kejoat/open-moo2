@@ -65,6 +65,7 @@ struct GalaxyOptions {
     bool richer_home_systems = false;    // every home system is guaranteed 4 planets instead of 3 attempts
     bool star_cluster = false;           // the stars of the size on the map of the next smaller size (#239)
     bool double_stars = false;           // twice the stars on a map of about twice the area (#163)
+    bool wide = false;                   // the same area in the shape of a wide window (#432)
     // The stepped settings (sim/galaxy_settings.hpp): -1 less, 0 as 1.31, +1 more.
     std::int8_t planets = 0;           // bodies per star: the body table's row moved by 3
     std::int8_t planet_size = 0;       // the size roll moved by 2
@@ -88,7 +89,7 @@ struct GalaxyOptions {
 
     [[nodiscard]] bool any() const noexcept {
         return no_wormholes || no_black_holes || no_nebulae || no_orion || no_splinter_worlds || no_space_monsters ||
-               rich_neighbour_planet || richer_home_systems || star_cluster || double_stars || planets != 0 ||
+               rich_neighbour_planet || richer_home_systems || star_cluster || double_stars || wide || planets != 0 ||
                planet_size != 0 || minerals != 0 || climate != 0 || specials != 0 || home_distance != 0 ||
                more_space_monsters || five_planet_homes || home_planet_minimum || distinct_nebula_kinds ||
                fix_generator_quirks || fix_advanced_start_lists;
@@ -103,7 +104,8 @@ inline constexpr int kOrbitsPerStar = 5;
 // The size of the galaxy a new game gets (docs/design/large-galaxies.md): the size table's row of the rule set, or,
 // with `double_stars`, twice its stars on a map 1.4 times as wide and high; with `star_cluster` the map is the one of
 // the next smaller size, placed at three quarters of its scale so that the stars fit (1.40b23's "cluster" is this for
-// the largest size: 71 stars on the map of the second largest at scale 15 instead of 20). Positions are placed at the
+// the largest size: 71 stars on the map of the second largest at scale 15 instead of 20). With `wide` the map is 6/5
+// as wide and 5/6 as high: the same area, so the same distances between the stars. Positions are placed at the
 // row's own map scale (`scale`, so stars keep the original's spacing in pixels); the whole map is shown at
 // `whole_scale`. The star table gets `star_slots` records (the stars plus the free map point record, at least the
 // original's 72) and the planet table five per star slot.
@@ -113,8 +115,10 @@ struct GalaxyDimensions {
     int rows = 0;
     int extent_x = 0;  // galaxy units, 30 per parsec
     int extent_y = 0;
+    int even_x = 0;  // the extent before the wide shape: the distances between homes and monsters come from it
+    int even_y = 0;
     int scale = 0;        // map scale of the placement (tenths: pixels = units * 10 / scale)
-    int whole_scale = 0;  // map scale that shows the whole galaxy (= scale for the original's sizes)
+    int whole_scale = 0;  // map scale that shows the whole galaxy at 640 columns (= scale for the original's sizes)
     int map_width = 0;    // the map in pixels at the placement scale (506 x 400 for the original's sizes)
     int map_height = 0;
     int star_slots = 0;
