@@ -27,12 +27,14 @@ ui::Transition failed_box(const std::string& error) {
 
 }  // namespace
 
+// A string of the data's H table; "" when missing.
 std::string h_text_of(Session& session, std::size_t number) {
     const auto h = session.assets->h_strings();
     const auto text = h ? (*h)->at(number) : Expected<std::string_view, formats::TextError>{std::string_view{}};
     return text ? std::string{*text} : std::string{};
 }
 
+// The plain notice, warning and yes/no boxes of the fleet screens.
 ui::Transition note_box(Session& session, std::string text, render::Point shift) {
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
@@ -70,6 +72,7 @@ std::string monster_name(Session& session, int owner) {
     return ui::monster_name(*session.assets, owner);
 }
 
+// The fleets view of the current save, with details when the rule tables are there.
 Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
     auto view = save::to_fleets_view(*session.save, session.viewer);
     if (!view) {
@@ -85,6 +88,7 @@ Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
     return std::move(*view);
 }
 
+// Hull names and ship hits for the fleet panel.
 void fill_panel_facts(Session& session, sim::FleetPanelView& view) {
     if (auto tech = session.assets->tech_names()) {
         constexpr std::size_t kHullNames = 542, kHullClasses = 6;
@@ -100,6 +104,7 @@ void fill_panel_facts(Session& session, sim::FleetPanelView& view) {
     }
 }
 
+// The window of one ship; renaming is an order.
 ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std::vector<sim::LeaderStep>& steps,
                                 std::function<void()> renamed) {
     if (!session.save || !session.assets || !session.rules) {
@@ -120,6 +125,7 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
         return failed_box(art.error());
     }
     auto rename = [&session, ship, renamed = std::move(renamed)](const std::string& name) {
+        OPENMOO2_LOG_DEBUG("app", "ship window: rename ship {}", ship);
         const auto result = issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::RenameShip{.ship = ship, .name = name}});
         if (result.ok() && renamed) {
@@ -130,6 +136,7 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
         std::make_unique<ui::ShipWindowScreen>(std::move(view), std::move(*art), std::move(rename)));
 }
 
+// The scan of a ship during a battle.
 std::function<ui::Transition(const sim::TacticalState& state, int ship)> battle_scan(Session& session) {
     return [&session](const sim::TacticalState& state, int ship) {
         if (!session.assets || !session.rules) {
@@ -141,6 +148,7 @@ std::function<ui::Transition(const sim::TacticalState& state, int ship)> battle_
     };
 }
 
+// What the fleets screen asks the game.
 ui::FleetsHooks fleets_hooks(Session& session) {
     ui::FleetsHooks hooks;
     if (!session.rules) {
@@ -163,7 +171,10 @@ ui::FleetsHooks fleets_hooks(Session& session) {
     hooks.plan = [&session](const std::vector<std::uint16_t>& ships, std::size_t star) {
         return plan_ships(session, ships, star);
     };
-    hooks.order = [&session](const sim::Command& command) { return issue_command(session, command); };
+    hooks.order = [&session](const sim::Command& command) {
+        OPENMOO2_LOG_TRACE("app", "fleets screen: order");
+        return issue_command(session, command);
+    };
     hooks.scrap_facts = [&session](const std::vector<std::uint16_t>& ships) {
         const auto state = save::to_turn_state(*session.save, session.save_name);
         return state ? sim::scrap_facts(*state, session.viewer, ships) : sim::ScrapFacts{};
