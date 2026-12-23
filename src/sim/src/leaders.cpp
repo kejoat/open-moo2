@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The leaders' rules on the record tables (leaders.hpp): experience and levels, offers and hiring, assignment to ships
+// and star systems, timers, death, and the computer players' hiring. Draws are in the original's order.
 #include "openmoo2/sim/leaders.hpp"
 
 #include <algorithm>
 #include <array>
 
 #include "economy_internal.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -24,12 +27,14 @@ constexpr int oGovernment = 0x89F, oPickBig = 0x8B3, oPickSmall = 0x8B2, oPickFa
               oLastHire = 0xE6A, oHiredFlag = 0xE75, oControl = 0x28, oNoResearchFlag = 0x59D, oTreasury = 0x32;
 // Star and ship records.
 constexpr int sSpecial = 0x28, sLeader = 0x42, shOwner = 0x63, shLeader = 0x74;
+// Kinds: 0 = ship officer, 1 = colony leader. Status 3 has no name here.
 // Skill bits: common word.
 constexpr std::uint32_t kHeroA = 0x40, kHeroB = 0x80, kCostDouble = 0x100, kNoUpkeep = 0x200;
 constexpr std::int64_t kNoLeader16 = 0xFFFF;
 
 }  // namespace
 
+// Level 0..4 by the level thresholds; 5 only for the famous pick.
 int Leaders::level_of_experience(int exp, bool famous) const {
     const int e = s16(exp);
     for (int lvl = 0; lvl < 4; ++lvl) {
@@ -52,6 +57,7 @@ int Leaders::officer_level(int lid) const {
     return std::min(level_of_experience(experience(lid), famous), 5);
 }
 
+// Level used in rolls: without the famous bonus while nobody employs the leader.
 int Leaders::level_for_roll(int lid) const {
     if (employer(lid) == -1) {
         return std::min(level_of_experience(experience(lid), false), 5);
@@ -59,6 +65,7 @@ int Leaders::level_for_roll(int lid) const {
     return officer_level(lid);
 }
 
+// Idle, assigned, offered (and status 3) occupy one of the empire's places of the leader's kind.
 bool Leaders::counts_towards_limit(int lid) const {
     const int st = status(lid);
     return st == stIdle || st == stAssigned || st == stOffered || st == 3;
@@ -74,6 +81,8 @@ int Leaders::count_kind(int player, int k) const {
     return n;
 }
 
+// Chance in percent-like points that a leader offers this turn: the turns since the last one, picks and hero skills,
+// divided by the number of leaders already there.
 int Leaders::offer_chance(int player) const {
     const int nship = count_kind(player, 0);
     const int ncol = count_kind(player, 1);
@@ -109,6 +118,8 @@ bool Leaders::offer_candidate(int lid) const {
     return employer(lid) == -1 && lid != r_.never_offered[0] && lid != r_.never_offered[1] && status(lid) == stNone;
 }
 
+// A random candidate of a kind the empire has room for; the range of leader ids grows with the game. -1 after too many
+// tries.
 int Leaders::offer_pick(int player) {
     const int nship = count_kind(player, 0);
     const int ncol = count_kind(player, 1);
@@ -141,6 +152,7 @@ int Leaders::offer_pick(int player) {
 
 int Leaders::offer_make(int player) {
     const int lid = offer_pick(player);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} offers to serve", player, lid);
     s_.players.w8(player, oPendingOffer, lid);
     if (lid > -1) {
         s_.players.w16(player, oLastHire, s_.stardate);
@@ -152,6 +164,7 @@ int Leaders::offer_make(int player) {
 void Leaders::offer_roll(int player) {
     const int chance = offer_chance(player);
     const int total = count_kind(player, 0) + count_kind(player, 1);
+    OPENMOO2_LOG_TRACE("sim", "empire {}: leader offer chance {}, {} leaders", player, chance, total);
     if (total < r_.max_total) {
         const bool hit =
             chance > 0 &&
@@ -168,6 +181,7 @@ void Leaders::add_experience(int player, int lid, int amount) {
     s_.leaders.w16(lid, lExp, e <= r_.max_experience ? e : r_.max_experience);
     const int after = level_for_roll(lid);
     if (after != before) {
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} is now level {} (was {})", player, lid, after, before);
         if (kind(lid) == 1 && assigned(lid) != -1) {
             effect(LeaderEffectKind::recalc_star, assigned(lid), player);
         }
@@ -183,6 +197,7 @@ void Leaders::experience_pass() {
     }
 }
 
+// Sets the experience to the start of the next level (a released leader comes back better).
 void Leaders::reset_experience(int lid) {
     bool famous = false;
     const int e = employer(lid);
@@ -195,8 +210,10 @@ void Leaders::reset_experience(int lid) {
     }
 }
 
+// The leader leaves the empire, the ship or the star and can be offered again.
 void Leaders::release(int lid) {
     const int emp = employer(lid);
+    OPENMOO2_LOG_DEBUG("sim", "leader {} is released by empire {}", lid, emp);
     reset_experience(lid);
     const int k = kind(lid);
     const int asg = assigned(lid);
@@ -222,6 +239,7 @@ void Leaders::release(int lid) {
     s_.leaders.w8(lid, lEmployer, 0xFF);
 }
 
+// Offers run out after their lifetime; assigned leaders count down their travel time.
 void Leaders::timers() {
     for (int lid = 0; lid < kLeaders; ++lid) {
         const int st = status(lid);
@@ -243,6 +261,7 @@ void Leaders::unassign(int lid) {
     const int emp = employer(lid);
     const int asg = assigned(lid);
     const int k = kind(lid);
+    OPENMOO2_LOG_DEBUG("sim", "leader {} of empire {} is unassigned (from {})", lid, emp, asg);
     if (asg != -1 && status(lid) != stMarooned) {
         if (k == 0) {
             if (lid == s_.ships.i16(asg, shLeader)) {
@@ -264,6 +283,7 @@ void Leaders::die(int lid) {
     const int asg = assigned(lid);
     const int emp = employer(lid);
     const int k = kind(lid);
+    OPENMOO2_LOG_DEBUG("sim", "leader {} of empire {} dies", lid, emp);
     if (asg > -1) {
         if (k == 1) {
             if (emp > -1 && emp < 8) {
@@ -290,6 +310,7 @@ void Leaders::clear_limbo() {
     }
 }
 
+// The technologies a hired leader brings; leader `gov_gift_leader` gives one by the government instead.
 void Leaders::gift_techs(int player, int lid) {
     if (lid == r_.gov_gift_leader) {
         const int cls = td(s8(s_.players.u8(player, oGovernment)), 2) & 0xFF;
@@ -310,7 +331,9 @@ void Leaders::gift_techs(int player, int lid) {
     }
 }
 
+// The answer to an offer: hired, or kept as an offer. A full kind first drops its oldest offer.
 void Leaders::commit(int lid, int player, bool hire) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} is {}", player, lid, hire ? "hired" : "kept as an offer");
     int oldest = -1;
     int age = 0;
     int n = 0;
@@ -326,6 +349,7 @@ void Leaders::commit(int lid, int player, bool hire) {
     }
     if (n == r_.max_per_kind) {
         if (oldest == -1) {
+            OPENMOO2_LOG_DEBUG("sim", "empire {}: no place for leader {} and no older offer to drop", player, lid);
             return;
         }
         release(oldest);
@@ -341,7 +365,9 @@ void Leaders::commit(int lid, int player, bool hire) {
     }
 }
 
+// Assignment to a star system or a ship: the one who was there and the old place are freed.
 void Leaders::assign_colony(int player, int lid, int star, int travel) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} to star {}, {} turns", player, lid, star, travel);
     const int prev = s_.stars.i8(star, sLeader + player);
     if (prev >= 0 && prev < kLeaders) {
         s_.leaders.w8(prev, lTimer, 0);
@@ -359,6 +385,7 @@ void Leaders::assign_colony(int player, int lid, int star, int travel) {
 }
 
 void Leaders::assign_ship(int lid, int ship, int travel) {
+    OPENMOO2_LOG_DEBUG("sim", "leader {} to ship {}, {} turns", lid, ship, travel);
     const int prev = s_.ships.i16(ship, shLeader);
     if (prev > -1 && prev < kLeaders) {
         s_.leaders.w8(prev, lStatus, stIdle);
@@ -375,6 +402,7 @@ void Leaders::assign_ship(int lid, int ship, int travel) {
     s_.ships.w16(ship, shLeader, lid);
 }
 
+// Hire discount of the empire's best famous-hero leader, and the hire cost of a leader for this empire.
 int Leaders::famous_bonus(int player) const {
     int best = 0;
     for (int lid = 0; lid < kLeaders; ++lid) {
@@ -401,6 +429,7 @@ int Leaders::officer_cost(int player, int lid) const {
     return std::max(cost - bonus, 0);
 }
 
+// The computer player takes a leader with one of the skills it values (skill bytes 0x26..0x2B).
 bool Leaders::ai_wants_leader(int player, int lid) const {
     const auto b = [&](int off, int mask) { return (s_.leaders.u8(lid, off) & mask) != 0; };
     if (b(0x27, 0x03)) {
@@ -421,6 +450,7 @@ bool Leaders::ai_wants_leader(int player, int lid) const {
     return kind(lid) == 0 && (b(0x2B, 0xC0) || b(0x2A, 0xC0));
 }
 
+// A marooned leader at the star joins the finder, or is released when there is no room; true when it joins.
 bool Leaders::rescue_marooned(int star, int player) {
     bool room = false;
     bool found = false;
@@ -439,8 +469,10 @@ bool Leaders::rescue_marooned(int star, int player) {
         }
     }
     if (freed != -1) {
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: no room for marooned leader {} at star {}", player, freed, star);
         release(freed);
     } else if (found && room) {
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: marooned leader {} at star {} is rescued", player, found_lid, star);
         s_.leaders.w8(found_lid, lEmployer, player);
         s_.leaders.w16(found_lid, lAssigned, kNoLeader16);
         commit(found_lid, player, true);
@@ -449,6 +481,7 @@ bool Leaders::rescue_marooned(int star, int player) {
     return room;
 }
 
+// Computer players answer their pending offers and pick up marooned leaders (star special 0x50 + empire).
 void Leaders::ai_offers() {
     for (int p = s_.num_players - 1; p >= 0; --p) {
         if (s_.players.u8(p, oControl) == 100) {
@@ -465,6 +498,7 @@ void Leaders::ai_offers() {
                     s_.players.w32(p, oTreasury, treasury - cost);
                 }
             }
+            OPENMOO2_LOG_DEBUG("sim", "computer empire {}: offer of leader {}: hire {}", p, lid, hire);
             commit(lid, p, hire);
         }
         s_.players.w8(p, oPendingOffer, 0xFF);
@@ -480,6 +514,7 @@ void Leaders::ai_offers() {
     }
 }
 
+// Game start: empires with the pick of +0x8B2 get one offer from a first shuffle, the others several from a second.
 void Leaders::initial_offers() {
     std::array<bool, kLeaders> used{};
     std::array<int, kLeaders> perm{};
@@ -496,6 +531,7 @@ void Leaders::initial_offers() {
         }
     };
     const auto offer = [&](int lid, int p) {
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} is offered at the start", p, lid);
         s_.leaders.w8(lid, lStatus, stOffered);
         s_.leaders.w8(lid, lEmployer, p);
         used[static_cast<std::size_t>(lid)] = true;
@@ -524,7 +560,9 @@ void Leaders::initial_offers() {
     }
 }
 
+// The leaders' part of a turn.
 void Leaders::turn() {
+    OPENMOO2_LOG_TRACE("sim", "leader turn for {} empires", s_.num_players);
     ai_offers();
     experience_pass();
     timers();
