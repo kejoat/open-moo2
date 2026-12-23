@@ -505,3 +505,19 @@ TEST_CASE("run turns: the log of a run that stops holds no names", "[app][run][l
     CHECK(stops == 1);
     CHECK(shown == 1);
 }
+
+TEST_CASE("run turns: the note of a stopped run waits until the map is in front", "[app][run]") {
+    Game g;
+    setup(g, "openmoo2-run-note");
+    auto* map = dynamic_cast<ui::GalaxyMapScreen*>(g.stack->top());
+    REQUIRE(map != nullptr);
+    g.session.run.active = true;
+    app::stop_run(g.session, "the council", "Run stopped at the council.", "Durchlauf beim Rat angehalten.");
+    // A window of the turn still to come: the note waits.
+    map->set_start_prompt([](ui::GalaxyMapScreen&) { return ui::Transition::stay(); });
+    g.comforts->tick();
+    CHECK_FALSE(g.session.run.note_english.empty());
+    g.stack->tick();  // the window has come and gone
+    g.comforts->tick();
+    CHECK(g.session.run.note_english.empty());  // told on the bare map
+}

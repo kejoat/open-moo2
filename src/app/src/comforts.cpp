@@ -608,11 +608,7 @@ void Comforts::tick() {
         last_fleet_star_.reset();
     }
     refresh_star_marks();
-    if (!session_.run.note_english.empty()) {  // why the run of turns ended (#294)
-        message("why the run of turns ended", session_.run.note_english, session_.run.note_german);
-        session_.run.note_english.clear();
-        session_.run.note_german.clear();
-    }
+    show_run_note();
     if (const ui::Screen* top = stack_.finished() || stack_.empty() ? nullptr : stack_.top(); top != last_top_) {
         last_top_ = top;
         layer_.hide_tooltip();
@@ -633,6 +629,24 @@ void Comforts::tick() {
         stack_.reset(std::move(*map));
         message("game loaded", "Game loaded", "Spiel geladen");
     }
+}
+
+// Why the run of turns ended (#294), on the map only: while a window, the council or a battle is in front, or the next
+// window of the turn waits, the note waits too, so it covers nothing (#523).
+void Comforts::show_run_note() {
+    RunState& run = session_.run;
+    if (run.note_english.empty() || stack_.finished() || stack_.empty()) {
+        return;
+    }
+    if (stack_.top()->name() != "main-menu") {  // the game is left: nothing to say any more
+        const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(stack_.top());
+        if (map == nullptr || map->has_start_prompt() || stack_.fading()) {
+            return;
+        }
+        message("why the run of turns ended", run.note_english, run.note_german);
+    }
+    run.note_english.clear();
+    run.note_german.clear();
 }
 
 void Comforts::draw(ui::Surface& surface) {
