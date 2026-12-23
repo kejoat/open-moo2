@@ -91,6 +91,33 @@ class HumanCmpTest(unittest.TestCase):
         d[PLAYER + C.WAR_NEXT_TURN + 1] = 0
         self.assertEqual(C.wars(bytes(d)), ['war 0 1 0'])
 
+    def test_council_meeting_is_seen_and_its_vote_read(self):
+        a, b = a_save(), a_save()
+        self.assertFalse(C.council_met(bytes(a), bytes(b)))
+        struct.pack_into('<H', b, C.NEXT_COUNCIL, 0xC4)
+        self.assertTrue(C.council_met(bytes(a), bytes(b)))
+        b[PLAYER + C.LAST_VOTE] = 6
+        self.assertEqual(C.vote_of(bytes(b)), 6)
+
+    def test_clicks_of_the_council_screen_are_taken_out(self):
+        battle = ['tact', 12, [300, 373], 8.0]
+        opening, message, row = ['full', 12, [321, 240]], ['full', 12, [321, 300]], ['full', 12, [254, 436]]
+        closing = ['map', 0, [273, 384]]
+        self.assertEqual(C.without_council([battle, opening, message, row, closing]), [battle, closing])
+        self.assertEqual(C.without_council([['council', 12, [253, 457]], closing]), [closing])
+        self.assertEqual(C.without_council([battle, opening, closing]), [battle, opening, closing])       # an audience stays
+
+    def test_council_answers_try_the_likely_row_first(self):
+        d = a_save()
+        d[PLAYER + C.LAST_VOTE] = C.NO_VOTE
+        self.assertEqual([row for row, _ in C.councils(bytes(d))], [2, 0, 1, 2, 0, 1])
+        d[PLAYER + C.LAST_VOTE] = 6
+        ways = C.councils(bytes(d))
+        self.assertEqual([row for row, _ in ways[:3]], [0, 1, 2])
+        self.assertEqual(ways[1][1][C.OPENING], ('c', 253, 449, 'l'))
+        self.assertEqual(ways[0][1][-1], ('c', 320, 300, 'turn'))
+        C.script(ways[3][1])
+
     def test_leftovers_of_a_free_ship_record_do_not_count(self):
         a, b = a_save(), a_save()
         with tempfile.TemporaryDirectory() as folder:
