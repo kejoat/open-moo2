@@ -132,7 +132,7 @@ void draw_troop_column(Surface& surface, const render::FontSet& fonts, std::uint
                        const TroopColumn& column, const std::shared_ptr<const render::Sprite>& icon, render::Point at);
 
 // The static part: backdrop, boxes with headings, item lines, the columns, the colony's buildings and the title. On a
-// wider surface `places` says where everything stands and the colony's art is colony_landscape_art for that place.
+// larger surface `places` says where everything stands and the colony's art is colony_landscape_art for that place.
 void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts& texts, const GroundModel& model,
                        const std::array<std::vector<GroundLine>, 2>& lines, const ScenePlaces& places = {});
 // The troops, beams and explosions of the model's last pass.
@@ -151,6 +151,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "ground-combat"; }
     [[nodiscard]] ScreenHelp help() const override { return places_.ground_help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     Transition handle(const InputEvent& event) override;
     // Any click and Escape count, letters do not.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -167,7 +168,7 @@ protected:
     void canvas_changed() override;
 
 private:
-    std::shared_ptr<const GroundArt> given_;  // for 640 columns
+    std::shared_ptr<const GroundArt> given_;  // for 640x480
     std::shared_ptr<const GroundArt> art_;    // the same with the landscape at its place on the canvas
     ScenePlaces places_{};
     GroundTexts texts_;

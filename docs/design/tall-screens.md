@@ -1,6 +1,6 @@
 # Filling the height (issue #438)
 
-Status 2026-12-23: **steps 1 to 4 are built** ("What step 1 built" and so on), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-23: **steps 1 to 4 and 6 are built** ("What step 1 built" and so on), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
@@ -72,8 +72,8 @@ Rows of the original's 480. "Left", "middle", "right" are the zones at 960 colum
 | Race report | left border 400 <- 370-399; left box 310 <- 300-309; field 380 <- 350-379 | the green field |
 | Information | rail 330 <- 310-329; finance plate 341 <- 335-340; field 385 <- 364-384 | the green field; the bars keep their size |
 | Ship design | 272 <- 262-271 and 415 <- 403-414 | both lists |
-| Build | sides 14 <- 10-13; middle 180 <- 160-179 | all new rows are sky; the names keep their distance from the top |
-| Colony | sky at 161, below the panel | sky; panel and title stay at the top, buttons and troops at the bottom |
+| Build (built) | 260 <- 240-259 in every column: the rails of all three panels are plain there | both lists and the description; queue and buttons stay at the bottom |
+| Colony (built) | 200 <- 199, below the panel: the frame is empty there | sky; panel and title stay at the top, buttons, officer and troops at the bottom |
 | Battle | none: more cells | the field, 3 cells for 60 rows; the panel stays at the bottom |
 | Pipe frame and grid | left pipe (columns 0-38) 250 <- 227-249; right pipe (the last 37) 236 <- 198-235; grid in its period of 42 | the grid; contents move down by half, name plate and buttons stay on the frame; the Rules window's list gets a line per 16 rows |
 | Hall of fame | table: before each of the ten lines, 1 row repeated; wall 432 <- 420-431; pipes 330 <- 306-329; corners 384 <- 360-383 | lines of the table become higher; the wall below the feet of the statues |
@@ -86,7 +86,7 @@ They have no pattern. Tried and looked at:
 
 | Scene | Way | Not taken |
 |---|---|---|
-| Landing, ground combat, colony, build | the ground stays at the bottom, the sky gets the rows and the program draws its stars there; titles and boxes stay at the top | more ground: its pattern gets smaller with the distance |
+| Landing, ground combat, colony, build (built) | the ground stays at the bottom, the sky gets the rows and the program draws its stars there; titles and boxes stay at the top. Two of the 30 landscapes have a painted sky, see "What step 6 built" | more ground: its pattern gets smaller with the distance |
 | Audience, invaders' room | mirror image above and below, half of the rows each, dark after 240 rows as at the sides: the ceiling closes like a vault, the floor shines | all rows at one side |
 | News, council | mirror image below only: it reads as a polished floor. The studio's screen and the ceiling of the hall end at the upper edge and must not come twice | half above |
 | Videos | unchanged: the largest whole number that fits the window, black around | anything continued |
@@ -228,6 +228,22 @@ The three layouts have `for_canvas(size)` beside `for_width`, and `down()` besid
   use `tall_area` (all in `ui/tall_picture.hpp`).
 - The list opens where it was left, counted from its end, for every number of lines.
 
+### What step 6 built
+
+Colony, build screen, landing and ground combat take up to 1280x720 (`kLandscapeLargest`, `ui/wide_landscape.hpp`). `ColonyPlaces`, `BuildLayout` and `ScenePlaces`
+have `for_canvas(size)` beside `for_width`; drawing, clicks, held buttons, help areas and the tutorial read the same one.
+
+- **Landscape:** `draw_landscape_pictures` and `draw_landscape_stars` draw it for all four screens. Ground, roads, plants, buildings, satellites and soldiers move down
+  together. The star picture begins again above itself; with 240 rows or less no star is seen twice.
+- **Painted sky:** 28 landscapes have a hole for the stars. One has a sky of a single colour, one shows slanted rays of light under water. `continue_sky` measures how much the
+  rays lean from column to column (they come from one far point) and lets every new pixel follow its ray down into the first 40 rows, so the rays go on straight with their own
+  grain. On a wide canvas the copies at the sides meet along such a ray.
+- **Landers:** the original's pictures cut them off at the upper edge. Until both are in the picture (frame 16) they fly the new rows higher and so come in at the edge of the
+  window; until frame 36 this fades to nothing (`lander_lift`). Their shadows stay on the ground. Speed and sounds are the original's.
+- **Build screen:** a long list needs less squeezing: 42 lines at 640 columns stand 10 rows apart at 480 rows, 12 at 540, 13 at 600, 16 at 720. The font is chosen as on a wide canvas.
+- **Boxes:** the garrison box stands above the garrison at the bottom, the box with the colonies at the top over the panel. It has the limit of the colony screen, so both
+  share one frame in every picture.
+
 **Side by side:** steps 2 to 8 share no layout, picture or screen file. Common are only `help_areas.cpp` (3 to 7) and `tutorial_layer.cpp` (3, 4, 5, 6), where each screen
 has functions of its own: small diffs, no waiting.
 
@@ -256,7 +272,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 | 3 (built) | Galaxy map with panel, map boxes, replay | M |
 | 4 (built) | Colonies list, planets list, fleets: "What step 4 built" | M |
 | 5 | Leaders, races, report, information, ship design, encyclopedia, tree | L |
-| 6 | Landscapes: colony, build, landing, ground combat | M |
+| 6 (built) | Landscapes: colony, build, landing, ground combat: "What step 6 built" | M |
 | 7 | Battle: rows in the camera, panel at the bottom | M |
 | 8 | Score, hall of fame, mirrored scenes | M |
 | 9 | Automatic rule on, 1920x1200 at a whole number; test by a separate agent at every window of the table | S |

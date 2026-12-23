@@ -24,6 +24,7 @@
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/wide_colony.hpp"
+#include "openmoo2/ui/wide_landscape.hpp"
 
 namespace openmoo2::ui {
 
@@ -77,6 +78,8 @@ struct ColonyScreenArt {
     std::shared_ptr<const render::Sprite> frame{};     // COLPUPS.LBX 5, or 6 while a pop is unemployed
     // The landscape continued at both sides (ui/wide_landscape.hpp), drawn in its place on a wide canvas.
     std::shared_ptr<const render::Sprite> wide_backdrop{};
+    // The rows above it on a higher canvas, only for a landscape with a painted sky (continue_sky).
+    std::shared_ptr<const render::Sprite> high_sky{};
     ColonyLayout layout{};
     // BLDG<n>.LBX entry of each non-empty cell: a full-screen sprite drawn at (0,0) that already holds its place.
     std::array<std::array<std::shared_ptr<const render::Sprite>, kGridSide>, kGridSide> buildings{};
@@ -144,18 +147,20 @@ struct ProductionIcons {
     Assets& assets, const sim::ColonyView& view, const sim::ColonyPanelView* panel = nullptr,
     const ColonyLayout* layout = nullptr);
 
-// Moves everything but the two wide pictures to its place on a canvas of another width.
+// Moves everything but the larger pictures to its place on a canvas of another size.
 void place_colony_art(ColonyScreenArt& art, const ColonyPlaces& places);
 
 // The colony's landscape continued at both sides (ui/wide_landscape.hpp), made from the player's picture at run time.
 // The colony and the build screen show the same place and take it from here, so they look the same; the last few are
 // kept (made again only for another picture or palette). Null without a backdrop.
 [[nodiscard]] std::shared_ptr<const render::Sprite> wide_colony_backdrop(const ColonyScreenArt& art);
+// The rows above that picture, or above the original's own when not `wide`; null where the stars are seen. Kept too.
+[[nodiscard]] std::shared_ptr<const render::Sprite> high_colony_sky(const ColonyScreenArt& art, bool wide);
 
 // The landscape layers of `art` (backdrop, roads, buildings) for a screen that shows only them, with the landscape's
-// left edge `left` columns from the canvas's, on the continued landscape. Drawn with draw_colony_backdrop-like layers.
+// corner at `corner` on the canvas, on the continued landscape. Drawn with draw_colony_backdrop-like layers.
 [[nodiscard]] std::shared_ptr<const ColonyScreenArt> colony_landscape_art(const ColonyScreenArt& art,
-                                                                          std::int32_t left);
+                                                                          render::Point corner);
 
 // The BLDG<n>.LBX sprites of a grid's buildings. Errors name the archive, the entry and the problem.
 using BuildingSprites = std::array<std::array<std::shared_ptr<const render::Sprite>, kGridSide>, kGridSide>;
@@ -191,6 +196,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "colony"; }
     [[nodiscard]] ScreenHelp help() const override { return places().help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     [[nodiscard]] const ColonyPlaces& places() const noexcept { return places_; }
     // RETURN (the button, Escape, or Enter unless set_enter_clicks) goes back; BUY calls `buy`.
     Transition handle(const InputEvent& event) override;
@@ -275,14 +281,15 @@ private:
     ColonyPlaces places_{};
     std::shared_ptr<const ColonyScreenArt> given_;  // as the app made it
     std::shared_ptr<const ColonyScreenArt> art_;    // the same, placed for the canvas
-    // The wide pictures, kept as long as they are made from the same ones.
+    // The larger pictures, kept as long as they are made from the same ones.
     struct WidePicture {
         std::shared_ptr<const render::Sprite> from{};
-        std::int32_t width = 0;
+        render::Size size{};
         std::shared_ptr<const render::Sprite> picture{};
     };
     WidePicture wide_backdrop_{};
     WidePicture wide_frame_{};
+    WidePicture high_sky_{};
     Buy buy_;
     Actions actions_{};
     Closed closed_{};

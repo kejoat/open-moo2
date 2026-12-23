@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <set>
 
+#include "height_change.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/wide_landscape.hpp"
@@ -263,4 +264,69 @@ TEST_CASE("wide colony: roads and buildings that the picture's edge cuts off get
     const auto cells = ui::colony_edge_cells();
     CHECK((cells[0].a == 0 && cells[0].b == 5 && cells[0].x < 0));
     CHECK((cells[1].a == 5 && cells[1].b == 0 && cells[1].x > 0));
+}
+
+TEST_CASE("tall colony: places and help areas follow the one cut in the sky", "[ui][colony][tall]") {
+    for (const std::int32_t w : {640, 854, 1280}) {
+        const auto low = ui::ColonyPlaces::for_width(w);
+        CHECK(ui::ColonyPlaces::for_canvas({w, 400}) == low);
+        const auto before = low.help();
+        for (const std::int32_t rows : test::kMoreRows) {
+            CAPTURE(w, rows);
+            const auto p = ui::ColonyPlaces::for_canvas({w, 480 + rows});
+            CHECK(p.rows == rows);
+            CHECK(p.landscape() == render::Point{low.landscape_x(), rows});
+            const auto help = p.help();
+            REQUIRE(help.areas.size() == before.areas.size());
+            for (std::size_t k = 0; k < help.areas.size(); ++k) {
+                const ui::HelpArea& a = before.areas[k];
+                const ui::HelpArea& b = help.areas[k];
+                const std::int32_t by = a.y1 > 200 ? rows : 0;
+                CHECK(std::array{b.x1, b.x2} == std::array{a.x1, a.x2});
+                CHECK(b.y1 == a.y1 + by);
+                CHECK(b.y2 == a.y2 + by);
+            }
+        }
+    }
+}
+
+TEST_CASE("tall landscape: a hole stays a hole, a plain sky goes on in its colour", "[ui][colony][tall]") {
+    CHECK(ui::continue_sky(hills(640, 0), greys(), false) == nullptr);
+    CHECK(ui::continue_sky(hills(640, 0), greys(), true) == nullptr);
+    render::Sprite plain = hills(640, 0);
+    for (std::uint8_t& v : plain.bytes) {
+        v = v == 0 ? std::uint8_t{7} : v;
+    }
+    for (const bool wide : {false, true}) {
+        const auto sky = ui::continue_sky(plain, greys(), wide);
+        REQUIRE(sky);
+        CHECK(sky->size == render::Size{wide ? 640 + 2 * ui::kLandscapeRoom : 640, ui::kSkyRoom});
+        CHECK(std::ranges::count(sky->bytes, 7) == static_cast<std::ptrdiff_t>(sky->bytes.size()));
+    }
+}
+
+TEST_CASE("tall landscape: rays of light in a painted sky go on in their own direction", "[ui][colony][tall]") {
+    // Rays that lean more to the right: 1/16 of a column for each row at the left edge, 4/16 at the right one.
+    const auto root = [](std::int32_t x, std::int32_t y) { return (x * 10240 + 640 * y) / (10240 - 3 * y); };
+    const auto light = [](std::int32_t ray) { return static_cast<std::uint8_t>(40 + (ray / 9 * 53) % 160); };
+    render::Sprite picture = screen_sprite();
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            pixel(picture, x, y) = light(root(x, y));
+        }
+    }
+    const auto sky = ui::continue_sky(picture, greys(), false);
+    REQUIRE(sky);
+    REQUIRE(sky->size == render::Size{640, ui::kSkyRoom});
+    // Above the picture's first row the same rays are found where the straight lines lead.
+    int right = 0;
+    int all = 0;
+    for (const std::int32_t up : {1, 30, 90, 200}) {
+        for (std::int32_t x = 80; x < 640; ++x) {
+            const std::uint8_t v = sky->bytes[static_cast<std::size_t>((ui::kSkyRoom - up) * 640 + x)];
+            right += v == light(root(x, -up)) ? 1 : 0;
+            ++all;
+        }
+    }
+    CHECK(right * 100 / all >= 60);
 }

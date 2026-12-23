@@ -18,7 +18,6 @@
 #include "openmoo2/ui/design_info.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
-#include "openmoo2/ui/wide_landscape.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
@@ -105,9 +104,12 @@ constexpr std::size_t kPrimeWord = 0xA0;  // H string: shown instead of the nume
 constexpr int kMainTextTradeGoods = 12;
 constexpr int kMainTextHousing = 13;
 
-// A position of the original moved to the right.
+// A position of the original moved to the right, and down.
 constexpr render::Point moved(render::Point at, std::int32_t dx) {
     return {at.x + dx, at.y};
+}
+constexpr render::Point moved(render::Point at, render::Point by) {
+    return {at.x + by.x, at.y + by.y};
 }
 
 // Line pitch of the selection panel's cost lines.
@@ -169,7 +171,7 @@ void interlaced_gray(Surface& surface) {
         even[i] = static_cast<std::uint8_t>(0xF6 + (9 * lum) / kMaxBrightness);
         odd[i] = static_cast<std::uint8_t>(0xF4 + (10 * lum) / kMaxBrightness);
     }
-    for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
+    for (std::int32_t y = 0; y < surface.height(); ++y) {
         const auto& table = (y % 2 == 0) ? even : odd;
         for (std::uint8_t& value : surface.pixels().row(y)) {
             value = table[value];
@@ -186,11 +188,8 @@ void draw_landscape(Surface& surface, const ColonyScreenArt& colony) {
     if (colony.backdrop_palette) {
         surface.apply(*colony.backdrop_palette);
     }
-    if (colony.wide_backdrop) {
-        surface.draw(*colony.wide_backdrop, {colony.places.landscape_x() - kLandscapeRoom, 0});
-    } else if (colony.backdrop) {
-        surface.draw(*colony.backdrop, {colony.places.landscape_x(), 0});
-    }
+    draw_landscape_pictures(surface, {colony.backdrop.get(), colony.wide_backdrop.get(), colony.high_sky.get()},
+                            colony.places.landscape());
 }
 
 }  // namespace
@@ -576,7 +575,7 @@ bool design_blink(std::uint32_t frame) {
 // The two lists: buildings at the left, ships at the right.
 void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
                 const BuildScreenState& state, const BuildQueueEditor& editor, const BuildLayout& layout) {
-    const bool wide = layout.extra() > 0;
+    const bool larger = !layout.original();
     const render::FontSet& fonts = *art.fonts;
     const auto buildings = build_building_list(art.texts, view);
     {
@@ -585,7 +584,7 @@ void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
         for (const std::int16_t code : buildings) {
             names.push_back(art.texts.item_name(view, code));
         }
-        const render::TextStyle fitted = build_list_style(fonts, make_style(fonts, 4, kBright), place, names, wide);
+        const render::TextStyle fitted = build_list_style(fonts, make_style(fonts, 4, kBright), place, names, larger);
         for (std::size_t i = 0; i < buildings.size(); ++i) {
             const std::int16_t code = buildings[i];
             // Items in the queue use the bright set, the others the dim one.
@@ -602,7 +601,7 @@ void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
             ship_names.push_back(art.texts.item_name(view, entry.code));
         }
     }
-    const render::TextStyle fitted = build_list_style(fonts, make_style(fonts, 4, kBright), place, ship_names, wide);
+    const render::TextStyle fitted = build_list_style(fonts, make_style(fonts, 4, kBright), place, ship_names, larger);
     for (std::size_t i = 0; i < ships.size(); ++i) {
         if (ships[i].code == sim::kQueueGap) {
             continue;
@@ -655,7 +654,7 @@ void draw_queue(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
         if (code == sim::kQueueEmpty) {
             continue;
         }
-        const std::int32_t dy = kBuildQueueSlotPitch * static_cast<std::int32_t>(i);
+        const std::int32_t dy = layout.bottom_y() + kBuildQueueSlotPitch * static_cast<std::int32_t>(i);
         std::string name = art.texts.queue_name(view, editor.queue(), i);
         const bool picked = picked_slot(editor, static_cast<int>(i));
         if (picked && deletes) {
@@ -830,7 +829,7 @@ void draw_buttons(Surface& surface, const BuildScreenArt& art, const sim::BuildS
     surface.clear_clip();
     const auto put = [&](const std::shared_ptr<const render::Sprite>& s, render::Point at) {
         if (s) {
-            surface.draw(*s, moved(at, layout.buttons_x()));
+            surface.draw(*s, moved(at, layout.buttons()));
         }
     };
     // A held button: its pressed picture has holes, so it is drawn over the normal one. The REPEAT BUILD and DESIGN
@@ -858,10 +857,10 @@ void draw_buttons(Surface& surface, const BuildScreenArt& art, const sim::BuildS
 void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
                        const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout,
                        const render::Sprite* wide_frame, const ColonyScreenArt* wide_ground) {
-    // On a wide canvas the colony's layers are the colony screen's own, at the landscape's place of this screen.
+    // On a larger canvas the colony's layers are the colony screen's own, at the landscape's place of this screen.
     std::shared_ptr<const ColonyScreenArt> made;
-    if (wide_ground == nullptr && layout.extra() > 0) {
-        made = colony_landscape_art(*art.colony, layout.landscape_x());
+    if (wide_ground == nullptr && !layout.original()) {
+        made = colony_landscape_art(*art.colony, layout.landscape());
         wide_ground = made.get();
     }
     const ColonyScreenArt& colony = wide_ground != nullptr ? *wide_ground : *art.colony;
@@ -883,6 +882,7 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
     surface.clear_clip();
     render::Rect dark = kBuildDarkRect;
     dark.x += layout.panel_x();
+    dark.y += layout.bottom_y();
     dark.w += layout.middle;
     darken(surface, dark);
     if (wide_frame != nullptr) {
@@ -893,7 +893,7 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
     const std::string title = format_game_text(art.texts.e_string(kTitleFormat),
                                                std::array<FormatArg, 1>{std::string_view{art.texts.planet_name(view)}});
     draw_centred(surface, *art.fonts, make_style(*art.fonts, 3, kBright), kBuildTitleCentreX + layout.landscape_x(),
-                 kBuildTitleTop, title, kBuildTitleWidth + layout.middle);
+                 kBuildTitleTop + layout.bottom_y(), title, kBuildTitleWidth + layout.middle);
     draw_lists(surface, art, view, state, editor, layout);
     draw_queue(surface, art, view, editor, state, layout);
     draw_selection(surface, art, view, editor, state, layout);
@@ -914,12 +914,12 @@ BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildS
                        view_.ships.size(), view_.design_buttons);
 }
 
-// The layout and the widened frame follow the canvas width.
+// The layout and the larger frame follow the canvas.
 void BuildScreen::canvas_changed() {
-    layout_ = BuildLayout::for_width(canvas_width());
+    layout_ = BuildLayout::for_canvas({canvas_width(), canvas_height()});
     ground_from_ = nullptr;
     wide_frame_ =
-        layout_.extra() > 0 && art_ && art_->frame ? make_wide_build_frame(*art_->frame, layout_) : render::Sprite{};
+        !layout_.original() && art_ && art_->frame ? make_wide_build_frame(*art_->frame, layout_) : render::Sprite{};
 }
 
 // See the header.
@@ -1197,7 +1197,8 @@ std::unique_ptr<Screen> BuildScreen::marker_question(int marker) {
 // The button under a point.
 BuildButton BuildScreen::button_at(render::Point at) const noexcept {
     const auto inside = [&](const std::shared_ptr<const render::Sprite>& s, render::Point origin) {
-        return s && render::Rect{origin.x + layout_.buttons_x(), origin.y, s->size.w, s->size.h}.contains(at);
+        return s && render::Rect{origin.x + layout_.buttons_x(), origin.y + layout_.bottom_y(), s->size.w, s->size.h}
+                        .contains(at);
     };
     if (inside(art_->ok, kBuildOkAt)) {
         return BuildButton::ok;
@@ -1266,9 +1267,10 @@ BuildSpot spot_at(render::Point p, const BuildLayout& layout, std::size_t buildi
         return {BuildField::ships, *row};
     }
     const std::int32_t slots = kBuildQueueSlotX + layout.panel_x();
-    if (p.x >= slots && p.x < slots + kBuildQueueSlotWidth + layout.middle && p.y >= kBuildQueueSlotTop &&
-        (p.y - kBuildQueueSlotTop) % kBuildQueueSlotPitch < 22) {
-        return {BuildField::queue, static_cast<std::size_t>((p.y - kBuildQueueSlotTop) / kBuildQueueSlotPitch)};
+    const std::int32_t down = p.y - kBuildQueueSlotTop - layout.bottom_y();
+    if (p.x >= slots && p.x < slots + kBuildQueueSlotWidth + layout.middle && down >= 0 &&
+        down % kBuildQueueSlotPitch < 22) {
+        return {BuildField::queue, static_cast<std::size_t>(down / kBuildQueueSlotPitch)};
     }
     return {};
 }
@@ -1394,7 +1396,7 @@ std::vector<HeldButton> BuildScreen::held_buttons() const {
     }
     const auto button = [this](const std::shared_ptr<const render::Sprite>& normal,
                                const std::shared_ptr<const render::Sprite>& pressed, render::Point at) {
-        at.x += layout_.buttons_x();
+        at = moved(at, layout_.buttons());
         HeldButton b;
         if (normal) {
             b = {.field = {at.x, at.y, normal->size.w, normal->size.h}, .picture = pressed.get(), .at = at};
@@ -1421,7 +1423,8 @@ std::vector<HeldButton> BuildScreen::held_buttons() const {
     lines(layout_.buildings(buildings), buildings);
     lines(layout_.ships(ships), ships);
     for (std::int32_t i = 0; i < static_cast<std::int32_t>(sim::kQueueSlots); ++i) {
-        out.push_back({.field = {kBuildQueueSlotX + layout_.panel_x(), kBuildQueueSlotTop + i * kBuildQueueSlotPitch,
+        out.push_back({.field = {kBuildQueueSlotX + layout_.panel_x(),
+                                 kBuildQueueSlotTop + layout_.bottom_y() + i * kBuildQueueSlotPitch,
                                  kBuildQueueSlotWidth + layout_.middle, 22}});
     }
     return out;
@@ -1499,19 +1502,19 @@ Transition BuildScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
-// Keeps the widened landscape up to date and draws.
+// Keeps the larger landscape up to date and draws.
 void BuildScreen::draw(Surface& surface) {
     if (art_) {
         // The popups hold a copy of the view they read (`popup_view_`) while they are open.
         state_.popup_open = popup_view_ && popup_view_.use_count() > 1;
         state_.redrawn = state_.redrawn || state_.popup_open;
-        if (layout_.extra() > 0 && art_->colony && ground_from_ != art_->colony) {  // the art or the canvas changed
-            ground_ = colony_landscape_art(*art_->colony, layout_.landscape_x());
+        if (!layout_.original() && art_->colony && ground_from_ != art_->colony) {  // the art or the canvas changed
+            ground_ = colony_landscape_art(*art_->colony, layout_.landscape());
             ground_from_ = art_->colony;
         }
         draw_build_screen(surface, *art_, view_, editor_, state_, layout_,
                           wide_frame_.size.w > 0 ? &wide_frame_ : nullptr,
-                          layout_.extra() > 0 ? ground_.get() : nullptr);
+                          layout_.original() ? nullptr : ground_.get());
     }
 }
 

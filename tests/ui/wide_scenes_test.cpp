@@ -10,6 +10,7 @@
 #include <memory>
 #include <vector>
 
+#include "height_change.hpp"
 #include "openmoo2/sim/ground.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
@@ -247,5 +248,116 @@ TEST_CASE("width change: the landing and the ground fight", "[ui][wide]") {
     test::check_width_change([&] {
         return std::make_unique<ui::GroundScreen>(troops, ui::GroundTexts{},
                                                   std::array<std::vector<ui::GroundLine>, 2>{}, fight(14, 14), nullptr);
+    });
+}
+
+TEST_CASE("tall scenes: the landing's ground stays at the bottom, title and facts at the top", "[ui][landing][tall]") {
+    auto art = std::make_shared<ui::LandingArt>();
+    art->backdrop = ground();
+    // A lander that comes in at the top edge, its shadow on the ground.
+    for (std::int32_t f = 0; f < 73; ++f) {
+        auto lander = std::make_shared<render::Sprite>(*block(640, 480, 0));
+        lander->translucent = true;
+        for (std::int32_t y = std::max(0, 8 * f - 60); y <= std::min(8 * f, 400); ++y) {
+            lander->bytes[static_cast<std::size_t>(y * 640 + 250)] = 200;
+        }
+        lander->bytes[430 * 640 + 260] = formats::kBlendFirst;
+        art->landers.push_back(std::move(lander));
+    }
+    art->loop_frame = 72;
+    for (const std::int32_t w : {640, 960}) {
+        const std::int32_t left = (w - 640) / 2;
+        ui::Surface low;
+        low.set_size({w, 480});
+        ui::draw_landing_scene(low, *art, {}, 72, ui::ScenePlaces::for_width(w),
+                               ui::landing_landscape(*art, ui::ScenePlaces::for_width(w)));
+        for (const std::int32_t rows : test::kMoreRows) {
+            CAPTURE(w, rows);
+            const auto places = ui::ScenePlaces::for_canvas({w, 480 + rows});
+            const auto landscape = ui::landing_landscape(*art, places);
+            ui::Surface high;
+            high.set_size({w, 480 + rows});
+            ui::draw_landing_scene(high, *art, {}, 72, places, landscape);
+            CHECK(test::differing(low, high, 0, 480, rows) == 0);
+            // It never begins in the middle of the sky, never flies up and its shadow keeps its place.
+            std::int32_t before = -1;
+            for (std::size_t f = 1; f < 60; ++f) {
+                CAPTURE(f);
+                ui::draw_landing_scene(high, *art, {}, f, places, landscape);
+                std::int32_t bottom = -1;
+                for (std::int32_t y = 0; y < 430 + rows; ++y) {
+                    bottom = high.pixels().at({250 + left, y}) == 200 ? y : bottom;
+                }
+                CHECK(bottom >= before);
+                if (f <= 7) {
+                    CHECK(high.pixels().at({250 + left, 0}) == 200);
+                }
+                CHECK(high.pixels().at({260 + left, 430 + rows}) == formats::kBlendFirst);
+                before = bottom;
+            }
+            CHECK(before == 400 + rows);
+        }
+    }
+    CHECK(ui::lander_lift(0, 120) == 120);
+    CHECK(ui::lander_lift(16, 120) == 120);
+    CHECK(ui::lander_lift(26, 120) == 60);
+    CHECK(ui::lander_lift(36, 120) == 0);
+    CHECK(ui::lander_lift(10, 0) == 0);
+    test::check_height_change([&] { return std::make_unique<ui::LandingScreen>(art, ui::LandingTexts{}, nullptr); });
+}
+
+TEST_CASE("tall scenes: the prompt of the landing stands in the middle of the rows", "[ui][landing][tall]") {
+    auto art = std::make_shared<ui::LandingArt>();
+    art->backdrop = ground();
+    art->landers.assign(73, block(640, 480, 0));
+    art->loop_frame = 72;
+    std::vector<render::Point> clicks;
+    ui::LandingScreen screen(art, {}, [&] { return ui::Transition::push(std::make_unique<Prompt>(clicks)); });
+    screen.set_canvas({960, 600});
+    screen.handle(click({10, 10}));
+    REQUIRE(screen.overlay() != nullptr);
+    ui::Surface surface;
+    surface.set_size({960, 600});
+    screen.draw(surface);
+    CHECK(surface.pixels().at({100 + 160, 50 + 60}) == 201);
+    screen.handle(click({320 + 160, 235 + 60}));
+    REQUIRE(clicks.size() == 1);
+    CHECK(clicks[0] == render::Point{320, 235});
+}
+
+TEST_CASE("tall scenes: the ground fight is the same, further down", "[ui][ground][tall]") {
+    const auto art = ground_art();
+    for (const std::int32_t w : {640, 960}) {
+        for (const std::int32_t rows : test::kMoreRows) {
+            CAPTURE(w, rows);
+            ui::GroundScreen low(art, {}, {}, fight(14, 14, 0x49), nullptr);
+            ui::GroundScreen high(art, {}, {}, fight(14, 14, 0x49), nullptr);
+            low.set_canvas({w, 480});
+            high.set_canvas({w, 480 + rows});
+            REQUIRE(high.canvas_height() == 480 + rows);
+            ui::Surface a;
+            ui::Surface b;
+            a.set_size({w, 480});
+            b.set_size({w, 480 + rows});
+            for (int tick = 0; tick < 300; ++tick) {
+                low.tick();
+                high.tick();
+                if (tick % 30 == 0) {
+                    CAPTURE(tick);
+                    low.draw(a);
+                    high.draw(b);
+                    CHECK(test::differing(a, b, 200, 480, rows) == 0);  // ground, soldiers, beams
+                    CHECK(b.pixels().at({ui::kGroundBoxX[0] + 5, 60}) == 230);
+                    CHECK(b.pixels().at({ui::kGroundBoxX[1] + 5 + w - 640, 60}) == 230);
+                }
+            }
+            CHECK(high.help().record_at({100, 100}) == low.help().record_at({100, 100}));
+            CHECK(high.help().record_at({w - 100, 185}) == low.help().record_at({w - 100, 185}));
+            CHECK(high.help().record_at({w - 1, 479 + rows}) == low.help().record_at({w - 1, 479}));
+        }
+    }
+    test::check_height_change([&] {
+        return std::make_unique<ui::GroundScreen>(art, ui::GroundTexts{}, std::array<std::vector<ui::GroundLine>, 2>{},
+                                                  fight(14, 14), nullptr);
     });
 }

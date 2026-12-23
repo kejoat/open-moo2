@@ -31,6 +31,10 @@ constexpr std::array<std::uint8_t, formats::kFontColourSlots> kTextColours{0xF5,
 constexpr std::size_t kDescentSecond = 1;
 constexpr std::size_t kTouchdownFirst = 56;
 constexpr std::size_t kTouchdownSecond = 61;
+// Both landers have come in through the top edge after the first of these frames; from the second one on they are close
+// to their shadows and fly at the original's height.
+constexpr std::int64_t kLiftFrom = 16;
+constexpr std::int64_t kLiftTo = 36;
 
 constexpr std::size_t kETitle = 0xE5;
 constexpr std::size_t kEColony = 0x28;
@@ -38,6 +42,34 @@ constexpr std::size_t kEClimate = 0x2D;
 constexpr std::size_t kEPopulation = 0x1F;
 constexpr std::size_t kEMinerals = 0x176;
 constexpr std::size_t kEPlain = 0x46;
+
+// The part of a picture with the translucent pixels (the shadows on the ground), or the part without them.
+render::Sprite part_of(const render::Sprite& picture, bool translucent) {
+    const auto wanted = [translucent](std::uint8_t v) { return (v >= formats::kBlendFirst) == translucent; };
+    render::Sprite out = picture;
+    if (picture.coding == render::Sprite::Coding::raw) {
+        std::ranges::replace_if(out.bytes, [&](std::uint8_t v) { return !wanted(v); }, std::uint8_t{0});
+        return out;
+    }
+    out.runs.clear();
+    for (const render::SpriteRun& run : picture.runs) {
+        for (std::uint32_t from = 0; from < run.count;) {
+            std::uint32_t end = from;
+            while (end < run.count && wanted(picture.bytes[run.offset + end])) {
+                ++end;
+            }
+            if (end > from) {
+                render::SpriteRun part = run;
+                part.column += static_cast<std::int32_t>(from);
+                part.offset += from;
+                part.count = end - from;
+                out.runs.push_back(part);
+            }
+            from = std::max(end, from + 1);
+        }
+    }
+    return out;
+}
 
 }  // namespace
 
@@ -158,19 +190,27 @@ render::TextStyle landing_text_style() noexcept {
     return style;
 }
 
-// The backdrop widened for a wide canvas.
-std::shared_ptr<const render::Sprite> wide_landing_backdrop(const LandingArt& art) {
+// The larger pictures of the landscape, as far as the canvas needs them.
+LandingLandscape landing_landscape(const LandingArt& art, const ScenePlaces& places) {
     ColonyScreenArt colony;
     colony.base_palette = art.base_palette;
     colony.stars_palette = art.stars_palette;
     colony.backdrop_palette = art.backdrop_palette;
     colony.backdrop = art.backdrop;
-    return wide_colony_backdrop(colony);
+    const std::shared_ptr<const ColonyScreenArt> placed = colony_landscape_art(colony, places.landscape());
+    return {.wide = placed->wide_backdrop, .sky = placed->high_sky};
+}
+
+// Slow at both ends, so that the flight has no kink.
+std::int32_t lander_lift(std::size_t frame, std::int32_t rows) noexcept {
+    constexpr std::int64_t kSpan = kLiftTo - kLiftFrom;
+    const std::int64_t left = std::clamp<std::int64_t>(kLiftTo - static_cast<std::int64_t>(frame), 0, kSpan);
+    return static_cast<std::int32_t>(rows * left * left * (3 * kSpan - 2 * left) / (kSpan * kSpan * kSpan));
 }
 
 // Draws stars, backdrop, title, lander frame and, later, the facts.
 void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTexts& texts, std::size_t frame,
-                        const ScenePlaces& places, const render::Sprite* wide_backdrop) {
+                        const ScenePlaces& places, const LandingLandscape& landscape) {
     surface.clear_clip();
     surface.fill(0);
     surface.set_palette(art.base_palette);
@@ -180,16 +220,13 @@ void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTe
         surface.apply(*art.stars_palette);
     }
     if (art.stars) {
-        draw_scene_stars(surface, *art.stars, places);
+        draw_landscape_stars(surface, *art.stars, places.landscape());
     }
     if (art.backdrop_palette) {
         surface.apply(*art.backdrop_palette);
     }
-    if (wide_backdrop != nullptr) {
-        surface.draw(*wide_backdrop, {places.middle() - kLandscapeRoom, 0});
-    } else if (art.backdrop) {
-        surface.draw(*art.backdrop, {places.middle(), 0});
-    }
+    draw_landscape_pictures(surface, {art.backdrop.get(), landscape.wide.get(), landscape.sky.get()},
+                            places.landscape());
     const render::TextStyle style = landing_text_style();
     if (art.fonts) {
         const std::int32_t width = render::text_width(*art.fonts, style, texts.title);
@@ -197,7 +234,12 @@ void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTe
                           {kLandingTitleCentreX + places.middle() - width / 2, kLandingTitleY}, texts.title, nullptr);
     }
     if (frame < art.landers.size() && art.landers[frame]) {
-        surface.draw(*art.landers[frame], {places.middle(), 0});
+        if (const std::int32_t lift = lander_lift(frame, places.rows); lift > 0) {
+            surface.draw(part_of(*art.landers[frame], true), places.landscape());
+            surface.draw(part_of(*art.landers[frame], false), {places.middle(), places.rows - lift});
+        } else {
+            surface.draw(*art.landers[frame], places.landscape());
+        }
     }
     if (frame >= kLandingFactsFrame && art.fonts) {
         std::int32_t y = kLandingFactsFirstY;
@@ -221,8 +263,8 @@ LandingScreen::LandingScreen(std::shared_ptr<const LandingArt> art, LandingTexts
 }
 
 void LandingScreen::canvas_changed() {
-    places_ = ScenePlaces::for_width(canvas_width());
-    wide_backdrop_ = places_.extra() > 0 ? wide_landing_backdrop(*art_) : nullptr;
+    places_ = ScenePlaces::for_canvas({canvas_width(), canvas_height()});
+    landscape_ = landing_landscape(*art_, places_);
     if (overlay_) {
         overlay_->set_canvas({canvas_width(), canvas_height()});
     }
@@ -282,7 +324,7 @@ Transition LandingScreen::tick() {
 }
 
 void LandingScreen::draw(Surface& surface) {
-    draw_landing_scene(surface, *art_, texts_, frame_, places_, wide_backdrop_.get());
+    draw_landing_scene(surface, *art_, texts_, frame_, places_, landscape_);
     if (overlay_ && surface.pixels().size() != kScreenSize) {
         const render::Point corner{overlay_->frame_x(), overlay_->frame_y()};
         box_.take_frame(surface, corner);

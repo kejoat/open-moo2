@@ -224,10 +224,15 @@ void draw_product_building(Surface& surface, const render::Sprite& sprite, rende
     }
 }
 
+// The icons stand on the last row.
+render::Point GarrisonGroup::corner() const noexcept {
+    return {kGarrisonPitch * first, kScreenBottom + rows - (sprite ? sprite->size.h : 0)};
+}
+
 // Mouse field of a garrison group.
 render::Rect GarrisonGroup::field() const noexcept {
     const std::int32_t h = sprite ? sprite->size.h : 0;
-    return {kGarrisonPitch * first, kScreenBottom - h, kGarrisonPitch * slots, h + 1};
+    return {corner().x, corner().y, kGarrisonPitch * slots, h + 1};
 }
 
 // The garrison along the bottom: one icon per unit, or a numbered group of three slots when they do not fit.
@@ -279,7 +284,7 @@ void darken_area(Surface& surface, const render::Rect& area) {
     if (table == nullptr) {
         return;
     }
-    for (std::int32_t y = std::max(0, area.y); y < std::min(kScreenSize.h, area.y + area.h); ++y) {
+    for (std::int32_t y = std::max(0, area.y); y < std::min(surface.height(), area.y + area.h); ++y) {
         for (std::int32_t x = std::max(0, area.x); x < std::min(surface.width(), area.x + area.w); ++x) {
             surface.pixels().put({x, y}, table->apply(0, surface.pixels().at({x, y})));
         }
@@ -582,12 +587,15 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
     return std::shared_ptr<const ColonyPanelArt>{std::move(art)};
 }
 
-// Moves the parts to the places of a wider canvas.
+// Moves the parts to the places of a larger canvas.
 void place_colony_panel(ColonyPanelArt& art, const ColonyPlaces& places) {
     const std::int32_t right = places.right_x() - art.places.right_x();
     for (ColonyPanelSprite* s : {&art.officer_frame, &art.officer_portrait, &art.product, &art.progress[0],
                                  &art.progress[1], &art.buy_button}) {
         s->at.x += right;
+    }
+    for (ColonyPanelSprite* s : {&art.officer_frame, &art.officer_portrait}) {
+        s->at.y += places.bottom_y() - art.places.bottom_y();
     }
     art.transport_button.at.x += places.transport_x() - art.places.transport_x();
     const std::int32_t pitch = std::min(
@@ -598,6 +606,7 @@ void place_colony_panel(ColonyPanelArt& art, const ColonyPlaces& places) {
     std::vector<GarrisonGroup> garrison = garrison_row(art.view.marines, art.view.armour, places.garrison_width());
     for (std::size_t k = 0; k < std::min(garrison.size(), art.garrison.size()); ++k) {
         garrison[k].sprite = art.garrison[k].sprite;
+        garrison[k].rows = places.bottom_y();
     }
     art.garrison = std::move(garrison);
     art.places = places;
@@ -650,7 +659,7 @@ void draw_colony_garrison(Surface& surface, const ColonyPanelArt& art) {
         if (!g.sprite) {
             continue;
         }
-        const std::int32_t y = kScreenBottom - g.sprite->size.h;
+        const std::int32_t y = g.corner().y;
         for (std::int32_t k = 0; k < (g.numbered ? 1 : g.count); ++k) {
             surface.draw(*g.sprite, {kGarrisonPitch * (g.first + k), y});
         }
@@ -671,16 +680,16 @@ void draw_colony_officer(Surface& surface, const ColonyPanelArt& art) {
     draw_sprite(surface, art.officer_frame);
     draw_sprite(surface, art.officer_portrait);
     const std::int32_t centre = 586 + art.places.right_x();
-    constexpr std::int32_t kNameTop = 433;
+    const std::int32_t name_top = 433 + art.places.bottom_y();
     const render::TextStyle ts = text_style(2, kRegular);
     if (art.view.officer_turns > 0) {
-        draw_centred_text(surface, *art.fonts, ts, centre, kNameTop,
+        draw_centred_text(surface, *art.fonts, ts, centre, name_top,
                           format_game_text(art.texts.e_string(kOfficerEtaFormat),
                                            std::array<FormatArg, 1>{std::int32_t{art.view.officer_turns}}));
         return;
     }
-    darken_area(surface, {550 + art.places.right_x(), kNameTop, 73, 10});
-    draw_centred_text(surface, *art.fonts, ts, centre, kNameTop, art.view.officer_name);
+    darken_area(surface, {550 + art.places.right_x(), name_top, 73, 10});
+    draw_centred_text(surface, *art.fonts, ts, centre, name_top, art.view.officer_name);
 }
 
 // The morale faces.
@@ -752,8 +761,8 @@ void draw_colony_hover_text(Surface& surface, const ColonyPanelArt& art, const s
     const render::TextStyle ts = text_style(3, kRegular);
     const std::int32_t half = render::text_width(*art.fonts, ts, text) / 2;
     surface.clear_clip();
-    darken_area(surface, {centre - half - 10, 463, 2 * half + 20, 16});
-    draw_centred_text(surface, *art.fonts, ts, centre, 467, text);
+    darken_area(surface, {centre - half - 10, 463 + art.places.bottom_y(), 2 * half + 20, 16});
+    draw_centred_text(surface, *art.fonts, ts, centre, 467 + art.places.bottom_y(), text);
 }
 
 // An alarm or plain paragraph for another screen.

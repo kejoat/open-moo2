@@ -20,6 +20,8 @@ constexpr std::int32_t kPlateRight = 628;
 constexpr std::int32_t kPlateTop = 330;
 constexpr std::int32_t kPlateBottom = 470;
 constexpr std::int32_t kPanelSplit = 293;  // right of the item picture
+constexpr std::int32_t kPlainTop = 240;    // rows between which every rail has one shade, beside the open fields
+constexpr std::int32_t kPlainBottom = 260;
 constexpr std::int32_t kShipsSplit = 470;  // between the middle panel and the ship list
 
 // Rows of the plate that reach from the border to a button: they are continued with their own columns.
@@ -92,9 +94,10 @@ std::optional<std::size_t> BuildListPlace::entry_at(render::Point p) const noexc
 }
 
 // Splits the extra width over building list, middle panel and ship list.
-BuildLayout BuildLayout::for_width(std::int32_t canvas_width) {
+BuildLayout BuildLayout::for_canvas(render::Size canvas) {
     BuildLayout l;
-    l.width = std::max(canvas_width / 2 * 2, kScreenSize.w);
+    l.width = std::max(canvas.w / 2 * 2, kScreenSize.w);
+    l.rows = std::max(canvas.h - kScreenSize.h, 0);
     if (l.extra() < kTwoColumns) {  // the names get room to stand in the font the number of rows allows
         l.left = l.extra() / 4;
         l.right = l.extra() / 4;
@@ -109,13 +112,13 @@ BuildLayout BuildLayout::for_width(std::int32_t canvas_width) {
 // The building list; a long one on a wide canvas gets two columns.
 BuildListPlace BuildLayout::buildings(std::size_t count) const noexcept {
     BuildListPlace p{.x = kBuildLeftX, .width = kBuildLeftWidth + left, .rows = count};
-    if (extra() >= kTwoColumns && list_pitch(count, kBuildListBottom) < kBuildListPitch) {
+    if (extra() >= kTwoColumns && list_pitch(count, kBuildListBottom + rows) < kBuildListPitch) {
         p.columns = 2;
         p.rows = (count + 1) / 2;
         p.step = (p.width + kColumnGap) / 2;
         p.width = p.step - kColumnGap;
     }
-    p.pitch = list_pitch(p.rows, kBuildListBottom);
+    p.pitch = list_pitch(p.rows, kBuildListBottom + rows);
     return p;
 }
 
@@ -123,7 +126,7 @@ BuildListPlace BuildLayout::buildings(std::size_t count) const noexcept {
 BuildListPlace BuildLayout::ships(std::size_t count) const noexcept {
     return {.x = kBuildRightX + ships_x(),
             .width = kBuildRightWidth + right,
-            .pitch = list_pitch(count, kBuildShipListBottom),
+            .pitch = list_pitch(count, kBuildShipListBottom + rows),
             .rows = count};
 }
 
@@ -152,13 +155,22 @@ std::vector<PictureBand> BuildLayout::bands() const {
               {.at = 580, .count = right, .from = 533, .length = 60}}}};
 }
 
+// The rails of all three panels are plain at the same height.
+std::vector<RowInsert> BuildLayout::cuts() const {
+    return {{.before = kPlainBottom, .first = kPlainTop, .last = kPlainBottom, .count = rows}};
+}
+
 // The help areas moved with the panels.
 ScreenHelp BuildLayout::help() const {
     ScreenHelp out = help::build();
-    if (extra() == 0) {
+    if (original()) {
         return out;
     }
+    const std::vector<RowInsert> tall = cuts();
     for (HelpArea& a : out.areas) {
+        const bool lists = a.y1 < kPlateTop;
+        a.y1 = static_cast<std::int16_t>(a.y1 + row_shift(tall, a.y1));
+        a.y2 = static_cast<std::int16_t>(a.y2 + row_shift(tall, a.y2));
         if (a.x1 < 10) {  // the whole screen
             move_area(a, 0, extra());
         } else if (a.x1 == kBuildLeftX) {
@@ -167,7 +179,7 @@ ScreenHelp BuildLayout::help() const {
             move_area(a, panel_x(), panel_x());
         } else if (a.x1 < kShipsSplit) {
             move_area(a, panel_x(), ships_x());
-        } else if (a.y1 < kPlateTop) {
+        } else if (lists) {
             move_area(a, ships_x(), extra());
         } else {
             move_area(a, buttons_x(), buttons_x());
@@ -178,10 +190,10 @@ ScreenHelp BuildLayout::help() const {
 
 // The font in which the names fit the list.
 render::TextStyle build_list_style(const render::FontSet& fonts, render::TextStyle style, const BuildListPlace& place,
-                                   std::span<const std::string> names, bool wide) {
+                                   std::span<const std::string> names, bool larger) {
     const auto too_wide = [&](const std::string& name) { return render::text_width(fonts, style, name) > place.width; };
     style.font = list_font(place.pitch);
-    if (wide) {
+    if (larger) {
         std::size_t font = kListBase;
         while (font > style.font && fonts.faces[font].height + 2 > place.pitch) {
             --font;
@@ -189,7 +201,7 @@ render::TextStyle build_list_style(const render::FontSet& fonts, render::TextSty
         style.font = font;
     }
     while (style.font > 1 && std::ranges::any_of(names, too_wide)) {
-        if (wide && !style.hspace && fonts.faces[style.font].hspace > 1) {
+        if (larger && !style.hspace && fonts.faces[style.font].hspace > 1) {
             style.hspace = 1;
         } else {
             style.hspace.reset();
@@ -199,7 +211,7 @@ render::TextStyle build_list_style(const render::FontSet& fonts, render::TextSty
     return style;
 }
 
-// The wide frame with its holes kept.
+// The larger frame with its holes kept.
 render::Sprite make_wide_build_frame(const render::Sprite& frame, const BuildLayout& layout) {
     // A pixel that shows what was there before is a hole: the frame is drawn over two different colours.
     render::Framebuffer8 on_black(kScreenSize, 0);
@@ -215,7 +227,9 @@ render::Sprite make_wide_build_frame(const render::Sprite& frame, const BuildLay
         fill_plate(*picture, on_black, kPlateRight + layout.ships_x() + half, layout.right - half);
     }
 
-    render::Sprite out = make_holed_sprite(a, b);
+    const std::vector<PictureZone> zones{{0, layout.width, layout.cuts()}};
+    const std::int32_t height = kScreenSize.h + layout.rows;
+    render::Sprite out = make_holed_sprite(make_tall_picture(a, zones, height), make_tall_picture(b, zones, height));
     out.translucent = frame.translucent;
     return out;
 }

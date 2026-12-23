@@ -237,6 +237,8 @@ frame and the moved help areas. The extra width is shared by the three panels:
   lists beside them stay readable; a box over a refit box stands where that one stands. Their 640x480 frame is moved like
   that of the star box.
 
+More rows of the canvas make the lists and the description higher ([`tall-screens.md`](tall-screens.md), "What step 6 built").
+
 ## The colony screen
 
 `ui::ColonyPlaces` (`ui/wide_colony.hpp`) holds how much wider the groups of the panel are, by how much every other part
@@ -263,12 +265,13 @@ they are squeezed:
 - **Ends of roads and buildings**: the pictures of the outermost corners and of the cells (0, 5) and (5, 0) are cut off at the
   original's edges. The missing end is taken from the picture of the same road or building one place further along
   (`colony_edge_roads`, `colony_edge_cells`).
+- **More rows** of the canvas are sky between the panel and the landscape ([`tall-screens.md`](tall-screens.md), "What step 6 built").
 
 ### The landscape
 
 Each kind of planet has three pictures of 640 columns, seen here in full colours. `continue_landscape`
 (`ui/wide_landscape.hpp`) makes one picture of 1520 columns from them at run time, and every canvas shows its middle. The
-colony screen and the build screen take it from `wide_colony_backdrop`, which keeps the last four. It is made in 22 to 36 ms on
+colony screen and the build screen take it from `wide_colony_backdrop`, which keeps the last pictures. It is made in 22 to 36 ms on
 a release build:
 
 1. At both sides the **same picture goes on, moved sideways** by 440 to 584 columns. A place keeps its row, so distance, size
@@ -382,7 +385,7 @@ them. They stand in the plates beside the buttons; nothing else of the panel mov
 ## The landing scene and the ground combat
 
 `ui::ScenePlaces` (`ui/wide_scenes.hpp`). Both stand on the colony screen's landscape, continued as there (`wide_colony_backdrop`), so the
-colony screen that follows a landing shows the same hills.
+colony screen that follows a landing shows the same hills. More rows of the canvas are sky ([`tall-screens.md`](tall-screens.md), "What step 6 built").
 
 - **Landing**: the landers come down in the middle, where they do in the original, with the title above them. The planet's facts stand at the
   left edge of the window. The prompt for the star's name stands in the middle; it is drawn in a 640x480 frame as a popup is.

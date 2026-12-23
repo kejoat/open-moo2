@@ -28,6 +28,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/wide_build.hpp"
+#include "openmoo2/ui/wide_landscape.hpp"
 
 namespace openmoo2::ui {
 
@@ -168,8 +169,8 @@ struct BuildScreenState {
                                                                const BuildQueueEditor& editor);
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
-// `wide_frame`: the frame in the layout's width; null = the original's. `wide_ground`: the colony's layers for the
-// layout (colony_landscape_art); made here when it is null and the layout is wide.
+// `wide_frame`: the frame in the layout's size; null = the original's. `wide_ground`: the colony's layers for the
+// layout (colony_landscape_art); made here when it is null and the layout is larger than the original.
 void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
                        const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout = {},
                        const render::Sprite* wide_frame = nullptr, const ColonyScreenArt* wide_ground = nullptr);
@@ -200,6 +201,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "build"; }
     [[nodiscard]] ScreenHelp help() const override { return layout_.help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     [[nodiscard]] const BuildLayout& layout() const noexcept { return layout_; }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition handle(const InputEvent& event) override;
