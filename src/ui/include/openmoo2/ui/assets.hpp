@@ -23,12 +23,14 @@
 
 namespace openmoo2::ui {
 
+// Archives of fonts and texts in the data.
 inline constexpr std::string_view kFontArchive = "FONTS.LBX";
 inline constexpr std::string_view kHStringArchive = "HESTRNGS.LBX";
 inline constexpr std::string_view kEnglishEStrings = "ESTRINGS.LBX";  // also in the data of the other languages
 inline constexpr std::string_view kEStringArchive = "ESTRINGS.LBX";
 inline constexpr std::string_view kTechNameArchive = "TECHNAME.LBX";
 
+// Loads and keeps the pictures, palettes, fonts and texts of the imported data.
 class Assets {
 public:
     explicit Assets(content::DataFiles& files) : files_(&files) {}

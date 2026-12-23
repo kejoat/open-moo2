@@ -32,6 +32,7 @@ struct Plant {
 // plants are placed.
 using PlantSizeFn = std::function<std::pair<int, int>(std::size_t entry)>;
 
+// What is drawn on the colony's ground.
 struct ColonyLayout {
     // cell[a][b]: 0 = empty, else a picture id (building id 1..48; houses are the ids of kHouseIds).
     std::array<std::array<std::uint8_t, kGridSide>, kGridSide> cell{};
@@ -64,6 +65,7 @@ struct EdgeRoad {
     bool right = false;  // beyond the right edge
 };
 [[nodiscard]] std::vector<EdgeRoad> colony_edge_roads(const ColonyLayout& layout);
+// One of the two buildings cut off at the edges of the 640 columns, and where its rest is taken from.
 struct EdgeCell {
     std::uint8_t a = 0;  // the cell whose building is cut off
     std::uint8_t b = 0;
