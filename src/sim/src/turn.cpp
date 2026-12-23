@@ -11,6 +11,7 @@
 #include "diplomacy_galaxy.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/endgame.hpp"
+#include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
@@ -2714,21 +2715,11 @@ void finish_turn_reports(TurnState& ts, const TurnRules& rules) {
     if (ts.stardate == 35000) {
         return;
     }
-    constexpr int kShipOwnerByte = 0x63, kShipNewFlag = 0x80;
     for (int p = 0; p < ts.num_players && p < 8; ++p) {
-        if (!reports_turn(ts, p) || mark_settled_stars(ts, p)) {
-            continue;
-        }
-        bool any = false;
-        for (int s = ts.num_ships - 1; s >= 0; --s) {
-            if (ts.ships.i8(s, kShipOwnerByte) == p && ts.ships.u8(s, kShipNewFlag) != 0) {
-                ts.ships.w8(s, kShipNewFlag, 0);
-                any = true;
-            }
-        }
-        if (any) {
-            cmd::EconomyLoan loan(ts);
-            Ai(ts.economy_shell, rules.economy, rules.ai).player_calculations(p);
+        // The audiences come first too: a tribute agreed there counts in the calculation (#235).
+        if (reports_turn(ts, p) && !mark_settled_stars(ts, p) &&
+            !next_empire_message(ts, static_cast<PlayerId>(p)).has_value()) {
+            (void)send_new_ships(ts, rules, static_cast<PlayerId>(p));
         }
     }
 }

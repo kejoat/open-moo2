@@ -154,7 +154,10 @@ existing relocation there, Alt+F5 ends all (H 0x77, 0x76); the screen's help box
 although the code reads F5 (*static*).
 The ships leave when the empire gets the report of its new ships after the turn (`0xFE793`): each new ship that orbits a star with a
 relocation is planned and sent like a move order, and stays when the planner refuses. The same happens after loading a game that was saved
-with new ships. *Verified* (set, changed, in and out of range, after loading).
+with new ships. The empire's colonies and sums are calculated again at that moment (`0xE2D72`), only when it has new ships. It comes after
+the last window of the turn, so a tribute accepted in an audience of the same turn is already in the sums then; without new ships it
+counts from the next turn on (*verified* 2026-12-23, 1.31 English, a peace offer with tribute, all bytes of the save equal, #235).
+*Verified* (set, changed, in and out of range, after loading).
 
 **LEADERS** (key L) opens the [leaders screen](leaders-screen.md), or says H 0x79 when the empire has no officer.
 

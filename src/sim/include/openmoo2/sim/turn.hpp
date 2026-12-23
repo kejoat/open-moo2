@@ -308,9 +308,11 @@ void take_seat(TurnState& state, const TurnRules& rules, PlayerId player);
 // returns whether a star asks.
 bool mark_settled_stars(TurnState& state, int player);
 
-// The end of the reports of a turn: `update_reports_done`, and once no star asks a human empire any more, the ships it
-// completed in this turn lose their "new" flag and the empire is calculated again with their command points
-// (0xFE793). Runs after a turn and after every answer of a colonise question.
+// The end of the reports of a turn: `update_reports_done`, and once no star asks a human empire and no message
+// waits for it any more, the ships it
+// completed in this turn lose their "new" flag, leave for the star their home sends them to, and the empire is
+// calculated again with their command points (0xFE793, `send_new_ships`). Runs after a turn and after every answer of a
+// colonise question.
 void finish_turn_reports(TurnState& state, const TurnRules& rules);
 
 // The records of the turn summary travel in the effects (source "message": empire, kind, priority, bytes 2..9).

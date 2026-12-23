@@ -1245,9 +1245,13 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         return failed(state.error().message);
     }
     if ((std::holds_alternative<sim::MoveShips>(command.order) ||
-         std::holds_alternative<sim::PortalAttack>(command.order)) &&
+         std::holds_alternative<sim::PortalAttack>(command.order) ||
+         std::holds_alternative<sim::ColoniseShip>(command.order) ||
+         std::holds_alternative<sim::AnswerEmpire>(command.order) ||
+         std::holds_alternative<sim::ReadReport>(command.order)) &&
         session.files) {
-        // The trip planner reads the nebula pictures, which are not in a save.
+        // The trip planner reads the nebula pictures, which are not in a save. New ships leave for the star their home
+        // sends them to with the last answer of a turn.
         if (auto galaxy = save::to_game_state(*session.save, session.save_name)) {
             if (auto nebulae = load_movement_nebulae(*session.files, *galaxy)) {
                 state->movement_shell.nebulae = std::move(*nebulae);
@@ -2470,14 +2474,6 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
             session.language == Language::german
                 ? std::format("Automatisches Speichern ist fehlgeschlagen: {}", auto_save_error)
                 : std::format("The auto-save failed: {}", auto_save_error));
-    }
-    // After the reports of a human empire its new ships leave for the star their home sends them to (#248).
-    for (int p = 0; p < state->num_players && !seats; ++p) {
-        if (state->players.u8(p, 0x24) == 0 && state->players.u8(p, 0x28) == 100) {
-            if (const int sent = sim::send_new_ships(*state, rules, static_cast<sim::PlayerId>(p)); sent > 0) {
-                OPENMOO2_LOG_INFO("app", "empire {}: {} new ship(s) relocated", p, sent);
-            }
-        }
     }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {

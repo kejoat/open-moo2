@@ -147,12 +147,6 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     }
     const auto rules = session_turn_rules(session);
     sim::take_seat(*state, *rules, static_cast<sim::PlayerId>(session.viewer));
-    if (waiting) {
-        if (const int sent = sim::send_new_ships(*state, *rules, static_cast<sim::PlayerId>(session.viewer));
-            sent > 0) {
-            OPENMOO2_LOG_INFO("app", "empire {}: {} new ship(s) relocated", session.viewer, sent);
-        }
-    }
     if (news && !session.pending_news.empty()) {
         save::set_news_shown(next, session.viewer);
         // Telling a story clears its monster's target, so the original tells the next human another one. The Remake
