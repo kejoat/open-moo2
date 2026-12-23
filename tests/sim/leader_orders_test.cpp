@@ -233,6 +233,31 @@ TEST_CASE("leader orders: impossible steps refuse the whole order", "[leaders][c
     CHECK(refusal({{LeaderAction::hire, kOffer}, assign(kGovernor, 2)}) == CommandRefusal::bad_star);
 }
 
+TEST_CASE("leader orders: an officer with the lore skill shows the owners of all stars at once (#235)",
+          "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = state();
+    s.num_planets = 3;
+    s.num_colonies = 3;
+    s.planets.w16(2, 0, 2);  // a colony of an empire nobody has met, at star 2
+    s.planets.w8(2, 2, 2);
+    s.stars.w16(2, 0x4A, 2);
+    s.colonies.w8(2, 0, 1);
+    s.colonies.w16(2, 2, 2);
+    s.stars.w8(2, 0x14, 0xFF);
+    leader(s, 15, 0, 0xFF, 0, 0xFFFF);
+    s.players.w8(0, 0x5A1, 15);
+
+    TurnState plain = s;
+    REQUIRE(apply_command(plain, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = true}}).ok());
+    CHECK(plain.stars.u8(2, 0x14) == 0xFF);
+
+    s.leaders.w32(15, 0x2A, 0x10);
+    REQUIRE(apply_command(s, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = true}}).ok());
+    CHECK(s.players.u8(0, 0xE75) == 1);
+    CHECK(s.stars.u8(2, 0x14) == 1);
+}
+
 TEST_CASE("leader orders: the answer to an offer after the turn", "[leaders][commands]") {
     const TurnRules rules = classic_rules();
     TurnState s = state();
