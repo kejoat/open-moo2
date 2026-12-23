@@ -38,6 +38,72 @@
 			],
 			"recommend": "b",
 			"why": "The original stays together as it was painted, every window is filled, and the planet gives the large left side of an ultrawide display something to look at."
+		},
+		{
+			"id": "Q33",
+			"when": "now",
+			"issue": 468,
+			"title": "Space battle: what fills the empty metal beside the buttons?",
+			"asked": "2026-12-23",
+			"about": "On a wide window the panel at the bottom of the space battle has two empty metal plates, left and right of the buttons. All choices leave the buttons, the ship, the weapon list and the radar in their places and add windows in the same look. Nothing is stretched. A normal window stays as it is, and Classic never changes. Nothing secret is shown: the game already tells all of this about a ship when SCAN is used. A cloaked enemy ship is left out.",
+			"pictures": [
+				{ "title": "Today", "note": "The two plates beside the buttons are bare metal.", "images": [
+					{ "file": "q33-today-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Space battle, Today, Full HD (1920 x 1080)", "width": 960, "height": 480 },
+					{ "file": "q33-today-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Space battle, Today, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
+				] },
+				{ "title": "a. Everything open at once", "note": "Special systems beside the weapons, the ship under the pointer in its own window.", "images": [
+					{ "file": "q33-a-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Space battle, a. Everything open at once, Full HD (1920 x 1080)", "width": 960, "height": 480 },
+					{ "file": "q33-a-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Space battle, a. Everything open at once, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
+				] },
+				{ "title": "b. Weapons with numbers", "note": "Damage and chance to hit for the ship under the pointer. The numbers are examples.", "images": [
+					{ "file": "q33-b-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Space battle, b. Weapons with numbers, Full HD (1920 x 1080)", "width": 960, "height": 480 },
+					{ "file": "q33-b-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Space battle, b. Weapons with numbers, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
+				] },
+				{ "title": "c. Ships still to move", "note": "Your ships that still have their turn. The bars are examples.", "images": [
+					{ "file": "q33-c-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Space battle, c. Ships still to move, Full HD (1920 x 1080)", "width": 960, "height": 480 },
+					{ "file": "q33-c-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Space battle, c. Ships still to move, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Everything open at once", "means": "The special systems stand beside the weapons, without switching. The ship under the pointer gets its own window; today it covers your own systems. On very wide windows also your crew's values and the weapons of the ship under the pointer. No new calculations. Effort: S to M." },
+				{ "key": "b", "name": "Weapons with numbers", "means": "The weapon list gets three columns: damage of one shot, damage of all shots together, and the chance to hit the ship under the pointer. The damage is counted for the distance to that ship, before its shields. Missiles, torpedoes and bombs show no chance to hit. A window at the right shows the shields, armour, structure, defence and distance of that ship. On Full HD the special systems stay behind their tab; on very wide windows they are open too. Effort: M." },
+				{ "key": "c", "name": "Ships still to move", "means": "The special systems stand beside the weapons. At the right is a list of your ships that still have their turn, with small bars for armour and structure; a click chooses the ship, as a click on the map does today. A long list can be scrolled. The ship under the pointer still covers your own systems. Effort: M." }
+			],
+			"recommend": "b",
+			"why": "It answers what one asks before every shot: is it worth it, and will it hit? Today that needs SCAN and one's own arithmetic. It also uses the space best on both widths."
+		},
+		{
+			"id": "Q34",
+			"when": "now",
+			"issue": 469,
+			"title": "Leaders: what fills the empty space?",
+			"asked": "2026-12-23",
+			"about": "On a wide window the leaders screen has much empty space around the star system and the star map. All choices keep the pictures at their size; nothing is stretched. A normal window stays as it is, and Classic never changes.",
+			"pictures": [
+				{ "title": "Today", "note": "Empty space around the system and the star map.", "images": [
+					{ "file": "q34-today-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Leaders, Today, Full HD (1920 x 1080)", "width": 960, "height": 480 },
+					{ "file": "q34-today-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Leaders, Today, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
+				] },
+				{ "title": "a. A card for the chosen leader", "note": "Everything about the chosen leader, with one line for each skill.", "images": [
+					{ "file": "q34-a-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Leaders, a. A card for the chosen leader, Full HD (1920 x 1080)", "width": 960, "height": 480 },
+					{ "file": "q34-a-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Leaders, a. A card for the chosen leader, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
+				] },
+				{ "title": "b. Wider star map with names", "note": "Names on the star map, and a list of your colonies with their leaders.", "images": [
+					{ "file": "q34-b-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Leaders, b. Wider star map with names, Full HD (1920 x 1080)", "width": 960, "height": 480 },
+					{ "file": "q34-b-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Leaders, b. Wider star map with names, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
+				] },
+				{ "title": "c. Both kinds of leaders side by side", "note": "Colony leaders and ship officers at once; on ultrawide with the card of choice a.", "images": [
+					{ "file": "q34-c-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Leaders, c. Both kinds of leaders side by side, Full HD (1920 x 1080)", "width": 960, "height": 480 },
+					{ "file": "q34-c-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Leaders, c. Both kinds of leaders side by side, Ultrawide (5120 x 2160)", "width": 1280, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "A card for the chosen leader", "means": "System and map move together, and the free space shows one leader in full: post, arrival, price, cost per turn, and one line for every skill on what it does. On very wide windows there are two cards, to compare two leaders. The game needs a new short text for each of the 54 skills, in every language. The ship list on the officers' page shows five ships in a row again, as in the original, so it scrolls sooner. Effort: M." },
+				{ "key": "b", "name": "Wider star map with names", "means": "The stars are spread over the whole width, so there is room for the names of your colonies and their leaders. Distances from left to right look longer than they are; for leaders this does not matter, their travel time does not depend on the distance. Beside the system is a list of your colonies: who leads, who is on the way, where nobody is. Effort: M." },
+				{ "key": "c", "name": "Both kinds of leaders side by side", "means": "Colony leaders and ship officers stand next to each other, all eight at once, without switching. The right side shows the system or the ships, depending on which list was used last. On very wide windows the card of choice a is added. Here too the ship list has five ships in a row. With few leaders many frames are empty. Effort: L, because clicks, keys and help must work for both lists." }
+			],
+			"recommend": "c",
+			"why": "It fills Full HD exactly with things the game already draws, saves the switching, and shows at a glance who is free. If that is too much work now, choice a is the better first step: its card is part of c anyway."
 		}
 	],
 	"solved": [
