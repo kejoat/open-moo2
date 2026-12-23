@@ -155,6 +155,11 @@ TEST_CASE("program: a broken save ends with exit code 1 before any window opens"
 }
 
 TEST_CASE("session: data of no known edition opens with a warning, not a refusal", "[app][galaxy][edition]") {
+    // The check writes from its own thread while the map opens: room for all lines of both (#467).
+    log::Config config;
+    config.read_env = false;
+    config.recent_capacity = 4096;
+    REQUIRE(log::init(config));
     const app::Options o = galaxy_options("openmoo2-session-edition");
     app::Session session;
     REQUIRE(app::open_galaxy_map(o, session));
