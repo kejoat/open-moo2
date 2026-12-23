@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Several humans at one computer (hotseat.hpp): whose turn it is, each one's view and log, and the screens between.
 #include "openmoo2/app/hotseat.hpp"
 
 #include <algorithm>
@@ -31,6 +32,7 @@
 namespace openmoo2::app {
 namespace {
 
+// H string of a player's line; offsets in a player record; the first stardate x 10.
 constexpr std::size_t kHSeatLine = 0xFC;  // ruler, race, score
 constexpr std::size_t kRaceByte = 0x25, kBannerByte = 0x26;
 constexpr std::uint32_t kFirstStardate = 35000;
@@ -90,6 +92,7 @@ void show_view(Session& session, const SeatView& view) {
     session.pending_invaders.reset();
 }
 
+// The rows of the "next player" screen.
 Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, const std::vector<save::Seat>& seats) {
     auto state = save::to_turn_state(*session.save, session.save_name);
     if (!state) {
@@ -166,10 +169,12 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
 
 }  // namespace
 
+// Whether the game is a hot seat.
 bool hotseat_game(const Session& session) {
     return session.save && save::game_mode(*session.save) == save::GameMode::hotseat;
 }
 
+// A human sits down: stores the last one's view, shows this one's, runs what the turn kept for him, opens the map.
 Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, std::uint16_t empire,
                                                              const std::string& name) {
     OPENMOO2_LOG_SCOPE("app::take_seat", "empire={}", empire);
@@ -216,6 +221,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     return map;
 }
 
+// The screen that asks for the next player; with one human left a single game, with all done the turn.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& session, const std::string& name) {
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"next player: no save, data or rule tables are loaded"};
@@ -230,6 +236,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
         return take_seat(session, seats.empty() ? session.viewer : seats.front().empire, name);
     }
     if (std::ranges::all_of(seats, &save::Seat::done)) {
+        OPENMOO2_LOG_DEBUG("app", "hot seat: all {} humans are done, the turn runs", seats.size());
         return turn_screen(session, name);
     }
     store_view(session);
@@ -254,6 +261,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
         })};
 }
 
+// "Give the computer to player N" in the middle of a turn (-1: back to the turn).
 std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire) {
     auto art = ui::load_multiplayer_art(*session.assets);
     if (!art) {
@@ -270,6 +278,7 @@ std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire) {
                                                                        : "A battle needs your decision."));
 }
 
+// The banners of the players whose turn is done, on the map.
 void show_done_banners(Session& session, ui::GalaxyMapScreen& map) {
     constexpr std::size_t kFirstBanner = 265;  // BUFFER0.LBX, one picture per banner colour
     const auto seats = save::living_seats(*session.save);
@@ -293,6 +302,7 @@ void show_done_banners(Session& session, ui::GalaxyMapScreen& map) {
     map.set_done_banners(std::move(shown));
 }
 
+// Marks the viewer's turn as done; true when all are.
 bool finish_seat(Session& session) {
     auto next = std::make_shared<save::SaveFile>(*session.save);
     save::set_turn_done(*next, session.viewer, true);
@@ -300,9 +310,11 @@ bool finish_seat(Session& session) {
     const auto seats = save::living_seats(*next);
     session.save = std::move(next);
     ++session.revision;
+    OPENMOO2_LOG_DEBUG("app", "hot seat: player {} ended the turn", session.viewer);
     return std::ranges::all_of(seats, &save::Seat::done);
 }
 
+// The TURN button in a hot seat.
 ui::Transition end_seat(Session& session, const std::string& name) {
     if (finish_seat(session)) {
         store_view(session);
@@ -316,6 +328,7 @@ ui::Transition end_seat(Session& session, const std::string& name) {
     return ui::Transition::replace(std::move(*screen)).fading(true, false);
 }
 
+// A report of the turn run that belongs to the next human who sits down.
 void keep_notice(Session& session) {
     if (!session.pending_reports.empty()) {
         seats_of(session).notice = std::move(session.pending_reports.back());
@@ -323,6 +336,7 @@ void keep_notice(Session& session) {
     }
 }
 
+// The message logs of all humans as sidecar lines: "@empire" then its lines.
 std::vector<std::string> seat_log_lines(const Session& session) {
     const SeatMemory* seats = session.seats.get();
     if (seats == nullptr || !hotseat_game(session)) {
@@ -340,6 +354,7 @@ std::vector<std::string> seat_log_lines(const Session& session) {
     return lines;
 }
 
+// Their counterpart after a load.
 void restore_seat_logs(Session& session) {
     if (!session.sidecar || !session.save) {
         return;
@@ -375,6 +390,7 @@ void restore_seat_logs(Session& session) {
     }
 }
 
+// A new turn: nobody is done, nobody has seen the news.
 void begin_seats(save::SaveFile& next) {
     save::clear_turn_done(next);
     save::clear_news_shown(next);

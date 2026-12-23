@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake's recording of a game (replay_record.hpp): the start state, then orders, turns and other changes as byte
+// patches with check digests.
 #include "openmoo2/app/replay_record.hpp"
 
 #include <algorithm>
@@ -17,6 +19,7 @@
 namespace openmoo2::app {
 namespace {
 
+// The record's magic and the limits a damaged or hostile record is held to.
 constexpr std::string_view kMagic = "RPL1";
 constexpr std::size_t kMaxImage = std::size_t{4} << 20U;
 constexpr std::size_t kMaxEntries = 1'000'000;
@@ -27,6 +30,7 @@ constexpr std::uint64_t kMaxEmpires = 16;
 constexpr std::uint32_t kMaxSlots = 10'000;  // planet and star slots of the largest galaxies are far below
 constexpr std::size_t kGap = 6;              // shorter runs of equal bytes are cheaper to store than to skip
 
+// Numbers are stored with 7 bits per byte, bytes and texts with their length first.
 void put_number(ReplayBytes& out, std::uint64_t value) {
     while (value >= 0x80) {
         out.push_back(static_cast<std::uint8_t>(value | 0x80U));
@@ -113,12 +117,14 @@ std::string current_version() {
     return std::format("{}.{}.{}", v.major, v.minor, v.patch);
 }
 
+// Only a Remake game with the replay setting is recorded.
 bool records(const Session& session) {
     return session.comforts.replays && session.game_mode == save::SidecarMode::modern && session.save && session.rules;
 }
 
 }  // namespace
 
+// The differences of two images of one size as runs of (bytes skipped, bytes).
 ReplayBytes replay_patch(std::span<const std::uint8_t> from, std::span<const std::uint8_t> to) {
     ReplayBytes out;
     const std::size_t size = std::min(from.size(), to.size());
@@ -142,6 +148,7 @@ ReplayBytes replay_patch(std::span<const std::uint8_t> from, std::span<const std
     return out;
 }
 
+// Applies such a patch; false when it does not fit.
 bool apply_replay_patch(ReplayBytes& image, std::span<const std::uint8_t> patch) {
     Reader in(patch);
     std::size_t at = 0;
@@ -158,6 +165,7 @@ bool apply_replay_patch(ReplayBytes& image, std::span<const std::uint8_t> patch)
     return true;
 }
 
+// The save as the bytes that are recorded; empty on failure.
 ReplayBytes replay_image(const save::SaveFile& game) {
     auto bytes = save::serialize_save(game, "replay");
     if (!bytes) {
@@ -173,6 +181,7 @@ Sha256Digest replay_digest(std::span<const std::uint8_t> image) {
     return sha.finish();
 }
 
+// The record as bytes, with the digest of the last state.
 ReplayBytes encode_replay(const ReplayRecord& r, const Sha256Digest& end) {
     ReplayBytes out(kMagic.begin(), kMagic.end());
     put_text(out, r.version);
@@ -269,9 +278,11 @@ void ReplayRecorder::reset() noexcept {
     anchor_.reset();
 }
 
+// Begins a new recording at the current state.
 void ReplayRecorder::start(const Session& session) {
     const ReplayBytes image = replay_image(*session.save);
     if (image.empty()) {
+        OPENMOO2_LOG_DEBUG("app", "replay: no image of the game, nothing is recorded");
         return;
     }
     const save::SaveLayout layout = save::SaveLayout::of(*session.save);
@@ -292,9 +303,11 @@ void ReplayRecorder::start(const Session& session) {
         r.invader_prices = format_invader_prices(*session.invader_prices);
     }
     record_ = std::move(r);
+    OPENMOO2_LOG_DEBUG("app", "replay: a recording starts, image {} bytes", r.image_size);
     anchor_ = session.save;
 }
 
+// Goes on with the recording a save brought, when it ends with that very game.
 void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> bytes) {
     reset();
     if (!records(session)) {
@@ -307,6 +320,7 @@ void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> 
         } else if (const ReplayBytes image = replay_image(*session.save); replay_digest(image) != read->end) {
             OPENMOO2_LOG_WARN("app", "replay: the recording ends with another game; a new one starts");
         } else {
+            OPENMOO2_LOG_DEBUG("app", "replay: the save's recording goes on, {} entries", read->record.entries.size());
             record_ = std::move(read->record);
             anchor_ = session.save;
             return;
@@ -315,6 +329,7 @@ void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> 
     start(session);
 }
 
+// Records changes made outside of orders and turns since the last entry.
 void ReplayRecorder::catch_up(const Session& session) {
     if (!records(session)) {
         reset();
@@ -334,6 +349,7 @@ void ReplayRecorder::catch_up(const Session& session) {
         return;
     }
     if (ReplayBytes patch = replay_patch(from, to); !patch.empty()) {
+        OPENMOO2_LOG_TRACE("app", "replay: change of {} bytes", patch.size());
         record_->entries.push_back({.kind = ReplayEntry::Kind::change,
                                     .stardate = session.save->header.stardate_x10,
                                     .rng = session.save->header.rng_seed,
@@ -342,11 +358,13 @@ void ReplayRecorder::catch_up(const Session& session) {
     anchor_ = session.save;
 }
 
+// Records one order.
 void ReplayRecorder::ordered(const Session& session, const sim::Command& command) {
     if (!records(session) || !record_) {
         return;
     }
     const std::string text = sim::to_text(command);
+    OPENMOO2_LOG_TRACE("app", "replay: order recorded, entry {}", record_->entries.size());
     record_->entries.push_back({.kind = ReplayEntry::Kind::order,
                                 .stardate = session.save->header.stardate_x10,
                                 .rng = session.save->header.rng_seed,
@@ -354,6 +372,7 @@ void ReplayRecorder::ordered(const Session& session, const sim::Command& command
     anchor_ = session.save;
 }
 
+// Records a turn: its entry from the turn run plus the digest of the state after.
 void ReplayRecorder::turned(const Session& session, ReplayEntry entry, const save::SaveFile& before) {
     if (!records(session) || !record_) {
         return;
@@ -365,10 +384,13 @@ void ReplayRecorder::turned(const Session& session, ReplayEntry entry, const sav
         entry.data = replay_patch(replay_image(before), to);
     }
     entry.after = replay_digest(to);
+    OPENMOO2_LOG_DEBUG("app", "replay: turn of stardate {} recorded, kind {}", entry.stardate,
+                       static_cast<int>(entry.kind));
     record_->entries.push_back(std::move(entry));
     anchor_ = session.save;
 }
 
+// The recording to write into a save, brought up to the written state.
 ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile& written) const {
     if (!records(session) || !record_) {
         return {};
@@ -389,6 +411,7 @@ ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile&
     return encode_replay(r, replay_digest(to));
 }
 
+// mark() and back_to(): an undone order leaves the recording too.
 ReplayRecorder::Mark ReplayRecorder::mark() const {
     return {.entries = record_ ? record_->entries.size() : 0, .anchor = anchor_};
 }
@@ -397,6 +420,7 @@ void ReplayRecorder::back_to(const Mark& mark) {
     if (!record_ || mark.entries > record_->entries.size() || !mark.anchor) {
         return;
     }
+    OPENMOO2_LOG_TRACE("app", "replay: back to {} entries", mark.entries);
     record_->entries.resize(mark.entries);
     anchor_ = mark.anchor;
 }
