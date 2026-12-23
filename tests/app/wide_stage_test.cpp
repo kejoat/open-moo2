@@ -11,6 +11,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 
 using namespace openmoo2;
 
@@ -76,6 +77,40 @@ TEST_CASE("widescreen: who gets more than 640 columns", "[app][scaling][wide]") 
     scripted.canvas_width = 1120;
     CHECK(layout(scripted, Widescreen::off, window).logical == render::Size{1120, 480});
     CHECK(app::wide_canvas_width(scripted, Widescreen::off, layout(scripted, Widescreen::off, window)) == 1120);
+}
+
+TEST_CASE("widescreen: the main menu fills the height, buttons and pointer follow", "[app][scaling][wide][menu]") {
+    app::Options player;
+    app::Options classic;
+    classic.presentation = app::Presentation::classic;
+    // The canvas of the menu in some windows; the other screens keep their whole numbers.
+    for (const auto& [window, columns] :
+         {std::pair{render::Size{1920, 1200}, 768}, std::pair{render::Size{1920, 1080}, 854},
+          std::pair{render::Size{2560, 1440}, 854}, std::pair{render::Size{5120, 2160}, 1138},
+          std::pair{render::Size{3440, 1440}, 1148}, std::pair{render::Size{2560, 1080}, 1138}}) {
+        CAPTURE(window.w, window.h);
+        const render::Presentation menu =
+            render::compute_presentation(window, app::run_scaling(player, Widescreen::crisp, true));
+        CHECK(menu.logical == render::Size{columns, 480});
+        CHECK(menu.dest.h == window.h);
+        CHECK(menu.dest.w >= window.w);
+        CHECK(render::compute_presentation(window, app::run_scaling(player, Widescreen::crisp)) ==
+              layout(player, Widescreen::crisp, window));
+        // Classic and the setting "off" never change their scale.
+        CHECK(render::compute_presentation(window, app::run_scaling(classic, Widescreen::fill, true)) ==
+              layout(classic, Widescreen::fill, window));
+        CHECK(render::compute_presentation(window, app::run_scaling(player, Widescreen::off, true)) ==
+              layout(player, Widescreen::off, window));
+        // Every button is hit in its middle and corners.
+        const std::int32_t left = ui::kMenuButtonX + ui::MainMenuPlaces::for_width(columns).menu_x();
+        for (const std::int32_t top : ui::kMenuButtonY) {
+            for (const render::Point p :
+                 {render::Point{left, top}, render::Point{left + 152, top}, render::Point{left, top + 21},
+                  render::Point{left + 152, top + 21}, render::Point{left + 76, top + 11}}) {
+                CHECK(render::window_to_logical(menu, render::logical_to_window(menu, p)) == p);
+            }
+        }
+    }
 }
 
 TEST_CASE("main menu: which runs begin with its opening", "[app][options][menu]") {

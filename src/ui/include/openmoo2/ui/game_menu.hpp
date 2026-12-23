@@ -65,7 +65,8 @@ struct GameMenuArt {
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
     std::optional<formats::PalettePart> backdrop_palette{};
     std::shared_ptr<const render::Sprite> backdrop{};
-    std::array<std::shared_ptr<const render::Sprite>, 4> panels{};        // by GameMenuPage
+    std::shared_ptr<const render::Sprite> bare_backdrop{};          // the same without the monitor, for a wide canvas
+    std::array<std::shared_ptr<const render::Sprite>, 4> panels{};  // by GameMenuPage
     using Button = std::array<std::shared_ptr<const render::Sprite>, 2>;  // up, pressed
     std::array<Button, 6> main_buttons{};                                 // save, load, new, quit, settings, return
     std::shared_ptr<const render::Sprite> volume_bar{};
@@ -164,6 +165,7 @@ public:
     [[nodiscard]] const GameMenuState& state() const noexcept { return state_; }
     // Over the main menu: its painting as wide as the menu shows it.
     [[nodiscard]] const FrameSides* sides() const noexcept override { return art_->main_menu ? &sides_ : nullptr; }
+    [[nodiscard]] bool fills_height() const noexcept override { return art_->main_menu; }
 
 private:
     // Input, page changes, slots, sliders and option switches.

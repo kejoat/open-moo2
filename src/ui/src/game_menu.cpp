@@ -21,6 +21,7 @@ constexpr std::string_view kMenuArchive = "MAINMENU.LBX";
 constexpr std::size_t kMapPalette = 0;
 constexpr std::size_t kMenuPalette = 5;
 constexpr std::size_t kMenuBackdrop = 21;
+constexpr std::size_t kMenuBareBackdrop = 1;
 
 // GAME.LBX entries (docs/re/game-menu.md "Pictures").
 constexpr std::array<std::size_t, 4> kPanelEntry{0, 29, 11, 14};
@@ -225,6 +226,7 @@ Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Ass
     }
     if (main_menu) {
         art->backdrop = sprite(kMenuArchive, kMenuBackdrop, 0);
+        art->bare_backdrop = sprite(kMenuArchive, kMenuBareBackdrop, 0);
         if (auto picture = assets.picture(kMenuArchive, kMenuBackdrop)) {
             art->backdrop_palette = (*picture)->palette;
         }

@@ -15,13 +15,16 @@ namespace openmoo2::ui {
 
 // ---- main menu --------------------------------------------------------------------------------------------------
 
-// The title and the ships keep their place at the left edge, the station with the menu goes to the right one.
+// The menu goes to the right edge. The painting stands whole in the middle (menu_space.hpp); one we do not know is cut:
+// title and ships keep their place at the left edge, the station goes with the menu.
 struct MainMenuPlaces {
     std::int32_t width = kScreenSize.w;
+    bool middle = false;  // the painting stands in the middle
     [[nodiscard]] static MainMenuPlaces for_width(std::int32_t canvas_width) noexcept;
     [[nodiscard]] std::int32_t extra() const noexcept { return width - kScreenSize.w; }
-    // The buttons and the version stand at the original's place plus this, as the station does.
+    // The buttons and the version stand at the original's place plus this, the credits with the ships.
     [[nodiscard]] std::int32_t menu_x() const noexcept { return extra(); }
+    [[nodiscard]] std::int32_t credits_x() const noexcept { return middle ? extra() / 2 : 0; }
     [[nodiscard]] ScreenHelp help() const;
 };
 // The first column of `y` that belongs to the station; the ships and the nebula are left of it.

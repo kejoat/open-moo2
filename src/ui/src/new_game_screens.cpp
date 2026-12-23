@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/menu_space.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -138,7 +139,7 @@ std::array<std::uint8_t, 2> credit_colours(std::int32_t top) {
 }
 
 // The credit names, two pixels up per step.
-void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t step) {
+void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t step, std::int32_t left_edge) {
     const auto rows = static_cast<std::int32_t>(art.credit_rows.size());
     if (rows == 0) {
         return;
@@ -146,7 +147,7 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
     // The roll starts again once its last row has left the window.
     const std::int32_t cycle = (rows * kCreditRowPitch + (kCreditFirstRowTop - kCreditClip.y1)) / 2 + 1;
     const std::int32_t s = step % cycle;
-    surface.set_clip(kCreditClip);
+    surface.set_clip({kCreditClip.x1 + left_edge, kCreditClip.y1, kCreditClip.x2 + left_edge, kCreditClip.y2});
     for (std::int32_t j = 0; j < rows; ++j) {
         const std::int32_t top = kCreditFirstRowTop + kCreditRowPitch * j - 2 * s;
         if (top > kCreditClip.y2 || top + 14 < kCreditClip.y1) {
@@ -160,10 +161,11 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
         const std::array<std::uint8_t, 2> c = credit_colours(top);
         style.colours = {c[1], c[0], c[0], c[0], c[0], c[0], c[0], c[0]};
         // Each text is clipped to its own top: the outline never rises above the row the text starts on (verified).
-        const render::ClipRect clip{kCreditClip.x1, std::max(kCreditClip.y1, top), kCreditClip.x2, kCreditClip.y2};
+        const render::ClipRect clip{kCreditClip.x1 + left_edge, std::max(kCreditClip.y1, top),
+                                    kCreditClip.x2 + left_edge, kCreditClip.y2};
         const auto& [left, right] = art.credit_rows[static_cast<std::size_t>(j)];
         const auto put = [&](render::Point at, const std::string& text) {
-            render::draw_text(surface.pixels(), *art.fonts, style, at, text, &clip);
+            render::draw_text(surface.pixels(), *art.fonts, style, {at.x + left_edge, at.y}, text, &clip);
         };
         if (!left.empty()) {
             put({kCreditLeftX, top}, left);
@@ -218,7 +220,7 @@ void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuStat
     version.colours[1] = 215;
     render::draw_text(surface.pixels(), *art.fonts, version, {492 + places.menu_x(), 433}, "Version 1.31", nullptr);
     if (state.credit_step >= 0) {
-        draw_credit_roll(surface, art, state.credit_step);
+        draw_credit_roll(surface, art, state.credit_step, places.credits_x());
     }
 }
 
@@ -234,12 +236,6 @@ std::optional<MenuButton> MainMenuScreen::button_at(render::Point p) const {
         }
     }
     return std::nullopt;
-}
-
-// Another screen was over the menu: the credits begin again, as in the original.
-void MainMenuScreen::shown_again() {
-    ticks_ = 0;
-    state_.credit_step = -1;
 }
 
 // The first menu of a run: the monitor moves in.
@@ -267,6 +263,12 @@ void MainMenuScreen::end_opening(bool skipped) {
         play(audio::Effect::menu_monitor_stops);
     }
     state_.opening.reset();
+}
+
+// Another screen was over the menu: the credits begin again, as in the original.
+void MainMenuScreen::shown_again() {
+    ticks_ = 0;
+    state_.credit_step = -1;
 }
 
 // Input during the opening: a click, the space bar, Escape and the letters of the buttons end it; C, L,
@@ -348,8 +350,49 @@ Transition MainMenuScreen::tick() {
 void MainMenuScreen::canvas_changed() {
     places_ = MainMenuPlaces::for_width(canvas_width());
     painting_ = {};
+    wide_bare_ = {};
+    look_at_painting();
     state_.hover.reset();
     held_ = false;
+}
+
+// Is it the painting that can stand in the middle? Then its space is computed while the videos run.
+void MainMenuScreen::look_at_painting() {
+    if (canvas_width() <= kScreenSize.w || art_->backdrop == nullptr) {
+        return;
+    }
+    if (bare_.width() == 0) {
+        Surface bare;
+        bare.set_palette(art_->base_palette);
+        if (art_->palette_part) {
+            bare.apply(*art_->palette_part);
+        }
+        bare.draw(*art_->backdrop, {0, 0});
+        bare_ = bare.pixels();
+        colours_ = bare.rgb_palette();
+        known_ = is_known_menu_painting(bare_, colours_);
+        if (known_) {
+            prepare_menu_space(bare_, colours_);
+        }
+    }
+    places_.middle = known_;
+}
+
+// The wide background with the monitor where it is now.
+void MainMenuScreen::make_background() {
+    if (wide_bare_.width() == 0) {
+        wide_bare_ = known_ ? make_middle_menu_painting(bare_, colours_, places_.width)
+                            : make_wide_menu_painting(bare_, bare_, places_.width);
+    }
+    Surface picture;
+    draw_menu_background(picture, *art_, state_.opening.value_or(kMenuTitleFrames - 1));
+    if (known_ || state_.opening) {
+        painting_ = wide_bare_;
+        put_menu_monitor(painting_, bare_, picture.pixels());
+    } else {
+        painting_ = make_wide_menu_painting(picture.pixels(), bare_, places_.width);
+    }
+    shown_opening_ = state_.opening;
 }
 
 void MainMenuScreen::draw(Surface& surface) {
@@ -357,12 +400,8 @@ void MainMenuScreen::draw(Surface& surface) {
         draw_main_menu(surface, *art_, state_);
         return;
     }
-    if (painting_.width() == 0) {
-        Surface finished;
-        draw_menu_background(finished, *art_);
-        Surface bare;
-        bare.draw(*art_->backdrop, {0, 0});
-        painting_ = make_wide_menu_painting(finished.pixels(), bare.pixels(), places_.width);
+    if (painting_.width() == 0 || shown_opening_ != state_.opening) {
+        make_background();
     }
     draw_main_menu(surface, *art_, state_, places_, &painting_);
 }

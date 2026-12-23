@@ -139,6 +139,7 @@ openmoo2_add_module(ui
         src/wide_leaders.cpp
         src/wide_lists.cpp
         src/wide_paintings.cpp
+        src/menu_space.cpp
         src/wide_races.cpp
         src/wide_scenes.cpp
         src/wide_tactical.cpp
