@@ -19,13 +19,14 @@
 #include "openmoo2/sim/combat_summary.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
-inline constexpr int kBattleSides = 15;          // sides 0..7 empires, 8 the extra opponent, 9..14 monsters
-inline constexpr int kPayingMonsterSide = 12;    // the one that asks for money at a human's colony (#262)
-inline constexpr int kMonsterDemand = 500;       // BC
-inline constexpr int kBattlePresenceBytes = 11;  // per star and empire
+inline constexpr int kBattleSides = 15;  // sides 0..7 empires, 8 the extra opponent, 9..14 monsters
+inline constexpr SpecialOwner kPayingMonster = SpecialOwner::monster_3;  // asks for money at a human's colony (#262)
+inline constexpr int kMonsterDemand = 500;                               // BC
+inline constexpr int kBattlePresenceBytes = 11;                          // per star and empire
 
 // Which sides are present at each star.
 // The per-step tables of the battle search (the original's arrays of the step).

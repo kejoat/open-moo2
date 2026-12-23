@@ -5,6 +5,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -12,7 +13,7 @@ namespace openmoo2::sim {
 int Combat::missile_speed(int weapon, int mods, int owner) const {
     const int w = weapon & 0xFFFF;
     owner = s16(owner);
-    const bool players = owner < 8;
+    const bool players = !layout_of(s_.players).special(owner);
     const bool fast = players && s_.players.u8(owner, pf::fast_ships) != 0;
     bool drive = true;
     int v = 0;
@@ -65,7 +66,7 @@ int Combat::missile_dcv(int weapon, int owner, int mods) const {
     int bonus = 0;
     if (r_.weapon(weapon).kind == 4) {
         bonus = fleet_pilot_bonus(owner);
-        if (s16(owner) < 8 && s16(owner) != -1) {
+        if (!layout_of(s_.players).special(s16(owner)) && s16(owner) != -1) {
             bonus += s_.players.i8(owner, pf::race_defence);
         }
     }
@@ -83,7 +84,7 @@ int Combat::fighter_attack(int owner) const {
     int v = fleet_attack_bonus(owner);
     const int c = hooks.best_computer(owner);
     v = s16(v + (c >= 0 && c < 6 ? r_.computer_attack[static_cast<std::size_t>(c)] : 0));
-    if (s16(owner) < 8) {
+    if (!layout_of(s_.players).special(s16(owner))) {
         v += s_.players.i8(owner, pf::race_attack);
     }
     return s16(v + fleet_pilot_bonus(owner) + 50);
@@ -146,7 +147,7 @@ int Combat::missile_hit(int m, int dmg) {
 // The ship's missile defence against this stack, after the attacker's scanners and the modifications.
 int Combat::missile_evasion(int t, int owner, int mods, int weapon) const {
     int v = s_.ships.i16(t, sf::missile_defence);
-    if (s16(owner) < 8) {
+    if (!layout_of(s_.players).special(s16(owner))) {
         if (s_.players.u8(owner, pf::scanner_70) == 3) {
             v = s16(v - 70);
         } else if (s_.players.u8(owner, pf::scanner_40) == 3) {

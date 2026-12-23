@@ -11,6 +11,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "ship_design_internal.hpp"
 
 namespace openmoo2::sim {
@@ -274,7 +275,7 @@ std::int64_t ShipDesign::weapon_space_no_mini(int wid, int arc, int ammo, int mo
 
 // ---- the template -------------------------------------------------------------------------------------------------
 int ShipDesign::best_fuel(int p) const {
-    if (p >= 8) {
+    if (layout_of(s_.players).special(p)) {
         return 5;
     }
     int best = 0;
@@ -456,7 +457,7 @@ void ShipDesign::update_calculated(int p, RecordTable& t) {
 }
 
 std::int64_t ShipDesign::ftl_speed(int p, int drive) const {
-    if (p < 8) {
+    if (!layout_of(s_.players).special(p)) {
         const std::int64_t v = at(r_.drive, drive, 25);
         return s_.players.u8(p, kPlOfficerFtl) != 0 ? v + 2 : v;
     }
@@ -691,7 +692,7 @@ void ShipDesign::update_player_design(int p, int slot, RecordTable& t) {
 // ---- the tech lookups ---------------------------------------------------------------------------------------------
 // Empires (p < 8) get the best they have researched, the monster owners (8 and up) fixed equipment.
 int ShipDesign::look_missile(int p) const {
-    if (p < 8) {
+    if (!layout_of(s_.players).special(p)) {
         int best = 14;
         std::int64_t top = 0;
         for (int k = 0; k < kLookupWeapons; ++k) {
@@ -704,16 +705,16 @@ int ShipDesign::look_missile(int p) const {
         }
         return best;
     }
-    switch (p) {
-        case 8:
-        case 10:
-        case 11:
-        case 13:
-        case 14:
+    switch (layout_of(s_.players).special_kind(p)) {
+        case SpecialOwner::invaders:
+        case SpecialOwner::monster_1:
+        case SpecialOwner::monster_2:
+        case SpecialOwner::monster_4:
+        case SpecialOwner::monster_5:
             return 0x11;
-        case 9:
+        case SpecialOwner::guardian:
             return 0x14;
-        case 12:
+        case SpecialOwner::monster_3:
             return 0x28;
         default:
             return 14;
@@ -721,7 +722,7 @@ int ShipDesign::look_missile(int p) const {
 }
 
 int ShipDesign::look_beam(int p) const {
-    if (p < 8) {
+    if (!layout_of(s_.players).special(p)) {
         int best = 3;
         std::int64_t top = 0;
         for (int k = 0; k < kLookupWeapons; ++k) {
@@ -733,19 +734,19 @@ int ShipDesign::look_beam(int p) const {
         }
         return best;
     }
-    switch (p) {
-        case 8:
+    switch (layout_of(s_.players).special_kind(p)) {
+        case SpecialOwner::invaders:
             return 0xB;
-        case 9:
+        case SpecialOwner::guardian:
             return 4;
-        case 10:
-        case 13:
+        case SpecialOwner::monster_1:
+        case SpecialOwner::monster_4:
             return 1;
-        case 11:
+        case SpecialOwner::monster_2:
             return 0x2A;
-        case 12:
+        case SpecialOwner::monster_3:
             return 9;
-        case 14:
+        case SpecialOwner::monster_5:
             return 0x2B;
         default:
             return 3;
@@ -753,7 +754,7 @@ int ShipDesign::look_beam(int p) const {
 }
 
 int ShipDesign::look_bomb(int p) const {
-    if (p >= 8) {
+    if (layout_of(s_.players).special(p)) {
         return 0x18;
     }
     int best = 0x15;
@@ -769,7 +770,8 @@ int ShipDesign::look_bomb(int p) const {
 }
 
 int ShipDesign::look_shield(int p) const {
-    if (p < 8) {
+    const EmpireLayout& lay = layout_of(s_.players);
+    if (!lay.special(p)) {
         int best = 0;
         for (int k = 1; k < 6; ++k) {
             if (known(p, static_cast<int>(at(r_.shield, k, 0)))) {
@@ -778,11 +780,11 @@ int ShipDesign::look_shield(int p) const {
         }
         return best;
     }
-    return p == 8 ? 7 : p == 9 ? 3 : 0;
+    return lay.is(SpecialOwner::invaders, p) ? 7 : lay.is(SpecialOwner::guardian, p) ? 3 : 0;
 }
 
 int ShipDesign::look_drive(int p) const {
-    if (p < 8) {
+    if (!layout_of(s_.players).special(p)) {
         int best = 0;
         for (int k = 1; k < 7; ++k) {
             if (known(p, static_cast<int>(at(r_.drive, k, 0)))) {
@@ -791,16 +793,16 @@ int ShipDesign::look_drive(int p) const {
         }
         return best;
     }
-    switch (p) {
-        case 8:
-        case 12:
-        case 13:
+    switch (layout_of(s_.players).special_kind(p)) {
+        case SpecialOwner::invaders:
+        case SpecialOwner::monster_3:
+        case SpecialOwner::monster_4:
             return 6;
-        case 9:
-        case 11:
+        case SpecialOwner::guardian:
+        case SpecialOwner::monster_2:
             return 4;
-        case 10:
-        case 14:
+        case SpecialOwner::monster_1:
+        case SpecialOwner::monster_5:
             return 2;
         default:
             return 0;
@@ -808,7 +810,7 @@ int ShipDesign::look_drive(int p) const {
 }
 
 int ShipDesign::look_computer(int p) const {
-    if (p < 8) {
+    if (!layout_of(s_.players).special(p)) {
         int best = 0;
         for (int k = 1; k < 6; ++k) {
             if (known(p, static_cast<int>(at(r_.computer, k, 0)))) {
@@ -821,7 +823,8 @@ int ShipDesign::look_computer(int p) const {
 }
 
 int ShipDesign::look_armour(int p) const {
-    if (p < 8) {
+    const EmpireLayout& lay = layout_of(s_.players);
+    if (!lay.special(p)) {
         int best = 1;
         for (int k = 2; k < 7; ++k) {
             if (known(p, static_cast<int>(at(r_.armour, k, 0)))) {
@@ -830,15 +833,19 @@ int ShipDesign::look_armour(int p) const {
         }
         return best;
     }
-    if (p < 10) {
+    if (!lay.from_monsters(p)) {
         return 6;
     }
-    return p < 15 ? 0 : 1;
+    return lay.monster(p) ? 0 : 1;
 }
 
 int ShipDesign::look_hull_special(int p, int hull) const {
-    if (p >= 8) {
-        return p == 8 ? 0x25 : p == 10 ? 0x2D : p == 13 ? 0x2C : 0;
+    const EmpireLayout& lay = layout_of(s_.players);
+    if (lay.special(p)) {
+        return lay.is(SpecialOwner::invaders, p)    ? 0x25
+               : lay.is(SpecialOwner::monster_1, p) ? 0x2D
+               : lay.is(SpecialOwner::monster_4, p) ? 0x2C
+                                                    : 0;
     }
     int best = 0;
     std::int64_t rank = 0;
@@ -862,7 +869,7 @@ int ShipDesign::best_special(int p, int kinds, bool skip22) const {
     const auto& set = sets[static_cast<std::size_t>(kinds)];
     int best = 0;
     std::int64_t top = 0;
-    if (p < 8) {
+    if (!layout_of(s_.players).special(p)) {
         for (int k = 0; k < 0x27; ++k) {
             const auto kind = at(r_.special, k, 19);
             if (state_of(p, static_cast<int>(at(r_.special, k, 0))) == 3 && (kind == set[0] || kind == set[1]) &&
@@ -879,12 +886,12 @@ int ShipDesign::best_special(int p, int kinds, bool skip22) const {
 }
 
 int ShipDesign::best_shield_special(int p) const {
-    return p < 8 && s_.players.u8(p, kPlShieldSpecialTech) == 3 ? kShieldSpecialBit : 0;
+    return !layout_of(s_.players).special(p) && s_.players.u8(p, kPlShieldSpecialTech) == 3 ? kShieldSpecialBit : 0;
 }
 
 std::int64_t ShipDesign::strat_count(int p, int hull, int col) const {
     std::int64_t n = s16(at(r_.hull, hull, col));
-    if (col == 4 && p < 8 && s_.players.u8(p, kPlHullSpaceTech) == 3) {
+    if (col == 4 && !layout_of(s_.players).special(p) && s_.players.u8(p, kPlHullSpaceTech) == 3) {
         n = cdiv(n * 3, 2);
     }
     return n;
@@ -971,7 +978,7 @@ void ShipDesign::update_strategic_designs(int p, const std::vector<std::string>&
 void ShipDesign::update_strategic_ship(int ship) {
     const int o = ship * kDesignShipRecord;
     const int p = s8(s_.ships.u8(0, o + kShOwner));
-    if (p >= 8 || s_.tactical_off == 0) {
+    if (layout_of(s_.players).special(p) || s_.tactical_off == 0) {
         return;
     }
     // An existing ship of an empire takes the newest equipment.

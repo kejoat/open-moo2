@@ -330,7 +330,7 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             check_leaders(after, "after the turn");
         }
         for (int ship = 0; c.monster_star != -1 && ship < ours.num_ships; ++ship) {
-            if (ours.ships.i8(ship, 0x63) == sim::kPayingMonsterSide) {
+            if (ours.ships.i8(ship, 0x63) == sim::kLayout8.code(sim::kPayingMonster)) {
                 auto diff = record_diff(ours.ships, after.ships, ship);
                 std::erase_if(diff, [](const std::string& d) { return d.starts_with("+0x72 "); });
                 INFO("monster ship " << ship << " after the turn differs at " << joined(diff));

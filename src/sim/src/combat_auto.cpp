@@ -6,6 +6,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -120,7 +121,7 @@ int Combat::q_missiles(int a, int t) {
     }
     int v = s16(ev - 70);
     const int owner = Q.u8(a, qf::owner);
-    if (owner < 8) {
+    if (!layout_of(s_.players).special(owner)) {
         if (s_.players.u8(owner, pf::scanner_70) != 3) {
             v = s_.players.u8(owner, pf::scanner_40) == 3   ? s16(ev - 40)
                 : s_.players.u8(owner, pf::scanner_20) == 3 ? s16(ev - 20)
@@ -263,7 +264,7 @@ int Combat::q_rounds(int strongest_damage) {
                     // The original throws the target away that a volley ends with: the next one starts at the first.
                     const auto next = [&](int target) { t = r_.fix_damage_quirks ? s16(target) : t; };
                     if (t != -1 && (s_.turn < 4 || Q.u8(i, qf::hull_class) > 5 || i == 0)) {
-                        if (Q.u8(i, qf::owner) == 8) {
+                        if (layout_of(s_.players).is(SpecialOwner::invaders, Q.u8(i, qf::owner))) {
                             next(q_beams(i, t).value_or(t));
                         } else {
                             next(q_missiles(i, t));
@@ -358,6 +359,7 @@ void Combat::q_load_home(const std::array<int, 9>& ships) {
 
 // The records of one side from its ships (n = 0: only the planet record), with the technology of its empire.
 void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int bonus_b, int stack1) {
+    const EmpireLayout& lay = layout_of(s_.players);
     RecordTable& Q = s_.q;
     const RecordTable& T = s_.ship_tab;
     const RecordTable& CT = s_.colony_tab;
@@ -368,7 +370,7 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
     const int shield = hooks.best_shield(p);
     const int comp_att = hooks.best_beam_attack(p);
     int def_base = (hooks.best_drive(p) - 1) * 10;
-    if (p < 8) {
+    if (!lay.special(p)) {
         if (p < 0) {  // reads the record before the player table (quirk)
             fault();
             return;
@@ -397,7 +399,8 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
         Q.w16(slot, qf::shield, shield);
         const int hull_hp = hull < 9 ? r_.hull[static_cast<std::size_t>(hull)][5] : 0;
         Q.w16(slot, qf::hit_points,
-              Q.u8(slot, qf::owner) <= 9 ? s16(tdiv(static_cast<std::int64_t>(arm + 100) * hull_hp, 100)) : hull_hp);
+              !lay.from_monsters(Q.u8(slot, qf::owner)) ? s16(tdiv(static_cast<std::int64_t>(arm + 100) * hull_hp, 100))
+                                                        : hull_hp);
         Q.w16(slot, qf::missile_defence, 0);
         Q.w16(slot, qf::beam_bonus, 0);
         Q.w16(slot, qf::missile_bonus, 0);

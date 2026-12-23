@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 
@@ -133,6 +134,7 @@ void End::unload(TacticalBattle& tb, int i) {
 
 // Losses, officers, repairs, relations, experience and ship records; returns the result (666 counts as 0).
 int End::run(int result) {
+    const EmpireLayout& lay = layout_of(t_.players);
     // the battle's tables are the campaign's again
     t_.players = s_.combat.players;
     t_.leaders = s_.combat.leaders;
@@ -220,7 +222,7 @@ int End::run(int result) {
         // Lost: destroyed and not fled, or left in the hands of the loser.
         const bool lost_ship = (S.u8(i, sf::removed) == 5 && S.u8(i, sf::retreating) != 2) ||
                                (S.u8(i, sf::departed) != 0 && S.u8(i, sf::owner) != (winner & 0xFFFF)) ||
-                               (S.u8(i, sf::owner) > 7 && S.u8(i, sf::owner) != S.u8(i, sf::original_owner));
+                               (lay.special(S.u8(i, sf::owner)) && S.u8(i, sf::owner) != S.u8(i, sf::original_owner));
         if (lost_ship) {
             S.w8(i, sf::removed, 5);
             OPENMOO2_LOG_DEBUG("sim", "battle end: record {} (campaign ship {}) of side {} is lost", i,
@@ -250,9 +252,9 @@ int End::run(int result) {
         }
         // A surviving ship is repaired fully if it has the repair special, an engineer is left or its empire repairs.
         const int owner = S.u8(i, sf::owner);
-        const bool repair =
-            tb.combat().has_special(i, 3) == 1 || engineer(owner) > 0 ||
-            (owner < 8 && (t_.players.u8(owner, kPlRepairTech) == 3 || t_.players.u8(owner, kPlRepairTrait) != 0));
+        const bool repair = tb.combat().has_special(i, 3) == 1 || engineer(owner) > 0 ||
+                            (!lay.special(owner) &&
+                             (t_.players.u8(owner, kPlRepairTech) == 3 || t_.players.u8(owner, kPlRepairTrait) != 0));
         if (repair) {
             for (int k = 0; k < 0x36; ++k) {
                 S.w8(i, sf::drive_hp + k, S.u8(i, sf::drive_max + k));
@@ -269,11 +271,11 @@ int End::run(int result) {
     }
     // Ship losses, the biological weapon penalty and what the attack does to the relations.
     int amount_att = def_hulls;
-    if (att < 8) {
+    if (!lay.special(att)) {
         if (s_.bio_hit != 0) {
             env_.bio_penalty(att, f_.star, lost);
         }
-        if (def < 8) {
+        if (!lay.special(def)) {
             t_.players.w16(att, kPlLosses + 2 * def, t_.players.i16(att, kPlLosses + 2 * def) + att_losses);
             t_.players.w16(def, kPlLosses + 2 * att, t_.players.i16(def, kPlLosses + 2 * att) + def_losses);
             if (amount_att < 1) {
@@ -330,11 +332,11 @@ int End::run(int result) {
     // Lost ships leave the campaign; surviving winners get the experience.
     for (int i = 1; i < s_.combat.count; ++i) {
         const int ship = S.i16(i, kCampaignShip);
-        if (f_.star == c_.num_stars && S.u8(i, sf::owner) == 8 && S.u8(i, sf::removed) == 5 &&
-            S.u8(i, sf::drive) != 0) {
+        if (f_.star == c_.num_stars && lay.is(SpecialOwner::invaders, S.u8(i, sf::owner)) &&
+            S.u8(i, sf::removed) == 5 && S.u8(i, sf::drive) != 0) {
             env_.antaran(S.u8(i, sf::hull_class), true);  // a ship of the extra star's defence
         } else if (S.u8(i, sf::removed) == 5 && ship != -1 && S.u8(i, sf::retreating) != 2) {
-            if (S.u8(i, sf::owner) == 8) {
+            if (lay.is(SpecialOwner::invaders, S.u8(i, sf::owner))) {
                 env_.antaran(S.u8(i, sf::hull_class), false);
             }
             if (t_.ships.i16(ship, kShLeader) >= 0) {
@@ -359,10 +361,12 @@ int End::run(int result) {
     // after 0x4B184: the monster bookkeeping
     const std::vector<int>& fa = st_.attackers;
     const std::vector<int>& fd = st_.defenders;
-    if ((r16 == 1 || r16 == 666) && att < 8 && def >= 10 && !fd.empty() && t_.ships.u8(fd.front(), kShDrive) != 0) {
+    if ((r16 == 1 || r16 == 666) && !lay.special(att) && lay.from_monsters(def) && !fd.empty() &&
+        t_.ships.u8(fd.front(), kShDrive) != 0) {
         env_.monster(def, -1, att);
     }
-    if ((r16 == -1 || r16 == 666) && def < 8 && att >= 10 && !fa.empty() && t_.ships.u8(fa.front(), kShDrive) != 0) {
+    if ((r16 == -1 || r16 == 666) && !lay.special(def) && lay.from_monsters(att) && !fa.empty() &&
+        t_.ships.u8(fa.front(), kShDrive) != 0) {
         env_.monster(att, -1, def);
     }
     return r16 == 666 ? 0 : r16;
