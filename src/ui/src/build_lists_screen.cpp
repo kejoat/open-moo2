@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake's build-list windows: the lists, the editor of one list, and the choice of colonies to give it to.
 #include "openmoo2/ui/build_lists_screen.hpp"
 
 #include <algorithm>
@@ -7,11 +8,13 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/text_input.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Places on the metal panel: rows, columns, the help text under the rule.
 constexpr const MetalPanel& kPanel = kBuildListsPanel;
 constexpr std::int32_t kTextDown = 4;
 constexpr std::int32_t kScrollLeft = kPanel.extra.w + 238;  // the bar at the right edge, from the panel's left
@@ -27,6 +30,7 @@ constexpr std::int32_t kLampText = 28;     // from a switch to its word
 constexpr std::int32_t kAllBarLeft = 238;  // the editor: the bar of all buildings; the list is right of it
 constexpr std::int32_t kItemLeft = 262;
 
+// The text looks: orange labels, grey headings, green for the selected.
 constexpr TextLook kLabel{.font = 2,
                           .shade = {15, 5, 0},
                           .body = {63, 34, 0},
@@ -41,11 +45,13 @@ constexpr TextLook kHeading{.font = 2,
                             .hspace = 1};
 constexpr TextLook kLit{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
 
+// The words of the four "by itself" settings of a list.
 constexpr std::array<Bilingual, kBuildListStartCount> kStarts{{{"no new colony", "keine neue Kolonie"},
                                                                {"every new colony", "jede neue Kolonie"},
                                                                {"new, rich planets", "neue, reiche Planeten"},
                                                                {"new, poor planets", "neue, arme Planeten"}}};
 
+// Top pixel of a list line, a span of a line, and the place of a scroll bar.
 std::int32_t line_top(std::size_t line) {
     return kPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(line) * kMetalRowPitch;
 }
@@ -82,6 +88,7 @@ render::Rect button_at(std::size_t index, std::int32_t count, std::int32_t width
     return kPanel.button(20 + pitch / 2 + static_cast<std::int32_t>(index) * pitch, width);
 }
 
+// An item's name, "#code" when unknown; several names joined by commas.
 std::string item_name(const BuildListsArt& art, std::int16_t code) {
     const auto it = art.names.find(code);
     return it != art.names.end() ? it->second : std::format("#{}", code);
@@ -96,11 +103,13 @@ std::string item_names(const BuildListsArt& art, const std::vector<std::int16_t>
     return out;
 }
 
+// The panel with its title and the rule above the help text.
 void draw_frame(NativePainter& painter, const MetalArt& art, std::string_view title, std::int32_t column) {
     draw_metal_panel(painter, art, kPanel, title, column);
     draw_metal_rule(painter, art, kPanel, kPanel.at.y + kRuleDown);
 }
 
+// Up to three lines of help, cut with "...".
 void draw_help(const NativePainter& painter, std::string_view text) {
     std::vector<std::string> lines = painter.wrap(kLit, text, kHelpWidth);
     if (lines.size() > kHelpLines) {
@@ -114,6 +123,7 @@ void draw_help(const NativePainter& painter, std::string_view text) {
     }
 }
 
+// The buttons in their sockets with their words.
 template <std::size_t N>
 void draw_buttons(NativePainter& painter, const MetalArt& art, const ButtonRow& buttons,
                   const std::array<Bilingual, N>& words, Language language) {
@@ -124,10 +134,12 @@ void draw_buttons(NativePainter& painter, const MetalArt& art, const ButtonRow& 
     }
 }
 
+// No click sound for a dim button.
 ClickSound button_sound(const ButtonRow& buttons, std::size_t index) {
     return buttons.enabled(index) ? ClickSound::button : ClickSound::none;
 }
 
+// A left click; `leaves` also counts a click beside the panel.
 bool left_press(const InputEvent& e) {
     return e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left;
 }
@@ -138,6 +150,7 @@ bool leaves(const InputEvent& e) {  // a right click, or a click beside the pane
 
 }  // namespace
 
+// The mouse fields of the three windows.
 render::Rect build_lists_row_rect(std::size_t visible_row) noexcept {
     return span_rect(visible_row + 1, kTextLeft - 6, kScrollLeft - 2);
 }
@@ -164,6 +177,7 @@ render::Rect build_targets_button_rect(std::size_t index) noexcept {
 
 // ---- the lists --------------------------------------------------------------------------------------------------
 
+// Starts with the first row selected.
 BuildListsScreen::BuildListsScreen(BuildListsArt art, std::vector<BuildList> lists, Place place, Hooks hooks)
     : art_(std::move(art)),
       lists_(std::move(lists)),
@@ -174,8 +188,10 @@ BuildListsScreen::BuildListsScreen(BuildListsArt art, std::vector<BuildList> lis
                 build_lists_button_rect(3), build_lists_button_rect(4)}) {
     scroller_.set_total(rows());
     select(rows() > 0 ? std::optional<std::size_t>{0} : std::nullopt);
+    OPENMOO2_LOG_DEBUG("ui", "build lists open: {} lists, {} waiting items", lists_.size(), place_.waiting.size());
 }
 
+// Selects a row and enables the buttons it allows.
 void BuildListsScreen::select(std::optional<std::size_t> row) {
     sure_ = false;
     selected_ = row && *row < rows() ? row : std::nullopt;
@@ -189,19 +205,24 @@ void BuildListsScreen::select(std::optional<std::size_t> row) {
     buttons_.enable(3, list);
 }
 
+// After a change: new row count and the app saves the lists.
 void BuildListsScreen::store() {
     scroller_.set_total(rows());
     if (hooks_.changed) {
         hooks_.changed(lists_);
+        OPENMOO2_LOG_DEBUG("ui", "build lists stored: {} lists", lists_.size());
     }
 }
 
+// Cycles a list's "by itself for" setting.
 void BuildListsScreen::next_start(std::size_t list) {
     const auto next = (static_cast<std::size_t>(lists_[list].start) + 1) % kBuildListStartCount;
     assign_build_list(lists_, list, static_cast<BuildListStart>(next));
+    OPENMOO2_LOG_DEBUG("ui", "build lists: list {} by itself for setting {}", list, next);
     store();
 }
 
+// Opens the editor on a list, or on a new one with the first free default name.
 Transition BuildListsScreen::edit(std::optional<std::size_t> list) {
     BuildList start;
     if (list) {
@@ -226,27 +247,33 @@ Transition BuildListsScreen::edit(std::optional<std::size_t> list) {
         store();
         select(at);
     };
+    OPENMOO2_LOG_DEBUG("ui", "build lists: editor opens: list {} of {} (the count = a new one)", list.value_or(lists_.size()), lists_.size());
     return Transition::push(
         std::make_unique<BuildListEditScreen>(art_, std::move(start), place_.queue, std::move(done)));
 }
 
+// Buttons: USE (or forget), NEW, EDIT, DELETE (twice to confirm) and CLOSE.
 Transition BuildListsScreen::press(std::size_t button) {
     const bool sure = std::exchange(sure_, false);
     if (button == 4) {
+        OPENMOO2_LOG_DEBUG("ui", "build lists close");
         return Transition::pop();
     }
     if (!buttons_.enabled(button)) {
+        OPENMOO2_LOG_DEBUG("ui", "build lists: button {} is not enabled", button);
         return Transition::stay();
     }
     switch (button) {
         case 0:
             if (forget_row(*selected_)) {
+                OPENMOO2_LOG_DEBUG("ui", "build lists: the waiting items are forgotten");
                 hooks_.forget();
                 place_.waiting.clear();
                 scroller_.set_total(rows());
                 select(rows() > 0 ? std::optional<std::size_t>{0} : std::nullopt);
                 return Transition::stay();
             }
+            OPENMOO2_LOG_DEBUG("ui", "build lists: list {} used, {} items", *selected_, lists_[*selected_].items.size());
             return hooks_.use(lists_[*selected_]);
         case 1:
             return edit(std::nullopt);
@@ -254,9 +281,11 @@ Transition BuildListsScreen::press(std::size_t button) {
             return edit(selected_);
         case 3:
             if (!sure) {
+                OPENMOO2_LOG_DEBUG("ui", "build lists: DELETE of list {} asks again", *selected_);
                 sure_ = true;
                 break;
             }
+            OPENMOO2_LOG_DEBUG("ui", "build lists: list {} deleted", *selected_);
             lists_.erase(lists_.begin() + static_cast<std::ptrdiff_t>(*selected_));
             store();
             select(rows() > 0 ? std::optional{std::min(*selected_, rows() - 1)} : std::nullopt);
@@ -267,6 +296,7 @@ Transition BuildListsScreen::press(std::size_t button) {
     return Transition::stay();
 }
 
+// The row under a point.
 std::optional<std::size_t> BuildListsScreen::row_at(render::Point at) const noexcept {
     for (std::size_t v = 0; v < kBuildListRows; ++v) {
         const std::size_t row = scroller_.first() + v;
@@ -277,6 +307,7 @@ std::optional<std::size_t> BuildListsScreen::row_at(render::Point at) const noex
     return std::nullopt;
 }
 
+// Escape or q close, Enter uses, arrows select, space cycles, Del deletes, n new, e edit.
 Transition BuildListsScreen::key(const InputEvent& e) {
     switch (e.key) {
         case Key::escape:
@@ -315,6 +346,7 @@ Transition BuildListsScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Buttons, scroll bar, pointer, and clicks on rows or beside the panel.
 Transition BuildListsScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
@@ -347,6 +379,7 @@ Transition BuildListsScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+// A button, a row or the bar sounds; the panel itself is silent.
 ClickSound BuildListsScreen::click_sound(render::Point at) const {
     if (const auto b = buttons_.at(at)) {
         return button_sound(buttons_, *b);
@@ -355,6 +388,7 @@ ClickSound BuildListsScreen::click_sound(render::Point at) const {
     return row_at(at) || scrolls || !kPanel.rect().contains(at) ? ClickSound::field : ClickSound::none;
 }
 
+// What the help lines say: the confirmation, the waiting items or the list's items.
 std::string BuildListsScreen::help_text() const {
     const bool german = art_.language == Language::german;
     const auto row = hover_ && *hover_ < rows() ? hover_ : selected_;
@@ -374,6 +408,7 @@ std::string BuildListsScreen::help_text() const {
                          : item_names(art_, items);
 }
 
+// The window with its rows, help and buttons.
 void BuildListsScreen::draw(Surface& surface) {
     if (!art_.metal) {
         return;
@@ -420,6 +455,7 @@ void BuildListsScreen::draw(Surface& surface) {
 
 // ---- one list ---------------------------------------------------------------------------------------------------
 
+// Starts with every item that can be in a list: endless ones first, the others by name.
 BuildListEditScreen::BuildListEditScreen(BuildListsArt art, BuildList list, std::vector<std::int16_t> queue, Done done)
     : art_(std::move(art)),
       list_(std::move(list)),
@@ -441,9 +477,11 @@ BuildListEditScreen::BuildListEditScreen(BuildListsArt art, BuildList list, std:
                    : (ea ? a > b : fold_for_search(art_.names.at(a), false) < fold_for_search(art_.names.at(b), false));
     });
     all_scroller_.set_total(all_.size());
+    OPENMOO2_LOG_DEBUG("ui", "build list editor opens: {} items, queue of {}, {} to choose from", list_.items.size(), queue_.size(), all_.size());
     items_changed();
 }
 
+// Tidies the items, drops the pick and enables the buttons.
 void BuildListEditScreen::items_changed() {
     list_.items = tidy_build_items(list_.items);
     item_scroller_.set_total(list_.items.size());
@@ -453,8 +491,10 @@ void BuildListEditScreen::items_changed() {
     buttons_.enable(2, !tidy_build_list_name(list_.name).empty());
 }
 
+// A click on the left list: takes the item out, or puts it in (at the picked place).
 void BuildListEditScreen::toggle(std::int16_t code) {
     const auto it = std::ranges::find(list_.items, code);
+    OPENMOO2_LOG_DEBUG("ui", "build list editor: item {} toggled", code);
     if (it != list_.items.end()) {
         list_.items.erase(it);
     } else if (picked_) {
@@ -484,7 +524,9 @@ void BuildListEditScreen::click_item(std::size_t index) {
     items_changed();
 }
 
+// FROM QUEUE, CLEAR, ACCEPT and CANCEL.
 Transition BuildListEditScreen::press(std::size_t button) {
+    OPENMOO2_LOG_DEBUG("ui", "build list editor: button {}, {} items", button, list_.items.size());
     if (button == 3) {
         return Transition::pop();
     }
@@ -503,6 +545,7 @@ Transition BuildListEditScreen::press(std::size_t button) {
     return Transition::stay();
 }
 
+// Typing the name; Escape cancels, Enter accepts.
 Transition BuildListEditScreen::type(const InputEvent& e) {
     switch (e.key) {
         case Key::escape:
@@ -517,6 +560,7 @@ Transition BuildListEditScreen::type(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Keys, buttons, wheel, scroll bars and clicks on the two lists.
 Transition BuildListEditScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return type(e);
@@ -555,6 +599,7 @@ Transition BuildListEditScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Rows, bars and buttons sound.
 ClickSound BuildListEditScreen::click_sound(render::Point at) const {
     if (const auto b = buttons_.at(at)) {
         return button_sound(buttons_, *b);
@@ -569,6 +614,7 @@ ClickSound BuildListEditScreen::click_sound(render::Point at) const {
     return on_bar(all_scroller_) || on_bar(item_scroller_) ? ClickSound::field : ClickSound::none;
 }
 
+// The editor with both lists and the help line.
 void BuildListEditScreen::draw(Surface& surface) {
     if (!art_.metal) {
         return;
@@ -618,6 +664,7 @@ void BuildListEditScreen::draw(Surface& surface) {
 
 // ---- the colonies -----------------------------------------------------------------------------------------------
 
+// Starts with no colony chosen.
 BuildTargetsScreen::BuildTargetsScreen(BuildListsArt art, std::string list_name, std::vector<Colony> colonies,
                                        Done done)
     : art_(std::move(art)),
@@ -629,9 +676,11 @@ BuildTargetsScreen::BuildTargetsScreen(BuildListsArt art, std::string list_name,
       buttons_({build_targets_button_rect(0), build_targets_button_rect(1), build_targets_button_rect(2),
                 build_targets_button_rect(3)}) {
     scroller_.set_total(colonies_.size());
+    OPENMOO2_LOG_DEBUG("ui", "build targets open: {} colonies", colonies_.size());
     choose_all(false);
 }
 
+// Colony slots of the chosen rows.
 std::vector<std::uint16_t> BuildTargetsScreen::chosen() const {
     std::vector<std::uint16_t> out;
     for (std::size_t i = 0; i < colonies_.size(); ++i) {
@@ -642,6 +691,7 @@ std::vector<std::uint16_t> BuildTargetsScreen::chosen() const {
     return out;
 }
 
+// Chooses or drops one row, or all.
 void BuildTargetsScreen::choose(std::size_t row, bool on) {
     on_[row] = on;
     buttons_.enable(2, std::ranges::find(on_, true) != on_.end());
@@ -652,6 +702,7 @@ void BuildTargetsScreen::choose_all(bool on) {
     buttons_.enable(2, on && !on_.empty());
 }
 
+// The row under a point.
 std::optional<std::size_t> BuildTargetsScreen::row_at(render::Point at) const noexcept {
     for (std::size_t v = 0; v < kBuildTargetRows; ++v) {
         const std::size_t row = scroller_.first() + v;
@@ -662,7 +713,9 @@ std::optional<std::size_t> BuildTargetsScreen::row_at(render::Point at) const no
     return std::nullopt;
 }
 
+// ALL, NONE, PUT ON and CANCEL.
 Transition BuildTargetsScreen::press(std::size_t button) {
+    OPENMOO2_LOG_DEBUG("ui", "build targets: button {}, {} colonies chosen", button, chosen().size());
     if (button == 3) {
         return Transition::pop();
     }
@@ -673,6 +726,7 @@ Transition BuildTargetsScreen::press(std::size_t button) {
     return buttons_.enabled(2) && done_ ? done_(chosen()) : Transition::stay();
 }
 
+// Keys, buttons, scrolling and clicks on rows.
 Transition BuildTargetsScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         if (e.key == Key::escape) {
@@ -706,6 +760,7 @@ Transition BuildTargetsScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Rows, bar and buttons sound.
 ClickSound BuildTargetsScreen::click_sound(render::Point at) const {
     if (const auto b = buttons_.at(at)) {
         return button_sound(buttons_, *b);
@@ -714,6 +769,7 @@ ClickSound BuildTargetsScreen::click_sound(render::Point at) const {
     return row_at(at) || scrolls || !kPanel.rect().contains(at) ? ClickSound::field : ClickSound::none;
 }
 
+// The colonies with their switches and what they build now.
 void BuildTargetsScreen::draw(Surface& surface) {
     if (!art_.metal) {
         return;
