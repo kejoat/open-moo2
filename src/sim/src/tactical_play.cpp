@@ -607,7 +607,7 @@ int TacticalBattle::move_missile(int m, int x, int y, int step) {
 void TacticalBattle::destroy_ship(int i, int x, int y, int how) {
     RecordTable& S = ships();
     i = s16(i);
-    OPENMOO2_LOG_TRACE("sim", "destroy: ship {} at {},{}, kind {}", i, x, y, how);
+    OPENMOO2_LOG_DEBUG("sim", "destroy: ship {} at {},{}, kind {}", i, x, y, how);
     const int other = S.u8(i, sf::owner) == (s_.combat.attacker_player & 0xFFFF) ? s_.combat.defender_player
                                                                                  : s_.combat.attacker_player;
     S.w8(i, sf::retreating, 0);
@@ -1645,7 +1645,7 @@ int TacticalBattle::board_kind(int a, int t) {
     const int ours = s16(mine + c_.fleet_leader_bonus(own, true) + c_.crew_boarding_bonus(a));
     const int defence = s16(c_.fleet_leader_bonus(enemy, true) + c_.fleet_leader_bonus(enemy, false) +
                             c_.has_special(t, sp::security) * 0x14 + c_.crew_boarding_bonus(t) + theirs);
-    OPENMOO2_LOG_TRACE("sim", "board: ship {} against {}: ours {} defence {}", a, t, ours, defence);
+    OPENMOO2_LOG_DEBUG("sim", "board: ship {} against {}: ours {} defence {}", a, t, ours, defence);
     if (ours <= defence - 20) {
         return 0;
     }
