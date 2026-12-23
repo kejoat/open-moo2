@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 
@@ -69,6 +70,49 @@ TEST_CASE("film: enlarged by the next whole number, at most four times", "[rende
     CHECK(render::film_factor({640, 480}, {0, 0, 640, 480}) == 1);
     CHECK(render::film_factor({640, 480}, {0, 0, 320, 240}) == 1);
     CHECK(render::film_factor({640, 480}, {0, 0, 1440, 1080}) == 3);
+}
+
+TEST_CASE("film: smooth enlargement follows the curve of Mitchell and Netravali", "[render][film]") {
+    const auto curve = [](double x) {
+        x = std::abs(x);
+        return x < 1   ? ((7 * x * x * x) - (12 * x * x) + (16.0 / 3)) / 6
+               : x < 2 ? ((-7.0 / 3 * x * x * x) + (12 * x * x) - (20 * x) + (32.0 / 3)) / 6
+                       : 0.0;
+    };
+    // Noise in all four channels, with widths that fill whole steps of eight values and ones that do not.
+    std::uint32_t seed = 520;
+    for (const render::Size size : {render::Size{16, 9}, {13, 7}, {1, 1}, {3, 2}}) {
+        render::Rgba32Image src = flat(size, 0);
+        for (std::uint8_t& v : src.bytes) {
+            seed = (seed * 1664525U) + 1013904223U;
+            v = static_cast<std::uint8_t>(seed >> 24U);
+        }
+        for (const std::int32_t factor : {2, 3, 4}) {
+            CAPTURE(size.w, size.h, factor);
+            render::Rgba32Image out;
+            render::enlarge_smooth(src, factor, out);
+            double worst = 0;
+            for (int y = 0; y < out.size.h; ++y) {
+                for (int x = 0; x < out.size.w; ++x) {
+                    const double sx = ((x + 0.5) / factor) - 0.5;
+                    const double sy = ((y + 0.5) / factor) - 0.5;
+                    for (int c = 0; c < 4; ++c) {
+                        double sum = 0;
+                        for (int j = static_cast<int>(std::floor(sy)) - 1; j <= std::floor(sy) + 2; ++j) {
+                            for (int i = static_cast<int>(std::floor(sx)) - 1; i <= std::floor(sx) + 2; ++i) {
+                                const int from = (std::clamp(j, 0, size.h - 1) * size.w) + std::clamp(i, 0, size.w - 1);
+                                sum +=
+                                    curve(sx - i) * curve(sy - j) * src.bytes[static_cast<std::size_t>((from * 4) + c)];
+                            }
+                        }
+                        const int got = out.bytes[static_cast<std::size_t>((((y * out.size.w) + x) * 4) + c)];
+                        worst = std::max(worst, std::abs(std::clamp(sum, 0.0, 255.0) - got));
+                    }
+                }
+            }
+            CHECK(worst < 1.0);
+        }
+    }
 }
 
 TEST_CASE("film: smooth enlargement keeps colours, edges and symmetry", "[render][film]") {
