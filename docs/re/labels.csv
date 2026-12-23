@@ -2097,6 +2097,7 @@ address,name,comment
 0x000cc64b,monster_demand_click,"code: click and hover of that dialog. Verified 2026-12-19 (#262)."
 0x000e9cd3,monster_paid,"code: (player=EAX, from=EDX, to=EBX) -> void; the lowest ship slot of side 12 at the star leaves, treasury -500, the side's mark there is cleared. Verified 2026-12-19 (#262)."
 0x00079138,owner_text_colours,"code: (owner=EAX, font=EDX, out=EBX, blink=CL) -> void; the 8 text colours of an owner: empires by colour number, 8..14 = 4 and 11. Verified 2026-12-19 for 8 and 12 (#262)."
+0x001156e2,slider_field_value,"code: (field) -> void; writes the value of a held slider field: start + (pointer - left) * (end - start) / width (upright: from the lower end), then limited to the field's least and most. The freighter box gives end = most + 1. Verified 2026-12-23 (#235)."
 0x00115478,slider_field_add,"code: adds a field whose held left button writes a value between two ends by the pointer's height; all scroll bars and sliders use it. Static; the rule verified by captures 2026-12-19 (#275)."
 0x0010a21d,research_list_mark_draw,"code: the bent mark in front of an entry of the field list. Verified by captures 2026-12-19 (#274)."
 0x000ac472,combat_field_catches,"code: (ship=EAX, stack=EDX, x=EBX, y=ECX) -> void; 15 pictures of the field of special 0x13 round the ship, the view goes there first. Verified 2026-12-19 by frame comparison (#252)."

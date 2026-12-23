@@ -34,6 +34,7 @@ CLOSE_ALL = [('k', 'ENTER', 0, 'l')] + [('k', 'ESC', 0, 'l')] * 8
 KEYS = {'ESC': 'escape', 'ENTER': 'enter'}
 PLAYER, PLAYER_SIZE, WAR_NEXT_TURN = 0x1AA0E, 0xEA9, 0x897
 SAME = ('EQUAL', 'marks')
+BATTLE = ('battle', 'tact')       # what the recordings call the battle's screen
 
 
 def script(steps: list) -> tuple[str, int]:
@@ -118,8 +119,8 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     out['turn'] = error or compare(w / 'turn.GAM', after)
     if out['turn'] in SAME:
         return out
-    # AUTO once per battle: the original lost the clicks before the last one
-    answers = [x for i, x in enumerate(rec['answers']) if x[0] != 'battle' or i == 0 or rec['answers'][i - 1][0] != 'battle']
+    # AUTO once per battle: the original lost the clicks before the last one, and one more click while AUTO plays stops it
+    answers = [x for i, x in enumerate(rec['answers']) if x[0] not in BATTLE or i == 0 or rec['answers'][i - 1][0] not in BATTLE]
     talks = [i for i, x in enumerate(answers) if x[0] == 'full']
     for name, first, start, extra in (('replay', [], ordered, wars(ordered.read_bytes())), ('whole', orders, before, [])):
         if name == 'whole' and out['orders'] not in SAME:
@@ -127,7 +128,7 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
         # a load on the first day asks for the home star's name again
         named = [('k', 'ENTER', 0, 'l')] if name == 'replay' and t == 0 and not any(x[0] == 'name' for x in answers) else []
         for less in range(min(3, len(talks)) + 1):          # the original needs more clicks through an audience than our screens
-            clicks = [(*answer(x[2])[:3], 'battle') if x[0] == 'battle' else answer(x[2]) for i, x in enumerate(answers)
+            clicks = [(*answer(x[2])[:3], 'battle') if x[0] in BATTLE else answer(x[2]) for i, x in enumerate(answers)
                       if i not in talks[:less]]
             got = compare(play(a, start, first + named + [TURN] + clicks + late(rec['blocked_t']) + CLOSE_ALL, w / f'{name}{less}', extra), after)
             if name not in out or got in SAME or len(got) < len(out[name]):
