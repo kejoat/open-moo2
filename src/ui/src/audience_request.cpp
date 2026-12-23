@@ -137,6 +137,10 @@ Transition AudienceScreen::answer_request(bool accept, std::uint16_t take) {
     return Transition::stay();
 }
 
+bool AudienceScreen::question_open() const noexcept {
+    return request_ != Request::answered && request_ != Request::greeting && view_.request.message != kNoQuestion;
+}
+
 Transition AudienceScreen::request_event(const InputEvent& event) {
     const bool pressed = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {

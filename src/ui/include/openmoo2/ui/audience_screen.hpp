@@ -252,6 +252,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "audience"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const render::Framebuffer8* side_picture() const override;
@@ -298,6 +299,7 @@ private:
     void show_message(int number, std::uint32_t wording, const sim::CommandResult* offer = nullptr);
     Transition react(const InputEvent& event);
     // The scene of an empire that asks something (audience_request.cpp).
+    [[nodiscard]] bool question_open() const noexcept;  // the lines of a request wait for an answer
     Transition request_event(const InputEvent& event);
     void open_request();
     Transition answer_request(bool accept, std::uint16_t take);

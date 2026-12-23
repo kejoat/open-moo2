@@ -1629,6 +1629,27 @@ Transition AudienceScreen::react(const InputEvent& event) {
     return Transition::stay();
 }
 
+// The lines of the menus and the small map wait for the release, as every field of the original.
+std::vector<HeldButton> AudienceScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    if (entrance_runs() || view_.statement || state_.empty_room || state_.closing) {
+        return out;
+    }
+    const bool request = view_.request.message != 0;
+    if (request ? !question_open() : !view_.talks && state_.level == AudienceLevel::main) {
+        return out;
+    }
+    for (std::size_t i = 0; i < entry_count(); ++i) {
+        if (request || entry_enabled(i)) {
+            out.push_back({.field = entry_field(i)});
+        }
+    }
+    if (!request && state_.map_pick && handlers_.send) {
+        out.push_back({.field = kMapBox});
+    }
+    return out;
+}
+
 void AudienceScreen::stand_still() {
     state_.still = true;
     state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);
