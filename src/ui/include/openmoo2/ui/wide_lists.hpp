@@ -67,8 +67,14 @@ struct ColoniesListLayout {
     std::int32_t queue_x = 512;
     std::int32_t queue_growth = 0;
 
+    bool extra_sorts = false;  // Remake (#436): three more sort buttons
+
     // Odd or too small widths are corrected.
-    [[nodiscard]] static ColoniesListLayout for_width(std::int32_t canvas_width);
+    [[nodiscard]] static ColoniesListLayout for_width(std::int32_t canvas_width, bool extra_sorts = false);
+    // The bar holds all ten sort buttons at once; otherwise a click on its plate changes the set.
+    [[nodiscard]] bool sorts_in_one_row() const noexcept;
+    // Where the original's button stands on the widened bar (the background picture is cut there).
+    [[nodiscard]] std::int32_t spread_sort_x(std::size_t button) const noexcept;
     // What stands right of the building text (BUY, the scroll bar, the map, the readout, RETURN) moves by this much.
     [[nodiscard]] std::int32_t extra() const noexcept { return width - 640; }
     [[nodiscard]] const Column* column(ColonyColumn what) const noexcept;

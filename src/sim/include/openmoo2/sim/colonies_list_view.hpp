@@ -58,9 +58,10 @@ struct ColoniesListRow {
     std::int16_t industry = 0;
     std::int16_t science = 0;
     std::int16_t bc = 0;
-    std::int8_t morale = 0;   // colony +7, in steps of 5 %
-    bool grows_food = true;   // colony +0xE0 is not 0: otherwise a text stands in the farmers' column
-    std::int16_t event = -1;  // the event running at the colony or its star, -1 none (shown with the name)
+    std::int8_t morale = 0;     // colony +7, in steps of 5 %
+    bool grows_food = true;     // colony +0xE0 is not 0: otherwise a text stands in the farmers' column
+    std::int16_t event = -1;    // the event running at the colony or its star, -1 none (shown with the name)
+    std::int32_t distance = 0;  // parsecs from the capital's star, 0 without a capital (the Remake's sort, #436)
     PlanetNote summary{};
 };
 

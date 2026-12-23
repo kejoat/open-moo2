@@ -42,6 +42,8 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
 | K11 | Own keys (change the key of an action) | medium | M | - | **built**, #299 ([`key-bindings.md`](key-bindings.md)) |
 | K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
+| K15 | **Colonies list sorted by morale, growth and distance** as well (#436, below) | medium, high for large empires | S | on | **built** (Remake only, no switch: nothing changes until it is used) |
+| K16 | **The map scrolls while the pointer touches the window's edge** (#437, below) | medium | S | off | **built** (`edge_scroll`) |
 | K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 
 **Second list (owner, 2026-12-19),** from a comparison with the sister project and other remakes; each one has its issue:
@@ -136,6 +138,38 @@ So only this was missing, as keys (switch `keys_fleets`, on: nothing changes unt
 - The last destination is the star of the last accepted move order, also one given by the mouse. It is not saved, a
   loaded or new game starts without one, and in a hot seat every human has his own. An unexplored star is not named.
 - G keeps its meaning over the panel (the GAME menu).
+
+## More sort keys of the colonies list (#436)
+
+The original's seven sorts stay as they are. The Remake adds three, always on: nothing is sorted differently until the
+player uses one. Classic has none of them (no buttons, keys or mark).
+
+| Button | Key | Order |
+|---|---|---|
+| Morale | M | best first. Under a government without morale all colonies are equal, so nothing moves |
+| Growth | G | fastest growth first (the value of the scan text, "+73k"); a shrinking colony comes last |
+| Distance | D | nearest first: parsecs from the star of the **capital** to the colony's star (the F9 measure of the map); without a capital all are equal |
+
+- Equal values keep the order the list had before, as in the original's sorts; so sorting by name and then by distance
+  orders the colonies of one star by name. A second click changes nothing, as in the original.
+- **Where the buttons are.** The bar has no free room at 640 columns: a small arrow stands on its "SORT" plate, and a
+  click there shows the three new buttons instead of the seven (and back). The bar shows the set of the chosen sort on
+  entry. From a canvas 212 columns wider than 640 (16:9) all ten stand side by side and there is no arrow. The buttons
+  are built from the player's own lit "name" button and the game's font (no new art), in English or German.
+- A sort by **owner** was also asked for and is not built: in a list of one's own colonies every row has the same
+  owner (question to the owner, #436).
+
+## The map at the window's edge (#437)
+
+Setting `edge_scroll` ("Scroll the map at the edge"), **off** at first: in a window it moves the map whenever the
+pointer is on its way out.
+
+- Only the galaxy map, and only the Remake's zoomed view that can still move; the view stays inside the galaxy.
+- The edge is that of the **window** (the whole screen in full screen): 6 window pixels, both axes, corners scroll
+  diagonally; 8 game pixels per clock tick (480 a second).
+- It stops when the pointer leaves the window or the window loses the focus, while a box, the fleet panel or another
+  screen is on top, and while the map is dragged.
+- Classic has no camera and the switch is forced off there.
 
 ## Details
 

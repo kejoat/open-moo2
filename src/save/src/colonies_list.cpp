@@ -14,6 +14,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
@@ -33,7 +34,8 @@ constexpr std::size_t kColonyFarmOffset = 0xE0;
 constexpr std::size_t kPlanetSpecialOffset = 0x0F;
 constexpr std::size_t kStarGoToOffset = 0x17;  // s8 per empire: the planet the empire goes to first, -1 none
 constexpr std::size_t kShipSortByteOffset = 0x10;
-constexpr int kFirstShipCode = -100;  // codes <= -100 are ship records
+constexpr int kFirstShipCode = -100;          // codes <= -100 are ship records
+constexpr std::size_t kCapitalOffset = 0x29;  // player: planet number of the capital (s16)
 
 std::int16_t s16_at(const std::array<std::uint8_t, kColonySize>& raw, std::size_t at) {
     return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
@@ -173,6 +175,12 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         }
     }
 
+    // The star of the capital, for the distance of every colony from it.
+    const auto capital = static_cast<std::uint16_t>(s16_at(player.raw, kCapitalOffset));
+    const Star* home = capital < save.planets.size() && save.planets[capital].star < save.stars.size()
+                           ? &save.stars[save.planets[capital].star]
+                           : nullptr;
+
     for (std::size_t slot = 0; slot < save.colonies.size() && slot < kColonySlots; ++slot) {
         const Colony& colony = save.colonies[slot];
         if (!colony.used() || colony.owner != viewer || colony.raw[kColonyOutpostByte] != 0) {
@@ -208,6 +216,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         row.morale = static_cast<std::int8_t>(colony.raw[kColonyMoraleOffset]);
         row.grows_food = colony.raw[kColonyFarmOffset] != 0;
         row.event = colony_event(*state, static_cast<int>(slot), planet.star);
+        row.distance = home != nullptr ? sim::Movement::parsecs_between(home->x, home->y, star.x, star.y) : 0;
         row.summary = {.food_x2 = colony.raw[kColonyFoodPerFarmerOffset],
                        .industry = colony.raw[kColonyFoodPerFarmerOffset + 1],
                        .research = colony.raw[kColonyFoodPerFarmerOffset + 2],

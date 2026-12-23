@@ -11,6 +11,7 @@
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/colony_marks.hpp"
+#include "openmoo2/ui/colony_sorts.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/pop_icons.hpp"
@@ -814,4 +815,126 @@ TEST_CASE("colonies list screen: a German farming note of one line stands in the
     CHECK(top(640, true) == 37);
     CHECK(top(1280, true) == 43);
     CHECK(top(1280, false) == 43);
+}
+
+namespace {
+
+// Three colonies that differ in morale, growth and distance.
+sim::ColoniesListView three_colonies() {
+    sim::ColoniesListView view;
+    view.rows = {row(0, "a"), row(1, "b"), row(2, "c")};
+    view.rows[0].morale = 1;
+    view.rows[1].morale = 4;
+    view.rows[2].morale = 1;
+    view.rows[0].growth = -5;
+    view.rows[1].growth = 20;
+    view.rows[2].growth = 90;
+    view.rows[0].distance = 7;
+    view.rows[1].distance = 7;
+    view.rows[2].distance = 0;
+    return view;
+}
+
+// The art with pictures for the three further buttons too.
+std::shared_ptr<const ui::ColoniesListArt> art_with_extra_sorts() {
+    auto art = std::make_shared<ui::ColoniesListArt>(*test_art());
+    for (std::size_t i = 0; i < ui::kExtraSortWidth.size(); ++i) {
+        art->sort_normal[ui::kSortCount + i] = block(ui::kExtraSortWidth[i], 24, 9);
+        art->sort_selected[ui::kSortCount + i] = block(ui::kExtraSortWidth[i], 24, 10);
+    }
+    return art;
+}
+
+void click_at(ui::ColoniesListScreen& screen, std::int32_t x, std::int32_t y) {
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, x, y));
+}
+
+}  // namespace
+
+TEST_CASE("colonies list sort: morale and growth descend, distance ascends, equal rows keep the order",
+          "[ui][colonies]") {
+    const ui::ColoniesListTexts t = texts();
+    sim::ColoniesListView view = three_colonies();
+    std::vector<std::size_t> order{0, 1, 2};
+    ui::colonies_list_sort(order, view, t, ui::ColoniesSort::morale);
+    CHECK(order == std::vector<std::size_t>{1, 0, 2});
+    ui::colonies_list_sort(order, view, t, ui::ColoniesSort::growth);
+    CHECK(order == std::vector<std::size_t>{2, 1, 0});
+    ui::colonies_list_sort(order, view, t, ui::ColoniesSort::distance);
+    CHECK(order == std::vector<std::size_t>{2, 1, 0});  // 1 and 0 are as far: the growth order stays
+    // Governments without morale: nothing to sort by.
+    view.government = 6;
+    order = {2, 0, 1};
+    ui::colonies_list_sort(order, view, t, ui::ColoniesSort::morale);
+    CHECK(order == std::vector<std::size_t>{2, 0, 1});
+}
+
+TEST_CASE("colonies list sorts: Classic has no further keys, buttons or plate", "[ui][colonies][classic]") {
+    ui::ColoniesListScreen screen(three_colonies(), art_with_extra_sorts(), nullptr);
+    openmoo2::test::walk_held(screen);
+    for (const char c : {'m', 'g', 'd'}) {
+        screen.handle(key(c));
+        CHECK(screen.state().sort == ui::ColoniesSort::name);
+    }
+    click_at(screen, ui::kListSortPlate.x + 4, ui::kListSortPlate.y + 4);
+    CHECK_FALSE(screen.state().more_sorts);
+    CHECK_FALSE(screen.layout().extra_sorts);
+    for (std::size_t i = ui::kSortCount; i < ui::kAllSortCount; ++i) {
+        CHECK_FALSE(ui::sort_shown(i, screen.layout(), false));
+        CHECK_FALSE(ui::sort_shown(i, screen.layout(), true));
+    }
+    // A Remake order left in the shared position is not taken over.
+    auto scroll = std::make_shared<ui::ColonyScroll>();
+    scroll->list_sort = static_cast<std::uint8_t>(ui::ColoniesSort::growth);
+    screen.share_scroll(scroll);
+    CHECK(screen.state().sort == ui::ColoniesSort::name);
+}
+
+TEST_CASE("colonies list sorts: keys and the plate at 640 columns", "[ui][colonies]") {
+    ui::ColoniesListScreen screen(three_colonies(), art_with_extra_sorts(), nullptr);
+    screen.set_extra_sorts(true);
+    screen.handle(key('g'));
+    CHECK(screen.state().sort == ui::ColoniesSort::growth);
+    CHECK(screen.state().order == std::vector<std::size_t>{2, 1, 0});
+    CHECK(screen.state().more_sorts);  // the chosen button is on show
+    screen.handle(key('n'));
+    CHECK_FALSE(screen.state().more_sorts);
+    click_at(screen, ui::kListSortPlate.x + 4, ui::kListSortPlate.y + 4);
+    CHECK(screen.state().more_sorts);
+    CHECK(screen.state().sort == ui::ColoniesSort::name);  // turning the bar sorts nothing
+    click_at(screen, ui::page_sort_x(2, 0) + 4, ui::kListSortY + 4);
+    CHECK(screen.state().sort == ui::ColoniesSort::distance);
+    openmoo2::test::walk_held(screen);
+    ui::Surface surface;
+    screen.draw(surface);
+    CHECK(surface.pixels().at({ui::page_sort_x(2, 0) + 1, ui::kListSortY + 1}) == 10);  // lit
+}
+
+TEST_CASE("colonies list sorts: a wide canvas holds all ten buttons side by side", "[ui][colonies][wide]") {
+    for (const std::int32_t width : {640, 700, 854, 960, 1280}) {
+        CAPTURE(width);
+        const auto layout = ui::ColoniesListLayout::for_width(width, true);
+        CHECK(layout.sorts_in_one_row() == (width >= 852));
+        for (const bool more : {false, true}) {
+            std::int32_t end = ui::kListSortX.front();
+            const bool one_row = layout.sorts_in_one_row();  // there the last original one is narrower
+            const std::array<std::int32_t, ui::kAllSortCount> widths{50, 78, 42, 63, 66, 86, one_row ? 32 : 36,
+                                                                     62, 70, 80};
+            for (std::size_t i = 0; i < ui::kAllSortCount; ++i) {
+                if (ui::sort_shown(i, layout, more)) {
+                    CHECK(layout.sort_x(i) >= end);
+                    end = layout.sort_x(i) + widths[i];
+                }
+            }
+            CHECK(end <= 89 + (one_row ? 423 : 427) + layout.extra());
+        }
+    }
+    // Without the further keys everything stands where it stood.
+    for (const std::int32_t width : {640, 854}) {
+        const auto classic = ui::ColoniesListLayout::for_width(width);
+        for (std::size_t i = 0; i < ui::kSortCount; ++i) {
+            CHECK(classic.sort_x(i) == classic.spread_sort_x(i));
+        }
+    }
+    CHECK(ui::ColoniesListLayout::for_width(640, true).sort_x(3) == ui::kListSortX[3]);
 }

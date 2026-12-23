@@ -125,6 +125,7 @@ TEST_CASE("comfort keys: a list of keys longer than the box is scrolled", "[ui][
     wheel.type = ui::InputEvent::Type::mouse_wheel;
     wheel.wheel = 1;
     CHECK(help.handle(wheel).kind == ui::Transition::Kind::stay);
+    help.handle(wheel);  // a notch moves three lines
     CHECK(help.first() == 0);
     CHECK(help.handle(letter('x')).kind == ui::Transition::Kind::pop);  // any other key still closes it
 }

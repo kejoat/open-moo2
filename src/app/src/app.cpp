@@ -3401,7 +3401,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     screen->share_scroll(session.colony_scroll);
     screen->set_overlays(&session.overlays);
     screen->set_colonist_handlers(colonist_handlers(session));
-    screen->set_hidden_features(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
+    const bool remake = session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern;
+    screen->set_hidden_features(remake);
+    screen->set_extra_sorts(remake);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 

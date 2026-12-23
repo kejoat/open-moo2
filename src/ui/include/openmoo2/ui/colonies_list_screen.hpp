@@ -57,8 +57,21 @@ inline constexpr std::array<std::int32_t, 3> kListPopX{101, 236, 378};      // c
 inline constexpr std::array<std::int32_t, 3> kListPopLimit{236, 378, 512};  // start of the next column
 
 // The sort buttons in their order; `producing` sorts by the queue's first item.
-enum class ColoniesSort : std::uint8_t { name, population, food, industry, science, producing, bc };
-inline constexpr std::size_t kSortCount = 7;
+// The last three exist in the Remake only (#436, ui/colony_sorts.hpp).
+enum class ColoniesSort : std::uint8_t {
+    name,
+    population,
+    food,
+    industry,
+    science,
+    producing,
+    bc,
+    morale,
+    growth,
+    distance
+};
+inline constexpr std::size_t kSortCount = 7;      // the original's buttons
+inline constexpr std::size_t kAllSortCount = 10;  // with the Remake's
 
 // The mouse fields of visible row `row` (0..9), inclusive corners as in the original.
 [[nodiscard]] render::Rect list_name_field(std::size_t row, const ColoniesListLayout& layout = {}) noexcept;
@@ -87,7 +100,9 @@ struct ColoniesListTexts {
 [[nodiscard]] std::string colonies_list_empire_text(const ColoniesListTexts& texts, const sim::EmpireReadout& empire);
 
 // Sorts `order` (indices into view.rows; best first) by `sort`: name ascending (case blind), the number columns
-// descending, producing by item kind (descending), then item name (descending), then turns (ascending). The sort is
+// descending, producing by item kind (descending), then item name (descending), then turns (ascending). The Remake's
+// morale (all equal under a government without morale) and growth are descending, distance (parsecs from the capital)
+// ascending. The sort is
 // stable and works on the order it is given, as the original sorts the list it already has: equal rows keep the order
 // the previous sort left (docs/re/colonies-list.md "Which colonies, in which order").
 void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesListView& view,
@@ -106,8 +121,12 @@ struct ColoniesListArt {
     std::shared_ptr<const render::Sprite> scroll_up{};
     std::shared_ptr<const render::Sprite> scroll_down{};
     std::shared_ptr<const render::Sprite> return_pressed{}, up_pressed{}, down_pressed{};
-    std::array<std::shared_ptr<const render::Sprite>, kSortCount> sort_normal{};
-    std::array<std::shared_ptr<const render::Sprite>, kSortCount> sort_selected{};
+    std::array<std::shared_ptr<const render::Sprite>, kAllSortCount> sort_normal{};  // 7..9 are made, not loaded
+    std::array<std::shared_ptr<const render::Sprite>, kAllSortCount> sort_selected{};
+    // For ten buttons in one row (#436): the original's words without the field behind them, and the last one's lit
+    // picture without the field's frame.
+    std::array<std::shared_ptr<const render::Sprite>, kSortCount> sort_words{};
+    std::shared_ptr<const render::Sprite> sort_last_lit{};
     std::array<std::shared_ptr<const render::Sprite>, kListRows> buy{};         // frame 0: BUY can be used
     std::array<std::shared_ptr<const render::Sprite>, kListRows> buy_locked{};  // frame 1: bought this turn
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> race_icons{};  // RACEICON.LBX entries used by the rows
@@ -143,6 +162,7 @@ struct ColoniesListState {
     std::int32_t pointed_colonist = -1;  // the colonist of the selected colony under the pointer, -1 none
     bool pop_lit = false;                // the phase in which that colonist is drawn darker
     bool summary = false;                // the planet summary of the selected colony is open
+    bool more_sorts = false;             // Remake at a narrow width: the bar shows the second set of sort buttons
     std::optional<CarriedColonists> carried{};
     // What lies over the list: under a question the carried colonists stay where they were put down, without the
     // pointer picture; under a message they are not drawn.
@@ -192,6 +212,8 @@ public:
     // Remake only: two things the original holds but never reaches (docs/re/colonies-list.md "Never reached"): a right
     // click on a name shows the planet's facts instead of the help page, and the stars of the small map react.
     void set_hidden_features(bool on) { hidden_features_ = on; }
+    // Remake only (#436): sorting by morale, growth and distance as well.
+    void set_extra_sorts(bool on);
     // The scroll position shared with the colony screen's box; without it the list keeps its own.
     void share_scroll(std::shared_ptr<ColonyScroll> scroll);
     ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art, OpenColony open_colony,
@@ -249,6 +271,7 @@ private:
     OpenBuild open_build_;
     ColonistHandlers colonists_{};
     bool hidden_features_ = false;
+    bool extra_sorts_ = false;
     std::shared_ptr<ColonyScroll> scroll_ = std::make_shared<ColonyScroll>();
     BarHold bar_hold_{};
     ColoniesListState state_{};
