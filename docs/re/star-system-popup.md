@@ -113,8 +113,13 @@ The star special line (a wormhole star's right-aligned line at the bottom right)
 
 - **Which planet is hovered:** each planet icon is a mouse field; the id of the field under the pointer (a global "scanned icon"
   value) selects the planet; the popup draw routine then draws, after the markers, the brackets and the
-  info box of that planet (static; the draw order is verified), and the title last. Hit box of a field: only measured
-  with the pointer on the planet centre (the remake uses the planet sprite square, hypothesis).
+  info box of that planet (static; the draw order is verified), and the title last. **The field** (*verified* 2026-12-23
+  with two recorded turns, #235; read at 0xA1C74): as wide as the picture plus one pixel, but not at its place: top-left
+  `(174 + dx - dim/2, 137 + dy - dim/2)`, two pixels right and down, in every box; on the leaders screen one pixel left and up of the
+  picture (*static*). **An asteroid belt** has no field: when no other field is under the pointer, the nearest of seven ellipses
+  around `(171, 134)` counts (0xEBFCB: the five orbits and two guard lines with the radii 22.5 x 11.8 and 165.0 x 87.3), so a belt
+  answers along its whole orbit. The remake's `ui::popup_orbit_at` gives the same orbit for all but some 200 of 66,531 points (they lie on
+  the border between two orbits: the original looks its angles up in a coarse table). Not checked: belts on the leaders screen.
 - **Brackets (verified):** `BUFFER0` 75 (35 x 35, picture values 78, 80, 81 only) with its top-left at
   `(172 + dx - 17, 135 + dy - 17)` relative to the box (centred on the planet). The three values are recoloured: for a planet
   without colony screen colours 11, 13, 14 (the grey ramp 6.. plus value - 73; verified twice for one planet, a second

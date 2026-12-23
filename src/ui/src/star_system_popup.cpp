@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <utility>
@@ -1387,20 +1388,56 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
     }
 }
 
+render::Rect popup_planet_field(const StarSystemPopupArt& art, const PopupPlanet& planet) noexcept {
+    const std::int32_t shift = art.layout == PopupLayout::leaders ? -1 : 2;
+    return {planet.corner.x + shift, planet.corner.y + shift, planet.dim + 1, planet.dim + 1};
+}
+
+std::optional<std::uint8_t> popup_orbit_at(render::Point from_centre) noexcept {
+    // The five orbits between two guard lines: nearer to the sun or further out than halfway to a guard is no orbit.
+    constexpr std::array<std::pair<std::int32_t, std::int32_t>, 7> kLines{
+        {{225, 118}, kOrbitRadii[0], kOrbitRadii[1], kOrbitRadii[2], kOrbitRadii[3], kOrbitRadii[4], {1650, 873}}};
+    if (from_centre == render::Point{}) {
+        return std::nullopt;
+    }
+    // The original measures from the pointer to the sun, so its rounding is mirrored.
+    const std::int32_t x = -from_centre.x;
+    const std::int32_t y = from_centre.y;
+    std::size_t nearest = 0;
+    std::int32_t best = std::numeric_limits<std::int32_t>::max();
+    for (std::size_t k = kLines.size(); k-- > 0;) {  // of two equally near lines the outer one counts
+        const auto [rx, ry] = kLines[k];
+        const double degrees =
+            std::atan2(static_cast<double>(y * rx), static_cast<double>(x * ry)) * 180.0 / 3.14159265358979323846;
+        const auto angle = static_cast<std::int32_t>(std::lround(degrees));
+        const std::int32_t dx = round_tenths(scaled_sine(angle + 90, rx) + 5) - x;
+        const std::int32_t dy = round_tenths(scaled_sine(angle, ry) - 5) - y;
+        const std::int32_t distance = dx * dx + dy * dy;
+        if (distance < best) {
+            best = distance;
+            nearest = k;
+        }
+    }
+    if (nearest == 0 || nearest + 1 == kLines.size()) {
+        return std::nullopt;
+    }
+    return static_cast<std::uint8_t>(nearest - 1);
+}
+
 PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, render::Point pos,
                           const PopupHover& previous) {
     PopupHover hover = previous;
     hover.planet.reset();
     hover.ship.reset();
     hover.gate.reset();
+    constexpr std::uint8_t kBelt = 1;
+    const render::Point rel{pos.x - origin.x, pos.y - origin.y};
+    const bool rings = art.layout == PopupLayout::popup;  // on the leaders screen a belt's place is not checked yet
     for (std::size_t k = 0; k < art.planets.size(); ++k) {
-        const PopupPlanet& p = art.planets[k];
-        const render::Rect icon{origin.x + p.corner.x, origin.y + p.corner.y, p.dim, p.dim};
-        if (icon.contains(pos)) {
+        if ((art.planets[k].kind != kBelt || !rings) && popup_planet_field(art, art.planets[k]).contains(rel)) {
             hover.planet = k;
         }
     }
-    const render::Point rel{pos.x - origin.x, pos.y - origin.y};
     for (std::size_t k = 0; k < art.ships.size(); ++k) {
         if (art.ships[k].field.contains(rel)) {
             hover.ship = k;
@@ -1413,6 +1450,15 @@ PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, r
             hover.gate = k;
             hover.planet.reset();
             break;
+        }
+    }
+    if (rings && !hover.planet && !hover.ship && !hover.gate) {
+        const std::optional<std::uint8_t> orbit =
+            popup_orbit_at({rel.x - kPopupOrbitCentre.x, rel.y - kPopupOrbitCentre.y});
+        for (std::size_t k = 0; orbit && k < art.planets.size(); ++k) {
+            if (art.planets[k].kind == kBelt && art.planets[k].orbit == *orbit) {
+                hover.planet = k;
+            }
         }
     }
     if (hover.ship != previous.ship) {
@@ -1463,8 +1509,8 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
         return on_close ? Transition::pop() : Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_move) {
-        // The last planet whose icon contains the pointer (the original keeps the last matching field; the icon box
-        // is the planet sprite's, hypothesis). The strip and gate fields win over planets, first registered first.
+        // The last planet whose field contains the pointer (the original keeps the last matching field). The strip and
+        // gate fields win over planets, first registered first.
         hover_ = popup_hover_at(*art_, origin_, event.pos, hover_);
         return Transition::stay();
     }
@@ -1492,8 +1538,8 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
             }
         }
         for (const PopupPlanet& p : art_->planets) {
-            const render::Rect icon{origin_.x + p.corner.x, origin_.y + p.corner.y, p.dim, p.dim};
-            if (p.own && icon.contains(event.pos) && open_colony_) {
+            if (p.own && popup_planet_field(*art_, p).contains({event.pos.x - origin_.x, event.pos.y - origin_.y}) &&
+                open_colony_) {
                 return open_colony_(p.colony);
             }
         }

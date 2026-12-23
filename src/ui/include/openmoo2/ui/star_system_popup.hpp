@@ -177,6 +177,16 @@ inline constexpr render::Point kArrivalReportOrigin{147, 104};
 // Draws the box with its top-left corner at `origin` (clip: the map window). `frame_counter` is the original's global
 // popup frame counter: planet frame = counter % frame count. The screen palette gets colours 192..255.
 // `hover`: the planet under the pointer (brackets and info box), the fleet or gate icon (tooltip) and the frames.
+// The mouse field of a planet relative to the box. It is wider than the picture by one pixel and stands beside it: two
+// pixels right and down in the box over the map, one pixel left and up on the leaders screen (0xA1C74 with the offsets
+// of its callers).
+[[nodiscard]] render::Rect popup_planet_field(const StarSystemPopupArt& art, const PopupPlanet& planet) noexcept;
+
+// The orbit whose ellipse is the nearest to a point, relative to the point the original measures from (171, 134 of the
+// box); none near the sun and far outside. An asteroid belt is under the pointer along its whole orbit (0xEBFCB).
+[[nodiscard]] std::optional<std::uint8_t> popup_orbit_at(render::Point from_centre) noexcept;
+inline constexpr render::Point kPopupOrbitCentre{171, 134};
+
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
                             std::uint32_t frame_counter, const PopupHover& hover = {});
 
@@ -184,7 +194,8 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
 void popup_planet_colours(const StarSystemPopupArt& art, formats::Vga6Palette& palette);
 
 // Which planet, fleet icon or gate icon the pointer is on in a box drawn at `origin` (the original keeps the last
-// matching planet field; fleet and gate fields win over planets). Keeps the animation phases of `previous`.
+// matching planet field; fleet and gate fields win over planets, a belt comes last). Keeps the animation phases of
+// `previous`.
 [[nodiscard]] PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, render::Point pos,
                                         const PopupHover& previous);
 

@@ -47,7 +47,7 @@ def script(steps: list) -> tuple[str, int]:
             out += [f'at {t} move {a} {b}', f'at {t + 3} click {a} {b}']
             if wait != 's':
                 out.append(f'at {t + 5} move 300 300')
-        t += FRAMES[wait] + 6
+        t += FRAMES.get(wait, wait) + 6                 # a number: frames as they are
     return '\n'.join(out) + '\n', t
 
 
@@ -65,6 +65,23 @@ def answer(a) -> tuple:
         return 'k', a, 0, 'l'
     x, y = (int(v) for v in a.strip('()').split(',')) if isinstance(a, str) else a
     return 'c', x, y, 'l'
+
+
+def clicks_of(answers: list) -> list:
+    """The recorded answers (screen, number, place, seconds) as steps, with the long waits of the recording (a bombardment plays on)."""
+    out = []
+    for i, x in enumerate(answers):
+        gap = answers[i + 1][3] - x[3] if i + 1 < len(answers) and len(x) > 3 else 0
+        out.append((*answer(x[2])[:3], 'battle') if x[0] in BATTLE else (*answer(x[2])[:3], int(gap * 60)) if gap > 5 else answer(x[2]))
+    return out
+
+
+def one_auto(answers: list) -> list:
+    """AUTO once per battle: the original lost the clicks before the last one, and one more click while AUTO plays stops it. A second
+    click long after the first one is a real one: the recorder waits while the button is lit."""
+    def again(x, y):
+        return x[0] in BATTLE and y[0] in BATTLE and not (len(x) > 3 and y[3] - x[3] >= 8)
+    return [x for i, x in enumerate(answers) if i == 0 or not again(answers[i - 1], x)]
 
 
 def wars(save: bytes) -> list[str]:
@@ -119,8 +136,7 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     out['turn'] = error or compare(w / 'turn.GAM', after)
     if out['turn'] in SAME:
         return out
-    # AUTO once per battle: the original lost the clicks before the last one, and one more click while AUTO plays stops it
-    answers = [x for i, x in enumerate(rec['answers']) if x[0] not in BATTLE or i == 0 or rec['answers'][i - 1][0] not in BATTLE]
+    answers = one_auto(rec['answers'])
     talks = [i for i, x in enumerate(answers) if x[0] == 'full']
     for name, first, start, extra in (('replay', [], ordered, wars(ordered.read_bytes())), ('whole', orders, before, [])):
         if name == 'whole' and out['orders'] not in SAME:
@@ -128,8 +144,7 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
         # a load on the first day asks for the home star's name again
         named = [('k', 'ENTER', 0, 'l')] if name == 'replay' and t == 0 and not any(x[0] == 'name' for x in answers) else []
         for less in range(min(3, len(talks)) + 1):          # the original needs more clicks through an audience than our screens
-            clicks = [(*answer(x[2])[:3], 'battle') if x[0] in BATTLE else answer(x[2]) for i, x in enumerate(answers)
-                      if i not in talks[:less]]
+            clicks = clicks_of([x for i, x in enumerate(answers) if i not in talks[:less]])
             got = compare(play(a, start, first + named + [TURN] + clicks + late(rec['blocked_t']) + CLOSE_ALL, w / f'{name}{less}', extra), after)
             if name not in out or got in SAME or len(got) < len(out[name]):
                 out[name] = got

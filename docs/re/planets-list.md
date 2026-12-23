@@ -261,6 +261,10 @@ command of the fleet panel's button (`FoundByShip`, then the landing scene), NO 
 was (`app::send_settles_here`). The settled planet leaves the list at once; the other rows keep their planets and their order
 (`ui::planets_list_view_changed`).
 
+**Escape and the notice of the course** (*verified* 2026-12-23, English 1.31, a save with two free colony ships): the notice of the first
+ship goes with Escape, Enter or a click; the notice of the second (last) one ignores Escape and goes with a click only (a letter was not
+tried). A question before it makes no difference. The reason is not known (*open*); the remake closes both with Escape.
+
 **Trip planner and the nearest ship.** For every ship of the summary and every star the original runs the trip planner
 (`fleet-movement.md` "The trip planner": the eta in turns and an ok flag, plus a *blocked* flag when a black hole lane
 refuses the trip). A star with a listed planet that the ship reaches gets the ship as the **nearest** of its list records when

@@ -71,6 +71,18 @@ class HumanCmpTest(unittest.TestCase):
                          [('c', 273, 384, 'l'), ('k', 'ESC', 0, 'l')])
         self.assertEqual(len(C.late(['  save blocked, answer (400, 346) (lr-save-0.png)'])), 5)
 
+    def test_long_waits_of_the_recording_are_kept(self):
+        got = C.clicks_of([['map', 12, [380, 318], 22.9], ['map', 12, [400, 345], 29.4], ['tact', 12, [300, 373], 31.0], ['map', 0, 'ESC', 60.0]])
+        self.assertEqual(got, [('c', 380, 318, 390), ('c', 400, 345, 'l'), ('c', 300, 373, 'battle'), ('k', 'ESC', 0, 'l')])
+        self.assertEqual(C.clicks_of([['map', [1, 2], [380, 318]]]), [('c', 380, 318, 'l')])
+
+    def test_one_auto_per_battle_unless_the_button_went_out(self):
+        a, b, c = (['tact', 12, [300, 373], t] for t in (10.0, 12.2, 22.7))
+        self.assertEqual(C.one_auto([a, b]), [a])
+        self.assertEqual(C.one_auto([b, c]), [b, c])
+        self.assertEqual(C.one_auto([['battle', 1, [300, 373]], ['battle', 1, [300, 373]], ['map', 0, 'ESC']]),
+                         [['battle', 1, [300, 373]], ['map', 0, 'ESC']])
+
     def test_declared_wars_are_found(self):
         d = a_save()
         for q in range(8):
