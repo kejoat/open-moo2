@@ -75,3 +75,10 @@ schnell
 kolonieschiff
 spion
 Monitor
+# Everyday words of the dictionary that also are game names (#64): one plain word each, never a name of several words
+wissenschaftler
+forscher
+infanterie
+panzer
+transporter
+zweig
