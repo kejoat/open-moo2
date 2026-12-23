@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "watcom_sort.hpp"
 
@@ -18,6 +19,7 @@ namespace {
 constexpr int kPlColony = 0, kPlStar = 2, kPlKind = 4, kPlSize = 5, kPlGravity = 6, kPlType = 8, kPlSpecial = 0xF;
 constexpr int kQueue = 0x115;
 
+// 32-bit cut; a worth is stored in 16 bits.
 constexpr int s32c(std::int64_t v) noexcept {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(v & 0xFFFFFFFFU));
 }
@@ -26,6 +28,7 @@ constexpr std::int64_t clamp_worth(std::int64_t v) noexcept {
 }
 }  // namespace
 
+// Extra worth of a colony for where it lies: own stars nearby, or how close a foreign player is.
 int Ai::proximity_worth(int c, int player) const {
     const int difficulty = s_.difficulty;
     if (difficulty == 0) {
@@ -68,6 +71,8 @@ int Ai::proximity_worth(int c, int player) const {
     return static_cast<int>(total & 0xFFFFFFFFLL);
 }
 
+// The worth of an existing colony to an empire: output of its pops as that empire would get it, room, climate, gravity,
+// specials.
 int Ai::colony_worth(int c, int player) const {
     const auto& col = s_.colonies;
     const auto& pp = s_.players;
@@ -133,6 +138,7 @@ int Ai::colony_worth(int c, int player) const {
     } else {
         total = total * 6;
     }
+    // Weights of pops and room by the empire's trait byte.
     const int trait = pp.u8(player, 0x8A0);
     const int pops = col.u8(c, 0x0A);
     int fa = 0;
@@ -206,6 +212,7 @@ int Ai::colony_worth(int c, int player) const {
     return static_cast<int>(clamp_worth(v));
 }
 
+// Fills the worth table of all planets for all empires, then corrects it by the other planets of the system.
 void Ai::planet_worth_pass() {
     std::ranges::fill(data_.planet_worth, std::uint16_t{0});
     std::ranges::fill(data_.planet_base_worth, std::uint16_t{0});
@@ -270,8 +277,10 @@ void Ai::planet_worth_pass() {
             data_.planet_worth[static_cast<std::size_t>(e * slots + i)] = static_cast<std::uint16_t>(val);
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ai worth: {} planets rated for {} empires", n, npl);
 }
 
+// Whether an AI may still give this ship a new target.
 bool Ai::can_order_ship(int ship) const {
     const auto& sh = s_.ships;
     const auto& pp = s_.players;
@@ -306,6 +315,7 @@ bool Ai::can_order_ship(int ship) const {
     return false;
 }
 
+// The free planets in range of an empire, sorted so the best is last.
 std::vector<AiFreePlanet> Ai::free_planets(int p) const {
     const auto& pln = s_.planets;
     std::vector<AiFreePlanet> list;
@@ -325,6 +335,7 @@ std::vector<AiFreePlanet> Ai::free_planets(int p) const {
     return list;
 }
 
+// Removes planets that a colony ship is heading to or a queued colony base covers.
 void Ai::drop_claimed_planets(int p, std::vector<AiFreePlanet>& list) {
     const auto& pln = s_.planets;
     auto& col = s_.colonies;
@@ -363,9 +374,12 @@ void Ai::drop_claimed_planets(int p, std::vector<AiFreePlanet>& list) {
     }
 }
 
+// The best unclaimed free planet, -1 none.
 int Ai::best_free_planet(int p) {
     std::vector<AiFreePlanet> list = free_planets(p);
     drop_claimed_planets(p, list);
+    OPENMOO2_LOG_TRACE("sim", "ai worth: best free planet of empire {}: {} of {} candidates", p,
+                       list.empty() ? -1 : list.back().planet, list.size());
     return list.empty() ? -1 : list.back().planet;
 }
 

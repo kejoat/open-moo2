@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "economy_internal.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -13,6 +14,7 @@ using econ::s16;
 using econ::s8;
 using econ::td;
 
+// Offsets in the star, planet, colony, ship, leader and player records.
 constexpr int starMark = 0x14, starOrbit = 0x4A, starMask = 0x38, starAux = 0x37, starLeader = 0x42, starHand = 0x67,
               starPresent = 0x33;
 constexpr int stars_orbits = 5;
@@ -35,6 +37,7 @@ constexpr int costTotalAt = 0x1B, costFlagsAt = 0x1F;
 
 }  // namespace
 
+// The race picks of a record as state 1..3 per group (0 = none); [9] = the government pick.
 std::array<int, 10> Endgame::pick_states(const std::array<std::uint8_t, 31>& picks) const {
     std::array<int, 10> st{};
     for (std::size_t i = 0; i < 9; ++i) {
@@ -50,6 +53,7 @@ std::array<int, 10> Endgame::pick_states(const std::array<std::uint8_t, 31>& pic
     return st;
 }
 
+// The single picks as flags.
 std::array<int, 32> Endgame::pick_flags(const std::array<std::uint8_t, 31>& picks) {
     std::array<int, 32> a{};
     int off = 0;
@@ -68,6 +72,7 @@ std::array<int, 32> Endgame::pick_flags(const std::array<std::uint8_t, 31>& pick
     return a;
 }
 
+// The score percentage from the picks the race did not spend.
 int Endgame::race_modifier(int e) const {
     auto& pl = s_.players;
     std::array<std::uint8_t, 31> picks{};
@@ -100,6 +105,7 @@ int Endgame::race_modifier(int e) const {
     return r_.pick_flat;
 }
 
+// Sums for the score.
 int Endgame::colony_population(int e) const {
     int t = 0;
     for (int c = 0; c < s_.num_colonies; ++c) {
@@ -132,6 +138,7 @@ std::array<int, 2> Endgame::tech_counts(int e) const {
     return {a, b};
 }
 
+// The final score of an empire, part by part.
 FinalScore Endgame::final_score(int e) const {
     auto& pl = s_.players;
     FinalScore f;
@@ -155,9 +162,12 @@ FinalScore Endgame::final_score(int e) const {
     f.total = total;
     f.percent = race_modifier(e);
     f.score = u16(td(static_cast<std::int64_t>(s16(total)) * s16(f.percent) + r_.score_round, 100));
+    OPENMOO2_LOG_TRACE("sim", "endgame: score of empire {}: total {}, percent {}, final {}", e, f.total, f.percent,
+                       f.score);
     return f;
 }
 
+// Colonies per empire at a star, optionally only those the current player knows.
 std::array<int, 8> Endgame::star_colony_counts(int star, bool restrict_to_visible) const {
     std::array<int, 8> arr{};
     for (int j = 0; j < stars_orbits; ++j) {
@@ -188,6 +198,7 @@ std::array<int, 8> Endgame::star_colony_counts(int star, bool restrict_to_visibl
     return arr;
 }
 
+// Whose colour a star gets on the map: the current player if present, else who has most colonies.
 int Endgame::star_mark(int star) const {
     auto& pl = s_.players;
     const bool restrict_to_visible = !(pl.u8(s_.current, pSeeAll) != 0 || pl.u8(s_.current, pSeeAll2) != 0);
@@ -206,6 +217,7 @@ int Endgame::star_mark(int star) const {
     return who;
 }
 
+// Recomputes every star's mark and asks for the fleet updates.
 void Endgame::ship_icons_update() {
     for (int s = 0; s < s_.num_stars; ++s) {
         s_.stars.w8(s, starMark, star_mark(s) & 0xFF);
@@ -222,6 +234,7 @@ int Endgame::marked_stars() const {
     return n;
 }
 
+// Spy counts sit in the low 6 bits.
 void Endgame::spy_set_count(int p, int o, int n) {
     s_.players.w8(p, pSpies + o, (s_.players.u8(p, pSpies + o) & 0xC0) | (n & 0x3F));
 }
@@ -235,9 +248,11 @@ void Endgame::spy_return_home(int a, int b) {
     }
 }
 
+// Removes an empire: colonies, leaders, ships, treaties, spies, money; notes who conquered it.
 void Endgame::empire_eliminate(int e) {
     auto& pl = s_.players;
     pl.w8(e, pElim, 1);
+    OPENMOO2_LOG_DEBUG("sim", "endgame: empire {} eliminated", e);
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
         if (s_.colonies.i8(c, colOwner) == s16(e) && s_.colonies.u8(c, colFlag6) != 0) {
             push(EndEffectKind::colony_destroy, {c, -1});
@@ -286,8 +301,10 @@ void Endgame::empire_eliminate(int e) {
     }
 }
 
+// Hands ships, technologies, colonies, spies and money of one empire to another, then removes it.
 void Endgame::absorb_empire(int e, int master) {
     auto& pl = s_.players;
+    OPENMOO2_LOG_DEBUG("sim", "endgame: empire {} absorbs empire {}", master, e);
     for (int i = s_.num_ships - 1; i >= 0; --i) {
         if (s_.ships.i8(i, shOwner) == s16(e)) {
             s_.ships.w8(i, shOwner, master);
@@ -324,8 +341,10 @@ void Endgame::absorb_empire(int e, int master) {
     empire_eliminate(e);
 }
 
+// One star changes hands: colonies, marks and the leader there.
 void Endgame::star_handover(int star, int e, int new_owner) {
     auto& st = s_.stars;
+    OPENMOO2_LOG_TRACE("sim", "endgame: star {} passes from empire {} to {}", star, e, new_owner);
     for (int j = stars_orbits - 1; j >= 0; --j) {
         const int pi = st.i16(star, starOrbit + 2 * j);
         if (pi == -1) {

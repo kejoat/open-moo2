@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 
@@ -24,11 +25,13 @@ constexpr int kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShTrip = 0x65, k
 constexpr int kColonyBaseBuilding = 11;
 constexpr int kColonyFlagBase = 0x136;  // building flag bytes: +0x136 + id
 
+// 32-bit cut as the original's registers make it.
 constexpr int s32(std::int64_t v) noexcept {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(v));
 }
 }  // namespace
 
+// The worth of an empty planet to an empire: size, minerals, food, specials, climate and gravity.
 int Ai::free_planet_worth(int planet, int player) const {
     const auto& pl = s_.planets;
     const auto& pp = s_.players;
@@ -110,6 +113,7 @@ int Ai::free_planet_worth(int planet, int player) const {
     return static_cast<int>(w > 0xFFFE ? 0xFFFF : w);
 }
 
+// Notes in the star record which systems and buildings the colonies of each empire have there.
 void Ai::star_masks(int star) {
     auto& st = s_.stars;
     for (int k = 0; k < 9; ++k) {
@@ -156,6 +160,7 @@ void Ai::star_masks(int star) {
     }
 }
 
+// Creates the colony record in a slot of the table and fits the star's marks.
 void Ai::found_colony(int planet, int owner) {
     auto& col = s_.colonies;
     auto& pl = s_.planets;
@@ -212,8 +217,11 @@ void Ai::found_colony(int planet, int owner) {
     col.w16(c, 0x123, 0xFFD9);
     col.w16(c, 0x115, 0xFFFF);
     star_masks(star);
+    OPENMOO2_LOG_TRACE("sim", "ai colonise: empire {} founded colony {} on planet {} (outpost before: {})", owner, c,
+                       planet, outpost);
 }
 
+// A bare colony record as outpost (state byte 6 = 1).
 void Ai::found_outpost(int planet, int owner) {
     auto& col = s_.colonies;
     auto& pl = s_.planets;
@@ -245,8 +253,10 @@ void Ai::found_outpost(int planet, int owner) {
     const int star = pl.u8(planet, kPlStar);
     s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | (1 << (owner & 7)));
     star_masks(star);
+    OPENMOO2_LOG_TRACE("sim", "ai colonise: empire {} founded outpost {} on planet {}", owner, c, planet);
 }
 
+// A planet with special 7 joins the empire as a colony of up to three pops.
 bool Ai::join_colony(int star, int owner) {
     auto& col = s_.colonies;
     auto& pl = s_.planets;
@@ -299,9 +309,12 @@ bool Ai::join_colony(int star, int owner) {
     star_masks(star);
     colony_calculation(c);
     col.w16(c, 0x123, 0xFFD9);
+    OPENMOO2_LOG_TRACE("sim", "ai colonise: planet {} joined empire {} as colony {} with {} pops", planet, owner, c,
+                       pops);
     return true;
 }
 
+// The step itself; returns the ships used up.
 std::vector<int> Ai::colonise_pass(int num_stars) {
     std::vector<int> removed;
     auto& pl = s_.planets;
@@ -330,6 +343,7 @@ std::vector<int> Ai::colonise_pass(int num_stars) {
         }
         return -1;
     };
+    // AI empires only, at stars they control: settle while a base or colony ship is there.
     for (int e = s_.num_players - 1; e >= 0; --e) {
         if (s_.players.u8(e, 0x28) == 100) {
             continue;
@@ -344,6 +358,7 @@ std::vector<int> Ai::colonise_pass(int num_stars) {
                 if (base < 0 && ship < 0) {
                     break;
                 }
+                // The free planet with the highest worth.
                 int best = -1;
                 int best_worth = 0;
                 for (int slot = 4; slot >= 0; --slot) {
@@ -356,6 +371,7 @@ std::vector<int> Ai::colonise_pass(int num_stars) {
                         }
                     }
                 }
+                // No free planet: every such base at the star is refunded at half its cost.
                 if (best == -1) {
                     while (base >= 0) {
                         const std::int64_t t = std::int64_t{static_cast<std::int32_t>(s_.players.u32(e, 0x32))} +
@@ -366,6 +382,7 @@ std::vector<int> Ai::colonise_pass(int num_stars) {
                     }
                     break;
                 }
+                // Founded: the base or the ship is used up.
                 found_colony(best, e);
                 if (base >= 0) {
                     col.w8(base, kColonyFlagBase + kColonyBaseBuilding, 0);
@@ -382,6 +399,7 @@ std::vector<int> Ai::colonise_pass(int num_stars) {
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ai colonise: {} colony ships used", removed.size());
     return removed;
 }
 
