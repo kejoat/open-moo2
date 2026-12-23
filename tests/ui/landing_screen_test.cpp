@@ -17,6 +17,7 @@ using namespace openmoo2::ui;
 
 namespace {
 
+// Landing art with a number of landers but no pictures.
 std::shared_ptr<LandingArt> art_with_frames(std::size_t count) {
     auto art = std::make_shared<LandingArt>();
     art->landers.resize(count);  // no pictures: the clock and the flow only

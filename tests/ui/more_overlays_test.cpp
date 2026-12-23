@@ -16,6 +16,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Fonts whose glyphs are solid blocks.
 render::FontSet block_font() {
     render::FontSet fonts;
     for (render::FontFace& face : fonts.faces) {

@@ -20,6 +20,7 @@ namespace {
 constexpr int kRange = 260;
 constexpr int kRow = 200;
 
+// A volley with the given shots, and one hit.
 ui::TacticalVolley volley(std::vector<sim::TacticalShot> shots) {
     ui::TacticalVolley v;
     v.event.kind = sim::TacticalEvent::Kind::volley;
@@ -38,6 +39,7 @@ sim::TacticalShot hit(int weapon, int mods = 0) {
     return {.weapon = weapon, .count = 1, .mods = mods, .damage = 7, .absorbed = 0, .hull_hit = true};
 }
 
+// Number of drawing operations of a kind, and of sound orders, in the frames.
 std::size_t count(const std::vector<ui::TacticalBeamFrame>& frames, Kind kind) {
     std::size_t n = 0;
     for (const auto& f : frames) {

@@ -19,6 +19,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Canvas widths above the original's 640.
 constexpr std::int32_t kWidths[]{642, 704, 854, 960, 1066, 1280};
 
 // Every pixel of the grid's field tells its column in the grid's period.

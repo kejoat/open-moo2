@@ -14,6 +14,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Made-up animations and art of the science screen.
 ui::SpriteFrames frames(std::size_t count) {
     return ui::SpriteFrames(count, std::make_shared<const render::Sprite>());
 }

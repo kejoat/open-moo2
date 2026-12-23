@@ -45,6 +45,7 @@ namespace {
 
 constexpr std::uint8_t kSentinel = 0xFF;
 
+// True when the pixel lies in one of the ignored rectangles.
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     for (const render::Rect& r : rects) {
         if (r.contains(p)) {

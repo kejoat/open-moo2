@@ -26,6 +26,7 @@ ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
     return e;
 }
 
+// The middle of a rectangle; whether two rectangles overlap.
 render::Point middle(const render::Rect& r) {
     return {r.x + r.w / 2, r.y + r.h / 2};
 }
@@ -57,6 +58,7 @@ std::vector<render::Rect> fleet_boxes(std::int32_t width) {
     return out;
 }
 
+// The live rectangles of a screen's tutorial steps at a canvas width.
 std::vector<ui::TutorialLive> situations(std::string_view screen, std::int32_t width) {
     std::vector<ui::TutorialLive> out;
     if (screen == "fleet-panel") {
@@ -74,6 +76,7 @@ std::vector<ui::TutorialLive> situations(std::string_view screen, std::int32_t w
     return out;
 }
 
+// Checks that the tutorial box keeps clear of what it points at.
 void check_places(const std::optional<render::Rect>& frame, const ui::TutorialKeep& keep, render::Size screen,
                   std::size_t buttons) {
     for (std::size_t turn = 0; turn < 8; ++turn) {

@@ -34,6 +34,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The whole file.
 std::vector<std::uint8_t> read_bytes(const std::string& path) {
     std::ifstream in(content::from_utf8(path), std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};

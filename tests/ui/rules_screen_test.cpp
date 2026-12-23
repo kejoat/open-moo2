@@ -11,6 +11,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// Made-up rule options and their registry.
 constexpr RuleOptionDef kA{"fix.area.a", RuleOptionKind::fix, true, true, "A", "A-de", "help a", "Hilfe a"};
 constexpr RuleOptionDef kB{"fix.area.b", RuleOptionKind::fix, false, true, "B", "B-de", "help b", "Hilfe b"};
 constexpr RuleOptionDef kC{"opt.area.c", RuleOptionKind::opt, true, true, "C", "C-de", "help c", "Hilfe c"};
@@ -38,6 +39,7 @@ ui::InputEvent key(ui::Key k) {
     return e;
 }
 
+// The rules screen and what it accepted.
 struct Fixture {
     std::vector<std::string> accepted{};
     bool accepted_called = false;
@@ -141,6 +143,7 @@ std::vector<RuleOptionDef> long_registry() {
     return reg;
 }
 
+// A turn of the mouse wheel.
 ui::InputEvent wheel(std::int32_t rows) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_wheel;
@@ -158,6 +161,7 @@ ui::InputEvent mouse(ui::InputEvent::Type type, render::Point p) {
     return e;
 }
 
+// The screen on a registry longer than one page.
 struct LongFixture {
     std::vector<RuleOptionDef> reg = long_registry();
     std::unique_ptr<ui::RulesScreen> screen;

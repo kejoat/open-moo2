@@ -22,6 +22,7 @@ namespace {
 
 constexpr std::array<std::int32_t, 6> kWidths{704, 854, 960, 1066, 1120, 1280};
 
+// Made-up pictures, art and screen of the information screen.
 std::shared_ptr<const render::Sprite> picture(std::int32_t w, std::int32_t h) {
     auto s = std::make_shared<render::Sprite>();
     s->size = {w, h};

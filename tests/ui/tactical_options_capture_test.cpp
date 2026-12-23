@@ -36,6 +36,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The whole file, and a left click on the screen.
 std::string read_all(const std::string& path) {
     std::ifstream f(content::from_utf8(path), std::ios::binary);
     return std::string{std::istreambuf_iterator<char>(f), {}};

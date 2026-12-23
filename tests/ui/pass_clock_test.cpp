@@ -8,6 +8,7 @@
 using namespace openmoo2;
 
 namespace {
+// Passes of the clock within a number of ticks.
 int passes_in(ui::PassClock clock, int ticks) {
     int n = 0;
     for (int t = 0; t < ticks; ++t) {

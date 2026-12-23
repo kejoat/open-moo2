@@ -21,6 +21,7 @@ namespace {
 
 constexpr std::array<std::int32_t, 6> kWidths{704, 854, 960, 1066, 1120, 1280};
 
+// A one-colour picture, a made-up ground fight and its art.
 std::shared_ptr<const render::Sprite> block(std::int32_t w, std::int32_t h, std::uint8_t colour) {
     auto s = std::make_shared<render::Sprite>();
     s->size = {w, h};

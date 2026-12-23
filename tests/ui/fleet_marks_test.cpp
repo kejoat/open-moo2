@@ -18,6 +18,7 @@ using Slots = std::vector<std::uint16_t>;
 
 namespace {
 
+// A ship of the fleets screen.
 sim::FleetsShip ship(std::uint16_t slot, std::uint8_t kind, std::uint8_t hull, bool armed) {
     sim::FleetsShip s;
     s.slot = slot;
@@ -41,6 +42,7 @@ ui::InputEvent letter(char c) {
     return e;
 }
 
+// The pointer just inside a fleet's icon.
 ui::InputEvent pointer(render::Point at) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_move;

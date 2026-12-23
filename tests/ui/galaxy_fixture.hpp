@@ -21,6 +21,7 @@
 
 namespace openmoo2::test {
 
+// Writes the bytes as a file.
 inline void write_galaxy_file(const std::filesystem::path& path, const formats::Bytes& bytes) {
     std::ofstream out(path, std::ios::binary);
     out.write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
@@ -67,6 +68,7 @@ inline formats::Bytes make_galaxy_font_entry() {
     return e;
 }
 
+// Pictures of the fixture: a square, and a screen with one pixel.
 inline formats::Bytes square_picture(std::uint16_t side, std::uint8_t colour) {
     RleFrame f(0);
     for (std::uint16_t r = 0; r < side; ++r) {

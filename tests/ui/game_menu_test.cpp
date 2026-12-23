@@ -12,6 +12,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Art of the game menu without content.
 std::shared_ptr<const render::Sprite> blank(std::int32_t w, std::int32_t h) {
     auto s = std::make_shared<render::Sprite>();
     s->size = {w, h};
@@ -34,6 +35,7 @@ std::shared_ptr<const ui::GameMenuArt> blank_art(bool main_menu) {
     return art;
 }
 
+// Records the menu's calls, and the actions that feed it.
 struct Log {
     std::vector<std::string> calls{};
     std::string last() const { return calls.empty() ? std::string{} : calls.back(); }
@@ -109,6 +111,7 @@ ui::GameMenuState still() {
     return s;
 }
 
+// Canvas point in a row of the save list.
 constexpr render::Point row_at(int row) {
     return {200, 25 + 24 + 31 * row + 10};
 }

@@ -34,6 +34,7 @@ ui::InputEvent click(render::Point p, ui::MouseButton button = ui::MouseButton::
     return e;
 }
 
+// Made-up things to find.
 std::vector<ui::FindEntry> entries() {
     using ui::FindKind;
     return {{.kind = FindKind::star, .name = "Borealis", .place = EventPlace::star, .number = 4},

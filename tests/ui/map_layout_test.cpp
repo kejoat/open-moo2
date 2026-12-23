@@ -167,6 +167,7 @@ TEST_CASE("map popups: the frame moves beside the star, never at 640 columns", "
 
 namespace {
 
+// A galaxy view and a press for the wide map.
 sim::GalaxyView wide_view() {
     sim::GalaxyView v;
     v.width = 759;

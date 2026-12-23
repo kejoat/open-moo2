@@ -84,6 +84,7 @@ sim::ColoniesListView colonies() {
     return view;
 }
 
+// Art of the colonies list, view and art of the planets list.
 std::shared_ptr<const ui::ColoniesListArt> colonies_art() {
     auto art = std::make_shared<ui::ColoniesListArt>();
     art->background = striped_background();

@@ -19,6 +19,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The rule groups of a battle.
 struct Rules {
     sim::CombatRules combat;
     sim::TacticalRules tactical;
@@ -39,6 +40,7 @@ const Rules& classic() {
     return rules;
 }
 
+// The tactical screen with a person playing one side.
 std::unique_ptr<ui::TacticalScreen> human_screen() {
     const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
     REQUIRE(file.has_value());
@@ -64,6 +66,7 @@ std::unique_ptr<ui::TacticalScreen> human_screen() {
     return screen;
 }
 
+// A left click, a lamp's row in the options panel and opening that panel.
 void click(ui::TacticalScreen& screen, render::Point at) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;

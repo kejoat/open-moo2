@@ -74,6 +74,7 @@ Bytes make_clip(std::uint32_t frames, bool audio = false, std::size_t audio_byte
     return sk::build(f);
 }
 
+// Opens a player on a made-up clip.
 std::unique_ptr<ui::VideoPlayer> open_clip(const Bytes& b, audio::AudioSink& sink, const char* name = "clip") {
     auto p = ui::VideoPlayer::open(b, name, sink);
     if (!p) {
@@ -234,6 +235,7 @@ TEST_CASE("video: errors name the clip", "[ui][video]") {
 }
 
 namespace {
+// A loader that serves the given clips and notes what was opened.
 ui::VideoLoader loader_for(std::vector<std::pair<std::string, Bytes>> clips, audio::AudioSink& sink,
                            std::vector<std::string>* opened = nullptr) {
     return [clips = std::move(clips), &sink,

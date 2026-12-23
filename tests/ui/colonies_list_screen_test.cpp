@@ -75,6 +75,7 @@ sim::ColoniesListRow row(std::uint16_t colony, std::string name, std::int16_t it
     return r;
 }
 
+// The control codes of a string, as given.
 std::string codes(std::string_view s) {
     return std::string{s};
 }

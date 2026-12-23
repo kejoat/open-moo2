@@ -16,6 +16,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A group of the research list.
 sim::ResearchListGroup group_of(std::uint8_t field, std::size_t entries, sim::ResearchListState state) {
     sim::ResearchListGroup g;
     g.field = field;
@@ -57,6 +58,7 @@ ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
     e.pos = at;
     return e;
 }
+// Click on the research box, and ticks to let it react.
 void click(ui::ResearchBoxScreen& screen, render::Point at) {
     (void)screen.handle(mouse(ui::InputEvent::Type::mouse_down, at));
     (void)screen.handle(mouse(ui::InputEvent::Type::mouse_up, at));

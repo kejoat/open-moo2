@@ -70,6 +70,7 @@ std::pair<int, int> number_range(const std::string& text) {
     return {first, dash == std::string::npos ? first : std::stoi(text.substr(dash + 1))};
 }
 
+// True when the pixel lies in one of the ignored rectangles.
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     for (const render::Rect& r : rects) {
         if (r.contains(p)) {
@@ -79,6 +80,7 @@ bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     return false;
 }
 
+// Number of pixels that differ from the capture, and the first of them.
 int differences(const ui::Surface& surface, const formats::RgbImage& png, const std::vector<render::Rect>& ignore,
                 render::Point* first) {
     const formats::Palette pal = surface.rgb_palette();

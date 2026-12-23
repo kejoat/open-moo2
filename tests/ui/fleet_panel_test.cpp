@@ -13,6 +13,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A fleet panel with that many ships.
 sim::FleetPanelView view_with(std::size_t ships) {
     sim::FleetPanelView v;
     v.viewer = 0;
@@ -46,6 +47,7 @@ std::shared_ptr<ui::FleetPanelArt> test_art() {
     return art;
 }
 
+// Made-up destination stars.
 const std::vector<ui::PanelStar> kStars = {{"Aa", true}, {"Bb", false}, {"Cc", true}};
 
 }  // namespace
@@ -248,6 +250,7 @@ TEST_CASE("fleet panel over a wide map: stars and map navigation in canvas pixel
 
 namespace {
 
+// A left press, and the middle of a rectangle.
 ui::InputEvent left_click(render::Point at) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;

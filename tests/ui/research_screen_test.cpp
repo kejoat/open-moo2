@@ -16,6 +16,7 @@ namespace {
 
 constexpr std::uint8_t kBlank = 0xFE;
 
+// A research slot with made-up lines.
 sim::ResearchSlot slot_of(std::uint8_t field, std::vector<sim::ResearchLine> lines, std::int32_t remaining = 80) {
     sim::ResearchSlot s;
     s.present = true;
@@ -26,6 +27,7 @@ sim::ResearchSlot slot_of(std::uint8_t field, std::vector<sim::ResearchLine> lin
     return s;
 }
 
+// The box on the synthetic data folder.
 struct Box {
     content::DataFiles files;
     ui::Assets assets;
@@ -39,6 +41,7 @@ struct Box {
     }
 };
 
+// The colour index at a canvas point.
 std::uint8_t at(ui::Surface& s, std::int32_t x, std::int32_t y) {
     return s.pixels().at({x, y});
 }

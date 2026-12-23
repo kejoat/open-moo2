@@ -45,6 +45,7 @@ using namespace openmoo2;
 
 namespace {
 
+// True when the pixel lies in one of the ignored rectangles.
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     for (const render::Rect& r : rects) {
         if (r.contains(p)) {
@@ -54,12 +55,14 @@ bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     return false;
 }
 
+// Equal and differing pixels and the first difference.
 struct Counts {
     int equal = 0;
     int differ = 0;
     render::Point first{-1, -1};
 };
 
+// Compares our screen with a capture outside the ignored rectangles.
 Counts compare(const ui::Surface& surface, const std::vector<std::uint8_t>& rgb,
                const std::vector<render::Rect>& ignore, std::int32_t y0 = 0, std::int32_t y1 = 480,
                std::int32_t x0 = 0) {

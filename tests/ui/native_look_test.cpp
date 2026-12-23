@@ -43,6 +43,7 @@ PixelImage numbered(render::Size size) {
     return img;
 }
 
+// One row of pixels as text.
 std::string row_text(const PixelImage& img, std::int32_t y) {
     std::string out;
     for (std::int32_t x = 0; x < img.size.w; ++x) {

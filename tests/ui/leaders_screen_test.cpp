@@ -14,6 +14,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Made-up leaders of both kinds, and the screen on them.
 sim::LeadersView two_leaders() {
     sim::LeadersView view;
     for (std::size_t kind = 0; kind < 2; ++kind) {

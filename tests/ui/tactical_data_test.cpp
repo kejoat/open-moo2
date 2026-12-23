@@ -29,6 +29,7 @@ const std::vector<render::Rect> kTextWindows{{15, 360, 88, 16},   {401, 360, 89,
                                              {114, 378, 150, 89}, {10, 375, 96, 80},  {401, 379, 88, 89},
                                              {498, 355, 130, 115}};
 
+// True when the pixel lies in one of the ignored rectangles.
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     for (const render::Rect& r : rects) {
         if (r.contains(p)) {
@@ -38,6 +39,7 @@ bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     return false;
 }
 
+// The whole file.
 std::string read_all(const std::string& path) {
     std::ifstream f(content::from_utf8(path), std::ios::binary);
     return std::string{std::istreambuf_iterator<char>(f), {}};

@@ -17,6 +17,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A named star and a small view of such stars.
 sim::StarSight star_at(std::uint16_t x, std::uint16_t y, std::string name, sim::NameTone tone,
                        std::uint8_t colour = 0xFF) {
     return {.x = x,

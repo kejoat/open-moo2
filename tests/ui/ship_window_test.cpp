@@ -29,6 +29,7 @@ std::shared_ptr<const ui::ShipWindowArt> art_with(std::uint8_t width) {
     return art;
 }
 
+// A view of a ship with that name.
 sim::ShipWindowView ship(std::string_view name) {
     sim::ShipWindowView v;
     for (std::size_t k = 0; k < name.size(); ++k) {
@@ -55,8 +56,10 @@ ui::InputEvent key(ui::Key k, char c = 0) {
     return e;
 }
 
+// A point on the name field.
 constexpr render::Point kOnName{ui::kShipNameField.x + 3, ui::kShipNameField.y + 3};
 
+// The window and the new name it reported.
 struct Window {
     std::optional<std::string> renamed{};
     ui::ShipWindowScreen screen;

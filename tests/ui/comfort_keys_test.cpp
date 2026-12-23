@@ -19,6 +19,7 @@ ui::InputEvent letter(char c) {
     e.character = c;
     return e;
 }
+// A function key and a tab press.
 ui::InputEvent function(std::uint8_t n) {
     ui::InputEvent e;
     e.key = ui::Key::function;

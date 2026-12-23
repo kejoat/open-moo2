@@ -14,6 +14,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A ship and a fleet icon with made-up values.
 sim::FleetsShip ship(std::uint8_t kind, std::uint8_t hull, std::uint8_t picture) {
     sim::FleetsShip s;
     s.kind = kind;
@@ -45,6 +46,7 @@ sim::FleetsView map_view() {
     return v;
 }
 
+// Made-up art: the icons alone, and the whole screen.
 ui::FleetsArt icon_art() {
     ui::FleetsArt art;
     auto sprite = std::make_shared<render::Sprite>();

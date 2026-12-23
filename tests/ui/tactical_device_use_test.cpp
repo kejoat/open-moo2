@@ -18,6 +18,7 @@ namespace {
 
 constexpr int kShip = 1, kTarget = 2;
 
+// A battle of the generated cases, the frames of an event in it and a device event.
 sim::TacticalState battle() {
     const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
     REQUIRE(file.has_value());

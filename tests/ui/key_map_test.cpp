@@ -24,6 +24,7 @@ ui::InputEvent letter(char c, bool shift = false) {
     e.shift = shift;
     return e;
 }
+// A function key press.
 ui::InputEvent f(int number) {
     ui::InputEvent e;
     e.key = ui::Key::function;
@@ -44,6 +45,7 @@ ui::InputEvent click(render::Point at, ui::MouseButton button = ui::MouseButton:
     e.button = button;
     return e;
 }
+// Index of the key action with that id.
 std::size_t action(std::string_view id) {
     const auto it = std::ranges::find(kKeyActions, id, &KeyAction::id);
     REQUIRE(it != kKeyActions.end());

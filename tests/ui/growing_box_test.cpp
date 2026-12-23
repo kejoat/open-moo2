@@ -13,6 +13,7 @@ using ui::GrowingFrame;
 
 namespace {
 
+// A box screen for the growing animation.
 class Box final : public ui::Screen {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "box"; }

@@ -27,6 +27,7 @@ formats::PaletteEntry synthetic_images() {
     return e;
 }
 
+// A screen without pointer targets, and one with a target.
 class PlainScreen final : public ui::Screen {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "plain"; }

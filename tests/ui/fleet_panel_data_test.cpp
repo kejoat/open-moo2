@@ -35,6 +35,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Parses a point and a move plan of the case file.
 render::Point parse_point(const std::string& text) {
     const auto comma = text.find(',');
     return {std::stoi(text.substr(0, comma)), std::stoi(text.substr(comma + 1))};

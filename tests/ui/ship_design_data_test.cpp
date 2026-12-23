@@ -44,6 +44,7 @@ using namespace openmoo2;
 
 namespace {
 
+// True when the pixel lies in one of the ignored rectangles.
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     for (const render::Rect& r : rects) {
         if (r.contains(p)) {
@@ -53,6 +54,7 @@ bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     return false;
 }
 
+// Plays one scripted step of a case into the screen.
 void replay(ui::ShipDesignScreen& screen, const std::string& step) {
     using Type = ui::InputEvent::Type;
     const auto point = [](const std::string& text) {

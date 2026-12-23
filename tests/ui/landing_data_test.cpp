@@ -37,6 +37,7 @@ constexpr std::size_t kHPrime = 0xA0;         // the word for the first planet o
 constexpr std::size_t kHStarPrompt = 0x100;   // the prompt's title for a colony's star
 constexpr std::size_t kColonyClimate = 0xE2;  // colony byte
 
+// True when the pixel lies in one of the ignored rectangles.
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     for (const render::Rect& r : rects) {
         if (r.contains(p)) {
@@ -56,6 +57,7 @@ sim::EconomyRules classic_rules() {
     return *rules;
 }
 
+// Number of pixels that differ from the capture, and the first of them.
 int differences(const ui::Surface& surface, const formats::RgbImage& png, const std::vector<render::Rect>& ignore,
                 render::Point* first) {
     const formats::Palette pal = surface.rgb_palette();

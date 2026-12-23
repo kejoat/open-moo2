@@ -34,6 +34,7 @@ using namespace openmoo2;
 
 namespace {
 
+// `expected` comma separated numbers.
 std::vector<int> numbers_of(const std::string& text, std::size_t expected) {
     std::stringstream in(text);
     std::vector<int> out;

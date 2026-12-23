@@ -13,6 +13,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Made-up texts and a view with two empires.
 ui::RacesTexts texts() {
     ui::RacesTexts t;
     t.research = "R: ";
