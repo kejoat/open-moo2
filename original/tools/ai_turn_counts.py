@@ -78,6 +78,7 @@ def snapshot(path):
 
 
 def table(snaps):
+    """Prints one row per turn and computer player, returns the totals."""
     print("turn  date   ai  col war cont mov | " + " ".join(f"{h:>3}" for h in HULLS) + " col.sh oth | que new(wars) mon")
     prev = None
     totals = {"new": 0, "newwar": 0}
@@ -98,6 +99,7 @@ def table(snaps):
 
 
 def app(exe, data, args, timeout=900):
+    """Runs the remake headless with these arguments."""
     env = dict(os.environ, SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy")
     t0 = time.time()
     p = subprocess.run([exe, "--headless", "--classic", "--mute", "--skip-intro", "--data", data] + args,
@@ -121,6 +123,7 @@ def new_game(exe, data, out, name, seed, size, players, diff):
 
 
 def run_turns(exe, data, out, name, start, k):
+    """Plays k turns, one save each, and returns the save paths."""
     prev = Path(start)
     paths = [prev]
     for t in range(1, k + 1):

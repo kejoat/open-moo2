@@ -72,6 +72,7 @@ def compare(a: bytes, b: bytes) -> dict:
 
 
 def text(res: dict, only: list[str]) -> str:
+    """The result as text, region by region."""
     lines = []
     for name, r in res["regions"].items():
         if only and name not in only:
@@ -93,6 +94,7 @@ def text(res: dict, only: list[str]) -> str:
 
 
 def detail(a: bytes, b: bytes, spec: str) -> str:
+    """The differing fields of one record ("region:index")."""
     name, _, index = spec.partition(":")
     for rname, start, size, count in REGIONS:
         if rname == name:

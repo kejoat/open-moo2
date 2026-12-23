@@ -25,6 +25,7 @@ import economy as E  # noqa: E402
 
 
 def ships(g):
+    """Counts the ships in use per owner, the value compared between the two saves."""
     c = Counter()
     for i in range(g.num_ships):
         o, mode = g.ships.i8(i, 0x63), g.ships.u8(i, 0x64)
@@ -49,6 +50,7 @@ def record_diffs(a, b):
 
 
 def main(argv):
+    """For each pair of following saves: one remake turn, then the comparison."""
     exe, data, out, files = argv[0], argv[1], Path(argv[2]), argv[3:]
     out.mkdir(parents=True, exist_ok=True)
     for k in range(len(files) - 1):

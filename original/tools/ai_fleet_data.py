@@ -465,6 +465,7 @@ def data_tables(f: "AF.Fleets", a: "D.AiDataTables", num_stars: int | None = Non
     ground = combat_rules.read_rules()[1] if ground_rules is None else ground_rules
 
     def best(p: int) -> int:
+        """Best free planet for the empire, counting the calls."""
         stats["best planet calls"] = stats.get("best planet calls", 0) + 1
         return best_free_planet(g, f.worth, range_ext, ns, f.num_planets, p)
     fd.t["tech"][:] = T.compute_empire_ratings(rules, ground, bytes(g.players.data), g.num_players, f.difficulty,

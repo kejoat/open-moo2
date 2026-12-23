@@ -40,6 +40,7 @@ COVER: dict[str, int] = {}      # branch counters for the oracle check
 
 
 def _c(name: str) -> None:
+    """Counts how often a branch of the model ran."""
     COVER[name] = COVER.get(name, 0) + 1
 
 

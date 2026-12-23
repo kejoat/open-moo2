@@ -30,6 +30,7 @@ CACHE_SIZE = STAR_SLOTS * 0x900            # [a][b][p] x 4 bytes, stride 0x900 /
 
 
 def lane_blocked(w: "M.World", a: int, b: int) -> bool:
+    """Whether the lane between two stars is blocked (bit set of star b in star a)."""
     return bool(w.t8(a, M.T_LANE + (b >> 3)) >> (b & 7) & 1)
 
 

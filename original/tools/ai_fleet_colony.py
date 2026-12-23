@@ -37,6 +37,7 @@ COVER: dict = {}
 
 
 def cover(name: str) -> None:
+    """Counts how often a branch of the model ran."""
     COVER[name] = COVER.get(name, 0) + 1
 
 
@@ -79,10 +80,12 @@ def live_strength(f: "AF.Fleets", ship: int, foe: int, nebula: bool) -> int:
 
 
 def planet_star(f: "AF.Fleets", planet: int) -> int:
+    """Star of a planet."""
     return f.g.planets.u8(planet, 2)
 
 
 def colony_star(f: "AF.Fleets", c: int) -> int:
+    """Star of a colony."""
     return f.g.planets.u8(f.g.colonies.i16(c, 2), 2)
 
 
@@ -282,6 +285,7 @@ def ship_strength_at(f: "AF.Fleets", ship: int, star: int) -> int:
 
 
 def same_place(f: "AF.Fleets", a: int, b: int) -> bool:
+    """Whether two ships are at one place with the same state."""
     sh = f.g.ships
     return (sh.u16(a, 0x65) == sh.u16(b, 0x65) and sh.i8(a, 0x64) < 3 and sh.u16(a, 0x67) == sh.u16(b, 0x67)
             and sh.u16(a, 0x69) == sh.u16(b, 0x69))
