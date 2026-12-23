@@ -67,6 +67,23 @@ std::string queue_text(std::span<const std::int16_t> codes) {
     return out.empty() ? "empty" : out;
 }
 
+std::string command_log_text(const Command& command) {
+    const auto player = command.player;
+    if (const auto* ship = std::get_if<RenameShip>(&command.order)) {
+        return std::format("rename-ship by {}, ship {}", player, ship->ship);
+    }
+    if (std::holds_alternative<NameStar>(command.order)) {
+        return std::format("name-star by {}", player);
+    }
+    if (const auto* design = std::get_if<StoreDesign>(&command.order)) {
+        return std::format("design by {}, slot {}", player, design->slot);
+    }
+    if (const auto* queue = std::get_if<SetBuildQueue>(&command.order); queue != nullptr && !queue->refits.empty()) {
+        return std::format("build-queue with refits by {}, colony {}", player, queue->colony);
+    }
+    return to_text(command);
+}
+
 std::string_view order_words(const Command& command) noexcept {
     return std::visit(
         [](const auto& order) -> std::string_view {

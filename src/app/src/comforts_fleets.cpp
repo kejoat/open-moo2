@@ -41,7 +41,8 @@ void Comforts::mark_ships(ui::FleetMark what) {
         done = screen->mark(what);
     }
     if (!done && what == ui::FleetMark::armed) {
-        message("No ship here can be sent into a fight", "Hier ist kein kampffähiges Schiff für Befehle bereit");
+        message("no ship for a fight here", "No ship here can be sent into a fight",
+                "Hier ist kein kampffähiges Schiff für Befehle bereit");
     }
 }
 
@@ -53,12 +54,12 @@ void Comforts::send_to_last_destination() {
         return;
     }
     if (!session_.last_destination) {
-        message("No ship has been sent anywhere yet", "Noch kein Schiff wurde losgeschickt");
+        message("no last destination", "No ship has been sent anywhere yet", "Noch kein Schiff wurde losgeschickt");
         return;
     }
     const std::vector<std::uint16_t> ships = panel != nullptr ? panel->marked_slots() : screen->selected_slots();
     if (ships.empty()) {
-        message("No ship is marked", "Kein Schiff ist markiert");
+        message("no ship marked", "No ship is marked", "Kein Schiff ist markiert");
         return;
     }
     const std::size_t star = *session_.last_destination;
@@ -71,7 +72,7 @@ void Comforts::send_to_last_destination() {
     OPENMOO2_LOG_DEBUG("app", "key: send {} ships to the last destination, star {}", ships.size(), star);
     // Nothing to send when every marked ship is at that star or flies to it (#461).
     if (ships_bound_for(*session_.save, ships, star)) {
-        message(std::format("{}: already there or on the way", name),
+        message("ships already bound there", std::format("{}: already there or on the way", name),
                 std::format("{}: schon dort oder unterwegs dorthin", name));
         return;
     }
@@ -79,10 +80,11 @@ void Comforts::send_to_last_destination() {
     const auto before = session_.save;
     stack_.request(panel != nullptr ? panel->send_to(star) : screen->send_to(star));
     if (session_.save != before) {
-        message(std::format("{}: ships sent", name), std::format("{}: Schiffe unterwegs", name));
+        message("ships sent", std::format("{}: ships sent", name), std::format("{}: Schiffe unterwegs", name));
     } else if (panel != nullptr && plan && !plan->ok && plan->out_of_range) {
         // The fleets screen has a box for it; the panel only says so while the pointer is on the star.
-        message(std::format("{} is out of reach", name), std::format("{} ist außer Reichweite", name));
+        message("destination out of reach", std::format("{} is out of reach", name),
+                std::format("{} ist außer Reichweite", name));
     }
 }
 
@@ -95,16 +97,17 @@ void Comforts::toggle_exploring() {
     }
     const std::vector<std::uint16_t> ships = panel != nullptr ? panel->marked_slots() : screen->selected_slots();
     if (ships.empty()) {
-        message("No ship is marked", "Kein Schiff ist markiert");
+        message("no ship marked", "No ship is marked", "Kein Schiff ist markiert");
         return;
     }
     OPENMOO2_LOG_DEBUG("app", "key: exploring switched for {} ships", ships.size());
     const ScoutReport report = toggle_scouts(session_, ships);
     const std::string words = scout_words(session_, report);
     if (words.empty()) {
-        message("Only warships can explore by themselves", "Nur Kriegsschiffe können selbst erkunden");
+        message("only warships explore", "Only warships can explore by themselves",
+                "Nur Kriegsschiffe können selbst erkunden");
     } else {
-        message(words, words);
+        message("exploring switched", words, words);
     }
     if (panel != nullptr && report.sent > 0) {
         stack_.request(panel->renew());

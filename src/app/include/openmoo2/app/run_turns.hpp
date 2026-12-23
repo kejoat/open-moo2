@@ -29,7 +29,7 @@ namespace openmoo2::app {
 // The map of a run that goes on shows the box and presses TURN again.
 void arm_run_turns(Session& session, ui::Screen& map);
 // Ends the run with a note (the turn stopped for a battle, a question was asked, ...).
-void stop_run(Session& session, std::string_view english, std::string_view german);
+void stop_run(Session& session, std::string_view what, std::string_view english, std::string_view german);
 
 // The message log window over the map (nothing without a map or data, with a note).
 [[nodiscard]] ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map);
