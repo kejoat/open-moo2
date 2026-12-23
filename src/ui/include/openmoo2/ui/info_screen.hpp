@@ -27,6 +27,7 @@
 
 namespace openmoo2::ui {
 
+// The five pages of the information screen.
 enum class InfoPage : std::uint8_t { history, technology, races, summary, reference };
 
 using InfoSprite = std::shared_ptr<const render::Sprite>;
@@ -69,6 +70,7 @@ struct InfoReference {
     Assets& assets, std::span<const sim::SummaryMessage> messages);
 inline constexpr int kInfoTopicHover = 100;  // InfoState::hovered of the first topic
 
+// Everything the information screen draws, loaded once.
 struct InfoArt {
     std::optional<formats::PalettePart> palette{};                  // the screen's 256 colours
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the screen's own pointer picture
@@ -101,6 +103,7 @@ struct InfoArt {
 [[nodiscard]] Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& assets,
                                                                                   const sim::InfoView& view);
 
+// What changes while the screen is open: page, graphs, list positions.
 struct InfoState {
     InfoPage page = InfoPage::reference;
     std::array<bool, sim::kHistoryGraphs> graphs{true, true, true, true};
@@ -126,6 +129,7 @@ struct InfoState {
 
 void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state);
 
+// The information screen; the app keeps page and graph choice.
 class InfoScreen final : public Screen {
 public:
     InfoScreen(sim::InfoView view, std::shared_ptr<const InfoArt> art);
@@ -159,6 +163,7 @@ protected:
     void canvas_changed() override;
 
 private:
+    // Input: clicks, hover, wheel, leaving and turning pages.
     Transition click(render::Point at);
     void hover(render::Point at);
     void scroll(bool up);

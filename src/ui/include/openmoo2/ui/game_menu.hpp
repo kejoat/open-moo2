@@ -33,6 +33,7 @@ namespace openmoo2::ui {
 
 inline constexpr std::size_t kSaveRows = 10;
 
+// The pages of the game menu panel.
 enum class GameMenuPage : std::uint8_t { main, settings, load, save };
 
 // One line pair of a list. The texts are ready to draw, in the codes of the game's fonts.
@@ -57,6 +58,7 @@ inline constexpr std::size_t kSaveNameKeys = 30;          // characters the name
 inline constexpr std::int32_t kSaveNameWidth = 200;       // and the pixels they may fill
 inline constexpr std::int32_t kSaveNameCursorTicks = 16;  // the cursor is on and off for this long each
 
+// The panel's pictures and texts.
 struct GameMenuArt {
     bool main_menu = false;  // the load list over the main menu's backdrop: the only page it has
     formats::Vga6Palette palette{};
@@ -81,6 +83,7 @@ struct GameMenuArt {
 [[nodiscard]] Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Assets& assets,
                                                                                            bool main_menu);
 
+// Every button of the four pages.
 enum class GameMenuButton : std::uint8_t {
     save,
     load,
@@ -93,6 +96,7 @@ enum class GameMenuButton : std::uint8_t {
     cancel,
 };
 
+// A save name being typed.
 struct SaveNameEdit {
     std::size_t row = 0;
     std::string text{};
@@ -101,6 +105,7 @@ struct SaveNameEdit {
     bool cursor_lit = false;  // the blinking line under the cursor's place
 };
 
+// What changes while the menu is open.
 struct GameMenuState {
     GameMenuPage page = GameMenuPage::main;
     std::optional<GameMenuButton> pressed{};
@@ -120,6 +125,7 @@ void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuStat
 // The rows of the panel that are out after step 1 .. kGameMenuSlideSteps of the opening.
 [[nodiscard]] std::int32_t game_menu_slide(std::int32_t height, std::int32_t step) noexcept;
 
+// What the app does for the menu.
 struct GameMenuActions {
     // A save of list `list`, row `row` (0-based): the transition into the game, or a box with what went wrong.
     std::function<Transition(std::size_t list, std::size_t row)> load{};
@@ -138,6 +144,7 @@ struct GameMenuActions {
     std::function<Transition(std::size_t list, std::size_t row)> not_loadable{};
 };
 
+// The game menu: save, load, settings, new game, quit.
 class GameMenuScreen final : public Screen {
 public:
     GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuState start, GameMenuActions actions);
@@ -158,6 +165,7 @@ public:
     [[nodiscard]] const FrameSides* sides() const noexcept override { return art_->main_menu ? &sides_ : nullptr; }
 
 private:
+    // Input, page changes, slots, sliders and option switches.
     Transition key(const InputEvent& event);
     Transition edit_key(const InputEvent& event);
     void hold(render::Point at);  // the field under the pointer is the held one

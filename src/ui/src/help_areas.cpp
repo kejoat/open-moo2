@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The areas of the original's help texts: which record a right click shows at each place of each screen.
 #include "openmoo2/ui/help_areas.hpp"
 
 #include <algorithm>
@@ -12,6 +13,7 @@
 
 namespace openmoo2::ui {
 
+// The help record of a point; none on a field that keeps the click or outside every area.
 std::optional<std::size_t> ScreenHelp::record_at(render::Point at) const noexcept {
     if (std::ranges::any_of(own, [&](const render::Rect& r) { return r.contains(at); })) {
         return std::nullopt;
@@ -193,6 +195,7 @@ constexpr HelpArea kBattle[]{
     {620, 502, 360, 626, 471}, {622, 399, 360, 495, 471},
 };
 
+// An area from corners; a table as a screen's help; more areas added.
 HelpArea area(std::int32_t record, std::int32_t x1, std::int32_t y1, std::int32_t x2, std::int32_t y2) {
     const auto s = [](std::int32_t v) { return static_cast<std::int16_t>(v); };
     return {s(record), s(x1), s(y1), s(x2), s(y2)};
@@ -208,10 +211,12 @@ void append(ScreenHelp& help, std::span<const HelpArea> areas) {
 
 }  // namespace
 
+// One record for the whole screen.
 ScreenHelp whole_screen(std::int16_t record, HelpLook look) {
     return {{{record, 0, 0, 639, 479}}, look};
 }
 
+// One function per screen: its table, adjusted where the screen's state changes it.
 ScreenHelp main_menu() {
     return table(kMainMenu, HelpLook::main_menu);
 }
@@ -234,6 +239,7 @@ ScreenHelp race_select() {
     return help;
 }
 
+// The custom race screen: the groups, one line per pick and the buttons.
 ScreenHelp custom_race() {
     constexpr HelpArea kStats[]{{443, 54, 49, 209, 111},   {444, 54, 123, 209, 185},  {445, 54, 197, 208, 259},
                                 {446, 54, 271, 208, 333},  {447, 54, 345, 208, 411},  {448, 229, 49, 395, 112},
@@ -249,6 +255,7 @@ ScreenHelp custom_race() {
     return help;
 }
 
+// The panel's surroundings and the page's areas.
 ScreenHelp game_menu(GameMenuPage page, bool over_main_menu) {
     ScreenHelp help = table(kGameMenuEdge, over_main_menu ? HelpLook::main_menu : HelpLook::plain);
     switch (page) {
@@ -268,6 +275,7 @@ ScreenHelp game_menu(GameMenuPage page, bool over_main_menu) {
     return help;
 }
 
+// The galaxy map; on a wider canvas the areas move with the parts.
 ScreenHelp galaxy_map(std::int32_t canvas_width) {
     return map_popup(canvas_width, 0);
 }
@@ -282,6 +290,7 @@ ScreenHelp map_popup(std::int32_t canvas_width, std::int32_t frame_x) {
     return help;
 }
 
+// A fleet box over the map adds its buttons.
 ScreenHelp fleet_panel(const FleetPanelLayout& box, std::int32_t canvas_width, std::int32_t frame_x) {
     constexpr std::array<std::int16_t, 6> kRecords{304, 309, 306, 307, 308, 305};  // by PanelButton
     ScreenHelp help = map_popup(canvas_width, frame_x);
@@ -296,6 +305,7 @@ ScreenHelp fleet_panel(const FleetPanelLayout& box, std::int32_t canvas_width, s
     return help;
 }
 
+// Screens with a fixed table.
 ScreenHelp colony() {
     return table(kColony, HelpLook::colony);
 }
@@ -335,6 +345,7 @@ ScreenHelp fleets(std::size_t ships) {
     return help;
 }
 
+// The leaders screens: the lines of a leader's skills and empty ship places are left out or added.
 ScreenHelp leaders(bool ship_page, std::span<const int> skill_lines, std::size_t ships) {
     ScreenHelp help = ship_page ? table(kShipOfficers) : table(kColonyLeaders);
     for (std::size_t k = 0; k < std::min<std::size_t>(skill_lines.size(), 4); ++k) {
@@ -369,6 +380,7 @@ ScreenHelp ship_design(std::size_t weapons, std::size_t specials) {
 }
 
 namespace {
+// An area from a rectangle, and the record of everything beside a box.
 HelpArea area_of(std::int16_t record, render::Rect r) {
     return area(record, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1);
 }
@@ -381,6 +393,7 @@ void add_outside(ScreenHelp& help, std::int16_t record, render::Rect box) {
 }
 }  // namespace
 
+// The ship design's boxes.
 ScreenHelp design_part_box(bool computer, render::Rect box, render::Rect cancel, render::Rect none,
                            render::Rect components) {
     const std::int16_t first = computer ? 684 : 681;  // the box, outside, CANCEL
@@ -420,6 +433,7 @@ ScreenHelp design_weapon_box(render::Rect box, std::int32_t low, bool racks, std
     return help;
 }
 
+// The research box and its advisor.
 ScreenHelp research() {
     return table(kResearch);
 }
@@ -428,6 +442,7 @@ ScreenHelp research_advisor() {
     return table(kResearchAdvisor);
 }
 
+// The information screen: the pick lines of the shown empires, then the page.
 ScreenHelp information(const InfoState& state, std::span<const StatisticsHelp> shown) {
     ScreenHelp help{{}, HelpLook::information};
     for (const StatisticsHelp& empire : shown) {
@@ -472,6 +487,7 @@ ScreenHelp information(const InfoState& state, std::span<const StatisticsHelp> s
     return help;
 }
 
+// The audience screen: one area per choice.
 ScreenHelp audience(std::span<const std::int16_t> choices, std::int32_t top, std::int32_t pitch, std::int32_t height) {
     ScreenHelp help;
     for (const std::int16_t record : choices) {
@@ -482,6 +498,7 @@ ScreenHelp audience(std::span<const std::int16_t> choices, std::int32_t top, std
     return help;
 }
 
+// The battle screen: panel, missile warning and the ship's system lines.
 ScreenHelp battle(std::span<const std::int16_t> lines, bool missile_warning) {
     ScreenHelp help = table(kBattle);
     if (missile_warning) {
