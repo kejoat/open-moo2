@@ -3,8 +3,8 @@
 #pragma once
 // What the council screens show (docs/re/council.md sections 2 and 3, docs/re/council-screens.md, issue #207): the two
 // candidates, every voter with the vote the AI cast, the tallies, the human's own weight, and the result for each
-// choice the human can make. Built from a snapshot of the council state taken after the AI votes (TurnState::
-// council_snapshot); texts are the player's own (leader names from the player records).
+// choice the human can make. Built from a snapshot of the council state taken after the AI votes (TurnHooks::
+// council_vote); texts are the player's own (leader names from the player records).
 #include <array>
 #include <cstdint>
 #include <string>

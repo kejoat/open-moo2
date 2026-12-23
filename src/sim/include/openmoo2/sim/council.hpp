@@ -140,8 +140,9 @@ public:
     [[nodiscard]] int last_winner() const;
     // The end-of-game checks of a turn; true when the game is over.
     [[nodiscard]] bool end_check();
-    // The meeting up to the votes of the AIs, and the whole meeting with the human's vote and answer.
+    // The meeting up to the votes of the AIs, the rest with the human's vote and answer, and both in one.
     void open();
+    void finish(int human_choice, int answer);
     void hold_council(int human_choice, int answer);
 
 private:

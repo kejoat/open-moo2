@@ -194,9 +194,6 @@ struct Session {
     // The sound sink and the video fit for the ending clips (set by run(); null = no clips are played).
     audio::AudioSink* audio_sink = nullptr;
     ui::VideoFit video_fit = ui::VideoFit::native;
-    // The human's decisions at a council that convenes in the next turn end (from the council screen): end_turn hands
-    // them to the turn and clears them. Without one a convened council is skipped (the headless paths).
-    std::optional<sim::CouncilPlan> council_plan{};
     // The invaders' cost and maximum tables, which the original changes in its memory and never saves: they last as
     // long as the program runs (sim::InvaderPrices). With fix.invaders.tables_in_save they are saved in the sidecar /
     // Remake save, restored on load and reset by a new game.
@@ -232,7 +229,6 @@ struct Session {
         report_tab = std::make_shared<std::size_t>(0);
         undo.reset();
         replay.reset();
-        council_plan.reset();
         idle_colony_shown.reset();
         turn_box.reset();
         last_destination.reset();
@@ -371,23 +367,11 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 // left, Antares, council winner; modes 0 and 1 only). Clears the per-empire "message shown" bytes as the original does.
 [[nodiscard]] GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules);
 
-// A galactic council that convenes at the next turn end, as the screens show it: the view after the AI votes and the
-// state the outcome for each choice of the human is computed from.
-struct CouncilPreview {
-    sim::CouncilView view;
-    sim::CouncilState snapshot;
-    sim::CouncilRules rules;
-};
-
-// Runs the next turn end on a copy of the game up to the AI votes of a council and returns what the human sees there;
-// nullopt when no council convenes or the human takes no part. The game itself is not changed (same random draws as the
-// real turn, so the shown votes are the ones the turn will count).
-[[nodiscard]] Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& session);
-
-// The council screen for `preview`; when the human has answered, his plan goes into `session.council_plan` and `then`
-// supplies the transition that ends the turn (the screen is replaced by what it returns).
+// The council screen for the meeting the running turn waits at (TurnHooks::council_vote, turn_run.cpp): the votes it
+// shows are the ones the turn counts. `reply` gets the human's vote and answer once, then the screen closes.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(
-    Session& session, CouncilPreview preview, std::function<ui::Transition()> then);
+    Session& session, const sim::CouncilState& meeting, const sim::CouncilRules& rules,
+    std::function<void(sim::CouncilPlan)> reply);
 
 // The screen sequence of the end of the game for `session.game_end` (for every empire in `session.end_scores`
 // the clips of the ending, its score screen and the hall of fame), entering each score into the hall file. `finish` is

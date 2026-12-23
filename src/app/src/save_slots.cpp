@@ -118,7 +118,6 @@ struct RunningGame {
         : save(s.save),
           save_name(s.save_name),
           report_tab(s.report_tab),
-          council_plan(s.council_plan),
           invader_prices(s.invader_prices),
           viewer(s.viewer),
           idle_shown(s.idle_colony_shown),
@@ -147,7 +146,6 @@ struct RunningGame {
         s.save = std::move(save);
         s.save_name = std::move(save_name);
         s.report_tab = std::move(report_tab);
-        s.council_plan = std::move(council_plan);
         s.invader_prices = invader_prices;
         s.viewer = viewer;
         s.idle_colony_shown = idle_shown;
@@ -177,7 +175,6 @@ struct RunningGame {
     decltype(Session::save) save;
     decltype(Session::save_name) save_name;
     decltype(Session::report_tab) report_tab;
-    decltype(Session::council_plan) council_plan;
     decltype(Session::invader_prices) invader_prices;
     decltype(Session::viewer) viewer;
     decltype(Session::idle_colony_shown) idle_shown;

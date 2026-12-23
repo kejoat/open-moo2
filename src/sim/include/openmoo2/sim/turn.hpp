@@ -170,6 +170,8 @@ struct CouncilPlan {
     int vote = 0;
     int answer = 0;
 };
+// Nobody at the computer answers: abstains and refuses a ruling, so the votes of the others still count.
+inline constexpr CouncilPlan kCouncilNobody{.vote = 2, .answer = 1};
 
 inline constexpr std::size_t kSpyReportBytes = 19;
 inline constexpr std::size_t kSpyReportSlots = 50;
@@ -208,13 +210,6 @@ struct TurnState {
     LeaderState leader_state{};
     EventWorld event_world{};
     CouncilState council{};
-    // Galactic council (issue #207): with a plan the session of a convened council runs completely (set-up, AI votes,
-    // the human's vote, the count, the answer); without one a convened council is skipped (note). A preview run
-    // (`council_preview`) stops the session after the AI votes and keeps a copy of the council state in
-    // `council_snapshot` for the screens (app::preview_council); its turn is thrown away.
-    std::optional<CouncilPlan> council_plan{};
-    bool council_preview = false;
-    std::optional<CouncilState> council_snapshot{};
     EconomyState economy_shell{};
     ResearchState research_shell{};
     MovementState movement_shell{};  // nebula pictures (not in a save) go into movement_shell.nebulae
@@ -360,8 +355,10 @@ struct TurnHooks {
     // Step 31, after each empire's research check (empires highest first): the AI ship design rolls of an AI that
     // gained a technology would run here. `draws_so_far` = draws of the step up to now.
     std::function<void(TurnState&, int player)> after_player_research{};
-    // Step 46: a council convenes. The session (speeches, votes) needs the human; without a hook nothing happens.
-    StepFn council_session{};
+    // Step 46, a council convened and the AIs have voted: the human's vote and answer (#481). `meeting` is a copy of
+    // the council as it stands then, for the screens (council_view, council_outcome); the turn waits and goes on from
+    // there. Without a hook a convened council is skipped (note).
+    std::function<CouncilPlan(const CouncilState& meeting, const CouncilRules& rules)> council_vote{};
     // Step 25, the battles (docs/re/turn-sequence.md section 9). The tables of the step are those of `tables` (lent
     // for the step). The select-combat dialog of a human who may attack at a star: (side, colony) to attack, (-1, -1)
     // none; without a hook the human does not attack (the AI's and the monsters' attacks on the human still happen).
