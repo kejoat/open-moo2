@@ -25,6 +25,7 @@ struct ColonyOnScreen {
 // The lines of a number's box in the player's own words: a tab, the value, a tab, what it is for.
 [[nodiscard]] std::string colony_number_text(const ColonyOnScreen& at, ui::ColonyNumber number);
 [[nodiscard]] ui::Transition colony_number_box(const ColonyOnScreen& at, ui::ColonyNumber number);
+// The description of one building and the colony's ground troops.
 [[nodiscard]] ui::Transition building_box(const ColonyOnScreen& at, std::uint8_t building);
 [[nodiscard]] ui::Transition garrison_box(const ColonyOnScreen& at);
 

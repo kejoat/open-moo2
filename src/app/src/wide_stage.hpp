@@ -35,6 +35,7 @@ namespace openmoo2::app {
 // back.
 [[nodiscard]] std::int32_t mirror_brightness(std::int32_t distance) noexcept;
 
+// Puts together the picture of a widescreen window.
 class WideStage {
 public:
     struct Pointer {

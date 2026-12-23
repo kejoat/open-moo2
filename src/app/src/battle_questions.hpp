@@ -26,6 +26,7 @@
 
 namespace openmoo2::app {
 
+// One question of the turn's battle step: the kind and what its window shows.
 struct BattleQuestion {
     enum class Kind : std::uint8_t {
         target,

@@ -25,8 +25,10 @@ public:
     // or headless: nothing reaches a sound card, the track clock is simulated from the screen ticks.
     GameSound(content::DataFiles* files, bool silent, int music_percent, int effects_percent);
 
+    // Volumes in percent, applied to the running sinks.
     void set_volumes(int music_percent, int effects_percent);
 
+    // audio::AudioBackend: one music track and four effect channels.
     bool start_music(audio::TrackId track, bool loop) override;
     void stop_music() override;
     [[nodiscard]] bool music_playing() const override;
@@ -36,6 +38,7 @@ public:
     void tick() override;
 
 private:
+    // A sink for one channel.
     [[nodiscard]] std::unique_ptr<audio::VolumeSink> make_sink(int percent) const;
 
     content::DataFiles* files_;

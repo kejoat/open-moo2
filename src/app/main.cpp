@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The entry point: closes a console opened only for this program, then runs main_entry().
 #include <string_view>
 #include <vector>
 
