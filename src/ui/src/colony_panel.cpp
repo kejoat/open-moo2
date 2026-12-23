@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The readouts of the colony screen: system panel, garrison, morale, officer, title and the product being built.
 #include "openmoo2/ui/colony_panel.hpp"
 
 #include <algorithm>
@@ -7,6 +8,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/sim/building_rules.hpp"
@@ -21,6 +23,7 @@ namespace {
 
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 
+// Picture archives.
 constexpr std::string_view kColonyArchive = "COLONY.LBX";
 constexpr std::string_view kColony2 = "COLONY2.LBX";
 constexpr std::string_view kPanels = "COLPUPS.LBX";
@@ -118,6 +121,7 @@ constexpr render::Point kProductBuildingBottom{579, 106};
 constexpr render::ClipRect kProductWindow{517, 17, 639, 158};
 constexpr render::Point kProgressAt{606, 43};
 
+// Text and paragraph styles of the screen (all with the same outline).
 render::TextStyle text_style(std::size_t font, const Colours& colours) {
     render::TextStyle ts;
     ts.font = font;
@@ -136,6 +140,7 @@ render::ParagraphStyle paragraph_style(std::size_t font, const Colours& colours)
     return s;
 }
 
+// One line centred on `centre`, or ending at `right`.
 void draw_centred_text(Surface& surface, const render::FontSet& fonts, const render::TextStyle& ts, std::int32_t centre,
                        std::int32_t top, std::string_view text) {
     render::draw_text(surface.pixels(), fonts, ts, {centre - render::text_width(fonts, ts, text) / 2, top}, text,
@@ -171,6 +176,7 @@ void draw_centred_paragraph(Surface& surface, const render::FontSet& fonts, cons
     }
 }
 
+// Draws the part if its sprite was loaded.
 void draw_sprite(Surface& surface, const ColonyPanelSprite& s) {
     if (s.sprite) {
         surface.draw(*s.sprite, s.at);
@@ -182,6 +188,7 @@ std::array<int, 3> order_key(const sim::PopSight& p) {
     return {static_cast<int>(p.kind), p.conquered ? 1 : 0, p.empire == sim::kNativeEmpire ? -1 : p.empire};
 }
 
+// True for a building that is shown in orbit.
 bool is_satellite(std::int16_t id) {
     return colony_satellite_picture(static_cast<std::uint8_t>(id)).has_value();
 }
@@ -218,11 +225,13 @@ void draw_product_building(Surface& surface, const render::Sprite& sprite, rende
     }
 }
 
+// Mouse field of a garrison group.
 render::Rect GarrisonGroup::field() const noexcept {
     const std::int32_t h = sprite ? sprite->size.h : 0;
     return {kGarrisonPitch * first, kScreenBottom - h, kGarrisonPitch * slots, h + 1};
 }
 
+// The garrison along the bottom: one icon per unit, or a numbered group of three slots when they do not fit.
 std::vector<GarrisonGroup> garrison_row(std::int32_t marines, std::int32_t armour, std::int32_t width) {
     const std::int32_t step = std::max(1, width / std::max(1, marines + armour));
     const bool numbered = step < kGarrisonPitch;
@@ -240,6 +249,7 @@ std::vector<GarrisonGroup> garrison_row(std::int32_t marines, std::int32_t armou
     return row;
 }
 
+// RACEICON.LBX picture of a colonist.
 std::size_t colonist_picture(const sim::PopSight& pop) noexcept {
     if (pop.conquered) {
         return pop.race * kRaceStride + kRaceConquered;
@@ -253,6 +263,7 @@ std::size_t colonist_picture(const sim::PopSight& pop) noexcept {
     return pop.race * kRaceStride + 2U * pop.job + 1U;
 }
 
+// Colonist indices in drawing order: by kind, conquered and empire.
 std::vector<std::size_t> colonist_order(const std::vector<sim::PopSight>& pops) {
     std::vector<std::size_t> order(pops.size());
     for (std::size_t k = 0; k < order.size(); ++k) {
@@ -263,6 +274,7 @@ std::vector<std::size_t> colonist_order(const std::vector<sim::PopSight>& pops) 
     return order;
 }
 
+// Darkens an area with the blend table; nothing without one.
 void darken_area(Surface& surface, const render::Rect& area) {
     const render::BlendTable* table = surface.blend_table();
     if (table == nullptr) {
@@ -275,6 +287,7 @@ void darken_area(Surface& surface, const render::Rect& area) {
     }
 }
 
+// A sprite's opaque pixels darkened in place.
 void draw_darkened(Surface& surface, const render::Sprite& sprite, render::Point at) {
     const render::BlendTable* table = surface.blend_table();
     const render::ClipRect clip = surface.clip().value_or(whole_surface(surface));
@@ -290,6 +303,7 @@ void draw_darkened(Surface& surface, const render::Sprite& sprite, render::Point
     }
 }
 
+// The E string of this number, empty when missing.
 std::string ColonyPanelTexts::e_string(std::size_t number) const {
     if (e) {
         if (auto s = e->at(number)) {
@@ -299,6 +313,7 @@ std::string ColonyPanelTexts::e_string(std::size_t number) const {
     return {};
 }
 
+// A building's name; the houses and ruins of the grid have their own words.
 std::string ColonyPanelTexts::building_name(std::uint8_t id) const {
     const std::size_t index = sim::kBuildingNameBase + id;
     return tech && index < tech->size() ? (*tech)[index] : std::string{};
@@ -318,6 +333,7 @@ std::string ColonyPanelTexts::cell_name(std::uint8_t id) const {
     }
 }
 
+// Star name and numeral; the first planet may show a word instead.
 std::string ColonyPanelTexts::planet_name(const sim::ColonyPanelView& view) const {
     std::string place = view.planet_numeral;
     if (place == "I" && h) {
@@ -328,6 +344,7 @@ std::string ColonyPanelTexts::planet_name(const sim::ColonyPanelView& view) cons
     return std::format("{} {}", view.star_name, place);
 }
 
+// The hover text of a garrison group or a colonist.
 std::string ColonyPanelTexts::garrison(const sim::ColonyPanelView& view, std::uint8_t kind) const {
     const std::size_t name = kUnitNames + kind;
     const std::int32_t count = kind == 0 ? view.marines : view.armour;
@@ -354,6 +371,7 @@ std::string ColonyPanelTexts::colonist(const sim::ColonyPanelView& view, const s
                                                              std::string_view{}, std::string_view{job}});
 }
 
+// The screen's title: focus and planet, or the unsettled form.
 std::string ColonyPanelTexts::title(const sim::ColonyPanelView& view) const {
     const std::string planet = planet_name(view);
     if (!view.settled) {
@@ -366,12 +384,14 @@ std::string ColonyPanelTexts::title(const sim::ColonyPanelView& view) const {
                             std::array<FormatArg, 2>{std::string_view{focus}, std::string_view{planet}});
 }
 
+// Population in thousands with its growth.
 std::string ColonyPanelTexts::population(const sim::ColonyPanelView& view) const {
     return format_game_text(
         e_string(kPopulationFormat),
         std::array<FormatArg, 3>{view.growth_store / 1000 + view.employed, view.growth_store % 1000, view.growth});
 }
 
+// The system panel's text for one planet.
 std::string ColonyPanelTexts::planet_line(const sim::PanelPlanet& p) const {
     if (p.kind != 3) {
         const std::string word = e_string(p.kind == 2 ? kGasGiantWord : kAsteroidsWord);
@@ -399,6 +419,7 @@ std::string ColonyPanelTexts::planet_line(const sim::PanelPlanet& p) const {
                                                      std::string_view{richness}, std::string_view{people}});
 }
 
+// Name of the queue head: building, ship or design, or a special item.
 std::string ColonyPanelTexts::item_name(const sim::QueueHead& head) const {
     if (head.item >= 1 && head.item <= 0x30) {
         return building_name(static_cast<std::uint8_t>(head.item));
@@ -410,6 +431,7 @@ std::string ColonyPanelTexts::item_name(const sim::QueueHead& head) const {
     return number != 0 ? e_string(number) : std::string{};
 }
 
+// Loads the readouts' pictures and texts; the first failure is the error.
 Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_art(Assets& assets,
                                                                                    const sim::ColonyView& colony,
                                                                                    const sim::ColonyPanelView& view) {
@@ -421,6 +443,7 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
         if (loaded) {
             target = *loaded;
         } else if (error.empty()) {
+            OPENMOO2_LOG_WARN("ui", "colony panel: not loaded: {}", loaded.error());
             error = std::format("colony screen: {}", loaded.error());
         }
     };
@@ -439,6 +462,7 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
     take(art->texts.tech, assets.tech_names());
     art->texts.language = assets.language();
 
+    // Planets of the system and their line marks.
     // System panel: the planets of the star, then the mark of every line, also of an empty one.
     for (std::size_t s = 0; s < sim::kOrbitSlots; ++s) {
         const sim::PanelPlanet& p = view.planets[s];
@@ -460,6 +484,7 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
         art->own_mark.push_back(load(kSystem, kOwnMarkPicture, f));
     }
 
+    // Garrison pictures of the owner's race.
     art->garrison = garrison_row(view.marines, view.armour);
     for (GarrisonGroup& group : art->garrison) {
         const std::size_t picture = group.kind == 0 ? kRaceInfantry + (view.marines_improved ? 1U : 0U)
@@ -475,6 +500,7 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
                            {face, {kMoraleX, kMoraleY}});
     }
 
+    // BUY button and leader portrait.
     if (view.buyable) {
         art->buy_button = {load(kPanels, kBuyPicture),
                            {kColonyBuyField.x, kColonyBuyField.y},
@@ -486,6 +512,7 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
                                  {kOfficerField.x, kOfficerField.y}};
     }
 
+    // Picture of the queue head: housing, building, satellite, android, spy or ship.
     const std::int16_t item = view.head.item;
     const auto ship = [&](std::uint8_t colour, std::uint8_t picture, std::int32_t y) {
         if (auto raw = load("SHIPS.LBX", refit_ship_entry(colour, picture))) {
@@ -536,6 +563,7 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
              static_cast<std::size_t>(std::clamp(50 + -50 * left / scale, 0, kLastBarFrame))),
         {kProgressAt.x, kProgressAt.y + left * 64 / scale - cost * 64 / scale + 10 + -10 * (scale - done) / scale}};
 
+    // Icons of the colonists in hand, and TRANSPORT while there are some.
     for (const sim::PopSight& pop : colony.pops) {  // in the order of the list, not of the rows
         if (!pop.employed) {
             art->carried.push_back(load(kRaceIcons, colonist_picture(pop)));
@@ -550,9 +578,11 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
         return Unexpected<std::string>{error};
     }
     place_colony_panel(*art, {});
+    OPENMOO2_LOG_TRACE("ui", "colony panel art: {} marines, {} armour, morale {}, queue head {}, officer {}", view.marines, view.armour, view.morale, view.head.item, view.officer);
     return std::shared_ptr<const ColonyPanelArt>{std::move(art)};
 }
 
+// Moves the parts to the places of a wider canvas.
 void place_colony_panel(ColonyPanelArt& art, const ColonyPlaces& places) {
     const std::int32_t right = places.right_x() - art.places.right_x();
     for (ColonyPanelSprite* s : {&art.officer_frame, &art.officer_portrait, &art.product, &art.progress[0],
@@ -573,6 +603,7 @@ void place_colony_panel(ColonyPanelArt& art, const ColonyPlaces& places) {
     art.places = places;
 }
 
+// The system panel.
 void draw_colony_system_panel(Surface& surface, const ColonyPanelArt& art) {
     surface.clear_clip();
     for (const ColonyPanelSprite& s : art.system) {
@@ -599,6 +630,7 @@ void draw_colony_system_panel(Surface& surface, const ColonyPanelArt& art) {
     }
 }
 
+// The mark that runs at the own planet.
 void draw_colony_own_mark(Surface& surface, const ColonyPanelArt& art, std::uint32_t clock) {
     if (art.own_mark.empty()) {
         return;
@@ -611,6 +643,7 @@ void draw_colony_own_mark(Surface& surface, const ColonyPanelArt& art, std::uint
     }
 }
 
+// The garrison with its counts.
 void draw_colony_garrison(Surface& surface, const ColonyPanelArt& art) {
     surface.clear_clip();
     for (const GarrisonGroup& g : art.garrison) {
@@ -629,6 +662,7 @@ void draw_colony_garrison(Surface& surface, const ColonyPanelArt& art) {
     }
 }
 
+// The leader serving here, or the turns until they arrive.
 void draw_colony_officer(Surface& surface, const ColonyPanelArt& art) {
     if (art.view.officer < 0) {
         return;
@@ -649,6 +683,7 @@ void draw_colony_officer(Surface& surface, const ColonyPanelArt& art) {
     draw_centred_text(surface, *art.fonts, ts, centre, kNameTop, art.view.officer_name);
 }
 
+// The morale faces.
 void draw_colony_morale(Surface& surface, const ColonyPanelArt& art) {
     surface.clear_clip();
     for (const ColonyPanelSprite& s : art.morale) {
@@ -656,6 +691,7 @@ void draw_colony_morale(Surface& surface, const ColonyPanelArt& art) {
     }
 }
 
+// The note that nothing grows here.
 void draw_colony_no_farming(Surface& surface, const ColonyPanelArt& art) {
     if (!art.view.grows_food) {
         surface.clear_clip();
@@ -665,6 +701,7 @@ void draw_colony_no_farming(Surface& surface, const ColonyPanelArt& art) {
     }
 }
 
+// Title, alerts and population.
 void draw_colony_title(Surface& surface, const ColonyPanelArt& art, std::uint32_t clock) {
     surface.clear_clip();
     const render::FontSet& fonts = *art.fonts;
@@ -681,6 +718,7 @@ void draw_colony_title(Surface& surface, const ColonyPanelArt& art, std::uint32_
     draw_right_text(surface, fonts, text_style(2, kRegular), art.places.width - 2, 3, art.texts.population(view));
 }
 
+// What is being built: picture, progress, name and turns.
 void draw_colony_product(Surface& surface, const ColonyPanelArt& art) {
     const render::FontSet& fonts = *art.fonts;
     const std::int32_t right = art.places.right_x();
@@ -708,6 +746,7 @@ void draw_colony_product(Surface& surface, const ColonyPanelArt& art) {
                                      std::array<FormatArg, 1>{std::int32_t{art.view.head.turns}}));
 }
 
+// The name of the thing under the pointer.
 void draw_colony_hover_text(Surface& surface, const ColonyPanelArt& art, const std::string& text) {
     const std::int32_t centre = 319 + art.places.landscape_x();
     const render::TextStyle ts = text_style(3, kRegular);
@@ -717,6 +756,7 @@ void draw_colony_hover_text(Surface& surface, const ColonyPanelArt& art, const s
     draw_centred_text(surface, *art.fonts, ts, centre, 467, text);
 }
 
+// An alarm or plain paragraph for another screen.
 void draw_colony_label(Surface& surface, const ColonyPanelArt& art, const std::string& text, bool alarm,
                        render::Point at, std::int32_t width, std::int32_t height) {
     surface.clear_clip();
@@ -726,6 +766,7 @@ void draw_colony_label(Surface& surface, const ColonyPanelArt& art, const std::s
         nullptr);
 }
 
+// The carried colonists at the pointer.
 void draw_colony_carried(Surface& surface, const ColonyPanelArt& art, render::Point pointer) {
     surface.set_clip(whole_surface(surface));
     if (art.carried_mark) {

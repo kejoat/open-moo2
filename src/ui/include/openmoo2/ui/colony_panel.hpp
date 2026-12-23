@@ -54,6 +54,7 @@ struct ColonyFrameState {
     bool choosing = false;  // under the box with the colonies and the boxes after it: CHANGE and BUY are not lit
 };
 
+// A picture of the panel and where it is drawn.
 struct ColonyPanelSprite {
     std::shared_ptr<const render::Sprite> sprite{};
     render::Point at{};
@@ -76,6 +77,7 @@ struct GarrisonGroup {
 [[nodiscard]] std::vector<GarrisonGroup> garrison_row(std::int32_t marines, std::int32_t armour,
                                                       std::int32_t width = 260);
 
+// Fills the panel's texts from the player's data.
 struct ColonyPanelTexts {
     std::shared_ptr<const formats::StringTable> e{};
     std::shared_ptr<const formats::StringTable> h{};
@@ -95,6 +97,7 @@ struct ColonyPanelTexts {
     [[nodiscard]] std::string colonist(const sim::ColonyPanelView& view, const sim::PopSight& pop) const;
 };
 
+// Everything the readouts draw for one colony.
 struct ColonyPanelArt {
     ColonyPlaces places{};  // what the positions below are for
     sim::ColonyPanelView view{};
