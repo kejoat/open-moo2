@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Colonists moved between colonies from the colonies list and the colony screen (colonist_orders.hpp): pick up, drop,
+// the questions and reports of the original.
 #include "openmoo2/app/colonist_orders.hpp"
 
 #include <array>
@@ -22,6 +24,8 @@ namespace {
 
 using Done = ui::ColoniesListScreen::ColonistHandlers::Done;
 
+// E string numbers: questions, their declined forms, refusals, report.
+// Offset of the race name in a player record; the two special colonist kinds.
 // E string numbers.
 constexpr std::size_t kAskTurns = 0x209, kAskFull = 0x205, kAskFullLater = 0x203, kAskBoth = 0x206,
                       kAskBothLater = 0x204;
@@ -60,6 +64,7 @@ struct Boxes {
     }
 };
 
+// The boxes' pictures, fonts and texts; nullptr (logged) when something is missing.
 std::shared_ptr<const Boxes> load_boxes(const Session& session) {
     auto notice = ui::load_notice_box_art(*session.assets);
     auto question = ui::load_confirm_box_art(*session.assets);
@@ -134,6 +139,7 @@ std::size_t job_refusal_text(sim::CommandRefusal why, const save::SaveFile& save
     if (why != sim::CommandRefusal::pop_locked) {
         return kNoRoomInJob;
     }
+    // The kind is the low four bits of the colonist's word.
     const std::uint32_t kind =
         save.colonies[carried.colony].raw[save::kColonyPopOffset + 4 * std::size_t{carried.pop}] & 0xFU;
     return kind == kFarmerKind ? kFarmersOnly : kFixedJob;
@@ -152,11 +158,14 @@ public:
           plan_(std::move(plan)),
           screen_(std::move(screen)) {}
 
+    // Goes on from the current colonist; returns the next question, or finishes.
     ui::Transition advance() {
         for (; at_ < plan_.steps.size(); ++at_) {
             last_ = plan_.steps[at_];
             if (last_.refusal != sim::SettleRefusal::none) {
                 const std::size_t why = refusal_text(last_.refusal);
+                OPENMOO2_LOG_DEBUG("app", "send colonists: refused at number {}, reason {}", at_,
+                                   static_cast<int>(last_.refusal));
                 return finish(why == 0 ? std::string{} : boxes_->text(why), true);
             }
             // Each kind of question is asked once, and again when the kind changes.
@@ -172,6 +181,7 @@ public:
 private:
     enum class Question : std::uint8_t { none, turns, full, both };
 
+    // Which question a colonist raises: a journey of turns, no room, both.
     static Question question(const sim::SettleStep& step) {
         if (step.no_room) {
             return step.turns != 0 ? Question::both : Question::full;
@@ -179,6 +189,7 @@ private:
         return step.turns != 0 ? Question::turns : Question::none;
     }
 
+    // Asks about it; YES goes on, NO ends the order with those already counted.
     ui::Transition ask(Question kind) {
         const auto sent = static_cast<std::int32_t>(at_);
         const std::int32_t left = plan_.waiting - sent;
@@ -198,6 +209,8 @@ private:
         auto box =
             std::make_unique<ui::ConfirmBoxScreen>(boxes_->question, boxes_->fonts, std::move(text), [](bool) {});
         box->set_follow_up([self = shared_from_this(), declined](bool yes) {
+            OPENMOO2_LOG_DEBUG("app", "send colonists: question {} at number {}: yes={}",
+                               static_cast<int>(self->asked_), self->at_, yes);
             if (!yes) {
                 return self->finish(declined, true);
             }
@@ -243,9 +256,12 @@ private:
             const std::string from = planet_name(order_.from);
             const std::string to = planet_name(order_.to);
             order_.count = static_cast<std::uint8_t>(sent);
+            OPENMOO2_LOG_DEBUG("app", "send colonists: {} from colony {} to {}, job {}", sent, order_.from, order_.to,
+                               static_cast<int>(order_.job));
             const sim::CommandResult r =
                 issue_command(*session_, sim::Command{.player = session_->viewer, .order = order_});
             if (!r.ok()) {
+                OPENMOO2_LOG_DEBUG("app", "send colonists: refused: {}", r.message);
                 screen_.done(std::nullopt, asked_ != Question::none);
                 return ui::Transition::stay();
             }
@@ -302,6 +318,7 @@ private:
     Question asked_ = Question::none;
 };
 
+// Plans the sending; a refusal at once is a notice, else the colonists are walked through.
 ui::Transition start_sending(Session& session, std::shared_ptr<const Boxes> boxes, ui::CarriedColonists carried,
                              std::uint16_t to, std::int8_t job, SendingScreen screen) {
     const sim::SendColonists order{.from = carried.colony, .pop = carried.pop, .to = to, .job = job, .count = 1};
@@ -320,6 +337,7 @@ ui::Transition start_sending(Session& session, std::shared_ptr<const Boxes> boxe
         ->advance();
 }
 
+// The colonies list with colonists shown as lifted; nullopt leaves the screen as it is.
 std::optional<ui::ColoniesListScreen::Update> pick_up(const Session& session, ui::CarriedColonists colonists) {
     if (!session.save || !session.rules || !session.assets) {
         return std::nullopt;
@@ -345,6 +363,7 @@ std::optional<ui::ColoniesListScreen::Update> pick_up(const Session& session, ui
 
 }  // namespace
 
+// A drop of the colonists in hand: on their own colony a job change or put back, on another a sending.
 ui::Transition drop_carried(Session& session, ui::CarriedColonists carried, std::uint16_t to, std::int8_t job,
                             const SendingScreen& screen) {
     OPENMOO2_LOG_SCOPE("app::drop_colonists", "colony={} pop={} to={} job={}", carried.colony, carried.pop, to, job);
@@ -359,6 +378,8 @@ ui::Transition drop_carried(Session& session, ui::CarriedColonists carried, std:
             const auto& raw = session.save->colonies[carried.colony].raw;
             const std::size_t word = save::kColonyPopOffset + 4 * std::size_t{carried.pop};
             const std::uint32_t picked = raw[word] | (static_cast<std::uint32_t>(raw[word + 1]) << 8);
+            OPENMOO2_LOG_DEBUG("app", "colony {}: colonists from {} take job {}", carried.colony, carried.pop,
+                               static_cast<int>(job));
             const sim::CommandResult r = issue_command(
                 session,
                 sim::Command{.player = session.viewer,
@@ -382,6 +403,7 @@ ui::Transition drop_carried(Session& session, ui::CarriedColonists carried, std:
     return start_sending(session, std::move(boxes), carried, to, job, screen);
 }
 
+// The callbacks of the colonies list.
 ui::ColoniesListScreen::ColonistHandlers colonist_handlers(Session& session) {
     return {.pick_up = [&session](ui::CarriedColonists c) { return pick_up(session, c); },
             .drop =
@@ -397,6 +419,7 @@ ui::ColoniesListScreen::ColonistHandlers colonist_handlers(Session& session) {
                 },
             .leave =
                 [&session](ui::CarriedColonists c) {
+                    OPENMOO2_LOG_DEBUG("app", "colonies list left with colonists of colony {} in hand", c.colony);
                     if (session.save && session.rules && !rule_option_on(session, "fix.ui.list_put_back")) {
                         leave_colonists_in_hand(session, c.colony, c.pop);
                     }
