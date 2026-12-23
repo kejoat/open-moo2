@@ -32,6 +32,7 @@ constexpr std::size_t kHStardate = 0xCA;
 constexpr std::size_t kHUnnamed = 0xCB;
 constexpr std::string_view kDamagedMark = "* INVALID *";  // both lines of such a slot
 
+// A string of the data's H table; "" when missing.
 std::string h_text(const Session& session, std::size_t number) {
     if (session.assets) {
         if (auto h = session.assets->h_strings()) {
@@ -51,6 +52,7 @@ std::string own_text(const Session& session, std::string_view english, std::stri
     return render::utf8_to_font_text(session.language == Language::german ? german : english);
 }
 
+// The plain notice and yes/no boxes of the menu.
 ui::Transition notice(Session& session, std::string text) {
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
@@ -75,6 +77,7 @@ ui::Transition question(Session& session, std::string text, std::function<ui::Tr
     return ui::Transition::push(std::move(box));
 }
 
+// A slot as the list draws it.
 ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
     ui::SaveRow row;
     if (slot.state == SlotState::empty) {
@@ -138,6 +141,7 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
     return ui::Transition::push(std::make_unique<ui::WarningBoxScreen>(art->warning, art->fonts, std::move(text)));
 }
 
+// Keeps the last used slot in the settings.
 void remember_slot(Session& session, int number) {
     if (session.options.last_slot == number) {
         return;
@@ -148,7 +152,9 @@ void remember_slot(Session& session, int number) {
     }
 }
 
+// Loads a slot; a failure is a notice.
 ui::Transition load_slot(const Options& options, Session& session, const SaveSlot& slot, bool own) {
+    OPENMOO2_LOG_DEBUG("app", "game menu: load slot {}", slot.number);
     auto game = load_game(options, session, slot.file);
     if (!game) {
         OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, game.error());
@@ -161,6 +167,7 @@ ui::Transition load_slot(const Options& options, Session& session, const SaveSlo
     return std::move(*game).transition();
 }
 
+// What the load list can do; the save screen adds to it.
 ui::GameMenuActions load_actions(const Options& options, Session& session,
                                  const std::shared_ptr<const ui::GameMenuArt>& art) {
     // The lists as they were drawn: a click means the file the player saw.
@@ -189,6 +196,7 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
     return actions;
 }
 
+// "New game": the options screen over a fresh main menu.
 ui::Transition start_again(const Options& options, Session& session) {
     auto choices = open_new_game_options(options, session);
     if (!choices) {
@@ -203,7 +211,9 @@ ui::Transition start_again(const Options& options, Session& session) {
 
 }  // namespace
 
+// Quit: writes the auto-save first and asks when that fails.
 ui::Transition leave_program(const Options& options, Session& session) {
+    OPENMOO2_LOG_DEBUG("app", "leave the program: in game={}", session.in_game);
     if (!session.in_game || (options.headless && session.save_dir.empty() && session.auto_save_dir.empty())) {
         return ui::Transition::quit();
     }
@@ -224,6 +234,7 @@ ui::Transition leave_program(const Options& options, Session& session) {
         [] { return ui::Transition::quit(); });
 }
 
+// The GAME menu: load, save, new game, quit, options and volumes.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options& options, Session& session,
                                                                   GameMenuHost host) {
     if (!session.assets || !session.save) {
@@ -235,6 +246,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     }
     ui::GameMenuActions actions = load_actions(options, session, *art);
     actions.save = [&session](std::size_t row, const std::string& name) -> std::optional<ui::Transition> {
+        OPENMOO2_LOG_DEBUG("app", "game menu: save to slot {}", row + 1);
         const std::string err = save_to_slot(session, static_cast<int>(row) + 1, name);
         if (err.empty()) {
             return std::nullopt;
@@ -273,6 +285,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         std::make_unique<ui::GameMenuScreen>(std::move(*art), std::move(start), std::move(actions))};
 }
 
+// The load list of the main menu.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options& options, Session& session) {
     if (!session.assets) {
         return Unexpected<std::string>{"load list: the data is not open"};
@@ -286,12 +299,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options&
         std::make_unique<ui::GameMenuScreen>(std::move(*art), ui::GameMenuState{}, std::move(actions))};
 }
 
+// Which of "continue" and "load" the main menu offers.
 MainMenuSaves main_menu_saves(const Session& session) {
     const std::vector<SaveList> lists = list_saves(session);
     return {.can_continue = lists.front().slots[kAutoSaveSlot - 1].state == SlotState::ready,
             .can_load = std::ranges::any_of(lists, [](const SaveList& l) { return !l.empty(); })};
 }
 
+// The main menu's "continue": the auto-save.
 ui::Transition continue_game(const Options& options, Session& session) {
     const SaveSlot slot = list_saves(session).front().slots[kAutoSaveSlot - 1];
     return slot.state == SlotState::ready ? load_slot(options, session, slot, true) : ui::Transition::stay();

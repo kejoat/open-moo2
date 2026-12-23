@@ -47,6 +47,7 @@ constexpr std::size_t kApplicationName = 83;              // technology names: t
 constexpr std::size_t kHullName = 542, kHullNames = 551;  // technology names: the nine classes, one ship and several
 constexpr std::string_view kRule = "-------------------\n";
 
+// Strings of the data's H and R tables; "" (logged) when missing.
 std::string h_text(Session& session, std::size_t number) {
     if (auto h = session.assets->h_strings()) {
         if (auto s = (*h)->at(number)) {
@@ -76,11 +77,13 @@ bool freighter_fix(const Session& session) {
            std::ranges::find(session.sidecar->options, kFreighterFix) != session.sidecar->options.end();
 }
 
+// A box that cannot be shown: logs why.
 ui::Transition failed(std::string_view box, std::string_view why) {
     OPENMOO2_LOG_WARN("app", "{}: {}", box, why);
     return ui::Transition::stay();
 }
 
+// The tax rate box.
 ui::Transition tax_box(Session& session, const sim::TurnState& state) {
     auto art = ui::load_tax_box_art(*session.assets);
     if (!art) {
@@ -88,12 +91,14 @@ ui::Transition tax_box(Session& session, const sim::TurnState& state) {
     }
     auto choose = [&session](int percent) {
         const sim::SetTaxRate order{.percent = static_cast<std::uint8_t>(percent)};
+        OPENMOO2_LOG_DEBUG("app", "tax rate {} chosen", percent);
         return issue_command(session, sim::Command{.player = session.viewer, .order = order}).ok();
     };
     return ui::Transition::push(
         std::make_unique<ui::TaxBoxScreen>(*art, state.players.u8(session.viewer, 0x31), std::move(choose)));
 }
 
+// The command points box.
 ui::Transition summary_box(Session& session, sim::TurnState& state, const sim::TurnRules& rules) {
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
@@ -111,6 +116,7 @@ ui::Transition summary_box(Session& session, sim::TurnState& state, const sim::T
 // "Scrapping n freighters"; they are gone when the notice closes.
 ui::Transition scrap(Session& session, std::int32_t count, bool replace) {
     const auto order = [&session, count]() {
+        OPENMOO2_LOG_DEBUG("app", "scrapping {} freighters", count);
         const sim::ScrapFreighters freighters{.count = static_cast<std::uint16_t>(count)};
         (void)issue_command(session, sim::Command{.player = session.viewer, .order = freighters});
     };
@@ -132,6 +138,7 @@ ui::Transition scrap(Session& session, std::int32_t count, bool replace) {
 
 // ACCEPT of the freighter box: the original asks first when the empire would be left short (even for 0 freighters).
 ui::Transition scrap_chosen(Session& session, std::int32_t count, std::int32_t owned, std::int32_t surplus) {
+    OPENMOO2_LOG_DEBUG("app", "freighter box: scrap {} of {} chosen, surplus {}", count, owned, surplus);
     if (owned - count > 0 && surplus - count > 0) {
         return count > 0 ? scrap(session, count, true) : ui::Transition::pop();
     }
@@ -155,6 +162,7 @@ ui::Transition scrap_chosen(Session& session, std::int32_t count, std::int32_t o
     return ui::Transition::replace(std::move(box));
 }
 
+// The freighter box, or the notice that nothing can be scrapped.
 ui::Transition freighter_box(Session& session, const ui::GalaxyMapScreen& map, const sim::TurnState& state) {
     const auto player = static_cast<sim::PlayerId>(session.viewer);
     const std::int32_t owned = state.players.i16(session.viewer, 0x36);
@@ -185,6 +193,7 @@ ui::Transition freighter_box(Session& session, const ui::GalaxyMapScreen& map, c
 
 }  // namespace
 
+// The lines of the command summary.
 std::string command_summary_text(Session& session, const sim::TurnState& state, const sim::CommandSummary& summary) {
     std::string out;
     const auto add = [&](std::string_view format, std::span<const FormatArg> args) {
@@ -265,6 +274,7 @@ std::string command_summary_text(Session& session, const sim::TurnState& state, 
     return out;
 }
 
+// Whether the viewer has a colony at the star.
 bool has_own_colony(const Session& session, std::size_t star) {
     return session.save && std::ranges::any_of(session.save->colonies, [&](const save::Colony& c) {
                return c.owner == session.viewer && c.planet < session.save->planets.size() &&
@@ -272,8 +282,10 @@ bool has_own_colony(const Session& session, std::size_t star) {
            });
 }
 
+// What a click on a number of the map's right panel opens.
 void install_map_boxes(Session& session, ui::GalaxyMapScreen& map, TurnRulesSource rules) {
     map.set_value_box_handler([&session, &map, rules = std::move(rules)](ui::ValueBox box) -> ui::Transition {
+        OPENMOO2_LOG_DEBUG("app", "map: value box {}", static_cast<int>(box));
         if (!session.save || !session.assets || !session.rules) {
             return ui::Transition::stay();
         }
