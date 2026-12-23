@@ -60,6 +60,7 @@ ESC_BOX, ESC = key('ESC', 'm'), key('ESC', 'l')
 COLONIES, PLANETS, FLEETS = click(60, 446, 'l'), click(120, 450, 'l'), click(196, 450, 'l')
 LEADERS, RACES = click(350, 450, 'l'), click(420, 446, 'l')
 YES = click(262, 310, 'm')
+REFIT_CANCEL = click(318, 451, 'm')                                             # the only way out of the refit boxes
 PORTRAITS = [(21, 49), (21, 156), (21, 262), (21, 369), (544, 50), (544, 157), (544, 262)]      # races screen
 SPIES = [(120, 126), (120, 233), (120, 338), (120, 445), (332, 126), (332, 233), (332, 338)]
 TALK_LINES = [145 + 21 * k for k in range(10)]
@@ -113,9 +114,10 @@ def queue(s, r, buy=False):
 
 
 def refit(s, r):
+    """One of the ships at the colony's star gets another design of its class."""
     return [COLONIES, click(555, 47 + 31 * r.randrange(rows(s)), 'l'), click(512, 388, 'l'),
-            click(r.randrange(60, 300), 60 + 40 * r.randrange(4), 'm'),
-            click(r.randrange(490, 560), 28 + 19 * r.randrange(4, 10), 'm'), click(592, 456, 'l'), key('n', 'l'), ESC, ESC, ESC]
+            click(188 + 60 * r.randrange(3), 77, 'l'),
+            click(240, 60 + 22 * r.randrange(1, 6), 'l'), REFIT_CANCEL, REFIT_CANCEL, click(592, 456, 'l'), key('n', 'l'), ESC, ESC, ESC]
 
 
 def sell(s, r):
