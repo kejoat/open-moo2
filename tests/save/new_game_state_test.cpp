@@ -140,6 +140,26 @@ TEST_CASE("new game state: missing rule tables and bad counts are errors with th
     CHECK(bad_pool.error().message.find("5 records") != std::string::npos);
 }
 
+TEST_CASE("new game state: an ability of no research field sets the drawn leader's hire value to 1",
+          "[newgame][save]") {
+    constexpr std::size_t kLeader = 65, kLeaderTable = 0x19A9B, kLeaderBytes = 0x3B, kHireValue = 0x32;
+    constexpr std::uint8_t kFieldless = 125, kStartTech = 32;
+    auto in = make_input(3, 0, 1, 5);
+    REQUIRE(in.research->app_field[kFieldless] == -1);
+    in.leader_pool[kLeader][0x2E] = 0;
+    in.start.leaders.tech_a = kStartTech;
+    const auto value = [&in](std::uint8_t second) {
+        in.start.leaders.tech_b = second;
+        const auto s = save::build_new_game_save(in, "x");
+        REQUIRE(s.has_value());
+        const auto bytes = save::serialize_original_save(*s, "x");
+        REQUIRE(bytes.has_value());
+        return static_cast<int>((*bytes)[kLeaderTable + (kLeader * kLeaderBytes) + kHireValue]);
+    };
+    CHECK(value(kFieldless) == 1);
+    CHECK(value(kStartTech) >= 2);
+}
+
 TEST_CASE("new game state: a post-warp start knows more technologies, only at an average start", "[newgame][save]") {
     const auto known = [](const save::SaveFile& s, std::size_t p) {
         int n = 0;

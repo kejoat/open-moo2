@@ -681,8 +681,7 @@ private:
     }
 
     // The hire value (+0x32): the points of the skills that fit the leader's kind, plus 1, 3 or 4 for every extra
-    // ability by the tier of its research field (docs/re/new-game-state.md; the classes are a hypothesis fitted to the
-    // 67 leaders of three recorded games).
+    // ability by the cost of its research field (0x946B7, docs/re/new-game-state.md).
     [[nodiscard]] int hire_value(int record) const {
         const auto& le = es_.leaders;
         const int kind = le.u8(record, kLKind);
@@ -710,8 +709,13 @@ private:
                 continue;
             }
             const int field = in_.research->app_field[static_cast<std::size_t>(app)];
-            const int tier = field > 0 ? in_.research->field_tier[static_cast<std::size_t>(field)] : 0;
-            sum += tier <= 7 ? 1 : (tier <= 13 ? 3 : 4);
+            if (field < 0) {
+                sum = 1;  // quirk: a technology of no field sets the sum to 1 instead of adding 1
+                continue;
+            }
+            constexpr int kCheap = 1000, kDear = 5000;
+            const int cost = in_.research->field_cost[static_cast<std::size_t>(field)];
+            sum += cost < kCheap ? 1 : (cost < kDear ? 3 : 4);
         }
         return sum;
     }

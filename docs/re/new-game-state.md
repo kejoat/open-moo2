@@ -30,7 +30,9 @@ bytes). The steps, *verified* on all recorded games below unless noted:
 5. **Colonies** with pops, buildings and garrison (`sim::set_up_start_colony`, [`advanced-start.md`](advanced-start.md) section 6): slot order = home
    colonies by star, then the advanced start's colonies in generation order. The **capital** depends on the government (6 and 7 have none).
 6. **Leaders:** the leader file's 67 records, the three special leaders from the set-up draws, stranded heroes, the hire
-   value (+0x32: skill points by kind plus 1 / 3 / 4 per extra ability by the tier of its research field), the offers of an advanced start.
+   value (+0x32, 0x946B7: skill points by kind plus 1 / 3 / 4 per extra ability by the cost of its research field, below 1000 / below
+   5000 / more), the offers of an advanced start. **Quirk:** an ability of no field (-1) sets the sum to 1 instead of adding 1, so leader 65 with
+   such a drawn ability costs next to nothing. *Verified* 2026-12-23 (1 of 100 recorded new games).
 7. **Ships:** the average start's fleets (`sim::start_ships`, names get " n" with Tactical Combat off, the per-hull counters at player
    +0x578 + 2 x hull), then in every game the monsters and the special star's guardian (six fixed record tails, verified on 33 recorded
    records; only name, star and position vary).
