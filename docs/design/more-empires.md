@@ -1,6 +1,6 @@
 # Up to 13 empires (issue #434)
 
-Status 2026-12-23: design, no code yet. Decided by the owner: the Remake allows as many empires as there are races, **up
+Status 2026-12-23: step 1 of section 5 is built (the codes, section 2.1); no game uses more than 8 empires. Decided by the owner: the Remake allows as many empires as there are races, **up
 to 13, each race once**; a custom race takes the place of the race whose picture it uses; **Classic stays at eight**.
 This is step 4 of [`large-galaxies.md`](large-galaxies.md) (#163). Offsets are those of
 [`../re/formats/save.md`](../re/formats/save.md). *Estimate* marks what was not measured.
@@ -124,6 +124,32 @@ the empire, because there the old result would have no meaning.
 - `SaveLayout` (`save.hpp:183`) gets the player slots and record sizes. Export to the original, and the original's own format, are refused with more than 8 empires, with the reason.
 - **Migration:** old files load as layout 1 and stay so; nothing is converted on disk. A function 1 -> 2 (append zeros or "none", translate the codes) exists for the generator and tests: *1 -> 2 -> 1 gives the same bytes*.
 
+### 2.1 What step 1 built
+
+`openmoo2/sim/empire_layout.hpp` holds both layouts (`kLayout8`, `kLayout13`). `layout_of(players)` tells the layout of a
+game from the number of records of its player table, so nothing is stored or passed on; the save layer uses
+`layout_for_slots(save.players.size())`, the views of the map carry it as `layout`.
+
+| Asked | Instead of |
+|---|---|
+| `empire(o)`, `special(o)`, `from_guardian(o)`, `from_monsters(o)`, `monster(o)`, `is(SpecialOwner::..., o)`, `special_kind(o)` | comparisons of an owner or side with 7 to 15 |
+| `special_index(o)`, `monster_kind(o)` | `owner - 8`, `owner - 10` in masks and tables |
+| `people_of_empire(k)`, `android()`, `native()`, `people_kinds()`, `home_of(word)`, `home_bits(e)` | 8, 9, 10 and the bits 4 to 6 in people words |
+| `handed_over(e)`, `is_handed_over(mark)` | `attacker + 8`, `> 7` at star +0x67 |
+| `bit(e)` | `1 << (owner & 7)` |
+| `empire_entry(array, e)` | `array[p & 7]` |
+| `empire_colour(value)` | `colour & 7` |
+
+A number outside the empires is written to the log as an error, with the number, the limit and the place in the code (the
+first 50 of a run). It then has no bit and an empty entry of its own, so nothing outside an array is touched;
+before, `& 7` gave it the bit and the entry of another empire. `scripts/ci/check_empire_codes.py` (CI) refuses new
+raw numbers in `src/sim` and `src/save`.
+
+**Left for later steps on purpose:** loops, arrays and strides of 8 (steps 5 and 6); `presence.needs` and the AI's side
+masks, which have one bit per owner *code* in 16 bits and need `slots + special_index` as the bit (steps 5 and 6);
+`1 << player` on star masks (step 2); fields read with `field + owner` (steps 2 and 3); the drawing code in `src/ui`,
+`battle_log.cpp` and `forecast.cpp`, which still compare owners with 8 to 14 (step 10), `colour & 7` in `src/ui` (step 9), and the owner codes of the guards that the generator lists (step 8).
+
 ## 3. Rules to choose (all decided on 2026-12-23: S59, S60, S62)
 
 | Rule | Facts | Recommendation |
@@ -215,7 +241,7 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 
 | # | Step | Effort | Tests |
 |---|---|---|---|
-| 1 | `EmpireLayout`, owner predicates and people-code helpers; replace raw 8 to 15 and `& 7`; check script against new raw ones | L | comparisons; the helpers in both layouts |
+| 1 (built) | `EmpireLayout`, owner predicates and people-code helpers; replace raw 8 to 15 and `& 7`; check script against new raw ones | L | comparisons; the helpers in both layouts |
 | 2 | star fields through helpers, `+0x2B` and `+0x67` included | M | comparisons; each empire 0..12 writes only its own bytes |
 | 3 | player fields through helpers, one merge per file group (diplomacy; AI; rest) | L | the same; talk and AI cases |
 | 4 | people words and growth; check of bit 11 | M | economy comparisons; every kind of people with home empire 12 |
