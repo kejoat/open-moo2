@@ -213,6 +213,8 @@ struct AudienceHandlers {
     std::function<std::unique_ptr<Screen>(const sim::Command&, const std::vector<std::uint16_t>& choices,
                                           render::Point pointer, HumanAnswer answered)>
         ask_human{};
+    // The scene with another human changes sides (also back): the original draws the music of the room again.
+    std::function<void()> sides_changed{};
     std::function<AudienceSystem(std::int32_t star)> describe_system{};  // what the question about a system shows
 };
 
@@ -293,6 +295,7 @@ private:
     // A human wants a better offer: what is added, the system question, the refusal.
     void begin_better(const sim::Command& proposal);
     void restart_scene();
+    void sides_changed() const;
     void finish_better(std::int32_t value);
     void decline_better();
     void ask_system(const sim::Command& proposal);

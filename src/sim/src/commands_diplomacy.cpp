@@ -1279,10 +1279,31 @@ bool is_diplomacy_order(const Command& command) {
            std::holds_alternative<DeclareWar>(command.order) || std::holds_alternative<Surrender>(command.order) ||
            std::holds_alternative<ToggleIgnore>(command.order) || std::holds_alternative<SetSpyMode>(command.order) ||
            std::holds_alternative<Demand>(command.order) || std::holds_alternative<OfferGift>(command.order) ||
-           std::holds_alternative<ExchangeTech>(command.order);
+           std::holds_alternative<ExchangeTech>(command.order) || std::holds_alternative<TalkScene>(command.order);
 }
 
 namespace {
+
+// The draws of the scene between two humans (0x1B92E, 0x17C07): the music of the room every time it is built; when the
+// audience opens also the greeting's wording, first prepared and then shown.
+CommandResult talk_scene(TurnState& ts, PlayerId player, const TalkScene& o) {
+    if (auto r = check_pair(ts, player, o.other); !r.ok()) {
+        return r;
+    }
+    if (ts.game_mode != kHotseatMode || !is_human(ts, o.other)) {
+        return refuse(CommandRefusal::unsupported,
+                      std::format("empire {} is no human at the same computer (game mode {})", o.other, ts.game_mode));
+    }
+    constexpr std::uint32_t kRoomMusic = 3;
+    (void)ts.rng.rnd(kRoomMusic);
+    if (o.opens) {
+        (void)draw_wording(ts.rng);
+        (void)draw_wording(ts.rng);
+    }
+    CommandResult out;
+    out.message = std::format("talk of empires {} and {}: {}", player, o.other, o.opens ? "opens" : "changes sides");
+    return out;
+}
 
 // Whether the audience shows a message of the empire after the command (and draws its wording).
 bool shows_reply(const Command& command, const CommandResult& out) {
@@ -1338,6 +1359,8 @@ CommandResult apply_order(TurnState& ts, const TurnRules& rules, const Command& 
                 return offer_gift(ts, rules, command.player, order, command.consent);
             } else if constexpr (std::is_same_v<T, ExchangeTech>) {
                 return exchange_tech(ts, rules, command.player, order, command.consent);
+            } else if constexpr (std::is_same_v<T, TalkScene>) {
+                return talk_scene(ts, command.player, order);
             } else {
                 return refuse(CommandRefusal::unsupported, "not a diplomacy order");
             }
