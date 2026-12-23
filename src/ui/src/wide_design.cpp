@@ -204,8 +204,12 @@ render::Sprite make_wide_design_background(const render::Sprite& background, con
     const auto over = [&](std::uint8_t ground) {
         render::Framebuffer8 original(kScreenSize, ground);
         render::draw_sprite(original, background, {0, 0}, &kWholeScreen);
-        const std::array<PictureZone, 1> all{{{0, places.width, places.inserts()}}};
-        return make_tall_picture(make_wide(original, places), all, places.height);
+        // The frame at the left has a mark beside the end of the weapons: it is cut above it.
+        constexpr std::int32_t kFrame = 18;
+        std::vector<RowInsert> frame = places.inserts();
+        frame.front() = {.before = 222, .first = 178, .last = 222, .count = places.specials_y()};
+        const std::array<PictureZone, 2> zones{{{0, kFrame, frame}, {kFrame, places.width, places.inserts()}}};
+        return make_tall_picture(make_wide(original, places), zones, places.height);
     };
     return make_holed_sprite(over(0), over(1));
 }

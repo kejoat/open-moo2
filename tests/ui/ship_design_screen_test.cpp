@@ -605,7 +605,7 @@ TEST_CASE("tall ship design: the background is continued, its ends stay", "[ui][
             const render::Sprite tall =
                 ui::make_wide_design_background(*original, ui::DesignPlaces::for_canvas({w, h}));
             CHECK(tall.size == render::Size{w, h});
-            CHECK(test::tall_faults(wide, tall, 260, 60) == 0);
+            CHECK(test::tall_faults(wide, tall, 220, 60) == 0);
         }
     }
 }

@@ -71,7 +71,7 @@ Rows of the original's 480. "Left", "middle", "right" are the zones at 960 colum
 | Race relations (built) | 147, 254, 360 <- 144-146; left pipe 290 <- 270-289, right pipe 207 <- 185-206 | the three spaces between the plates |
 | Race report (built) | pipes: left 393 <- 381-392, middle 241 <- 229-240, right 102 <- 97-101; left box 317 <- 309-316; field 385 <- 364-384 | the green field; the box with alliances and wars |
 | Information (built) | pipes: left 317 <- 301-316, middle 239 <- 227-238, right 221 <- 213-220; finance plate 338 <- 334-337; field 385 <- 364-384 | the green field; the bars keep their size |
-| Ship design (built) | 272 <- 262-271 and 415 <- 403-414 | both lists |
+| Ship design (built) | 272 <- 262-271 (the frame at the left 222 <- 178-221) and 415 <- 403-414 | both lists |
 | Build | sides 14 <- 10-13; middle 180 <- 160-179 | all new rows are sky; the names keep their distance from the top |
 | Colony | sky at 161, below the panel | sky; panel and title stay at the top, buttons and troops at the bottom |
 | Battle | none: more cells | the field, 3 cells for 60 rows; the panel stays at the bottom |
