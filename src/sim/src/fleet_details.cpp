@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// The figures of the fleet screen's ship boxes: officer, beam values, hit points, weapons, range and speed.
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/sim/fleet_details.hpp"
 
@@ -8,12 +9,14 @@
 
 #include "command_support.hpp"
 #include "movement_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 
 namespace openmoo2::sim {
 namespace {
 
+// Offsets in the ship, player and leader records.
 constexpr int kShHull = 0x10, kShShield = 0x12, kShComputer = 0x15, kShWeapons = 0x1C, kShSpeedByte = 0x60,
               kShCrew = 0x71, kShExperience = 0x72, kShDamagedSpecials = 0x76, kShStructDamage = 0x7B,
               kShArmourDamage = 0x7D;
@@ -29,6 +32,7 @@ constexpr int kLeaderSkills = 0x2A;  // u32: bits 6, 7 the defence skill, 14, 15
 constexpr int kLeaderPortrait = 0x31;
 constexpr int kLeaderName = 0, kLeaderNameLength = 15, kLeaderTitle = 0x0F, kLeaderTitleLength = 20;
 
+// A table cell with the row held inside the table.
 template <typename Matrix>
 int cell(const Matrix& matrix, int row, int column) {
     const int last = static_cast<int>(matrix.size()) - 1;
@@ -44,6 +48,7 @@ int officer_bonus(const TurnState& ts, int officer, int skill_byte, int level) {
     return (bits & 0x80) != 0 ? 15 * (level + 1) / 2 : 0;
 }
 
+// A name field of a leader record.
 std::string leader_text(const RecordTable& leaders, int officer, int at, int length) {
     std::string out;
     for (int k = 0; k < length && leaders.u8(officer, at + k) != 0; ++k) {
@@ -52,11 +57,13 @@ std::string leader_text(const RecordTable& leaders, int officer, int at, int len
     return out;
 }
 
+// The officer's level, by the economy rules on lent tables.
 int leader_level(TurnState& ts, const TurnRules& rules, int officer) {
     const cmd::EconomyLoan loan(ts);
     return Economy(ts.economy_shell, rules.economy).officer_level(officer);
 }
 
+// A copy of the tables the design rules read.
 DesignState design_state(const TurnState& ts) {
     DesignState ds;
     ds.players = ts.players;
@@ -93,6 +100,7 @@ void fill_hits(FleetsShip& ship, const TurnState& ts, const TurnRules& rules, co
 
 }  // namespace
 
+// Everything the detail box of one ship shows.
 ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
     const RecordTable& sh = ts.ships;
     const auto special = [&](int bit) { return mov::bit_test(sh, ship, mov::kShSpecials, bit) != 0; };
@@ -115,6 +123,7 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
         d.officer_title = leader_text(ts.leaders, officer, kLeaderTitle, kLeaderTitleLength);
     }
 
+    // Attack, defence and missile evasion from computer, specials, crew, officer and race.
     constexpr int kComputerAttack = 7, kCrewAttack = 1, kCrewDefence = 2;
     d.attack = cell(rules.design.computer, sh.u8(ship, kShComputer), kComputerAttack) +
                (special(kTargetingSpecial) ? 50 : 0) + cell(rules.crew, d.crew, kCrewAttack);
@@ -136,6 +145,7 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
         d.defence += ts.players.i8(owner, kPlayerDefence) + (ts.players.u8(owner, kPlayerEvasive) != 0 ? 20 : 0);
     }
 
+    // The weapon and special lists.
     for (int k = 0; k < 8; ++k) {
         const int at = kShWeapons + 8 * k;
         if (sh.i16(ship, at) < 0 || sh.u8(ship, at + 2) == 0) {
@@ -152,6 +162,7 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
         }
     }
 
+    // The trip word holds the star plus 500 (under way) or 1000 (ordered).
     const int trip = sh.i16(ship, mov::kShTrip);
     constexpr int kTripBase = 500, kOrderBase = 1000;
     if (trip >= kTripBase && trip <= kOrderBase + ts.num_stars) {
@@ -159,9 +170,12 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
         d.to_extra_star = star == ts.num_stars;
         d.destination = d.to_extra_star ? std::int16_t{-1} : static_cast<std::int16_t>(star);
     }
+    OPENMOO2_LOG_TRACE("sim", "fleet details: ship {}: attack {}, defence {}, evasion {}, officer {}", ship, d.attack,
+                       d.defence, d.evasion, d.officer);
     return d;
 }
 
+// Speed, range and command points of one ship.
 ShipTravel ship_travel(TurnState& ts, const TurnRules& rules, int ship) {
     constexpr int kNewFlag = 0x80;  // built in this turn: not counted yet, as in the command summary
     ShipTravel out;
@@ -187,6 +201,7 @@ ShipTravel ship_travel(TurnState& ts, const TurnRules& rules, int ship) {
     return out;
 }
 
+// The figures of the selected ships, or of all when none is: speed with the best navigator, shortest range.
 std::optional<FleetFigures> fleet_figures(const std::vector<FleetsShip>& ships, const std::vector<bool>& selected) {
     const bool all = std::ranges::find(selected, true) == selected.end();
     std::optional<FleetFigures> out;
@@ -209,6 +224,7 @@ std::optional<FleetFigures> fleet_figures(const std::vector<FleetsShip>& ships, 
     return out;
 }
 
+// Hit points of the listed ships.
 void fill_ship_hits(std::vector<FleetsShip>& ships, const TurnState& ts, const TurnRules& rules) {
     DesignState ds = design_state(ts);
     const ShipDesign designs(rules.design, ds);
@@ -217,6 +233,7 @@ void fill_ship_hits(std::vector<FleetsShip>& ships, const TurnState& ts, const T
     }
 }
 
+// Fills the whole view; details only for the viewer's ships.
 void fill_fleet_details(FleetsView& view, TurnState& ts, const TurnRules& rules) {
     DesignState ds = design_state(ts);
     const ShipDesign designs(rules.design, ds);
@@ -229,6 +246,7 @@ void fill_fleet_details(FleetsView& view, TurnState& ts, const TurnRules& rules)
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "fleet details: view of empire {} filled", view.viewer);
 }
 
 }  // namespace openmoo2::sim
