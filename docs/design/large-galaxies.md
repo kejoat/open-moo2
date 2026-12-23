@@ -98,6 +98,12 @@ the colony table late in a game (the original's refusal applies: no new colony w
   movement's star limit (the shell has one record more), the AI's per-star and per-planet tables (`AiData::size_for`,
   `AiFleetData::size_for` and the row strides there), the planner's per-star working arrays, the "no stop" marker of the
   stop caches (the slot count, 0x48 in the original), the retreat pick's "none" marker.
+- **The rest of the turn** (#475 to #477, 2026-12-23): the battle search with its presence tables, the blockade pass, the
+  repair of ships in orbit, the hold marks and the choice of a star for a computer empire's colony leader also take the
+  star slots of the game. Until then they stopped at star 71, so nothing of this happened at higher stars.
+- **Planet numbers above a byte**: the original keeps the planet of a colonist under way in 8 bits and that of a colony
+  message in one byte. A game with more than 360 planet slots adds the rest of the number in bits 26 to 28 of the
+  colonist's word and in byte 8 of the message; with 360 slots both are written as the original does.
 - **Lane marks**: the star record has room for 72 bits. Stars from 72 on have none: their lane is tested with the
   generator's own test (`sim::lane_marked`: no black hole at either end and the segment within 45 units of a black
   hole), which gives what the bit would hold, since stars and black holes do not move after the generator. The test
