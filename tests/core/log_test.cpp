@@ -164,7 +164,8 @@ TEST_CASE("a log line names the function and the file alone", "[core][log]") {
     CHECK(own_function_name("openmoo2::ns::f()::<lambda(int)>") == "f");
     CHECK(own_function_name("auto openmoo2::f()::(anonymous class)::operator()() const") == "f");
     CHECK(own_function_name("bool openmoo2::Foo<std::pair<int, a::B>>::operator<(const Foo &) const") == "operator<");
-    CHECK(own_function_name("int ns::f<std::pair<int, a::B>>(T)") == "f<std::pair<int, a::B>>");
+    CHECK(own_function_name("int ns::f<std::pair<int, a::B>>(T)") == "f");
+    CHECK(own_function_name("void __cdecl ns::withdraw<class ns::`anonymous-namespace'::Step>(T &)") == "withdraw");
     CHECK(own_function_name("main") == "main");
     CHECK(source_file_name("C:\\repo\\src/core\\src/log.cpp") == "log.cpp");
     CHECK(source_file_name("log.cpp") == "log.cpp");
