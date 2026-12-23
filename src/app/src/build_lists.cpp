@@ -91,11 +91,21 @@ std::optional<ui::BuildListsArt> load_art(const Session& session, ui::ColoniesLi
 // The line shown after a list was put on colonies.
 std::string result_text(const std::string& list, std::size_t colonies, const ListResult& r, bool german) {
     if (colonies == 1) {
-        return german ? std::format("{}: {} bestellt, {} warten", list, r.added, r.waiting)
-                      : std::format("{}: {} ordered, {} waiting", list, r.added, r.waiting);
+        std::string one = german ? std::format("{}: {} bestellt, {} warten", list, r.added, r.waiting)
+                                 : std::format("{}: {} ordered, {} waiting", list, r.added, r.waiting);
+        if (r.replaced > 0) {
+            one += german ? ", Endlosbau ersetzt" : ", endless item replaced";
+        }
+        return one;
     }
-    return german ? std::format("{}: {} Kolonien, {} bestellt, {} warten", list, colonies, r.added, r.waiting)
-                  : std::format("{}: {} colonies, {} ordered, {} waiting", list, colonies, r.added, r.waiting);
+    std::string all = german
+                          ? std::format("{}: {} Kolonien, {} bestellt, {} warten", list, colonies, r.added, r.waiting)
+                          : std::format("{}: {} colonies, {} ordered, {} waiting", list, colonies, r.added, r.waiting);
+    if (r.replaced > 0) {
+        all += german ? std::format(", Endlosbau {}x ersetzt", r.replaced)
+                      : std::format(", endless item replaced {}x", r.replaced);
+    }
+    return all;
 }
 
 }  // namespace
@@ -113,7 +123,8 @@ void forget_waiting(Session& session, std::uint16_t colony) {
 }
 
 // Orders what of a list the colony can build now; the rest waits.
-ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vector<std::int16_t>& items) {
+ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vector<std::int16_t>& items,
+                         bool replace_endless) {
     if (!session.rules || !own_colony(session, colony)) {
         return {};
     }
@@ -126,7 +137,7 @@ ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vect
     const auto built = [&](std::int16_t code) {
         return record.raw[save::kColonyBuildingOffset + static_cast<std::size_t>(code)] != 0;
     };
-    sim::BuildPlan plan = sim::plan_build_list(*view, items, built);
+    sim::BuildPlan plan = sim::plan_build_list(*view, items, built, replace_endless);
     if (plan.added > 0) {
         const sim::CommandResult r = issue_command(
             session, sim::Command{.player = session.viewer,
@@ -134,10 +145,11 @@ ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vect
                                       .colony = colony, .items = plan.queue, .autobuild = view->autobuild}});
         if (!r.ok()) {  // nothing is lost: all of it waits for the next turn
             OPENMOO2_LOG_WARN("app", "build list for colony {} refused: {}", colony, r.message);
-            plan = {.queue = {}, .added = 0, .waiting = items};
+            plan = {.queue = {}, .added = 0, .replaced = 0, .waiting = items};
         }
     }
-    const ListResult result{.added = plan.added, .waiting = static_cast<int>(plan.waiting.size())};
+    const ListResult result{
+        .added = plan.added, .waiting = static_cast<int>(plan.waiting.size()), .replaced = plan.replaced};
     set_waiting(session, colony, std::move(plan.waiting));
     return result;
 }
@@ -152,7 +164,8 @@ void bring_in_waiting(Session& session) {
     const std::vector<BuildWait> waits = session.build_waits;
     for (const BuildWait& w : waits) {
         if (w.empire == session.viewer) {
-            const ListResult r = put_on_colony(session, w.colony, w.items);
+            // Never over an order the player gave since the list was put on.
+            const ListResult r = put_on_colony(session, w.colony, w.items, false);
             OPENMOO2_LOG_DEBUG("app", "colony {}: {} waiting items ordered, {} still wait", w.colony, r.added,
                                r.waiting);
         }
@@ -256,6 +269,7 @@ ui::Transition open_build_lists(Session& session, ui::Screen& top,
             const ListResult r = put_on_colony(session, c, list.items);
             all.added += r.added;
             all.waiting += r.waiting;
+            all.replaced += r.replaced;
         }
         say(result_text(list.name, on.size(), all, false), result_text(list.name, on.size(), all, true));
         OPENMOO2_LOG_DEBUG("app", "build list put on {} colonies: {} ordered, {} waiting", on.size(), all.added,

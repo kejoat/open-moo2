@@ -68,3 +68,28 @@ TEST_CASE("build plan: new items go before what never ends", "[sim][build-lists]
     bought.bought = 20;
     CHECK(sim::plan_build_list(bought, {1}, nothing).queue[0] == -50);
 }
+
+TEST_CASE("build plan: the list's closing item replaces the other endless one at the end", "[sim][build-lists]") {
+    const Items some{1, 2};
+    const Items list{1, sim::kQueueHousing};
+    const auto fresh = sim::plan_build_list(view_of({sim::kQueueTradeGoods}, some), list, nothing, true);
+    CHECK(queue_of(fresh) == Items{1, sim::kQueueHousing});
+    CHECK(fresh.added == 2);
+    CHECK(fresh.replaced == 1);
+    CHECK(fresh.waiting.empty());
+    // A full queue needs no free place for it.
+    const auto full = sim::plan_build_list(view_of({1, 2, 3, 4, 5, 6, sim::kQueueTradeGoods}, some),
+                                           {sim::kQueueHousing}, nothing, true);
+    CHECK(queue_of(full) == Items{1, 2, 3, 4, 5, 6, sim::kQueueHousing});
+    // Something waits behind it, or it repeats: the queue stays.
+    const auto behind =
+        sim::plan_build_list(view_of({sim::kQueueTradeGoods, 2}, some), {sim::kQueueHousing}, nothing, true);
+    CHECK(queue_of(behind) == Items{sim::kQueueTradeGoods, 2});
+    CHECK(behind.replaced == 0);
+    const auto repeated =
+        sim::plan_build_list(view_of({-50, sim::kQueueRepeat}, some), {sim::kQueueHousing}, nothing, true);
+    CHECK(queue_of(repeated) == Items{-50, sim::kQueueRepeat});
+    // What waited from an earlier turn replaces nothing.
+    CHECK(queue_of(sim::plan_build_list(view_of({sim::kQueueTradeGoods}, some), list, nothing)) ==
+          Items{1, sim::kQueueTradeGoods});
+}
