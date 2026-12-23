@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
@@ -65,6 +66,7 @@ constexpr Colours kNormal = kLeaderTextNormal;
 constexpr Colours kHover{0x3E, 0x47, 0x45, 0x47, 0x47, 0x47, 0x47, 0x47};
 constexpr Colours kRed{0x4B, 0x81, 0x4D, 0x81, 0x81, 0x81, 0x81, 0x81};
 
+// A text style with black outline when asked for.
 render::TextStyle make_style(std::size_t font, const Colours& colours, std::int32_t spacing, unsigned outline = 0) {
     render::TextStyle s;
     s.font = font;
@@ -105,6 +107,7 @@ render::TextStyle fitted_style(const render::FontSet& fonts, const Colours& colo
     }
 }
 
+// Text at a point, right-aligned to it, or centred on it; within the surface's clip.
 void print(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
            std::int32_t y, std::string_view text) {
     const auto& clip = surface.clip();
@@ -121,6 +124,7 @@ void print_centered(Surface& surface, const render::FontSet& fonts, const render
     print(surface, fonts, style, x - render::text_width(fonts, style, text) / 2, y, text);
 }
 
+// Draws a picture that may be missing.
 void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at) {
     if (sprite) {
         surface.draw(*sprite, at);
@@ -256,6 +260,7 @@ void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll
     draw_sprite(surface, art.thumb, {bar.x, bar.y});
 }
 
+// A 12 x 12 frame around a star of the small map.
 void draw_box(Surface& surface, render::Point centre, std::uint8_t colour) {
     auto& fb = surface.pixels();
     for (std::int32_t d = -5; d <= 5; ++d) {
@@ -281,6 +286,7 @@ std::string star_text(const LeadersArt& art, const sim::LeadersStar& star) {
                : format_game_text(art.texts.h_string(star.leader_eta == 1 ? kHStarLeaderEta1 : kHStarLeaderEta), args);
 }
 
+// The small map's star markers.
 void draw_map(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersLayout& layout) {
     const render::Rect box = layout.map().box;
     surface.set_clip({box.x, box.y, box.x + box.w - 1, box.y + box.h - 1});
@@ -341,6 +347,7 @@ render::Point leaders_star_at(const sim::LeadersView& view, std::size_t index, c
             kLeaderMapBox.y + (star.map.y * 1000 / scale) * 10 / (400000 / kLeaderMapBox.h)};
 }
 
+// Texts of the data by number; empty when the table or entry is missing.
 std::string LeadersTexts::e_string(std::size_t number) const {
     if (!e) {
         return {};
@@ -357,6 +364,7 @@ std::string LeadersTexts::h_string(std::size_t number) const {
     return s ? std::string{*s} : std::string{};
 }
 
+// The chosen star's box flashes: a step every 5 calls, turned round every 25; still in the calm look.
 void leaders_advance_flash(LeadersState& state) noexcept {
     if (access_look().calm) {
         return;
@@ -371,6 +379,7 @@ void leaders_advance_flash(LeadersState& state) noexcept {
     }
 }
 
+// On entering: the capital's system, or the next star with a colony, and the first own fleet.
 LeadersState leaders_initial_state(const sim::LeadersView& view) {
     LeadersState s;
     s.star = view.capital_star;
@@ -388,6 +397,7 @@ LeadersState leaders_initial_state(const sim::LeadersView& view) {
     return s;
 }
 
+// All pictures of the screen, the fleet icons and the system boxes of the colony stars.
 Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets& assets, const sim::LeadersView& view,
                                                                           const sim::LeaderRules& rules) {
     auto art = std::make_shared<LeadersArt>();
@@ -445,6 +455,7 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     art->dull_hire = load(kEntryDullHire);
     art->dull_pool = load(kEntryDullPool);
     art->dull_dismiss = load(kEntryDullDismiss);
+    // Portraits of the listed leaders, then skill and star icons.
     for (const std::uint8_t record : view.records) {
         art->portraits[record] = load(kEntryPortrait + record);
         art->dark_portraits[record] = load(kEntryDarkPortrait + record);
@@ -502,9 +513,11 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: pictures loaded for {} leaders and {} systems", view.records.size(), view.systems.size());
     return std::shared_ptr<const LeadersArt>{std::move(art)};
 }
 
+// Portraits, background, system or ship grid, small map, panels, star lines and buttons.
 void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
                   const LeadersLayout& layout, const render::Framebuffer8* wide_background) {
     surface.clear_clip();
@@ -559,6 +572,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
         }
     }
 
+    // Ship page: the grid of the shown fleet's ships.
     if (page == 0 && art.fleets && state.fleet_icon >= 0 &&
         static_cast<std::size_t>(state.fleet_icon) < view.fleets.ships.size() &&
         view.fleets.icons[static_cast<std::size_t>(state.fleet_icon)].owner == view.viewer) {
@@ -688,10 +702,12 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
 LeadersScreen::LeadersScreen(sim::LeadersView view, std::shared_ptr<const LeadersArt> art)
     : view_(std::move(view)), art_(std::move(art)), state_(leaders_initial_state(view_)) {
     if (art_) {
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: opened for viewer {}, {} officers, {} colony leaders, star {}", view_.viewer, view_.rows[0].size(), view_.rows[1].size(), state_.star);
         state_.system_frame = art_->running->system;
     }
 }
 
+// The help areas depend on the page, the leaders' skill counts and the ships shown.
 ScreenHelp LeadersScreen::help() const {
     std::vector<int> skills;
     for (const sim::LeaderRow& row : view_.rows[std::min<std::size_t>(state_.page, 1)]) {
@@ -705,6 +721,7 @@ ScreenHelp LeadersScreen::help() const {
     return layout_.help(state_.page == 0, skills, ships);
 }
 
+// A wide canvas stretches the background per page.
 void LeadersScreen::draw(Surface& surface) {
     const auto& box = state_.page == 0 ? art_->fleet_box : art_->colony_box;
     const bool wide = layout_.extra() > 0 && surface.width() == layout_.width && art_->background && box;
@@ -715,6 +732,7 @@ void LeadersScreen::draw(Surface& surface) {
     draw_leaders(surface, *art_, view_, state_, layout_, wide ? &background : nullptr);
 }
 
+// A pass of the screen loop: icons, courses, the system display and the flashing box.
 Transition LeadersScreen::tick() {
     if (!passes_.tick()) {
         return Transition::stay();

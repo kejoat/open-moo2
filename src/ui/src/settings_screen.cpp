@@ -7,6 +7,8 @@
 #include <cstdlib>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -22,6 +24,7 @@ constexpr std::int32_t kHelpWidth = 318;
 constexpr std::int32_t kHelpPitch = 13;
 constexpr std::size_t kHelpLines = 3;
 
+// The values a setting with named choices steps through.
 constexpr std::array<SettingChoice, 4> kFadeChoices{
     {{0, {"Off", "Aus"}}, {50, {"Slow", "Langsam"}}, {100, {"Normal", "Normal"}}, {200, {"Fast", "Schnell"}}}};
 constexpr std::array<SettingChoice, 4> kAnimationChoices{{{50, {"Slow", "Langsam"}},
@@ -117,6 +120,7 @@ void add_monitor_rows(std::vector<SettingRow>& rows) {
          &MonitorValues::curve);
 }
 
+// Every row of the settings window, group by group.
 std::vector<SettingRow> make_rows() {
     using G = SettingGroup;
     constexpr auto kOverlays = &ComfortSettings::overlays;
@@ -249,6 +253,7 @@ std::vector<SettingRow> make_rows() {
 
 // ---- the table --------------------------------------------------------------------------------------------------
 
+// The heading of a group.
 Bilingual setting_group_title(SettingGroup group) noexcept {
     switch (group) {
         case SettingGroup::sound:
@@ -269,6 +274,7 @@ Bilingual setting_group_title(SettingGroup group) noexcept {
     return {};
 }
 
+// A row for an on/off flag, a volume, or a choice among values.
 SettingRow switch_row(SettingGroup group, Bilingual label, Bilingual help, bool ComfortSettings::* flag) {
     return {group,
             SettingKind::on_off,
@@ -303,6 +309,7 @@ const std::vector<SettingRow>& settings_rows() {
     return rows;
 }
 
+// Changes the row's value by one step: direction -1, 1, or 0 for the click (toggle, or round the choices).
 bool step_setting(ComfortSettings& values, const SettingRow& row, int direction) {
     const int now = row.get(values);
     int next = now;
@@ -344,9 +351,11 @@ bool step_setting(ComfortSettings& values, const SettingRow& row, int direction)
         return false;
     }
     row.set(values, next);
+    OPENMOO2_LOG_DEBUG("ui", "settings: '{}' changed from {} to {}", row.label.english, now, next);
     return true;
 }
 
+// The label of the choice nearest to the current value.
 Bilingual setting_choice_label(const ComfortSettings& values, const SettingRow& row) {
     const int now = row.get(values);
     const auto best =
@@ -356,6 +365,7 @@ Bilingual setting_choice_label(const ComfortSettings& values, const SettingRow& 
     return best == row.choices.end() ? Bilingual{} : best->label;
 }
 
+// A heading before the first row of every group.
 std::vector<SettingsLine> settings_lines(std::span<const SettingRow> rows) {
     std::vector<SettingsLine> lines;
     for (std::size_t i = 0; i < rows.size(); ++i) {
@@ -369,6 +379,7 @@ std::vector<SettingsLine> settings_lines(std::span<const SettingRow> rows) {
 
 // ---- layout -----------------------------------------------------------------------------------------------------
 
+// Fields of the window: a line, its volume bar, the two buttons, the scroll bar.
 render::Rect settings_line_rect(std::size_t visible_line) noexcept {
     const render::Rect list = kSettingsPanel.list();
     return {list.x, kSettingsPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(visible_line) * kMetalRowPitch,
@@ -392,6 +403,7 @@ render::Rect settings_scroll_rect() noexcept {
 
 // ---- the screen -------------------------------------------------------------------------------------------------
 
+// The settings window; `handler` gets every change, and once more on closing.
 SettingsScreen::SettingsScreen(std::shared_ptr<const MetalArt> art, ComfortSettings initial, SettingsHandler handler,
                                std::span<const SettingRow> rows)
     : art_(std::move(art)),
@@ -402,9 +414,11 @@ SettingsScreen::SettingsScreen(std::shared_ptr<const MetalArt> art, ComfortSetti
       scroller_(settings_scroll_rect(), kSettingsLinesVisible),
       buttons_({settings_button_rect(0), settings_button_rect(1)}) {
     scroller_.set_total(lines_.size());
+    OPENMOO2_LOG_DEBUG("ui", "settings: opened with {} rows", rows_.size());
     buttons_.enable(0, !(defaults() == values_));
 }
 
+// Default values, keeping what is the player's work or belongs elsewhere.
 ComfortSettings SettingsScreen::defaults() const {
     ComfortSettings d = default_comfort_settings();
     d.language = values_.language;
@@ -419,18 +433,22 @@ ComfortSettings SettingsScreen::defaults() const {
     return d;
 }
 
+// Tells the app of a changed value.
 void SettingsScreen::changed() {
     buttons_.enable(0, !(defaults() == values_));
     if (handler_) {
+        OPENMOO2_LOG_DEBUG("ui", "settings: values changed");
         handler_(values_, false);
     }
 }
 
 void SettingsScreen::restore_defaults() {
+    OPENMOO2_LOG_DEBUG("ui", "settings: defaults restored");
     values_ = defaults();
     changed();
 }
 
+// The app may say more about a row than its own help text.
 Bilingual SettingsScreen::explanation(std::size_t row) const {
     if (note_) {
         if (const auto said = note_(rows_[row])) {
@@ -440,13 +458,16 @@ Bilingual SettingsScreen::explanation(std::size_t row) const {
     return rows_[row].help;
 }
 
+// Closes and tells the app for the last time.
 Transition SettingsScreen::close() {
+    OPENMOO2_LOG_DEBUG("ui", "settings: closed");
     if (handler_) {
         handler_(values_, true);
     }
     return Transition::pop();
 }
 
+// The line, visible line or setting row under a place.
 const SettingsLine* SettingsScreen::line_at(std::size_t visible_line) const noexcept {
     const std::size_t i = scroller_.first() + visible_line;
     return visible_line < kSettingsLinesVisible && i < lines_.size() ? &lines_[i] : nullptr;
@@ -467,6 +488,7 @@ std::optional<std::size_t> SettingsScreen::row_at(render::Point at) const noexce
     return line != nullptr && !line->heading ? std::optional{line->row} : std::nullopt;
 }
 
+// Volume from the pointer's place on the bar.
 void SettingsScreen::set_volume(std::size_t row, std::int32_t pointer_x) {
     const render::Rect bar = settings_volume_rect(0);
     // Every segment stands for 10 %; left of the first one is silence.
@@ -474,10 +496,12 @@ void SettingsScreen::set_volume(std::size_t row, std::int32_t pointer_x) {
         pointer_x < bar.x ? 0 : std::min(kVolumeMax, ((pointer_x - bar.x) * 10 / bar.w + 1) * kVolumeStep);
     if (rows_[row].get(values_) != value) {
         rows_[row].set(values_, value);
+        OPENMOO2_LOG_DEBUG("ui", "settings: '{}' set to {}", rows_[row].label.english, value);
         changed();
     }
 }
 
+// Arrow keys move the marked row and keep it visible.
 void SettingsScreen::move_focus(int direction) {
     if (rows_.empty()) {
         return;
@@ -495,13 +519,16 @@ void SettingsScreen::move_focus(int direction) {
     }
 }
 
+// A row that does something on a click.
 Transition SettingsScreen::act(std::size_t row) {
     if (!action_) {
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "settings: action '{}' asked", rows_[row].action);
     return action_(rows_[row].action);
 }
 
+// Keys.
 Transition SettingsScreen::key(const InputEvent& e) {
     const auto step = [&](int direction) {
         if (focus_ && step_setting(values_, rows_[*focus_], direction)) {
@@ -551,6 +578,7 @@ Transition SettingsScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Mouse and keys of the window.
 Transition SettingsScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
@@ -582,6 +610,7 @@ Transition SettingsScreen::handle(const InputEvent& e) {
         }
         return Transition::stay();
     }
+    // Over a row.
     const auto row = row_at(e.pos);
     if (e.type == InputEvent::Type::mouse_move) {
         if (row) {
@@ -598,6 +627,7 @@ Transition SettingsScreen::handle(const InputEvent& e) {
         }
         if (art_ && art_->help) {
             const SettingRow& r = rows_[*row];
+            OPENMOO2_LOG_DEBUG("ui", "settings: help box of row {}", *row);
             return Transition::push(
                 std::make_unique<HelpBoxScreen>(art_->help, std::string{r.label.in(values_.language)},
                                                 std::string{explanation(*row).in(values_.language)}));
@@ -626,6 +656,7 @@ Transition SettingsScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+// A volume bar takes the press itself.
 std::vector<HeldButton> SettingsScreen::held_buttons() const {
     std::vector<HeldButton> out = held_list(buttons_, scroller_);
     // A volume's segments follow the button, so they see the press; the other rows count where it is let go.
@@ -651,6 +682,7 @@ ClickSound SettingsScreen::click_sound(render::Point at) const {
     return scrolls || row_at(at) || !kSettingsPanel.rect().contains(at) ? ClickSound::field : ClickSound::none;
 }
 
+// The dialog: rows, scroll bar, the marked row's help and the two buttons.
 void SettingsScreen::draw(Surface& surface) {
     if (!art_) {
         return;
