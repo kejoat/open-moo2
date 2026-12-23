@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The one-time Classic warning about older English texts, and the interface language of the system.
 #include "openmoo2/content/warnings.hpp"
 
 #include <algorithm>
@@ -26,6 +27,7 @@ namespace openmoo2::content {
 namespace fs = std::filesystem;
 namespace {
 
+// A locale value that starts with "de", in any case.
 bool starts_with_de(std::string value) {
     std::ranges::transform(value, value.begin(),
                            [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
@@ -73,7 +75,8 @@ bool classic_texts_warning_pending(const fs::path& data_dir) {
         std::error_code ec;
         return m.english_texts != "1.31" && !m.english_texts.empty() &&
                !fs::exists(data_dir / std::string(kTextsWarningName), ec);
-    } catch (const ImportError&) {
+    } catch (const ImportError& e) {
+        OPENMOO2_LOG_DEBUG("content", "no Classic text warning: {}", log::untrusted(e.what()));
         return false;
     }
 }
@@ -82,7 +85,8 @@ std::optional<std::string> take_classic_texts_warning(const fs::path& data_dir, 
     Manifest m;
     try {
         m = read_manifest(data_dir);
-    } catch (const ImportError&) {
+    } catch (const ImportError& e) {
+        OPENMOO2_LOG_DEBUG("content", "no Classic text warning: {}", log::untrusted(e.what()));
         return std::nullopt;
     }
     const fs::path marker = data_dir / std::string(kTextsWarningName);
@@ -98,8 +102,9 @@ std::optional<std::string> take_classic_texts_warning(const fs::path& data_dir, 
     out << "shown for English texts " << m.english_texts << '\n';
     if (!out) {
         OPENMOO2_LOG_WARN("content", "cannot write '{}'; the Classic text warning will be shown again",
-                          to_utf8(marker));
+                          log::path_str(marker));
     }
+    OPENMOO2_LOG_DEBUG("content", "Classic text warning due: English texts '{}'", log::untrusted(m.english_texts));
     return classic_texts_warning_text(language, m.english_texts);
 }
 

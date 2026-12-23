@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// German sentences for the importer's messages, and the reason text of a damaged file.
 #include "openmoo2/content/message_text.hpp"
 
 #include <array>
@@ -108,6 +109,7 @@ constexpr std::array kGerman{
              "weitere Quelle hinzu, um die genauen 1.31-Texte zu bekommen."},
 };
 
+// Replaces {0}..{9} by the values.
 std::string fill(std::string_view text, const std::vector<std::string>& values) {
     std::string out;
     for (std::size_t i = 0; i < text.size(); ++i) {

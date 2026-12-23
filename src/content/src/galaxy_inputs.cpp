@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The galaxy generator's inputs from the player's data: star names, label fonts and nebula masks.
 #include "openmoo2/content/galaxy_inputs.hpp"
 
 #include <cstring>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::content {
 namespace {
 
+// Little-endian 16-bit value; the caller has checked the size.
 std::uint16_t le16(std::span<const std::uint8_t> b, std::size_t off) {
     return static_cast<std::uint16_t>(b[off] | (b[off + 1] << 8));
 }
@@ -69,6 +73,8 @@ Expected<sim::GalaxyInputs, std::string> load_galaxy_inputs(DataFiles& data) {
         }
         in.nebula_masks[k].assign(e->begin(), e->end());
     }
+    OPENMOO2_LOG_DEBUG("content", "galaxy inputs: {} star names, nebula {}x{}", in.star_names.size(), in.nebula_width,
+                       in.nebula_height);
     return in;
 }
 

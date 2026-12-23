@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Makes a source usable as a folder: patch archives and disc images are unpacked into a scratch folder.
 #include "openmoo2/content/prepared.hpp"
 
 #include <algorithm>
@@ -22,6 +23,7 @@ namespace fs = std::filesystem;
 namespace f = openmoo2::formats;
 namespace {
 
+// A reader's error as the import error of a disc image or of an archive.
 [[noreturn]] void raise(const f::DiscError& e) {
     const char* code = e.code == f::DiscErrorCode::unsupported_format ? "disc-image-unsupported"
                        : e.code == f::DiscErrorCode::io               ? "io-error"
@@ -52,6 +54,7 @@ bool safe_component(std::string_view c) {
     return true;
 }
 
+// A new name for a scratch folder.
 std::string unique_suffix() {
     static std::atomic<unsigned> counter{0};
     std::random_device rd;
@@ -114,6 +117,7 @@ fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
                           std::format("cannot create the scratch folder '{}': {}", to_utf8(staging), ec.message()),
                           "cannot-create-scratch", {to_utf8(staging), ec.message()});
     }
+    // The folder goes again unless every entry was written.
     struct Cleanup {
         fs::path path;
         ~Cleanup() {
@@ -147,6 +151,8 @@ fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
         }
     }
     guard.path.clear();
+    OPENMOO2_LOG_DEBUG("content", "unpacked {} of {} entries of {} into {}", wanted.size(), zip->entries().size(),
+                       log::path_str(given), log::path_str(staging));
     return staging;
 }
 
@@ -182,7 +188,8 @@ PreparedSource::~PreparedSource() {
         std::error_code ec;
         fs::remove_all(staging_, ec);
         if (ec) {
-            OPENMOO2_LOG_WARN("content", "cannot remove the scratch folder '{}': {}", to_utf8(staging_), ec.message());
+            OPENMOO2_LOG_WARN("content", "cannot remove the scratch folder '{}': {}", log::path_str(staging_),
+                              ec.message());
         }
     }
 }
@@ -202,6 +209,7 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
     if (!(fs::is_regular_file(given, ec) && (is_disc_image_path(given) || is_patch_archive_path(given)))) {
         out.root = find_data_root(given);
         out.label = to_utf8(out.root);
+        OPENMOO2_LOG_DEBUG("content", "source is a folder: {}", log::path_str(out.root));
         return out;
     }
 
@@ -213,6 +221,7 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
         return out;
     }
 
+    // A disc image: list its files, extract the wanted LBX files, then find the data folder.
     auto image = f::open_disc_image(given);
     if (!image) {
         raise(image.error());
@@ -257,8 +266,8 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
                           "cannot-create-scratch", {to_utf8(staging), ec.message()});
     }
     out.staging_ = staging;  // from here on the destructor cleans up, also when an error is thrown
-    OPENMOO2_LOG_INFO("content", "extracting {} LBX files of '{}' to '{}'", wanted.size(), to_utf8(given),
-                      to_utf8(staging));
+    OPENMOO2_LOG_INFO("content", "extracting {} LBX files of '{}' to '{}'", wanted.size(), log::path_str(given),
+                      log::path_str(staging));
 
     constexpr std::size_t kChunk = 1U << 20;
     std::vector<std::uint8_t> buffer(kChunk);

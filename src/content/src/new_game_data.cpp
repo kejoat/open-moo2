@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reads what a new game needs from the player's archives: race picks, names, leaders, pick lists and credits.
 #include "openmoo2/content/new_game_data.hpp"
 
 #include <array>
 #include <cstring>
 #include <string_view>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 
 namespace openmoo2::content {
 namespace {
 
+// Little-endian 16-bit value; the caller has checked the size.
 std::uint16_t le16(std::span<const std::uint8_t> b, std::size_t off) {
     return static_cast<std::uint16_t>(b[off] | (b[off + 1] << 8));
 }
@@ -22,6 +25,7 @@ struct Table {
     std::size_t size = 0;
 };
 
+// A record table of an archive entry, refused when its records do not fit into the entry.
 Expected<Table, std::string> read_table(DataFiles& data, std::string_view archive, std::size_t entry) {
     const auto e = data.entry(archive, entry);
     if (!e) {
@@ -36,9 +40,11 @@ Expected<Table, std::string> read_table(DataFiles& data, std::string_view archiv
         return Unexpected{where + ": " + std::to_string(t.count) + " records of " + std::to_string(t.size) +
                           " bytes do not fit into " + std::to_string(e->size()) + " bytes"};
     }
+    OPENMOO2_LOG_TRACE("content", "{}: {} records of {} bytes", where, t.count, t.size);
     return t;
 }
 
+// A record's text up to its end mark, never past the record.
 std::string record_text(const Table& t, std::size_t index) {
     const auto* p = reinterpret_cast<const char*>(t.bytes.data() + 4 + index * t.size);
     return std::string(p, strnlen(p, t.size));
@@ -85,6 +91,7 @@ Expected<NewGameData, std::string> load_new_game_data(DataFiles& data) {
     for (std::size_t k = 0; k < sim::kRaceCount * kRulerNamesPerRace; ++k) {
         out.ruler_names.push_back(record_text(*names, k));
     }
+    OPENMOO2_LOG_DEBUG("content", "new game data: {} races, {} ruler names", out.traits.size(), out.ruler_names.size());
     return out;
 }
 
@@ -98,6 +105,7 @@ Expected<std::vector<std::string>, std::string> load_ship_names(DataFiles& data)
     for (std::size_t k = 0; k < table->count; ++k) {
         out.push_back(record_text(*table, k));
     }
+    OPENMOO2_LOG_DEBUG("content", "{} ship names loaded", out.size());
     return out;
 }
 
@@ -108,6 +116,8 @@ Expected<std::vector<std::array<std::uint8_t, kLeaderPoolRecord>>, std::string> 
     std::string_view file = kFiles[language < kFiles.size() ? language : 0];
     auto table = read_table(data, file, 0);
     if (!table && file != kFiles[0]) {
+        OPENMOO2_LOG_WARN("content", "leader records of {} not readable, English file instead: {}", file,
+                          log::untrusted(table.error()));
         file = kFiles[0];
         table = read_table(data, file, 0);
     }
@@ -123,6 +133,7 @@ Expected<std::vector<std::array<std::uint8_t, kLeaderPoolRecord>>, std::string> 
     for (std::size_t i = 0; i < kLeaderPoolCount; ++i) {
         std::memcpy(out[i].data(), table->bytes.data() + 4 + i * table->size, kLeaderPoolRecord);
     }
+    OPENMOO2_LOG_DEBUG("content", "{} leader records of {}", out.size(), file);
     return out;
 }
 
@@ -159,6 +170,7 @@ Expected<sim::RaceTexts, std::string> load_race_texts(DataFiles& data, unsigned 
         return Unexpected{text.error().message};
     }
     out.and_text = *text;
+    OPENMOO2_LOG_DEBUG("content", "race texts of language {}: {} labels", language, out.labels.size());
     return out;
 }
 
@@ -172,6 +184,7 @@ Expected<std::vector<std::string>, std::string> load_pick_names(DataFiles& data,
         return Unexpected{"RACESTUF.LBX entry " + std::to_string(language) + ": " + std::to_string(list.size()) +
                           " strings, expected " + std::to_string(kPickNameCount)};
     }
+    OPENMOO2_LOG_TRACE("content", "pick names of language {}: {}", language, list.size());
     return list;
 }
 
@@ -184,6 +197,7 @@ Expected<std::vector<std::pair<std::string, std::string>>, std::string> load_cre
     for (std::size_t r = 0; 2 * r + 2 < table->count; ++r) {
         rows.emplace_back(record_text(*table, 2 * r + 1), record_text(*table, 2 * r + 2));
     }
+    OPENMOO2_LOG_TRACE("content", "{} credit rows", rows.size());
     return rows;
 }
 
