@@ -89,7 +89,7 @@ source. A source with none of the still missing files (e.g. the English patch ne
 older) prints one message after the import: the English texts are not the final ones and the official 1.31 patch
 (EN/DE) fixes that. It is shown once per data folder (marker `classic-texts-warning.shown`), in German when
 `OPENMOO2_LANGUAGE` or the locale is German, otherwise English; dry runs do not show it. The result fields
-`classic_texts_warning` (`yes`/`no`: the condition holds) and `classic_warning` (the message, empty if already shown or
+`classic_texts_warning` (`yes`/`no`: the condition holds) and `classic_warning` (UTF-8 like all output of the tool; the message, empty if already shown or
 not needed) carry it for `--json`.
 
 ## Damaged files: broken is not "another version" (#292)
