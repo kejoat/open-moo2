@@ -229,6 +229,9 @@ public:
     // Zoom and scroll input in canvas pixels; true when the event moved or grabbed the map. Also called by the fleet
     // panel for input outside its box.
     bool navigate(const InputEvent& event);
+    // One tick of scrolling at the window's edge (Remake, #437), `direction` -1, 0 or 1 per axis; true when the view
+    // moved. Nothing without the camera (Classic), while dragging, or while a box disables the map.
+    bool scroll_edge(render::Point direction);
 
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
     // Comparison with captures: the original's counters run from the program's start, so a capture shows any phase of
