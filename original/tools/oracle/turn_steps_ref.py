@@ -59,8 +59,9 @@ ICON = 33
 # stand-ins of the battle reference that must run for real in a whole turn
 # (0x646F9 ..: invader ships lost and sent home; 0x8A4C4: the owner marks of the stars, without the fleet icons;
 # 0xE4AB3: a star given up in a battle changes hands;
-# 0x980DB: what the beaten guardian of the special star leaves)
-REAL = (0xE2D72, 0xE45FF, 0x233AB, 0x646F9, 0x6474B, 0x6485F, 0x8A4C4, 0xE4AB3, 0x980DB)
+# 0x980DB: what the beaten guardian of the special star leaves;
+# 0xF9711: a roaming monster beaten, gone or bombing, in its event slot)
+REAL = (0xE2D72, 0xE45FF, 0x233AB, 0x646F9, 0x6474B, 0x6485F, 0x8A4C4, 0xE4AB3, 0x980DB, 0xF9711)
 NO_EFFECT = {0x1191CA: "progress callback", 0xEEB3A: "progress bar", 0xD574D: "frame pop", 0x123E6C: "mouse fields",
              0xA0305: "fleet icons", 0xA07C8: "fleet icons 2"}
 EVENTS, EVENT_REC = 0x192BA4, 9
@@ -240,8 +241,10 @@ class TurnRunner(BS.Runner):
         o.w16(COUNCIL_SESSION, 1)
         o.w8(COUNCIL_STATE, 0)
         o.w32(COUNCIL_TALLY, 0)
-        for a in (COUNCIL_VOTES, COUNCIL_COUNT, COUNCIL_ANSWER):
-            o.call(a, max_insn=MAX_INSN)
+        o.call(COUNCIL_VOTES, max_insn=MAX_INSN)
+        o.call(COUNCIL_COUNT, max_insn=MAX_INSN)
+        o.w8(COUNCIL_STATE, COUNCIL_RESULT)     # the screen's loop does this
+        o.call(COUNCIL_ANSWER, max_insn=MAX_INSN)
 
     def turn(self, save: bytes, first: int, last: int, out, keep: bool = False) -> bytes:
         """Runs the steps and returns the save image after them; `keep`: from the memory as it is, not from the save."""

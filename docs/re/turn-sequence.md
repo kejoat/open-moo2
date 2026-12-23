@@ -888,9 +888,13 @@ summary's records). Differences that only a long game showed, all repaired:
 | 22 | A **colony without people** loses each building with 1 chance in 10 a turn, with all that hangs on it (0x145EA), and is **destroyed** (0xDCDAC, message kind 7, cause 3) when none is left and no empire has a settler on the way to it. The loop only listed both, so an abandoned colony stayed for ever |
 | 31 | A building sold in a deficit takes its people with it (0x145EA, [`economy.md`](economy.md) "Deficit sale") |
 
-Mass comparison with the oracle on 2026-12-23 (14 starts, up to 300 turns each, 3859 turns): 3787 equal in every step. The
-others: 66 turns with a battle the human plays (the oracle has no player, so it is not fought there), 2 turns with the
-undefined value below, 3 turns the original never ends or that were cut off, 1 ship name that comes from the player's data.
+| 25 | A **roaming monster** that bombs a colony, is beaten or goes away writes its event slot (0xF9711, 0x2332C, [`events.md`](events.md)). The oracle had a stand-in and the loop only listed it, so the event ran for ever and that kind of monster never came again |
+| 28 | After a ship is lost in flight the owner marks of the stars are rebuilt (0x1007EC); only visible inside the turn |
+
+Mass comparison with the oracle on 2026-12-23 (35 starts, up to 300 turns each, 9713 turns): 9635 equal in every step. The
+others: 66 turns with a tactical battle of the human (nobody plays it in the oracle), 7 turns the original itself never ends
+([`original-bugs.md`](original-bugs.md) L1), 3 turns that differ in the name of a ship found at the guardian's star only (it
+comes from the player's data, which that test does not load), 2 turns with the undefined value below.
 
 One undefined value is left: the first planner of step 14 may read stack bytes as "first covered turn"
 ([`ai-fleet-planner.md`](ai-fleet-planner.md) section 5).

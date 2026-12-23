@@ -92,6 +92,10 @@ struct EventWorld {
     std::vector<EventEffect> effects{};
 };
 
+// What a roaming monster did, for its event slot (0x2332C; type 10..14 = slot 19..23): it bombs the colony of planet
+// `star`, or (`star` -1) it was beaten by `player`, or went away by itself (`player` -1).
+void monster_event(RecordTable& events, int type, int star, int player);
+
 class Events {
 public:
     Events(EventWorld& world, const EventRules& rules) : w_(world), r_(rules) {}

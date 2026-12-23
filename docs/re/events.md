@@ -112,7 +112,12 @@ kinds only announce.
 ## Other writers and readers
 
 * `0x2332C`: a monster of type 10 .. 14 appears or is lost: slot `19 + type - 10` gets subject, target = star (or a =
-  empire and timer 0x14 when the star is -1) and state 4.
+  empire and timer 0x14 when the star is -1) and state 4. Reached through the wrapper 0xF9711 from step 25: the monster is
+  about to **bomb a colony** (type, planet, -1), was **beaten** in an automatic or tactical battle (type, -1, the winner), or
+  **went away by itself** after the battles (type, -1, -1; retreat pass 0xE71C9: type 10 always, 11, 12 and 14 with
+  `rnd(2) == 1`, 13 never). With this the next step 28 ends the event; without it the slot would run for ever and the kind could
+  not happen again. *Verified* 2026-12-23 in the running original: five prepared saves of a real game (one per kind, 15 turns
+  each), every turn equal to the program's.
 * `0x2401F`: a colony disappears: its kind 2, 16, 17 events end (state 3, subject cleared); kind 25, 14, 24 events at its star
   end when fewer than two empires see the star.
 * `0x23E60` / `0x242FC`: which event is active on a colony / a star (used by the economy: blackout, disease, boom, research
