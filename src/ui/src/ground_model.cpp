@@ -7,6 +7,8 @@
 #include <cstdlib>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -17,11 +19,13 @@ constexpr std::int32_t kFieldBottom = 480;
 constexpr std::int32_t kFarthestY = 360;   // the troops appear 1..85 rows below it
 constexpr std::int32_t kMiddleFrom = 310;  // nobody walks on inside the middle strip
 constexpr std::int32_t kMiddleTo = 330;
+// The original's limits: explosions on the screen and the picture's size.
 constexpr std::size_t kMaxExplosions = 100;
 constexpr std::int32_t kExplosionFrames = 6;
 constexpr std::int32_t kPictureWidth = 640;  // of the original
 constexpr std::int32_t kPictureBottom = 479;
 
+// The look and sound of the beam of each rifle technology.
 struct Rifle {
     std::uint8_t tech;
     audio::Effect sound;
@@ -51,6 +55,7 @@ const Rifle* rifle_of(std::uint8_t tech) noexcept {
     return nullptr;
 }
 
+// Muzzle and aim point by side, class and the armour picture in use.
 // Where the beam leaves the firing unit and where it ends at its target, inside the unit's picture.
 render::Point muzzle(const GroundUnit& u, bool alt_armour) noexcept {
     if (u.cls != 0 || u.side == 0) {
@@ -192,6 +197,7 @@ bool clip(render::Point& a, render::Point& b, std::int32_t right) noexcept {
 
 }  // namespace
 
+// Size and frame count by side, state and class.
 GroundAnim ground_anim(int side, UnitState state, int cls, bool alt_armour) noexcept {
     // frames by state: dying, standing, firing, walking, hit
     constexpr std::array<std::int32_t, 5> kAttacker{17, 1, 12, 11, 16};
@@ -208,6 +214,7 @@ GroundAnim ground_anim(int side, UnitState state, int cls, bool alt_armour) noex
     return {23, 27, (side == 0 ? kAttacker : kInfantry)[k]};
 }
 
+// The part of the shot's line that is lit after its passes.
 GroundBeam ground_beam(const GroundShot& shot) {
     const Rifle* rifle = rifle_of(shot.rifle);
     const std::int32_t distance = std::max(std::abs(shot.aim.x - shot.muzzle.x), std::abs(shot.aim.y - shot.muzzle.y));
@@ -218,6 +225,7 @@ GroundBeam ground_beam(const GroundShot& shot) {
             .seed = shot.seed};
 }
 
+// The beam's pixels, drawn as the original walks the line.
 std::vector<BeamPixel> ground_beam_pixels(const GroundBeam& beam, std::int32_t width) {
     std::vector<BeamPixel> out;
     const Rifle* rifle = rifle_of(beam.rifle);
@@ -279,6 +287,7 @@ std::vector<BeamPixel> ground_beam_pixels(const GroundBeam& beam, std::int32_t w
     return out;
 }
 
+// Places both sides, draws one pass for the first picture, then starts the replay's own generator.
 GroundModel::GroundModel(const sim::InvasionResult& replay, const Setup& setup)
     : setup_(setup),
       rng_(replay.screen_seed),
@@ -306,6 +315,7 @@ int GroundModel::next_class(int side) const noexcept {
     return kGroundNoClass;
 }
 
+// Free unit records of a side.
 int GroundModel::free_slots(int side) const noexcept {
     int n = 0;
     for (const GroundUnit& u : units_[static_cast<std::size_t>(side)]) {
@@ -324,6 +334,7 @@ GroundUnit& GroundModel::free_unit(int side) noexcept {
     return units[i];
 }
 
+// The first soldiers along their side's edge.
 void GroundModel::place_first(int side) {
     constexpr std::array<std::int32_t, 2> kX{50, 590};
     constexpr std::int32_t kLowest = 430;
@@ -348,6 +359,7 @@ void GroundModel::place_first(int side) {
     sort(side);
 }
 
+// Up to ten more come in from outside while soldiers have no picture yet.
 void GroundModel::reinforce(int side) {
     constexpr std::array<std::int32_t, 2> kX{-10, 640};
     for (int n = std::min(free_slots(side), 10); n > 0; --n) {
@@ -383,6 +395,7 @@ void GroundModel::sort(int side) {
     }
 }
 
+// Units of a class that has no soldiers left fall.
 void GroundModel::beaten_classes_die() {
     for (std::size_t side = 0; side < 2; ++side) {
         const int front = blocks_[side][0x16];
@@ -396,6 +409,7 @@ void GroundModel::beaten_classes_die() {
     }
 }
 
+// Fades the engine sound of a walking unit.
 void GroundModel::stop_walk_sound(GroundUnit& u) {
     if (u.walk_sound) {
         sounds_.push_back({audio::Effect::engine_start, Kind::fade});
@@ -434,6 +448,7 @@ void GroundModel::take_hits(GroundUnit& u, std::size_t slot) {
     }
 }
 
+// A target among the enemy's hit or dying units; without one, or by chance, the unit walks or waits.
 void GroundModel::choose_target(GroundUnit& u, std::size_t slot) {
     const Units& others = of(1 - u.side);
     for (std::size_t i = 0; i < kGroundSlots; ++i) {
@@ -465,6 +480,7 @@ void GroundModel::choose_target(GroundUnit& u, std::size_t slot) {
     u.beam_sound.reset();
 }
 
+// The beam of a firing unit for this picture.
 void GroundModel::add_beam(const GroundUnit& u) {
     const std::uint8_t tech = blocks_[u.side][0x2D];
     if (rifle_of(tech) == nullptr) {
@@ -503,6 +519,7 @@ void GroundModel::shot_sounds(GroundUnit& u) {
     }
 }
 
+// Turns the walk at the bottom and at the landscape's edge; stops a unit that reached its end.
 void GroundModel::keep_on_field(GroundUnit& u) {
     const GroundAnim a = anim(u);
     const std::int32_t ahead = u.side == 0 ? 1 : -1;
@@ -537,6 +554,7 @@ void GroundModel::keep_on_field(GroundUnit& u) {
     }
 }
 
+// What a unit does when its pictures are through.
 void GroundModel::next_action(GroundUnit& u) {
     u.frame = 0;
     switch (u.state) {
@@ -605,6 +623,7 @@ void GroundModel::step(GroundUnit& u) const noexcept {
     }
 }
 
+// One unit's pass: hits, shot, picture, next frame and step.
 void GroundModel::unit_turn(int side, std::size_t slot) {
     GroundUnit& u = of(side)[slot];
     if (u.state == UnitState::none) {
@@ -689,6 +708,7 @@ void GroundModel::pair_the_dying() {
     }
 }
 
+// Each explosion's next frame.
 void GroundModel::explosions() {
     for (std::size_t i = 0; i < explosions_.size(); ++i) {
         Explosion& e = explosions_[i];
@@ -705,6 +725,7 @@ void GroundModel::explosions() {
     }
 }
 
+// One picture: every unit of both sides, pairing, reinforcement and explosions; the generator is put back.
 void GroundModel::draw_pass() {
     picture_.clear();
     sounds_.clear();
@@ -730,6 +751,7 @@ void GroundModel::draw_pass() {
     rng_.set_seed(before);
 }
 
+// One timer tick: draw, then fight a round every sixth pass, or all of them when fast.
 void GroundModel::pass() {
     draw_pass();
     do {
@@ -740,6 +762,7 @@ void GroundModel::pass() {
         } else if (!fight_over() && (fast_ || counter_ % kGroundPassesPerRound == 0)) {
             sim::ground::fight_round(rng_, blocks_[0], blocks_[1]);
             ++rounds_;
+            OPENMOO2_LOG_TRACE("ui", "ground combat screen: round {} shown", rounds_);
         }
     } while (fast_ && !fight_over());
 }
