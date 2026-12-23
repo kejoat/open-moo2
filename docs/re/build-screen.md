@@ -128,12 +128,21 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   E 0x232. The bought first item cannot be removed or moved, nor can anything move before it: E 0x23A.
 - A queue-slot click **picks the item up** (an empty slot cannot be picked), a click on another slot moves it **before** that
   slot (the item is inserted at the target's index of the squeezed queue: moved from before the target it lands behind it),
-  a click on the picked slot removes it. A repeat marker moves and is removed with its item; deleting the marker deletes the
-  item. With an item picked, a click on a list entry inserts the new item before the picked slot.
+  a click on the picked slot removes it (a click on the other half of an item and its marker, too); deleting the marker deletes
+  the item. With an item picked, a click on a list entry inserts the new item before the picked slot.
+- **Moves with a repeat marker** (0xB230D; *verified* 2026-12-23, #235: the routine run for all 1,362 moves in queues of up to
+  seven slots, and a save): a target that is a marker counts as its item's slot, a picked marker as its item. The routine that
+  removes a slot (0xB2150) goes on while a marker lands in it, so it takes the marker along. The moved item is inserted at
+  the target's index; if it had a marker, **one more slot is removed** where the marker would have stood (the slot of the
+  item, plus 1 when the item moved towards the front), and the marker is inserted behind the item. That second removal **deletes the item
+  behind the pair**. And an item moved from before onto a repeated one stands between it and its marker, so it is repeated in
+  its place. Option `fix.ui.queue_moves` (recommended): the pair moves as one and nothing is lost.
 - REPEAT BUILD, then an entry: the item followed by the repeat marker. AUTO BUILD toggles the flag.
 - After every change the empty slots are closed up. **OK:** while trade goods, housing or a repeat marker stand before
-  another item, the question of E 0x3B (a format with the item's name twice) is asked; YES deletes every such marker item, NO keeps the queue; the queue is committed either way
-  (*verified* in the running original). The remake sends the working copy as `SetBuildQueue` through the command layer.
+  another item, the question of E 0x3B (a format with the item's name twice) is asked for the first of them. YES deletes it with its
+  repeat marker and goes on behind the next item; when an endless one is still left before another item, **the question comes
+  again** (*verified* 2026-12-23, #235: housing and trade goods before a building ask twice). NO keeps the queue; the queue is
+  committed either way (*verified* in the running original). The remake sends the working copy as `SetBuildQueue` through the command layer.
 - BUY (`B`) commits the queue and runs the checked buy; the original then stays on the screen, the remake closes it after
   the box (its view of the colony would be stale), a deliberate difference until the screen can refresh its view.
 - **Other colony** (`<` / `>`, *static*, #196): the hot keys of E strings 0x8B (`<`) and 0x8C (`>`). The search steps from the

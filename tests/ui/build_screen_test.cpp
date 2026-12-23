@@ -412,8 +412,29 @@ TEST_CASE("build screen: OK asks about an endless order before another item, wit
         screen.set_drop_endless(drop);
         const ui::Transition t = press(screen, 592, 457);
         if (!drop) {
-            CHECK(t.kind == ui::Transition::Kind::push);
+            REQUIRE(t.kind == ui::Transition::Kind::push);
             CHECK_FALSE(sent);
+            CHECK(t.next->handle(click(250, 310)).kind == ui::Transition::Kind::pop);  // YES
+            REQUIRE(sent);
+            CHECK(sent->items[0] == 5);
+            // Two of them: YES at the first question asks again (#235), NO keeps what is left.
+            sim::BuildScreenView two = v;
+            two.queue = {sim::kQueueTradeGoods, sim::kQueueHousing, 5, sim::kQueueEmpty, sim::kQueueEmpty,
+                         sim::kQueueEmpty,      sim::kQueueEmpty};
+            sent.reset();
+            ui::BuildScreen twice(two, art, [&](const sim::SetBuildQueue& c) -> std::optional<std::size_t> {
+                sent = c;
+                return std::nullopt;
+            });
+            const ui::Transition first = press(twice, 592, 457);
+            REQUIRE(first.kind == ui::Transition::Kind::push);
+            const ui::Transition second = first.next->handle(click(250, 310));  // YES
+            REQUIRE(second.kind == ui::Transition::Kind::replace);
+            CHECK_FALSE(sent);
+            CHECK(second.next->handle(click(360, 310)).kind == ui::Transition::Kind::pop);  // NO
+            REQUIRE(sent);
+            CHECK(sent->items[0] == sim::kQueueHousing);
+            CHECK(sent->items[1] == 5);
             continue;
         }
         CHECK(t.kind == ui::Transition::Kind::stay);

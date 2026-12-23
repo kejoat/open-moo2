@@ -32,6 +32,7 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
       old_autobuild_(view.autobuild),
       colony_(view.colony),
       bought_(view.bought),
+      whole_moves_(view.whole_moves),
       free_ship_records_(view.free_ship_records),
       committed_ships_(0) {
     for (const std::int16_t q : view.queue) {
@@ -72,10 +73,13 @@ bool BuildQueueEditor::marker_code(std::int16_t code) const noexcept {
 }
 
 void BuildQueueEditor::squish(int slot) {
-    for (int i = slot; i + 1 < sim::kQueueSlots; ++i) {
-        queue_[static_cast<std::size_t>(i)] = queue_[static_cast<std::size_t>(i + 1)];
-    }
-    queue_[sim::kQueueSlots - 1] = sim::kQueueEmpty;
+    do {
+        for (int i = slot; i + 1 < sim::kQueueSlots; ++i) {
+            queue_[static_cast<std::size_t>(i)] = queue_[static_cast<std::size_t>(i + 1)];
+        }
+        queue_[sim::kQueueSlots - 1] = sim::kQueueEmpty;
+        // The original's routine goes on while a repeat marker lands in the slot.
+    } while (!whole_moves_ && queue_[static_cast<std::size_t>(slot)] == sim::kQueueRepeat);
 }
 
 void BuildQueueEditor::defragment() {
@@ -163,31 +167,80 @@ void BuildQueueEditor::remove_slot(int slot) {
         return;
     }
     const bool marker_follows = slot + 1 < sim::kQueueSlots && queue_[s + 1] == sim::kQueueRepeat;
-    squish(slot);
     if (marker_follows) {
-        squish(slot);  // the marker moved up into this slot
+        squish(slot + 1);
     }
+    squish(slot);
 }
 
 void BuildQueueEditor::move_before(int from, int to) {
-    int p = from;
-    if (queue_[static_cast<std::size_t>(p)] == sim::kQueueRepeat && p > 0) {
-        --p;
+    if (!whole_moves_) {
+        move_as_original(from, to);
+        return;
     }
-    const std::int16_t item = queue_[static_cast<std::size_t>(p)];
-    const bool marker = p + 1 < sim::kQueueSlots && queue_[static_cast<std::size_t>(p + 1)] == sim::kQueueRepeat;
-    squish(p);
+    // An item and its repeat marker are one unit; it is inserted at the target unit's index of the queue without it (an
+    // item moved from before the target lands behind it).
+    struct Unit {
+        std::int16_t item = sim::kQueueEmpty;
+        bool repeat = false;
+    };
+    std::vector<Unit> units;
+    std::size_t source = 0;
+    std::size_t target = 0;
+    for (int i = 0; i < sim::kQueueSlots; ++i) {
+        const std::int16_t code = queue_[static_cast<std::size_t>(i)];
+        if (code == sim::kQueueRepeat && !units.empty() && !units.back().repeat) {
+            units.back().repeat = true;
+        } else {
+            units.push_back({.item = code});
+        }
+        if (i == from) {
+            source = units.size() - 1;
+        }
+        if (i == to) {
+            target = units.size() - 1;
+        }
+    }
+    const Unit moved = units[source];
+    units.erase(units.begin() + static_cast<std::ptrdiff_t>(source));
+    units.insert(units.begin() + static_cast<std::ptrdiff_t>(target), moved);
+    std::size_t at = 0;
+    for (const Unit& u : units) {
+        queue_[at++] = u.item;
+        if (u.repeat) {
+            queue_[at++] = sim::kQueueRepeat;
+        }
+    }
+}
+
+// 0xB230D of 1.31. Its removal already takes the marker behind the item along, but a second one follows for the marker:
+// moving an item with a repeat marker deletes the item that stood behind the pair (docs/re/build-screen.md "Editing").
+void BuildQueueEditor::move_as_original(int from, int to) {
+    const auto at = [&](int slot) -> std::int16_t& { return queue_[static_cast<std::size_t>(slot)]; };
+    const auto insert = [&](int slot, std::int16_t code) {
+        for (int i = sim::kQueueSlots - 1; i > slot; --i) {
+            at(i) = at(i - 1);
+        }
+        if (slot < sim::kQueueSlots) {
+            at(slot) = code;
+        }
+    };
+    if (to > 0 && at(to) == sim::kQueueRepeat) {
+        --to;
+    }
+    if (from > 0 && at(from) == sim::kQueueRepeat) {
+        --from;
+    }
+    const std::int16_t item = at(from);
+    const bool marker = from + 1 < sim::kQueueSlots && at(from + 1) == sim::kQueueRepeat;
+    squish(from);
+    insert(to, item);
     if (marker) {
-        squish(p);
-    }
-    // Insert at the target index of the squeezed queue (an item moved from before the target lands behind it).
-    const int need = marker ? 2 : 1;
-    for (int i = sim::kQueueSlots - 1; i >= to + need; --i) {
-        queue_[static_cast<std::size_t>(i)] = queue_[static_cast<std::size_t>(i - need)];
-    }
-    queue_[static_cast<std::size_t>(to)] = item;
-    if (marker && to + 1 < sim::kQueueSlots) {
-        queue_[static_cast<std::size_t>(to + 1)] = sim::kQueueRepeat;
+        const int behind = to <= from ? 1 : 0;
+        if (from + behind < sim::kQueueSlots) {
+            squish(from + behind);
+        }
+        insert(to + behind, sim::kQueueRepeat);
     }
 }
 
@@ -237,6 +290,8 @@ int BuildQueueEditor::first_marker_before_item() const noexcept {
     return -1;
 }
 
+// One pass of the original's loop: the item that moves up into a removed slot is not looked at, so a second marker
+// behind the first one is left for the next question.
 void BuildQueueEditor::delete_markers_before_items() {
     for (int i = 0; i < sim::kQueueSlots; ++i) {
         if (marker_code(queue_[static_cast<std::size_t>(i)])) {
@@ -245,8 +300,9 @@ void BuildQueueEditor::delete_markers_before_items() {
                 behind = behind || queue_[static_cast<std::size_t>(k)] != sim::kQueueEmpty;
             }
             if (behind) {
-                squish(i);
-                --i;
+                do {
+                    squish(i);  // with the repeat markers behind it
+                } while (queue_[static_cast<std::size_t>(i)] == sim::kQueueRepeat);
             }
         }
     }

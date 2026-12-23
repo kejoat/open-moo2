@@ -1098,21 +1098,34 @@ Transition BuildScreen::on_ok() {
         return Transition::stay();
     }
     if (drop_endless_) {
-        editor_.delete_markers_before_items();
+        while (editor_.first_marker_before_item() >= 0) {
+            editor_.delete_markers_before_items();
+        }
         finish(true);
         return Transition::stay();
     }
+    return open_over(marker_question(marker));
+}
+
+// YES deletes markers and asks about the next one that still stands before an item; NO keeps the queue. The screen
+// closes with the queue either way.
+std::unique_ptr<Screen> BuildScreen::marker_question(int marker) {
     const std::int16_t code = editor_.queue()[static_cast<std::size_t>(marker)];
     const std::string name = art_->texts.item_name(view_, code);
     const std::string text = format_game_text(art_->texts.e_string(0x3B),
                                               std::array<FormatArg, 2>{std::string_view{name}, std::string_view{name}});
-    // YES deletes the markers, NO keeps the queue; the screen closes with the queue either way.
-    return open_over(std::make_unique<ConfirmBoxScreen>(art_->confirm, art_->fonts, text, [this](bool yes) {
+    auto box = std::make_unique<ConfirmBoxScreen>(art_->confirm, art_->fonts, text, nullptr);
+    box->set_follow_up([this](bool yes) {
         if (yes) {
             editor_.delete_markers_before_items();
+            if (const int next = editor_.first_marker_before_item(); next >= 0) {
+                return placed(Transition::push(marker_question(next)));
+            }
         }
         finish(true);
-    }));
+        return Transition::stay();
+    });
+    return box;
 }
 
 BuildButton BuildScreen::button_at(render::Point at) const noexcept {

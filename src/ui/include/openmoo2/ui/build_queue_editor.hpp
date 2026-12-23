@@ -82,6 +82,7 @@ private:
     BuildNotice add(std::int16_t code);
     void remove_slot(int slot);
     void move_before(int from, int to);
+    void move_as_original(int from, int to);
 
     std::vector<sim::BuildListEntry> ships_{};
     int free_planets_ = 0;
@@ -91,6 +92,7 @@ private:
     bool old_autobuild_ = false;
     std::uint16_t colony_ = 0;
     std::uint16_t bought_ = 0;
+    bool whole_moves_ = true;
     int free_ship_records_ = 0;
     int committed_ships_ = 0;  // queue items that already hold a ship record when the screen opens
     std::vector<std::int16_t> committed_codes_{};

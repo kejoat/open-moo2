@@ -3359,6 +3359,7 @@ Expected<sim::BuildScreenView, std::string> read_build_view(const Session& sessi
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
+    view->whole_moves = rule_option_on(session, "fix.ui.queue_moves");
     return std::move(*view);
 }
 

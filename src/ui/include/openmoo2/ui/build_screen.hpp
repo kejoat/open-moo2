@@ -221,6 +221,7 @@ public:
 private:
     void canvas_changed() override;
     Transition on_ok();
+    [[nodiscard]] std::unique_ptr<Screen> marker_question(int marker);
     Transition release_button(BuildButton button);
     Transition click_ship_list(const sim::BuildListEntry& entry);
     Transition click_queue(int slot);
