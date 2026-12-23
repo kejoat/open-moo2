@@ -14,6 +14,7 @@ openmoo2_add_module(ui
         src/assets.cpp
         src/backdrop.cpp
         src/colonies_list_screen.cpp
+        src/colony_sorts.cpp
         src/colony_marks.cpp
         src/list_map_box.cpp
         src/planet_note.cpp

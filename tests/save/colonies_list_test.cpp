@@ -11,6 +11,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/sim/movement.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -291,4 +292,38 @@ TEST_CASE("colonies list: a viewer outside the players is an error", "[save][col
     const auto view = save::to_colonies_list_view(*file, 7, classic_rules(), "crafted");
     REQUIRE_FALSE(view);
     CHECK(view.error().message.find("viewer 7") != std::string::npos);
+}
+
+TEST_CASE("colonies list: the distance of a colony is measured from the capital's star (#436)", "[save][colonies]") {
+    const save::Bytes bytes = crafted_save();
+    auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    file->stars[0].x = 30;
+    file->stars[0].y = 30;
+    file->stars[1].x = 330;
+    file->stars[1].y = 30;
+    const auto distances = [&](std::uint8_t capital) {
+        file->players[0].raw[0x29] = capital;  // planet number of the capital
+        file->players[0].raw[0x2A] = 0;
+        const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted");
+        REQUIRE(view);
+        std::vector<int> out;
+        for (const sim::ColoniesListRow& row : view->rows) {
+            out.push_back(row.distance);
+        }
+        return out;
+    };
+    // Rows: a colony at star 0, one at star 0, one at star 1.
+    const int apart = sim::Movement::parsecs_between(30, 30, 330, 30);
+    REQUIRE(apart > 0);
+    CHECK(distances(0) == std::vector<int>{0, 0, apart});
+    CHECK(distances(3) == std::vector<int>{apart, apart, 0});
+    // Without a capital nothing is nearer than anything else.
+    file->players[0].raw[0x2A] = 0xFF;
+    file->players[0].raw[0x29] = 0xFF;
+    const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted");
+    REQUIRE(view);
+    for (const sim::ColoniesListRow& row : view->rows) {
+        CHECK(row.distance == 0);
+    }
 }
