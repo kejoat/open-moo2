@@ -1582,8 +1582,9 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
     if (!session.save || !session.assets) {
         return ui::Transition::stay();
     }
-    auto popup_art = OPENMOO2_LOG_DEBUG("app", "star_popup: star {} for player {}", star, session.viewer);
-    system_box_art(session, *session.save, static_cast<std::uint16_t>(star), session.viewer, std::move(options));
+    OPENMOO2_LOG_DEBUG("app", "star_popup: star {} for player {}", star, session.viewer);
+    auto popup_art =
+        system_box_art(session, *session.save, static_cast<std::uint16_t>(star), session.viewer, std::move(options));
     if (!popup_art) {
         OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());
         return ui::Transition::stay();
@@ -2903,7 +2904,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     // command itself changes the session's game; the scene then asks for its view again.
     ui::AudienceHandlers handlers;
     handlers.send = [&session](const sim::Command& command, bool preview) -> sim::CommandResult {
-        OPENMOO2_LOG_DEBUG("app", "audience with empire {}: order sent, preview={}", empire, preview);
+        OPENMOO2_LOG_DEBUG("app", "audience: order sent, preview={}", preview);
         if (!preview) {
             return issue_command(session, command);
         }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The command line (options.hpp). Errors come back as text; this runs before the log is set up, so it logs nothing.
 #include "openmoo2/app/options.hpp"
 
 #include <algorithm>
@@ -12,6 +13,7 @@
 namespace openmoo2::app {
 namespace {
 
+// The whole text as a number; false otherwise.
 bool parse_int(std::string_view text, std::int64_t& out) {
     const auto* end = text.data() + text.size();
     const auto [ptr, ec] = std::from_chars(text.data(), end, out);
@@ -30,6 +32,7 @@ bool parse_size(std::string_view text, render::Size& out) {
 
 }  // namespace
 
+// Reads the arguments; stops at the first error, then checks the combinations.
 ParseResult parse_options(std::span<const std::string_view> args) {
     ParseResult result;
     Options& o = result.options;
@@ -282,6 +285,7 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     return result;
 }
 
+// Combinations that do not work; empty = fine.
 std::string option_conflict(const Options& o) {
     if (o.video_letterbox && o.presentation == Presentation::classic) {
         return "--video-letterbox is a Modern option; Classic shows videos unscaled, as the original";
@@ -313,6 +317,7 @@ std::string option_conflict(const Options& o) {
     return {};
 }
 
+// --pointer, else the original's pictures in Classic and the system's pointer in Modern.
 PointerStyle pointer_style(const Options& options) noexcept {
     if (options.pointer) {
         return *options.pointer;
@@ -320,6 +325,7 @@ PointerStyle pointer_style(const Options& options) noexcept {
     return options.presentation == Presentation::classic ? PointerStyle::original : PointerStyle::system;
 }
 
+// The --help text.
 std::string_view usage_text() noexcept {
     return "usage: openmoo2 [options]\n"
            "  --load FILE      show the galaxy map of this save: a 1.31 save (SAVEn.GAM) or a Remake save (.omsave)\n"
