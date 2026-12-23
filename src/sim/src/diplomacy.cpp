@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "diplomacy_math.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 
@@ -16,6 +17,7 @@ using I = Diplomacy::I;
 using namespace dip;
 
 namespace {
+// Half of a 16-bit value, rounded toward zero.
 // cwd; sub ax,dx; sar ax,1 on a 16-bit value.
 I half16(I v) {
     v = s16(v);
@@ -24,6 +26,7 @@ I half16(I v) {
 }  // namespace
 
 // ---- helpers ------------------------------------------------------------------------------------------------------
+// Attitude stays within -100..100.
 void Diplomacy::clamp_att(int a, int b) {
     if (i8(a, kAtt, b) < -100) {
         set8(a, kAtt, b, 0x9C);
@@ -225,6 +228,7 @@ void Diplomacy::clear_unmet() {
 }
 
 // ---- relation events ----------------------------------------------------------------------------------------------
+// Allies of `other` (+0x7E4) learn of an attack on their partner.
 void Diplomacy::notify_allies(I other, I subj, I x1) {
     for (int k = 0; k < n(); ++k) {
         if (k != other && k != subj && u8(k, kV7E4, static_cast<int>(other)) == subj) {
@@ -247,6 +251,8 @@ void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I 
     const int other = static_cast<int>(other64);
     const int subj = static_cast<int>(subj64);
     if (human(subj)) {
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: relation event of kind {} between {} and {} ({}) is for a human, ignored",
+                           kind, other, subj, amount);
         return;
     }
     if (u8(other, kElim) == 1 || u8(subj, kElim) == 1) {
@@ -308,6 +314,8 @@ void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I 
     if (u8(other, kPickCharm) == 1) {
         amt = amt > 0 ? s16(amt * 2) : s16(cdiv(amt, 2));
     }
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: relation event {} of kind {}: {} sees {} change by {}", amount, kind, subj,
+                       other, amt);
     const I tr = u8(subj, kTreaty, other);
     if ((tr == 4 || tr == 5) && kind > 0 && kind < 10 && amt < 0) {
         if (human(other)) {
@@ -357,12 +365,15 @@ void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I 
 }
 
 // ---- treaty changes -----------------------------------------------------------------------------------------------
+// Turns a bond between a and b lasts, by a's temper.
 I Diplomacy::bond_unit(int a, int b) const {
     return table(r_.bond_turns, temper(a, b)) & 0xFF;
 }
 
+// `a` broke a pact with a peaceful `b`: reputation and attitude suffer, more for some personalities.
 void Diplomacy::broken_pact_penalty(int a, int b, I old, I small, I big, I code) {
     if (s8(u8(b, kTreaty, a)) < 4 && old == 1) {
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} broke an agreement with {}: penalty (code {})", a, b, code);
         set8(a, kRep, b, u8(a, kRep, b) - (u8(a, kPers) == 4 ? big : small));
         I r = rnd(20);
         r += rnd(20);
@@ -398,6 +409,7 @@ void Diplomacy::end_research(int a, int b) {
         return;
     }
     set8(b, kV6DF, a, 8);
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: research treaty between {} and {} ends (by {})", a, b, a);
     const I old = u8(a, kResearch, b);
     if (i8(a, kAtt, b) < -100) {
         set8(a, kAtt, b, 0x9C);
@@ -415,6 +427,7 @@ void Diplomacy::end_trade(int a, int b) {
         return;
     }
     set8(b, kV6DF, a, 7);
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: trade treaty between {} and {} ends (by {})", a, b, a);
     const I old = u8(a, kTrade, b);
     if (i8(a, kAtt, b) < -100) {
         set8(a, kAtt, b, 0x9C);
@@ -427,6 +440,7 @@ void Diplomacy::end_trade(int a, int b) {
     broken_pact_penalty(a, b, old, 5, 15, 7);
 }
 
+// The tribute from a to b ends; the refusal is counted.
 void Diplomacy::end_tribute(int a, int b) {
     if (b >= n() || a >= n()) {
         return;
@@ -437,6 +451,7 @@ void Diplomacy::end_tribute(int a, int b) {
         set8(a, kAtt, b, 0x9C);
     }
     set8(b, kAtt, a, u8(a, kAtt, b));
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: tribute between {} and {} ends (by {}, level {})", a, b, a, old);
     set16(a, kTribute, b, 0);
     set16(b, kTribute, a, 0);
     set8(a, kV7E4, b, 0);
@@ -458,6 +473,7 @@ void Diplomacy::end_tribute(int a, int b) {
     }
 }
 
+// `a` breaks the pact with `b`: everybody who knows one of them remembers it.
 void Diplomacy::break_treaty(int a, int b) {
     if (!(b < n() && a < n())) {
         return;
@@ -511,6 +527,8 @@ void Diplomacy::break_treaty(int a, int b) {
         set8(b, kV747, a, u8(a, kTreaty, b));
         set8(b, kAtt, a, u8(a, kAtt, b));
     }
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} breaks its pact with {} (treaty {}, penalty {})", a, b,
+                       u8(a, kTreaty, b), pen);
     set8(a, kTreaty, b, 0);
     set8(b, kTreaty, a, 0);
     set8(a, kV7E4, b, 0);
@@ -525,6 +543,7 @@ void Diplomacy::break_treaty(int a, int b) {
     }
 }
 
+// War between a and b: agreements end, attitudes and relations drop.
 void Diplomacy::declare_war(int a, int b) {
     if (human(a) && u8(a, kWarFlag, b) == 0) {
         set8(a, kWarFlag, b, 1);
@@ -536,6 +555,7 @@ void Diplomacy::declare_war(int a, int b) {
         return;
     }
     if (s8(u8(a, kTreaty, b)) >= 4) {
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: empires {} and {} are at war already", a, b);
         return;
     }
     set8(a, kRefusals, b, 0);
@@ -580,8 +600,10 @@ void Diplomacy::declare_war(int a, int b) {
     set8(b, kV717, a, 0);
     set8(a, kBond, b, 0);
     set8(b, kBond, a, 0);
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} declares war on {} (treaty {})", a, b, st);
 }
 
+// Peace between a and b, with a bond of 30 turns.
 void Diplomacy::make_peace(int a, int b) {
     set8(a, kTreaty, b, 3);
     set8(b, kTreaty, a, 3);
@@ -600,16 +622,20 @@ void Diplomacy::make_peace(int a, int b) {
     }
     set8(b, kV70F, a, 0);
     set8(a, kV70F, b, 0);
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: peace between empires {} and {}", a, b);
 }
 
+// a pays b the tribute level `amount`.
 void Diplomacy::set_tribute(int a, int b, I amount) {
     set16(a, kTribute, b, amount);
     set8(a, kRefusals, b, 0);
     set8(b, kRefusals, a, 0);
     set8(a, kBond, b, u8(a, kBond, b) + bond_unit(a, b) * 2);
     set8(b, kBond, a, u8(b, kBond, a) + bond_unit(b, a) * 2);
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} pays empire {} a tribute of level {}", a, b, amount);
 }
 
+// Sets the treaty (1 pact, 2 alliance) with its bond.
 void Diplomacy::set_treaty(int a, int b, int kind) {
     set8(a, kTreaty, b, kind);
     set8(b, kTreaty, a, kind);
@@ -624,8 +650,10 @@ void Diplomacy::set_treaty(int a, int b, int kind) {
         set8(a, kBond, b, u8(a, kBond, b) + ua * 2);
         set8(b, kBond, a, u8(b, kBond, a) + ub * 2);
     }
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: treaty {} between empires {} and {}", kind, a, b);
 }
 
+// Carries out the orders in the pending bytes (0 war, 1 peace, 2 break).
 void Diplomacy::pending_actions() {
     for (int a = 0; a < n(); ++a) {
         for (int b = 0; b < n(); ++b) {
@@ -634,6 +662,7 @@ void Diplomacy::pending_actions() {
             }
             const I act = u8(a, kPending, b);
             if (act == 0) {
+                OPENMOO2_LOG_DEBUG("sim", "diplomacy: pending order of empire {}: declare war on {}", a, b);
                 declare_war(a, b);
             } else if (act == 1) {
                 make_peace(a, b);
@@ -648,6 +677,7 @@ void Diplomacy::pending_actions() {
 }
 
 // ---- per-turn steps -----------------------------------------------------------------------------------------------
+// From difficulty 3 on, humans with many agreements lose standing with the other computer empires.
 void Diplomacy::pressure_on_humans() {
     if (difficulty() < 3) {
         return;
@@ -680,6 +710,7 @@ void Diplomacy::pressure_on_humans() {
             sums = half16(sums);
         }
         sums = s16(sums);
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: pressure on human empire {}: {}", h, sums);
         if (sums <= 0) {
             continue;
         }
@@ -702,6 +733,7 @@ void Diplomacy::pressure_on_humans() {
     }
 }
 
+// Negative relation values drift back each turn.
 void Diplomacy::relax_relations() {
     for (int a = 0; a < n(); ++a) {
         for (int b = 0; b < n(); ++b) {
@@ -728,8 +760,10 @@ void Diplomacy::relax_relations() {
     }
 }
 
+// Start of the diplomacy turn: events are cleared, bonds and war counters move on.
 void Diplomacy::turn_begin() {
     relax_relations();
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: turn begins for {} empires", n());
     for (int a = 0; a < n(); ++a) {
         for (int b = 0; b < n(); ++b) {
             set16(a, kV737, b, i16(a, kEvAmt, b));
@@ -768,6 +802,7 @@ void Diplomacy::turn_begin() {
     }
 }
 
+// A human empire meets a new contact: the first time sets the pair up, later ones only tell of it.
 void Diplomacy::first_contact() {
     constexpr I kFirstMeeting = 0x11, kNewContact = 0x12, kHumanCtl = 100;
     for (int p = 0; p < n(); ++p) {
@@ -781,6 +816,7 @@ void Diplomacy::first_contact() {
             const bool both_human = u8(o, kCtl) == kHumanCtl;
             if (u8(p, kWarFlag, o) == 0) {
                 set8(p, kWarFlag, o, 1);
+                OPENMOO2_LOG_DEBUG("sim", "diplomacy: empires {} and {} meet for the first time", p, o);
                 set8(p, kTreaty, o, 0);
                 set8(o, kTreaty, p, 0);
                 set8(p, kBond, o, u8(p, kBond, o) + bond_unit(p, o) * 2);
@@ -793,6 +829,7 @@ void Diplomacy::first_contact() {
                     relation_event(-10000, p, o, kFirstMeeting, 0, 0);
                 }
             } else if (((u8(p, kContactNew) >> o) & 1) != 0) {
+                OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} has contact with {} again", p, o);
                 if (both_human) {
                     if (s_.mode != 3) {
                         if (s8(u8(o, kAtt, p)) < 0 && s8(u8(o, kTreaty, p)) < 4) {
@@ -825,6 +862,8 @@ void Diplomacy::treaty_messages(int viewer) {
             }
             const int variant = now <= 3 ? 4 - now : 0;
             const Message m = make_message(MessageKind::treaty).b(2, variant).b(3, a).b(4, b);
+            OPENMOO2_LOG_TRACE("sim", "diplomacy: treaty of empires {} and {} is now {}: told to those who know them",
+                               a, b, now);
             for (int e = n() - 1; e >= 0; --e) {
                 if (u8(e, kContact, a) != 0 || u8(e, kContact, b) != 0) {
                     s_.messages.emplace_back(e, m);
@@ -834,8 +873,10 @@ void Diplomacy::treaty_messages(int viewer) {
     }
 }
 
+// Expired peace, food shortage, grudges and pressure counters before the planners run.
 void Diplomacy::turn_start(int viewer) {
     clear_unmet();
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: turn start, viewer {}", viewer);
     pressure_on_humans();
     treaty_messages(viewer);
     for (int a = 0; a < n(); ++a) {
@@ -881,6 +922,7 @@ void Diplomacy::turn_start(int viewer) {
     }
 }
 
+// Attitudes move: events from agreements and from colonies near by, then toward their targets.
 void Diplomacy::attitude_drift() {
     const int cnt = n();
     for (int i = 0; i < cnt; ++i) {
@@ -1010,6 +1052,7 @@ void Diplomacy::attitude_drift() {
 }
 
 // ---- answers to proposals -----------------------------------------------------------------------------------------
+// How a takes a proposal of b: reputation, attitude, personality, leaders and a draw rnd(100) against `hardness`.
 I Diplomacy::answer_class(int a, int b, I hardness, int comp) {
     hardness = s16(hardness);
     I s = s16(i8(a, kRep, b)) + s16(i8(a, kAtt, b));
@@ -1048,6 +1091,8 @@ I Diplomacy::answer_class(int a, int b, I hardness, int comp) {
         score = s16(score + 0x1E);
     }
     score = s16(score + leader_bonus(b));
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} takes a proposal of {}: score {} (hardness {}, component {})", a, b,
+                       score, hardness, comp);
     if (score < -0x4B) {
         return 0;
     }
@@ -1060,6 +1105,7 @@ I Diplomacy::answer_class(int a, int b, I hardness, int comp) {
     return 3;
 }
 
+// A new game: attitudes by race, everything else cleared.
 void Diplomacy::init_pair_state() {
     const int cnt = n();
     for (int a = 0; a < cnt; ++a) {
@@ -1113,6 +1159,7 @@ void Diplomacy::init_pair_state() {
         }
     }
     s_.mode = 0;
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: pair state of {} empires set up", cnt);
 }
 
 }  // namespace openmoo2::sim

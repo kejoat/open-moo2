@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "diplomacy_math.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 
 namespace openmoo2::sim {
@@ -14,12 +15,14 @@ using namespace dipmath;
 using I = Diplomacy::I;
 using namespace dip;
 
+// What the war planner holds against an empire: nothing, a candidate for the draw, or a certain target.
 namespace {
 constexpr int kPlanNone = 0;
 constexpr int kPlanCandidate = 1;
 constexpr int kPlanCertain = 2;
 }  // namespace
 
+// Computer empires count or forget the grievance of a relation event among themselves.
 // ---- reaction to relation events (AI against AI) ------------------------------------------------------------------
 void Diplomacy::ai_react_events() {
     for (int a = 0; a < n(); ++a) {
@@ -63,6 +66,7 @@ void Diplomacy::ai_react_events() {
     }
 }
 
+// Every other turn a large fleet (+0x60C above the galaxy's limit) frightens its neighbours.
 // ---- scare events -------------------------------------------------------------------------------------------------
 void Diplomacy::scare_events() {
     if ((stardate() - 35000) % 2 != 0) {
@@ -88,10 +92,12 @@ void Diplomacy::scare_events() {
             I amount = cdiv(draw * per, 3);
             amount = s16((amount * 4) & 0xFFFF);
             relation_event(cdiv(amount, 2), i, j, 8, 0, 0);
+            OPENMOO2_LOG_TRACE("sim", "diplomacy: the fleet of empire {} worries empire {} ({})", i, j, amount);
         }
     }
 }
 
+// `b` is a's ally: a joins the war against b's enemies.
 // ---- alliance cascade ---------------------------------------------------------------------------------------------
 void Diplomacy::ally_attacked(int a, int b) {
     if (u8(a, kTreaty, b) != 2) {
@@ -106,11 +112,13 @@ void Diplomacy::ally_attacked(int a, int b) {
                 relation_event(-10000, k, a, 19, 0, 0);
             }
             set8(a, kWarCause, b, k);
+            OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} follows its ally {} into war against {}", a, b, k);
             declare_war(a, k);
         }
     }
 }
 
+// An empire leaves two alliances whose partners are at war with each other (the loop's third party is always i + 1).
 void Diplomacy::ally_conflict() {
     for (int i = 0; i < n(); ++i) {
         const int k = i + 1;
@@ -122,6 +130,8 @@ void Diplomacy::ally_conflict() {
                 continue;
             }
             if (s8(u8(j, kTreaty, k)) >= 4 && u8(i, kTreaty, j) == 2 && u8(i, kTreaty, k) == 2) {
+                OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} leaves its alliances with {} and {}, they are at war",
+                                   i, j, k);
                 break_treaty(i, j);
                 break_treaty(i, k);
                 break;
@@ -130,6 +140,7 @@ void Diplomacy::ally_conflict() {
     }
 }
 
+// Computer pairs sign pacts, alliances, agreements and tributes by a draw on relations, reputation and personality.
 // ---- AI-AI treaties -----------------------------------------------------------------------------------------------
 void Diplomacy::ai_treaties() {
     for (int i = 0; i < n(); ++i) {
@@ -218,6 +229,7 @@ void Diplomacy::ai_treaties() {
                     }
                 }
             }
+            OPENMOO2_LOG_TRACE("sim", "diplomacy: treaty round of {} with {}: scores {} / {} / {}", i, j, t, t2, t3);
             ally_attacked(i, j);
             refusal_penalty(i, j);
             refusal_penalty(i, j);
@@ -227,6 +239,7 @@ void Diplomacy::ai_treaties() {
     ally_conflict();
 }
 
+// A computer war that has lasted long enough ends, with a peace or with talks about a partner.
 // ---- peace ending -------------------------------------------------------------------------------------------------
 void Diplomacy::ai_peace() {
     for (int i = 0; i < n(); ++i) {
@@ -251,10 +264,13 @@ void Diplomacy::ai_peace() {
             }
             if (90 - difficulty() * 15 - cnt * 20 < u8(i, kV717, j)) {
                 const I third = peace_partner(i);
+                OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} wants to end its war with {} (turns of war {})", i, j,
+                                   u8(i, kV717, j));
                 if (third == -1) {
                     make_peace(j, i);
                 } else {
                     s_.peace_talks.emplace_back(i, static_cast<int>(third));
+                    OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} opens peace talks with {} as partner", i, third);
                     if (s_.hooks.surrender) {
                         s_.hooks.surrender(i, static_cast<int>(third));
                     }
@@ -264,6 +280,7 @@ void Diplomacy::ai_peace() {
     }
 }
 
+// Marks every computer neighbour that is weaker than i and has no bond with it.
 // ---- war planner --------------------------------------------------------------------------------------------------
 void Diplomacy::mark_strong_neighbours(int i, std::array<int, 8>& kind, std::array<int, 8>& why) {
     for (int k = 0; k < n(); ++k) {
@@ -278,6 +295,7 @@ void Diplomacy::mark_strong_neighbours(int i, std::array<int, 8>& kind, std::arr
     }
 }
 
+// Each computer empire collects candidates and certain targets and declares war: certain ones all, else one drawn.
 void Diplomacy::war_planner() {
     for (int i = 0; i < n(); ++i) {
         if (human(i) || u8(i, kElim) != 0) {
@@ -286,6 +304,7 @@ void Diplomacy::war_planner() {
         if ((s_.flux_state == 2 || s_.flux_state == 4 || s_.flux_state == 6) && u8(i, kFluxFlag) != 1) {
             continue;
         }
+        // kind[k] as above (3 = at war already), why[k] = the event number of the reason.
         std::array<int, 8> kind{};
         std::array<int, 8> why{};
         const auto K = [&kind](int k) -> int& { return kind[static_cast<std::size_t>(k)]; };
@@ -294,6 +313,7 @@ void Diplomacy::war_planner() {
             K(k) = (s8(u8(i, kTreaty, k)) >= 4 && u8(i, kContact, k) == 1 && i != k) ? 3 : 0;
             W(k) = 0;
         }
+        // Aggressive empires (personality 3) pick a fight by chance.
         if (u8(i, kPers) == 3) {
             for (int k = 0; k < n(); ++k) {
                 if (u8(i, kOwn, k) == 1 && s8(u8(i, kBond, k)) < 1 && u8(k, kElim) == 0 && K(k) == 0 && i != k) {
@@ -306,6 +326,7 @@ void Diplomacy::war_planner() {
                 }
             }
         }
+        // A neighbour it dislikes, one per turn in rotation.
         for (int k = 0; k < n(); ++k) {
             if (!human(k) && u8(k, kElim) == 0 && i != k) {
                 if (u8(i, kContact, k) == 1 && u8(i, kOwn, k) == 1 && s8(u8(i, kBond, k)) < 1) {
@@ -319,12 +340,14 @@ void Diplomacy::war_planner() {
                 }
             }
         }
+        // A leader set on war, or a food shortage, marks every weaker neighbour.
         if (u8(i, kMood) == 1) {
             mark_strong_neighbours(i, kind, why);
         }
         if (rnd(100) < i16(i, kV7EC)) {
             mark_strong_neighbours(i, kind, why);
         }
+        // An empire that attacked (+0x6FF) is a certain target.
         for (int k = 0; k < n(); ++k) {
             if (!human(k) && u8(k, kElim) == 0 && i != k) {
                 if (u8(i, kContact, k) == 1 && u8(i, kOwn, k) == 1 && s8(u8(i, kBond, k)) < 1 && K(k) == 0 &&
@@ -334,6 +357,7 @@ void Diplomacy::war_planner() {
                 }
             }
         }
+        // Nobody at war with a human is attacked.
         for (int k = 0; k < n(); ++k) {
             if (!human(k) && k != i && u8(k, kElim) == 0) {
                 for (int m = 0; m < n(); ++m) {
@@ -343,6 +367,7 @@ void Diplomacy::war_planner() {
                 }
             }
         }
+        // A weak enough neighbour, by the treaty between them and by the humans who own the same stars.
         for (int k = 0; k < n(); ++k) {
             if (!human(k) && u8(k, kElim) == 0 && i != k) {
                 if (u8(i, kOwn, k) == 1 && K(k) == 0 && stardate() % n() == k && s8(u8(i, kBond, k)) < 1) {
@@ -385,6 +410,7 @@ void Diplomacy::war_planner() {
                 }
             }
         }
+        // From level 3 up only one war among the computer empires at a time.
         if (difficulty() >= 3) {
             for (int m = 0; m < n(); ++m) {
                 if (!human(m) && m != i && u8(m, kElim) == 0) {
@@ -402,6 +428,8 @@ void Diplomacy::war_planner() {
                     relation_event(-10000, k, i, W(k), 0, 0);
                 }
                 declare_war(i, k);
+                OPENMOO2_LOG_DEBUG("sim", "diplomacy: war planner of empire {} attacks {} (reason {}, certain)", i, k,
+                                   W(k));
             }
         }
         I wars = 0;
@@ -420,6 +448,8 @@ void Diplomacy::war_planner() {
             }
         }
         if (wars == 0 && cand > 0) {
+            OPENMOO2_LOG_TRACE("sim", "diplomacy: war planner of empire {}: {} wars or plans, {} candidates", i, wars,
+                               cand);
             I r = rnd(cand);
             for (int m = 0; m < n(); ++m) {
                 if (K(m) == kPlanCandidate && i != m) {
@@ -429,6 +459,8 @@ void Diplomacy::war_planner() {
                             relation_event(-10000, m, i, W(m), 0, 0);
                         }
                         declare_war(i, m);
+                        OPENMOO2_LOG_DEBUG("sim", "diplomacy: war planner of empire {} attacks {} (reason {}, drawn)",
+                                           i, m, W(m));
                         break;
                     }
                 }
@@ -438,8 +470,10 @@ void Diplomacy::war_planner() {
 }
 
 // ---- the whole planner pass ---------------------------------------------------------------------------------------
+// All computer initiative of the turn.
 void Diplomacy::ai_planners() {
     ai_ask_human();
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: computer planners run, turn state {} of {} empires", s_.flux_state, n());
     scare_events();
     ai_react_events();
     ai_treaties();
@@ -449,10 +483,12 @@ void Diplomacy::ai_planners() {
 }
 
 // ---- AI messages to the human -------------------------------------------------------------------------------------
+// `a` answers b's grievance with war, or notes it for a later attack.
 void Diplomacy::war_counter_message(int a, int b, I kind) {
     const I v837 = i16(a, kMemTarget, b);
     if (v837 != -1 && i32(a, kMemValue, b) >= 200 && temper(a, b) != 4) {
         set16(a, kPlan, 0, v837);
+        OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} keeps a war plan against planet {} of empire {}", a, v837, b);
         set8(a, kPlanByte9, 0, kind + 0x46);
         return;
     }
@@ -461,12 +497,15 @@ void Diplomacy::war_counter_message(int a, int b, I kind) {
     if (cdiv(num, den) > 0x42) {
         declare_war(b, a);
         set8(a, kEvPool, b, kind + 0x38);
+        OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} answers {} with war (event {})", b, a, kind);
     }
 }
 
+// What a computer empire says to b about its last event: protest, demand, broken treaty or war.
 void Diplomacy::react_to_event(int a, int b) {
     const I amt = i16(a, kEvAmt, b);
     if (amt == 0) {
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} has no event to answer from {}", a, b);
         return;
     }
     if (s8(u8(a, kTreaty, b)) >= 4) {
@@ -493,6 +532,8 @@ void Diplomacy::react_to_event(int a, int b) {
         }
     }
     const I treaty = u8(a, kTreaty, b);
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} reacts to event {} of empire {}: threshold {}, refusals {}", a,
+                       kind, b, x, u8(a, kRefusals, b));
     const bool has_deal = treaty == 1 || treaty == 2 || u8(a, kTrade, b) != 0 || u8(a, kResearch, b) != 0;
     if (kind >= 1 && kind <= 9) {
         set8(a, kV6CF, b, kind);
@@ -530,6 +571,7 @@ void Diplomacy::react_to_event(int a, int b) {
     }
 }
 
+// A remark about an agreement that works, sometimes with an offer.
 void Diplomacy::pact_event_message(int a, int b) {
     const I kind = u8(a, kEvKind, b);
     I thr = 3;
@@ -580,6 +622,7 @@ void Diplomacy::pact_event_message(int a, int b) {
     }
 }
 
+// `a` joins its ally b against one of b's enemies (one chance in ten).
 void Diplomacy::ally_war_message(int a, int b) {
     if (u8(a, kTreaty, b) != 2) {
         return;
@@ -597,10 +640,12 @@ void Diplomacy::ally_war_message(int a, int b) {
     if (pick != -1) {
         set8(a, kEvPool, b, 0x46);
         set8(a, kWarCause, b, pick);
+        OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} takes up the war of its ally {} against {}", a, b, pick);
         declare_war(a, pick);
     }
 }
 
+// `a` asks its ally b to join a war (one chance in ten).
 void Diplomacy::ally_peace_message(int a, int b) {
     if (u8(a, kTreaty, b) != 2) {
         return;
@@ -616,11 +661,13 @@ void Diplomacy::ally_peace_message(int a, int b) {
         }
     }
     if (pick != -1) {
+        OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} asks its ally {} to join the war against {}", a, b, pick);
         set8(a, kEvPool, b, 0x56);
         set8(a, kWarCause, b, pick);
     }
 }
 
+// For every computer empire and human: the one message of this turn, from the event, the war or a wish.
 void Diplomacy::ai_messages() {
     clamp_rel_all();
     for (int i = 0; i < n(); ++i) {
@@ -702,6 +749,8 @@ void Diplomacy::ai_messages() {
                 set8(j, kEvPool, i, 0);
             }
         }
+        OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} has message {} for empire {} (event {})", i, u8(i, kEvPool, j),
+                           j, u8(i, kEvKind, j));
     }
 }
 

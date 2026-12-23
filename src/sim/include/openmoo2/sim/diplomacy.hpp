@@ -43,6 +43,7 @@ inline constexpr int kEvMessageOnly = 10000;
 }  // namespace dip
 
 // What the galaxy tables answer for the diplomacy code (the callers own them; unset = 0 / nothing).
+// One colony of an empire near another's worlds: its planet, distance and worth (-1 = none).
 struct NearColony {
     int planet = -1;
     int far = -1;
@@ -68,6 +69,7 @@ struct DiplomacyHooks {
     bool store_offers = false;  // an offer for the audience goes into both records (0x54CC0)
 };
 
+// What the caller has to do after a call.
 enum class DipEffectKind : std::uint8_t { queue_offer };
 struct DipEffect {
     DipEffectKind kind{};
@@ -76,6 +78,7 @@ struct DipEffect {
     friend bool operator==(const DipEffect&, const DipEffect&) = default;
 };
 
+// The player records and the values the diplomacy code needs besides them.
 struct DiplomacyState {
     ResearchState core{};  // the player table, the player count, difficulty / stardate options, the generator
     int mode = 0;          // 3 = every pair at total war, 1 = (ask rule, hypothesis)
@@ -90,12 +93,14 @@ struct DiplomacyState {
     std::vector<std::pair<int, int>> peace_talks{};
 };
 
+// What a computer empire asks of a human (ask_choice).
 struct AskChoice {
     int kind = 0;  // 0 nothing, 1..4 see docs/re/diplomacy.md 6.9
     bool has_limit = false;
     std::int64_t limit = 0;
     std::int64_t reason = 0;
 };
+// The answer of a computer empire in an audience: class, message and counter-offer.
 struct AudienceReply {
     int cls = 0;
     bool has_message = false;
@@ -117,35 +122,51 @@ public:
         : s_(state), r_(rules), res_(research), tech_(state.core, research) {}
 
     // ---- helpers (section 5.4) ----
+    // The personality that counts from a towards b (6 = a vengeful empire that was betrayed by b).
     [[nodiscard]] I temper(int a, int b) const;
+    // Empires at war with a other than b, humans counting twice.
     [[nodiscard]] I war_partners(int a, int b) const;
+    // One plus the empires a has contact with.
     [[nodiscard]] I contacts_plus_one(int a) const;
+    // Fleet power of b as a sees it, percent of a's as b sees it, at most 800, halved per own war.
     [[nodiscard]] I strength_ratio(int a, int b) const;
+    // Score and upkeep of a in percent of b's.
     [[nodiscard]] I score_ratio(int a, int b) const;
     [[nodiscard]] I upkeep_ratio(int a, int b) const;
+    // b's power against a's in percent, -300..300.
     [[nodiscard]] I power_trend(int a, int b) const;
+    // Difference in population in percent, then a draw up to it.
     [[nodiscard]] I pop_gap(int a, int b);
+    // Difference and ratio of the trade both sides see.
     [[nodiscard]] I trade_gap(int a, int b) const;
     [[nodiscard]] I trade_volume_ratio(int a, int b) const;
+    // The lowest of the four relation values from a towards b.
     [[nodiscard]] I worst_relation(int a, int b) const;
+    // Whether a and b may change to treaty `kind` (7 trade, 8 research).
     [[nodiscard]] I can_change_treaty(int a, int b, I kind) const;
+    // Relations stay within -200..120; a refusal costs 10 on each; relations with unmet empires are cleared.
     void clamp_rel_all();
     void refusal_penalty(int a, int b);
     void clear_unmet();
 
     // ---- events and treaty changes (sections 2 and 4) ----
+    // `subj` judges an action of `other` (amount, kind of event); -10000 only tells a human.
     void relation_event(I amount, I other, I subj, I kind, I x1 = 0, I x2 = 0);
+    // End one agreement, with the penalty for the side that ends it.
     void end_research(int a, int b);
     void end_trade(int a, int b);
     void end_tribute(int a, int b);
+    // Treaty changes; `pending_actions` carries out the orders the screens wrote.
     void break_treaty(int a, int b);
     void declare_war(int a, int b);
     void make_peace(int a, int b);
     void set_tribute(int a, int b, I amount);
     void set_treaty(int a, int b, int kind);
     void pending_actions();
+    // A new game.
     void init_pair_state();
 
+    // Turn steps in their order: pressure, drift of relations, start of turn (counters and messages), attitudes.
     // ---- per-turn steps (section 3) ----
     void pressure_on_humans();
     void relax_relations();
@@ -161,6 +182,7 @@ public:
     I answer_class(int a, int b, I hardness, int comp);
 
     // ---- AI initiative (section 6) ----
+    // The computer initiative of section 6, one function per part (see the .cpp for each).
     void ai_react_events();
     void scare_events();
     void ally_attacked(int a, int b);
@@ -179,12 +201,15 @@ public:
 
     // ---- talk (sections 6.7 to 6.9) ----
     [[nodiscard]] bool council_free(int a, int i) const;
+    // Trading of technologies and the choice of a partner.
     I tech_price(int app) const;
     void tech_swap();
     I peace_partner(int a);
     // Techs `b` knows that `a` could get with a's value of each, kept when lo <= value <= hi, optionally sorted.
     [[nodiscard]] std::vector<std::pair<int, I>> tech_offer_list(int a, int b, I lo, I hi, bool sort);
+    // One offer from a to b; the four offer words of the state take the result.
     I offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, I star_ok);
+    // War talk, wishes and demands of the computer empires.
     void war_talk(int a, int b);
     I willingness(int first, int second);
     bool wish_gate(int a, int b);
