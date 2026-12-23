@@ -247,9 +247,9 @@ std::vector<HeldButton> LeaderOfferScreen::held_buttons() const {
 Transition LeaderOfferScreen::handle(const InputEvent& event) {
     const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
     const bool key = event.type == InputEvent::Type::key_down;
-    // The offer after a turn (verified in the original, 2026-12-20, #227/#269): Escape, Enter, space and letters other
-    // than R and H do nothing while the question stands; once it is answered only Enter or a click closes the box
-    // (Escape does not).
+    // Verified in the original (2026-12-20 the offer after a turn, 2026-12-23 the leaders screen's question,
+    // #227/#235): Escape does nothing while the question stands. After a turn neither do Enter, space and letters other
+    // than R and H, and once it is answered only Enter or a click closes the box (Escape does not).
     const bool after_turn = mode_ == LeaderOfferMode::after_turn;
     if (state_ != LeaderOfferState::question) {
         const bool leaves = click || (key && (!after_turn || event.key == Key::enter));
@@ -264,8 +264,7 @@ Transition LeaderOfferScreen::handle(const InputEvent& event) {
     if (key && event.key == Key::character && (event.character == 'h' || event.character == 'H')) {
         return decide(true);
     }
-    if (key && ((event.key == Key::escape && !after_turn) ||
-                (event.key == Key::character && (event.character == 'r' || event.character == 'R')))) {
+    if (key && event.key == Key::character && (event.character == 'r' || event.character == 'R')) {
         return decide(false);
     }
     return Transition::stay();

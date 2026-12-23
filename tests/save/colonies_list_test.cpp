@@ -241,6 +241,36 @@ TEST_CASE("colonies list: turns to completion and the BUY state follow the origi
     CHECK_FALSE(bought.buyable);
 }
 
+TEST_CASE("colonists put back without a calculation leave the colony's sums without their work (#235)",
+          "[save][colonies]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    save::Bytes bytes = crafted_save();
+    constexpr std::size_t kSlot = 3, kPeople = 0x0A, kWork = 0x0C;
+    constexpr std::uint32_t kWorker = 0x200U | (1U << 7);
+    bytes[colony_at(kSlot) + kPeople] = 2;
+    for (std::size_t k = 0; k < 2; ++k) {
+        put32(bytes, colony_at(kSlot) + kWork + 4 * k, kWorker);
+    }
+    const auto game = save::parse_save(bytes, "s.gam");
+    REQUIRE(game.has_value());
+    const auto lifted = save::with_colonists_lifted(*game, *rules, 0, kSlot, 0, "s.gam");
+    const auto back = save::with_colonists_put_back(*game, *rules, 0, kSlot, 0, "s.gam");
+    REQUIRE(lifted.has_value());
+    REQUIRE(back.has_value());
+    const auto& people = back->colonies[kSlot].raw;
+    CHECK(std::equal(people.begin() + kWork, people.begin() + kWork + 8, game->colonies[kSlot].raw.begin() + kWork));
+    // Everything else is what the pick-up left.
+    auto rest = people;
+    std::copy_n(lifted->colonies[kSlot].raw.begin() + kWork, 8, rest.begin() + kWork);
+    CHECK(rest == lifted->colonies[kSlot].raw);
+    CHECK(rest != people);
+    CHECK_FALSE(save::with_colonists_put_back(*game, *rules, 1, kSlot, 0, "s.gam").has_value());
+}
+
 TEST_CASE("colonies list: a viewer outside the players is an error", "[save][colonies]") {
     const save::Bytes bytes = crafted_save();
     const auto file = save::parse_save(bytes, "crafted");

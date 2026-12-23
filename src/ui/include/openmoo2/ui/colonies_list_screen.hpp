@@ -175,12 +175,13 @@ public:
     // Carried colonists: `pick_up` answers with the list as it is while they do not work (their colony produces less);
     // nullopt = they cannot be picked up. `drop` puts them down in colony `to` (its own one too) with `job`, or
     // sim::kKeepJob for a click on a name, and calls `done` with those that are still carried afterwards. `notice`
-    // shows a notice with an E string.
+    // shows a notice with an E string. `leave`: the list closes, or the build screen opens, with colonists in hand.
     struct ColonistHandlers {
         using Done = std::function<void(std::optional<CarriedColonists>)>;
         std::function<std::optional<Update>(CarriedColonists)> pick_up{};
         std::function<Transition(CarriedColonists, std::uint16_t to, std::int8_t job, Done done)> drop{};
         std::function<Transition(std::size_t e_string)> notice{};
+        std::function<void(CarriedColonists)> leave{};
     };
     void set_colonist_handlers(ColonistHandlers handlers) { colonists_ = std::move(handlers); }
 
@@ -219,6 +220,7 @@ private:
     void scroll(std::int32_t rows);
     void refresh();
     void show(Update update);
+    void leave_carried();
     void carry(std::optional<CarriedColonists> colonists);
     void hover(render::Point at);
     Transition click(render::Point at);

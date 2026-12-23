@@ -15,6 +15,7 @@
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/titled_box.hpp"
+#include "settings_effects.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -393,6 +394,12 @@ ui::ColoniesListScreen::ColonistHandlers colonist_handlers(Session& session) {
                 [&session](std::size_t number) {
                     auto boxes = session.assets ? load_boxes(session) : nullptr;
                     return boxes ? ui::Transition::push(boxes->plain(number)) : ui::Transition::stay();
+                },
+            .leave =
+                [&session](ui::CarriedColonists c) {
+                    if (session.save && session.rules && !rule_option_on(session, "fix.ui.list_put_back")) {
+                        leave_colonists_in_hand(session, c.colony, c.pop);
+                    }
                 }};
 }
 

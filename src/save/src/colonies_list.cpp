@@ -221,22 +221,44 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
     return out;
 }
 
-Expected<SaveFile, SaveError> with_colonists_lifted(const SaveFile& save, const sim::TurnRules& rules,
-                                                    sim::PlayerId viewer, std::uint16_t colony, std::uint8_t pop,
-                                                    std::string_view name) {
+namespace {
+
+// The game after the colonists were picked up; `put_back`: with everybody at work again, but the sums as they are.
+Expected<SaveFile, SaveError> lifted_game(const SaveFile& save, const sim::TurnRules& rules, sim::PlayerId viewer,
+                                          std::uint16_t colony, std::uint8_t pop, bool put_back,
+                                          std::string_view name) {
     auto state = to_turn_state(save, name);
     if (!state) {
         return Unexpected{state.error()};
     }
+    const auto before = state->colonies;
     if (const sim::CommandResult r = sim::lift_colonists(*state, rules, viewer, colony, pop); !r.ok()) {
         return Unexpected{
             SaveError{.code = SaveErrorCode::value_out_of_range, .file = std::string{name}, .message = r.message}};
+    }
+    for (int k = 0; put_back && k < before.u8(colony, static_cast<int>(kColonyPopulationOffset)); ++k) {
+        const int at = static_cast<int>(kColonyPopOffset) + 4 * k;
+        state->colonies.w32(colony, at, before.u32(colony, at));
     }
     SaveFile lifted = save;
     if (auto error = apply_turn_state(lifted, *state, name)) {
         return Unexpected{std::move(*error)};
     }
     return lifted;
+}
+
+}  // namespace
+
+Expected<SaveFile, SaveError> with_colonists_lifted(const SaveFile& save, const sim::TurnRules& rules,
+                                                    sim::PlayerId viewer, std::uint16_t colony, std::uint8_t pop,
+                                                    std::string_view name) {
+    return lifted_game(save, rules, viewer, colony, pop, false, name);
+}
+
+Expected<SaveFile, SaveError> with_colonists_put_back(const SaveFile& save, const sim::TurnRules& rules,
+                                                      sim::PlayerId viewer, std::uint16_t colony, std::uint8_t pop,
+                                                      std::string_view name) {
+    return lifted_game(save, rules, viewer, colony, pop, true, name);
 }
 
 Expected<sim::SettlePlan, SaveError> plan_send_colonists(const SaveFile& save, const sim::TurnRules& rules,

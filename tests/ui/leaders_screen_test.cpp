@@ -250,3 +250,19 @@ TEST_CASE(
     CHECK(answers == 1);
     CHECK_FALSE(hired);
 }
+
+TEST_CASE("leader question of the leaders screen: Escape leaves it open", "[ui][leaders]") {
+    // Verified in the original (2026-12-23, #235): the question stays until HIRE or REJECT.
+    int answers = 0;
+    ui::LeaderOfferScreen screen(nullptr, sim::LeaderRow{}, 1, ui::LeaderOfferMode::leaders_screen, 100, "",
+                                 [&](bool) { ++answers; });
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::escape;
+    CHECK(screen.handle(e).kind == ui::Transition::Kind::stay);
+    CHECK(answers == 0);
+    e.key = ui::Key::character;
+    e.character = 'r';
+    CHECK(screen.handle(e).kind == ui::Transition::Kind::pop);
+    CHECK(answers == 1);
+}

@@ -12,6 +12,7 @@
 #include "battle_questions.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/growing_box.hpp"
@@ -110,6 +111,20 @@ ui::Transition box_at_once(ui::Transition opened) {
 void note_colony_opened(Session& session, std::uint16_t colony) {
     mark(session,
          [colony, viewer = session.viewer](save::SaveFile& game) { save::note_colony_opened(game, colony, viewer); });
+}
+
+void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_t pop) {
+    std::shared_ptr<const sim::TurnRules> rules = session_turn_rules(session);
+    if (!rules) {
+        return;
+    }
+    mark(session, [rules, colony, pop, viewer = session.viewer](save::SaveFile& game) {
+        if (auto left = save::with_colonists_put_back(game, *rules, viewer, colony, pop)) {
+            game = std::move(*left);
+        } else {
+            OPENMOO2_LOG_WARN("app", "colonists of colony {} put back: {}", colony, left.error().message);
+        }
+    });
 }
 
 void clear_colony_notice(Session& session, std::uint16_t colony) {

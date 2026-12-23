@@ -537,7 +537,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     if (std::string error; !load_visit(*visit, error)) {
         return Unexpected<std::string>{std::move(error)};
     }
-    note_colony_opened(session, colony);
     auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
     auto change = [visit](std::uint16_t c) {
         visit->layout.reset();  // the buildings are placed again after the build screen
@@ -567,12 +566,19 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     actions.number = [shown](std::uint16_t, ui::ColonyNumber n) { return colony_number_box(shown(), n); };
     actions.describe = [shown](std::uint16_t, std::uint8_t building) { return building_box(shown(), building); };
     actions.garrison = [shown](std::uint16_t) { return garrison_box(shown()); };
+    // Only a change from colony to colony is noted in the star, not the way in from another screen
+    // (docs/re/formats/save.md `last_colony`).
     actions.go_to = [&session](std::uint16_t, std::uint16_t to) {
+        note_colony_opened(session, to);
         return open_or_stay(open_colony_screen(session, to), true);
     };
     actions.next = [&session](std::uint16_t from, bool forward) {
         const std::uint16_t to = save::next_colony_of_owner(*session.save, from, forward);
-        return to == from ? ui::Transition::stay() : open_or_stay(open_colony_screen(session, to), true);
+        if (to == from) {
+            return ui::Transition::stay();
+        }
+        note_colony_opened(session, to);
+        return open_or_stay(open_colony_screen(session, to), true);
     };
     screen->set_actions(std::move(actions));
     screen->set_enter_clicks(session.game_mode == save::SidecarMode::classic);

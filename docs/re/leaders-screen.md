@@ -314,7 +314,7 @@ with E 5 and E 6: it is not drawn, the box picture holds the dull button. Reject
 **Keys of the offer after a turn** (*verified* 2026-12-20, 1.31 English, #227/#269): while the question stands Escape, Enter and the space bar do nothing; **R**
 rejects (the answer text shows, the popup stays); **H** hires (*hypothesis*: its result was not seen, it follows from the same table of keys). After the answer
 **Enter** or a click closes the popup, **Escape does not** (other keys after the answer were not tried). The remake used to reject on Escape and to close on any key in this popup: both are changed for the offer after a turn; the popup of the
-leaders screen keeps its keys (not compared). With German data the sentence names the currency with the language's own letters ("MC" where the English text
+leaders screen ignores Escape, too, while the question stands (*verified* 2026-12-23, #235); its other keys were not compared. With German data the sentence names the currency with the language's own letters ("MC" where the English text
 says "BC"), while the value of a money skill carries the fixed "BC" of its table row (see "Skill lines"): both occur in the original (*verified*: the German
 sentence; the fixed text from the earlier table check, no German leader with a money skill was at hand).
 
