@@ -12,10 +12,11 @@
 #include <vector>
 
 #include "ai_internal.hpp"
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
 #include "openmoo2/sim/ground.hpp"
 #include "watcom_sort.hpp"
-
 namespace openmoo2::sim {
 
 namespace {
@@ -38,6 +39,7 @@ constexpr std::array<int, 3> kHidingSpecials{0x1F, 6, 0x17};
 constexpr std::array<int, 3> kPlanetaryShieldTech{0x198, 0x199, 0x19D};  // player record bytes, best first
 constexpr int kTravelLoopLimit = 5000;  // steps of one travel count; the original would not end
 
+// The original's integer widths; `bit` reads bit n of a bit field in a record.
 int s8v(int v) {
     return static_cast<std::int8_t>(static_cast<std::uint8_t>(v));
 }
@@ -79,6 +81,7 @@ private:
 
 }  // namespace
 
+// Byte table helpers: a u16 read and a u32 add.
 std::uint16_t AiFleets::u16_at(const std::vector<std::uint8_t>& t, std::size_t off) {
     return static_cast<std::uint16_t>(t[off] | (t[off + 1] << 8));
 }
@@ -120,9 +123,15 @@ int AiFleets::travel_turns(const Movement& mv, int p, int a, int b) {
         x = s16v(r.x);
         y = s16v(r.y);
         if (turns > kTravelLoopLimit) {
+            OPENMOO2_LOG_TRACE("sim", "ai fleet data: a travel count of empire {} from star {} to {} does not end", p,
+                               a, b);
             st().notes.emplace_back("ai fleet data: a travel count of empire " + std::to_string(p) + " from star " +
                                     std::to_string(a) + " to " + std::to_string(b) +
                                     " does not end (endless loop in the original)");
+            OPENMOO2_LOG_WARN("sim",
+                              "ai fleet data: the travel count of empire {} from star {} to star {} does not end "
+                              "(endless loop in the original)",
+                              p, a, b);
             return -1;
         }
     }
@@ -196,12 +205,14 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
 }
 
 // ---- 0xDBE84: the staging stars of empire p ----
+// Is `star` within `range` of what the empire can reach from (movement port).
 bool AiFleets::range_ok(int star, int p, int range) {
     Scope scope(st(), ms_);
     const Movement mv(ms_, mr_, lr_);
     return mv.range_ok(star, p, range);
 }
 
+// Marks the star with the most threat as staging star (+0x41 bit, player +0x59E), more where they are far apart.
 void AiFleets::stage_points(int p) {
     auto& sr = st().stars;
     auto& pl = st().players;
@@ -212,6 +223,7 @@ void AiFleets::stage_points(int p) {
     const auto w = [](const std::vector<std::uint8_t>& t, int s, int e) {
         return rd32(t, static_cast<std::size_t>(s * 0x20 + e * 4));
     };
+    // Dead empires have none.
     if (pl.u8(p, kPAlive) != 0) {
         return;
     }
@@ -240,6 +252,7 @@ void AiFleets::stage_points(int p) {
         }
         ++picks;
         done[static_cast<std::size_t>(bs)] = true;
+        OPENMOO2_LOG_TRACE("sim", "ai fleet data: empire {} picks a staging star {} (weight {})", p, bs, best);
         for (int s = n - 1; s >= 0; --s) {
             if (s != bs && w(weights, s, p) != 0 && ((sr.u8(s, kSStageMark) >> p) & 1) == 0 &&
                 fd_.turns[static_cast<std::size_t>(bs * fd_.turns_row() + s * 8 + p)] < 2) {
@@ -251,6 +264,7 @@ void AiFleets::stage_points(int p) {
     if (picks != 0) {
         return;
     }
+    // No threatened star: an own colony star near another empire, searching further and further.
     int chosen = -1;
     std::uint32_t best = 0;
     int reach = pl.u8(p, kPSpeed);
@@ -278,6 +292,7 @@ void AiFleets::stage_points(int p) {
             break;
         }
     }
+    // Still none: by the empire's range, then simply its most valuable colony star.
     if (chosen == -1) {
         const int rng = s16v(pl.i16(p, kPRange));
         for (int s = n - 1; s >= 0; --s) {
@@ -308,9 +323,11 @@ void AiFleets::stage_points(int p) {
     if (chosen >= 0) {
         sr.w8(chosen, kSStageMark, sr.u8(chosen, kSStageMark) | bitp);
     }
+    OPENMOO2_LOG_TRACE("sim", "ai fleet data: main staging star of empire {} is {}", p, chosen);
 }
 
 // ---- 0xDC47C: the empire rating table ----
+// The research cost of a weapon's field / 100: how good the weapon is.
 int AiFleets::weapon_class(int wid) const {
     const auto& d = *env_.design;
     const int app = d.weapon[static_cast<std::size_t>(wid)][0];
@@ -319,6 +336,7 @@ int AiFleets::weapon_class(int wid) const {
            0xFF;
 }
 
+// Per empire: its best levels of each technology line and how far the others lead (21 bytes).
 void AiFleets::empire_ratings() {
     auto& out = fd_.tech;
     std::fill(out.begin(), out.end(), std::uint8_t{0});
@@ -344,6 +362,7 @@ void AiFleets::empire_ratings() {
     for (int p = 0; p < npl && p < 8; ++p) {
         alive[static_cast<std::size_t>(p)] = players.u8(p, kPAlive) == 0;
     }
+    // The empire's own levels.
     for (int p = npl - 1; p >= 0; --p) {
         if (!alive[static_cast<std::size_t>(p)]) {
             continue;
@@ -443,6 +462,8 @@ void AiFleets::empire_ratings() {
         }
         at(p, 0x14) = players.u8(p, kPColonyTech) == 3 || s16v(ai_.best_free_planet(p)) != -1 ? 0 : 1;
     }
+    OPENMOO2_LOG_TRACE("sim", "ai fleet data: rating of empire {}: [{}]", p,
+                       joined(std::span(out).subspan(static_cast<std::size_t>(p * kRatingRec), kRatingRec)));
 }
 
 // ---- 0xD33D1: refit gain of a ship in orbit ----
@@ -457,6 +478,7 @@ int AiFleets::refit_gain(int ship) const {
     const auto rt = [&r, owner](int k) {
         return static_cast<int>(r[static_cast<std::size_t>(owner * kRatingRec + k)]);
     };
+    // Points for each part the empire could now put in better.
     int g = 0;
     if (sh.u8(ship, kShShield) < rt(0)) {
         g = (rt(0) - sh.u8(ship, kShShield)) * 10;
@@ -482,12 +504,14 @@ int AiFleets::refit_gain(int ship) const {
             best_other = std::max(best_other, v);
         }
     }
+    // A better weapon of the same class.
     if (best_beam != 0 && best_beam < rt(0xC)) {
         g += (rt(0xC) - best_beam) * 8;
     }
     if (best_other != 0 && best_other < rt(0xE)) {
         g += (rt(0xE) - best_other) * 6;
     }
+    // A ship that equals the current design of its hull gains nothing.
     const int hull = sh.u8(ship, kShHull);
     if (g != 0 && hull < 5) {
         const auto& pl = ai_.state().players;
@@ -549,6 +573,7 @@ std::pair<int, int> AiFleets::ship_place(int i) {
     return {-1, -1};
 }
 
+// Per star the warship strength of each owner against each empire by arrival turn, and who is seen there.
 void AiFleets::at_star_and_sighting() {
     const auto& sh = st().ships;
     const auto& pl = st().players;
@@ -571,6 +596,7 @@ void AiFleets::at_star_and_sighting() {
         const auto k = static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe);
         return k < t.size() ? t[k] : 0U;
     };
+    // Ships in orbit or under way.
     for (int i = st().num_ships - 1; i >= 0; --i) {
         if (sh.i8(i, kShMode) >= 3) {
             continue;
@@ -616,6 +642,7 @@ void AiFleets::at_star_and_sighting() {
     }
 }
 
+// Per ship the turns to each star (arrival for ships under way, a trip plan where it may be re-ordered).
 void AiFleets::ship_turns_table() {
     auto& t = fd_.ship_turns;
     std::fill(t.begin(), t.end(), std::uint8_t{0xFF});
@@ -643,6 +670,7 @@ void AiFleets::ship_turns_table() {
     }
 }
 
+// The warship list sorted by owner and place, each empire's refit candidates by gain, the fleet index.
 void AiFleets::ship_list_and_refits() {
     const auto& sh = st().ships;
     const int npl = st().num_players;
@@ -651,6 +679,7 @@ void AiFleets::ship_list_and_refits() {
     std::fill(refit.begin(), refit.end(), std::uint8_t{0});
     std::fill(gain.begin(), gain.end(), std::uint8_t{0});
     std::vector<int> lst;
+    // Warships that are not under way to leave; only those in orbit have a refit gain.
     for (int i = st().num_ships - 1; i >= 0; --i) {
         if (sh.u8(i, kShKind) != 0 || sh.i8(i, kShOwner) >= npl || sh.i8(i, kShMode) >= 3 ||
             sh.u8(i, kShMission) == 4) {
@@ -716,6 +745,7 @@ void AiFleets::ship_list_and_refits() {
     }
 }
 
+// Per star, owner and foe the strength that can be there within 0..9 turns.
 void AiFleets::reach_table() {
     auto& r = fd_.reach;
     std::fill(r.begin(), r.end(), std::uint8_t{0});
@@ -762,6 +792,7 @@ void AiFleets::reach_table() {
     }
 }
 
+// Per star and empire: what its colonies there are worth and how threatened they are.
 void AiFleets::star_value_and_threat() {
     const auto& stars = st().stars;
     const auto& pln = st().planets;
@@ -778,6 +809,7 @@ void AiFleets::star_value_and_threat() {
     for (auto& row : best_pl) {
         row.fill(-1);
     }
+    // Who counts as a threat: humans always; everybody when the empire is at war with nobody.
     std::array<std::array<int, 8>, 8> hostile{};
     for (int p = npl - 1; p >= 0; --p) {
         bool war = false;
@@ -797,6 +829,7 @@ void AiFleets::star_value_and_threat() {
         return static_cast<int>(u16_at(fd_.colony_worth, static_cast<std::size_t>(planet * 16 + e * 2)));
     };
     const auto info6 = [this](int e) { return ai_.data().empire_s16(e, 6); };
+    // Best colony per owner at the star, then the threat of the fleets that can reach it soon.
     for (int s = env_.num_stars - 1; s >= 0; --s) {
         if (stars.u8(s, kSColonized) == 0) {
             continue;
@@ -861,6 +894,7 @@ void AiFleets::star_value_and_threat() {
     }
 }
 
+// All tables of the fleet planner, in the original's order.
 void AiFleets::data_tables() {
     const int ns = env_.num_stars;
     const int npl = st().num_players;
@@ -887,6 +921,7 @@ void AiFleets::data_tables() {
         }
     }
     std::fill(fd_.stop_cache.begin(), fd_.stop_cache.end(), std::uint8_t{0xFF});
+    OPENMOO2_LOG_TRACE("sim", "ai fleet data: {} stars, {} empires, travel table done", ns, npl);
     // 3. ships on the way
     ship_turns_table();
     // 4. the base planet worth (Ai::planet_worth_pass ran in the data pass) and the ratings
@@ -916,6 +951,7 @@ void AiFleets::data_tables() {
     for (int p = npl - 1; p >= 0; --p) {
         stage_points(p);
     }
+    OPENMOO2_LOG_TRACE("sim", "ai fleet data: tables done, {} warships", fd_.ship_list_count);
 }
 
 }  // namespace openmoo2::sim
