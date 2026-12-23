@@ -44,11 +44,13 @@ def diffs(before: list, after: list) -> list:
 class Run:
     """What one operation returned."""
     def __init__(self, error=False, result=0, lst=None, rng=0, tables=None, effects=None):
+        """What one operation of a case gave: result, generator state, tables and effects."""
         self.error, self.result, self.lst, self.rng = error, result, lst or [], rng
         self.tables, self.effects = tables or [], effects or []
 
 
 def make_op(code: int, args: tuple, before: list, run: Run) -> str:
+    """The C++ text of one operation with the bytes it changed."""
     a = list(args) + [0] * (4 - len(args))
     d = "" if run.error else ", ".join(f"{{{t},{p},{v}}}" for t, p, v in diffs(before, run.tables))
     e = "" if run.error else ", ".join("{" + ", ".join(map(str, x)) + "}" for x in run.effects)

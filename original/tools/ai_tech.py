@@ -35,6 +35,7 @@ WEAPON_LOW, WEAPON_MID, WEAPON_HIGH = 1, 14, 21    # weapon ids 1..13 and 14..20
 
 
 def known(rec: bytes, tech: int) -> bool:
+    """Whether the empire has researched the technology."""
     return rec[P_TECH + tech] == 3
 
 

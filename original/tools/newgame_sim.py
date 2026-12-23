@@ -31,6 +31,7 @@ O_OWNER_IN_DESIGN, O_OWNER, O_MODE, O_STAR, O_X, O_Y, O_DEST = 0x5D, 0x63, 0x64,
 
 @dataclass
 class Rules:
+    """The numbers of a new game's set-up."""
     races: int = 13
     banners: int = 8
     names_per_race: int = 8
@@ -122,6 +123,7 @@ def random_skills(rng: Moo2Rng, r: Rules, kind: int, count: int, flag: bool) -> 
 
 @dataclass
 class LeaderDraws:
+    """The random values a leader gets at the start of a game."""
     colony_special: tuple  # leader record 0x29: (kind skills, common skills)
     officer_special: tuple  # leader record 0x34
     tech_a: int  # leader record 0x41: first random technology number (+0x2E)
@@ -266,6 +268,7 @@ def start_ships(r: Rules, tech_level: int, homes: list, monsters: int, designs: 
     counters: dict = {}
 
     def add(slot: int, h: Home, s: int) -> None:
+        """Puts a starting ship of a design into the ship table and numbers it per hull."""
         d = designs[h.player][s]
         hull = d[0x10]
         num = counters.get((h.player, hull), 0)

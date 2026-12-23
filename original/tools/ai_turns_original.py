@@ -33,12 +33,14 @@ RESEARCH_HASH = "33f6bcb5f204926a1f36fa9608a6974e32a05162"
 
 
 def screen_hashes(inst, name):
+    """Hashes of the screen parts that tell which window is open, and whether it is the research choice."""
     w, rgb = inst.snap(name)
     return (T.crop_hash(rgb, w, T.TITLE_BOX), T.crop_hash(rgb, w, BAR_BOX), T.crop_hash(rgb, w, T.STARDATE_BOX),
             T.crop_hash(rgb, w, RESEARCH_BOX) == RESEARCH_HASH)
 
 
 def act(inst, n, a):
+    """One answer: Enter or a click."""
     if a == "enter":
         inst.hl("keys", "--id", n, "{ENTER}")
     else:

@@ -60,6 +60,7 @@ class GroundRules:
 
 
 def _known(rec: bytes, tech: int) -> bool:
+    """Whether the empire has researched the technology."""
     i = 0x117 + s16(tech)
     return 0 <= i < len(rec) and rec[i] == 3
 

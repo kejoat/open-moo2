@@ -53,6 +53,7 @@ COVER: dict = {}                # branch counters for the oracle check
 
 
 def cover(name: str) -> None:
+    """Counts how often a branch of the model ran."""
     COVER[name] = COVER.get(name, 0) + 1
 
 
@@ -111,6 +112,7 @@ def can_order_ship(f: "AF.Fleets", i: int) -> bool:
 
 
 def fleet_slot(f: "AF.Fleets", p: int, star: int) -> int:
+    """Entry of the [empire][star] fleet table; IndexError where the original would read outside."""
     off = p * 0x92 + star * 2
     if not 0 <= off < len(f.fd["fleet"]) - 1:
         raise IndexError(f"fleet index of empire {p} at star {star} outside the table")
@@ -374,6 +376,7 @@ def transports(f: "AF.Fleets") -> None:
     A1, A6, DST = 0, AF.STAR_SLOTS, 2 * AF.STAR_SLOTS
 
     def at(base: int, star: int) -> int:
+        """Checked index into the original's transport arrays."""
         k = base + star
         if not 0 <= k < len(buf):
             raise IndexError(f"transport table index {star} outside the stack arrays")
@@ -615,6 +618,7 @@ def gather_fleets(f: "AF.Fleets") -> None:
     occupied = bytearray(AF.STAR_SLOTS)
 
     def occ(star: int) -> None:
+        """Marks a star as taken for gathering."""
         if not 0 <= star < AF.STAR_SLOTS:
             raise IndexError(f"gather mark index {star} outside the table")
         occupied[star] = 1
@@ -698,6 +702,7 @@ def monster_target(f: "AF.Fleets", ship: int, marked: bytearray) -> int:
                                  g.stars.u16(s, M.T_X), g.stars.u16(s, M.T_Y)) & 0xFF
 
     def cmp(a: list, b: list) -> int:
+        """Sort order of the gathering candidates."""
         r = (a[2] - a[3]) - (b[2] - b[3])
         if r:
             return r
@@ -792,6 +797,7 @@ def monster_moves(f: "AF.Fleets") -> None:
     marked = bytearray(AF.STAR_SLOTS)
 
     def star_idx(v: int) -> int:
+        """Checked star index of a monster."""
         if not 0 <= v < AF.STAR_SLOTS:
             raise IndexError(f"monster star index {v} outside the table")
         return v

@@ -27,6 +27,7 @@ TRIGGER = (0xFFDA, 0xFFFD, 0xFFFE, 0xFFFF)
 
 
 def index_of(item: int) -> int | None:
+    """Building number of a queue item, None when it is not a building."""
     if 1 <= item <= 0x30:
         return item
     return {0xFFFD: 49, 0xFFFE: 50}.get(item)
@@ -40,6 +41,7 @@ def weights_of_turn(before: bytes) -> "dict[int, list[int]]":
     logged: dict[int, list[int]] = {}
 
     def colony_step(ai, entry) -> None:
+        """Records the choice weights of the colonies whose queue will be chosen anew."""
         c = entry.c
         col = g.colonies
         if col.u8(c, 6) == 0 and col.u8(c, 0x0A) != 0 and col.u16(c, 0x115) in TRIGGER:
@@ -56,6 +58,7 @@ def weights_of_turn(before: bytes) -> "dict[int, list[int]]":
 
 
 def check_pair(before: bytes, after: bytes) -> "tuple[int, int, list[str]]":
+    """Compares one turn pair: the colonies checked, those that fit the weights, and notes."""
     gb, ga = E.Game.from_save(before), E.Game.from_save(after)
     logged = weights_of_turn(before)
     counted = ok = 0

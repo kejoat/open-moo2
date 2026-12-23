@@ -19,6 +19,7 @@ BW_DATA_BASE = 0x26654  # start of the BW kernel part in the DOS/4G bound EXE (s
 
 
 def load(path):
+    """Reads an EXE: the LE objects with their bytes."""
     d = open(path, "rb").read()
     m = re.search(rb"LE\x00\x00\x00\x00\x00\x00[\x02\x03]\x00\x01\x00", d)
     if not m:
@@ -68,6 +69,7 @@ def load(path):
 
 
 def ranges(a, b, gap):
+    """Differing byte ranges, joined when closer than gap."""
     out, s, last = [], None, None
     for i in range(min(len(a), len(b))):
         if a[i] != b[i]:
