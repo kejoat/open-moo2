@@ -13,6 +13,7 @@
 
 namespace openmoo2::ui {
 
+// The morale row of the colony screen.
 struct MoraleFaces {
     std::int32_t count = 0;  // 0 .. 20
     bool good = true;
@@ -24,6 +25,7 @@ struct MoraleFaces {
 [[nodiscard]] std::int32_t squeezed_step(std::int32_t start, std::int32_t limit, std::int32_t pitch,
                                          std::int32_t count) noexcept;
 
+// Draws the row, squeezed up to `limit`.
 void draw_morale_faces(Surface& surface, const render::Sprite& face, std::int32_t count, render::Point at,
                        std::int32_t limit, std::int32_t pitch = 30);
 

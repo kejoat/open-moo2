@@ -31,7 +31,6 @@ constexpr std::array<std::array<std::uint8_t, kSignSize>, kSignCount> kSigns{{
 
 // Blue and orange, far apart for every common kind of colour blindness (tests/ui/access_test.cpp), in 6-bit values,
 // from dim to bright.
-// Colour ramps and the pattern's shade order.
 constexpr std::array<formats::Vga6, 4> kBlue{{{8, 24, 42}, {14, 32, 50}, {22, 42, 58}, {34, 52, 63}}};
 constexpr std::array<formats::Vga6, 4> kOrange{{{42, 22, 0}, {52, 30, 0}, {60, 40, 4}, {63, 50, 14}}};
 

@@ -14,6 +14,7 @@
 
 namespace openmoo2::ui {
 
+// What the Remake's extra keys can do.
 enum class ComfortAction : std::uint8_t {
     help,
     colonies,

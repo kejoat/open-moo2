@@ -17,6 +17,7 @@
 
 namespace openmoo2::ui {
 
+// What a screen puts left and right of itself on a wide canvas.
 class FrameSides {
 public:
     using Paint = std::function<void(Surface&)>;  // the bare background of the screen, at 640x480

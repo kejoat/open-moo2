@@ -12,6 +12,7 @@
 
 namespace openmoo2::ui {
 
+// Which ships a mark key selects.
 enum class FleetMark : std::uint8_t {
     all,
     none,

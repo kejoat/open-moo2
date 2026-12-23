@@ -13,8 +13,10 @@
 
 namespace openmoo2::ui {
 
+// The frame picture round the clip.
 [[nodiscard]] Expected<std::shared_ptr<const render::Sprite>, std::string> load_event_clip_frame(Assets& assets);
 
+// Plays the clip of an event over the screen below.
 class EventClipScreen final : public Screen {
 public:
     EventClipScreen(std::shared_ptr<const render::Sprite> frame, std::unique_ptr<VideoPlayer> player);

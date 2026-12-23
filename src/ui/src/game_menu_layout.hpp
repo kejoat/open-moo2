@@ -14,6 +14,7 @@ namespace openmoo2::ui {
 [[nodiscard]] render::Rect game_menu_panel(const GameMenuArt& art, GameMenuPage page);
 [[nodiscard]] render::TextStyle game_menu_row_style(const GameMenuArt& art, std::size_t font, bool bright);
 
+// Places of the game menu's parts, shared by drawing and input.
 namespace game_menu {
 
 inline constexpr std::array<GameMenuButton, 6> kMainButtons{GameMenuButton::save,     GameMenuButton::load,

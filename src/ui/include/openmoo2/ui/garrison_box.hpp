@@ -26,6 +26,7 @@ namespace openmoo2::ui {
 
 inline constexpr std::size_t kGarrisonColumns = 3;
 
+// Pictures of the garrison box.
 struct GarrisonBoxArt {
     std::shared_ptr<const render::FontSet> fonts{};
     std::shared_ptr<const render::Sprite> frame{};
@@ -37,6 +38,7 @@ struct GarrisonBoxArt {
 [[nodiscard]] Expected<std::shared_ptr<const GarrisonBoxArt>, std::string> load_garrison_box(Assets& assets,
                                                                                              const GroundSideArt& side);
 
+// The box with a colony's ground troops.
 class GarrisonBox final : public Screen {
 public:
     // `block` is the colony's side block (sim::garrison_block), `texts` side 1 holds its class names.

@@ -31,6 +31,7 @@ inline constexpr render::Point kSendCancelAt{352, 285};
 inline constexpr render::Rect kSendTrack{449, 75, 9, 165};      // of the scroll bar
 inline constexpr render::Rect kSendBarField{449, 75, 15, 165};  // its mouse field
 
+// One colony in the list of the send box.
 struct SendRow {
     std::uint16_t colony = 0;
     std::string name{};
@@ -38,6 +39,7 @@ struct SendRow {
     std::vector<sim::PopSight> pops{};
 };
 
+// Pictures of the send box.
 struct ColonySendArt {
     std::shared_ptr<const render::Sprite> box{};
     std::shared_ptr<const render::Sprite> up{};
@@ -56,6 +58,7 @@ struct ColonySendArt {
 void draw_colony_send_box(Surface& surface, const ColonySendArt& art, const std::vector<SendRow>& rows,
                           std::size_t first, std::optional<render::Point> pointer, std::int32_t left = 0);
 
+// Box that lists colonies to send the carried colonists to.
 class ColonySendBox final : public Screen {
 public:
     // `pick` gets the chosen colony; a screen it pushes takes the box's place, otherwise the box just closes.

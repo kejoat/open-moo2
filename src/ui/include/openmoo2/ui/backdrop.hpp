@@ -14,6 +14,7 @@
 
 namespace openmoo2::ui {
 
+// The star field around a screen that does not fill the window.
 class Backdrop {
 public:
     // Loads the star field once; on a problem (logged) the backdrop stays black.

@@ -30,6 +30,7 @@ struct GrowingFrame {
 // crackle from it and puts it back afterwards, so the game itself does not change.
 void draw_growing_frame(Surface& surface, render::Point from, render::Rect box, int step, std::uint32_t seed);
 
+// Plays the growing frame, then becomes the opened box.
 class GrowingBoxScreen final : public Screen {
 public:
     // `box` is the place of `opened` on the original's 640 x 480 screen; it takes this screen's place at the end.

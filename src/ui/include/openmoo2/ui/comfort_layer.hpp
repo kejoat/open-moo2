@@ -29,6 +29,7 @@ void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view 
 // The same box, centred near the lower edge of the picture.
 void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text);
 
+// Tooltips and short messages drawn over every screen.
 class ComfortLayer {
 public:
     // The text for a screen point, empty = none. Asked when the pointer has rested and again when it moves.

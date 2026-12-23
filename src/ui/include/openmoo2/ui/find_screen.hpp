@@ -23,6 +23,7 @@ inline constexpr MetalPanel kFindPanel{{62, 22}, {236, 58}};
 inline constexpr std::size_t kFindRowsVisible = 15;  // below the input line and the space under it
 inline constexpr std::size_t kFindNameMax = 40;
 
+// Remake: find a star, colony, fleet or leader by name (#298).
 enum class FindKind : std::uint8_t { star, colony, fleet, leader };
 inline constexpr std::size_t kFindKindCount = 4;
 [[nodiscard]] std::string_view find_kind_word(FindKind kind, Language language) noexcept;
@@ -44,6 +45,7 @@ struct FindEntry {
 [[nodiscard]] render::Rect find_scroll_rect() noexcept;
 [[nodiscard]] render::Rect find_close_rect() noexcept;
 
+// The find window.
 class FindScreen final : public Screen {
 public:
     // What a click or Enter on an entry does; a screen it pushes takes the window's place, else the window closes.

@@ -11,7 +11,6 @@ namespace openmoo2::ui {
 namespace {
 
 // The menu of the audience (audience_screen.cpp): entries every 21 pixels.
-// Places of the menu entries and items per page.
 constexpr std::int32_t kEntryTop = 137, kEntryPitch = 21;
 constexpr render::Rect kEntry{10, 0, 180, 19};
 constexpr std::size_t kPickPage = 11;  // as in the audience's lists
