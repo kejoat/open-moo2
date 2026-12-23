@@ -228,7 +228,7 @@ std::vector<std::string> tutorial_offer_labels(bool german) {
 // The screen place a step points at.
 std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, render::Size canvas) {
     const std::int32_t width = canvas.w;
-    const MapLayout map = MapLayout::for_width(width);
+    const MapLayout map = MapLayout::for_canvas(canvas);
     const auto [colony, corner] = colony_frame(canvas);
     switch (place) {
         case TutorialPlace::new_game:

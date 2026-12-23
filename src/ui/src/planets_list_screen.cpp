@@ -384,7 +384,7 @@ void draw_stars(Surface& surface, const PlanetsListArt& art, const sim::PlanetsL
         draw_sprite(surface, frames[scanned ? state.star_frame % kPlanetsMapStarFrames : 0], {c.x - 2, c.y - 2});
     }
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
-        draw_star_sign(surface, moved(map_star_at(view, i), dx), view.stars[i].marker);
+        draw_star_sign(surface, map_star_at(view, i, box), view.stars[i].marker);
     }
 }
 

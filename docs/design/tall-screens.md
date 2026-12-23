@@ -210,7 +210,7 @@ the layout the rows beside the columns (`for_width` becomes a function of both),
 | 8 | `wide_paintings`, `score_screen`; `wide_stage` for the place of a mirrored scene | the score screen's frame at the top, as for the leaders; the main menu needs nothing |
 | 9 | `app::wide_canvas`, `render::compute_presentation` | the stage's rows are rounded up to an even number, so 1680x1050 gives 526 instead of 525. **`fills_height`:** the new automatic rule is for the screens that fill by rows only. For the others `run_scaling` goes on asking for today's filling (`ScalingSettings::fill`), so that branch of `compute_presentation` stays, and 480 rows. Test every window of the table with the menu, the way to the map and back. A step chosen by the player (step 10) does not change the menu either |
 
-### What step 4 built
+## What step 4 built
 
 The three layouts have `for_canvas(size)` beside `for_width`, and `down()` beside `extra()`. All three screens take up to 1280x720 (`kLargestListCanvas`).
 
@@ -228,7 +228,7 @@ The three layouts have `for_canvas(size)` beside `for_width`, and `down()` besid
   use `tall_area` (all in `ui/tall_picture.hpp`).
 - The list opens where it was left, counted from its end, for every number of lines.
 
-### What step 6 built
+## What step 6 built
 
 Colony, build screen, landing and ground combat take up to 1280x720 (`kLandscapeLargest`, `ui/wide_landscape.hpp`). `ColonyPlaces`, `BuildLayout` and `ScenePlaces`
 have `for_canvas(size)` beside `for_width`; drawing, clicks, held buttons, help areas and the tutorial read the same one.
