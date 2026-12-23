@@ -4,7 +4,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <iterator>
 #include <optional>
+#include <utility>
 
 namespace openmoo2::ui {
 namespace {
@@ -15,6 +18,9 @@ constexpr std::int32_t kRight = 8, kLeft = 7, kAbove = 6, kBelow = 8;
 constexpr std::int32_t kBeside = 14;  // a name so close to the left or right of a star seems to be its name
 
 constexpr std::size_t kPlaces = 20;
+// A name with a line stands this much farther: the rings from the nearest to the farthest, and the step along a ring.
+constexpr std::int32_t kNearest = 12, kFarthest = 42, kRing = 5, kSlide = 3;
+constexpr std::int32_t kLineStart = 6;  // where the line begins: just outside the star
 
 // The places around a star, the best one first: right, left, above, below, then the same moved a little. Above and
 // below, a name moves along the star as far as the map's left and right edges ask for.
@@ -44,6 +50,52 @@ std::array<render::Rect, kPlaces> places_of(render::Point star, render::Size tex
     return out;
 }
 
+// Places farther from the star, the nearest ones first and at each distance above and below before the sides. The box
+// slides along in small steps, so that the line finds a way between the other stars. They need a line.
+std::vector<render::Rect> far_places_of(render::Point star, render::Size text, const render::Rect& inside) {
+    std::vector<render::Rect> out;
+    const auto add = [&](std::int32_t x, std::int32_t y) {
+        out.push_back({std::max(std::min(x, inside.x + inside.w - text.w), inside.x), y, text.w, text.h});
+    };
+    for (std::int32_t away = kNearest; away <= kFarthest; away += kRing) {
+        const std::int32_t reach = away + text.w / 2;  // how far the box's middle goes to a side
+        for (std::int32_t off = 0; off <= reach; off += kSlide) {
+            for (const std::int32_t x : {star.x - text.w / 2 + off, star.x - text.w / 2 - off}) {
+                add(x, star.y - away - text.h);
+                add(x, star.y + away);
+            }
+        }
+        for (std::int32_t off = 0; off <= away; off += kSlide) {
+            for (const std::int32_t y : {star.y - text.h / 2 - off, star.y - text.h / 2 + off}) {
+                add(star.x + kRight + away, y);
+                add(star.x - kLeft - away - text.w, y);
+            }
+        }
+    }
+    return out;
+}
+
+// The ends of the line from a star to a name farther away.
+std::pair<render::Point, render::Point> line_of(render::Point star, const render::Rect& r) {
+    const render::Point to{std::clamp(star.x, r.x, r.x + r.w - 1), std::clamp(star.y, r.y, r.y + r.h - 1)};
+    const std::int32_t dx = to.x - star.x, dy = to.y - star.y;
+    const std::int32_t longer = std::max({std::abs(dx), std::abs(dy), 1});
+    return {{star.x + dx * kLineStart / longer, star.y + dy * kLineStart / longer}, to};
+}
+
+// True when a point of the line lies in `r`.
+bool crosses(render::Point from, render::Point to, const render::Rect& r) {
+    const std::int32_t steps = std::max({std::abs(to.x - from.x), std::abs(to.y - from.y), 1});
+    for (std::int32_t s = 0; s <= steps; ++s) {
+        const std::int32_t x = from.x + (to.x - from.x) * s / steps;
+        const std::int32_t y = from.y + (to.y - from.y) * s / steps;
+        if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The names while they are being placed.
 class Placer {
 public:
@@ -60,9 +112,20 @@ public:
                 move_one_aside(i, bare);
             }
         }
+        // A star that must have its name: a line to a place farther away, else the place of another name (#524).
+        for (std::size_t i = 0; i < wishes_.size(); ++i) {
+            if (!wishes_[i].must || wishes_[i].texts.empty() || places_[i].text >= 0) {
+                continue;
+            }
+            const std::size_t bare = wishes_[i].texts.size() - 1;
+            if (!put_far(i, bare)) {
+                take_place(i, bare);
+            }
+        }
         for (std::size_t i = 0; i < wishes_.size(); ++i) {
             for (std::int32_t text = 0; text < places_[i].text; ++text) {
-                if (put(i, static_cast<std::size_t>(text))) {
+                if (put(i, static_cast<std::size_t>(text)) ||
+                    (places_[i].linked && put_far(i, static_cast<std::size_t>(text)))) {
                     break;
                 }
             }
@@ -81,7 +144,87 @@ private:
         }
         return r.x >= inside_.x && r.y >= inside_.y && r.x + r.w <= inside_.x + inside_.w &&
                r.y + r.h <= inside_.y + inside_.h &&
-               std::ranges::none_of(taken_, [&](const render::Rect& t) { return overlaps(r, t); });
+               std::ranges::none_of(taken_, [&](const render::Rect& t) { return overlaps(r, t); }) && off_lines(i, r);
+    }
+
+    // No line to another name runs through `r`.
+    [[nodiscard]] bool off_lines(std::size_t i, const render::Rect& r) const {
+        for (std::size_t k = 0; k < places_.size(); ++k) {
+            if (k != i && places_[k].linked && crosses(places_[k].from, places_[k].to, r)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // The line to star `i` crosses no star but its own, no icon and no name (a name of `may_go` does not count).
+    [[nodiscard]] bool line_clear(std::size_t i, render::Point from, render::Point to, bool may_go) const {
+        const render::Point star = wishes_[i].star;
+        const render::Rect itself{star.x, star.y, 1, 1};
+        for (const render::Rect& t : taken_) {
+            if (!overlaps(t, itself) && crosses(from, to, t)) {
+                return false;
+            }
+        }
+        for (std::size_t k = 0; k < places_.size(); ++k) {
+            if (k != i && places_[k].text >= 0 && !(may_go && !wishes_[k].must) && crosses(from, to, places_[k].box)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Puts a text of star `i` at the first free place farther away.
+    bool put_far(std::size_t i, std::size_t text) {
+        for (const render::Rect& r : far_places_of(wishes_[i].star, wishes_[i].texts[text], inside_)) {
+            const auto [from, to] = line_of(wishes_[i].star, r);
+            if (clear(i, r) && !in_the_way(i, r) && line_clear(i, from, to, false)) {
+                places_[i] = {static_cast<std::int32_t>(text), r, true, from, to};
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Star `i` must have its name: names that need not be there give way, beside the star before farther away. They
+    // then look for another place.
+    void take_place(std::size_t i, std::size_t text) {
+        const render::Point star = wishes_[i].star;
+        for (const bool far : {false, true}) {
+            std::vector<render::Rect> rects;
+            if (far) {
+                rects = far_places_of(star, wishes_[i].texts[text], inside_);
+            } else {
+                std::ranges::copy(places_of(star, wishes_[i].texts[text], inside_), std::back_inserter(rects));
+            }
+            for (const render::Rect& r : rects) {
+                const auto [from, to] = line_of(star, r);
+                const auto stays = [&](std::size_t k) {
+                    return k != i && places_[k].text >= 0 && wishes_[k].must && overlaps(places_[k].box, r);
+                };
+                bool blocked = !clear(i, r) || (far && !line_clear(i, from, to, true));
+                for (std::size_t k = 0; !blocked && k < places_.size(); ++k) {
+                    blocked = stays(k);
+                }
+                if (blocked) {
+                    continue;
+                }
+                std::vector<std::size_t> gone;
+                for (std::size_t k = 0; k < places_.size(); ++k) {
+                    if (k != i && places_[k].text >= 0 && !wishes_[k].must &&
+                        (overlaps(places_[k].box, r) || (far && crosses(from, to, places_[k].box)))) {
+                        places_[k] = {};
+                        gone.push_back(k);
+                    }
+                }
+                places_[i] = far ? MapNamePlace{static_cast<std::int32_t>(text), r, true, from, to}
+                                 : MapNamePlace{static_cast<std::int32_t>(text), r};
+                for (const std::size_t k : gone) {
+                    put(k, wishes_[k].texts.size() - 1);
+                }
+                return;
+            }
+        }
     }
 
     // The names of other stars that `r` would touch: none, one, or more than one (= its own number `i`).

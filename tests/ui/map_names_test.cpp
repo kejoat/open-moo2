@@ -3,9 +3,11 @@
 // Names on a small star map (#469): they never touch each other, a star or the edge, however crowded the map is.
 #include "openmoo2/ui/map_names.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 using namespace openmoo2;
@@ -46,6 +48,7 @@ Map crowded(std::uint32_t seed, std::int32_t width, std::int32_t stars, std::int
         ui::MapNameWish wish{.star = at};
         const std::int32_t bare = 20 + next.below(50);
         if (i % 3 == 0) {
+            wish.must = true;  // a leader
             wish.texts.push_back({bare + 30 + next.below(50), 10});
         }
         wish.texts.push_back({bare, 10});
@@ -81,6 +84,21 @@ int check(const Map& m) {
         }
         for (std::size_t k = i + 1; k < places.size(); ++k) {
             bad += places[k].text >= 0 && ui::overlaps(r, places[k].box) ? 1 : 0;
+        }
+        if (places[i].linked) {  // its line runs over no icon, no other star and no name
+            CHECK(m.wishes[i].must);
+            const render::Point a = places[i].from, b = places[i].to;
+            const std::int32_t steps = std::max({std::abs(b.x - a.x), std::abs(b.y - a.y), 1});
+            for (std::int32_t s = 0; s <= steps; ++s) {
+                const render::Rect dot{a.x + (b.x - a.x) * s / steps, a.y + (b.y - a.y) * s / steps, 1, 1};
+                const render::Rect own{m.wishes[i].star.x, m.wishes[i].star.y, 1, 1};
+                for (const render::Rect& t : m.taken) {
+                    bad += !ui::overlaps(t, own) && ui::overlaps(dot, t) ? 1 : 0;
+                }
+                for (std::size_t k = 0; k < places.size(); ++k) {
+                    bad += k != i && places[k].text >= 0 && ui::overlaps(dot, places[k].box) ? 1 : 0;
+                }
+            }
         }
     }
     CHECK(bad == 0);
@@ -206,4 +224,30 @@ TEST_CASE("map signs: never over another star's name, a star or a sign on crowde
             CHECK(shown > kStars / 4);  // most letters still find a side
         }
     }
+}
+
+TEST_CASE("map names: a star with a leader gets its name farther away, or takes a place", "[ui][leaders][wide]") {
+    const render::Rect inside{0, 0, 200, 100};
+    // Icons close above and below the star and at both sides: no place beside it, free room farther up, and a gap for
+    // the line.
+    const std::vector<render::Rect> taken{{95, 45, 11, 12},  {60, 34, 39, 10}, {102, 34, 40, 10}, {60, 58, 39, 10},
+                                          {102, 58, 40, 10}, {78, 45, 14, 12}, {108, 45, 14, 12}};
+    std::vector<ui::MapNameWish> wish{{.star = {100, 50}, .texts = {{80, 10}, {30, 10}}}};
+    CHECK(ui::place_map_names(wish, taken, inside).at(0).text == -1);  // without a leader as before
+    wish[0].must = true;
+    const auto places = ui::place_map_names(wish, taken, inside);
+    REQUIRE(places.at(0).text >= 0);
+    CHECK(places.at(0).linked);
+    CHECK(places.at(0).box.y + places.at(0).box.h <= 34);
+    check({.inside = inside, .wishes = wish, .taken = taken});
+
+    // Only one place in the whole map: the star with the leader gets it, the other name goes without.
+    const render::Rect strip{0, 40, 200, 20};
+    const std::vector<ui::MapNameWish> two{{.star = {60, 50}, .texts = {{60, 10}}},
+                                           {.star = {150, 50}, .texts = {{60, 10}}, .must = true}};
+    const std::vector<render::Rect> full{{55, 45, 11, 12}, {145, 45, 11, 12}, {0, 40, 55, 20}, {158, 40, 42, 20}};
+    const auto one = ui::place_map_names(two, full, strip);
+    CHECK(one.at(0).text == -1);
+    CHECK(one.at(1).text == 0);
+    check({.inside = strip, .wishes = two, .taken = full});
 }
