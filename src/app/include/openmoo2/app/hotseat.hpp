@@ -86,7 +86,7 @@ void keep_notice(Session& session);
 // Another human makes no lists of what he would swap, so the entry stays dark (a demand and a gift do the same).
 void limit_talk(const Session& session, std::size_t other, sim::AudienceView& view);
 void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers& handlers);
-// The scene is there: the random numbers it draws from the game's generator (sim::TalkScene, #411).
+// The scene is there, with a human or a computer player: its random numbers (sim::TalkScene, #411, #458).
 void begin_talk(Session& session, std::size_t other);
 
 // The set-up behind the main menu's button: the kind of game, the options, then the humans one after the other.

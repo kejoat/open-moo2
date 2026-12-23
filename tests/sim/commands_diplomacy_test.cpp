@@ -328,13 +328,40 @@ TEST_CASE("diplomacy commands: war, surrender and the screen's buttons", "[comma
     }
 }
 
+TEST_CASE("diplomacy commands: the audience of a computer player draws at its opening as the original",
+          "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    // How far the generator goes when the scene opens.
+    const auto steps = [&](TurnState s) {
+        Rng expected(s.rng.seed());
+        REQUIRE(apply_command(s, rules, cmd(TalkScene{kAi, true})).ok());
+        int n = 0;
+        for (; expected.seed() != s.rng.seed() && n < 10; ++n) {
+            (void)expected.next_raw();
+        }
+        return n;
+    };
+    const TurnState full = diplomacy_state();
+    CHECK(audience_builds_lists(full, kHuman, kAi));
+    CHECK(steps(full) == 4);  // music, greeting, the exchange's lists, greeting
+    for (const int holder : {static_cast<int>(kHuman), static_cast<int>(kAi)}) {
+        TurnState s = diplomacy_state();
+        s.players.w8(holder, 0x8B2, 1);  // the restricted menu has no exchange
+        CHECK(steps(s) == 3);
+    }
+    TurnState angry = diplomacy_state();
+    angry.players.w16(kHuman, dip::kRel0 + 2 * kAi, static_cast<std::uint16_t>(-150));  // the empire does not talk
+    CHECK(steps(angry) == 3);
+    TurnState s = diplomacy_state();
+    CHECK(apply_command(s, rules, cmd(TalkScene{kAi, false})).refusal == CommandRefusal::unsupported);
+    CHECK(s.rng.seed() == diplomacy_state().rng.seed());
+}
+
 TEST_CASE("diplomacy commands: the scene of two humans draws three numbers at its start and one per change of sides",
           "[commands][diplomacy][hotseat]") {
     const TurnRules rules = classic_rules();
     TurnState s = diplomacy_state();
     const std::uint32_t before = s.rng.seed();
-    // A computer player: the scene is not this one.
-    CHECK(apply_command(s, rules, cmd(TalkScene{kAi, true})).refusal == CommandRefusal::unsupported);
     s.players.w8(kAi, dip::kCtl, 100);  // a human, but at another computer
     CHECK(apply_command(s, rules, cmd(TalkScene{kAi, true})).refusal == CommandRefusal::unsupported);
     CHECK(s.rng.seed() == before);
