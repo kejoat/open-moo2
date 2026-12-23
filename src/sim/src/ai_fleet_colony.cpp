@@ -10,6 +10,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "watcom_sort.hpp"
 
 namespace openmoo2::sim {
@@ -66,7 +67,7 @@ void AiFleets::drop_assigned_planets() {
 bool AiFleets::monster_in_orbit(int star) const {
     auto& sh = ai_.state().ships;
     for (int i = ai_.state().num_ships - 1; i >= 0; --i) {
-        if (sh.i8(i, 0x63) >= 8 && sh.i16(i, 0x65) == star && sh.u8(i, 0x64) == 0) {
+        if (layout_of(ai_.state().players).special(sh.i8(i, 0x63)) && sh.i16(i, 0x65) == star && sh.u8(i, 0x64) == 0) {
             return true;
         }
     }

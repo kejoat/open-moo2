@@ -10,6 +10,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
@@ -131,7 +132,7 @@ void Ai::star_masks(int star) {
         const auto& col = s_.colonies;
         const auto& pp = s_.players;
         const int o = col.i8(c, 0);
-        const int bit = 1 << (o & 7);
+        const int bit = layout_of(s_.players).bit(o);
         auto or_in = [&](int off) { st.w8(star, off, st.u8(star, off) | bit); };
         or_in(0x38);
         if (col.u8(c, 0x163) != 0) {
@@ -162,6 +163,7 @@ void Ai::star_masks(int star) {
 
 // Creates the colony record in a slot of the table and fits the star's marks.
 void Ai::found_colony(int planet, int owner) {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     auto& pl = s_.planets;
     // An outpost that stands on the planet becomes the colony: it keeps its slot and gets building 22.
@@ -185,7 +187,7 @@ void Ai::found_colony(int planet, int owner) {
     col.w16(c, 4, 0xFFFF);
     col.w16(c, 2, planet);
     col.w8(c, 0, owner);
-    s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | (1 << (owner & 7)));
+    s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | lay.bit(owner));
     for (int off = 0x115; off <= 0x121; off += 2) {
         col.w16(c, off, 0xFFFF);
     }
@@ -199,12 +201,12 @@ void Ai::found_colony(int planet, int owner) {
         w0 |= 0x80;
     }
     w0 |= static_cast<std::uint32_t>(owner & 0xF);
-    w0 |= static_cast<std::uint32_t>(owner & 7) << 4;
+    w0 |= lay.home_bits(owner);
     w0 |= 0x200;
     col.w32(c, 0xC, w0);
     if (pl.u8(planet, kPlSpecial) == 6) {
         for (int off = 0x10; off < 0x1C; off += 4) {
-            col.w32(c, off, 0x209U | (static_cast<std::uint32_t>(owner & 7) << 4));
+            col.w32(c, off, 0x209U | lay.home_bits(owner));
         }
         col.w8(c, 0xA, 4);
         pl.w8(planet, kPlSpecial, 0);
@@ -251,13 +253,14 @@ void Ai::found_outpost(int planet, int owner) {
     col.w8(c, 0x12F, 4);
     col.w8(c, 0xE2, pl.u8(planet, 8));  // the climate stays in the bare record
     const int star = pl.u8(planet, kPlStar);
-    s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | (1 << (owner & 7)));
+    s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | layout_of(s_.players).bit(owner));
     star_masks(star);
     OPENMOO2_LOG_DEBUG("sim", "ai colonise: empire {} founded outpost {} on planet {}", owner, c, planet);
 }
 
 // A planet with special 7 joins the empire as a colony of up to three pops.
 bool Ai::join_colony(int star, int owner) {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     auto& pl = s_.planets;
     auto& st = s_.stars;
@@ -288,7 +291,7 @@ bool Ai::join_colony(int star, int owner) {
     col.w16(c, 4, 0xFFFF);
     col.w16(c, 2, planet);
     col.w8(c, 0, owner);
-    st.w8(star, kStColonised, st.u8(star, kStColonised) | (1 << (owner & 7)));
+    st.w8(star, kStColonised, st.u8(star, kStColonised) | lay.bit(owner));
     for (int off = 0x115; off <= 0x121; off += 2) {
         col.w16(c, off, 0xFFFF);
     }
@@ -298,7 +301,7 @@ bool Ai::join_colony(int star, int owner) {
     col.w8(c, 0xA, pops);
     const auto& pp = s_.players;
     for (int k = pops - 1; k >= 0; --k) {
-        std::uint32_t w = static_cast<std::uint32_t>(owner & 0xF) | (static_cast<std::uint32_t>(owner & 7) << 4);
+        std::uint32_t w = static_cast<std::uint32_t>(owner & 0xF) | lay.home_bits(owner);
         if (pl.u8(planet, kPlFood) == 0 || pp.u8(owner, 0x8B1) != 0) {
             w |= (static_cast<std::uint32_t>(s_.rng.rnd(2)) & 3U) << 7;
         } else if (pp.u8(owner, 0x8B0) != 0 && k == 0) {

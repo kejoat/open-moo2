@@ -15,6 +15,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ground.hpp"
 #include "watcom_sort.hpp"
 namespace openmoo2::sim {
@@ -472,7 +473,7 @@ int AiFleets::refit_gain(int ship) const {
     const auto& d = *env_.design;
     const auto& r = fd_.tech;
     const int owner = sh.i8(ship, kShOwner);
-    if (sh.i8(ship, kShDesignOwner) != owner || owner < 0 || owner >= 8) {
+    if (sh.i8(ship, kShDesignOwner) != owner || !layout_of(ai_.state().players).empire(owner)) {
         return 0;
     }
     const auto rt = [&r, owner](int k) {
@@ -575,6 +576,7 @@ std::pair<int, int> AiFleets::ship_place(int i) {
 
 // Per star the warship strength of each owner against each empire by arrival turn, and who is seen there.
 void AiFleets::at_star_and_sighting() {
+    const EmpireLayout& lay = layout_of(st().players);
     const auto& sh = st().ships;
     const auto& pl = st().players;
     const auto& stars = st().stars;
@@ -612,11 +614,11 @@ void AiFleets::at_star_and_sighting() {
             if (foe == owner || pl.u8(foe, kPAlive) != 0) {
                 continue;
             }
-            if (sh.u8(i, kShKind) == 0 && owner >= 0 && owner < 8 && turns < 10 && ok_star) {
+            if (sh.u8(i, kShKind) == 0 && lay.empire(owner) && turns < 10 && ok_star) {
                 add32(fd_.at_star, static_cast<std::size_t>(star * 0xA00 + owner * 0x140 + foe * 0x28 + turns * 4),
                       value(neb ? nebula : strength, i, foe));
             }
-            if (owner >= 0 && owner < 8 && ok_star && pl.u8(owner, kPNoSighting) == 0 &&
+            if (lay.empire(owner) && ok_star && pl.u8(owner, kPNoSighting) == 0 &&
                 fd_.visible[static_cast<std::size_t>(star * 8 + owner)] == 0) {
                 bool hidden = false;
                 for (const int sp : kHidingSpecials) {
@@ -842,7 +844,7 @@ void AiFleets::star_value_and_threat() {
                 continue;
             }
             const int o = col.i8(pln.i16(planet, 0), 0);
-            if (o < 0 || o >= 8) {
+            if (!layout_of(st().players).empire(o)) {
                 continue;
             }
             if (bw_row[static_cast<std::size_t>(o)] < cw(planet, o)) {
@@ -941,7 +943,7 @@ void AiFleets::data_tables() {
             continue;
         }
         const int o = st().colonies.i8(c, 0);
-        if (o < 0 || o >= 8) {
+        if (!layout_of(st().players).empire(o)) {
             continue;
         }
         wr16(fd_.colony_worth, static_cast<std::size_t>(k * 16 + o * 2),
