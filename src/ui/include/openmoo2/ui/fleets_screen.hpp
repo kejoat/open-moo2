@@ -160,7 +160,7 @@ void fleets_draw_ship(Surface& surface, const FleetsArt& art, const sim::FleetsS
 // The palette part of the shown fleet's colour (a viewer's own fleet; colours 192..239).
 void fleets_apply_ship_palette(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, std::int32_t icon);
 
-// `wide_background`: the picture in the layout's width; null = the original's.
+// `wide_background`: the picture in the layout's size; null = the original's.
 void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, const FleetsState& state,
                  const FleetsLayout& layout = {}, const render::Framebuffer8* wide_background = nullptr);
 
@@ -194,6 +194,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "fleets"; }
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLargestListCanvas; }
     [[nodiscard]] const FleetsLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {

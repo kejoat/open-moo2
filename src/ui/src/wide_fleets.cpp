@@ -57,9 +57,37 @@ FleetsLayout FleetsLayout::for_width(std::int32_t canvas_width) {
     return l;
 }
 
+FleetsLayout FleetsLayout::for_canvas(render::Size canvas) {
+    FleetsLayout l = for_width(canvas.w);
+    l.height = std::max(canvas.h, kScreenSize.h);
+    return l;
+}
+
+std::int32_t FleetsLayout::grid_rows() const noexcept {
+    return kFleetsGridRows + down() / kFleetsCellStepY;
+}
+
+std::int32_t FleetsLayout::grid_down() const noexcept {
+    return down() / kFleetsCellStepY * kFleetsCellStepY;
+}
+
+std::int32_t FleetsLayout::track() const noexcept {
+    return kFleetsTrack + grid_down();
+}
+
+std::vector<RowInsert> FleetsLayout::panel_inserts() const {
+    return {{.before = 440, .first = 380, .last = 440, .count = down()}};
+}
+
+// Whole rows of cells; the plate below them takes the rest.
+std::vector<RowInsert> FleetsLayout::grid_inserts() const {
+    return {{.before = 292, .first = 232, .last = 292, .count = grid_down()},
+            {.before = 372, .first = 361, .last = 372, .count = down() - grid_down()}};
+}
+
 // Cells per page, rows for a number of ships, and where a cell is.
 std::int32_t FleetsLayout::ships() const noexcept {
-    return columns * kFleetsGridRows;
+    return columns * grid_rows();
 }
 
 std::int32_t FleetsLayout::rows_of(std::size_t ships) const noexcept {
@@ -134,18 +162,36 @@ render::Framebuffer8 make_wide_fleets_picture(const render::Sprite& picture, con
     for (std::size_t k = 0; k < gaps.size(); ++k) {
         fill_with_plate(out, original, gaps[k], kPlate, static_cast<std::int32_t>(k));
     }
+    if (layout.down() == 0) {
+        return out;
+    }
+    const std::vector<RowInsert> grid = layout.grid_inserts();
+    const std::array<PictureZone, 2> zones{{{.left = 0, .right = kGridCut, .inserts = layout.panel_inserts()},
+                                            {.left = kGridCut, .right = layout.width, .inserts = grid}}};
+    out = make_tall_picture(out, zones, layout.height);
+    // The plate has no pattern to repeat: strips of it fill the new rows and the gaps beside the longer grid.
+    for (const std::size_t k : {std::size_t{0}, std::size_t{3}}) {
+        render::Rect gap = gaps[k];
+        gap.h += layout.grid_down();
+        fill_with_plate(out, original, gap, kPlate, static_cast<std::int32_t>(k));
+    }
+    constexpr std::int32_t kPlateLeft = 345, kPlateWidth = 275;
+    fill_with_plate(out, original,
+                    {kPlateLeft, grid.back().before + layout.grid_down(), kPlateWidth + all, grid.back().count}, kPlate,
+                    1);
     return out;
 }
 
 // The help areas of the wide screen, with the empty cells added.
 ScreenHelp FleetsLayout::help(std::size_t shown) const {
     ScreenHelp out = help::fleets(shown);
-    if (extra() == 0) {
+    if (original_size()) {
         return out;
     }
     constexpr std::int16_t kEmptyPlace = 360;
     std::erase_if(out.areas, [](const HelpArea& a) { return a.record == kEmptyPlace; });
     for (HelpArea& a : out.areas) {
+        tall_area(a, a.x1 < kGridCut ? panel_inserts() : grid_inserts());
         if (a.x1 == kFleetsRelocateAt.x || a.x1 == kFleetsSupportAt.x || a.x1 == kFleetsCombatAt.x) {
             move_area(a, middle());
         } else if (a.x1 == 456) {  // RETURN: the original's area reaches under the switches, whose own come first

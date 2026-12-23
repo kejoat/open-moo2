@@ -5,6 +5,8 @@
 // where every part of the original's screens goes, the columns that are added, and how the background pictures are
 // continued. The pictures are cut at plain places; the gaps are filled with columns of the same picture, and a new
 // table column is put together from the parts of an original one. At 640 columns everything is the original's.
+// More than 480 rows (issue #438, docs/design/tall-screens.md) give more lines of the list; what is left over goes to
+// the boxes below (colonies) or makes the lines higher (planets).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +18,7 @@
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/tall_picture.hpp"
 
 namespace openmoo2::ui {
 
@@ -46,6 +49,9 @@ struct PictureBand {
 // A picture with holes from itself drawn over colour 0 and over colour 1: what differs is a hole.
 [[nodiscard]] render::Sprite make_holed_sprite(const render::Framebuffer8& on_zero, const render::Framebuffer8& on_one);
 
+// Up to this size the lists and the fleets screen look good; on a larger canvas they stand in the middle.
+inline constexpr render::Size kLargestListCanvas{1280, 720};
+
 // ---- the colonies list ------------------------------------------------------------------------------------------
 
 // The added columns, in screen order: they stand between the scientists and the building column.
@@ -60,6 +66,7 @@ struct ColoniesListLayout {
         std::int32_t w = 0;
     };
     std::int32_t width = 640;
+    std::int32_t height = 480;
     std::int32_t name_growth = 0;                      // how much wider the name column is
     std::array<std::int32_t, 3> pop_x{101, 236, 378};  // job columns: farmers, workers, scientists
     std::array<std::int32_t, 3> pop_limit{236, 378, 512};
@@ -71,6 +78,19 @@ struct ColoniesListLayout {
 
     // Odd or too small widths are corrected.
     [[nodiscard]] static ColoniesListLayout for_width(std::int32_t canvas_width, bool extra_sorts = false);
+    [[nodiscard]] static ColoniesListLayout for_canvas(render::Size canvas, bool extra_sorts = false);
+    [[nodiscard]] bool original_size() const noexcept { return width == 640 && height == 480; }
+
+    // Rows: the sort bar and RETURN move down by down(), the boxes above them by the new lines only, the stars of the
+    // small map stay in the middle of their box.
+    [[nodiscard]] std::int32_t down() const noexcept { return height - 480; }
+    [[nodiscard]] std::size_t rows() const noexcept;  // visible lines
+    [[nodiscard]] std::int32_t boxes_down() const noexcept;
+    [[nodiscard]] std::int32_t map_down() const noexcept { return boxes_down() + (down() - boxes_down()) / 2; }
+    [[nodiscard]] std::int32_t bar_height() const noexcept;  // the scroll thumb's track
+    [[nodiscard]] std::int32_t buy_y(std::size_t row) const noexcept;
+    [[nodiscard]] std::size_t buy_picture(std::size_t row) const noexcept;  // of the original's ten
+    [[nodiscard]] std::vector<RowInsert> row_inserts() const;
     // The bar holds all ten sort buttons at once; otherwise a click on its plate changes the set.
     [[nodiscard]] bool sorts_in_one_row() const noexcept;
     // Where the original's button stands on the widened bar (the background picture is cut there).
@@ -83,6 +103,9 @@ struct ColoniesListLayout {
     // The original's help areas at their new places.
     [[nodiscard]] ScreenHelp help() const;
 };
+// The background at the layout's size.
+[[nodiscard]] render::Framebuffer8 make_colonies_picture(const render::Sprite& picture,
+                                                         const ColoniesListLayout& layout);
 
 // ---- the planets list -------------------------------------------------------------------------------------------
 
@@ -98,16 +121,34 @@ struct PlanetsListLayout {
         std::int32_t w = 0;
     };
     std::int32_t width = 640;
+    std::int32_t height = 480;
     std::array<std::int32_t, kPlanetFacts> growth{};
     std::array<std::int32_t, kPlanetFacts> centre{61, 140, 217, 311, 386};
     std::vector<Column> columns{};
 
     [[nodiscard]] static PlanetsListLayout for_width(std::int32_t canvas_width);
+    [[nodiscard]] static PlanetsListLayout for_canvas(render::Size canvas);
+    [[nodiscard]] bool original_size() const noexcept { return width == 640 && height == 480; }
+
+    // Rows: whole new lines first, what is left makes all lines a little higher. The small map gets all new rows; what
+    // stands below it moves down by down().
+    [[nodiscard]] std::int32_t down() const noexcept { return height - 480; }
+    [[nodiscard]] std::size_t rows() const noexcept;                           // visible lines
+    [[nodiscard]] std::int32_t row_delta(std::size_t row) const noexcept;      // from the first line; rows() = the end
+    [[nodiscard]] std::int32_t row_growth(std::size_t row) const noexcept;     // how much higher the line is
+    [[nodiscard]] std::int32_t content_delta(std::size_t row) const noexcept;  // of what stands in the line
+    [[nodiscard]] std::int32_t track() const noexcept;                         // the scroll track's length
+    // Where the stars of the small map lie: with the canvas's columns, never higher than the galaxy's proportions.
+    [[nodiscard]] render::Rect map_box() const noexcept;
+    [[nodiscard]] std::vector<RowInsert> table_inserts() const;
+    [[nodiscard]] std::vector<RowInsert> bar_inserts() const;
+    [[nodiscard]] std::vector<RowInsert> panel_inserts() const;
     // The scroll bar and the panel at the right move by this much.
     [[nodiscard]] std::int32_t extra() const noexcept { return width - 640; }
     [[nodiscard]] const Column* column(PlanetColumn what) const noexcept;
     [[nodiscard]] std::vector<PictureBand> bands() const;
     [[nodiscard]] ScreenHelp help() const;
 };
+[[nodiscard]] render::Framebuffer8 make_planets_picture(const render::Sprite& picture, const PlanetsListLayout& layout);
 
 }  // namespace openmoo2::ui

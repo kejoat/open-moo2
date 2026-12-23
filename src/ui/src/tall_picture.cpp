@@ -64,4 +64,39 @@ render::Rect tall_rect(render::Rect rect, std::span<const RowInsert> inserts) no
     return {rect.x, top, rect.w, last + row_shift(inserts, last) - top + 1};
 }
 
+void tall_area(HelpArea& area, std::span<const RowInsert> inserts) noexcept {
+    area.y1 = static_cast<std::int16_t>(area.y1 + row_shift(inserts, area.y1));
+    area.y2 = static_cast<std::int16_t>(area.y2 + row_shift(inserts, area.y2));
+}
+
+// Whole periods end with the last row, the rest of one begins with the first row.
+void add_continued_rows(std::vector<RowInsert>& out, RowInsert rows) {
+    const std::int32_t rest = rows.count % std::max(rows.last - rows.first, 1);
+    rows.count -= rest;
+    out.push_back(rows);
+    out.push_back({.before = rows.before, .first = rows.first, .last = rows.first + rest, .count = rest});
+}
+
+// Drawn once per slice, each time clipped to the rows that are wanted.
+void draw_tall_sprite(Surface& surface, const render::Sprite& sprite, render::Point at, const RowInsert& insert) {
+    const auto slice = [&](std::int32_t top, std::int32_t rows, std::int32_t from) {
+        if (rows > 0) {
+            surface.set_clip({at.x, at.y + top, at.x + sprite.size.w - 1, at.y + top + rows - 1});
+            surface.draw(sprite, {at.x, at.y + top - from});
+        }
+    };
+    slice(0, insert.before, 0);
+    const std::int32_t length = std::max(insert.last - insert.first, 1);
+    std::int32_t done = 0;
+    if (const std::int32_t part = insert.count % length; part > 0) {  // counted back from the cut
+        slice(insert.before, part, insert.last - part);
+        done = part;
+    }
+    for (; done < insert.count; done += length) {
+        slice(insert.before + done, length, insert.first);
+    }
+    slice(insert.before + insert.count, sprite.size.h - insert.before, insert.before);
+    surface.clear_clip();
+}
+
 }  // namespace openmoo2::ui

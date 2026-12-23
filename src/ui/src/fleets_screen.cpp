@@ -65,14 +65,15 @@ render::Point star_anchor(const sim::FleetsView& view, std::size_t index, std::i
 
 // The thumb of the scroll bar: twelve vertical lines (x 606..617) whose colour steps 166, 165, 165, 164 ... down to
 // 160, over the track picture's frame (docs/re/fleets-screen.md "Scroll bar").
-void draw_thumb(Surface& surface, const FleetsArt& art, const ScrollBar& bar, std::int32_t dx) {
+void draw_thumb(Surface& surface, const FleetsArt& art, const ScrollBar& bar, const FleetsLayout& layout) {
+    const std::int32_t dx = layout.extra();
     const std::int32_t h = bar.height();
     const std::int32_t top = kFleetsThumbAt.y + bar.top();
-    surface.set_clip({606 + dx, kFleetsThumbAt.y, 618 + dx, kFleetsThumbAt.y + kFleetsTrack});
+    surface.set_clip({606 + dx, kFleetsThumbAt.y, 618 + dx, kFleetsThumbAt.y + bar.track});
     std::int32_t colour = 166;
     for (std::int32_t k = 0; k < 12; ++k) {
         for (std::int32_t y = top + 1; y <= top + h; ++y) {
-            if (y <= kFleetsThumbAt.y + kFleetsTrack) {
+            if (y <= kFleetsThumbAt.y + bar.track) {
                 surface.pixels().put({606 + dx + k, y}, static_cast<std::uint8_t>(colour));
             }
         }
@@ -81,7 +82,10 @@ void draw_thumb(Surface& surface, const FleetsArt& art, const ScrollBar& bar, st
         }
     }
     surface.clear_clip();
-    draw_sprite(surface, art.thumb, {kFleetsThumbAt.x + dx, kFleetsThumbAt.y});
+    if (art.thumb) {
+        const RowInsert longer{.before = 120, .first = 100, .last = 120, .count = layout.grid_down()};
+        draw_tall_sprite(surface, *art.thumb, {kFleetsThumbAt.x + dx, kFleetsThumbAt.y}, longer);
+    }
 }
 
 // Ships of the shown fleet, 0 without one.
@@ -423,7 +427,7 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
             view.ships[static_cast<std::size_t>(state.icon)][static_cast<std::size_t>(state.hover_ship)];
         const auto face = ship.details ? art.portraits.find(ship.details->officer_portrait) : art.portraits.end();
         draw_fleets_ship_panel(surface, art.texts, view, ship,
-                               face != art.portraits.end() ? face->second.get() : nullptr);
+                               face != art.portraits.end() ? face->second.get() : nullptr, layout.down());
     }
     draw_lines(surface, art, view, state);
     surface.set_clip({kFleetsMapBox.x, kFleetsMapBox.y, kFleetsMapBox.x + kFleetsMapBox.w - 1,
@@ -459,8 +463,10 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
     // The grid of the shown fleet's ships.
     if (count > 0) {
         ScrollBar bar = state.bar;
+        bar.visible = layout.grid_rows();
+        bar.track = layout.track();
         bar.follow(layout.rows_of(count), state.first_row);
-        draw_thumb(surface, art, bar, layout.extra());
+        draw_thumb(surface, art, bar, layout);
     }
     const auto first = static_cast<std::size_t>(state.first_row * layout.columns);
     for (std::size_t at = first; at < count && at < first + static_cast<std::size_t>(layout.ships()); ++at) {
@@ -479,7 +485,10 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
 
     // The buttons that are dimmed: ALL without ships to take, SCRAP without a selected ship, LEADERS without officers,
     // and what a relocation mode switches off.
-    const auto moved = [](render::Point at, std::int32_t dx) { return render::Point{at.x + dx, at.y}; };
+    // All stand in the two rows of buttons at the bottom.
+    const auto moved = [&layout](render::Point at, std::int32_t dx) {
+        return render::Point{at.x + dx, at.y + layout.down()};
+    };
     const bool any_selected = std::ranges::find(state.selected, true) != state.selected.end();
     if (state.mode == FleetsMode::relocate) {
         draw_sprite(surface, art.relocate_on, moved(kFleetsRelocateAt, layout.middle()));
@@ -490,10 +499,10 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
         draw_sprite(surface, art.dim_scrap, moved(kFleetsScrapAt, layout.extra()));
     }
     if (!(own && count > 0 && state.mode == FleetsMode::orders)) {
-        draw_sprite(surface, art.dim_all, kFleetsAllAt);
+        draw_sprite(surface, art.dim_all, moved(kFleetsAllAt, 0));
     }
     if (!view.officers) {
-        draw_sprite(surface, art.dim_leaders, kFleetsLeadersAt);
+        draw_sprite(surface, art.dim_leaders, moved(kFleetsLeadersAt, 0));
     }
     if (view.own_ships > 0) {
         draw_sprite(surface, art.support[state.support ? 1 : 0], moved(kFleetsSupportAt, layout.middle()));

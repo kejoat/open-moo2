@@ -49,9 +49,9 @@ void draw_fleets_star_line(Surface& surface, const FleetsTexts& texts, const sim
 // The same place for a scanned fleet icon.
 void draw_fleets_icon_line(Surface& surface, const FleetsTexts& texts, const sim::FleetsView& view, std::size_t icon);
 
-// The data panel of a ship; `portrait` is its officer's picture (null = none).
+// The data panel of a ship; `portrait` is its officer's picture (null = none), `taller` the rows the panel is longer.
 void draw_fleets_ship_panel(Surface& surface, const FleetsTexts& texts, const sim::FleetsView& view,
-                            const sim::FleetsShip& ship, const render::Sprite* portrait);
+                            const sim::FleetsShip& ship, const render::Sprite* portrait, std::int32_t taller = 0);
 
 // After SCRAP: one box per foreign ship with the technologies it taught, a click or a key shows the next one.
 struct ScrapReport {

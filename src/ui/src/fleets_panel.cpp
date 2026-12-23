@@ -390,11 +390,11 @@ void draw_fleets_icon_line(Surface& surface, const FleetsTexts& t, const sim::Fl
 
 // The data panel of one ship.
 void draw_fleets_ship_panel(Surface& surface, const FleetsTexts& t, const sim::FleetsView& view,
-                            const sim::FleetsShip& ship, const render::Sprite* portrait) {
-    surface.set_clip({0xF, 0x11A, 0x140, 0x1D1});
+                            const sim::FleetsShip& ship, const render::Sprite* portrait, std::int32_t taller) {
+    surface.set_clip({0xF, 0x11A, 0x140, 0x1D1 + taller});
     if (ship.kind != 0) {
         const std::string& text = t.support[std::min<std::size_t>(ship.kind, t.support.size() - 1)];
-        draw_paragraph_in(surface, t, 3, kGreen, std::nullopt, text, {kPanelX, 0x11A, 0x12B, 0xB7}, false);
+        draw_paragraph_in(surface, t, 3, kGreen, std::nullopt, text, {kPanelX, 0x11A, 0x12B, 0xB7 + taller}, false);
         surface.clear_clip();
         return;
     }

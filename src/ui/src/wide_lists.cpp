@@ -9,6 +9,7 @@
 #include "openmoo2/ui/colony_sorts.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/wide_fleets.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -55,6 +56,17 @@ void move_area(HelpArea& a, std::int32_t left, std::int32_t right) {
 // A canvas width: even and at least 640.
 std::int32_t canvas(std::int32_t width) {
     return std::max(width / 2 * 2, kScreenSize.w);
+}
+
+// The picture at a width; at the original's one it is only drawn.
+render::Framebuffer8 picture_at(const render::Sprite& picture, const std::vector<PictureBand>& bands,
+                                std::int32_t width) {
+    if (width > kScreenSize.w) {
+        return make_wide_picture(picture, bands, width);
+    }
+    render::Framebuffer8 original(kScreenSize, 0);
+    render::draw_sprite(original, picture, {0, 0}, &kWholeScreen);
+    return original;
 }
 
 }  // namespace
@@ -184,6 +196,54 @@ ColoniesListLayout ColoniesListLayout::for_width(std::int32_t canvas_width, bool
     return l;
 }
 
+ColoniesListLayout ColoniesListLayout::for_canvas(render::Size canvas_size, bool extra_sorts) {
+    ColoniesListLayout l = for_width(canvas_size.w, extra_sorts);
+    l.height = std::max(canvas_size.h, kScreenSize.h);
+    return l;
+}
+
+std::size_t ColoniesListLayout::rows() const noexcept {
+    return kListRows + static_cast<std::size_t>(down() / kListRowPitch);
+}
+
+std::int32_t ColoniesListLayout::boxes_down() const noexcept {
+    return down() / kListRowPitch * kListRowPitch;
+}
+
+std::int32_t ColoniesListLayout::bar_height() const noexcept {
+    return kListBarHeight + boxes_down();
+}
+
+// New lines are copies of the last but one; the original's last line stays the last.
+std::int32_t ColoniesListLayout::buy_y(std::size_t row) const noexcept {
+    constexpr std::size_t kCopied = kListRows - 2;
+    return row < kCopied ? kListBuyY[row]
+                         : kListBuyY[kCopied] + kListRowPitch * static_cast<std::int32_t>(row - kCopied);
+}
+
+std::size_t ColoniesListLayout::buy_picture(std::size_t row) const noexcept {
+    return row + 1 >= rows() ? kListRows - 1 : std::min(row, kListRows - 2);
+}
+
+std::vector<RowInsert> ColoniesListLayout::row_inserts() const {
+    return {{.before = 311, .first = 280, .last = 311, .count = boxes_down()},
+            {.before = 437, .first = 435, .last = 437, .count = down() - boxes_down()}};
+}
+
+render::Framebuffer8 make_colonies_picture(const render::Sprite& picture, const ColoniesListLayout& layout) {
+    const render::Framebuffer8 wide = picture_at(picture, layout.bands(), layout.width);
+    const std::vector<RowInsert> inserts = layout.row_inserts();
+    const std::array<PictureZone, 1> zones{{{.left = 0, .right = layout.width, .inserts = inserts}}};
+    render::Framebuffer8 out = make_tall_picture(wide, zones, layout.height);
+    // The star field of the small map has no pattern: other stars of it fill the new rows, not lines of one star.
+    constexpr render::Rect kStars{382, 352, 124, 84};
+    const std::array<render::Rect, 1> field{{{kStars.x + layout.extra(), kStars.y, kStars.w, kStars.h}}};
+    fill_with_plate(out, wide,
+                    {field.front().x, inserts.back().before + layout.boxes_down(), kStars.w, inserts.back().count},
+                    field, 1);
+    return out;
+}
+
 const ColoniesListLayout::Column* ColoniesListLayout::column(ColonyColumn what) const noexcept {
     const auto c = std::ranges::find(columns, what, &Column::what);
     return c == columns.end() ? nullptr : &*c;
@@ -258,9 +318,10 @@ std::vector<PictureBand> ColoniesListLayout::bands() const {
 // The help areas moved with the columns.
 ScreenHelp ColoniesListLayout::help() const {
     ScreenHelp out = help::colonies();
-    if (extra() == 0) {
+    if (original_size()) {
         return out;
     }
+    const std::vector<RowInsert> new_rows = row_inserts();
     constexpr std::int32_t kBoxes = 345, kSort = 444;
     for (HelpArea& a : out.areas) {
         if (a.x1 <= 1 && a.x2 >= 638) {  // the whole screen
@@ -286,6 +347,7 @@ ScreenHelp ColoniesListLayout::help() const {
             }
             move_area(a, sort_x(k) - kListSortX[k], sort_x(k) - kListSortX[k]);
         }
+        tall_area(a, new_rows);
     }
     return out;
 }
@@ -305,6 +367,14 @@ constexpr std::array<ColumnInsert, kPlanetFacts> kPlanetRowCuts{{{.at = 97, .fro
                                                                  {.at = 403, .from = 359, .length = 44}}};
 constexpr std::int32_t kTableEnd = 416;    // the line right of the size column
 constexpr std::int32_t kNewColumns = 404;  // new columns go before this one: the table keeps its right border
+
+// Columns between the parts of the picture that get their new rows at places of their own.
+constexpr std::int32_t kLeftRail = 10, kBarLeft = 421, kPanelLeft = 435, kMapLeft = 443, kMapRight = 622,
+                       kRightRail = 626;
+// A new line is a copy of the last but one.
+constexpr std::int32_t kLineHeight = 55;
+constexpr std::size_t kCopiedLine = kPlanetRows - 2;
+constexpr std::int32_t kLineTop = 421;  // of the last line, below the border
 
 }  // namespace
 
@@ -337,6 +407,96 @@ PlanetsListLayout PlanetsListLayout::for_width(std::int32_t canvas_width) {
         x += c.w;
     }
     return l;
+}
+
+PlanetsListLayout PlanetsListLayout::for_canvas(render::Size canvas_size) {
+    PlanetsListLayout l = for_width(canvas_size.w);
+    l.height = std::max(canvas_size.h, kScreenSize.h);
+    return l;
+}
+
+std::size_t PlanetsListLayout::rows() const noexcept {
+    return kPlanetRows + static_cast<std::size_t>(down() / kLineHeight);
+}
+
+std::int32_t PlanetsListLayout::row_delta(std::size_t row) const noexcept {
+    const std::size_t all = rows();
+    const std::int32_t rest = down() % kLineHeight;
+    std::int32_t at = 0;
+    if (row + 1 >= all) {  // the last line and the end of the table
+        at = kPlanetRowDelta[row + 1 == all ? kPlanetRows - 1 : kPlanetRows] + down() - rest;
+    } else if (row <= kCopiedLine) {
+        at = kPlanetRowDelta[row];
+    } else {
+        at = kPlanetRowDelta[kCopiedLine] + kLineHeight * static_cast<std::int32_t>(row - kCopiedLine);
+    }
+    return at + rest * static_cast<std::int32_t>(std::min(row, all)) / static_cast<std::int32_t>(all);
+}
+
+std::int32_t PlanetsListLayout::row_growth(std::size_t row) const noexcept {
+    const auto all = static_cast<std::int32_t>(rows());
+    const std::int32_t rest = down() % kLineHeight;
+    const auto r = static_cast<std::int32_t>(row);
+    return rest * (r + 1) / all - rest * r / all;
+}
+
+std::int32_t PlanetsListLayout::content_delta(std::size_t row) const noexcept {
+    return row_delta(row) + row_growth(row) / 2;
+}
+
+std::int32_t PlanetsListLayout::track() const noexcept {
+    return kPlanetTrackLength + down();
+}
+
+render::Rect PlanetsListLayout::map_box() const noexcept {
+    constexpr std::int32_t kProportion = kPlanetMapBox.w * 400 / 506;  // the galaxy's
+    const std::int32_t more = std::min(down(), kProportion - kPlanetMapBox.h);
+    return {kPlanetMapBox.x + extra(), kPlanetMapBox.y + (down() - more) / 2, kPlanetMapBox.w, kPlanetMapBox.h + more};
+}
+
+// Inside every line some plain rows; the new lines before the last one.
+std::vector<RowInsert> PlanetsListLayout::table_inserts() const {
+    constexpr std::int32_t kInLine = 10;  // plain below the border and its round corners
+    const auto higher = [this](std::size_t row, std::int32_t at) {
+        return RowInsert{.before = at, .first = at - 2, .last = at, .count = row_growth(row)};
+    };
+    std::vector<RowInsert> out;
+    for (std::size_t r = 0; r <= kCopiedLine; ++r) {
+        out.push_back(higher(r, kPlanetFieldTop + kPlanetRowDelta[r] + kInLine));
+    }
+    constexpr std::int32_t kCopy = kLineTop - kLineHeight, kCopyCut = kCopy + kInLine;
+    for (std::size_t r = kCopiedLine + 1; r + 1 < rows(); ++r) {
+        out.push_back({.before = kLineTop, .first = kCopy, .last = kCopyCut, .count = kInLine});
+        out.push_back({.before = kLineTop, .first = kCopyCut - 2, .last = kCopyCut, .count = row_growth(r)});
+        out.push_back({.before = kLineTop, .first = kCopyCut, .last = kLineTop, .count = kLineHeight - kInLine});
+    }
+    out.push_back(higher(rows() - 1, kPlanetFieldTop + kPlanetRowDelta[kPlanetRows - 1] + kInLine));
+    return out;
+}
+
+std::vector<RowInsert> PlanetsListLayout::bar_inserts() const {
+    return {{.before = 440, .first = 425, .last = 440, .count = down()}};
+}
+
+std::vector<RowInsert> PlanetsListLayout::panel_inserts() const {
+    return {{.before = 105, .first = 90, .last = 105, .count = down()}};
+}
+
+render::Framebuffer8 make_planets_picture(const render::Sprite& picture, const PlanetsListLayout& layout) {
+    const std::int32_t dx = layout.extra();
+    const std::vector<RowInsert> rail{{.before = 290, .first = 260, .last = 290, .count = layout.down()}};
+    // The stripes of the small map go on from above down to its frame.
+    std::vector<RowInsert> stripes;
+    add_continued_rows(stripes, {.before = 133, .first = 118, .last = 121, .count = layout.down()});
+    const std::array<PictureZone, 7> zones{
+        {{.left = 0, .right = kLeftRail, .inserts = rail},
+         {.left = kLeftRail, .right = kBarLeft + dx, .inserts = layout.table_inserts()},
+         {.left = kBarLeft + dx, .right = kPanelLeft + dx, .inserts = layout.bar_inserts()},
+         {.left = kPanelLeft + dx, .right = kMapLeft + dx, .inserts = layout.panel_inserts()},
+         {.left = kMapLeft + dx, .right = kMapRight + dx, .inserts = stripes},
+         {.left = kMapRight + dx, .right = kRightRail + dx, .inserts = layout.panel_inserts()},
+         {.left = kRightRail + dx, .right = layout.width, .inserts = rail}}};
+    return make_tall_picture(picture_at(picture, layout.bands(), layout.width), zones, layout.height);
 }
 
 const PlanetsListLayout::Column* PlanetsListLayout::column(PlanetColumn what) const noexcept {
@@ -384,6 +544,7 @@ std::vector<PictureBand> PlanetsListLayout::bands() const {
 ScreenHelp PlanetsListLayout::help() const {
     ScreenHelp out = help::planets();
     for (HelpArea& a : out.areas) {
+        tall_area(a, a.x1 < kBarLeft ? table_inserts() : a.x1 < kPanelLeft ? bar_inserts() : panel_inserts());
         move_area(a, a.x1 < kPlanetTrackAt.x - 1 ? 0 : extra(), extra());
     }
     return out;

@@ -51,8 +51,8 @@ void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesL
                    std::uint32_t pass, std::int32_t right = 0, render::Rect box = kListMapBox,
                    std::span<const std::uint8_t> frames = {});
 
-// The moving line between two stars of the box.
+// The moving line between two stars of the box; it stands `right` and `down` as the box does.
 void draw_list_map_line(Surface& surface, const sim::ColoniesListView& view, std::size_t from, std::size_t to,
-                        std::uint32_t pass, std::int32_t right = 0);
+                        std::uint32_t pass, std::int32_t right = 0, std::int32_t down = 0);
 
 }  // namespace openmoo2::ui

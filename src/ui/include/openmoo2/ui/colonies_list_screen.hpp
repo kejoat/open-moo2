@@ -74,7 +74,7 @@ enum class ColoniesSort : std::uint8_t {
 inline constexpr std::size_t kSortCount = 7;      // the original's buttons
 inline constexpr std::size_t kAllSortCount = 11;  // with the Remake's
 
-// The mouse fields of visible row `row` (0..9), inclusive corners as in the original.
+// The mouse fields of visible row `row` (0..9, more on a tall canvas), inclusive corners as in the original.
 [[nodiscard]] render::Rect list_name_field(std::size_t row, const ColoniesListLayout& layout = {}) noexcept;
 [[nodiscard]] render::Rect list_queue_field(std::size_t row, const ColoniesListLayout& layout = {}) noexcept;
 [[nodiscard]] render::Rect list_job_field(std::size_t row, std::uint8_t job,
@@ -178,7 +178,7 @@ struct ColoniesListState {
 };
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
-// `overlays` null = the original's picture. `background` = the background picture at the layout's width, needed only
+// `overlays` null = the original's picture. `background` = the background picture at the layout's size, needed only
 // when that is not the original's.
 void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim::ColoniesListView& view,
                         const ColoniesListState& state, const OverlaySettings* overlays = nullptr,
@@ -239,6 +239,7 @@ public:
     void draw_over_held(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLargestListCanvas; }
     [[nodiscard]] const ColoniesListLayout& layout() const noexcept { return layout_; }
 
     [[nodiscard]] const ColoniesListState& state() const noexcept { return state_; }
@@ -286,7 +287,7 @@ private:
     std::uint32_t pass_count_ = 0;
     const OverlaySettings* overlays_ = nullptr;
     ColoniesListLayout layout_{};
-    render::Framebuffer8 wide_background_{};  // made when first needed; only on a wide canvas
+    render::Framebuffer8 wide_background_{};  // made when first needed; only on a larger canvas
 };
 
 }  // namespace openmoo2::ui

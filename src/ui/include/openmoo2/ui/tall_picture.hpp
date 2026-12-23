@@ -11,6 +11,9 @@
 
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
 
@@ -39,5 +42,11 @@ struct PictureZone {
 [[nodiscard]] std::int32_t row_shift(std::span<const RowInsert> inserts, std::int32_t row) noexcept;
 // A button or help area at its new place; one with a cut inside grows.
 [[nodiscard]] render::Rect tall_rect(render::Rect rect, std::span<const RowInsert> inserts) noexcept;
+void tall_area(HelpArea& area, std::span<const RowInsert> inserts) noexcept;
+// Rows first .. last - 1 (one period of a pattern) before row `before`, begun with `first`: the pattern goes on from
+// above without a step and what stands below the cut moves.
+void add_continued_rows(std::vector<RowInsert>& out, RowInsert rows);
+// A picture with holes and one cut (rows of the sprite), made taller while it is drawn. Leaves no clip.
+void draw_tall_sprite(Surface& surface, const render::Sprite& sprite, render::Point at, const RowInsert& insert);
 
 }  // namespace openmoo2::ui

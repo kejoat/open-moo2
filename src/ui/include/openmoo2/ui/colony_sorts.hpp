@@ -54,11 +54,11 @@ inline constexpr render::Rect kListSortPlate{8, 445, 80, 26};
 void make_extra_sort_buttons(ColoniesListArt& art);
 
 // The background picture carries the words of the seven buttons: wipes the bar's dark field where other buttons or
-// places are wanted. `extra` = columns beyond 640.
-void clear_sort_bar(Surface& surface, std::int32_t extra);
+// places are wanted. `extra` = columns beyond 640, `down` = rows beyond 480.
+void clear_sort_bar(Surface& surface, std::int32_t extra, std::int32_t down = 0);
 
 // The small arrow on the plate, shown with the second set: a click there leads back.
-void draw_more_sorts_mark(Surface& surface);
+void draw_more_sorts_mark(Surface& surface, std::int32_t down = 0);
 
 // The people a colony counts for in the sort by people (#466): the largest group of its inhabitants; equal groups: the
 // own people, else the smaller race number (natives and androids after the races). `name` is what the player reads.
