@@ -185,6 +185,10 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         sum.defender = s_.defender_player;
         sum.star = s16(star);
         sum.colony = s_.colony_slot;
+        if (sum.colony != -1) {
+            constexpr int kColonyPlanet = 2;
+            sum.planet = s_.colony_tab.i16(sum.colony, kColonyPlanet);
+        }
         sum.result = s16(result);
         sum.flags_start = saved_flags;
         sum.flags_end = s_.colony_flags;

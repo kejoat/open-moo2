@@ -120,6 +120,41 @@ TEST_CASE("battles: a beaten side without a colony at the star withdraws, transp
     CHECK(removed.empty());
 }
 
+TEST_CASE("battles: ships without a warship are lost when the battle destroys the colony they guard",
+          "[sim][battles]") {
+    for (const bool destroyed : {true, false}) {
+        EconomyState s = two_empires(true);
+        s.players.w8(0, 0x28, 0);  // the human is the defender
+        s.players.w8(1, 0x28, 100);
+        warship(s, 0, 0, kStar);
+        warship(s, 1, 1, kStar);
+        s.ships.w8(1, 0x11, 4);  // an outpost ship
+        std::vector<int> removed, told;
+        BattleEnv env;
+        env.strength = [](int ship, int) { return ship == 0 ? 100 : 1; };
+        env.bomb_strengths = [](int) { return std::array<int, 4>{50, 50, 50, 50}; };
+        env.colony_value = [](int, int) { return 10; };
+        env.strategic = [&s, destroyed](const BattleFight& f) {
+            if (destroyed) {  // as ColonyLoss::destroy_colony leaves them
+                s.planets.w16(s.colonies.i16(f.colony, 2), 0, 0xFFFF);
+                s.colonies.w8(f.colony, 0, 0xFF);
+            }
+            return 1;
+        };
+        env.remove_ship = [&removed](int ship) { removed.push_back(ship); };
+        env.noncombat_lost = [&told, &removed](int owner) {
+            CHECK(removed.empty());
+            told.push_back(owner);
+        };
+        BattleSearch bs(s, 8, 1, 0, env);
+        bs.run();
+        CHECK(bs.battles == 1);
+        CHECK(removed == (destroyed ? std::vector<int>{1} : std::vector<int>{}));
+        CHECK(told == (destroyed ? std::vector<int>{1} : std::vector<int>{}));
+        CHECK(s.ships.u8(1, 0x64) == (destroyed ? 0 : 9));  // else it withdraws
+    }
+}
+
 TEST_CASE("battles: a human attacker chooses through the hook; declining marks the star", "[sim][battles]") {
     EconomyState s = two_empires(true);
     warship(s, 0, 0, 5);

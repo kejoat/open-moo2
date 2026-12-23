@@ -294,6 +294,9 @@ struct Session {
         bool combat = true;
     };
     FleetFilters fleet_filters{};
+    // The star whose system a box or the leaders screen showed last (0x1919C6): LEADERS on the fleets screen opens on
+    // it.
+    std::int16_t shown_star = -1;
     // The star the player sent ships to last, for the key that sends others there (#296); one per human.
     std::optional<std::uint16_t> last_destination{};
     // The orders of this turn that can be taken back (#302, Remake only).

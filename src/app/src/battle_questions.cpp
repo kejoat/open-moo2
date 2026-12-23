@@ -67,10 +67,13 @@ std::string race_name(const save::SaveFile& game, int player) {
                : std::string{};
 }
 
-std::string planet_name_of(Session& session, const sim::EconomyState& st, int colony) {
-    const int planet = st.colonies.i16(colony, kColonyPlanet);
+std::string name_of_planet(Session& session, const sim::EconomyState& st, int planet) {
     return printed_planet_name(session, static_cast<std::uint16_t>(st.planets.u8(planet, kPlanetStar)),
                                static_cast<std::uint16_t>(planet));
+}
+
+std::string planet_name_of(Session& session, const sim::EconomyState& st, int colony) {
+    return name_of_planet(session, st, st.colonies.i16(colony, kColonyPlanet));
 }
 
 // Everything the target dialog and its notices share; the dialog may be built again (after a NO).
@@ -350,6 +353,9 @@ constexpr std::size_t kHExtraStarDestination = 0x68;  // the invaders' star as a
 
 // The place a battle names: the colony's planet, or the star.
 std::string battle_place(Session& session, const BattleQuestion& q, const save::SaveFile& game, int colony, int star) {
+    if (q.kind == BattleQuestion::Kind::report && q.summary.planet >= 0) {
+        return name_of_planet(session, *q.tables, q.summary.planet);  // the battle may have destroyed the colony
+    }
     if (colony >= 0) {
         return planet_name_of(session, *q.tables, colony);
     }
@@ -512,6 +518,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> report_screen(Session& sessio
     report->black_outline = !q.after_notice;
     reply(kNoBattleAnswer);
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::CombatReportScreen>(*notice, *fonts, std::move(*report))};
+}
+
+constexpr std::size_t kRNoncombatLost = 60;
+
+// The human's ships at the star were no warships and are lost.
+Expected<std::unique_ptr<ui::Screen>, std::string> noncombat_notice(Session& session,
+                                                                    std::function<void(BattleAnswer)> reply) {
+    auto r = session.assets->r_strings();
+    auto fonts = session.assets->fonts();
+    auto notice = ui::load_notice_box_art(*session.assets);
+    if (!r || !fonts || !notice) {
+        return Unexpected<std::string>{!r ? r.error() : !fonts ? fonts.error() : notice.error()};
+    }
+    reply(kNoBattleAnswer);
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::NoticeBoxScreen>(
+        *notice, *fonts, table_text(**r, kRNoncombatLost), ui::kNoticeTextBaseMap)};
 }
 
 // The results box of a bombing (#278): E strings 51 (the planet is bombed by the attacker), 29 / 24 / 17 / 27 (pops,
@@ -694,6 +716,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
             return attacked_notice(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::report:
             return report_screen(session, q, *snapshot, std::move(reply));
+        case BattleQuestion::Kind::noncombat:
+            return noncombat_notice(session, std::move(reply));
         case BattleQuestion::Kind::monster:
             return monster_demand_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::bombed:

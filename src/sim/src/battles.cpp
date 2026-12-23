@@ -597,10 +597,14 @@ void BattleSearch::kill_noncombat(const std::vector<int>& fleet) {
     if (fleet.empty()) {
         return;
     }
+    const int owner = s_.ships.i8(fleet.front(), kShOwner);
+    if (game_mode_ < 2 && human(owner)) {
+        env_.noncombat_lost(owner);
+    }
     for (auto it = fleet.rbegin(); it != fleet.rend(); ++it) {
         env_.remove_ship(*it);
     }
-    presence.at(current_, s_.ships.i8(fleet.front(), kShOwner), 6) = 0;
+    presence.at(current_, owner, 6) = 0;
 }
 
 void BattleSearch::update_needs(int star, int a, int b) {
@@ -616,7 +620,7 @@ void BattleSearch::update_needs(int star, int a, int b) {
 }
 
 int BattleSearch::one_battle(int star, int attacker, int side, int planet, int flag) {
-    const int colony = planet != -1 ? s_.planets.i16(planet, 0) : -1;
+    int colony = planet != -1 ? s_.planets.i16(planet, 0) : -1;
     const int defender = side != -1 ? side : s_.colonies.i8(colony, kCoOwner);
     if (attacker < 8 && defender < 8) {
         s_.players.w8(attacker, kPlNoWar + defender, 0);
@@ -625,6 +629,9 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
     std::vector<int> fa, fd;
     collect_ships(star, attacker, defender, fa, fd);
     const int r = dispatch(attacker, fa, defender, fd, star, colony, flag);
+    if (planet != -1) {
+        colony = s_.planets.i16(planet, 0);  // read again, as the original: the battle may have destroyed the colony
+    }
     auto& np = presence.nonplayer.at(static_cast<std::size_t>(star));
     const auto clear_side = [&np](int s) { np = static_cast<std::uint8_t>(np & ~((1U << ((s - 8) & 31)) & 0xFF)); };
     if (r >= 0) {

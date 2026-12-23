@@ -183,6 +183,9 @@ private:
                        .summary = summary,
                        .after_notice = std::exchange(attacked_seen_, false)});
         };
+        hooks.noncombat_lost = [this](sim::TurnState& ts, sim::EconomyState& st, int defender) {
+            (void)ask({.kind = Kind::noncombat, .turn = &ts, .tables = &st, .human = defender});
+        };
         hooks.battle_film = [this](sim::TurnState& ts, sim::EconomyState& st, const sim::BattleFilm& film) {
             (void)ask({.kind = Kind::film, .turn = &ts, .tables = &st, .film = film});
         };
@@ -355,6 +358,7 @@ private:
         using Kind = BattleQuestion::Kind;
         switch (q.kind) {
             case Kind::target:
+            case Kind::noncombat:
             case Kind::monster:
                 return q.human;
             case Kind::choice:

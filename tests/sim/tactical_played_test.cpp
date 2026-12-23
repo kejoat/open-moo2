@@ -5,7 +5,8 @@
 // the original's own code played them (oracle/tactical_ref.py): same result, rounds, random state, records, grid and
 // globals. The case files hold the player's game data: they are made by original/tools/tactical_cases.py, stay under
 // local/ and are never committed. The test runs only when OPENMOO2_TACTICAL_BATTLES names the folder with the *.case
-// files; otherwise it is skipped (CI never has one).
+// files; otherwise it is skipped (CI never has one). OPENMOO2_TACTICAL_DRAWS=FILE writes the random draws of the last
+// case played ("n state-after" per line), to be compared with the original's draws (tactical_ref.py).
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <cstdlib>
@@ -13,6 +14,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/tactical.hpp"
@@ -71,8 +73,20 @@ std::string replay(const Case& c, const CombatRules& rules, const TacticalRules&
         return "parse: " + (start ? end.error() : start.error());
     }
     start->state.combat.rng.set_seed(start->state.combat.rng.seed() + seed_delta);
+    std::vector<Draw> draws;
+    const std::string draw_file = seed_delta == 0 ? env_value("OPENMOO2_TACTICAL_DRAWS") : std::string{};
+    if (!draw_file.empty()) {
+        start->state.combat.rng.set_log(&draws);
+    }
     TacticalBattle b(start->state, rules, tactical, start->pictures);
     const auto out = b.play(100);
+    if (!draw_file.empty()) {
+        std::ofstream log(draw_file);
+        for (const Draw& d : draws) {
+            log << d.n << ' ' << d.state << '\n';
+        }
+        start->state.combat.rng.set_log(nullptr);
+    }
     std::string err;
     if (!b.unsupported().empty()) {
         err += " unsupported: " + b.unsupported();

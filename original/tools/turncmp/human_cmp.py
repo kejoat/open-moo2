@@ -124,10 +124,12 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     for name, first, start, extra in (('replay', [], ordered, wars(ordered.read_bytes())), ('whole', orders, before, [])):
         if name == 'whole' and out['orders'] not in SAME:
             break
+        # a load on the first day asks for the home star's name again
+        named = [('k', 'ENTER', 0, 'l')] if name == 'replay' and t == 0 and not any(x[0] == 'name' for x in answers) else []
         for less in range(min(3, len(talks)) + 1):          # the original needs more clicks through an audience than our screens
             clicks = [(*answer(x[2])[:3], 'battle') if x[0] == 'battle' else answer(x[2]) for i, x in enumerate(answers)
                       if i not in talks[:less]]
-            got = compare(play(a, start, first + [TURN] + clicks + late(rec['blocked_t']) + CLOSE_ALL, w / f'{name}{less}', extra), after)
+            got = compare(play(a, start, first + named + [TURN] + clicks + late(rec['blocked_t']) + CLOSE_ALL, w / f'{name}{less}', extra), after)
             if name not in out or got in SAME or len(got) < len(out[name]):
                 out[name] = got
             if got in SAME:

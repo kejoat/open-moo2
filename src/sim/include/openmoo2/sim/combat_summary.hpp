@@ -13,7 +13,8 @@ struct CombatSummary {
     int attacker = 0;  // the sides (values above 8 are non-player sides)
     int defender = 0;
     int star = 0;
-    int colony = -1;  // colony slot, -1 none
+    int colony = -1;  // colony slot, -1 none; an outpost may be gone when the report is shown
+    int planet = -1;  // the colony's planet, -1 none
     int result = 0;   // > 0 the attacker won, < 0 the defender, 0 nobody
     std::array<int, 6> attacker_start{}, attacker_killed{}, defender_start{}, defender_killed{};
     int extra_class = -1;

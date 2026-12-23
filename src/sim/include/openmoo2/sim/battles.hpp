@@ -82,6 +82,9 @@ struct BattleEnv {
     // After an auto-resolve battle (Tactical Combat off or no human side) with a human side: the report of the battle,
     // as the original's end-of-combat box shows it.
     std::function<void(const BattleFight&, int result)> auto_battle_done = [](const BattleFight&, int) {};
+    // The human's ships without a warship are lost with a battle for a star or a colony that is gone (0xE6B44), told
+    // before they go.
+    std::function<void(int owner)> noncombat_lost = [](int) {};
     // the battle: the auto-resolve routine (Tactical Combat off, or no human side) and the tactical battle; both
     // return the 16-bit result of the original's routine (> 0 the attacker won, < 0 the defender, 0 nobody)
     std::function<int(const BattleFight&)> strategic = [](const BattleFight&) { return 0; };

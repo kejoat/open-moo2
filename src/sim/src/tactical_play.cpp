@@ -9,6 +9,7 @@
 
 #include "openmoo2/sim/ground.hpp"
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/sim/tactical_fighters.hpp"
 
 namespace openmoo2::sim {
 
@@ -2305,21 +2306,32 @@ void TacticalBattle::fighter_attack(int m, int t, int x, int y, int facing) {
                 snapped = true;
             }
         }
-        if (snapped && s_.super_fast == 0) {  // the screen is drawn once with the new view
+        if (snapped) {  // the screen is drawn once with the new view
             tell({.kind = TacticalEvent::Kind::view, .ship = tt});
         }
-        if (s_.super_fast == 0) {  // the original shows the attack only at the usual speed
-            tell({.kind = TacticalEvent::Kind::fighter_attack,
-                  .ship = tt,
-                  .target = m,
-                  .at_stack = at_stack,
-                  .x = K.i16(m, mf::x),
-                  .y = K.i16(m, mf::y),
-                  .x2 = s16(x),
-                  .y2 = s16(y),
-                  .weapon = c_.fighter_beam_weapon(K.i16(m, mf::owner)),
-                  .damage = damage,
-                  .absorbed = absorbed});
+        tell({.kind = TacticalEvent::Kind::fighter_attack,
+              .ship = tt,
+              .target = m,
+              .at_stack = at_stack,
+              .x = K.i16(m, mf::x),
+              .y = K.i16(m, mf::y),
+              .x2 = s16(x),
+              .y2 = s16(y),
+              .weapon = c_.fighter_beam_weapon(K.i16(m, mf::owner)),
+              .damage = damage,
+              .absorbed = absorbed});
+        if (!options_.explosion_draws) {  // the last picture may not put the random state back (Q8)
+            const int draws = fighter_attack_draws({.weapon = c_.fighter_beam_weapon(K.i16(m, mf::owner)),
+                                                    .count = K.i16(m, mf::count),
+                                                    .facing = K.u8(m, mf::facing),
+                                                    .odd_date = s_.stardate % 2 == 1,
+                                                    .x = K.i16(m, mf::x),
+                                                    .y = K.i16(m, mf::y),
+                                                    .target_x = s16(x),
+                                                    .target_y = s16(y)});
+            for (int k = 0; k < draws; ++k) {
+                (void)rnd(3);
+            }
         }
     }
 }
