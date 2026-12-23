@@ -64,6 +64,7 @@ struct CombatReportRow {
     std::string name{};  // the hull class (plural) or the colony defence / base
     std::string attacker_start{}, attacker_killed{}, defender_start{}, defender_killed{};  // a number or the dash
 };
+// What the report after a fought battle shows.
 struct CombatReport {
     std::string title{};  // "Combat at <place>"
     std::string attacker{}, defender{};
@@ -84,11 +85,13 @@ struct CombatReportText {
     bool relative = false;  // x is added to the end of the previous text of the line
     bool centred = false;   // the result line
 };
+// The report's texts with their places.
 [[nodiscard]] std::vector<CombatReportText> combat_report_texts(const CombatReport& report);
 
 inline constexpr std::int32_t kCombatReportLinePitch = 15;
 inline constexpr std::int32_t kCombatReportTextLeft = 150;
 
+// The report box; a click closes it.
 class CombatReportScreen final : public Screen {
 public:
     CombatReportScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
@@ -116,6 +119,7 @@ struct TargetPick {
     int value = 0;           // planet: its orbit 0..4; fleet: its owner 0..14
 };
 
+// The box that asks which ship or colony of the other side to attack.
 class TargetDialog final : public Screen {
 public:
     // Returns what follows: the dialog closes (pop), or a notice opens over it and it stays.
@@ -147,6 +151,7 @@ inline constexpr render::Rect kColonyPopupBox{152, 107, 337, 266};
 inline constexpr render::Point kColonyPopupButtonAt{373, 334};  // the lowest button; the others stand 25 higher each
 inline constexpr std::int32_t kColonyPopupButtonPitch = 25;
 
+// The pictures of the colony popup.
 struct ColonyPopupArt {
     std::shared_ptr<const render::FontSet> fonts{};
     std::shared_ptr<const render::Sprite> box{};
@@ -190,10 +195,12 @@ struct PopupFlash {
     std::uint32_t frame = 0;
     bool bio = false;
 };
+// Draws the popup of a colony under attack.
 void draw_colony_popup(Surface& surface, const ColonyPopupArt& art, const sim::ColonyPopupView& view,
                        const sim::BombingState* bombing, const std::vector<PopupFlash>& flashes = {},
                        std::optional<sim::ColonyPopupButton> pressed = {});
 
+// The colony popup: bomb, destroy or invade, with the hits shown one by one.
 class ColonyPopup final : public Screen {
 public:
     struct Model {

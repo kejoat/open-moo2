@@ -42,6 +42,7 @@ inline constexpr int no_specials = 7, drive = 0x0E, structure = 0x10, armour = 0
                      missile = 0x35, torpedo = 0x36, missiles = 0x6B, torpedoes = 0x6C;
 }  // namespace tm
 
+// The panel's messages by number and the technology names, from the player's data.
 struct TacticalTexts {
     std::map<int, std::string> messages{};
     std::shared_ptr<const std::vector<std::string>> names{};  // the technology name list
@@ -53,6 +54,7 @@ struct TacticalTexts {
 
 enum class TacticalButton : std::uint8_t { auto_play, scan, board, retreat, wait, done, options };
 inline constexpr std::size_t kTacticalButtonCount = 7;
+// A panel button's picture place and click field.
 struct TacticalButtonPlace {
     render::Point at{};      // the picture
     render::ClipRect hit{};  // the clickable rectangle
@@ -107,6 +109,7 @@ struct TacticalPanelArt {
     std::shared_ptr<const BattlePortraitArt> portraits{};  // shield outlines, the colony's lines
     std::shared_ptr<const TacticalOptionsArt> options{};   // the options panel (tactical_options.hpp)
 };
+// Loads pictures and texts of the panel, its options, portraits and boxes.
 [[nodiscard]] Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_panel_art(Assets& assets);
 
 // One line of the weapon or specials list.
@@ -145,6 +148,7 @@ struct TacticalPanelStack {
     std::string count{};
     friend bool operator==(const TacticalPanelStack&, const TacticalPanelStack&) = default;
 };
+// Everything the panel shows at one moment.
 struct TacticalPanel {
     TacticalPanelShip left{};
     TacticalPanelShip right{};   // ship >= 0: drawn in place of the systems
@@ -171,6 +175,7 @@ struct TacticalTarget {
     int ship = -1;
     int stack = -1;
 };
+// The ship window of one record; `combat` is needed for the planet's bar.
 [[nodiscard]] TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship,
                                                     const sim::DesignRules* design,
                                                     const sim::CombatRules* combat = nullptr);
@@ -210,6 +215,7 @@ struct TacticalRadarNow {
     std::optional<std::int32_t> pulse_kept{};   // the tick whose pulse the blob at the old place kept; none: no pulse
 };
 using TacticalPortrait = std::function<std::shared_ptr<const render::Sprite>(int ship)>;
+// Draws the panel's contents over the screen's frame.
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
                          const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick,
                          const TacticalPortrait& portrait, const TacticalRadarNow& radar_now = {});

@@ -64,6 +64,7 @@ struct LandingFacts {
 // instead of 0x2D for the Italian data; the remake's Italian E strings are not checked.)
 [[nodiscard]] LandingTexts landing_texts(const formats::StringTable& e_strings, const LandingFacts& facts);
 
+// The pictures of a landing scene.
 struct LandingArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 1 (the colony screen's)
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
@@ -96,6 +97,7 @@ struct LandingArt {
 void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTexts& texts, std::size_t frame,
                         const ScenePlaces& places = {}, const render::Sprite* wide_backdrop = nullptr);
 
+// The landing on a planet, with what follows as an overlay.
 class LandingScreen final : public Screen {
 public:
     // `done` runs once when a left click ends the scene and says what follows. A `push` it returns is kept as an
