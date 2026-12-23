@@ -964,24 +964,17 @@ TEST_CASE("colonies list sorts: keys and the plate at 640 columns", "[ui][coloni
 }
 
 TEST_CASE("colonies list sorts: a wide canvas holds all eleven buttons side by side", "[ui][colonies][wide]") {
-    for (const std::int32_t width : {640, 700, 854, 960, 1280}) {
+    for (const std::int32_t width : {640, 700, 854, 900, 916, 960, 1066, 1280}) {
         CAPTURE(width);
         const auto layout = ui::ColoniesListLayout::for_width(width, true);
         CHECK(layout.sorts_in_one_row() == (width >= 852));
         for (const bool more : {false, true}) {
             std::int32_t end = ui::kListSortX.front();
             const bool one_row = layout.sorts_in_one_row();  // there the last original one is narrower
-            const std::array<std::int32_t, ui::kAllSortCount> widths{50,
-                                                                     78,
-                                                                     42,
-                                                                     63,
-                                                                     66,
-                                                                     86,
-                                                                     one_row ? 32 : 36,
-                                                                     one_row ? 46 : 62,
-                                                                     one_row ? 60 : 70,
-                                                                     one_row ? 68 : 80,
-                                                                     one_row ? 44 : 62};
+            const bool bold = layout.extra() >= ui::kBoldRowNeed;
+            const auto& further = !one_row ? ui::kExtraSortWidth : bold ? ui::kRowSortWidth : ui::kNarrowSortWidth;
+            std::array<std::int32_t, ui::kAllSortCount> widths{50, 78, 42, 63, 66, 86, one_row ? 32 : 36};
+            std::ranges::copy(further, widths.begin() + ui::kSortCount);
             for (std::size_t i = 0; i < ui::kAllSortCount; ++i) {
                 if (ui::sort_shown(i, layout, more)) {
                     CHECK(layout.sort_x(i) >= end);
@@ -999,4 +992,36 @@ TEST_CASE("colonies list sorts: a wide canvas holds all eleven buttons side by s
         }
     }
     CHECK(ui::ColoniesListLayout::for_width(640, true).sort_x(3) == ui::kListSortX[3]);
+}
+
+TEST_CASE("colonies list sorts: in one row every button reacts over its whole width", "[ui][colonies][wide]") {
+    auto art = std::make_shared<ui::ColoniesListArt>(*art_with_extra_sorts());
+    // The original's buttons at their widths in one row, as they are made from the player's pictures.
+    constexpr std::array<std::int32_t, ui::kSortCount> kWords{50, 78, 42, 63, 66, 86, 32};
+    for (std::size_t i = 0; i < ui::kSortCount; ++i) {
+        art->sort_words[i] = block(kWords[i], 24, 9);
+    }
+    for (std::size_t i = 0; i < ui::kRowSortWidth.size(); ++i) {
+        art->row_normal[i] = block(ui::kRowSortWidth[i], 24, 9);
+        art->row_selected[i] = block(ui::kRowSortWidth[i], 24, 10);
+        art->narrow_normal[i] = block(ui::kNarrowSortWidth[i], 24, 9);
+        art->narrow_selected[i] = block(ui::kNarrowSortWidth[i], 24, 10);
+    }
+    for (const std::int32_t width : {854, 960, 1280}) {
+        CAPTURE(width);
+        const auto layout = ui::ColoniesListLayout::for_width(width, true);
+        for (std::size_t i = 0; i < ui::kRowSortWidth.size(); ++i) {
+            const std::size_t button = ui::kSortCount + i;
+            const auto& picture = ui::sort_picture(*art, button, layout, false);
+            REQUIRE(picture);
+            CHECK(picture->size.w == (width == 854 ? ui::kNarrowSortWidth[i] : ui::kRowSortWidth[i]));
+            for (const std::int32_t x : {0, picture->size.w - 1}) {
+                ui::ColoniesListScreen screen(three_colonies(), art, nullptr);
+                screen.set_extra_sorts(true);
+                screen.set_canvas_width(width);
+                click_at(screen, layout.sort_x(button) + x, ui::kListSortY + 4);
+                CHECK(screen.state().sort == static_cast<ui::ColoniesSort>(button));
+            }
+        }
+    }
 }
