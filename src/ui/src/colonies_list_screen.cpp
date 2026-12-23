@@ -724,7 +724,8 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
             draw_sprite(surface, sort_picture(art, i, layout.sorts_in_one_row(), on), {layout.sort_x(i), kListSortY});
         }
     }
-    if (layout.extra_sorts && !layout.sorts_in_one_row()) {
+    // Only on the second set: the first one is the original's picture.
+    if (layout.extra_sorts && !layout.sorts_in_one_row() && state.more_sorts) {
         draw_more_sorts_mark(surface);
     }
     draw_sprite(surface, art.return_button, moved(kListReturnAt, dx));

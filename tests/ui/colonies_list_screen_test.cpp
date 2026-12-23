@@ -892,7 +892,18 @@ TEST_CASE("colonies list sorts: Classic has no further keys, buttons or plate", 
 
 TEST_CASE("colonies list sorts: keys and the plate at 640 columns", "[ui][colonies]") {
     ui::ColoniesListScreen screen(three_colonies(), art_with_extra_sorts(), nullptr);
+    // Before anything is used the Remake's picture is the original's.
+    ui::ColoniesListScreen original(three_colonies(), art_with_extra_sorts(), nullptr);
     screen.set_extra_sorts(true);
+    {
+        ui::Surface before;
+        ui::Surface after;
+        original.draw(before);
+        screen.draw(after);
+        for (std::int32_t y = 0; y < ui::kScreenSize.h; ++y) {
+            REQUIRE(std::ranges::equal(before.pixels().row(y), after.pixels().row(y)));
+        }
+    }
     screen.handle(key('g'));
     CHECK(screen.state().sort == ui::ColoniesSort::growth);
     CHECK(screen.state().order == std::vector<std::size_t>{2, 1, 0});
