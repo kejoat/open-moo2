@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The archives of the data folder: listing, opening (the last few are kept), fonts and palettes.
 #include "openmoo2/viewer/catalog.hpp"
 
 #include <algorithm>
@@ -14,12 +15,14 @@
 namespace openmoo2::viewer {
 namespace {
 namespace fs = std::filesystem;
+// Archives kept in memory.
 constexpr std::size_t kCacheSize = 4;
 
 std::string stem_of(std::string_view upper) {
     return std::string(upper.ends_with(".LBX") ? upper.substr(0, upper.size() - 4) : upper);
 }
 
+// Changes needed to turn one name into the other, for "did you mean".
 std::size_t edit_distance(std::string_view a, std::string_view b) {
     std::vector<std::size_t> row(b.size() + 1);
     for (std::size_t j = 0; j <= b.size(); ++j) {
@@ -82,6 +85,7 @@ Catalog::Catalog(fs::path dir) : dir_(std::move(dir)) {
     }
     std::ranges::sort(archives_, {}, &ArchiveInfo::name);
     summaries_.resize(archives_.size());
+    OPENMOO2_LOG_DEBUG("viewer", "data folder '{}': {} archives", log::path_str(dir_), archives_.size());
 }
 
 std::optional<std::size_t> Catalog::find(std::string_view name) const {
@@ -126,6 +130,7 @@ Expected<ArchiveHandle, std::string> Catalog::open(std::string_view name) {
     }
     const auto index = find(up);
     if (!index) {
+        OPENMOO2_LOG_DEBUG("viewer", "archive '{}' is not in the data folder", log::untrusted(up));
         return Unexpected<std::string>{
             std::format("archive '{}' is not in '{}'{}", up, dir_.string(), did_you_mean(similar_names(up, 3)))};
     }
@@ -143,6 +148,7 @@ Expected<ArchiveHandle, std::string> Catalog::open(std::string_view name) {
     return handle;
 }
 
+// What a file holds, from its first 8 bytes: a video, an archive with its entry count, or neither.
 std::string Catalog::summary(std::size_t index) {
     if (index >= archives_.size()) {
         return {};

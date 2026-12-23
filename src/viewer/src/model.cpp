@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The viewer's state: which archive and entry is shown, its keys, the lists, help and status line.
 #include "openmoo2/viewer/model.hpp"
 
 #include <algorithm>
@@ -15,6 +16,7 @@
 namespace openmoo2::viewer {
 namespace {
 
+// First pixel row of a list, and how many rows fit.
 constexpr std::size_t kListTop = 18;
 
 std::size_t rows_in(std::int32_t height) {
@@ -32,6 +34,7 @@ bool is_heading(const std::string& line) {
     return !line.empty() && std::ranges::none_of(line, [](char c) { return c >= 'a' && c <= 'z'; });
 }
 
+// A size in bytes, or in KB from 10 KB on.
 std::string kib(std::uint64_t n) {
     return n >= 10 * 1024 ? std::format("{} KB", n / 1024) : std::format("{} B", n);
 }
@@ -88,6 +91,7 @@ bool ViewerModel::open(std::string_view archive, std::optional<std::size_t> entr
     if (!index) {
         message_ = std::format("no archive '{}' in '{}'", archive, catalog_.dir().string());
         message_ += did_you_mean(catalog_.similar_names(archive, 3));
+        OPENMOO2_LOG_DEBUG("viewer", "no archive '{}' among {}", log::untrusted(archive), catalog_.archives().size());
         return false;
     }
     archive_cursor_ = *index;
@@ -99,6 +103,8 @@ bool ViewerModel::open(std::string_view archive, std::optional<std::size_t> entr
         if (*entry >= archive_->file.archive.count()) {
             message_ = std::format("{} has {}, not entry {}", archive_->name,
                                    counted(archive_->file.archive.count(), "entry", "entries"), *entry);
+            OPENMOO2_LOG_DEBUG("viewer", "{} has {} entries, not entry {}", archive_->name,
+                               archive_->file.archive.count(), *entry);
             return false;
         }
         entry_cursor_ = *entry;
@@ -120,6 +126,7 @@ void ViewerModel::enter_archive() {
         const auto& v = (*a)->file.video;
         message_ = std::format("{} is a {} video ({}x{}, {} frames), not an archive", (*a)->name, v.signature, v.width,
                                v.height, v.frames);
+        OPENMOO2_LOG_DEBUG("viewer", "{} is a video, not opened as an archive", (*a)->name);
         return;
     }
     archive_ = *a;
@@ -145,6 +152,7 @@ void ViewerModel::enter_entry(std::size_t index) {
 }
 
 bool ViewerModel::on_key(KeyPress key) {
+    // Help and quit first, then the keys of the view or list on screen.
     message_.clear();
     if (key.key == Key::none) {
         return !quit_;
@@ -211,6 +219,7 @@ void ViewerModel::tick(std::uint32_t elapsed_ms) {
     }
 }
 
+// One row of the entry list: number, guessed type, size and what a picture or palette holds.
 std::string ViewerModel::entry_line(std::size_t i) {
     const auto& bytes = archive_->file.archive.entries[i];
     const formats::EntryType type = formats::guess_entry_type(bytes);
@@ -229,6 +238,7 @@ std::string ViewerModel::entry_line(std::size_t i) {
     return std::format("{:4}  {:<11} {:>9}  {}", i, formats::to_string(type), kib(bytes.size()), info);
 }
 
+// The list of archives or of entries, scrolled so the cursor stays in the middle.
 void ViewerModel::draw_list(ViewCanvas& t) {
     t.palette = ui_palette();
     t.canvas.fill(0);

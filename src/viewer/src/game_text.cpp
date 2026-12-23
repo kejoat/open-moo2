@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Texts drawn with the game's own font of their language, control codes as small tokens.
 #include "openmoo2/viewer/game_text.hpp"
 
 #include <algorithm>
 #include <format>
 #include <vector>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/viewer/mini_font.hpp"
 #include "openmoo2/viewer/text_tokens.hpp"
@@ -17,6 +19,7 @@ constexpr std::size_t kTextFont = 1;  // one of the six fonts of the file (a sma
 constexpr std::int32_t kCodeScale = 2;
 constexpr std::int32_t kCodeAdvance = 4 * kCodeScale;
 
+// Prefix test, and the language letters the font files are named with.
 bool starts_with(std::string_view s, std::string_view p) {
     return s.size() >= p.size() && s.substr(0, p.size()) == p;
 }
@@ -50,6 +53,7 @@ std::string mark_codes(std::string_view text) {
     return out;
 }
 
+// The language of a text archive from its name; 0 for English or unknown.
 char text_language(std::string_view stem) noexcept {
     if (starts_with(stem, "ESTR")) {  // ESTRGERM ESTRFREN ESTRITAL ESTRSPAN (ESTRPOLI: no font; ESTRINGS: English)
         const std::string_view rest = stem.substr(4);
@@ -94,6 +98,7 @@ TextStyle TextStyle::mini() {
     return {};
 }
 
+// The language's font file if the data has it, else the English one, else the viewer's small font.
 TextStyle TextStyle::open(Catalog& catalog, std::string_view stem) {
     TextStyle s;
     std::vector<std::string> names;
@@ -120,6 +125,8 @@ TextStyle TextStyle::open(Catalog& catalog, std::string_view stem) {
         s.file_ = std::move(*ff);
         break;
     }
+    OPENMOO2_LOG_DEBUG("viewer", "text font for {}: {}", log::untrusted(stem),
+                       s.file_ ? s.source_ : std::string{"the viewer's own"});
     return s;
 }
 

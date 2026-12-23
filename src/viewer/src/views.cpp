@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The viewer's views of one entry: picture, palette and cursors, font file and hex dump.
 #include "views.hpp"
 
 #include <algorithm>
@@ -18,6 +19,7 @@ namespace openmoo2::viewer {
 using formats::Palette;
 using formats::Rgb;
 
+// Index of the palette colour closest to an RGB value.
 std::uint8_t nearest_index(const Palette& palette, int r, int g, int b) noexcept {
     std::uint8_t best = 0;
     int best_d = 1 << 30;
@@ -35,6 +37,7 @@ std::uint8_t nearest_index(const Palette& palette, int r, int g, int b) noexcept
     return best;
 }
 
+// The viewer's own text and frame colours, as near as a game palette has them.
 UiColours UiColours::nearest_in(const Palette& p) {
     UiColours c;
     c.black = nearest_index(p, 0, 0, 0);
@@ -45,6 +48,7 @@ UiColours UiColours::nearest_in(const Palette& p) {
     return c;
 }
 
+// The palette of the lists and of views without a picture.
 Palette ui_palette() {
     Palette p;
     p.colors[0] = {0, 0, 0};
@@ -68,6 +72,7 @@ void fill_canvas(ViewCanvas& t, std::uint8_t index) {
 
 namespace {
 
+// Width of the viewer's canvas.
 constexpr int kViewW = 640;
 
 std::string hex2(std::uint8_t v) {
@@ -76,6 +81,7 @@ std::string hex2(std::uint8_t v) {
 
 // ---- picture view --------------------------------------------------------------------------------------------------
 
+// A picture or animation, frame by frame, with a choice of palettes.
 class PictureView final : public EntryView {
 public:
     PictureView(const EntryContext& c, formats::Picture pic)
@@ -91,6 +97,7 @@ public:
     }
 
     void draw(ViewCanvas& t) override {
+        // Palette, then the wanted frame (decoded anew only when it changed), then its pixels at the zoom.
         build_palette();
         t.palette = display_;
         const UiColours ui = UiColours::nearest_in(display_);
@@ -256,6 +263,7 @@ public:
     [[nodiscard]] std::size_t frame() const noexcept { return frame_index_; }
 
 private:
+    // Grey ramp or a font palette, with the picture's own part on top.
     void build_palette() {
         formats::Vga6Palette base{};
         if (choice_ == 0) {
@@ -327,6 +335,7 @@ private:
 
 // ---- palette view --------------------------------------------------------------------------------------------------
 
+// A palette entry: its 256 colours and the mouse cursors.
 class PaletteView final : public EntryView {
 public:
     explicit PaletteView(formats::PaletteEntry pe) : pe_(std::move(pe)), pal_(formats::to_palette(pe_.colours)) {}
@@ -421,6 +430,7 @@ private:
 
 // ---- font view -----------------------------------------------------------------------------------------------------
 
+// A font file: every glyph of a font, or sample lines in all of them.
 class FontView final : public EntryView {
 public:
     explicit FontView(formats::FontFile ff) : ff_(std::move(ff)) {}
@@ -552,6 +562,7 @@ private:
 
 // ---- hex dump ------------------------------------------------------------------------------------------------------
 
+// Any entry as bytes, 16 per line.
 class HexView final : public EntryView {
 public:
     explicit HexView(const EntryContext& c) : archive_(c.archive), bytes_(c.bytes), type_(c.type) {}
@@ -628,6 +639,7 @@ private:
 
 }  // namespace
 
+// The views the model offers; the first one that accepts an entry shows it.
 EntryViewProvider hex_provider() {
     return {.name = "hex",
             .accepts = [](const EntryContext&) { return true; },
