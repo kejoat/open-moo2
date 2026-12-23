@@ -76,6 +76,7 @@ Rectangles as x, y, width x height.
 | Leaders | the tabs 9,11 151x24 and 156,11 141x24; RETURN 538,441 80x27; HIRE 313,441 74x27 while a leader is on offer (key H), POOL 388,441 75x28 (P) and DISMISS 463,441 75x28 (D): the last two never look pressed; CANCEL 460,439 77x29 (X) in a mode; previous 327,205 and next 568,205, 35x21; arrows 613,22 10x19 and 613,170 11x21 (ship page) |
 | Races | RETURN 535,433 73x18; with a known empire also AUDIENCE 334,423 88x17 (A), DECLARE WAR 334,444 88x17 (D), REPORT 429,423 87x17 (R), IGNORE 429,444 87x17 (I) (switches) and the three modes of every empire (radio buttons) |
 | Race report | RETURN 534,433 106x47; the four tabs at y 427, 16 high (radio buttons); arrows 410,65 and 410,395, 13x15 |
+| Battle | the map 0,0 640x360 (kind 12, it goes on under the panel's upper edge); AUTO 273,364 (key A), SCAN 337,364 (S), BOARD 273,392 (B), RETREAT 337,392 (R), WAIT 273,420 (W), DONE 337,420 (D), 56x20 each; OPTIONS 298,448 68x19 (O); tabs 114,361 74x14 and 187,361 76x14 (radio buttons); eight weapon rows 120,379 136x11, 11 apart; radar 500,364 121x102 (kind 12), in its place while the missile warning stands one field 505,370 118x95; the portrait 15,379 86x82 (C) shows the current ship on the map; keys T end of the side's turn, Z AUTO without pauses. See "Battle" below |
 | Information | RETURN 535,434 91x30; the five pages at x 21, 164 wide, y 50, 77, 102, 128, 154 (radio buttons) |
 
 ## Boxes
@@ -99,6 +100,26 @@ Rectangles as x, y, width x height.
 | Command summary, value notices | one field over the whole screen |
 | Score page, its message box, hall of fame (also from the main menu), messages of the council | one field over the whole screen: a press alone does nothing, letting go goes on (*verified* 2026-12-23, English). **Clips are different:** the press ends them |
 
+| Choice of a battle's target | CLOSE 410,340 67x23 (Escape); planets 23x23 and the fleets below, without a held picture; the text under the pointer stands still while the button is held |
+| Beaten colony | the buttons 110x26 at x 373, from y 334 upwards 25 apart (keys Escape, B, I; while the bombs fall H halt, A drop all) |
+| Report after a battle | one field over the whole screen with the key Escape |
+| Ground combat | one field over the whole screen and the key Escape; letters do nothing. **A click counts twice** unless the button goes down and up within one pass: pressing it during the fight decides the fight, letting it go leaves the screen |
+| Landing scene | one field over the whole screen, no key |
+| Boarding | the slider 187,249 208x14 (kind 6, follows the pointer while the button is held and keeps its number off it), arrows 164,253 19x11 and 406,253 20x11, RAID 163,273 63x20, CAPTURE 345,273 79x16; Escape leaves; the right button and the arrow keys do nothing |
+
+## Battle
+
+*Verified* 2026-12-23 in the running original (1.31, English), every button held, let go on it, beside it and on another one:
+
+- everything counts on release: the buttons, the weapon rows, the radar, a flight or a shot on the map, and the turn of the ship with the
+  **right** button, which does nothing when it is let go over the panel. All buttons and tabs have a pressed picture; SCAN and BOARD show the unlit
+  one while they are lit. The ships' animations go on while a button is held;
+- while **the options panel** is open only its five switches (264,383 144x14, 16 apart), SELF DESTRUCT 283,348 100x20, its close button
+  298,301 68x19 (Escape; O does not close it), the radar, the weapon rows and the portrait work, also by key;
+- while **the computer plays** (AUTO or the other side) one field without a key lies over the whole screen: any click stops the player's AUTO;
+- **the window of a scanned ship** closes when the left button is let go, or by Enter; not by Escape, other keys or the right button;
+- boarding refused: one field over the whole screen, Escape and Enter close it.
+
 ## In the remake
 
 `Screen::held_buttons()` names the buttons of a screen with their pressed pictures; `ScreenStack` holds a click on one of them back until the mouse
@@ -108,6 +129,8 @@ of the remake's own screens, as are YES and NO, the council, the score page and 
 fleet panel's ship cells, the fleets grid and the job cells follow the button themselves. A press beside every button that is let
 go on one clicks it. **The Remake differs from the original** in two points, Classic does not: a drag of a screen's own (a scroll bar,
 colonists in hand, the panned map) does not click the button it ends on, and a click within half a second after a screen closed
-does not reach TURN (`Screen::drag_from`, `Screen::ends_turn_at`). In Classic the keys follow the original too (`Screen::original_key_use`,
+does not reach TURN (`Screen::drag_from`, `Screen::ends_turn_at`). The battle, its dialogs and the notices have the field over the whole screen, so a click beside the buttons counts on release too. In Remake O also
+closes the options panel of a battle, the arrow keys move the boarding slider, and letting go of the click that decided a ground combat does not leave it.
+In Classic the keys follow the original too (`Screen::original_key_use`,
 `ScreenStack::set_original_keys`): Enter clicks at the pointer and a question knows only its letters; in Remake Enter means YES and Escape NO, and any key
 closes a notice. The captures are compared by the test of the windows after a turn (`hold=x,y`).

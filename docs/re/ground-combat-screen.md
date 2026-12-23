@@ -39,7 +39,7 @@ picture (the standard fade, 10 steps of 10 %), **one drawing pass**, the fade in
 screen opens; only then the generator is set to `seed` and the loop starts. Per pass:
 
 1. mark time, music (streaming), clear and add the fields, **draw** (0xB7289), flip the video pages, read input;
-2. on input (a key or a mouse click, any of them): when the fight is still going (both sides' current class byte +0x16
+2. on input (left mouse button, Enter or Escape; section 6): when the fight is still going (both sides' current class byte +0x16
    below 4) and the screen is not yet in fast mode, **fast mode** is switched on; otherwise the screen **ends**;
 3. release time (wait for the tick).
 
@@ -183,7 +183,8 @@ own colours and pattern (flickering ones draw from the generator, which is put b
 
 ## 6. Input and what follows (*verified* for the click)
 
-Any key and the left or right mouse button count the same (0xB7664 reads the combined input). First input while the
+A left click, Enter and Escape count (0xB7664 reads the combined input); letters do nothing and the right button opens the help
+(*verified* 2026-12-23). A held mouse button counts when it goes down and again when it is let go. First input while the
 fight runs: fast mode (the fight is decided in the next pass). Input after the fight (or in fast mode once the fight is
 over): the screen ends and the caller goes on (the colony's capture / losses, the notice about captured technologies
 and the star report belong to the caller). *Verified*: after the click the game continues with the news broadcast

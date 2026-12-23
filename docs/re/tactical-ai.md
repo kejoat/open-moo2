@@ -682,8 +682,18 @@ orders replayed by the port, tables and random state read from memory before eve
 | 2 | 22: weapon 2, done 2, move 1, ignore the impact 1, look 1, fire 15 (the weapon was switched off: no effect) | equal | equal |
 | 3 | 30: done 2, move 1, ignore the impact 1, look 1, fire 25 (one missile salvo; the others had no shot left) | equal | equal |
 
-Beam fire, retreat, self-destruct, teleport and a boarding attack were not clicked live; they are only compared through the
-reference executor.
+**Verified in the running original again** (2026-12-23, #252; own battles of four cruisers against four at home, every order a real click
+or key; replayed by the port, compared before every order and at the end; cases `live-*.ocase`):
+
+| Battle | Orders | Before every order | End state |
+|---|---|---|---|
+| h1 | 43: done 13, fire 8, at a stack 2, look 4, move 5, scan 2, select 1, turn 3, wait 2, weapon 3 | equal | equal |
+| h2 | 39: boarding mode 2, done 7, end the turn 1, fire 11, look 7, move 3, retreat 3, select 1, turn 1, wait 2, weapon 1 | equal | equal |
+| h3 | 39: raids, captures, self-destruct, refused boardings, retreat, beam fire | equal after a repair | equal |
+| h4 | 2: boarding mode, raid | equal after a repair | equal |
+
+The repair: the move grid is filled once more after a message window (`tactical-boarding.md`). Teleport was not clicked live; it is
+only compared through the reference executor.
 
 Found on the way: the comparison of the side mode in section 3.
 

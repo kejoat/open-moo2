@@ -111,6 +111,9 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "landing"; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
+        return overlay_ ? std::vector<HeldButton>{} : std::vector{held_screen()};
+    }
     Transition tick() override;
     void draw(Surface& surface) override;
 

@@ -40,6 +40,11 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kPlayerAttacked); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // The original's box is one field over the whole screen with the key Escape.
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_screen()}; }
     Transition tick() override;
     void draw(Surface& surface) override;
 
@@ -91,6 +96,11 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "combat-report"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // The original's box is one field over the whole screen with the key Escape.
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_screen()}; }
     void draw(Surface& surface) override;
 
 private:
@@ -117,6 +127,10 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "battle-target"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
 
@@ -192,6 +206,10 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "colony-popup"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
 
@@ -212,7 +230,6 @@ private:
     sim::ColonyPopupView view_;
     sim::BombingState bombing_ = sim::BombingState::falling;
     std::vector<PopupFlash> flashes_{};
-    std::optional<sim::ColonyPopupButton> pressed_{};
     PassClock passes_{};
     std::uint32_t pass_count_ = 0;
     std::uint32_t scatter_ = 1;  // places of the explosions (picture only, never the game's generator)

@@ -312,9 +312,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
                        q.colony, q.replay.seed, q.replay.screen_seed);
     // The turn goes on only after the screen: the screen below it asks for the next event when it gets its turn again.
     reply(kNoBattleAnswer);
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::GroundScreen>(
+    auto screen = std::make_unique<ui::GroundScreen>(
         std::move(*art), ui::ground_texts(**e, facts), std::move(lines), q.replay, [] { return ui::Transition::pop(); },
-        [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); })};
+        [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); });
+    screen->set_original_clicks(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> invasion_notice(Session& session, const BattleQuestion& q,
