@@ -10,7 +10,7 @@ The plan for filling the height as well: [`tall-screens.md`](tall-screens.md) (#
 
 | Word | Meaning |
 |---|---|
-| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while a wide screen is shown |
+| surface | what the screens draw into (`ui::Surface`): 480 rows (more only for a screen that says so, [`tall-screens.md`](tall-screens.md)); 640 columns, or the canvas width while a wide screen is shown |
 | canvas width | how many columns the window has room for, 640..1280, always even (`render::widescreen_canvas_width`) |
 | stage | everything the window shows, in canvas pixels: the surface in the middle, the backdrop around it |
 | backdrop | the picture around a surface that does not fill the stage |
@@ -526,9 +526,10 @@ Looked at in full size at 854 and 1280 columns and not taken:
 
 `--snap`, `--snap-at` and `--input-script` work at 640x480 unless `--canvas-width` is given ([`../tools/input-script.md`](../tools/input-script.md)):
 
-- `--canvas-width N` (even, 640..1280; not with `--classic`) fixes the canvas width. Snapshots are then N x 480 pictures of
-  the canvas including the backdrop; script positions are pixels of that picture.
-- `--canvas-width window` takes the width from the window (`--window WxH`) and the setting, as an interactive run does.
+- `--canvas-width N` (even, 640 or more; not with `--classic`) fixes the canvas width. Snapshots are then N x 480 pictures of
+  the canvas including the backdrop; script positions are pixels of that picture. Screens end at 1280 columns.
+- `--canvas-height M` with it: M rows (480 or more).
+- `--canvas-width window` takes the size from the window (`--window WxH`) and the setting, as an interactive run does.
 
 Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the setting without the option.
 
