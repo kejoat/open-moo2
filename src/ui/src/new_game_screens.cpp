@@ -460,13 +460,19 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
         return Transition::pop().fading(true, false);  // cancel: back to the main menu
     }
     if (kOptionButtonField[1].contains(e.pos)) {
-        OPENMOO2_LOG_DEBUG("ui", "new game options: accepted: difficulty {}, size {}, age {}, {} players, tech level {}, tactical {}, events {}, antarans {}", state_.settings.difficulty, state_.settings.galaxy_size, state_.settings.galaxy_age, state_.settings.players, state_.settings.tech_level, state_.settings.tactical_combat, state_.settings.random_events, state_.settings.antarans);
+        OPENMOO2_LOG_DEBUG("ui",
+                           "new game options: accepted: difficulty {}, size {}, age {}, {} players, tech level {}, "
+                           "tactical {}, events {}, antarans {}",
+                           state_.settings.difficulty, state_.settings.galaxy_size, state_.settings.galaxy_age,
+                           state_.settings.players, state_.settings.tech_level, state_.settings.tactical_combat,
+                           state_.settings.random_events, state_.settings.antarans);
         return accept_ ? accept_(state_.settings) : Transition::stay();
     }
     for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
         if (kOptionPictureField[k].contains(e.pos) || kOptionPlateField[k].contains(e.pos)) {
             sim::cycle_option(state_.settings, static_cast<sim::OptionKind>(k));
-            OPENMOO2_LOG_DEBUG("ui", "new game options: option {} cycled to {}", k, sim::option_index(state_.settings, static_cast<sim::OptionKind>(k)));
+            OPENMOO2_LOG_DEBUG("ui", "new game options: option {} cycled to {}", k,
+                               sim::option_index(state_.settings, static_cast<sim::OptionKind>(k)));
             return Transition::stay();
         }
     }
@@ -1447,11 +1453,13 @@ void CustomRaceScreen::refuse(std::size_t message, const sim::CustomRace& shown)
 
 Transition CustomRaceScreen::accept() {
     if (!state_.race.acceptable(art_->rules)) {
-        OPENMOO2_LOG_DEBUG("ui", "custom race: accept refused, the picks are not acceptable ({} left)", state_.race.picks_left(art_->rules));
+        OPENMOO2_LOG_DEBUG("ui", "custom race: accept refused, the picks are not acceptable ({} left)",
+                           state_.race.picks_left(art_->rules));
         refuse(2, state_.race);
         return Transition::stay();
     }
-    OPENMOO2_LOG_DEBUG("ui", "custom race: accepted with {} picks left, score {} %", state_.race.picks_left(art_->rules), state_.race.score_percent(art_->rules));
+    OPENMOO2_LOG_DEBUG("ui", "custom race: accepted with {} picks left, score {} %",
+                       state_.race.picks_left(art_->rules), state_.race.score_percent(art_->rules));
     return accept_ ? accept_(state_.race.to_picks(), state_.name) : Transition::stay();
 }
 
@@ -1544,7 +1552,9 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
                     result = state_.race.click_ability(art_->rules, o.index, &shown);
                     break;
             }
-            OPENMOO2_LOG_DEBUG("ui", "custom race: option kind {} group {} index {} clicked, result {}, {} picks left", static_cast<int>(o.kind), o.group, o.index, static_cast<int>(result), state_.race.picks_left(art_->rules));
+            OPENMOO2_LOG_DEBUG("ui", "custom race: option kind {} group {} index {} clicked, result {}, {} picks left",
+                               static_cast<int>(o.kind), o.group, o.index, static_cast<int>(result),
+                               state_.race.picks_left(art_->rules));
             if (result == sim::CustomRace::Click::refused_penalties) {
                 refuse(1, shown);
             } else if (result == sim::CustomRace::Click::refused_rock_eater) {

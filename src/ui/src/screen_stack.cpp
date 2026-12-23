@@ -135,7 +135,8 @@ void ScreenStack::handle(const InputEvent& event) {
         swallow_release_ =
             !original() && ticks_ - closed_at_ < kSecondClickTicks && screens_.back()->ends_turn_at(e.pos);
         if (swallow_release_) {
-            OPENMOO2_LOG_DEBUG("ui", "screen '{}': second click after a close is ignored, it would end the turn", screens_.back()->name());
+            OPENMOO2_LOG_DEBUG("ui", "screen '{}': second click after a close is ignored, it would end the turn",
+                               screens_.back()->name());
             return;
         }
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left &&

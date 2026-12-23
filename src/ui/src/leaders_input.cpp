@@ -130,8 +130,10 @@ bool LeadersScreen::run(const sim::LeaderStep& step) {
     if (!view) {
         return false;
     }
-    OPENMOO2_LOG_DEBUG("ui", "leaders screen: step action {} for leader {} refused", static_cast<int>(step.action), step.leader);
-    OPENMOO2_LOG_DEBUG("ui", "leaders screen: step action {} for leader {}, target {}", static_cast<int>(step.action), step.leader, step.target);
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: step action {} for leader {} refused", static_cast<int>(step.action),
+                       step.leader);
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: step action {} for leader {}, target {}", static_cast<int>(step.action),
+                       step.leader, step.target);
     steps_ = std::move(next);
     view_ = std::move(*view);
     return true;
@@ -203,11 +205,13 @@ Transition LeadersScreen::hire(const sim::LeaderRow& row) {
     state_.selected = row.record;  // the panel stays lit under the box
     state_.drop_selection = true;
     if (row.status != kOffered) {
-        OPENMOO2_LOG_DEBUG("ui", "leaders screen: hire of leader {} refused, not on offer (status {})", row.record, row.status);
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: hire of leader {} refused, not on offer (status {})", row.record,
+                           row.status);
         return notice(text_of(art_->texts, kHInService, {std::string_view{full}}));
     }
     if (view_.treasury < row.cost) {
-        OPENMOO2_LOG_DEBUG("ui", "leaders screen: hire of leader {} refused, cost {} over treasury {}", row.record, row.cost, view_.treasury);
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: hire of leader {} refused, cost {} over treasury {}", row.record,
+                           row.cost, view_.treasury);
         return notice(text_of(art_->texts, kHTooExpensive, {view_.treasury, std::string_view{full}, row.cost}));
     }
     auto art = load_leader_offer_art(*host_.assets, row, art_->rules, LeaderOfferMode::leaders_screen);
@@ -278,7 +282,8 @@ Transition LeadersScreen::assign(const sim::LeaderRow& row, std::int32_t post) {
     }
     const sim::LeaderStep step{
         .action = sim::LeaderAction::assign, .leader = row.record, .target = static_cast<std::uint16_t>(post)};
-    OPENMOO2_LOG_DEBUG("ui", "leaders screen: asks to send leader {} to post {} ({} turns, post taken {})", row.record, post, turns, holder != nullptr);
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: asks to send leader {} to post {} ({} turns, post taken {})", row.record,
+                       post, turns, holder != nullptr);
     auto done = [this, step](bool yes) {
         OPENMOO2_LOG_DEBUG("ui", "leaders screen: answer for leader {}: {}", step.leader, yes ? "send" : "no");
         if (yes) {
@@ -307,7 +312,8 @@ Transition LeadersScreen::click_panel(std::int32_t record) {
         return Transition::stay();
     }
     state_.selected = record;
-    OPENMOO2_LOG_DEBUG("ui", "leaders screen: leader {} clicked, status {}, mode {}", record, row->status, static_cast<int>(state_.mode));
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: leader {} clicked, status {}, mode {}", record, row->status,
+                       static_cast<int>(state_.mode));
     const bool idle = row->status == 0 || row->status == 2;
     switch (state_.mode) {
         case LeadersMode::hire:

@@ -178,7 +178,8 @@ ScienceScreen::ScienceScreen(std::shared_ptr<const ScienceArt> art, bool animati
     : art_(std::move(art)), animations_(animations), done_(std::move(done)), panel_(kPanel), fade_(kFadePasses) {
     next_scientist_frame();
     pass();
-    OPENMOO2_LOG_DEBUG("ui", "research scene: opened with {} applications, animations {}", art_ ? art_->apps.size() : std::size_t{0}, animations_);
+    OPENMOO2_LOG_DEBUG("ui", "research scene: opened with {} applications, animations {}",
+                       art_ ? art_->apps.size() : std::size_t{0}, animations_);
 }
 
 // The scientist's next picture; it stays without animations.

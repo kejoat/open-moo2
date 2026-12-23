@@ -491,7 +491,8 @@ bool RacesScreen::choose_spy_mode(render::Point at) {
             if (sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at)) {
                 if (!mode_held_ || row.spy_mode != m) {
                     row.spy_mode = m;  // until the next view: a pointer that moves on it asks once
-                    OPENMOO2_LOG_DEBUG("ui", "races screen: spy mode {} set for empire {}", static_cast<int>(m), static_cast<int>(row.empire));
+                    OPENMOO2_LOG_DEBUG("ui", "races screen: spy mode {} set for empire {}", static_cast<int>(m),
+                                       static_cast<int>(row.empire));
                     spy_handler_(row.empire, m);
                 }
                 return true;
@@ -564,7 +565,8 @@ Transition RacesScreen::handle(const InputEvent& event) {
             for (std::size_t k = 0; handler && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
                 const sim::RaceRow& row = view_.rows[k];
                 if (row.contact && !row.eliminated && races_portrait_rect(k, state_.places).contains(event.pos)) {
-                    OPENMOO2_LOG_DEBUG("ui", "races screen: empire {} picked in mode {}", static_cast<int>(row.empire), static_cast<int>(state_.mode));
+                    OPENMOO2_LOG_DEBUG("ui", "races screen: empire {} picked in mode {}", static_cast<int>(row.empire),
+                                       static_cast<int>(state_.mode));
                     state_.mode = RacesMode::none;  // the original starts the screen again after every action
                     return handler(row);
                 }

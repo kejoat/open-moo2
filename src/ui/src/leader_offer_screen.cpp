@@ -220,7 +220,7 @@ LeaderOfferScreen::LeaderOfferScreen(std::shared_ptr<const LeaderOfferArt> art, 
       gifts_(std::move(gifts)),
       answer_(std::move(answer)) {
     OPENMOO2_LOG_DEBUG("ui", "hire box: opened for leader {}, mode {}, cost {}, treasury {}", row_.record,
-        static_cast<int>(mode_), row_.cost, treasury);
+                       static_cast<int>(mode_), row_.cost, treasury);
     if (treasury < row_.cost) {
         state_ = LeaderOfferState::too_expensive;
     }

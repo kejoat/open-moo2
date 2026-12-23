@@ -649,7 +649,8 @@ ReportScreen::ReportScreen(sim::ReportView view, std::shared_ptr<const ReportArt
     if (remembered_ && *remembered_ < kReportTabs) {
         state_.tab = *remembered_;
     }
-    OPENMOO2_LOG_DEBUG("ui", "report screen: opened, race picture {}, tab {}", static_cast<int>(view_.race), state_.tab);
+    OPENMOO2_LOG_DEBUG("ui", "report screen: opened, race picture {}, tab {}", static_cast<int>(view_.race),
+                       state_.tab);
 }
 
 // A wide canvas moves the list's columns and stretches the background.

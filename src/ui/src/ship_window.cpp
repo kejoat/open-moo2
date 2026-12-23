@@ -584,7 +584,7 @@ Expected<std::unique_ptr<Screen>, std::string> battle_ship_window(Assets& assets
 ShipWindowScreen::ShipWindowScreen(sim::ShipWindowView view, std::shared_ptr<const ShipWindowArt> art, Rename rename)
     : view_(std::move(view)), art_(std::move(art)), rename_(std::move(rename)), name_(name_of(view_.record)) {
     OPENMOO2_LOG_DEBUG("ui", "ship window: opened, owner {}, in battle {}, picture {}",
-        static_cast<int>(view_.record.u8(0, sf::owner)), view_.battle, view_.picture);
+                       static_cast<int>(view_.record.u8(0, sf::owner)), view_.battle, view_.picture);
 }
 
 void ShipWindowScreen::stop_typing(bool keep) {

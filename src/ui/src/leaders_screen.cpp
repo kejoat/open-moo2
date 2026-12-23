@@ -513,7 +513,8 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
-    OPENMOO2_LOG_DEBUG("ui", "leaders screen: pictures loaded for {} leaders and {} systems", view.records.size(), view.systems.size());
+    OPENMOO2_LOG_DEBUG("ui", "leaders screen: pictures loaded for {} leaders and {} systems", view.records.size(),
+                       view.systems.size());
     return std::shared_ptr<const LeadersArt>{std::move(art)};
 }
 
@@ -702,7 +703,8 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
 LeadersScreen::LeadersScreen(sim::LeadersView view, std::shared_ptr<const LeadersArt> art)
     : view_(std::move(view)), art_(std::move(art)), state_(leaders_initial_state(view_)) {
     if (art_) {
-        OPENMOO2_LOG_DEBUG("ui", "leaders screen: opened for viewer {}, {} officers, {} colony leaders, star {}", view_.viewer, view_.rows[0].size(), view_.rows[1].size(), state_.star);
+        OPENMOO2_LOG_DEBUG("ui", "leaders screen: opened for viewer {}, {} officers, {} colony leaders, star {}",
+                           view_.viewer, view_.rows[0].size(), view_.rows[1].size(), state_.star);
         state_.system_frame = art_->running->system;
     }
 }
