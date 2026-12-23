@@ -7,6 +7,7 @@
 
 namespace openmoo2::sim {
 
+// Numbers the map screens show.
 struct MapValues {
     std::int32_t treasury = 0;
     std::int16_t income = 0;  // net BC per turn

@@ -30,6 +30,7 @@ inline constexpr std::uint8_t kBannerCount = 8;
 enum class OptionKind : std::uint8_t { difficulty, galaxy_size, galaxy_age, players, tech_level };
 inline constexpr std::size_t kOptionKinds = 5;
 
+// The choices of the new game screen.
 struct NewGameSettings {
     std::uint8_t difficulty = 0;   // settings byte +0xD4
     std::uint8_t galaxy_size = 1;  // +0xD6
@@ -69,6 +70,7 @@ using PickBlock = std::array<std::int8_t, kPickCount>;  // the 31 pick bytes of 
 [[nodiscard]] std::array<std::uint32_t, 2> random_skills(Rng& rng, const NewGameRules& rules, std::uint8_t kind,
                                                          std::uint8_t count, bool flag);
 
+// Random draws taken for leaders at the start.
 struct LeaderStartDraws {
     std::array<std::uint32_t, 2> colony_special{};   // leader record 0x29: {kind skills, common skills}
     std::array<std::uint32_t, 2> officer_special{};  // leader record 0x34
@@ -119,6 +121,7 @@ struct HumanSetup {
 // of the objective, the class mix and the theme (the picks and the difficulty change the weights).
 void ai_init(Rng& rng, const NewGameRules& rules, std::uint8_t difficulty, std::vector<PlayerSetup>& players);
 
+// What the set-up of the empires yields for the generator.
 struct NewGameStart {
     LeaderStartDraws leaders{};
     std::vector<PlayerSetup> players{};
@@ -164,6 +167,7 @@ struct StartShip {
 [[nodiscard]] std::vector<std::uint8_t> advanced_start_slots(const NewGameRules& rules, std::int32_t budget,
                                                              bool cap_tech_known);
 
+// What the start fleets are built from.
 struct FleetInputs {
     std::uint8_t tech_level = 1;                              // 0 pre-warp, 1 average, 2 advanced
     std::vector<HomeStar> homes{};                            // ascending star order

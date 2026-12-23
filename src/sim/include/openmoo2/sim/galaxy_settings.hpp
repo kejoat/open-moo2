@@ -15,21 +15,25 @@ namespace openmoo2::sim {
 
 inline constexpr std::size_t kGalaxySettingSteps = 3;
 
+// One step of a galaxy option: fix id and label.
 struct GalaxySettingStep {
     std::string_view id;  // the rule option of this step; empty = the original's (no option on)
     std::string_view name_en;
     std::string_view name_de;
 };
 
+// A galaxy option with its three steps.
 struct GalaxySetting {
     std::string_view name_en;
     std::string_view name_de;
     std::string_view help_en;
     std::string_view help_de;
     std::array<GalaxySettingStep, kGalaxySettingSteps> steps;  // in the order shown
+    // Index of the original's step.
     [[nodiscard]] std::size_t original() const noexcept;
 };
 
+// All galaxy options.
 [[nodiscard]] std::span<const GalaxySetting> galaxy_settings() noexcept;
 // The setting an option id is a step of, or null.
 [[nodiscard]] const GalaxySetting* galaxy_setting_of(std::string_view id) noexcept;

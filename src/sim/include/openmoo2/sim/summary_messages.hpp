@@ -17,6 +17,7 @@
 
 namespace openmoo2::sim {
 
+// One value of a summary format.
 struct SummaryValue {
     enum class Kind : std::uint8_t {
         number,        // `value`
@@ -43,6 +44,7 @@ struct SummaryPart {
     friend bool operator==(const SummaryPart&, const SummaryPart&) = default;
 };
 
+// The text parts of one message.
 struct SummaryMessage {
     std::vector<SummaryPart> parts{};  // empty: a kind the original prints nothing for
     int colony = -1;                   // the viewer's colony a click on the message opens, -1 = none

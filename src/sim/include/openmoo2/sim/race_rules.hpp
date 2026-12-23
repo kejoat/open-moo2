@@ -17,6 +17,7 @@ inline constexpr std::size_t kStatGroups = 9;       // picks 1..9
 inline constexpr std::size_t kGovernments = 4;      // pick 0 holds 2 * government
 inline constexpr std::size_t kAbilityOptions = 22;  // the custom race screen's list (rich and poor home apart)
 
+// Amounts and costs of the race picks (race.*).
 struct RaceRules {
     // Per stat group: 1 if the amounts are tenths, the amount of pick value 1, 2 and 3.
     std::array<std::array<std::int32_t, 4>, kStatGroups> stat_amount{};
@@ -25,6 +26,7 @@ struct RaceRules {
     std::array<std::int32_t, kGovernments> government_cost{};
     std::array<std::int32_t, kAbilityOptions> ability_cost{};
 
+    // Reads them from the rule file.
     [[nodiscard]] static Expected<RaceRules, std::string> from_rule_file(const RuleFile& file);
 };
 

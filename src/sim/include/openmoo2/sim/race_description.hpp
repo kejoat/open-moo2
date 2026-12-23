@@ -13,6 +13,7 @@
 
 namespace openmoo2::sim {
 
+// The texts from the player's data the sentence is built of.
 struct RaceTexts {
     // The label table of the picks screen: [0] unused, [1..9] stat labels, [10..30] ability names (the pick numbers),
     // [31] the name of the poor home.

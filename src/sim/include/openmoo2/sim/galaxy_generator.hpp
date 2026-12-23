@@ -128,6 +128,7 @@ struct GalaxyDimensions {
 // The generator options a list of enabled rule option ids switches on (other ids are ignored).
 [[nodiscard]] GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled_rule_options);
 
+// What the generator is asked for.
 struct GalaxySettings {
     std::uint32_t seed = 0;  // the galaxy seed
     std::uint8_t size = 1;   // 0 small .. 3 huge
@@ -143,6 +144,7 @@ struct GalaxySettings {
     std::function<std::vector<std::pair<std::int32_t, std::int32_t>>(Rng&)> leader_offers{};
 };
 
+// One star of a new galaxy.
 struct GeneratedStar {
     std::int32_t name_index = 0;  // index into GalaxyInputs::star_names (home stars and Orion are renamed by the game)
     std::int16_t x = 0;
@@ -159,6 +161,7 @@ struct GeneratedStar {
     std::uint8_t in_nebula = 0;
 };
 
+// One body of a system.
 struct GeneratedPlanet {
     std::int16_t colony = -1;  // colony index, -1 none
     std::uint8_t star = 0;
@@ -175,6 +178,7 @@ struct GeneratedPlanet {
     std::uint8_t special = 0;
 };
 
+// The generator's result.
 struct GeneratedGalaxy {
     std::uint16_t width = 0;
     std::uint16_t height = 0;

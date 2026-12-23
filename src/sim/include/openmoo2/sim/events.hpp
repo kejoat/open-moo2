@@ -69,6 +69,7 @@ struct EventHooks {
     // The tables and options the event code works on.
 };
 
+// The tables and hooks the event step works on.
 struct EventWorld {
     RecordTable events{kEventRecord, kEventSlotCount};
     RecordTable players{kPlayerRecord, kPlayerSlotCount};
@@ -98,6 +99,7 @@ struct EventWorld {
 // The event code over one world.
 void monster_event(RecordTable& events, int type, int star, int player);
 
+// The random events over an EventWorld.
 class Events {
 public:
     // The counters of the lucky empires and their draw.
@@ -149,6 +151,7 @@ public:
     void turn_effects();
 
 private:
+    // Starting an event, its effects and damage.
     void fill_slot(int kind, int victim, const std::vector<int>& techs, int col, int other, int ship,
                    const std::array<int, 3>& fleet);
     void effect_of(int k);
@@ -163,6 +166,7 @@ private:
         }
     }
 
+    // Fields of event slot k.
     [[nodiscard]] int st(int k) const { return w_.events.u8(k, 1); }
     [[nodiscard]] int subj(int k) const { return w_.events.u8(k, 0); }
     [[nodiscard]] int timer(int k) const { return w_.events.i8(k, 2); }
@@ -177,6 +181,7 @@ private:
     [[nodiscard]] bool active(int k) const {
         return st(k) == ev_running || st(k) == ev_run_news || st(k) == ev_new_news;
     }
+    // Colony, star and random helpers.
     [[nodiscard]] int col_planet(int c) const { return w_.colonies.i16(c, 2); }
     [[nodiscard]] int col_star(int c) const { return w_.planets.u8(col_planet(c), 2); }
     [[nodiscard]] int star_orbit(int star, int k) const { return w_.stars.i16(star, 0x4A + 2 * k); }

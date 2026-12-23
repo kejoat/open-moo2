@@ -21,6 +21,7 @@ namespace openmoo2::sim {
 [[nodiscard]] std::vector<bool> known_danger(const GalaxyView& view, const std::array<bool, 8>& war_owner,
                                              const std::array<bool, 8>& war_colour);
 
+// The star chosen and how many were left out as dangerous.
 struct ExploreChoice {
     std::optional<std::size_t> star{};  // none: no star is left that the ship can reach safely
     int guarded = 0;                    // reachable unexplored stars left out because they are dangerous

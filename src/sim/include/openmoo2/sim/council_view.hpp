@@ -14,6 +14,7 @@
 
 namespace openmoo2::sim {
 
+// One voter on the council screen.
 struct CouncilVoterView {
     int empire = 0;
     int race = 0;   // race number (the picture of its seat)
@@ -23,6 +24,7 @@ struct CouncilVoterView {
     std::string race_name{};  // as the empire's record has it: the messages print this, also for a custom race
 };
 
+// Everything the council screen shows.
 struct CouncilView {
     std::array<int, 2> candidate{};
     std::array<int, 2> candidate_race{};
@@ -43,6 +45,7 @@ struct CouncilView {
     bool human_is_candidate = false;
 };
 
+// Builds the screen data from a state; changes nothing.
 [[nodiscard]] CouncilView council_view(const CouncilState& snapshot, const CouncilRules& rules);
 
 // What the count gives for the human's choice (0 first candidate, 1 second, 2 abstain): the winner's empire or -1 for

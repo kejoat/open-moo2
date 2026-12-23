@@ -39,6 +39,7 @@ inline constexpr int kBlackHoleClass = 6;
 inline constexpr int kModeRetreat = 9, kModeFree = 5;
 inline constexpr int kReasonNone = 0xFF, kReasonRefused = 1, kReasonLost = 2;
 
+// Signed 32-bit cut.
 [[nodiscard]] constexpr int s32(std::int64_t v) noexcept {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(static_cast<std::uint64_t>(v)));
 }

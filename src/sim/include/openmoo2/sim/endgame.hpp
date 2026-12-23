@@ -17,6 +17,7 @@
 
 namespace openmoo2::sim {
 
+// What the end-of-game bodies ask other parts of the game to do.
 enum class EndEffectKind : std::uint8_t {
     fleet_update_a,
     fleet_update_b,

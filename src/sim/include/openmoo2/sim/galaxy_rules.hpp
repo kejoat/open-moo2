@@ -25,6 +25,7 @@ inline constexpr std::size_t kZoneCount = 4;
 inline constexpr std::size_t kSpecialKinds = 12;
 inline constexpr std::size_t kDifficulties = 5;
 
+// Numbers of the galaxy generator (galaxy.*).
 struct GalaxyRules {
     // per galaxy size: star count, grid columns, grid rows, extent x, extent y, map scale
     RuleMatrix<kGalaxySizes, 6> size{};

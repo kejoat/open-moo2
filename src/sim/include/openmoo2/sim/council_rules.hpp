@@ -12,6 +12,7 @@
 
 namespace openmoo2::sim {
 
+// Numbers of the galactic council (council.*).
 struct CouncilRules {
     std::int32_t start_stardate = 0;
     std::int32_t first_turn = 0;
@@ -48,6 +49,7 @@ struct CouncilRules {
     [[nodiscard]] static Expected<CouncilRules, std::string> from_rule_file(const RuleFile& file);
 };
 
+// Numbers of the final score (endgame.*).
 struct EndgameRules {
     std::int32_t area_points = 0;
     std::int32_t flag_points = 0;
@@ -67,6 +69,7 @@ struct EndgameRules {
     std::int32_t max_spies = 0;
     std::array<std::array<std::int32_t, 3>, 9> pick_codes{};
 
+    // Reads them from the rule file.
     [[nodiscard]] static Expected<EndgameRules, std::string> from_rule_file(const RuleFile& file);
 };
 

@@ -13,17 +13,20 @@
 
 namespace openmoo2::sim {
 
+// How the research tree shows a technology.
 enum class TreeAppState : std::uint8_t {
     open,         // not yet obtained, the field not finished
     known,        // the empire has it
     researching,  // the running project gives it
     passed_over,  // the field is finished without it: it comes only from others now
 };
+// One technology of a field.
 struct TreeApp {
     int app = 0;
     TreeAppState state = TreeAppState::open;
     friend bool operator==(const TreeApp&, const TreeApp&) = default;
 };
+// One field of a column.
 struct TreeStep {
     int field = 0;
     std::int32_t cost = 0;  // research points; a repeatable field: the next level

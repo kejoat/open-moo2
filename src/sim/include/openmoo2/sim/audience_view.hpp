@@ -73,6 +73,7 @@ struct AudienceRequest {
     friend bool operator==(const AudienceRequest&, const AudienceRequest&) = default;
 };
 
+// Everything the audience screen shows.
 struct AudienceView {
     std::uint8_t viewer = 0;                     // the empire that asks for the audience (the commands' player)
     std::uint8_t empire = 0;                     // the other empire

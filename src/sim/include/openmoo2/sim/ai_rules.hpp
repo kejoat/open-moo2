@@ -17,6 +17,7 @@ namespace openmoo2::sim {
 inline constexpr std::size_t kAiBuildingIds = 49;  // building ids 0..48
 inline constexpr std::size_t kAiQueueRows = 19;
 
+// One row of the AI's build choice table.
 struct AiQueueRow {
     std::int32_t building = 0;
     std::int32_t tech = 0;
@@ -27,6 +28,7 @@ struct AiQueueRow {
                                 // of the buildings 2 and 22, 4 pollution above 4 and the entry flag clear
 };
 
+// The numbers of the computer players (ai.* in the rule file).
 struct AiRules {
     bool fix_colony_worth_flags = false;  // fix.ai.colony_worth_flags (set per game, not read from files)
     std::array<std::int32_t, kAiBuildingIds> building_tech{};  // enabling technology by building id

@@ -11,6 +11,7 @@
 
 namespace openmoo2::sim {
 
+// The order the original's C library sort leaves, also for equal keys (a port of its steps).
 template <class T>
 void watcom_sort(std::vector<T>& items, const std::function<int(const T&, const T&)>& cmp, bool pivot_in_place) {
     const auto at = [&items](int i) -> T& { return items[static_cast<std::size_t>(i)]; };

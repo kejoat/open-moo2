@@ -14,6 +14,7 @@
 
 namespace openmoo2::sim {
 
+// Everything a report screen shows.
 struct ReportView {
     std::uint8_t empire = 0;
     std::uint8_t race = 0;         // 0..13: the portrait is picture 32 + race of RACES.LBX

@@ -13,6 +13,7 @@
 
 namespace openmoo2::sim {
 
+// Everything the fleet panel of the map shows.
 struct FleetPanelView {
     PlayerId viewer = 0;
     std::uint8_t owner = 0;        // the fleet's empire (8 and up: not an empire)

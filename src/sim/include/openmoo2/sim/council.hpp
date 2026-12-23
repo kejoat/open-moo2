@@ -21,6 +21,7 @@
 
 namespace openmoo2::sim {
 
+// What a council meeting asks other parts of the game to do.
 enum class CouncilEffectKind : std::uint8_t {
     relation_event,  // amount, other empire, subject empire, kind
     end_trade,       // a, b
@@ -36,6 +37,7 @@ enum class CouncilEffectKind : std::uint8_t {
     antares_clips,
     score,  // empire
 };
+// One effect with its arguments.
 struct CouncilEffect {
     CouncilEffectKind kind{};
     std::vector<std::int32_t> v{};
@@ -108,6 +110,7 @@ public:
     Council(CouncilState& state, const CouncilRules& rules, Apply apply = {})
         : s_(state), r_(rules), apply_(std::move(apply)) {}
 
+    // Counts and votes.
     [[nodiscard]] int alive_count() const;
     [[nodiscard]] int humans_alive() const;
     [[nodiscard]] int turn() const { return static_cast<int>(s_.stardate - r_.start_stardate); }
@@ -120,6 +123,7 @@ public:
     // Owner of the Orion planet: the five orbit slots of star 0 as (planet kind or -1, colony owner or -1).
     [[nodiscard]] static int orion_owner_of(const std::array<std::array<int, 2>, 5>& orbits);
 
+    // The voting itself and what follows it.
     [[nodiscard]] int leaning_score(int cand, int voter, int other) const;
     [[nodiscard]] bool leans(int cand, int voter, int other);
     void cast_vote(int vote, int voter);
@@ -127,6 +131,7 @@ public:
     void ai_votes();
     void human_vote(int choice);
     void count_votes();
+    // Surrender of the losers and vassals.
     [[nodiscard]] bool may_surrender(int a, int to) const;
     void surrender(int a, int to);
     void answer_result(int answer);
@@ -140,6 +145,7 @@ public:
     void hold_council(int human_choice, int answer);
 
 private:
+    // Effects go to `apply` when set, else into the list.
     void push(CouncilEffectKind k, std::vector<std::int32_t> v) {
         CouncilEffect e{k, std::move(v)};
         if (apply_) {

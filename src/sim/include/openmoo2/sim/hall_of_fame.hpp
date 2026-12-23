@@ -19,6 +19,7 @@ inline constexpr std::size_t kHallNameBytes = 20;  // a name field with its end 
 inline constexpr std::size_t kHallFileBytes = 452;
 inline constexpr std::int16_t kHallMarker = 0x82;  // first word of a valid file
 
+// One line of the list.
 struct HallEntry {
     std::string leader{};    // at most 19 characters
     std::int16_t score = 0;  // the score word (16 bits like every part of the final score)
@@ -32,6 +33,7 @@ struct HallEntry {
 // H string 39), it does not (H string 40), or the empire used a cheat code and is refused its place (H string 23).
 enum class HallMessage : std::uint8_t { none, best, good, cheated };
 
+// The list of the ten best scores and its file form.
 class HallOfFame {
 public:
     // Entries in rank order, lowest score first (the order the original keeps in memory after loading).
@@ -58,6 +60,7 @@ public:
     };
     [[nodiscard]] Outcome insert(const HallEntry& entry, bool cheated = false);
 
+    // The highest score in the list.
     [[nodiscard]] std::int16_t best_score() const;
 };
 

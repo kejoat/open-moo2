@@ -14,6 +14,7 @@
 
 namespace openmoo2::sim::rule_read {
 
+// Helpers that read one rule table with range checks and clear error messages.
 using Check = std::function<bool(std::int32_t)>;
 
 inline std::string at(const RuleTable& t, std::string_view name) {

@@ -115,6 +115,7 @@ struct DemandAnswer {
     int message = 0;
 };
 
+// The diplomacy routines over one DiplomacyState.
 class Diplomacy {
 public:
     using I = std::int64_t;

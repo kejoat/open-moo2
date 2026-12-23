@@ -28,6 +28,7 @@ struct Arrival {
     std::uint16_t ships = 0;
 };
 
+// The extra information drawn over the galaxy map.
 struct MapOverlayView {
     std::uint8_t viewer_colour = 0xFF;  // empire colour number 0..7 of the viewer (text colour); 0xFF = unknown
     std::vector<StarOverlay> stars{};
@@ -50,6 +51,7 @@ inline constexpr std::uint16_t kUnlimitedRange = 255;  // parsecs: farther than 
 // Arrivals of the viewer's fleets that are in transit (`FleetSight::eta` >= 0), grouped by destination star.
 [[nodiscard]] std::vector<Arrival> own_arrivals(const GalaxyView& view);
 
+// Builds it from a state; changes nothing.
 [[nodiscard]] MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view);
 
 }  // namespace openmoo2::sim
