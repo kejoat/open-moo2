@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The galactic council meeting: its pictures and texts, what is shown at each stage, and the votes.
 #include "openmoo2/ui/council_screen.hpp"
 
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
@@ -12,6 +14,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Archives.
 constexpr std::string_view kCouncilArchive = "COUNCIL.LBX";
 constexpr std::string_view kJimArchive = "JIMTEXT.LBX";
 constexpr std::string_view kCeremonyArchive = "COUNCMSG.LBX";
@@ -30,10 +33,12 @@ constexpr std::size_t kMenuLaidOutRows = 3;
 // highlighted row as it was.
 constexpr std::int32_t kZoneTop = 417, kZoneLeft = 217, kZoneRight = 401;
 constexpr std::int32_t kTextZoneMargin = 4;  // rows above a text its Remake zone starts
+// The messages of JIMTEXT.LBX and the E string of the race names.
 constexpr std::size_t kFirstText = 0x0B, kLastText = 0x1C;
 constexpr std::size_t kJimNoVotes = 0x0B, kJimOneVote = 0x0C, kJimVotes = 0x0D, kJimTotal = 0x0E;
 constexpr std::size_t kEStringRaceName = 645;  // + race number
 
+// The palette colour closest to an RGB value.
 std::uint8_t nearest(const Surface& surface, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
     const formats::Vga6 want{r, g, b};
     std::uint8_t best = 0;
@@ -61,6 +66,7 @@ render::TextStyle style_of(const Surface& surface, std::size_t font, bool lit, u
     return t;
 }
 
+// One line of text, and one centred on `cx`.
 void draw_line(Surface& surface, const render::FontSet& fonts, std::size_t font, std::int32_t x, std::int32_t y,
                const std::string& text, bool bright = false, unsigned outline = kOutline) {
     render::draw_text(surface.pixels(), fonts, style_of(surface, font, bright, outline), {x, y}, text, nullptr);
@@ -119,6 +125,7 @@ void draw_bottom_message(Surface& surface, const CouncilArt& art, const std::str
     }
 }
 
+// The frames of an animated picture.
 using Frames = std::vector<std::shared_ptr<const render::Sprite>>;
 const Frames kNoFrames{};
 
@@ -128,12 +135,14 @@ const std::shared_ptr<const render::Sprite>& picked(const std::shared_ptr<const 
     return index < frames.size() && frames[index] ? frames[index] : single;
 }
 
+// A leader as the texts name them.
 struct Who {
     std::string leader;
     int race = 0;
     std::string race_name{};
 };
 
+// Leader and race of an empire, wherever the view holds it.
 Who who_is(const sim::CouncilView& view, int empire) {
     for (std::size_t i = 0; i < 2; ++i) {
         if (view.candidate[i] == empire) {
@@ -151,6 +160,7 @@ Who who_is(const sim::CouncilView& view, int empire) {
     return {};
 }
 
+// The votes spoken one after another: the other voters, then the candidates.
 std::vector<CouncilVoteStep> vote_steps(const sim::CouncilView& view) {
     std::vector<CouncilVoteStep> steps;
     for (std::size_t k = 0; k < view.voters.size(); ++k) {
@@ -211,6 +221,7 @@ int speaking_seat(const sim::CouncilView& view, const CouncilState& state) {
     return -1;
 }
 
+// The message of the current stage with its names and numbers filled in.
 std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state) {
     CouncilTextArgs args;
     std::size_t message = 0;
@@ -278,6 +289,7 @@ std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, cons
 
 }  // namespace
 
+// Replaces the message's codes: leaders, a number, race names and the stardate.
 std::string fill_council_text(const CouncilArt& art, const sim::CouncilView& view, const std::string& text,
                               const CouncilTextArgs& args) {
     // The name in the empire's record, as the original prints it; the race's own name when the view has none.
@@ -320,15 +332,20 @@ std::string fill_council_text(const CouncilArt& art, const sim::CouncilView& vie
     return out;
 }
 
+// One message by its number, empty outside the loaded range.
 const std::string& CouncilArt::message(std::size_t n) const {
     static const std::string empty;
     return n >= kFirstText && n - kFirstText < text.size() ? text[n - kFirstText] : empty;
 }
 
+// Loads the chamber, seats, banners, texts and, for a human candidate, the ceremony.
 Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets& assets,
                                                                           const sim::CouncilView& view) {
     auto art = std::make_shared<CouncilArt>();
-    const auto fail = [](const std::string& what) { return Unexpected<std::string>{"council screen: " + what}; };
+    const auto fail = [](const std::string& what) {
+        OPENMOO2_LOG_WARN("ui", "council screen: not loaded: {}", what);
+        return Unexpected<std::string>{"council screen: " + what};
+    };
     auto picture = assets.picture(kCouncilArchive, kCouncilPalette);
     if (!picture) {
         return fail(picture.error());
@@ -393,6 +410,7 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         art->race_names.push_back(name ? std::string{*name} : std::string{});
     }
     art->decimal_comma = assets.language() != 0;
+    OPENMOO2_LOG_DEBUG("ui", "council art: {} voters, human is candidate {}", view.voters.size(), view.human_is_candidate);
     if (view.human_is_candidate) {
         // The ceremony is optional: without its pictures or texts an accepted ruling just ends the meeting.
         const int other = view.candidate[0] == view.human ? view.candidate_race[1] : view.candidate_race[0];
@@ -438,6 +456,7 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
     return std::shared_ptr<const CouncilArt>{std::move(art)};
 }
 
+// The rows of the vote menu or of the answer menu; other stages have none.
 std::vector<std::string> council_menu_rows(const CouncilArt& art, const sim::CouncilView& view, CouncilStage stage) {
     if (stage == CouncilStage::vote_menu) {
         const auto who = [&](std::size_t side) {
@@ -451,6 +470,7 @@ std::vector<std::string> council_menu_rows(const CouncilArt& art, const sim::Cou
     return {};
 }
 
+// The chamber with the current animation frame.
 static void draw_chamber(render::Framebuffer8& out, const CouncilArt& art, const CouncilState& state) {
     out.fill(0);
     if (art.chamber) {
@@ -462,6 +482,7 @@ static void draw_chamber(render::Framebuffer8& out, const CouncilArt& art, const
     }
 }
 
+// The meeting at this moment: ceremony, or seats, banners, head line and message or menu.
 void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state) {
     surface.clear_clip();
     if (art.palette) {
@@ -542,6 +563,7 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
     draw_bottom_message(surface, art, text);
 }
 
+// One animation step of the chamber, the speaker and the ceremony figure.
 void animate_council(const CouncilArt& art, const sim::CouncilView& view, CouncilState& state) {
     const auto next = [](std::size_t frame, std::size_t count) { return count > 1 ? (frame + 1) % count : 0; };
     if (!state.still) {
@@ -570,6 +592,7 @@ void animate_council(const CouncilArt& art, const sim::CouncilView& view, Counci
     }
 }
 
+// Animates at the original's rate.
 Transition CouncilScreen::tick() {
     // One picture per two ticks of the original's 18.2 Hz clock (the screen clock runs at 60 Hz).
     constexpr std::int32_t kClockPerScreenTick = 18207;  // 18.2065 Hz x 1000: the clock ticks of one 1/60 s
@@ -582,21 +605,27 @@ Transition CouncilScreen::tick() {
     return Transition::stay();
 }
 
+// Prepares the order in which the votes are spoken.
 CouncilScreen::CouncilScreen(sim::CouncilView view, std::shared_ptr<const CouncilArt> art, Outcome outcome, Done done)
     : view_(std::move(view)), art_(std::move(art)), outcome_(std::move(outcome)), done_(std::move(done)) {
     state_.steps = vote_steps(view_);
+    OPENMOO2_LOG_DEBUG("ui", "council opens: {} voters, candidates {} and {}, {} votes, human {} ({} votes)", view_.voters.size(), view_.candidate[0], view_.candidate[1], view_.total, view_.human, view_.human_votes);
 }
 
+// A menu row chosen: the human's vote, or the answer to the ruling.
 Transition CouncilScreen::choose(std::size_t row) {
     if (state_.stage == CouncilStage::vote_menu) {
         state_.vote = static_cast<int>(std::min<std::size_t>(row, 2));
+        OPENMOO2_LOG_DEBUG("ui", "council: human votes row {}", row);
         state_.outcome = outcome_ ? outcome_(state_.vote) : sim::CouncilOutcome{};
+        OPENMOO2_LOG_DEBUG("ui", "council: vote {}, winner {}", state_.vote, state_.outcome.winner);
         state_.stage = CouncilStage::vote_cast;
         state_.hover = -1;
         return Transition::stay();
     }
     if (state_.stage == CouncilStage::answer_menu) {
         state_.answer = row == 0 ? 0 : 1;
+        OPENMOO2_LOG_DEBUG("ui", "council: ruling answered with row {}", row);
         if (state_.answer == 1) {
             state_.stage = CouncilStage::refused;
             return Transition::stay();
@@ -613,7 +642,9 @@ Transition CouncilScreen::choose(std::size_t row) {
     return Transition::stay();
 }
 
+// The next stage after a message.
 Transition CouncilScreen::advance() {
+    OPENMOO2_LOG_DEBUG("ui", "council: advances from stage {}, step {}", static_cast<int>(state_.stage), state_.step);
     switch (state_.stage) {
         case CouncilStage::opening:
             state_.stage = CouncilStage::speech;
@@ -653,6 +684,7 @@ Transition CouncilScreen::advance() {
     return Transition::stay();
 }
 
+// Menu rows react on release, a message anywhere.
 std::vector<HeldButton> CouncilScreen::held_buttons() const {
     std::vector<HeldButton> out;
     const std::size_t rows = council_menu_rows(*art_, view_, state_.stage).size();
@@ -668,6 +700,7 @@ std::vector<HeldButton> CouncilScreen::held_buttons() const {
     return out;
 }
 
+// Menu: pointer, digits, Enter and clicks; else a click or key goes on.
 Transition CouncilScreen::handle(const InputEvent& event) {
     const auto rows = council_menu_rows(*art_, view_, state_.stage);
     const bool menu = !rows.empty();
@@ -707,11 +740,13 @@ Transition CouncilScreen::handle(const InputEvent& event) {
     return go ? advance() : Transition::stay();
 }
 
+// The chamber alone, for the sides of a wide canvas.
 const render::Framebuffer8* CouncilScreen::side_picture() const {
     draw_chamber(side_, *art_, state_);
     return &side_;
 }
 
+// Draws the meeting.
 void CouncilScreen::draw(Surface& surface) {
     draw_council(surface, *art_, view_, state_);
 }
