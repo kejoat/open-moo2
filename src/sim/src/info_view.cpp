@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The data of the INFO screen (graphs, tech, race statistics, turn summary) built from a turn state, read only.
 #include "openmoo2/sim/info_view.hpp"
 
 #include <algorithm>
 #include <utility>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -28,6 +31,7 @@ constexpr std::int32_t kFirstStardate = 35000;
 constexpr std::uint32_t kGraphHeight = 250;
 constexpr std::size_t kSmoothingPasses = 10;
 
+// One empire's name, colour, picks and history rows.
 InfoEmpire empire_of(const TurnState& ts, int p) {
     InfoEmpire e;
     e.empire = static_cast<std::uint8_t>(p);
@@ -59,6 +63,7 @@ void smooth(std::vector<std::uint32_t>& v) noexcept {
     }
 }
 
+// The top of the graph's value axis for the highest value.
 std::uint32_t graph_limit(std::uint32_t highest) noexcept {
     for (const std::uint32_t limit : {25U, 50U, 100U, 250U, 500U, 1000U}) {
         if (highest < limit) {
@@ -74,6 +79,7 @@ std::uint32_t graph_limit(std::uint32_t highest) noexcept {
 
 }  // namespace
 
+// Collects everything the screen shows for one viewer.
 InfoView make_info_view(const TurnState& state, int viewer, std::span<const MessageRecord> messages,
                         bool spy_word_first) {
     InfoView view;
@@ -143,9 +149,12 @@ InfoView make_info_view(const TurnState& state, int viewer, std::span<const Mess
     for (const MessageRecord& record : messages) {
         view.messages.push_back(summary_message(state, viewer, record, spy_word_first));
     }
+    OPENMOO2_LOG_TRACE("sim", "info view: empire {}: {} graph empires, {} listed, {} messages", viewer,
+                       view.graph_empires.size(), view.stat_empires.size(), view.messages.size());
     return view;
 }
 
+// The cost chart's bars as percent of the largest one.
 InfoChart info_chart(const std::array<std::int32_t, kInfoChartValues>& values) noexcept {
     InfoChart out;
     const std::int32_t highest = *std::ranges::max_element(values);
@@ -159,6 +168,7 @@ InfoChart info_chart(const std::array<std::int32_t, kInfoChartValues>& values) n
     return out;
 }
 
+// Labels and steps of the time axis; after the history is full the window rolls.
 HistoryAxis history_axis(std::int32_t stardate) noexcept {
     const std::int32_t turns = stardate - kFirstStardate;
     if (turns <= 35) {
@@ -174,6 +184,7 @@ HistoryAxis history_axis(std::int32_t stardate) noexcept {
     return {rolls ? (stardate - 345) / 10 * 10 : kFirstStardate, 50, 1};
 }
 
+// The curves: chosen graphs added, smoothed and scaled to the axis.
 HistoryCurves history_curves(const InfoView& view, const std::array<bool, kHistoryGraphs>& graphs) {
     HistoryCurves out;
     const std::int32_t turns = view.stardate - kFirstStardate;
