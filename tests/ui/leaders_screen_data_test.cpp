@@ -257,6 +257,13 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         };
         for (const ui::InputEvent& e : steps) {
             stack.handle(e);
+            // Only the slider keeps the button down: over a box the recording let it go.
+            if (e.type == ui::InputEvent::Type::mouse_down && e.button == ui::MouseButton::left &&
+                kGridSlider.contains(e.pos) && stack.top() != &screen) {
+                ui::InputEvent up = e;
+                up.type = ui::InputEvent::Type::mouse_up;
+                stack.handle(up);
+            }
             REQUIRE_FALSE(stack.finished());
         }
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);

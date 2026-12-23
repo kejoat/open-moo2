@@ -559,3 +559,59 @@ TEST_CASE(
         CHECK(s.scan == 1 - before);
     }
 }
+
+namespace {
+render::Sprite plain(render::Size size, std::uint8_t color) {
+    render::Sprite s;
+    s.size = size;
+    s.coding = render::Sprite::Coding::raw;
+    s.bytes.assign(static_cast<std::size_t>(size.w) * static_cast<std::size_t>(size.h), color);
+    return s;
+}
+
+// A box over another screen: a click on its button closes it; what hangs at the pointer is colour 9.
+class CarryBox final : public ui::Screen {
+public:
+    explicit CarryBox(const render::Sprite* lit) : lit_(lit) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "carry-box"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        return e.type == ui::InputEvent::Type::mouse_down ? ui::Transition::pop() : ui::Transition::stay();
+    }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
+        return {{.field = {10, 10, 4, 4}, .picture = lit_, .at = {10, 10}}};
+    }
+    void draw(ui::Surface& s) override { draw_over_held(s); }
+    void draw_over_held(ui::Surface& s) override { s.draw(hung_, {12, 12}); }
+
+private:
+    const render::Sprite* lit_;
+    render::Sprite hung_ = plain({1, 1}, 9);
+};
+}  // namespace
+
+TEST_CASE(
+    "screen stack: what hangs at the pointer lies over a held button; a closed box tells the screen below where "
+    "the pointer is (#252)",
+    "[ui]") {
+    const render::Sprite lit = plain({4, 4}, 5);
+    std::vector<ui::InputEvent> events;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<test::HeldProbe>(std::vector<ui::HeldButton>{}, events));
+    stack.push(std::make_unique<CarryBox>(&lit));
+    ui::InputEvent e;
+    e.button = ui::MouseButton::left;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = {11, 11};
+    stack.handle(e);
+    ui::Surface surface;
+    stack.draw(surface);
+    CHECK(surface.pixels().at({11, 11}) == 5);
+    CHECK(surface.pixels().at({12, 12}) == 9);
+    e.type = ui::InputEvent::Type::mouse_up;
+    stack.handle(e);
+    REQUIRE(stack.size() == 1);
+    REQUIRE(events.size() == 1);
+    CHECK(events[0].type == ui::InputEvent::Type::mouse_move);
+    CHECK(events[0].pos == render::Point{11, 11});
+}

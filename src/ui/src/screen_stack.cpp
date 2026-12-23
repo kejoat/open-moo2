@@ -242,9 +242,17 @@ void ScreenStack::release_held(InputEvent event) {
 
 void ScreenStack::click_at_pointer(InputEvent event) {
     const Screen* const clicked = screens_.back().get();
+    const std::size_t open = screens_.size();
     event.type = InputEvent::Type::mouse_down;
     event.pos = {pointer_.x - clicked->frame_x(), pointer_.y};
     apply(screens_.back()->handle(event));
+    if (!finished() && phase_ == Phase::none &&
+        screens_.size() < open) {  // the screen below learns where the pointer is
+        event.type = InputEvent::Type::mouse_move;
+        event.pos = {pointer_.x - screens_.back()->frame_x(), pointer_.y};
+        apply(screens_.back()->handle(event));
+        return;
+    }
     if (finished() || phase_ != Phase::none || screens_.back().get() != clicked) {
         return;  // a screen that opens with the click knows nothing of its release
     }
@@ -382,6 +390,7 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
             if (shown->button.picture != nullptr) {
                 target.draw(*shown->button.picture, shown->button.at);
             }
+            s.draw_over_held(target);
         }
     };
     if (s.wide() || surface.width() == kScreenSize.w) {
