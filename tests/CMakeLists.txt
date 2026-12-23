@@ -8,7 +8,8 @@ include(Catch)
 
 file(GLOB_RECURSE OPENMOO2_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp")
 # quiet_crt_dialogs.cpp: no assertion or abort message boxes from Windows debug builds (tests run unattended).
-add_executable(openmoo2_tests ${OPENMOO2_TEST_SOURCES} quiet_crt_dialogs.cpp stack_report.cpp stack_depth.cpp)
+add_executable(openmoo2_tests ${OPENMOO2_TEST_SOURCES} quiet_crt_dialogs.cpp stack_report.cpp stack_depth.cpp
+               log_reset.cpp)
 # Link every module library that exists (modules register themselves in the global property).
 get_property(OPENMOO2_MODULES GLOBAL PROPERTY OPENMOO2_MODULE_TARGETS)
 target_link_libraries(openmoo2_tests PRIVATE ${OPENMOO2_MODULES} Catch2::Catch2WithMain)
