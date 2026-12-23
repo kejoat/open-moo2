@@ -97,7 +97,9 @@ TEST_CASE("build lists: on every colony of real games (needs MOO2_LBX_DIR)", "[a
             one = c;
             // What was ordered is still there, and nothing that stands is built again.
             for (std::size_t i = 0; i < sim::kQueueSlots; ++i) {
-                if (before[c].queue[i] != sim::kQueueEmpty) {
+                // Only the endless item the list's closing item took the place of may be gone (#460).
+                const bool ended = before[c].queue[i] == kListTradeGoods || before[c].queue[i] == kListHousing;
+                if (before[c].queue[i] != sim::kQueueEmpty && !(ended && r.replaced > 0)) {
                     CHECK(std::ranges::find(queue, before[c].queue[i]) != queue.end());
                 }
             }
@@ -139,6 +141,16 @@ TEST_CASE("build lists: on every colony of real games (needs MOO2_LBX_DIR)", "[a
         CHECK(queue_of(session, *one)[0] == kListHousing);
         REQUIRE(session.build_waits.size() == 1);  // the other human's stays, that of a lost colony goes
         CHECK(session.build_waits[0].empire == viewer + 1);
+
+        // Put on by the player the list's housing replaces the trade goods; what only waited does not (#460).
+        REQUIRE(empty());
+        app::forget_waiting(session, *one);
+        CHECK(app::put_on_colony(session, *one, {kListTradeGoods}).added == 1);
+        const app::ListResult waited = app::put_on_colony(session, *one, {kListHousing}, false);
+        CHECK(waited.replaced == 0);
+        CHECK(queue_of(session, *one)[0] == kListTradeGoods);
+        CHECK(app::put_on_colony(session, *one, {kListHousing}).replaced == 1);
+        CHECK(queue_of(session, *one)[0] == kListHousing);
 
         // A new colony takes the list for its kind.
         REQUIRE(empty());
