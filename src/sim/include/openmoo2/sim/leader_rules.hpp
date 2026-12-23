@@ -15,6 +15,7 @@ namespace openmoo2::sim {
 
 inline constexpr std::size_t kLeaderSkillCount = 54;
 
+// The leaders.* rows of the rule file.
 struct LeaderRules {
     std::int32_t start_stardate = 0;
     std::array<std::int32_t, 6> level_start{};  // experience at which level 0..5 starts

@@ -44,6 +44,7 @@ struct ResearchEffect {
     friend bool operator==(const ResearchEffect&, const ResearchEffect&) = default;
 };
 
+// The tables the research routines work on.
 struct ResearchState {
     RecordTable players{kPlayerRecord, kPlayerSlotCount};
     int num_players = 0;
@@ -58,8 +59,10 @@ struct ResearchState {
     std::function<void(ResearchEffectKind kind, int player)> on_recalculation{};
 };
 
+// The research rules on one ResearchState.
 class Research {
 public:
+    // Both references must outlive the object.
     Research(ResearchState& state, const ResearchRules& rules) : s_(state), r_(rules) {}
 
     // ---- cost, chance, estimates (docs/re/research.md section 3.1) ----
@@ -133,6 +136,7 @@ public:
     [[nodiscard]] std::optional<std::vector<HumanChoice>> human_choices(int player) const;
 
 private:
+    // Helpers of the field choice.
     [[nodiscard]] int tier_of_field(int f) const {
         return f < 0 || f >= kResearchFields ? 0 : r_.field_tier[static_cast<std::size_t>(f)];
     }
@@ -147,6 +151,7 @@ private:
             s_.on_recalculation(kind, player);
         }
     }
+    // Fields of the player record.
     [[nodiscard]] int u8(int p, int off) const { return s_.players.u8(p, off); }
     [[nodiscard]] int field_state(int p, int f) const { return s_.players.u8(p, 0xC4 + f); }
     [[nodiscard]] int app_state(int p, int a) const { return s_.players.u8(p, 0x117 + a); }

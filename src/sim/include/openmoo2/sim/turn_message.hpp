@@ -50,17 +50,20 @@ enum class ColonyNote : std::uint8_t {  // byte 3 of a record of kind `colony`; 
     pop_replaced = 11,
 };
 
+// A message record of the turn summary: kind, priority and field bytes.
 struct Message {
     int kind = 0;                         // byte 0
     int priority = 0;                     // byte 1
     std::array<int, kMessageFields> f{};  // bytes 2..9, unsigned
     friend bool operator==(const Message&, const Message&) = default;
 
+    // Reads of the fields by their byte number in the record.
     [[nodiscard]] constexpr int u8(int byte) const { return f[static_cast<std::size_t>(byte - 2)]; }
     [[nodiscard]] constexpr int i8(int byte) const { return static_cast<std::int8_t>(u8(byte)); }
     [[nodiscard]] constexpr int i16(int byte) const {
         return static_cast<std::int16_t>(u8(byte) | (u8(byte + 1) << 8));
     }
+    // Writes of a byte and a word, chainable.
     constexpr Message& b(int byte, int value) {
         f[static_cast<std::size_t>(byte - 2)] = value & 0xFF;
         return *this;
@@ -68,6 +71,7 @@ struct Message {
     constexpr Message& w(int byte, int value) { return b(byte, value).b(byte + 1, value >> 8); }
 };
 
+// An empty message of a kind, and a colony message of a note about a planet.
 [[nodiscard]] constexpr Message make_message(MessageKind kind) {
     Message m;
     m.kind = static_cast<int>(kind);

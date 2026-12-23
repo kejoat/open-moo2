@@ -13,6 +13,7 @@
 
 namespace openmoo2::sim {
 
+// A table of fixed-size little-endian records in the original's layout; out-of-range reads give 0 and are counted.
 class RecordTable {
 public:
     RecordTable() = default;
@@ -21,6 +22,7 @@ public:
           count_(count),
           data_(static_cast<std::size_t>(record_size) * static_cast<std::size_t>(count), 0) {}
 
+    // Shape, the fault count and the raw bytes.
     [[nodiscard]] int record_size() const noexcept { return size_; }
     [[nodiscard]] int count() const noexcept { return count_; }
     [[nodiscard]] std::uint32_t faults() const noexcept { return faults_; }
@@ -34,12 +36,14 @@ public:
                 static_cast<std::size_t>(size_)};
     }
 
+    // Reads of record i at offset o: unsigned and signed, 8, 16 and 32 bits.
     [[nodiscard]] int u8(int i, int o) const noexcept { return static_cast<int>(rd(i, o, 1)); }
     [[nodiscard]] int i8(int i, int o) const noexcept { return static_cast<std::int8_t>(rd(i, o, 1)); }
     [[nodiscard]] int u16(int i, int o) const noexcept { return static_cast<int>(rd(i, o, 2)); }
     [[nodiscard]] int i16(int i, int o) const noexcept { return static_cast<std::int16_t>(rd(i, o, 2)); }
     [[nodiscard]] std::uint32_t u32(int i, int o) const noexcept { return rd(i, o, 4); }
 
+    // Writes, cut to the width.
     void w8(int i, int o, std::int64_t v) noexcept { wr(i, o, 1, static_cast<std::uint32_t>(v)); }
     void w16(int i, int o, std::int64_t v) noexcept { wr(i, o, 2, static_cast<std::uint32_t>(v)); }
     void w32(int i, int o, std::int64_t v) noexcept { wr(i, o, 4, static_cast<std::uint32_t>(v)); }

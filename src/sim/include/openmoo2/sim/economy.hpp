@@ -107,6 +107,7 @@ struct MoraleBreakdown;
 // The rules of colonies and empires on the tables of one EconomyState. `c` is always a colony slot, `player` an empire.
 class Economy {
 public:
+    // Both references must outlive the object.
     Economy(EconomyState& state, const EconomyRules& rules) : s_(state), r_(rules) {}
 
     // ---- the colony pass (docs/re/economy.md "Colony step") ----
@@ -304,6 +305,7 @@ private:
     std::string name_format_short_{};
     bool spy_routine_ = false;
     bool building_routines_ = false;
+    // Set by set_abandoned_colony.
     std::function<void(int, int)> abandoned_remove_{};
     std::function<void(int)> abandoned_destroy_{};
     DesignCost design_cost_{};

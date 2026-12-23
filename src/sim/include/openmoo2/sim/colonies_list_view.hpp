@@ -33,6 +33,7 @@ struct PlanetNote {
     std::uint8_t special = 0;  // planet +0x0F, 0 none
 };
 
+// One colony's line of the colonies list.
 struct ColoniesListRow {
     std::uint16_t colony = 0;  // colony slot
     std::uint16_t star = 0;
@@ -88,6 +89,7 @@ struct EmpireReadout {
     std::int16_t research = 0;
 };
 
+// The colonies list of one empire.
 struct ColoniesListView {
     PlayerId viewer = 0;
     std::vector<ColoniesListRow> rows{};  // colonies of the viewer whose byte +6 is 0, in slot order

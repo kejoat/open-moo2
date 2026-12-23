@@ -23,6 +23,7 @@ namespace openmoo2::sim {
 // viewer's colonies at star `target` (a colony leader); the leader that holds the post goes to the pool.
 enum class LeaderAction : std::uint8_t { hire, pool, dismiss, assign };
 
+// One click of the leaders screen.
 struct LeaderStep {
     LeaderAction action = LeaderAction::hire;
     std::uint8_t leader = 0;   // leader record 0..66

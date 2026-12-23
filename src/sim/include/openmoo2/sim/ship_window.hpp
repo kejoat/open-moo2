@@ -24,6 +24,7 @@ struct PlanetGarrison {
     std::vector<int> defences{};  // building numbers
 };
 
+// The data of the ship window.
 struct ShipWindowView {
     RecordTable record{kCombatShipRecord, 1};
     bool battle = false;  // another layout of the pictures, and the name cannot be changed
@@ -47,6 +48,7 @@ struct ShipWindowView {
 // Tactical Combat off the ship is shown with its owner's best equipment, as the original refits it first.
 [[nodiscard]] ShipWindowView campaign_ship_window(TurnState& state, const TurnRules& rules, int ship);
 
+// Garrison and defences of the colony in the battle.
 [[nodiscard]] PlanetGarrison planet_garrison(const TacticalState& state);
 // The hit points of 100 units of the planet in a battle, with its owner's best armour.
 [[nodiscard]] int planet_structure(const TacticalState& state, const CombatRules& combat, const DesignRules& design);

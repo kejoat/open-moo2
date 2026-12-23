@@ -73,6 +73,7 @@ struct PlanetsListShip {
     std::vector<std::uint8_t> blocked{};  // per star: the refusal is a black hole on the lane
 };
 
+// The data of the planets list.
 struct PlanetsListView {
     PlayerId viewer = 0;
     std::uint8_t viewer_colour = 0;            // colour number of the viewer's empire (picks the ship icons)
@@ -103,6 +104,7 @@ struct PlanetsListView {
 enum class PlanetsSort : std::uint8_t { climate, minerals, size };
 inline constexpr std::size_t kPlanetsSortCount = 3;
 
+// The switches of the list's filters.
 struct PlanetsFilters {
     bool no_enemy = false;        // drop planets at stars where another empire has colonies or ships
     bool normal_gravity = false;  // drop planets with a gravity penalty for the viewer

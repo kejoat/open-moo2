@@ -25,6 +25,7 @@ inline constexpr std::int16_t kQueueOutpostShip = -17;
 inline constexpr std::int16_t kQueueTransport = -11;
 inline constexpr std::int16_t kQueueLargestHull = -16;
 
+// Cost and upkeep of one queue code.
 struct BuildItemFacts {
     std::int16_t code = 0;
     std::int32_t cost = 0;    // "cost here": the colony's price of the item
@@ -32,6 +33,7 @@ struct BuildItemFacts {
     friend bool operator==(const BuildItemFacts&, const BuildItemFacts&) = default;
 };
 
+// A line of the ship list: the queue code, dimmed when it cannot be built now.
 struct BuildListEntry {
     std::int16_t code = 0;
     bool dim = false;  // drawn in the second colour set: the colony cannot build it now
@@ -74,6 +76,7 @@ struct RefitDesign {
     std::array<std::uint8_t, 99> record{};
 };
 
+// Everything the build screen shows of one colony.
 struct BuildScreenView {
     PlayerId viewer = 0;
     std::uint16_t colony = 0;
@@ -122,6 +125,7 @@ struct BuildScreenView {
     // changes; false = as the original, which loses the item behind a moved pair.
     bool whole_moves = true;
 
+    // The facts of a code, nullptr when the view holds none.
     [[nodiscard]] const BuildItemFacts* find_facts(std::int16_t code) const noexcept {
         for (const BuildItemFacts& f : facts) {
             if (f.code == code) {

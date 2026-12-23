@@ -60,6 +60,7 @@ struct LeaderOfferView {
     std::vector<std::uint8_t> gifts{};  // technology numbers of the record the leader brings along
 };
 
+// The data of the leaders screen.
 struct LeadersView {
     PlayerId viewer = 0;
     std::array<std::vector<LeaderRow>, 2> rows{};  // 0 ship officers, 1 colony leaders

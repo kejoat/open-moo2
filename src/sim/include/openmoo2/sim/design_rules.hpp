@@ -29,6 +29,7 @@ inline constexpr int kDesignAiWeightRows = 48;
 inline constexpr int kDesignAiDevices = 12;
 inline constexpr int kDesignAiWishes = 83;
 
+// The design.* tables and the research columns the design routines read.
 struct DesignRules {
     bool fix_miniaturization_loop = false;  // fix.design.miniaturization_loop (set per game, not read from files)
     bool fix_tech_of_player_zero = false;   // fix.design.tech_of_player_zero (likewise)

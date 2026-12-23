@@ -9,6 +9,7 @@
 
 namespace openmoo2::sim {
 
+// The facts about a planet and an empire the estimate needs.
 struct PlanetProspectInput {
     std::uint8_t climate = 0;   // planet type 0..9
     std::uint8_t gravity = 1;   // 0 low, 1 normal, 2 heavy
@@ -27,6 +28,7 @@ struct PlanetProspectInput {
     bool research_plus_one = false;
 };
 
+// What a colony there would give.
 struct PlanetProspects {
     std::int32_t maintenance = 0;  // percent more building upkeep
     std::int32_t worker = 0;       // percent of the workers' output, negative = a penalty
@@ -36,6 +38,7 @@ struct PlanetProspects {
     friend bool operator==(const PlanetProspects&, const PlanetProspects&) = default;
 };
 
+// Pure estimate from the economy rules.
 [[nodiscard]] PlanetProspects planet_prospects(const EconomyRules& rules, const PlanetProspectInput& in) noexcept;
 
 }  // namespace openmoo2::sim

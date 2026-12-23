@@ -12,6 +12,7 @@
 
 namespace openmoo2::sim {
 
+// The command points of an empire by source and use.
 struct CommandSummary {
     static constexpr int kStart = 5;  // every empire has these
     // Colonies by their best orbital base: small (1 point), middle (2), large (3).
@@ -32,6 +33,7 @@ struct CommandSummary {
     int rate = 0;         // BC for every point that is used but missing
     int maintenance = 0;  // BC per turn
 
+    // Points short, 0 when there are enough.
     [[nodiscard]] int missing() const noexcept { return used > total ? used - total : 0; }
     friend bool operator==(const CommandSummary&, const CommandSummary&) = default;
 };

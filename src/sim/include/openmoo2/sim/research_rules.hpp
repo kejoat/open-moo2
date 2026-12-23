@@ -20,6 +20,7 @@ inline constexpr int kResearchTiers = 23;       // tier weights 0..22
 inline constexpr int kFirstRepeatField = 0x4B;  // fields 0x4B..0x52 are the repeatable ones that end every chain
 inline constexpr int kResearchColumns = 8;      // branches of the human choice dialog
 
+// The research.* tables.
 struct ResearchRules {
     std::array<std::int32_t, kResearchFields> field_cost{};  // research points
     std::array<std::int32_t, kResearchFields> field_next{};  // next field of the chain

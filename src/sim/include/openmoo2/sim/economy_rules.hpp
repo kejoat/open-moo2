@@ -14,6 +14,7 @@ namespace openmoo2::sim {
 
 inline constexpr std::size_t kEconomyBuildingIds = 49;  // building ids 0..48
 
+// The economy.* rows of the rule file.
 struct EconomyRules {
     std::array<std::int32_t, 5> mineral_industry{};      // by mineral class
     std::array<std::int32_t, 10> climate_food{};         // by planet type

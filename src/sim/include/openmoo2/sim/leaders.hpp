@@ -39,6 +39,7 @@ struct LeaderAssignTables {
     std::span<const std::uint8_t> star_counts{};
 };
 
+// The tables and counters the leader routines work on.
 struct LeaderState {
     RecordTable leaders{kLeaderRecord, kLeaderSlotCount};
     RecordTable players{kPlayerRecord, kPlayerSlotCount};
@@ -57,8 +58,10 @@ struct LeaderState {
     std::function<bool(int, int)> tech_gate{};
 };
 
+// The leaders' rules on one LeaderState.
 class Leaders {
 public:
+    // Both references must outlive the object.
     Leaders(LeaderState& state, const LeaderRules& rules) : s_(state), r_(rules) {}
 
     // ---- levels ----
@@ -107,21 +110,25 @@ public:
     void turn();
 
 private:
+    // Fields of a leader record.
     [[nodiscard]] int status(int lid) const { return s_.leaders.u8(lid, 0x39); }
     [[nodiscard]] int employer(int lid) const { return s_.leaders.i8(lid, 0x3A); }
     [[nodiscard]] int kind(int lid) const { return s_.leaders.u8(lid, 0x23); }
     [[nodiscard]] int assigned(int lid) const { return s_.leaders.i16(lid, 0x35); }
     [[nodiscard]] int experience(int lid) const { return s_.leaders.u16(lid, 0x24); }
     [[nodiscard]] std::uint32_t skills(int lid) const { return s_.leaders.u32(lid, 0x26); }
+    // Limits and picks.
     [[nodiscard]] bool counts_towards_limit(int lid) const;
     [[nodiscard]] std::int64_t turns_played() const { return s_.stardate - r_.start_stardate; }
     [[nodiscard]] bool famous_of(int player) const;
+    // Records a side effect for the caller.
     void effect(LeaderEffectKind k, int a, int b = 0) {
         s_.effects.push_back({k, a, b});
         if (s_.on_effect) {
             s_.on_effect({k, a, b});
         }
     }
+    // Technology gate of the caller, then the computer players' assignment.
     [[nodiscard]] bool may_gain(int player, int tech) const { return !s_.tech_gate || s_.tech_gate(player, tech); }
     [[nodiscard]] bool better_ship(int best, int ship) const;
     [[nodiscard]] int ship_travel(int lid, int ship) const;

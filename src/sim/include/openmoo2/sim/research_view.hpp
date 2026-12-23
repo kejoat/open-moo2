@@ -16,6 +16,7 @@
 
 namespace openmoo2::sim {
 
+// One line of a research box.
 struct ResearchLine {
     std::uint16_t app = 0;     // the app id; 0 with `placeholder` for a field without a selectable app
     bool placeholder = false;  // the "nothing to pick" line
@@ -56,6 +57,7 @@ struct ResearchListGroup {
     std::vector<ResearchListEntry> entries{};
 };
 
+// The data of the research box.
 struct ResearchBoxView {
     std::array<ResearchSlot, kResearchColumns> slots{};
     std::array<std::uint8_t, kResearchColumns> columns{};  // the branch at every screen position

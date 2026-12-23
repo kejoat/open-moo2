@@ -26,6 +26,7 @@ struct StarShare {
     std::uint8_t colonies = 0;
 };
 
+// One star as the viewer sees it.
 struct StarSight {
     std::uint16_t x = 0;
     std::uint16_t y = 0;
@@ -91,6 +92,7 @@ struct FleetSight {
     std::vector<std::uint16_t> members{};
 };
 
+// The galaxy map of one empire.
 struct GalaxyView {
     PlayerId viewer = 0;
     std::uint16_t width = 0;
@@ -120,6 +122,7 @@ struct ViewOptions {
 };
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
 
+// The view built from the state.
 [[nodiscard]] GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOptions& options = {});
 
 // The fleet of `owner` in orbit at a star (number into the view's fleet list): the one of the star box's ship strip.

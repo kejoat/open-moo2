@@ -41,6 +41,7 @@ struct DesignWeaponLine {
     bool can_add = true;       // one more weapon of the stack fits the hull: the + button is lit, else dull
 };
 
+// Every read-out of the ship design screen.
 struct ShipDesignView {
     PlayerId viewer = 0;
     int colour = 0;  // the viewer's colour number: picks the ship picture block and its palette part

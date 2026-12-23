@@ -35,6 +35,7 @@ struct SettleStep {
     friend bool operator==(const SettleStep&, const SettleStep&) = default;
 };
 
+// What an order would do: the refusal of the pick-up and one step per colonist.
 struct SettlePlan {
     // Not ok: the order cannot be given at all (no such colony, a colonist that cannot be picked up or cannot take the
     // job); `steps` is empty then.

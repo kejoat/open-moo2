@@ -151,6 +151,7 @@ struct TurnRules {
     TacticalSetupRules tactical_setup;
     PicksAgainRules picks_again;  // the screen after technology #62
 
+    // All rule tables of a turn from the rule file.
     [[nodiscard]] static Expected<TurnRules, std::string> from_rule_file(const RuleFile& file);
 };
 
