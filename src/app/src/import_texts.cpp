@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The wording of the import screen in English and German; the program's own texts.
 #include "openmoo2/app/import_texts.hpp"
 
 #include <algorithm>
@@ -88,6 +89,7 @@ bool de(Language l) noexcept {
     return l == Language::german;
 }
 
+// A language code of the game data, spelled out.
 std::string name_of(const std::string& code, Language l) {
     if (code == "en") {
         return de(l) ? "Englisch" : "English";
@@ -111,11 +113,13 @@ content::UiLanguage ui(Language l) noexcept {
     return de(l) ? content::UiLanguage::de : content::UiLanguage::en;
 }
 
+// Bytes as whole megabytes.
 std::string size_text(std::uint64_t bytes) {
     const std::uint64_t mb = (bytes + 524288) / 1048576;
     return std::format("{} MB", mb);
 }
 
+// The first `most` names and how many more there are.
 std::string file_list(const std::vector<std::string>& names, std::size_t most, Language l) {
     std::string out;
     for (std::size_t i = 0; i < names.size() && i < most; ++i) {
@@ -130,6 +134,7 @@ std::string file_list(const std::vector<std::string>& names, std::size_t most, L
 
 }  // namespace
 
+// The fixed labels of the screen.
 const ImportLabels& import_labels(Language language) noexcept {
     return de(language) ? kGerman : kEnglish;
 }
@@ -146,6 +151,7 @@ std::string say(const content::Message& message, Language language) {
     return content::localized_text(message, ui(language));
 }
 
+// The colour class of a list entry.
 Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair) noexcept {
     if (!check.readable) {
         return Tone::bad;
@@ -159,6 +165,7 @@ Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair) no
     return check.detection.match == content::Match::incomplete ? Tone::caution : Tone::bad;
 }
 
+// The short state shown beside an entry.
 std::string entry_status(const content::SourceCheck& check, Language l, const EntryRepair& repair) {
     if (!check.readable) {
         return de(l) ? "nicht lesbar" : "cannot be read";
@@ -185,6 +192,7 @@ std::string entry_status(const content::SourceCheck& check, Language l, const En
     return {};
 }
 
+// The explanation of the chosen entry: what was found and what to do.
 std::string describe_entry(const content::SourceCheck& check, Language l, const EntryRepair& repair) {
     const std::string where = check.label;
     if (check.damaged()) {
@@ -318,6 +326,7 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
     return out;
 }
 
+// The line after an action that did not go through.
 std::string describe_notice(FlowNotice notice, Language l) {
     switch (notice) {
         case FlowNotice::none:
@@ -342,6 +351,7 @@ std::string describe_notice(FlowNotice notice, Language l) {
     return {};
 }
 
+// Progress of a running import.
 std::string describe_progress(const FlowSnapshot& s, Language l) {
     std::string what;
     if (s.stage == "extract") {
@@ -364,6 +374,7 @@ std::string describe_progress(const FlowSnapshot& s, Language l) {
     return what;
 }
 
+// Progress of checking a source.
 std::string describe_checking(const FlowSnapshot& s, Language l) {
     std::string out = (de(l) ? "Prüfe: " : "Checking: ") + s.busy;
     std::string step;
@@ -383,6 +394,7 @@ std::string describe_checking(const FlowSnapshot& s, Language l) {
     return out + "\n" + step;
 }
 
+// The text after a finished import.
 std::string describe_result(const FlowSnapshot& s, Language l) {
     if (!s.result) {
         return {};
@@ -407,6 +419,7 @@ std::string describe_result(const FlowSnapshot& s, Language l) {
     return out;
 }
 
+// The text after a failed import.
 std::string describe_failure(const FlowSnapshot& s, Language l) {
     std::string out = de(l) ? "Der Import konnte nicht abgeschlossen werden:\n" : "The import could not be finished:\n";
     out += s.error_message.text.empty() ? s.error : say(s.error_message, l);
