@@ -55,6 +55,14 @@ constexpr std::int32_t kHelpTitleDown = 12;  // from the top of the box
 constexpr std::int32_t kHelpTextDown = 44;
 constexpr std::int32_t kHelpTextX = 20;
 constexpr std::int32_t kHelpTextExtra = 8;
+constexpr std::int32_t kHelpTitlePitch = 20;  // between the lines of a long title
+
+// How the title of the help box is written.
+TextLook help_title_look() {
+    TextLook look = kHelpBoxText;
+    look.font = 4;
+    return look;
+}
 
 // Loads pictures and keeps the first error.
 class PartLoader {
@@ -820,12 +828,21 @@ void HelpBoxScreen::draw(Surface& surface) {
 
 render::Point draw_help_box(Surface& surface, const NativePainter& painter, const NoticeBoxArt& art,
                             std::string_view title, std::size_t lines) {
-    TextLook look = kHelpBoxText;
-    look.font = 4;
+    // A title wider than the box goes on in further lines, and the box grows by them (#514).
+    const auto titles = help_title_lines(painter, title);
+    const std::int32_t more = static_cast<std::int32_t>(std::max<std::size_t>(titles.size(), 1) - 1) * kHelpTitlePitch;
     const NoticeLayout box =
-        draw_notice_frame(surface, art, static_cast<std::int32_t>(lines) * kHelpBoxPitch + kHelpTextExtra);
-    painter.text(look, {box.at.x + kHelpTextX, box.at.y + kHelpTitleDown}, title);
-    return {box.at.x + kHelpTextX, box.at.y + kHelpTextDown};
+        draw_notice_frame(surface, art, static_cast<std::int32_t>(lines) * kHelpBoxPitch + kHelpTextExtra + more);
+    std::int32_t y = box.at.y + kHelpTitleDown;
+    for (const std::string& line : titles) {
+        painter.line(help_title_look(), {box.at.x + kHelpTextX, y}, line);
+        y += kHelpTitlePitch;
+    }
+    return {box.at.x + kHelpTextX, box.at.y + kHelpTextDown + more};
+}
+
+std::vector<std::string> help_title_lines(const NativePainter& painter, std::string_view title) {
+    return painter.wrap(help_title_look(), title, kHelpBoxTextWidth);
 }
 
 std::string tail_fitting(const NativePainter& painter, const TextLook& look, std::string text, std::int32_t width) {
