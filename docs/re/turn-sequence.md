@@ -883,6 +883,12 @@ summary's records). Differences that only a long game showed, all repaired:
 | 20 | The first ship at a star with the special 11 fills event slot 32 (empire, state 1), the news of that place |
 | 26 | The random events and the race 13 option are the settings bytes 0x30 and 0x101 of the save. The loop took events as always on and read the other one from a byte that is always 0, so a game **without random events had them** and the luck pick's divisor was 6 instead of 8 |
 | 39 | Ships of the owners above 8 (monsters) are repaired completely every turn, wherever they are |
+| 5, 23 | A computer empire of difficulty 3 and above may **give up a star in a battle** (step 25 leaves the mark 8 + attacker at the star, +0x67 + owner). The next turn's AI data pass turns it into a hand-over when both still live and the star may be given (0xE4A09, 0xE4AB3), and step 23 moves the colonies. The oracle had a stand-in for 0xE4AB3 and the loop only cleared the mark, so **the attacker never got the colony** |
 
 One undefined value is left: the first planner of step 14 may read stack bytes as "first covered turn"
 ([`ai-fleet-planner.md`](ai-fleet-planner.md) section 5).
+
+**Real games** (`longrun.py`, `series_cmp.py`: the program plays one turn from every recorded save, all bytes compared):
+see [`../roadmap/parity-1.0.md`](../roadmap/parity-1.0.md) row T10 for the numbers. What differs in those saves is not a rule: places of
+the map's boxes and marks of news already shown, unused bytes of message and spy records, and the answers of the recording
+script (officers sent away, research targets, audiences).

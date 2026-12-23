@@ -177,6 +177,32 @@ TEST_CASE("turn links: an empire that serves another one is absorbed in step 23 
     CHECK(t.stars.u8(1, 0x14) == 0);  // the map shows the star as empire 0's
 }
 
+TEST_CASE("turn links: a star a computer empire gave up in a battle belongs to the attacker one turn later",
+          "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kMark = 0x67, kOffered = 8, kRange = 0x324, kColonyStars = 0x38;
+    TurnState t = two_empires();
+    t.stars.w8(1, kMark + 1, kOffered + 0);  // what the battle of the turn before left: empire 1 offers it to empire 0
+    t.stars.w8(0, kColonyStars, 3);          // empire 1 has a colony at another star
+    t.players.w16(0, kRange, 100);
+
+    TurnState dead = t;
+    dead.players.w8(0, kElim, 1);
+    REQUIRE(run_only(dead, rules, kStepAiComputeData).ok);
+    CHECK(dead.stars.u8(1, kMark + 1) == kNone8);
+
+    TurnState last = t;
+    last.stars.w8(0, kColonyStars, 1);  // its only star: refused, the offer is gone
+    REQUIRE(run_only(last, rules, kStepAiComputeData).ok);
+    CHECK(last.stars.u8(1, kMark + 1) == kNone8);
+
+    REQUIRE(run_only(t, rules, kStepAiComputeData).ok);
+    CHECK(t.stars.u8(1, kMark + 1) == 0);
+    REQUIRE(run_only(t, rules, kStepAbsorbPass).ok);
+    CHECK(t.colonies.u8(1, 0) == 0);
+    CHECK(t.stars.u8(1, kMark + 1) == kNone8);
+}
+
 TEST_CASE("turn links: an empire without a colony leaves the game after the battles, with the news (#172)",
           "[sim][turn]") {
     const TurnRules rules = classic_rules();

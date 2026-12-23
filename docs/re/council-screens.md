@@ -77,7 +77,8 @@ The council's session needs the human in the middle of the turn, so the remake s
 4. When the answer accepted a ruling, the end-of-game check of the same turn hits: the winner's clips, the score screen
    and the hall of fame follow ([`hall-of-fame.md`](hall-of-fame.md)).
 
-Without a plan (the scripted `--turns` runs) a convened council is skipped with a note, as before. A refused ruling
+In the scripted `--turns` runs the human abstains and refuses a ruling (2026-12-23; before, the council was skipped,
+so the votes of the others changed no relation). Without any plan a convened council is skipped with a note. A refused ruling
 records the surrender, hand-over and war effects, and the turn runs the bodies behind them ([`council.md`](council.md)
 sections 5 and 9b, `apply_council_bodies`): absorbed empires and handed-over stars give their colonies to the new owner,
 absorbed ships change owner (officers back to the pool), technologies go to the master, the empire is eliminated.

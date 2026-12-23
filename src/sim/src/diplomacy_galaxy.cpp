@@ -140,6 +140,41 @@ bool may_hand_over(TurnState& ts, RecordTable& players, const TurnRules& rules, 
     return false;
 }
 
+void hand_over(TurnState& ts, int star, int giver, int taker) {
+    const auto claim = [&](int k) { return kStarClaim + k; };
+    ts.stars.w8(star, claim(giver), taker);
+    for (int k = ts.num_players - 1; k >= 0; --k) {
+        if (ts.stars.i8(star, claim(k)) == giver) {
+            ts.stars.w8(star, claim(k), taker);
+        }
+    }
+    if (ts.stars.i8(star, claim(taker)) != -1) {
+        for (int k = ts.num_players - 1; k >= 0; --k) {
+            if (ts.stars.i8(star, claim(k)) == taker) {
+                ts.stars.w8(star, claim(k), ts.stars.u8(star, claim(taker)));
+            }
+        }
+    }
+}
+
+void give_up_beaten_stars(TurnState& ts, const TurnRules& rules) {
+    constexpr int kAsked = 8, kPlayerDead = 0x24;  // a mark of 8 + empire is an offer made in a battle
+    for (int p = ts.num_players - 1; p >= 0; --p) {
+        for (int s = ts.num_stars - 1; s >= 0; --s) {
+            const int mark = ts.stars.i8(s, kStarClaim + p);
+            if (mark < kAsked) {
+                continue;
+            }
+            ts.stars.w8(s, kStarClaim + p, 0xFF);
+            const int taker = mark - kAsked;
+            if (taker < ts.num_players && ts.players.u8(p, kPlayerDead) == 0 &&
+                ts.players.u8(taker, kPlayerDead) == 0 && may_hand_over(ts, ts.players, rules, s, p, taker)) {
+                hand_over(ts, s, p, taker);
+            }
+        }
+    }
+}
+
 int systems_with_fleet(const TurnState& ts, int a, int b) {
     constexpr int kKind = 0x11, kOwner = 0x63, kMode = 0x64, kPlace = 0x65;
     constexpr int kModeOffset = 500, kModes = 3;  // mode 0 at the star, 1 and 2 on the way (+500 and +1000)

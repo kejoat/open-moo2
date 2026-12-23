@@ -389,7 +389,7 @@ void Ai::data_pass(int num_stars) {
         inf[static_cast<std::size_t>(p * kAiEmpireInfo + 3)] = static_cast<std::uint8_t>(v >> 8);
     }
 
-    // surrender marks: the marks are cleared (the surrender decision itself is not modelled)
+    // offers of beaten empires: used and cleared before (`give_up_beaten_stars`); alone, the pass only clears them
     for (int p = npl - 1; p >= 0; --p) {
         for (int s = num_stars - 1; s >= 0; --s) {
             if (st.i8(s, 0x67 + p) > 7) {

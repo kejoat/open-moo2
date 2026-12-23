@@ -123,6 +123,9 @@ Parsecs between two points = the smallest q with `900 q^2 >= dx^2 + dy^2` (30 un
    close, the nearest non-home star (C library sort, equal distances in its order) gets 2 new planets if it has none
    (it becomes red, size/picture rolled, its old bodies stay orphaned in the table) and is moved in steps of 10 units
    toward the home until it is within 4 parsecs.
+   The planet for an occupied orbit is made in the first free record, copied over the old body and the count lowered again
+   (0x7C3C4), so **its copy stays behind the last planet** of the table and in the save until a later planet overwrites
+   it (`GeneratedGalaxy::planet_leftovers`; seen in 1 of 30 recorded new games, 2026-12-23).
 5. A **food world within 6 parsecs** per player (not for rock-eater races): if none of the near stars with planets has
    a body with food, an empty near star gets a new food planet (its class is re-rolled to 0..4 when brown or black),
    else a random entry of the non-food body list is re-rolled as a food planet. Quirk: that list is shared by all

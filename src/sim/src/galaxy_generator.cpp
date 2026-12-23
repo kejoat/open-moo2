@@ -2716,7 +2716,7 @@ private:
             st.in_nebula = static_cast<std::uint8_t>(sget(s, S_IN_NEBULA));
             g.stars.push_back(st);
         }
-        for (int p = 0; p < bodies_used_; ++p) {
+        const auto planet_record = [this](int p) {
             GeneratedPlanet pl;
             pl.colony = static_cast<std::int16_t>(pget_word(p, P_COLONY));
             pl.star = static_cast<std::uint8_t>(pget(p, P_STAR));
@@ -2731,7 +2731,13 @@ private:
             pl.food = static_cast<std::uint8_t>(pget(p, P_FOOD));
             pl.farms = static_cast<std::uint8_t>(pget(p, P_FARMS));
             pl.special = static_cast<std::uint8_t>(pget(p, P_SPECIAL));
-            g.planets.push_back(pl);
+            return pl;
+        };
+        for (int p = 0; p < bodies_used_; ++p) {
+            g.planets.push_back(planet_record(p));
+        }
+        for (int p = bodies_used_; p < planet_slots_ && pget(p, P_KIND) != 0; ++p) {
+            g.planet_leftovers.push_back(planet_record(p));
         }
         g.nebulae = nebulae_;
         g.nebula_slots = nebula_slots_;

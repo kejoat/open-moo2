@@ -35,6 +35,11 @@ struct OfficerBonuses {
 // between the two yet, the star is in the taker's range and the giver keeps a colony somewhere else.
 [[nodiscard]] bool may_hand_over(TurnState& ts, RecordTable& players, const TurnRules& rules, int star, int giver,
                                  int taker);
+// 0xE4AB3: marks the star as handed over from `giver` to `taker` (the turn change moves the colonies).
+void hand_over(TurnState& ts, int star, int giver, int taker);
+// The end of the AI data pass (0xD3D34, turn step 5): what a computer empire offered in a battle of the last turn (mark
+// 8 + empire) becomes a hand-over when both still live and the star may be given; step 23 then moves its colonies.
+void give_up_beaten_stars(TurnState& ts, const TurnRules& rules);
 
 // 0xDBDB8: the number of systems with a colony of `b` at which a warship of `a` stands or to which one is on its way.
 [[nodiscard]] int systems_with_fleet(const TurnState& ts, int a, int b);

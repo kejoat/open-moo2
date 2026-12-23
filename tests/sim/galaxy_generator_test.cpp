@@ -145,6 +145,28 @@ TEST_CASE("galaxy generator: same seed gives the same galaxy, other seeds differ
     CHECK(differs);
 }
 
+TEST_CASE("galaxy generator: a planet made for a taken orbit leaves its first copy behind the table", "[galaxy]") {
+    const auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    int galaxies = 0;
+    for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+        const auto g = sim::generate_galaxy(rules, in, settings(seed * 7919U, 1, 7));
+        REQUIRE(g.has_value());
+        galaxies += g->planet_leftovers.empty() ? 0 : 1;
+        for (const auto& left : g->planet_leftovers) {
+            CHECK(left.kind == 3);
+            CHECK(left.colony == -1);
+            // The body of that orbit is this planet (an orbit's record exists once).
+            const auto same = [&left](const sim::GeneratedPlanet& p) {
+                return p.star == left.star && p.orbit == left.orbit;
+            };
+            CHECK(std::ranges::count_if(g->planets, same) == 1);
+        }
+    }
+    CHECK(galaxies > 0);
+    CHECK(galaxies < 60);
+}
+
 TEST_CASE("galaxy generator: structure of a generated galaxy", "[galaxy]") {
     const auto rules = classic_rules();
     const auto in = synthetic_inputs();

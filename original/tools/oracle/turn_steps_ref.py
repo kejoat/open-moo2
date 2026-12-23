@@ -57,8 +57,9 @@ log = logging.getLogger("turn_steps_ref")
 MAX_INSN = 8_000_000_000
 ICON = 33
 # stand-ins of the battle reference that must run for real in a whole turn
-# (0x646F9 ..: invader ships lost and sent home; 0x8A4C4: the owner marks of the stars, without the fleet icons)
-REAL = (0xE2D72, 0xE45FF, 0x233AB, 0x646F9, 0x6474B, 0x6485F, 0x8A4C4)
+# (0x646F9 ..: invader ships lost and sent home; 0x8A4C4: the owner marks of the stars, without the fleet icons;
+# 0xE4AB3: a star given up in a battle changes hands)
+REAL = (0xE2D72, 0xE45FF, 0x233AB, 0x646F9, 0x6474B, 0x6485F, 0x8A4C4, 0xE4AB3)
 NO_EFFECT = {0x1191CA: "progress callback", 0xEEB3A: "progress bar", 0xD574D: "frame pop", 0x123E6C: "mouse fields",
              0xA0305: "fleet icons", 0xA07C8: "fleet icons 2"}
 EVENTS, EVENT_REC = 0x192BA4, 9

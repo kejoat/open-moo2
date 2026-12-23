@@ -33,6 +33,23 @@ start of a game still asks for the home star name, and the first turn asks for a
 hand once and save (the sample used for the first results was taken at stardate 3500.1). If a dialog appears the run
 fails with exit code 3 and names the screenshot (`original/capture/headless-N/turncmp-<run>-turn.png`).
 
+## longrun.py and series_cmp.py: whole games (2026-12-23)
+
+`longrun.py` (runs inside WSL, one process per instance) lets the original play for hundreds of turns: it presses TURN,
+answers every box by script and keeps one save per turn, about 7 seconds each. The human empire does nothing, so it
+lives longest with defences put into the start save. `more` goes on with an instance that stopped at an unknown
+screen, `new` records a list of new games.
+
+```
+wsl -d Ubuntu --exec python3 -u .../longrun.py game ID local/tmp/x/series/A 200 --load .../START.GAM
+wsl -d Ubuntu --exec python3 -u .../longrun.py more ID local/tmp/x/series/A 100
+py -3 -I original/tools/turncmp/series_cmp.py openmoo2.exe original/install/1.31-en local/tmp/x/series/A local/tmp/x/out
+```
+
+`series_cmp.py` plays every turn once in the remake (Classic, no fixes) and compares all bytes. Turns with an answer of the
+script (an officer sent away, a research target, an audience clicked through) differ in just that; the tool's text says what it
+takes out and what it lists. Copy the start save to `t000.GAM` when the series began with `--load`.
+
 ## session.py: one-action experiments (issue #40)
 
 `session.py` keeps an instance running between calls (`load`, `click`, `move`, `snap`, `fin`, `exp`, `stop`; see its

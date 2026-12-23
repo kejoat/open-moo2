@@ -181,6 +181,9 @@ struct GeneratedGalaxy {
     GalaxyDimensions dimensions{};  // star count, slots and map scales the galaxy was made with
     std::vector<GeneratedStar> stars{};
     std::vector<GeneratedPlanet> planets{};
+    // Records behind the last planet that are not empty: a new planet for an orbit that already has a body is made in
+    // the first free record and copied over the body, and the original leaves the first copy in the table.
+    std::vector<GeneratedPlanet> planet_leftovers{};
     std::vector<Nebula> nebulae{};
     // The four nebula records as a save holds them: a pass of the generator that was given up can leave a record behind
     // those in use.

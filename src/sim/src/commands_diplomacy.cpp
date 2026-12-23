@@ -233,7 +233,6 @@ void rebuild_exchange_lines(Diplomacy& dip, int player, int other, CommandResult
 
 constexpr std::int64_t kTechMax =
     0xC343CB00LL;  // the upper bound the original passes to the tech list: no limit in practice
-void hand_over(TurnState& ts, int star, int giver, int taker);
 std::vector<int> hand_over_stars(TurnState& ts, const TurnRules& rules, int giver, int taker);
 std::vector<int> money_gift_options(std::int64_t treasury);
 std::int32_t treasury_of(const TurnState& ts, int p);
@@ -596,7 +595,6 @@ bool partner_ship_in_my_system(const TurnState& ts, int human, int ai) {
 }
 
 // ---- the hand-over of a system (0xE4A09, 0xE4AB3, 0xE5B69, 0xFF666) ----
-constexpr int kStarClaim = 0x67;  // s8 per empire: the empire that gets this empire's share of the system (-1 none)
 constexpr int kStarColonized = 0x38;
 constexpr int kStarOrbitsOff = 0x4A;
 constexpr int kStarsPlanetColony = 0, kColonyPop = 0xA;
@@ -615,24 +613,6 @@ int star_population(const TurnState& ts, int owner, int star) {
         }
     }
     return sum;
-}
-
-// 0xE4AB3: marks the star as handed over from `giver` to `taker` (the turn change moves the colonies).
-void hand_over(TurnState& ts, int star, int giver, int taker) {
-    const auto claim = [&](int k) { return kStarClaim + k; };
-    ts.stars.w8(star, claim(giver), taker);
-    for (int k = ts.num_players - 1; k >= 0; --k) {
-        if (ts.stars.i8(star, claim(k)) == giver) {
-            ts.stars.w8(star, claim(k), taker);
-        }
-    }
-    if (ts.stars.i8(star, claim(taker)) != -1) {
-        for (int k = ts.num_players - 1; k >= 0; --k) {
-            if (ts.stars.i8(star, claim(k)) == taker) {
-                ts.stars.w8(star, claim(k), ts.stars.u8(star, claim(taker)));
-            }
-        }
-    }
 }
 
 // 0x1C417 and the system picker: the stars `giver` may hand over to `taker` (those with a colony of the giver).

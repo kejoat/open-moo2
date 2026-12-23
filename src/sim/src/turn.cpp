@@ -35,9 +35,9 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {2, "turn_progress_slices", K::ui_only, "progress bar shares"},
     {3, "fn_invader_turn", K::ported, "income, buying, attack test and wave of the invaders (#192)"},
     {4, "player_picks_restore", K::ported, "race picks changed with tech #62 come into use (#172)"},
-    {5, "ai_compute_data", K::partial,
+    {5, "ai_compute_data", K::ported,
      "the data pass tables, the planet worth tables, the ship strengths, the fleet planner's tables and the empire "
-     "ratings (100 draws) are ported (#192); the surrender decision is not"},
+     "ratings (100 draws) are ported (#192); stars given up in a battle change hands"},
     {6, "diplomacy_pending_actions", K::ported, ""},
     {7, "diplomacy_war_memory_update", K::ported, "war targets of the computer empires at the humans (#172)"},
     {8, "diplomacy_turn_begin", K::ported, ""},
@@ -2312,6 +2312,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                                  [&c](int size, int leader, int star) { return place_invader(c, size, leader, star); });
                     break;
                 case kStepAiComputeData:
+                    give_up_beaten_stars(ts, rules);
                     // the empire ratings of the data pass draw inside AiFleets::data_tables (#192)
                     with_ai(c, [&c](Ai& ai) {
                         ai.data_pass(c.ts.num_stars);

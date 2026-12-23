@@ -459,9 +459,11 @@ private:
             }
             st.w8(s, kStNebula, gs.in_nebula);
         }
-        for (std::size_t i = 0; i < g.planets.size(); ++i) {
+        const std::size_t used = g.planets.size();
+        const std::size_t records = std::min<std::size_t>(used + g.planet_leftovers.size(), layout_.planet_slots);
+        for (std::size_t i = 0; i < records; ++i) {
             const int p = static_cast<int>(i);
-            const sim::GeneratedPlanet& gp = g.planets[i];
+            const sim::GeneratedPlanet& gp = i < used ? g.planets[i] : g.planet_leftovers[i - used];
             pl.w16(p, kPlColony, 0xFFFF);
             pl.w8(p, kPlStar, gp.star);
             pl.w8(p, kPlOrbit, gp.orbit);

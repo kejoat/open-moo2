@@ -3942,8 +3942,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             session.undo.observe(session);
         }
         if (options.turns > 0 || !options.orders.empty()) {
-            // --turns N: the turn button pressed N times before the first frame (headless tests).
+            // --turns N: the turn button pressed N times before the first frame (headless tests). Nobody answers: at a
+            // council the player abstains and refuses a ruling, so the votes of the others still count.
             for (std::int64_t t = 0; t < options.turns; ++t) {
+                session.council_plan = sim::CouncilPlan{.vote = 2, .answer = 1};
                 if (const std::string err = end_turn(session); !err.empty()) {
                     report_error(err);
                     return 1;

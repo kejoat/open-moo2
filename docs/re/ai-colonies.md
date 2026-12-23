@@ -355,7 +355,7 @@ them:
 |---|---|
 | `sim/ai_rules.hpp`, `src/ai_rules.cpp` | `AiRules`: the numeric tables read from `data/rules/classic-1.31/ai.rules` (enabling technology per building id, buy rates, hull weights, strength bias, the new-tech queue rows and the gravity row, the weight of "nothing"), validated; also in `content::GameRules::ai` |
 | `sim/ai.hpp`, `src/ai_buildings.cpp` | `Ai`: can-build test (0 / 1 / 2), `building_score` (the formula of every building id), conquered test, queue deletion, `choice_weights`, `choose_colony_building`, `room_for_another_pop` (6) |
-| `src/ai_data.cpp` | `Ai::data_pass(num_stars)`: all tables of 6a (`AiData`), clears the arrival masks and surrender marks |
+| `src/ai_data.cpp` | `Ai::data_pass(num_stars)`: all tables of 6a (`AiData`), clears the arrival masks and surrender marks ; the hand-over itself: `give_up_beaten_stars` (`diplomacy_galaxy.cpp`), called before it in step 5 (2026-12-23) |
 | `src/ai_needs.cpp` | `mean_ship_strength`, `compute_needs`, `compute_empire_needs`, `war_level` (6b); the ship strengths are an input (u16 per ship and empire), the needs table keeps the original's addresses (`AiNeeds`) |
 | `src/ai_colonies.cpp` | `collect`, `new_tech_queues` (3), `freighter_cheat` (4), `buy_outright` (5), the job steps and the library sort of the pop lists (2, 7), `run_planners` (data pass, then every AI empire highest first) |
 
