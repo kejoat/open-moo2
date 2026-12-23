@@ -96,6 +96,10 @@ byte +5 of the planet record, sizes 0..4 give 56, 80, 108, 134, 150 pixel pictur
 part (colours 224..255). Drawn at the cell's corner plus (9, 7) for size 2 and plus (0, 0) for the other sizes (*static* for the
 others). The slot's own hull byte is 3.
 
+At the **extra star** the slot has no colony, but it is not removed (in every other battle without a colony it is, 0x4aa1a). Its pictures are
+`CMBTPLNT.LBX` 60 on the map (108 pixels, placed like size 2), 61 for the portrait and 62 for the palette part (0x4a8d3). The radar does not
+show it. *Verified* (2026-12-23: two battles, all pictures).
+
 ## The selected ship's ring and the pointer's box (verified)
 
 - **Ring:** the selected ship (word 0x1918f8; not the planet slot) of the viewer gets a ring picture of 4 frames, frame

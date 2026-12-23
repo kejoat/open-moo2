@@ -327,6 +327,9 @@ void draw_tactical_effects(Surface& surface, const TacticalArt& map, const Tacti
                             draw_scattered(surface, *ship, at, op.percent, op.frame);
                         } else {
                             draw_tactical_cloaking(surface, map, *ship, at, op.turn, op.frame);
+                            TacticalShip seen = *of;  // everybody sees it while it changes
+                            seen.cloak = TacticalShip::Cloak::none;
+                            draw_tactical_ship_sign(surface, map, setup, seen, *ship, op.at);
                         }
                     }
                 }

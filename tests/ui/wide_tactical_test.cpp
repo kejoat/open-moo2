@@ -16,6 +16,8 @@
 
 #include "../sim/tactical_cases.inc"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/tactical_effects.hpp"
 #include "openmoo2/ui/tactical_options.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -779,6 +781,87 @@ TEST_CASE("tactical screen: a ship right of the view is not drawn at all (#252)"
         CHECK(drawn(31, hull));
         CHECK_FALSE(drawn(32, hull));
     }
+}
+
+// Grey steps with nothing black but colour 0, for signs that look for the closest colour.
+formats::Vga6Palette greys() {
+    formats::Vga6Palette p{};
+    for (std::size_t k = 1; k < p.size(); ++k) {
+        const auto v = static_cast<std::uint8_t>(1 + k % 63);
+        p.at(k) = {v, v, v};
+    }
+    return p;
+}
+
+// With `signs` a ship keeps the sign of its side while it vanishes and appears again, though it is drawn apart then.
+TEST_CASE("tactical screen: a ship that cloaks keeps its sign (#252)", "[ui][tactical][access]") {
+    constexpr int kSide = 24, kColour = 9;
+    ui::TacticalArt art;
+    auto block = std::make_shared<render::Sprite>();
+    block->size = {kSide, kSide};
+    block->coding = render::Sprite::Coding::raw;
+    block->bytes.assign(static_cast<std::size_t>(kSide * kSide), kColour);
+    art.ships[{0, 0, 0, 0, 0, 0, 0}] = block;
+    const auto other_pixels = [&](bool signs, ui::TacticalShip::Cloak cloak) {
+        ui::TacticalSetup setup;
+        setup.ships.push_back({.slot = 1, .x = 10, .y = 10, .hull = 1, .cloak = cloak});
+        ui::Surface surface;
+        surface.set_palette(greys());
+        const ui::TacticalEffectOp op{
+            .kind = ui::TacticalEffectOp::Kind::cloaked, .at = {200, 200}, .ship = 1, .turn = 8};
+        ui::set_access_look({.signs = signs});
+        ui::draw_tactical_effects(surface, art, setup, 0, {op});
+        ui::set_access_look({});
+        std::ptrdiff_t n = 0;
+        for (std::int32_t row = 0; row < ui::kScreenSize.h; ++row) {
+            n += std::ranges::count_if(std::as_const(surface).pixels().row(row),
+                                       [](std::uint8_t v) { return v != 0 && v != kColour; });
+        }
+        return n;
+    };
+    for (const auto cloak :
+         {ui::TacticalShip::Cloak::none, ui::TacticalShip::Cloak::half, ui::TacticalShip::Cloak::hidden}) {
+        CAPTURE(static_cast<int>(cloak));
+        CHECK(other_pixels(false, cloak) == 0);
+        CHECK(other_pixels(true, cloak) > 0);
+    }
+}
+
+// The planet's picture on the map is packed; its sign is placed by the unpacked one.
+TEST_CASE("tactical screen: with signs a colony has the sign of its side (#252)", "[ui][tactical][access]") {
+    constexpr int kSide = 24, kColour = 9;
+    ui::TacticalArt art;
+    auto pixels = std::make_shared<render::Sprite>();
+    pixels->size = {kSide, kSide};
+    pixels->coding = render::Sprite::Coding::raw;
+    pixels->bytes.assign(static_cast<std::size_t>(kSide * kSide), kColour);
+    art.planet_pixels = pixels;
+    art.palette = greys();
+    auto packed = std::make_shared<render::Sprite>();  // nothing in it: only the sign is seen
+    packed->size = pixels->size;
+    art.planet = packed;
+    const auto seen = [&](bool signs, int owner) {
+        ui::TacticalSetup setup;
+        setup.planet_type = 0;
+        setup.ring = false;
+        setup.sides = {{owner, 2}};
+        setup.ships.push_back({.slot = 0, .owner = owner, .x = 10, .y = 10});
+        ui::set_access_look({.signs = signs});
+        ui::Surface surface;
+        ui::draw_tactical(surface, art, setup);
+        ui::set_access_look({});
+        return surface;
+    };
+    const auto same = [](const ui::Surface& one, const ui::Surface& other) {
+        for (std::int32_t row = 0; row < ui::kScreenSize.h; ++row) {
+            if (!std::ranges::equal(one.pixels().row(row), other.pixels().row(row))) {
+                return false;
+            }
+        }
+        return true;
+    };
+    CHECK_FALSE(same(seen(true, 1), seen(false, 1)));
+    CHECK(same(seen(true, 8), seen(false, 8)));  // side 8 has no sign
 }
 
 // 0x2e96f: the list has a line for each of the eight slots, an empty one stays free.

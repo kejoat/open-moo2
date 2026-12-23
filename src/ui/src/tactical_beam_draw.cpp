@@ -182,7 +182,7 @@ void draw_number(Surface& surface, const TacticalPanelArt& panel, const Op& op) 
 }  // namespace
 
 Expected<std::shared_ptr<const TacticalBeamArt>, std::string> load_tactical_beam_art(
-    Assets& assets, const formats::Vga6Palette& palette, const formats::Vga6Palette& listed) {
+    Assets& assets, const formats::Vga6Palette& palette, const formats::Vga6Palette& listed, bool starts_black) {
     auto art = std::make_shared<TacticalBeamArt>();
     const auto colours = assets.picture(kBeamArchive, 0);
     if (!colours || !(*colours)->palette) {
@@ -205,13 +205,16 @@ Expected<std::shared_ptr<const TacticalBeamArt>, std::string> load_tactical_beam
             frames.push_back(std::move(*sprite));
         }
     }
-    // A battle starts with the colours of the big explosions in the beams' place.
+    // A battle starts with the colours of the big explosions in the beams' place, or with black.
     const auto first = assets.picture(kSphereArchive, 0);
     if (!first || !(*first)->palette || (*first)->palette->start != kBeamColours) {
         return Unexpected<std::string>{std::format("tactical screen: {}:0 has no palette part", kSphereArchive)};
     }
     std::copy_n((*first)->palette->colours.begin(),
                 std::min(art->first_colours.size(), (*first)->palette->colours.size()), art->first_colours.begin());
+    if (starts_black) {
+        art->first_colours.fill({});
+    }
     const auto points = assets.files().entry(kFirePointArchive, 0);
     if (!points) {
         return Unexpected<std::string>{points.error()};

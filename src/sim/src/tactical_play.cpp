@@ -123,7 +123,9 @@ void TacticalBattle::snap_view(int x, int y) {
     s_.view_x = nx;
     s_.view_y = ny;
     if (!options_.screen_independent_rules) {
-        screen_rebuild();  // Q9: the snap fills the move grid again for the current ship
+        screen_rebuild();               // Q9: the snap fills the move grid again for the current ship
+    } else if (s_.fast_forward == 0) {  // the screen is made again all the same: what was stored shows the old view
+        tell({.kind = TacticalEvent::Kind::panel, .ship = s_.current});
     }
 }
 

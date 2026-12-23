@@ -10,9 +10,10 @@
 //        [before=<palette.txt>] frame=N:<picture.png> ... frames=COUNT [ignore=x,y,w,h]...
 // which original/tools/oracle/tactical_frames.py prints: the state before the action and frame N (from 0) of it.
 // A line of the form
-//   battle <state.txt> <folder> tick=T viewer=V pointer=X,Y frames=COUNT
+//   battle <state.txt> <folder> tick=T viewer=V pointer=X,Y [save=<game.GAM>] frames=COUNT
 // is a battle recorded in the running original from its first round on, AUTO being the player's only order: the folder
 // holds each picture that differs from the one before (0000.png ...); COUNT of them must be shown here in that order.
+// With the save the battle came from, bombs strike the colony during the battle as in a game.
 #include "openmoo2/ui/tactical_anim.hpp"
 
 #include <algorithm>
@@ -40,7 +41,10 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/tactical_boarding.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -92,6 +96,7 @@ struct AnimCase {
     std::vector<int> args;
     int tick = 0;
     int viewer = 0;
+    std::string save;
     std::string before;  // the palette of the screen before the battle: 256 x 4 bytes in hex, red at byte 1
     render::Point pointer{};
     std::vector<std::pair<std::size_t, std::string>> frames;
@@ -114,6 +119,8 @@ AnimCase read_case(std::istringstream& words) {
             c.viewer = std::stoi(value);
         } else if (key == "before") {
             c.before = value;
+        } else if (key == "save") {
+            c.save = value;
         } else if (key == "pointer") {
             const auto v = numbers(value);
             c.pointer = {v.at(0), v.at(1)};
@@ -130,6 +137,43 @@ AnimCase read_case(std::istringstream& words) {
         }
     }
     return c;
+}
+
+// Bomb hits work on the game's tables (sim/turn.cpp does the same); what the colony's losses mean for the rest of the
+// game does not matter here.
+struct Bombed {
+    sim::EconomyState game;
+    sim::TurnRules rules;
+    sim::ColonyAttackEnv env;  // the losses work with a reference to it
+    sim::ColonyLoss loss{game, {&rules.economy, &rules.combat, &rules.design, &rules.ai, &rules.leaders}, env};
+
+    Bombed(sim::EconomyState g, sim::TurnRules r) : game(std::move(g)), rules(std::move(r)) {}
+
+    void hit(sim::TacticalState& s, sim::BombRecord& rec) {
+        const auto swap = [&] {
+            std::swap(game.players, s.combat.players);
+            std::swap(game.leaders, s.combat.leaders);
+            std::swap(game.ships, s.combat.ship_tab);
+            std::swap(game.colonies, s.combat.colony_tab);
+            std::swap(game.planets, s.planets);
+            std::swap(game.rng, s.combat.rng);
+        };
+        swap();
+        loss.apply_bomb_hits(rec);
+        swap();
+    }
+};
+std::shared_ptr<Bombed> bombed_colony(const std::string& save_file) {
+    const auto saved = save::read_save_file(content::from_utf8(save_file));
+    REQUIRE(saved.has_value());
+    auto game = save::to_economy_state(*saved, save_file);
+    REQUIRE(game.has_value());
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto rules = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return std::make_shared<Bombed>(std::move(*game), std::move(*rules));
 }
 
 // For a look at the remake's own frames: PNG files <case>-<frame>.png in the folder OPENMOO2_TACTICAL_DUMP, if it is
@@ -535,6 +579,11 @@ TEST_CASE("tactical screen: a recorded battle shows the original's pictures in t
         REQUIRE(panel);
         run->panel = std::move(*panel);
         run->time_of_day = 0;  // recorded with a clock that stands still
+        if (!c.save.empty()) {
+            run->colony_hits = [bombed = bombed_colony(c.save)](sim::TacticalState& s, sim::BombRecord& rec) {
+                bombed->hit(s, rec);
+            };
+        }
         auto setup = ui::tactical_setup_from_state(run->state, c.viewer);
         auto art = ui::load_tactical_art(assets, setup);
         REQUIRE(art);
@@ -610,6 +659,50 @@ TEST_CASE("tactical screen: a recorded battle shows the original's pictures in t
         WARN(found << " of " << pictures.size() << " recorded pictures shown, " << shown
                    << " drawn; not shown:" << missing);
         CHECK(found >= c.count);
+    }
+}
+
+// The extra star has a planet of its own without a colony; elsewhere the slot of the planet is removed then.
+TEST_CASE("tactical screen: the planet of the extra star is shown (#252)", "[ui][tactical]") {
+    auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState& s = file->state;
+    s.combat.colony_slot = -1;
+    s.combat.ships.w8(0, sim::sf::removed, 5);
+    CHECK(ui::tactical_setup_from_state(s, 0).planet_type == -1);
+    s.combat.ships.w8(0, sim::sf::removed, 0);
+    CHECK(ui::tactical_setup_from_state(s, 0).planet_type == 10);  // the block behind the ten types
+    CHECK(ui::tactical_setup_from_state(s, 0).planet_size == 2);
+}
+
+// Two weapons and a building make the colours of the beams start black.
+TEST_CASE("tactical screen: when the beams' colours start black (#252)", "[ui][tactical]") {
+    auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::CombatState& c = file->state.combat;
+    const auto black = [&] { return ui::tactical_setup_from_state(file->state, 0).beams_black; };
+    constexpr int kFleetShip = 0x1E, kDefence = 0x160;
+    c.colony_slot = 0;
+    c.colony_tab.w8(0, kDefence, 0);
+    for (int i = 0; i < c.count; ++i) {
+        for (int k = 0; k < 8; ++k) {
+            c.ships.w16(i, sim::sf::weapon(k, sim::sf::w_id), 3);
+        }
+    }
+    CHECK_FALSE(black());
+    c.colony_tab.w8(0, kDefence, 1);
+    CHECK(black());
+    c.colony_tab.w8(0, kDefence, 0);
+    for (const int weapon : {0x25, 0x26}) {
+        CAPTURE(weapon);
+        c.ships.w16(1, sim::sf::weapon(7, sim::sf::w_id), weapon);
+        c.ships.w16(1, kFleetShip, 4);
+        CHECK(black());
+        c.ships.w16(1, kFleetShip, -1);  // a base of the colony
+        CHECK_FALSE(black());
+        c.colony_slot = -1;  // the defence of the extra star
+        CHECK(black());
+        c.colony_slot = 0;
     }
 }
 

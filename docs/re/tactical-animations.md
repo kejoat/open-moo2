@@ -163,13 +163,18 @@ window in which the place of the battle was chosen, with the galaxy map's palett
 192..255. So the same volley lightens a ship a little differently at another star. *Verified* (2026-12-20): with the palette read from the
 running game in that window all 1280 compared table entries are right, and every frame of the volleys with a lit shield is equal but
 for two frames with two pixels each. The remake keeps the palette of the window for the battle (`ui::TacticalSetup::screen_before`); without
-it (the computer attacks, no window) it takes the map's.
+it (the computer attacks, no window) it takes the map's. At the extra star no window but a film comes before the battle: ten pictures of a lit shield there differ in up to 400
+pixels (2026-12-23, *open*; that the film's palette is the cause is a *hypothesis*).
 
 ### `BEAMS.LBX`
 
 153 entries: 0 the first colours, 1..0x40 bursts at the muzzle (4 kinds x 16 directions, 3 pictures), 0x41 and 0x42 explosions (7),
 0x43 shields, 0x58 the ball (4), 0x59 reflecting fields, 0x6d shields a shot got through, 0x81 covered ships, 0x85 planet shields.
-The colours 144..175 at the start of a battle come from `SPHERSFX.LBX` entry 0.
+The colours 144..175 at the start of a battle come from `SPHERSFX.LBX` entry 0. They are **black** instead when a ship of a fleet or of the
+extra star carries weapon 0x25 or 0x26 (looked up at 0x48457), or the colony has the defence building of its record byte +0x160
+(0x3a142, bit 2): the tables of those weapons' glasses are made then, and that clears the entries (0x48887, 0x489c8). It shows in the first
+picture of the first volley and in whatever uses these colours before it. *Verified* (2026-12-23: one battle with the building and two at
+the extra star start black, sixteen without them do not); weapon 0x26 is *static*.
 
 ## Missiles and torpedoes
 
