@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The news, warnings and summary of a turn (turn_reports.hpp): collected right after the turn, then shown one box
+// after the other; also the texts of event stories.
 #include "openmoo2/app/turn_reports.hpp"
 
 #include <algorithm>
@@ -40,6 +42,7 @@ constexpr int kResearchFieldCount = 83, kApplicationCount = 212;
 // The turn into this stardate brings a message of its own when the computer's date is 1 April.
 constexpr std::int64_t kJokeStardate = 35024;
 
+// The computer's local date is 1 April.
 bool first_of_april() {
     const std::time_t now = std::time(nullptr);
     std::tm local{};
@@ -51,11 +54,13 @@ bool first_of_april() {
     return ok && local.tm_mon == 3 && local.tm_mday == 1;
 }
 
+// The event story archive of the data's language.
 std::string event_archive(unsigned language) {
     constexpr std::array<char, 6> letters{'E', 'G', 'F', 'S', 'I', 'E'};
     return std::format("EVENTMS{}.LBX", letters[language < letters.size() ? language : 0]);
 }
 
+// One story text of an archive; empty with a warning when unreadable.
 std::string message_entry(content::DataFiles& files, std::string_view archive, std::size_t entry) {
     auto bytes = files.entry(archive, entry);
     if (!bytes) {
@@ -70,6 +75,7 @@ std::string message_entry(content::DataFiles& files, std::string_view archive, s
     return *text;
 }
 
+// The message of an archive in the data's language; empty with a warning when missing.
 std::string message_text(Session& s, std::string_view archive, std::size_t number) {
     auto text = s.assets->language_message(archive, number);
     if (!text) {
@@ -88,6 +94,7 @@ std::string planet_name(Session& s, const sim::TurnState& st, int planet) {
                                static_cast<std::uint16_t>(planet));
 }
 
+// Star name from the save; empty when out of range.
 std::string star_name(const Session& s, int star) {
     return s.save && star >= 0 && static_cast<std::size_t>(star) < s.save->stars.size()
                ? s.save->stars[static_cast<std::size_t>(star)].name
@@ -103,6 +110,7 @@ std::string capitalised(std::string text) {
 
 }  // namespace
 
+// Fills the codes 0x80..0x92 of a story text with the values; missing_code names the first one without a value.
 ExpandedStory expand_story(std::string_view text, const StoryValues& v) {
     ExpandedStory out;
     // The original's plural ending: more than one or none, English only.
@@ -218,6 +226,7 @@ ExpandedStory expand_story(std::string_view text, const StoryValues& v) {
     return out;
 }
 
+// The values of one news item, looked up through `names`; `base` holds the fixed words.
 StoryValues story_values(const sim::StoryArgs& g, int viewer, const StoryNames& names, const StoryValues& base) {
     StoryValues v = base;
     const auto get = [](const auto& fn, const std::optional<int>& n) -> std::optional<std::string> {
@@ -241,12 +250,15 @@ StoryValues story_values(const sim::StoryArgs& g, int viewer, const StoryNames& 
     return v;
 }
 
+// Right after a turn: invader notice and news stories with their draws from the turn's generator.
 void collect_turn_reports(Session& session, sim::TurnState& state) {
     session.pending_reports.clear();
     session.pending_news.clear();
     session.news_events.clear();
     session.pending_invaders = sim::invader_notice(state.ships, state.num_ships, state.stars, state.stardate,
                                                    state.invaders.last_attack, session.viewer, state.rng);
+    OPENMOO2_LOG_DEBUG("app", "collect_turn_reports: player {}, invader notice={}", session.viewer,
+                       session.pending_invaders.has_value());
     if (!session.files || !session.assets || !session.save) {
         return;
     }
@@ -326,8 +338,10 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
              broadcast ? message_entry(files, archive, static_cast<std::size_t>(it.intro_entry)) : std::string{},
              done.text});
     }
+    OPENMOO2_LOG_DEBUG("app", "collect_turn_reports: {} news stories", session.pending_news.size());
 }
 
+// Puts the turn's messages into the save's queue and decides whether the summary opens.
 void store_turn_messages(Session& session, save::SaveFile& next, const sim::TurnState& state) {
     std::vector<std::pair<int, sim::Message>> messages;
     for (const sim::TurnEffect& e : state.effects) {
@@ -341,9 +355,11 @@ void store_turn_messages(Session& session, save::SaveFile& next, const sim::Turn
         }
     }
     save::write_queued_messages(next, messages);
+    OPENMOO2_LOG_DEBUG("app", "store_turn_messages: {} messages queued", messages.size());
     session.pending_summary = summary_opens(session, next);
 }
 
+// The summary list opens when one of the viewer's messages is worth it under the player's two switches.
 bool summary_opens(const Session& session, const save::SaveFile& game) {
     // The player's two switches: the list never opens by itself, or for serious messages only.
     const auto mine = save::queued_messages(game, session.viewer);
@@ -355,6 +371,7 @@ bool summary_opens(const Session& session, const save::SaveFile& game) {
 
 constexpr std::string_view kWaveClip = "ANATKFIN";
 
+// The window or film for a wave of invaders.
 ui::Transition next_invader_notice(Session& session) {
     if (!session.pending_invaders || !session.assets || !session.files) {
         return ui::Transition::stay();
@@ -362,6 +379,7 @@ ui::Transition next_invader_notice(Session& session) {
     const sim::InvaderNotice notice = *session.pending_invaders;
     session.pending_invaders.reset();
     if (notice.room) {
+        OPENMOO2_LOG_DEBUG("app", "invader notice: room={} line={}", notice.room, static_cast<int>(notice.line));
         auto art = ui::load_invader_room_art(*session.assets, notice.line);
         if (!art) {
             OPENMOO2_LOG_WARN("app", "{}", art.error());
@@ -378,6 +396,7 @@ ui::Transition next_invader_notice(Session& session) {
     return ui::Transition::push(std::move(*film));
 }
 
+// The turn summary list; a click on a row about a colony opens it. Showing it marks the messages shown.
 ui::Transition next_turn_summary(Session& session) {
     if (!session.pending_summary || !session.save || !session.assets) {
         return ui::Transition::stay();
@@ -423,6 +442,7 @@ ui::Transition next_turn_summary(Session& session) {
             if (row >= colonies.size() || colonies[row] < 0) {
                 return ui::Transition::stay();
             }
+            OPENMOO2_LOG_DEBUG("app", "turn summary: colony {} opened", colonies[row]);
             auto screen = open_colony_screen(session, static_cast<std::uint16_t>(colonies[row]));
             if (!screen) {
                 OPENMOO2_LOG_WARN("app", "{}", screen.error());
@@ -432,12 +452,14 @@ ui::Transition next_turn_summary(Session& session) {
         }));
 }
 
+// The next box of the turn: the news studio (or one box per story), then the program's own reports.
 ui::Transition next_turn_report(Session& session) {
     if (!session.pending_news.empty() && session.assets) {
         if (session.options.event_news) {
             auto studio = ui::load_news_art(*session.assets, session.pending_news);
             if (studio) {
                 session.pending_news.clear();
+                OPENMOO2_LOG_DEBUG("app", "news studio with {} stories", session.pending_news.size());
                 // The map fades out, the studio shows at once; its end fades out and the map in.
                 return ui::Transition::push(
                            std::make_unique<ui::NewsScreen>(std::move(*studio), session.options.animations))

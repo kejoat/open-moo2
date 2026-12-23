@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The windows after a turn that look at the game (turn_windows.hpp): research, arrival, leader, spy, message of an
+// empire, colony without project. Each one marks itself read with a ReadReport order.
 #include "turn_windows.hpp"
 
 #include <algorithm>
@@ -36,9 +38,11 @@
 namespace openmoo2::app {
 namespace {
 
+// Result of a check: the window to show, or nothing.
 using Window = std::optional<ui::Transition>;
 using Read = sim::ReadReport::Kind;
 
+// Offsets in the player records of the save, name table starts and string numbers of the player's data.
 constexpr std::size_t kFirstFieldStateByte = 0xC4;  // field 0 is known in every real game
 constexpr std::uint8_t kFieldKnown = 3;
 constexpr std::int64_t kFirstStardate = 35000;  // the original shows nothing at the start of a game
@@ -58,11 +62,13 @@ constexpr int kExchangeRequest = 0x65;  // the empire wants a technology and off
 constexpr std::uint32_t kSceneMusic = 3;
 constexpr std::string_view kWords = "JIMTEXT2.LBX";
 
+// A window that cannot be shown: log why and go on.
 Window skip(const char* what, const std::string& why) {
     OPENMOO2_LOG_WARN("app", "{} not shown: {}", what, why);
     return std::nullopt;
 }
 
+// Marks one report read; false when the game refused.
 bool read(Session& session, Read kind, std::uint8_t number = 0, std::uint8_t wordings = 0) {
     return issue_command(session,
                          sim::Command{.player = session.viewer,
@@ -86,6 +92,7 @@ std::uint8_t player_byte(const Session& session, std::size_t player, std::size_t
     return player < session.save->players.size() ? session.save->players[player].raw[at] : std::uint8_t{0};
 }
 
+// The game has no research target yet although field 0 is known: the player has to choose.
 bool needs_first_field(const Session& session) {
     return session.save && session.save->header.stardate_x10 != kFirstStardate &&
            session.viewer < session.save->players.size() &&
@@ -126,17 +133,20 @@ std::unique_ptr<ui::Screen> advisor(Session& session, bool breakthrough) {
         const sim::CommandResult r = issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::ChooseResearch{.field = field, .app = app}});
         if (!r.ok()) {
+            OPENMOO2_LOG_DEBUG("app", "advisor: field {} application {} refused", field, app);
             return ui::Transition::stay();
         }
         if (breakthrough) {
             (void)read(session, Read::breakthrough);
         }
+        OPENMOO2_LOG_DEBUG("app", "advisor: field {} application {} chosen, breakthrough={}", field, app, breakthrough);
         return ui::Transition::pop();
     });
     return screen;
 }
 
 // What an empire gives with its message (codes 0x90 and 0x95), as the original writes it.
+// Offsets 0x75F.. in the empire record: tribute, technology, money and system it offers the viewer.
 std::string goods_text(Session& session, const sim::TurnState& state, int empire) {
     const auto word = [&](std::size_t n, char code, const std::string& with) {
         auto text = session.assets->language_message(kWords, n);
@@ -263,6 +273,7 @@ std::string leader_level_sentence(Session& session, std::uint8_t leader) {
     return format_game_text(std::string{*format}, std::array<FormatArg, 1>{std::string_view{rank}});
 }
 
+// Checks 3 and 4.
 Window research_window(Session& session) {
     const auto state = open_reports(session);
     const auto finished =
@@ -297,6 +308,7 @@ Window research_window(Session& session) {
     return screen ? Window{ui::Transition::push(std::move(screen))} : std::nullopt;
 }
 
+// Check 8.
 Window arrival_window(Session& session) {
     const auto state = open_reports(session);
     const auto report = state ? sim::next_arrival_report(*state, session.viewer) : std::nullopt;
@@ -320,6 +332,7 @@ Window arrival_window(Session& session) {
             OPENMOO2_LOG_WARN("app", "{}: {}", kWhat, art.error());
         }
     }
+    // Read first: a report that cannot be shown must not come back.
     if (!read(session, Read::arrival, report->star)) {
         return skip(kWhat, std::format("star {}", report->star));
     }
@@ -345,6 +358,7 @@ Window arrival_window(Session& session) {
     return ui::Transition::push(std::move(screen));
 }
 
+// Check 11. A request needs its scene; without it the program refuses it so that the other windows follow.
 Window message_window(Session& session) {
     auto state = open_reports(session);
     const auto message = state ? sim::next_empire_message(*state, session.viewer) : std::nullopt;
@@ -528,6 +542,7 @@ bool turn_windows_wait(const Session& session) {
 void finish_turn_windows(Session& session) {
     session.idle_colony_shown.reset();
     if (open_reports(session)) {
+        OPENMOO2_LOG_DEBUG("app", "turn windows of player {} done: reports marked read", session.viewer);
         (void)read(session, Read::all);
     }
 }

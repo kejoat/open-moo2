@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// What happened in a turn, as a list: for the message log (#293) and the stops of a run of turns (#294). Reads the
+// game only; the windows' reads are played through on a copy.
 #include "openmoo2/app/turn_events.hpp"
 
 #include <algorithm>
@@ -43,6 +45,7 @@ constexpr std::size_t kRStringOwnTheft = 169, kRStringOwnSabotage = 170, kRStrin
                       kRStringSabotage = 173, kRStringColonise = 175, kRStringOutpost = 176;
 constexpr int kMaxLoop = 64;  // no window list is longer; a guard against a read that does nothing
 
+// German or English for the program's own texts.
 bool de(const Session& s) {
     return s.language == Language::german;
 }
@@ -55,6 +58,7 @@ std::string fmt(std::string_view format, const A&... args) {
     return std::vformat(format, std::make_format_args(args...));
 }
 
+// Names from the save and the player's data; empty when unknown.
 std::string star_name(const Session& s, int star) {
     return s.save && star >= 0 && static_cast<std::size_t>(star) < s.save->stars.size()
                ? data_name(s, s.save->stars[static_cast<std::size_t>(star)].name)
@@ -121,6 +125,7 @@ struct RecordClass {
     EventKind kind = EventKind::event;
     bool battle = false;
 };
+// Which kind of event a summary record is, and whether it is a battle.
 RecordClass classify(const sim::Message& m) {
     using K = sim::MessageKind;
     switch (static_cast<K>(m.kind)) {
@@ -156,6 +161,7 @@ struct FleetAt {
     std::uint16_t first_ship = 0;
 };
 
+// Where ships of others stand at a star with an own colony or outpost.
 std::vector<FleetAt> fleets_at_colonies(Session& session) {
     std::vector<FleetAt> out;
     const auto view = session_galaxy_view(session);
@@ -184,6 +190,7 @@ std::vector<FleetAt> fleets_at_colonies(Session& session) {
 
 }  // namespace
 
+// The fleets known now are not news later.
 void note_known_fleets(Session& session) {
     session.log.seen_fleets.clear();
     for (const FleetAt& f : fleets_at_colonies(session)) {
@@ -191,6 +198,7 @@ void note_known_fleets(Session& session) {
     }
 }
 
+// A news story as a log entry with the place a click on it shows.
 TurnEvent news_event(const Session& session, const sim::TurnState& state, const sim::StoryArgs& args,
                      std::string_view text) {
     TurnEvent event{.kind = EventKind::event, .text = data_name(session, text)};
@@ -216,6 +224,7 @@ TurnEvent news_event(const Session& session, const sim::TurnState& state, const 
     return event;
 }
 
+// Does the player's setting stop a run of turns for this cause?
 bool stop_wanted(StopCause cause, const ComfortFeatures& c) noexcept {
     switch (cause) {
         case StopCause::arrival:
@@ -244,6 +253,7 @@ bool stop_wanted(StopCause cause, const ComfortFeatures& c) noexcept {
     return true;
 }
 
+// May the viewer be shown the place of an event?
 bool event_place_known(const Session& session, const sim::GalaxyView& view, const TurnEvent& event) {
     const auto n = static_cast<std::size_t>(event.number);
     switch (event.place) {
@@ -258,6 +268,7 @@ bool event_place_known(const Session& session, const sim::GalaxyView& view, cons
     }
 }
 
+// Every event of the turn just ended: the program's own, the summary records, then the windows that would open.
 CollectedTurn collect_turn_events(Session& session) {
     Sink sink{session};
     if (!session.save || session.viewer >= 8) {
@@ -526,6 +537,8 @@ void record_collected(Session& session) {
         }
     }
     session.log.seen_fleets = std::move(turn.fleets_now);
+    OPENMOO2_LOG_DEBUG("app", "events of the turn: {} collected, {} fleets at own colonies", turn.events.size(),
+                       session.log.seen_fleets.size());
     session.log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
     for (CollectedEvent& e : turn.events) {
         if (e.logged && session.comforts.message_log) {
@@ -536,6 +549,7 @@ void record_collected(Session& session) {
 }
 }  // namespace
 
+// Fills the log and the run's stop list; skipped with several humans or when nobody asks.
 void record_turn_events(Session& session) {
     session.run.pending.clear();
     // Several humans: the turn's end is for all of them, so each one's log is filled when he sits down.
@@ -546,6 +560,7 @@ void record_turn_events(Session& session) {
     record_collected(session);
 }
 
+// The same for one human of a hot seat when they sit down.
 void record_seat_events(Session& session) {
     session.run.pending.clear();
     if (!session.comforts.message_log) {
