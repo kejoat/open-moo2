@@ -7,12 +7,14 @@
 #include <cstdint>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
 
 namespace {
+// No defence value goes above this.
 constexpr int kMaxDefence = 0xFA00;
 constexpr std::uint32_t u32c(std::int64_t v) noexcept {
     return static_cast<std::uint32_t>(v & 0xFFFFFFFFU);
@@ -25,6 +27,7 @@ constexpr int kBMissiles = 0x150, kBBeams = 0x151, kBFixed = 0x160, kBPointDefen
 constexpr int kBBaseKind1 = 0x15E, kBBaseKind2 = 0x13E, kBBaseKind3 = 0x15F;
 }  // namespace
 
+// A ship's strength against one foe, computed now; in a nebula without shields.
 int Ai::strength_now(int ship, int foe, bool nebula) {
     sync_design(true);
     const int v = nebula ? strength_by_shield(ship, foe, 0) : strength_vs_ships(ship, foe);
@@ -32,6 +35,7 @@ int Ai::strength_now(int ship, int foe, bool nebula) {
     return v & 0xFFFF;
 }
 
+// The weapon the missile estimates use: fixed for monsters, else the empire's strongest missile.
 int Ai::best_missile_only(int o) const {
     if (o >= 8) {
         switch (o) {
@@ -62,6 +66,7 @@ int Ai::best_missile_only(int o) const {
     return best;
 }
 
+// The missile, beam and point defence ground buildings as strength points.
 int Ai::ground_missiles(int o, int foe) {
     if (env_->tactical_off == 1) {
         return 0x5A;
@@ -136,9 +141,12 @@ int Ai::planet_defence(int c, int foe) {
     if (col.u8(c, kBPointDefence) != 0) {
         v += ground_pd(o, foe);
     }
+    OPENMOO2_LOG_TRACE("sim", "ai defence: planet defence of colony {} against {}: {}", c, foe,
+                       std::min(static_cast<int>(v & 0xFFFF), kMaxDefence));
     return std::min(static_cast<int>(v & 0xFFFF), kMaxDefence);
 }
 
+// The strength of an orbital station of a kind, from the empire's best weapons.
 int Ai::base_strength(int kind, int o, int foe) {
     if (s16(kind) == -1) {
         return 0;
@@ -186,6 +194,7 @@ int Ai::base_strength(int kind, int o, int foe) {
     return static_cast<int>(std::min<std::uint32_t>(r, kMaxDefence));
 }
 
+// The station a colony has, rated against the foe.
 int Ai::orbital_base(int c, int foe) {
     sync_design(false);
     const auto& col = s_.colonies;

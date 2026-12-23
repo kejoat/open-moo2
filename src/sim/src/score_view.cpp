@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The data of the final score screen: parts of the score, the icon rows and the eliminated empires.
 #include "openmoo2/sim/score_view.hpp"
 
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/rng.hpp"
 
 namespace openmoo2::sim {
@@ -16,6 +18,7 @@ constexpr int colOwner = 0, colPop = 0x0A, colJobs = 0x0C, colJobStride = 4;
 constexpr int pWarDeclared = 0x60F, pCaptured = 0x202;
 constexpr std::uint32_t kEliminatedWeight = 5, kWarWeight = 2;
 
+// A name field of a record as text.
 std::string text_at(const RecordTable& table, int record, int at) {
     std::string s;
     for (int i = 0; i < kNameBytes - 1; ++i) {
@@ -36,6 +39,7 @@ struct Inhabitant {
     bool shown = false;
 };
 
+// How one inhabitant is drawn: empire, job and race.
 PopSight sight_of(const RecordTable& players, const RecordTable& colonies, const Inhabitant& who) {
     constexpr int kNibble = 0xF, kJobShift = 7, kJobMask = 3, kEmployed = 0x200, kConquered = 0x400;
     const int bits = colonies.u16(who.colony, colJobs + colJobStride * who.pop);
@@ -146,6 +150,7 @@ std::vector<std::uint8_t> captured_row(const EndgameState& es, int empire, Rng r
 
 }  // namespace
 
+// Shares the 16 icons between the races by their part of the people.
 std::array<int, kScoreRaces> score_icon_counts(const std::array<int, kScoreRaces>& by_race, int people) {
     std::array<int, kScoreRaces> icons{};
     if (people <= 0) {
@@ -167,6 +172,7 @@ std::array<int, kScoreRaces> score_icon_counts(const std::array<int, kScoreRaces
     return icons;
 }
 
+// Builds the whole view from a turn state; the draws use a copy of the generator, the game is not changed.
 ScoreView make_score_view(const TurnState& state, const EndgameRules& rules,
                           const std::array<std::uint8_t, 64>& race_costs, int empire, bool fix_icon_rows) {
     EndgameState es;
@@ -205,6 +211,8 @@ ScoreView make_score_view(const TurnState& state, const EndgameRules& rules,
                                     text_at(es.players, k, pLeaderName)});
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "score view: empire {}: score {} after {} turns, {} empires eliminated by it", empire,
+                       v.parts.score, v.turns, v.eliminated.size());
     return v;
 }
 

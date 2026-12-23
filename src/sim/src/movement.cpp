@@ -5,9 +5,11 @@
 #include <algorithm>
 
 #include "movement_internal.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 
+// Copies the game's stars into the movement table (one record more for the extra map point) and back.
 void MovementState::take_stars(const RecordTable& game_stars, bool clear_rest) {
     if (stars.count() != game_stars.count() + 1 || stars.record_size() != game_stars.record_size()) {
         stars = RecordTable(game_stars.record_size(), game_stars.count() + 1);
@@ -27,6 +29,7 @@ void MovementState::give_back_stars(RecordTable& game_stars) const {
 
 using namespace mov;
 
+// The integer square root, rounded down.
 int Movement::isqrt32(std::int64_t v) noexcept {
     const std::uint64_t u = static_cast<std::uint64_t>(v) & 0xFFFFFFFFULL;
     if (u >= 0xFFFE0001ULL) {
@@ -45,6 +48,7 @@ int Movement::isqrt32(std::int64_t v) noexcept {
     return static_cast<int>(lo);
 }
 
+// Whether a map point lies in a dense cell of a nebula.
 bool Movement::in_nebula(int x, int y) const {
     for (const MovementNebula& neb : s_.nebulae) {
         const int cx = (s16(x) - s16(neb.x)) / kNebulaCell;
@@ -66,6 +70,7 @@ bool Movement::in_nebula(int x, int y) const {
     return false;
 }
 
+// Whether a ship near the destination star enters a zone other empires hold there.
 bool Movement::in_zone(int owner, int x, int y, int star) const {
     const std::uint32_t mask = static_cast<std::uint32_t>(s_.stars.u8(star, kStZoneMask));
     if ((mask & ~(1U << (static_cast<unsigned>(owner) & 31U)) & 0xFFU) == 0) {
@@ -76,6 +81,7 @@ bool Movement::in_zone(int owner, int x, int y, int star) const {
     return dx * dx + dy * dy < r_.zone_radius_sq;
 }
 
+// Flies `steps` parsecs towards the star; stops at arrival, in a nebula or in a zone.
 StepResult Movement::step_position(int owner, int x, int y, int dest, int steps, bool check_nebula) const {
     const std::int64_t x0 = s16(x);
     const std::int64_t y0 = s16(y);
@@ -115,6 +121,7 @@ StepResult Movement::step_position(int owner, int x, int y, int dest, int steps,
     return {static_cast<int>(nx), static_cast<int>(ny), hit, zone};
 }
 
+// Puts a ship in orbit and marks the star as visited and reached.
 void Movement::arrive(int ship, int dest) {
     auto& sh = s_.ships;
     auto& st = s_.stars;
@@ -152,8 +159,10 @@ void Movement::arrive(int ship, int dest) {
             st.w8(dest, kStFlag66, 0);
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "movement: ship {} of empire {} arrived at star {}", ship, owner, dest);
 }
 
+// The turn's movement of all ships under way.
 void Movement::movement_pass() {
     auto& sh = s_.ships;
     if (s_.game_mode >= 2 && s_.game_mode <= 3) {
@@ -189,6 +198,7 @@ void Movement::movement_pass() {
             sh.w8(i, kShMode, 1);
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "movement: pass done for {} ships", s_.num_ships);
 }
 
 }  // namespace openmoo2::sim
