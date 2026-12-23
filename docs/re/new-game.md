@@ -33,8 +33,8 @@ buttons, the version text. The reference composition is `docs/tools/viewer-compo
 - **Greyed:** in the 1.31 install without any saved game *continue* and *load game* are greyed (entries 5, 8: these two
   pictures sit in the capture); the other four are normal. *Hypothesis:* the first two are greyed exactly when no save
   file exists; not tested with saves in this task.
-- **Highlight:** the button under the pointer shows its second entry (verified for new game and multi player). Pressed
-  look: not examined (the remake uses the highlighted picture).
+- **Highlight:** the button under the pointer shows its second entry (verified for new game and multi player). Held
+  down it looks the same (*verified* 2026-12-23).
 - **Version text:** font 1, colours slot 0 = 208, slot 1 = 215, at (492, 433), the text of the edition's version.
 - **Idle credits** (issue #144, made; pixel equal at four steps, 2026-12-15; measured with 2 ms screen grabs): a credit roll starts
   **1.8 s after the menu appears** and scrolls up **2 pixels per step, one step every 0.165 s** (three BIOS timer ticks, about 6.07
@@ -83,7 +83,9 @@ choices use that range with whatever part is loaded: the part of the shown age p
   (1 = off); random events = **+0x02** (1 = on; it was named `options_restored` in `save.md`: the byte the load takes from the
   save is the random events switch); antarans = +0xD3 (1 = on). Verified by memory diff after accept.
 - **Buttons** (`NEWGAME.LBX` 26 cancel at (115, 391), 27 accept at (433, 392); 95 x 22 / 23): frame 1 (orange text) is shown
-  **while the mouse button is held** on the button; released on it, the button acts; cancel returns to the main menu, accept
+  **while the mouse button is held** on the button; let go over it, the button acts (all fields of these pages count under the pointer
+  at that moment, [`input-fields.md`](input-fields.md)); a held switch shows the value it gets, and the plate with a value cycles it like
+  the picture above it (*verified* 2026-12-23, English and German); cancel returns to the main menu, accept
   continues. There is no other hover look (verified: hovering shows only the pointer).
 - **Texts:** font 2, colour slot 0 = 121, slots 1..7 = 123 (green), no outline; row 1 at y 214, row 2 at y 359; centred on the
   value plates (101 wide, x 119..219 / 275..375 / 431..531, centres 169 / 325 / 481) by the *ink width* (advance sum minus the
@@ -181,7 +183,8 @@ everything back and sets the dictatorship (picks 10, score 200 %). Pairs drop ea
 random-research, machine-body / rock-eater, diplomacy-malus / -bonus (verified); low / heavy gravity (verified on the screen of the
 next section but one). A second click on a taken stat option or ability drops
 it (stat: *hypothesis*, abilities verified). **Accept checks and the rest** (issue #171, verified 2026-12-16): see "Custom race: checks, name and keys" below. **Not examined:** what the
-accept button writes into the settings block (no memory check), the pressed look of the two buttons.
+accept button writes into the settings block (no memory check). The two buttons have a pressed picture (frame 1), the options none
+(*verified* 2026-12-23).
 **Click areas** (*verified* 2026-12-19, read from the field table in memory): 10 rows from the box's top, from the box's left edge to
 x 204 / 392 / 594, so there are gaps between the rows. The screen redraws only after the next
 mouse event (captures right after a click showed the state before it).
@@ -283,7 +286,7 @@ instance 13, 1.31 English): the remake's screens are pixel equal with 10 capture
 - **Input.** The field opens with the race's default ruler name (below). A key adds a character while the **text width before it
   is below 103 pixels** (font 3 advance sum; verified at the boundary: a text of width 102 took one more character, 103 did not;
   so about 14 characters of average width, 7 of the widest). Backspace deletes the last character. **Enter accepts, also with an
-  empty name.** A click on the accept button accepts when pressed and released on it; released outside it does nothing. Escape does
+  empty name.** A click on the accept button accepts when the mouse button is let go on it; let go outside it does nothing. Escape does
   nothing. The remake takes letters (shift = upper case), digits and the space; other characters were not examined.
 - **Default ruler names:** `RACENAME.LBX` has 104 records of 20 bytes = 8 names per race (record = 8 * race + k). Four fresh starts
   gave k = 1, 7, 5 and 6 for different races: *hypothesis:* drawn at random from the eight (the remake draws with the seed).
@@ -291,7 +294,7 @@ instance 13, 1.31 English): the remake's screens are pixel equal with 10 capture
   the eight banners = the race's emblem in 8 colours, `RACESEL.LBX` entry `34 + 8 * race + colour` (13 races x 8 = 104 pictures),
   top-left corners x 96 / 220 / 344 / 467, y 145 (colours 0..3: red, yellow, green, grey) and y 281 (colours 4..7: blue, brown,
   purple, orange); the pictures differ by one pixel in size (84, 83, 84, 85 wide / 85, 84, 85, 86). Nothing changes under the pointer
-  and nothing when the button is pressed; a click (press and release on one banner) picks the colour and starts the galaxy. The
+  and nothing when the button is pressed; the banner under the pointer when the mouse button is let go picks the colour and starts the galaxy. The
   chosen banner is the colour of the player's home star name on the start map (verified for green and brown).
 - **After a custom race** (*verified* 2026-12-19, #235, both screens pixel equal) the picture and the 160 colours of the custom race screen (`RACEOPT.LBX` 4)
   stay, with `RACEOPT.LBX` 6 (640 x 50) at (0, 430) over its buttons and numbers: the ruler name dialog and the banner panel stand over that, not over
@@ -396,7 +399,7 @@ list's box, verified there) and the name field's click area (the remake uses the
 ## Open points
 
 - The race selection's first highlight of a fresh game (the highlight follows the pointer's route: the capture after the fade-in showed
-  button 3), what enables continue / load game, the menu's pressed look, whether the options screen keeps its last values between games
+  button 3), what enables continue / load game, whether the options screen keeps its last values between games
   (and in which file), whether the roll restarts after returning to the menu, the
   fade for the very first appearance of the menu after the intro, keyboard use of the other new-game screens (hot keys exist: `C`, `A`
   on the custom race screen).

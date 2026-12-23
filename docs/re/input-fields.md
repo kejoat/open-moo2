@@ -72,6 +72,11 @@ Rectangles as x, y, width x height.
 |---|---|
 | Question | YES 235,302 52x22 (key Y) and NO 345,302 52x22 (key N), kind 7: **they never look pressed**. Escape does nothing, Enter only with the pointer on an answer (*verified* with the question before ships are scrapped) |
 | Notice, warning box | one field over the whole screen with the key Escape: any click, Enter and Escape close it, letters do not (*verified*); CLOSE never looks pressed |
+| Main menu | the six items at x 415, 153 wide; the item under the pointer is lit, held or not |
+| New game | pictures 68x66 at (136, 291, 446; 124) and (136, 291; 264); the plates below them do the same: 101x21 at (120, 276, 432; 209) and (120, 276; 354); switches 395,264 144x32, 395,300 144x30, 395,335 144x31; CANCEL 115,391 95x22; ACCEPT 433,392 95x23. A held switch shows the value it gets, a held picture or plate nothing |
+| Race, picture of the own race | 14 (13) buttons 123x45, two columns at x 351 and 477, 48 apart from y 90; lit under the pointer, dark while held |
+| Custom race | CLEAR 76,448 68x21; ACCEPT 506,448 67x21; the name 248,15 151x15; the options as wide as their column, 10 high, without a held picture |
+| Ruler name | ACCEPT 273,225 99x29, without a held picture; the name 211,179 103x27 |
 | Tax rate | ACCEPT 237,254 73x19; the six rates at y 198, 22 high (radio buttons) |
 | Research | CANCEL 269,452 92x19; the headers, lines and fields: [`research-screen.md`](research-screen.md) |
 | GAME menu | SAVE 184,68, LOAD 291,68, NEW 184,113, QUIT 291,113 (91x28), SETTINGS 184,332, RETURN 295,332 (91x27); let go beside the panel it closes, wherever the button went down (*verified*) |

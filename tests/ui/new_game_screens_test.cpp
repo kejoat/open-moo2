@@ -107,10 +107,16 @@ TEST_CASE("main menu: only enabled buttons highlight and act, on release over th
     menu.handle(click_down(load_game));
     menu.handle(click_up(load_game));
     CHECK(actions.empty());
-    // pressed on one button, released on another: nothing happens
+    // let go beside the buttons: nothing happens; the button under the pointer counts, wherever the mouse button went
+    // down
     menu.handle(click_down(new_game));
-    menu.handle(click_up({450, 245}));
+    menu.handle(click_up({20, 20}));
     CHECK(actions.empty());
+    menu.handle(click_down({20, 20}));
+    menu.handle(click_up({450, 245}));
+    REQUIRE(actions.size() == 1);
+    CHECK(actions[0] == ui::MenuButton::multi_player);
+    actions.clear();
     menu.handle(click_down(new_game));
     menu.handle(click_up(new_game));
     REQUIRE(actions.size() == 1);
@@ -160,23 +166,44 @@ TEST_CASE("options screen: accept hands over the settings, cancel closes the scr
         return ui::Transition::quit();
     });
     screen.handle(click_down({168, 155}));  // difficulty 1
-    // the button looks pressed while the mouse button is held
-    screen.handle(click_down({480, 403}));
-    REQUIRE(screen.state().pressed_button.has_value());
-    CHECK(*screen.state().pressed_button == 1);
-    const auto t = screen.handle(click_up({480, 403}));
+    const auto t = screen.handle(click_down({480, 403}));
     CHECK(t.kind == ui::Transition::Kind::quit);
     REQUIRE(accepted.has_value());
     CHECK(accepted->difficulty == 1);
-    CHECK_FALSE(screen.state().pressed_button.has_value());
-    // released beside the button: no action
-    accepted.reset();
-    screen.handle(click_down({480, 403}));
-    CHECK(screen.handle(click_up({300, 300})).kind == ui::Transition::Kind::stay);
-    CHECK_FALSE(accepted.has_value());
-    // cancel pops
-    screen.handle(click_down({160, 400}));
-    CHECK(screen.handle(click_up({160, 400})).kind == ui::Transition::Kind::pop);
+    CHECK(screen.handle(click_down({160, 400})).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("options screen: fields and held pictures as in the original", "[ui][newgame]") {
+    const auto art = options_art();
+    ui::NewGameOptionsScreen screen(art, nullptr);
+    screen.handle(click_down({120, 229}));  // the value's plate cycles like the picture above it
+    CHECK(screen.state().settings.difficulty == 1);
+    screen.handle(click_down({120, 230}));
+    CHECK(screen.state().settings.difficulty == 1);
+    const auto shown = [&](render::Point at) {
+        const render::Sprite* picture = nullptr;
+        for (const ui::HeldButton& b : screen.held_buttons()) {
+            if (b.field.contains(at)) {
+                picture = b.picture;
+            }
+        }
+        return picture;
+    };
+    // a held switch shows the value it gets, the buttons their pressed picture
+    CHECK(shown({400, 270}) == art->switches[0][screen.state().settings.tactical_combat ? 0 : 1].get());
+    CHECK(shown({400, 305}) == art->switches[1][screen.state().settings.random_events ? 0 : 1].get());
+    CHECK(shown({480, 403}) == art->buttons[1][1].get());
+    CHECK(shown({160, 155}) == nullptr);
+}
+
+TEST_CASE("race selection: a held button is dark", "[ui][newgame]") {
+    const auto art = race_art();
+    const ui::RaceSelectScreen screen(art, nullptr);
+    const auto held = screen.held_buttons();
+    REQUIRE(held.size() == ui::kRaceButtons);
+    CHECK(held[3].field.contains(ui::race_button_origin(3)));
+    CHECK(held[3].picture == art->buttons[3][0].get());
+    CHECK(ui::RaceSelectScreen(art, nullptr, true).held_buttons().size() == ui::kRaceButtons - 1);
 }
 
 TEST_CASE("race selection: the highlight follows the pointer, a click chooses", "[ui][newgame]") {
@@ -340,9 +367,10 @@ TEST_CASE("banner screen: a click on a banner picks its colour", "[ui][newgame]"
     screen.handle(click_up({420, 310}));
     REQUIRE(chosen.size() == 1);
     CHECK(chosen[0] == 6);
-    screen.handle(click_down({100, 150}));  // pressed on banner 0, released on banner 1
+    screen.handle(click_down({100, 150}));  // pressed on banner 0, released on banner 1: that one counts
     screen.handle(click_up({230, 150}));
-    CHECK(chosen.size() == 1);
+    REQUIRE(chosen.size() == 2);
+    CHECK(chosen[1] == 1);
 }
 
 TEST_CASE("main menu: the credit roll starts after 1.8 seconds and steps 6 times a second", "[ui][newgame]") {
@@ -375,6 +403,7 @@ std::shared_ptr<const ui::CustomRaceArt> custom_art() {
     art->fonts = fonts;
     art->name_bar = block(378, 40);
     art->buttons = {block(98, 28), block(98, 28)};
+    art->pressed_buttons = {block(98, 28), block(98, 28)};
     art->refusals = {"food", "limit", "picks"};
     art->rules.ability_cost.fill(0);
     art->rules.ability_cost[2] = -4;
@@ -439,6 +468,15 @@ TEST_CASE("custom race: refusals open a box that any key closes, the name field 
     // A accepts (10 picks left here: allowed, also with any name)
     CHECK(screen.handle(key(ui::Key::character, 'a')).kind == ui::Transition::Kind::quit);
     CHECK(accepted == 1);
+    // CLEAR and ACCEPT have a pressed picture and act on the click the screen stack sends when they are let go
+    const auto held = screen.held_buttons();
+    CHECK(held.size() == ui::custom_options().size() + 3);
+    CHECK(held.back().picture != nullptr);
+    CHECK(held.back().field.contains(ui::kCustomAcceptAt));
+    CHECK(screen.handle(click_down(ui::kCustomAcceptAt)).kind == ui::Transition::Kind::quit);
+    CHECK(accepted == 2);
+    screen.handle(click_down({131, 20}));  // the bar around the name is not part of its field
+    CHECK_FALSE(screen.state().editing_name);
 }
 
 // The screens draw every picture of their art; the loaders always make all of them, so the test makes them too.

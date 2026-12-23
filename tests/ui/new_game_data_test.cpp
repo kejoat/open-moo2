@@ -155,6 +155,7 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
                 state.highlight = static_cast<std::size_t>(std::stoi(value("highlight")));
             }
             state.picture_mode = value("picture") == "1";
+            state.lit = value("lit") != "0";
             state.portrait_visible = value("noportrait") != "1";
             ui::draw_race_select(surface, **art, state);
         } else if (kind == "ruler") {
@@ -217,6 +218,10 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             // box=N: the lights of the refusal box stand at step N (the capture's phase is not known: try 0..6)
             state.warning_frame = value("box").empty() ? 0 : std::stoi(value("box"));
             ui::draw_custom_race(surface, **art, state);
+            if (!value("held").empty()) {  // a button held down: 0 clear, 1 accept
+                const auto b = static_cast<std::size_t>(std::stoi(value("held")));
+                surface.draw(*(*art)->pressed_buttons.at(b), b == 0 ? ui::kCustomClearAt : ui::kCustomAcceptAt);
+            }
         } else if (kind == "galaxy") {
             const auto v = numbers(value("seed"));
             REQUIRE(v.size() == 5);

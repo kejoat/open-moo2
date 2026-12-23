@@ -105,7 +105,7 @@ private:
     MainMenuState state_{};
     MainMenuPlaces places_{};
     render::Framebuffer8 painting_{};  // the background for a canvas wider than 640 columns, made when first drawn
-    std::optional<MenuButton> pressed_{};
+    bool held_ = false;                // the left mouse button went down on this screen
     std::int32_t ticks_ = 0;
 };
 
@@ -159,12 +159,12 @@ public:
         return help::new_game(static_cast<int>(state_.settings.tech_level));
     }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const NewGameOptionsState& state() const noexcept { return state_; }
 
 private:
-    [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
     std::shared_ptr<const NewGameOptionsArt> art_;
     Accept accept_;
     NewGameOptionsState state_{};
@@ -231,6 +231,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "race-select"; }
     [[nodiscard]] ScreenHelp help() const override { return help::race_select(); }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const RaceSelectState& state() const noexcept { return state_; }
@@ -433,7 +434,7 @@ private:
     Choose choose_;
     std::array<bool, sim::kBannerCount> taken_{};
     std::function<Transition()> cancel_{};
-    std::optional<std::size_t> pressed_{};
+    bool held_ = false;  // the left mouse button went down on this screen
     FrameSides sides_;
 };
 
@@ -451,6 +452,7 @@ inline constexpr std::int32_t kCustomAbilityPitch = 16;
 inline constexpr std::int32_t kCustomHeadingY = 50;
 inline constexpr render::Point kCustomNameBarAt{131, 0};
 inline constexpr render::Point kCustomNameAt{258, 15};
+inline constexpr render::Rect kCustomNameField{248, 15, 151, 15};
 inline constexpr render::Point kCustomClearAt{76, 448};
 inline constexpr render::Point kCustomAcceptAt{506, 448};
 
@@ -473,7 +475,8 @@ struct CustomRaceArt {
     std::shared_ptr<const render::Sprite> background{};        // RACEOPT.LBX 4
     std::shared_ptr<const render::Sprite> name_bar{};          // PATCH13.LBX 0
     std::array<std::shared_ptr<const render::Sprite>, 3> boxes{};  // RACEOPT.LBX 1 (available, selected), 5 (disabled)
-    std::array<std::shared_ptr<const render::Sprite>, 2> buttons{};  // RACEOPT.LBX 2 clear, 3 accept
+    std::array<std::shared_ptr<const render::Sprite>, 2> buttons{};          // RACEOPT.LBX 2 clear, 3 accept
+    std::array<std::shared_ptr<const render::Sprite>, 2> pressed_buttons{};  // the same entries, frame 1
     std::shared_ptr<const render::FontSet> fonts{};
     std::vector<std::string> names{};  // the pick name list (content::load_pick_names)
     std::string race_name{};           // the picture's race (E string 645 + race)
@@ -515,6 +518,7 @@ struct RaceOptionLook {
 void draw_race_sheet(Surface& surface, const CustomRaceArt& art,
                      const std::function<RaceOptionLook(const CustomOption&)>& look, int picks, int score);
 // The option under `at`: 10 rows from the top of its box, from the box to the cost; the original has gaps between them.
+[[nodiscard]] render::Rect custom_option_field(const CustomOption& option);
 [[nodiscard]] const CustomOption* custom_option_at(render::Point at);
 
 class CustomRaceScreen final : public Screen {
@@ -525,6 +529,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
     [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
@@ -532,13 +537,13 @@ public:
 
 private:
     Transition accept();
+    [[nodiscard]] render::Rect field(std::size_t button) const;  // 0 clear, 1 accept
     void refuse(std::size_t message, const sim::CustomRace& shown);
     std::shared_ptr<const CustomRaceArt> art_;
     Accept accept_;
     CustomRaceState state_{};
     PassClock passes_{PassClock::kHalfTimerPasses};
-    sim::CustomRace kept_{};                // the race to return to when the refusal box closes
-    std::optional<std::size_t> pressed_{};  // 0 clear, 1 accept
+    sim::CustomRace kept_{};  // the race to return to when the refusal box closes
     FrameSides sides_;
 };
 
