@@ -28,6 +28,9 @@ public:
     [[nodiscard]] std::optional<LiveBox> live_box() const override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
 
 private:

@@ -46,6 +46,9 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] ScreenHelp help() const override { return help::colony_send(); }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
 
 private:

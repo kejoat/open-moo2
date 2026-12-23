@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "colony_fixture.hpp"
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "width_change.hpp"
 
@@ -334,6 +335,7 @@ TEST_CASE("colony screen: LEADERS, or the portrait of the leader in its place, o
         auto art = ui::load_colony_screen_art(assets, view);
         REQUIRE(art);
         ui::ColonyScreen screen(view, *art);
+        openmoo2::test::walk_held(screen);
         std::vector<int> opened;
         screen.set_actions({.leaders = [&](std::uint16_t colony) {
             opened.push_back(colony);

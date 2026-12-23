@@ -199,6 +199,9 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override {
+        return bar_hold_.held() || state_.carried.has_value();
+    }
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;

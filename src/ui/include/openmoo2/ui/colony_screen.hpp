@@ -191,6 +191,7 @@ public:
     // RETURN (the button, Escape, or Enter unless set_enter_clicks) goes back; BUY calls `buy`.
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return frame_.carrying; }
     void draw(Surface& surface) override;
 
     [[nodiscard]] const sim::ColonyView& view() const noexcept { return view_; }

@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -130,6 +131,7 @@ TEST_CASE("diplomacy screen: the screen equals DOSBox captures of the original (
         auto art = ui::load_races_art(assets);
         REQUIRE(art);
         ui::RacesScreen screen(*view, *art);
+        openmoo2::test::walk_held(screen);
         for (const ui::InputEvent& e : steps) {
             screen.handle(e);
         }

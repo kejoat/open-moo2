@@ -199,6 +199,9 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override {
+        return bar_hold_.held() || drag_.has_value();
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;

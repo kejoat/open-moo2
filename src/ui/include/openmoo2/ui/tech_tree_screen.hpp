@@ -61,6 +61,9 @@ public:
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition tick() override;
+    // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroll_); }
+    [[nodiscard]] bool drag_from(render::Point press) const override { return scroll_.track().contains(press); }
     void draw(Surface& surface) override;
 
     [[nodiscard]] std::size_t first_branch() const noexcept { return first_; }

@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 
+#include "held_walk.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -81,6 +82,7 @@ TEST_CASE("information screen: the page buttons, RETURN and Escape", "[ui][info]
     std::array<bool, 4> graphs{};
     std::optional<ui::InfoPage> kept;
     ui::InfoScreen screen(view_on(ui::InfoPage::history), hand_made_art());
+    openmoo2::test::walk_held(screen);
     screen.set_keep({.graphs = [&graphs](const std::array<bool, 4>& now) { graphs = now; },
                      .page = [&kept](ui::InfoPage page) { kept = page; }});
     for (const auto& [y, page] : {std::pair{90, ui::InfoPage::technology}, std::pair{115, ui::InfoPage::races},

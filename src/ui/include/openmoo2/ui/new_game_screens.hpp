@@ -89,6 +89,9 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return places_.help(); }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] const MainMenuState& state() const noexcept { return state_; }
@@ -160,6 +163,9 @@ public:
     }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const NewGameOptionsState& state() const noexcept { return state_; }
@@ -232,6 +238,9 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::race_select(); }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const RaceSelectState& state() const noexcept { return state_; }
@@ -425,6 +434,9 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "banner-select"; }
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kBannerChoice); }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
 
@@ -531,6 +543,9 @@ public:
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter && !state_.editing_name ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const CustomRaceState& state() const noexcept { return state_; }

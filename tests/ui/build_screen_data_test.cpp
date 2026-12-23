@@ -36,6 +36,7 @@
 #include <string>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -227,6 +228,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                 sent = c;
                 return std::nullopt;
             });
+            openmoo2::test::walk_held(screen);
             std::stringstream list(clicks);
             std::string pair;
             while (std::getline(list, pair, ';')) {

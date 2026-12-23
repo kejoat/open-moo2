@@ -505,9 +505,16 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
             add(hire_offer, kLeaderHireAt, left);
         }
     }
+    // A leader's panel and the small map count where the button is let go, as the fields of the original.
+    for (std::size_t s = 0; acts && s < view_.rows[page()].size(); ++s) {
+        const std::int32_t y = kLeaderPanelTop + kLeaderPanelPitch * static_cast<std::int32_t>(s);
+        out.push_back({.field = {92, y, 205 + layout_.rows_growth, 109}});
+        out.push_back({.field = {8, y, 84, 97}});
+    }
     if (state_.mode != LeadersMode::none) {
         return out;
     }
+    out.push_back({.field = layout_.map().box});
     out.push_back({.field = shifted(kLeaderShipTabField, left)});  // the tabs have no pressed look
     out.push_back({.field = kLeaderColonyTabField});
     if (state_.page == 0) {

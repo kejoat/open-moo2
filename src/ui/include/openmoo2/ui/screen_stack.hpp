@@ -86,6 +86,18 @@ private:
     void release_held(InputEvent event);  // the click that was held back
     bool holding_ = false;                // the left button went down on a button and is still held
     void note_kept();
+    [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
+    void click_at_pointer(InputEvent event);  // press and release for the screen on top
+    void note_closed();                       // a screen went away: see Screen::ends_turn_at
+    // The left button went down beside every button and is still held: it clicks the button it is let go on.
+    std::optional<render::Point> slide_{};
+    const Screen* slide_screen_ = nullptr;
+    bool swallow_release_ = false;  // the release of a press that was not passed on
+    bool by_mouse_ = false;         // the last input was the mouse's
+    std::int64_t ticks_ = 0;
+    std::int64_t closed_at_ = -1000;  // the tick at which a click last closed a screen
+    // The double-click time: 30 ticks of 1/60 second.
+    static constexpr std::int64_t kSecondClickTicks = 30;
     std::optional<render::Point> kept_{};  // the pointer on the last button held that stays chosen (HeldButton::stays)
     void draw_one(Screen& s, Surface& surface);
     // The pointer as the top screen sees it while its box is shown enlarged (#297).

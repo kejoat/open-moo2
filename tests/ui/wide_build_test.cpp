@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
@@ -287,6 +288,7 @@ TEST_CASE("wide build: clicks, pressed buttons and help follow the layout", "[ui
     for (const std::int32_t w : kWidths) {
         CAPTURE(w);
         ui::BuildScreen screen(view(40), art(), nullptr);
+        openmoo2::test::walk_held(screen);
         REQUIRE(screen.wide());
         screen.set_canvas_width(w);
         const ui::BuildLayout& l = screen.layout();

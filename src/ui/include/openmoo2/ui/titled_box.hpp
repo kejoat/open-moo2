@@ -52,6 +52,9 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "titled-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
 
     // What the program does when the box closes (a further box, for instance); a `push` replaces this box.

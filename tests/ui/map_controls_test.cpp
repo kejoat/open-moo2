@@ -521,7 +521,7 @@ TEST_CASE("star box: other stars, buttons and its ship icons", "[ui][galaxy][pop
     CHECK(stack.top()->name() == "box");
     stack.handle(letter('x'));
     open();
-    stack.handle(press({origin.x + 15, origin.y + 245}));
+    click(stack, press({origin.x + 15, origin.y + 245}));
     CHECK(owners == std::vector<int>{3});
     CHECK(stack.size() == 2);
     CHECK(stack.top()->name() == "box");

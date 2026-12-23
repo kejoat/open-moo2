@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -212,6 +213,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         REQUIRE(art);
         ui::ScreenStack stack;
         auto owned = std::make_unique<ui::LeadersScreen>(*view, *art);
+        openmoo2::test::walk_held(*owned);
         ui::LeadersScreen& screen = *owned;  // the cases never leave it
         ui::LeadersHost host;
         host.assets = &assets;

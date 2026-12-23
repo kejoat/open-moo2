@@ -69,6 +69,9 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "science"; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
 
     // For the comparison with captures: passes of the original's loop drawn so far, and the shown application.

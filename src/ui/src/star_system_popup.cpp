@@ -1436,6 +1436,16 @@ StarSystemPopup::StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, 
                                  OpenColony open_colony)
     : art_(std::move(art)), origin_(origin), open_colony_(std::move(open_colony)) {}
 
+std::vector<HeldButton> StarSystemPopup::held_buttons() const {
+    const render::Point close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y};
+    // CLOSE, and the box itself: its planets, ships and lines count where the button is let go. Beside the box the
+    // buttons of the map below go on working.
+    return {HeldButton{.field = {close.x, close.y, kPopupCloseButton.w, kPopupCloseButton.h},
+                       .picture = art_->close_pressed.get(),
+                       .at = close},
+            HeldButton{.field = {origin_.x, origin_.y, kPopupSize.w, kPopupSize.h}}};
+}
+
 Transition StarSystemPopup::handle(const InputEvent& event) {
     if (footer_.open && event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
         footer_.rect.contains(event.pos)) {

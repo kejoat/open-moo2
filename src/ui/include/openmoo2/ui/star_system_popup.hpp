@@ -234,6 +234,7 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition uncovered() override { return map_.reopen ? map_.reopen() : Transition::stay(); }
     [[nodiscard]] std::optional<LiveBox> live_box() const override {
         return map_.pass ? std::optional{LiveBox{.box = {origin_.x, origin_.y, kPopupSize.w, kPopupSize.h},
@@ -269,6 +270,9 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
     // What happens to this box once the box above it (the question about the picked planet) is gone.
     void finish(Transition next) { next_ = std::move(next); }

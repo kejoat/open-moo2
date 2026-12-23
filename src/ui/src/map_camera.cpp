@@ -118,6 +118,7 @@ bool MapNavigator::handle(const InputEvent& event, MapCamera& camera, const MapE
                 return false;
             }
             drag_ = Drag{event.button, event.pos};
+            dragged_ = false;
             return true;
         case InputEvent::Type::mouse_move: {
             if (!drag_) {
@@ -127,7 +128,9 @@ bool MapNavigator::handle(const InputEvent& event, MapCamera& camera, const MapE
             const std::uint16_t scale = scale_of(camera, extent);
             const render::Point by{drag_->last.x - event.pos.x, drag_->last.y - event.pos.y};
             if (units(by.x, scale) != 0 || units(by.y, scale) != 0) {
+                const MapCamera before = camera;
                 camera = scrolled(camera, extent, layout, by);
+                dragged_ = dragged_ || !(camera == before);
                 drag_->last = event.pos;
             }
             return true;

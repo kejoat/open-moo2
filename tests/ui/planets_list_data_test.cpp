@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "diff_dump.hpp"
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -143,6 +144,7 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
                 [&] { return std::make_unique<ui::PlanetsListScreen>(*view, *art); });
         }
         ui::PlanetsListScreen screen(*view, *art);
+        openmoo2::test::walk_held(screen);
         for (const ui::InputEvent& e : steps) {
             screen.handle(e);
         }

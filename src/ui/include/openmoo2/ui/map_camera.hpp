@@ -55,6 +55,8 @@ public:
     bool handle(const InputEvent& event, MapCamera& camera, const MapExtent& extent, const MapLayout& layout,
                 bool free_ground);
     [[nodiscard]] bool dragging() const noexcept { return drag_.has_value(); }
+    // The last drag moved the map.
+    [[nodiscard]] bool dragged() const noexcept { return dragged_; }
 
 private:
     struct Drag {
@@ -62,6 +64,7 @@ private:
         render::Point last{};
     };
     std::optional<Drag> drag_;
+    bool dragged_ = false;
 };
 
 }  // namespace openmoo2::ui

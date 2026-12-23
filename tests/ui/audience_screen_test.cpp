@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -65,6 +66,7 @@ TEST_CASE("audience scene: placeholders of the greeting", "[ui][audience]") {
 
 TEST_CASE("audience scene: the entrance runs once, then the hologram loops", "[ui][audience]") {
     ui::AudienceScreen screen(view(), art());
+    openmoo2::test::walk_held(screen);
     CHECK(screen.state().frame == 0);
     for (int tick = 0; tick < 3 * ui::AudienceScreen::kTicksPerFrame; ++tick) {
         screen.tick();

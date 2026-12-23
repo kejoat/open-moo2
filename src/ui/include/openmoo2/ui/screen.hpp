@@ -96,11 +96,26 @@ struct HeldButton {
     render::Point other_at{};
     // One of a group: once held it stays the chosen one, off it too, and counts when the button is let go beside all.
     bool stays = false;
+    // The screen follows the mouse button itself here (a drawn button of its own, the track of a bar): the press is
+    // passed on to it, and a button further down the list is not looked for.
+    bool own = false;
 };
 // A screen that a click anywhere takes on: one field over everything, whatever the canvas and the frame's place.
 [[nodiscard]] inline HeldButton held_everywhere() {
     constexpr std::int32_t kFar = 10'000;
     return HeldButton{.field = {-kFar, -kFar, 2 * kFar, 2 * kFar}};
+}
+// A list of the remake: a row counts where the button is let go. The row of drawn buttons and the bars' tracks (`own`)
+// see the press themselves.
+template <class Buttons, class... Scrollers>
+[[nodiscard]] std::vector<HeldButton> held_list(const Buttons& buttons, const Scrollers&... scrollers) {
+    std::vector<HeldButton> out;
+    for (std::size_t i = 0; i < buttons.count(); ++i) {
+        out.push_back({.field = buttons.rect(i), .own = true});
+    }
+    (out.push_back({.field = scrollers.track(), .own = true}), ...);
+    out.push_back(held_everywhere());
+    return out;
 }
 // A button whose field is its picture's place (no field without a picture).
 [[nodiscard]] inline HeldButton held_button(const std::shared_ptr<const render::Sprite>& pressed, render::Point at) {
@@ -156,6 +171,12 @@ public:
     // handle() gets the press and the release then. The first one that has the point wins. Screens that follow the
     // mouse button themselves have none here.
     [[nodiscard]] virtual std::vector<HeldButton> held_buttons() const { return {}; }
+    // A button that opens nothing but lets time pass lies here (the map's TURN, under the RETURN of the screens): in
+    // the Remake a second click right after a screen closed does not reach it (ScreenStack).
+    [[nodiscard]] virtual bool ends_turn_at(render::Point /*at*/) const { return false; }
+    // The press at `press` began a drag of the screen's own (a bar, colonists, the panned map): in the Remake a button
+    // under the pointer at its end is not clicked. The original clicks it (docs/re/input-fields.md).
+    [[nodiscard]] virtual bool drag_from(render::Point /*press*/) const { return false; }
     // A box over which the screen below goes on moving and sees the pointer outside of the box (the star box and the
     // fleet panel over the galaxy map; under every other box the original's map stands still).
     struct LiveBox {

@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "speed_fixture.hpp"
 
@@ -129,6 +130,7 @@ TEST_CASE("leaders screen: the pointer on a star scans it, a click on a colony s
     view.has_colony = {true, false, true};
     view.capital_star = 0;
     ui::LeadersScreen screen(view, std::make_shared<ui::LeadersArt>());
+    openmoo2::test::walk_held(screen);
     CHECK(screen.state().star == 0);
     CHECK(screen.state().chosen == 0);
     CHECK(screen.state().scanned == -1);
@@ -238,6 +240,7 @@ TEST_CASE(
         ++answers;
         hired = h;
     });
+    openmoo2::test::walk_held(screen);
     CHECK(screen.handle(key_of(ui::Key::escape)).kind == ui::Transition::Kind::stay);
     CHECK(screen.handle(key_of(ui::Key::enter)).kind == ui::Transition::Kind::stay);
     CHECK(screen.handle(key_of(ui::Key::space)).kind == ui::Transition::Kind::stay);

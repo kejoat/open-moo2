@@ -7,6 +7,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "held_walk.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -91,7 +93,8 @@ TEST_CASE("fleet panel: the strip of our own sits beside the box and takes its c
                                    return ui::Transition::stay();
                                }};
     };
-    ui::FleetPanel panel(view_with(3), test_art(), {100, 300}, hooks);  // the box goes to the top: room below
+    ui::FleetPanel panel(view_with(3), test_art(), {100, 300}, hooks);
+    openmoo2::test::walk_held(panel);  // the box goes to the top: room below
     CHECK_FALSE(panel.footer());
     shown = true;
     const auto strip = panel.footer();

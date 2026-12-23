@@ -160,6 +160,9 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter && !typing_ ? KeyUse::click : KeyUse::own;
+    }
     void draw(Surface& surface) override;
 
     [[nodiscard]] const sim::DesignEditor& design() const noexcept { return design_; }

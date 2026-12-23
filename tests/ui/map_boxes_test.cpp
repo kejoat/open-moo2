@@ -9,7 +9,9 @@
 #include <utility>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -72,6 +74,34 @@ TEST_CASE("tax box: every choice is ordered at once, only ACCEPT and Escape clos
     CHECK(box.help().record_at({20, 20}) == std::size_t{560});
     CHECK(click(box, {ui::kTaxAcceptField.x + 3, ui::kTaxAcceptField.y + 3}).kind == Kind::pop);
     CHECK(box.handle(key(ui::Key::escape)).kind == Kind::pop);
+}
+
+TEST_CASE("tax box: a rate stays chosen when the button is let go beside the group (#227)", "[ui][map-boxes]") {
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {20, 10};
+    picture->coding = render::Sprite::Coding::raw;
+    picture->bytes.assign(200, 33);
+    auto art = std::make_shared<ui::TaxBoxArt>();
+    for (auto& rate : art->rates) {
+        rate = {picture, picture};
+    }
+    art->accept = {picture, picture};
+    std::vector<int> ordered;
+    auto box = std::make_unique<ui::TaxBoxScreen>(art, 20, [&ordered](int percent) {
+        ordered.push_back(percent);
+        return true;
+    });
+    CHECK(openmoo2::test::walk_held(*box) == 7);
+    ordered.clear();
+    const ui::TaxBoxScreen& shown = *box;
+    ui::ScreenStack stack;
+    stack.push(std::move(box));
+    const render::Rect rate = ui::kTaxChoiceFields[3];
+    stack.handle(mouse(kDown, {rate.x + 2, rate.y + 2}));
+    stack.handle(mouse(kMove, {20, 20}));
+    stack.handle(mouse(kUp, {20, 20}));
+    CHECK(ordered == std::vector<int>{30});
+    CHECK(shown.percent() == 30);
 }
 
 TEST_CASE("freighter box: the slider, the arrows and the keys", "[ui][map-boxes]") {

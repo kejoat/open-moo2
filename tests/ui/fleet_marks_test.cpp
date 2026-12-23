@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
@@ -88,6 +89,7 @@ TEST_CASE("fleet marks: the panel marks by key and sends as a click on the star 
     };
     auto art = std::make_shared<ui::FleetPanelArt>();
     ui::FleetPanel panel(view, art, {100, 100}, hooks);
+    openmoo2::test::walk_held(panel);
     CHECK(panel.mark(FleetMark::none));
     CHECK(panel.marked_slots().empty());
     CHECK(panel.send_to(2).kind == ui::Transition::Kind::stay);  // nothing marked: no order
@@ -136,6 +138,7 @@ TEST_CASE("fleet marks: the fleets screen marks what its filters list", "[ui][fl
         picture[0] = sprite;
     }
     ui::FleetsScreen screen(view, art, hooks);
+    openmoo2::test::walk_held(screen);
     CHECK(screen.mark(FleetMark::armed));
     CHECK(screen.selected_slots() == Slots{1, 2, 4});
     screen.handle(letter('c'));  // the warships are hidden

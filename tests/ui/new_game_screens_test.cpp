@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 
+#include "held_walk.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -132,6 +133,7 @@ TEST_CASE("main menu: only enabled buttons highlight and act, on release over th
 
 TEST_CASE("options screen: a click on a picture cycles its value, the switches toggle", "[ui][newgame]") {
     ui::NewGameOptionsScreen screen(options_art(), nullptr);
+    openmoo2::test::walk_held(screen);
     const render::Point difficulty{168, 155};
     screen.handle(click_down(difficulty));
     screen.handle(click_up(difficulty));
@@ -199,6 +201,7 @@ TEST_CASE("options screen: fields and held pictures as in the original", "[ui][n
 TEST_CASE("race selection: a held button is dark", "[ui][newgame]") {
     const auto art = race_art();
     const ui::RaceSelectScreen screen(art, nullptr);
+    openmoo2::test::walk_held(screen);
     const auto held = screen.held_buttons();
     REQUIRE(held.size() == ui::kRaceButtons);
     CHECK(held[3].field.contains(ui::race_button_origin(3)));
@@ -430,6 +433,7 @@ TEST_CASE("custom race: refusals open a box that any key closes, the name field 
         ++accepted;
         return ui::Transition::quit();
     });
+    openmoo2::test::walk_held(screen);
     screen.handle(click_down(ability_at(2)));
     screen.handle(click_down(ability_at(3)));
     CHECK(screen.state().warning.empty());

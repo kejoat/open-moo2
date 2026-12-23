@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
+#include "held_walk.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -45,6 +47,7 @@ TEST_CASE("turn summary: a row opens its subject, the arrows turn pages, a click
     // Without pictures every row counts as one line: 15 rows of 18 pixels fill a page.
     ui::TurnSummaryScreen screen(std::make_shared<const ui::TurnSummaryArt>(), std::vector<std::string>(20, "row"),
                                  open);
+    openmoo2::test::walk_held(screen);
     CHECK(screen.pages() == 2);
     CHECK(screen.chosen() == 0);
     // What waits for the release: the arrow down and CLOSE have no pictures here, 15 rows and the map around the

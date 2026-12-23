@@ -419,6 +419,7 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
     } else if (state_.page == InfoPage::races && view_.stat_empires.size() > state_.places.cards()) {
         out.push_back(held_button(art_->more_button[1], {kMoreAt.x + state_.places.middle(), kMoreAt.y}));
     }
+    out.push_back(held_everywhere());  // the lines of the pages count where the button is let go
     return out;
 }
 

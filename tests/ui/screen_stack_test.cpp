@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/native_look.hpp"
 
 using namespace openmoo2;
 
@@ -526,4 +527,130 @@ TEST_CASE("screen stack: with the original's keys Enter clicks at the pointer an
     CHECK(stack.size() == 2);
     stack.handle(key(ui::Key::enter));
     CHECK(stack.size() == 1);
+}
+
+namespace {
+ui::InputEvent mouse_at(ui::InputEvent::Type type, render::Point at) {
+    ui::InputEvent e;
+    e.type = type;
+    e.button = ui::MouseButton::left;
+    e.pos = at;
+    return e;
+}
+
+// A group that acts when it is let go on what was pressed, as the tax box does.
+class Released final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "released"; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (const auto b = row_.handle(e)) {
+            chosen.push_back(*b);
+        }
+        return ui::Transition::stay();
+    }
+    void draw(ui::Surface& s) override { s.fill(9); }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
+        return {{.field = {100, 50, 20, 10}, .stays = true}, {.field = {120, 50, 20, 10}, .stays = true}};
+    }
+    std::vector<std::size_t> chosen{};
+
+private:
+    ui::ButtonRow row_{{{100, 50, 20, 10}, {120, 50, 20, 10}}};
+};
+
+// A list: the whole picture is one field, a bar at the left follows the button itself.
+class Listed final : public ui::Screen {
+public:
+    explicit Listed(int& clicks_) : clicks(&clicks_) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "listed"; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.type == ui::InputEvent::Type::mouse_down) {
+            ++*clicks;
+        }
+        return ui::Transition::stay();
+    }
+    void draw(ui::Surface& s) override { s.fill(9); }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
+        return {{.field = {0, 0, 10, 480}, .own = true}, {.field = {100, 50, 20, 10}}};
+    }
+    [[nodiscard]] bool drag_from(render::Point press) const override { return press.x < 10; }
+    [[nodiscard]] bool ends_turn_at(render::Point at) const override { return at.x >= 500; }
+    int* clicks;
+};
+}  // namespace
+
+TEST_CASE("screen stack: a choice let go beside its group reaches a screen that acts on the release (#227)",
+          "[ui][screens]") {
+    ui::ScreenStack stack;
+    auto screen = std::make_unique<Released>();
+    Released& s = *screen;
+    stack.push(std::move(screen));
+    using Type = ui::InputEvent::Type;
+    stack.handle(mouse_at(Type::mouse_down, {125, 55}));
+    stack.handle(mouse_at(Type::mouse_move, {300, 200}));
+    stack.handle(mouse_at(Type::mouse_up, {300, 200}));
+    CHECK(s.chosen == std::vector<std::size_t>{1});
+}
+
+TEST_CASE("screen stack: the button under the pointer counts, wherever the button went down (#227)", "[ui][screens]") {
+    bool original = false;
+    int clicks = 0;
+    ui::ScreenStack stack;
+    stack.set_original_keys([&original] { return original; });
+    stack.push(std::make_unique<Listed>(clicks));
+    using Type = ui::InputEvent::Type;
+    const auto slide = [&stack](render::Point from, render::Point to) {
+        stack.handle(mouse_at(Type::mouse_down, from));
+        stack.handle(mouse_at(Type::mouse_move, to));
+        stack.handle(mouse_at(Type::mouse_up, to));
+    };
+    slide({300, 200}, {105, 55});
+    CHECK(clicks == 2);          // the press beside it, then the click
+    slide({5, 200}, {105, 55});  // a drag of the bar clicks nothing at its end
+    CHECK(clicks == 3);
+    original = true;  // the original clicks it
+    slide({5, 200}, {105, 55});
+    CHECK(clicks == 5);
+}
+
+TEST_CASE("screen stack: a second click right after a screen closed does not end the turn in the Remake (#227)",
+          "[ui][screens]") {
+    bool original = false;
+    int clicks = 0;
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    stack.set_original_keys([&original] { return original; });
+    stack.push(std::make_unique<Listed>(clicks));
+    using Type = ui::InputEvent::Type;
+    const auto click = [&stack](render::Point at) {
+        stack.handle(mouse_at(Type::mouse_down, at));
+        stack.handle(mouse_at(Type::mouse_up, at));
+    };
+    // A screen that closes with a click.
+    struct Closer final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "closer"; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            return e.type == ui::InputEvent::Type::mouse_down ? ui::Transition::pop() : ui::Transition::stay();
+        }
+        void draw(ui::Surface& s) override { s.fill(1); }
+    };
+    const auto close = [&] {
+        stack.push(std::make_unique<Closer>());
+        click({550, 450});
+        REQUIRE(stack.size() == 1);
+    };
+    close();
+    click({550, 450});
+    CHECK(clicks == 0);
+    click({300, 200});  // elsewhere a quick click counts
+    CHECK(clicks == 1);
+    for (int t = 0; t < 40; ++t) {
+        stack.tick();
+    }
+    click({550, 450});
+    CHECK(clicks == 2);
+    original = true;
+    close();
+    click({550, 450});
+    CHECK(clicks == 3);
 }

@@ -887,6 +887,15 @@ std::vector<HeldButton> ColoniesListScreen::held_buttons() const {
         out.push_back(held_choice(art_->sort_selected[i], {layout_.sort_x(i), kListSortY}, art_->sort_normal[chosen],
                                   {layout_.sort_x(chosen), kListSortY}));
     }
+    // A row's name, building line and BUY count where the button is let go (fields of the original without a pressed
+    // picture); the jobs follow the button themselves.
+    for (std::size_t row = 0; row < kListRows && row_at(row) != nullptr; ++row) {
+        out.push_back({.field = list_name_field(row, layout_)});
+        out.push_back({.field = list_queue_field(row, layout_)});
+        if (const auto& buy = art_->buy[row]; buy) {
+            out.push_back({.field = {kListBuyX + layout_.extra(), kListBuyY[row], buy->size.w, buy->size.h}});
+        }
+    }
     return out;
 }
 

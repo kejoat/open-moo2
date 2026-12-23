@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "colony_panel_fixture.hpp"
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/colony_send_box.hpp"
@@ -265,6 +266,7 @@ TEST_CASE("colony screen: the pointer chooses what is named, the clock runs with
     auto art = ui::load_colony_screen_art(assets, view, &numbers);
     REQUIRE(art);
     ui::ColonyScreen screen(view, *art);
+    openmoo2::test::walk_held(screen);
     ui::Surface s;
     screen.draw(s);
     CHECK(s.pixels().at({9, 24 + 72 + 12}) == 110);
@@ -583,6 +585,7 @@ TEST_CASE("colony send box: opens at the end, scrolls and gives the chosen colon
         chosen = c;
         return answer ? box() : ui::Transition::stay();
     });
+    openmoo2::test::walk_held(send);
     CHECK(send.first() == 3);
     ui::Surface s;
     send.draw(s);

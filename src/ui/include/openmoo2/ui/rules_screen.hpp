@@ -54,6 +54,9 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "rules"; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
+    [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const RulesState& state() const noexcept { return state_; }

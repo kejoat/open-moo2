@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "width_change.hpp"
@@ -287,6 +288,7 @@ TEST_CASE("wide fleets: a held button marks the ships it crosses in every column
     for (const std::int32_t width : kWidths) {
         CAPTURE(width);
         ui::FleetsScreen screen(fleet_of(100), art());
+        openmoo2::test::walk_held(screen);
         screen.set_canvas_width(width);
         const ui::FleetsLayout& l = screen.layout();
         screen.handle(press({l.cell_at(0).x + 10, l.cell_at(0).y + 10}));

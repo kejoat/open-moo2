@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "popup_fixture.hpp"
@@ -202,6 +203,7 @@ TEST_CASE("star system popup: a paragraph breaks at spaces", "[ui][popup]") {
 
 TEST_CASE("star system popup: the planets turn with the clock, not with every drawn picture (#276)", "[ui][popup]") {
     ui::StarSystemPopup popup(load(test_view(true), "popup-clock"), kOrigin, {});
+    openmoo2::test::walk_held(popup);
     const auto picture = [&popup] {
         ui::Surface surface;
         surface.fill(3);
@@ -367,6 +369,8 @@ TEST_CASE("star system popup: the colony screen replaces the popup, so leaving i
     click.type = ui::InputEvent::Type::mouse_down;
     click.button = ui::MouseButton::left;
     click.pos = {kOrigin.x + 120, kOrigin.y + 135};
+    stack.handle(click);
+    click.type = ui::InputEvent::Type::mouse_up;
     stack.handle(click);
     CHECK(stack.size() == 2);  // map + colony screen, no popup
     CHECK(stack.top()->name() == "dummy");

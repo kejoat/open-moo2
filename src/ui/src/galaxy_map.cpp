@@ -918,6 +918,10 @@ void GalaxyMapScreen::canvas_changed() {
     look();
 }
 
+bool GalaxyMapScreen::ends_turn_at(render::Point at) const {
+    return map_layout_.place(kTurnButton).contains(at);
+}
+
 bool GalaxyMapScreen::navigate(const InputEvent& event) {
     if (camera_ == nullptr) {
         return false;
