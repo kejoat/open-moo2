@@ -17,6 +17,9 @@
 
 namespace openmoo2::sim::test {
 
+// The black hole radius for the data pass (movement.black_hole_radius); only stars from number 72 on need it.
+inline constexpr int kLaneRadius = 45;
+
 inline AiRules classic_ai_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

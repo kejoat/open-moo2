@@ -124,7 +124,7 @@ int run_data_stage(bool report, bool perturb) {
         const EconomyState start = make_ai_state(c);
         EconomyState s = start;
         Ai ai(s, er, rules);
-        ai.data_pass(c.stars);
+        ai.data_pass(c.stars, kLaneRadius);
         if (perturb) {
             ai.data().colony[1] = static_cast<std::uint8_t>(ai.data().colony[1] + 1);
         }
@@ -181,7 +181,7 @@ int run_needs_stage(const AiRules& rules, bool report) {
     for (const auto& c : ai_cases::all()) {
         EconomyState s = make_ai_state(c);
         Ai ai(s, er, rules);
-        ai.data_pass(c.stars);
+        ai.data_pass(c.stars, kLaneRadius);
         const auto bytes = from_hex(c.strengths.hex);
         std::vector<std::uint16_t> strengths;
         for (std::size_t i = 0; i + 1 < bytes.size(); i += 2) {
@@ -279,7 +279,7 @@ int run_planner_stage(int which, const AiRules& rules, bool report) {
                 static_cast<std::uint8_t>(st.list[static_cast<std::size_t>(c.players + col)]);
         }
         if (which == 2) {
-            ai.run_planners(c.stars, true);
+            ai.run_planners(c.stars, kLaneRadius, true);
         } else {
             for (int p = s.num_players - 1; p >= 0; --p) {
                 if (s.players.u8(p, 0x28) == 100) {

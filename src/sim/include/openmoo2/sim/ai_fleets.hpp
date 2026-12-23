@@ -188,6 +188,8 @@ public:
     [[nodiscard]] std::vector<std::uint8_t>& monster_at() { return monster_at_; }
     // attack part: one fleet's target choice (0xD94B3); `target` = the invasion plan's 10-byte structure or null
     void attack_from(int star, std::array<std::uint8_t, 10>* target, int kind, int x);
+    // Stars with colonies of `o` within p's range of `star` whose lane to it is not blocked by a black hole.
+    [[nodiscard]] int rival_stars_near(int p, int o, int star) const;
     // The best colony of `victim` the fleet of `empire` at `star` could attack (0xDBB9F; difficulty 2 and above only):
     // planet, its value and the strength ratio in percent (ships and bombs against the defence), which must exceed
     // `min_ratio`. planet -1 = none; changes nothing.
@@ -262,7 +264,6 @@ private:
     [[nodiscard]] bool hostile(int a, int b) const;
     [[nodiscard]] int attitude(int p, int o) const;
     [[nodiscard]] int colony_value(int c, int p) const;
-    [[nodiscard]] int rival_stars_near(int p, int o, int star) const;
     [[nodiscard]] int shield_level(int c) const;
     [[nodiscard]] int buy_cost(int c, int q, int prog) const;
     [[nodiscard]] std::vector<int> fleet_group(int star) const;

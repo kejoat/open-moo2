@@ -2570,7 +2570,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     give_up_beaten_stars(ts, rules);
                     // the empire ratings of the data pass draw inside AiFleets::data_tables (#192)
                     with_ai(c, [&c](Ai& ai) {
-                        ai.data_pass(c.ts.num_stars);
+                        ai.data_pass(c.ts.num_stars, c.r.movement.black_hole_radius);
                         ai.strengths() = ai.strength_pass();
                         const AiFleetEnv env = fleet_env(c);
                         AiFleets fl(ai, c.ts.movement_shell, c.r.movement, c.r.leaders, c.ts.ai_fleet_data, env);

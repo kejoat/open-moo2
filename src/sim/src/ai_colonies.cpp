@@ -820,8 +820,8 @@ void Ai::jobs(int p, bool buildings) {
 }
 
 // The whole colony planner for every computer empire.
-void Ai::run_planners(int num_stars, bool buildings) {
-    data_pass(num_stars);
+void Ai::run_planners(int num_stars, int black_hole_radius, bool buildings) {
+    data_pass(num_stars, black_hole_radius);
     planner_pass(buildings);
 }
 

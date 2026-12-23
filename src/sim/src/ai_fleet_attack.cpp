@@ -9,6 +9,7 @@
 
 #include "ai_internal.hpp"
 #include "log_support.hpp"
+#include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
 
@@ -92,7 +93,7 @@ int AiFleets::rival_stars_near(int p, int o, int star) const {
         if (parsecs_xy(stt.i16(s, 0xF), stt.i16(s, 0x11), stt.i16(star, 0xF), stt.i16(star, 0x11)) > rng) {
             continue;
         }
-        if (((stt.u8(s, 0x1F + (star >> 3)) >> (star & 7)) & 1) != 0) {
+        if (mov::lane_blocked(stt, env_.num_stars, s, star, mr_.black_hole_radius) != 0) {
             continue;
         }
         ++n;

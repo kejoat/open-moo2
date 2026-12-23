@@ -111,7 +111,7 @@ TEST_CASE("ai fleet data: warship list, fleet index, sighting and ship turns of 
     ship(3, 1, 0, 0, 1);  // AI colony ship (no warship)
     Ai ai(s, er, ar);
     ai.set_num_stars(stars);
-    ai.data_pass(stars);
+    ai.data_pass(stars, r.movement.black_hole_radius);
     ai.strengths() = ai.strength_pass();
     MovementState ms;
     AiFleetData fd;
@@ -220,7 +220,7 @@ TEST_CASE("ai fleet data: the C++ data pass tables reproduce the model on the pl
             ai.set_design_env(&denv);
             ai.set_num_planets(planets);
             ai.set_num_stars(stars);
-            ai.data_pass(stars);
+            ai.data_pass(stars, r.movement.black_hole_radius);
             ai.strengths() = ai.strength_pass();
             MovementState ms;
             AiFleetData fd;

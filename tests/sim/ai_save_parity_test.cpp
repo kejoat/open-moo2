@@ -112,7 +112,7 @@ TEST_CASE("ai: the C++ data pass, needs and planner reproduce the models on the 
         {  // data pass and needs on the tables as loaded
             EconomyState s = start;
             Ai ai(s, er, rules);
-            ai.data_pass(c.stars);
+            ai.data_pass(c.stars, test::kLaneRadius);
             const AiData& d = ai.data();
             std::vector<std::uint8_t> got;
             const auto put = [&got](const auto& arr, std::size_t n) {
@@ -142,7 +142,7 @@ TEST_CASE("ai: the C++ data pass, needs and planner reproduce the models on the 
             Ai ai(s, er, rules);
             ai.economy().all_colony_calculations();
             s.rng.set_seed(seed);
-            ai.run_planners(c.stars, true);
+            ai.run_planners(c.stars, test::kLaneRadius, true);
             ai_cases::Stage stage{c.diffs, c.rng, {}, ""};
             CHECK(test::count_table_mismatches(start, s, stage, c.name + " planner") == 0);
             CHECK(s.rng.seed() == c.rng);
