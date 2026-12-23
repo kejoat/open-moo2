@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Sending colonists from colony to colony (colonist_transport.hpp): the checks, what each colonist meets on the way,
+// the list of colonists under way and the preview on a copy of the state. An order goes through whole or not at all.
 #include "openmoo2/sim/colonist_transport.hpp"
 
 #include <algorithm>
@@ -7,6 +9,7 @@
 #include <string_view>
 
 #include "command_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/turn_small.hpp"
@@ -18,6 +21,7 @@ using namespace cmd;
 
 namespace {
 
+// Offsets in the player, star and event records, and the limits of the transports.
 constexpr int kEliminated = 0x24;
 constexpr int kStarX = 0x0F, kStarY = 0x11, kStarBlockade = 0x2A;
 constexpr int kFreighters = 0x36, kTransportCount = 0x40, kTransportList = 0x42;
@@ -28,11 +32,13 @@ constexpr int kMaxTurns = 15;                            // the turn count has f
 constexpr int kClosedStarEvent = 25, kPlagueEvent = 16;  // event records
 constexpr int kEventState = 1, kEventTarget = 3;
 
+// A running event of this record aims at the star or colony.
 bool event_at(const TurnState& ts, int event, int target) {
     const int state = ts.events.u8(event, kEventState);
     return (state == 2 || state == 4 || state == 6) && ts.events.i16(event, kEventTarget) == target;
 }
 
+// The colony's population limit for the race.
 int race_limit(TurnState& ts, const TurnRules& rules, int colony, int race) {
     EconomyLoan loan(ts);
     return Economy(ts.economy_shell, rules.economy).colony_race_max_pop(colony, race);
@@ -56,6 +62,7 @@ bool room_for_settler(TurnState& ts, const TurnRules& rules, PlayerId player, in
     return same < limit;
 }
 
+// The colony's star, the blockade bit and the flight time between two stars.
 int star_of(const TurnState& ts, int colony) {
     return ts.planets.u8(ts.colonies.i16(colony, cPlanet), 2);
 }
@@ -74,6 +81,7 @@ std::uint8_t travel_turns(const TurnState& ts, PlayerId player, int from, int to
     return static_cast<std::uint8_t>(std::min(kMaxTurns, (d + speed - 1) / speed));
 }
 
+// What one colonist meets: the refusal reasons in the order the game reports them, then the warnings and the turns.
 SettleStep check_step(TurnState& ts, const TurnRules& rules, PlayerId player, int from, int pop, int to) {
     SettleStep s;
     const int star = star_of(ts, from);
@@ -124,6 +132,7 @@ SettleStep check_step(TurnState& ts, const TurnRules& rules, PlayerId player, in
 void settle(TurnState& ts, const TurnRules& rules, PlayerId player, int from, int pop, int to, std::uint8_t turns) {
     const std::uint32_t word = ts.colonies.u32(from, cPopList + 4 * pop);
     const std::uint32_t on_way = ((word & 0xFU) << 16) | (static_cast<std::uint32_t>(pop_job(word)) << 24);
+    OPENMOO2_LOG_TRACE("sim", "colonist {} of colony {} leaves for colony {}, {} turns", pop, from, to, turns);
     if (star_of(ts, from) == star_of(ts, to)) {
         // Without room the colonist is lost (the question said so).
         (void)pop_joins_colony(ts, to, on_way, [&](int c, int race) { return race_limit(ts, rules, c, race); });
@@ -140,10 +149,13 @@ void settle(TurnState& ts, const TurnRules& rules, PlayerId player, int from, in
     ts.colonies.w32(from, cPopList + 4 * pop, ts.colonies.u32(from, cPopList + 4 * left));
 }
 
+// A refused order.
 CommandResult refuse(CommandRefusal why, std::string message) {
+    OPENMOO2_LOG_DEBUG("sim", "colonist order refused: {}", message);
     return {.refusal = why, .message = std::move(message)};
 }
 
+// The order itself: both colonies the empire's own, a colonist and job that exist.
 CommandResult validate_send(const TurnState& ts, PlayerId player, const SendColonists& o) {
     if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
         return refuse(CommandRefusal::unknown_player,
@@ -180,6 +192,7 @@ CommandResult validate_send(const TurnState& ts, PlayerId player, const SendColo
     return {};
 }
 
+// The first picked-up colonist (working flag clear), -1 none.
 int first_idle(const TurnState& ts, int c) {
     for (int k = 0; k < ts.colonies.u8(c, cPops); ++k) {
         if ((ts.colonies.u32(c, cPopList + 4 * k) & kPopEmployed) == 0) {
@@ -189,6 +202,7 @@ int first_idle(const TurnState& ts, int c) {
     return -1;
 }
 
+// Takes the colonist and all identical ones behind it off work.
 void pick_up(TurnState& ts, int c, int pop) {
     const std::uint32_t picked = ts.colonies.u32(c, cPopList + 4 * pop);
     for (int k = pop; k < ts.colonies.u8(c, cPops); ++k) {
@@ -243,6 +257,7 @@ void run(TurnState& ts, const TurnRules& rules, PlayerId player, const SendColon
     }
 }
 
+// The refusal's words in the order's message.
 std::string_view reason(SettleRefusal r) {
     switch (r) {
         case SettleRefusal::other_owner:
@@ -271,6 +286,7 @@ std::string_view reason(SettleRefusal r) {
 
 }  // namespace
 
+// The preview: the whole order on a copy.
 SettlePlan plan_send_colonists(const TurnState& state, const TurnRules& rules, PlayerId player,
                                const SendColonists& order) {
     SettlePlan plan;
@@ -282,17 +298,20 @@ SettlePlan plan_send_colonists(const TurnState& state, const TurnRules& rules, P
     return plan;
 }
 
+// Recomputes one own colony.
 CommandResult calculate_colony(TurnState& state, const TurnRules& rules, PlayerId player, std::uint16_t colony) {
     const int c = colony;
     if (static_cast<int>(player) >= state.num_players || c >= state.num_colonies ||
         state.colonies.i8(c, cOwner) != static_cast<int>(player)) {
         return refuse(CommandRefusal::not_owner, std::format("colony {} is not one of empire {}", c, player));
     }
+    OPENMOO2_LOG_TRACE("sim", "empire {}: colony {} is calculated again", player, c);
     EconomyLoan loan(state);
     Ai(state.economy_shell, rules.economy, rules.ai).colony_calculation(c);
     return {};
 }
 
+// Colonists in hand: they stop working until they are put down.
 CommandResult lift_colonists(TurnState& state, const TurnRules& rules, PlayerId player, std::uint16_t colony,
                              std::uint8_t pop) {
     const int c = colony;
@@ -309,6 +328,7 @@ CommandResult lift_colonists(TurnState& state, const TurnRules& rules, PlayerId 
                       std::format("colony {}: colonist {} is of a kind that cannot be moved", c, pop));
     }
     pick_up(state, c, pop);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: colonist {} of colony {} and its like are picked up", player, pop, c);
     EconomyLoan loan(state);
     Ai(state.economy_shell, rules.economy, rules.ai).colony_calculation(c);
     return {};
@@ -352,6 +372,8 @@ CommandResult send_colonists(TurnState& state, const TurnRules& rules, PlayerId 
         ai.colony_calculation(order.from);
         ai.colony_calculation(order.to);
     }
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: {} colonists sent from colony {} to colony {}, {} turns", player,
+                       order.count, order.from, order.to, done.steps.back().turns);
     return {.refusal = CommandRefusal::none,
             .message = std::format("colony {}: {} colonist(s) sent to colony {}, {} turn(s)", order.from, order.count,
                                    order.to, done.steps.back().turns),
