@@ -9,6 +9,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/tactical.hpp"
 
 namespace openmoo2::sim {
@@ -51,6 +52,7 @@ constexpr std::array<KindName, 20> kNames{{
     {Kind::scroll, "scroll", 2},
 }};
 
+// The table entry of an order kind (the first one for an unknown kind).
 const KindName& name_of(Kind kind) noexcept {
     for (const KindName& k : kNames) {
         if (k.kind == kind) {
@@ -65,6 +67,7 @@ bool in_grid(int x, int y) noexcept {
 }
 }  // namespace
 
+// The text form of an order, as recordings and tools write it: the name and up to two numbers.
 std::string_view tactical_order_name(TacticalOrder::Kind kind) noexcept {
     return name_of(kind).name;
 }
@@ -118,6 +121,7 @@ Expected<TacticalOrder, std::string> parse_tactical_order(std::string_view text)
     return Unexpected<std::string>{std::format("tactical order '{}': unknown order", text)};
 }
 
+// Refusals for which the original shows a message box.
 bool tactical_refusal_shown(TacticalRefusal refusal) noexcept {
     switch (refusal) {
         case TacticalRefusal::target_cloaked:
@@ -141,6 +145,7 @@ bool tactical_refusal_shown(TacticalRefusal refusal) noexcept {
     }
 }
 
+// Half of the current ship's marines, rounded up.
 int TacticalBattle::boarders_max() const {
     return s_.current >= 0 && s_.current < count() ? (ships().u8(s_.current, sf::marines) + 1) / 2 : 0;
 }
@@ -184,6 +189,7 @@ TacticalRefusal TacticalBattle::check_board(const TacticalOrder& order) const {
     return order.b < 0 || order.b > boarders_max() ? TacticalRefusal::board_count : TacticalRefusal::none;
 }
 
+// All checks of an order; nothing of the battle changes.
 TacticalRefusal TacticalBattle::order_check(const TacticalOrder& order) const {
     if (!waiting()) {
         return TacticalRefusal::not_waiting;
@@ -285,6 +291,7 @@ void TacticalBattle::ship_done() {
     no_ship_ = next_ship();
 }
 
+// Makes the move grid and the panel anew.
 void TacticalBattle::screen_rebuild() {  // 0x2c601 as far as the battle's words go
     fill_grid(s_.current);
     if (s_.fast_forward == 0) {
@@ -300,6 +307,7 @@ void TacticalBattle::refresh_after_order(int points_before) {
     }
 }
 
+// Carries out a raid or a capture: the marines leave the ship; a transporter against strong armour loses most.
 void TacticalBattle::human_board(const TacticalOrder& order) {
     RecordTable& S = ships();
     const int cur = s_.current;
@@ -325,6 +333,8 @@ void TacticalBattle::human_board(const TacticalOrder& order) {
             S.w8(cur, sf::cloak_state, 6);
         }
         set_flag48(cur, kFlagBoarded);
+        OPENMOO2_LOG_DEBUG("sim", "board: ship {} {} ship {} with {} marines", cur,
+                           order.kind == Kind::raid ? "raids" : "captures", t, n);
         if (order.kind == Kind::raid) {
             n = c_.resolve_raid(cur, t, n);
             S.w8(cur, sf::marines, (S.u8(cur, sf::marines) + n) & 0xFF);
@@ -335,6 +345,7 @@ void TacticalBattle::human_board(const TacticalOrder& order) {
     s_.boarding = 0;
 }
 
+// Moves the current ship; it is done when nothing is left to do or it has changed sides.
 void TacticalBattle::human_move(int x, int y) {
     RecordTable& S = ships();
     const int cur = s_.current;
@@ -360,6 +371,7 @@ void TacticalBattle::human_move(int x, int y) {
     }
 }
 
+// Makes another own ship the current one.
 void TacticalBattle::human_select(int ship) {
     int at = -1;
     for (int k = 0; k < count() && turn_entry(k) != -10; ++k) {
@@ -378,12 +390,15 @@ void TacticalBattle::human_select(int ship) {
     screen_rebuild();
 }
 
+// Carries out an order of the human player for the waiting ship.
 TacticalRefusal TacticalBattle::order(const TacticalOrder& order) {
     if (!waiting()) {
         return TacticalRefusal::not_waiting;
     }
     RecordTable& S = ships();
     s_.refresh = 0;
+    OPENMOO2_LOG_DEBUG("sim", "order: ship {} of side {}, round {}: {}", s_.current, S.u8(s_.current, sf::owner),
+                       s_.round, format_tactical_order(order));
     const TacticalRefusal refusal = order_check(order);
     // The speed check of the boarding click also takes back the retreat of a target that cannot move.
     const bool boards = order.kind == Kind::raid || order.kind == Kind::capture;
@@ -393,6 +408,7 @@ TacticalRefusal TacticalBattle::order(const TacticalOrder& order) {
         c_.current_speed(order.a);
     }
     if (refusal != TacticalRefusal::none) {
+        OPENMOO2_LOG_DEBUG("sim", "order refused: ship {}, reason {}", s_.current, static_cast<int>(refusal));
         const bool button = refusal == TacticalRefusal::board_already;
         if (button) {  // the button is down while the message shows and comes up after the redraw
             s_.scan = 0;
@@ -545,6 +561,7 @@ void TacticalBattle::scroll_view(int dx, int dy) {
     s_.view_y = y;
 }
 
+// Whether slot k of the current ship would fire at the target (for the weapon list of the screen).
 bool TacticalBattle::slot_bears(int k, int target, bool is_stack) const {
     const int cur = s_.current;
     if (k < 0 || k >= 8 || cur < 0 || cur >= count() || target < 0 ||
@@ -563,11 +580,13 @@ bool TacticalBattle::slot_bears(int k, int target, bool is_stack) const {
            target_legal(S.i16(cur, sf::weapon(k, sf::w_id)), S.u16(cur, sf::weapon(k, sf::w_mods)), target, flag) != 0;
 }
 
+// The side plays by hand again.
 void TacticalBattle::stop_auto(int side) {
     (side == s_.combat.attacker_player ? s_.auto_attacker : s_.auto_defender) = 0;
     if (s_.current >= 0 && s_.current < count() && ships().u8(s_.current, sf::owner) == (side & 0xFFFF)) {
         s_.side_auto = 0;
     }
+    OPENMOO2_LOG_DEBUG("sim", "battle: AUTO off for side {}", side);
     s_.fast_forward = 0;
 }
 

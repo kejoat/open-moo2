@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
@@ -23,6 +24,7 @@ constexpr int kLePlace = 0x35, kLeUnavailable = 0x37, kLeOwner = 0x3A;
 constexpr int kPlLosses = 0x6EF, kPlKeepsOfficers = 0x1CA, kPlRepairTech = 0x11B, kPlRepairTrait = 0x8B0;
 constexpr int kCampaignShip = 0x1E;
 
+// Writes the battle's outcome into the campaign tables.
 class End {
 public:
     End(EconomyState& t, TacticalSetup& s, const BattleFight& f, const TacticalCampaign& c,
@@ -45,6 +47,7 @@ private:
     const TacticalCampaignEnv& env_;
 };
 
+// The armour points the ship's design gives, with the empire's technology of now.
 std::int64_t End::armour_hits(int ship) {
     DesignState ds;
     ds.players = t_.players;
@@ -89,6 +92,7 @@ void End::raise_drive(TacticalBattle& tb, int i) {
             keep();
             st_.fault = "ship " + std::to_string(S.i16(i, kCampaignShip)) +
                         " cannot move with any drive: the original would hang at the end of this battle";
+            OPENMOO2_LOG_WARN("sim", "battle end: {}", st_.fault);
             return;
         }
         S.w16(i, sf::drive_hp, S.i16(i, sf::drive_hp) + 1);
@@ -104,6 +108,7 @@ void End::unload(TacticalBattle& tb, int i) {
         return;
     }
     raise_drive(tb, i);
+    OPENMOO2_LOG_TRACE("sim", "battle end: record {} back to campaign ship {}", i, ship);
     if (S.i16(i, sf::drive_max) < S.i16(i, sf::drive_hp)) {
         S.w16(i, sf::drive_hp, S.i16(i, sf::drive_max));
     }
@@ -126,6 +131,7 @@ void End::unload(TacticalBattle& tb, int i) {
     }
 }
 
+// Losses, officers, repairs, relations, experience and ship records; returns the result (666 counts as 0).
 int End::run(int result) {
     // the battle's tables are the campaign's again
     t_.players = s_.combat.players;
@@ -147,8 +153,11 @@ int End::run(int result) {
     if (r16 >= 0) {
         winner = r16 == 666 ? -1 : att;
     }
+    OPENMOO2_LOG_DEBUG("sim", "battle end: result {}, winner side {}, attacker {}, defender {}, colony {}", r16, winner,
+                       att, def, colony);
     TacticalBattle tb(s_, *c_.combat, *c_.tactical, c_.pictures, c_.options);
     RecordTable& S = R();
+    // The ship losses of both sides, counted for relations and experience.
     int att_hulls = 0;  // hull classes + 1 of the attacker's ships lost
     int def_hulls = 0;
     int att_losses = 0;  // 2 << hull class per ship lost
@@ -200,17 +209,22 @@ int End::run(int result) {
                     if (t_.colonies.u8(colony, kCoBuildings + id) != 0) {
                         t_.colonies.w8(colony, kCoBuildings + id, 0);
                         env_.building_lost(colony, id);
+                        OPENMOO2_LOG_DEBUG("sim", "battle end: colony {} loses its orbital base (building {})", colony,
+                                           id);
                         break;
                     }
                 }
             }
             continue;
         }
+        // Lost: destroyed and not fled, or left in the hands of the loser.
         const bool lost_ship = (S.u8(i, sf::removed) == 5 && S.u8(i, sf::retreating) != 2) ||
                                (S.u8(i, sf::departed) != 0 && S.u8(i, sf::owner) != (winner & 0xFFFF)) ||
                                (S.u8(i, sf::owner) > 7 && S.u8(i, sf::owner) != S.u8(i, sf::original_owner));
         if (lost_ship) {
             S.w8(i, sf::removed, 5);
+            OPENMOO2_LOG_DEBUG("sim", "battle end: record {} (campaign ship {}) of side {} is lost", i,
+                               S.i16(i, kCampaignShip), S.u8(i, sf::owner));
             const int hull = S.u8(i, sf::hull_class);
             if (S.u8(i, sf::owner) == att) {
                 att_hulls = s16(att_hulls + hull + 1);
@@ -234,6 +248,7 @@ int End::run(int result) {
             }
             continue;
         }
+        // A surviving ship is repaired fully if it has the repair special, an engineer is left or its empire repairs.
         const int owner = S.u8(i, sf::owner);
         const bool repair =
             tb.combat().has_special(i, 3) == 1 || engineer(owner) > 0 ||
@@ -252,6 +267,7 @@ int End::run(int result) {
         }
         unload(tb, i);
     }
+    // Ship losses, the biological weapon penalty and what the attack does to the relations.
     int amount_att = def_hulls;
     if (att < 8) {
         if (s_.bio_hit != 0) {
@@ -279,6 +295,7 @@ int End::run(int result) {
             env_.experience(winner, S.i16(i, sf::leader), xp);
         }
     }
+    // Officers that were saved from lost ships move to another ship of their empire, else to the pool or die.
     for (const int leader : keep) {
         bool placed = false;
         bool same = false;
@@ -310,6 +327,7 @@ int End::run(int result) {
             }
         }
     }
+    // Lost ships leave the campaign; surviving winners get the experience.
     for (int i = 1; i < s_.combat.count; ++i) {
         const int ship = S.i16(i, kCampaignShip);
         if (f_.star == c_.num_stars && S.u8(i, sf::owner) == 8 && S.u8(i, sf::removed) == 5 &&
@@ -327,12 +345,14 @@ int End::run(int result) {
             t_.ships.w16(ship, kShExperience, t_.ships.i16(ship, kShExperience) + xp);
         }
     }
+    // A colony without people and buildings is gone.
     if (colony != -1 && t_.colonies.u8(colony, kCoOutpost) == 0 && t_.colonies.u8(colony, kCoPopulation) == 0) {
         bool any = false;
         for (int k = 0; k < 0x31 && !any; ++k) {
             any = t_.colonies.u8(colony, kCoBuildings + k) != 0;
         }
         if (!any) {
+            OPENMOO2_LOG_DEBUG("sim", "battle end: colony {} is destroyed", colony);
             env_.destroy_colony(colony);
         }
     }
@@ -350,11 +370,13 @@ int End::run(int result) {
 
 }  // namespace
 
+// The end of combat on the campaign tables (for the screen, after the last round).
 int tactical_end_of_combat(EconomyState& tables, TacticalSetup& setup, const BattleFight& fight, int result,
                            const TacticalCampaign& campaign, const TacticalCampaignEnv& env) {
     return End(tables, setup, fight, campaign, env).run(result);
 }
 
+// A whole tactical battle with AUTO: set-up, rounds, end. nullopt if it cannot be played (`why` says why).
 std::optional<int> campaign_tactical_battle(EconomyState& tables, const BattleFight& fight,
                                             const TacticalCampaign& campaign, const TacticalCampaignEnv& env,
                                             std::string* why) {
@@ -363,6 +385,7 @@ std::optional<int> campaign_tactical_battle(EconomyState& tables, const BattleFi
         if (why != nullptr) {
             *why = setup.unsupported;
         }
+        OPENMOO2_LOG_WARN("sim", "tactical battle at star {} cannot be set up: {}", fight.star, setup.unsupported);
         return std::nullopt;
     }
     int result = setup.result;
@@ -374,10 +397,14 @@ std::optional<int> campaign_tactical_battle(EconomyState& tables, const BattleFi
             if (why != nullptr) {
                 *why = battle.unsupported().empty() ? std::string{"the battle did not end"} : battle.unsupported();
             }
+            OPENMOO2_LOG_WARN("sim", "tactical battle at star {} broken off after {} rounds: {}", fight.star,
+                              out.rounds,
+                              battle.unsupported().empty() ? std::string{"it did not end"} : battle.unsupported());
             return std::nullopt;
         }
         result = out.result;
     }
+    OPENMOO2_LOG_DEBUG("sim", "tactical battle at star {}: result {}, fought: {}", fight.star, result, setup.screen);
     return tactical_end_of_combat(tables, setup, fight, result, campaign, env);
 }
 
