@@ -132,6 +132,8 @@ public:
     int one_battle(int star, int attacker, int side, int planet, int flag);
 
 private:
+    // Rows of the presence tables: the stars, the extra star and spare ones.
+    [[nodiscard]] int presence_rows() const;
     // What the computer player compares when it picks a target.
     struct Strengths {
         std::array<std::uint32_t, kBattleSides> enemy{};  // the sides' strengths against the player
