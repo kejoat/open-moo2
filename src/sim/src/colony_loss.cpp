@@ -7,12 +7,15 @@
 #include <array>
 #include <cstdint>
 
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
 
 namespace openmoo2::sim {
 
 namespace {
 
+// Record offsets.
 // colony record
 constexpr int kCoOwner = 0, kCoPlanet = 2, kCoOutpost = 6, kCoPopulation = 0xA, kCoPops = 0xC, kCoGrowth = 0xB4,
               kCoOfficerByte = 4, kCoQueue = 0x115, kCoQueueLast = 0x121, kCoBuildItem = 0x123, kCoProduction = 0x125,
@@ -26,11 +29,12 @@ constexpr int kLdSkills = 0x26, kLdState37 = 0x37;
 constexpr int kShHull = 0x10, kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShStar = 0x65, kShLeader = 0x74;
 constexpr int kHuman = 0x64;
 
+// The low 16 bits as a signed number.
 int s16(int v) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(v));
 }
 
-// the bombing record
+// the bombing record: little-endian 16-bit counters; byte 0 the attacker, byte 1 the colony
 int rec16(const BombRecord& r, int off) {
     return static_cast<std::int16_t>(r[static_cast<std::size_t>(off)] | (r[static_cast<std::size_t>(off) + 1] << 8));
 }
@@ -53,6 +57,7 @@ int bget16(const ground::Block& b, int off) {
 
 }  // namespace
 
+// Holds references only; `env` supplies what lives outside the economy (messages, technology, leaders).
 ColonyLoss::ColonyLoss(EconomyState& state, const ColonyAttackRules& rules, const ColonyAttackEnv& env)
     : s_(state), r_(rules), env_(env), econ_(state, *rules.economy) {}
 
@@ -64,6 +69,7 @@ void ColonyLoss::delete_queue_slot(int c, int slot) {
         return;
     }
     const int item = col.i16(c, kCoQueue + 2 * slot);
+    OPENMOO2_LOG_TRACE("sim", "colony {}: queue slot {} (item {}) deleted", c, slot, item);
     if (item <= -100) {  // a ship under construction is released
         const int ship = -(item + 100);
         s_.ships.w8(ship, kShMode, 5);
@@ -78,12 +84,14 @@ void ColonyLoss::delete_queue_slot(int c, int slot) {
     } while (col.i16(c, kCoQueue + 2 * slot) == -10);
 }
 
+// Seven times the first slot, so that every ship under construction is released.
 void ColonyLoss::clear_queue(int c) {
     for (int k = 0; k < 7; ++k) {
         delete_queue_slot(c, 0);
     }
 }
 
+// Deletes every slot that holds `item`.
 void ColonyLoss::delete_from_queue(int c, int item) {
     const auto first = [this, c, item] {
         for (int k = 0; k < 7; ++k) {
@@ -100,7 +108,9 @@ void ColonyLoss::delete_from_queue(int c, int item) {
 
 // ---- star masks (0xE5296): every byte +0x38..+0x40 except +0x3A
 // ------------------------------------------------------
+// One bit per empire in each mask: a colony there, and what its buildings and technologies give the star.
 void ColonyLoss::star_masks(int star) {
+    OPENMOO2_LOG_TRACE("sim", "star {}: masks rebuilt", star);
     auto& st = s_.stars;
     for (const int off : {0x38, 0x39, 0x3E, 0x3D, 0x3B, 0x3C, 0x3F, 0x40}) {
         st.w8(star, off, 0);
@@ -148,7 +158,9 @@ void ColonyLoss::star_masks(int star) {
 
 // ---- 0x145EA
 // ---------------------------------------------------------------------------------------------------------
+// A building is gone (sold, bombed, lost with the owner) and what depended on it follows.
 void ColonyLoss::remove_building(int c, int kind) {
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: building {} removed", c, kind);
     auto& col = s_.colonies;
     col.w8(c, kCoBuildings + kind, 0);
     const int k = kind & 0xFFFF;
@@ -218,6 +230,7 @@ void ColonyLoss::new_home_planet(int owner, int colony) {
         }
     }
     s_.players.w16(owner, kPyHome, best == -1 ? 0xFFFF : col.u16(best, kCoPlanet));
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: home planet moves from colony {} to colony {}", owner, colony, best);
 }
 
 // ---- 0xDCCCC: the governor of the star leaves with the empire's last colony there
@@ -239,6 +252,8 @@ int ColonyLoss::leader_at_lost_colony(int colony) {
             return -1;  // another colony of the empire keeps the governor
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: governor {} of star {} leaves (pool={})", colony, owner, lid,
+                       star, s_.leaders.i8(lid, kLdState37) > 0);
     int removed = -1;
     if (s_.leaders.i8(lid, kLdState37) > 0) {
         env_.officer_pool(lid);
@@ -259,6 +274,7 @@ void ColonyLoss::clear_colony_events(int colony) {
         return st == 2 || st == 4 || st == 6;
     };
     const auto done = [&ev](int k) {
+        OPENMOO2_LOG_DEBUG("sim", "event {} ends with its colony or star", k);
         ev.w8(k, 1, 3);
         ev.w8(k, 0, 0xFF);
     };
@@ -293,6 +309,8 @@ void ColonyLoss::destroy_colony(int c, int cause) {
         env_.message(col.i16(c, kCoPlanet), cause, leader, col.u8(c, kCoOutpost), col.i8(c, kCoOwner));
     }
     const int owner = col.i8(c, kCoOwner);
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {} destroyed (planet {}, star {}, cause {})", c, owner, planet, star,
+                       cause);
     if (s_.players.u16(owner, kPyHome) == col.u16(c, kCoPlanet)) {
         new_home_planet(owner, c);
     }
@@ -308,15 +326,18 @@ void ColonyLoss::destroy_colony(int c, int cause) {
 
 // ---- 0xEC97C
 // ---------------------------------------------------------------------------------------------------------
+// Pops above the limit of their race for this planet leave, one by one.
 void ColonyLoss::population_limits(int c) {
     auto& col = s_.colonies;
     std::array<std::uint8_t, 0x2A> seen{};
     std::array<int, 10> limit{};
     limit.fill(-1);
     const auto pop = [&col, c](int k) { return col.u32(c, kCoPops + 4 * k); };
+    // The limit of every race present.
     for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
         const int r = static_cast<int>(pop(k) & 0xF);
         if (r >= 10) {
+            OPENMOO2_LOG_WARN("sim", "colony {}: a colonist of race {} outside the table is ignored", c, r);
             s_.notes.emplace_back("population limits: a pop of race " + std::to_string(r) + " outside the table");
             continue;
         }
@@ -326,6 +347,7 @@ void ColonyLoss::population_limits(int c) {
             if (l >= 0 && l < static_cast<int>(seen.size())) {
                 seen[static_cast<std::size_t>(l)] = 1;
             } else {
+                OPENMOO2_LOG_WARN("sim", "colony {}: limit {} of race {} is outside the table", c, l, r);
                 s_.notes.emplace_back("population limits: a race limit outside the original's table");
             }
         }
@@ -338,6 +360,7 @@ void ColonyLoss::population_limits(int c) {
         col.w32(c, kCoPops + 4 * i, pop(j));
         col.w32(c, kCoPops + 4 * j, a);
     }
+    // From the lowest limit up: while more pops of the races with that limit or less live here, one leaves.
     const int owner = col.i8(c, kCoOwner);
     for (int lim = 1; lim < 0x2A; ++lim) {
         if (seen[static_cast<std::size_t>(lim)] == 0) {
@@ -371,6 +394,8 @@ void ColonyLoss::population_limits(int c) {
             const int last = col.u8(c, kCoPopulation) - 1;
             col.w8(c, kCoPopulation, last);
             const int k = p9 != -1 ? p9 : other != -1 ? other : own_bits != -1 ? own_bits : p8 != -1 ? p8 : own;
+            OPENMOO2_LOG_DEBUG("sim", "colony {}: a colonist of race {} leaves (limit {}), {} left", c, pop(k) & 0xF,
+                               lim, last);
             col.w32(c, kCoPops + 4 * k, pop(last));
         }
     }
@@ -391,6 +416,8 @@ void ColonyLoss::population_owner(int c, int owner) {
     auto& pl = s_.players;
     (void)leader_at_lost_colony(c);
     const int old = col.i8(c, kCoOwner);
+    OPENMOO2_LOG_DEBUG("sim", "colony {} passes from empire {} to empire {} ({} colonists)", c, old, owner,
+                       col.u8(c, kCoPopulation));
     pl.w16(old, kPyGrievance + 2 * owner, pl.u16(old, kPyGrievance + 2 * owner) + col.u8(c, kCoPopulation));
     if (col.u8(c, kCoBuildings + 9) != 0) {
         remove_building(c, 9);
@@ -536,6 +563,8 @@ void ColonyLoss::change_owner(int c, int owner, InvasionResult* info) {
             --n;
         } while (n > 0 && count < 4);
     }
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: empire {} captures {} technologies from empire {} [{}]", c, owner, count, old,
+                       joined(got));
     info->techs = got;
     info->tech_count = count;
     info->planet = col.i16(c, kCoPlanet);
@@ -543,6 +572,8 @@ void ColonyLoss::change_owner(int c, int owner, InvasionResult* info) {
 
 // ---- bomb and biological hits (0xDCEBD, 0xDD13E, 0xDD2F2)
 // ------------------------------------------------------------
+// One bomb hit: a random building, troop, the production or a colonist. Returns the hits used (0 = nothing left that
+// `budget` pays for).
 int ColonyLoss::bomb_hit(int c, BombRecord& rec, int budget) {
     auto& col = s_.colonies;
     auto& pl = s_.players;
@@ -588,6 +619,7 @@ int ColonyLoss::bomb_hit(int c, BombRecord& rec, int budget) {
         return used;
     }
     int idx = rnd(total) - 1;
+    OPENMOO2_LOG_TRACE("sim", "colony {}: bomb draws {} of {} targets ({} buildings)", c, idx, total, n);
     if (idx < n) {
         const int b = list[static_cast<std::size_t>(idx)];
         remove_building(c, b);
@@ -640,6 +672,7 @@ int ColonyLoss::bomb_hit(int c, BombRecord& rec, int budget) {
     return 1;
 }
 
+// A biological weapon kills a colonist or a troop unit.
 void ColonyLoss::biological_hit(int c, BombRecord& rec) {
     auto& col = s_.colonies;
     auto& pl = s_.players;
@@ -655,6 +688,7 @@ void ColonyLoss::biological_hit(int c, BombRecord& rec) {
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "colony {}: biological hit, colonist {} picked", c, pick);
     if (pick < 0) {
         return;
     }
@@ -719,6 +753,7 @@ void ColonyLoss::biological_hit(int c, BombRecord& rec) {
 
 namespace {
 
+// The 32-bit count of bomb hits used, at 0x45 of the record.
 void add_hits_used(BombRecord& rec, int used) {
     std::uint32_t sum = 0;
     for (int k = 3; k >= 0; --k) {
@@ -736,6 +771,9 @@ void ColonyLoss::apply_bomb_hits(BombRecord& rec) {
     const int c = rec[1];
     int bio = rec16(rec, 6);
     int bombs = rec16(rec, 3);
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: {} bomb and {} biological hits of empire {}", c, bombs, bio,
+                       static_cast<std::int8_t>(rec[0]));
+    // Biological hits first.
     while (bombs + bio > 0) {
         if (bio == 0) {
             const int used = bomb_hit(c, rec, bombs);
@@ -752,7 +790,10 @@ void ColonyLoss::apply_bomb_hits(BombRecord& rec) {
     }
 }
 
+// One hit for the bombing popup, with the draws its pictures make. Returns the hits left, -1 = the bombs end.
 int ColonyLoss::popup_bomb_hit(BombRecord& rec) {
+    OPENMOO2_LOG_TRACE("sim", "colony {}: popup hit, {} bombs and {} biological left", rec[1], rec16(rec, 3),
+                       rec16(rec, 6));
     constexpr int kExplosion = 32;  // pixels
     constexpr int kBioSpread = 40;
     const int c = rec[1];
@@ -786,6 +827,7 @@ int ColonyLoss::popup_bomb_hit(BombRecord& rec) {
 
 // ---- the ground side blocks of an invasion (0xEC831 with 0xEC61E, 0xEC2FD, 0xEC2AF)
 // ----------------------------------
+// How many infantry the colony holds: by planet size, half without the pick at +0x8BD, at least 1.
 int ColonyLoss::infantry_limit(int c) const {
     const int size = s_.planets.u8(col_planet(c), kPlSize);
     const auto& base = r_.economy->ground_force_base;
@@ -796,7 +838,9 @@ int ColonyLoss::infantry_limit(int c) const {
     return v == 0 ? 1 : v;
 }
 
+// `a` = the attackers (the first `n` ships of `fleet`), `b` = the defenders of colony `c`.
 void ColonyLoss::invasion_info(const std::vector<int>& fleet, int n, int c, ground::Block& a, ground::Block& b) const {
+    OPENMOO2_LOG_TRACE("sim", "colony {}: invasion blocks for {} ships of the fleet", c, n);
     const auto& col = s_.colonies;
     a.fill(0);
     bset16(a, 0, s_.ships.i8(fleet.at(0), kShOwner));
@@ -885,6 +929,7 @@ ground::Block garrison_block(const EconomyState& state, const Economy& economy, 
     return b;
 }
 
+// The defenders' block, then both sides' strengths, each against the other.
 void ColonyLoss::defender_side(int c, ground::Block& a, ground::Block& b) const {
     const int ships = bget16(b, 0x20);
     b = colony_troops(s_, econ_, *r_.combat, c);
@@ -898,6 +943,7 @@ void ColonyLoss::defender_side(int c, ground::Block& a, ground::Block& b) const 
 
 // ---- 0xED260
 // ---------------------------------------------------------------------------------------------------------
+// Conquered colonists may rise for their old empire: a ground fight, and the colony changes hands if they win.
 void ColonyLoss::rising(int c) {
     constexpr int kCoIntegration = 0x12F, kCoPolice = 0x137, kPyDead = 0x24, kSettled = 4;
     auto& col = s_.colonies;
@@ -939,6 +985,8 @@ void ColonyLoss::rising(int c) {
         return;
     }
     const int fighters = rnd(n);
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: {} of {} conquered colonists rise for empire {} (chance {}/1000)", c,
+                       fighters, n, rebel, chance);
     ground::Block a{}, b{};
     bset16(a, 0, rebel);
     bset16(a, 0x22, col.i8(c, kCoOwner));
@@ -951,6 +999,8 @@ void ColonyLoss::rising(int c) {
         ground::fight_round(s_.rng, a, b);
     }
     env_.rising(c, rebel, fighters, a[0x16] < 4, col.i8(c, kCoOwner), std::max(0, fighters - bget16(a, 0x10)));
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: the rising {} ({} rebels left)", c, a[0x16] < 4 ? "wins" : "fails",
+                       bget16(a, 0x10));
     if (a[0x16] >= 4) {
         return;
     }
