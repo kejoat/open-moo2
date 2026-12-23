@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake's encyclopedia (encyclopedia.hpp): builds its pages from the player's help records and the rule tables,
+// and the branches of the technology tree.
 #include "openmoo2/app/encyclopedia.hpp"
 
 #include <algorithm>
@@ -79,6 +81,7 @@ std::string own(std::string_view utf8) {
     return render::utf8_to_font_text(utf8);
 }
 
+// Makes the book once per opening: one method per area.
 class Builder {
 public:
     explicit Builder(Session& session)
@@ -104,6 +107,7 @@ public:
         if (book_.pages.empty()) {
             return Unexpected<std::string>{"encyclopedia: no page could be made from the data"};
         }
+        OPENMOO2_LOG_DEBUG("app", "encyclopedia: {} pages", book_.pages.size());
         return std::shared_ptr<const ui::Book>{std::make_shared<ui::Book>(std::move(book_))};
     }
 
@@ -131,6 +135,7 @@ private:
         return !page.name.empty() && !page.text.empty();
     }
 
+    // Puts a picture of the data on a page; a missing one leaves the page without.
     void picture(BookPage& page, std::string_view archive, std::size_t entry) {
         auto header = assets_.picture(archive, entry);
         auto sprite = assets_.sprite(archive, entry);
@@ -140,6 +145,7 @@ private:
         }
     }
 
+    // Adds a finished page and returns its index.
     std::size_t add(BookPage page) {
         page.key = key_of(page.name, german_data_);
         book_.pages.push_back(std::move(page));
@@ -165,6 +171,7 @@ private:
         return out;
     }
 
+    // One page per technology, linked to the others of its field.
     void technologies() {
         const sim::ResearchRules& r = rules_.research;
         for (const int app : listed_apps()) {
@@ -190,6 +197,7 @@ private:
         }
     }
 
+    // Field and research cost of one application.
     void research_facts(BookPage& page, int app) {
         const sim::ResearchRules& r = rules_.research;
         const int field = r.app_field[static_cast<std::size_t>(app)];
@@ -207,6 +215,7 @@ private:
         }
     }
 
+    // One page per building with cost, upkeep and its technology.
     void buildings() {
         const sim::EconomyRules& economy = rules_.economy;
         for (std::size_t id = 1; id < sim::kEconomyBuildingIds - 1; ++id) {
@@ -271,6 +280,7 @@ private:
                 {tr("Cost by hull:", "Kosten:"), by_hull(row.subspan(7, 6)) + " " + unit()}};
     }
 
+    // Weapons, specials, shields, computers, drives, armour, fuel cells and weapon modifications.
     void ship_parts() {
         const sim::DesignRules& d = rules_.design;
         constexpr std::int32_t kMissile = 1;
@@ -342,6 +352,7 @@ private:
         }
     }
 
+    // One word of the player's text table; empty when missing.
     [[nodiscard]] std::string word(std::size_t e_string) {
         auto strings = assets_.e_strings();
         if (!strings) {
@@ -351,6 +362,7 @@ private:
         return found ? std::string{*found} : std::string{};
     }
 
+    // Climate, minerals and size pages with the numbers of the rule tables.
     void planets() {
         const sim::EconomyRules& e = rules_.economy;
         for (std::uint16_t record = kPlanetFirst; record <= kPlanetLast; ++record) {
@@ -386,6 +398,7 @@ private:
         return std::format("{} ", cost) + tr("picks", "Punkte");
     }
 
+    // Pick pages with their costs, then race pages linked to the picks each race starts with.
     void races_and_abilities() {
         const sim::RaceRules& r = rules_.race;
         std::map<std::uint16_t, std::size_t> picks;  // help record -> page
@@ -451,6 +464,7 @@ private:
         }
     }
 
+    // The original's "how to" records.
     void how_to() {
         for (std::uint16_t record = kHowToFirst; record <= kHowToLast; ++record) {
             BookPage page{.area = BookArea::how_to};
@@ -473,6 +487,7 @@ private:
         add(std::move(page));
     }
 
+    // Our rule pages.
     void own_rules() {
         const sim::EconomyRules& e = rules_.economy;
         rule("Research breakthrough", "Durchbruch in der Forschung",
@@ -555,6 +570,7 @@ std::optional<sim::ResearchState> own_research(const Session& session) {
 
 }  // namespace
 
+// The technology tree's branches with what the viewer knows, researches and passed over.
 std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book) {
     std::vector<ui::TreeBranch> out;
     auto names = session.assets->tech_names();
@@ -569,6 +585,7 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
     const sim::ResearchRules& rules = session.rules->research;
     const auto state = own_research(session);
     const auto tree = sim::tech_tree(rules, state ? &*state : nullptr, static_cast<int>(session.viewer));
+    OPENMOO2_LOG_TRACE("app", "tree_branches: viewer {}, own research shown={}", session.viewer, state.has_value());
     const bool german = session.language == Language::german;
     for (std::size_t place = 0; place < tree.size(); ++place) {
         ui::TreeBranch branch;
@@ -601,15 +618,18 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
         }
         out.push_back(std::move(branch));
     }
+    OPENMOO2_LOG_TRACE("app", "tree_branches: {} branches", out.size());
     return out;
 }
 
+// Whether a help record has a page in the book.
 bool has_book_page(std::uint16_t record) noexcept {
     const auto in = [record](std::uint16_t first, std::uint16_t last) { return record >= first && record <= last; };
     return (record > 0 && record < sim::kResearchApps) || in(kHowToFirst, kHowToLast) || in(kModFirst, kModLast) ||
            in(kPlanetColumns, kPlanetLast) || in(kStatFirst, kPickLast) || in(kRaceFirst, kRaceLast);
 }
 
+// The "Encyclopedia" button of a help box whose record has a page.
 void add_book_button(Session& session, ui::Screen* box, std::size_t record) {
     auto* help = dynamic_cast<ui::HelpWindow*>(box);
     if (help == nullptr || !session.comforts.encyclopedia || !session.assets || record > UINT16_MAX ||
@@ -639,6 +659,7 @@ Expected<std::shared_ptr<const ui::Book>, std::string> make_book(Session& sessio
     return Builder{session}.build();
 }
 
+// The encyclopedia screen at the page of `record` (0 or unknown = its start).
 Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& session, std::uint16_t record) {
     OPENMOO2_LOG_SCOPE("app::open_encyclopedia", "record={}", record);
     auto book = make_book(session);

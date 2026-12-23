@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The screen of the first-start data import (import_screen.hpp): list of copies, progress, result, failure.
 #include "openmoo2/app/import_screen.hpp"
 
 #include <algorithm>
@@ -7,6 +8,8 @@
 #include <cctype>
 #include <string>
 
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/plain_font.hpp"
 
 namespace openmoo2::app {
@@ -35,6 +38,7 @@ enum Colour : std::uint8_t {
     kWhite,
 };
 
+// The screen's own palette: no data of the game is there yet.
 void load_palette(ui::Surface& surface) {
     formats::Vga6Palette p{};
     const auto set = [&p](Colour c, std::uint8_t r, std::uint8_t g, std::uint8_t b) { p[c] = {r, g, b}; };
@@ -61,6 +65,7 @@ std::uint8_t tone_colour(Tone tone) noexcept {
     return tone == Tone::good ? kGood : tone == Tone::caution ? kCaution : kBad;
 }
 
+// A filled box with a one pixel border.
 void frame(ui::Surface& s, Rect r, std::uint8_t fill, std::uint8_t border) {
     s.pixels().fill_rect(r, border);
     s.pixels().fill_rect({r.x + 1, r.y + 1, r.w - 2, r.h - 2}, fill);
@@ -78,6 +83,7 @@ char lower_key(char c) noexcept {
 
 namespace import_layout {
 
+// Where each button and accessibility switch is.
 Rect button_rect(ImportButton button) noexcept {
     constexpr std::int32_t kSideX = kRight - kSideButton.w;
     switch (button) {
@@ -112,12 +118,14 @@ bool ImportScreen::offers_access() const noexcept {
     return view_.phase == FlowPhase::done && !reopened() && static_cast<bool>(host_.keep_access);
 }
 
+// Switches one accessibility option of the result page and keeps it.
 void ImportScreen::flip_access(std::size_t i) {
     if (i >= kAccessFlags.size()) {
         return;
     }
     bool& on = host_.access.*(kAccessFlags[i].member);
     on = !on;
+    OPENMOO2_LOG_DEBUG("app", "import screen: access switch {} set to {}", i, on);
     host_.keep_access(host_.access);
 }
 
@@ -126,6 +134,7 @@ ImportScreen::ImportScreen(ImportFlow& flow, Language language, ImportScreenHost
     view_ = flow_.snapshot();
 }
 
+// The buttons of the current phase.
 std::vector<ImportScreen::ShownButton> ImportScreen::buttons() const {
     const ImportLabels& t = import_labels(language_);
     std::vector<ShownButton> out;
@@ -162,6 +171,7 @@ std::vector<ImportScreen::ShownButton> ImportScreen::buttons() const {
     return out;
 }
 
+// The explanation of the current phase.
 std::string ImportScreen::detail_text() const {
     switch (view_.phase) {
         case FlowPhase::choose: {
@@ -195,10 +205,12 @@ std::vector<std::string> ImportScreen::detail_lines() const {
     return render::plain_wrap(detail_text(), import_layout::kDetail.w - 16, import_layout::kBodyScale);
 }
 
+// Takes what the file dialog delivered and reads the flow's state again.
 ui::Transition ImportScreen::tick() {
     ++clock_;
     if (host_.poll_dialog) {
         if (const std::optional<std::filesystem::path> chosen = host_.poll_dialog()) {
+            OPENMOO2_LOG_DEBUG("app", "import screen: chosen source {}", log::path_str(*chosen));
             flow_.add_source(*chosen);
         }
     }
@@ -215,7 +227,10 @@ ui::Transition ImportScreen::leave() {
     return host_.leave ? host_.leave() : ui::Transition::quit();
 }
 
+// What a button does.
 ui::Transition ImportScreen::press(ImportButton button) {
+    OPENMOO2_LOG_DEBUG("app", "import screen: button {} in phase {}", static_cast<int>(button),
+                       static_cast<int>(view_.phase));
     switch (button) {
         case ImportButton::folder:
             if (host_.choose_folder) {
@@ -253,6 +268,7 @@ ui::Transition ImportScreen::press(ImportButton button) {
     return ui::Transition::stay();
 }
 
+// Mouse and keys: buttons, the list of copies, the accessibility switches.
 ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
     using Type = ui::InputEvent::Type;
     const std::vector<ShownButton> shown = buttons();
@@ -376,6 +392,7 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
     return ui::Transition::stay();
 }
 
+// Draws the screen of the current phase.
 void ImportScreen::draw(ui::Surface& surface) {
     using namespace import_layout;
     const ImportLabels& t = import_labels(language_);

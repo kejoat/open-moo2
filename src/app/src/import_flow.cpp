@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The import screen's model (import_flow.hpp): a worker thread finds, checks and imports the player's copies.
 #include "openmoo2/app/import_flow.hpp"
 
 #include <algorithm>
@@ -15,6 +16,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// Installed copies and discs of this computer.
 std::vector<content::Candidate> default_finder() {
     std::vector<content::Candidate> found;
     try {
@@ -28,6 +30,7 @@ std::vector<content::Candidate> default_finder() {
     return found;
 }
 
+// Whether two paths name the same place.
 bool same_place(const fs::path& a, const fs::path& b) {
     std::error_code ec;
     if (fs::equivalent(a, b, ec) && !ec) {
@@ -65,6 +68,7 @@ EntryRepair repair_for(const std::vector<content::SourceCheck>& entries, std::si
     return out;
 }
 
+// What kind of source a path the player chose is.
 content::Candidate given_candidate(const fs::path& p) {
     const content::SourceKind kind = content::is_disc_image_path(p)      ? content::SourceKind::disc_image
                                      : content::is_patch_archive_path(p) ? content::SourceKind::patch_archive
@@ -74,6 +78,7 @@ content::Candidate given_candidate(const fs::path& p) {
 
 }  // namespace
 
+// Starts the worker thread; the destructor cancels and joins it.
 ImportFlow::ImportFlow(FlowConfig config) : config_(std::move(config)) {
     if (config_.table == nullptr) {
         config_.table = &content::builtin_edition_table();
@@ -101,6 +106,7 @@ ImportFlow::~ImportFlow() {
     }
 }
 
+// Hands a task to the worker.
 void ImportFlow::post(std::function<void()> task) {
     {
         const std::scoped_lock lock(mutex_);
@@ -142,11 +148,13 @@ void ImportFlow::worker_loop() {
     }
 }
 
+// For tests and the headless import: until the queue is empty.
 void ImportFlow::wait_idle() const {
     std::unique_lock lock(mutex_);
     idle_.wait(lock, [this] { return (tasks_.empty() && !running_) || stop_; });
 }
 
+// Progress and cancel callbacks of a check or an import; cancel works by an exception.
 content::PrepareOptions ImportFlow::check_options() {
     content::PrepareOptions po;
     po.scratch_dir = config_.scratch_dir;
@@ -172,6 +180,7 @@ content::PrepareOptions ImportFlow::check_options() {
     return po;
 }
 
+// Whether the entry can be imported, alone or with files of other entries.
 bool ImportFlow::ready_locked(std::size_t index) const {
     if (index >= state_.entries.size()) {
         return false;
@@ -180,19 +189,24 @@ bool ImportFlow::ready_locked(std::size_t index) const {
     return c.importable() || (c.damaged() && repair_for(state_.entries, index).complete);
 }
 
+// Takes a checked copy into the list and selects the first usable one.
 void ImportFlow::add_checked(content::SourceCheck check) {
     const std::scoped_lock lock(mutex_);
     if (check.error_code == "cancelled") {
         state_.notice = FlowNotice::check_stopped;
+        OPENMOO2_LOG_DEBUG("app", "import: check of {} stopped", log::path_str(check.source.root));
         return;
     }
     for (const content::SourceCheck& have : state_.entries) {
         if (same_place(have.source.root, check.source.root)) {
             state_.notice = FlowNotice::already_listed;
+            OPENMOO2_LOG_DEBUG("app", "import: {} is already listed", log::path_str(check.source.root));
             return;
         }
     }
     const bool usable = check.importable();
+    OPENMOO2_LOG_INFO("app", "import: checked {}, edition '{}', importable={}, damaged={}",
+                      log::path_str(check.source.root), check.detection.edition_id, usable, check.damaged());
     state_.entries.push_back(std::move(check));
     const bool selected_usable = state_.selected < state_.entries.size() - 1 && ready_locked(state_.selected);
     if (usable && !selected_usable) {
@@ -200,6 +214,7 @@ void ImportFlow::add_checked(content::SourceCheck check) {
     }
 }
 
+// Checks every copy found on the computer.
 void ImportFlow::search() {
     {
         const std::scoped_lock lock(mutex_);
@@ -208,6 +223,7 @@ void ImportFlow::search() {
     post([this] {
         cancel_ = false;
         std::vector<content::Candidate> found = config_.finder();
+        OPENMOO2_LOG_DEBUG("app", "import: the search found {} places", found.size());
         for (const content::Candidate& c : found) {
             if (cancel_) {
                 break;
@@ -223,6 +239,7 @@ void ImportFlow::search() {
     });
 }
 
+// Checks one path the player chose.
 void ImportFlow::add_source(const fs::path& path) {
     {
         const std::scoped_lock lock(mutex_);
@@ -238,6 +255,7 @@ void ImportFlow::add_source(const fs::path& path) {
     });
 }
 
+// Checks the discs in the drives.
 void ImportFlow::add_drives() {
     {
         const std::scoped_lock lock(mutex_);
@@ -247,6 +265,7 @@ void ImportFlow::add_drives() {
         cancel_ = false;
         const std::vector<content::Candidate> drives = config_.drives();
         if (drives.empty()) {
+            OPENMOO2_LOG_DEBUG("app", "import: no disc in a drive");
             const std::scoped_lock lock(mutex_);
             state_.notice = FlowNotice::no_drive;
             return;
@@ -264,6 +283,7 @@ void ImportFlow::add_drives() {
     });
 }
 
+// Takes a copy off the list.
 void ImportFlow::remove(std::size_t index) {
     const std::scoped_lock lock(mutex_);
     if (state_.phase != FlowPhase::choose || index >= state_.entries.size()) {
@@ -288,12 +308,14 @@ bool ImportFlow::can_import() const {
     return state_.phase == FlowPhase::choose && ready_locked(state_.selected) && !running_ && tasks_.empty();
 }
 
+// Starts importing the selected copy; the others supply missing files and texts.
 void ImportFlow::start_import() {
     {
         const std::scoped_lock lock(mutex_);
         const bool ok = state_.phase == FlowPhase::choose && ready_locked(state_.selected);
         if (!ok) {
             state_.notice = FlowNotice::nothing_to_import;
+            OPENMOO2_LOG_DEBUG("app", "import: nothing to import");
             return;
         }
         state_.phase = FlowPhase::importing;
@@ -329,6 +351,8 @@ void ImportFlow::run_import() {
         io.data_dir = config_.data_dir;
         io.scratch_dir = config_.scratch_dir;
         state_.busy = content::to_utf8(io.source);
+        OPENMOO2_LOG_INFO("app", "import started from {} to {}, {} further sources", log::path_str(io.source),
+                          log::path_str(io.data_dir), io.text_sources.size());
     }
     std::uint64_t free_left = config_.simulated_free_bytes.value_or(0);
     if (config_.simulated_free_bytes) {
@@ -343,7 +367,7 @@ void ImportFlow::run_import() {
             config_.language == Language::german ? content::UiLanguage::de : content::UiLanguage::en;
         std::string warning = content::take_classic_texts_warning(result.data_dir, lang).value_or(std::string{});
         OPENMOO2_LOG_INFO("app", "import finished: {} files copied, {} already there, data folder '{}'", result.copied,
-                          result.skipped, content::to_utf8(result.data_dir));
+                          result.skipped, log::path_str(result.data_dir));
         const std::scoped_lock lock(mutex_);
         state_.result = std::move(result);
         state_.classic_warning = std::move(warning);
@@ -355,6 +379,7 @@ void ImportFlow::run_import() {
         const std::scoped_lock lock(mutex_);
         if (e.code() == "cancelled") {
             state_.phase = FlowPhase::choose;
+            OPENMOO2_LOG_INFO("app", "import cancelled");
             state_.notice = FlowNotice::cancelled;
         } else {
             OPENMOO2_LOG_WARN("app", "import failed ({}): {}", e.code(), e.what());
@@ -373,8 +398,10 @@ void ImportFlow::run_import() {
     }
 }
 
+// Stops the running check or import.
 void ImportFlow::cancel() {
     cancel_ = true;
+    OPENMOO2_LOG_DEBUG("app", "import: cancel");
     const std::scoped_lock lock(mutex_);
     if (state_.phase != FlowPhase::importing) {
         tasks_.clear();  // checks queued behind the running one are dropped (the import task itself must still run)
@@ -397,6 +424,7 @@ void ImportFlow::set_state_for_test(FlowSnapshot state) {
     state_ = std::move(state);
 }
 
+// A copy of the state for the screen, with the repair advice worked out.
 FlowSnapshot ImportFlow::snapshot() const {
     const std::scoped_lock lock(mutex_);
     FlowSnapshot out = state_;
