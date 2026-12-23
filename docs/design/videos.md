@@ -204,7 +204,7 @@ then the rest by the graphics card with its smooth filter. Compared on frames of
 
 | Way | What is seen |
 |---|---|
-| sharp pixels | blocks of 11x11 window pixels; round shapes are stairs, single stars are squares |
+| sharp pixels | blocks of 11x11 window pixels; round shapes are stairs, single stars are squares; in motion small bright shapes change their outline from frame to frame |
 | next whole number, then smooth reduction (the way of the other screens) | the same: at this size only the rims of the blocks change |
 | the card's smooth filter alone | no blocks, but a grid of small diamonds and stripes in bright areas |
 | cubic, sharper curve (Catmull-Rom) | dark rims, and the colour noise of the 256-colour frames stands out |
@@ -218,7 +218,20 @@ Sharp pixels suit the game's screens, which were painted pixel by pixel; the fil
 **Change of scale:** after the last film the window is black for 8 ticks (0.13 s), then the next screen comes with its
 own scale. Keys and clicks in this time do nothing, so a second press does not reach the menu.
 
-@COST@
+**Cost** (2026-12-24, release build, Ryzen PC with an RTX 5090, median and 99 % of 300 pictures, milliseconds; a film
+frame lasts 77 ms). A new frame is enlarged and uploaded once; in between the window is only drawn again.
+
+| Window 5120x2160 | enlarge | upload and show | show again |
+|---|---|---|---|
+| 480x160, graphics card | 2.7 / 3.7 | 0.5 / 2.9 | 0.3 / 0.7 |
+| 640x480, graphics card | 10.6 / 13.1 | 1.4 / 9.4 | 0.6 / 5.8 |
+| 480x160, without a card (SDL's software renderer) | 2.5 / 3.4 | 30 / 38 | 30 / 39 |
+| 640x480, without a card | 8.1 / 13.8 | 21 / 30 | 20 / 31 |
+
+The times with a card end when the program has handed the picture over, not when the card is done. The sound is decoded
+six frames ahead and stays the clock of the film. Measure again: `openmoo2_tests "[film-bench]"`, without a card with
+`SDL_RENDER_DRIVER=software`, with the old monitor with `OPENMOO2_FILM_LOOK=strong`.
+
 ## 6. What the owner must decide
 
 1. **Decoder:** own decoder (recommended) or a third-party library (B, needs approval + security check)? Or the FFmpeg
