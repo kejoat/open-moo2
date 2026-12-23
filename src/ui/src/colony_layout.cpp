@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The colony's ground as the original builds it: which building stands in which cell, roads and plants.
 #include "openmoo2/ui/colony_layout.hpp"
 
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/rng.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// The grid's cell count and a cell position.
 constexpr int kMaxBuildings = kGridSide * kGridSide;
 
 struct Pos {
@@ -37,16 +40,19 @@ constexpr std::array<std::array<int, 2>, 49> kRoadDrawOrder{{
     {0, 3}, {1, 2}, {2, 1}, {3, 0}, {0, 2}, {1, 1}, {2, 0}, {0, 1}, {1, 0}, {0, 0},
 }};
 
+// A coordinate of a corner point.
 constexpr int corner(int a, int b, int axis) {
     return kCorners[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)][static_cast<std::size_t>(axis)];
 }
 constexpr int kNodeSide = kGridSide + 1;  // road nodes: the corners of the cells
 
+// Builds one layout; the random draws must keep the original's order.
 class Builder {
 public:
     Builder(const sim::ColonyView& view, const PlantSizeFn& plant_size)
         : view_(view), rng_(view.colony), plant_size_(plant_size) {}
 
+    // The ground battle's variant: buildings in the drawing order, no satellites, roads or plants.
     ColonyLayout run_battlefield() {
         ColonyLayout out;
         int placed = 0;
@@ -71,6 +77,7 @@ public:
         return out;
     }
 
+    // The colony screen's layout: buildings at random cells, houses, sorting, roads and plants.
     ColonyLayout run() {
         ColonyLayout out;
         int placed = 0;
@@ -113,6 +120,7 @@ public:
 private:
     static constexpr int kHouse = -3;
 
+    // A building's kind from the rule table.
     [[nodiscard]] static int kind_of(int id) { return sim::kBuildingRules[static_cast<std::size_t>(id)].kind; }
 
     // The houses take the four pictures in turn, beginning with the colony's number.
@@ -152,6 +160,7 @@ private:
         return pos;
     }
 
+    // Puts a building or house at a random free cell, else over a house or the cheapest one.
     void insert(int id, int placed) {
         const int number = house_count() + view_.colony;
         Pos pos;
@@ -398,7 +407,9 @@ private:
 
 }  // namespace
 
+// The layouts of the colony screen and of the ground battle.
 ColonyLayout build_colony_layout(const sim::ColonyView& view, const PlantSizeFn& plant_size) {
+    OPENMOO2_LOG_TRACE("ui", "colony layout: colony {}, population {}, planet type {}", view.colony, view.population, view.planet_type);
     return Builder(view, plant_size).run();
 }
 
@@ -407,6 +418,7 @@ ColonyLayout build_battlefield_layout(const sim::ColonyView& view) {
     return Builder(view, no_plants).run_battlefield();
 }
 
+// The order the cells are drawn in: back to front.
 const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept {
     static constexpr std::array<std::array<std::uint8_t, 2>, 36> order{{
         {5, 5}, {5, 4}, {4, 5}, {5, 3}, {3, 5}, {4, 4}, {5, 2}, {2, 5}, {4, 3}, {3, 4}, {5, 1}, {1, 5},
@@ -416,6 +428,7 @@ const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept {
     return order;
 }
 
+// The occupied cell at a point, the front one first: its box, else its ground quadrilateral.
 std::optional<std::pair<std::uint8_t, std::uint8_t>> building_cell_at(const ColonyLayout& layout, int x,
                                                                       int y) noexcept {
     const auto& order = cell_draw_order();
@@ -455,6 +468,7 @@ std::optional<std::pair<std::uint8_t, std::uint8_t>> building_cell_at(const Colo
     });
 }
 
+// Road pieces that lie beyond the original's 640 columns.
 std::vector<EdgeRoad> colony_edge_roads(const ColonyLayout& layout) {
     // Two corners (a, b) of the ground lie next to an edge or beyond it: (0, 5) and (0, 6) at the left, (6, 0) at the
     // right. Every segment that ends there, and the parallel one that ends one corner further inside.
@@ -484,6 +498,7 @@ std::vector<EdgeRoad> colony_edge_roads(const ColonyLayout& layout) {
     return out;
 }
 
+// The two cells beyond the 640 columns.
 std::array<EdgeCell, 2> colony_edge_cells() noexcept {
     const auto centre = [](int a, int b, int axis) { return (corner(a, b, axis) + corner(a + 1, b + 1, axis)) / 2; };
     const auto move = [&](int a, int b, int from_a, int from_b, int axis) {

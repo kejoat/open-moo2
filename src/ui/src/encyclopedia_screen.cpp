@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake's encyclopedia: a list of pages by area with search, the page with its facts and links.
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 
 #include <algorithm>
 #include <utility>
 
 #include "metal_list.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/text_input.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Sizes of the window.
 constexpr std::int32_t kMargin = 8;
 constexpr std::int32_t kPanelTop = 4;
 constexpr std::int32_t kPanelHeight = 472;
@@ -26,6 +29,7 @@ constexpr TextLook kTitle{
 
 }  // namespace
 
+// The places of every part for a canvas width.
 EncyclopediaLayout encyclopedia_layout(std::int32_t width) noexcept {
     EncyclopediaLayout l;
     l.panel = {{kMargin, kPanelTop}, {width - 2 * kMargin - kMetalPanelSize.w, kPanelHeight - kMetalPanelSize.h}};
@@ -51,6 +55,7 @@ EncyclopediaLayout encyclopedia_layout(std::int32_t width) noexcept {
     return l;
 }
 
+// Opens on the start page, else on the first of the list.
 EncyclopediaScreen::EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std::shared_ptr<const Book> book,
                                        Language language, std::optional<std::size_t> start,
                                        std::function<Transition(std::shared_ptr<bool>)> tree)
@@ -73,8 +78,10 @@ EncyclopediaScreen::EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std:
     } else if (!shown_.empty()) {
         show(shown_.front());
     }
+    OPENMOO2_LOG_DEBUG("ui", "encyclopedia opens: {} pages, start page {}, tech tree {}", book_->pages.size(), start.value_or(book_->pages.size()), static_cast<bool>(tree_));
 }
 
+// New width: places anew and keeps the scroll places.
 void EncyclopediaScreen::canvas_changed() {
     layout_ = encyclopedia_layout(canvas_width());
     const std::size_t first = list_scroll_.first();
@@ -91,6 +98,7 @@ void EncyclopediaScreen::canvas_changed() {
     stale_ = true;
 }
 
+// The list of the area, or of the search words.
 void EncyclopediaScreen::refilter() {
     shown_ = query_.empty() ? book_->in_area(area_) : book_->matches(query_);
     list_scroll_.set_total(shown_.size());
@@ -98,8 +106,10 @@ void EncyclopediaScreen::refilter() {
     focus_ = 0;
 }
 
+// Shows a page from its top and marks it in the list.
 void EncyclopediaScreen::show(std::size_t page) {
     page_ = page;
+    OPENMOO2_LOG_DEBUG("ui", "encyclopedia: page {}", page);
     page_scroll_.set_total(0);
     page_scroll_.scroll_to(0);
     stale_ = true;
@@ -110,6 +120,7 @@ void EncyclopediaScreen::show(std::size_t page) {
     }
 }
 
+// Follows a link or list entry and remembers where it came from.
 void EncyclopediaScreen::open(std::size_t page) {
     if (page >= book_->pages.size() || page == page_) {
         return;
@@ -125,8 +136,10 @@ void EncyclopediaScreen::open(std::size_t page) {
     show(page);
 }
 
+// Switches the area and drops the search.
 void EncyclopediaScreen::choose_area(BookArea area) {
     area_ = area;
+    OPENMOO2_LOG_DEBUG("ui", "encyclopedia: area {}", static_cast<int>(area));
     query_.clear();
     refilter();
     if (!shown_.empty()) {
@@ -134,6 +147,7 @@ void EncyclopediaScreen::choose_area(BookArea area) {
     }
 }
 
+// Opened from the tech tree: Back and Close reach the tree.
 void EncyclopediaScreen::set_over_tree(std::shared_ptr<bool> close_all) {
     closing_ = std::move(close_all);
     over_tree_ = true;
@@ -149,8 +163,10 @@ Transition EncyclopediaScreen::tick() {
     return Transition::pop();
 }
 
+// One page back, or closes without history.
 Transition EncyclopediaScreen::back() {
     if (history_.empty()) {
+        OPENMOO2_LOG_DEBUG("ui", "encyclopedia closes: no page to go back to");
         return Transition::pop();
     }
     const std::size_t page = history_.back();
@@ -164,11 +180,13 @@ Transition EncyclopediaScreen::back() {
     return Transition::stay();
 }
 
+// Escape, arrows, Tab areas, paging, Enter and typing into the search.
 Transition EncyclopediaScreen::key(const InputEvent& e) {
     const std::size_t last = shown_.empty() ? 0 : shown_.size() - 1;
     const auto page_step = static_cast<std::int32_t>(layout_.page_rows) - 1;
     switch (e.key) {
         case Key::escape:
+            OPENMOO2_LOG_DEBUG("ui", "encyclopedia closes: escape");
             return Transition::pop();
         case Key::left:
             return back();
@@ -208,6 +226,7 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
             }
             if (type_into(query_, e, kQueryMax)) {
                 refilter();
+                OPENMOO2_LOG_DEBUG("ui", "encyclopedia: search of {} characters, {} pages", query_.size(), shown_.size());
                 if (!query_.empty() && !shown_.empty()) {
                     open(shown_.front());
                 }
@@ -216,6 +235,7 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
     }
 }
 
+// The list row, area or link at a point, and their places.
 std::optional<std::size_t> EncyclopediaScreen::list_row_at(render::Point at) const noexcept {
     if (!layout_.list.contains(at)) {
         return std::nullopt;
@@ -256,6 +276,7 @@ std::optional<std::size_t> EncyclopediaScreen::link_at(render::Point at) const n
     return std::nullopt;
 }
 
+// Buttons, wheel, scroll bars and clicks; a right click goes back.
 Transition EncyclopediaScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
@@ -266,8 +287,10 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
             return back();
         }
         if (*button == 1) {
+            OPENMOO2_LOG_DEBUG("ui", "encyclopedia: tech tree");
             return tree_(closing_);
         }
+        OPENMOO2_LOG_DEBUG("ui", "encyclopedia closes: button");
         *closing_ = over_tree_;
         return Transition::pop();
     }
@@ -302,6 +325,7 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Buttons and rows sound.
 ClickSound EncyclopediaScreen::click_sound(render::Point at) const {
     if (buttons_.at(at)) {
         return ClickSound::button;
@@ -309,6 +333,7 @@ ClickSound EncyclopediaScreen::click_sound(render::Point at) const {
     return area_at(at) || list_row_at(at) || link_at(at) ? ClickSound::field : ClickSound::none;
 }
 
+// Wraps the page into rows: title, facts beside the picture, text and links.
 void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     rows_.clear();
     stale_ = false;
@@ -372,6 +397,7 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     page_scroll_.scroll_to(first);
 }
 
+// Draws the window.
 void EncyclopediaScreen::draw(Surface& surface) {
     if (!art_) {
         return;

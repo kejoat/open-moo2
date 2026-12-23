@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The fleets screen's pictures: loading, the small map with fleets and lines, and drawing.
 #include "openmoo2/ui/fleets_screen.hpp"
 
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/ui/access.hpp"
 
@@ -13,6 +15,7 @@ namespace {
 
 constexpr std::string_view kFleetArchive = "FLEET.LBX";
 constexpr std::string_view kShipArchive = "SHIPS.LBX";
+// Archive entries of the screen's pictures.
 constexpr std::size_t kEntryBackground = 0;
 constexpr std::size_t kEntryThumb = 1;
 constexpr std::size_t kEntryRelocate = 7;
@@ -40,6 +43,7 @@ constexpr render::LinePattern kRedLine = {73, 74, 77, 79, 79, 77, 74, 73};
 constexpr render::LinePattern kRelocationLine = {6, 7, 7, 8, 8, 9, 9, 10};
 constexpr std::uint8_t kScannedStarColour = 0x71;
 
+// Draws the sprite if it was loaded.
 void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at) {
     if (sprite) {
         surface.draw(*sprite, at);
@@ -80,6 +84,7 @@ void draw_thumb(Surface& surface, const FleetsArt& art, const ScrollBar& bar, st
     draw_sprite(surface, art.thumb, {kFleetsThumbAt.x + dx, kFleetsThumbAt.y});
 }
 
+// Ships of the shown fleet, 0 without one.
 std::size_t ships_in(const sim::FleetsView& view, const FleetsState& state) {
     return state.icon >= 0 ? view.ships[static_cast<std::size_t>(state.icon)].size() : 0;
 }
@@ -114,6 +119,7 @@ void draw_lines(Surface& surface, const FleetsArt& art, const sim::FleetsView& v
 
 }  // namespace
 
+// The hit point bar under a damaged combat ship.
 void draw_damage_bar(Surface& surface, const sim::FleetsShip& ship, render::Point at, std::int32_t width) {
     if (ship.kind != 0 || ship.max_hits <= 0 || ship.hits == ship.max_hits) {
         return;
@@ -145,10 +151,12 @@ void draw_damage_bar(Surface& surface, const sim::FleetsShip& ship, render::Poin
     }
 }
 
+// True when the shown fleet is the viewer's.
 bool fleets_shows_own(const sim::FleetsView& view, const FleetsState& state) {
     return state.icon >= 0 && view.icons[static_cast<std::size_t>(state.icon)].owner == view.viewer;
 }
 
+// Places of the grid cells and of a star's mouse field.
 render::Point fleets_cell_at(std::int32_t cell) {
     return FleetsLayout{}.cell_at(cell);
 }
@@ -158,6 +166,7 @@ render::Point fleets_star_field(const sim::FleetsView& view, std::size_t index) 
     return {base.x - 3, base.y - 3};
 }
 
+// Indices of the shown fleet's ships that pass the filters.
 std::vector<std::size_t> fleets_listed(const sim::FleetsView& view, const FleetsState& state) {
     std::vector<std::size_t> out;
     if (state.icon >= 0) {
@@ -171,6 +180,7 @@ std::vector<std::size_t> fleets_listed(const sim::FleetsView& view, const Fleets
     return out;
 }
 
+// Opens on the first own fleet with nothing marked.
 FleetsState fleets_initial_state(const sim::FleetsView& view) {
     FleetsState s;
     s.icon = view.first_own_icon();
@@ -178,6 +188,7 @@ FleetsState fleets_initial_state(const sim::FleetsView& view) {
     return s;
 }
 
+// Places of a star and of a fleet icon on the small map.
 render::Point fleets_star_at(const sim::FleetsView& view, std::size_t index) {
     return star_anchor(view, index, kMapDivisorX, kMapDivisorY);
 }
@@ -213,6 +224,7 @@ render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, 
     }
 }
 
+// The course lines of fleets on their way.
 void fleets_draw_courses(Surface& surface, const FleetsArt& art, const sim::FleetsView& view,
                          const FleetsMapLayout& layout, std::uint32_t phase) {
     // Not clipped to the map: the line of an icon that stands over its edge starts there (captured).
@@ -231,6 +243,7 @@ void fleets_draw_courses(Surface& surface, const FleetsArt& art, const sim::Flee
     }
 }
 
+// The fleet icons, with the shown one blinking.
 void fleets_draw_small_icons(Surface& surface, const FleetsArt& art, const sim::FleetsView& view,
                              const FleetsMapLayout& layout, std::int32_t shown, std::uint32_t flash_frame,
                              bool icons_first) {
@@ -249,6 +262,7 @@ void fleets_draw_small_icons(Surface& surface, const FleetsArt& art, const sim::
     }
 }
 
+// One ship's picture centred in its cell; the owner's palette.
 void fleets_draw_ship(Surface& surface, const FleetsArt& art, const sim::FleetsShip& ship, render::Point cell) {
     const auto it = art.ships.find(ship_entry(ship));
     if (it != art.ships.end() && it->second) {
@@ -269,11 +283,13 @@ void fleets_apply_ship_palette(Surface& surface, const FleetsArt& art, const sim
     }
 }
 
+// Loads the pictures and texts for the fleets in view; the first failure is the error.
 Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& assets, const sim::FleetsView& view) {
     auto art = std::make_shared<FleetsArt>();
     std::string error;
     const auto fail = [&](const std::string& what) {
         if (error.empty()) {
+            OPENMOO2_LOG_WARN("ui", "fleets screen: not loaded: {}", what);
             error = std::format("fleets screen: {}", what);
         }
     };
@@ -363,9 +379,11 @@ Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& 
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
+    OPENMOO2_LOG_TRACE("ui", "fleets screen art: {} fleet icons", view.icons.size());
     return std::shared_ptr<const FleetsArt>{std::move(art)};
 }
 
+// The whole screen at this state.
 void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, const FleetsState& state,
                  const FleetsLayout& layout, const render::Framebuffer8* wide_background) {
     surface.clear_clip();

@@ -38,6 +38,7 @@ struct EncyclopediaLayout {
 inline constexpr std::int32_t kBookRow = 15;   // a row of the lists
 inline constexpr std::int32_t kBookLine = 13;  // a line of a page
 
+// The encyclopedia window.
 class EncyclopediaScreen final : public Screen {
 public:
     // `tree` opens the technology tree (null = no button); it gets the flag its Close button sets so that this window
