@@ -109,25 +109,6 @@ std::int32_t menu_zone_row(render::Point at, std::size_t rows, bool on_text) {
     return row < static_cast<std::int32_t>(rows) ? row : -1;
 }
 
-// The congratulations of the ceremony: all different, in an order that depends on the meeting (the original draws them
-// with the game's generator; the remake keeps the simulation's stream out of a screen).
-std::vector<int> ceremony_order(std::int64_t seed, std::size_t count) {
-    std::vector<int> order(count);
-    for (std::size_t i = 0; i < count; ++i) {
-        order[i] = static_cast<int>(i);
-    }
-    std::uint64_t x = static_cast<std::uint64_t>(seed) * 0x9E3779B97F4A7C15ULL + 0x1234567ULL;
-    for (std::size_t i = count; i > 1; --i) {
-        x ^= x >> 30;
-        x *= 0xBF58476D1CE4E5B9ULL;
-        x ^= x >> 27;
-        x *= 0x94D049BB133111EBULL;
-        x ^= x >> 31;
-        std::swap(order[i - 1], order[static_cast<std::size_t>(x % i)]);
-    }
-    return order;
-}
-
 // A message at the bottom: lines centred, wrapped, the last line at a fixed place and the others above it.
 void draw_bottom_message(Surface& surface, const CouncilArt& art, const std::string& text) {
     const std::vector<std::string> lines = wrapped(art, text);
@@ -604,7 +585,6 @@ Transition CouncilScreen::tick() {
 CouncilScreen::CouncilScreen(sim::CouncilView view, std::shared_ptr<const CouncilArt> art, Outcome outcome, Done done)
     : view_(std::move(view)), art_(std::move(art)), outcome_(std::move(outcome)), done_(std::move(done)) {
     state_.steps = vote_steps(view_);
-    state_.ceremony_messages = ceremony_order(view_.stardate_x10, kCeremonyMessages);
 }
 
 Transition CouncilScreen::choose(std::size_t row) {
@@ -624,6 +604,7 @@ Transition CouncilScreen::choose(std::size_t row) {
         if (state_.outcome.winner == view_.human && art_->ceremony_text.size() == kCeremonyMessages) {
             state_.stage = CouncilStage::ceremony;
             state_.ceremony_step = 0;
+            state_.ceremony_messages = state_.outcome.ceremony;
             return Transition::stay();
         }
         state_.stage = CouncilStage::finished;

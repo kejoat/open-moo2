@@ -76,6 +76,9 @@ CouncilOutcome council_outcome(const CouncilState& snapshot, const CouncilRules&
     if (copy.session != council_in_session) {
         out.winner = copy.cand[static_cast<std::size_t>(copy.side)];
         out.human_wins = out.winner == copy.current;
+        if (out.human_wins) {
+            out.ceremony = council_ceremony(copy.rng, copy.voters.size());
+        }
     }
     return out;
 }

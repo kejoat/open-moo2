@@ -92,6 +92,11 @@ struct CouncilState {
     std::vector<CouncilEffect> effects{};
 };
 
+// The elected human's ceremony (0x169C9): the congratulation (0 .. 13) of the other candidate and of every voter, drawn
+// with the game's generator until one comes that nobody has said yet.
+inline constexpr std::size_t kCouncilCongratulations = 14;
+[[nodiscard]] std::vector<int> council_ceremony(Rng& rng, std::size_t voters);
+
 class Council {
 public:
     // Runs an effect at once, where the original calls the routine: a vote changes what the next voters read.

@@ -888,6 +888,9 @@ void council_session(Ctx& c) {
         lend.table(st.players, ts.players);
         Stream stream(ts, st.rng);
         Council council(st, c.r.council, [&](const CouncilEffect& x) {
+            if (x.kind == CouncilEffectKind::council_win_clips) {
+                static_cast<void>(council_ceremony(st.rng, st.voters.size()));  // before the clips; its draws count
+            }
             // The other ports need the player table and the generator of the loop back for it.
             std::swap(st.players, ts.players);
             ts.rng = st.rng;
@@ -898,7 +901,8 @@ void council_session(Ctx& c) {
         });
         if (ts.council_preview) {
             council.open();
-            ts.council_snapshot = st;  // with the lent player table
+            ts.council_snapshot = st;                   // with the lent player table
+            ts.council_snapshot->rng.set_log(nullptr);  // it outlives this turn's log; council_outcome draws from it
         } else {
             council.hold_council(ts.council_plan->vote, ts.council_plan->answer);
         }

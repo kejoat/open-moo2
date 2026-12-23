@@ -13,7 +13,8 @@ Status 2026-12-22. Remake only. Wanted by the owner on 2026-12-19 ([`comfort-fea
 - **Switch:** `tutorial` among the comforts (settings file and F10), off by default, forced off in Classic. Switching
   it on starts at the first step. Progress (`tutorial_step`, `tutorial_offered`) is kept in the settings file.
 - **Offer:** once, a Yes / No box over the main menu at the first interactive start of the Remake. Headless and
-  scripted runs, and runs that load a save or a battle directly, never show it. Any answer (Escape = No) is the last.
+  scripted runs, and runs that load a save or a battle directly, never show it (`--tutorial-offer` shows it in a headless run, for
+  pictures). Any answer (Escape = No) is the last. Seen running 2026-12-23 in both languages at 640, 960 and 1280 columns.
 - **From the main menu later:** F10 opens the settings there; the switch starts the tutorial. The menu picture gets
   no new button, so it is unchanged in both modes while the tutorial is off.
 - **With the switch off** nothing is drawn and no event is taken.

@@ -10,8 +10,8 @@ no sound). Own wording, no frames, no audio. Marks: *verified* = seen in the run
 One routine (`video_play`, 0x14df7) plays every clip; it has **9 call sites** and no other video code. It takes the file
 name, a fade mode (0 or 1) and an open flags word that the Smacker library receives. It opens the clip, clears and
 fades the screen (mode 1 also fades the screen out again at the end), centres the picture and plays frame by frame
-until **the last frame, a left mouse click or any key press** (*verified*: a key stops the intro, see below;
-*static* for the other clips, same loop). A clip started with fade mode 0 (the Simtex clip) does not touch the
+until **the last frame, a click with the left or right mouse button or any key press** (*verified*: a key stops the intro; keys and both
+buttons stop the endings, 2026-12-23; moving the mouse does not). A clip started with fade mode 0 (the Simtex clip) does not touch the
 palette fades. There is no "play again" or pause. The currently open stream is a global (`var_smack_handle`, 0x17c5f0,
 `+0xc` frame count, `+0x370` current frame): handy to tell which clip runs (*verified*: frame counts 387, 323 and 483
 read during the endings, 13 frames per second).
@@ -73,10 +73,10 @@ order *(static; each branch marked verified below was triggered in the running g
 | Condition | Clips played, then | Status |
 |---|---|---|
 | No human player is left alive (human = player type byte 100, not eliminated) | `LOSERFIN` (387 frames, 30 s) | *verified*: set the only human's "eliminated" byte (+0x24) |
-| Else, at most one player (any kind) alive | `GENWINFN` (483, 37 s) for the winner | *verified*: eliminated the four rivals; the clip ran (and, in my artificial run, a second time before the score screen; probably an effect of the state written, not a rule) |
+| Else, at most one player (any kind) alive | `GENWINFN` (483, 37 s) for the winner | *verified*: eliminated the four rivals; the clip ran once (2026-12-23) |
 | Else a council winner is set (`var_council_winner`, 0x1920e0, -1 = none) and it is **not** the current player | `LOSERFIN` | *verified*: wrote another player's number |
 | Else a council winner is set and it **is** the current player | **no clip** in this routine, only the score | *verified* (no clip within 100 s); the winner's clips were already played when the council announced the vote, see below |
-| Else any player has the "defeated the race 13 homeworld" flag (player +0x1f0) | `ANWINFIN` (323, 25 s), then `GENWINFN` | *verified*: set the flag; 323 frames, then 483 |
+| Else any player has the "defeated the race 13 homeworld" flag (player +0x1f0) | `ANWINFIN` (323, 25 s), then `GENWINFN` | *verified*: set the flag; 323 frames, then 483. For every flagged empire, last to first, each time followed by its score page and the table; a computer empire's flag too (2026-12-23) |
 
 After every branch the game computes the Hall of Fame score for that player (routine 0x9f712) and
 shows the score screen (*verified*: time in turns, population icons, players eliminated, captured colonists, technology,
@@ -88,11 +88,10 @@ and, if the winner is the current (human) player, plays `WININFIN` (503, 39 s) t
 vote, the others see `LOSERFIN` at their next turn end.
 
 **Eliminated while others play** (*static*): a routine of the main loop at 0xfc470 plays `LOSERFIN` for the
-current human when his own eliminated byte is set; probably the multiplayer path (hypothesis); the usual single-player case is the turn-end check above.
+current human when his own eliminated byte is set; probably the network path (*hypothesis*; with several humans at one computer nothing plays, 2026-12-23); the usual single-player case is the turn-end check above.
 
 The clip does not depend on race or leader: no race table is read anywhere on these paths (*static*; the clip file
-is picked by the condition alone). All clips are only played for **human-controlled** players (type byte 100); AI
-players get no clip and the game state change happens without it.
+is picked by the condition alone). The two clips of the race 13 homeworld also play for a flagged computer empire (*verified* 2026-12-23).
 
 ## Event clips (not endings)
 
@@ -113,7 +112,7 @@ All three: Escape ends a film and so does the left button, but the film loop pol
 - Clip choice depends on the **game-end condition and the human player** only; no race, leader or difficulty is read.
 - `SIMTEX` is optional (existence check); every other clip is required and the game assumes it is present (a missing
   file ends in the game's generic file error).
-- The skip rule for a remake: any key or click ends the current clip; first logo skip ends all start-up clips; a
+- The skip rule for a remake: any key or either mouse button ends the current clip; first logo skip ends all start-up clips; a
   `--skip-intro` option equals the original `/skipintro`.
 - Reproduce with the headless tools: `original/tools/headless` for the start-up, the scripts of the session
   (written under `local/tmp/video-usage/`, not committed) poke the player table (players_ptr + n * 0xea9) of a loaded

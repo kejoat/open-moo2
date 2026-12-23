@@ -288,6 +288,20 @@ void Council::surrender(int a, int to) {
     }
 }
 
+std::vector<int> council_ceremony(Rng& rng, std::size_t voters) {
+    std::array<bool, kCouncilCongratulations> said{};
+    std::vector<int> messages(std::min(voters + 1, kCouncilCongratulations));
+    for (int& message : messages) {
+        std::uint32_t k = 0;
+        do {
+            k = rng.rnd0(static_cast<std::uint32_t>(kCouncilCongratulations));
+        } while (said[k]);
+        said[k] = true;
+        message = static_cast<int>(k);
+    }
+    return messages;
+}
+
 void Council::answer_result(int answer) {
     if (s_.session == council_in_session) {
         return;

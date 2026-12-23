@@ -1,6 +1,6 @@
 # Score screen, hall of fame and the end-of-game sequence (issue #207)
 
-Status 2026-12-17, 1.31 English `ORION2.EXE`. Marks: *live* = seen in the running original (headless DOSBox, saves
+Status 2026-12-23, 1.31 English `ORION2.EXE`. Marks: *live* = seen in the running original (headless DOSBox, saves
 with the end state written into the player record, captures compared pixel by pixel); *static* = read from the code.
 Rules and numbers of the score: [`council.md`](council.md) section 9. Clips: [`videos.md`](videos.md). Names are ours
 ([`labels.csv`](labels.csv)); no texts of the game are given here, the screens read them from the player's data.
@@ -10,10 +10,30 @@ Rules and numbers of the score: [`council.md`](council.md) section 9. Clips: [`v
 The turn routine's end check ([`council.md`](council.md) section 6) hits; for the outcome the original plays its
 clips (the remake: `ui::ending_steps`), then runs the score routine for the empire named by the check (`score_screen`
 0x9F712): it builds the score screen, shows it and waits for a click (*live*), enters the score into the hall of fame,
-shows one message in a box over the score screen (the box of the planets list's warnings, *live*; a text of seven lines or more stands there in font 3, below; no box for a score that does not enter the table) and, after the next
-click, the hall of fame table; a last click ends it and the game returns to the main menu. The remake builds the same
-sequence as one `ui::ScreenChain` (`app::open_end_of_game`): clips (only when a sound sink exists), one score screen per
-empire in the end check's score list, the table, then the main menu.
+shows one message in a box over the score screen (the box of the planets list's warnings, *live*; a text of seven lines or more stands there in font 3, below) and, after the next
+click, the hall of fame table; a last click ends it and the game returns to the main menu. The box comes only when the score
+enters the table; a score below every entry goes from the page straight to the table. The remake builds the same
+sequence as one `ui::ScreenChain` (`app::open_end_of_game`): clips (only when a sound sink exists), page, box and table, then the main menu.
+
+**What plays when** (*live* 2026-12-23, prepared saves, #235):
+
+| The game ends because | Clips | Page for |
+|---|---|---|
+| the human was elected and accepts | the ceremony, `WININFIN`, `GENWINFN`, then the rest of the turn | the human, with the council row |
+| another empire was elected, the human accepts | the rest of the turn, `LOSERFIN` | the human |
+| the human refuses a ruling | one message; the game goes on, nothing is shown | - |
+| every other empire is beaten | `GENWINFN` once | the last empire |
+| empires carry the mark "home of race 13 beaten" | for **every** marked empire, last to first, computer empires too: `ANWINFIN`, `GENWINFN`, page, box, table; then the next empire | each of them |
+| the last human is beaten (ships left or not) | `LOSERFIN` | the empire at the computer |
+| one of several humans is beaten | nothing; the empire is missing from the choice of the next player | - |
+
+The menu of the game has no way to give up. **Keys** (*live* 2026-12-23): a clip ends with any key and either mouse button; the page with
+Escape, Enter or the left button; the box with Enter or either button (not Escape); the table with Escape, Enter or the left
+button. Everything else does nothing. Classic does the same, the Remake takes any key (`ui::EndPageKeys`).
+
+The end check comes before the news of the turn: the news' random draws are not made when the game is over, so the icon rows start from the
+state the turn itself left (*live*: the generator read at the page). Without a `HOF.M2` the original first fills the table with its
+defaults (56 steps of the generator), and the icon rows come from the state after that; the remake does not make these draws.
 
 **The message's font** (0x77433, *verified* 2026-12-23 in English and German, every pixel of the box): the red warning box prints in font 4 in
 226 pixels. When the text would be higher than 120 pixels (seven lines or more), it is laid out again in font 3, once, whether it fits then or not. The first
@@ -76,11 +96,14 @@ choice for kind 13), not from the palette of the fonts: the two differ in the co
 
 Ten rows, the highest score first: row k at y 135 + 29 k; leader name at x 164, race name at x 292 (1 pixel lower),
 difficulty word at x 364 (1 pixel lower; E strings 545, 280, 190, 318, 328 for difficulty 0 .. 4), score right-aligned
-at x 501; font 4, colour set (0xEF, 0xF4); the rank numbers are part of the picture. The original pulses the colour of the
-row just entered (not drawn). In the other languages (German: *live* 2026-12-19, #272) the race and difficulty words of
+at x 501; font 4, colour set (0xEF, 0xF4); the rank numbers are part of the picture. The row just entered glows
+(*live* 2026-12-23, 14 pictures with the counters read before and after each): every text colour but slot 0 lies p places further up the
+palette, p runs -1, 0 .. 6, 5 .. -1, one step every 6 passes of the loop (0x9EE43; the word 0x1947C4 is the row in ascending order;
+`ui::HallGlow`). The loop waits for nothing but the page switch; a whole cycle took about 0.56 s in the emulator, the remake takes 6 passes of the
+18.2 Hz clock per step (the real speed on a PC of the time is *not known*). In the other languages (German: *live* 2026-12-19, #272) the race and difficulty words of
 all rows share one font: the smallest that any of them needs from font 4 and spacing 2 down (spacing 2, 1, then the next
 font) to be narrower than 67 (race) and 86 pixels (difficulty); the spacing is the smallest of each column, and their top is
-the row's y + 16 - the font's height. *Live* (2026-12-19, #235): the table text equals the capture pixel for pixel once the font colour set (base, limit) gives slot 2 the colour base + 1 (slot 0 = base, the others = limit); what differs is the name of the row just entered (the original spaces its letters 3 pixels wider while it pulses; not drawn) and, in the German capture, the brighter colours of that pulse.
+the row's y + 16 - the font's height. *Live* (2026-12-19, #235): the table text equals the capture pixel for pixel once the font colour set (base, limit) gives slot 2 the colour base + 1 (slot 0 = base, the others = limit); the row just entered equals too, with the phase of its glow (three English pictures, 2026-12-23).
 
 ## 4. The file `HOF.M2` (static + live)
 
@@ -94,7 +117,7 @@ program: the remake shows an empty table (no name list of the game is copied) an
 **Entering a score** (`sim::HallOfFame::insert`): the last entry (ascending order) whose score is at most the new one
 is the place; every entry below it moves down one place (the lowest drops out) and the new one is stored there; a score
 below every entry changes nothing. The message after the first click is H string 39 when the score is not below the
-best entry (a new best), else 40; both take the leader's name. A set cheat byte (player +0xE69) enters nothing and shows
-no message. The main menu's HALL OF FAME button shows the same table (`app::open_hall_of_fame`).
+best entry (a new best), else 40; both take the leader's name. With a set cheat byte (player +0xE69) nothing is entered and the box
+shows H string 23 instead (*live* 2026-12-23). The main menu's HALL OF FAME button shows the same table (`app::open_hall_of_fame`).
 
 Remake file: `HOF.M2` next to the settings file (headless runs without a settings file keep it in memory only).

@@ -51,6 +51,7 @@ struct CouncilOutcome {
     int winner = -1;
     std::array<int, 2> tally{};
     bool human_wins = false;
+    std::vector<int> ceremony{};  // when he does: the message of every figure if he accepts (council_ceremony)
 };
 [[nodiscard]] CouncilOutcome council_outcome(const CouncilState& snapshot, const CouncilRules& rules, int choice);
 
