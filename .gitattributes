@@ -9,3 +9,5 @@
 *.csv text eol=lf
 # Go into the Linux package as they are: a carriage return breaks the start script (#292).
 packaging/linux/* text eol=lf
+# Bytes for the fuzz tests, the same on every system.
+*.seed -text
