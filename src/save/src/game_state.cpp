@@ -13,6 +13,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -149,6 +150,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                   std::format("current player {}", outside(block->current_player, 0, save.player_count - 1)))};
     }
     sim::GameState g;
+    g.layout = sim::layout_for_slots(save.players.size());
     g.stardate_x10 = save.header.stardate_x10;
     // Event slot 9 is the hyperspace flux; states 2, 4 and 6 mean it is running.
     g.current_player = block->current_player;

@@ -20,6 +20,7 @@
 #include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/colony_breakdown.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/garrison_box.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
@@ -327,7 +328,7 @@ ui::Transition garrison_box(const ColonyOnScreen& at) {
     const sim::Economy economy(*state, rules->economy);
     const sim::ground::Block block = sim::garrison_block(*state, economy, rules->combat, at.colony);
     const int owner = economy.owner(at.colony);
-    const ui::GroundSideArt side{.colour = static_cast<std::uint8_t>(state->players.u8(owner, kPlayerColour) & 7),
+    const ui::GroundSideArt side{.colour = sim::empire_colour(state->players.u8(owner, kPlayerColour)),
                                  .race = static_cast<std::uint8_t>(state->players.u8(owner, kPlayerRacePicture)),
                                  .alt_armour = state->players.u8(owner, kPlayerAltArmour) == 3,
                                  .alt_infantry = state->players.u8(owner, kPlayerAltInfantry) == 3};

@@ -18,6 +18,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/research.hpp"
@@ -644,7 +645,7 @@ private:
         co.w8(c, kCIntegration, 4);
         sim::set_up_start_colony(es_, *in_.economy, *in_.ai, *in_.new_game, c, is_home, in_.settings.tech_level);
         const int star = pl.u8(planet, kPlStar);
-        const auto bit = static_cast<std::uint8_t>(1 << (owner & 7));
+        const auto bit = static_cast<std::uint8_t>(sim::layout_of(es_.players).bit(owner));
         es_.stars.w8(star, kStColonised, es_.stars.u8(star, kStColonised) | bit);
         es_.stars.w8(star, kStVisited, es_.stars.u8(star, kStVisited) | bit);
     }

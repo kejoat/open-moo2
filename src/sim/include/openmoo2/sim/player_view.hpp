@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/map_values.hpp"
 
@@ -95,6 +96,7 @@ struct FleetSight {
 // The galaxy map of one empire.
 struct GalaxyView {
     PlayerId viewer = 0;
+    EmpireLayout layout{};  // the meaning of the owner codes in this view
     std::uint16_t width = 0;
     std::uint16_t height = 0;
     std::uint32_t stardate_x10 = 0;  // the stardate x 10 the right panel shows (35000 = 3500.0)

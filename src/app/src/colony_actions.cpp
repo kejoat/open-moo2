@@ -29,6 +29,7 @@
 #include "openmoo2/sim/colonist_transport.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/colony_send_box.hpp"
@@ -57,7 +58,6 @@ constexpr std::size_t kColonyQueue = 0x115;
 constexpr std::size_t kColonyAutobuild = 0x129;
 constexpr std::size_t kColonyConquered = 0x12F;
 constexpr std::uint8_t kConqueredNotAsked = 4;
-constexpr std::uint32_t kNativeKind = 9;
 constexpr std::uint8_t kRuin = 8;  // what stands in the grid where a building was sold
 
 std::int16_t colony_word(const save::SaveFile& game, std::uint16_t colony, std::size_t at) {
@@ -268,7 +268,7 @@ ui::Transition open_or_stay(Expected<std::unique_ptr<ui::Screen>, std::string> s
 // Picking up: natives refuse with a notice.
 ui::ColonyScreen::Actions::Picked pick_up(Visit& v, std::uint8_t pop) {
     const std::uint32_t word = colonist_word(*v.session.save, v.colony, pop);
-    if ((word & 0xFU) == kNativeKind) {
+    if (sim::EmpireLayout::kind_of(word) == sim::layout_for_slots(v.session.save->players.size()).native()) {
         OPENMOO2_LOG_DEBUG("app", "colony {}: colonist {} is a native and stays", v.colony, pop);
         return {.next = notice(v, v.text(kENativeStays))};
     }
@@ -493,7 +493,7 @@ bool question_on_entry(const Visit& v) {
         return false;
     }
     return std::ranges::any_of(v.view.pops,
-                               [](const sim::PopSight& p) { return p.conquered || p.empire == sim::kAndroidEmpire; });
+                               [](const sim::PopSight& p) { return p.conquered || p.kind == sim::PopKind::android; });
 }
 
 // ---- leaving ----

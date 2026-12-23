@@ -13,6 +13,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/espionage.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
@@ -255,7 +256,7 @@ std::int8_t picker_dot_colour(std::uint8_t star_kind, bool holder_shown, std::ui
         return kDotBlackHole;
     }
     if (star_kind != kStarKindBrown && holder_shown) {
-        return static_cast<std::int8_t>(holder_colour & 7U);
+        return static_cast<std::int8_t>(sim::empire_colour(holder_colour));
     }
     return -1;
 }

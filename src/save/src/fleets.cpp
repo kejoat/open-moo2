@@ -12,6 +12,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
@@ -178,8 +179,9 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
             ship.slot = slots[member];
             ship.owner = s.owner;
             const std::uint8_t builder = s.raw[kShipBuilderOffset];  // its pictures, in the owner's colours
-            ship.colour = builder < save.players.size() && builder < 8 ? save.players[builder].raw[kPlayerColourOffset]
-                                                                       : std::uint8_t{8};
+            ship.colour = builder < save.players.size() && sim::layout_for_slots(save.players.size()).empire(builder)
+                              ? save.players[builder].raw[kPlayerColourOffset]
+                              : std::uint8_t{8};
             ship.picture = s.raw[kShipPictureOffset];
             ship.hull = s.raw[kShipHullOffset];
             ship.name = s.name;
