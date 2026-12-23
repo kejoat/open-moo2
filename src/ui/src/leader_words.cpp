@@ -49,96 +49,100 @@ std::string words(std::uint8_t skill, const SkillHolder& holder, std::int32_t va
     switch (static_cast<Pair>(skill / 2)) {
         case spy_hunt:
             if (!improved) {  // only the improved skill hunts; the plain one is asked for in the mind control rule
-                return de ? "Telepathen können dort keine Kolonie übernehmen"
-                          : "telepaths cannot take over a colony there";
+                return de ? "Telepathen können die Kolonie nicht übernehmen" : "Telepaths cannot take over the colony";
             }
-            return de ? std::format("je Runde {}% Aussicht, einen Spion zu fassen", value)
-                      : std::format("{}% chance a turn to catch a spy", value);
+            return de ? std::format("Jede Runde {}% Aussicht, einen Spion zu fassen", value)
+                      : std::format("{}% chance each turn to catch a spy", value);
         case commando:
             if (holder.kind == 0) {
                 const std::int32_t landing = improved ? (level * 15 + 16) / 2 : (level + 1) * 5;
-                return de ? std::format("gelandete Truppen +{}, beim Entern +{}", landing, value)
-                          : std::format("landing troops +{}, boarding +{}", landing, value);
+                return de ? std::format("Landetruppen erhalten +{}, Entertrupps +{}", landing, value)
+                          : std::format("Landing troops get +{}, boarding parties +{}", landing, value);
             }
-            return de ? std::format("Bodentruppen +{} bei der Verteidigung", value)
-                      : std::format("ground troops +{} in defence", value);
+            return de ? std::format("Bodentruppen verteidigen mit +{}", value)
+                      : std::format("Ground troops defend with +{}", value);
         case diplomacy:
-            return de ? std::format("andere Reiche stimmen eher zu (+{})", value)
-                      : std::format("other empires agree more easily (+{})", value);
+            return de ? std::format("Andere Reiche stimmen leichter zu (+{})", value)
+                      : std::format("Other empires agree more easily (+{})", value);
         case engineer:
-            return de ? std::format("repariert im Kampf je Runde {}% an jedem Schiff der Flotte", value)
-                      : std::format("repairs {}% of every ship of the fleet each combat turn", value);
+            return de ? std::format("Repariert jede Kampfrunde {}% an jedem Schiff der Flotte", value)
+                      : std::format("Repairs {}% of each ship of the fleet every combat turn", value);
         case environment:
-            return de ? std::format("{}% weniger Verschmutzung", value) : std::format("{}% less pollution", value);
+            return de ? std::format("Die Verschmutzung sinkt um {}%", value)
+                      : std::format("Pollution is {}% lower", value);
         case famous:
-            return de ? std::format("neue Anführer kosten {} {} weniger und kommen öfter", value, holder.unit)
-                      : std::format("new leaders cost {} {} less and come more often", value, holder.unit);
+            return de ? std::format("Neue Anführer kosten {} {} weniger und kommen öfter", value, holder.unit)
+                      : std::format("New leaders cost {} {} less and come more often", value, holder.unit);
         case farming:
-            return de ? std::format("{}% mehr Nahrung", value) : std::format("{}% more food", value);
+            return de ? std::format("Bringt {}% mehr Nahrung", value) : std::format("Raises food output by {}%", value);
         case fighters:
-            return de ? std::format("Jäger der Flotte: Angriff und Abwehr +{}", value)
-                      : std::format("fighters of the fleet: attack and defence +{}", value);
+            return de ? std::format("Jäger der Flotte erhalten +{} auf Angriff und Abwehr", value)
+                      : std::format("Fighters of the fleet attack and defend with +{}", value);
         case finance:
-            return de ? std::format("{}% mehr Steuern", value) : std::format("{}% more taxes", value);
+            return de ? std::format("Bringt {}% mehr Steuern", value) : std::format("Raises {}% more taxes", value);
         case lore:
-            return de ? std::format("zeigt die ganze Galaxis; Strahlwaffen der Flotte +{} gegen Monster", value)
-                      : std::format("shows the whole galaxy; beams of the fleet +{} against monsters", value);
+            return de ? std::format("Zeigt die ganze Galaxis; Strahlen treffen Monster besser (+{})", value)
+                      : std::format("Shows the whole galaxy; beams hit monsters better (+{})", value);
         case helm:
-            return de ? std::format("Flotte: Abwehr +{} gegen Strahlen, +{} gegen Raketen", value, value / 2)
-                      : std::format("fleet: defence +{} against beams, +{} against missiles", value, value / 2);
+            return de ? std::format("Die Flotte wird seltener getroffen (+{}, Raketen +{})", value, value / 2)
+                      : std::format("The fleet evades beams (+{}) and missiles (+{}) better", value, value / 2);
         case instructor:
-            return de ? std::format("jedes Schiff gewinnt je Runde {} Erfahrung mehr", value)
-                      : std::format("every ship gains {} more experience a turn", value);
+            return de ? std::format("Jedes Schiff gewinnt je Runde {} Erfahrung mehr", value)
+                      : std::format("Every ship gains {} more experience each turn", value);
         case industry:
-            return de ? std::format("{}% mehr Industrie", value) : std::format("{}% more industry", value);
+            return de ? std::format("Die Industrie steigt um {}%", value)
+                      : std::format("Raises industry by {}%", value);
         case growth:
-            return de ? std::format("Bevölkerung wächst um {}% schneller", value)
-                      : std::format("population grows {}% faster", value);
+            return de ? std::format("Die Bevölkerung wächst {}% schneller", value)
+                      : std::format("The population grows {}% faster", value);
         case wealth:
-            return de ? std::format("bringt je Runde {} {} und kostet keinen Unterhalt", improved ? 15 : 10,
+            return de ? std::format("Bringt je Runde {} {} und kostet keinen Unterhalt", improved ? 15 : 10,
                                     holder.unit)
-                      : std::format("brings {} {} every turn and costs no upkeep", improved ? 15 : 10, holder.unit);
+                      : std::format("Brings {} {} every turn and costs no upkeep", improved ? 15 : 10, holder.unit);
         case navigation: {
             const std::int32_t speed = improved ? level / 3 + 1 : level / 4 + 1;
-            return de ? std::format("Flotte fliegt {} Parsec je Runde weiter", speed)
-                      : std::format("the fleet flies {} parsec{} a turn farther", speed, speed == 1 ? "" : "s");
+            return de ? std::format("Die Flotte fliegt je Runde {} Parsec weiter", speed)
+                      : std::format("The fleet flies {} parsec{} a turn farther", speed, speed == 1 ? "" : "s");
         }
         case command:
-            return de ? std::format("{} Kommandopunkte mehr", value) : std::format("{} more command points", value);
+            return de ? std::format("Bringt {} Kommandopunkte mehr", value)
+                      : std::format("Adds {} command points", value);
         case ordnance:
-            return de ? std::format("Raketen, Torpedos und Bomben der Flotte: {}% mehr Schaden", value)
-                      : std::format("missiles, torpedoes, bombs of the fleet: {}% more damage", value);
+            return de ? std::format("Raketen, Torpedos und Bomben der Flotte wirken {}% stärker", value)
+                      : std::format("Missiles, torpedoes and bombs of the fleet do {}% more damage", value);
         case research_points:
-            return de ? std::format("{} Forschungspunkte je Runde", value)
-                      : std::format("{} research points every turn", value);
+            return de ? std::format("Bringt je Runde {} Forschungspunkte", value)
+                      : std::format("Adds {} research points every turn", value);
         case science:
-            return de ? std::format("{}% mehr Forschung", value) : std::format("{}% more research", value);
+            return de ? std::format("Die Forschung steigt um {}%", value)
+                      : std::format("Raises research by {}%", value);
         case security:
-            return de ? std::format("Verteidiger +{}, wenn Schiffe geentert werden", value)
-                      : std::format("defenders +{} when ships are boarded", value);
+            return de ? std::format("Verteidigt geenterte Schiffe mit +{}", value)
+                      : std::format("Defends boarded ships with +{}", value);
         case morale: {
             const std::int32_t percent = (improved ? (level * 3 + 4) / 2 : level + 1) * 5;
-            return de ? std::format("{}% mehr Moral", percent) : std::format("{}% more morale", percent);
+            return de ? std::format("Die Moral steigt um {}%", percent) : std::format("Morale is {}% higher", percent);
         }
         case spies:
-            return de ? std::format("eigene Spione +{}", value) : std::format("our own spies +{}", value);
+            return de ? std::format("Die eigenen Spione erhalten +{}", value)
+                      : std::format("Your spies get +{}", value);
         case spy_defence: {
             const std::int32_t defence = level * (improved ? 3 : 2);
             if (defence == 0) {
-                return de ? "Abwehr von Spionen, erst ab der nächsten Stufe"
-                          : "defence against spies, from the next level on";
+                return de ? "Wehrt erst ab der nächsten Stufe Spione ab"
+                          : "Defends against spies from the next level on";
             }
-            return de ? std::format("Abwehr fremder Spione +{}", defence)
-                      : std::format("defence against spies +{}", defence);
+            return de ? std::format("Wehrt fremde Spione mit +{} ab", defence)
+                      : std::format("Defends against foreign spies with +{}", defence);
         }
         case trade:
-            return de ? std::format("Handelsverträge bringen {}% mehr", value)
-                      : std::format("trade treaties bring {}% more", value);
+            return de ? std::format("Handelsverträge bringen {}% mehr ein", value)
+                      : std::format("Trade treaties bring {}% more", value);
         case unknown:  // no rule that uses it was found (docs/re/leaders.md)
-            return de ? "keine Wirkung im Spiel bekannt" : "no effect in the game is known";
+            return de ? "Im Spiel ist keine Wirkung bekannt" : "No effect in the game is known";
         case weapons:
-            return de ? std::format("Flotte: Strahlwaffen treffen besser (+{})", value)
-                      : std::format("fleet: beam weapons hit better (+{})", value);
+            return de ? std::format("Die Strahlwaffen der Flotte treffen besser (+{})", value)
+                      : std::format("The beam weapons of the fleet hit better (+{})", value);
     }
     return {};
 }
@@ -172,17 +176,20 @@ std::string skill_words(const sim::LeaderRules& rules, std::uint8_t skill, const
     const auto& row = rules.skills[skill];
     const std::int32_t divisor = std::max(row[3], 1);
     const std::int32_t value = (holder.level + 1 + divisor - 1) / divisor * row[2] / 10;
-    const std::string text = render::utf8_to_font_text(words(skill, holder, value, language));
-    if (!skill_needs_post(rules, skill)) {
-        return text;
+    // A whole sentence; what works at the post only says so in a second one (#525).
+    std::string text = words(skill, holder, value, language) + ".";
+    if (skill_needs_post(rules, skill)) {
+        const bool de = language == Language::german;
+        if (!holder.at_post) {
+            text += holder.kind == 0 ? (de ? " Wirkt erst an Bord." : " Works once aboard.")
+                                     : (de ? " Wirkt erst bei einer Kolonie." : " Takes effect at a colony.");
+        }
     }
-    if (holder.at_post) {
-        return holder.kind == 1 && !holder.star.empty() ? std::string{holder.star} + ": " + text : text;
+    text = render::utf8_to_font_text(text);
+    if (skill_needs_post(rules, skill) && holder.at_post && holder.kind == 1 && !holder.star.empty()) {
+        return std::string{holder.star} + ": " + text;
     }
-    const bool de = language == Language::german;
-    const char* condition =
-        holder.kind == 0 ? (de ? "Auf einem Schiff: " : "On a ship: ") : (de ? "Bei einer Kolonie: " : "At a colony: ");
-    return condition + text;
+    return text;
 }
 
 std::vector<std::string> card_lines(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text,
