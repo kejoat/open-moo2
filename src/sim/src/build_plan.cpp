@@ -19,9 +19,10 @@ bool endless(std::int16_t code) {
 
 }  // namespace
 
-// Adds what is new and possible before the first endless item; the rest is reported as waiting.
+// Adds what is new and possible before the first endless item; the rest is reported as waiting. With
+// `replace_endless` a list's closing item takes the place of the endless item at the end of the queue.
 BuildPlan plan_build_list(const BuildScreenView& view, const std::vector<std::int16_t>& items,
-                          const std::function<bool(std::int16_t)>& built) {
+                          const std::function<bool(std::int16_t)>& built, bool replace_endless) {
     std::vector<std::int16_t> queue;
     std::ranges::copy_if(view.queue, std::back_inserter(queue), [](std::int16_t q) { return q != kQueueEmpty; });
     BuildPlan plan;
@@ -36,6 +37,14 @@ BuildPlan plan_build_list(const BuildScreenView& view, const std::vector<std::in
     for (const std::int16_t code : items) {
         const bool never_ends = endless(code);
         if (std::ranges::find(queue, code) != queue.end() || (!never_ends && built(code))) {
+            continue;
+        }
+        // The closing item takes the place of the endless item that is last, so nothing behind it moves (#460).
+        if (never_ends && replace_endless && !queue.empty() && endless(queue.back()) &&
+            std::ranges::find(queue, kQueueRepeat) == queue.end()) {
+            queue.back() = code;
+            ++plan.added;
+            ++plan.replaced;
             continue;
         }
         if (never_ends &&

@@ -16,13 +16,16 @@ namespace openmoo2::app {
 
 // What applying a build list did.
 struct ListResult {
-    int added = 0;    // items that went into the queue
-    int waiting = 0;  // items that wait for their turn
+    int added = 0;     // items that went into the queue
+    int waiting = 0;   // items that wait for their turn
+    int replaced = 0;  // endless items that took the place of another one
 };
 
 // Puts `items` on a colony of the viewer: behind what is ordered, what stands or is ordered already left out. What does
-// not fit or cannot be built yet waits, instead of what waited there before.
-ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vector<std::int16_t>& items);
+// not fit or cannot be built yet waits, instead of what waited there before. `replace_endless`: the list's closing item
+// takes the place of the endless item at the end of the queue (not for what waited, #460).
+ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vector<std::int16_t>& items,
+                         bool replace_endless = true);
 // What waits at the colony, null = nothing.
 [[nodiscard]] const BuildWait* waiting_at(const Session& session, std::uint16_t colony) noexcept;
 void forget_waiting(Session& session, std::uint16_t colony);
