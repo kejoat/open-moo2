@@ -31,34 +31,6 @@
 			"why": "It is well kept, small enough to be checked, and stands behind an interface of our own, so it can be replaced if its author stops one day."
 		},
 		{
-			"id": "Q23",
-			"when": "later",
-			"issue": 287,
-			"title": "Campaign: what happens after a defeat?",
-			"asked": "2026-12-19",
-			"about": "The author of a campaign can make a defeat a part of the story. The question is about maps where the author planned nothing.",
-			"options": [
-				{ "key": "a", "name": "Start the map again without any cost", "means": "Nobody gets stuck. The score card shows the number of tries." },
-				{ "key": "b", "name": "The campaign ends", "means": "More tension, but hours of play can be lost." }
-			],
-			"recommend": "a",
-			"why": "Most people play a story to see its end."
-		},
-		{
-			"id": "Q24",
-			"when": "later",
-			"issue": 287,
-			"title": "Campaign: who sets the rules?",
-			"asked": "2026-12-19",
-			"about": "In a normal game the player chooses rule options before the start. In a campaign the goals are made for certain rules.",
-			"options": [
-				{ "key": "a", "name": "The author; the player chooses the difficulty", "means": "Every map can be won as planned." },
-				{ "key": "b", "name": "The player chooses everything", "means": "More freedom, but goals can become too easy or impossible." }
-			],
-			"recommend": "a",
-			"why": "The goals stay fair."
-		},
-		{
 			"id": "Q25",
 			"when": "later",
 			"issue": 287,
@@ -131,6 +103,8 @@
 		}
 	],
 	"solved": [
+		{ "id": "S57", "issue": 287, "date": "2026-12-23", "title": "Campaign: who sets the rules", "decision": "The author sets the rules, the player chooses the difficulty.", "effect": "Every map can be won as its author planned it." },
+		{ "id": "S56", "issue": 287, "date": "2026-12-23", "title": "Campaign: after a defeat", "decision": "The map starts again without any cost, unless the author made the defeat a part of the story. A campaign can be saved at any time; a save holds the map and the state of the campaign.", "effect": "Nobody gets stuck or loses hours of play." },
 		{ "id": "S55", "issue": 287, "date": "2026-12-23", "title": "How much of the campaign belongs in 1.0", "decision": "Playing linked maps, the editor and a first campaign. Galaxies drawn star by star follow afterwards.", "effect": "1.0 becomes more complete and is released later. The original game still has priority, the campaign comes after it." },
 		{ "id": "S54", "issue": 288, "date": "2026-12-23", "title": "Higher resolution for the editor, and a choice of the size", "decision": "Yes for the campaign editor: high resolution and a readable free font, which is approved by name first. The game itself may get a higher resolution one day. For game and editors alike the player can choose how large everything is shown.", "effect": "People with very fine or very coarse monitors set a size that they can read well. Classic stays as it is." },
 		{ "id": "S53", "issue": 23, "date": "2026-12-23", "title": "Network play: encryption and a hint about addresses", "decision": "Connections are always encrypted, and a short hint appears before a direct game.", "effect": "Nobody on the way can read along, and players know that the other side sees their internet address. The encryption needs a proven library of its own, which is asked about by name before it is used." },
