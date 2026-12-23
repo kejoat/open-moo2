@@ -162,7 +162,7 @@ player uses one. Classic has none of them (no buttons, keys or mark).
 - **Where the buttons are.** The bar has no free room at 640 columns: a click on its "SORT" plate shows the four
   new buttons instead of the seven (and back, where a small arrow stands on the plate). The first set looks exactly
   as the original's (it is compared with its recorded pictures), so the way there is the F1 list and the keys. The
-  bar shows the set of the chosen sort on entry. From a canvas 212 columns wider than 640 (16:9) all eleven stand side by side and there is no arrow (below a canvas of 916 columns the four new ones are narrower and their words not bold). The buttons
+  bar shows the set of the chosen sort on entry. From a canvas 212 columns wider than 640 (16:9) all eleven stand side by side and there is no arrow (below a canvas of 916 columns the four new ones are narrower and their letters too). The buttons
   are built from the player's own lit "name" button and the game's font (no new art), in English or German.
 - A sort by **owner** was also asked for and is not built: in a list of one's own colonies every row has the same
   owner (question to the owner, #436).
