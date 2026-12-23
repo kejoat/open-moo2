@@ -187,8 +187,9 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
             }
         }
     }
-    OPENMOO2_LOG_DEBUG("sim", "beam: ship {} weapon {} at {} {}: damage {}, shields took {}, reflected {}", a, weapon,
-                       at_missile != 0 ? "stack" : "ship", t, res.total, res.shield, res.reflected);
+    OPENMOO2_LOG_DEBUG("sim", "beam: ship {} weapon {} at {} {}: hit {}, damage {}, shields took {}, reflected {}", a,
+                       weapon, at_missile != 0 ? "stack" : "ship", t, res.flags != 0, res.total, res.shield,
+                       res.reflected);
     return res;
 }
 
