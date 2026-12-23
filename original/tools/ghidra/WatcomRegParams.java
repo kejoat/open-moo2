@@ -52,6 +52,7 @@ public class WatcomRegParams extends GhidraScript {
 		println("REGPARAMS applied=" + ok + " skipped_custom=" + skipped + " failed=" + failed);
 	}
 
+	// Whether the call sites use the routine's result.
 	private boolean returnsValue(Function f) {
 		int sites = 0, reads = 0;
 		for (Reference r : getReferencesTo(f.getEntryPoint())) {
@@ -62,6 +63,7 @@ public class WatcomRegParams extends GhidraScript {
 		return sites > 0 && reads * 2 >= sites;
 	}
 
+	// Whether the code after a call reads EAX before writing it.
 	private boolean readsEaxAfter(Address call) {
 		Instruction i = getInstructionAt(call);
 		for (int k = 0; k < 6 && i != null; k++) {
@@ -74,6 +76,7 @@ public class WatcomRegParams extends GhidraScript {
 		return false;
 	}
 
+	// Whether an instruction only clears its register.
 	private boolean isZeroing(Instruction i) {
 		return i.getMnemonicString().equals("XOR") && i.getNumOperands() == 2 && i.getRegister(0) != null && i.getRegister(0).equals(i.getRegister(1));
 	}
@@ -112,6 +115,7 @@ public class WatcomRegParams extends GhidraScript {
 		return n;
 	}
 
+	// The full 32-bit register of a part register.
 	private String full(Register r) {
 		switch (r.getName()) {
 			case "EAX": case "AX": case "AL": case "AH": return "EAX";

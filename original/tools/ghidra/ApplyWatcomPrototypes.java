@@ -47,6 +47,7 @@ public class ApplyWatcomPrototypes extends GhidraScript {
 		for (Map.Entry<String, Integer> e : n.entrySet()) println("PROTO " + e.getKey() + ": " + e.getValue());
 	}
 
+	// Fills a struct from its export row.
 	private void fillStruct(String[] r) {
 		Structure s = structs.get(r[1]);
 		for (int i = 3; i + 2 < r.length; i += 3) {
@@ -95,6 +96,7 @@ public class ApplyWatcomPrototypes extends GhidraScript {
 		}
 	}
 
+	// The integer type of the given size.
 	private DataType byBytes(int size) {
 		switch (size) {
 			case 1: return ByteDataType.dataType;
@@ -103,6 +105,7 @@ public class ApplyWatcomPrototypes extends GhidraScript {
 		}
 	}
 
+	// Sets name, types and register storage of one routine.
 	private void routine(String[] r, boolean dry) throws Exception {
 		Address ad = toAddr(Long.parseLong(r[1]));
 		Function f = currentProgram.getFunctionManager().getFunctionAt(ad);

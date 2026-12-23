@@ -40,6 +40,7 @@ public class TopCalled extends GhidraScript {
 		if (w != null) w.close();
 	}
 
+	// Whether the code after a call reads EAX before writing it.
 	private boolean readsEaxAfter(Address call) {
 		Instruction i = getInstructionAt(call);
 		for (int k = 0; k < 6 && i != null; k++) {
@@ -54,6 +55,7 @@ public class TopCalled extends GhidraScript {
 
 	private boolean overlapsEax(Register r) { return r.getName().equals("EAX") || r.getName().equals("AX") || r.getName().equals("AL") || r.getName().equals("AH"); }
 
+	// Whether an instruction only clears its register.
 	private boolean isZeroing(Instruction i) {
 		return i.getMnemonicString().equals("XOR") && i.getNumOperands() == 2 && i.getRegister(0) != null && i.getRegister(0).equals(i.getRegister(1));
 	}
@@ -95,6 +97,7 @@ public class TopCalled extends GhidraScript {
 		return sb.toString().trim().replace(' ', ',');
 	}
 
+	// The full 32-bit register of a part register.
 	private String full(Register r) {
 		String n = r.getName();
 		switch (n) {

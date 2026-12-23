@@ -27,6 +27,7 @@ $Work = Join-Path $Local 'tmp\ghidra-lx-src'
 $Ext = Join-Path $Local 'tools\ghidra\Ghidra\Extensions\LX'
 New-Item -ItemType Directory -Force $Dl, $Work | Out-Null
 
+# Downloads a file unless it is there and stops when its SHA-256 differs.
 function Get-Checked([string]$url, [string]$file, [string]$sha) {
     $p = Join-Path $Dl $file
     if (-not (Test-Path $p)) { Invoke-WebRequest -Uri $url -OutFile "$p.part" -UseBasicParsing; Move-Item "$p.part" $p }

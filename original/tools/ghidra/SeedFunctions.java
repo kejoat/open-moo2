@@ -53,6 +53,7 @@ public class SeedFunctions extends GhidraScript {
 		return f != null && p.subtract(f.getEntryPoint()) < 16;
 	}
 
+	// Whether the bytes look like the start of a Watcom function.
 	private boolean looksLikePrologue(Memory mem, Address p) throws Exception {
 		int b0 = mem.getByte(p) & 0xff, b1 = mem.getByte(p.add(1)) & 0xff;
 		// push ebx/ecx/edx/esi/edi/ebp in ascending Watcom order, at least two of them

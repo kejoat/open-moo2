@@ -64,6 +64,7 @@ public class ApplyGameTypes extends GhidraScript {
 		for (Map.Entry<String, Integer> e : n.entrySet()) println("GAMETYPES " + e.getKey() + ": " + e.getValue());
 	}
 
+	// The Ghidra type for a kind and size of the layout.
 	private DataType scalar(String kind, int size) {
 		boolean signed = kind.equals("i");
 		switch (size) {

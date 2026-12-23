@@ -51,6 +51,7 @@ public class SeedFromSymbols extends GhidraScript {
 		println("SEEDSYM created=" + created + " already_functions=" + existing + " renamed=" + renamed + " skipped=" + skipped);
 	}
 
+	// Splits one CSV line.
 	private static List<String> split(String line) {
 		List<String> out = new ArrayList<>();
 		StringBuilder cur = new StringBuilder();
