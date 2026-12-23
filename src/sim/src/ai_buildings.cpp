@@ -8,6 +8,7 @@
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
@@ -30,7 +31,7 @@ const std::uint8_t* AiData::colony_rec(int c) const {
 
 const std::uint8_t* AiData::counts(int star_id, int player) const {
     static const std::array<std::uint8_t, kAiStarRec> zero{};
-    if (star_id < 0 || star_id >= star_slots || player < 0 || player >= 8) {
+    if (star_id < 0 || star_id >= star_slots || !kLayout8.empire(player)) {
         return zero.data();
     }
     return star.data() + static_cast<std::size_t>(star_id) * kAiStarInfo + 1 +
@@ -411,7 +412,7 @@ bool Ai::colony_is_conquered(int c) const {
     const int owner = col.i8(c, 0);
     for (int i = col.u8(c, 0x0A) - 1; i >= 0; --i) {
         const int race = static_cast<int>(col.u32(c, 0x0C + 4 * i) & 0xF);
-        if (race > 7 || race == owner || pl.u8(race, 0x24) != 0) {
+        if (!layout_of(s_.players).people_of_empire(race) || race == owner || pl.u8(race, 0x24) != 0) {
             continue;
         }
         const int treaty = pl.u8(race, 0x627 + owner);
@@ -531,6 +532,7 @@ bool Ai::room_for_another_pop(int c, int race) const {
 
 // 0 no, 1 yes, 2 later: technology, buildings already there, the planet and the star's other planets.
 int Ai::can_build(int c, int item_in) const {
+    const EmpireLayout& lay = layout_of(s_.players);
     const auto& col = s_.colonies;
     const auto& pln = s_.planets;
     const auto& pl = s_.players;
@@ -635,7 +637,7 @@ int Ai::can_build(int c, int item_in) const {
                 int res = 2;
                 for (int i = col.u8(c, 0x0A) - 1; i >= 0; --i) {
                     const int race = static_cast<int>(col.u32(c, 0x0C + 4 * i) & 0xF);
-                    if (race >= 8) {
+                    if (!lay.people_of_empire(race)) {
                         continue;
                     }
                     if (grav == 0 && pl.u8(race, 0x8A9) == 0) {
@@ -656,7 +658,7 @@ int Ai::can_build(int c, int item_in) const {
                         return 1;
                     }
                     const int race = static_cast<int>(w & 0xF);
-                    if (race >= 8) {
+                    if (!lay.people_of_empire(race)) {
                         continue;
                     }
                     if (first == -1) {

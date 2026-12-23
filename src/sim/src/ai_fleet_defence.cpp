@@ -10,6 +10,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -17,7 +18,6 @@ namespace {
 
 // Threats are looked at over 10 turns; kTripEta is the byte of a trip plan with its turns.
 constexpr int kTurns = 10;
-constexpr int kMonsterClasses = 7;
 constexpr int kMissionDefend = 5;
 constexpr int kTripEta = 4;
 
@@ -113,7 +113,7 @@ int AiFleets::fleet_strength_at(int ship, int mask, int star) {
         }
     }
     if (((mask >> 8) & 0xFF) != 0) {
-        for (int k = 8; k < 15; ++k) {
+        for (int k = kLayout8.special_base; k < kLayout8.special_base + kSpecialOwners; ++k) {
             if (((mask >> k) & 1) == 0) {
                 continue;
             }
@@ -455,6 +455,7 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
 
 // The own stars under threat with the strength against them by turn.
 std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
+    const EmpireLayout& lay = layout_of(st().players);
     std::vector<Threat> recs;
     index.assign(static_cast<std::size_t>(fd_.stars), 0xFF);
     const auto& stars = st().stars;
@@ -508,12 +509,12 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
         int turn = 0;
         std::uint32_t strength = 0;
     };
-    std::vector<std::array<Mon, kMonsterClasses>> mon(static_cast<std::size_t>(fd_.stars));
+    std::vector<std::array<Mon, kSpecialOwners>> mon(static_cast<std::size_t>(fd_.stars));
     bool seen = false;
     auto& sh = st().ships;
     for (int i = st().num_ships - 1; i >= 0; --i) {
         const int owner = sh.i8(i, 0x63);
-        if (owner < 8 || owner >= 8 + kMonsterClasses || sh.u8(i, 0x14) == 0) {
+        if (!lay.special(owner) || lay.special_index(owner) >= kSpecialOwners || sh.u8(i, 0x14) == 0) {
             continue;
         }
         const int mode = sh.u8(i, 0x64);
@@ -528,7 +529,7 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
         if (s < 0 || s >= fd_.stars || ((stars.u8(s, 0x38) >> p_) & 1) == 0) {
             continue;
         }
-        Mon& e = mon[static_cast<std::size_t>(s)][static_cast<std::size_t>(owner - 8)];
+        Mon& e = mon[static_cast<std::size_t>(s)][static_cast<std::size_t>(lay.special_index(owner))];
         e.strength += static_cast<std::uint32_t>(ai_.live_strength(i, p_, false) & 0xFFFF);
         if (e.strength == 0) {
             e.strength = 1;
@@ -542,8 +543,8 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
     }
     // They join the star's record, one bit per monster class.
     if (seen) {
-        for (int cls = kMonsterClasses - 1; cls >= 0; --cls) {
-            const int bit = 1 << (cls + 8);
+        for (int cls = kSpecialOwners - 1; cls >= 0; --cls) {
+            const int bit = 1 << (cls + kLayout8.special_base);
             for (int s = env_.num_stars - 1; s >= 0; --s) {
                 const Mon& e = mon[static_cast<std::size_t>(s)][static_cast<std::size_t>(cls)];
                 if (e.strength == 0) {

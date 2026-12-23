@@ -21,7 +21,6 @@ struct DesignRules;
 
 inline constexpr int kInvaderSizes = 9;    // slots of the counters; only the first five have a design
 inline constexpr int kInvaderDesigns = 5;  // hull class 0..4
-inline constexpr int kInvaderOwner = 8;    // owner byte of their ships
 
 // Numbers of the invaders (turn.invader_*).
 struct InvaderRules {

@@ -8,6 +8,7 @@
 
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -221,7 +222,7 @@ void AiFleets::planner(int p) {
     const auto& sh = st().ships;
     for (int i = st().num_ships - 1; i >= 0; --i) {
         const int owner = sh.i8(i, 0x63);
-        if (owner > 7 && sh.u8(i, 0x64) == 0) {
+        if (layout_of(st().players).special(owner) && sh.u8(i, 0x64) == 0) {
             const int star = sh.i16(i, 0x65);
             if (star >= 0 && star < fd_.stars) {
                 monster_at_[static_cast<std::size_t>(star)] = static_cast<std::uint8_t>(owner);

@@ -9,6 +9,7 @@
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
@@ -37,17 +38,17 @@ int Ai::strength_now(int ship, int foe, bool nebula) {
 
 // The weapon the missile estimates use: fixed for monsters, else the empire's strongest missile.
 int Ai::best_missile_only(int o) const {
-    if (o >= 8) {
-        switch (o) {
-            case 8:
-            case 10:
-            case 11:
-            case 13:
-            case 14:
+    if (layout_of(s_.players).special(o)) {
+        switch (layout_of(s_.players).special_kind(o)) {
+            case SpecialOwner::invaders:
+            case SpecialOwner::monster_1:
+            case SpecialOwner::monster_2:
+            case SpecialOwner::monster_4:
+            case SpecialOwner::monster_5:
                 return 0x11;
-            case 9:
+            case SpecialOwner::guardian:
                 return 0x14;
-            case 12:
+            case SpecialOwner::monster_3:
                 return 0x28;
             default:
                 return 0xE;
@@ -155,7 +156,7 @@ int Ai::base_strength(int kind, int o, int foe) {
     const auto& hull = dr.hull[static_cast<std::size_t>(kind + 5)];
     ShipDesign sd = design_routines();
     int att = dr.computer[static_cast<std::size_t>(std::clamp(sd.look_computer(o), 0, 5))][7];
-    if (o < 8) {
+    if (!layout_of(s_.players).special(o)) {
         att += static_cast<std::int8_t>(s_.players.u8(o, 0x8A6));
     }
     int chance = s16(s16(att) + 100 - base_defence(foe));
