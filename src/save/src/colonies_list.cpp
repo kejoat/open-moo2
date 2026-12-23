@@ -14,6 +14,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
@@ -102,7 +103,9 @@ std::int32_t map_star_colony(const SaveFile& save, const Star& star, sim::Player
         const std::uint16_t c = save.planets[static_cast<std::size_t>(planet)].colony;
         return c < save.colonies.size() && save.colonies[c].used() ? static_cast<int>(c) : -1;
     };
-    int planet = viewer < 8 ? static_cast<std::int8_t>(star.raw[kStarGoToOffset + viewer]) : -1;
+    int planet = sim::layout_for_slots(save.players.size()).empire(viewer)
+                     ? static_cast<std::int8_t>(star.raw[kStarGoToOffset + viewer])
+                     : -1;
     const int first = colony_of(planet);
     if (first < 0 || save.colonies[static_cast<std::size_t>(first)].owner != 0) {
         for (const std::uint16_t number : star.orbit) {

@@ -11,6 +11,7 @@
 #include "map_star_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/map_distance_screen.hpp"
 #include "openmoo2/ui/map_zoom_screen.hpp"
@@ -151,7 +152,7 @@ std::optional<render::Point> fleet_icon_pos(const GalaxyMapArt& art, const sim::
         case sim::FleetSpot::star_ordered: {
             render::Point pos{slot_x, slot_y};
             // Monster icons of the larger scales sit two pixels further left (static reading).
-            if (f.owner >= 10 && (viewport.scale == 10 || viewport.scale == 15)) {
+            if (view.layout.from_monsters(f.owner) && (viewport.scale == 10 || viewport.scale == 15)) {
                 pos.x -= 2;
             }
             return pos;

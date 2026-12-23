@@ -14,6 +14,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/player_view.hpp"
@@ -38,7 +39,6 @@ constexpr std::uint8_t kBlackHole = 6;
 constexpr std::uint8_t kBrownStar = 5;
 constexpr std::size_t kStarMarkOffset = 0x14;
 constexpr std::size_t kStarVisitedOffset = 0x33;
-constexpr std::size_t kEmpires = 8;
 
 // A text of a leader record (name or title), up to its end mark.
 std::string record_name(const sim::RecordTable& leaders, int lid, std::size_t offset = 0,
@@ -191,7 +191,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         out.map.explored = ((star.raw[kStarVisitedOffset] >> viewer) & 1U) != 0 || all_seeing;
         out.map.black_hole = star.color == kBlackHole;
         const std::uint8_t owner = star.raw[kStarMarkOffset];
-        const bool has_home = owner < kEmpires && owner < save.players.size();
+        const bool has_home = sim::layout_for_slots(save.players.size()).empire(owner) && owner < save.players.size();
         if (has_home) {
             out.map.home_colour = static_cast<std::int8_t>(save.players[owner].raw[kPlayerColourOffset]);
         }

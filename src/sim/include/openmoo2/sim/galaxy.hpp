@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/sim/empire_layout.hpp"
+
 namespace openmoo2::sim {
 
 inline constexpr std::size_t kMaxStars = 72;   // star table slots of the original
@@ -127,6 +129,7 @@ struct ColonySite {
 struct GameState {
     Galaxy galaxy{};
     std::vector<Empire> empires{};       // by empire index
+    EmpireLayout layout{};               // the meaning of the ships' owner codes
     std::vector<Ship> ships{};           // in ship table order (slots in mode 0, 1 or 2)
     std::vector<ColonySite> colonies{};  // colonies in colony table order
     std::uint16_t stardate_x10 = 0;      // 35000 = stardate 3500.0

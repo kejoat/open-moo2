@@ -23,6 +23,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/colony_popup.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/bombing_report_screen.hpp"
@@ -306,7 +307,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
         const auto s = static_cast<std::size_t>(side);
         facts.alt_armour_name[s] = player_byte(side, kPlayerAltArmour) == 3;
         facts.alt_infantry_name[s] = player_byte(side, kPlayerAltInfantry) == 3;
-        sides[s] = {.colour = static_cast<std::uint8_t>(player_byte(side, save::kPlayerColourOffset) & 7),
+        sides[s] = {.colour = sim::empire_colour(player_byte(side, save::kPlayerColourOffset)),
                     .race = static_cast<std::uint8_t>(player_byte(side, kPlayerRacePicture)),
                     .alt_armour = facts.alt_armour_name[s],
                     .alt_infantry = facts.alt_infantry_name[s]};
@@ -412,9 +413,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> attacked_notice(Session& sess
         const std::string race = race_name(game, q.attacker);
         attacker = format_game_text(table_text(**e, kEFleetOf), std::array<FormatArg, 1>{std::string_view{race}});
     } else {
-        const std::size_t k = static_cast<std::size_t>(q.attacker) - 8;
-        attacker =
-            table_text(**e, q.attacker >= 8 && k < kENonPlayerSides.size() ? kENonPlayerSides[k] : kENonPlayerOther);
+        const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
+        const auto k = static_cast<std::size_t>(layout.special_index(q.attacker));
+        attacker = table_text(
+            **e, layout.special(q.attacker) && k < kENonPlayerSides.size() ? kENonPlayerSides[k] : kENonPlayerOther);
     }
     std::string defender;
     if (q.defender >= 0 && q.defender < kEmpires) {
