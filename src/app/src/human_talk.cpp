@@ -52,6 +52,7 @@ TreatyTexts treaty_texts(int kind) {
     }
 }
 
+// A JIMTEXT2 message with its codes filled in; "" (logged) when missing.
 std::string filled(Session& session, std::size_t number, const std::map<int, std::string>& values) {
     auto text = session.assets->language_message("JIMTEXT2.LBX", number);
     if (!text) {
@@ -70,6 +71,7 @@ std::string filled(Session& session, std::size_t number, const std::map<int, std
     return out;
 }
 
+// Whether the empire is a living human of a hot seat.
 bool is_human_seat(const Session& session, std::size_t empire) {
     if (!hotseat_game(session)) {
         return false;
@@ -189,6 +191,7 @@ Shown shown_to_other(Session& session, const sim::Command& command) {
     return {};
 }
 
+// The audience art with the header naming the other human.
 Expected<std::shared_ptr<const ui::AudienceArt>, std::string> with_header(Session& session, std::size_t other,
                                                                           const ui::AudienceArt& art) {
     auto own = std::make_shared<ui::AudienceArt>(art);
@@ -266,6 +269,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
 
 }  // namespace
 
+// The audience scene of two humans; unchanged for a computer player.
 Expected<std::shared_ptr<const ui::AudienceArt>, std::string> talk_art(Session& session, std::size_t other,
                                                                        std::shared_ptr<const ui::AudienceArt> art) {
     if (!is_human_seat(session, other)) {
@@ -274,6 +278,7 @@ Expected<std::shared_ptr<const ui::AudienceArt>, std::string> talk_art(Session& 
     return with_header(session, other, *art);
 }
 
+// Which entries the menu offers between two humans.
 void limit_talk(const Session& session, std::size_t other, sim::AudienceView& view) {
     if (is_human_seat(session, other)) {
         // The exchange of two humans needs a technology each may take (hypothesis: the computer player's test).
@@ -284,6 +289,7 @@ void limit_talk(const Session& session, std::size_t other, sim::AudienceView& vi
     }
 }
 
+// How the scene asks the other human and describes a system.
 void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers& handlers) {
     if (!is_human_seat(session, other)) {
         return;
@@ -291,6 +297,7 @@ void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers
     handlers.ask_human = [&session, other](const sim::Command& command, const std::vector<std::uint16_t>& choices,
                                            render::Point pointer,
                                            ui::HumanAnswer answered) -> std::unique_ptr<ui::Screen> {
+        OPENMOO2_LOG_DEBUG("app", "talk of two humans: player {} asks player {}", session.viewer, other);
         auto screen = other_side(session, other, command, choices, pointer, std::move(answered));
         if (!screen) {
             OPENMOO2_LOG_WARN("app", "talk of two humans: {}", screen.error());

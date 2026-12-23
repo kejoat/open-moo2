@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The import screen before the program starts without usable data (first_start.hpp): its own window and loop.
 #include "openmoo2/app/first_start.hpp"
 
 #include <algorithm>
@@ -24,6 +25,7 @@
 namespace openmoo2::app {
 namespace {
 
+// A key of the window as an input event of the screens.
 ui::InputEvent translate_key(std::uint32_t keycode, std::uint8_t modifiers) noexcept {
     namespace k = platform::keys;
     ui::InputEvent e;
@@ -86,6 +88,7 @@ ui::InputEvent translate_key(std::uint32_t keycode, std::uint8_t modifiers) noex
     return e;
 }
 
+// The screen as PNG (--snap, --snap-at).
 bool write_picture(const ui::Surface& surface, const std::string& path) {
     const formats::Palette pal = surface.rgb_palette();
     std::vector<std::uint8_t> rgb;
@@ -110,6 +113,7 @@ bool write_picture(const ui::Surface& surface, const std::string& path) {
 
 }  // namespace
 
+// Whether this start shows the import screen.
 bool first_start_wanted(const Options& o, content::DataState state, bool data_dir_from_env) {
     if (o.import_screen) {
         return true;
@@ -129,6 +133,7 @@ std::filesystem::path first_start_data_dir(const Options& o) {
     return o.data_dir.empty() ? content::default_data_dir() : content::from_utf8(o.data_dir);
 }
 
+// Runs the import screen until the player imports or leaves.
 FirstStart run_first_start(const Options& options, Language language, AccessSettings* access) {
     std::filesystem::path data_dir;
     try {
@@ -141,7 +146,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     if (!first_start_wanted(options, state, !content::environment_variable("OPENMOO2_DATA_DIR").empty())) {
         return FirstStart::not_needed;
     }
-    OPENMOO2_LOG_INFO("app", "import screen: data folder '{}' is {}", content::to_utf8(data_dir),
+    OPENMOO2_LOG_INFO("app", "import screen: data folder '{}' is {}", log::path_str(data_dir),
                       state == content::DataState::usable       ? "usable (asked for)"
                       : state == content::DataState::unfinished ? "unfinished"
                                                                 : "empty");
@@ -225,11 +230,16 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     std::int64_t frame = 0;
     bool running = true;
     const auto deliver = [&](const ui::InputEvent& e) {
+        if (e.type == ui::InputEvent::Type::key_down || e.type == ui::InputEvent::Type::mouse_down) {
+            OPENMOO2_LOG_DEBUG("app", "import screen: input type {} key {} at {},{}", static_cast<int>(e.type),
+                               static_cast<int>(e.key), e.pos.x, e.pos.y);
+        }
         const ui::Transition t = screen.handle(e);
         if (t.kind == ui::Transition::Kind::quit) {
             running = false;
         }
     };
+    // Input, ticks at 60 a second, picture; a scripted run drives it by frame numbers.
     while (running && (frame_limit == 0 || frame < frame_limit)) {
         for (const platform::Event& e : window.poll_events()) {
             switch (e.type) {
