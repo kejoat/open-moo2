@@ -5,6 +5,7 @@
 // draws from the generator.
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "ship_design_internal.hpp"
 
@@ -14,15 +15,18 @@ using namespace dsg;
 
 namespace {
 
+// Offset of the first weapon slot header in a design record, and the limits of one weapon stack.
 constexpr int kSlot0 = 0x1C;
 constexpr int kLimitFighters = 20;
 constexpr int kLimitDefault = 99;
 constexpr int kBombCutoffAdd = 2;
+// Technology ids the routine asks for by number.
 constexpr std::array<int, 2> kFighterTechs{83, 31};
 constexpr int kTechFasterHull = 25;
 constexpr int kTechMissileDefence = 59;
 constexpr int kTechStringSpecial = 63;
 constexpr int kRoundShare = 50;
+// Wish lists by number (design.rules).
 constexpr int kListH = 7;
 constexpr int kListExtra2 = 8;
 constexpr int kListExtra5 = 9;
@@ -53,6 +57,7 @@ int theme_list(int theme) {
     }
 }
 
+// The steps of one ship kind run in order; each adds its share (weight column) of the hull space to what is left.
 // Steps of the main routine per ship kind: weight column and step.
 enum class Step : std::uint8_t { theme, wish, list, devices, fighters, ammo, beam, bombs };
 struct StepRow {
@@ -61,6 +66,7 @@ struct StepRow {
     int arg;
 };
 using StepList = std::vector<StepRow>;
+// One step list per ship kind 0..6.
 const std::array<StepList, 7>& steps() {
     static const std::array<StepList, 7> s = {{
         {{0, Step::theme, 0},
@@ -114,6 +120,7 @@ const std::array<StepList, 7>& steps() {
 
 }  // namespace
 
+// What an empire has the technology for: fighters, special weapons, the devices of the AI's device list.
 // ---- the class choice ---------------------------------------------------------------------------------------------
 bool ShipDesign::ai_fighters_available(int p) const {
     return known(p, 66) || known(p, 31) || known(p, 83);
@@ -135,11 +142,13 @@ bool ShipDesign::ai_devices_available(int p) const {
     return false;
 }
 
+// The kind of the next design (0..6, 7 = scout), drawn by the empire's theme and what it knows.
 int ShipDesign::ai_design_class(int p, int no_design_global) {
     const bool fighters = ai_fighters_available(p);
     const bool specials = ai_special_weapons_available(p);
     const bool devices = ai_devices_available(p);
     if (s16(no_design_global) == kScoutDesign) {
+        OPENMOO2_LOG_TRACE("sim", "ship design AI: class of empire {}: scout asked for", p);
         return 7;
     }
     const bool a = known(p, 100);
@@ -148,6 +157,7 @@ int ShipDesign::ai_design_class(int p, int no_design_global) {
     const auto one_or_two = [fighters] { return fighters ? 1 : 2; };
     const auto roll = [this](int n) { return static_cast<int>(s_.rng.rnd(static_cast<std::uint32_t>(n))); };
 
+    // Themes 2 and 3: a second draw that may replace the first result.
     const auto second_roll = [&](int res) {
         const int r = roll(20);
         if (r < 6) {
@@ -264,6 +274,7 @@ int ShipDesign::ai_design_class(int p, int no_design_global) {
     return 0;
 }
 
+// A special is not taken with one that excludes it, and some need a shield.
 bool ShipDesign::special_legal(const RecordTable& design, int sid) const {
     for (int bit = 0; bit < 0x27; ++bit) {
         if (((design.u8(0, kDSpecials + (bit >> 3)) >> (bit & 7)) & 1) != 0) {
@@ -285,6 +296,7 @@ bool ShipDesign::special_legal(const RecordTable& design, int sid) const {
 }
 
 // ---- helpers ------------------------------------------------------------------------------------------------------
+// The tier of a technology's research field, and the best tier of one kind of technology an empire knows.
 int ShipDesign::tier_of(int tech) const {
     if (tech < 0 || tech >= kResearchApps) {
         ++faults_;
@@ -313,6 +325,7 @@ int ShipDesign::tier_known(int p, int kind) const {
     return best;
 }
 
+// The empire the AI arms against: the first one whose kPlEmpireFlag byte is 0.
 int ShipDesign::rival() const {
     int q = 0;
     while (s_.players.u8(q, kPlEmpireFlag) != 0) {
@@ -329,6 +342,7 @@ std::int64_t ShipDesign::shield_level_of(int q) const {
     return at(r_.shield, look_shield(q), 13);
 }
 
+// The space a shield takes on a hull, after miniaturization.
 std::int64_t ShipDesign::shield_space(int p, int shield, int hull) const {
     int sp = s16(at(r_.shield, shield, 1 + hull));
     if (shield > 0 && sp == 0) {
@@ -337,6 +351,7 @@ std::int64_t ShipDesign::shield_space(int p, int shield, int hull) const {
     return space_given_m(sp, tech_level(p, static_cast<int>(at(r_.shield, shield, 0))), 0);
 }
 
+// Stable sort of weapon ids by tier, lowest first.
 void ShipDesign::sort_by_tier(std::vector<int>& ids, std::vector<int>& tiers) const {
     bool again = true;
     while (again) {
@@ -351,6 +366,7 @@ void ShipDesign::sort_by_tier(std::vector<int>& ids, std::vector<int>& tiers) co
     }
 }
 
+// Writes a weapon slot: header, count, and a stack split over further slots above `limit`.
 void ShipDesign::put_header(RecordTable& d, int c, const DesignHeader& h) {
     const int o = kSlot0 + 8 * c;
     d.w16(0, o, h.id & 0xFFFF);
@@ -385,6 +401,7 @@ std::int64_t ShipDesign::fill_stack(RecordTable& d, int& ctr, std::int64_t n, in
 }
 
 // ---- wish lists ---------------------------------------------------------------------------------------------------
+// Entries of one wish list: (component, kind: 0 special, else weapon).
 std::vector<std::pair<int, int>> ShipDesign::wish_list(int n) const {
     std::vector<std::pair<int, int>> out;
     for (int i = 0; i < kDesignAiWishes; ++i) {
@@ -395,6 +412,7 @@ std::vector<std::pair<int, int>> ShipDesign::wish_list(int n) const {
     return out;
 }
 
+// Adds the wished specials and weapons that are known and fit; returns the space used.
 std::int64_t ShipDesign::add_wishes(int p, RecordTable& d, int& ctr, const std::vector<std::pair<int, int>>& list,
                                     std::int64_t budget) const {
     std::int64_t total = 0;
@@ -451,9 +469,12 @@ std::int64_t ShipDesign::add_wishes(int p, RecordTable& d, int& ctr, const std::
             budget -= sp1 * used;
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: wish list of {} entries used {} space, {} slots filled", p,
+                       list.size(), total, ctr);
     return total;
 }
 
+// The wish list of the empire's second theme byte.
 std::int64_t ShipDesign::add_theme_specials(int p, RecordTable& d, int& ctr, std::int64_t budget) const {
     const int lst = theme_list(s_.players.u8(p, kPlTheme2));
     if (lst < 0) {
@@ -463,6 +484,7 @@ std::int64_t ShipDesign::add_theme_specials(int p, RecordTable& d, int& ctr, std
 }
 
 // ---- fighters, bombs, missiles ------------------------------------------------------------------------------------
+// One stack of the best fighter that fits.
 std::int64_t ShipDesign::add_fighters(int p, RecordTable& d, int& ctr, std::int64_t budget) const {
     int fid = 0x1F;
     constexpr std::array<int, 2> ids{0x1D, 0x1E};
@@ -480,9 +502,11 @@ std::int64_t ShipDesign::add_fighters(int p, RecordTable& d, int& ctr, std::int6
         used = fill_stack(d, ctr, n, kLimitFighters, h);
     }
     // the original always prices the last fighter (id 0x1F) here, not the one it chose
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: {} fighters of weapon {}", p, used, fid);
     return used * weapon_space(p, 0x1F, 1, 0x10, 1, 0);
 }
 
+// The weakest bomb that is good enough against the rival, else the strongest.
 int ShipDesign::bomb_choice(int p) const {
     std::vector<int> ids;
     std::vector<int> tiers;
@@ -510,9 +534,12 @@ int ShipDesign::bomb_choice(int p) const {
             break;
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: bomb choice out of {} against tier cutoff {}", p, ids.size(),
+                       cutoff);
     return i == ids.size() ? ids.back() : ids[i];
 }
 
+// One stack of bombs; its space is not taken from what is left.
 std::int64_t ShipDesign::add_bombs(int p, RecordTable& d, int& ctr, std::int64_t budget) const {
     const int bid = bomb_choice(p);
     const std::int64_t sp = weapon_space(p, bid, 1, 1, 0, 0);
@@ -523,9 +550,11 @@ std::int64_t ShipDesign::add_bombs(int p, RecordTable& d, int& ctr, std::int64_t
         put_header(d, ctr, h);
         used = fill_stack(d, ctr, n, kLimitDefault, h);
     }
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: {} bombs of weapon {}", p, used, bid);
     return weapon_space(p, bid, 1, 1, 0, 0) * used;
 }
 
+// The missile with the best damage per space against the rival's shield, with its modifiers.
 std::pair<int, int> ShipDesign::missile_choice(int p, int hull, std::int64_t budget, int& ammo, int difficulty) const {
     std::vector<int> ids;
     std::vector<int> tiers;
@@ -570,6 +599,8 @@ std::pair<int, int> ShipDesign::missile_choice(int p, int hull, std::int64_t bud
         mods[i] = (m & static_cast<int>(at(r_.weapon_flags, ids[i], 2))) & 0xFFFF;
     }
     const std::size_t n = ids.size();
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: {} missiles known, rival {} shield level {}", p, n, q,
+                       shield);
     if (difficulty < 2) {
         return {ids.back(), 0};
     }
@@ -593,6 +624,7 @@ std::pair<int, int> ShipDesign::missile_choice(int p, int hull, std::int64_t bud
         }
         wid = ids[bi];
         m = mods[bi] & 0x7FF9;
+        // A small hull must still hold a minimum number: modifiers are dropped until it does.
     }
     int mn = 0;
     if (hull >= 0 && hull < 6) {
@@ -616,9 +648,12 @@ std::pair<int, int> ShipDesign::missile_choice(int p, int hull, std::int64_t bud
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: missile {} with modifiers {} and ammunition {}", p, wid, m,
+                       ammo);
     return {wid, m};
 }
 
+// One stack of missiles.
 std::int64_t ShipDesign::add_missiles(int p, RecordTable& d, int& ctr, std::int64_t budget, int ammo,
                                       int difficulty) const {
     int am = ammo;
@@ -635,10 +670,12 @@ std::int64_t ShipDesign::add_missiles(int p, RecordTable& d, int& ctr, std::int6
     const DesignHeader h{wid, 0x10, m, ammo};
     put_header(d, ctr, h);
     const std::int64_t used = fill_stack(d, ctr, n, kLimitFighters, h);
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: {} missiles of weapon {}", p, used, wid);
     return weapon_space(p, wid, 1, 1, ammo, s16(m)) * used;
 }
 
 // ---- beams --------------------------------------------------------------------------------------------------------
+// The beam with the best damage per space among those that can be made small.
 int ShipDesign::beam_favourite(int p) const {
     int best = 3;
     std::int64_t bv = 0;
@@ -655,9 +692,11 @@ int ShipDesign::beam_favourite(int p) const {
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: favourite beam {}", p, best);
     return best;
 }
 
+// Three beams with modifiers and arcs: [0] point defence, [1] normal, [2] heavy.
 BeamChoice ShipDesign::beam_choice(int p, int hull, int difficulty) {
     BeamChoice out;
     std::vector<int> ids;
@@ -677,6 +716,7 @@ BeamChoice ShipDesign::beam_choice(int p, int hull, int difficulty) {
     std::vector<int> C(n, 0);
     sort_by_tier(ids, tiers);
     const int q = rival();
+    // Attack against defence estimate, which decides the accuracy modifiers.
     const int lk_computer = look_computer(p);
     const std::int64_t atk = s16(at(r_.computer, lk_computer, 7));
     const std::int64_t cb = s8(s_.players.u8(p, kPlAcc2));
@@ -691,6 +731,7 @@ BeamChoice ShipDesign::beam_choice(int p, int hull, int difficulty) {
     }
     const std::int64_t base = (atk + cb) - drive_term;
     const std::int64_t alt = base + 0x19;
+    // A, B, C: the modifier words each known beam would get in the three roles.
     const auto g = [this](int bit) { return at(r_.weapon_mod, bit, 0); };
     for (std::size_t i = 0; i < n; ++i) {
         const int tech = static_cast<int>(at(r_.weapon, ids[i], 0));
@@ -738,6 +779,7 @@ BeamChoice ShipDesign::beam_choice(int p, int hull, int difficulty) {
             C[i] = 0;
         }
     }
+    // Easy levels take the last beam of each kind; else the best one by damage per space.
     const auto flag = [this](int id, int col) { return static_cast<int>(at(r_.weapon_flags, id, col)); };
     if (difficulty < 2) {
         int j = static_cast<int>(n) - 1;
@@ -826,6 +868,7 @@ BeamChoice ShipDesign::beam_choice(int p, int hull, int difficulty) {
             out.mods[static_cast<std::size_t>(1 + slot)] = arr[bi] & mask_out;
         }
     }
+    // Arcs: drawn, more likely with many modifiers and on large hulls.
     out.arc = {1, 1, 1};
     const int tier = tier_known(p, 0x12);
     std::array<int, 3> cnt{};
@@ -845,9 +888,13 @@ BeamChoice ShipDesign::beam_choice(int p, int hull, int difficulty) {
     if (roll(100) < cdiv(base_chance, 4) + cnt[2] * 0x14) {
         out.arc[2] = 2;
     }
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: beams {} {} {}, modifiers {} {} {}, arcs {} {} {}", p,
+                       out.id[0], out.id[1], out.id[2], out.mods[0], out.mods[1], out.mods[2], out.arc[0], out.arc[1],
+                       out.arc[2]);
     return out;
 }
 
+// One stack of the beam of role `code`.
 std::int64_t ShipDesign::add_beams(int p, RecordTable& d, int& ctr, std::int64_t budget, int code, int difficulty) {
     BeamChoice c = beam_choice(p, d.u8(0, kDHull), difficulty);
     c.mods[0] |= 4;
@@ -864,9 +911,11 @@ std::int64_t ShipDesign::add_beams(int p, RecordTable& d, int& ctr, std::int64_t
     const DesignHeader h{wid, a, m, 0};
     put_header(d, ctr, h);
     const std::int64_t used = fill_stack(d, ctr, n, kLimitDefault, h);
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: {} beams of weapon {} in role {}", p, used, wid, code);
     return weapon_space(p, wid, 1, a, 0, m) * used;
 }
 
+// Names: the text of the design (at most 15 bytes) and the pick from the player's ship name list.
 // ---- names ----------------------------------------------------------------------------------------------------------
 void ShipDesign::put_name(RecordTable& d, const std::string& name) {
     const std::size_t n = std::min<std::size_t>(name.size(), 15);
@@ -886,6 +935,8 @@ void ShipDesign::name_from_race_list(int p, RecordTable& d) const {
     }
 }
 
+// Designs one ship of an empire on a hull: clears the record, fits the drive, shield, computer and armour, then runs
+// the steps of the drawn kind, and prices it.
 // ---- the main routine ---------------------------------------------------------------------------------------------
 void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_global, int difficulty,
                                 const std::vector<std::string>& hull_names) {
@@ -922,12 +973,14 @@ void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_g
     d.w8(0, kDFtl, ftl_speed(p, d.u8(0, kDDrive)) & 0xFF);
     d.w8(0, kDComputer, look_computer(p) & 0xFF);
     d.w8(0, kDArmour, look_armour(p) & 0xFF);
+    // The hull space; the technology of state byte 25 adds half.
     std::int64_t space = s16(at(r_.hull, hull, 1));
     if (state_of(p, kTechFasterHull) == 3) {
         space = space + cdiv(space, 2);
         d.w8(0, kDSpecials, d.u8(0, kDSpecials) | (1 << 4));
     }
     space -= shield_space(p, d.u8(0, kDShield), d.u8(0, kDHull));
+    // Kind 7 is the scout: name, one special, then the steps of kind 0.
     int ctr = 0;
     if (kind == 7) {
         put_name(d, s_.scout_name);  // the stock text replaces the name; the rest of a longer name stays behind it
@@ -940,6 +993,7 @@ void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_g
     const int row = 6 * kind + hull;
     std::int64_t esi = 0;
     const int q = rival();
+    // Each step gets its weight's share of the space plus what earlier steps left.
     for (const StepRow& st : steps()[static_cast<std::size_t>(kind)]) {
         const std::int64_t wt = at(r_.ai_weights, row, st.col);
         if (wt == -1) {
@@ -988,9 +1042,12 @@ void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_g
     const std::int64_t cost = cost_of_design(p, d);
     d.w16(0, kDCost, cost & 0xFFFF);
     d.w16(0, kDStardate, s_.stardate & 0xFFFF);
+    OPENMOO2_LOG_DEBUG("sim", "ship design AI: empire {} designs hull {} as kind {}: cost {}, {} weapon slots", p, hull,
+                       kind, cost, ctr);
 }
 
 // ---- design screen ------------------------------------------------------------------------------------------------
+// Which modifier bits a weapon kind can take.
 bool ShipDesign::mod_bit_allowed(int weapon_id, int bit) const {
     if (weapon_id < 0) {
         return false;
@@ -1003,6 +1060,7 @@ bool ShipDesign::mod_bit_allowed(int weapon_id, int bit) const {
     return ((masks[static_cast<std::size_t>(kind)] >> (static_cast<std::uint32_t>(bit) & 31U)) & 1U) != 0;
 }
 
+// The space of one weapon with one more arc or modifier bit, for the design screen.
 std::int64_t ShipDesign::preview_arc_space(int weapon_id, int bit, int ammo, int mods) const {
     if (weapon_id < 0) {
         return 0;
@@ -1025,6 +1083,7 @@ std::int64_t ShipDesign::preview_mod_space(int weapon_id, int bit, const std::ar
     return weapon_space(s_.current, weapon_id, 1, arc, s16(ammo), s16(mods));
 }
 
+// The design screen's limits: BUILD button, one more weapon.
 bool ShipDesign::build_button_exists(const RecordTable& t) {
     return g32(t, kTHullSpace) >= g32(t, kTSpaceUsed);
 }
@@ -1035,6 +1094,7 @@ bool ShipDesign::count_increment_fits(const RecordTable& t, int slot) const {
     return s16(one) + g32(t, kTSpaceUsed) <= g32(t, kTHullSpace);
 }
 
+// Late in the game a computer empire refits one waiting ship to the current design, when a draw says so.
 int ShipDesign::ai_ship_upgrade_cheat(int p, RecordTable& queue, RecordTable& stars, const RecordTable& enroute_human,
                                       int empire_colonies, int difficulty, int stardate, int no_design_global,
                                       const std::vector<std::string>& hull_names) {
@@ -1062,9 +1122,12 @@ int ShipDesign::ai_ship_upgrade_cheat(int p, RecordTable& queue, RecordTable& st
                    static_cast<std::int32_t>(static_cast<std::int16_t>(s_.players.u16(p, 0xA6))))) <= kPopMin) {
         chance = 0;
     }
+    OPENMOO2_LOG_TRACE("sim", "ship design AI: refit draw of empire {}: chance {} ({} waiting ships)", p, chance,
+                       count);
     int done = 0;
     int cnt = count;
     int i = count;
+    // From the last entry down: skips ships whose star is threatened or seen by others.
     while (i != 0 && chance != 0) {
         --i;
         const int e = 2 + 6 * i;
@@ -1107,11 +1170,13 @@ int ShipDesign::ai_ship_upgrade_cheat(int p, RecordTable& queue, RecordTable& st
             queue.w8(0, e + k, queue.u8(0, e + 6 + k));
         }
         --chance;
+        OPENMOO2_LOG_DEBUG("sim", "ship design AI: empire {} refits ship {} (hull {})", p, sh, hull);
         ++done;
     }
     return done;
 }
 
+// The price of a refit: twice the cost difference, at least a quarter of the hull's cost.
 std::int64_t ShipDesign::refit_price(int ship_hull, int new_cost, int old_cost) const {
     const std::int64_t quarter = cdiv(s16(at(r_.hull, ship_hull, 0)), 4);
     const std::int64_t diff2 = (static_cast<std::int64_t>(s16(new_cost)) - s16(old_cost)) * 2;
