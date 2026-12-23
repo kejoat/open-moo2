@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The fleet box of the galaxy map: its layout, pictures, status line, drawing and input (docs/re/fleet-panel.md).
 #include "openmoo2/ui/fleet_panel.hpp"
 
 #include <algorithm>
@@ -13,6 +14,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Archives, the map window the box stays in, box sizes and the grid height per number of rows.
 constexpr std::string_view kBuffer0 = "BUFFER0.LBX";
 constexpr std::string_view kShips = "SHIPS.LBX";
 constexpr std::size_t kShipsPerColour = 50;
@@ -50,6 +52,7 @@ constexpr std::array<std::uint8_t, 8> kGreenTitle = {111, 115, 113, 113, 113, 11
 constexpr std::array<std::uint8_t, 8> kGreen = {112, 115, 115, 115, 115, 115, 115, 115};
 constexpr std::array<std::uint8_t, 8> kRed = {75, 80, 80, 80, 80, 80, 80, 80};
 
+// An H string of the player's data, empty when it is missing.
 std::string h_text(const FleetPanelArt& art, std::size_t number) {
     if (art.h_strings) {
         if (const auto s = art.h_strings->at(number)) {
@@ -59,10 +62,12 @@ std::string h_text(const FleetPanelArt& art, std::size_t number) {
     return {};
 }
 
+// An H string with its places filled.
 std::string format_h(const FleetPanelArt& art, std::size_t number, std::span<const FormatArg> args) {
     return format_game_text(h_text(art, number), args);
 }
 
+// Text centred on a point; nothing without fonts.
 void draw_centred(Surface& surface, const FleetPanelArt& art, const std::string& text, render::Point centre,
                   const std::array<std::uint8_t, 8>& colours, std::size_t font = kTextFont,
                   std::optional<std::int32_t> spacing = std::nullopt, unsigned outline = 0) {
@@ -81,6 +86,7 @@ void draw_centred(Surface& surface, const FleetPanelArt& art, const std::string&
                       surface.clip() ? &*surface.clip() : nullptr);
 }
 
+// Draws the sprite if it was loaded.
 void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at) {
     if (sprite) {
         surface.draw(*sprite, at);
@@ -89,6 +95,7 @@ void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& 
 
 }  // namespace
 
+// Screen places of a ship cell, the buttons and the scroll bar parts.
 render::Point FleetPanelLayout::cell(std::int32_t index) const noexcept {
     return {box.x + kPanelCellAt.x - (large ? 1 : 0) + (index % kPanelColumns) * kPanelCellPitchX,
             box.y + kPanelCellAt.y + (index / kPanelColumns) * kPanelCellPitchY};
@@ -120,6 +127,7 @@ render::Point FleetPanelLayout::scroll_bar_at() const noexcept {
     return {box.x + 189, box.y + 66};
 }
 
+// Size and place of the box: large above the small limit; in the map corner away from the fleet.
 FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor,
                                     std::optional<std::int32_t> last_width) {
     FleetPanelLayout l;
@@ -161,6 +169,7 @@ FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Poi
     return l;
 }
 
+// Loads the box's pictures, fonts and strings; the first failure is the error.
 Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art(Assets& assets,
                                                                                  const sim::FleetPanelView& view,
                                                                                  std::uint8_t viewer_colour) {
@@ -171,6 +180,7 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
         auto s = assets.sprite(archive, entry, frame);
         if (!s) {
             if (error.empty()) {
+                OPENMOO2_LOG_WARN("ui", "fleet panel: not loaded: {}", s.error());
                 error = std::format("fleet panel: {}", s.error());
             }
             return nullptr;
@@ -213,11 +223,13 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
     } else if (error.empty()) {
+        OPENMOO2_LOG_WARN("ui", "fleet panel: not loaded: {}", fonts.error());
         error = std::format("fleet panel: {}", fonts.error());
     }
     if (auto h = assets.h_strings()) {
         art->h_strings = *h;
     } else if (error.empty()) {
+        OPENMOO2_LOG_WARN("ui", "fleet panel: not loaded: {}", h.error());
         error = std::format("fleet panel: {}", h.error());
     }
     if (!error.empty()) {
@@ -226,6 +238,7 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
     return std::shared_ptr<const FleetPanelArt>{std::move(art)};
 }
 
+// The title: the race's fleet, or the head ship's name in capitals for owners that are not empires.
 std::string fleet_panel_title(const FleetPanelArt& art, const sim::FleetPanelView& view) {
     if (view.owner < 9) {
         return format_h(art, kHFleet, std::array<FormatArg, 1>{std::string_view{view.race_name}});
@@ -237,6 +250,7 @@ std::string fleet_panel_title(const FleetPanelArt& art, const sim::FleetPanelVie
     return name;
 }
 
+// The colour of the trip line on the map for a plan.
 TripLineKind fleet_panel_line(const std::optional<sim::MovePlan>& plan) noexcept {
     if (!plan) {
         return TripLineKind::none;
@@ -253,6 +267,7 @@ TripLineKind fleet_panel_line(const std::optional<sim::MovePlan>& plan) noexcept
     return TripLineKind::red;
 }
 
+// The status line: where the fleet is, or what the trip to the scanned star takes (red when it cannot go).
 PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelView& view,
                                const std::vector<PanelStar>& stars, bool any_marked,
                                std::optional<std::size_t> hover_star, const std::optional<sim::MovePlan>& plan) {
@@ -313,6 +328,7 @@ PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelVi
     return out;
 }
 
+// The whole box: frame pieces, buttons, scroll bar, title, ships and status line.
 void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::FleetPanelView& view,
                       const FleetPanelLayout& layout, const PanelState& state, const PanelStatus& status,
                       const std::string& title) {
@@ -415,12 +431,15 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
     surface.clear_clip();
 }
 
+// See the header.
 FleetPanel::FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPanelArt> art, render::Point anchor,
                        FleetPanelHooks hooks)
     : view_(std::move(view)), art_(std::move(art)), anchor_(anchor), hooks_(std::move(hooks)) {
+    OPENMOO2_LOG_DEBUG("ui", "fleet box opens: owner {}, {} ships, star {}, takes orders {}", view_.owner, view_.ships.size(), view_.star, takes_orders());
     set_view(std::move(view_));
 }
 
+// Takes new ships: layout anew, all that can be sent marked, scrolled to the top.
 void FleetPanel::set_view(sim::FleetPanelView view) {
     view_ = std::move(view);
     layout_ = fleet_panel_layout(view_, anchor_,
@@ -436,8 +455,10 @@ void FleetPanel::set_view(sim::FleetPanelView view) {
     hover_star_.reset();
     hover_ship_.reset();
     plan_.reset();
+    OPENMOO2_LOG_TRACE("ui", "fleet box: {} ships, {} buttons", view_.ships.size(), layout_.buttons.size());
 }
 
+// Takes a new state of the same box and keeps the marks and scroll place when the ship count is unchanged.
 void FleetPanel::show(sim::FleetPanelView view) {
     const std::vector<bool> marked = state_.marked;
     const bool all_marked = all_marked_;
@@ -451,6 +472,7 @@ void FleetPanel::show(sim::FleetPanelView view) {
     }
 }
 
+// Save slots of all ships of the box.
 std::vector<std::uint16_t> FleetPanel::slots() const {
     std::vector<std::uint16_t> out;
     for (const sim::FleetsShip& ship : view_.ships) {
@@ -459,17 +481,20 @@ std::vector<std::uint16_t> FleetPanel::slots() const {
     return out;
 }
 
+// Unmarks every ship.
 void FleetPanel::clear_marks() {
     state_.marked.assign(view_.ships.size(), false);
     all_marked_ = false;
 }
 
+// Moves the box.
 void FleetPanel::set_place(render::Point place) noexcept {
     place_ = place;
     layout_.box.x = place.x;
     layout_.box.y = place.y;
 }
 
+// Save slots of the marked ships.
 std::vector<std::uint16_t> FleetPanel::marked_slots() const {
     std::vector<std::uint16_t> out;
     for (std::size_t i = 0; i < view_.ships.size(); ++i) {
@@ -480,6 +505,7 @@ std::vector<std::uint16_t> FleetPanel::marked_slots() const {
     return out;
 }
 
+// The scanned star changed: plan the trip of the marked ships and tell the map its line.
 void FleetPanel::hover(std::optional<std::size_t> star) {
     if (star == hover_star_) {
         return;
@@ -495,17 +521,21 @@ void FleetPanel::hover(std::optional<std::size_t> star) {
     }
 }
 
+// Closes the box and tells the map.
 Transition FleetPanel::close() {
+    OPENMOO2_LOG_DEBUG("ui", "fleet box closes");
     if (hooks_.closed) {
         hooks_.closed();
     }
     return Transition::pop();
 }
 
+// The star under a point of the box's own coordinates.
 std::optional<std::size_t> FleetPanel::star_under(render::Point at) const {
     return hooks_.star_at ? hooks_.star_at({at.x + frame_x(), at.y}) : std::nullopt;
 }
 
+// What the event does to the screen below.
 BoxPass FleetPanel::pass_of(const InputEvent& event) const {
     if (!hooks_.pass) {
         return BoxPass::none;
@@ -515,6 +545,7 @@ BoxPass FleetPanel::pass_of(const InputEvent& event) const {
     return hooks_.pass(e);
 }
 
+// Opens the box again where it stood, after a screen over it closed.
 Transition FleetPanel::uncovered() {
     if (!hooks_.reopen) {
         return Transition::stay();
@@ -527,6 +558,7 @@ Transition FleetPanel::uncovered() {
     return back;
 }
 
+// The ship shown in the cell under a point.
 std::optional<std::size_t> FleetPanel::cell_at(render::Point p) const {
     for (std::int32_t i = 0; i < kPanelColumns * 3; ++i) {
         const auto index = static_cast<std::size_t>(state_.first_row * kPanelColumns + i);
@@ -538,6 +570,7 @@ std::optional<std::size_t> FleetPanel::cell_at(render::Point p) const {
     return std::nullopt;
 }
 
+// Passes the event to the map's navigation.
 bool FleetPanel::move_map(const InputEvent& event) {
     if (!hooks_.navigate) {
         return false;
@@ -551,12 +584,14 @@ bool FleetPanel::move_map(const InputEvent& event) {
     return true;
 }
 
+// Scrolls the large box's grid.
 void FleetPanel::scroll(std::int32_t rows) {
     state_.bar.follow(state_.total_rows, state_.first_row);
     state_.bar.scroll(rows);
     state_.first_row = state_.bar.first;
 }
 
+// Dragging the scroll bar; true when it took the event.
 bool FleetPanel::hold_bar(const InputEvent& event) {
     const render::Rect field = layout_.scroll_field();
     const bool on_bar = bar_hold_.takes(event, field);
@@ -573,6 +608,7 @@ bool FleetPanel::hold_bar(const InputEvent& event) {
     return true;
 }
 
+// The comfort keys that mark several ships at once.
 bool FleetPanel::mark(FleetMark what) {
     if (!takes_orders()) {
         return false;
@@ -588,9 +624,11 @@ bool FleetPanel::mark(FleetMark what) {
     return true;
 }
 
+// Sends the marked ships to a star, or says why they cannot go.
 Transition FleetPanel::send_to(std::size_t star) {
     const std::vector<std::uint16_t> ships = marked_slots();
     if (ships.empty() || !view_.own() || !hooks_.order) {
+        OPENMOO2_LOG_DEBUG("ui", "fleet box: send to star {}: {} ships marked, own {}", star, ships.size(), view_.own());
         return Transition::stay();
     }
     hover(std::nullopt);  // the plan of the ships marked now, not an older one for the same star
@@ -605,11 +643,13 @@ Transition FleetPanel::send_to(std::size_t star) {
             hooks_.set_line(TripLineKind::none, 0);
         }
         if (!next) {
+            OPENMOO2_LOG_DEBUG("ui", "fleet box: ships sent to star {}, none stays: the box closes", star);
             return close();
         }
         set_view(std::move(*next));
         clear_marks();
     } else if (plan_ && hooks_.message) {
+        OPENMOO2_LOG_DEBUG("ui", "fleet box: star {} not reachable: blocked {}, no drive {}, refused {}", star, plan_->blocked, plan_->no_drive, plan_->refused);
         // The original explains refusals by a black hole, immobile ships or a flux (not range) in a box.
         if (plan_->blocked) {
             return hooks_.message(h_text(*art_, 33));
@@ -622,6 +662,7 @@ Transition FleetPanel::send_to(std::size_t star) {
     return Transition::stay();
 }
 
+// The extra strip next to the box, if the app gives one, and its place.
 std::optional<std::pair<PanelFooter, render::Rect>> FleetPanel::footer() const {
     if (!hooks_.footer) {
         return std::nullopt;
@@ -641,6 +682,7 @@ std::optional<std::pair<PanelFooter, render::Rect>> FleetPanel::footer() const {
     return std::pair{std::move(*strip), rect};
 }
 
+// The buttons react on release.
 std::vector<HeldButton> FleetPanel::held_buttons() const {
     std::vector<HeldButton> out;
     const auto add = [&out](const render::Rect& field, const std::shared_ptr<const render::Sprite>& picture) {
@@ -659,8 +701,10 @@ std::vector<HeldButton> FleetPanel::held_buttons() const {
     return out;
 }
 
+// Escape and CLOSE close; else the strip, keys and wheel, the scroll bar, map moves, cells, buttons and stars.
 Transition FleetPanel::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        OPENMOO2_LOG_DEBUG("ui", "fleet box: key escape");
         hover(std::nullopt);
         return close();
     }
@@ -672,6 +716,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
     };
     if (strip && event.type == InputEvent::Type::mouse_down && strip->second.contains(event.pos)) {
         if (event.button == MouseButton::left && strip->first.open) {
+            OPENMOO2_LOG_DEBUG("ui", "fleet box: strip below the box clicked");
             return strip->first.open(*this);
         }
         return Transition::stay();
@@ -728,9 +773,11 @@ Transition FleetPanel::handle(const InputEvent& event) {
             for (std::size_t k = 0; k < layout_.buttons.size(); ++k) {
                 if (layout_.button(k).contains(p)) {
                     if (layout_.buttons[k] == PanelButton::close) {
+                        OPENMOO2_LOG_DEBUG("ui", "fleet box: CLOSE");
                         hover(std::nullopt);
                         return close();
                     }
+                    OPENMOO2_LOG_DEBUG("ui", "fleet box: button {} clicked", static_cast<int>(layout_.buttons[k]));
                     const bool outpost = layout_.buttons[k] == PanelButton::outpost;
                     if ((outpost || layout_.buttons[k] == PanelButton::colonize) && hooks_.settle) {
                         hover(std::nullopt);
@@ -750,11 +797,13 @@ Transition FleetPanel::handle(const InputEvent& event) {
             if (markable && layout_.all_button().contains(p)) {
                 all_marked_ = !all_marked_ && marked_slots().size() != view_.ships.size();
                 state_.marked.assign(view_.ships.size(), all_marked_);
+                OPENMOO2_LOG_DEBUG("ui", "fleet box: ALL: marked {}", all_marked_);
                 hover(std::nullopt);
                 return Transition::stay();
             }
             if (const auto index = cell_at(p); index && markable) {
                 state_.marked[*index] = !state_.marked[*index];
+                OPENMOO2_LOG_DEBUG("ui", "fleet box: ship slot {} marked {}", view_.ships[*index].slot, static_cast<bool>(state_.marked[*index]));
                 hover(std::nullopt);
             }
             return Transition::stay();
@@ -763,6 +812,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
         const std::vector<std::uint16_t> ships = marked_slots();
         if (star && (ships.empty() || !view_.own()) && hooks_.open_star) {
             hover(std::nullopt);
+            OPENMOO2_LOG_DEBUG("ui", "fleet box: star {} opens", *star);
             Transition box = hooks_.open_star(*star);
             if (!box.next) {
                 return Transition::stay();
@@ -791,6 +841,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// Draws the box, the app's cell marks and the strip.
 void FleetPanel::draw(Surface& surface) {
     PanelStatus status = fleet_panel_status(
         *art_, view_, hooks_.stars, std::ranges::any_of(state_.marked, [](bool b) { return b; }), hover_star_, plan_);

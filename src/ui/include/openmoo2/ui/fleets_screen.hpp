@@ -69,6 +69,7 @@ struct FleetsMapLayout {
 };
 inline constexpr FleetsMapLayout kFleetsMapLayout{kFleetsMapBox, 506000 / 305, 400000 / 182};
 
+// The pictures and texts of the fleets screen.
 struct FleetsArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 0
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -185,6 +186,7 @@ struct FleetsHooks {
     std::function<void(bool support, bool combat)> filters{};     // the player changed the filters
 };
 
+// The fleets screen: scan fleets and stars, mark ships, move, relocate and scrap.
 class FleetsScreen final : public Screen {
 public:
     FleetsScreen(sim::FleetsView view, std::shared_ptr<const FleetsArt> art, FleetsHooks hooks = {});
@@ -221,6 +223,7 @@ public:
 private:
     enum class After : std::uint8_t { nothing, move, scrap };  // what the next new view follows
 
+    // State changes: taking new data, showing fleets, filters, scrolling, scanning.
     void canvas_changed() override;
     void refresh();
     void show_icon(std::int32_t icon);
@@ -235,6 +238,7 @@ private:
     [[nodiscard]] std::int32_t cell_at(render::Point at) const;  // index of the ship in the fleet, -1 none
     [[nodiscard]] std::int32_t star_at(render::Point at) const;
     [[nodiscard]] std::int32_t icon_at(render::Point at) const;
+    // Input and the orders with their questions and messages.
     Transition press(const InputEvent& event);
     Transition click(render::Point at);
     Transition click_star(std::size_t star);

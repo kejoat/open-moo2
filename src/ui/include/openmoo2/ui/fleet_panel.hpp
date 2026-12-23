@@ -48,6 +48,7 @@ inline constexpr std::int32_t kPanelBottomHeight = 37;
 // The extra buttons below CLOSE in the order the original adds and draws them.
 enum class PanelButton : std::uint8_t { close, outpost, colonize, engage, transport, attack };
 
+// Where the box and its parts stand.
 struct FleetPanelLayout {
     bool large = false;
     std::int32_t rows = 1;               // grid rows shown (large box: 3)
@@ -74,6 +75,7 @@ inline constexpr std::int32_t kPanelFirstWidth = 200;
 [[nodiscard]] FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor,
                                                   std::optional<std::int32_t> last_width = std::nullopt);
 
+// The pictures, fonts and strings of the box.
 struct FleetPanelArt {
     std::shared_ptr<const render::Sprite> name_small, name_large, grid_small, grid_large, bottom_small, bottom_large;
     std::shared_ptr<const render::Sprite> scroll_bar, selection;
@@ -97,6 +99,7 @@ struct PanelStatus {
     std::string text{};
     bool green = true;  // the trip can be ordered (or it just names the place); red = the planner refuses
 };
+// A star's name and whether the viewer explored it, for the status line.
 struct PanelStar {
     std::string name{};
     bool explored = false;
@@ -111,6 +114,7 @@ struct PanelStar {
 enum class TripLineKind : std::uint8_t { none, green, red };
 [[nodiscard]] TripLineKind fleet_panel_line(const std::optional<sim::MovePlan>& plan) noexcept;
 
+// What changes while the box is open: marks and scrolling.
 struct PanelState {
     std::vector<bool> marked{};
     std::int32_t first_row = 0;  // large box: first visible grid row
@@ -172,6 +176,7 @@ struct FleetPanelHooks {
     std::shared_ptr<std::int32_t> last_width{};
 };
 
+// The fleet box over the galaxy map: mark ships and send them to a star.
 class FleetPanel final : public Screen {
 public:
     FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPanelArt> art, render::Point anchor,
@@ -211,6 +216,7 @@ public:
     void set_place(render::Point place) noexcept;
 
 private:
+    // New ships, closing, the trip plan and the input helpers.
     void set_view(sim::FleetPanelView view);
     Transition close();
     [[nodiscard]] bool takes_orders() const noexcept { return view_.own() && view_.takes_orders; }
