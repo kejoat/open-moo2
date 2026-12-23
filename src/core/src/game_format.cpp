@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Fills the %s and %d of a text of the game's data; printf is never handed that text.
 #include "openmoo2/core/game_format.hpp"
 
 #include <cstdio>
@@ -15,6 +16,7 @@ std::string format_game_text(std::string_view format, std::span<const FormatArg>
             out.push_back(c);
             continue;
         }
+        // Sign, zero flag, width, then the conversion.
         std::size_t j = i + 1;
         bool plus = false;
         bool zero = false;

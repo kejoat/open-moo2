@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The player's build lists: which items they may hold, their text form and the list a new colony takes.
 #include "openmoo2/core/build_lists.hpp"
 
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <format>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2 {
 namespace {
@@ -44,6 +47,7 @@ std::optional<int> number(std::string_view word) {
     return error == std::errc{} && at == end ? std::optional{n} : std::nullopt;
 }
 
+// An item as its word in the file (a number, or the two endless ones by name) and back.
 std::string item_word(std::int16_t code) {
     return code == kListTradeGoods ? std::string{kTrade}
            : code == kListHousing  ? std::string{kHousing}
@@ -112,6 +116,8 @@ void assign_build_list(std::vector<BuildList>& lists, std::size_t index, BuildLi
         }
     }
     lists[index].start = start;
+    OPENMOO2_LOG_TRACE("core", "build list {} of {} starts with: {}", index, lists.size(),
+                       kStartWords[static_cast<std::size_t>(start)]);
 }
 
 const BuildList* build_list_for_new_colony(const std::vector<BuildList>& lists, int minerals) noexcept {
@@ -123,6 +129,7 @@ const BuildList* build_list_for_new_colony(const std::vector<BuildList>& lists, 
     const BuildList* special = minerals >= kRich   ? with(BuildListStart::rich)
                                : minerals <= kPoor ? with(BuildListStart::poor)
                                                    : nullptr;
+    // A list for rich or poor worlds goes before the one for every colony.
     return special != nullptr ? special : with(BuildListStart::every);
 }
 
@@ -135,6 +142,7 @@ std::string format_build_list(const BuildList& list) {
     return std::format("{} | {}| {}", kStartWords[static_cast<std::size_t>(list.start)], items, list.name);
 }
 
+// The line form is "start | items | name"; anything wrong refuses the whole line (the caller warns).
 std::optional<BuildList> parse_build_list(std::string_view text) {
     const auto first = text.find('|');
     const auto second = first == std::string_view::npos ? first : text.find('|', first + 1);

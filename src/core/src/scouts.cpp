@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Which ships the player sent scouting, as lines of a file (the ship's name only as a hash).
 #include "openmoo2/core/scouts.hpp"
 
 #include <charconv>

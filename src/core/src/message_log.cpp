@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake's message log of turn events: kinds, text lines and a limited list.
 #include "openmoo2/core/message_log.hpp"
 
 #include <algorithm>
 #include <charconv>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2 {
 namespace {
 
+// Key in the file, list sign and name of every kind, in both languages.
 struct KindInfo {
     std::string_view key;
     char sign_en;
@@ -41,6 +45,7 @@ std::string cut(std::string_view text, std::size_t max) {
     return std::string{text};
 }
 
+// The next word of a line as a number, or as it is.
 bool read_int(std::string_view& rest, std::int32_t& out) {
     const std::size_t blank = rest.find(' ');
     const std::string_view word = rest.substr(0, blank);
@@ -153,6 +158,7 @@ MessageLog MessageLog::from_lines(std::span<const std::string> lines, std::size_
     if (skipped != nullptr) {
         *skipped = bad;
     }
+    OPENMOO2_LOG_DEBUG("core", "message log read: {} of {} lines, {} skipped", lines.size() - bad, lines.size(), bad);
     return log;
 }
 

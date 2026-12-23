@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake's tour for new players: its steps and when each counts as done.
 #include "openmoo2/core/tutorial.hpp"
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2 {
 namespace {
 
+// The steps with their English and German text and, per screen, what is framed.
 using P = TutorialPlace;
 using S = TutorialStep;
 
@@ -66,6 +70,7 @@ void TutorialRun::go_to(int step) noexcept {
     index_ = step >= 0 && static_cast<std::size_t>(step) < kTutorialSteps ? static_cast<std::size_t>(step) : 0;
     start_.reset();
     seen_ = false;
+    OPENMOO2_LOG_DEBUG("core", "tutorial at step {}", index_);
 }
 
 std::optional<TutorialPlace> TutorialRun::place_on(std::string_view screen) const noexcept {

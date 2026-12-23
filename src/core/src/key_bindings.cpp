@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The player's own keys: the text form of a key and the lines of the settings file.
 #include "openmoo2/core/key_bindings.hpp"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 namespace openmoo2 {
 namespace {
 
+// The punctuation keys that may be bound.
 constexpr std::string_view kPunctuation = "+-,./";
 
 std::string_view trimmed(std::string_view s) noexcept {

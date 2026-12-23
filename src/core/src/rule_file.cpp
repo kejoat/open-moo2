@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Our rule table files: parsing, merging a base set, applying overlays and the hash of a set.
 #include "openmoo2/core/rule_file.hpp"
 
 #include <charconv>
 #include <cstddef>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 
 namespace openmoo2 {
 namespace {
 
+// Largest number of rows or columns a table may declare.
 constexpr std::uint32_t kMaxDimension = 4096;
 
 std::string where(std::string_view source, std::uint32_t line) {
     return std::string(source) + ":" + std::to_string(line) + ": ";
 }
 
+// The words of a line without its comment; a whole-word number; a table or set name.
 std::vector<std::string_view> split_words(std::string_view line) {
     const std::size_t hash = line.find('#');
     if (hash != std::string_view::npos) {
@@ -72,6 +76,7 @@ Expected<RuleFile, std::string> RuleFile::parse(std::string_view text, std::stri
     std::string open_name;
     std::uint32_t rows_read = 0;
 
+    // Line by line: header, then `ruleset`, `extends`, `value`, or `table` followed by its rows.
     while (pos <= text.size()) {
         std::size_t end = text.find('\n', pos);
         if (end == std::string_view::npos) {
@@ -175,6 +180,8 @@ Expected<RuleFile, std::string> RuleFile::parse(std::string_view text, std::stri
         return Unexpected{where(source, line_no) + "table '" + open_name + "' ends after " + std::to_string(rows_read) +
                           " of " + std::to_string(open->rows) + " rows"};
     }
+    OPENMOO2_LOG_TRACE("core", "rule file {}: {} tables and values, {} lines", log::untrusted(source),
+                       file.tables.size(), line_no);
     return file;
 }
 
@@ -211,6 +218,8 @@ Expected<bool, std::string> RuleFile::apply_overlay(const RuleFile& overlay) {
         }
         it->second = table;
     }
+    OPENMOO2_LOG_DEBUG("core", "rule overlay '{}': {} tables changed", log::untrusted(overlay.ruleset),
+                       overlay.tables.size());
     return true;
 }
 

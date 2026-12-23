@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// SHA-256 (FIPS 180-4), used to identify game files and rule sets.
 #include "openmoo2/core/sha256.hpp"
 
 #include <algorithm>
@@ -9,6 +10,7 @@ namespace openmoo2 {
 
 namespace {
 
+// Round constants and the initial state of the standard.
 constexpr std::array<std::uint32_t, 64> kRound{
     0x428a2f98U, 0x71374491U, 0xb5c0fbcfU, 0xe9b5dba5U, 0x3956c25bU, 0x59f111f1U, 0x923f82a4U, 0xab1c5ed5U,
     0xd807aa98U, 0x12835b01U, 0x243185beU, 0x550c7dc3U, 0x72be5d74U, 0x80deb1feU, 0x9bdc06a7U, 0xc19bf174U,
