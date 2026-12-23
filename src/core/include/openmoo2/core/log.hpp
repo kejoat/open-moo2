@@ -61,7 +61,10 @@ struct Config {
         Level::trace;  // the console shows this level and above, besides the module levels (file unaffected)
     std::size_t recent_capacity = 256;  // in-memory ring of the last N lines (for crash reports)
     Level recent_level = Level::debug;  // ring records from this level, regardless of module levels
-    bool read_env = true;               // apply the OPENMOO2_LOG environment variable
+    // Other ring levels: one turn of the simulation would push everything the player did out of the ring, and would
+    // cost time while no log is wanted. Its breadcrumbs (turn, step) are in the crash report anyway.
+    std::vector<std::pair<std::string, Level>> recent_modules{{"sim", Level::info}};
+    bool read_env = true;  // apply the OPENMOO2_LOG environment variable
     // The small log, rotating like the other: ERROR and FATAL of every module, and INFO and above of `small_modules`.
     std::filesystem::path small_file{};
     std::size_t small_max_bytes = std::size_t{1024} * 1024;

@@ -153,6 +153,7 @@ struct State {
     Level default_level = build_default_level();
     std::vector<std::pair<std::string, Level>> overrides;
     Level recent_level = Config{}.recent_level;
+    std::vector<std::pair<std::string, Level>> recent_modules = Config{}.recent_modules;
     std::vector<LogFile> files;
     bool small_on = false;
     std::vector<std::string> small_modules;
@@ -181,7 +182,9 @@ Level effective_level(const State& st, std::string_view name) {
 void apply_level_locked(const State& st, Module& mod) {
     const bool named = std::ranges::find(st.small_modules, mod.name()) != st.small_modules.end();
     const Level small = !st.small_on ? Level::off : named ? Level::info : Level::error;
-    ModuleAccess::set(mod, effective_level(st, mod.name()), st.recent_level, small);
+    const auto own = std::ranges::find(st.recent_modules, mod.name(), &std::pair<std::string, Level>::first);
+    const Level recent = own == st.recent_modules.end() ? st.recent_level : own->second;
+    ModuleAccess::set(mod, effective_level(st, mod.name()), recent, small);
 }
 
 void apply_levels_locked(State& st) {

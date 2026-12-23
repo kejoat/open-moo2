@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Save folders, the ten slots, auto and quick saves, and loading into the running session (save_slots.hpp). The names
+// of saves and leaders are the player's or the game's texts: the log gets the slot, the file and sizes only.
 #include "openmoo2/app/save_slots.hpp"
 
 #include <algorithm>
@@ -40,6 +42,7 @@ fs::path find_file(const std::vector<fs::path>& files, std::string_view name) {
     return {};
 }
 
+// The files of a folder; none when it cannot be read.
 std::vector<fs::path> files_of(const fs::path& dir) {
     std::vector<fs::path> out;
     std::error_code ec;
@@ -52,10 +55,12 @@ std::vector<fs::path> files_of(const fs::path& dir) {
     return out;
 }
 
+// In any letter case.
 bool has_suffix(const fs::path& file, std::string_view suffix) {
     return content::to_upper_ascii(content::to_utf8(file.extension())) == content::to_upper_ascii(suffix);
 }
 
+// When the file was written, in the player's time zone.
 std::optional<SaveTime> file_time(const fs::path& file) {
     std::error_code ec;
     const auto written = fs::last_write_time(file, ec);
@@ -84,6 +89,7 @@ std::string slot_file_name(int number, std::string_view suffix) {
     return std::format("SAVE{}{}", number, suffix);
 }
 
+// Whether the file belongs to one of the ten slots.
 bool is_slot_file(const fs::path& file) {
     for (int n = 1; n <= kSaveSlots; ++n) {
         const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
@@ -199,12 +205,18 @@ struct RunningGame {
 
 // Creates the folder of a save; an error text when the program cannot or must not write there.
 std::string prepare_folder(const fs::path& dir) {
-    if (std::string problem = save_folder_problem(dir); !problem.empty()) {
-        return problem;
+    std::string problem = save_folder_problem(dir);
+    if (problem.empty()) {
+        std::error_code ec;
+        fs::create_directories(dir, ec);
+        if (ec) {
+            problem = std::format("cannot create the folder '{}': {}", content::to_utf8(dir), ec.message());
+        }
     }
-    std::error_code ec;
-    fs::create_directories(dir, ec);
-    return ec ? std::format("cannot create the folder '{}': {}", content::to_utf8(dir), ec.message()) : std::string{};
+    if (!problem.empty()) {
+        OPENMOO2_LOG_ERROR("app", "no save written: {}", problem);
+    }
+    return problem;
 }
 
 // Writes `copy` to `dir`/SAVEn in the format of the game's mode.
@@ -218,9 +230,11 @@ std::string write_slot(const Session& session, const fs::path& dir, int number, 
     copy.header.save_counter = static_cast<std::uint8_t>(number - 1);
     const fs::path file = game_save_path(session, dir, std::format("SAVE{}", number));
     if (std::string err = write_game_save(session, copy, file); !err.empty()) {
+        OPENMOO2_LOG_ERROR("app", "slot {} not written to {}: {}", number, log::path_str(file), err);
         return short_message(std::move(err), file);
     }
-    OPENMOO2_LOG_INFO("app", "game saved to slot {}: {}", number, log::path_str(file));
+    OPENMOO2_LOG_INFO("app", "game saved to slot {}: {} (stardate {}, {} letters of name)", number, log::path_str(file),
+                      copy.header.stardate_x10, copy.header.description.size());
     return {};
 }
 
@@ -259,6 +273,8 @@ std::vector<fs::path> original_save_folders(const fs::path& data_dir) {
             out.push_back(dir);
         }
     }
+    OPENMOO2_LOG_DEBUG("app", "folders with saves of the original game for data '{}': {}", log::path_str(data_dir),
+                       out.size());
     return out;
 }
 
@@ -286,6 +302,7 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
     auto loaded = save::load_save_with_sidecar(file);
     if (!loaded) {
         slot.state = SlotState::damaged;
+        OPENMOO2_LOG_WARN("app", "save {} is not readable: {}", log::path_str(file), loaded.error().message);
         slot.problem = short_message(loaded.error().message, file);
         return slot;
     }
@@ -295,12 +312,16 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
     slot.stardate_x10 = s.header.stardate_x10;
     if (!slot.remake && s.header.header_u32_0 != save::kFormatVersion) {
         slot.state = SlotState::damaged;
+        OPENMOO2_LOG_WARN("app", "save {} has the format number {:#x}, expected {:#x}", log::path_str(file),
+                          s.header.header_u32_0, save::kFormatVersion);
         slot.problem = std::format("{}: format number {:#x}, a 1.31 save has {:#x}", content::to_utf8(file.filename()),
                                    s.header.header_u32_0, save::kFormatVersion);
         return slot;
     }
     slot.game_mode = static_cast<std::uint8_t>(save::game_mode(s));
     slot.state = slot.game_mode > 1 ? SlotState::network : SlotState::ready;
+    OPENMOO2_LOG_TRACE("app", "place {}: {} stardate {} game mode {} remake={}", number, log::path_str(file),
+                       slot.stardate_x10, slot.game_mode, slot.remake);
     return slot;
 }
 
@@ -323,6 +344,7 @@ std::vector<SaveList> list_saves(const Session& session) {
             }
         }
     };
+    // The ten slots: each may hold a file of both formats.
     if (!session.save_dir.empty()) {
         const std::vector<fs::path> files = files_of(session.save_dir);
         for (int n = 1; n <= kSaveSlots; ++n) {
@@ -349,6 +371,7 @@ std::vector<SaveList> list_saves(const Session& session) {
     if (!second.empty()) {
         lists.push_back(std::move(second));
     }
+    // The other files, newest first, ten to a list.
     std::ranges::sort(rest, std::ranges::greater{});
     for (std::size_t first = 0; first < rest.size(); first += kSaveSlots) {
         SaveList& others = lists.emplace_back(SaveList{SaveListKind::others, rest[first].second.parent_path(), {}});
@@ -359,6 +382,7 @@ std::vector<SaveList> list_saves(const Session& session) {
             }
         }
     }
+    // The slots of the original game, to load only.
     for (const fs::path& dir : session.original_save_dirs) {
         std::error_code ec;
         if (dir.empty() || (!session.save_dir.empty() && fs::equivalent(dir, session.save_dir, ec))) {
@@ -374,6 +398,8 @@ std::vector<SaveList> list_saves(const Session& session) {
             lists.push_back(std::move(original));
         }
     }
+    OPENMOO2_LOG_DEBUG("app", "saves listed: {} lists, folder '{}', {} files outside the slots", lists.size(),
+                       log::path_str(session.save_dir), rest.size());
     return lists;
 }
 
@@ -388,6 +414,7 @@ std::string default_save_name(Session& session) {
             ++colonies;
         }
     }
+    // The word comes from the player's own data, so it has the game's language.
     std::string word = colonies == 1 ? "colony" : "colonies";
     if (session.assets) {
         if (auto h = session.assets->h_strings()) {
@@ -410,6 +437,7 @@ std::string save_to_slot(Session& session, int number, std::string_view name) {
     copy.header.description = name.empty() ? default_save_name(session) : std::string{name.substr(0, kNameLength)};
     std::string err = write_slot(session, session.save_dir, number, std::move(copy));
     if (err.empty()) {
+        // The dialog opens on this slot the next time.
         session.options.last_slot = number;
         if (session.remember_options) {
             session.remember_options(session.options);
@@ -439,6 +467,7 @@ void shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
     const auto file = [&](int slot) {
         return game_save_path(session, dir, slot == 1 ? std::string{"AUTOSAVE"} : std::format("AUTOSAVE{}", slot));
     };
+    // True when nothing stands in the way of the next file.
     const auto move = [](const fs::path& from, const fs::path& to) {
         std::error_code ec;
         if (!fs::exists(from, ec)) {
@@ -452,12 +481,15 @@ void shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
         }
         return !ec;
     };
+    // From the oldest to the newest, so that no file is overwritten before it has moved.
     for (int slot = std::min(slots, kAutosaveSlotsMax); slot > 1; --slot) {
         std::error_code ec;
         if (!fs::exists(file(slot - 1), ec)) {
             continue;
         }
         if (move(file(slot - 1), file(slot))) {
+            OPENMOO2_LOG_DEBUG("app", "auto-save {} moved to {}", log::path_str(file(slot - 1)),
+                               log::path_str(file(slot)));
             move(save::sidecar_path(file(slot - 1)), save::sidecar_path(file(slot)));
         }
     }
@@ -477,13 +509,20 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
     }
     save::SaveFile copy = *session.save;
     copy.header.description = "Quick save";
-    return write_game_save(session, copy, path);
+    std::string err = write_game_save(session, copy, path);
+    if (err.empty()) {
+        OPENMOO2_LOG_INFO("app", "quick save written: {} (stardate {})", log::path_str(path), copy.header.stardate_x10);
+    } else {
+        OPENMOO2_LOG_ERROR("app", "quick save not written to {}: {}", log::path_str(path), err);
+    }
+    return err;
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Options& options, Session& session,
                                                                      const fs::path& path) {
     OPENMOO2_LOG_SCOPE("app::load_into_session", "file={}", log::path_str(path));
     RunningGame before(session);
+    // The start of the program with --load, on this session.
     Options load = options;
     load.load = content::to_utf8(path);
     if (load.data_dir.empty() && session.files) {
@@ -491,12 +530,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Optio
     }
     auto map = open_galaxy_map(load, session);
     if (!map) {
+        OPENMOO2_LOG_ERROR("app", "{} not loaded, the running game goes on: {}", log::path_str(path), map.error());
         std::move(before).restore(session);
         return Unexpected<std::string>{short_message(map.error(), path)};
     }
     session.save_to = content::from_utf8(options.save_to);
     session.auto_save_dir = content::from_utf8(options.auto_save_dir);
     ++session.revision;
+    OPENMOO2_LOG_INFO("app", "game loaded: {} (stardate {})", log::path_str(path),
+                      session.save ? session.save->header.stardate_x10 : 0);
     return map;
 }
 

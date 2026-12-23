@@ -2435,8 +2435,6 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         if (run.ran) {
             ++ran;
         }
-        OPENMOO2_LOG_DEBUG("app", "turn step {} {}: ran={} hooked={} draws={} effects={}", run.step, run.label, run.ran,
-                           run.hooked, run.draws, run.effects);
     }
     if (!report.ok) {
         return std::format("end turn: {}", report.error);

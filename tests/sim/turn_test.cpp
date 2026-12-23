@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/log.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -139,6 +140,28 @@ TEST_CASE("turn: the same start gives the same draws, and logging does not chang
     (void)plain.rnd(700);
     (void)plain.rnd(512);
     CHECK(plain.seed() == a.rng.seed());
+}
+
+TEST_CASE("turn: log lines for everything change neither the draws nor the state", "[sim][turn][log]") {
+    const TurnRules rules = classic_rules();
+    TurnState quiet = empty_state();
+    REQUIRE(run_turn(quiet, rules).ok);
+
+    log::Config config;
+    config.levels = "sim=trace";
+    config.read_env = false;
+    config.console = false;
+    REQUIRE(log::init(config));
+    TurnState logged = empty_state();
+    const bool ok = run_turn(logged, rules).ok;
+    const std::size_t lines = log::recent_lines().size();
+    log::shutdown();
+    REQUIRE(ok);
+    CHECK(lines > 51);  // at least one line per step
+    CHECK(logged.draws == quiet.draws);
+    CHECK(logged.rng.seed() == quiet.rng.seed());
+    CHECK(logged.stardate == quiet.stardate);
+    CHECK(std::ranges::equal(logged.players.bytes(), quiet.players.bytes()));
 }
 
 TEST_CASE("turn: the invader routine step runs only with the option on", "[sim][turn]") {

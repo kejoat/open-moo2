@@ -120,6 +120,7 @@ enum class StepKind : std::uint8_t {
     not_ported,  // an explicit hook point: no-op unless TurnHooks::replace[step] is set
 };
 
+// One row of the table of steps; `note` says what the step does or what is missing.
 struct StepInfo {
     int number = 0;
     const char* label = "";
@@ -320,6 +321,7 @@ void push_message(TurnState& state, int empire, const Message& m);
 // The empire and the record of such an effect, nothing for any other effect.
 [[nodiscard]] std::optional<std::pair<int, Message>> message_of(const TurnEffect& effect);
 
+// What one step did in a turn.
 struct StepRun {
     int step = 0;
     const char* label = "";
@@ -331,12 +333,15 @@ struct StepRun {
     std::size_t effects = 0;
 };
 
+// The result of run_turn(): every step in call order. After an error the state is half a turn on: throw it away.
 struct TurnReport {
     std::vector<StepRun> runs{};
     bool ok = true;     // false when a port reported that the original would not have finished
     std::string error;  // names the step and the port
 };
 
+// Where the program and the tests step in: the player's decisions, what to show, stand-ins for a step. Empty hooks play
+// the turn without a player.
 struct TurnHooks {
     using StepFn = std::function<void(TurnState&)>;
     // Index = step number (1..51): replaces the built-in step completely.
