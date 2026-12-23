@@ -132,6 +132,7 @@ class _Array:
     __slots__ = ("_b", "_o", "_fmt", "_n", "_stride", "_size")
 
     def __init__(self, buf, off, fmt, n, stride):
+        """A view of a fixed array of numbers inside a record buffer; index errors instead of overruns."""
         self._b, self._o, self._fmt, self._n, self._stride = buf, off, fmt, n, stride
         self._size = struct.calcsize("<" + fmt)
 
@@ -163,6 +164,7 @@ def _record_class(name: str, size: int, fields: dict, arrays: dict):
     ns = {"__slots__": ("_b", "_o"), "SIZE": size, "FIELDS": fields, "ARRAYS": arrays}
 
     def __init__(self, buf, off):
+        """Attribute access to the fields of one record inside the buffer."""
         object.__setattr__(self, "_b", buf)
         object.__setattr__(self, "_o", off)
     ns["__init__"] = __init__
@@ -176,6 +178,7 @@ def _record_class(name: str, size: int, fields: dict, arrays: dict):
 
 
 def _pack(buf, off, fmt, v):
+    """Stores a number, wrapped to the width and sign of the format."""
     bits = 8 * struct.calcsize("<" + fmt)
     v &= (1 << bits) - 1
     if fmt.islower() and v >= 1 << (bits - 1):
@@ -263,6 +266,7 @@ class Rules:
 
 
 def bit(buf: _Array, n: int) -> int:
+    """Bit n of a byte array."""
     return (buf[n >> 3] >> (n & 7)) & 1
 
 
@@ -279,6 +283,7 @@ class Battle:
 
     def __init__(self, n_ships: int, rules: Rules | None = None, rng: Moo2Rng | None = None,
                  n_missiles: int = 0, n_players: int = 8, n_leaders: int = 67) -> None:
+        """Sets up n empty ship records with the rules, generator and hooks."""
         self.rules = rules or Rules()
         self.rng = rng or Moo2Rng(1)
         self.buf = bytearray(n_ships * SHIP_REC)
@@ -415,9 +420,11 @@ class Battle:
         return 1
 
     def in_stasis(self, i: int) -> bool:
+        """Whether the ship is held in stasis."""
         return self.ships[i].stasis_by != 0xFF
 
     def in_black_hole(self, i: int) -> bool:
+        """Whether the ship is caught in a black hole."""
         return self.ships[i].black_hole_by != 0xFF
 
     def functional(self, i: int) -> int:
@@ -538,6 +545,7 @@ class Battle:
                             return self.has_special(a, SP_DAMAGE_X2)
 
                         def ach():
+                            """Whether the attacker has the special that bypasses armour."""
                             return self.has_special(a, SP_ARMOUR_BYPASS)
                         if mods & 0x100:            # enveloping: the full damage on all four facings
                             for f in range(4):
@@ -759,6 +767,7 @@ class Battle:
         return dmg
 
     def _internal_part(self, i: int, dmg: int, kind: int, slot: int) -> int:
+        """Damage to one system inside the ship, by its kind."""
         s = self.ships[i]
         if kind == K_SHIELD:
             s.shield_hp = s.shield_hp - dmg
@@ -1625,9 +1634,11 @@ class Battle:
         sb = self.ship_tab
 
         def sh(i, off, fmt):
+            """Reads a field of ship i from the raw ship table."""
             return struct.unpack_from("<" + fmt, sb, i * 0x81 + off)[0]
 
         def sh_set(i, off, fmt, v):
+            """Writes a field of ship i into the raw ship table."""
             wide = fmt in "hH"
             struct.pack_into("<H" if wide else "<B", sb, i * 0x81 + off, v & (0xFFFF if wide else 0xFF))
         self.colony_slot = s16(colony)
@@ -2902,6 +2913,7 @@ class Battle:
         self.extra[addr] = (size, v & ((1 << (8 * size)) - 1))
 
     def gget(self, addr: int) -> int:
+        """Value of a remembered global of the planet slot."""
         return self.extra[addr][1]
 
     def planet_damage_real(self, dmg: int, mods: int, wflags: int) -> tuple[int, int]:

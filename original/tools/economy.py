@@ -94,6 +94,7 @@ class Table:
     """Fixed-size records in a bytearray with typed accessors."""
 
     def __init__(self, data: bytearray, size: int, count: int):
+        """Records of one size in a byte buffer, read and written by record and offset."""
         self.data, self.size, self.count = data, size, count
 
     def off(self, i: int, o: int) -> int:
@@ -150,6 +151,7 @@ class Game:
 
     @classmethod
     def from_save(cls, data: bytes) -> "Game":
+        """The tables of a 1.31 save as a game object."""
         if len(data) != SAVE_SIZE:
             raise ValueError(f"save has {len(data)} bytes, a 1.31 save has {SAVE_SIZE}")
 
@@ -189,12 +191,14 @@ class Game:
         return self.planets.u8(self.planet_of(c), 2)
 
     def owner(self, c: int) -> int:
+        """Empire that owns the colony."""
         return self.colonies.i8(c, 0)
 
     def has_building(self, c: int, bid: int) -> bool:
         return self.colonies.u8(c, 0x136 + bid) != 0
 
     def knows(self, player: int, tech: int) -> bool:
+        """Whether the empire has researched the technology."""
         return self.players.u8(player, P_TECH + tech) == 3
 
     def is_ai(self, player: int) -> bool:
@@ -205,6 +209,7 @@ class Game:
                 for k in range(self.colonies.u8(c, 0x0A))]
 
     def event_active(self, rec: int, states=(2, 4, 6)) -> bool:
+        """Whether the event record is in one of the running states."""
         return self.events.u8(rec, 1) in states
 
     def event_target(self, rec: int) -> int:
@@ -305,6 +310,7 @@ def gravity_factor(g: Game, c: int, race: int, default: int) -> int:
 
 
 def food_per_farmer_x2(g: Game, c: int, player: int) -> int:
+    """Food per farmer in half units, from the planet."""
     v = g.planets.u8(g.planet_of(c), 0x0B) * 2
     if v == 0 and g.knows(player, TECH_FOOD_ON_BARREN):
         v = 2
@@ -317,6 +323,7 @@ def food_per_farmer_x2(g: Game, c: int, player: int) -> int:
 
 
 def industry_per_worker(g: Game, c: int, player: int) -> int:
+    """Industry per worker: minerals plus buildings and technology."""
     v = MINERAL_INDUSTRY[g.planets.u8(g.planet_of(c), 0x0A)]
     v += g.has_building(c, 4) + g.has_building(c, 7) + 2 * g.has_building(c, 36) + 3 * g.has_building(c, 12)
     if g.knows(player, TECH_INDUSTRY_PLUS1):
@@ -325,6 +332,7 @@ def industry_per_worker(g: Game, c: int, player: int) -> int:
 
 
 def research_per_scientist(g: Game, c: int) -> int:
+    """Research per scientist: buildings and the planet's special."""
     v = 4 if g.has_building(c, 4) else 3
     v += 2 * g.has_building(c, 30) + 3 * g.has_building(c, 19) + g.has_building(c, 35)
     special = g.planets.u8(g.planet_of(c), 0x0F)
@@ -374,6 +382,7 @@ RACE_BASE = (race_food_x2, race_industry, race_research)
 
 
 def pop_base(g: Game, c: int, job: int, race: int) -> int:
+    """Output of one colonist of a race on a job, with the floor of one."""
     v = s16(RACE_BASE[job](g, c, race))
     floor = 1 if (job != JOB_FOOD or g.colonies.u8(c, 0xDD) != 0) else 0
     return max(v, floor)
@@ -431,6 +440,7 @@ def environment(g: Game, c: int) -> None:
 
 
 def mixed_race_penalty(g: Game, c: int) -> int:
+    """-4 when the colony mixes races without the building that prevents the penalty."""
     if g.colonies.u8(c, 0x0A) < 2 or g.has_building(c, 1):
         return 0
     first = -1
@@ -446,6 +456,7 @@ def mixed_race_penalty(g: Game, c: int) -> int:
 
 
 def morale(g: Game, c: int) -> None:
+    """Sets the colony's morale from government, buildings and leaders."""
     owner = g.owner(c)
     gov = g.players.i8(owner, P_GOVERNMENT)
     cls_ = tdiv(gov, 2)
@@ -508,6 +519,7 @@ def upkeep_groups(g: Game, c: int, kind: str) -> None:
 
 
 def industry_production(g: Game, c: int) -> None:
+    """Sets the colony's industry output."""
     col = g.colonies
     col.w8(c, 0xFB, 0)
     pop = col.u8(c, 0x0A)
@@ -560,6 +572,7 @@ def industry_production(g: Game, c: int) -> None:
 
 
 def food_production(g: Game, c: int) -> None:
+    """Sets the colony's food output."""
     col = g.colonies
     if col.u8(c, 0x0A) == 0 or production_blackout(g, c):
         col.w16(c, 0xE7, 0)
@@ -605,6 +618,7 @@ def replicators(g: Game, c: int) -> None:
 
 
 def research_production(g: Game, c: int) -> None:
+    """Sets the colony's research output."""
     col = g.colonies
     if col.u8(c, 0x0A) == 0 or production_blackout(g, c):
         col.w16(c, 0xEB, 0)
@@ -615,6 +629,7 @@ def research_production(g: Game, c: int) -> None:
 
 
 def industry_to_tax(g: Game, c: int) -> None:
+    """Takes the tax share of the colony's spare industry as money."""
     col = g.colonies
     x = col.i16(c, 0xE9) - col.u8(c, 0xF0)
     if x <= 0:
@@ -626,6 +641,7 @@ def industry_to_tax(g: Game, c: int) -> None:
 
 
 def bc_production(g: Game, c: int) -> None:
+    """Sets the colony's money output."""
     col = g.colonies
     if col.u8(c, 0x0A) == 0 or production_blackout(g, c):
         col.w16(c, 0xED, 0)
@@ -665,6 +681,7 @@ def bc_production(g: Game, c: int) -> None:
 
 
 def bc_upkeep(g: Game, c: int) -> None:
+    """Sets the colony's upkeep."""
     col = g.colonies
     if col.u8(c, 0x0A) == 0 or production_blackout(g, c):
         col.w8(c, 0xF2, 0)
@@ -802,6 +819,7 @@ def race_max_pop(g: Game, size: int, ptype: int, race: int) -> int:
 
 
 def colony_race_max_pop(g: Game, c: int, race: int) -> int:
+    """Largest number of this race on the colony, with the owner's technology."""
     v = race_max_pop(g, g.planets.u8(g.planet_of(c), 5), g.colonies.u8(c, 0xE2), race)
     if g.knows(g.owner(c), TECH_POP_PLUS5):
         v += 5
@@ -811,6 +829,7 @@ def colony_race_max_pop(g: Game, c: int, race: int) -> int:
 
 
 def colony_event(g: Game, rec: int, c: int) -> bool:
+    """Whether the running event "rec" hits this colony."""
     return g.event_active(rec) and g.event_target(rec) == c
 
 
@@ -1105,6 +1124,7 @@ O_GROWTH, O_GROWTH_ACC = 0xC8, 0xB4   # s16 per race 0..9: thousands of a pop pe
 
 
 def pop_word(g: Game, c: int, k: int) -> int:
+    """The packed record of colonist k (race, job, state)."""
     return g.colonies.u32(c, 0x0C + 4 * k)
 
 
@@ -1607,6 +1627,7 @@ COLONY_FIELDS = {"food": (0xE7, "i16"), "industry": (0xE9, "i16"), "research": (
 
 
 def colony_values(g: Game, c: int) -> dict:
+    """The compared fields of a colony by name."""
     t = g.colonies
     return {k: getattr(t, kind)(c, o) for k, (o, kind) in COLONY_FIELDS.items()}
 
@@ -1618,6 +1639,7 @@ PLAYER_FIELDS = {"population": (0xA6, "u16"), "food": (0xA8, "i16"), "industry":
 
 
 def player_values(g: Game, p: int) -> dict:
+    """The compared fields of a player by name."""
     t = g.players
     return {k: getattr(t, kind)(p, o) for k, (o, kind) in PLAYER_FIELDS.items()}
 
