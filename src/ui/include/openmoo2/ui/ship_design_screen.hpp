@@ -71,6 +71,7 @@ struct ShipDesignTexts {
     [[nodiscard]] std::string description(std::size_t id) const;
 };
 
+// Pictures and texts of the ship design screen.
 struct ShipDesignArt {
     formats::Vga6Palette base_palette{};
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -132,6 +133,7 @@ struct DesignScreenMemory {
     bool name_changed = false;
 };
 
+// The ship design screen: edits one design slot and builds it.
 class ShipDesignScreen final : public Screen {
 public:
     // The working copy of a design slot (0..4); nothing when the slot does not exist.

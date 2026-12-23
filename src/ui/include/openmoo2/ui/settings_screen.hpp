@@ -29,6 +29,7 @@ enum class SettingGroup : std::uint8_t { sound, display, monitor, access, overla
 inline constexpr std::size_t kSettingGroupCount = 7;
 [[nodiscard]] Bilingual setting_group_title(SettingGroup group) noexcept;
 
+// How a row is shown and stepped.
 enum class SettingKind : std::uint8_t {
     volume,  // 0 .. 100 in steps of 10: ten segments
     choice,  // one of a few named values: shown at the right, a click takes the next one
@@ -36,11 +37,13 @@ enum class SettingKind : std::uint8_t {
     action,  // no value: a click (or Space) asks the screen's action handler to do `SettingRow::action` (#292)
 };
 
+// One named value of a choice row.
 struct SettingChoice {
     int value = 0;
     Bilingual label{};
 };
 
+// One setting: group, kind, texts in both languages and how to read and write it.
 struct SettingRow {
     SettingGroup group = SettingGroup::game;
     SettingKind kind = SettingKind::on_off;
@@ -85,6 +88,7 @@ struct SettingsLine {
     std::optional<SettingGroup> heading{};
     std::size_t row = 0;
 };
+// The lines of the window: headings and rows.
 [[nodiscard]] std::vector<SettingsLine> settings_lines(std::span<const SettingRow> rows);
 
 inline constexpr MetalPanel kSettingsPanel{{127, 22}, {106, 58}};
@@ -97,6 +101,7 @@ inline constexpr std::size_t kSettingsLinesVisible = 17;
 // Called with the values after every change (final = false) and when the screen closes (final = true).
 using SettingsHandler = std::function<void(const ComfortSettings& values, bool final)>;
 
+// The settings window of the remake.
 class SettingsScreen final : public Screen {
 public:
     // Without `art` (no game data) the screen works but draws nothing. `rows` must outlive it.

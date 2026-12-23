@@ -77,6 +77,7 @@ struct LeadersTexts {
     [[nodiscard]] std::string h_string(std::size_t number) const;
 };
 
+// Everything the leaders screen draws, loaded once.
 struct LeadersArt {
     std::shared_ptr<RunningFrames> running = std::make_shared<RunningFrames>();  // shared by every window
     formats::Vga6Palette base_palette{};
@@ -151,6 +152,7 @@ struct LeadersState {
     PopupHover system_hover{};       // the planet under the pointer and the bracket frame
 };
 
+// The state on entering the screen.
 [[nodiscard]] LeadersState leaders_initial_state(const sim::LeadersView& view);
 
 // The flash of the chosen star's box after one drawn pass (docs/re/leaders-screen.md "Flash"): the counter grows by
@@ -193,6 +195,7 @@ struct LeadersHost {
     Assets* assets = nullptr;                             // for the popups; outlives the screen
 };
 
+// The leaders screen: hire, assign, pool and dismiss leaders of ships and colonies.
 class LeadersScreen final : public Screen {
 public:
     LeadersScreen(sim::LeadersView view, std::shared_ptr<const LeadersArt> art);
