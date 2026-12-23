@@ -10,6 +10,7 @@
 #include "galaxy_fixture.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "speed_fixture.hpp"
+#include "width_change.hpp"
 
 using namespace openmoo2;
 
@@ -589,4 +590,10 @@ TEST_CASE("galaxy map: the windows after a turn stand over the frame's own TURN 
     static_cast<void>(screen.tick());
     CHECK(screen.turn_picture());
     CHECK(drawn() == 1);
+}
+
+TEST_CASE("width change: the galaxy map", "[ui][wide]") {
+    auto art = std::make_shared<ui::GalaxyMapArt>();
+    test::check_width_change(
+        [&] { return std::make_unique<ui::GalaxyMapScreen>(test_view(), ui::MapViewport::whole_galaxy(15, 1), art); });
 }

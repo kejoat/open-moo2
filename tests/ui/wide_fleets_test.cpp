@@ -14,6 +14,7 @@
 
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "width_change.hpp"
 
 using namespace openmoo2;
 
@@ -339,4 +340,8 @@ TEST_CASE("wide fleets: another width keeps the first ship in sight", "[ui][flee
     CHECK(screen.state().first_row == 3);  // eight rows of fourteen
     screen.set_canvas_width(640);
     CHECK(screen.state().first_row == 10);
+}
+
+TEST_CASE("width change: the fleets screen", "[ui][wide]") {
+    test::check_width_change([] { return std::make_unique<ui::FleetsScreen>(fleet_of(100), art()); });
 }

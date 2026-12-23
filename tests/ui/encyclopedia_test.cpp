@@ -10,6 +10,7 @@
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
+#include "width_change.hpp"
 
 using namespace openmoo2;
 using Kind = ui::Transition::Kind;
@@ -193,4 +194,13 @@ TEST_CASE("encyclopedia: the keys of the German umlauts type into the search", "
     CHECK(s.query() == "üÄ");
     s.handle(key(ui::Key::backspace));
     CHECK(s.query() == "ü");  // a whole letter goes
+}
+
+TEST_CASE("width change: the encyclopedia and the technology tree", "[ui][wide]") {
+    test::check_width_change(
+        [] { return std::make_unique<ui::EncyclopediaScreen>(nullptr, book(), Language::english); });
+    test::check_width_change([] {
+        return std::make_unique<ui::TechTreeScreen>(nullptr, std::vector<ui::TreeBranch>(8), Language::english,
+                                                    std::function<ui::Transition(std::size_t)>{});
+    });
 }

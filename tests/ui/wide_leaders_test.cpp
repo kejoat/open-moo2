@@ -13,6 +13,7 @@
 
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "width_change.hpp"
 
 using namespace openmoo2;
 
@@ -315,4 +316,8 @@ TEST_CASE("wide leaders: the help areas move with what they explain", "[ui][lead
                   (cell < 3 ? std::nullopt : std::optional<std::size_t>{333}));
         }
     }
+}
+
+TEST_CASE("width change: the leaders screen", "[ui][wide]") {
+    test::check_width_change([] { return std::make_unique<ui::LeadersScreen>(view_of(100), art()); });
 }

@@ -18,6 +18,7 @@
 #include "openmoo2/ui/refit_popup.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/wide_landscape.hpp"
+#include "width_change.hpp"
 
 using namespace openmoo2;
 
@@ -392,4 +393,13 @@ TEST_CASE("wide build: both refit boxes and a question over them stand over the 
         stack.handle(mouse(ui::InputEvent::Type::mouse_move, {300 + frame, 72}));
         CHECK(designs->state().hover == 0);
     }
+}
+
+TEST_CASE("width change: the build screen", "[ui][wide]") {
+    const auto pictures = art();
+    auto colony = std::make_shared<ui::ColonyScreenArt>();
+    colony->backdrop = block(640, 480, 7);
+    pictures->colony = colony;
+    pictures->fonts = std::make_shared<render::FontSet>(plain_fonts());
+    test::check_width_change([&] { return std::make_unique<ui::BuildScreen>(view(40), pictures, nullptr); });
 }

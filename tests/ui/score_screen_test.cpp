@@ -7,6 +7,8 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 
+#include "width_change.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -57,4 +59,13 @@ TEST_CASE("score screen: drawing without fonts or pictures does not fail", "[ui]
     ui::draw_score(surface, ui::ScoreArt{}, sim::ScoreView{});
     ui::draw_hall(surface, ui::HallArt{}, sim::HallOfFame{});
     SUCCEED();
+}
+
+TEST_CASE("width change: the score and the hall of fame", "[ui][wide]") {
+    auto score = std::make_shared<ui::ScoreArt>();
+    score->background = test::patterned_painting();
+    test::check_width_change([&] { return std::make_unique<ui::ScoreScreen>(sim::ScoreView{}, score); });
+    auto hall = std::make_shared<ui::HallArt>();
+    hall->background = test::patterned_painting();
+    test::check_width_change([&] { return std::make_unique<ui::HallScreen>(sim::HallOfFame{}, hall); });
 }

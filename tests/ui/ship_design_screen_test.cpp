@@ -9,6 +9,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "speed_fixture.hpp"
+#include "width_change.hpp"
 
 using namespace openmoo2;
 
@@ -497,4 +498,10 @@ TEST_CASE("wide ship design: the background is continued without holes, its ends
         CHECK(out.at({580 + p.build_x(), 450}) == pixel(580, 450));
         CHECK(out.at({430 + p.shield_x(), 100}) == pixel(430, 100));
     }
+}
+
+TEST_CASE("width change: the ship design screen", "[ui][wide]") {
+    auto painted = std::make_shared<ui::ShipDesignArt>();
+    painted->background = test::patterned_painting();
+    test::check_width_change([&] { return std::make_unique<ui::ShipDesignScreen>(editor(), painted); });
 }
