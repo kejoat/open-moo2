@@ -74,6 +74,7 @@ struct PlanetsListTexts {
 
 inline constexpr std::size_t kPlanetsMapStarFrames = 5;  // the twinkle of a star on the small map
 
+// Pictures, fonts and texts of the planets list.
 struct PlanetsListArt {
     std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
@@ -165,6 +166,7 @@ void planets_list_view_changed(PlanetsListState& state, const sim::PlanetsListVi
                                const sim::PlanetsListView& now);
 // Scrolls the list to the first listed planet of `star` (a click on the star map); false when it has none.
 bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView& view, std::size_t star);
+// Sets the sort key and sorts the list anew.
 void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& view, sim::PlanetsSort sort);
 
 // What a canvas wider than the original's adds: the layout, the background picture at its width and the parsecs to the
@@ -186,6 +188,7 @@ void name_planet_guards(sim::PlanetsListView& view, Assets& assets);
 void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
                        const PlanetsListState& state, const PlanetsListWide& wide = {});
 
+// The planets list: rows, small map, restrictions, sort keys and sending ships.
 class PlanetsListScreen final : public Screen {
 public:
     PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<const PlanetsListArt> art);
@@ -244,6 +247,7 @@ private:
     Transition handle_input(const InputEvent& event);
     Transition handle_event(const InputEvent& event);
     void press_send(bool outpost);  // SEND COLONY SHIP or SEND OUTPOST SHIP
+    // Scans the planet of the row under the pointer, once per row.
     void scan_hovered_row();
     [[nodiscard]] std::optional<Transition> icon_clicked(render::Point at);
     void register_icon_fields();
