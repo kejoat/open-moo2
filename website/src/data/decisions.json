@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q43",
+			"when": "now",
+			"issue": 539,
+			"title": "Options screen of the main menu: one way back or two?",
+			"asked": "2026-12-24",
+			"about": "The wish names Return as eighth button and Cancel at the bottom. Every change counts at once, so both would do the same here.",
+			"options": [
+				{ "key": "a", "name": "Seven buttons and Return below", "means": "Mods stands alone in the middle of the fourth row; one button at the bottom leads back." },
+				{ "key": "b", "name": "Eight buttons and Cancel below", "means": "The same eight as in the game menu, and Cancel at the bottom, which takes nothing back." }
+			],
+			"recommend": "a",
+			"why": "Cancel would promise to undo the changes, and it does not."
+		},
+		{
 			"id": "Q42",
 			"when": "now",
 			"issue": 538,
