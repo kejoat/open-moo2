@@ -9,6 +9,7 @@
 #include <sstream>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/picture.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
@@ -68,11 +69,13 @@ constexpr std::array<PanelWindow, 4> kPanelWindows{{
 
 constexpr std::array<std::int32_t, 6> kLayerStep{20, 20, 80, 80, 160, 160};
 
+// v modulo m, never negative.
 std::int32_t wrap(std::int32_t v, std::int32_t m) {
     const std::int32_t r = v % m;
     return r < 0 ? r + m : r;
 }
 
+// Copies the palette part of a picture into the screen palette, `shift` entries further on.
 void put_part(formats::Vga6Palette& palette, const formats::PalettePart& part, std::int32_t shift) {
     for (std::size_t k = 0; k < part.colours.size(); ++k) {
         const std::size_t at = static_cast<std::size_t>(part.start) + k + static_cast<std::size_t>(shift);
@@ -82,6 +85,7 @@ void put_part(formats::Vga6Palette& palette, const formats::PalettePart& part, s
     }
 }
 
+// Size and offset of the selection ring by hull class.
 std::size_t ring_size(std::int32_t hull) {
     return hull == 0 ? 0 : (hull < 3 ? 1 : 2);
 }
@@ -93,6 +97,7 @@ render::Point ring_offset(std::int32_t hull) {
     return hull < 3 ? render::Point{-5, -4} : render::Point{-8, -8};
 }
 
+// What one cached ship picture is looked up by.
 std::array<std::int32_t, 7> ship_key(const TacticalShip& s, std::int32_t anim, bool defender) {
     const TacticalFacing f = tactical_facing(s.facing);
     return {s.colour, s.picture, f.step, anim, f.flip_x ? 1 : 0, f.flip_y ? 1 : 0, defender ? 1 : 0};
@@ -350,6 +355,7 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
             fail(p ? "a planet palette picture has no palette part" : p.error());
         }
     }
+    // The pictures of one ship (four engine frames) for its facing and side.
     const auto load_ship = [&](const TacticalShip& s) {
         const bool defender = s.owner != setup.attacker;
         const bool monster = s.colour == kMonsterColour;
@@ -438,6 +444,7 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
         }
     }
     if (!error.empty()) {
+        OPENMOO2_LOG_WARN("ui", "battle screen: pictures not loaded: {}", error);
         return Unexpected<std::string>{error};
     }
     return std::shared_ptr<const TacticalArt>{std::move(art)};
@@ -615,6 +622,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
 }
 
 namespace {
+// A record's cloak, hold and held ship, as the screen shows them.
 void read_devices(TacticalShip& ship, const sim::RecordTable& S, int i) {
     constexpr int kFree = 0xFF, kHalf = 1, kHidden = 4, kAppearing = 5;
     const int cloak = S.u8(i, sim::sf::cloak_state);
@@ -843,6 +851,7 @@ bool TacticalScreen::auto_on() const noexcept {
     return (setup_.viewer == s.combat.attacker_player ? s.auto_attacker : s.auto_defender) == 1;
 }
 
+// Makes the battle on the run's state and wires the animation player and the screen's switches.
 void TacticalScreen::start() {
     TacticalRun& r = *run_;
     battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
@@ -870,6 +879,8 @@ void TacticalScreen::start() {
         r.state.auto_defender = 1;
     }
     apply_switches(setup_, r.state);
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: battle starts, viewer {}, animations {}, waits for AUTO {}", setup_.viewer,
+                       r.animations, r.wait_for_auto);
 }
 
 TacticalSetup tactical_setup_at(const sim::TacticalState& s, std::int32_t viewer, std::optional<render::Point> mouse,
@@ -948,11 +959,14 @@ void TacticalScreen::show_next_frame() {
     }
 }
 
+// Tells the turn once that the battle has ended.
 void TacticalScreen::finish_if_over() {
     TacticalRun& r = *run_;
     const std::string unsupported = battle_->unsupported();
     ended_ = ended_ || result_ != 0 || rounds_ >= r.max_rounds || !unsupported.empty();
     if (ended_ && r.on_end) {
+        OPENMOO2_LOG_INFO("ui", "battle screen: battle over, result {} after {} rounds, stopped by '{}'", result_,
+                          rounds_, unsupported);
         const auto tell = std::move(r.on_end);
         r.on_end = nullptr;
         tell(r, result_, rounds_, unsupported);
@@ -1015,6 +1029,7 @@ void TacticalScreen::advance() {
     update();
 }
 
+// One screen tick: timer, options panel, animations or the next ships; pops when the turn may go on.
 Transition TacticalScreen::tick() {
     scan_open_ = false;  // only the uppermost screen gets ticks: the window is closed
     ++ticks_;
@@ -1030,6 +1045,7 @@ Transition TacticalScreen::tick() {
         advance();
     }
     if (ended_ && !animating() && run_ && run_->in_turn && ++since_end_ >= run_->close_after) {
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: closes, the turn goes on");
         return Transition::pop();  // the turn goes on
     }
     return Transition::stay();
@@ -1069,10 +1085,12 @@ void TacticalScreen::scroll_at_edge() {
     camera_->remember(s);
 }
 
+// A notice box with one of the panel's messages.
 Transition TacticalScreen::notice(int message) {
     if (message < 0 || !run_->panel) {
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: notice {} shown", message);
     const TacticalPanelArt& art = *run_->panel;
     return Transition::push(std::make_unique<NoticeBoxScreen>(art.notice, art.fonts, art.texts.message(message)));
 }
@@ -1088,14 +1106,18 @@ Transition TacticalScreen::refused(sim::TacticalRefusal refusal) {
     return notice(message);
 }
 
+// A YES / NO question before an order is given.
 Transition TacticalScreen::ask(int message, const sim::TacticalOrder& order, bool close_options) {
     if (!run_->panel) {
         return Transition::stay();
     }
     const TacticalPanelArt& art = *run_->panel;
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: asks before the order '{}'", sim::format_tactical_order(order));
     return Transition::push(std::make_unique<ConfirmBoxScreen>(
         art.confirm, art.fonts, art.texts.message(message),
         [this, order, close_options](bool yes) {
+            OPENMOO2_LOG_DEBUG("ui", "battle screen: question for '{}' answered {}", sim::format_tactical_order(order),
+                               yes ? "yes" : "no");
             if (yes) {
                 if (close_options) {
                     options_.close();  // the original slides the panel away before the ship is destroyed
@@ -1106,8 +1128,11 @@ Transition TacticalScreen::ask(int message, const sim::TacticalOrder& order, boo
         box_text_base(kQuestionKindBase, 0)));
 }
 
+// Gives the battle an order of the player and shows what came of it.
 Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     if (!waiting()) {
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: order '{}' ignored, no ship waits for one",
+                           sim::format_tactical_order(order));
         return Transition::stay();
     }
     if (player_) {
@@ -1129,6 +1154,7 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     return refused(refusal);
 }
 
+// BOARD click on a ship: asks how many marines go, or shows why they cannot.
 Transition TacticalScreen::board(int ship) {
     using Kind = sim::TacticalOrder::Kind;
     const sim::TacticalOrder probe{Kind::capture, ship, 0};
@@ -1139,12 +1165,14 @@ Transition TacticalScreen::board(int ship) {
     if (!run_->panel) {
         return order({Kind::capture, ship, most});
     }
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: asks how many marines (at most {}) board ship {}", most, ship);
     return Transition::push(
         std::make_unique<TacticalBoardScreen>(run_->panel, most, [this, ship](bool capture, int marines) {
             this->order({capture ? Kind::capture : Kind::raid, ship, marines});
         }));
 }
 
+// The AUTO button: starts the battle, turns AUTO on, or stops it while the computer plays.
 Transition TacticalScreen::press_auto() {
     if (!battle_) {
         start();
@@ -1160,8 +1188,10 @@ Transition TacticalScreen::press_auto() {
     return Transition::stay();
 }
 
+// A button of the bottom panel.
 Transition TacticalScreen::press(TacticalButton button) {
     using Kind = sim::TacticalOrder::Kind;
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: button {}", static_cast<int>(button));
     switch (button) {
         case TacticalButton::auto_play:
             return press_auto();
@@ -1186,6 +1216,7 @@ Transition TacticalScreen::press(TacticalButton button) {
     return Transition::stay();
 }
 
+// SELF DESTRUCT of the options panel, after a question.
 Transition TacticalScreen::self_destruct() {
     if (!waiting()) {
         return Transition::stay();
@@ -1199,6 +1230,7 @@ Transition TacticalScreen::self_destruct() {
 // the move boxes are drawn from the set-up.
 void TacticalScreen::flip(TacticalSwitch which) {
     bool& on = options_.switches[which];
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: switch {} set to {}", static_cast<int>(which), !options_.switches[which]);
     on = !on;
     sim::TacticalState& s = run_->state;
     switch (which) {
@@ -1222,8 +1254,10 @@ void TacticalScreen::flip(TacticalSwitch which) {
     update();
 }
 
+// A click in the options panel.
 Transition TacticalScreen::click_options(const TacticalOptionsHit& hit) {
     using What = TacticalOptionsHit::What;
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: options panel click {}", static_cast<int>(hit.what));
     switch (hit.what) {
         case What::flip:
             flip(hit.which);
@@ -1270,12 +1304,15 @@ void TacticalScreen::apply_switches(TacticalSetup& setup, const sim::TacticalSta
     setup.legal_boxes = tactical_legal_boxes(state, setup.view_x, canvas_width());
 }
 
+// A click on the map: fire at a stack, scan, move, board, select or fire at a ship.
 Transition TacticalScreen::click_map(render::Point at) {
     using Kind = sim::TacticalOrder::Kind;
     using What = TacticalPick::What;
     const sim::TacticalState& s = run_->state;
     const sim::RecordTable& S = s.combat.ships;
     const TacticalPick p = pick(at);
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: map click at {},{}: pick {} index {} cell {},{}", at.x, at.y,
+                       static_cast<int>(p.what), p.index, p.x, p.y);
     if (p.what == What::stack) {
         return order({Kind::fire_stack, p.index});
     }
@@ -1312,6 +1349,7 @@ Transition TacticalScreen::show_current() {
     return order({sim::TacticalOrder::Kind::look, S.u8(cur, sim::sf::grid_x), S.u8(cur, sim::sf::grid_y)});
 }
 
+// A click on the bottom panel: buttons, tabs, weapon lines, portrait, warning, radar.
 Transition TacticalScreen::click_panel(render::Point at) {
     using Kind = sim::TacticalOrder::Kind;
     const auto in = [at](const render::ClipRect& r) {
@@ -1331,6 +1369,7 @@ Transition TacticalScreen::click_panel(render::Point at) {
         for (std::size_t k = 0; k < kTacticalTabFields.size(); ++k) {
             if (in(kTacticalTabFields[k])) {
                 specials_ = k == 1;
+                OPENMOO2_LOG_DEBUG("ui", "battle screen: list shows the specials: {}", specials_);
                 return Transition::stay();
             }
         }
@@ -1357,12 +1396,14 @@ Transition TacticalScreen::click_panel(render::Point at) {
     return Transition::stay();
 }
 
+// Right button: turns the ship towards the pointer's cell.
 Transition TacticalScreen::turn_towards(render::Point at) {
     const sim::TacticalState& s = run_->state;
     render::Point cell = tactical_cell(s, at, camera_->left(s));
     if (camera_->wide()) {
         cell.x = std::min(cell.x, sim::kTacticalGridW - 1);  // right of the map's last cell
     }
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: turn towards cell {},{}", cell.x, cell.y);
     return order({sim::TacticalOrder::Kind::turn, cell.x, cell.y});
 }
 
@@ -1370,6 +1411,7 @@ bool TacticalScreen::drag_from(render::Point press) const {
     return press.y < kTacticalMapFieldH;
 }
 
+// Buttons that look pressed while they are held.
 std::vector<HeldButton> TacticalScreen::held_buttons() const {
     std::vector<HeldButton> out;
     if (!playable() || box_waiting()) {
@@ -1426,6 +1468,7 @@ Screen::KeyUse TacticalScreen::original_key_use(const InputEvent& key) const {
     return KeyUse::own;
 }
 
+// Input: closing boxes, pointer, keys and clicks on map and panel.
 Transition TacticalScreen::handle(const InputEvent& event) {
     using Type = InputEvent::Type;
     using Kind = sim::TacticalOrder::Kind;
@@ -1433,6 +1476,7 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     if (animating() && frame_shown_ && player_->front().modal &&
         (event.type == Type::key_down || (event.type == Type::mouse_down && event.button == MouseButton::left))) {
         close_box_sound();
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: message box closed");
         player_->pop();  // the click that closes the boarding box
         frame_shown_ = false;
         return Transition::stay();
@@ -1454,9 +1498,11 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == Type::key_down && (event.key == Key::escape || event.key == Key::enter) && !locked) {
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: closed by key");
         return Transition::pop();
     }
     if (event.type == Type::mouse_down && run_ && run_->in_turn && ended_) {
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: closed after the battle");
         return Transition::pop();
     }
     if (!playable()) {
@@ -1472,6 +1518,7 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         if (options_.shown()) {
             return Transition::stay();
         }
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: key {}", static_cast<int>(event.character));
         switch (event.character) {
             case 'a':
                 return press(TacticalButton::auto_play);
@@ -1531,6 +1578,7 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     return at ? click_panel(*at) : Transition::stay();
 }
 
+// Shape of the pointer over the map.
 int TacticalScreen::pointer_cursor(render::Point at) const noexcept {
     constexpr int kClock = 15, kScanShip = 13, kScan = 14, kBoardShip = 3, kBlank = 2, kFire = 12, kMove = 4;
     if (!playable() || !battle_ || at.y >= kTacticalPanelAt.y ||
@@ -1569,6 +1617,7 @@ int TacticalScreen::pointer_cursor(render::Point at) const noexcept {
     return kBlank;
 }
 
+// What the pointer is on, for the panel's target window.
 TacticalTarget TacticalScreen::target() const {
     TacticalTarget t;
     // While SCAN or BOARD is lit the panel shows nothing under the pointer: the target window and the lit weapon lines
@@ -1583,6 +1632,7 @@ TacticalTarget TacticalScreen::target() const {
     return t;
 }
 
+// Help fields, with the technology of each weapon line.
 ScreenHelp TacticalScreen::help() const {
     if (!run_ || !run_->panel || run_->combat == nullptr) {
         return {};
@@ -1603,6 +1653,7 @@ ScreenHelp TacticalScreen::help() const {
     return TacticalPanelPlaces::for_width(canvas_width()).on_canvas(help::battle(lines, r.state.step_word == 1));
 }
 
+// Draws an animation frame or the battle's state, then the options panel.
 void TacticalScreen::draw(Surface& surface) {
     if (!run_ || !run_->panel || run_->combat == nullptr) {
         draw_tactical(surface, *art_, setup_);
