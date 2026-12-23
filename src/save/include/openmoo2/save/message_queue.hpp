@@ -25,6 +25,10 @@ inline constexpr int kMessageSlots = 100;
 
 [[nodiscard]] std::vector<sim::MessageRecord> queued_messages(const SaveFile& save, int empire);
 
+// Divides the 100 records among the empires that live in `before`, the game at the start of the turn: the k-th of n
+// gets the records from 100 k / n to 100 (k + 1) / n, an eliminated one none (0xEEB3A, turn step 2).
+void share_message_queue(SaveFile& save, const SaveFile& before);
+
 // What a turn end does with the queue: every empire's list starts empty and takes the turn's records in order (a full
 // list gives up its lowest priority when the new record's is higher), the summary counts as not shown.
 void write_queued_messages(SaveFile& save, std::span<const std::pair<int, sim::Message>> messages);

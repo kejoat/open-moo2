@@ -392,6 +392,16 @@
    }
   },
   {
+   "id": "turn-steps-captured-tech",
+   "why": "a computer empire takes a colony and technologies with it: its ship designs draw before the reveal of a hidden application (#410)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/captured-tech"
+   }
+  },
+  {
    "id": "turn-steps-long-parity-b",
    "why": "turns of long games: stars handed over, abandoned colonies, deficit sales, a refused ruling, every 200th turn of the series",
    "tests": [

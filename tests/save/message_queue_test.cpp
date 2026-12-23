@@ -73,6 +73,27 @@ TEST_CASE("turn messages: a full list gives up its lowest priority for a higher 
     CHECK(read(s, 1) == std::vector<sim::Message>{numbered(1, 2), numbered(2, 1), numbered(5, 3)});
 }
 
+TEST_CASE("turn messages: the living empires share the queue, an eliminated one gets no place (#410)",
+          "[save][messages]") {
+    save::SaveFile before = save_with_lists(8, 12);
+    before.player_count = 7;
+    for (save::Player& p : before.players) {
+        p.raw[0x24] = 0;
+    }
+    before.players[1].raw[0x24] = 1;  // out of the game
+    save::SaveFile s = before;
+    save::share_message_queue(s, before);
+    const std::vector<int> first{0, 0, 16, 33, 50, 66, 83}, capacity{16, 0, 17, 17, 16, 17, 17};
+    for (std::size_t e = 0; e < first.size(); ++e) {
+        CAPTURE(e);
+        CHECK(int(s.tail[save::kMessageFirstOffset - save::kTailOffset + e]) == first[e]);
+        CHECK(int(s.tail[save::kMessageCapacityOffset - save::kTailOffset + e]) == capacity[e]);
+    }
+    save::write_queued_messages(s, std::vector<std::pair<int, sim::Message>>{{1, numbered(1)}, {2, numbered(2)}});
+    CHECK(read(s, 1).empty());
+    CHECK(read(s, 2) == std::vector<sim::Message>{numbered(2)});
+}
+
 TEST_CASE("turn messages: numbers of a broken file stay inside the queue", "[save][messages]") {
     save::SaveFile s = save_with_lists(5, 20);
     s.tail[save::kMessageFirstOffset - save::kTailOffset] = 250;
