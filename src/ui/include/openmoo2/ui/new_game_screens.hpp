@@ -42,6 +42,7 @@ inline constexpr std::int32_t kMenuButtonX = 415;
 inline constexpr std::array<std::int32_t, kMenuButtons> kMenuButtonY{172, 195, 217, 240, 262, 285};
 inline constexpr std::size_t kMenuTitleFrames = 50;  // MAINMENU.LBX entry 0: frame 0 plus 49 delta frames
 
+// Pictures, font and credit rows of the main menu.
 struct MainMenuArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 5
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -70,6 +71,7 @@ inline constexpr render::ClipRect kCreditClip{66, 298, 300, 422};
 inline constexpr std::int32_t kCreditLeftX = 66;
 inline constexpr std::int32_t kCreditRightX = 194;
 
+// What the main menu shows now.
 struct MainMenuState {
     std::optional<MenuButton> hover{};
     std::array<bool, kMenuButtons> enabled{false, false, true, true, true, true};  // see docs/re/new-game.md
@@ -81,6 +83,7 @@ struct MainMenuState {
 void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuState& state,
                     const MainMenuPlaces& places = {}, const render::Framebuffer8* wide = nullptr);
 
+// The main menu: buttons with hot keys over the credit roll.
 class MainMenuScreen final : public Screen {
 public:
     using Action = std::function<Transition(MenuButton)>;
@@ -128,6 +131,7 @@ struct OptionTexts {
     [[nodiscard]] std::string value_text(const sim::NewGameSettings& settings, sim::OptionKind kind) const;
 };
 
+// Pictures and texts of the game options page.
 struct NewGameOptionsArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -153,6 +157,7 @@ struct NewGameOptionsState {
 
 void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const NewGameOptionsState& state);
 
+// Difficulty, galaxy and the three switches before a new game; CANCEL pops, ACCEPT calls on.
 class NewGameOptionsScreen final : public Screen {
 public:
     using Accept = std::function<Transition(const sim::NewGameSettings&)>;
@@ -192,6 +197,7 @@ inline constexpr std::int32_t kRaceDescriptionWidth = 295;   // the width the or
 
 [[nodiscard]] render::Point race_button_origin(std::size_t button) noexcept;
 
+// Pictures and descriptions of the race selection.
 struct RaceSelectArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -229,6 +235,7 @@ struct RaceSelectState {
 
 void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state);
 
+// Picks a premade race; with `picture_mode` only the picture for a custom one.
 class RaceSelectScreen final : public Screen {
 public:
     // Called with the premade race number 0..12; the custom button gives 13 (no custom race screen yet).
@@ -283,6 +290,7 @@ inline constexpr std::int32_t kRulerCursorWidth = 8;
 inline constexpr std::int32_t kRulerNameWidthLimit = 103;
 inline constexpr std::int32_t kRulerCursorBlinkTicks = 30;  // hypothesis: half a second on, half a second off
 
+// Pictures and title of the dialog that asks the ruler's name.
 struct RulerNameArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -311,6 +319,7 @@ void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameS
 // Whether `name` may take one more character: its text width (font 3) is below kRulerNameWidthLimit.
 [[nodiscard]] bool ruler_name_has_room(const RulerNameArt& art, const std::string& name);
 
+// The ruler name dialog after the race selection.
 class RulerNameScreen final : public Screen {
 public:
     // Called with the finished name (the empty name is allowed, as in the original).
@@ -356,6 +365,7 @@ struct StarPromptPlace {
 inline constexpr StarPromptPlace kHomePromptPlace{{131, 146}, false};
 inline constexpr StarPromptPlace kLandingPromptPlace{{177, 125}, true};  // after a landing (issue #205)
 
+// Pictures and title of the star name prompt.
 struct HomePromptArt {
     std::optional<formats::PalettePart> dialog_palette{};  // INBOX.LBX 0: the 32 colours the dialog is drawn with
     std::shared_ptr<const render::Sprite> dialog{};        // INBOX.LBX 0, frame 0
@@ -372,6 +382,7 @@ struct HomePromptArt {
 void draw_home_prompt(Surface& surface, const HomePromptArt& art, const RulerNameState& state,
                       const StarPromptPlace& place = kHomePromptPlace);
 
+// Names the home star (or a new colony's star) in a popup over the map.
 class HomeStarPromptScreen final : public Screen {
 public:
     // Called with the finished name.
@@ -403,6 +414,7 @@ inline constexpr std::array<render::Point, sim::kBannerCount> kBannerAt{
     {{96, 145}, {220, 145}, {344, 145}, {467, 145}, {96, 281}, {220, 281}, {344, 281}, {467, 281}}};
 inline constexpr std::size_t kBannerFirstEntry = 34;  // RACESEL.LBX: 8 * race + colour
 
+// Pictures of the banner colour choice.
 struct BannerArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -421,6 +433,7 @@ struct BannerArt {
 // `taken`: the colours of the other humans at one computer; their places stay empty.
 void draw_banner_select(Surface& surface, const BannerArt& art, const std::array<bool, sim::kBannerCount>& taken = {});
 
+// Picks one of the free banner colours.
 class BannerScreen final : public Screen {
 public:
     // Called with the chosen banner colour 0..7.
@@ -479,6 +492,7 @@ struct CustomOption {
 // The 49 options in screen order: 9 stat groups x 3, 4 governments, 22 abilities.
 [[nodiscard]] const std::array<CustomOption, 9 * 3 + 4 + 22>& custom_options();
 
+// Pictures, names and rules of the custom race sheet.
 struct CustomRaceArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -533,6 +547,7 @@ void draw_race_sheet(Surface& surface, const CustomRaceArt& art,
 [[nodiscard]] render::Rect custom_option_field(const CustomOption& option);
 [[nodiscard]] const CustomOption* custom_option_at(render::Point at);
 
+// The custom race: picks by clicking, a name, CLEAR and ACCEPT, refusal boxes.
 class CustomRaceScreen final : public Screen {
 public:
     // Called with the finished race (31 pick bytes) and its name.

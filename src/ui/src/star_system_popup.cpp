@@ -10,6 +10,7 @@
 #include <span>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
@@ -129,6 +130,7 @@ constexpr std::int32_t kPierceRadius = 2;  // a diamond: |dx| + |dy| <= 2
 constexpr std::array<std::pair<std::int32_t, std::int32_t>, 5> kOrbitRadii{
     {{464, 242}, {704, 372}, {949, 502}, {1199, 632}, {1423, 751}}};
 
+// sin(0..90 degrees) in 16.16 fixed point, as the original's table.
 const std::array<std::int32_t, 91>& sine_table() {
     static const std::array<std::int32_t, 91> table = [] {
         std::array<std::int32_t, 91> t{};
@@ -178,6 +180,7 @@ std::int32_t round_tenths(std::int32_t v) {
     return v < 0 ? -((5 - v) / 10) : (v + 5) / 10;
 }
 
+// The sprite's colour values row by row (0 = transparent).
 std::vector<std::uint8_t> rasterize(const render::Sprite& sprite) {
     render::Framebuffer8 fb(sprite.size, 0);
     render::draw_sprite(fb, sprite, {0, 0}, nullptr);
@@ -192,6 +195,7 @@ struct PlanetPalette {
     std::vector<std::array<std::uint8_t, 256>> remap{};  // [k][v]: screen colour of value v of planet k's sprite
 };
 
+// A box of the median cut: its range in the order list, how often it was split, its colour bounds.
 struct Cube {
     std::int32_t first = 0;
     std::int32_t last = 0;
@@ -200,10 +204,12 @@ struct Cube {
     std::array<std::uint8_t, 3> hi{};
 };
 
+// Component 0 = red, 1 = green, 2 = blue.
 std::uint8_t channel(const formats::Vga6& c, std::int32_t axis) {
     return axis == 0 ? c.r : axis == 1 ? c.g : c.b;
 }
 
+// Sets the cube's bounds to the colours in its range.
 void shrink_cube(Cube& cube, const std::vector<formats::Vga6>& colours, const std::vector<std::int32_t>& order) {
     cube.lo = {255, 255, 255};
     cube.hi = {0, 0, 0};
@@ -353,6 +359,7 @@ std::uint8_t shaded_index(const ColourFinder& finder, const formats::Vga6Palette
                            static_cast<std::uint8_t>(c.b * (100 - percent) / 100)});
 }
 
+// Pixel tests and writes limited to the box's clip and the screen.
 bool inside(const render::ClipRect& clip, std::int32_t x, std::int32_t y) {
     return x >= clip.x1 && x <= clip.x2 && y >= clip.y1 && y <= clip.y2;
 }
@@ -364,6 +371,7 @@ void put_clipped(render::Framebuffer8& fb, const render::ClipRect& clip, std::in
     }
 }
 
+// One planet of the box: asteroid field, or ring (cut open around the planet) and shaded globe.
 void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, const PopupPlanet& p, render::Point origin,
                  std::uint32_t frame_counter, bool picture_drawn, const render::ClipRect& clip) {
     auto& fb = surface.pixels();
@@ -375,6 +383,7 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
     const std::vector<std::uint8_t> planet = rasterize(*p.frames[frame]);
     const std::int32_t pw = p.frames[frame]->size.w;
     const std::int32_t ph = p.frames[frame]->size.h;
+    // Asteroid field.
     if (p.kind == 1) {  // asteroid field: one picture, no ring
         for (std::int32_t y = 0; y < ph; ++y) {
             for (std::int32_t x = 0; x < pw; ++x) {
@@ -426,6 +435,7 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
             }
         }
     }
+    // The globe through the shading mask; shaded colours are searched once per mask value and colour.
     std::vector<std::uint8_t> mask;
     if (!p.masks.empty()) {
         const std::size_t mf = std::min<std::size_t>(static_cast<std::size_t>(p.place.frame), p.masks.size() - 1);
@@ -521,6 +531,7 @@ void draw_info_box(Surface& surface, const StarSystemPopupArt& art, const PopupP
     style.font = kInfoFont;
     style.colours = kInfoColours;
     style.hspace = kInfoHSpace;
+    // The box is as wide as the widest line and as high as the lines plus their gaps.
     std::int32_t widest = 0;
     for (const std::string& line : p.info) {
         widest = std::max(widest, render::text_width(*art.fonts, style, line));
@@ -557,6 +568,7 @@ void draw_tip(Surface& surface, const StarSystemPopupArt& art, const PopupTip& t
     style.colours = tip.colours;
     const std::int32_t bx = origin.x + kTipBoxAt.x;
     const std::int32_t by = origin.y + kTipBoxAt.y;
+    // Gate tip: the text wrapped to the label's width.
     if (tip.kind == PopupTip::Kind::gate) {
         style.font = kGateTipFont;
         style.hspace = kTipHSpace;
@@ -575,6 +587,7 @@ void draw_tip(Surface& surface, const StarSystemPopupArt& art, const PopupTip& t
         }
         return;
     }
+    // Fleet or monster tip: title and indented count lines.
     style.font = kTipFont;
     style.hspace = kTipHSpace;
     const std::int32_t height = fonts.faces[style.font].height;
@@ -653,6 +666,7 @@ void draw_justified(render::Framebuffer8& fb, const render::FontSet& fonts, cons
     }
 }
 
+// The format with its "%s" replaced by the name.
 std::string format_title(std::string_view format, std::string_view name) {
     std::string out{format};
     if (const auto at = out.find("%s"); at != std::string::npos) {
@@ -673,6 +687,7 @@ std::string format_count(std::string_view format, std::int32_t count) {
     return out;
 }
 
+// Pictures and texts of the panel that names the monster guarding an unexplored system.
 Expected<StarSystemPopupArt::GuardPanel, std::string> load_guard_panel(Assets& assets, std::uint16_t star) {
     auto frame = assets.sprite(kPanelArchive, 0);
     auto picture = assets.sprite(kPanelArchive, kGuardPictureFirst + star % 5U);
@@ -691,6 +706,7 @@ Expected<StarSystemPopupArt::GuardPanel, std::string> load_guard_panel(Assets& a
                                           .text = std::move(*text)};
 }
 
+// Draws the guard panel: emptied frame, picture, title, centred text.
 void draw_guard_panel(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
                       const render::ClipRect& clip) {
     const auto& panel = art.guard;
@@ -721,6 +737,7 @@ void draw_guard_panel(Surface& surface, const StarSystemPopupArt& art, render::P
     }
 }
 
+// A text of the game by number, or why it is missing.
 Expected<std::string, std::string> h_string(const formats::StringTable& table, std::size_t number) {
     auto s = table.at(number);
     if (!s) {
@@ -791,6 +808,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         return Unexpected<std::string>{strings.error()};
     }
     if (!embedded) {
+        // The box's frame and the pressed CLOSE button (the leaders screen has its own).
         auto frame = assets.sprite(kArchive, kFrameEntry);
         if (!frame) {
             return Unexpected<std::string>{frame.error()};
@@ -799,7 +817,9 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         if (auto pressed = assets.sprite(kArchive, kCloseEntry, 1)) {
             art->close_pressed = *pressed;
         }
+        OPENMOO2_LOG_WARN("ui", "star system box: the pressed CLOSE picture is missing");
     }
+    // Title: the given one, the star's name once it is known, else "unexplored".
     if (embedded) {
         // no title on the leaders screen
     } else if (!options.title_override.empty()) {
@@ -818,6 +838,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         art->title = *t;
     }
     if (!view.explored) {
+        OPENMOO2_LOG_DEBUG("ui", "star system box: star {} is unexplored and the leaders screen shows nothing", view.star);
         if (embedded) {  // the leaders screen leaves the box empty (the system cannot be viewed)
             return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
         }
@@ -826,14 +847,17 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             if (!panel) {
                 return Unexpected<std::string>{panel.error()};
             }
+            OPENMOO2_LOG_DEBUG("ui", "star system box: star {} is unexplored, monster guard panel", view.star);
             art->guard = std::move(*panel);
             return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
         }
+        // An unexplored star gets a description of its class.
         auto d = h_string(**strings, kDescriptionFirst + view.star_class);
         if (!d) {
             return Unexpected<std::string>{d.error()};
         }
         art->description = *d;
+        OPENMOO2_LOG_DEBUG("ui", "star system box: star {} is unexplored, description of class {}", view.star, view.star_class);
         return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
     }
     if (view.wormhole) {
@@ -845,6 +869,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         }
         art->special_line = view.wormhole_end_explored ? format_title(*line, view.wormhole_end_name) : *line;
     }
+    // Sun and corner brackets.
     auto sun = assets.sprite(kArchive, kSunEntry + view.star_class);
     if (!sun) {
         return Unexpected<std::string>{sun.error()};
@@ -857,8 +882,10 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             }
         }
     }
+    // Names used by the hover texts; without them the lines stay empty.
     std::shared_ptr<const formats::StringTable> estrings;
     if (auto e = assets.e_strings()) {
+        OPENMOO2_LOG_WARN("ui", "star system box: the E texts are missing, hover lines stay empty: {}", e.error());
         estrings = *e;
     }
     const auto text = [](const std::shared_ptr<const formats::StringTable>& t, std::size_t n) -> std::string {
@@ -871,6 +898,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     std::shared_ptr<const std::vector<std::string>> names;
     if (auto t = assets.tech_names()) {
         names = *t;
+        OPENMOO2_LOG_WARN("ui", "star system box: the technology names are missing, hover lines stay empty: {}", t.error());
     }
     const auto name_at = [&](std::size_t n) -> std::string { return names && n < names->size() ? (*names)[n] : ""; };
     const auto count_line = [&](std::size_t number, std::int32_t count) {
@@ -1016,6 +1044,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             return Unexpected<std::string>{r.error()};
         }
     }
+    // Special buildings are listed only for a viewer who is present in the system.
     const bool details = view.all_seeing ||
                          std::any_of(view.slots.begin(), view.slots.end(),
                                      [](const sim::SystemSlot& s) { return s.present && s.own; }) ||
@@ -1025,6 +1054,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     // The original swaps width and height in the sun's centring.
     art->sun_corner = {(kPopupSize.w - (*sun)->size.h) / 2, (kPopupSize.h - (*sun)->size.w) / 2};
 
+    // One entry per occupied orbit: pictures, marker, hover lines.
     for (std::size_t s = 0; s < view.slots.size(); ++s) {
         const sim::SystemSlot& slot = view.slots[s];
         if (!slot.present) {
@@ -1091,6 +1121,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             }
             p.ring = *ring;
         }
+        // Colony or outpost marker at the planet's corner.
         if (slot.colony != sim::kNoColony) {
             const std::size_t marker_entry =
                 (slot.outpost ? kOutpostMarkerEntry : kColonyMarkerEntry) + std::min<std::size_t>(slot.owner_colour, 7);
@@ -1108,6 +1139,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             }
             p.marker_corner = {mx - (*marker)->size.w + (slot.outpost ? 0 : 2), my};
         }
+        // The lines of the hover box.
         {
             const std::shared_ptr<const formats::StringTable>& hs = *strings;
             const auto number = [](std::string f, long a, long b = 0) {
@@ -1173,6 +1205,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         p.colony = slot.colony;
         art->planets.push_back(std::move(p));
     }
+    // The sun is drawn over the planets when orbit 1 stands behind it.
     for (const PopupPlanet& p : art->planets) {
         if (p.orbit == 0) {
             const std::int32_t f = p.place.frame;
@@ -1181,6 +1214,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     }
     std::stable_sort(art->planets.begin(), art->planets.end(),
                      [](const PopupPlanet& a, const PopupPlanet& b) { return a.corner.y < b.corner.y; });
+    OPENMOO2_LOG_DEBUG("ui", "star system box: star {}: {} planets, {} fleet icons, {} gates, details {}", view.star, art->planets.size(), art->ships.size(), art->gates.size(), details);
     return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
 }
 
@@ -1189,6 +1223,7 @@ std::vector<std::string> wrap_paragraph(const render::FontSet& fonts, const rend
     std::vector<std::string> lines;
     std::string line;
     std::int32_t width = 0;
+    // Byte by byte: a line breaks at the last space before it gets too wide, or inside a word without one.
     std::int32_t last_space = -1;  // index in `line` of the last break candidate
     const auto advance = [&](char c) {
         const std::array<std::uint8_t, 1> one{static_cast<std::uint8_t>(c)};
@@ -1260,6 +1295,7 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
         formats::Vga6Palette palette = surface.palette();
         const PlanetPalette pal = build_planet_palette(art.planets, palette);
         surface.set_palette(palette);
+        // Explored: sun, planets, markers, hover boxes, fleet and gate icons.
         const auto draw_sun = [&] {
             if (art.sun && art.layout == PopupLayout::leaders) {
                 surface.draw(*art.sun, kLeadersSunAt);
@@ -1329,6 +1365,7 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
         if (hover.gate && *hover.gate < art.gates.size() && art.gates[*hover.gate].tip) {
             draw_tip(surface, art, *art.gates[*hover.gate].tip, origin, clip);
         }
+        // Unexplored: the guard panel or the description.
     } else if (art.guard.frame && art.guard.picture) {
         draw_guard_panel(surface, art, origin, clip);
     } else if (art.fonts && !art.description.empty()) {
@@ -1350,6 +1387,7 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
             }
         }
     }
+    // Title, centred, with a shadow.
     if (art.fonts && !art.title.empty()) {
         render::TextStyle style;
         style.font = kTitleFont;
@@ -1493,19 +1531,23 @@ std::vector<HeldButton> StarSystemPopup::held_buttons() const {
 }
 
 Transition StarSystemPopup::handle(const InputEvent& event) {
+    // The line under the box.
     if (footer_.open && event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
         footer_.rect.contains(event.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "star system box: the line under the box is clicked");
         return footer_.open();
     }
     const render::Rect close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w,
                              kPopupCloseButton.h};
     const bool on_close = close.contains(event.pos);
+    // A held CLOSE counts when let go on it.
     if (close_held_ && event.type == InputEvent::Type::mouse_move) {
         close_lit_ = on_close;
         return Transition::stay();
     }
     if (close_held_ && event.type == InputEvent::Type::mouse_up) {
         close_held_ = close_lit_ = false;
+        OPENMOO2_LOG_DEBUG("ui", "star system box: CLOSE let go, closes {}", on_close);
         return on_close ? Transition::pop() : Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_move) {
@@ -1515,15 +1557,18 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        OPENMOO2_LOG_DEBUG("ui", "star system box: closed with Escape");
         return Transition::pop();
     }
     const render::Rect box{origin_.x, origin_.y, kPopupSize.w, kPopupSize.h};
     const bool click = event.type == InputEvent::Type::mouse_down;
+    // Keys and clicks beside the box go to the map below, if it takes them.
     if (event.type == InputEvent::Type::key_down || (click && !box.contains(event.pos))) {
         // Outside the box the map's stars, fleets, buttons and pictures work, its ground does nothing (#117, #242).
         InputEvent e = event;
         e.pos.x += frame_x();
         const BoxPass pass = map_.pass ? map_.pass(e) : BoxPass::none;
+        OPENMOO2_LOG_DEBUG("ui", "star system box: {} beside the box, passed to the map {}", click ? "click" : "key", pass != BoxPass::none);
         return pass == BoxPass::none ? Transition::stay() : Transition::below(event, pass);
     }
     if (click && event.button == MouseButton::left) {
@@ -1531,23 +1576,29 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
             close_held_ = close_lit_ = true;
             return Transition::stay();
         }
+        // A fleet icon opens the fleet panel.
         for (const PopupIcon& ship : art_->ships) {
             if (map_.open_fleet && ship.field.contains({event.pos.x - origin_.x, event.pos.y - origin_.y})) {
+                OPENMOO2_LOG_DEBUG("ui", "star system box: fleet icon of owner {} clicked, fleet panel opens {}", ship.owner, panel.next != nullptr);
                 Transition panel = map_.open_fleet(ship.owner);
                 return panel.next ? Transition::replace(std::move(panel.next)) : Transition::stay();
             }
         }
+        // An own colony opens the colony screen.
         for (const PopupPlanet& p : art_->planets) {
             if (p.own && popup_planet_field(*art_, p).contains({event.pos.x - origin_.x, event.pos.y - origin_.y}) &&
                 open_colony_) {
+                OPENMOO2_LOG_DEBUG("ui", "star system box: own colony {} clicked", p.colony);
                 return open_colony_(p.colony);
             }
         }
     }
+    // Right click on a planet: its facts.
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right && planet_facts_) {
         const PopupHover at = popup_hover_at(*art_, origin_, event.pos, hover_);
         constexpr std::uint8_t kPlanetKind = 3;
         if (at.planet && art_->planets[*at.planet].kind == kPlanetKind) {
+            OPENMOO2_LOG_DEBUG("ui", "star system box: facts of orbit {}", art_->planets[*at.planet].orbit);
             return planet_facts_(art_->planets[*at.planet].orbit);
         }
     }
@@ -1583,22 +1634,26 @@ PlanetChoiceScreen::PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt>
                                        Close close)
     : art_(std::move(art)), origin_(origin), pick_(std::move(pick)), close_(std::move(close)) {}
 
+// Escape or CLOSE gives up; a click on a planet picks its orbit.
 Transition PlanetChoiceScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move) {
         hover_ = popup_hover_at(*art_, origin_, event.pos, hover_);
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        OPENMOO2_LOG_DEBUG("ui", "planet choice: given up with Escape");
         return close_();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         const render::Rect button{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w,
                                   kPopupCloseButton.h};
         if (button.contains(event.pos)) {
+            OPENMOO2_LOG_DEBUG("ui", "planet choice: given up with CLOSE");
             return close_();
         }
         hover_ = popup_hover_at(*art_, origin_, event.pos, hover_);
         if (hover_.planet) {
+            OPENMOO2_LOG_DEBUG("ui", "planet choice: orbit {} picked", art_->planets[*hover_.planet].orbit);
             return pick_(*this, art_->planets[*hover_.planet].orbit);
         }
     }
