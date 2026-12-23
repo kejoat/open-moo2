@@ -6,6 +6,8 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -84,6 +86,7 @@ public:
         return *p;
     }
     // `base` with the palette part of a picture on top.
+    // The palette with the colours of one picture's part on top; `base` when the picture cannot be loaded.
     formats::Vga6Palette with_part(formats::Vga6Palette base, std::string_view archive, std::size_t entry) {
         auto picture = assets_->picture(archive, entry);
         if (!picture) {
@@ -105,6 +108,7 @@ public:
         }
         return *f;
     }
+    // The box art behind the help texts of the drawn dialogs.
     std::shared_ptr<const HelpBoxArt> help(std::shared_ptr<const render::FontSet> fonts) {
         auto box = load_notice_box_art(*assets_);
         if (!box) {
@@ -116,6 +120,7 @@ public:
         art->fonts = std::move(fonts);
         return art;
     }
+    // The scroll bar's parts, taken from the original's fleet panel.
     ScrollBarArt scroll() {
         ScrollBarArt art;
         if (const auto pal = palette(kMetalPalette)) {
@@ -146,6 +151,7 @@ private:
     std::string error_{};
 };
 
+// The picture for another palette: colours that differ are matched to the nearest.
 PixelImage recoloured(PixelImage image, const formats::Vga6Palette& from, const formats::Vga6Palette& to) {
     const ColourFinder finder(to);
     std::array<std::int16_t, 256> map{};
@@ -220,6 +226,7 @@ void fill_with_tile(PixelImage& image, render::Rect area, render::Rect tile) {
 
 PixelImage stretched(const PixelImage& image, render::Size extra, render::Point before, render::Point from) {
     // The source column / row of an output column / row.
+    // The repeated span is [start, cut); rows and columns after it move out by `add`.
     const auto source = [](std::int32_t out, std::int32_t add, std::int32_t cut, std::int32_t start) {
         if (out < cut) {
             return out;
@@ -241,6 +248,7 @@ PixelImage stretched(const PixelImage& image, render::Size extra, render::Point 
 
 PixelImage blank_face(const PixelImage& button, render::Rect letters) {
     PixelImage out = button;
+    // The letters are painted over with the row just above (upper half) or below them.
     for (std::int32_t y = letters.y; y < letters.y + letters.h; ++y) {
         const std::int32_t from = y - letters.y < letters.h / 2 ? letters.y - 1 : letters.y + letters.h;
         for (std::int32_t x = letters.x; x < letters.x + letters.w; ++x) {
@@ -313,6 +321,7 @@ void NativePainter::image(const PixelImage& image, render::Point at, const rende
     blit(image, at, clip, remap_);
 }
 
+// The picture through a colour table; clear pixels and those outside `clip` stay.
 void NativePainter::blit(const PixelImage& image, render::Point at, const render::ClipRect* clip,
                          const PictureRemap& remap) {
     for (std::int32_t y = 0; y < image.size.h; ++y) {
@@ -333,6 +342,7 @@ std::uint8_t NativePainter::colour(const formats::Vga6& c) const {
 
 namespace {
 
+// The look as a text style in the screen's colours; bold widens the spacing by one.
 render::TextStyle style_of(const NativePainter& painter, const TextLook& look, const render::FontSet& fonts) {
     render::TextStyle style;
     style.font = look.font;
@@ -394,6 +404,7 @@ std::vector<std::string> NativePainter::wrap(const TextLook& look, std::string_v
     const render::TextStyle style = style_of(*this, look, *fonts_);
     const std::string text = render::utf8_to_font_text(utf8);
     std::string current;
+    // Word by word.
     for (std::size_t pos = 0; pos < text.size();) {
         const std::size_t end = std::min(text.find(' ', pos), text.size());
         std::string word = text.substr(pos, end - pos);
@@ -561,6 +572,7 @@ std::optional<std::size_t> ButtonRow::handle(const InputEvent& e) {
 Expected<std::shared_ptr<const MetalArt>, std::string> load_metal_art(Assets& assets) {
     PartLoader l(assets);
     auto art = std::make_shared<MetalArt>();
+    // Cuts the parts out of the original's settings dialog and clears the frame's title, socket and column.
     if (const auto pal = l.palette(kMetalPalette)) {
         art->palette = pal->colours;
     }
@@ -586,6 +598,7 @@ Expected<std::shared_ptr<const MetalArt>, std::string> load_metal_art(Assets& as
     fill_with_tile(frame, kColumnArea, kFieldTile);
     art->frame = std::move(frame);
     art->volume = {cropped(menu, kDarkVolume), l.image(kGameArchive, kVolumeLitEntry)};
+    // Button faces from the original's ACCEPT with the lettering painted over.
     ButtonArt& b = art->button;
     b.faces[0] = blank_face(l.image(kGameArchive, kAcceptEntry, 0), {5, 6, 65, 8});
     b.faces[1] = blank_face(l.image(kGameArchive, kAcceptEntry, 1), {7, 7, 64, 9});
@@ -665,6 +678,7 @@ void draw_metal_panel(NativePainter& painter, const MetalArt& art, const MetalPa
     if (art.frame.empty()) {
         return;
     }
+    // The stretched frame, then the switch column and the title.
     painter.image(stretched(art.frame, panel.extra, kCutBefore, kCutFrom), panel.at);
     const render::Rect list = panel.list();
     if (column_height > 0) {
@@ -785,6 +799,7 @@ HelpBoxScreen::HelpBoxScreen(std::shared_ptr<const HelpBoxArt> art, std::string 
 
 Transition HelpBoxScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down || e.type == InputEvent::Type::mouse_down) {
+        OPENMOO2_LOG_DEBUG("ui", "help box: closed");
         return Transition::pop();
     }
     return Transition::stay();
