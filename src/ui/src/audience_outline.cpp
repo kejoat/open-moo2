@@ -22,17 +22,20 @@ struct Mark {
     std::int32_t first = 0;
     std::int32_t last = -1;
 
+    // Marks the columns `from`..`to`, widened to whole groups.
     void add(std::int32_t from, std::int32_t to) {
         from = std::max(from, 0) / kGroup * kGroup;
         to = std::min(to, kColumns - 1) / kGroup * kGroup + kGroup - 1;
         first = last < 0 ? from : std::min(first, from);
         last = std::max(last, to);
     }
+    // Marks what a frame draws in this row.
     void add(const AudienceRowChange& row) {
         if (row.last >= 0) {
             add(row.first, row.last);
         }
     }
+    // The marked span as a set of columns.
     [[nodiscard]] AudienceColumns columns() const {
         if (last < 0) {
             return {};
@@ -44,6 +47,7 @@ struct Mark {
     }
 };
 
+// One screen row of the original's two buffers.
 struct Row {
     AudienceColumns work{};    // outline pixels in the buffer the scene is drawn to
     AudienceColumns screen{};  // and on the screen

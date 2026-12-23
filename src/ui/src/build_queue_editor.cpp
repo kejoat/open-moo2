@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// What clicks on the build screen do to the working copy of the queue.
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/build_queue_editor.hpp"
 
 #include <algorithm>
@@ -7,15 +9,18 @@
 namespace openmoo2::ui {
 namespace {
 
+// Codes 1..48 are buildings.
 bool is_building(int q) {
     return q >= 1 && q <= 0x30;
 }
 bool takes_record(int q) {  // a new ship item (the design screen entry -13 is no item)
     return (q <= -50 && q >= -99) || q == -11 || q == -12 || q == -16 || q == -17;
 }
+// A refit's queue code: -100 - ship record.
 std::int16_t code_of(const sim::RefitOrder& r) {
     return static_cast<std::int16_t>(-(static_cast<int>(r.ship) + 100));
 }
+// How many queue entries are ships under construction that held a record when the screen opened.
 int holds_record(const std::array<std::int16_t, sim::kQueueSlots>& queue, const std::vector<std::int16_t>& committed) {
     return static_cast<int>(std::ranges::count_if(
         queue, [&](std::int16_t q) { return q <= -100 && std::ranges::find(committed, q) != committed.end(); }));
@@ -42,6 +47,7 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
     }
     committed_ships_ = static_cast<int>(committed_codes_.size());
     base_listed_ = count_of(sim::kColonyBaseBuilding) < free_planets_;
+    // See the header.
 }
 
 bool BuildQueueEditor::building11_listed() const noexcept {
@@ -73,6 +79,7 @@ bool BuildQueueEditor::ship_record_left() const noexcept {
     return wanted + 1 <= free_ship_records_ + released;
 }
 
+// Trade goods, housing and the repeat marker: entries that never finish.
 bool BuildQueueEditor::marker_code(std::int16_t code) const noexcept {
     return code == sim::kQueueTradeGoods || code == sim::kQueueHousing || code == sim::kQueueRepeat;
 }
@@ -87,6 +94,7 @@ void BuildQueueEditor::squish(int slot) {
     } while (!whole_moves_ && queue_[static_cast<std::size_t>(slot)] == sim::kQueueRepeat);
 }
 
+// Closes every gap.
 void BuildQueueEditor::defragment() {
     // The original goes over the queue twice, which leaves a gap when an item was put four or more places behind the
     // last one (possible only with an empty slot picked up); a queue here never has one.
@@ -99,6 +107,7 @@ void BuildQueueEditor::defragment() {
     }
 }
 
+// Appends an item at the first empty slot (moving it before a picked slot, adding the repeat marker).
 BuildNotice BuildQueueEditor::add(std::int16_t code) {
     const int slot = first_empty();
     if (slot < 0) {
@@ -119,12 +128,14 @@ BuildNotice BuildQueueEditor::add(std::int16_t code) {
             const int next = first_empty();
             if (next < 0) {
                 defragment();
+                OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: item {} and its repeat marker do not fit", colony_, code);
                 return BuildNotice::queue_full;
             }
             queue_[static_cast<std::size_t>(next)] = sim::kQueueRepeat;
         }
     }
     defragment();
+    OPENMOO2_LOG_TRACE("ui", "build queue of colony {}: item {} added at slot {}", colony_, code, slot);
     return BuildNotice::none;
 }
 
@@ -135,9 +146,11 @@ BuildNotice BuildQueueEditor::click_building(std::int16_t code) {
     }
     const int slot = static_cast<int>(it - queue_.begin());
     if (bought_first() && slot == 0) {
+        OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: slot 0 is bought, item {} stays", colony_, code);
         return BuildNotice::bought_locked;
     }
     remove_slot(slot);
+    OPENMOO2_LOG_TRACE("ui", "build queue of colony {}: item {} of slot {} removed", colony_, code, slot);
     if (picked_ == slot) {
         picked_ = -1;
     }
@@ -168,6 +181,7 @@ BuildNotice BuildQueueEditor::click_ship(std::int16_t code) {
     return add(code);
 }
 
+// Takes a slot out; a repeat marker goes together with its item.
 void BuildQueueEditor::remove_slot(int slot) {
     const auto s = static_cast<std::size_t>(slot);
     if (queue_[s] == sim::kQueueRepeat && slot > 0) {
@@ -183,6 +197,7 @@ void BuildQueueEditor::remove_slot(int slot) {
     squish(slot);
 }
 
+// Moves the slot's item (with its marker) before the target slot.
 void BuildQueueEditor::move_before(int from, int to) {
     if (!whole_moves_) {
         move_as_original(from, to);
@@ -265,6 +280,7 @@ BuildNotice BuildQueueEditor::click_slot(int slot) {
         // An empty slot is picked up like any other (0xB2542 does not look at it): the next click only ends that.
         // REPEAT BUILD ends with a click on the queue, and the pick with it.
         picked_ = repeat_mode_ ? -1 : slot;
+        OPENMOO2_LOG_TRACE("ui", "build queue of colony {}: slot {} picked up (picked {})", colony_, slot, picked_);
         repeat_mode_ = false;
         return BuildNotice::none;
     }
@@ -282,10 +298,12 @@ BuildNotice BuildQueueEditor::click_slot(int slot) {
         defragment();
     }
     picked_ = -1;
+    OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: slot {} clicked with slot {} picked: queue {} {} {} {} {} {} {}", colony_, slot, from, queue_[0], queue_[1], queue_[2], queue_[3], queue_[4], queue_[5], queue_[6]);
     repeat_mode_ = false;
     return BuildNotice::none;
 }
 
+// See the header.
 int BuildQueueEditor::first_marker_before_item() const noexcept {
     for (int i = 0; i < sim::kQueueSlots; ++i) {
         if (!marker_code(queue_[static_cast<std::size_t>(i)])) {
@@ -318,6 +336,7 @@ void BuildQueueEditor::delete_markers_before_items() {
     }
 }
 
+// See the header.
 BuildNotice BuildQueueEditor::add_refit(const sim::RefitOrder& refit) {
     const std::int16_t code = code_of(refit);
     if (first_empty() < 0) {
@@ -363,6 +382,7 @@ void BuildQueueEditor::decline_add() {
     }
 }
 
+// The order OK sends.
 sim::SetBuildQueue BuildQueueEditor::command() const {
     return {.colony = colony_, .items = queue_, .autobuild = autobuild_, .refits = refits_};
 }

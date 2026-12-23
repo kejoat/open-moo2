@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The audience scene: loading its art and texts, drawing it, and the menus and orders behind the clicks. An
+// empire's request is in audience_request.cpp, the outline quirk of the messages in audience_outline.cpp.
 #include "openmoo2/ui/audience_screen.hpp"
 
 #include <algorithm>
@@ -7,6 +9,7 @@
 #include <format>
 #include <span>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/blend.hpp"
 #include "openmoo2/render/paragraph.hpp"
@@ -65,6 +68,7 @@ constexpr std::int32_t kMessageWidth = 470;
 
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 
+// Glyph colours: `slot0` for the first font colour, `others` for the rest.
 Colours colours_of(std::uint8_t slot0, std::uint8_t others) {
     Colours c;
     c.fill(others);
@@ -72,6 +76,7 @@ Colours colours_of(std::uint8_t slot0, std::uint8_t others) {
     return c;
 }
 
+// The columns, and the first and last pixel, that the sprite draws in each screen row.
 std::array<AudienceRowChange, kScreenSize.h> changed_rows(const render::Sprite& sprite) {
     std::array<AudienceRowChange, kScreenSize.h> rows{};
     for (const render::SpriteRun& run : sprite.runs) {
@@ -89,6 +94,7 @@ std::array<AudienceRowChange, kScreenSize.h> changed_rows(const render::Sprite& 
     return rows;
 }
 
+// The scene's text style: the header font with a black outline of the given kind.
 render::TextStyle style_of(const Colours& colours, unsigned outline = 0) {
     render::TextStyle s;
     s.font = kHeaderFont;
@@ -98,6 +104,7 @@ render::TextStyle style_of(const Colours& colours, unsigned outline = 0) {
     return s;
 }
 
+// One line of text at (x, y), inside the surface's clip.
 void print_at(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
               std::int32_t y, std::string_view text) {
     const auto& clip = surface.clip();
@@ -230,6 +237,7 @@ constexpr std::array<std::array<std::uint8_t, 2>, 10> kMapStarColours{{{242, 243
                                                                        {227, 225},
                                                                        {234, 233}}};
 
+// The system pickers' map: dimmed box, green outline, one cross per star in its empire's colour.
 void draw_map_box(Surface& surface, const sim::AudienceView& view) {
     render::Framebuffer8& fb = surface.pixels();
     if (const render::BlendTable* table = surface.blend_table()) {
@@ -270,6 +278,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     auto art = std::make_shared<AudienceArt>();
     const std::size_t race = std::min<std::size_t>(view.race, kLastRace);
     const auto fail = [](const std::string& what) {
+        OPENMOO2_LOG_WARN("ui", "audience scene not loaded: {}", what);
         return Unexpected<std::string>{std::format("audience scene: {}", what)};
     };
     if (auto picture = assets.picture(kDiplomat, race)) {  // the small icons carry the scene's palette
@@ -297,6 +306,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     }
     constexpr std::uint8_t kNever = 255;
     art->hologram_since.assign(static_cast<std::size_t>(kScreenSize.w * kScreenSize.h), kNever);
+    // Every picture of the loop; hologram_since notes per pixel the first one that covers it.
     for (std::size_t n = 0; n < kAudienceLoopPictures; ++n) {
         const std::size_t f = n < kAudienceLoopFrames ? n : n - kAudienceLoopFrames + 1;
         auto sprite = assets.sprite(kDiplomat, kEntryHologram + 2 * race, f);
@@ -336,6 +346,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     const auto message = [&](std::string_view archive, std::size_t number) -> Expected<std::string, std::string> {
         return assets.language_message(archive, number);
     };
+    // The header, the question and the main menu's entries.
     auto header = message("JIMTEXT2.LBX", kMsgHeader);
     auto heading = message("JIMTEXT.LBX", kMsgHeading);
     if (!header || !heading) {
@@ -396,6 +407,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
             art->demand_pick_headings[k] = *t;
         }
     }
+    // The other prompts and words; a missing one stays empty.
     if (auto t = message(jim2, kMsgMoneyHeading)) {
         art->money_heading = *t;
     }
@@ -480,6 +492,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
             return fail(std::move(*error));
         }
     }
+    OPENMOO2_LOG_DEBUG("ui", "audience art: race {}, {} menu entries, talks {}, message {}, request message {}", race, view.entry_count, view.talks, number, view.request.message);
     return std::shared_ptr<const AudienceArt>{std::move(art)};
 }
 
@@ -490,6 +503,7 @@ std::uint8_t audience_wordings(Assets& assets, std::size_t message) {
 
 namespace {
 
+// The greeting wrapped to the message width, in the bottom box's style.
 render::ParagraphLayout message_layout(const render::FontSet& fonts, const std::string& message) {
     render::ParagraphStyle ps;
     ps.font = kHeaderFont;
@@ -499,10 +513,12 @@ render::ParagraphLayout message_layout(const render::FontSet& fonts, const std::
     return render::layout_paragraph(fonts, ps, message, kMessageWidth);
 }
 
+// Top row of the block, centred on kMessageCentreY.
 std::int32_t message_top(const render::ParagraphLayout& layout) {
     return kMessageCentreY - (layout.height() + 1) / 2;
 }
 
+// One line of the message, centred, drawn inside `part` only.
 void draw_message_line(render::Framebuffer8& fb, const render::FontSet& fonts, const render::ParagraphLayout& layout,
                        std::size_t line, std::int32_t y, const render::ClipRect& part) {
     render::ParagraphLayout one = layout;
@@ -516,6 +532,7 @@ void draw_message_line(render::Framebuffer8& fb, const render::FontSet& fonts, c
     render::draw_paragraph(fb, fonts, one, {kMessageCentreX - w / 2, y}, &part);
 }
 
+// Left edge of the message box, down to a multiple of 4.
 constexpr std::int32_t kMessageLeft = (kMessageCentreX - kMessageWidth / 2) / 4 * 4;
 
 // The outline of a message in the row above its first line.
@@ -642,6 +659,7 @@ void draw_audience_room(render::Framebuffer8& out, const AudienceArt& art, const
     }
 }
 
+// The whole scene: room, header, menu, map picker, offered system and message.
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
                    const AudienceState& state) {
     surface.clear_clip();
@@ -720,8 +738,10 @@ AudienceScreen::AudienceScreen(sim::AudienceView view, std::shared_ptr<const Aud
     }
     state_.closing = view_.request.message != 0;  // (no menu before the request)
     reset_menu();
+    OPENMOO2_LOG_DEBUG("ui", "audience opens: empire {}, race {}, talks {}, statement {}, request message {}, {} entries", view_.empire, view_.race, view_.talks, view_.statement, view_.request.message, view_.entry_count);
 }
 
+// Number of entries of the menu shown now.
 std::size_t AudienceScreen::entry_count() const {
     if (const AudienceMenuText* sub = menu_text(*art_, state_)) {
         return sub->entries.size();
@@ -729,10 +749,12 @@ std::size_t AudienceScreen::entry_count() const {
     return std::min(view_.entry_count, sim::kAudienceEntries);
 }
 
+// True when entry `i` of the shown menu can be chosen.
 bool AudienceScreen::entry_enabled(std::size_t i) const {
     return state_.level == AudienceLevel::main ? view_.enabled[i] : level_entry_enabled(view_, state_.level, i);
 }
 
+// The help records for the menu shown now (none while the room builds up).
 ScreenHelp AudienceScreen::help() const {
     if (state_.frame < static_cast<std::int32_t>(kAudienceEntranceFrames)) {
         return {};
@@ -782,6 +804,7 @@ ScreenHelp AudienceScreen::help() const {
     return help::whole_screen(help::kAudience);
 }
 
+// The clickable rectangle of entry `i`.
 render::Rect AudienceScreen::entry_field(std::size_t i) const {
     return {kHeadingX, entry_top(state_, i) - 2, 180, 19};
 }
@@ -798,6 +821,7 @@ void AudienceScreen::reset_menu() {
     select_under_pointer();
 }
 
+// Highlights the usable entry under the pointer, if any.
 void AudienceScreen::select_under_pointer() {
     for (std::size_t i = 0; i < entry_count(); ++i) {
         if (entry_enabled(i) && entry_field(i).contains(pointer_)) {
@@ -806,6 +830,7 @@ void AudienceScreen::select_under_pointer() {
     }
 }
 
+// Shows the empire's answer to the last order in its words.
 void AudienceScreen::show_reply(const sim::CommandResult& result) {
     if (std::holds_alternative<sim::ExchangeTech>(last_order_) && result.answer == 1) {
         state_.message = art_->exchange_agreed;
@@ -829,12 +854,14 @@ void AudienceScreen::show_reply(const sim::CommandResult& result) {
 void AudienceScreen::show_message(int number, std::uint32_t wording, const sim::CommandResult* offer) {
     const auto it = art_->replies.find(number);
     if (it == art_->replies.end() || it->second.empty()) {
+        OPENMOO2_LOG_WARN("ui", "audience: no wording for message {}, the one on screen stays", number);
         return;
     }
     sim::Rng rng(wording);
     const std::string& text = it->second[rng.rnd(static_cast<std::uint32_t>(it->second.size())) - 1];
     state_.message = offer != nullptr ? with_offer(text, *offer) : text;
     shown_message_ = number;
+    OPENMOO2_LOG_DEBUG("ui", "audience: message {} of the empire shown", number);
 }
 
 // True when the order first goes to the human on the other side; `then` gets it with his answer.
@@ -857,6 +884,7 @@ bool AudienceScreen::ask_human_entry(const sim::Command& command, const std::vec
     }
     other_side_ =
         handlers_.ask_human(command, choices, pointer_, [this, then = std::move(then)](int entry, render::Point at) {
+            OPENMOO2_LOG_DEBUG("ui", "audience: the other human answered with entry {}", entry);
             pointer_ = at;
             restart_scene();  // the scene changes back: a new one, as the other side's was
             then(entry);
@@ -864,6 +892,7 @@ bool AudienceScreen::ask_human_entry(const sim::Command& command, const std::vec
             tracked_message_ = state_.message;
             state_.message_frames = 0;
         });
+    OPENMOO2_LOG_DEBUG("ui", "audience: order {} goes to the human of empire {} first: {}", command.order.index(), view_.empire, other_side_ != nullptr);
     return other_side_ != nullptr;
 }
 
@@ -886,6 +915,7 @@ void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
         return;
     }
     const sim::CommandResult result = handlers_.send(command, false);
+    OPENMOO2_LOG_DEBUG("ui", "audience: order {} to empire {} sent: refusal {}, answer {}, reply {}, offer {} {}", command.order.index(), view_.empire, static_cast<int>(result.refusal), result.answer, result.reply, result.offer_kind, result.message);
     last_order_ = command.order;
     pending_.reset();
     state_.money_pick = false;
@@ -951,6 +981,7 @@ std::string AudienceScreen::offer_item(const sim::CommandResult& offer) const {
     return {};
 }
 
+// Puts the offered item where the message has the offer marker.
 std::string AudienceScreen::with_offer(const std::string& text, const sim::CommandResult& offer) const {
     std::string out;
     for (const char c : text) {
@@ -983,6 +1014,7 @@ void AudienceScreen::propose(std::uint8_t kind) {
         return;
     }
     const sim::CommandResult preview = handlers_.send(command, true);
+    OPENMOO2_LOG_DEBUG("ui", "audience: treaty {} proposed to empire {}: counter-offer kind {}", kind, view_.empire, preview.offer_kind);
     if (preview.ok() && preview.offer_kind != 0 && !art_->counter_menu.entries.empty()) {
         pending_ = command;
         show_message(0xAA, preview.offer_wording, &preview);  // "we will agree if you ..."
@@ -1061,6 +1093,7 @@ void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
             pick_labels_.push_back(std::format("{} BC", m));
         }
     }
+    OPENMOO2_LOG_DEBUG("ui", "audience: pick list (demand {}, kind {}) with {} values", demand, kind, pick_values_.size());
     state_.level = AudienceLevel::pick;
     state_.money_pick = !demand && kind == 4;
     state_.map_pick = false;
@@ -1098,8 +1131,10 @@ void AudienceScreen::map_clicked(render::Point at) {
         }
     }
     if (best < 0) {
+        OPENMOO2_LOG_DEBUG("ui", "audience: map click at {},{}: no candidate star near", at.x, at.y);
         return;
     }
+    OPENMOO2_LOG_DEBUG("ui", "audience: map click picks star {}", best);
     state_.map_pick = false;
     page_values_ = {best};
     pick_chosen(0);
@@ -1128,11 +1163,13 @@ void AudienceScreen::open_exchange() {
         pick_labels_.push_back(at < art_->tech_names.size() ? art_->tech_names[at]
                                                             : std::format("#{}", view_.offers.exchange[k].first));
     }
+    OPENMOO2_LOG_DEBUG("ui", "audience: exchange list with {} technologies", pick_values_.size());
     state_.level = AudienceLevel::pick;
     state_.money_pick = false;
     fill_pick_page();
 }
 
+// A line of the exchange list (computer empire): sends it, or asks "is it a trade" first.
 void AudienceScreen::exchange_picked(std::size_t line) {
     if (line >= view_.offers.exchange.size()) {
         return;
@@ -1173,6 +1210,7 @@ void AudienceScreen::ask_exchange(std::uint16_t take, std::uint16_t give) {
         }
     }
     exchange_pair_ = {take, give};
+    OPENMOO2_LOG_DEBUG("ui", "audience: asks whether application {} for {} is a trade", take, give);
     state_.message = text;
     shown_message_ = 0;
     state_.pick = {art_->exchange_question, art_->counter_menu.entries};  // agree, forget it
@@ -1206,11 +1244,13 @@ void AudienceScreen::fill_pick_page() {
     reset_menu();
 }
 
+// An entry of the pick list: turns the page, cancels, or goes on with the chosen value.
 void AudienceScreen::pick_chosen(std::size_t entry) {
     if (entry >= page_values_.size()) {
         return;
     }
     const std::int32_t value = page_values_[entry];
+    OPENMOO2_LOG_DEBUG("ui", "audience: pick entry {} (value {})", entry, value);
     if (value == -1 || value == -2) {
         pick_page_ += value == -2 ? 1 : static_cast<std::size_t>(-1);
         fill_pick_page();
@@ -1279,6 +1319,7 @@ void AudienceScreen::begin_better(const sim::Command& proposal) {
             state_.pick.entries.push_back(all.entries[i]);
         }
     }
+    OPENMOO2_LOG_DEBUG("ui", "audience: a better offer is wanted, {} kinds of gift possible", better_kinds_.size());
     if (better_kinds_.empty()) {
         decline_better();
         return;
@@ -1288,6 +1329,7 @@ void AudienceScreen::begin_better(const sim::Command& proposal) {
     reset_menu();
 }
 
+// Drops the map, money and system parts of the pick level.
 void AudienceScreen::leave_pick() {
     state_.money_pick = false;
     state_.map_pick = false;
@@ -1296,6 +1338,7 @@ void AudienceScreen::leave_pick() {
 
 // He offers nothing more: the other human's refusal, without another change of sides.
 void AudienceScreen::decline_better() {
+    OPENMOO2_LOG_DEBUG("ui", "audience: nothing added to the offer, it is refused");
     sim::Command proposal = *better_;
     better_.reset();
     leave_pick();
@@ -1309,6 +1352,7 @@ void AudienceScreen::ask_system(const sim::Command& proposal) {
     restart_scene();
     leave_pick();
     better_ = proposal;
+    OPENMOO2_LOG_DEBUG("ui", "audience: the other human is asked about star {}", std::get<sim::ProposeTreaty>(proposal.order).pay_value);
     state_.system = handlers_.describe_system(std::get<sim::ProposeTreaty>(proposal.order).pay_value);
     state_.pick = {state_.system->heading, {state_.system->accept, state_.system->reject}};
     state_.message = state_.system->question;
@@ -1318,12 +1362,14 @@ void AudienceScreen::ask_system(const sim::Command& proposal) {
     reset_menu();
 }
 
+// The added gift is chosen: asks the human again with the richer proposal.
 void AudienceScreen::finish_better(std::int32_t value) {
     sim::Command proposal = *better_;
     better_.reset();
     auto& order = std::get<sim::ProposeTreaty>(proposal.order);
     order.pay_kind = pick_kind_ == 4 ? 1 : (pick_kind_ == 3 ? 2 : 4);
     order.pay_value = static_cast<std::uint16_t>(value);
+    OPENMOO2_LOG_DEBUG("ui", "audience: better offer adds kind {} value {}", order.pay_kind, order.pay_value);
     leave_pick();
     if (order.pay_kind == 2 && handlers_.describe_system) {
         ask_system(proposal);
@@ -1369,7 +1415,9 @@ void AudienceScreen::exchange_human(std::uint16_t take) {
     }
 }
 
+// A menu entry was chosen: opens a submenu or list, or sends the order.
 void AudienceScreen::choose(std::size_t entry) {
+    OPENMOO2_LOG_DEBUG("ui", "audience: entry {} chosen in menu level {}", entry, static_cast<int>(state_.level));
     const bool asks_first = state_.level == AudienceLevel::main &&
                             (view_.messages[entry] == 36 || view_.messages[entry] == 37);  // war, surrender
     if (!asks_first && state_.level != AudienceLevel::better) {  // (the words about a better offer stay)
@@ -1528,6 +1576,7 @@ void AudienceScreen::choose(std::size_t entry) {
     }
 }
 
+// An event of the scene; opens the other human's screen when an order waits for one.
 Transition AudienceScreen::handle(const InputEvent& event) {
     Transition result = react(event);
     if (other_side_) {
@@ -1552,6 +1601,7 @@ void AudienceScreen::skip_entrance() {
     }
 }
 
+// Keys and clicks: skip the entrance, leave, back out of a submenu, or choose an entry.
 Transition AudienceScreen::react(const InputEvent& event) {
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
     if (view_.request.message != 0) {
@@ -1562,6 +1612,7 @@ Transition AudienceScreen::react(const InputEvent& event) {
             return Transition::stay();
         }
         if (!entrance_runs()) {
+            OPENMOO2_LOG_DEBUG("ui", "audience closes");
             return Transition::pop();
         }
         skip_entrance();  // a click or key skips the entrance
@@ -1570,10 +1621,12 @@ Transition AudienceScreen::react(const InputEvent& event) {
     if (state_.closing && (event.type == InputEvent::Type::key_down ||
                            (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left))) {
         if (last_words_) {
+            OPENMOO2_LOG_DEBUG("ui", "audience: the empire's last words");
             last_words_ = false;
             show_message(kReplyEnds, wording_);
             return Transition::stay();
         }
+        OPENMOO2_LOG_DEBUG("ui", "audience closes: its end was announced");
         return Transition::pop();  // the audience was announced to be over
     }
     if (event.type == InputEvent::Type::key_down) {
@@ -1587,12 +1640,14 @@ Transition AudienceScreen::react(const InputEvent& event) {
                     decline_better();
                     return Transition::stay();
                 }
+                OPENMOO2_LOG_DEBUG("ui", "audience: escape backs out of menu level {}", static_cast<int>(state_.level));
                 state_.money_pick = false;
                 state_.map_pick = false;
                 state_.level = AudienceLevel::main;  // back out of a submenu
                 reset_menu();
                 return Transition::stay();
             }
+            OPENMOO2_LOG_DEBUG("ui", "audience closes: escape");
             return Transition::pop();
         }
     }
@@ -1609,6 +1664,7 @@ Transition AudienceScreen::react(const InputEvent& event) {
             if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
                 if (state_.level == AudienceLevel::main &&
                     i + 1 == count) {  // the last entry of both menus: "good bye"
+                    OPENMOO2_LOG_DEBUG("ui", "audience closes: good bye");
                     return Transition::pop();
                 }
                 if (handlers_.send) {
@@ -1666,8 +1722,10 @@ bool AudienceScreen::next_frame(std::int32_t& clock) noexcept {
     return true;
 }
 
+// One screen tick: the next picture of the entrance or of the loop.
 Transition AudienceScreen::tick() {
     if (leave_ && handlers_.ask_human) {
+        OPENMOO2_LOG_DEBUG("ui", "audience closes after the surrender");
         return Transition::pop().fading(true, false);
     }
     if (state_.still || state_.empty_room) {
@@ -1686,6 +1744,7 @@ Transition AudienceScreen::tick() {
     return Transition::stay();
 }
 
+// When the message changed, keeps the old one as past: parts of its outline can stay.
 void AudienceScreen::track_message() {
     if (state_.message != tracked_message_) {
         state_.past.push_back({tracked_message_, 1, state_.message_frames + 1});

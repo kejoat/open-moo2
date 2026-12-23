@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The screens' access to the player's LBX files: decoded pictures, sprites, fonts and texts, cached, in the
+// data's language.
 #include "openmoo2/ui/assets.hpp"
 
 #include <format>
 
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -15,6 +18,7 @@ constexpr std::size_t kHelpRecordSize = 1403;
 constexpr std::size_t kHelpTextOffset = 103;
 constexpr std::size_t kHelpTitleLength = 80;
 
+// A NUL-ended string of at most `length` bytes of a help record.
 std::string help_field(std::span<const std::uint8_t> raw, std::size_t at, std::size_t length) {
     std::string s;
     for (std::size_t i = at; i < at + length && raw[i] != 0; ++i) {
@@ -25,6 +29,7 @@ std::string help_field(std::span<const std::uint8_t> raw, std::size_t at, std::s
 
 }  // namespace
 
+// Picture `entry` of an archive, decoded once.
 Expected<std::shared_ptr<const formats::Picture>, std::string> Assets::picture(std::string_view archive,
                                                                                std::size_t entry) {
     const std::string up = content::to_upper_ascii(archive);
@@ -33,17 +38,21 @@ Expected<std::shared_ptr<const formats::Picture>, std::string> Assets::picture(s
     }
     auto bytes = files_->entry(up, entry);
     if (!bytes) {
+        OPENMOO2_LOG_WARN("ui", "picture {}:{} missing: {}", up, entry, bytes.error());
         return Unexpected<std::string>{bytes.error()};
     }
     auto pic = formats::parse_picture(*bytes, std::format("{}:{}", up, entry));
     if (!pic) {
+        OPENMOO2_LOG_WARN("ui", "picture {}:{} not decoded: {}", up, entry, pic.error().message);
         return Unexpected<std::string>{pic.error().message};
     }
     auto shared = std::make_shared<const formats::Picture>(std::move(*pic));
     pictures_.emplace(std::make_tuple(up, entry), shared);
+    OPENMOO2_LOG_TRACE("ui", "picture {}:{} loaded", up, entry);
     return shared;
 }
 
+// One frame of a picture as runs to draw, made once.
 Expected<std::shared_ptr<const render::Sprite>, std::string> Assets::sprite(std::string_view archive, std::size_t entry,
                                                                             std::size_t frame) {
     const std::string up = content::to_upper_ascii(archive);
@@ -60,13 +69,16 @@ Expected<std::shared_ptr<const render::Sprite>, std::string> Assets::sprite(std:
     }
     auto s = render::make_sprite(*bytes, **pic, frame, std::format("{}:{}", up, entry));
     if (!s) {
+        OPENMOO2_LOG_DEBUG("ui", "sprite {}:{} frame {} not made: {}", up, entry, frame, s.error().message);
         return Unexpected<std::string>{s.error().message};
     }
     auto shared = std::make_shared<const render::Sprite>(std::move(*s));
     sprites_.emplace(std::make_tuple(up, entry, frame), shared);
+    OPENMOO2_LOG_TRACE("ui", "sprite {}:{} frame {} made", up, entry, frame);
     return shared;
 }
 
+// Palette `n` of the font archive (entry n + 1).
 Expected<std::shared_ptr<const formats::PaletteEntry>, std::string> Assets::font_palette(std::size_t n) {
     if (auto it = palettes_.find(n); it != palettes_.end()) {
         return it->second;
@@ -85,6 +97,7 @@ Expected<std::shared_ptr<const formats::PaletteEntry>, std::string> Assets::font
     return shared;
 }
 
+// The font archive of the data's language.
 std::string Assets::font_archive_name() const {
     // The language's own font file holds the glyphs of the letters ASCII lacks (docs/re/formats/lbx-text.md "Letters
     // beyond ASCII"): FONTS + G / F / S / I; English, and a language whose file is missing, use FONTS.LBX.
@@ -99,6 +112,7 @@ std::string Assets::font_archive_name() const {
     return std::string{kFontArchive};
 }
 
+// The fonts with composed umlauts, loaded once.
 Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     if (fonts_) {
         return fonts_;
@@ -106,11 +120,13 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     const std::string archive = font_archive_name();
     auto bytes = files_->entry(archive, 0);
     if (!bytes) {
+        OPENMOO2_LOG_WARN("ui", "fonts missing: {}", bytes.error());
         return Unexpected<std::string>{bytes.error()};
     }
     const std::string name = std::format("{}:0", archive);
     auto file = formats::parse_font_file(*bytes, name);
     if (!file) {
+        OPENMOO2_LOG_WARN("ui", "fonts {} not read: {}", name, file.error().message);
         return Unexpected<std::string>{file.error().message};
     }
     auto set = render::make_font_set(*file, name);
@@ -122,10 +138,12 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     return fonts_;
 }
 
+// The blend colours the font archive carries.
 Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string> Assets::blend_colours() {
     const std::string archive = font_archive_name();
     auto bytes = files_->entry(archive, 0);
     if (!bytes) {
+        OPENMOO2_LOG_WARN("ui", "fonts {}: blend colours missing: {}", archive, bytes.error());
         return Unexpected<std::string>{bytes.error()};
     }
     auto file = formats::parse_font_file(*bytes, std::format("{}:0", archive));
@@ -148,6 +166,7 @@ constexpr LanguageArchives kLanguages[] = {{"ESTRGERM.LBX", "HGSTRNGS.LBX"},
                                            {"ESTRITAL.LBX", "HISTRNGS.LBX"}};
 }  // namespace
 
+// The names of the technology applications in the data's language.
 Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::tech_names() {
     if (!tech_names_) {
         auto bytes = files_->entry("TECHNAME.LBX", language());
@@ -174,6 +193,7 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> descripti
         bytes = files.entry(archive, entry);
     }
     if (!bytes) {
+        OPENMOO2_LOG_DEBUG("ui", "description entry {} of language {} missing: {}", entry, language, bytes.error());
         return Unexpected<std::string>{bytes.error()};
     }
     auto table = formats::parse_text_table(*bytes, std::format("{}:{}", archive, entry));
@@ -184,6 +204,7 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> descripti
 }
 }  // namespace
 
+// The design screen's texts of the special systems.
 Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::special_descriptions() {
     if (!special_descriptions_) {
         auto records = description_records(*files_, language(), 1);
@@ -195,6 +216,7 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::s
     return special_descriptions_;
 }
 
+// The design screen's texts of the weapons.
 Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::weapon_notes() {
     if (!weapon_notes_) {
         auto records = description_records(*files_, language(), 3);
@@ -206,6 +228,7 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::w
     return weapon_notes_;
 }
 
+// The data's language: 0 English, else the number of the found E-string archive (1..4).
 unsigned Assets::language() const {
     unsigned n = 1;
     for (const LanguageArchives& l : kLanguages) {
@@ -217,6 +240,7 @@ unsigned Assets::language() const {
     return 0;
 }
 
+// An entry of the language's help archive; English when the language has none.
 Expected<std::span<const std::uint8_t>, std::string> Assets::help_entry(std::size_t entry) {
     constexpr std::string_view kHelpArchives[] = {"HELP.LBX", "GER_HELP.LBX", "FRE_HELP.LBX", "SPA_HELP.LBX",
                                                   "ITA_HELP.LBX"};
@@ -228,6 +252,7 @@ Expected<std::span<const std::uint8_t>, std::string> Assets::help_entry(std::siz
     return bytes;
 }
 
+// The text of one help record.
 Expected<std::string, std::string> Assets::help_text(std::size_t record) {
     auto help = help_record(record);
     if (!help) {
@@ -236,6 +261,7 @@ Expected<std::string, std::string> Assets::help_text(std::size_t record) {
     return std::move(help->text);
 }
 
+// The raw bytes of help record `record`.
 Expected<std::span<const std::uint8_t>, std::string> Assets::help_bytes(std::size_t record) {
     const auto bytes = help_entry(0);
     if (!bytes) {
@@ -243,12 +269,14 @@ Expected<std::span<const std::uint8_t>, std::string> Assets::help_bytes(std::siz
     }
     const std::size_t start = kHelpTableHeader + record * kHelpRecordSize;
     if (start + kHelpRecordSize > bytes->size()) {
+        OPENMOO2_LOG_WARN("ui", "help record {} outside the help archive ({} bytes)", record, bytes->size());
         return Unexpected<std::string>{
             std::format("help record {} lies outside entry 0 of the help archive ({} bytes)", record, bytes->size())};
     }
     return bytes->subspan(start, kHelpRecordSize);
 }
 
+// One help record: title, text and the record of the next page (all ones = the following).
 Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record) {
     constexpr std::size_t kNextOffset = 99;
     const auto raw = help_bytes(record);
@@ -266,6 +294,7 @@ Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record
     return out;
 }
 
+// A long text of the main text archive; English when the language has none.
 Expected<std::string, std::string> Assets::main_text(std::size_t entry) {
     // The language's own file holds the texts of the data's language (German, French, Spanish, Italian: the same 14
     // entries; verified 2026-12-18 with the German data, the build screen's description of an item is German there).
@@ -288,10 +317,12 @@ Expected<std::string, std::string> Assets::main_text(std::size_t entry) {
     return *text;
 }
 
+// Message `number` of a text archive that holds 6 entries per message, one per language.
 Expected<std::string, std::string> Assets::language_message(std::string_view archive, std::size_t number) {
     const std::size_t entry = 6 * number + language();
     auto bytes = files_->entry(archive, entry);
     if (!bytes) {
+        OPENMOO2_LOG_DEBUG("ui", "message {} of {} missing: {}", number, archive, bytes.error());
         return Unexpected<std::string>{bytes.error()};
     }
     auto text = formats::parse_message(*bytes, std::format("{}:{}", archive, entry));
@@ -301,6 +332,7 @@ Expected<std::string, std::string> Assets::language_message(std::string_view arc
     return *text;
 }
 
+// The H or E string table of the data's language.
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_strings(bool h) {
     std::string_view archive = h ? kHStringArchive : kEnglishEStrings;
     for (const LanguageArchives& l : kLanguages) {
@@ -311,15 +343,18 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_
     }
     auto bytes = files_->entry(archive, 0);
     if (!bytes) {
+        OPENMOO2_LOG_WARN("ui", "no strings table from {}: {}", archive, bytes.error());
         return Unexpected<std::string>{bytes.error()};
     }
     auto table = formats::parse_string_table(*bytes, std::format("{}:0", archive));
     if (!table) {
+        OPENMOO2_LOG_WARN("ui", "no strings table from {}: {}", archive, table.error().message);
         return Unexpected<std::string>{table.error().message};
     }
     return std::make_shared<const formats::StringTable>(std::move(*table));
 }
 
+// The H, E, English E and R string tables, each loaded once.
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::h_strings() {
     if (!h_strings_) {
         auto t = load_strings(true);
