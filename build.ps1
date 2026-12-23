@@ -19,7 +19,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('all', 'configure', 'build', 'test', 'clean')][string]$Action = 'all',
-    [ValidateSet('windows-debug', 'windows-release', 'windows-asan')][string]$Preset = 'windows-debug',
+    [ValidateSet('windows-debug', 'windows-release', 'windows-checked', 'windows-debug-fast', 'windows-asan')][string]$Preset = 'windows-debug',
     # Separate build folder, relative to the repo root or absolute (default local\build\<preset>)
     [string]$BuildDir,
     # Only the tests whose name matches this regular expression (ctest -R)

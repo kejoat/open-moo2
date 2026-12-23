@@ -12,8 +12,19 @@ py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug
 py -3 -I original/tools/reference_suite.py --list                                                  # the table
 ```
 
-Run it through the memory wrapper of the owner's PC (`local/tmp/heavy.py --`). It starts at most 4 test processes side by
-side, headless (`SDL_VIDEODRIVER=offscreen`) and muted, each in its own scratch working folder (the crash tests write
+**Which build** (#472, measured 2026-12-23, all with the same result: 428 tests, 781,470 assertions):
+
+| Preset | Whole suite | Notices |
+|---|---|---|
+| `windows-checked` | 2.5 minutes | a wrong rule value, a wrong pixel, an index behind the end of a container: the build for every day |
+| `windows-debug-fast` | 6 minutes | also an iterator into memory that was given back: once a day |
+| `windows-debug` | 18 to 33 minutes | also variables read before they are set; for stepping through one failing case |
+
+The first two with `--jobs 16`, the last with 8, on a busy PC.
+
+Run it through the memory wrapper of the owner's PC (`local/tmp/heavy.py --`). It starts 4 test processes side by side
+(`--jobs N`; more than 16 gain nothing, the longest group alone sets the time; about 130 MB each), headless
+(`SDL_VIDEODRIVER=offscreen`) and muted, each in its own scratch working folder (the crash tests write
 there), and removes the scratch folder at the end.
 
 ## Output and exit code
