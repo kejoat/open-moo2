@@ -1653,11 +1653,11 @@ private:
             if (sget(s, S_SPECIAL) == SPECIAL_MONSTER) {
                 sset(s, S_SPECIAL, 0);
             }
+            OPENMOO2_LOG_TRACE(
+                "sim",
+                "galaxy: empire {} has its home at star {}, planet {} (size {}, climate {}, minerals {}, gravity {})",
+                owner, s, p, pget(p, P_SIZE), pget(p, P_CLIMATE), pget(p, P_MINERALS), pget(p, P_GRAVITY));
         }
-        OPENMOO2_LOG_TRACE(
-            "sim",
-            "galaxy: empire {} has its home at star {}, planet {} (size {}, climate {}, minerals {}, gravity {})",
-            owner, s, p, pget(p, P_SIZE), pget(p, P_CLIMATE), pget(p, P_MINERALS), pget(p, P_GRAVITY));
         food_planets();
     }
 
@@ -2579,8 +2579,8 @@ private:
                     break;
                 }
             }
-            OPENMOO2_LOG_TRACE("sim", "galaxy: {} of {} monsters placed, no star far enough", placed.size(), n);
             if (chosen == -1) {
+                OPENMOO2_LOG_TRACE("sim", "galaxy: {} of {} monsters placed, no star far enough", placed.size(), n);
                 return;
             }
             sset(chosen, S_SAVED_SPECIAL, sget(chosen, S_SPECIAL));
@@ -2726,7 +2726,7 @@ private:
                     break;
                 }
             }
-            OPENMOO2_LOG_TRACE("sim", "galaxy: no star found for a wormhole end");
+            OPENMOO2_LOG_TRACE("sim", "galaxy: wormhole end at star {} after {} tries (-1 none)", a, tries);
             if (a != -1) {
                 link_wormhole(a, homes);
             }
@@ -2806,7 +2806,8 @@ private:
                 leader_state_[uz(taken)] = 5;
                 stranded_.emplace_back(taken, s);
             }
-            OPENMOO2_LOG_TRACE("sim", "galaxy: stranded leader {} at star {}", taken, s);
+            OPENMOO2_LOG_TRACE("sim", "galaxy: star {}, stranded leader {} (-1 none, the special is removed)", s,
+                               taken);
         }
     }
 
@@ -2889,14 +2890,12 @@ private:
 Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules, const GalaxyInputs& inputs,
                                                        const GalaxySettings& settings) {
     if (settings.size >= kGalaxySizes || settings.age >= kGalaxyAges || settings.difficulty >= kDifficulties) {
-        return Unexpected {
-            "galaxy settings out of range: size " + std::to_string(settings.size) + " (0..3), age " +
-                std::to_string(settings.age) + " (0..2), difficulty " + std::to_string(settings.difficulty) +
-                OPENMOO2_LOG_TRACE("sim", "galaxy generator: settings out of range: size {}, age {}, difficulty {}",
-                                   static_cast<int>(settings.size), static_cast<int>(settings.age),
-                                   static_cast<int>(settings.difficulty));
-            " (0..4)"
-        };
+        OPENMOO2_LOG_TRACE("sim", "galaxy generator: settings out of range: size {}, age {}, difficulty {}",
+                           static_cast<int>(settings.size), static_cast<int>(settings.age),
+                           static_cast<int>(settings.difficulty));
+        return Unexpected{"galaxy settings out of range: size " + std::to_string(settings.size) + " (0..3), age " +
+                          std::to_string(settings.age) + " (0..2), difficulty " + std::to_string(settings.difficulty) +
+                          " (0..4)"};
     }
     if (settings.players < 1 || settings.players > 8) {
         return Unexpected{"players must be 1..8, is " + std::to_string(settings.players)};

@@ -25,7 +25,7 @@ int Movement::parsecs_between(int x1, int y1, int x2, int y2) noexcept {
     return static_cast<int>(q);
 }
 
-// A ship's range; the extended fuel tanks special adds half; non-players reach everywhere.
+// A ship's range; special 11 adds half; non-players reach everywhere.
 int Movement::ship_range(int ship) const {
     const int owner = s8(s_.ships.u8(ship, kShOwner));
     if (owner >= 8) {

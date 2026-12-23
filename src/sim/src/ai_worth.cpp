@@ -335,7 +335,7 @@ std::vector<AiFreePlanet> Ai::free_planets(int p) const {
     return list;
 }
 
-// Removes planets that a colony ship is heading to or a queued colony base covers.
+// Removes planets that a colony ship is heading to or a queued building 11 covers.
 void Ai::drop_claimed_planets(int p, std::vector<AiFreePlanet>& list) {
     const auto& pln = s_.planets;
     auto& col = s_.colonies;

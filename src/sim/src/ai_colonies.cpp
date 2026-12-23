@@ -331,7 +331,7 @@ void Ai::new_tech_queues(int p, int gained) {
             }
             w[static_cast<std::size_t>(b)] = weight;
         }
-        // The gravity generator only where the gravity hurts the race.
+        // Building 33 only where the gravity hurts the race.
         if (known(r_.queue_gravity[0]) && !has(25)) {
             const int grav = s_.planets.u8(econ_.planet_of(c), 6);
             if (grav == 0) {
