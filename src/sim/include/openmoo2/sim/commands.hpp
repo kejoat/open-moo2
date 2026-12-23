@@ -272,8 +272,9 @@ struct ExchangeTech {
     friend bool operator==(const ExchangeTech&, const ExchangeTech&) = default;
 };
 
-// The scene of a talk with another human at the same computer opens (`opens`) or changes sides: no order of the player,
-// but the scene draws from the game's generator (docs/re/hotseat.md "Talks of two humans", #411).
+// The scene of a talk opens (`opens`) or, with another human at the same computer, changes sides: no order of the
+// player, but the scene draws from the game's generator (docs/re/hotseat.md "Talks of two humans", #411;
+// docs/re/diplomacy-audience.md "Draws of an audience", #458).
 struct TalkScene {
     std::uint8_t other = 0;
     bool opens = false;
@@ -467,6 +468,10 @@ struct ColonyOutlook {
 
 // The most freighters the empire can scrap now: all but the five of every colonist on its way (0xFF477).
 [[nodiscard]] int freighters_to_scrap(const TurnState& state, PlayerId player);
+
+// Does the audience of `player` with `other` build the lists of the exchange of technologies when it opens (one draw)?
+// Only a computer player who talks and offers the full menu does (#458).
+[[nodiscard]] bool audience_builds_lists(const TurnState& state, PlayerId player, int other);
 
 // True for the orders of the diplomacy screen and the audience (they draw from the generator and may change designs).
 [[nodiscard]] bool is_diplomacy_order(const Command& command);

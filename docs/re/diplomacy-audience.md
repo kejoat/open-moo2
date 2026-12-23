@@ -104,6 +104,22 @@ stays as its entrance starts (the entrance's first picture, no hologram, no move
 complete; the remake's picture equals the capture. The remake draws it from `AudienceView::talks` (`AudienceState::empty_room`); the mode global is not read from the save yet. An attitude
 of -100 alone did not trigger it (a capture with a war and attitude -100 shows the normal menu).
 
+## Draws of an audience the player opens (#458)
+
+*Verified* 2026-12-23 (1.31 English, every `rnd` call recorded with its argument, a save with four met computer players and two edited
+copies; the first four rows also in a war):
+
+| Scene | Draws when it opens |
+|---|---|
+| full menu (four empires and a war) | `rnd(3)` (music), `rnd(w)` (greeting, prepared), `rnd(150)` (lists of the exchange), `rnd(w)` (greeting, shown) |
+| restricted menu (the pick at either empire) | `rnd(3)`, `rnd(w)`, `rnd(w)` |
+| the empire refuses to talk | `rnd(3)`, `rnd(w)`, `rnd(w)` |
+
+`w` = number of wordings of the message. **Nothing else draws:** opening and cancelling the pages (propose, demand, gift, the technology
+pickers, the exchange and "forget it", the war question), good bye and the clicks that end a refusal. Answers draw as described in
+[`diplomacy-actions.md`](diplomacy-actions.md). The remake makes the opening draws with `sim::TalkScene`, given by the scene when it opens
+(both modes); the views only look ahead at the generator.
+
 ## Statements: an empire comes by itself (*verified* 2026-12-19, two messages pixel equal)
 
 Check 11 of the windows after a turn ([`turn-reports.md`](turn-reports.md) section 1). Byte +0x657 + (the human's number) in the record of the
