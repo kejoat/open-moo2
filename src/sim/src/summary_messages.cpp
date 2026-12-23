@@ -140,6 +140,10 @@ public:
     [[nodiscard]] SummaryValue ship_class(int n) const {
         return {.kind = Kind::ship_class, .value = ship_field(n, kShipClass)};
     }
+    // The planet of a colony message (colony_message).
+    [[nodiscard]] int colony_planet() const {
+        return u8(2) | (state_->planets.count() > kPlanetSlotCount ? u8(kColonyPlanetHigh) << 8 : 0);
+    }
     // The star of a planet and the planet's place in its system.
     [[nodiscard]] SummaryValue planet(int n) const {
         SummaryValue v{.kind = Kind::planet};
@@ -221,7 +225,7 @@ void rising(const Reader& r, const SummaryValue& place, int viewer, std::vector<
 
 // Messages about one colony, by subtype (+3).
 void colony_message(const Reader& r, int viewer, std::vector<SummaryPart>& out) {
-    const SummaryValue place = r.planet(r.u8(2));
+    const SummaryValue place = r.planet(r.colony_planet());
     const int subtype = r.u8(3);
     switch (subtype) {
         case 0:
@@ -297,7 +301,7 @@ SummaryMessage summary_message(const TurnState& state, int viewer, const Message
     switch (record[0]) {
         case 0:
             colony_message(r, viewer, out.parts);
-            out.colony = colony_of(state, r.u8(2), viewer);
+            out.colony = colony_of(state, r.colony_planet(), viewer);
             break;
         case 1:
             add(kAlliance, {r.race(r.s16(2)), r.race(r.s16(4))});
@@ -342,7 +346,7 @@ SummaryMessage summary_message(const TurnState& state, int viewer, const Message
             } else if (r.u8(7) == 0) {
                 add(kBeastOtherShip, {r.race(r.ship_field(ship, kShipOwner))});
             } else {
-                add(kBeastYourShip, {r.ship(ship), r.star(r.s8(4))});
+                add(kBeastYourShip, {r.ship(ship), r.star(r.u8(4))});
                 if (r.s8(5) != -1) {
                     fate(r.s8(5), r.s8(6));
                 }
@@ -360,10 +364,10 @@ SummaryMessage summary_message(const TurnState& state, int viewer, const Message
             }
             break;
         case 12:
-            add(kMines, {r.star(r.s8(2))});
+            add(kMines, {r.star(r.u8(2))});
             break;
         case 13:
-            add(kMinesOfficer, {r.star(r.s8(2))});
+            add(kMinesOfficer, {r.star(r.u8(2))});
             fate(r.s8(3), r.s8(4));
             break;
         case 14:
