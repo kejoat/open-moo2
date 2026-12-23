@@ -1584,9 +1584,9 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
         // A fleet icon opens the fleet panel.
         for (const PopupIcon& ship : art_->ships) {
             if (map_.open_fleet && ship.field.contains({event.pos.x - origin_.x, event.pos.y - origin_.y})) {
-                OPENMOO2_LOG_DEBUG("ui", "star system box: fleet icon of owner {} clicked, fleet panel opens {}",
-                                   ship.owner, panel.next != nullptr);
+                OPENMOO2_LOG_DEBUG("ui", "star system box: fleet icon of owner {} clicked", ship.owner);
                 Transition panel = map_.open_fleet(ship.owner);
+                OPENMOO2_LOG_DEBUG("ui", "star system box: fleet panel opens {}", panel.next != nullptr);
                 return panel.next ? Transition::replace(std::move(panel.next)) : Transition::stay();
             }
         }
