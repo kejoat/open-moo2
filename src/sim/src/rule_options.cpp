@@ -16,7 +16,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 64> kRegistry{{
+constexpr std::array<RuleOptionDef, 65> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -245,6 +245,15 @@ constexpr std::array<RuleOptionDef, 64> kRegistry{{
      "2 pixels further right from the second opening on. Fix: always the place of the first one.",
      "1.31: Auf der rechten Kartenseite steht das Flottenfenster dort, wo die Breite des zuvor gezeigten Fensters es "
      "hinsetzt: ab dem zweiten Öffnen 2 Pixel weiter rechts. Fix: immer der Platz des ersten."},
+    {"fix.ui.queue_moves", F, true, true, "Moving a repeated item in the build queue",
+     "Verschieben eines wiederholten Auftrags in der Bauliste",
+     "1.31: moving an item that has a repeat marker deletes the item behind the pair, and an item moved onto a "
+     "repeated "
+     "one takes the marker over. Fix: the item and its marker move together, nothing is lost.",
+     "1.31: Wer einen Auftrag mit Wiederholung verschiebt, verliert den Auftrag dahinter, und ein auf einen "
+     "wiederholten Auftrag verschobener übernimmt dessen Wiederholung. Fix: Auftrag und Wiederholung wandern "
+     "gemeinsam, "
+     "nichts geht verloren."},
     {"fix.ui.race_selection_custom_button", F, true, true, "Custom race button and picture",
      "Eigenes-Volk-Knopf und -Bild",
      "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the chosen picture "

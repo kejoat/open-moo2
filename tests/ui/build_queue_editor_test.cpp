@@ -80,6 +80,46 @@ TEST_CASE("build queue editor: a repeat marker follows its item and is removed w
     CHECK(m.queue() == Queue{kSpy, kRep, 7, kE, kE, kE, kE});
 }
 
+TEST_CASE("build queue editor: a move with a repeat marker, whole and as the original does it (#235)", "[ui][build]") {
+    // The original's results come from its own routine (0xB230D), run for every queue of up to seven slots.
+    constexpr std::int16_t a = 20, b = 21, c = 22, d = 23, no = sim::kQueueEmpty;
+    struct Move {
+        Queue before{};
+        int from = 0;
+        int to = 0;
+        Queue original{};
+        Queue whole{};
+    };
+    const std::vector<Move> moves = {
+        {{a, b, kRep, d, no, no, no}, 0, 2, {b, a, kRep, d, no, no, no}, {b, kRep, a, d, no, no, no}},
+        {{a, kRep, c, no, no, no, no}, 0, 2, {a, kRep, no, no, no, no, no}, {c, a, kRep, no, no, no, no}},
+        {{a, kRep, c, d, no, no, no}, 1, 2, {d, a, kRep, no, no, no, no}, {c, a, kRep, d, no, no, no}},
+        {{a, b, kRep, d, no, no, no}, 1, 0, {b, kRep, a, no, no, no, no}, {b, kRep, a, d, no, no, no}},
+        {{a, kRep, c, d, no, no, no}, 3, 1, {d, a, kRep, c, no, no, no}, {d, a, kRep, c, no, no, no}},
+        {{a, b, c, d, no, no, no}, 0, 2, {b, c, a, d, no, no, no}, {b, c, a, d, no, no, no}},
+    };
+    for (const Move& m : moves) {
+        for (const bool whole : {false, true}) {
+            CAPTURE(m.before, m.from, m.to, whole);
+            sim::BuildScreenView v = view_with(m.before);
+            v.whole_moves = whole;
+            ui::BuildQueueEditor e(v);
+            e.click_slot(m.from);
+            e.click_slot(m.to);
+            CHECK(e.queue() == (whole ? m.whole : m.original));
+        }
+    }
+    // A removal takes the item and its marker only, in both.
+    for (const bool whole : {false, true}) {
+        sim::BuildScreenView v = view_with({a, kRep, c, d, no, no, no});
+        v.whole_moves = whole;
+        ui::BuildQueueEditor e(v);
+        e.click_slot(0);
+        e.click_slot(0);
+        CHECK(e.queue() == Queue{c, d, no, no, no, no, no});
+    }
+}
+
 TEST_CASE("build queue editor: REPEAT BUILD adds the next item followed by a marker", "[ui][build]") {
     ui::BuildQueueEditor e(view_with({kE, kE, kE, kE, kE, kE, kE}));
     e.start_repeat();
@@ -120,9 +160,15 @@ TEST_CASE("build queue editor: building 11 is limited by the free planets; new s
 TEST_CASE("build queue editor: OK asks about markers that stand before another item", "[ui][build]") {
     ui::BuildQueueEditor e(view_with({kTG, kHouse, kSpy, kE, kE, kE, kE}));
     CHECK(e.first_marker_before_item() == 0);
+    e.delete_markers_before_items();  // the one that moves up is left for a second question (#235)
+    CHECK(e.queue() == Queue{kHouse, kSpy, kE, kE, kE, kE, kE});
+    CHECK(e.first_marker_before_item() == 0);
     e.delete_markers_before_items();
     CHECK(e.queue() == Queue{kSpy, kE, kE, kE, kE, kE, kE});
     CHECK(e.first_marker_before_item() == -1);
+    ui::BuildQueueEditor repeated(view_with({kHouse, kRep, kTG, 7, kE, kE, kE}));  // the marker goes with it
+    repeated.delete_markers_before_items();
+    CHECK(repeated.queue() == Queue{kTG, 7, kE, kE, kE, kE, kE});
     ui::BuildQueueEditor last(view_with({kSpy, kTG, kE, kE, kE, kE, kE}));
     CHECK(last.first_marker_before_item() == -1);  // trade goods last: nothing stands behind it
     const sim::SetBuildQueue c = e.command();

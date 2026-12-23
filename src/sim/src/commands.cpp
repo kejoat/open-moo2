@@ -207,7 +207,8 @@ CommandResult check_items(const EconomyState& st, const Ai& ai, int c, const std
         const auto count = std::ranges::count(items, items[k]);
         if (q == kQueueRepeat) {
             const int before = k == 0 ? kQueueEmpty : items[k - 1];
-            if (k == 0 || before == kQueueRepeat || before == kQueueHousing || before == kQueueTradeGoods) {
+            // Behind housing or trade goods it means nothing, but a move can put it there (#235).
+            if (k == 0 || before == kQueueRepeat) {
                 return refuse(CommandRefusal::misplaced_repeat,
                               std::format("colony {}: a repeat marker in slot {} after item {}", c, k, before));
             }

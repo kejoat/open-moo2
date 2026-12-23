@@ -43,7 +43,7 @@ opens it). `build_screen_run` (0xb4041):
 | an entry of the building list that is **not** in the queue | appended at the first empty slot (`build_queue_add`, 0xb1715); queue full = a notice | verified (housing appended after trade goods) |
 | an entry of the building list that **is** in the queue | removed (toggle: buildings, trade goods and housing are never twice in a queue) | verified (housing removed again) |
 | an entry of the ship list | appended (repeatable: several spies, freighters, ships); a ship design takes a free ship record at once (mode 6) | appended: verified (spy, freighters); ship record: static + save (formats/save.md) |
-| a queue slot, then another slot | the first item is moved **before** the second (`build_queue_move_before`, 0xb230d); a repeat marker moves with its item | verified (slot 2 moved before slot 0) |
+| a queue slot, then another slot | the first item is moved **before** the second (`build_queue_move_before`, 0xb230d); a repeat marker moves with its item, with side effects ([`build-screen.md`](build-screen.md) "Editing") | verified (slot 2 moved before slot 0) |
 | a queue slot twice | the item is removed (`build_queue_delete_slot`, 0xb1e77); a following repeat marker goes with it; a ship under construction is released (mode 5, destination 0xFFFF; a confirmation when it is a refit, mode 4) | static |
 | REPEAT BUILD, then an item | the item followed by the repeat marker (-10) | static |
 | AUTO BUILD | toggles the automatic-build flag (written to +0x129 at OK) | static |
@@ -63,8 +63,8 @@ or have something moved before it (a notice) (*static*; 1.40b23 also protects a 
 
 1. The automatic-build flag goes to +0x129.
 2. While trade goods, housing or a repeat marker stand **before another item** (those never finish, the items behind
-   them would never be built), a confirmation asks whether to delete them; yes deletes every such marker item, no
-   keeps the queue as it is (*verified*: trade goods before two items, yes: the colony got the two items only).
+   them would never be built), a confirmation asks whether to delete them; yes deletes it and asks
+   again while another one is left ([`build-screen.md`](build-screen.md) "Editing"), no keeps the queue as it is (*verified*: trade goods before two items, yes: the colony got the two items only).
 3. Ships of the colony's old queue that are not in the copy are released (an officer on board goes back to the pool,
    mode 5, destination 0xFFFF; `build_queue_release_ships`, 0xb23fa).
 4. The seven codes of the copy are written to +0x115.

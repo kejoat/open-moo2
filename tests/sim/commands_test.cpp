@@ -211,8 +211,10 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         TurnState s = small_state();
         CHECK(apply_command(s, rules, queue({kQueueRepeat, -1, -1, -1, -1, -1, -1})).refusal ==
               CommandRefusal::misplaced_repeat);
-        CHECK(apply_command(s, rules, queue({kQueueHousing, kQueueRepeat, -1, -1, -1, -1, -1})).refusal ==
+        CHECK(apply_command(s, rules, queue({kQueueSpy, kQueueRepeat, kQueueRepeat, -1, -1, -1, -1})).refusal ==
               CommandRefusal::misplaced_repeat);
+        TurnState moved = small_state();  // what a move on the original's build screen can leave
+        CHECK(apply_command(moved, rules, queue({kQueueSpy, kQueueHousing, kQueueRepeat, -1, -1, -1, -1})).ok());
         CHECK(apply_command(s, rules, queue({kQueueHousing, kQueueHousing, -1, -1, -1, -1, -1})).refusal ==
               CommandRefusal::duplicate_item);
         CHECK(apply_command(s, rules, queue({kQueueFreighters, -1, -1, -1, -1, -1, -1})).refusal ==

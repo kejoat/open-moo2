@@ -118,6 +118,9 @@ struct BuildScreenView {
     std::vector<RefitShip> refit_ships{};
     std::array<RefitDesign, 5> refit_designs{};
     std::uint8_t viewer_colour = 0;
+    // `fix.ui.queue_moves`: an item moves with its repeat marker and nothing else changes; false = as the original,
+    // which loses the item behind a moved pair.
+    bool whole_moves = true;
 
     [[nodiscard]] const BuildItemFacts* find_facts(std::int16_t code) const noexcept {
         for (const BuildItemFacts& f : facts) {
