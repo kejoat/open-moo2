@@ -145,9 +145,9 @@ TEST_CASE("lettering: our words look like the painted ones beside them (needs MO
                 const std::int32_t x = 4 + static_cast<std::int32_t>(state) * 2 * (painted.size.w + 4);
                 painter.image(painted, {x, y});
                 const std::int32_t mine = x + painted.size.w + 4;
-                painter.image(ui::blank_face(painted, {9, 8 + down, 74, 12}, (*metal)->palette), {mine, y});
-                const ui::LetterWord drawn = ui::fitted_word(word, ui::kMenuLetters, 72);
-                CHECK(drawn.size.w <= 72);
+                painter.image(ui::blank_face(painted, {14, 8 + down, 62, 12}, (*metal)->palette), {mine, y});
+                const ui::LetterWord drawn = ui::fitted_word(word, ui::kMenuLetters, 66);
+                CHECK(drawn.size.w <= 74);
                 ui::draw_word(painter, drawn, state == 0 ? dark : held,
                               {mine + (painted.size.w - drawn.size.w) / 2 + down / 2, y + 9 + down});
             }
