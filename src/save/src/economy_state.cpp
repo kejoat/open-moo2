@@ -1,20 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// A save's record tables as sim::EconomyState, and a changed state written back byte by byte.
 #include "openmoo2/save/economy_state.hpp"
 
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::save {
 namespace {
 
+// Every refusal of this file.
 SaveError error(SaveErrorCode code, std::string_view file, std::uint64_t offset, const std::string& detail) {
+    OPENMOO2_LOG_DEBUG("save", "{}: economy state refused ({}) at offset 0x{:X}: {}", log::untrusted(file),
+                       to_string(code), offset, detail);
     return {.code = code,
             .file = std::string{file},
             .offset = offset,
             .message = std::format("{}: at offset 0x{:X}: {}", file, offset, detail)};
 }
 
+// Copies the raw records into a table of the simulation.
 template <class Rec>
 void fill(sim::RecordTable& table, const std::vector<Rec>& records) {
     const auto size = static_cast<std::size_t>(table.record_size());
@@ -34,6 +41,7 @@ Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, st
                                 std::format("the file has {} bytes; the economy needs {} (a 1.31 save has {})",
                                             save.original_end(), kEventOffset + kEventBytes, kStandardSize))};
     }
+    // Refuse counts and settings the simulation would index out of range with.
     const std::uint8_t difficulty = save.header.raw[kDifficultyOffset];
     if (difficulty > 4) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kDifficultyOffset,
@@ -59,6 +67,7 @@ Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, st
     fill(s.stars, save.stars);
     fill(s.players, save.players);
     fill(s.ships, save.ships);
+    // Leaders and events have no typed tables: taken from the unnamed parts.
     const std::size_t gap = kLeaderOffset - kStarGapOffset;
     std::copy_n(save.star_gap.begin() + static_cast<std::ptrdiff_t>(gap),
                 std::min<std::size_t>(s.leaders.bytes().size(), save.star_gap.size() - gap), s.leaders.bytes().begin());
@@ -74,6 +83,7 @@ Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, st
 
 namespace {
 
+// Little-endian u16 into the file image.
 void put_u16(Bytes& bytes, std::size_t offset, std::uint32_t value) {
     bytes[offset] = static_cast<std::uint8_t>(value & 0xFF);
     bytes[offset + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFF);
@@ -102,6 +112,7 @@ std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyS
             std::format("counts colonies {}, players {}, ships {} exceed the tables {}, {}, {}", after.num_colonies,
                         after.num_players, after.num_ships, kColonySlots, kPlayerSlots, kShipSlots));
     }
+    // Patch the changed bytes and counts into the file image, then parse it again.
     auto before = to_economy_state(save, name);
     if (!before) {
         return before.error();
@@ -144,12 +155,15 @@ std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyS
         return parsed.error();
     }
     save = std::move(*parsed);
+    OPENMOO2_LOG_TRACE("save", "{}: economy state written back: {} colonies, {} empires, {} ships",
+                       log::untrusted(name), after.num_colonies, after.num_players, after.num_ships);
     return std::nullopt;
 }
 
 void apply_load_fixups(SaveFile& save) {
     auto state = to_economy_state(save);
     if (!state) {
+        OPENMOO2_LOG_WARN("save", "the repairs after loading are skipped: {}", state.error().message);
         return;
     }
     state->apply_load_fixups();

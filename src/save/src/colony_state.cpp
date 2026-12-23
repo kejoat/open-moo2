@@ -1,23 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// What one colony and one star system look like to a viewer, read from a save and range checked.
 #include "openmoo2/save/colony_state.hpp"
 
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 
 namespace openmoo2::save {
 namespace {
 
+// Every refusal of this file: a record the screens cannot show.
 SaveError error(std::string_view file, std::uint64_t offset, const std::string& detail) {
+    OPENMOO2_LOG_DEBUG("save", "{}: colony or system view refused at offset 0x{:X}: {}", log::untrusted(file), offset,
+                       detail);
     return {.code = SaveErrorCode::count_out_of_range,
             .file = std::string{file},
             .offset = offset,
             .message = std::format("{}: at offset 0x{:X}: {}", file, offset, detail)};
 }
 
+// Little-endian values of a colony record.
 std::uint16_t le16(const std::array<std::uint8_t, kColonySize>& raw, std::size_t at) {
     return static_cast<std::uint16_t>(raw[at] | (raw[at + 1] << 8));
 }
@@ -63,6 +69,7 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
             error(name, base + 2,
                   std::format("colony {}: planet {} outside the {} planets", colony, c.planet, save.planet_count))};
     }
+    // The values the screen draws; each one that would index past a picture table is refused.
     const Planet& planet = save.planets[c.planet];
     sim::ColonyView v;
     v.viewer = viewer;
@@ -124,6 +131,8 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
         const std::size_t at = kStarOfficerOffset + viewer;
         v.officer_assigned = at < kStarSize && save.stars[planet.star].raw[at] != 0xFF;
     }
+    OPENMOO2_LOG_TRACE("save", "colony view {}: empire {}, planet {}, population {}", colony, v.owner, c.planet,
+                       v.population);
     return v;
 }
 
@@ -174,6 +183,7 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
         return owner == viewer ||
                (viewer < save.players.size() && owner < 8 && save.players[viewer].raw[kPlayerKnownOffset + owner] != 0);
     };
+    // The five orbits: planet and, when there is one, its colony.
     for (std::size_t s = 0; s < sim::kOrbitSlots; ++s) {
         const std::uint16_t number = star_record.orbit[s];
         if (number >= save.planet_count || number >= save.planets.size()) {
@@ -213,6 +223,8 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
             v.owner_known = v.owner_known || known(slot.owner);
         }
     }
+    OPENMOO2_LOG_TRACE("save", "system view of star {} for empire {}: explored {}, wormhole {}", star, viewer,
+                       v.explored, v.wormhole);
     return v;
 }
 

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The galaxy map's numbers (money, command points, food, freighters, research) from a save.
 #include "openmoo2/save/map_values.hpp"
 
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/sim/research.hpp"
 
@@ -58,6 +60,8 @@ Expected<sim::MapValues, SaveError> to_map_values(const SaveFile& save, sim::Pla
             static_cast<std::int64_t>(static_cast<std::int32_t>(p.u32(viewer, kResearchPoints))) + out.research,
             r.field_cost(viewer, field));
     }
+    OPENMOO2_LOG_TRACE("save", "map values of empire {}: {} BC ({:+}), command {}/{}, food {}, research {}", viewer,
+                       out.treasury, out.income, out.command_used, out.command_points, out.food, out.research);
     return out;
 }
 

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Loading a save of either format (an original one with its sidecar), and writing both kinds.
 #include "openmoo2/save/save_with_sidecar.hpp"
 
 #include <format>
 #include <fstream>
 #include <iterator>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -13,6 +16,7 @@ SaveError remake_error(const RemakeError& e) {
     return {.code = SaveErrorCode::remake_save, .file = e.file, .offset = e.offset, .message = e.message};
 }
 
+// A Remake save: its game and settings, with a warning when a newer program wrote it.
 Expected<LoadedSave, SaveError> load_remake(const Bytes& bytes, const std::filesystem::path& path) {
     auto remake = parse_remake_save(bytes, path.string());
     if (!remake) {
@@ -35,6 +39,8 @@ Expected<LoadedSave, SaveError> load_remake(const Bytes& bytes, const std::files
             path.string(), remake->format_major, remake->format_minor));
     }
     out.remake = std::move(remake->meta);
+    OPENMOO2_LOG_DEBUG("save", "'{}' loaded as a Remake save: {} bytes, {} warnings", log::path_str(path), bytes.size(),
+                       out.warnings.size());
     return out;
 }
 
@@ -43,6 +49,7 @@ Expected<LoadedSave, SaveError> load_remake(const Bytes& bytes, const std::files
 Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
+        OPENMOO2_LOG_DEBUG("save", "'{}' cannot be opened", log::path_str(path));
         return Unexpected{SaveError{.code = SaveErrorCode::io,
                                     .file = path.string(),
                                     .offset = 0,
@@ -59,10 +66,13 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
     LoadedSave out;
     out.save = std::move(*parsed);
     out.file_sha256 = save_digest(bytes);
+    // The sidecar beside it: trusted only when it belongs to exactly these bytes.
     const std::filesystem::path sc_path = sidecar_path(path);
     auto sidecar = read_sidecar_file(sc_path);
     if (!sidecar) {
         out.warnings.push_back(std::format("ignoring the sidecar, loading as Classic: {}", sidecar.error().message));
+        OPENMOO2_LOG_DEBUG("save", "'{}' loaded as Classic: the sidecar is unreadable ({})", log::path_str(path),
+                           to_string(sidecar.error().code));
         return out;
     }
     out.match = match_sidecar(*sidecar, bytes);
@@ -80,6 +90,12 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
         }
         out.sidecar = std::move(**sidecar);
     }
+    OPENMOO2_LOG_DEBUG("save", "'{}' loaded as an original save: {} bytes, {}, {} warnings", log::path_str(path),
+                       bytes.size(),
+                       out.match == SidecarMatch::none    ? "no sidecar"
+                       : out.match == SidecarMatch::stale ? "a stale sidecar ignored"
+                                                          : "with its sidecar",
+                       out.warnings.size());
     return out;
 }
 
@@ -98,6 +114,8 @@ std::string write_save_with_sidecar(const std::filesystem::path& path, const Sav
     if (const auto err = write_sidecar_file(sidecar_path(path), settings)) {
         return err->message;
     }
+    OPENMOO2_LOG_DEBUG("save", "'{}' written as an original save with its sidecar, {} bytes", log::path_str(path),
+                       bytes->size());
     return {};
 }
 
@@ -115,6 +133,7 @@ std::string write_remake_game(const std::filesystem::path& path, const SaveFile&
     if (!written) {
         return written.error().message;
     }
+    OPENMOO2_LOG_DEBUG("save", "'{}' written as a Remake game, origin {}", log::path_str(path), log::untrusted(origin));
     return {};
 }
 

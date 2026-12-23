@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The original's save file in memory: field lists per record, reading (bytes -> fields), writing (fields -> bytes, on
+// top of the bytes read), layout checks and the file helpers. The named fields for dumps and edits are in fields.cpp.
 #include "openmoo2/save/save.hpp"
 
 #include <algorithm>
@@ -9,6 +11,7 @@
 #include <type_traits>
 
 #include "codec.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -23,6 +26,7 @@ using MutSpan = std::span<std::uint8_t>;
     std::abort();  // a field list that does not fit its record is a bug in this file, caught by the unit tests
 }
 
+// The text field at `off`: its bytes up to the first NUL.
 std::string read_text(Span bytes, std::size_t off, std::size_t size) {
     if (off + size > bytes.size()) {
         bug_out_of_record();
@@ -32,6 +36,7 @@ std::string read_text(Span bytes, std::size_t off, std::size_t size) {
     return {field.begin(), nul};
 }
 
+// Visitor that fills the named fields from a record's bytes (little-endian).
 struct Reader {
     Span in;
     template <class T>
@@ -49,6 +54,7 @@ struct Reader {
     void text(const char*, std::size_t off, std::size_t size, std::string& v) const { v = read_text(in, off, size); }
 };
 
+// Visitor that writes the named fields into a record's bytes.
 struct Writer {
     MutSpan out;
     std::string* problem = nullptr;  // receives the first field that does not fit
@@ -81,6 +87,7 @@ struct Writer {
     }
 };
 
+// The field lists: own name, array index (-1 none), offset in the record and the member it belongs to.
 template <class R, class V>
 void visit_header(R& r, V& v) {
     v.num("header_u32_0", -1, 0x00, r.header_u32_0);
@@ -197,6 +204,7 @@ void encode(const Rec& r, MutSpan out, VisitFn fn, std::string* problem = nullpt
     fn(r, writer);
 }
 
+// Unchecked little-endian u16 (the table counts): the caller has checked the file's length.
 std::uint16_t read_u16(Span in, std::size_t off) {
     return static_cast<std::uint16_t>(in[off] | (in[off + 1] << 8));
 }
@@ -206,7 +214,15 @@ void write_u16(MutSpan out, std::size_t off, std::uint16_t v) {
     out[off + 1] = static_cast<std::uint8_t>(v >> 8);
 }
 
+// A detail as it may be logged: cut before a quoted text, which can be a name from the game.
+std::string_view without_quoted(std::string_view detail) {
+    return detail.substr(0, std::min(detail.find(" '"), detail.find(" \"")));
+}
+
+// Every refusal of this file is made here; the message names the file and the offset.
 SaveError make_error(SaveErrorCode code, std::string_view file, std::uint64_t offset, const std::string& detail) {
+    OPENMOO2_LOG_DEBUG("save", "{} refused ({}) at offset 0x{:X}: {}", log::untrusted(file), to_string(code), offset,
+                       without_quoted(detail));
     return {.code = code,
             .file = std::string{file},
             .offset = offset,
@@ -259,6 +275,7 @@ Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveL
                                                  "of the ship table",
                                                  data.size(), tail_at, tail_at))};
     }
+    // The header and the five record tables, every slot.
     SaveFile s;
     s.header = decode<SaveHeader>(data.first(kHeaderSize), [](auto& r, const Reader& v) { visit_header(r, v); });
     const auto table = [&](auto& out, std::size_t base, std::size_t stride, std::size_t slots, auto fn) {
@@ -275,6 +292,7 @@ Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveL
     table(s.players, l.at(kPlayerOffset), kPlayerSize, kPlayerSlots,
           [](auto& r, const Reader& v) { visit_player(r, v); });
     table(s.ships, l.at(kShipOffset), kShipSize, kShipSlots, [](auto& r, const Reader& v) { visit_ship(r, v); });
+    // The table counts and the two parts without a description yet (kept as bytes).
     s.planet_count = read_u16(data, kPlanetCountOffset);
     s.star_count = read_u16(data, l.star_count_offset());
     s.player_count = read_u16(data, l.at(kPlayerCountOffset));
@@ -282,6 +300,7 @@ Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveL
     s.star_gap.assign(data.begin() + static_cast<std::ptrdiff_t>(l.star_gap_offset()),
                       data.begin() + static_cast<std::ptrdiff_t>(l.at(kPlayerCountOffset)));
     s.tail.assign(data.begin() + static_cast<std::ptrdiff_t>(tail_at), data.end());
+    // A count above its table means a damaged file.
     const struct {
         std::size_t offset;
         std::uint16_t value;
@@ -298,6 +317,8 @@ Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveL
                            std::format("{} count is {}, the table has only {} slots", c.what, c.value, c.slots))};
         }
     }
+    OPENMOO2_LOG_TRACE("save", "{}: {} bytes read, {} stars, {} planets, {} empires, {} ships", log::untrusted(name),
+                       data.size(), s.star_count, s.planet_count, s.player_count, s.ship_count);
     return s;
 }
 
@@ -338,6 +359,7 @@ Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view na
                            std::format("{} count is {}, the table has only {} slots", c.what, c.value, c.slots))};
         }
     }
+    // Header and every record over their old bytes; the first value that does not fit is reported.
     Bytes out(l.tail_offset() + s.tail.size());
     const MutSpan all{out};
     std::string problem;
@@ -366,12 +388,15 @@ Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view na
     if (failure) {
         return Unexpected{*failure};
     }
+    // The counts and the parts kept as bytes.
     write_u16(all, kPlanetCountOffset, s.planet_count);
     write_u16(all, l.star_count_offset(), s.star_count);
     write_u16(all, l.at(kPlayerCountOffset), s.player_count);
     write_u16(all, l.at(kShipCountOffset), s.ship_count);
     std::ranges::copy(s.star_gap, out.begin() + static_cast<std::ptrdiff_t>(l.star_gap_offset()));
     std::ranges::copy(s.tail, out.begin() + static_cast<std::ptrdiff_t>(l.tail_offset()));
+    OPENMOO2_LOG_TRACE("save", "{}: {} bytes built, {} stars, {} planets, {} ships", log::untrusted(name), out.size(),
+                       s.star_count, s.planet_count, s.ship_count);
     return out;
 }
 
@@ -407,6 +432,7 @@ Expected<Bytes, SaveError> serialize_original_save(const SaveFile& save, std::st
     return serialize_save(save, name);
 }
 
+// Single records for field access (codec.hpp, used by fields.cpp).
 namespace detail {
 
 template <class Rec, class VisitFn>
@@ -472,6 +498,7 @@ Expected<SaveFile, SaveError> read_save_file(const std::filesystem::path& path) 
     if (!in) {
         return Unexpected{make_error(SaveErrorCode::io, name, 0, std::format("read failed ({} bytes expected)", end))};
     }
+    OPENMOO2_LOG_DEBUG("save", "original save '{}': {} bytes read", log::path_str(path), data.size());
     return parse_save(data, name);
 }
 
@@ -488,6 +515,7 @@ Expected<std::uint64_t, SaveError> write_save_file(const std::filesystem::path& 
     if (!out) {
         return Unexpected{make_error(SaveErrorCode::io, name, 0, std::format("cannot write {} bytes", bytes->size()))};
     }
+    OPENMOO2_LOG_DEBUG("save", "'{}' written directly: {} bytes", log::path_str(path), bytes->size());
     return static_cast<std::uint64_t>(bytes->size());
 }
 
@@ -497,6 +525,7 @@ Expected<std::uint64_t, SaveError> write_original_save_file(const std::filesyste
     if (!bytes) {
         return Unexpected{bytes.error()};
     }
+    // Write beside the file, then replace it in one step.
     std::filesystem::path temp = path;
     temp += ".tmp";
     {
@@ -517,6 +546,8 @@ Expected<std::uint64_t, SaveError> write_original_save_file(const std::filesyste
         std::filesystem::remove(temp, ec);
         return Unexpected{make_error(SaveErrorCode::io, name, 0, "cannot replace the file with the written copy")};
     }
+    OPENMOO2_LOG_DEBUG("save", "original save '{}' written: {} bytes through a temporary file", log::path_str(path),
+                       bytes->size());
     return static_cast<std::uint64_t>(bytes->size());
 }
 

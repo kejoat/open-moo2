@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// A save's players, generator and game settings as sim::ResearchState.
 #include "openmoo2/save/research_state.hpp"
 
 #include "openmoo2/save/economy_state.hpp"

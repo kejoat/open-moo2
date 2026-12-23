@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// A save turned into the tables of a turn (sim::TurnState), with the values of the tail, and those written back.
 #include "openmoo2/save/turn_state.hpp"
 
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/research_state.hpp"
@@ -12,6 +14,7 @@
 namespace openmoo2::save {
 namespace {
 
+// Values behind the ship table by file offset; 0 when the file ends before them.
 std::uint8_t tail_u8(const SaveFile& s, std::size_t offset) {
     const std::size_t i = offset - kTailOffset;
     return i < s.tail.size() ? s.tail[i] : std::uint8_t{0};
@@ -38,6 +41,7 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     if (!research) {
         return Unexpected{research.error()};
     }
+    // Tables and counts from the economy state, then settings from the header and the tail.
     sim::TurnState t;
     t.players = std::move(eco->players);
     t.colonies = std::move(eco->colonies);
@@ -67,6 +71,8 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     for (int c = 0; c < t.num_colonies; ++c) {
         const int owner = t.colonies.i8(c, 0);
         if (owner != -1 && (owner < 0 || owner >= t.num_players)) {
+            OPENMOO2_LOG_DEBUG("save", "{}: refused: colony {} has owner {}, the game has {} empires",
+                               log::untrusted(name), c, owner, t.num_players);
             return Unexpected{
                 SaveError{.code = SaveErrorCode::value_out_of_range,
                           .file = std::string{name},
@@ -76,6 +82,7 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
         }
     }
 
+    // Events, council, history and the invaders' state.
     t.event_world.opt_events = save.header.raw[kEventOptionOffset];
     t.event_world.opt_invaders = save.header.raw[kInvaderOptionOffset];
     t.event_world.mode = tail_u16(save, kCouncilSessionOffset);
@@ -101,6 +108,7 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     }
     t.invaders.stopped = tail_u8(save, kInvaderStoppedOffset);
     t.invaders.last_attack = tail_u32(save, kInvaderLastAttackOffset);
+    // The turn reports, spy reports and marks.
     t.reports_done = tail_u8(save, kReportsDoneOffset);
     t.spy_reports.resize(std::min<std::size_t>(tail_u16(save, kSpyReportCountOffset), sim::kSpyReportSlots));
     for (std::size_t k = 0; k < t.spy_reports.size(); ++k) {
@@ -118,6 +126,9 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     const auto human = [&t](int p) { return t.players.u8(p, 0x28) == 100; };
     if (t.current_player < t.num_players && human(t.current_player) && t.players.u8(t.current_player, 0x24) == 0) {
         t.council.current = t.current_player;
+        OPENMOO2_LOG_TRACE("save", "{}: turn state: stardate {}, {} empires, {} colonies, {} ships, current empire {}",
+                           log::untrusted(name), t.stardate, t.num_players, t.num_colonies, t.num_ships,
+                           t.current_player);
         return t;
     }
     for (int p = 0; p < t.num_players; ++p) {
@@ -126,6 +137,8 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
             break;
         }
     }
+    OPENMOO2_LOG_TRACE("save", "{}: turn state: stardate {}, {} empires, {} colonies, {} ships, council asks {}",
+                       log::untrusted(name), t.stardate, t.num_players, t.num_colonies, t.num_ships, t.council.current);
     return t;
 }
 
@@ -141,6 +154,7 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
     if (!before) {
         return before.error();
     }
+    // Work on a copy, and write only what differs from the save.
     // The economy part: tables, counts and the generator.
     sim::EconomyState eco;
     eco.players = after.players;
@@ -170,6 +184,8 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
     const auto put = [&](std::size_t offset, std::uint32_t value, int bytes) {
         const std::size_t i = offset - kTailOffset;
         if (i + static_cast<std::size_t>(bytes) > work.tail.size()) {
+            OPENMOO2_LOG_WARN("save", "{}: the file ends before offset 0x{:X}: {} bytes of the turn are not saved",
+                              log::untrusted(name), offset, bytes);
             return;
         }
         for (int b = 0; b < bytes; ++b) {
@@ -243,6 +259,8 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
         }
     }
     save = std::move(work);
+    OPENMOO2_LOG_TRACE("save", "{}: turn state written back, stardate {} -> {}", log::untrusted(name), before->stardate,
+                       after.stardate);
     return std::nullopt;
 }
 

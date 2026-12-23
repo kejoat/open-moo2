@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// A save turned into the galaxy map's state (stars, empires, ships, colonies, nebulae) and that state written back.
+// The galaxy block behind the ship table is read and range-checked here.
 #include "openmoo2/save/game_state.hpp"
 
 #include <algorithm>
@@ -18,7 +20,10 @@ namespace {
 constexpr std::size_t kStarRelocationOffset = 0x54;       // star: u16 per empire, where its new ships go
 constexpr std::size_t kStarWormholePartnerOffset = 0x29;  // star: the wormhole partner, 0xFF none
 
+// Every refusal of this file. The log stops before a quoted text (a star name).
 SaveError error(SaveErrorCode code, std::string_view file, std::uint64_t offset, const std::string& detail) {
+    OPENMOO2_LOG_DEBUG("save", "{}: game state refused ({}) at offset 0x{:X}: {}", log::untrusted(file),
+                       to_string(code), offset, log::untrusted(std::string_view{detail}.substr(0, detail.find(" ('"))));
     return {.code = code,
             .file = std::string{file},
             .offset = offset,
@@ -72,6 +77,7 @@ Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::st
                                 std::format("the file has {} bytes; the galaxy block needs {} (a 1.31 save has {})",
                                             save.original_end(), kGalaxyBlockEnd, kStandardSize))};
     }
+    // Read the block, then refuse values the map cannot work with.
     const bool larger = !SaveLayout::of(save).original();
     const std::uint16_t max_width = larger ? kMaxLargeGalaxyWidth : kMaxGalaxyWidth;
     const std::uint16_t max_height = larger ? kMaxLargeGalaxyHeight : kMaxGalaxyHeight;
@@ -133,6 +139,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     }
     sim::GameState g;
     g.stardate_x10 = save.header.stardate_x10;
+    // Event slot 9 is the hyperspace flux; states 2, 4 and 6 mean it is running.
     g.current_player = block->current_player;
     constexpr std::size_t kFluxState = kEventOffset - kTailOffset + std::size_t{9} * 9 + 1;  // event slot 9, its state
     const std::uint8_t flux = kFluxState < save.tail.size() ? save.tail[kFluxState] : std::uint8_t{0};
@@ -158,6 +165,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                                     std::format("star {} ('{}'): spectral class {}", i, s.name,
                                                 outside(s.color, 0, sim::kStarClasses - 1)))};
         }
+        // Colonies per empire on the star's orbits, and whether all of them are outposts.
         std::array<std::uint8_t, sim::kMaxPlayers> colonies{};
         std::size_t outposts = 0;
         std::size_t others = 0;
@@ -194,6 +202,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         }
         g.galaxy.stars.push_back(std::move(star));
     }
+    // The empires: what each has met, its scanners, fuel range and allies.
     const std::size_t empires = std::min<std::size_t>(save.players.size(), sim::kMaxPlayers);
     for (std::size_t i = 0; i < empires; ++i) {
         const auto& raw = save.players[i].raw;
@@ -219,6 +228,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         }
         g.empires.push_back(empire);
     }
+    // Ships and colonies the map draws or uses for scanner ranges.
     for (const Ship& s : save.ships) {
         if (s.mode > 2) {
             continue;  // free slots and queued ships are not on the map
@@ -251,6 +261,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                               .range_bonus = bonus,
                               .outpost = c.raw[kColonyOutpostOffset] != 0});
     }
+    // Nebulae: an unknown kind is refused, a place outside the galaxy only warned about.
     for (std::size_t i = 0; i < block->nebula_count; ++i) {
         const NebulaRecord& n = block->nebulae[i];
         if (n.kind >= sim::kNebulaKinds) {
@@ -292,10 +303,14 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     bad_orbit.report(name, "star orbit entries point past the planet table");
     bad_planet_star.report(name, "planets listed by a star belong to another star");
     bad_colony.report(name, "planets point to a missing colony");
+    OPENMOO2_LOG_TRACE("save", "{}: galaxy {}x{}, {} stars, {} empires, {} ships on the map, {} colonies, {} nebulae",
+                       log::untrusted(name), g.galaxy.width, g.galaxy.height, g.galaxy.stars.size(), g.empires.size(),
+                       g.ships.size(), g.colonies.size(), g.galaxy.nebulae.size());
     return g;
 }
 
 std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& state, std::string_view name) {
+    // Check the sizes first: nothing is written unless everything fits.
     const auto range_error = [&](std::uint64_t offset, const std::string& detail) {
         return error(SaveErrorCode::value_out_of_range, name, offset, detail);
     };
@@ -367,6 +382,9 @@ std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& 
         }
     }
     save = std::move(out);
+    OPENMOO2_LOG_DEBUG("save", "{}: map state written into the save: {} stars, {} empires, {} nebulae, stardate {}",
+                       log::untrusted(name), g.stars.size(), state.empires.size(), g.nebulae.size(),
+                       state.stardate_x10);
     return std::nullopt;
 }
 

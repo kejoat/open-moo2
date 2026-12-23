@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Hotseat marks of a save: game mode, the humans' seats, who finished the turn and saw the news.
 #include "openmoo2/save/seats.hpp"
 
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -11,6 +13,7 @@
 namespace openmoo2::save {
 namespace {
 
+// Empires of the save, and one byte behind the ship table by file offset (0 past the end).
 std::size_t players(const SaveFile& save) {
     return std::min<std::size_t>(save.player_count, save.players.size());
 }
@@ -38,6 +41,7 @@ GameMode game_mode(const SaveFile& save) {
 }
 
 void set_game_mode(SaveFile& save, GameMode mode) {
+    OPENMOO2_LOG_DEBUG("save", "game mode set to {}", static_cast<int>(mode));
     save.header.raw[kGameModeOffset] = static_cast<std::uint8_t>(mode);
 }
 
@@ -53,6 +57,7 @@ std::vector<Seat> living_seats(const SaveFile& save) {
 }
 
 void set_turn_done(SaveFile& save, std::uint16_t empire, bool done) {
+    OPENMOO2_LOG_DEBUG("save", "empire {}: turn done = {}", empire, done);
     if (empire < players(save)) {
         save.players[empire].raw[kSeatDoneOffset] = done ? 1 : 0;
     }
@@ -65,6 +70,7 @@ void clear_turn_done(SaveFile& save) {
 }
 
 void set_current_player(SaveFile& save, std::uint16_t empire) {
+    OPENMOO2_LOG_DEBUG("save", "current empire set to {}", empire);
     put_tail(save, kCurrentPlayerOffset, static_cast<std::uint8_t>(empire & 0xFF));
     put_tail(save, kCurrentPlayerOffset + 1, static_cast<std::uint8_t>(empire >> 8));
 }
@@ -74,6 +80,7 @@ bool news_shown(const SaveFile& save, std::uint16_t empire) {
 }
 
 void set_news_shown(SaveFile& save, std::uint16_t empire) {
+    OPENMOO2_LOG_TRACE("save", "empire {}: news shown", empire);
     if (empire < 8) {
         put_tail(save, kNewsShownOffset, static_cast<std::uint8_t>(tail_at(save, kNewsShownOffset) | (1U << empire)));
     }

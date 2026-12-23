@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The planets screen's view of a save: the planets an empire may settle, its colony ships and the small star map.
 #include "openmoo2/save/planets_list.hpp"
 
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -36,10 +38,12 @@ constexpr std::uint16_t kOrderedEnd = 1500;
 constexpr std::uint8_t kColonyShipKind = 1;
 constexpr std::uint8_t kOutpostShipKind = 4;
 
+// A signed 16-bit value of a player record.
 std::int16_t s16_at(const std::array<std::uint8_t, kPlayerSize>& raw, std::size_t at) {
     return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
 }
 
+// What the tests of a planet's row need about the viewer.
 struct Context {
     const SaveFile& save;
     const sim::GalaxyView& view;  // the fleets the viewer sees (the original's ship stacks)
@@ -106,6 +110,7 @@ bool star_in_range(const Context& c, std::size_t s) {
     return false;
 }
 
+// A colony of another empire on the star, or ships of another owner the viewer sees in orbit there.
 bool enemy_at(const Context& c, std::size_t s) {
     const Star& star = c.save.stars[s];
     for (const std::uint16_t number : star.orbit) {
@@ -142,6 +147,7 @@ const Ship* monster_at(const Context& c, std::size_t s) {
     return nullptr;
 }
 
+// The ship is in orbit, or ordered to a star without an order to settle a planet there.
 bool not_colonizing(const Ship& ship) {
     const bool in_orbit = ship.star_or_trip < kOrbitLimit;
     const bool ordered = ship.star_or_trip >= kOrderedBase && ship.star_or_trip < kOrderedEnd;
@@ -235,6 +241,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     out.viewer_colour = me.raw[kPlayerColourOffset];
     out.map_scale = galaxy->whole_galaxy_scale;
 
+    // The small map's stars.
     const std::size_t star_count = std::min<std::size_t>(save.star_count, save.stars.size());
     for (std::size_t s = 0; s < star_count; ++s) {
         const Star& star = save.stars[s];
@@ -261,6 +268,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         out.stars.push_back(mark);
     }
 
+    // A row per planet of an explored star without a colony of the viewer.
     const std::size_t planet_count = std::min<std::size_t>(save.planet_count, save.planets.size());
     for (std::size_t p = 0; p < planet_count; ++p) {
         const Planet& planet = save.planets[p];
@@ -318,6 +326,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         out.planets.push_back(std::move(row));
     }
 
+    // The viewer's colony and outpost ships with their travel time to every star.
     for (std::size_t slot = 0; slot < save.ships.size(); ++slot) {
         const Ship& ship = save.ships[slot];
         const std::uint8_t kind = ship.raw[kShipKindOffset];
@@ -359,6 +368,8 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         }
         out.ships.push_back(std::move(entry));
     }
+    OPENMOO2_LOG_TRACE("save", "planets list of empire {}: {} planets, {} colony and outpost ships, range {}", viewer,
+                       out.planets.size(), out.ships.size(), range);
     return out;
 }
 

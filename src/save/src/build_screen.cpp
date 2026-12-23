@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The build screen's view of a save, the BUY preview and the step to the next colony.
 #include "openmoo2/save/build_screen.hpp"
 
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -14,7 +16,9 @@ namespace {
 constexpr int kFirstShipCode = -100;
 constexpr std::size_t kLeaderNameBytes = 15;  // the leader record starts with the name text
 
+// The error of a build screen that cannot be opened.
 SaveError failure(std::string_view name, std::string message) {
+    OPENMOO2_LOG_DEBUG("save", "{}: {}", log::untrusted(name), message);
     return SaveError{.code = SaveErrorCode::value_out_of_range,
                      .file = std::string{name},
                      .offset = 0,
@@ -42,6 +46,7 @@ Expected<sim::BuildScreenView, SaveError> to_build_screen_view(const SaveFile& s
     if (!view) {
         return Unexpected{failure(name, view.error())};
     }
+    // The names the simulation's view does not hold: star, officers of ships to refit, queued ships.
     const Planet& planet = save.planets[save.colonies[colony].planet];
     view->star_name = save.stars[planet.star].name;
     for (sim::RefitShip& ship : view->refit_ships) {
@@ -61,6 +66,8 @@ Expected<sim::BuildScreenView, SaveError> to_build_screen_view(const SaveFile& s
             }
         }
     }
+    OPENMOO2_LOG_TRACE("save", "build screen of colony {} for empire {}: {} ships to refit, {} queued ships", colony,
+                       viewer, view->refit_ships.size(), view->ship_names.size());
     return std::move(*view);
 }
 

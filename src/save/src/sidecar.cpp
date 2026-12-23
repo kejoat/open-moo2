@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The sidecar text file: parser, writer, file helpers and the check that it belongs to a save.
 #include "openmoo2/save/sidecar.hpp"
 
 #include <algorithm>
@@ -9,6 +10,7 @@
 #include <iterator>
 #include <system_error>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 
 namespace openmoo2::save {
@@ -16,13 +18,17 @@ namespace {
 
 constexpr std::string_view kMagic = "openmoo2-sidecar";
 
+// Every refusal of this file. The log stops before a quoted text: a line of the file can hold what the player typed.
 SidecarError fail(SidecarErrorCode code, std::string_view file, std::uint32_t line, const std::string& detail) {
+    OPENMOO2_LOG_DEBUG("save", "{} line {}: sidecar refused ({}): {}", log::untrusted(file), line, to_string(code),
+                       log::untrusted(std::string_view{detail}.substr(0, detail.find(" \""))));
     return {.code = code,
             .file = std::string{file},
             .line = line,
             .message = line == 0 ? std::format("{}: {}", file, detail) : std::format("{}:{}: {}", file, line, detail)};
 }
 
+// The checks of keys' values: names, SHA-256 and "major.minor.patch"; lines are trimmed first.
 std::string_view trim(std::string_view s) {
     while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\r')) {
         s.remove_prefix(1);
@@ -112,6 +118,7 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
     bool have_invaders = false;
     std::uint32_t line_no = 0;
     std::size_t pos = 0;
+    // "key value" lines; the first must be the magic with the format version.
     while (pos <= text.size()) {
         const std::size_t eol = std::min(text.find('\n', pos), text.size());
         const std::string_view line = trim(text.substr(pos, eol - pos));
@@ -209,6 +216,7 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
                                    std::format("unknown key \"{}\" in format version {}", key, sc.format_version))};
         }
     }
+    // All required keys there, and a Classic sidecar holds nothing that changes rules.
     if (!have_header) {
         return Unexpected{
             fail(SidecarErrorCode::bad_header, name, 0, "the file is empty (no \"openmoo2-sidecar\" line)")};
@@ -232,6 +240,9 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
                                            "found rule set {}, {} overlays, {} options (not all fix.*)",
                                            kClassicRulesetId, sc.ruleset, sc.overlays.size(), sc.options.size()))};
     }
+    OPENMOO2_LOG_TRACE("save", "{}: sidecar version {}, mode {}, rule set {}, {} options, {} commands, {} unknown keys",
+                       log::untrusted(name), sc.format_version, sc.mode == SidecarMode::classic ? "classic" : "modern",
+                       log::untrusted(sc.ruleset), sc.options.size(), sc.journal.size(), sc.unknown.size());
     return sc;
 }
 
@@ -279,6 +290,7 @@ Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::file
     const std::string name = path.string();
     std::error_code ec;
     if (!std::filesystem::exists(path, ec)) {
+        OPENMOO2_LOG_TRACE("save", "no sidecar '{}'", log::path_str(path));
         return std::optional<Sidecar>{};
     }
     std::ifstream in(path, std::ios::binary);
@@ -286,6 +298,7 @@ Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::file
         return Unexpected{fail(SidecarErrorCode::io, name, 0, "cannot open the file for reading")};
     }
     const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    OPENMOO2_LOG_DEBUG("save", "sidecar '{}': {} bytes read", log::path_str(path), text.size());
     auto sc = parse_sidecar(text, name);
     if (!sc) {
         return Unexpected{sc.error()};
@@ -315,6 +328,8 @@ std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path
         std::filesystem::remove(tmp, ec);
         return fail(SidecarErrorCode::io, name, 0, "cannot replace the file with the temporary file");
     }
+    OPENMOO2_LOG_DEBUG("save", "sidecar '{}' written: {} bytes, {} commands", log::path_str(path), text->size(),
+                       sidecar.journal.size());
     return std::nullopt;
 }
 

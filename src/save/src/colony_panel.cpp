@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The colony screen's panel: build queue head, colonists' growth, officer and the planets of the star, from a save.
 #include "openmoo2/save/colony_panel.hpp"
 
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -48,6 +50,7 @@ constexpr std::size_t kDesignRecordSize = 99;
 constexpr int kFirstDesignCode = -50;  // queue codes -50 .. -99 are the player's designs
 constexpr int kFirstShipCode = -100;   // codes <= -100 are ship records
 
+// A signed 16-bit value of a record.
 template <std::size_t N>
 std::int16_t s16_at(const std::array<std::uint8_t, N>& raw, std::size_t at) {
     return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
@@ -149,6 +152,7 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
     }
     const Star& star = save.stars[planet.star];
 
+    // The colony's own values, then the officer, the queue and the planets of the system.
     sim::ColonyPanelView v;
     v.colony = colony;
     v.star_name = star.name;
@@ -230,6 +234,8 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
             }
         }
     }
+    OPENMOO2_LOG_TRACE("save", "colony panel of colony {} for empire {}: queue item {}, {} turns, buyable {}", colony,
+                       viewer, v.head.item, v.head.turns, v.buyable);
     return v;
 }
 
