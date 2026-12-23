@@ -118,7 +118,8 @@ Key **Shift + T** on the galaxy map (switch `run_turns`, default on; with it off
 turns one after the other. A box in the original's help-box look (turn, how far, "press any key or click to stop") stands
 over the map between the turns; **any key or click** ends the run.
 
-It **stops before anything wants the player**, with a note on the map that says why:
+It **stops before anything wants the player**, with a note on the map that says why. The note waits until the map is in
+front again with no further window of the turn to come, so it never covers the council, a battle or a report (#523):
 
 - **Always** (a question or a notice the program must show): a research field to choose, race picks again, an offer of a
   leader, a colonise question, a request of another empire, a colony that builds nothing, conquered people, a tactical

@@ -103,6 +103,7 @@ private:
     const sim::ColoniesListView* colonies();
     // Gives the galaxy map the growth and production marks of the running state, when an overlay shows them.
     void refresh_star_marks();
+    void show_run_note();
     // The fonts of the player's data with composed umlauts; null when no data is open.
     std::shared_ptr<const render::FontSet> fonts();
 
