@@ -17,6 +17,8 @@ the program's own folder.
 A full file is renamed (`openmoo2.1.log`, `openmoo2.2.log`, ...) and a new one begins; the oldest is deleted. The sizes and
 numbers can be changed in the section `[log]` of `openmoo2.ini`.
 
+A line reads: time (UTC), level, `[part]`, thread, `function (file.cpp:line)`, text.
+
 ## Reporting a bug
 
 1. Close the program. In `openmoo2.ini` set `log_detailed = true`. Leave `log_level = debug` as it is; `trace` is only

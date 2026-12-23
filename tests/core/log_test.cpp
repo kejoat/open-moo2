@@ -154,6 +154,32 @@ TEST_CASE("function names and source paths are shortened", "[core][log]") {
     CHECK(relative.ends_with("log_test.cpp"));
 }
 
+TEST_CASE("a log line names the function and the file alone", "[core][log]") {
+    using openmoo2::log::detail::own_function_name;
+    using openmoo2::log::detail::source_file_name;
+    CHECK(own_function_name("void openmoo2::sim::Train::tick(int) const") == "tick");
+    CHECK(own_function_name("void __cdecl openmoo2::app::`anonymous-namespace'::run(int)") == "run");
+    CHECK(own_function_name("void openmoo2::(anonymous namespace)::run(int)") == "run");
+    CHECK(own_function_name("void __cdecl openmoo2::ns::f::<lambda_1>::operator ()(void) const") == "f");
+    CHECK(own_function_name("openmoo2::ns::f()::<lambda(int)>") == "f");
+    CHECK(own_function_name("auto openmoo2::f()::(anonymous class)::operator()() const") == "f");
+    CHECK(own_function_name("bool openmoo2::Foo<std::pair<int, a::B>>::operator<(const Foo &) const") == "operator<");
+    CHECK(own_function_name("int ns::f<std::pair<int, a::B>>(T)") == "f<std::pair<int, a::B>>");
+    CHECK(own_function_name("main") == "main");
+    CHECK(source_file_name("C:\\repo\\src/core\\src/log.cpp") == "log.cpp");
+    CHECK(source_file_name("log.cpp") == "log.cpp");
+}
+
+TEST_CASE("a path is printed with one kind of separator", "[core][log]") {
+    const std::filesystem::path mixed = std::filesystem::path{"saves/games"} / "SAVE1.GAM";
+    const std::string text = openmoo2::log::path_str(mixed);
+#if defined(_WIN32)
+    CHECK(text == "saves\\games\\SAVE1.GAM");
+#else
+    CHECK(text == "saves/games/SAVE1.GAM");
+#endif
+}
+
 TEST_CASE("the small log holds starts and errors only, whatever the levels are (#317)", "[core][log]") {
     const auto dir = openmoo2::test::unique_root("small-log");
     auto config = test_config("off");

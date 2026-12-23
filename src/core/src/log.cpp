@@ -528,7 +528,9 @@ std::vector<std::string> recent_lines() {
 }
 
 std::string path_str(const std::filesystem::path& path) {
-    const std::u8string text = path.u8string();
+    std::filesystem::path native = path;
+    native.make_preferred();
+    const std::u8string text = native.u8string();
     return {text.begin(), text.end()};
 }
 
@@ -578,8 +580,8 @@ void emit(Module& mod, Level lvl, const std::source_location& loc, std::string_v
         // "2026-12-04 13:45:12.123Z INFO  [module] t1234 function (file:line): text"
         const auto now = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
         std::format_to(std::back_inserter(line), "{:%F %T}Z {:<5} [{}] t{} {} ({}:{}): ", now, to_string(lvl),
-                       mod.name(), thread_id(), short_function_name(loc.function_name()),
-                       relative_source_path(loc.file_name()), loc.line());
+                       mod.name(), thread_id(), own_function_name(loc.function_name()),
+                       source_file_name(loc.file_name()), loc.line());
         const std::size_t message = line.size();
         try {
             std::vformat_to(std::back_inserter(line), fmt, args);
@@ -637,6 +639,36 @@ std::string_view short_function_name(std::string_view pretty) noexcept {
         ++i;
     }
     return pretty.substr(std::min(name_start, pretty.size()));
+}
+
+std::string_view own_function_name(std::string_view pretty) noexcept {
+    std::string_view name = short_function_name(pretty);
+    if (const auto lambda = name.find("::<lambda"); lambda != std::string_view::npos) {
+        name = name.substr(0, lambda);
+    }
+    // What follows the last "::" outside template arguments; an operator keeps its whole name ("operator<<").
+    std::size_t start = 0;
+    int angle_depth = 0;
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        const std::string_view rest = name.substr(i);
+        if (i == start && rest.starts_with("operator")) {
+            break;
+        }
+        if (name[i] == '<') {
+            ++angle_depth;
+        } else if (name[i] == '>' && angle_depth > 0) {
+            --angle_depth;
+        } else if (angle_depth == 0 && rest.starts_with("::")) {
+            start = i + 2;
+            ++i;
+        }
+    }
+    return name.substr(start);
+}
+
+std::string_view source_file_name(std::string_view path) noexcept {
+    const std::size_t slash = path.find_last_of("/\\");
+    return slash == std::string_view::npos ? path : path.substr(slash + 1);
 }
 
 std::string_view relative_source_path(std::string_view path) noexcept {
