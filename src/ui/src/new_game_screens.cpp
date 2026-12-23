@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 #include <limits>
+#include <utility>
 
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
@@ -228,13 +229,11 @@ Transition MainMenuScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::mouse_move) {
         state_.hover = button_at(e.pos);
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
-        pressed_ = button_at(e.pos);
-        state_.hover = pressed_;
+        held_ = true;
+        state_.hover = button_at(e.pos);
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
-        const auto released = button_at(e.pos);
-        const auto pressed = pressed_;
-        pressed_.reset();
-        if (pressed && released && *pressed == *released && action_) {
+        const auto released = button_at(e.pos);  // the field under the pointer counts, wherever the button went down
+        if (std::exchange(held_, false) && released && action_) {
             return action_(*released);
         }
     } else if (e.type == InputEvent::Type::key_down && action_) {
@@ -265,7 +264,7 @@ void MainMenuScreen::canvas_changed() {
     places_ = MainMenuPlaces::for_width(canvas_width());
     painting_ = {};
     state_.hover.reset();
-    pressed_.reset();
+    held_ = false;
 }
 
 void MainMenuScreen::draw(Surface& surface) {
@@ -412,54 +411,59 @@ void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const
 NewGameOptionsScreen::NewGameOptionsScreen(std::shared_ptr<const NewGameOptionsArt> art, Accept accept)
     : art_(std::move(art)), accept_(std::move(accept)), sides_(pipe_frame_sides(art_->frame)) {}
 
-std::optional<std::size_t> NewGameOptionsScreen::button_at(render::Point p) const {
-    const std::array<render::Point, 2> at{kOptionsCancelAt, kOptionsAcceptAt};
-    for (std::size_t b = 0; b < 2; ++b) {
-        const auto& s = *art_->buttons[b][0];
-        if (render::Rect{at[b].x, at[b].y, s.size.w, s.size.h}.contains(p)) {
-            return b;
-        }
+namespace {
+
+// The fields of the page: the pictures and the value plates below them (both cycle), the switches, the two buttons.
+constexpr std::array<render::Rect, sim::kOptionKinds> kOptionPictureField{
+    {{136, 124, 68, 66}, {291, 124, 68, 66}, {446, 124, 68, 66}, {136, 264, 68, 66}, {291, 264, 68, 66}}};
+constexpr std::array<render::Rect, sim::kOptionKinds> kOptionPlateField{
+    {{120, 209, 101, 21}, {276, 209, 101, 21}, {432, 209, 101, 21}, {120, 354, 101, 21}, {276, 354, 101, 21}}};
+constexpr std::array<render::Rect, 3> kOptionSwitchField{
+    {{395, 264, 144, 32}, {395, 300, 144, 30}, {395, 335, 144, 31}}};
+constexpr std::array<render::Rect, 2> kOptionButtonField{{{115, 391, 95, 22}, {433, 392, 95, 23}}};
+
+}  // namespace
+
+std::vector<HeldButton> NewGameOptionsScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
+        out.push_back({.field = kOptionPictureField[k]});
+        out.push_back({.field = kOptionPlateField[k]});
     }
-    return std::nullopt;
+    // A switch that is held shows the value it gets.
+    const std::array<bool, 3> on{state_.settings.tactical_combat, state_.settings.random_events,
+                                 state_.settings.antarans};
+    for (std::size_t k = 0; k < 3; ++k) {
+        out.push_back({.field = kOptionSwitchField[k],
+                       .picture = art_->switches[k][on[k] ? 0 : 1].get(),
+                       .at = kOptionSwitchAt[k]});
+    }
+    out.push_back({.field = kOptionButtonField[0], .picture = art_->buttons[0][1].get(), .at = kOptionsCancelAt});
+    out.push_back({.field = kOptionButtonField[1], .picture = art_->buttons[1][1].get(), .at = kOptionsAcceptAt});
+    return out;
 }
 
 Transition NewGameOptionsScreen::handle(const InputEvent& e) {
-    if (e.button != MouseButton::left || e.type == InputEvent::Type::key_down ||
-        e.type == InputEvent::Type::mouse_move) {
+    if (e.button != MouseButton::left || e.type != InputEvent::Type::mouse_down) {
         return Transition::stay();
     }
-    if (e.type == InputEvent::Type::mouse_down) {
-        state_.pressed_button = button_at(e.pos);
-        if (state_.pressed_button) {
+    if (kOptionButtonField[0].contains(e.pos)) {
+        return Transition::pop().fading(true, false);  // cancel: back to the main menu
+    }
+    if (kOptionButtonField[1].contains(e.pos)) {
+        return accept_ ? accept_(state_.settings) : Transition::stay();
+    }
+    for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
+        if (kOptionPictureField[k].contains(e.pos) || kOptionPlateField[k].contains(e.pos)) {
+            sim::cycle_option(state_.settings, static_cast<sim::OptionKind>(k));
             return Transition::stay();
         }
-        for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
-            const render::Rect r{kOptionPictureAt[k].x, kOptionPictureAt[k].y, kOptionPictureSize, kOptionPictureSize};
-            if (r.contains(e.pos)) {
-                sim::cycle_option(state_.settings, static_cast<sim::OptionKind>(k));
-                return Transition::stay();
-            }
-        }
-        for (std::size_t k = 0; k < 3; ++k) {
-            const auto& s = *art_->switches[k][0];
-            if (render::Rect{kOptionSwitchAt[k].x, kOptionSwitchAt[k].y, s.size.w, s.size.h}.contains(e.pos)) {
-                bool& flag = k == 0 ? state_.settings.tactical_combat
-                                    : (k == 1 ? state_.settings.random_events : state_.settings.antarans);
-                flag = !flag;
-                return Transition::stay();
-            }
-        }
-        return Transition::stay();
     }
-    // mouse_up: a button acts when released on the button it was pressed on
-    const auto pressed = state_.pressed_button;
-    state_.pressed_button.reset();
-    if (pressed && button_at(e.pos) == pressed) {
-        if (*pressed == 0) {
-            return Transition::pop().fading(true, false);  // cancel: back to the main menu
-        }
-        if (accept_) {
-            return accept_(state_.settings);
+    const std::array<bool*, 3> flags{&state_.settings.tactical_combat, &state_.settings.random_events,
+                                     &state_.settings.antarans};
+    for (std::size_t k = 0; k < 3; ++k) {
+        if (kOptionSwitchField[k].contains(e.pos)) {
+            *flags[k] = !*flags[k];
         }
     }
     return Transition::stay();
@@ -616,6 +620,18 @@ std::optional<std::size_t> RaceSelectScreen::button_at(render::Point p) const {
         }
     }
     return std::nullopt;
+}
+
+std::vector<HeldButton> RaceSelectScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    for (std::size_t b = 0; b < kRaceButtons - (state_.picture_mode ? 1 : 0); ++b) {
+        const render::Point o = race_button_origin(b);
+        // Lit under the pointer, dark while it is held.
+        out.push_back({.field = {o.x, o.y, kRaceButtonWidth, kRaceButtonHeight},
+                       .picture = state_.taken[b] ? nullptr : art_->buttons[b][0].get(),
+                       .at = o});
+    }
+    return out;
 }
 
 Transition RaceSelectScreen::handle(const InputEvent& e) {
@@ -830,7 +846,7 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
             state_.name.push_back(c);
         }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
-        pressed_ = on_accept(e.pos);
+        pressed_ = true;
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
         const bool act = pressed_ && on_accept(e.pos);
         pressed_ = false;
@@ -978,7 +994,7 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
             state_.name.push_back(c);
         }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
-        pressed_ = on_accept(e.pos);
+        pressed_ = true;
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
         const bool act = pressed_ && on_accept(e.pos);
         pressed_ = false;
@@ -1068,12 +1084,11 @@ Transition BannerScreen::handle(const InputEvent& e) {
         return Transition::stay();
     }
     if (e.type == InputEvent::Type::mouse_down) {
-        pressed_ = banner_at(e.pos);
+        held_ = true;
     } else if (e.type == InputEvent::Type::mouse_up) {
-        const auto pressed = pressed_;
-        pressed_.reset();
-        if (pressed && banner_at(e.pos) == pressed && choose_) {
-            return choose_(static_cast<std::uint8_t>(*pressed));
+        const auto banner = banner_at(e.pos);
+        if (std::exchange(held_, false) && banner && choose_) {
+            return choose_(static_cast<std::uint8_t>(*banner));
         }
     }
     return Transition::stay();
@@ -1206,8 +1221,10 @@ Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art
     art->boxes[0] = l.sprite(kRaceOpt, 1, 0);
     art->boxes[1] = l.sprite(kRaceOpt, 1, 1);
     art->boxes[2] = l.sprite(kRaceOpt, 5, 0);
-    art->buttons[0] = l.sprite(kRaceOpt, 2, 0);
-    art->buttons[1] = l.sprite(kRaceOpt, 3, 0);
+    for (std::size_t b = 0; b < 2; ++b) {
+        art->buttons[b] = l.sprite(kRaceOpt, 2 + b, 0);
+        art->pressed_buttons[b] = l.sprite(kRaceOpt, 2 + b, 1);
+    }
     auto fonts = assets.fonts();
     if (fonts) {
         art->fonts = *fonts;
@@ -1339,11 +1356,15 @@ void draw_race_sheet(Surface& surface, const CustomRaceArt& art,
                       {score_x + render::text_width(fonts, counter, score) + 1, kCustomScoreRight.y}, "%", nullptr);
 }
 
-const CustomOption* custom_option_at(render::Point at) {
+render::Rect custom_option_field(const CustomOption& o) {
     constexpr std::int32_t kAreaHeight = 10;
     constexpr std::array<std::int32_t, 3> kAreaRight{205, 393, 595};
+    return {o.box.x, o.box.y, kAreaRight[o.column] - o.box.x, kAreaHeight};
+}
+
+const CustomOption* custom_option_at(render::Point at) {
     for (const CustomOption& o : custom_options()) {
-        if (render::Rect{o.box.x, o.box.y, kAreaRight[o.column] - o.box.x, kAreaHeight}.contains(at)) {
+        if (custom_option_field(o).contains(at)) {
             return &o;
         }
     }
@@ -1400,13 +1421,31 @@ Transition CustomRaceScreen::accept() {
     return accept_ ? accept_(state_.race.to_picks(), state_.name) : Transition::stay();
 }
 
+render::Rect CustomRaceScreen::field(std::size_t button) const {
+    const render::Point at = button == 0 ? kCustomClearAt : kCustomAcceptAt;
+    return {at.x, at.y, art_->buttons[button]->size.w, art_->buttons[button]->size.h};
+}
+
+std::vector<HeldButton> CustomRaceScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    if (!state_.warning.empty()) {
+        return out;
+    }
+    for (const CustomOption& o : custom_options()) {
+        out.push_back({.field = custom_option_field(o)});
+    }
+    out.push_back({.field = kCustomNameField});
+    out.push_back({.field = field(0), .picture = art_->pressed_buttons[0].get(), .at = kCustomClearAt});
+    out.push_back({.field = field(1), .picture = art_->pressed_buttons[1].get(), .at = kCustomAcceptAt});
+    return out;
+}
+
 Transition CustomRaceScreen::handle(const InputEvent& e) {
     if (!state_.warning.empty()) {
         // Any click or key closes the box; the kept state returns.
         if (e.type == InputEvent::Type::mouse_down || e.type == InputEvent::Type::key_down) {
             state_.warning.clear();
             state_.race = kept_;
-            pressed_.reset();
         }
         return Transition::stay();
     }
@@ -1440,23 +1479,15 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
     if (e.button != MouseButton::left) {
         return Transition::stay();
     }
-    const auto button_at = [&](render::Point p) -> std::optional<std::size_t> {
-        const std::array<render::Point, 2> at{kCustomClearAt, kCustomAcceptAt};
-        for (std::size_t b = 0; b < 2; ++b) {
-            if (render::Rect{at[b].x, at[b].y, art_->buttons[b]->size.w, art_->buttons[b]->size.h}.contains(p)) {
-                return b;
-            }
-        }
-        return std::nullopt;
-    };
     if (e.type == InputEvent::Type::mouse_down) {
         // A click on the name bar starts editing, a click anywhere else ends it.
-        state_.editing_name =
-            render::Rect{kCustomNameBarAt.x, kCustomNameBarAt.y, art_->name_bar->size.w, art_->name_bar->size.h}
-                .contains(e.pos);
-        pressed_ = button_at(e.pos);
-        if (pressed_) {
+        state_.editing_name = kCustomNameField.contains(e.pos);
+        if (field(0).contains(e.pos)) {
+            state_.race.clear();
             return Transition::stay();
+        }
+        if (field(1).contains(e.pos)) {
+            return accept();
         }
         if (const CustomOption* option = custom_option_at(e.pos)) {
             const CustomOption& o = *option;
@@ -1477,16 +1508,6 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
                 refuse(1, shown);
             } else if (result == sim::CustomRace::Click::refused_rock_eater) {
                 refuse(0, shown);
-            }
-        }
-    } else if (e.type == InputEvent::Type::mouse_up) {
-        const auto pressed = pressed_;
-        pressed_.reset();
-        if (pressed && button_at(e.pos) == pressed) {
-            if (*pressed == 0) {
-                state_.race.clear();
-            } else {
-                return accept();
             }
         }
     }
