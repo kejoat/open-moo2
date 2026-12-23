@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ship_window.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
@@ -1061,6 +1062,7 @@ constexpr std::array<render::Rect, 4> kBoardFields{{
 TacticalBoardScreen::TacticalBoardScreen(std::shared_ptr<const TacticalPanelArt> art, int max, Answer answer)
     : art_(std::move(art)), max_(std::max(max, 0)), value_(max_), answer_(std::move(answer)) {}
 
+// Arrows and the slider pick the number of marines; RAID or CAPTURE answers, Escape leaves.
 Transition TacticalBoardScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::left) {
@@ -1068,6 +1070,7 @@ Transition TacticalBoardScreen::handle(const InputEvent& event) {
         } else if (event.key == Key::right) {
             value_ = std::min(value_ + 1, max_);
         }
+        OPENMOO2_LOG_DEBUG("ui", "boarding popup: key {}, {} marines picked", static_cast<int>(event.key), value_);
         return event.key == Key::escape ? Transition::pop() : Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_up && event.button == MouseButton::left) {
@@ -1090,6 +1093,8 @@ Transition TacticalBoardScreen::handle(const InputEvent& event) {
     } else if (kBoardFields[more].contains(event.pos)) {
         value_ = std::min(value_ + 1, max_);
     } else if (kBoardFields[raid].contains(event.pos) || kBoardFields[capture].contains(event.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "boarding popup: {} with {} marines",
+                           kBoardFields[capture].contains(event.pos) ? "capture" : "raid", value_);
         if (answer_) {
             answer_(kBoardFields[capture].contains(event.pos), value_);
         }
