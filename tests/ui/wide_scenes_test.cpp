@@ -257,8 +257,8 @@ TEST_CASE("tall scenes: the landing's ground stays at the bottom, title and fact
     // A lander that comes in at the top edge, its shadow on the ground.
     for (std::int32_t f = 0; f < 73; ++f) {
         auto lander = std::make_shared<render::Sprite>(*block(640, 480, 0));
-        lander->translucent = true;
-        for (std::int32_t y = std::max(0, 8 * f - 60); y <= std::min(8 * f, 400); ++y) {
+        const std::int32_t foot = std::min(8 * f, 400);
+        for (std::int32_t y = std::max(0, foot - 60); y <= foot; ++y) {
             lander->bytes[static_cast<std::size_t>(y * 640 + 250)] = 200;
         }
         lander->bytes[430 * 640 + 260] = formats::kBlendFirst;

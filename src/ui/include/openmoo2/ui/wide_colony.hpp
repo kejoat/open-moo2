@@ -9,8 +9,10 @@
 #include <cstdint>
 #include <vector>
 
+#include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tall_picture.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
