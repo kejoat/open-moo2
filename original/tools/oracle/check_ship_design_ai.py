@@ -53,6 +53,7 @@ def post_world(rng: random.Random, t: bytearray) -> None:
 
 
 class AICheck(C.Check):
+    """The design check extended for the AI's design routine."""
     def __init__(self, exe: Path, control: bool) -> None:
         super().__init__(exe, False)
         o = self.o
@@ -72,6 +73,7 @@ class AICheck(C.Check):
             A.REFIT_POP_MIN = 7
 
     def world_case(self, rng: random.Random):
+        """Random players and settings."""
         t = C.rand_players(rng)
         post_world(rng, t)
         cur = rng.randrange(8)
@@ -88,6 +90,7 @@ class AICheck(C.Check):
         return t, cur, flag, w, diff
 
     def rand_record(self, rng: random.Random, w: S.World, p: int) -> bytearray:
+        """A random design record."""
         d = C.rand_design(rng, w)
         d += bytes(0x100 - len(d))
         d[0x10] = rng.randrange(6)
@@ -96,6 +99,7 @@ class AICheck(C.Check):
         return d
 
     def run_case(self, rng: random.Random, only: set | None) -> None:
+        """One random case through the AI routines."""
         o = self.o
         t, cur, flag, w, diff = self.world_case(rng)
         p = rng.randrange(8)

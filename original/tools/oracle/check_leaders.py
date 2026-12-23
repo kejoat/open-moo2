@@ -131,6 +131,7 @@ def link(rng: random.Random, leaders: bytearray, ships: bytearray, stars: bytear
 
 
 class Check:
+    """The emulator set up for the leader routines."""
     def __init__(self, exe: Path, control: bool) -> None:
         self.o = Oracle.from_exe(exe)
         self.control = control
@@ -181,6 +182,7 @@ class Check:
         return w
 
     def poke(self, s: dict) -> None:
+        """Writes a case into the emulator."""
         o = self.o
         o.write(self.player, bytes(s["t"]))
         o.write(self.leaders, bytes(s["leaders"]))
@@ -193,6 +195,7 @@ class Check:
         self.eff = []
 
     def compare(self, name, case, w: L.World, regs=None, want=None) -> None:
+        """Compares all tables, the generator and the effects after a routine."""
         o = self.o
         self.counts[name] = self.counts.get(name, 0) + 1
         for key, now, before in (("leaders changed", w.leaders, self._s["leaders"]), ("table changed", w.d.t, self._s["t"]),

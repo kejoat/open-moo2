@@ -149,6 +149,7 @@ def s32(v: int) -> int:
 
 
 class Runner:
+    """The original's battle search in the emulator, with stubs that log what it would show and draws counted."""
     def __init__(self, exe: Path, save: bytes, bombard: str = "drawn", combat: str = "drawn",
                  max_insn: int = 4_000_000_000):
         self.max_insn = max_insn
@@ -206,15 +207,18 @@ class Runner:
         self.calls.append(("tactical_start", len(self.draws)))
 
     def _on_bombing_popup(self, uc, address, size, _):
+        """Answers the bombing question the original would ask the player."""
         from unicorn import x86_const as X
         regs = {n: uc.reg_read(getattr(X, f"UC_X86_REG_{n.upper()}")) for n in ("eax", "edx", "ebx", "ecx", "esp")}
         self.o.w32(TRAMPOLINE + 0x100, self.popup_answer(regs) & 0xFFFFFFFF)
         uc.reg_write(X.UC_X86_REG_EIP, TRAMPOLINE)
 
     def _const(self, addr: int, value: int) -> None:
+        """Makes a routine return a constant."""
         self.o.write(addr, b"\xB8" + struct.pack("<I", value & 0xFFFFFFFF) + b"\xC3")
 
     def _on_bombard_done(self, uc, address, size, _):
+        """Records the outcome of a bombardment."""
         from unicorn import x86_const as X
         o, rec = self.o, uc.reg_read(X.UC_X86_REG_ESI)
         self.answers.append(("bombard_result", o.r8(rec + 1), o.r8(rec + 2), s16(o.r16(rec + 3)), o.r8(rec + 5),
@@ -240,6 +244,7 @@ class Runner:
         self.draws.append(uc.reg_read(__import__("unicorn").x86_const.UC_X86_REG_EAX))
 
     def _stubs(self, rng: random.Random, fight: str, answers: list) -> None:
+        """Replaces screen and sound calls and logs the others."""
         o = self.o
         for a in NOOP:
             o.replace(a, lambda oo, r: None)
@@ -386,6 +391,7 @@ class Runner:
             o.replace(F_STRATEGIC, strategic, ret_pop=0x10)
 
     def run(self, save: bytes, rng: random.Random, tactical: str, fight: str) -> tuple[bytes, dict]:
+        """Runs the search on one save and returns the state after it."""
         o = self.o
         self.st.load(save)
         o.w8(0x191F0D, 0)                       # no nebula pictures (not in a save)
@@ -546,6 +552,7 @@ def home_fight(save: bytes, rng: random.Random) -> bytes:
 
 def write_case(out: Path, name: str, before: bytes, after: bytes, info: dict, fight: str, bombard: str,
                combat: str = "drawn") -> None:
+    """Writes the files of one case."""
     (out / f"{name}.GAM").write_bytes(before)
     (out / f"{name}.after.GAM").write_bytes(after)
     if info["setup"]:

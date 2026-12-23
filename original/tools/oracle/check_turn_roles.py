@@ -45,6 +45,7 @@ RUNNING = (2, 4, 6)
 
 
 class Check:
+    """Compares single turn routines on one save."""
     def __init__(self, exe: Path, save: bytes, control: bool):
         self.r, self.save, self.control = TurnRunner(exe, save), save, control
         self.tm = self.r.o.alloc(0x40)
@@ -58,6 +59,7 @@ class Check:
             self.bad.append(f"{name}: model {ours} original {original}")
 
     def reach(self, what: str, n: int = 1) -> None:
+        """Counts coverage."""
         self.seen[what] = self.seen.get(what, 0) + n
 
     def players(self, rng: random.Random) -> tuple[int, list[int]]:
@@ -74,6 +76,7 @@ class Check:
         return n, [p for p in range(n) if not gone[p]]
 
     def space(self, rng: random.Random) -> None:
+        """The space counters of the empires."""
         o = self.r.o
         self.r.prepare(self.save)
         _n, living = self.players(rng)
@@ -89,6 +92,7 @@ class Check:
                      tuple(list(o.read(a, 8)) for a in (SPACE_FIRST, SPACE_USED, SPACE_SIZE)))
 
     def reports(self, rng: random.Random) -> None:
+        """The reports of the turn."""
         o = self.r.o
         self.r.prepare(self.save)
         for a, size in CLEARED:
@@ -136,6 +140,7 @@ class Check:
         self.compare("49 stranded marks", int(self.control), sum(x != y for x, y in zip(before, after, strict=True)))
 
     def messages(self, rng: random.Random) -> None:
+        """The messages of the turn."""
         o = self.r.o
         self.r.prepare(self.save)
         n = o.r16(0x191998)

@@ -76,6 +76,7 @@ def build_plan(rng: random.Random, b: C.Battle, ctx: dict) -> None:
 
 
 def prep_world(rng: random.Random, b: C.Battle, ctx: dict) -> None:
+    """A random strategic battle."""
     b.num_stars = 40
     b.ship_damage_mode = rng.choice([0, 1, 2])
     ctx["star"] = rng.choice([40, 40, rng.randrange(0, 40)])
@@ -120,6 +121,7 @@ def prep_world(rng: random.Random, b: C.Battle, ctx: dict) -> None:
 
 
 def check_strategic(w: K.World, n: int, rng: random.Random):
+    """The whole simulated battle on both sides."""
     o = w.o
     log = w_log
     seen: dict = {}
@@ -283,6 +285,7 @@ w_log: list = []
 
 
 def _case(w: K.World, rng, prep, model, emu):
+    """One random case: runs original and model and compares."""
     b = K.random_battle(rng, w.rules, w=w, n_missiles=w.n_missiles)
     prep(b)
     w.load(b)

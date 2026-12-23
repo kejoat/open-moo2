@@ -59,6 +59,7 @@ def band_model(j: int, m: int) -> int:
 
 
 def setup_world(w: K.World) -> None:
+    """Takes the geometry tables of the rules from the EXE."""
     o = w.o
     w.rules.hit_radius = [C.s16(o.r16(T_HIT_RADIUS + 2 * k)) for k in range(9)]
     w.rules.formation = [[(C.s16(o.r16(T_FORMATION + 32 * r + 4 * k)), C.s16(o.r16(T_FORMATION + 32 * r + 4 * k + 2)))
@@ -66,6 +67,7 @@ def setup_world(w: K.World) -> None:
 
 
 def emu_standins(w: K.World, log: list, *, kill_real: bool = False, resolve_real: bool = False) -> None:
+    """Stand-ins for the screen and geometry calls, on the original's side."""
     o = w.o
     o.replace(F_FACING16, lambda o_, r: facing16(C.s16(r["eax"]), C.s16(r["edx"]), C.s16(r["ebx"]), C.s16(r["ecx"])))
     o.replace(F_CENTER, lambda o_, r: (o_.w32(r["edx"], center(C.s16(r["eax"]))[0] & 0xFFFFFFFF),
@@ -82,6 +84,7 @@ def emu_standins(w: K.World, log: list, *, kill_real: bool = False, resolve_real
 
 
 def model_standins(b: C.Battle, log: list, *, kill_real: bool = False, resolve_real: bool = False) -> None:
+    """The same stand-ins on the model."""
     b.facing16 = facing16
     b.center_offsets = center
     b.launch_fx = lambda m, x, y, flag: log.append(("fx", m, x, y, flag))
@@ -128,6 +131,7 @@ def stack_prep(rng: random.Random, b: C.Battle, *, free: float = 0.5) -> None:
 
 
 def _run(w: K.World, n: int, rng: random.Random, prep, model, emu, mutate=None):
+    """Runs n random cases of one routine on both sides."""
     bad = []
     for k in range(n):
         ctx = {}
@@ -138,6 +142,7 @@ def _run(w: K.World, n: int, rng: random.Random, prep, model, emu, mutate=None):
 
 
 def check_launch(w: K.World, n: int, rng: random.Random):
+    """Launching missiles and fighters."""
     o = w.o
     log: list = []
     emu_standins(w, log)
@@ -194,6 +199,7 @@ def check_launch(w: K.World, n: int, rng: random.Random):
 
 
 def check_move(w: K.World, n: int, rng: random.Random):
+    """Moving the stacks."""
     o = w.o
     log: list = []
     emu_standins(w, log)
@@ -273,6 +279,7 @@ def _retarget_prep(rng: random.Random, b: C.Battle, ctx: dict, defences: list) -
 
 
 def check_retarget(w: K.World, n: int, rng: random.Random):
+    """Choosing a new target."""
     o = w.o
     log: list = []
     defences = [0]
@@ -297,6 +304,7 @@ def check_retarget(w: K.World, n: int, rng: random.Random):
 
 
 def check_kill(w: K.World, n: int, rng: random.Random):
+    """Removing a stack."""
     o = w.o
     log: list = []
     defences = [0]
@@ -329,6 +337,7 @@ def check_kill(w: K.World, n: int, rng: random.Random):
 
 
 def check_coords(w: K.World, n: int, rng: random.Random):
+    """Positions on the screen."""
     o = w.o
     xs, ys = o.alloc(0x20), o.alloc(0x20)
     bad = []

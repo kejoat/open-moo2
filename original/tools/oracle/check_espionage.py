@@ -57,6 +57,7 @@ def rbyte(rng: random.Random) -> int:
 
 
 def spy_byte(rng: random.Random) -> int:
+    """A spy count with its mode bits, often none or few."""
     cnt = rng.choice([0, 0, 0, 1, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 20, 33, 62, 63, rng.randrange(64)])
     return cnt | rng.choice([0, 0, 0x40, 0x40, 0x80, 0xC0]) if rng.random() < 0.9 else rng.randrange(256)
 
@@ -123,6 +124,7 @@ def rand_colonies(rng: random.Random, n: int, ncol: int) -> bytearray:
 
 
 class Check:
+    """The emulator set up for the espionage routines."""
     def __init__(self, exe: Path, control: bool) -> None:
         self.o = Oracle.from_exe(exe)
         self.control = control
@@ -199,6 +201,7 @@ class Check:
         return w
 
     def poke(self, s: dict) -> None:
+        """Writes a case into the emulator."""
         o = self.o
         o.write(self.player, bytes(s["t"]))
         o.write(self.leaders, bytes(s["leaders"]))
@@ -216,6 +219,7 @@ class Check:
         self.eff = []
 
     def compare(self, name, case, s, w: E.World, regs=None, want=None) -> None:
+        """Compares tables, generator, effects and registers after a routine."""
         o = self.o
         self.counts[name] = self.counts.get(name, 0) + 1
         for e in w.effects:        # coverage: how often each kind of effect was reached per routine

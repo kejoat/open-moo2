@@ -108,6 +108,7 @@ def s32(v: int) -> int:
 
 
 class Runner:
+    """The original's battle set-up and fight in the emulator, from a save."""
     def __init__(self, exe: Path, save: bytes, colony_real: bool = False):
         self.colony_real = colony_real
         o = self.o = Oracle.from_exe(str(exe))
@@ -181,6 +182,7 @@ class Runner:
         self.o.write(addr, b"\xB8" + struct.pack("<I", value & 0xFFFFFFFF) + b"\xC3")
 
     def _stubs(self) -> None:
+        """Replaces what needs a screen."""
         o = self.o
         for a in list(NOOP) + list(LOOP_NOOP):
             if a not in (F_PICTURE, SCREEN_REBUILD, F_HEAP_MARK, F_HEAP_RELEASE):
@@ -304,6 +306,7 @@ class Runner:
         return buf
 
     def run(self, save: bytes, fight: dict, max_insn: int = 3_000_000_000) -> tuple[bytes, dict]:
+        """Sets up and plays one battle and returns the state after it."""
         o = self.o
         self.st.load(save)
         o.w8(0x191F0D, 0)                       # no nebula pictures (not in a save)
@@ -587,6 +590,7 @@ def make_fight(save: bytes, rng: random.Random, viewer: str, bombs: bool = False
 
 
 def write_case(out: Path, name: str, before: bytes, after: bytes, fight: dict, info: dict) -> None:
+    """Writes the files of one case."""
     (out / f"{name}.GAM").write_bytes(before)
     if info["result"] is not None:
         (out / f"{name}.after.GAM").write_bytes(after)

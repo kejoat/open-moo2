@@ -34,6 +34,7 @@ RULES = HERE.parents[2] / "data" / "rules" / "classic-1.31" / "newgame.rules"
 
 
 def check_skills(o: Oracle, r: N.Rules, rng: random.Random, n: int, control: bool) -> tuple[int, list]:
+    """The random skills of leaders."""
     out = o.alloc(16)
     bad = []
     for i in range(n):
@@ -52,6 +53,7 @@ def check_skills(o: Oracle, r: N.Rules, rng: random.Random, n: int, control: boo
 
 
 def check_custom(o: Oracle, r: N.Rules, rng: random.Random, n: int, control: bool) -> tuple[int, list]:
+    """The starting values of a custom race."""
     players = o.alloc(8 * PLAYER_SIZE)
     o.w32(PLAYERS_PTR, players)
     bad = []
@@ -77,6 +79,7 @@ def check_custom(o: Oracle, r: N.Rules, rng: random.Random, n: int, control: boo
 
 
 def check_ship(o: Oracle, r: N.Rules, rng: random.Random, n: int, control: bool) -> tuple[int, list]:
+    """The starting ships."""
     players = o.alloc(8 * PLAYER_SIZE)
     ships = o.alloc(500 * N.SHIP_REC)
     colonies = o.alloc(250 * 0x169)

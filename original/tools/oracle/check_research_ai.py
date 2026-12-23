@@ -35,6 +35,7 @@ REC = R.REC_SIZE
 
 
 def read_ai_tables(o: Oracle) -> R.AiTables:
+    """The AI's research weights read from the EXE."""
     kw = o.read(KIND_WEIGHT, 42 * 2)
     tf = o.read(TIER_FACTOR, 23 * 4)
     return R.AiTables(tuple(kw[0::2]), tuple(kw[1::2]), struct.unpack("<23I", tf))
@@ -75,6 +76,7 @@ def rand_world(rng: random.Random, t: R.Tables) -> list:
 
 
 def poke_world(o: Oracle, recs: list, opts: R.Options, state: int) -> None:
+    """Writes several player records and the options."""
     for i, rec in enumerate(recs):
         o.write(C.PLAYER + i * REC, bytes(rec))
     o.write(C.G_RESTRICT, bytes([opts.tactical_combat_off]))
@@ -87,6 +89,7 @@ def poke_world(o: Oracle, recs: list, opts: R.Options, state: int) -> None:
 
 
 def run(args) -> int:
+    """Runs the checks of the AI's research choice."""
     o = Oracle.from_exe(args.exe)
     C.setup(o)
     t = C.read_tables(o)

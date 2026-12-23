@@ -155,6 +155,7 @@ class TurnRunner(BS.Runner):
             self.o.write(first, bytes(0xEA9))
 
     def prepare(self, save: bytes) -> None:
+        """Puts a save into the emulator the way the turn routine expects it."""
         o = self.o
         o.write(STACK_BASE, bytes(STACK_SIZE))  # unset stack bytes (the defence planner reads some) are 0, not a leftover
         self.st.load(save)
@@ -290,6 +291,7 @@ class TurnRunner(BS.Runner):
         return " ".join(found[:14])
 
     def _emit(self, out, head: str, save: bytes, prev: bytes) -> bytes:
+        """Writes the draws, calls and changes of one step."""
         now = self.image(save)
         out.write(head + "\n")
         for n in self.draws:

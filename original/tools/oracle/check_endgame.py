@@ -53,6 +53,7 @@ class Gen(random.Random):
 
 
 class Check(CE.Check):
+    """The economy check extended for the end-of-game routines."""
     def __init__(self, exe, save, control):
         self.work = None
         super().__init__(exe, save, control)
@@ -104,6 +105,7 @@ class Check(CE.Check):
         self.salt = w.salt
 
     def work_words(self) -> dict:
+        """The original's working words."""
         return {k: self.o.r16(self.work + off) for k, off in PARTS.items()}
 
 
@@ -187,6 +189,7 @@ def build(chk: Check, rng: Gen):
 
 
 def checks(chk: Check):
+    """All checks: how to make a case and how to call both sides."""
     R = {}
 
     def emp(w, r):
@@ -231,6 +234,7 @@ def checks(chk: Check):
 
 
 def run_all(exe, save, n, seed, only, verbose) -> "Check":
+    """Runs the chosen checks and returns the counts and failures."""
     chk = Check(exe, save, False)
     chk.verbose = verbose
     R = checks(chk)

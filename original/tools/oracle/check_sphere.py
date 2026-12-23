@@ -46,6 +46,7 @@ def bearing(t: int, a: int) -> int:
 
 
 def check_sphere(w: K.World, n: int, rng: random.Random):
+    """The damage to everything around an exploding ship."""
     o = w.o
     o.uc.mem_map(STACK_BASE - 0x40000, 0x40000)           # the routine's frame and the stand-ins need more than 64 KB below
     hdr = o.alloc(16)
