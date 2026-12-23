@@ -67,6 +67,10 @@ bool sign_pixel(std::size_t colour, std::int32_t x, std::int32_t y) noexcept {
     return ((kSigns[colour][static_cast<std::size_t>(y)] >> (kSignSize - 1 - x)) & 1) != 0;
 }
 
+bool access_signs() noexcept {
+    return g_switches.signs;
+}
+
 // The sign of an empire colour, white with a black rim.
 void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour) {
     if (!g_switches.signs || colour >= kSignCount) {

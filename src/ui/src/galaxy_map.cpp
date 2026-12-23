@@ -164,6 +164,20 @@ std::optional<render::Point> fleet_icon_pos(const GalaxyMapArt& art, const sim::
     }
 }
 
+// Centre of an icon's empire sign (#482): on the side away from its star, so that the sign never lies on the star
+// (at the small sizes the icon is smaller than the sign); in transit at the icon's lower left.
+render::Point fleet_sign_at(sim::FleetSpot spot, render::Point pos, const render::Sprite& icon) noexcept {
+    const std::int32_t y = pos.y + icon.size.h - 2;
+    switch (spot) {
+        case sim::FleetSpot::in_transit:
+            return {pos.x + 2, y};
+        case sim::FleetSpot::star_primary:  // right of the star
+            return {pos.x + icon.size.w + 1, y};
+        default:  // the column left of the star
+            return {pos.x - 4, y};
+    }
+}
+
 // Icons of the fleets, drawn after the stars from the last fleet to the first so the first is on top.
 // With `marked` only the icon of the fleet whose panel is open and then the one under the pointer: they play their
 // frames.
@@ -179,7 +193,7 @@ void draw_fleets(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyVie
         const auto& other = art.fleet_icon_frames[f.picture][step];
         if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
             surface.draw(frame != 0 && frame <= other.size() ? *other[frame - 1U] : icon, *pos);
-            draw_empire_sign(surface, {pos->x + 2, pos->y + icon.size.h - 2}, f.picture);
+            draw_empire_sign(surface, fleet_sign_at(f.spot, *pos, icon), f.picture);
         }
     };
     for (std::size_t i = view.fleets.size(); i-- > 0;) {
@@ -411,8 +425,11 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
             }
             const render::Sprite& icon = *art.fleet_icons[f.picture][step];
             if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
+                // Past the sign that stands right of a primary fleet's icon.
+                const bool sign = access_signs() && f.spot == sim::FleetSpot::star_primary && f.picture < kSignCount;
                 overlay_text(surface, art, overlays.data.viewer_colour, small_font,
-                             {pos->x + icon.size.w + 1, pos->y - 2}, "x" + std::to_string(f.ships), false);
+                             {pos->x + icon.size.w + (sign ? kSignBox - 2 : 1), pos->y - 2},
+                             "x" + std::to_string(f.ships), false);
             }
         }
     }
