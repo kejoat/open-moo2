@@ -364,8 +364,8 @@ std::pair<bool, bool> Economy::complete_troop(int c, int q) {
             ++have;
         }
     }
-    if (colony_race_max_pop(c, 8) > have) {
-        if (!room_for_another(c, 8)) {
+    if (colony_race_max_pop(c, lay.android()) > have) {
+        if (!room_for_another(c, lay.android())) {
             replaced = true;
             int cat9 = -1;
             int flagged = -1;

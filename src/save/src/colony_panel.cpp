@@ -20,9 +20,8 @@ namespace {
 constexpr std::size_t kOutpost = 6;
 constexpr std::size_t kMorale = 7;
 constexpr std::size_t kFocus = 0x0B;
-constexpr std::size_t kGrowthStore = 0xB4;  // s16 x 10
-constexpr std::size_t kGrowth = 0xC8;       // s16 x 10
-constexpr std::size_t kGrowthEntries = 10;
+constexpr std::size_t kGrowthStore = 0xB4;  // s16 per kind of people
+constexpr std::size_t kGrowth = 0xC8;       // s16 per kind of people
 constexpr std::size_t kFarmSlots = 0xE0;
 constexpr std::size_t kIndustry = 0xE9;
 constexpr std::size_t kIndustryUpkeep = 0xF0;
@@ -163,9 +162,10 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
     v.blockaded = sim::empire_mask_has(star.raw, kStarBlockade, viewer);
     v.plague = event_at(*state, kEventPlague, colony);
     v.boom = event_at(*state, kEventBoom, colony);
-    for (std::size_t r = 0; r < kGrowthEntries; ++r) {
-        v.growth_store += s16_at(c.raw, kGrowthStore + 2 * r);
-        v.growth += s16_at(c.raw, kGrowth + 2 * r);
+    const auto kinds = static_cast<std::size_t>(sim::layout_for_slots(save.players.size()).people_kinds());
+    for (std::size_t r = 0; r < kinds; ++r) {
+        v.growth_store += static_cast<std::int16_t>(sim::empire_u16(c.raw, kGrowthStore, r));
+        v.growth += static_cast<std::int16_t>(sim::empire_u16(c.raw, kGrowth, r));
     }
     const std::size_t pops = c.raw[kColonyPopulationOffset];
     for (std::size_t k = 0; k < pops; ++k) {

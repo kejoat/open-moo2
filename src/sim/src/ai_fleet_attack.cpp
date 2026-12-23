@@ -86,7 +86,7 @@ int AiFleets::rival_stars_near(int p, int o, int star) const {
     const int rng = e.players.i16(p, 0x324);
     int n = 0;
     for (int s = env_.num_stars - 1; s >= 0; --s) {
-        if (((stt.u8(s, 0x38) >> (o & 31)) & 1) == 0) {
+        if (!stt.mask_has(s, 0x38, o)) {
             continue;
         }
         if (parsecs_xy(stt.i16(s, 0xF), stt.i16(s, 0x11), stt.i16(star, 0xF), stt.i16(star, 0x11)) > rng) {

@@ -322,13 +322,13 @@ void Economy::upkeep_groups(int c, bool food) {
     const int grp_special = food ? 0xFF : 0x101;
     const int race_base = food ? cFoodByRace : cIndustryByRace;
     const int out = food ? cFoodUpkeep : cIndustryUpkeep;
-    const int special_race = food ? 9 : 8;
+    const int special_race = food ? layout_of(s_.players).native() : layout_of(s_.players).android();
     if (production_blackout(c)) {
         col.w8(c, out, 0);
         return;
     }
-    for (int k = 0; k < 8; ++k) {
-        col.w8(c, race_base + k, 0);
+    for (int k = 0; k < layout_of(s_.players).slots; ++k) {
+        col.w8_of(c, race_base, k, 0);
     }
     for (const int o : {grp_own, grp_other, grp_flag, grp_special}) {
         col.w8(c, o, 0);
@@ -346,7 +346,7 @@ void Economy::upkeep_groups(int c, bool food) {
                 v = s_.players.u8(race, pNoFoodUpkeep) != 0 ? 0 : 2;
             }
             add(race == own ? grp_own : (flagged ? grp_flag : grp_other), v);
-            add(race_base + race, v);
+            col.w8_of(c, race_base, race, col.u8_of(c, race_base, race) + v);
         } else if (race == special_race) {
             add(grp_special, 2);
         }

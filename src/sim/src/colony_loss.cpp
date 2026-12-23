@@ -20,7 +20,7 @@ namespace {
 // colony record
 constexpr int kCoOwner = 0, kCoPlanet = 2, kCoOutpost = 6, kCoPopulation = 0xA, kCoPops = 0xC, kCoGrowth = 0xB4,
               kCoOfficerByte = 4, kCoQueue = 0x115, kCoQueueLast = 0x121, kCoBuildItem = 0x123, kCoProduction = 0x125,
-              kCoInfantry = 0x130, kCoTanks = 0x132, kCoBuildings = 0x136, kColonyRecordSize = 0x169;
+              kCoInfantry = 0x130, kCoTanks = 0x132, kCoBuildings = 0x136;
 // planet, star, player, leader and ship records
 constexpr int kPlColony = 0, kPlStar = 2, kPlSize = 5, kPlType = 8;
 constexpr int kStMasks = 0x38, kStGovernor = 0x42, kStOrbit = 0x4A;
@@ -317,7 +317,7 @@ void ColonyLoss::destroy_colony(int c, int cause) {
     }
     clear_queue(c);
     s_.planets.w16(col.i16(c, kCoPlanet), kPlColony, 0xFFFF);
-    for (int o = 0; o < kColonyRecordSize; ++o) {
+    for (int o = 0; o < col.record_size(); ++o) {
         col.w8(c, o, 0);
     }
     col.w8(c, kCoOwner, 0xFF);
@@ -332,7 +332,7 @@ void ColonyLoss::population_limits(int c) {
     const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     std::array<std::uint8_t, 0x2A> seen{};
-    std::array<int, 10> limit{};
+    std::array<int, 16> limit{};
     limit.fill(-1);
     const auto pop = [&col, c](int k) { return col.u32(c, kCoPops + 4 * k); };
     // The limit of every race present.
@@ -458,9 +458,9 @@ void ColonyLoss::population_owner(int c, int owner) {
         const int r = static_cast<int>(w & 0xF);
         if (r == owner ||
             (r != lay.android() && r != lay.native() && lay.home_of(w) != owner && pl.u8(owner, kPyMindPick) != 0)) {
-            w = ((w & ~0x0470U) | me);
+            w = (w & ~(0x400U | lay.home)) | me;
         } else if (r == lay.android() || r == lay.native()) {
-            w = ((w & ~0x70U) | me);
+            w = (w & ~lay.home) | me;
         } else if (lay.home_of(w) == owner) {
             w &= ~0x400U;
         } else {
@@ -598,10 +598,9 @@ int ColonyLoss::bomb_hit(int c, BombRecord& rec, int budget) {
     if (col.u8(c, kCoPopulation) == 1) {
         if (total == 0) {  // only the last pop is left
             const int race = static_cast<int>(col.u32(c, kCoPops) & 0xF);
-            const int g = kCoGrowth + 2 * race;
-            if (col.i16(c, g) <= 100) {
+            if (col.i16_of(c, kCoGrowth, race) <= 100) {
                 add16(rec, 0xC, 1);
-                col.w16(c, g, 0);
+                col.w16_of(c, kCoGrowth, race, 0);
                 col.w8(c, kCoPopulation, 0);
                 if (col.u8(c, kCoBuildings + 9) != 0) {
                     remove_building(c, 9);
@@ -610,7 +609,7 @@ int ColonyLoss::bomb_hit(int c, BombRecord& rec, int budget) {
                 pl.w16_of(col.i8(c, kCoOwner), kPyGrievance, attacker,
                           pl.u16_of(col.i8(c, kCoOwner), kPyGrievance, attacker) + 10);
             } else {
-                col.w16(c, g, col.i16(c, g) - 100);
+                col.w16_of(c, kCoGrowth, race, col.i16_of(c, kCoGrowth, race) - 100);
             }
             used = 1;
             rec[0x41] = 1;
@@ -735,10 +734,10 @@ void ColonyLoss::biological_hit(int c, BombRecord& rec) {
     }
     // the last pop
     const int race0 = static_cast<int>(col.u32(c, kCoPops) & 0xF);
-    if (col.i16(c, kCoGrowth + 2 * race0) <= 100) {
+    if (col.i16_of(c, kCoGrowth, race0) <= 100) {
         add16(rec, 0xC, 1);
         add16(rec, 0x3F, 1);
-        col.w16(c, kCoGrowth + 2 * race0, 0);
+        col.w16_of(c, kCoGrowth, race0, 0);
         col.w8(c, kCoPopulation, 0);
         for (int b = 48; b >= 0; --b) {
             if (col.u8(c, kCoBuildings + b) != 0) {
@@ -751,7 +750,7 @@ void ColonyLoss::biological_hit(int c, BombRecord& rec) {
         return;
     }
     const int race = static_cast<int>(col.u32(c, kCoPops + 4 * pick) & 0xF);
-    col.w16(c, kCoGrowth + 2 * race, col.i16(c, kCoGrowth + 2 * race) - 100);
+    col.w16_of(c, kCoGrowth, race, col.i16_of(c, kCoGrowth, race) - 100);
 }
 
 namespace {
