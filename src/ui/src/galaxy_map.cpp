@@ -74,6 +74,27 @@ Parallax parallax_at(const MapViewport& view) noexcept {
     return out;
 }
 
+// A nebula's picture. There is one for each of the original's four scales; at a scale between them (a larger or a wide
+// Remake galaxy) the next larger picture is made smaller, so that the cloud covers the stars it slows down.
+void draw_nebula(Surface& surface, const std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps>& pictures,
+                 std::size_t step, const MapViewport& viewport, render::Point at) {
+    constexpr std::array<std::uint16_t, kSpriteSteps> kScales{10, 15, 20, 30};
+    const std::uint16_t scale = std::max<std::uint16_t>(viewport.scale, 1);
+    if (std::ranges::find(kScales, scale) != kScales.end()) {
+        if (pictures[step]) {
+            surface.draw(*pictures[step], at);
+        }
+        return;
+    }
+    std::size_t best = kSpriteSteps - 1;
+    while (best > 0 && kScales[best] > scale) {
+        --best;
+    }
+    if (pictures[best]) {
+        surface.draw(render::make_resized_sprite(*pictures[best], kScales[best], scale), at);
+    }
+}
+
 constexpr std::uint8_t kNoEmpireText[2] = {4, 11};  // the eta text of monsters and of owner 8
 constexpr std::uint8_t kNameOutline = 2;
 constexpr std::uint8_t kNameOutlineSlot0 = 1;  // outline of the text's colour-slot-0 pixels
@@ -710,8 +731,8 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
         draw_lines();
     }
     for (const sim::Nebula& n : view.nebulae) {
-        if (n.kind < sim::kNebulaKinds && art.nebulae[n.kind][step]) {
-            surface.draw(*art.nebulae[n.kind][step], viewport.to_screen(n.x, n.y));
+        if (n.kind < sim::kNebulaKinds) {
+            draw_nebula(surface, art.nebulae[n.kind], step, viewport, viewport.to_screen(n.x, n.y));
         }
     }
     if (!viewport.lines_below_nebulae) {
