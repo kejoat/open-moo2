@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The research rules (research.hpp): first cost, chance and estimates, then completing fields and gaining technologies,
+// then the AI's choice and the list of the human's choice box.
 #include "openmoo2/sim/research.hpp"
 
 #include <algorithm>
 
 #include "economy_internal.hpp"
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
 
 namespace openmoo2::sim {
@@ -31,6 +35,7 @@ int Research::field_cost(int player, int field) const {
     return s32(c);
 }
 
+// Percent above the cost, 1..100 once the cost is passed.
 int Research::breakthrough_chance(std::int64_t acc_in, std::int64_t cost_in) noexcept {
     const std::int64_t acc = s32(acc_in);
     const std::int64_t cost = s32(cost_in);
@@ -58,6 +63,7 @@ std::optional<int> Research::expected_turns(std::int64_t acc, int cost, int rp, 
     }
     int n = 0;
     std::int64_t steps = 0;
+    // Turns until the points pass the cost, then turns until the chances add up to 100 %.
     while (acc <= cost) {
         ++n;
         acc = s32(acc + rp);
@@ -79,6 +85,7 @@ std::optional<int> Research::expected_turns(std::int64_t acc, int cost, int rp, 
 
 int Research::known_cost(int player) const {
     std::int64_t total = 0;
+    // Each field counts by the share of it that is known; the repeatable fields with every completion.
     for (int f = kLastNormalField; f >= 0; --f) {
         int n = field_state(player, f) == 3 ? 1 : 0;
         int d = 1;
@@ -109,6 +116,7 @@ bool Research::may_get(int player, int a) const {
     if (app_state(player, a) == 3) {
         return false;
     }
+    // Some apps exist only for one government or one game option.
     const int gov = u8(player, 0x89F);
     if (a < 0x34) {
         if (a < 0x20) {
@@ -143,12 +151,14 @@ bool Research::may_get(int player, int a) const {
 namespace openmoo2::sim {
 namespace {
 
+// Offsets in the player record.
 constexpr int kOffPending = 0x30, kOffFieldState = 0xC4, kOffAppState = 0x117, kOffHyper = 0x1D1, kOffAcc = 0x1EB,
               kOffTarget = 0x321, kOffTargetApp = 0x322, kOffGainFlag = 0x323, kOffGovernment = 0x89F,
               kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5;
 
 }  // namespace
 
+// The six fields that give all their technologies.
 bool Research::is_special_field(int f) const {
     return f == 0x16 || f == 0x17 || f == 0x1C || f == 0x1D || f == 0x37 || f == 0x39;
 }
@@ -162,6 +172,8 @@ bool Research::advance_chain(int player, int field, int keep) {
         if (!guard.step()) {
             // The original would loop for ever (only the self-loop field 0x4A can do that). Fix: the walk ends where
             // it stands; without it the caller gets the error.
+            OPENMOO2_LOG_WARN("sim", "empire {}: the research chain from field {} does not end (fixed={})", player,
+                              field, r_.fix_chain_self_loop);
             return r_.fix_chain_self_loop;
         }
         if (keep == 0 || local != 0) {
@@ -177,6 +189,7 @@ bool Research::advance_chain(int player, int field, int keep) {
         }
         ++local;
         if (selectable != 0 || f >= kFirstRepeatField) {
+            OPENMOO2_LOG_TRACE("sim", "empire {}: research chain from field {} now stands at field {}", player, field, f);
             return true;
         }
     }
@@ -206,6 +219,7 @@ void Research::reveal_app(int player, int f) {
         }
     }
     if (avail == 0 && cand > 0) {
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: technology {} of field {} revealed ({} hidden)", player, pick, f, cand);
         set_u8(player, kOffAppState + pick, 1);
     }
 }
@@ -226,6 +240,7 @@ bool Research::artifact_gain_one(int player, int* gained) {
             }
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: artifacts give technology {} of {} candidates", player, pick, candidates);
     if (gained != nullptr && candidates != 0) {
         *gained = pick;
     }
@@ -244,8 +259,10 @@ bool Research::gain_app(int player, int a) {
     if (a < 0 || a >= kResearchApps) {
         return true;
     }
+    OPENMOO2_LOG_DEBUG("sim", "empire {} gains technology {}", player, a);
     set_u8(player, kOffAppState + a, 3);
     set_u8(player, kOffGainFlag, 1);
+    // The government technologies change the government; the rest asks the owners of colonies and designs.
     if (a == 0x5C) {
         set_u8(player, kOffGovernment, 3);
     } else if (a < 0x5C) {
@@ -268,6 +285,7 @@ bool Research::gain_app(int player, int a) {
         effect(ResearchEffectKind::recalc_design_lists, player, a);
     }
     effect(ResearchEffectKind::recalc_colonies, player, 0);
+    // The research target itself was gained another way: aim at another app of the field or move on.
     const int tf = u8(player, kOffTarget);
     const int ta = u8(player, kOffTargetApp);
     if (a == ta && field_state(player, tf) == 2) {
@@ -301,6 +319,7 @@ bool Research::gain_app(int player, int a) {
 }
 
 bool Research::complete_field(int player, int f, int every_in) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {} completes field {}", player, f);
     if (f >= kFirstRepeatField) {
         set_u8(player, kOffHyper + f, (u8(player, kOffHyper + f) + 1) & 0xFF);
         return true;
@@ -332,12 +351,15 @@ bool Research::complete_field(int player, int f, int every_in) {
 std::optional<bool> Research::check_breakthrough(int player) {
     const int tgt = u8(player, kOffTarget);
     if (tgt == 0) {
+        OPENMOO2_LOG_TRACE("sim", "empire {}: no research target", player);
         return false;
     }
     const std::int64_t acc_new = s32(static_cast<std::int64_t>(accumulated(player)) + research_total(player));
     const int chance = breakthrough_chance(acc_new, field_cost(player, tgt));
     set_u8(player, kOffPending, 0);
     s_.players.w32(player, kOffAcc, acc_new);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: field {} has {} of {} points, chance {} %", player, tgt, acc_new,
+                       field_cost(player, tgt), chance);
     if (static_cast<int>(s_.rng.rnd(100)) <= chance) {
         set_u8(player, kOffPending, 1);
         s_.players.w32(player, kOffAcc, 0);
@@ -354,6 +376,7 @@ std::optional<bool> Research::check_breakthrough(int player) {
 namespace openmoo2::sim {
 namespace {
 
+// The AI's choice: player offsets, the kinds that are compared with the other empires.
 constexpr int kOffPersonality = 0x28, kOffGoalA = 0x205, kOffGoalB = 0x206, kOffAiDone = 0x59D;
 constexpr std::array<int, 12> kRivalOrder = {0x19, 0x12, 0x0A, 0x13, 0x0C, 0x10, 0x0F, 0x1C, 0x18, 0x1A, 0x15, 0x21};
 constexpr std::uint64_t kMask = 0xFFFFFFFFULL;
@@ -430,6 +453,7 @@ std::array<int, 12> Research::rival_tiers(int player) const {
     return out;
 }
 
+// The weight of a kind after the empire's two goals, personality and race picks (+0x8A0..+0x8BB) had their say.
 int Research::kind_bonus(int p, int kind, int app, int w) const {
     const int ga = u8(p, kOffGoalA);
     const int gb = u8(p, kOffGoalB);
@@ -521,6 +545,7 @@ int Research::kind_bonus(int p, int kind, int app, int w) const {
             w = 100;
         }
     }
+    // Race picks: a bonus or penalty of the race changes what the kind is worth to it.
     const auto b = [&](int off) { return sb(u8(p, off)); };
     const int gov_half = econ::td(sb(u8(p, kOffGovernment)), 2);
     switch (kind) {
@@ -643,6 +668,7 @@ std::uint32_t Research::tech_value(int p, int a, const std::array<int, 12>& g) c
     const int tier = tier_of_field(field);
     const int tier_c = std::min(tier, 0x16);
     const std::int64_t ef = r_.tier_factor[static_cast<std::size_t>(tier_c)];
+    // Weight of the kind, times the factor of the tier; a kind that does not stack loses against what is known.
     std::int64_t w = kind_bonus(p, kind, a, r_.kind_weight[static_cast<std::size_t>(kind)]);
     if (pers == 100) {
         w = static_cast<std::int64_t>(s_.options.difficulty) * s_.options.difficulty * 25 + 50;
@@ -723,6 +749,7 @@ std::uint32_t Research::tech_value(int p, int a, const std::array<int, 12>& g) c
     if (s32(s_.options.stardate_x10 - 35000) < 150 && kind == 0x12) {
         w = s32(w * 2);
     }
+    // A known field counts a quarter more; the last app of a field is never worth nothing.
     std::uint64_t u = static_cast<std::uint64_t>(w) & kMask;
     if (field_state(p, field) == 3) {
         u = ((u * 5) & kMask) >> 2;
@@ -745,6 +772,7 @@ std::optional<int> Research::ai_choose_target_app(int p) {
     for (const int f : {0x16, 0x17, 0x1C, 0x1D, 0x37, 0x39}) {
         all_done = all_done && field_state(p, f) == 3;
     }
+    // The value of every selectable app; once the special fields are done, some are pushed up.
     std::array<std::uint64_t, kResearchApps> base{};
     bool any_cand = false;
     for (int a = 1; a < kResearchApps; ++a) {
@@ -783,6 +811,7 @@ std::optional<int> Research::ai_choose_target_app(int p) {
         if (rp == 0) {
             rp = 1;
         }
+        // Only apps finishable within `limit` turns get a weight; the limit grows by half until one has.
         std::int64_t limit = 15;
         core::LoopGuard passes{"research.ai_pick_limit", 80};
         bool found = false;
@@ -790,6 +819,8 @@ std::optional<int> Research::ai_choose_target_app(int p) {
             if (!passes.step()) {
                 // No tech finishable at any limit: the original would hang. Fix: the AI picks nothing (as when no
                 // tech has a weight, below); without it the caller gets the error.
+                OPENMOO2_LOG_WARN("sim", "empire {}: no technology is finishable at any limit (fixed={})", p,
+                                  r_.fix_ai_pick_nothing_finishable);
                 if (r_.fix_ai_pick_nothing_finishable) {
                     return -1;
                 }
@@ -818,6 +849,7 @@ std::optional<int> Research::ai_choose_target_app(int p) {
             limit = econ::tdiv(limit * 3, 2);
         }
     }
+    // Above the easiest level the personality drops the weights far below the best.
     if (s_.options.difficulty != 0 && best != 0) {
         const int pers = u8(p, kOffPersonality);
         for (int a = 1; a < kResearchApps; ++a) {
@@ -835,9 +867,11 @@ std::optional<int> Research::ai_choose_target_app(int p) {
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "empire {}: best research weight {}", p, best);
     if (best == 0) {
         return hyper_app();
     }
+    // Weighted pick over all apps.
     std::uint64_t total = 0;
     for (const auto w : weights) {
         total += w;
@@ -868,6 +902,7 @@ std::optional<bool> Research::ai_select_target(int p) {
     const int app = *pick & 0xFF;
     set_u8(p, kOffTargetApp, app);
     set_u8(p, kOffTarget, app < kResearchApps ? r_.app_field[static_cast<std::size_t>(app)] & 0xFF : 0xFF);
+    OPENMOO2_LOG_DEBUG("sim", "computer empire {} now researches technology {} of field {}", p, app, u8(p, kOffTarget));
     if (u8(p, kOffTarget) > 0x4A) {
         set_u8(p, kOffAiDone, 1);
     }
@@ -875,6 +910,7 @@ std::optional<bool> Research::ai_select_target(int p) {
 }
 
 std::optional<std::vector<Research::HumanChoice>> Research::human_choices(int p) const {
+    OPENMOO2_LOG_TRACE("sim", "empire {}: research choices beside field {}", p, u8(p, kOffTarget));
     std::vector<HumanChoice> out;
     const int target = u8(p, kOffTarget);
     for (const int col : r_.column_order) {
