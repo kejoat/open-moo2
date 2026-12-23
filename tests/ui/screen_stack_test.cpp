@@ -598,6 +598,46 @@ TEST_CASE("screen stack: a choice let go beside its group reaches a screen that 
     CHECK(s.chosen == std::vector<std::size_t>{1});
 }
 
+namespace {
+// Notes the mouse events it gets; the press opens another one on top, as a click that leads into a new screen.
+class Opener final : public ui::Screen {
+public:
+    Opener(Log& log, bool opens) : log_(&log), opens_(opens) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return opens_ ? "opener" : "opened"; }
+    [[nodiscard]] bool opaque() const noexcept override { return true; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.type == ui::InputEvent::Type::mouse_down) {
+            log_->lines.push_back(std::string(name()) + " pressed");
+            return opens_ ? ui::Transition::push(std::make_unique<Opener>(*log_, false)) : ui::Transition::stay();
+        }
+        if (e.type == ui::InputEvent::Type::mouse_up) {
+            log_->lines.push_back(std::string(name()) + " released");
+        }
+        return ui::Transition::stay();
+    }
+    ui::Transition tick() override { return ui::Transition::stay(); }
+    void draw(ui::Surface&) override {}
+
+private:
+    Log* log_;
+    bool opens_;
+};
+}  // namespace
+
+TEST_CASE("screen stack: a screen that a click opens gets neither the press nor the release of it (#452)",
+          "[ui][screens]") {
+    for (const bool original : {false, true}) {  // the same in the Remake and in Classic
+        CAPTURE(original);
+        Log log;
+        ui::ScreenStack stack;
+        stack.set_original_keys([original] { return original; });
+        stack.push(std::make_unique<Opener>(log, true));
+        stack.handle(mouse_at(ui::InputEvent::Type::mouse_down, {200, 150}));
+        stack.handle(mouse_at(ui::InputEvent::Type::mouse_up, {200, 150}));
+        CHECK(log.lines == std::vector<std::string>{"opener pressed"});
+    }
+}
+
 TEST_CASE("screen stack: the button under the pointer counts, wherever the button went down (#227)", "[ui][screens]") {
     bool original = false;
     int clicks = 0;
