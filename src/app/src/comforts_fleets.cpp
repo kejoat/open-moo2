@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The keys for the ships of a fleet (#296): what they mark, and the order to the last destination.
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <format>
 
 #include "fleet_handlers.hpp"
@@ -9,10 +12,24 @@
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/save.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 
 namespace openmoo2::app {
+
+// Is every one of these ships at the star, or on its way or ordered there?
+bool ships_bound_for(const save::SaveFile& save, const std::vector<std::uint16_t>& slots, std::size_t star) {
+    return std::ranges::all_of(slots, [&](std::uint16_t slot) {
+        if (slot >= save.ships.size()) {
+            return false;
+        }
+        // Orbit (mode 0): the star itself; in transit (1): 500 + the goal; ordered to leave (2): 1000 + the goal.
+        const save::Ship& ship = save.ships[slot];
+        const int base = ship.mode == 0 ? 0 : (ship.mode == 1 ? 500 : 1000);
+        return ship.mode <= 2 && static_cast<int>(ship.star_or_trip) - base == static_cast<int>(star);
+    });
+}
 
 // Key: marks ships of the open fleet panel or fleets screen.
 void Comforts::mark_ships(ui::FleetMark what) {
@@ -52,6 +69,12 @@ void Comforts::send_to_last_destination() {
         name = data_name(session_, view->stars[star].name);
     }
     OPENMOO2_LOG_DEBUG("app", "key: send {} ships to the last destination, star {}", ships.size(), star);
+    // Nothing to send when every marked ship is at that star or flies to it (#461).
+    if (ships_bound_for(*session_.save, ships, star)) {
+        message(std::format("{}: already there or on the way", name),
+                std::format("{}: schon dort oder unterwegs dorthin", name));
+        return;
+    }
     const auto plan = plan_ships(session_, ships, star);
     const auto before = session_.save;
     stack_.request(panel != nullptr ? panel->send_to(star) : screen->send_to(star));

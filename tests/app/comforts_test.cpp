@@ -102,6 +102,24 @@ TEST_CASE("app: the next idle fleet goes round the viewer's fleets at stars", "[
     CHECK_FALSE(app::next_idle_fleet(view, 5, std::nullopt).has_value());
 }
 
+TEST_CASE("app: ships at a star or bound for it need no order to go there", "[app][comforts]") {
+    save::SaveFile save;
+    save.ships.resize(5);
+    const auto ship = [&](std::size_t slot, std::uint8_t mode, std::uint16_t word) {
+        save.ships[slot].mode = mode;
+        save.ships[slot].star_or_trip = word;
+    };
+    ship(0, 0, 7);     // in orbit
+    ship(1, 1, 507);   // in transit
+    ship(2, 2, 1007);  // ordered to leave
+    ship(3, 0, 3);     // elsewhere
+    ship(4, 1, 503);   // bound elsewhere
+    CHECK(app::ships_bound_for(save, {0, 1, 2}, 7));
+    CHECK_FALSE(app::ships_bound_for(save, {0, 3}, 7));
+    CHECK_FALSE(app::ships_bound_for(save, {4}, 7));
+    CHECK_FALSE(app::ships_bound_for(save, {9}, 7));  // no such ship
+}
+
 TEST_CASE("app: a quick save brings the game back as it was", "[app][comforts]") {
     Game g;
     setup(g, "openmoo2-quick-save");

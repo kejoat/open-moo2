@@ -41,6 +41,10 @@ namespace openmoo2::app {
 [[nodiscard]] std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uint16_t viewer,
                                                          std::optional<std::uint16_t> after) noexcept;
 
+// Is every one of these ships at the star, or on its way or ordered there? Then there is nothing to send (#461).
+[[nodiscard]] bool ships_bound_for(const save::SaveFile& save, const std::vector<std::uint16_t>& slots,
+                                   std::size_t star);
+
 // What the player may have forgotten before the turn ends, as the text of the question in the session's language (in
 // the fonts' codes: it may hold a planet's name); empty when every colony builds something and a research project runs.
 // Never an error: what cannot be read is logged and not asked about.
