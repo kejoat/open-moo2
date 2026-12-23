@@ -446,6 +446,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
     const MainMenuSaves saves = main_menu_saves(session);
     menu->set_enabled(ui::MenuButton::continue_game, saves.can_continue);
     menu->set_enabled(ui::MenuButton::load_game, saves.can_load);
+    if (std::exchange(session.menu_opening, false)) {
+        menu->start_opening([&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); });
+    }
     return std::unique_ptr<ui::Screen>{std::move(menu)};
 }
 

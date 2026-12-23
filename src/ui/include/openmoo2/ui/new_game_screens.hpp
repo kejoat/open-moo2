@@ -27,6 +27,7 @@
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -72,8 +73,15 @@ inline constexpr render::ClipRect kCreditClip{66, 298, 300, 422};
 inline constexpr std::int32_t kCreditLeftX = 66;
 inline constexpr std::int32_t kCreditRightX = 194;
 
+// The opening (docs/re/new-game.md "The opening"): the monitor with the buttons moves in from the right edge, one picture
+// per tick of the original's timer. The last picture is the finished menu.
+inline constexpr std::size_t kMenuOpeningPictures = kMenuTitleFrames - 1;
+inline constexpr std::size_t kMenuMoveSoundPicture = 5;   // the sound of the movement begins with this picture
+inline constexpr std::size_t kMenuStopSoundPicture = 46;  // it ends and the one of the stop begins
+
 // What the main menu shows now.
 struct MainMenuState {
+    std::optional<std::size_t> opening{};  // the picture of the opening, empty = the finished menu
     std::optional<MenuButton> hover{};
     std::array<bool, kMenuButtons> enabled{false, false, true, true, true, true};  // see docs/re/new-game.md
     std::int32_t credit_step = -1;                                                 // -1 = the roll has not started
@@ -90,7 +98,7 @@ public:
     using Action = std::function<Transition(MenuButton)>;
     MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action);
     [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
-    [[nodiscard]] ScreenHelp help() const override { return places_.help(); }
+    [[nodiscard]] ScreenHelp help() const override { return state_.opening ? ScreenHelp{} : places_.help(); }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -100,6 +108,9 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] const MainMenuState& state() const noexcept { return state_; }
+    using Sound = std::function<void(const audio::EffectOrder&)>;
+    // The menu begins with its opening: the first menu of a run (#473). With "calm pictures" it does not.
+    void start_opening(Sound sound);
     // A button without use is grey and cannot be pressed: Continue and Load without saves.
     void set_enabled(MenuButton button, bool enabled) { state_.enabled[static_cast<std::size_t>(button)] = enabled; }
 
@@ -108,6 +119,9 @@ protected:
 
 private:
     [[nodiscard]] std::optional<MenuButton> button_at(render::Point p) const;
+    Transition opening_input(const InputEvent& event);
+    void end_opening(bool skipped);
+    void play(audio::Effect effect, audio::EffectOrder::Kind kind = audio::EffectOrder::Kind::play) const;
     std::shared_ptr<const MainMenuArt> art_;
     Action action_;
     MainMenuState state_{};
@@ -115,6 +129,8 @@ private:
     render::Framebuffer8 painting_{};  // the background for a canvas wider than 640 columns, made when first drawn
     bool held_ = false;                // the left mouse button went down on this screen
     std::int32_t ticks_ = 0;
+    Sound sound_{};
+    PassClock opening_clock_{};
 };
 
 // ---- new game options ------------------------------------------------------------------------------------------

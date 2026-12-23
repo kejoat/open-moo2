@@ -3888,6 +3888,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session&
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+// The opening comes once a run, also without the videos as in the original; scripts that skip the videos start with
+// the finished menu, so their ticks count from there.
+bool plays_menu_opening(const Options& options) noexcept {
+    const bool scripted =
+        options.headless || !options.snap.empty() || !options.snap_at.empty() || !options.input_script.empty();
+    return !scripted || !options.skip_intro;
+}
+
 // The clips at program start, nullptr when skipped or none is in the data.
 std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
                                                 audio::AudioSink& sink) {
@@ -4118,6 +4126,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         base = std::move(*tactical);
     } else if (options.load.empty()) {
         // Without a save the program opens the main menu of the player's data; without data, the test picture.
+        session.menu_opening = plays_menu_opening(options);
         auto menu = open_main_menu(options, session);
         if (menu) {
             base = std::move(*menu);

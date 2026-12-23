@@ -5,9 +5,12 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
+#include <vector>
 
 #include "held_walk.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
@@ -240,6 +243,17 @@ TEST_CASE("race selection: the highlight follows the pointer, a click chooses", 
 
 namespace {
 
+// The screens draw every picture of their art; the loaders always make all of them, so the test makes them too.
+std::shared_ptr<const ui::MainMenuArt> drawable_menu_art() {
+    auto art = std::make_shared<ui::MainMenuArt>(*menu_art());
+    art->backdrop = block(640, 480);
+    for (auto& frame : art->title) {
+        frame = block(8, 8, 12);
+    }
+    art->fonts = std::make_shared<render::FontSet>();
+    return art;
+}
+
 // A key press.
 ui::InputEvent key(ui::Key k, char c = 0, bool shift = false) {
     ui::InputEvent e;
@@ -383,6 +397,101 @@ TEST_CASE("banner screen: a click on a banner picks its colour", "[ui][newgame]"
     CHECK(chosen[1] == 1);
 }
 
+namespace {
+
+// A key press.
+ui::InputEvent press(ui::Key key, char c = '\0') {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = key;
+    e.character = c;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("main menu: the opening shows a picture per timer tick and has two sounds", "[ui][newgame]") {
+    ui::MainMenuScreen menu(menu_art(), nullptr);
+    CHECK_FALSE(menu.state().opening);  // only when asked for: the first menu of a run
+    std::vector<audio::EffectOrder> sounds;
+    menu.start_opening([&](const audio::EffectOrder& order) { sounds.push_back(order); });
+    REQUIRE(menu.state().opening == 0U);
+    CHECK(menu.help().areas.empty());
+    int ticks = 0;
+    std::size_t last = 0;
+    while (menu.state().opening && ticks < 1000) {
+        CHECK(*menu.state().opening - last <= 1);
+        last = *menu.state().opening;
+        CHECK(sounds.size() == (last < ui::kMenuMoveSoundPicture ? 0U : last < ui::kMenuStopSoundPicture ? 1U : 3U));
+        menu.tick();
+        ++ticks;
+    }
+    CHECK(last == ui::kMenuOpeningPictures - 1);
+    CHECK(ticks >= 160);  // 49 ticks of 54.9 ms = 2.69 seconds
+    CHECK(ticks <= 163);
+    REQUIRE(sounds.size() == 3);
+    CHECK(sounds[0].effect == audio::Effect::menu_monitor_moves);
+    CHECK(sounds[1].kind == audio::EffectOrder::Kind::fade);
+    CHECK(sounds[2].effect == audio::Effect::menu_monitor_stops);
+    CHECK(menu.state().credit_step == -1);  // the credits count from the finished menu
+}
+
+TEST_CASE("main menu: what ends the opening", "[ui][newgame]") {
+    std::vector<ui::MenuButton> actions;
+    ui::MainMenuScreen menu(menu_art(), [&](ui::MenuButton b) {
+        actions.push_back(b);
+        return ui::Transition::stay();
+    });
+    std::vector<audio::EffectOrder> sounds;
+    menu.start_opening([&](const audio::EffectOrder& order) { sounds.push_back(order); });
+    SECTION("a click, wherever it is, without the button under it") {
+        menu.handle(click_down({450, 220}));
+        CHECK(menu.state().opening);
+        menu.handle(click_up({450, 220}));
+        CHECK_FALSE(menu.state().opening);
+        CHECK(actions.empty());
+        CHECK(menu.state().hover == ui::MenuButton::new_game);
+        REQUIRE(sounds.size() == 2);
+        CHECK(sounds[1].effect == audio::Effect::menu_monitor_stops);
+    }
+    SECTION("space, Escape and S") {
+        const ui::InputEvent key =
+            GENERATE(press(ui::Key::space), press(ui::Key::escape), press(ui::Key::character, 's'));
+        menu.handle(key);
+        CHECK_FALSE(menu.state().opening);
+        CHECK(actions.empty());
+    }
+    SECTION("the letter of a button does what the button does, a grey one only ends it") {
+        menu.handle(press(ui::Key::character, 'm'));
+        CHECK_FALSE(menu.state().opening);
+        CHECK(actions == std::vector{ui::MenuButton::multi_player});
+        actions.clear();
+        menu.start_opening(nullptr);
+        menu.handle(press(ui::Key::character, 'c'));
+        CHECK_FALSE(menu.state().opening);
+        CHECK(actions.empty());
+    }
+    SECTION("N, other keys and the moving mouse do nothing") {
+        menu.handle(press(ui::Key::character, 'n'));
+        menu.handle(press(ui::Key::character, 'x'));
+        menu.handle(mouse(ui::InputEvent::Type::mouse_move, {450, 220}));
+        CHECK(menu.state().opening);
+        CHECK(actions.empty());
+    }
+}
+
+TEST_CASE("main menu: calm pictures leave the opening out", "[ui][newgame][access]") {
+    AccessSettings calm;
+    calm.calm = true;
+    ui::set_access_look(calm, Language::english);
+    ui::MainMenuScreen menu(menu_art(), nullptr);
+    menu.start_opening(nullptr);
+    CHECK_FALSE(menu.state().opening);
+    ui::set_access_look({}, Language::english);
+    menu.start_opening(nullptr);
+    CHECK(menu.state().opening);
+}
+
 TEST_CASE("main menu: the credits begin again after another full screen", "[ui][newgame]") {
     ui::ScreenStack stack;
     stack.push(std::make_unique<ui::MainMenuScreen>(menu_art(), nullptr));
@@ -506,17 +615,6 @@ TEST_CASE("custom race: refusals open a box that any key closes, the name field 
     CHECK(accepted == 2);
     screen.handle(click_down({131, 20}));  // the bar around the name is not part of its field
     CHECK_FALSE(screen.state().editing_name);
-}
-
-// The screens draw every picture of their art; the loaders always make all of them, so the test makes them too.
-std::shared_ptr<const ui::MainMenuArt> drawable_menu_art() {
-    auto art = std::make_shared<ui::MainMenuArt>(*menu_art());
-    art->backdrop = block(640, 480);
-    for (auto& frame : art->title) {
-        frame = block(8, 8, 12);
-    }
-    art->fonts = std::make_shared<render::FontSet>();
-    return art;
 }
 
 // Options art with pictures that can be drawn.
