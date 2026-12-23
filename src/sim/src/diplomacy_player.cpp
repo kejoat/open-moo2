@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "diplomacy_math.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 
 namespace openmoo2::sim {
@@ -15,11 +16,13 @@ using namespace dipmath;
 using I = Diplomacy::I;
 using namespace dip;
 
+// A new treaty raises the bond of both sides.
 void Diplomacy::add_treaty_bond(int a, int b) {
     set8(a, kBond, b, u8(a, kBond, b) + bond_unit(a, b));
     set8(b, kBond, a, u8(b, kBond, a) + bond_unit(b, a));
 }
 
+// Puts the current offer (treaty, tech, money, star) into both records.
 void Diplomacy::write_offer_queue(int a, int b) {
     for (const auto& [x, y] : {std::pair{a, b}, std::pair{b, a}}) {
         set8(x, 0x75F, y, s_.offer_treaty);
@@ -29,6 +32,7 @@ void Diplomacy::write_offer_queue(int a, int b) {
     }
 }
 
+// How an AI takes a treaty or tribute the human ended: maybe war; returns the message number.
 int Diplomacy::break_reaction(int kind, int human, int ai) {
     // Both draws are made before anything is tested, as the original does.
     const I trend = power_trend(ai, human);
@@ -40,6 +44,9 @@ int Diplomacy::break_reaction(int kind, int human, int ai) {
     const bool angry = roll <= limit && s16(value) > (tribute ? 0x4B : 100);
     const int fourth = u8(ai, kPers) == 4 ? 1 : 0;
     // The original writes the "retaliation" message first and then always overwrites it with the plain one.
+    OPENMOO2_LOG_DEBUG("sim",
+                       "diplomacy: empire {} ended treaty kind {} with {}: angry {} (value {}, roll {} of limit {})",
+                       human, kind, ai, angry, value, roll, limit);
     switch (kind) {
         case 1:
         case 2:
@@ -63,6 +70,7 @@ int Diplomacy::break_reaction(int kind, int human, int ai) {
     }
 }
 
+// The most expensive finished field, in steps of 25.
 I Diplomacy::best_field_cost(int p) const {
     I best = 0;
     for (int f = 0; f < kResearchFields; ++f) {
@@ -73,6 +81,7 @@ I Diplomacy::best_field_cost(int p) const {
     return cdiv(best, 25);
 }
 
+// How far b is ahead of a in research, percent, -300..300.
 I Diplomacy::tech_gap(int a, int b) const {
     const I own = s16(best_field_cost(a));
     if (own == 0) {
@@ -82,6 +91,7 @@ I Diplomacy::tech_gap(int a, int b) const {
     return std::max<I>(-300, std::min<I>(300, r));
 }
 
+// The human h demands something of the AI a: the score decides yes, refusal or war.
 DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_population) {
     DemandAnswer out;
     I score = s16(power_trend(h, a));
@@ -89,9 +99,11 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
     score = cdiv(s16(tech_gap(h, a)) + score, 3);
     score += rnd(200);
     score += s16(worst_relation(h, a));
+    // A grudge of the AI replaces its personality in the bias.
     const bool grudge = u8(a, kPers) == 4 && u8(h, kV727, a) == 1;
     const I bias = table(r_.relation_bias, grudge ? 6 : u8(a, kPers));
     score += 2 * bias;
+    // Each kind of demand (kind 0..8) costs score points.
     if (kind <= 8) {
         const I base = score;
         switch (kind) {
@@ -186,9 +198,13 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
         const I t = 10 + rnd(50);
         set8(a, kV806, third, t + rnd(50));
     }
+    OPENMOO2_LOG_DEBUG("sim",
+                       "diplomacy: demand kind {} of empire {} to {} (third {}): score {}, accepted {}, message {}",
+                       kind, h, a, third, s, accepted, out.message);
     return out;
 }
 
+// The AI's thanks for a gift: its value by kind (money, star map, tech, system) warms the attitude.
 int Diplomacy::gift_thanks(int g, int t, int kind, I amount, I star_population) {
     set8(t, kV6E7, g, kind);
     int message = 0;
@@ -228,6 +244,7 @@ int Diplomacy::gift_thanks(int g, int t, int kind, I amount, I star_population) 
         set16(g, kV817, t, cdiv(i16(g, kV817, t), s16(x)));
         set16(t, kV817, g, cdiv(i16(t, kV817, g), s16(x)));
     }
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: gift kind {} of empire {} to {}: worth {}", kind, g, t, x);
     const I bonus = x * (rnd(4) + 4);
     if (i8(g, kAtt, t) + bonus > 100) {
         set8(g, kAtt, t, 100);
@@ -250,11 +267,13 @@ int Diplomacy::gift_thanks(int g, int t, int kind, I amount, I star_population) 
     return message;
 }
 
+// Sets the AI's countdown.
 void Diplomacy::start_leave_timer(int ai, int human) {
     const I t = 10 + rnd(50);
     set8(ai, kV80E, human, t + rnd(50));
 }
 
+// Counts gifts up and refusals down, by personality.
 void Diplomacy::remember_gift(int a, int b, bool good) {
     I v = i16(a, kV827, b);
     if (good) {
@@ -305,7 +324,9 @@ void Diplomacy::remember_gift(int a, int b, bool good) {
     set16(b, kV827, a, v);
 }
 
+// Pays an accepted counter-offer of the AI.
 bool Diplomacy::apply_counter_offer(int human, int ai, const AudienceReply& reply) {
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} pays counter-offer kind {} to {}", human, reply.out_kind, ai);
     switch (reply.out_kind) {
         case 1:
             set32(human, kTreasury, 0, i32(human, kTreasury) - reply.out_bc);
