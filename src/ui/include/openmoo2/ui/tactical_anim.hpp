@@ -33,6 +33,7 @@ struct TacticalScene {
 
 struct TacticalBoardingBox;
 
+// One queued picture of an animation: the scene and what is drawn over it.
 struct TacticalFrame {
     std::shared_ptr<const TacticalScene> scene{};
     std::int32_t tick = 0;  // of the scene's picture (engines, ring, radar)
@@ -60,6 +61,7 @@ struct TacticalFrame {
     bool modal = false;  // the frame stays until a click or a key
 };
 
+// Turns the battle's events into pictures for the screen; it only reads the battle's state.
 class TacticalPlayer {
 public:
     // The drawn set-up for a battle state (the screen's: viewer, the pointer's box).
@@ -132,9 +134,11 @@ private:
         return state.super_fast == 1 || state.network != 0;
     }
 
+    // The stored screen's pulse and ships for the frames that follow.
     void keep_pulse();
     void over_stored(TacticalFrame& frame) const;
     void in_turn(TacticalFrame& frame, const sim::TacticalState& state);
+    // record() without the beam colours, then one recorder for each kind of event.
     void record_event(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_stacks(const sim::TacticalEvent& event, const sim::TacticalState& state);
@@ -201,6 +205,7 @@ struct TacticalAutoLook {
                                                   bool as_made, int shown, int viewer);
 
 // What is drawn besides the art of the map.
+// The art a picture of a battle state is drawn with.
 struct TacticalFrameArt {
     const TacticalArt* map = nullptr;
     const TacticalPanelArt* panel = nullptr;  // null: the bare panel and no stacks
