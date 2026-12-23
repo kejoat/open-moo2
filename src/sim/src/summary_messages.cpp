@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Turns a record of the message queue into the parts of the summary text; names come from the save.
 #include "openmoo2/sim/summary_messages.hpp"
 
 #include <algorithm>
@@ -81,6 +82,7 @@ constexpr int kShipOwner = 0x63;
 constexpr int kShipStatus = 0x64;
 constexpr int kStatusRefit = 4;
 
+// A name field of a record as text, up to its zero byte.
 std::string text_at(const RecordTable& table, int record, int offset, int length) {
     std::string out;
     if (record < 0 || record >= table.count()) {
@@ -107,6 +109,7 @@ public:
         return static_cast<std::int16_t>((*record_)[at] | ((*record_)[at + 1] << 8U));
     }
 
+    // The kinds of values a format takes.
     static SummaryValue number(int n) { return {.kind = Kind::number, .value = n}; }
     static SummaryValue word(int r_string, std::string name = {}) {
         return {.kind = Kind::r_string, .value = r_string, .name = std::move(name)};
@@ -125,6 +128,7 @@ public:
     [[nodiscard]] SummaryValue star(int n) const { return name(text_at(state_->stars, n, 0, 15)); }
     [[nodiscard]] SummaryValue officer(int n) const { return name(text_at(state_->leaders, n, 0, 15)); }
     [[nodiscard]] SummaryValue ship(int n) const { return name(text_at(state_->ships, n, 0, 16)); }
+    // Ship fields, 0 for a number outside the table.
     [[nodiscard]] int ship_field(int n, int offset) const {
         return n >= 0 && n < state_->ships.count() ? state_->ships.u8(n, offset) : 0;
     }
@@ -134,6 +138,7 @@ public:
     [[nodiscard]] SummaryValue ship_class(int n) const {
         return {.kind = Kind::ship_class, .value = ship_field(n, kShipClass)};
     }
+    // The star of a planet and the planet's place in its system.
     [[nodiscard]] SummaryValue planet(int n) const {
         SummaryValue v{.kind = Kind::planet};
         if (n < 0 || n >= state_->planets.count()) {
@@ -150,6 +155,7 @@ public:
         }
         return v;
     }
+    // A queue code as building, ship (with its name, or as a refit) or other item.
     [[nodiscard]] SummaryValue item(int code) const {
         if (code > 0 && code <= kLastBuilding) {
             return {.kind = Kind::building, .value = code};
@@ -172,6 +178,7 @@ private:
     const MessageRecord* record_;
 };
 
+// "Production done" with the next item of the queue.
 void production(const Reader& r, const SummaryValue& place, std::vector<SummaryPart>& out) {
     const int code = r.s16(4);
     if (code > 0 && code <= kLastBuilding) {
@@ -191,6 +198,7 @@ void production(const Reader& r, const SummaryValue& place, std::vector<SummaryP
     }
 }
 
+// The end of a rising on a colony, worded for the viewer or for the others.
 void rising(const Reader& r, const SummaryValue& place, int viewer, std::vector<SummaryPart>& out) {
     const int rebels = r.u8(5);
     const int lost = r.u8(6);
@@ -209,6 +217,7 @@ void rising(const Reader& r, const SummaryValue& place, int viewer, std::vector<
     }
 }
 
+// Messages about one colony, by subtype (+3).
 void colony_message(const Reader& r, int viewer, std::vector<SummaryPart>& out) {
     const SummaryValue place = r.planet(r.u8(2));
     const int subtype = r.u8(3);
@@ -274,6 +283,7 @@ int colony_of(const TurnState& state, int planet, int viewer) {
 
 }  // namespace
 
+// One record; byte 0 is the message kind.
 SummaryMessage summary_message(const TurnState& state, int viewer, const MessageRecord& record, bool spy_word_first) {
     SummaryMessage out;
     const Reader r{state, record};
