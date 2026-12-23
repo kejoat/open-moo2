@@ -347,6 +347,8 @@ TEST_CASE("wide build: a question over the screen stands over the middle panel a
         stack.push(std::move(owned));
         const render::Point android = ui::BuildLayout::for_width(w).ships(1).at(0);
         stack.handle(down({android.x + 3, android.y + 3}));
+        CHECK(stack.top() == screen);  // a line of the list waits for the release
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, {android.x + 3, android.y + 3}));
         REQUIRE(stack.top() != screen);
         const std::int32_t frame = stack.top()->frame_x();
         CHECK(frame == ui::BuildLayout::for_width(w).landscape_x());
@@ -354,6 +356,30 @@ TEST_CASE("wide build: a question over the screen stands over the middle panel a
         stack.handle(mouse(ui::InputEvent::Type::mouse_up, {250 + frame, 310}));  // YES
         CHECK(stack.top() == screen);
         CHECK(screen->editor().queue()[1] == sim::kQueueSpecialPopFirst);
+    }
+}
+
+TEST_CASE("build screen: the field under the pointer counts when the button is let go", "[ui][build][wide]") {
+    for (const std::int32_t w : kWidths) {
+        CAPTURE(w);
+        auto owned = std::make_unique<ui::BuildScreen>(view(3), art(), nullptr);
+        const ui::BuildScreen* screen = owned.get();
+        ui::ScreenStack stack;
+        stack.set_fade_speed(0);
+        stack.set_canvas_width(w);
+        stack.push(std::move(owned));
+        const std::int32_t dx = ui::BuildLayout::for_width(w).buttons_x();
+        const render::Point ok{ui::kBuildOkAt.x + dx + 3, ui::kBuildOkAt.y + 3};
+        const render::Point repeat{ui::kBuildRepeatAt.x + dx + 3, ui::kBuildRepeatAt.y + 3};
+        stack.handle(down(ok));
+        stack.handle(mouse(ui::InputEvent::Type::mouse_move, repeat));
+        CHECK_FALSE(screen->editor().repeat_mode());
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, repeat));  // pressed on OK, let go on REPEAT BUILD
+        CHECK(stack.top() == screen);
+        CHECK(screen->editor().repeat_mode());
+        stack.handle(down(ok));
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, {300 + dx, 200}));  // let go beside every field
+        CHECK(stack.top() == screen);
     }
 }
 

@@ -368,19 +368,27 @@ ClickSound GameMenuScreen::click_sound(render::Point at) const {
     return leaves || row_at(at) || slider_at(at) || on_pager(at) ? ClickSound::field : ClickSound::none;
 }
 
-void GameMenuScreen::press(render::Point at) {
+void GameMenuScreen::hold(render::Point at) {
     const render::Rect o = game_menu_panel(*art_, state_.page);
     state_.pressed = button_at(at);
     held_row_ = state_.pressed ? std::nullopt : row_at(at);
     held_pager_ = on_pager(at);
     held_outside_ = !art_->main_menu && !o.contains(at);
+}
+
+void GameMenuScreen::press(render::Point at) {
+    hold(at);
     slider_ = slider_at(at);
+    holding_ = !slider_;
     if (slider_) {
         drag(at, false);
     }
 }
 
 Transition GameMenuScreen::release(render::Point at) {
+    if (std::exchange(holding_, false)) {
+        hold(at);  // the field under the pointer counts, wherever the button went down (docs/re/input-fields.md)
+    }
     const render::Rect o = game_menu_panel(*art_, state_.page);
     const auto button = std::exchange(state_.pressed, std::nullopt);
     const auto row = std::exchange(held_row_, std::nullopt);
@@ -429,6 +437,8 @@ Transition GameMenuScreen::handle(const InputEvent& event) {
         case InputEvent::Type::mouse_move:
             if (slider_) {
                 drag(event.pos, false);
+            } else if (holding_) {
+                hold(event.pos);
             }
             break;
         case InputEvent::Type::mouse_wheel:

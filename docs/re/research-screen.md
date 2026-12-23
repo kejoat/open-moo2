@@ -40,7 +40,8 @@ changes.
 1. **Background** `TECHSEL.LBX` 14 at (80, 0): the frame, the eight empty slot boxes, the headline strip and the bottom
    bar. Its palette part (colours 224..239) is applied first (colours 224..232 are the greens of the texts, 233..238 blues,
    239 the pulsing highlight colour); the base palette stays the map's (`FONTS.LBX` palette 0 plus the map frame part).
-   64 pixels at the four corners are transparent.
+   64 pixels at the four corners are transparent. Under it, a rectangle of colour 0 from (x + 4, 4) to (x + 471, 472): six more
+   see-through pixels at the right edge look black (*verified* 2026-12-23, both dialogs in 0x10DC12).
 2. **Eight header pictures**, one per slot: `TECHSEL.LBX` 15 + p for the slot at screen position p (0..7), frame 0, drawn at
    (slot x + 6, slot y). Frame 1 is the pressed look (while the button is held and as long as the list of section 9 is open, verified).
 3. **Cancel button** `TECHSEL.LBX` 27 frame 0 at (269, 452) (frame 1 = pressed, while the mouse button is held, verified).

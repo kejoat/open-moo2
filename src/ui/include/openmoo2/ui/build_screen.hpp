@@ -198,6 +198,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return layout_.help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] const BuildLayout& layout() const noexcept { return layout_; }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;

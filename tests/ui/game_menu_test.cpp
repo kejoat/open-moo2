@@ -153,8 +153,7 @@ TEST_CASE("game menu: keys and buttons of the main page", "[ui][game-menu]") {
     CHECK(screen.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);  // from every page
 }
 
-TEST_CASE("game menu: a button acts only when the mouse is let go on it; a click beside the panel closes",
-          "[ui][game-menu]") {
+TEST_CASE("game menu: a button acts only when the mouse is let go on it", "[ui][game-menu]") {
     Log log;
     ui::GameMenuScreen screen(blank_art(false), still(), actions(log));
     ui::InputEvent e;
@@ -168,6 +167,23 @@ TEST_CASE("game menu: a button acts only when the mouse is let go on it; a click
     screen.handle(e);
     CHECK(screen.state().page == ui::GameMenuPage::main);
     CHECK_FALSE(screen.state().pressed);
+    // The field under the pointer is the held one, wherever the button went down.
+    e.pos = {284, 330};
+    e.type = ui::InputEvent::Type::mouse_down;
+    screen.handle(e);
+    CHECK_FALSE(screen.state().pressed);
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = {340, 82};
+    screen.handle(e);
+    CHECK(screen.state().pressed == ui::GameMenuButton::load);
+    e.type = ui::InputEvent::Type::mouse_up;
+    e.pos = {20, 200};  // let go beside the panel: it closes
+    CHECK(screen.handle(e).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("game menu: a click beside the panel closes it", "[ui][game-menu]") {
+    Log log;
+    ui::GameMenuScreen screen(blank_art(false), still(), actions(log));
     CHECK(click(screen, {20, 200}).kind == ui::Transition::Kind::pop);
 }
 

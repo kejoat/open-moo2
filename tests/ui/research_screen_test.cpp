@@ -105,11 +105,17 @@ TEST_CASE("research box: layers at the original's places, palette part first", "
     CHECK(surface.palette()[225].b == 6);
     // background: its pixel (0, 5) at (80, 0) + (0, 5); headers at (x + 6, y); cancel at (269, 452)
     CHECK(at(surface, 80, 5) == 31);
+    // black under it, but not under its corners
+    CHECK(at(surface, 551, 472) == 0);
+    CHECK(at(surface, 551, 4) == 0);
+    CHECK(at(surface, 551, 3) == kBlank);
+    CHECK(at(surface, 551, 473) == kBlank);
+    CHECK(at(surface, 552, 100) == kBlank);
     for (std::size_t k = 0; k < 8; ++k) {
         const render::Point o = ui::kResearchSlotOrigin[k];
         CHECK(at(surface, o.x + 6, o.y) == 40 + k);
         CHECK(at(surface, o.x + 15, o.y + 2) == 40 + k);
-        CHECK(at(surface, o.x + 16, o.y) == kBlank);
+        CHECK(at(surface, o.x + 16, o.y) == 0);
     }
     CHECK(at(surface, 269, 452) == 60);
     CHECK(at(surface, 278, 455) == 60);
@@ -126,7 +132,7 @@ TEST_CASE("research box: layers at the original's places, palette part first", "
     CHECK(at(surface, 107, 85) == ui::kResearchNormal[1]);
     // a slot that is not present draws its header only
     CHECK(at(surface, 322 + 6, 31) == 41);
-    CHECK(at(surface, 322, 31 + 21) == kBlank);
+    CHECK(at(surface, 322, 31 + 21) == 0);
 }
 
 TEST_CASE("research box: the hovered slot gets hover colours, the outline and the bracket of the current line",

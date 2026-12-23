@@ -157,6 +157,7 @@ public:
 private:
     Transition key(const InputEvent& event);
     Transition edit_key(const InputEvent& event);
+    void hold(render::Point at);  // the field under the pointer is the held one
     void press(render::Point at);
     Transition release(render::Point at);
     Transition act(GameMenuButton button);
@@ -182,6 +183,7 @@ private:
     std::optional<int> slider_{};  // 0 music, 1 effects
     bool held_pager_ = false;
     bool held_outside_ = false;
+    bool holding_ = false;  // the left button is down, not on a volume bar
     std::int32_t slide_step_ = 0;
     bool closing_ = false;
     std::int32_t ticks_ = 0;
