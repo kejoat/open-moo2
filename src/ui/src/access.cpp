@@ -17,7 +17,8 @@ AccessSettings g_switches{};  // NOLINT(cppcoreguidelines-avoid-non-const-global
 Language g_language = Language::english;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // One row per line, bit 6 = the left column. Filled square, triangle up, diamond, ring, plus, cross, triangle down, two
-// bars: different in outline, not only in the middle.
+// bars; for the empires 9 to 13: triangle left, triangle right, hourglass, letter H, four dots. Different in outline,
+// not only in the middle.
 constexpr std::array<std::array<std::uint8_t, kSignSize>, kSignCount> kSigns{{
     {0x7F, 0x7F, 0x7F, 0x7F, 0x7F, 0x7F, 0x7F},
     {0x08, 0x08, 0x1C, 0x1C, 0x3E, 0x7F, 0x7F},
@@ -27,6 +28,11 @@ constexpr std::array<std::array<std::uint8_t, kSignSize>, kSignCount> kSigns{{
     {0x63, 0x77, 0x3E, 0x1C, 0x3E, 0x77, 0x63},
     {0x7F, 0x7F, 0x3E, 0x1C, 0x1C, 0x08, 0x08},
     {0x7F, 0x7F, 0x00, 0x00, 0x00, 0x7F, 0x7F},
+    {0x03, 0x0F, 0x3F, 0x7F, 0x3F, 0x0F, 0x03},
+    {0x60, 0x78, 0x7E, 0x7F, 0x7E, 0x78, 0x60},
+    {0x7F, 0x3E, 0x1C, 0x08, 0x1C, 0x3E, 0x7F},
+    {0x63, 0x63, 0x63, 0x7F, 0x63, 0x63, 0x63},
+    {0x77, 0x77, 0x77, 0x00, 0x77, 0x77, 0x77},
 }};
 
 // Blue and orange, far apart for every common kind of colour blindness (tests/ui/access_test.cpp), in 6-bit values,
@@ -71,13 +77,13 @@ bool access_signs() noexcept {
     return g_switches.signs;
 }
 
-// The sign of an empire colour, white with a black rim.
-void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour) {
-    if (!g_switches.signs || colour >= kSignCount) {
+// The sign of an empire colour, white (or in `ink`) with a black rim.
+void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour, std::optional<std::uint8_t> ink) {
+    if (!g_switches.signs || colour >= kSignColours) {
         return;
     }
     const std::uint8_t black = closest(surface, {0, 0, 0});
-    const std::uint8_t white = closest(surface, {63, 63, 63});
+    const std::uint8_t white = ink ? *ink : closest(surface, {63, 63, 63});
     const render::ClipRect area = surface.clip() ? *surface.clip() : whole_surface(surface);
     const render::Point corner{centre.x - kSignSize / 2, centre.y - kSignSize / 2};
     for (std::int32_t y = -1; y <= kSignSize; ++y) {
@@ -101,6 +107,26 @@ void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour
             }
         }
     }
+}
+
+// The owner's sign over a star of a small map.
+void draw_star_sign(Surface& surface, render::Point star, std::size_t marker) {
+    const render::ClipRect area = surface.clip() ? *surface.clip() : whole_surface(surface);
+    if (!g_switches.signs || marker >= kSignColours || star.x < area.x1 || star.x > area.x2 || star.y < area.y1 ||
+        star.y > area.y2) {
+        return;
+    }
+    draw_empire_sign(surface, star, marker, surface.pixels().at(star));
+}
+
+// The text style of what the signs add.
+render::TextStyle access_label(const Surface& surface, std::size_t font) {
+    render::TextStyle style;
+    style.font = font;
+    style.colours.fill(closest(surface, {63, 63, 63}));
+    style.outline_style = 4;
+    style.outline_colour = closest(surface, {0, 0, 0});
+    return style;
 }
 
 // A line pattern in blue or orange, with a gap for bad.

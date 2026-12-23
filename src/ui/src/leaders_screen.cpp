@@ -296,12 +296,20 @@ void draw_map(Surface& surface, const LeadersArt& art, const sim::LeadersView& v
     // The marker colours come from the empire marks recomputed from the colonies (as the fleets screen does; the mark
     // byte in a save is only the last turn's).
     const bool recomputed = view.fleets.stars.size() == view.stars.size();
+    const auto marker_of = [&](std::size_t i) {
+        return recomputed ? view.fleets.stars[i].marker : view.stars[i].map.marker;
+    };
+    const auto place_of = [&](const sim::LeadersStar& star) {
+        return render::Point{box.x + (star.map.x * 1000 / scale) * 10 / divisor_x,
+                             box.y + (star.map.y * 1000 / scale) * 10 / divisor_y};
+    };
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
-        const sim::LeadersStar& star = view.stars[i];
-        const std::int32_t cx = box.x + (star.map.x * 1000 / scale) * 10 / divisor_x;
-        const std::int32_t cy = box.y + (star.map.y * 1000 / scale) * 10 / divisor_y;
-        const std::uint8_t marker = recomputed ? view.fleets.stars[i].marker : star.map.marker;
-        draw_sprite(surface, art.map_stars[std::min<std::size_t>(marker, art.map_stars.size() - 1)], {cx - 2, cy - 2});
+        const auto [cx, cy] = place_of(view.stars[i]);
+        draw_sprite(surface, art.map_stars[std::min<std::size_t>(marker_of(i), art.map_stars.size() - 1)],
+                    {cx - 2, cy - 2});
+    }
+    for (std::size_t i = 0; i < view.stars.size(); ++i) {
+        draw_star_sign(surface, place_of(view.stars[i]), marker_of(i));
     }
     surface.clear_clip();
 }

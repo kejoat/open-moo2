@@ -156,6 +156,24 @@ TEST_CASE("settings: steps of volumes, choices and switches", "[ui][settings]") 
     CHECK(ui::setting_choice_label(v, language).de == "Deutsch");
 }
 
+TEST_CASE("settings: the row for colour blindness sets the switches below it and shows an own mix (#463)",
+          "[ui][settings][access]") {
+    ComfortSettings v;
+    const ui::SettingRow& sight = row_named("Colour blindness");
+    const ui::SettingRow& signs = row_named("Signs beside the colours");
+    const ui::SettingRow& lines = row_named("Blue and orange lines");
+    CHECK(ui::setting_choice_label(v, sight).en == "No help");
+    CHECK(ui::step_setting(v, sight, +1));
+    CHECK(ui::setting_choice_label(v, sight).de == "Rot-Grün");
+    CHECK((signs.get(v) == 1 && lines.get(v) == 1));
+    CHECK(ui::step_setting(v, signs, 0));
+    CHECK(ui::setting_choice_label(v, sight).en == "Own choice");
+    CHECK_FALSE(ui::step_setting(v, sight, +1));  // an own mix is not offered as a value
+    CHECK(ui::step_setting(v, sight, 0));         // a click starts again at "no help"
+    CHECK(v == ComfortSettings{});
+    CHECK_FALSE(ui::step_setting(v, sight, -1));
+}
+
 TEST_CASE("settings: everything lies inside the dialog and nothing overlaps", "[ui][settings]") {
     const render::Rect panel = ui::kSettingsPanel.rect();
     CHECK(panel.x >= 0);

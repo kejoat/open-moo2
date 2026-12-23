@@ -105,6 +105,7 @@ struct PopupTip {
 // One icon of the bottom strip (a fleet of one empire or monster owner) or a gate icon.
 struct PopupIcon {
     std::uint8_t owner = 0;
+    std::uint8_t colour = 8;  // the owner's empire colour 0..7; 8 and more = none (monsters, gates)
     std::shared_ptr<const render::Sprite> sprite{};  // frame 0
     render::Point corner{};                          // relative to the box
     // Every frame of a strip icon: the hovered icon plays them (a non-hovered one shows frame 0 every time).

@@ -441,7 +441,13 @@ void draw_report_list(Surface& surface, const ReportArt& art, const ReportState&
             const bool is_chosen = group_chosen && chosen->second == i;
             const Colours& colours = is_chosen ? kChosenColours : (e.viewer_knows ? kNormalColours : kUnknownColours);
             const std::int32_t y = place.y + kHeadingHeight + static_cast<std::int32_t>(i) * kEntryPitch;
-            render::draw_text(fb, fonts, list_style(kEntryFont, colours), {left + kEntryIndent, y}, e.name, nullptr);
+            const render::TextStyle entry_style = list_style(kEntryFont, colours);
+            render::draw_text(fb, fonts, entry_style, {left + kEntryIndent, y}, e.name, nullptr);
+            if (access_signs() && !e.viewer_knows) {  // the brighter ones, with the sign of the technology tree
+                render::draw_text(fb, fonts, entry_style,
+                                  {left + kEntryIndent + render::text_width(fonts, entry_style, e.name) + 5, y}, "(-)",
+                                  nullptr);
+            }
             if (is_chosen) {
                 draw_tree_mark(surface, left, place.y, y);
             }

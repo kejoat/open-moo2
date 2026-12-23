@@ -429,6 +429,8 @@ void NextPlayerScreen::draw(Surface& surface) {
         const std::int32_t down = top() + kSeatPitch * static_cast<std::int32_t>(r);
         if (!row.done) {
             surface.draw(*art_->banners[r], {kSeatBannerX, kSeatBannerDown + down});
+            draw_empire_sign(surface, {kSeatBannerX - kSignBox, kSeatBannerDown + down + art_->banners[r]->size.h / 2},
+                             row.banner);
         }
         const int base = kSeatColours + 6 * row.banner;
         const bool hovered = hover_ == r && !row.done;

@@ -29,7 +29,7 @@
       "slot": "rm", "ring": 2,
       "en": { "title": "Remake", "blurb": "What OpenMOO2 is, its two modes and where the work stands." },
       "de": { "title": "Remake", "blurb": "Was OpenMOO2 ist, seine zwei Modi und wo die Arbeit steht." },
-      "pages": ["remake/status"]
+      "pages": ["remake/status", "remake/colour-blindness"]
     },
     {
       "slot": "mp", "ring": 2,

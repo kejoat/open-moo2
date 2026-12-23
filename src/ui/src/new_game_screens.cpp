@@ -12,6 +12,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/menu_space.hpp"
+#include "openmoo2/ui/native_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -1182,11 +1183,46 @@ Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& 
     for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
         art->banners[c] = l.sprite(kRaceSel, kBannerFirstEntry + sim::kBannerCount * (race % sim::kRaceCount) + c);
     }
+    if (auto fonts = assets.fonts()) {
+        art->fonts = *fonts;
+    } else {
+        return Unexpected<std::string>{fonts.error()};
+    }
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
     }
     return std::shared_ptr<const BannerArt>{std::move(art)};
 }
+
+namespace {
+
+// The colours' names in the order of the banners, English and German (our own words, shown with `access_signs` only).
+constexpr std::array<Bilingual, sim::kBannerCount> kBannerNames{{{"Red", "Rot"},
+                                                                 {"Yellow", "Gelb"},
+                                                                 {"Green", "Grün"},
+                                                                 {"White", "Weiß"},
+                                                                 {"Blue", "Blau"},
+                                                                 {"Brown", "Braun"},
+                                                                 {"Purple", "Violett"},
+                                                                 {"Orange", "Orange"}}};
+constexpr std::size_t kBannerNameFont = 2;
+
+// With `access_signs`: the shape on the banner and the colour's name under it.
+void draw_banner_help(Surface& surface, const BannerArt& art, std::size_t banner) {
+    if (!access_signs() || !art.fonts) {
+        return;
+    }
+    const render::Point at = kBannerAt[banner];
+    const render::Size size = art.banners[banner]->size;
+    draw_empire_sign(surface, {at.x + size.w / 2, at.y + 9}, banner);
+    const render::TextStyle style = access_label(surface, kBannerNameFont);
+    const std::string name = render::utf8_to_font_text(kBannerNames[banner].in(access_language()));
+    render::draw_text(surface.pixels(), *art.fonts, style,
+                      {at.x + (size.w - render::text_width(*art.fonts, style, name)) / 2, at.y + size.h + 1}, name,
+                      nullptr);
+}
+
+}  // namespace
 
 void draw_banner_select(Surface& surface, const BannerArt& art, const std::array<bool, sim::kBannerCount>& taken) {
     start_screen(surface, art.base_palette, art.pointer_images);
@@ -1204,6 +1240,7 @@ void draw_banner_select(Surface& surface, const BannerArt& art, const std::array
     for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
         if (!taken[c]) {
             surface.draw(*art.banners[c], kBannerAt[c]);
+            draw_banner_help(surface, art, c);
         }
     }
 }

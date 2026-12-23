@@ -11,6 +11,8 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -315,8 +317,15 @@ void draw_specials(const Canvas& c, const ShipWindowArt& art, const sim::RecordT
             continue;
         }
         const bool damaged = bit(r, sf::damaged_specials, id);
-        c.print(Canvas::row(damaged ? c.red(1) : c.body()), n % 2 == 0 ? 8 : 168, y + n / 2 * kRowHeight,
-                art.texts.name(kDesignNameSpecial + static_cast<std::size_t>(id)));
+        render::TextStyle style = Canvas::row(damaged ? c.red(1) : c.body());
+        std::int32_t x = n % 2 == 0 ? 8 : 168;
+        const std::int32_t top = y + n / 2 * kRowHeight;
+        if (damaged) {  // with the accessibility switches a cross before it, and orange
+            access_battle_text(c.surface, style, false, false);
+            draw_battle_mark(c.surface, {kX + x, kY + top + 1}, BattleMark::out, style.colours[1]);
+            x += access_signs() ? kBattleMarkSize + 2 : 0;
+        }
+        c.print(style, x, top, art.texts.name(kDesignNameSpecial + static_cast<std::size_t>(id)));
         ++n;
     }
 }

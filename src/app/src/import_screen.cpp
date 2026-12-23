@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <format>
 #include <string>
 
 #include "openmoo2/content/paths.hpp"
@@ -118,14 +119,23 @@ bool ImportScreen::offers_access() const noexcept {
     return view_.phase == FlowPhase::done && !reopened() && static_cast<bool>(host_.keep_access);
 }
 
-// Switches one accessibility option of the result page and keeps it.
-void ImportScreen::flip_access(std::size_t i) {
-    if (i >= kAccessFlags.size()) {
+// Changes one accessibility line of the result page and keeps it.
+void ImportScreen::flip_access(std::size_t line) {
+    AccessSettings& access = host_.access;
+    if (line > kAccessFlags.size()) {
         return;
     }
-    bool& on = host_.access.*(kAccessFlags[i].member);
-    on = !on;
-    OPENMOO2_LOG_DEBUG("app", "import screen: access switch {} set to {}", i, on);
+    if (line == 0) {  // round the kinds; the player's own mix starts again at "no help"
+        choose_colour_sight(access, access.sight >= ColourSight::none
+                                        ? ColourSight::normal
+                                        : static_cast<ColourSight>(static_cast<int>(access.sight) + 1));
+    } else {
+        bool& on = access.*(kAccessFlags[line - 1].member);
+        on = !on;
+        fit_colour_sight(access);
+    }
+    OPENMOO2_LOG_DEBUG("app", "import screen: accessibility line {} changed, colour sight {}, signs {}, lines {}", line,
+                       colour_sight_choice(access.sight).word, access.signs, access.line_colours);
     host_.keep_access(host_.access);
 }
 
@@ -308,7 +318,7 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
                 return b.enabled ? press(b.id) : ui::Transition::stay();
             }
         }
-        for (std::size_t i = 0; offers_access() && i < kAccessFlags.size(); ++i) {
+        for (std::size_t i = 0; offers_access() && i <= kAccessFlags.size(); ++i) {
             if (import_layout::access_rect(i).contains(e.pos)) {
                 flip_access(i);
                 return ui::Transition::stay();
@@ -369,8 +379,8 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
             }
             break;
         case FlowPhase::done:
-            if (offers_access() && e.key == ui::Key::character && e.character >= '1' && !e.ctrl && !e.alt) {
-                flip_access(static_cast<std::size_t>(e.character - '1'));
+            if (offers_access() && e.key == ui::Key::character && e.character >= '0' && !e.ctrl && !e.alt) {
+                flip_access(static_cast<std::size_t>(e.character - '0'));
             }
             if (e.key == ui::Key::enter || (e.key == ui::Key::escape && reopened())) {
                 return press(ImportButton::start);
@@ -510,16 +520,22 @@ void ImportScreen::draw(ui::Surface& surface) {
              language_ == Language::german ? "Barrierefreiheit (Klick oder Ziffer; später in den Einstellungen, F10):"
                                            : "Accessibility (click or digit; later in the settings, F10):",
              kBodyScale, kAccent);
+        const bool german = language_ == Language::german;
+        const Rect first = access_rect(0);
+        const ColourSightChoice& sight = colour_sight_choice(host_.access.sight);
+        text({first.x + 20, first.y + 6},
+             std::format("0  {}: {}", german ? kColourSightGerman : kColourSightEnglish,
+                         german ? sight.german : sight.english),
+             kBodyScale, kWhite, &first);
         for (std::size_t i = 0; i < kAccessFlags.size(); ++i) {
             const AccessFlag& f = kAccessFlags[i];
-            const Rect row = access_rect(i);
+            const Rect row = access_rect(i + 1);
             const Rect mark{row.x, row.y + 4, 11, 11};
             frame(surface, mark, kButton, kBorder);
             if (host_.access.*(f.member)) {
                 fb.fill_rect({mark.x + 3, mark.y + 3, 5, 5}, kAccent);
             }
-            const std::string label =
-                std::to_string(i + 1) + "  " + std::string{language_ == Language::german ? f.german : f.english};
+            const std::string label = std::to_string(i + 1) + "  " + std::string{german ? f.german : f.english};
             text({row.x + 20, row.y + 6}, label, kBodyScale, kText, &row);
         }
     }

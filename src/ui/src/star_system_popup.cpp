@@ -922,6 +922,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             }
             PopupIcon icon;
             icon.owner = f.owner;
+            icon.colour = f.picture;
             icon.sprite = *sprite;
             icon.frames.push_back(*sprite);
             if (auto pic = assets.picture(kArchive, kShipIconEntry + f.picture)) {
@@ -1364,6 +1365,7 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
             const render::Sprite& sprite =
                 hot && !icon.frames.empty() ? *icon.frames[hover.icon_frame % icon.frames.size()] : *icon.sprite;
             surface.draw(sprite, {origin.x + icon.corner.x, origin.y + icon.corner.y});
+            draw_empire_sign(surface, {origin.x + icon.corner.x + 1, origin.y + icon.corner.y + 1}, icon.colour);
         }
         for (const PopupIcon& icon : art.gates) {
             surface.draw(*icon.sprite, {origin.x + icon.corner.x, origin.y + icon.corner.y});

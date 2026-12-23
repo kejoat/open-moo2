@@ -382,6 +382,12 @@ run_limit = 20
 [accessibility]
 # Easier to see. Only in the Remake.
 
+# Help for colour blindness. red_green sets access_signs and access_line_colours, blue_yellow and none (no
+# colours at all) set access_signs, whatever those lines say; with normal and own they count.
+# Values: normal, red_green, blue_yellow, none or own. Default: normal. Example: access_colour_sight =
+# red_green
+access_colour_sight = normal
+
 # A shape for every empire and a letter for every star class; dashed lines for what is not yours.
 # Values: true or false. Default: false. Example: access_signs = true
 access_signs = false
