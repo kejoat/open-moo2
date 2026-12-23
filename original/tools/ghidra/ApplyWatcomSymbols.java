@@ -30,10 +30,12 @@ public class ApplyWatcomSymbols extends GhidraScript {
 
 	private final Map<String, Integer> n = new TreeMap<>();
 
+	// Counts for the summary at the end.
 	private void count(String key) {
 		n.merge(key, 1, Integer::sum);
 	}
 
+	// Splits one CSV line.
 	private static List<String> split(String line) {
 		List<String> out = new ArrayList<>();
 		StringBuilder cur = new StringBuilder();
@@ -52,6 +54,7 @@ public class ApplyWatcomSymbols extends GhidraScript {
 		return out;
 	}
 
+	// Which of two symbols at one address names it.
 	private static int rank(Sym s) {
 		return s.scope.equals("public") ? 0 : s.scope.equals("static") ? 1 : 2;
 	}
@@ -179,6 +182,7 @@ public class ApplyWatcomSymbols extends GhidraScript {
 		}
 	}
 
+	// Renames a function.
 	private void rename(Function f, String name, Address ad) throws Exception {
 		try { f.setName(name, SourceType.IMPORTED); }
 		catch (ghidra.util.exception.DuplicateNameException x) {
@@ -187,6 +191,7 @@ public class ApplyWatcomSymbols extends GhidraScript {
 		}
 	}
 
+	// Creates a function with the symbol's name.
 	private void create(Address ad, String name) throws Exception {
 		CreateFunctionCmd cmd = new CreateFunctionCmd(name, ad, null, SourceType.IMPORTED);
 		if (!cmd.applyTo(currentProgram, monitor) || cmd.getFunction() == null) {
@@ -195,6 +200,7 @@ public class ApplyWatcomSymbols extends GhidraScript {
 		}
 	}
 
+	// Sets a label.
 	private void label(Address ad, String name, boolean primary) throws Exception {
 		SymbolTable st = currentProgram.getSymbolTable();
 		for (Symbol s : st.getSymbols(ad)) if (s.getName().equals(name)) return;

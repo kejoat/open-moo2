@@ -56,6 +56,7 @@ public class ApplyGameRoutines extends GhidraScript {
 		println("GAMEROUTINES applied=" + ok + " no_function=" + missing + " failed=" + failed);
 	}
 
+	// The data type for a type name of the JSON file.
 	private DataType type(String t) {
 		switch (t) {
 			case "int": return IntegerDataType.dataType;

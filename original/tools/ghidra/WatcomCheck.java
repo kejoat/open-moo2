@@ -39,6 +39,7 @@ public class WatcomCheck extends GhidraScript {
 			+ " sized_routines=" + routines + " with_function=" + atEntry + " body_within10pct=" + within10 + " body_exact=" + exact);
 	}
 
+	// Splits one CSV line.
 	private static List<String> split(String line) {
 		List<String> out = new ArrayList<>();
 		StringBuilder cur = new StringBuilder();

@@ -6,6 +6,7 @@ import ghidra.program.model.symbol.*;
 import java.io.PrintWriter;
 import java.util.*;
 
+// Own helper: write "entry,first,last,callees with call counts" of every function to a file (arg 1: output path).
 public class CallGraph extends GhidraScript {
 	@Override
 	protected void run() throws Exception {
