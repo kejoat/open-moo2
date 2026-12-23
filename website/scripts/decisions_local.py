@@ -157,7 +157,7 @@ border-color:var(--a1)}.send{font:inherit;color:var(--t);background:var(--s2);bo
 border-radius:8px;padding:.5rem 1rem;cursor:pointer}.send:hover{border-color:var(--a1);color:var(--a1)}
 .s{border-top:1px solid var(--l1);padding:1rem 0 .6rem}.done{color:var(--ok)}.eff{color:var(--m)}summary{cursor:pointer}
 h4{font-size:1.05rem;margin:0 0 .2rem}.pics{margin:1.2rem 0}.pics>div{display:flex;flex-wrap:wrap;gap:.75rem}figure{margin:0;
-min-width:0;flex:1 1 240px}figure.w640{flex:640 1 160px}figure.w960{flex:960 1 240px}figure.w1280{flex:1280 1 320px}
+min-width:0;flex:1 1 240px}figure.w640{flex:640 1 160px}figure.w960{flex:960 1 240px}figure.w1280{flex:1280 1 320px}figure.w1920{flex:1920 1 480px}figure.w2560{flex:2560 1 640px}
 img{display:block;width:100%;height:auto;border:1px solid var(--l2);border-radius:4px}figcaption,.credit{font-size:.85rem;
 color:var(--m)}.q.wide{width:min(1500px,96vw);margin-left:50%;transform:translateX(-50%)}
 """
