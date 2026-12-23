@@ -8,6 +8,7 @@
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -41,14 +42,14 @@ struct ColumnHeading {
     Bilingual words{};
     Bilingual brief{};
 };
-// The two colours of a column heading.
-struct HeadingColours {
-    formats::Vga6 shade{};  // 6 bit VGA values, as TextLook has them
-    formats::Vga6 body{};
+// Letters and colours of a column heading, as the painted headings of its screen.
+struct HeadingLook {
+    LetterStyle letters{};
+    LetterLook colours{};
 };
 // In capitals of the size the picture's own headings have, around `middle`.
-void draw_column_heading(Surface& surface, const render::FontSet& fonts, const ColumnHeading& heading,
-                         Language language, const HeadingColours& colours, render::Point middle, std::int32_t width);
+void draw_column_heading(Surface& surface, const ColumnHeading& heading, Language language, const HeadingLook& look,
+                         render::Point middle, std::int32_t width);
 
 // Headings and figures of the added columns. Four kinds of output, the pollution and the morale have the game's own
 // pictures as headings.

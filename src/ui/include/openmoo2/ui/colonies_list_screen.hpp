@@ -129,7 +129,7 @@ struct ColoniesListArt {
     // picture without the field's frame.
     std::array<std::shared_ptr<const render::Sprite>, kSortCount> sort_words{};
     std::shared_ptr<const render::Sprite> sort_last_lit{};
-    // The further buttons at their widths in one row: bold, and narrow (ui/colony_sorts.hpp).
+    // The further buttons at their widths in one row: wide, and narrow (ui/colony_sorts.hpp).
     std::array<std::shared_ptr<const render::Sprite>, kAllSortCount - kSortCount> row_normal{}, row_selected{};
     std::array<std::shared_ptr<const render::Sprite>, kAllSortCount - kSortCount> narrow_normal{}, narrow_selected{};
     std::array<std::shared_ptr<const render::Sprite>, kListRows> buy{};         // frame 0: BUY can be used
