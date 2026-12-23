@@ -40,6 +40,7 @@ enum class BoxPass : std::uint8_t {
 
 // What a screen asks its stack to do after an input or a tick.
 struct Transition {
+    // What a screen asks the stack to do.
     enum class Kind : std::uint8_t {
         stay,     // nothing changes
         push,     // `next` opens on top (a popup or a sub-screen); the current screen stays below

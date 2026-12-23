@@ -20,6 +20,7 @@
 
 namespace openmoo2::ui {
 
+// What the box offers or tells.
 enum class LeaderOfferMode : std::uint8_t {
     leaders_screen,  // a question; the answer closes the popup
     after_turn,      // the answer shows a closing line first; without the money only that line
@@ -44,6 +45,7 @@ struct LeaderOfferArt {
 [[nodiscard]] Expected<std::shared_ptr<const LeaderOfferArt>, std::string> load_leader_offer_art(
     Assets& assets, const sim::LeaderRow& row, const sim::LeaderRules& rules, LeaderOfferMode mode);
 
+// Where the offer stands: asked, answered or too dear.
 enum class LeaderOfferState : std::uint8_t { question, rejected, too_expensive, hired };
 
 // The sentence about the technologies the leader brings along, as the original builds it into the offer ("" = none).

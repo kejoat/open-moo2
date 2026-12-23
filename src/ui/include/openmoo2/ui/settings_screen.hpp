@@ -25,6 +25,7 @@ namespace openmoo2::ui {
 
 // ---- the table --------------------------------------------------------------------------------------------------
 
+// The groups of the settings.
 enum class SettingGroup : std::uint8_t { sound, display, monitor, access, overlays, controls, game };
 inline constexpr std::size_t kSettingGroupCount = 7;
 [[nodiscard]] Bilingual setting_group_title(SettingGroup group) noexcept;

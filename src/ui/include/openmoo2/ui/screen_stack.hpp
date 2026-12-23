@@ -111,6 +111,7 @@ private:
     render::Point raw_pointer_{-1, -1};  // the same as handle() got it
     std::function<bool()> original_keys_{};
 
+    // The fade between two screens.
     enum class Phase : std::uint8_t { none, out, in };
     [[nodiscard]] std::int32_t fade_step() const noexcept;
 

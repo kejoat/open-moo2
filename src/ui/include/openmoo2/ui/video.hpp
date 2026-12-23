@@ -69,6 +69,7 @@ private:
     VideoPlayer(std::vector<std::uint8_t> file, std::string name, audio::AudioSink& sink);
     void decode_ahead(std::uint32_t due);
 
+    // A decoded frame waiting for its time.
     struct Pending {
         std::uint32_t index = 0;
         std::vector<std::uint8_t> pixels;

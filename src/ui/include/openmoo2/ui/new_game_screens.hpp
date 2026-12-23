@@ -37,6 +37,7 @@ namespace openmoo2::ui {
 // ---- main menu -------------------------------------------------------------------------------------------------
 
 inline constexpr std::size_t kMenuButtons = 6;  // continue, load game, new game, multi player, hall of fame, quit game
+// The buttons of the main menu.
 enum class MenuButton : std::uint8_t { continue_game, load_game, new_game, multi_player, hall_of_fame, quit_game };
 inline constexpr std::int32_t kMenuButtonX = 415;
 inline constexpr std::array<std::int32_t, kMenuButtons> kMenuButtonY{172, 195, 217, 240, 262, 285};
@@ -150,6 +151,7 @@ struct NewGameOptionsArt {
 
 [[nodiscard]] Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_options_art(Assets& assets);
 
+// What the options screen shows as chosen.
 struct NewGameOptionsState {
     sim::NewGameSettings settings{};
     std::optional<std::size_t> pressed_button{};  // 0 cancel, 1 accept while the left button is held on it
@@ -222,6 +224,7 @@ struct RaceSelectArt {
 
 inline constexpr render::Point kRacePictureTitleAt{367, 48};
 
+// What the race selection shows.
 struct RaceSelectState {
     std::size_t highlight = kDefaultRaceHighlight;  // the button last under the pointer
     // The custom button opens this variant: the title asks for a race picture, there is no custom button and no
@@ -309,6 +312,7 @@ struct RulerNameArt {
 [[nodiscard]] Expected<std::shared_ptr<const RulerNameArt>, std::string> load_ruler_name_art(
     Assets& assets, std::uint8_t race, bool after_custom_race = false);
 
+// What the name entry shows.
 struct RulerNameState {
     std::string name{};
     bool cursor_on = false;
@@ -481,7 +485,9 @@ inline constexpr render::Rect kCustomNameField{248, 15, 151, 15};
 inline constexpr render::Point kCustomClearAt{76, 448};
 inline constexpr render::Point kCustomAcceptAt{506, 448};
 
+// The three kinds of race picks.
 enum class CustomOptionKind : std::uint8_t { stat, government, ability };
+// One pick of the race sheet and its place.
 struct CustomOption {
     CustomOptionKind kind = CustomOptionKind::stat;
     std::size_t group = 0;   // stat group, 0 for the others
@@ -519,6 +525,7 @@ struct CustomRaceArt {
 inline constexpr std::size_t kCustomNameMaxChars = 15;    // the name field takes at most 15 characters ...
 inline constexpr std::int32_t kCustomNameMaxWidth = 152;  // ... whose advances (with the new one) sum to 152 at most
 
+// What the custom race screen shows.
 struct CustomRaceState {
     sim::CustomRace race{};  // what the screen shows (while a refusal box is open: the refused click applied)
     std::string name{};

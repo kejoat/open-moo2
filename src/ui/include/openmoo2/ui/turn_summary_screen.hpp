@@ -20,6 +20,7 @@
 
 namespace openmoo2::ui {
 
+// Pictures and fonts of the turn summary.
 struct TurnSummaryArt {
     std::shared_ptr<const render::Sprite> window{};                     // TURNSUM.LBX 0
     std::array<std::shared_ptr<const render::Sprite>, 2> arrow_up{};    // 1: normal, pressed
@@ -29,6 +30,7 @@ struct TurnSummaryArt {
 };
 [[nodiscard]] Expected<std::shared_ptr<const TurnSummaryArt>, std::string> load_turn_summary_art(Assets& assets);
 
+// Page, top and height of one row.
 struct SummaryRowPlace {
     int page = 0;
     std::int32_t y = 0;

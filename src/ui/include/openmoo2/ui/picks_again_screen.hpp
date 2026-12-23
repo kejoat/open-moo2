@@ -22,6 +22,7 @@
 
 namespace openmoo2::ui {
 
+// Pictures and texts for choosing the picks again.
 struct PicksAgainArt {
     std::shared_ptr<const CustomRaceArt> sheet{};
     std::shared_ptr<const NoticeBoxArt> notice{};
@@ -30,6 +31,7 @@ struct PicksAgainArt {
 [[nodiscard]] Expected<std::shared_ptr<const PicksAgainArt>, std::string> load_picks_again_art(
     Assets& assets, const sim::RaceRules& rules);
 
+// Choosing a race's picks anew.
 class PicksAgainScreen final : public Screen {
 public:
     // ACCEPT with the 31 pick bytes (CustomRace::to_picks).

@@ -29,6 +29,7 @@ struct MapMarks {
     // The next frame of each icon picture: icons of one picture share it, and an unmarked one sets it back.
     std::array<std::uint8_t, kMarkedPictures> icon_frame{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 
+    // Brightness of one marked name, one colour or several.
     struct Shine {
         std::int8_t name = 0;
         std::int8_t glow = 0;
