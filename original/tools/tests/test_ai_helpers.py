@@ -121,7 +121,7 @@ class Stage(unittest.TestCase):
 
 class PowerRating(unittest.TestCase):
     def pw(self, **kw):
-        """Power rating of a synthetic empire."""
+        """Strength rating of a synthetic empire."""
         g = TE.synthetic([TE.FARMER])
         crew = [list(r) for r in combat_rules.parse_tables()["combat.crew"]]
         return PW.PowerWorld(g, S.read_rules(), crew, **kw)
