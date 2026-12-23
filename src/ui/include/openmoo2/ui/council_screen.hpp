@@ -45,6 +45,7 @@ inline constexpr std::size_t kJimOpening = 0x0F, kJimSpeech = 0x10, kJimVoted = 
                              kJimVoteTitle = 0x17, kJimYou = 0x18, kJimAbstain = 0x19, kJimAccept = 0x1A,
                              kJimRefuse = 0x1B, kJimAnswerTitle = 0x1C;
 
+// Everything the council draws, loaded once.
 struct CouncilArt {
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> chamber{};
@@ -83,6 +84,7 @@ struct CouncilTextArgs {
 [[nodiscard]] Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets& assets,
                                                                                         const sim::CouncilView& view);
 
+// The steps of the meeting in order.
 enum class CouncilStage : std::uint8_t {
     opening,      // the chairman opens the meeting; a click goes on
     speech,       // the candidates' statements
@@ -105,6 +107,7 @@ struct CouncilVoteStep {
     int weight = 0;
 };
 
+// What changes during the meeting: stage, votes and animation frames.
 struct CouncilState {
     CouncilStage stage = CouncilStage::opening;
     std::vector<CouncilVoteStep> steps{};  // the AI votes in the original's order
@@ -138,6 +141,7 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
 [[nodiscard]] std::vector<std::string> council_menu_rows(const CouncilArt& art, const sim::CouncilView& view,
                                                          CouncilStage stage);
 
+// The council meeting; the app computes the outcome and takes the result.
 class CouncilScreen final : public Screen {
 public:
     using Outcome = std::function<sim::CouncilOutcome(int vote)>;
