@@ -34,7 +34,7 @@ DataFiles::DataFiles(fs::path dir) : dir_(std::move(dir)) {
     if (!error_.empty()) {
         OPENMOO2_LOG_WARN("content", "{}", error_);
     } else {
-        OPENMOO2_LOG_INFO("content", "data folder '{}': {} archives", to_utf8(dir_), paths_.size());
+        OPENMOO2_LOG_INFO("content", "data folder '{}': {} archives", log::path_str(dir_), paths_.size());
     }
 }
 
