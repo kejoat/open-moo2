@@ -833,7 +833,7 @@ void Diplomacy::first_contact() {
                 } else {
                     relation_event(-10000, p, o, kFirstMeeting, 0, 0);
                 }
-            } else if (((u8(p, kContactNew) >> o) & 1) != 0) {
+            } else if (s_.core.players.mask_has(p, kContactNew, o)) {
                 OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} has contact with {} again", p, o);
                 if (both_human) {
                     if (s_.mode != 3) {

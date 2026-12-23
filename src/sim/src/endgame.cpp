@@ -120,7 +120,7 @@ int Endgame::colony_population(int e) const {
 int Endgame::conquest_points(int e) const {
     int t = 0;
     for (int k = 0; k < s_.num_players; ++k) {
-        if (s_.players.u16(e, pConquered + 2 * k) != 0) {
+        if (s_.players.u16_of(e, pConquered, k) != 0) {
             t += r_.conquest_points;
         }
     }
@@ -190,7 +190,7 @@ std::array<int, 8> Endgame::star_colony_counts(int star, bool restrict_to_visibl
         } else if (own >= s_.num_players) {
             vis = false;
         } else {
-            vis = s_.players.u8(s_.current, pContact + own) != 0;
+            vis = s_.players.u8_of(s_.current, pContact, own) != 0;
         }
         if (vis && !layout_of(s_.players).special(own)) {
             ++arr[static_cast<std::size_t>(own)];
@@ -237,7 +237,7 @@ int Endgame::marked_stars() const {
 
 // Spy counts sit in the low 6 bits.
 void Endgame::spy_set_count(int p, int o, int n) {
-    s_.players.w8(p, pSpies + o, (s_.players.u8(p, pSpies + o) & 0xC0) | (n & 0x3F));
+    s_.players.w8_of(p, pSpies, o, (s_.players.u8_of(p, pSpies, o) & 0xC0) | (n & 0x3F));
 }
 
 void Endgame::spy_return_home(int a, int b) {
@@ -290,15 +290,15 @@ void Endgame::empire_eliminate(int e) {
             pl.w8(k, base + e, 0);
             pl.w8(e, base + k, 0);
         }
-        pl.w16(k, pTreaty4 + 2 * e, 0);
-        pl.w16(e, pTreaty4 + 2 * k, 0);
+        pl.w16_of(k, pTreaty4, e, 0);
+        pl.w16_of(e, pTreaty4, k, 0);
     }
     pl.w16(e, pTotalA, 0);
     pl.w16(e, pTotalB, 0);
     pl.w32(e, pTreasury, 0);
     const int killer = pl.u8(e, pKiller);
     if (!layout_of(s_.players).special(killer)) {
-        pl.w16(killer, pConquered + 2 * e, s_.stardate);
+        pl.w16_of(killer, pConquered, e, s_.stardate);
     }
 }
 

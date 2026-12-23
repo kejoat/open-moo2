@@ -284,17 +284,17 @@ public:
     [[nodiscard]] DiplomacyState& state() noexcept { return s_; }
 
 private:
-    // raw access: `o` indexes an array of 1, 2 or 4 byte items
-    [[nodiscard]] I u8(int p, int off, int o = 0) const { return s_.core.players.u8(p, off + o); }
-    [[nodiscard]] I i8(int p, int off, int o = 0) const { return s_.core.players.i8(p, off + o); }
-    void set8(int p, int off, int o, I v) { s_.core.players.w8(p, off + o, v); }
-    [[nodiscard]] I i16(int p, int off, int o = 0) const { return s_.core.players.i16(p, off + 2 * o); }
-    void set16(int p, int off, int o, I v) { s_.core.players.w16(p, off + 2 * o, v); }
+    // `o` indexes an array of 1, 2 or 4 byte items, for the empires 8 to 12 always one with an entry per empire
+    [[nodiscard]] I u8(int p, int off, int o = 0) const { return s_.core.players.u8_of(p, off, o); }
+    [[nodiscard]] I i8(int p, int off, int o = 0) const { return s_.core.players.i8_of(p, off, o); }
+    void set8(int p, int off, int o, I v) { s_.core.players.w8_of(p, off, o, v); }
+    [[nodiscard]] I i16(int p, int off, int o = 0) const { return s_.core.players.i16_of(p, off, o); }
+    void set16(int p, int off, int o, I v) { s_.core.players.w16_of(p, off, o, v); }
     [[nodiscard]] I i32(int p, int off, int o = 0) const {
-        return static_cast<std::int32_t>(s_.core.players.u32(p, off + 4 * o));
+        return static_cast<std::int32_t>(s_.core.players.u32_of(p, off, o));
     }
-    [[nodiscard]] I ru32(int p, int off, int o = 0) const { return s_.core.players.u32(p, off + 4 * o); }
-    void set32(int p, int off, int o, I v) { s_.core.players.w32(p, off + 4 * o, v); }
+    [[nodiscard]] I ru32(int p, int off, int o = 0) const { return s_.core.players.u32_of(p, off, o); }
+    void set32(int p, int off, int o, I v) { s_.core.players.w32_of(p, off, o, v); }
     [[nodiscard]] int n() const { return s_.core.num_players; }
     [[nodiscard]] I difficulty() const { return s_.core.options.difficulty; }
     [[nodiscard]] I stardate() const { return s_.core.options.stardate_x10; }

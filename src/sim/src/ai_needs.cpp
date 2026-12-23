@@ -50,8 +50,8 @@ void AiNeeds::w32(int a, std::int64_t v) {
 int Ai::war_level(int p) const {
     int level = 0;
     for (int j = s_.num_players - 1; j >= 0; --j) {
-        if (j != p && s_.players.u8(p, pContact + j) != 0) {
-            const int t = s_.players.u8(p, pTreaty + j);
+        if (j != p && s_.players.u8_of(p, pContact, j) != 0) {
+            const int t = s_.players.u8_of(p, pTreaty, j);
             if (t == 4 && level == 0) {
                 level = 1;
             } else if (t == 5 && level < 2) {
@@ -230,7 +230,7 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
     const int sneed = aSpies + 2 * p + 1;
     nm.w8(sneed, 0);
     if (nm.i32(own) > 0) {
-        const int room = 0x3F - (pl.u8(p, 0xE57 + p) & 0x3F);
+        const int room = 0x3F - (pl.u8_of(p, 0xE57, p) & 0x3F);
         if (data_.empire_s16(p, 0xA) > 0 && room > 0) {
             const int mine = nm.u8(aSpies + 2 * p);
             if (mine < max_sp) {
@@ -309,7 +309,7 @@ AiNeeds Ai::compute_empire_needs(const std::vector<std::uint16_t>& strengths) {
     }
     for (int p = s_.num_players - 1; p >= 0; --p) {
         for (int k = s_.num_players - 1; k >= 0; --k) {
-            nm.w8(aSpies + 2 * p, nm.u8(aSpies + 2 * p) + (pl.u8(p, 0xE57 + k) & 0x3F));
+            nm.w8(aSpies + 2 * p, nm.u8(aSpies + 2 * p) + (pl.u8_of(p, 0xE57, k) & 0x3F));
         }
     }
     for (int p = s_.num_players - 1; p >= 0; --p) {

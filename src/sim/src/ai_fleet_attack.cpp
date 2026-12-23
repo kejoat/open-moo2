@@ -42,17 +42,17 @@ bool AiFleets::hostile(int a, int b) const {
         return false;
     }
     const auto& pl = ai_.state().players;
-    if (pl.u8(a, 0x80E + b) != 0 || pl.u8(a, 0x62F + b) != 0 || pl.u8(a, 0x637 + b) != 0) {
+    if (pl.u8_of(a, 0x80E, b) != 0 || pl.u8_of(a, 0x62F, b) != 0 || pl.u8_of(a, 0x637, b) != 0) {
         return false;
     }
-    const int t = pl.u8(a, 0x627 + b);
+    const int t = pl.u8_of(a, 0x627, b);
     return t >= 4 && t <= 6;
 }
 
 // 1 when p is at war with o or its personality is aggressive, else 0.
 int AiFleets::attitude(int p, int o) const {
     const auto& pl = ai_.state().players;
-    const int t = pl.u8(p, 0x627 + o);
+    const int t = pl.u8_of(p, 0x627, o);
     if (t >= 4 && t <= 6) {
         return 1;
     }
@@ -65,7 +65,7 @@ int AiFleets::colony_value(int c, int p) const {
     const auto& e = ai_.state();
     const int o = e.colonies.i8(c, 0);
     const int planet = e.colonies.i16(c, 2);
-    const int t = e.players.u8(p, 0x627 + o);
+    const int t = e.players.u8_of(p, 0x627, o);
     int wo = t == 6 ? 6 : t == 4 ? 4 : 5;
     int wp = t == 6 ? 0 : t == 4 ? 2 : 1;
     if (e.players.u8(p, 0x8B8) != 0 && e.players.u8(o, 0x8B8) == 0) {
@@ -489,12 +489,12 @@ void AiFleets::note_war_targets() {
         for (int h = 0; h < n; ++h) {
             WarTarget t;
             if (plans && h != a && pl.u8(h, kControl) == kHuman && pl.u8(h, kEliminated) == 0 &&
-                pl.u8(a, kContact + h) == 1 && pl.u8(a, kInRange + h) == 1) {
+                pl.u8_of(a, kContact, h) == 1 && pl.u8_of(a, kInRange, h) == 1) {
                 t = war_target(a, h, kMinRatio, econ::star_byte(pl.u8(a, kStaging)));
             }
-            pl.w16(a, kTarget + 2 * h, t.planet);
-            pl.w16(a, kValue + 2 * h, t.value);
-            pl.w32(a, kRatio + 4 * h, static_cast<std::uint32_t>(t.ratio));
+            pl.w16_of(a, kTarget, h, t.planet);
+            pl.w16_of(a, kValue, h, t.value);
+            pl.w32_of(a, kRatio, h, static_cast<std::uint32_t>(t.ratio));
         }
     }
     OPENMOO2_LOG_TRACE("sim", "ai war targets noted for {} empires", n);

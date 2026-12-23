@@ -91,7 +91,7 @@ public:
     [[nodiscard]] int marked_stars() const;
 
     // ---- spies ----
-    [[nodiscard]] int spy_count(int p, int o) const { return s_.players.u8(p, 0xE57 + o) & 0x3F; }
+    [[nodiscard]] int spy_count(int p, int o) const { return s_.players.u8_of(p, 0xE57, o) & 0x3F; }
     // Spy counts, the low 6 bits of the byte.
     void spy_set_count(int p, int o, int n);
     void spy_return_home(int a, int b);

@@ -86,17 +86,17 @@ int Council::orion_owner_of(const std::array<std::array<int, 2>, 5>& orbits) {
 // agreements.
 int Council::leaning_score(int cand, int voter, int other) const {
     auto& pl = s_.players;
-    const int tr = u8(voter, oTreaty + cand);
+    const int tr = u8(voter, oTreaty, cand);
     if (s8(tr) >= 4) {
         return r_.war_score;
     }
     if (tr == 2) {
         return r_.ally_score;
     }
-    int s = pl.i8(voter, oAttitude + cand) + pl.i8(voter, oReputation + cand) +
-            r_.opinion_weight * pl.i8(voter, oOpinion + cand);
-    s -= (pl.i16(voter, oWordTable + 2 * cand) * r_.word_weight) & 0xFFFF;
-    if (s8(u8(voter, oTreaty + other)) >= 4) {
+    int s = pl.i8_of(voter, oAttitude, cand) + pl.i8_of(voter, oReputation, cand) +
+            r_.opinion_weight * pl.i8_of(voter, oOpinion, cand);
+    s -= (pl.i16_of(voter, oWordTable, cand) * r_.word_weight) & 0xFFFF;
+    if (s8(u8(voter, oTreaty, other)) >= 4) {
         s += r_.war_with_other_bonus;
     }
     if (!r_.no_orion && s8(s_.orion_owner) == cand) {
@@ -114,13 +114,13 @@ int Council::leaning_score(int cand, int voter, int other) const {
     if (pl.i8(voter, oLastVote) == cand) {
         s += r_.last_vote_bonus;
     }
-    if (u8(voter, oTreaty + cand) == 1) {
+    if (u8(voter, oTreaty, cand) == 1) {
         s += r_.pact_bonus;
     }
-    if (u8(voter, oTrade + cand) != 0) {
+    if (u8(voter, oTrade, cand) != 0) {
         s += r_.trade_bonus;
     }
-    if (u8(voter, oResearch + cand) != 0) {
+    if (u8(voter, oResearch, cand) != 0) {
         s += r_.research_bonus;
     }
     if (u8(cand, oControl) == 100 && s_.difficulty > r_.scale_above_difficulty) {

@@ -38,7 +38,7 @@ RULES = (
 LOOP = re.compile(r"\bfor \(")
 
 FIELD_LISTS = "src/sim/include/openmoo2/sim/empire_fields.hpp"
-FIELD_KINDS = ("star",)
+FIELD_KINDS = ("star", "player")
 CONSTANT = re.compile(r"\b([a-z]\w*) = (0x[0-9A-Fa-f]+|(?:\w+::)*[a-z]\w*)\b")
 # A plain read or write of a table, `table.u8(record, offset`, and of a save record, `x.raw[offset`.
 TABLE_ACCESS = re.compile(

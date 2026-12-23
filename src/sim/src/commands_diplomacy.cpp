@@ -133,7 +133,7 @@ CommandResult check_pair(const TurnState& ts, PlayerId player, int other) {
 int worst_relation(const TurnState& ts, PlayerId player, int other) {
     int worst = 0x7FFF;
     for (int j = 0; j < 4; ++j) {
-        worst = std::min(worst, static_cast<int>(ts.players.i16(player, dip::kRel0 + dip::kRelStep * j + 2 * other)));
+        worst = std::min(worst, static_cast<int>(ts.players.i16_of(player, dip::kRel0 + dip::kRelStep * j, other)));
     }
     return worst;
 }
@@ -151,7 +151,7 @@ CommandResult check_audience(const TurnState& ts, PlayerId player, int other, Co
     if (auto r = check_pair(ts, player, other); !r.ok()) {
         return r;
     }
-    if (ts.players.u8(player, kFirstContact + other) == 0) {
+    if (ts.players.u8_of(player, kFirstContact, other) == 0) {
         return refuse(CommandRefusal::no_contact, std::format("empire {} has not met empire {}", player, other));
     }
     if (is_human(ts, other) && (ts.game_mode != kHotseatMode || !consent)) {
@@ -200,9 +200,9 @@ void sign_trade(RecordTable& pl, const OfficerBonuses& officers, int a, int b) {
         if (pl.u8(p, kTradePick) != 0) {
             factor += 50;
         }
-        pl.w8(p, dip::kTrade + q, 1);
-        pl.w16(p, kTradeValue + 2 * q, -x);
-        pl.w16(p, kTradeValueNow + 2 * q, (x * (factor + officers.treaty[static_cast<std::size_t>(p)])) / 100);
+        pl.w8_of(p, dip::kTrade, q, 1);
+        pl.w16_of(p, kTradeValue, q, -x);
+        pl.w16_of(p, kTradeValueNow, q, (x * (factor + officers.treaty[static_cast<std::size_t>(p)])) / 100);
         OPENMOO2_LOG_DEBUG("sim", "trade treaty of empire {} with {}: base {}, factor {}", p, q, x, factor);
     }
 }
@@ -211,9 +211,9 @@ void sign_trade(RecordTable& pl, const OfficerBonuses& officers, int a, int b) {
 void sign_research(RecordTable& pl, int a, int b) {
     const int y = static_cast<int>(dipmath::s16(treaty_halves(pl.i16(a, kResearchCount), pl.i16(b, kResearchCount))));
     for (const auto& [p, q] : {std::pair{a, b}, std::pair{b, a}}) {
-        pl.w8(p, dip::kResearch + q, 1);
-        pl.w16(p, kResearchValue + 2 * q, -y);
-        pl.w16(p, kResearchValue2 + 2 * q, research_value(y, pl.u8(p, kGovernment)));
+        pl.w8_of(p, dip::kResearch, q, 1);
+        pl.w16_of(p, kResearchValue, q, -y);
+        pl.w16_of(p, kResearchValue2, q, research_value(y, pl.u8(p, kGovernment)));
         OPENMOO2_LOG_DEBUG("sim", "research treaty of empire {} with {}: base {}", p, q, y);
     }
 }
@@ -383,7 +383,7 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
         dip.refusal_penalty(a, other);
         const int comp = (o.kind == 7 || o.kind == 8) ? 1 : (o.kind == 3 ? 3 : 0);
         const int off = dip::kRel0 + dip::kRelStep * comp;
-        ts.diplomacy.core.players.w16(a, off + 2 * other, ts.diplomacy.core.players.i16(a, off + 2 * other) - 20);
+        ts.diplomacy.core.players.w16_of(a, off, other, ts.diplomacy.core.players.i16_of(a, off, other) - 20);
         out.answer = accepted ? 1 : 0;
         if (accepted) {
             if (o.kind == 7 || o.kind == 8) {
@@ -432,19 +432,19 @@ CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId playe
     bool possible = false;
     switch (o.which) {
         case 1:
-            possible = pl.u8(a, dip::kTreaty + other) == 1;
+            possible = pl.u8_of(a, dip::kTreaty, other) == 1;
             break;
         case 2:
-            possible = pl.u8(a, dip::kTreaty + other) == 2;
+            possible = pl.u8_of(a, dip::kTreaty, other) == 2;
             break;
         case 7:
-            possible = pl.u8(a, dip::kTrade + other) == 1;
+            possible = pl.u8_of(a, dip::kTrade, other) == 1;
             break;
         case 8:
-            possible = pl.u8(a, dip::kResearch + other) == 1;
+            possible = pl.u8_of(a, dip::kResearch, other) == 1;
             break;
         case 9:
-            possible = pl.i16(a, dip::kTribute + 2 * other) > 0;
+            possible = pl.i16_of(a, dip::kTribute, other) > 0;
             break;
         default:
             return refuse(
@@ -490,23 +490,24 @@ CommandResult declare_war(TurnState& ts, const TurnRules& rules, PlayerId player
     if (!checked.ok()) {
         return checked;
     }
-    if (!o.at_once && ts.players.u8(a, kFirstContact + other) == 0) {
+    if (!o.at_once && ts.players.u8_of(a, kFirstContact, other) == 0) {
         return refuse(CommandRefusal::no_contact, std::format("empire {} has not met empire {}", a, other));
     }
-    if (ts.players.u8(a, dip::kTreaty + other) >= 4) {
+    if (ts.players.u8_of(a, dip::kTreaty, other) >= 4) {
         return refuse(CommandRefusal::not_possible,
                       std::format("empire {} is already at war with empire {}", a, other));
     }
     if (!o.at_once) {
-        ts.players.w8(a, dip::kPending + other, 0);
+        ts.players.w8_of(a, dip::kPending, other, 0);
         CommandResult out;
         out.message = std::format("empire {} will declare war on empire {} when the turn ends", a, other);
         return out;
     }
     CommandResult out;
     // The reply text is chosen before the war starts (it looks at the pair's treaty then).
-    const bool grudge = ts.players.u8(other, dip::kPers) == 4 && ts.players.u8(a, 0x727 + other) == 0 &&
-                        (ts.players.u8(other, dip::kTreaty + a) == 1 || ts.players.u8(other, dip::kTreaty + a) == 2);
+    const bool grudge =
+        ts.players.u8(other, dip::kPers) == 4 && ts.players.u8_of(a, 0x727, other) == 0 &&
+        (ts.players.u8_of(other, dip::kTreaty, a) == 1 || ts.players.u8_of(other, dip::kTreaty, a) == 2);
     out.reply = grudge ? 0x42 : 0xA0;
     {
         DiplomacyLoan loan(ts, &rules);
@@ -548,11 +549,11 @@ CommandResult toggle_ignore(TurnState& ts, PlayerId player, const ToggleIgnore& 
     if (auto r = check_pair(ts, player, o.other); !r.ok()) {
         return r;
     }
-    if (ts.players.u8(player, kFirstContact + o.other) == 0) {
+    if (ts.players.u8_of(player, kFirstContact, o.other) == 0) {
         return refuse(CommandRefusal::no_contact, std::format("empire {} has not met empire {}", player, o.other));
     }
-    const int mask = ts.players.u8(player, kIgnoreMask) ^ (1 << o.other);
-    ts.players.w8(player, kIgnoreMask, mask);
+    const int mask = ts.players.mask(player, kIgnoreMask) ^ (1 << o.other);
+    ts.players.set_mask(player, kIgnoreMask, mask);
     CommandResult out;
     out.message = std::format("empire {} {} empire {}", player,
                               (mask >> o.other & 1) != 0 ? "ignores" : "no longer ignores", o.other);
@@ -564,7 +565,7 @@ CommandResult set_spy_mode(TurnState& ts, PlayerId player, const SetSpyMode& o) 
     if (auto r = check_pair(ts, player, o.other); !r.ok()) {
         return r;
     }
-    if (ts.players.u8(player, kFirstContact + o.other) == 0) {
+    if (ts.players.u8_of(player, kFirstContact, o.other) == 0) {
         return refuse(CommandRefusal::no_contact, std::format("empire {} has not met empire {}", player, o.other));
     }
     if (o.mode > 2) {
@@ -572,8 +573,8 @@ CommandResult set_spy_mode(TurnState& ts, PlayerId player, const SetSpyMode& o) 
                                                                 "2 hide)",
                                                                 o.mode));
     }
-    const int old = ts.players.u8(player, kSpies + o.other);
-    ts.players.w8(player, kSpies + o.other, (old & 0x3F) | (o.mode << 6));
+    const int old = ts.players.u8_of(player, kSpies, o.other);
+    ts.players.w8_of(player, kSpies, o.other, (old & 0x3F) | (o.mode << 6));
     CommandResult out;
     out.message = std::format("empire {}: spies at empire {} set to mode {}", player, o.other, o.mode);
     return out;
@@ -588,11 +589,11 @@ constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipPlace = 0x65;
 std::vector<int> demand_empires(const TurnState& ts, int human, int ai, int kind) {
     std::vector<int> out;
     for (int s = 0; s < ts.num_players; ++s) {
-        if (s == human || s == ai || ts.players.u8(s, kFirstContact + ai) != 1 ||
-            ts.players.u8(s, kFirstContact + human) != 1) {
+        if (s == human || s == ai || ts.players.u8_of(s, kFirstContact, ai) != 1 ||
+            ts.players.u8_of(s, kFirstContact, human) != 1) {
             continue;
         }
-        const int treaty = ts.players.i8(s, dip::kTreaty + ai);
+        const int treaty = ts.players.i8_of(s, dip::kTreaty, ai);
         const bool listed = kind == 0 ? treaty < 4 : (kind == 1 ? treaty == 4 || treaty == 5 : treaty == 2);
         if (listed) {
             out.push_back(s);
@@ -657,7 +658,7 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
         return r;
     }
     const int h = static_cast<int>(player);
-    if (ts.players.i8(h, dip::kTreaty + other) >= 4) {
+    if (ts.players.i8_of(h, dip::kTreaty, other) >= 4) {
         return refuse(CommandRefusal::not_possible,
                       std::format("empire {} is at war with empire {}: no demands in an audience", h, other));
     }
@@ -679,7 +680,7 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
         }
         case 3:
         case 4:
-            if (ts.players.i16(other, dip::kTribute + 2 * h) > 0 || ts.players.i16(h, dip::kTribute + 2 * other) > 0) {
+            if (ts.players.i16_of(other, dip::kTribute, h) > 0 || ts.players.i16_of(h, dip::kTribute, other) > 0) {
                 return refuse(CommandRefusal::not_possible,
                               std::format("empires {} and {} already have a tribute arrangement", h, other));
             }
@@ -739,7 +740,7 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
                 case 0:
                 case 1:
                 case 2:
-                    ts.diplomacy.core.players.w8(other, dip::kPending + third, o.kind);
+                    ts.diplomacy.core.players.w8_of(other, dip::kPending, third, o.kind);
                     break;
                 case 3:
                 case 4:
@@ -796,7 +797,7 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
     switch (o.kind) {
         case 0:
         case 1:
-            if (ts.players.i16(other, dip::kTribute + 2 * h) > 0 || ts.players.i16(h, dip::kTribute + 2 * other) > 0) {
+            if (ts.players.i16_of(other, dip::kTribute, h) > 0 || ts.players.i16_of(h, dip::kTribute, other) > 0) {
                 return refuse(CommandRefusal::not_possible,
                               std::format("empires {} and {} already have a tribute arrangement", h, other));
             }
@@ -937,8 +938,8 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
                 rebuild_exchange_lines(dip, h, other, out);
                 dip.refusal_penalty(h, other);
                 constexpr int kComponent = dip::kRel0 + dip::kRelStep * 2;
-                ts.diplomacy.core.players.w16(h, kComponent + 2 * other,
-                                              ts.diplomacy.core.players.i16(h, kComponent + 2 * other) - 20);
+                ts.diplomacy.core.players.w16_of(h, kComponent, other,
+                                                 ts.diplomacy.core.players.i16_of(h, kComponent, other) - 20);
             }
             out.answer = 1;
         }
@@ -958,9 +959,9 @@ AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, c
     if (!check_audience(ts, player, other, true).ok()) {
         return out;
     }
-    const bool war = ts.players.i8(h, dip::kTreaty + other) >= 4;
+    const bool war = ts.players.i8_of(h, dip::kTreaty, other) >= 4;
     const bool tribute_free =
-        ts.players.i16(other, dip::kTribute + 2 * h) <= 0 && ts.players.i16(h, dip::kTribute + 2 * other) <= 0;
+        ts.players.i16_of(other, dip::kTribute, h) <= 0 && ts.players.i16_of(h, dip::kTribute, other) <= 0;
     for (int kind = 0; kind < 3; ++kind) {
         if (kind == 1 && ts.game_mode != 0) {
             continue;  // "make peace with" is offered in a game of one human only
@@ -1021,19 +1022,19 @@ void deliver_offer(TurnState& ts, const TurnRules& rules, int giver, int taker) 
         // The queued offer, per pair of records: 0x75F tribute, 0x767 technology, 0x777 BC, 0x7B7 star.
         RecordTable& pl = ts.diplomacy.core.players;
         OPENMOO2_LOG_DEBUG("sim", "empire {} hands its offer to empire {}: tribute {}, technology {}, {} BC, star {}",
-                           giver, taker, pl.u8(giver, 0x75F + taker), pl.u8(giver, 0x767 + taker),
-                           pl.i16(giver, 0x777 + 2 * taker), pl.i16(giver, 0x7B7 + 2 * taker));
-        if (const int tribute = pl.u8(giver, 0x75F + taker); tribute != 0) {
+                           giver, taker, pl.u8_of(giver, 0x75F, taker), pl.u8_of(giver, 0x767, taker),
+                           pl.i16_of(giver, 0x777, taker), pl.i16_of(giver, 0x7B7, taker));
+        if (const int tribute = pl.u8_of(giver, 0x75F, taker); tribute != 0) {
             dip.set_tribute(giver, taker, tribute == 1 ? 1 : 2);
-        } else if (const int tech = pl.u8(giver, 0x767 + taker); tech != 0) {
+        } else if (const int tech = pl.u8_of(giver, 0x767, taker); tech != 0) {
             dip.gain_tech(taker, tech);
             loan.gained(rules, dip);
-        } else if (const int bc = pl.i16(giver, 0x777 + 2 * taker); bc != 0) {
+        } else if (const int bc = pl.i16_of(giver, 0x777, taker); bc != 0) {
             const auto treasury = [&pl](int p) { return static_cast<std::int32_t>(pl.u32(p, dip::kTreasury)); };
             pl.w32(taker, dip::kTreasury, static_cast<std::int64_t>(treasury(taker)) + bc);
             pl.w32(giver, dip::kTreasury, std::max<std::int64_t>(static_cast<std::int64_t>(treasury(giver)) - bc, 0));
         } else {
-            star = pl.i16(giver, 0x7B7 + 2 * taker);
+            star = pl.i16_of(giver, 0x7B7, taker);
         }
     });
     if (star >= 0 && star < ts.num_stars && may_hand_over(ts, ts.players, rules, star, giver, taker)) {
@@ -1079,7 +1080,7 @@ namespace {
 // answer, 0 = the scene just ends.
 int agree_with_empire(TurnState& ts, const TurnRules& rules, int player, int empire, int message,
                       std::uint32_t& wording) {
-    const int third = ts.players.i8(empire, 0x787 + player);
+    const int third = ts.players.i8_of(empire, 0x787, player);
     const auto peace = [&] {
         with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.make_peace(player, empire); });
     };
@@ -1092,8 +1093,8 @@ int agree_with_empire(TurnState& ts, const TurnRules& rules, int player, int emp
             RecordTable& pl = ts.diplomacy.core.players;
             const int amount = static_cast<int>(ts.diplomacy.core.rng.rnd(13)) + 11;
             dip.relation_event(amount, player, empire, 0);
-            pl.w8(player, 0x71F + empire, 0);
-            pl.w8(empire, 0x71F + player, 0);
+            pl.w8_of(player, 0x71F, empire, 0);
+            pl.w8_of(empire, 0x71F, player, 0);
         });
     };
     OPENMOO2_LOG_DEBUG("sim", "empire {} agrees with empire {} (message {:#x}, third empire {})", player, empire,
@@ -1176,10 +1177,10 @@ int refuse_empire(TurnState& ts, const TurnRules& rules, int player, int empire,
             wording = draw_wording(ts.rng);
             return 0x25;
         case 0x6A: {
-            const int target = ts.players.i16(empire, 0x837 + 2 * player);
+            const int target = ts.players.i16_of(empire, 0x837, player);
             if (target != -1) {  // the planet it had asked for is the goal of its next war
                 ts.players.w16(empire, 0x7C7, target);
-                ts.players.w8(empire, 0x7C9, ts.players.u8(empire, 0x887 + player));
+                ts.players.w8(empire, 0x7C9, ts.players.u8_of(empire, 0x887, player));
                 return 0;
             }
             with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.declare_war(empire, player); });
@@ -1195,7 +1196,7 @@ constexpr int kExchangeRequest = 0x65;  // the empire wants one technology and l
 
 // The technologies the player may offer in exchange, up to the worth the empire stored.
 std::vector<std::pair<int, int>> request_exchange_list(TurnState& ts, Diplomacy& dip, int player, int empire) {
-    const auto most = static_cast<std::int32_t>(ts.diplomacy.core.players.u32(empire, 0x78F + 4 * player));
+    const auto most = static_cast<std::int32_t>(ts.diplomacy.core.players.u32_of(empire, 0x78F, player));
     std::vector<std::pair<int, int>> out;
     for (const auto& e : dip.tech_offer_list(player, empire, 0, most, true)) {
         out.emplace_back(static_cast<int>(e.first), static_cast<int>(e.second));
@@ -1230,7 +1231,7 @@ CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerI
     constexpr int kMessage = 0x657;
     const int h = static_cast<int>(player);
     const int empire = o.empire;
-    const int message = ts.players.u8(empire, kMessage + h);
+    const int message = ts.players.u8_of(empire, kMessage, h);
     if (!is_proposal_message(message)) {
         return refuse(CommandRefusal::not_possible,
                       std::format("empire {} asks empire {} nothing (message {})", empire, h, message));
@@ -1253,7 +1254,7 @@ CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerI
         with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan& loan) {
             dip.gain_tech(h, o.take);
             loan.gained(rules, dip);
-            dip.gain_tech(empire, ts.diplomacy.core.players.u8(empire, 0x7AF + h));
+            dip.gain_tech(empire, ts.diplomacy.core.players.u8_of(empire, 0x7AF, h));
             loan.gained(rules, dip);
         });
     }
@@ -1263,7 +1264,7 @@ CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerI
     out.reply = agreed ? agree_with_empire(ts, rules, h, empire, message, out.reply_wording)
                        : refuse_empire(ts, rules, h, empire, message, out.reply_wording);
     out.answer = agreed || exchange ? 1 : 0;
-    ts.players.w8(empire, kMessage + h, 0);
+    ts.players.w8_of(empire, kMessage, h, 0);
     finish_turn_reports(ts, rules);
     OPENMOO2_LOG_DEBUG("sim", "empire {} answered empire {}'s message {:#x}: agreed={}, reply {:#x}", h, empire,
                        message, agreed, out.reply);

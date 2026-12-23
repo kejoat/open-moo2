@@ -264,7 +264,7 @@ bool AiFleets::escort(std::vector<int>& own, int star, int eta_limit) {
         if (q == p_) {
             continue;
         }
-        const int t = e.players.u8(p_, 0x627 + q);
+        const int t = e.players.u8_of(p_, 0x627, q);
         if (t >= 1 && t <= 3 && e.players.u8(q, 0x28) != kHuman) {
             continue;
         }

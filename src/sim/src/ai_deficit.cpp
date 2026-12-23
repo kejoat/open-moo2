@@ -133,7 +133,7 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             }
         }
     };
-    pick_foes([&](int k) { return pl.u8(p, pContact + k) != 0; });
+    pick_foes([&](int k) { return pl.u8_of(p, pContact, k) != 0; });
     if (foes == 0) {
         pick_foes([&](int k) { return pl.u8(k, pAlive) == 0 && pl.u8(k, kPKind) == kHuman; });
     }

@@ -432,13 +432,13 @@ void Economy::treasury_add(int player, int amount) {
 
 // One more spy at home; the pool holds 63.
 bool Economy::add_spy(int player) {
-    const int slot = 0xE57 + player;
-    const int count = (s_.players.u8(player, slot) & 0x3F) + 1;
+    constexpr int kSpies = 0xE57;
+    const int count = (s_.players.u8_of(player, kSpies, player) & 0x3F) + 1;
     OPENMOO2_LOG_DEBUG("sim", "empire {}: spy number {} at home, room={}", player, count, count <= 0x3F);
     if (count > 0x3F) {
         return false;
     }
-    s_.players.w8(player, slot, count);
+    s_.players.w8_of(player, kSpies, player, count);
     return true;
 }
 

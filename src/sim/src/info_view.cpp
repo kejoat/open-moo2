@@ -109,8 +109,8 @@ InfoView make_info_view(const TurnState& state, int viewer, std::span<const Mess
     // all-seeing empire sees; the statistics add the eliminated ones.
     const bool sees_all = players.u8(viewer, kSeesAllPick) != 0 || players.u8(viewer, kSeesAllLeader) != 0;
     const auto alive = [&](int p) { return players.u8(p, kEliminated) == 0; };
-    const auto met = [&](int p) { return players.u8(viewer, kMet + p) != 0; };
-    const auto heard = [&](int p) { return players.u8(viewer, kHeardOf + p) != 0; };
+    const auto met = [&](int p) { return players.u8_of(viewer, kMet, p) != 0; };
+    const auto heard = [&](int p) { return players.u8_of(viewer, kHeardOf, p) != 0; };
     std::vector<int> graph{viewer};
     std::vector<int> stats{viewer};
     const auto add = [](std::vector<int>& list, int p) {

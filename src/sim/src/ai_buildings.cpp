@@ -415,7 +415,7 @@ bool Ai::colony_is_conquered(int c) const {
         if (!layout_of(s_.players).people_of_empire(race) || race == owner || pl.u8(race, 0x24) != 0) {
             continue;
         }
-        const int treaty = pl.u8(race, 0x627 + owner);
+        const int treaty = pl.u8_of(race, 0x627, owner);
         if (treaty >= 4 && treaty <= 6) {
             return true;
         }

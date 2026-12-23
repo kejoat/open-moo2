@@ -91,8 +91,8 @@ public:
 
 private:
     // Player record access and small helpers.
-    [[nodiscard]] I u8(int p, int off, int o = 0) const { return s_.dip.core.players.u8(p, off + o); }
-    void set8(int p, int off, int o, I v) { s_.dip.core.players.w8(p, off + o, v); }
+    [[nodiscard]] I u8(int p, int off, int o = 0) const { return s_.dip.core.players.u8_of(p, off, o); }
+    void set8(int p, int off, int o, I v) { s_.dip.core.players.w8_of(p, off, o, v); }
     [[nodiscard]] int n() const { return s_.dip.core.num_players; }
     [[nodiscard]] I difficulty() const { return s_.dip.core.options.difficulty; }
     I rnd(I v) { return s_.dip.core.rng.rnd(static_cast<std::uint32_t>(v)); }

@@ -31,7 +31,7 @@ bool Economy::leader_at_blackout(int leader) const {
 int Economy::tribute(int to, int from) const {
     const auto& pl = s_.players;
     const std::int64_t v =
-        tdiv((static_cast<std::int64_t>(pl.i16(from, 0xAE)) - pl.u32(from, 0xE78)) * pl.i16(from, 0x63F + 2 * to), 20);
+        tdiv((static_cast<std::int64_t>(pl.i16(from, 0xAE)) - pl.u32(from, 0xE78)) * pl.i16_of(from, 0x63F, to), 20);
     return static_cast<int>(std::max<std::int64_t>(v, 0));
 }
 
@@ -147,11 +147,11 @@ void Economy::player_upkeep(int player) {
         pl.w16(player, 0xBC, static_cast<std::int64_t>(rate) * (used - cp));
     }
     for (int r = 0; r < s_.num_players; ++r) {
-        pl.w16(player, 0xBE, pl.u16(player, 0xBE) + (pl.u8(player, 0xE57 + r) & 0x3F));
+        pl.w16(player, 0xBE, pl.u16(player, 0xBE) + (pl.u8_of(player, 0xE57, r) & 0x3F));
     }
     pl.w16(player, 0xC0, 0);
     for (int r = s_.num_players - 1; r >= 0; --r) {
-        if (pl.i16(player, 0x63F + 2 * r) != 0) {
+        if (pl.i16_of(player, 0x63F, r) != 0) {
             pl.w16(player, 0xC0, pl.u16(player, 0xC0) + tribute(r, player));
         }
     }
@@ -219,18 +219,18 @@ void Economy::player_stats(int player) {
     std::int64_t received = 0;
     pl.w32(player, 0xE78, 0);
     for (int r = s_.num_players - 1; r >= 0; --r) {
-        if (pl.u8(player, 0x62F + r) != 0) {
-            bc += pl.i16(player, 0x5A4 + 2 * r);
+        if (pl.u8_of(player, 0x62F, r) != 0) {
+            bc += pl.i16_of(player, 0x5A4, r);
         }
-        if (pl.u8(player, 0x637 + r) != 0) {
-            const int v = pl.i16(player, 0x5C6 + 2 * r);
+        if (pl.u8_of(player, 0x637, r) != 0) {
+            const int v = pl.i16_of(player, 0x5C6, r);
             if (v >= 0) {
                 research += v;
             } else {
                 bc += v;
             }
         }
-        if (pl.i16(r, 0x63F + 2 * player) != 0) {
+        if (pl.i16_of(r, 0x63F, player) != 0) {
             received += tribute(player, r);
             pl.w32(player, 0xE78, received);
         }

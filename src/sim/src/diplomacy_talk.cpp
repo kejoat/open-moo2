@@ -88,14 +88,14 @@ void Diplomacy::tech_swap() {
             I val_i = 0;
             I val_j = 0;
             for (int k = 1; k < kApps; ++k) {
-                if (u8(i, kAppState, k) == 3 && u8(j, kAppState, k) != 3 && tech_.may_get(j, k)) {
+                if (u8(i, kAppState + k) == 3 && u8(j, kAppState + k) != 3 && tech_.may_get(j, k)) {
                     const I v = tech_price(k);
                     if (v > val_i) {
                         val_i = v;
                         best_i = k;
                     }
                 }
-                if (u8(j, kAppState, k) == 3 && u8(i, kAppState, k) != 3 && tech_.may_get(i, k)) {
+                if (u8(j, kAppState + k) == 3 && u8(i, kAppState + k) != 3 && tech_.may_get(i, k)) {
                     const I v = tech_price(k);
                     if (v > val_j) {
                         val_j = v;
@@ -215,7 +215,7 @@ std::vector<std::pair<int, I>> Diplomacy::tech_offer_list(int a, int b, I lo, I 
     std::vector<std::pair<int, I>> out;
     const auto rival = tech_.rival_tiers(a);
     for (int k = 0; k < kApps; ++k) {
-        if (u8(b, kAppState, k) != 3) {
+        if (u8(b, kAppState + k) != 3) {
             continue;
         }
         I v = tech_.tech_value(a, k, rival);
@@ -260,10 +260,10 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
         I mb = 1;
         for (int k = 0; k < kApps; ++k) {
             const I f = res_.app_field[static_cast<std::size_t>(k)];
-            if (u8(a, kAppState, k) == 3 && tier_rank(f) > ma) {
+            if (u8(a, kAppState + k) == 3 && tier_rank(f) > ma) {
                 ma = tier_rank(f);
             }
-            if (u8(b, kAppState, k) == 3 && tier_rank(f) > mb) {
+            if (u8(b, kAppState + k) == 3 && tier_rank(f) > mb) {
                 mb = tier_rank(f);
             }
         }
@@ -507,7 +507,7 @@ void Diplomacy::gift_tech(int a, int b) {
     const auto rival = tech_.rival_tiers(a);
     std::vector<std::pair<int, I>> items;
     for (int k = 0; k < kApps; ++k) {
-        if (u8(b, kAppState, k) == 3) {
+        if (u8(b, kAppState + k) == 3) {
             I v = tech_.tech_value(a, k, rival);
             v = u32(v * 2);
             if (v != 0) {
@@ -685,7 +685,7 @@ void Diplomacy::ai_wish(int a, int b) {
 // ----------------------------------------------------------------------------------------------
 // One byte of empire p's history record.
 I Diplomacy::hist(int p, I i) {
-    return u8(p, kHist, static_cast<int>(i));
+    return u8(p, kHist + static_cast<int>(i));
 }
 
 namespace {
@@ -1171,7 +1171,7 @@ std::vector<Diplomacy::SwapEntry> Diplomacy::swap_lists(int x, int y) {
     std::vector<Item> mine;          // what x knows and y may get, valued by y
     const auto rival_y = tech_.rival_tiers(y);
     for (int k = 0; k < kApps; ++k) {
-        if (u8(x, kAppState, k) == 3 && tech_.may_get(y, k)) {
+        if (u8(x, kAppState + k) == 3 && tech_.may_get(y, k)) {
             const I v = static_cast<std::int32_t>(tech_.tech_value(y, k, rival_y));
             if (v != 0) {
                 mine.emplace_back(k, v);
@@ -1187,7 +1187,7 @@ std::vector<Diplomacy::SwapEntry> Diplomacy::swap_lists(int x, int y) {
     std::vector<Item> theirs;  // what y knows and x may get, valued by x, not above the limit
     const auto rival_x = tech_.rival_tiers(x);
     for (int k = 0; k < kApps; ++k) {
-        if (u8(y, kAppState, k) == 3 && tech_.may_get(x, k)) {
+        if (u8(y, kAppState + k) == 3 && tech_.may_get(x, k)) {
             const I v = static_cast<std::int32_t>(tech_.tech_value(x, k, rival_x));
             if (v != 0 && v <= limit) {
                 theirs.emplace_back(k, v);
