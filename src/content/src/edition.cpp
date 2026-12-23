@@ -70,18 +70,22 @@ void detect_community_patch(Detection& d, const std::filesystem::path& exe) {
         }
     }
     std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(d.data_root, ec)) {
+    for (std::filesystem::directory_iterator it(d.data_root, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto& entry = *it;
         std::error_code e2;
         if (!entry.is_directory(e2) || to_upper_ascii(to_utf8(entry.path().filename())) != "150") {
             continue;
         }
-        for (const auto& sub : std::filesystem::directory_iterator(entry.path(), e2)) {
+        for (std::filesystem::directory_iterator sub_it(entry.path(), e2); !e2 && sub_it != end; sub_it.increment(e2)) {
+            const auto& sub = *sub_it;
             std::error_code e3;
             const std::string n = to_upper_ascii(to_utf8(sub.path().filename()));
             if (n == "ENABLE.CFG" && sub.is_regular_file(e3)) {
                 d.community_patch_folder = true;
             } else if (n == "LBX" && sub.is_directory(e3)) {
-                for (const auto& f : std::filesystem::recursive_directory_iterator(sub.path(), e3)) {
+                for (std::filesystem::recursive_directory_iterator f_it(sub.path(), e3), f_end; !e3 && f_it != f_end;
+                     f_it.increment(e3)) {
+                    const auto& f = *f_it;
                     std::error_code e4;
                     if (f.is_regular_file(e4) && to_upper_ascii(to_utf8(f.path().filename())).ends_with(".LBX")) {
                         ++d.community_patch_lbx;
@@ -245,15 +249,19 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
     d.data_root = data_root;
 
     std::error_code ec;
+    const auto check_listing = [&] {  // at the start and after the last entry
+        if (ec) {
+            throw ImportError("source-not-found",
+                              std::format("cannot read folder '{}': {}", to_utf8(data_root), ec.message()),
+                              "folder-unreadable", {to_utf8(data_root), ec.message()});
+        }
+    };
     std::filesystem::directory_iterator it(data_root, ec);
-    if (ec) {
-        throw ImportError("source-not-found",
-                          std::format("cannot read folder '{}': {}", to_utf8(data_root), ec.message()),
-                          "folder-unreadable", {to_utf8(data_root), ec.message()});
-    }
+    check_listing();
     std::map<std::string, SourceFile> by_name;
     std::optional<std::filesystem::path> patch_exe;
-    for (const auto& entry : it) {
+    for (const std::filesystem::directory_iterator end; !ec && it != end; it.increment(ec)) {
+        const auto& entry = *it;
         std::error_code e2;
         if (!entry.is_regular_file(e2)) {
             continue;
@@ -280,6 +288,7 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
         }
         d.total_bytes += size;
     }
+    check_listing();
     if (by_name.empty()) {
         throw ImportError("no-game-data", std::format("no *.LBX files in '{}'", to_utf8(data_root)), "no-lbx-in",
                           {to_utf8(data_root)});

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <format>
 #include <fstream>
 #include <map>
@@ -250,12 +251,13 @@ Manifest read_manifest(const fs::path& data_dir) {
             const std::string size = field(line, "size");
             f.sha256 = field(line, "sha256");
             f.known = field(line, "known") == "true";
-            if (f.name.empty() || f.sha256.size() != 64 || size.empty() ||
-                size.find_first_not_of("0123456789") != std::string::npos) {
+            // from_chars refuses letters, a sign and a number that does not fit; everything has to be read.
+            const char* const size_end = size.data() + size.size();
+            const auto [read_to, size_error] = std::from_chars(size.data(), size_end, f.size);
+            if (f.name.empty() || f.sha256.size() != 64 || size_error != std::errc{} || read_to != size_end) {
                 throw ImportError("bad-manifest", std::format("'{}': unreadable file entry: {}", to_utf8(path), line),
                                   "bad-manifest-entry", {to_utf8(path), line});
             }
-            f.size = std::stoull(size);
             m.files.push_back(std::move(f));
         } else if (line.find("\"format\"") != std::string::npos) {
             saw_format = field(line, "format") == "1";
@@ -688,11 +690,19 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                 refuse_target(r.data_dir, f.name);
             }
         }
-        for (const fs::directory_entry& e : fs::directory_iterator(r.data_dir)) {
-            const std::string name = to_utf8(e.path().filename());
+        std::error_code list_error;
+        for (fs::directory_iterator it(r.data_dir, list_error), end; !list_error && it != end;
+             it.increment(list_error)) {
+            const std::string name = to_utf8(it->path().filename());
             if (name.ends_with(".LBX") && find_planned(name) == plan.end()) {
                 refuse_target(r.data_dir, name);
             }
+        }
+        // A folder that cannot be listed to its end may hold foreign files: nothing is written there.
+        if (list_error) {
+            throw ImportError("io-error",
+                              std::format("cannot read folder '{}': {}", to_utf8(r.data_dir), list_error.message()),
+                              "folder-unreadable", {to_utf8(r.data_dir), list_error.message()});
         }
     }
 

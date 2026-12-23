@@ -21,9 +21,10 @@ Expected<std::vector<RuleFile>, std::string> read_folder(const std::filesystem::
         return Unexpected{"rule set folder not found: " + dir.string()};
     }
     std::vector<std::filesystem::path> files;
-    for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
-        if (e.is_regular_file() && e.path().extension() == ".rules") {
-            files.push_back(e.path());
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code type_error;
+        if (it->is_regular_file(type_error) && it->path().extension() == ".rules") {
+            files.push_back(it->path());
         }
     }
     if (ec) {

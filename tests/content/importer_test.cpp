@@ -538,6 +538,19 @@ TEST_CASE("import: errors name the path and values", "[content][import]") {
     } catch (const c::ImportError& e) {
         CHECK(e.code() == "bad-manifest");
     }
+    // A size that fits into no number is a damaged list as well (#429); so are letters behind a number.
+    for (const std::string size : {"99999999999999999999999", "12x", "-1", ""}) {
+        CAPTURE(size);
+        write_file(root / "broken" / "import-manifest.json",
+                   "{\n  \"format\": 1,\n  \"files\": [\n    {\"name\": \"A.LBX\", \"size\": " + size +
+                       ", \"sha256\": \"" + std::string(64, 'a') + "\", \"known\": true}\n  ]\n}\n");
+        try {
+            (void)c::verify_data(root / "broken");
+            FAIL("expected an error");
+        } catch (const c::ImportError& e) {
+            CHECK(e.code() == "bad-manifest");
+        }
+    }
 }
 
 TEST_CASE("builtin edition table is well formed", "[content][import]") {

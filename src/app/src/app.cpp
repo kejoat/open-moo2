@@ -308,8 +308,11 @@ struct EditionCheckCancelled {};
 // Count and hash of name, size and time of the folder's LBX files: changes when a data file changes.
 std::string edition_fingerprint(const std::filesystem::path& dir) {
     std::vector<std::string> parts;
-    std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+    std::error_code list_error;
+    for (std::filesystem::directory_iterator it(dir, list_error), end; !list_error && it != end;
+         it.increment(list_error)) {
+        const auto& entry = *it;
+        std::error_code ec;
         std::string name = entry.path().filename().string();
         std::string upper = name;
         std::ranges::transform(upper, upper.begin(),
