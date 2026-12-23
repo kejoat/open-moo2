@@ -1113,15 +1113,23 @@ void TacticalBoardScreen::draw(Surface& surface) {
     const auto& fonts = *art_->fonts;
     render::TextStyle s = title_style(kTitleFont);
     s.outline_style = 0;
-    constexpr std::int32_t kPitch = 13, kTextWidth = 0x105, kNumberY = 0xE7;
-    draw_wrapped_text(surface, fonts, s, {0xA5, 0x99}, kTextWidth, kPitch, art_->texts.message(tm::board_question),
-                      TextAlign::centred);
+    constexpr std::int32_t kPitch = 13, kTextWidth = 0x106, kNumberY = 0xE7;
+    render::TextStyle question =
+        s;  // its blanks are two pixels wider than those of other wrapped texts, the middle half a pixel on
+    question.space_width = fonts.faces[kTitleFont].advance[static_cast<std::uint8_t>(' ')] + 2;
+    draw_wrapped_text(surface, fonts, question, {0xA5, 0x99}, kTextWidth, kPitch,
+                      art_->texts.message(tm::board_question), TextAlign::centred);
     print_centred(surface, fonts, s, 0xB6, kNumberY, "0");
     print_centred(surface, fonts, s, 0x128, kNumberY, std::to_string(value_));
     print_centred(surface, fonts, s, 0x198, kNumberY, std::to_string(max_));
-    const std::int32_t filled = max_ > 0 ? value_ * kSlider.w / max_ : 0;
+    // The bar begins a pixel before its field and ends with a black column (0x34f5f).
+    constexpr std::int32_t kBarX = 0xBA, kBarW = 0xD8;
+    const std::int32_t end = kBarX + (max_ > 0 ? value_ * kBarW / max_ : 0);
     for (std::int32_t y = kSliderTop; y <= kSliderBottom; ++y) {
-        line(surface, {kSlider.x, y}, {kSlider.x + filled - 1, y}, kSliderColour);
+        if (end > kBarX) {
+            line(surface, {kBarX, y}, {end - 1, y}, kSliderColour);
+        }
+        line(surface, {end, y}, {end, y}, 0);
     }
     for (std::size_t k = 0; k < kBoardFields.size(); ++k) {
         put(surface, art_->board_buttons[k][0], {kBoardFields[k].x, kBoardFields[k].y});
