@@ -15,6 +15,7 @@
 
 namespace openmoo2::sim {
 
+// The record size changes the order of equal keys.
 enum class QsortRecord : std::uint8_t { other, four_bytes };
 
 // Sorts `v` in place. `cmp(a, b)` returns a number above 0 when `a` has to move behind `b`, 0 when they are equal.

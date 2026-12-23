@@ -14,6 +14,7 @@ namespace openmoo2::sim {
 
 inline constexpr int kEventKinds = 36;
 
+// Numbers of the random events (events.*).
 struct EventRules {
     std::int32_t start_stardate = 0;
     std::array<std::int32_t, kEventKinds> good{};
@@ -71,6 +72,7 @@ struct EventRules {
     std::int32_t extra_roll = 0;
     std::int32_t extra_turn = 0;
 
+    // Reads them from the rule file.
     [[nodiscard]] static Expected<EventRules, std::string> from_rule_file(const RuleFile& file);
 };
 

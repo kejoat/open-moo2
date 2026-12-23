@@ -16,6 +16,7 @@ namespace openmoo2::sim {
 inline constexpr int kMovementDrives = 6;     // drive 1..6
 inline constexpr int kMovementFuelCells = 5;  // fuel cell 1..5
 
+// Numbers of drives, fuel cells and map distances (movement.*).
 struct MovementRules {
     std::array<std::int32_t, kMovementDrives> drive_tech{};     // technology number of drive 1..6
     std::array<std::int32_t, kMovementDrives> drive_parsecs{};  // parsecs per turn of drive 1..6

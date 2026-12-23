@@ -38,6 +38,7 @@ struct RaceRow {
     bool ignored = false;            // the IGNORE mark
 };
 
+// Everything the RACES screen shows.
 struct RacesView {
     PlayerId viewer = 0;
     std::uint8_t viewer_race = 0;

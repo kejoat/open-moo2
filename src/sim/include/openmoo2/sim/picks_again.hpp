@@ -18,17 +18,20 @@
 
 namespace openmoo2::sim {
 
+// Declared in the turn and command headers.
 struct CommandResult;
 struct TurnRules;
 struct TurnState;
 
 inline constexpr int kPicksAgainBonus = 4;  // picks the technology adds to the budget
 
+// Race costs and the stored amounts of the stat picks.
 struct PicksAgainRules {
     RaceRules race{};
     // A player record holds the amount of a stat pick, not its value: entry 3 * pick + value (newgame.pick_remap).
     std::array<std::int32_t, kPickBytes> amount{};
 
+    // Reads them from the rule file.
     [[nodiscard]] static Expected<PicksAgainRules, std::string> from_rule_file(const RuleFile& file);
 };
 
@@ -45,6 +48,7 @@ public:
     PicksAgain(const RaceRules& rules, const CustomRace& owned) noexcept
         : owned_(owned), now_(owned), start_(owned.picks_left(rules) + kPicksAgainBonus) {}
 
+    // The race as chosen now and as owned before.
     [[nodiscard]] const CustomRace& race() const noexcept { return now_; }
     [[nodiscard]] const CustomRace& owned() const noexcept { return owned_; }
     [[nodiscard]] int picks_left(const RaceRules& rules) const noexcept {
@@ -58,6 +62,7 @@ public:
     [[nodiscard]] bool stat_open(const RaceRules& rules, std::size_t group, std::size_t option) const noexcept;
     [[nodiscard]] bool ability_open(const RaceRules& rules, std::size_t index) const noexcept;
 
+    // How each option is drawn.
     [[nodiscard]] PickLook stat_look(const RaceRules& rules, std::size_t group, std::size_t option) const noexcept;
     [[nodiscard]] PickLook government_look(const RaceRules& rules, std::size_t index) const noexcept;
     [[nodiscard]] PickLook ability_look(const RaceRules& rules, std::size_t index) const noexcept;

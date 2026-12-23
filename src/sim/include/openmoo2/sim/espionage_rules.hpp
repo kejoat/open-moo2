@@ -14,6 +14,7 @@ namespace openmoo2::sim {
 
 inline constexpr int kEspTechBonuses = 5;
 
+// Numbers of spying (espionage.*).
 struct EspionageRules {
     std::array<std::int32_t, kEspTechBonuses> bonus_tech{};   // technology ids that raise both skill values
     std::array<std::int32_t, kEspTechBonuses> bonus_value{};  // ... by this much each

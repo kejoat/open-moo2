@@ -213,6 +213,7 @@ public:
     int n_block = 0;
     // Collecting, the steps before the jobs, and the parts of the planner (see ai_colonies.cpp).
 
+    // Planner steps before and around the jobs.
     void collect(int p);
     void new_tech_queues(int p, int gained);
     void freighter_cheat(int p);
@@ -269,6 +270,7 @@ public:
     [[nodiscard]] int worth_fir(const AiEntry& e, std::uint32_t word) const;
     [[nodiscard]] int cmp_fir(const AiEntry& e, std::uint32_t a, std::uint32_t b) const;
 
+    // Recalculation entry points shared with the commands.
     EconomyState& state() { return s_; }
     // The original's single-colony recalculation (the colony step, its owner's food shipping and sums), which the
     // screens run after every change; the player commands use it too (sim/commands.hpp).
@@ -307,6 +309,7 @@ public:
     void cover_deficit(int p, const DeficitHooks& hooks);
 
 private:
+    // Pop word access and the parts of the job planner.
     [[nodiscard]] std::uint32_t word(int c, int k) const { return econ_.pop_word(c, k); }
     void set_word(int c, int k, std::uint32_t v) { econ_.set_pop_word(c, k, v); }
     void set_job(int c, int k, int job);

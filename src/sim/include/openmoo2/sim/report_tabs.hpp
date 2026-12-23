@@ -15,6 +15,7 @@ namespace openmoo2::sim {
 inline constexpr int kReportTabs = 4;          // achievements, colony, weapons, equipment
 inline constexpr int kReportAppState = 0x117;  // player record: state byte of application 0 (3 = known)
 
+// A heading and the technologies listed under it.
 struct ReportGroup {
     std::uint8_t heading = 0;           // BILLTEX2 message number of the category's name
     std::vector<std::uint8_t> techs{};  // application numbers (TECHNAME entry 83 + number is the name)

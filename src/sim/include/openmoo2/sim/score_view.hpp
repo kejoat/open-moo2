@@ -19,6 +19,7 @@ namespace openmoo2::sim {
 inline constexpr int kScoreRaces = 14;     // race numbers 0..13 have an icon
 inline constexpr int kScoreMaxIcons = 16;  // most icons of the people row and the colonists row
 
+// An empire the player eliminated.
 struct ScoreEliminated {
     int empire = 0;
     int race = 0;          // race number of the eliminated empire
@@ -26,6 +27,7 @@ struct ScoreEliminated {
     std::string leader{};  // its leader's name, the player's own text
 };
 
+// Everything the final score screen shows.
 struct ScoreView {
     int empire = 0;
     FinalScore parts{};

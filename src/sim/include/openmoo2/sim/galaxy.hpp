@@ -24,6 +24,7 @@ inline constexpr std::uint8_t kStarSizes = 3;  // star +0x13: 0 large, 1 medium,
 inline constexpr std::uint8_t kNoOwner = 0xFF;
 inline constexpr std::size_t kMaxPlayers = 8;
 
+// One star of the map.
 struct Star {
     std::string name{};
     std::uint16_t x = 0;  // galaxy coordinates (30 units per parsec)
@@ -51,6 +52,7 @@ struct Nebula {
     std::uint8_t kind = 0;
 };
 
+// The map: stars and size.
 struct Galaxy {
     std::uint16_t width = 0;   // extent in galaxy coordinates (the original's map size: 506 x 400 for 20 stars,
     std::uint16_t height = 0;  // 759 x 600 for 36, 1012 x 800 for 54, 1518 x 1200 for 72)
@@ -115,6 +117,7 @@ struct ColonySite {
     bool outpost = false;          // colony byte +6 is set (the star-system popup draws these smaller)
 };
 
+// What the map screens read of a game.
 struct GameState {
     Galaxy galaxy{};
     std::vector<Empire> empires{};       // by empire index

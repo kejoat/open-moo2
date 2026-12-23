@@ -51,6 +51,7 @@ struct MovementEffect {
     friend bool operator==(const MovementEffect&, const MovementEffect&) = default;
 };
 
+// The tables the movement routines work on, in the original's layout.
 struct MovementState {
     RecordTable players{kPlayerRecord, kPlayerSlotCount};
     RecordTable ships{kShipRecord, kShipSlotCount};
@@ -84,6 +85,7 @@ struct StepResult {
     bool in_zone = false;
 };
 
+// Fleet movement over a MovementState.
 class Movement {
 public:
     Movement(MovementState& state, const MovementRules& rules, const LeaderRules& leaders)

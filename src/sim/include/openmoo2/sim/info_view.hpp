@@ -34,6 +34,7 @@ struct InfoEmpire {
     friend bool operator==(const InfoEmpire&, const InfoEmpire&) = default;
 };
 
+// Everything the INFO screen shows.
 struct InfoView {
     std::uint8_t viewer = 0;
     std::int32_t stardate = 35000;  // x 10

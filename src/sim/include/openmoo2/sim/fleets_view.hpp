@@ -83,6 +83,7 @@ struct FleetsStar {
     std::int16_t relocate_to = -1;  // the star the new ships of this star go to, -1 none
 };
 
+// Everything the fleet screen shows.
 struct FleetsView {
     PlayerId viewer = 0;
     std::int32_t map_scale = 15;                   // the galaxy's map scale (the original's maximum scale variable)

@@ -6,6 +6,7 @@
 
 namespace openmoo2::sim::dipmath {
 
+// Signed and unsigned cuts as the original's registers make them.
 constexpr std::int64_t s8(std::int64_t v) {
     v &= 0xFF;
     return (v & 0x80) != 0 ? v - 0x100 : v;

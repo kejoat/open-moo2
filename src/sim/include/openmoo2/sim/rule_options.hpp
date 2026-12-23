@@ -16,9 +16,11 @@
 
 namespace openmoo2::sim {
 
+// Classic or Remake; a bug fix or an optional rule change.
 enum class RuleMode : std::uint8_t { classic, remake };
 enum class RuleOptionKind : std::uint8_t { fix, opt };
 
+// One entry of the list of fixes and options.
 struct RuleOptionDef {
     std::string_view id;  // "fix.<area>.<name>" or "opt.<area>.<name>": [a-z0-9-] words, one dot between the parts
     RuleOptionKind kind = RuleOptionKind::fix;

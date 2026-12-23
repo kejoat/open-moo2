@@ -30,6 +30,7 @@ struct EspEffect {
     friend bool operator==(const EspEffect&, const EspEffect&) = default;
 };
 
+// Diplomacy state plus what spying adds.
 struct EspionageState {
     DiplomacyState dip{};  // the player table, the generator and the diplomacy globals
     RecordTable leaders{kLeaderRecord, kLeaderSlotCount};
@@ -44,6 +45,7 @@ struct EspionageState {
     std::vector<EspEffect> effects{};
 };
 
+// The espionage step over an EspionageState.
 class Espionage {
 public:
     using I = std::int64_t;
@@ -88,6 +90,7 @@ public:
     [[nodiscard]] EspionageState& state() noexcept { return s_; }
 
 private:
+    // Player record access and small helpers.
     [[nodiscard]] I u8(int p, int off, int o = 0) const { return s_.dip.core.players.u8(p, off + o); }
     void set8(int p, int off, int o, I v) { s_.dip.core.players.w8(p, off + o, v); }
     [[nodiscard]] int n() const { return s_.dip.core.num_players; }

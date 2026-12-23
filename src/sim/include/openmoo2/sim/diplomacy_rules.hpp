@@ -16,6 +16,7 @@ namespace openmoo2::sim {
 inline constexpr int kPersonalityValues = 8;
 inline constexpr int kDipRaces = 14;
 
+// Numbers of the diplomacy personalities (diplomacy.*).
 struct DiplomacyRules {
     std::array<std::int32_t, kPersonalityValues> relation_bias{};
     std::array<std::int32_t, kPersonalityValues> threat_bias{};
