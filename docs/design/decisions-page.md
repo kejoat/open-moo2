@@ -9,6 +9,9 @@ to the owner and, below, the solved ones. Its only source is
 1. **Asking:** a question is added to `open` in the same turn in which it is asked. Nothing is asked only in a chat.
    It has a number (`Q27`, never used twice), the issue, an explanation without technical words, at least two choices
    with what each one means, and a recommendation with its reason. `when` is `now` or `later`.
+   **Everything needed to decide stands in the question itself.** For foreign code, services or fonts: name, address,
+   licence, newest version and last change with the date of the look-up, open problems, known security holes, how many people
+   keep it up, what it cannot do, and the alternatives by name.
 2. **Answering:** the entry leaves `open` at once and a new one comes first in `solved` (`S36`, date, what was decided,
    what it means for the game), in own words, never as a quotation. `website/scripts/decisions_solve.py` does it. The issue gets a comment with the decision.
 3. **Changing a decision:** a new solved entry; the old one says which entry replaced it.

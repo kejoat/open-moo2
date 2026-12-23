@@ -19,29 +19,16 @@
 			"id": "Q16",
 			"when": "later",
 			"issue": 23,
-			"title": "Network play: may we use a small foreign library for the connection?",
+			"title": "Network play: may we use the library libjuice for the connection?",
 			"asked": "2026-12-15",
-			"about": "Connecting through home routers is hard to write well. A small free library does it. Its licence (MPL-2.0) allows use in free and in sold programs; only changes to the library itself must be published.",
+			"about": "Connecting two computers through home routers is hard to write well. libjuice does only this: a small library in C without further libraries, licence MPL-2.0, at github.com/paullouisageneau/libjuice. Upkeep, looked up on 2026-12-23: it exists since January 2020, the newest version 1.7.6 is from 29 November 2026, there were six versions since April, and the last change is from 8 December. 24 reported problems are open and 99 are closed. A short search found no known security hole. Its weak point: nearly all of the work comes from one person. It does not encrypt; that needs a second library.",
 			"options": [
-				{ "key": "a", "name": "Yes, the small one", "means": "Less work and well tested. The commercial licence of the project stays possible." },
-				{ "key": "b", "name": "No foreign code", "means": "No obligations, but clearly more work and more faults at first." }
+				{ "key": "a", "name": "Yes, libjuice", "means": "Less work, and the hard part is already used by others. Its licence allows use in free and in sold programs; only changes to the library itself must be published. The version is pinned and gets a security check and a report before it is used." },
+				{ "key": "b", "name": "Its larger sister, libdatachannel", "means": "From the same author, with about four times as many stars on GitHub. It brings encryption along, but also much more code and further libraries that this game does not need." },
+				{ "key": "c", "name": "No foreign code", "means": "No obligations, but clearly more work and more faults at first, in a place that is open to the internet." }
 			],
 			"recommend": "a",
-			"why": "The obligation is small and does not touch your own code. It gets a security check and a report before it is used."
-		},
-		{
-			"id": "Q17",
-			"when": "later",
-			"issue": 23,
-			"title": "Network play: encryption and a hint about addresses?",
-			"asked": "2026-12-15",
-			"about": "In a direct connection the players see each other's internet address. That tells roughly where somebody lives and can be misused.",
-			"options": [
-				{ "key": "a", "name": "Always encrypted, with a short hint before a direct game", "means": "Nobody on the way can read along, and players know what they share." },
-				{ "key": "b", "name": "Without encryption", "means": "A little simpler; chat and orders can be read on the way." }
-			],
-			"recommend": "a",
-			"why": "It is expected today and costs hardly any speed."
+			"why": "It is well kept, small enough to be checked, and stands behind an interface of our own, so it can be replaced if its author stops one day."
 		},
 		{
 			"id": "Q21",
@@ -173,6 +160,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S53", "issue": 23, "date": "2026-12-23", "title": "Network play: encryption and a hint about addresses", "decision": "Connections are always encrypted, and a short hint appears before a direct game.", "effect": "Nobody on the way can read along, and players know that the other side sees their internet address. The encryption needs a proven library of its own, which is asked about by name before it is used." },
 		{ "id": "S52", "issue": 23, "date": "2026-12-23", "title": "Network play: services of Steam and GOG", "decision": "Left out for now, but the network part is built so that such a service can be added later without a rebuild.", "effect": "The game works the same wherever a player bought the original. Friends lists and invitations of a store could follow one day." },
 		{ "id": "S51", "issue": 23, "date": "2026-12-23", "title": "Network play: same version and mods", "decision": "Everybody needs exactly the same version, rules and mods.", "effect": "The program compares them at the start and says what differs, so a game does not break in the middle." },
 		{ "id": "S50", "issue": 23, "date": "2026-12-23", "title": "Network play: battles between two people", "decision": "The players agree on it before the game starts: battles live, with or without a time limit, or no battles on the battle screen, so all are calculated. It can also be allowed to save or leave during a battle.", "effect": "Every group chooses how long the others may have to wait. An interrupted battle can go on later." },
