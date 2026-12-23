@@ -2705,6 +2705,13 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     return rep;
 }
 
+void refresh_owner_marks(TurnState& ts, const TurnRules& rules) {
+    const TurnHooks hooks;
+    TurnReport report;
+    Ctx c{ts, rules, hooks, report};
+    refresh_owner_marks(c);
+}
+
 void take_seat(TurnState& ts, const TurnRules& rules, PlayerId player) {
     ts.current_player = static_cast<int>(player);
     ts.council.current = ts.current_player;

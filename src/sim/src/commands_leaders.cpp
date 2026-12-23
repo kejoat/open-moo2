@@ -32,12 +32,18 @@ CommandRefusal refusal_of(LeaderRefusal r) {
     return CommandRefusal::not_possible;
 }
 
+constexpr int kGalacticLore = 0xE75;  // the empire sees everything
+
 // Runs on a copy: a step in the middle can be refused, and a refused order must leave the state alone.
 template <class Fn>
-CommandResult all_or_nothing(TurnState& ts, Fn fn) {
+CommandResult all_or_nothing(TurnState& ts, const TurnRules& rules, PlayerId player, Fn fn) {
     TurnState work = ts;
     LeaderOrderResult r = fn(work);
     if (r.ok()) {
+        const int p = static_cast<int>(player);
+        if (p == work.current_player && work.players.u8(p, kGalacticLore) != ts.players.u8(p, kGalacticLore)) {
+            refresh_owner_marks(work, rules);
+        }
         ts = std::move(work);
     }
     CommandResult out;
@@ -68,13 +74,14 @@ Expected<int, std::string> number(std::string_view text, std::string_view what, 
 }  // namespace
 
 CommandResult apply_leader_orders(TurnState& ts, const TurnRules& rules, PlayerId player, const LeaderOrders& order) {
-    return all_or_nothing(ts,
+    return all_or_nothing(ts, rules, player,
                           [&](TurnState& work) { return run_leader_steps(work, rules, player, order.steps, true); });
 }
 
 CommandResult apply_leader_answer(TurnState& ts, const TurnRules& rules, PlayerId player,
                                   const AnswerLeaderOffer& order) {
-    return all_or_nothing(ts, [&](TurnState& work) { return answer_leader_offer(work, rules, player, order.accept); });
+    return all_or_nothing(ts, rules, player,
+                          [&](TurnState& work) { return answer_leader_offer(work, rules, player, order.accept); });
 }
 
 std::string leader_orders_text(PlayerId player, const LeaderOrders& order) {

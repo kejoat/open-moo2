@@ -304,6 +304,10 @@ inline constexpr int kHotseatMode = 1;
 // `player` sits down: he is the current player, the stars show the owners he knows, and his reports are probed.
 void take_seat(TurnState& state, const TurnRules& rules, PlayerId player);
 
+// The owner marks of all stars (+0x14) as the current player knows them; the original writes them again whenever the
+// map comes back, so also after a hired leader made the empire see everything (docs/re/leaders.md section 4).
+void refresh_owner_marks(TurnState& state, const TurnRules& rules);
+
 // Marks the stars without a colonise question on the way to the first star that has one (commands_colonise.cpp);
 // returns whether a star asks.
 bool mark_settled_stars(TurnState& state, int player);

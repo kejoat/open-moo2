@@ -74,7 +74,9 @@ at most 4: with 4 present the **oldest offer** (largest positive timer) is relea
 **nothing happens**. Then timer 0, employer = the empire, status 0 (hire) or 4 (offer). A hire gives the **gift technologies**
 (0x99223): the three tech ids at record +0x2E..+0x30 that the empire is allowed to get; **leader record 0x2F** brings the
 technology of the empire's government class instead (class = government / 2: 0 -> tech #42, 1 -> #92, 2 -> #65, 3 -> #77, other
-classes nothing). A hired ship officer with an officer skill bit 0x10 or 0x20 sets the empire's `+0xE75`. A colony leader
+classes nothing). A hired ship officer with an officer skill bit 0x10 or 0x20 sets the empire's `+0xE75`. The
+owner marks of the stars (star +0x14) are written again when the map comes back, now with every empire's colonies (*verified*
+2026-12-23 after an offer was accepted, #235; not checked for a hire on the leaders screen). A colony leader
 hired or offered makes the empire's colonies recalculate.
 
 **Cost** = hire value (+0x32) x (level + 1) x 10 (level without the famous option), doubled for the cost-double / no-upkeep
