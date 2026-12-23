@@ -93,6 +93,7 @@ std::string count_text(const std::string& format, int count, std::string_view na
 }  // namespace
 
 // ---- which fleet or colony to attack
+// The star system popup as the choice of the target: a fleet or a colony.
 // ---------------------------------------------------------------------------------
 TargetDialog::TargetDialog(std::shared_ptr<const StarSystemPopupArt> art, Pick pick)
     : art_(std::move(art)), pick_(std::move(pick)) {}
@@ -111,6 +112,7 @@ Transition TargetDialog::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        OPENMOO2_LOG_DEBUG("ui", "battle: target choice closed, nothing picked");
         return pick_({});
     }
     if (event.type != InputEvent::Type::mouse_down || event.button != MouseButton::left) {
@@ -119,13 +121,16 @@ Transition TargetDialog::handle(const InputEvent& event) {
     const render::Rect close{kArrivalReportOrigin.x + kPopupCloseButton.x, kArrivalReportOrigin.y + kPopupCloseButton.y,
                              kPopupCloseButton.w, kPopupCloseButton.h};
     if (close.contains(event.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "battle: target choice closed, nothing picked");
         return pick_({});
     }
     hover_ = popup_hover_at(*art_, kArrivalReportOrigin, event.pos, hover_);
     if (hover_.ship) {
+        OPENMOO2_LOG_DEBUG("ui", "battle: target chosen: fleet of side {}", art_->ships.at(*hover_.ship).owner);
         return pick_({TargetPick::Kind::fleet, art_->ships.at(*hover_.ship).owner});
     }
     if (hover_.planet) {
+        OPENMOO2_LOG_DEBUG("ui", "battle: target chosen: planet at orbit {}", art_->planets.at(*hover_.planet).orbit);
         return pick_({TargetPick::Kind::planet, art_->planets.at(*hover_.planet).orbit});
     }
     return Transition::stay();
@@ -148,6 +153,7 @@ void TargetDialog::draw(Surface& surface) {
 
 // ---- the popup over a beaten colony
 // ----------------------------------------------------------------------------------
+// Loads every picture and text of the popup over a beaten colony.
 Expected<std::shared_ptr<const ColonyPopupArt>, std::string> load_colony_popup_art(Assets& assets,
                                                                                    const sim::ColonyPopupView& view,
                                                                                    const std::string& planet_name) {
@@ -261,6 +267,7 @@ Expected<std::shared_ptr<const ColonyPopupArt>, std::string> load_colony_popup_a
 
 namespace {
 
+// Where button number `place` of the popup stands (counted from the bottom).
 render::Rect button_rect(const ColonyPopupArt& art, ColonyPopupButton button, int place) {
     const auto it = art.buttons.find(button);
     const render::Size size = it != art.buttons.end() && it->second[0] ? it->second[0]->size : render::Size{110, 26};
@@ -269,6 +276,7 @@ render::Rect button_rect(const ColonyPopupArt& art, ColonyPopupButton button, in
 
 }  // namespace
 
+// Draws the popup: the planet, what the colony has, the attacker's troops and bombs, flashes and buttons.
 void draw_colony_popup(Surface& surface, const ColonyPopupArt& art, const sim::ColonyPopupView& view,
                        const BombingState* bombing, const std::vector<PopupFlash>& flashes,
                        std::optional<ColonyPopupButton> pressed) {
@@ -402,16 +410,19 @@ std::vector<HeldButton> ColonyPopup::held_buttons() const {
     return out;
 }
 
+// A notice box over the popup.
 Transition ColonyPopup::notice(const std::string& text) const {
     return Transition::push(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, text, kNoticeTextBaseMap));
 }
 
+// A button of the popup: an answer leaves it, the others steer the bombing or show why not.
 Transition ColonyPopup::press(ColonyPopupButton button) {
     const auto leave = [this](int answer) {
         if (model_.answer) {
             model_.answer(answer);
         }
         return Transition::pop();
+        OPENMOO2_LOG_DEBUG("ui", "colony popup: button {}", static_cast<int>(button));
     };
     switch (button) {
         case ColonyPopupButton::cancel:
@@ -441,6 +452,7 @@ Transition ColonyPopup::press(ColonyPopupButton button) {
     return Transition::stay();
 }
 
+// Keys press buttons, a right click shows a button's help.
 Transition ColonyPopup::handle(const InputEvent& event) {
     switch (event.type) {
         case InputEvent::Type::key_down:
@@ -473,11 +485,13 @@ Transition ColonyPopup::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// Drops the next bomb hits and places the explosion flashes.
 void ColonyPopup::drop_one() {
     const int before = view_.bombs;
     const bool bio = view_.biological;
     const int left = model_.drop();
     view_ = model_.view();
+    OPENMOO2_LOG_TRACE("ui", "colony popup: {} bomb hits applied, {} left", used, left);
     const int used = before - view_.bombs;
     if (left <= 0) {
         // DROP ALL ends with no hits left; a colony that is gone leaves the count as it stands.
@@ -500,6 +514,7 @@ void ColonyPopup::drop_one() {
     }
 }
 
+// One pass: the flashes advance; falling bombs hit, DROP ALL drops them all at once.
 Transition ColonyPopup::tick() {
     if (!passes_.tick()) {
         return Transition::stay();
@@ -533,6 +548,7 @@ AttackNoticeScreen::AttackNoticeScreen(Assets* assets, std::shared_ptr<const ren
 Transition AttackNoticeScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down ||
         (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        OPENMOO2_LOG_DEBUG("ui", "battle: attack notice closed");
         return Transition::pop();
     }
     return Transition::stay();
@@ -614,6 +630,7 @@ CombatReportScreen::CombatReportScreen(std::shared_ptr<const NoticeBoxArt> art,
 Transition CombatReportScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down ||
         (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        OPENMOO2_LOG_DEBUG("ui", "battle: combat report closed");
         return Transition::pop();
     }
     return Transition::stay();

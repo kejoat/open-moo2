@@ -30,6 +30,7 @@ constexpr std::int32_t kKilledTab = 82;  // the word behind the number
 constexpr std::int32_t kRuleTabs[2] = {48, 223};
 constexpr std::size_t kFont = 3, kTitleFont = 5;
 
+// Entry numbers of the boarding and raid texts.
 namespace tm_boarding {
 constexpr int title = 0x30, self_destructed = 0x31, captured = 0x32, eliminated = 0x33, attacker = 0x5C,
               defender = 0x5D, killed = 0x64;
@@ -40,11 +41,13 @@ constexpr int control = 0x4C;
 
 }  // namespace
 
+// The last line of the boarding box, by what came of it.
 std::string boarding_result_text(const TacticalTexts& texts, int result) {
     return texts.message(result == 2 ? tm_boarding::self_destructed
                                      : (result == 1 ? tm_boarding::captured : tm_boarding::eliminated));
 }
 
+// The text of the raid box: what was hit, then who died.
 std::string raid_report_text(const TacticalTexts& texts, const sim::RaidReport& r) {
     std::string out = texts.message(tm_boarding::defender) + std::to_string(r.bonus_b) + "\n\n";
     const auto state = [&](bool gone) { return texts.message(gone ? tm_boarding::destroyed : tm_boarding::damaged); };
@@ -81,6 +84,7 @@ std::string raid_report_text(const TacticalTexts& texts, const sim::RaidReport& 
     return out;
 }
 
+// The box after a boarding, a raid or a monster taking over a ship.
 void draw_tactical_boarding(Surface& surface, const TacticalPanelArt& art, const TacticalBoardingBox& box) {
     if (!art.notice || !art.fonts) {
         return;

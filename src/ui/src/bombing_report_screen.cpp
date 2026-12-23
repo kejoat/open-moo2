@@ -4,6 +4,7 @@
 
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
 
 namespace openmoo2::ui {
@@ -26,6 +27,7 @@ Transition BombingReportScreen::handle(const InputEvent& event) {
     // Verified in the original: Enter, Escape and the left button close it; a letter and the space bar do not.
     if ((event.type == InputEvent::Type::key_down && (event.key == Key::enter || event.key == Key::escape)) ||
         (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        OPENMOO2_LOG_DEBUG("ui", "bombing report closed");
         return Transition::pop();
     }
     return Transition::stay();

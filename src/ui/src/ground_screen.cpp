@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
@@ -79,11 +80,13 @@ constexpr std::size_t kESubterranean = 0x1F1;
 constexpr std::size_t kEShipRank = 776;    // six rank words of the ship officers
 constexpr std::size_t kEColonyRank = 782;  // and of the colony leaders
 
+// A text of the list, empty when the entry is missing.
 std::string estring(const formats::StringTable& e, std::size_t number) {
     const auto s = e.at(number);
     return s ? std::string{*s} : std::string{};
 }
 
+// A byte read as signed.
 int s8(std::uint8_t v) noexcept {
     return v < 0x80 ? v : static_cast<int>(v) - 0x100;
 }
@@ -94,6 +97,7 @@ constexpr std::size_t kHeadingFont = 2;  // "Attack Summary" is 90 px wide in th
 constexpr std::size_t kColumnFont = 1;
 
 // After the fight the title is drawn in the next larger font (verified: 298 px for the longer text).
+// The title's text style, larger once the fight is over.
 render::TextStyle title_style(bool fight_over) noexcept {
     render::TextStyle style = landing_text_style();
     style.font = fight_over ? kTitleFontOver : kTitleFont;
@@ -113,6 +117,7 @@ constexpr std::array<std::array<std::uint8_t, 3>, 8> kPlayerTextColours{{
     {0x9A, 0x9C, 0x9B},
 }};
 
+// The column and heading text style of an empire colour.
 render::TextStyle player_text_style(std::uint8_t colour, std::size_t font) noexcept {
     render::TextStyle style = landing_text_style();
     style.font = font;
@@ -123,6 +128,7 @@ render::TextStyle player_text_style(std::uint8_t colour, std::size_t font) noexc
     return style;
 }
 
+// A picture with its colour blocks replaced by the empire's colour.
 render::Sprite recoloured(const render::Sprite& src, std::uint8_t colour) {
     if (colour == 2) {
         return src;  // the pictures' own colours are the ramp of colour 2
@@ -151,6 +157,7 @@ void darken(Surface& surface, const render::Rect& r) {
     }
 }
 
+// Draws a text centred on x; returns its width.
 std::int32_t centred_text(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style,
                           std::int32_t centre, std::int32_t y, const std::string& text) {
     const std::int32_t w = render::text_width(fonts, style, text);
@@ -160,6 +167,7 @@ std::int32_t centred_text(Surface& surface, const render::FontSet& fonts, const 
 
 }  // namespace
 
+// The texts of the ground combat screen with the names filled in.
 GroundTexts ground_texts(const formats::StringTable& e, const GroundFacts& facts) {
     GroundTexts out;
     const std::array<FormatArg, 2> args{std::string_view{facts.planet_name}, std::string_view{facts.race}};
@@ -179,6 +187,7 @@ GroundTexts ground_texts(const formats::StringTable& e, const GroundFacts& facts
     return out;
 }
 
+// The frame of a side's summary box.
 Expected<GroundFrame, std::string> load_ground_frame(Assets& assets) {
     auto picture = assets.picture(kGroundArchive, kFrameEntry);
     auto sprite = assets.sprite(kGroundArchive, kFrameEntry, 0);
@@ -188,6 +197,7 @@ Expected<GroundFrame, std::string> load_ground_frame(Assets& assets) {
     return GroundFrame{.sprite = std::move(*sprite), .palette = (*picture)->palette};
 }
 
+// The four troop icons of a side's race.
 Expected<TroopIcons, std::string> load_troop_icons(Assets& assets, const GroundSideArt& side) {
     const std::array<std::size_t, 4> entries{side.alt_armour ? 10U : 9U, side.alt_infantry ? 8U : 7U, 6U, 7U};
     TroopIcons out;
@@ -201,6 +211,7 @@ Expected<TroopIcons, std::string> load_troop_icons(Assets& assets, const GroundS
     return out;
 }
 
+// Loads every picture of the ground combat screen.
 Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& assets,
                                                                         std::shared_ptr<const ColonyScreenArt> colony,
                                                                         const sim::ColonyView& view,
@@ -285,12 +296,14 @@ Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& 
     return std::shared_ptr<const GroundArt>{std::move(art)};
 }
 
+// An officer's rank word and name.
 std::string ground_officer_name(const formats::StringTable& e_strings, bool ship_officer, int level,
                                 const std::string& name) {
     const std::size_t rank = static_cast<std::size_t>(std::clamp(level, 0, 5));
     return estring(e_strings, (ship_officer ? kEShipRank : kEColonyRank) + rank) + " " + name;
 }
 
+// The bonus lines of one side's summary box, from its troop block.
 std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block, const std::vector<std::string>& tech_names,
                                           const formats::StringTable& e_strings, const std::string& officer) {
     std::vector<GroundLine> lines;
@@ -327,6 +340,7 @@ std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block, const
 
 // ---- drawing ---------------------------------------------------------------------------------------------------
 
+// One troop class of a box: icon, count, hits and strength.
 void draw_troop_column(Surface& surface, const render::FontSet& fonts, std::uint8_t colour, const GroundTexts& texts,
                        const TroopColumn& column, const std::shared_ptr<const render::Sprite>& icon, render::Point at) {
     const sim::ground::Block& block = column.block;
@@ -394,6 +408,7 @@ void draw_boxes_text(Surface& surface, const GroundArt& art, const GroundTexts& 
 
 }  // namespace
 
+// Draws the colony, both summary boxes, the town and the title.
 void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts& texts, const GroundModel& model,
                        const std::array<std::vector<GroundLine>, 2>& lines, const ScenePlaces& places) {
     draw_colony_backdrop(surface, *art.colony);
@@ -428,6 +443,7 @@ void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts
                  kGroundTitleY, title);
 }
 
+// Draws the soldiers, beams and explosions of the fight's current moment.
 void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundModel& model, const ScenePlaces& places) {
     surface.set_clip(whole_surface(surface));
     std::unique_ptr<CalmFlashes> flashes;  // beams and explosions, weakened with `calm`
@@ -480,6 +496,7 @@ GroundScreen::GroundScreen(std::shared_ptr<const GroundArt> art, GroundTexts tex
       done_(std::move(done)),
       sound_(std::move(sound)) {}
 
+// On a wide canvas the colony's landscape is widened.
 void GroundScreen::canvas_changed() {
     places_ = ScenePlaces::for_width(canvas_width());
     art_ = given_;
@@ -490,6 +507,7 @@ void GroundScreen::canvas_changed() {
     }
 }
 
+// The first input fast-forwards the fight, the next one leaves.
 Transition GroundScreen::handle(const InputEvent& event) {
     using Type = InputEvent::Type;
     if (finished_ || (event.type != Type::mouse_down && event.type != Type::mouse_up && event.type != Type::key_down)) {
@@ -502,6 +520,7 @@ Transition GroundScreen::handle(const InputEvent& event) {
     // The first input while the fight runs fast-forwards it; the next one (or one after the fight) ends the screen.
     const bool mouse = event.type == Type::mouse_down;
     if (!model_.fast() && !model_.fight_over()) {
+        OPENMOO2_LOG_DEBUG("ui", "ground combat: fast forward");
         model_.fast_forward();
         if (mouse && original_clicks_) {
             pressed_at_ = passes_done_;
@@ -515,7 +534,9 @@ Transition GroundScreen::handle(const InputEvent& event) {
     return leave();
 }
 
+// Stops the sounds and leaves.
 Transition GroundScreen::leave() {
+    OPENMOO2_LOG_DEBUG("ui", "ground combat: closed after {} passes, fight over {}", passes_done_, model_.fight_over());
     finished_ = true;
     if (sound_) {
         sound_({.kind = audio::EffectOrder::Kind::stop_all});
@@ -523,6 +544,7 @@ Transition GroundScreen::leave() {
     return done_ ? done_() : Transition::pop();
 }
 
+// Runs the model's passes that are due and plays their sounds.
 Transition GroundScreen::tick() {
     ++ticks_;
     // 18.2 passes a second of the original's timer against the 60 ticks of the screen clock
