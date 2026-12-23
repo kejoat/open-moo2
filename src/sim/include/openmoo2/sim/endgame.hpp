@@ -28,6 +28,7 @@ enum class EndEffectKind : std::uint8_t {
     star_refresh,     // star
     leader_to_pool,   // leader
 };
+// // One effect with its arguments.
 struct EndEffect {
     EndEffectKind kind{};
     std::vector<std::int32_t> v{};
@@ -40,6 +41,7 @@ struct FinalScore {
         percent = 0, score = 0;
 };
 
+// // The tables and counts the routines work on.
 struct EndgameState {
     RecordTable players{kPlayerRecord, kPlayerSlotCount};
     RecordTable colonies{kColonyRecord, kColonySlotCount};
@@ -64,20 +66,24 @@ struct EndgameState {
     std::vector<EndEffect> effects{};
 };
 
+// // The routines over an EndgameState.
 class Endgame {
 public:
     Endgame(EndgameState& state, const EndgameRules& rules) : s_(state), r_(rules) {}
 
     // ---- final score ----
+    //     // The race's picks and the score percentage they leave.
     [[nodiscard]] std::array<int, 10> pick_states(const std::array<std::uint8_t, 31>& picks) const;
     [[nodiscard]] static std::array<int, 32> pick_flags(const std::array<std::uint8_t, 31>& picks);
     [[nodiscard]] int race_modifier(int empire) const;
+    //     // Sums that go into the score.
     [[nodiscard]] int colony_population(int empire) const;
     [[nodiscard]] int conquest_points(int empire) const;
     [[nodiscard]] std::array<int, 2> tech_counts(int empire) const;  // finished areas, set flag bytes
     [[nodiscard]] FinalScore final_score(int empire) const;
 
     // ---- star owner marks ----
+    //     // Who owns a star on the map.
     [[nodiscard]] std::array<int, 8> star_colony_counts(int star, bool restrict_to_visible) const;
     [[nodiscard]] int star_mark(int star) const;
     void ship_icons_update();
@@ -85,15 +91,18 @@ public:
 
     // ---- spies ----
     [[nodiscard]] int spy_count(int p, int o) const { return s_.players.u8(p, 0xE57 + o) & 0x3F; }
+    //     // Spy counts, the low 6 bits of the byte.
     void spy_set_count(int p, int o, int n);
     void spy_return_home(int a, int b);
 
     // ---- elimination, absorption, hand-over ----
+    //     // Remove an empire, merge it into another, hand one star over.
     void empire_eliminate(int empire);
     void absorb_empire(int empire, int master);
     void star_handover(int star, int empire, int new_owner);
 
 private:
+    //     // Records an effect and runs it at once when a runner is set.
     void push(EndEffectKind k, std::vector<std::int32_t> v = {}) {
         s_.effects.push_back({k, std::move(v)});
         if (s_.apply) {
