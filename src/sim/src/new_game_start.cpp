@@ -7,11 +7,13 @@
 #include <cstddef>
 #include <span>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/new_game.hpp"
 
 namespace openmoo2::sim {
 namespace {
 
+// Skill table entries come in pairs.
 constexpr std::size_t kSkillPairs = kSkillEntries / 2;
 
 PickBlock picks_of(const std::vector<PickBlock>& race_picks, std::uint8_t race) {
@@ -45,6 +47,7 @@ std::uint8_t weighted_ai_pick(Rng& rng, std::array<std::int32_t, N>& w) {
 
 }  // namespace
 
+// Draws each empire's personality (by race and difficulty), objective, ship class mix and theme from its picks.
 void ai_init(Rng& rng, const NewGameRules& rules, std::uint8_t difficulty, std::vector<PlayerSetup>& players) {
     for (std::size_t index = 0; index < players.size(); ++index) {
         PlayerSetup& pl = players[index];
@@ -56,6 +59,7 @@ void ai_init(Rng& rng, const NewGameRules& rules, std::uint8_t difficulty, std::
         std::array<std::int32_t, 6> objective{1, 2, 1, 2, 2, 1};
         std::array<std::int32_t, 4> mix{2, 1, 2, 1};
         std::array<std::int32_t, 7> theme{2, 2, 1, 2, 1, 2, 3};
+        // Every pick an empire has shifts the weights of the objectives, class mixes and themes.
         const auto is = [&p](std::size_t k, int v) { return static_cast<int>(p[k]) == v; };
         const auto add = [](std::int32_t& w, std::int32_t v) { w += v; };
         if (is(1, 50)) {
@@ -204,9 +208,12 @@ void ai_init(Rng& rng, const NewGameRules& rules, std::uint8_t difficulty, std::
         pl.objective = index == 0 || pl.human ? std::uint8_t{100} : picked;  // a human keeps the code 100
         pl.class_mix = weighted_ai_pick(rng, mix);
         pl.theme = weighted_ai_pick(rng, theme);
+        OPENMOO2_LOG_DEBUG("sim", "new game: empire {}: race {}, personality {}, objective {}, class mix {}, theme {}",
+                           index, pl.race, pl.personality, pl.objective, pl.class_mix, pl.theme);
     }
 }
 
+// Draws `count` skills for a leader: the masks of the specific and the common group.
 std::array<std::uint32_t, 2> random_skills(Rng& rng, const NewGameRules& rules, std::uint8_t kind, std::uint8_t count,
                                            bool flag) {
     std::uint32_t specific = 0;
@@ -242,18 +249,22 @@ std::array<std::uint32_t, 2> random_skills(Rng& rng, const NewGameRules& rules, 
             specific = wrap_add(specific, add);
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "new game: {} leader skills of kind {} drawn: {} and {}", count, kind, specific, common);
     return {specific, common};
 }
 
+// The draws for the leader pool: special skills and two technologies.
 LeaderStartDraws leader_init_draws(Rng& rng, const NewGameRules& rules) {
     LeaderStartDraws d;
     d.colony_special = random_skills(rng, rules, 2, 5, true);
     d.officer_special = random_skills(rng, rules, 1, 5, true);
     d.tech_a = static_cast<std::uint8_t>(rng.rnd(static_cast<std::uint32_t>(rules.leader_tech_range)) - 1U);
     d.tech_b = static_cast<std::uint8_t>(rng.rnd(static_cast<std::uint32_t>(rules.leader_tech_range)) + 0x65U);
+    OPENMOO2_LOG_TRACE("sim", "new game: leader draws: technologies {} and {}", d.tech_a, d.tech_b);
     return d;
 }
 
+// On high difficulty a computer race gets one of its stronger pick variants.
 void customise_race(Rng& rng, const NewGameRules& rules, std::uint8_t race, std::uint8_t difficulty, PickBlock& picks,
                     PickBlock& picks_copy) {
     if (difficulty < rules.custom_first_difficulty || race >= kRaceRows) {
@@ -275,8 +286,11 @@ void customise_race(Rng& rng, const NewGameRules& rules, std::uint8_t race, std:
         const auto idx = static_cast<std::size_t>(evo[ebase + 1 + 2 * static_cast<std::size_t>(i)]);
         picks_copy[idx] = static_cast<std::int8_t>(evo[ebase + 2 + 2 * static_cast<std::size_t>(i)]);
     }
+    OPENMOO2_LOG_TRACE("sim", "new game: race {} takes the stronger pick variant {} for difficulty {}", race, v,
+                       difficulty);
 }
 
+// Turns pick levels 1..9 into the values the game works with.
 void remap_picks(const NewGameRules& rules, PickBlock& picks) {
     for (std::size_t k = 1; k < 10; ++k) {
         if (picks[k] == 0) {
@@ -289,6 +303,7 @@ void remap_picks(const NewGameRules& rules, PickBlock& picks) {
     }
 }
 
+// The players of a new game: humans as chosen, computers draw race, banner and leader name.
 std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::uint8_t players,
                                       std::span<const HumanSetup> humans, std::uint8_t difficulty,
                                       const std::vector<PickBlock>& race_picks) {
@@ -327,9 +342,11 @@ std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::
         s.name_index = static_cast<std::int8_t>(rng.rnd(static_cast<std::uint32_t>(rules.names_per_race)) - 1U);
         out.push_back(s);
     }
+    OPENMOO2_LOG_TRACE("sim", "new game: {} players drawn", out.size());
     return out;
 }
 
+// All set-up draws from one seed, in the original's order.
 NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings,
                             std::span<const HumanSetup> humans, std::uint32_t seed,
                             const std::vector<PickBlock>& race_picks) {
@@ -342,6 +359,8 @@ NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& se
     for (const PlayerSetup& p : start.players) {
         start.traits.push_back(race_traits_from_picks(p.picks));
     }
+    OPENMOO2_LOG_DEBUG("sim", "new game start: seed {}, {} players, difficulty {}", seed, start.players.size(),
+                       settings.difficulty);
     return start;
 }
 
@@ -351,6 +370,7 @@ NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& se
     return new_game_start(rules, settings, human, seed, race_picks);
 }
 
+// The home stars of the players, sorted by star.
 std::vector<HomeStar> home_stars(const GeneratedGalaxy& galaxy) {
     std::vector<HomeStar> out;
     for (std::size_t p = 0; p < galaxy.home_planets.size(); ++p) {
@@ -371,6 +391,7 @@ std::vector<HomeStar> home_stars(const GeneratedGalaxy& galaxy) {
     return out;
 }
 
+// The ship design slots of an advanced start: a budget split into ships of at most slot k.
 std::vector<std::uint8_t> advanced_start_slots(const NewGameRules& rules, std::int32_t budget, bool cap_tech_known) {
     std::vector<std::uint8_t> out;
     std::int32_t k = (budget - 2) / 2;  // truncates towards zero, like the original's shift
@@ -385,6 +406,7 @@ std::vector<std::uint8_t> advanced_start_slots(const NewGameRules& rules, std::i
     return out;
 }
 
+// The ships each empire starts with: the fixed average fleet, or one bought from the smallest command point budget.
 std::vector<StartShip> start_ships(const NewGameRules& rules, const FleetInputs& in) {
     std::vector<StartShip> out;
     std::vector<std::uint16_t> counters(8 * 16, 0);  // ships made per empire and hull class (the name numbers)
@@ -426,9 +448,11 @@ std::vector<StartShip> start_ships(const NewGameRules& rules, const FleetInputs&
             }
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "new game: {} start ships at technology level {}", out.size(), in.tech_level);
     return out;
 }
 
+// The ship record of a start ship: the design, its owner and its star.
 std::array<std::uint8_t, kShipRecordBytes> ship_record(const std::array<std::uint8_t, kDesignBytes>& design,
                                                        const StartShip& ship) {
     std::array<std::uint8_t, kShipRecordBytes> rec{};
@@ -447,6 +471,7 @@ std::array<std::uint8_t, kShipRecordBytes> ship_record(const std::array<std::uin
     return rec;
 }
 
+// The starting treasury of an advanced start by the money pick.
 std::int32_t advanced_treasury(const NewGameRules& rules, std::int8_t pick_money) noexcept {
     return (pick_money + rules.advanced_treasury_add) * rules.advanced_treasury_unit;
 }
