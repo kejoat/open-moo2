@@ -656,11 +656,14 @@ Transition CouncilScreen::advance() {
 std::vector<HeldButton> CouncilScreen::held_buttons() const {
     std::vector<HeldButton> out;
     const std::size_t rows = council_menu_rows(*art_, view_, state_.stage).size();
-    const std::int32_t left = zones_on_text_ ? kMenuX : kZoneLeft;
-    const std::int32_t top = zones_on_text_ ? first_row_top() - kTextZoneMargin : kZoneTop;
+    const std::int32_t left = remake_ ? kMenuX : kZoneLeft;
+    const std::int32_t top = remake_ ? first_row_top() - kTextZoneMargin : kZoneTop;
     for (std::size_t row = 0; row < rows; ++row) {
         const auto y = top + kMenuPitch * static_cast<std::int32_t>(row);
         out.push_back({.field = {left, y, kZoneRight - left + 1, kMenuPitch}});
+    }
+    if (rows == 0) {
+        out.push_back(held_everywhere());  // a message: a click anywhere, when the button is let go
     }
     return out;
 }

@@ -135,7 +135,7 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
         int empire = 0;
         int turn_add = 0;
         int max_differ = 0;
-        std::string message;     // the box that the first click opens
+        std::string message;  // the box that the first click opens
         int place = -1;
         int phase = 0;
         std::uint32_t seed = 0;  // the generator's state when the screen came up: the icon rows are drawn by lot
