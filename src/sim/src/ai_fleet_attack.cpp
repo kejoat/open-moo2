@@ -490,7 +490,7 @@ void AiFleets::note_war_targets() {
             WarTarget t;
             if (plans && h != a && pl.u8(h, kControl) == kHuman && pl.u8(h, kEliminated) == 0 &&
                 pl.u8(a, kContact + h) == 1 && pl.u8(a, kInRange + h) == 1) {
-                t = war_target(a, h, kMinRatio, pl.i8(a, kStaging));
+                t = war_target(a, h, kMinRatio, econ::star_byte(pl.u8(a, kStaging)));
             }
             pl.w16(a, kTarget + 2 * h, t.planet);
             pl.w16(a, kValue + 2 * h, t.value);

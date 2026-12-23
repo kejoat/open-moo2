@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "diplomacy_math.hpp"
+#include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "watcom_sort.hpp"
@@ -364,7 +365,7 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
             }
         }
         if (star != -1 && s_.hooks.star_offer_ok && s_.hooks.star_offer_ok(static_cast<int>(star), b, a)) {
-            s_.offer_star = s8(star & 0xFF) & 0xFFFF;
+            s_.offer_star = econ::star_byte(star & 0xFF) & 0xFFFF;
             s_.offer_treaty = 0;
             OPENMOO2_LOG_TRACE("sim", "diplomacy: offer {} to {}: star {}", a, b, star);
             return 1;

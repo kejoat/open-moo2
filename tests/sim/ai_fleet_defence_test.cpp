@@ -16,7 +16,8 @@ using namespace openmoo2::sim::test;
 namespace {
 
 // Empire 1 (AI) owns stars 0 and 1 (one parsec apart); empire 0's ships are seen at star 0 and reach it from turn 1 on.
-// Warship 0 of empire 1 waits at star 1; its trip to star 0 takes one turn.
+// Warship 0 of empire 1 waits at star 1; its trip to star 0 takes one turn. With `first` the two stars have the numbers
+// first and first + 1 of a galaxy with `slots` star slots (#475).
 struct World {
     EconomyState s;
     MovementState ms;
@@ -24,8 +25,16 @@ struct World {
     LeaderRules lr{};
     AiFleetData fd;
     AiFleetEnv env;
-    World() {
+    int first = 0;
+    int slots = kStarSlotCount;
+    explicit World(int first_star = 0, int star_slots = kStarSlotCount) : first(first_star), slots(star_slots) {
         init_base(s);
+        if (slots != kStarSlotCount) {
+            s.stars = RecordTable(kStarRecord, slots);
+            s.planets = RecordTable(kPlanetRecord, 5 * slots);
+            ms.stars = RecordTable(kStarRecord, slots + 1);
+        }
+        fd.size_for(slots, s.planets.count());
         s.num_players = 2;
         s.num_ships = 1;
         s.players.w8(0, 0x28, 100);
@@ -35,36 +44,39 @@ struct World {
             s.players.w16(p, 0x324, 6);  // supply range
         }
         for (int st = 0; st < 2; ++st) {
-            s.stars.w16(st, 0xF, 300 + 30 * st);
-            s.stars.w16(st, 0x11, 300);
-            s.stars.w8(st, 0x29, 0xFF);  // no wormhole
-            s.stars.w8(st, 0x38, 2);     // colonised by empire 1
+            s.stars.w16(first + st, 0xF, 300 + 30 * st);
+            s.stars.w16(first + st, 0x11, 300);
+            s.stars.w8(first + st, 0x29, 0xFF);  // no wormhole
+            s.stars.w8(first + st, 0x38, 2);     // colonised by empire 1
         }
         s.ships.w8(0, 0x63, 1);
         s.ships.w8(0, 0x64, 0);
-        s.ships.w16(0, 0x65, 1);
+        s.ships.w16(0, 0x65, first + 1);
         s.ships.w16(0, 0x67, 330);
         s.ships.w16(0, 0x69, 300);
         s.ships.w8(0, 0x7F, 0);
-        env.num_stars = 2;
+        env.num_stars = first + 2;
         fd.ship_list_count = 1;
         fd.ship_list[0] = 0;
         fd.ship_list[1] = 0;
         // the travel cache of the data pass: from star 1 to star 0 in one turn, first hop star 0
-        const std::size_t c = 1 * 0x900 + 0 * 0x20 + 1 * 4;
+        const auto c = static_cast<std::size_t>((first + 1) * slots * 0x20 + first * 0x20 + 1 * 4);
         fd.stop_cache[c] = 1;
-        fd.stop_cache[c + 1] = 0;
+        fd.stop_cache[c + 1] = static_cast<std::uint8_t>(first);
         fd.stop_cache[c + 2] = 1;
         fd.stop_cache[c + 3] = 0;
     }
-    void threat(std::uint32_t at, std::uint32_t reach_value, AiData& d, int first = 1) {
-        fd.visible[0 * 8 + 0] = 1;  // seen at the star (not en route at turn 0)
-        for (int t = first; t < 10; ++t) {
-            d.enroute[static_cast<std::size_t>(0 * 80 + 0 * 10 + t)] = 1;
-            put32(fd.at_star, 0 * 0xA00 + 0 * 0x140 + 1 * 0x28 + t * 4, at);
+    void threat(std::uint32_t at, std::uint32_t reach_value, AiData& d, int from_turn = 1) {
+        if (slots != kStarSlotCount) {
+            d.size_for(slots, s.planets.count());
+        }
+        fd.visible[static_cast<std::size_t>(first * 8)] = 1;  // seen at the star (not en route at turn 0)
+        for (int t = from_turn; t < 10; ++t) {
+            d.enroute[static_cast<std::size_t>(first * 80 + t)] = 1;
+            put32(fd.at_star, first * 0xA00 + 0 * 0x140 + 1 * 0x28 + t * 4, at);
         }
         for (int t = 0; t < 10; ++t) {
-            put32(fd.reach, 0 * 0xA00 + 1 * 0x140 + 0 * 0x28 + t * 4, reach_value);
+            put32(fd.reach, first * 0xA00 + 1 * 0x140 + 0 * 0x28 + t * 4, reach_value);
         }
     }
     static void put32(std::vector<std::uint8_t>& v, int off, std::uint32_t x) {
@@ -102,6 +114,24 @@ TEST_CASE("defence: a warship that can cover a threatened star goes there", "[ai
     CHECK(w.s.ships.u8(0, 0x64) == 2);      // move ordered
     CHECK(w.s.ships.i16(0, 0x65) == 1000);  // to star 0
     CHECK(f.star_marks()[0] == 0);
+}
+
+TEST_CASE("defence: a warship goes to a threatened star above 127 of a larger galaxy (#475)", "[ai][fleets][large]") {
+    constexpr int kStar = 150;
+    World w(kStar, 214);
+    const EconomyRules econ = classic_economy_rules();
+    const AiRules rules = classic_ai_rules();
+    Ai ai(w.s, econ, rules);
+    ai.strengths().assign(8, 0);
+    ai.strengths()[0] = 100;  // ship 0 against empire 0
+    w.threat(10, 0xFFFFFFFFU, ai.data());
+    AiFleets f(ai, w.ms, w.mr, w.lr, w.fd, w.env);
+    f.set_empire(1);
+    f.defence();
+    CHECK(w.s.ships.u8(0, 0x7F) == 5);
+    CHECK(w.s.ships.u8(0, 0x64) == 2);  // move ordered
+    CHECK(w.s.ships.i16(0, 0x65) == 1000 + kStar);
+    CHECK(f.star_marks()[10 * kStar] == 0);
 }
 
 TEST_CASE("defence: a star the empire cannot hold is given up and marked", "[ai][fleets]") {
