@@ -282,7 +282,8 @@ Transition ConfirmBoxScreen::answer(bool yes) {
 }
 
 std::vector<HeldButton> ConfirmBoxScreen::held_buttons() const {
-    return {HeldButton{.field = kConfirmYesField}, HeldButton{.field = kConfirmNoField}};  // they never look pressed
+    return {HeldButton{.field = kConfirmYesField, .picture = held_[0].get(), .at = kConfirmYesAt},
+            HeldButton{.field = kConfirmNoField, .picture = held_[1].get(), .at = kConfirmNoAt}};
 }
 
 Transition ConfirmBoxScreen::handle(const InputEvent& event) {
@@ -309,6 +310,12 @@ Transition ConfirmBoxScreen::handle(const InputEvent& event) {
 void ConfirmBoxScreen::draw(Surface& surface) {
     if (art_ && fonts_) {
         draw_confirm_box(surface, *art_, *fonts_, text_, text_base_);
+        const Remap remap = make_picture_remap(art_->palette, surface.palette());
+        const std::array pressed{art_->yes[1], art_->no[1]};
+        for (std::size_t k = 0; k < pressed.size(); ++k) {
+            held_[k] =
+                pressed[k] ? std::make_shared<const render::Sprite>(remapped_sprite(*pressed[k], remap)) : nullptr;
+        }
     }
 }
 
