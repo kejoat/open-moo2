@@ -33,9 +33,7 @@ Framebuffer8::Framebuffer8(Size size, std::uint8_t fill_index) {
 
 void Framebuffer8::resize(Size size, std::uint8_t fill_index) {
     const std::size_t area = checked_area(size);
-    if (size != size_) {
-        OPENMOO2_LOG_TRACE("render", "framebuffer is now {}x{}", size.w, size.h);
-    }
+
     size_ = size;
     pixels_.assign(area, fill_index);
 }
