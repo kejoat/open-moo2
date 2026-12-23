@@ -22,6 +22,8 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/message_queue.hpp"
+#include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/picks_again.hpp"
@@ -263,6 +265,16 @@ bool event_place_known(const Session& session, const sim::GalaxyView& view, cons
         case EventPlace::colony:
             return session.save && event.number >= 0 && n < session.save->colonies.size() &&
                    session.save->colonies[n].owner == session.viewer;
+        case EventPlace::empire: {
+            // Only an empire the race screen lists: met, gone, or any one for a viewer who sees all (#462).
+            if (!session.save || event.number < 0 || n >= session.save->players.size() ||
+                session.viewer >= session.save->players.size()) {
+                return false;
+            }
+            const auto& me = session.save->players[session.viewer].raw;
+            return me[save::kPlayerContactOffset + n] != 0 || me[save::kPlayerGalacticLoreOffset] != 0 ||
+                   session.save->players[n].raw[save::kPlayerEliminatedOffset] != 0;
+        }
         default:
             return true;
     }
