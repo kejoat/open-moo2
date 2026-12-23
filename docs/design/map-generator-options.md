@@ -83,6 +83,51 @@ difficulty Impossible; means per galaxy; size 0..4, minerals 0..4; "Monster ship
 | all last steps | 200 | 0 | 162.4 (max 273) | 109.1 | 2.77 | 2.64 | 54.8 | 33.8 | 12.18 | 5.00 | 15.15 |
 | all last steps, twice the stars | 200 | 0 | 314.8 (max 526) | 199.9 | 2.75 | 2.61 | 96.4 | 64.1 | 15.19 | 5.00 | 22.32 |
 
+**Shape and number of stars per size** (#432, #435), counts of 2026-12-23: 200 galaxies per row (every age, start level
+and 2 to 8 players), with the two generator fixes a new Remake game has. Distances in parsecs. "Home apart" is the
+distance from a home to the nearest other home, "near stars" the stars within 6 parsecs of a home; "best - worst" is the
+mean difference between the best and the worst place of a galaxy, so how unequal the starting places are.
+
+| Size | Shape | Stars | Made | Without home | Planets | Nearest star | Home apart | Best - worst | Near stars | Best - worst | Stars in nebulae | Stars with a wormhole |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| small | normal | 20 | 200 | 0 | 35.9 | 2.46 | 5.97 | 1.47 | 6.06 | 5.05 | 0.83 | 2.84 |
+| small | wide | 20 | 200 | 0 | 35.9 | 2.51 | 6.01 | 1.64 | 5.91 | 4.79 | 0.75 | 2.85 |
+| small | 1.5x | 30 | 200 | 0 | 49.5 | 2.44 | 6.72 | 1.91 | 6.99 | 5.38 | 0.71 | 4.38 |
+| small | 1.5x wide | 30 | 200 | 0 | 50.1 | 2.45 | 6.87 | 2.14 | 6.98 | 5.22 | 0.81 | 4.67 |
+| small | 2x | 40 | 200 | 0 | 64.0 | 2.45 | 7.68 | 2.40 | 7.21 | 4.95 | 0.74 | 5.62 |
+| small | 2x wide | 40 | 200 | 0 | 63.5 | 2.46 | 7.79 | 2.76 | 7.15 | 4.97 | 0.77 | 5.48 |
+| small | 3x | 60 | 200 | 0 | 93.1 | 2.55 | 9.84 | 3.60 | 6.70 | 4.68 | 0.71 | 7.24 |
+| small | 3x wide | 60 | 200 | 0 | 92.7 | 2.55 | 9.99 | 3.81 | 6.56 | 4.92 | 0.70 | 7.06 |
+| medium | normal | 36 | 200 | 0 | 59.8 | 2.94 | 10.41 | 1.41 | 5.29 | 3.98 | 1.85 | 5.05 |
+| medium | wide | 36 | 200 | 0 | 58.4 | 2.93 | 10.47 | 1.47 | 5.20 | 3.83 | 1.83 | 6.06 |
+| medium | 1.5x | 54 | 200 | 0 | 84.6 | 2.90 | 12.42 | 1.76 | 5.79 | 4.05 | 2.02 | 8.17 |
+| medium | 1.5x wide | 54 | 200 | 0 | 85.1 | 2.89 | 12.42 | 1.63 | 5.79 | 4.13 | 1.97 | 8.70 |
+| medium | 2x | 72 | 200 | 0 | 111.4 | 2.94 | 14.40 | 1.70 | 5.97 | 3.84 | 1.75 | 11.01 |
+| medium | 2x wide | 72 | 200 | 0 | 110.3 | 2.93 | 14.59 | 2.27 | 5.80 | 3.69 | 1.74 | 11.41 |
+| medium | 3x | 108 | 200 | 0 | 160.7 | 3.05 | 18.51 | 2.84 | 5.44 | 3.60 | 1.83 | 14.67 |
+| medium | 3x wide | 108 | 200 | 0 | 160.4 | 3.04 | 18.56 | 2.67 | 5.39 | 3.56 | 1.59 | 14.54 |
+| large | normal | 54 | 200 | 0 | 85.5 | 3.14 | 14.77 | 1.64 | 4.75 | 3.54 | 2.08 | 8.30 |
+| large | wide | 54 | 200 | 0 | 84.1 | 3.15 | 14.78 | 1.59 | 4.73 | 3.42 | 2.28 | 8.45 |
+| large | 1.5x | 81 | 200 | 0 | 123.7 | 3.11 | 18.02 | 1.51 | 5.02 | 3.66 | 2.19 | 13.00 |
+| large | 1.5x wide | 81 | 200 | 0 | 122.0 | 3.12 | 18.04 | 1.64 | 5.07 | 3.79 | 2.31 | 13.15 |
+| large | 2x | 108 | 200 | 0 | 160.4 | 3.16 | 21.53 | 1.76 | 4.87 | 3.65 | 2.13 | 17.17 |
+| large | 2x wide | 108 | 200 | 0 | 162.5 | 3.16 | 21.58 | 1.95 | 4.88 | 3.44 | 2.33 | 17.47 |
+| large | 3x | 162 | 200 | 0 | 236.4 | 3.27 | 28.41 | 2.48 | 4.38 | 3.44 | 1.97 | 22.40 |
+| large | 3x wide | 162 | 200 | 0 | 236.4 | 3.27 | 28.20 | 2.35 | 4.36 | 3.28 | 1.79 | 22.39 |
+| huge | normal | 71 | 200 | 0 | 108.8 | 3.98 | 24.36 | 1.49 | 2.66 | 2.17 | 1.93 | 11.21 |
+| huge | wide | 71 | 200 | 0 | 109.4 | 3.97 | 24.01 | 1.64 | 2.78 | 2.21 | 2.05 | 11.38 |
+| huge | 1.5x | 106 | 200 | 0 | 159.2 | 3.97 | 30.28 | 1.74 | 2.81 | 2.42 | 1.88 | 17.33 |
+| huge | 1.5x wide | 106 | 200 | 0 | 159.7 | 3.96 | 29.73 | 1.70 | 2.84 | 2.27 | 2.12 | 16.66 |
+| huge | 2x | 142 | 200 | 0 | 209.2 | 4.01 | 36.16 | 1.87 | 2.78 | 2.40 | 1.99 | 22.76 |
+| huge | 2x wide | 142 | 200 | 0 | 208.6 | 3.99 | 35.99 | 1.61 | 2.76 | 2.23 | 1.95 | 22.59 |
+| huge | 3x | 213 | 200 | 0 | 308.0 | 4.15 | 47.17 | 2.29 | 2.42 | 2.17 | 1.76 | 30.01 |
+| huge | 3x wide | 213 | 200 | 0 | 306.4 | 4.13 | 48.21 | 2.19 | 2.39 | 2.29 | 1.78 | 30.02 |
+
+Normal against wide at the same number of stars: planets within 3 %, the distance to the nearest star and between homes
+within 3 %, the stars near a home within 5 %. The home distances of one galaxy differ by at most 0.6 parsecs more than on
+the normal map (medium with twice the stars, 2.27 instead of 1.70). Medium galaxies have more wormholes (6.06 stars instead
+of 5.05): partners must lie a minimum distance apart, which a longer map offers more often (explanation not tested).
+
 Also: one new game per step through the screens, then 50 turns (`--turns 50`): every run ended without an error and the
 save kept the options.
 
