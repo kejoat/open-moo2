@@ -63,6 +63,10 @@ wsl -d Ubuntu --exec python3 -u .../human_rec.py ID local/tmp/x/series/A 100 SEE
 py -3 -I original/tools/turncmp/human_cmp.py openmoo2.exe original/install/1.31-en local/tmp/x/series/A local/tmp/x/out --rules data/rules
 ```
 
+The galactic council opens before the turn in the remake and inside it in the original. In a turn where it met, `human_cmp.py` leaves
+the recorded council clicks out and answers the screen right after TURN, trying the menu rows until the vote stored in the next save
+(player +0xE71) comes out.
+
 What differs without being a wrong rule: audiences (random numbers drawn with every picture of the ambassador), a click the original lost or
 took one pixel beside the recorded place, turns ended by a stray click (named as such), and the order of the colonies list, which the running
 original keeps from turn to turn and no save holds. Now and then a lone ship of a computer empire also leaves a star it blocks, or stays,
