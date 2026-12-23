@@ -330,6 +330,7 @@ public:
     using Accept = std::function<Transition(const std::string& name)>;
     RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::string default_name, Accept accept);
     [[nodiscard]] std::string_view name() const noexcept override { return "ruler-name"; }
+    [[nodiscard]] bool takes_text() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -394,6 +395,7 @@ public:
     HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> art, std::string default_name, Accept accept,
                          StarPromptPlace place = kHomePromptPlace);
     [[nodiscard]] std::string_view name() const noexcept override { return "home-star-prompt"; }
+    [[nodiscard]] bool takes_text() const noexcept override { return true; }
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kNamePrompt, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -561,6 +563,7 @@ public:
     using Accept = std::function<Transition(const std::array<std::int8_t, sim::kPickBytes>& picks, const std::string&)>;
     CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start, Accept accept);
     [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
+    [[nodiscard]] bool takes_text() const noexcept override { return state_.editing_name; }
     [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;

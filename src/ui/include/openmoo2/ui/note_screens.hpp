@@ -38,6 +38,7 @@ public:
                    bool exists, Done done);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "note-edit"; }
+    [[nodiscard]] bool takes_text() const noexcept override { return true; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;

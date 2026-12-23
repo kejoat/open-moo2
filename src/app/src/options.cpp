@@ -64,6 +64,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             } else {
                 result.error = std::format("--pointer needs 'original' or 'system', got '{}'", v);
             }
+        } else if (a == "--test-crash") {
+            o.test_crash = true;
         } else if (a == "--headless") {
             o.headless = true;
         } else if (a == "--fullscreen") {

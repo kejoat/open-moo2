@@ -17,6 +17,7 @@
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
+#include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
@@ -159,8 +160,8 @@ struct Ctx {
     }
     // A record of the turn summary for one empire, or for all.
     void message(int empire, const Message& m) {
-        OPENMOO2_LOG_DEBUG("sim", "turn {} step {}: message kind {} for empire {}", turn_text(ts.stardate), step,
-                           m.kind, empire);
+        OPENMOO2_LOG_DEBUG("sim", "turn {} step {}: message for empire {}: {}", turn_text(ts.stardate), step, empire,
+                           message_words(m));
         push_message(ts, empire, m);
     }
     void message_all(const Message& m) {
@@ -2209,16 +2210,17 @@ void battle_step(Ctx& c) {
         be.tactical = [&c, &ts, &st, &ai, &fl, strategic](BattleFight& f) {
             if (c.hooks.tactical_battle) {
                 const int r = c.hooks.tactical_battle(ts, st, f);
-                OPENMOO2_LOG_DEBUG("sim",
-                                   "turn {}: battle at star {} colony {}: {} attacks {}, fought by a hook, result {}",
-                                   turn_text(ts.stardate), f.star, f.colony, f.attacker, f.defender, r);
+                OPENMOO2_LOG_DEBUG(
+                    "sim", "turn {}: battle at star {} colony {}: {} attacks {}, fought by a hook, result {} ({})",
+                    turn_text(ts.stardate), f.star, f.colony, f.attacker, f.defender, r, winner_words(r));
                 c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, r});
                 return r;
             }
             std::string why;
             if (const auto r = tactical_auto(c, ai, fl, st, f, &why)) {
-                OPENMOO2_LOG_DEBUG("sim", "turn {}: battle at star {} colony {}: {} attacks {}, tactical, result {}",
-                                   turn_text(ts.stardate), f.star, f.colony, f.attacker, f.defender, *r);
+                OPENMOO2_LOG_DEBUG(
+                    "sim", "turn {}: battle at star {} colony {}: {} attacks {}, tactical, result {} ({})",
+                    turn_text(ts.stardate), f.star, f.colony, f.attacker, f.defender, *r, winner_words(*r));
                 c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, *r});
                 return *r;
             }

@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -18,6 +19,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/system_info.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::app {
 namespace fs = std::filesystem;
@@ -56,7 +58,7 @@ log::Config log_config(const Options& o, const LogSettings& s, const fs::path& f
     }
     c.small_max_bytes = megabytes(s.small_size_mb);
     c.small_max_files = older(s.small_files);
-    c.small_modules = {"start", "config"};
+    c.small_modules = {"start", "config", "data"};
     if (!o.log_file.empty()) {
         c.file = content::from_utf8(o.log_file);
     } else if (s.detailed && !folder.empty()) {
@@ -87,13 +89,79 @@ fs::path crash_folder(const Options& o, const fs::path& logs) {
     return logs.empty() ? fs::temp_directory_path() / "openmoo2-crash" : logs / "crash";
 }
 
+// A remembered rule choice as its preset, or what it adds to and takes from the recommended one.
+std::string short_rules(std::string_view list, sim::RuleMode mode) {
+    std::vector<std::string> ids;
+    for (std::size_t at = 0; at < list.size();) {
+        const std::size_t comma = std::min(list.find(',', at), list.size());
+        std::string_view id = list.substr(at, comma - at);
+        while (id.starts_with(' ')) {
+            id.remove_prefix(1);
+        }
+        if (!id.empty()) {
+            ids.emplace_back(id);
+        }
+        at = comma + 1;
+    }
+    const auto registry = sim::rule_option_registry();
+    const sim::RulePreset preset = sim::detect_preset(registry, mode, ids);
+    if (preset != sim::RulePreset::custom) {
+        return std::format("preset {}", sim::to_string(preset));
+    }
+    const std::vector<std::string> base = sim::preset_options(registry, mode, sim::RulePreset::recommended);
+    constexpr std::size_t kNamed = 6;  // more ids than this are only counted
+    std::string out = "recommended";
+    const auto differ = [&out](std::string_view word, const std::vector<std::string>& of,
+                               const std::vector<std::string>& without) {
+        std::size_t count = 0;
+        for (const std::string& id : of) {
+            if (std::ranges::find(without, id) == without.end() && ++count <= kNamed) {
+                out += std::format("{}{}", count == 1 ? std::format(" {} ", word) : std::string{", "}, id);
+            }
+        }
+        if (count > kNamed) {
+            out += std::format(" and {} more", count - kNamed);
+        }
+    };
+    differ("plus", ids, base);
+    differ("without", base, ids);
+    return out;
+}
+
+// One changed setting for the small log: short, and without the folders.
+std::string short_setting(const std::string& setting) {
+    for (const auto& [key, mode] : {std::pair{std::string_view{"last_rules_classic = "}, sim::RuleMode::classic},
+                                    std::pair{std::string_view{"last_rules_remake = "}, sim::RuleMode::remake}}) {
+        if (setting.starts_with(key)) {
+            return std::string{key} + short_rules(std::string_view{setting}.substr(key.size()), mode);
+        }
+    }
+    return setting;
+}
+
+// Leaves the folders of the command line and the configuration out of the log (#450).
+void hide_folders(std::span<const std::string_view> args, const ConfigLocation& at, const PlayerConfig& config) {
+    for (const std::string_view arg : args) {
+        if (!arg.starts_with("--")) {
+            const std::filesystem::path path = content::from_utf8(std::string{arg});
+            log::hide_folder(path);
+            log::hide_folder(path.parent_path());  // of a file: --load, --log-file
+        }
+    }
+    log::hide_folder(at.file.parent_path());
+    log::hide_folder(at.keep_dir);
+    log::hide_folder(content::from_utf8(config.program.data_dir));
+    log::hide_folder(content::from_utf8(config.comfort.save_dir));
+    log::hide_folder(content::from_utf8(content::environment_variable("OPENMOO2_DATA_DIR")));
+}
+
 // The first lines of every run: what somebody needs who reads a bug report.
 void log_start(const Options& o, std::span<const std::string_view> args, const ConfigLocation& at,
                const ConfigCreation& creation, const PlayerConfig& config) {
     std::string line;
     for (const std::string_view arg : args) {
         line += ' ';
-        line += arg;
+        line += arg;  // folders are left out by the log (hide_folders)
     }
     OPENMOO2_LOG_INFO("start", "{} ({}) starts on {}; mode {}{}; command line:{}", version_string(), kBuildKind,
                       system_info(), mode_name(o), o.headless ? ", headless" : "", line.empty() ? " empty" : line);
@@ -111,7 +179,7 @@ void log_start(const Options& o, std::span<const std::string_view> args, const C
     std::string changed;
     for (const std::string& setting : changed_settings(config)) {
         changed += changed.empty() ? "" : "; ";
-        changed += setting;
+        changed += short_setting(setting);
     }
     OPENMOO2_LOG_INFO("config", "settings that differ from the default: {}", changed.empty() ? "none" : changed);
 }
@@ -149,6 +217,7 @@ int main_entry(std::span<const std::string_view> args) {
     o.keep_dir = content::to_utf8(at.keep_dir);
 
     const fs::path logs = log_folder(o, at);
+    hide_folders(args, at, config);  // before the first line of this run
     const log::Config logging = log_config(o, config.program.log, logs);
     std::string error;
     if (!log::init(logging, &error)) {
@@ -161,7 +230,7 @@ int main_entry(std::span<const std::string_view> args) {
     crash_options.app_info = [&o] {
         return crash::AppInfo{{"mode", std::string{mode_name(o)}},
                               {"headless", o.headless ? "yes" : "no"},
-                              {"save", o.load.empty() ? "-" : crash::hide_home_folder(o.load, crash::home_folder())}};
+                              {"save", o.load.empty() ? "-" : log::path_str(content::from_utf8(o.load).filename())}};
     };
     if (!crash::install(crash_options, &error)) {
         OPENMOO2_LOG_WARN("app", "crash handler not installed: {}", error);

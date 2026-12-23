@@ -60,6 +60,7 @@ struct Boxes {
         return format_game_text(text(number), std::array<FormatArg, sizeof...(Args)>{FormatArg{args}...});
     }
     [[nodiscard]] std::unique_ptr<ui::Screen> plain(std::size_t number) const {
+        OPENMOO2_LOG_DEBUG("app", "colonists: message box {:#x}", number);
         return std::make_unique<ui::NoticeBoxScreen>(notice, fonts, text(number));
     }
 };

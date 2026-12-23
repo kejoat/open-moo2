@@ -115,6 +115,7 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
         return failed_box(state.error().message);
     }
     const auto rules = session_turn_rules(session);
+    const log::Mark mark{"[preview, nothing is changed] "};
     if (!steps.empty()) {
         (void)sim::apply_command(*state, *rules,
                                  sim::Command{.player = session.viewer, .order = sim::LeaderOrders{.steps = steps}});

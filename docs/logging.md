@@ -10,14 +10,16 @@ the program's own folder.
 
 | File | When | Contents | Size |
 |---|---|---|---|
-| `openmoo2.log` | always | every start (version, system, mode, edition of the game data, configuration file, changed settings), every end with its code and duration, problems in the configuration file, errors | 1 MB x 3 files |
+| `openmoo2.log` | always | every start (version, system, mode, edition of the game data, configuration file, rules that differ from their preset), every end with its code and duration, problems in the configuration file, data files that are missing, errors | 1 MB x 3 files |
 | `openmoo2-detail.log` | on request | every step with its values | 10 MB x 5 files |
 | `crash/crash-<time>.txt`, `.dmp` | after a crash | where it happened, the last steps, the state of the program | one per crash |
 
 A full file is renamed (`openmoo2.1.log`, `openmoo2.2.log`, ...) and a new one begins; the oldest is deleted. The sizes and
 numbers can be changed in the section `[log]` of `openmoo2.ini`.
 
-A line reads: time (UTC), level, `[part]`, thread, `function (file.cpp:line)`, text.
+A line reads: time (UTC), level, `[part]`, thread, `function (file.cpp:line)`, text. A line that begins with `[preview ...]`,
+`[replay]` or `[read for the message log, on a copy]` belongs to a calculation on a copy of the game: what it tells did not
+happen in the game. A key or mouse button is written before the screen acts on it, with the screen that got it.
 
 ## Reporting a bug
 
@@ -32,9 +34,11 @@ A line reads: time (UTC), level, `[part]`, thread, `function (file.cpp:line)`, t
 
 For one run only, without the file: `openmoo2 --log-file C:\Temp\bug.log`.
 
-**What is in there about you:** the folder of your user account is written as `~`. The logs hold numbers (ids) instead of
-names of stars, leaders and technologies. File names and folders outside your user folder are written as they are. A
-`.dmp` file is a copy of parts of the program's memory: send it only if you do not mind that.
+**What is in there about you:** the program's folder, the data folder and the folders of your saves are left out of the
+lines (files stand with their name only), and the folder of your user account is written as `~`. What you type into a
+name or search field is not written. The logs hold numbers (ids) with our own neutral words instead of names of stars,
+leaders and technologies, and no texts of the game. A `.dmp` file is a copy of parts of the program's memory: send it
+only if you do not mind that.
 
 ## Levels
 
@@ -48,10 +52,15 @@ names of stars, leaders and technologies. File names and folders outside your us
 
 `log_modules` sets other levels for single parts, for example `log_modules = sim=trace, ui=info`. The parts are the folders of
 the source code: `sim` (rules and turns), `app`, `ui`, `save`, `content` (import, data), `audio`, `platform` (window, sound
-device), `formats`, `core`; `start` and `config` are the lines of the small log.
+device), `formats`, `core`; `start`, `config` and `data` (missing data files) are the lines of the small log.
 
 On the command line: `--log debug,sim=trace` (also the environment variable `OPENMOO2_LOG`) sets the levels and shows the lines
 in the console, `--log-file FILE` writes the detailed log to that file. The command line wins over the file.
+
+## Testing the crash report
+
+For testers only: `openmoo2 --test-crash` starts the program and lets it crash on purpose in its first frame. Afterwards
+`logs/crash` holds a report and `openmoo2.log` says that the option was given. No menu, key or setting reaches it.
 
 For developers: which level for what is in [`coding-style.md`](coding-style.md), the design in
 [ADR 0011](decisions/0011-logging-and-crash-reports.md).

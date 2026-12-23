@@ -371,6 +371,7 @@ CollectedTurn collect_turn_events(Session& session) {
         sink.add(EventKind::fleet, EventPlace::star, q->star, text, StopCause::question);
     }
     // The windows that only tell: read on a copy, as a player who clicks every one away would.
+    const log::Mark mark{"[read for the message log, on a copy] "};
     sim::TurnState ts = *state;
     const auto read = [&](sim::ReadReport::Kind kind, int number, std::uint8_t wordings = 0) {
         return sim::apply_command(ts, *rules,

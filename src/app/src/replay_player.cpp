@@ -142,6 +142,7 @@ bool ReplayPlayer::step() {
     if (!problem_.empty() || at_end()) {
         return false;
     }
+    const log::Mark mark{"[replay] "};  // the recorded game is played again: its lines are no new events
     const ReplayEntry& entry = record_.entries[next_];
     switch (entry.kind) {
         case ReplayEntry::Kind::order: {

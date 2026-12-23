@@ -150,6 +150,8 @@ public:
 
     // For logs and crash breadcrumbs, e.g. "galaxy-map".
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
+    // True while keys write text (a name, a search): the log then tells no character of them (#442).
+    [[nodiscard]] virtual bool takes_text() const noexcept { return false; }
     // An opaque screen paints every pixel of the surface, so the screens below it are not drawn. Popups return false.
     [[nodiscard]] virtual bool opaque() const noexcept { return true; }
     // One input event; only the top screen gets input.

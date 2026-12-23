@@ -303,7 +303,10 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
     }
     slot.file = file;
     slot.time = file_time(file);
-    auto loaded = save::load_save_with_sidecar(file);
+    auto loaded = [&file] {
+        const log::Quiet quiet;  // listing the places is no loading (#448)
+        return save::load_save_with_sidecar(file);
+    }();
     if (!loaded) {
         slot.state = SlotState::damaged;
         OPENMOO2_LOG_WARN("app", "save {} is not readable: {}", log::path_str(file), loaded.error().message);
@@ -402,8 +405,17 @@ std::vector<SaveList> list_saves(const Session& session) {
             lists.push_back(std::move(original));
         }
     }
-    OPENMOO2_LOG_DEBUG("app", "saves listed: {} lists, folder '{}', {} files outside the slots", lists.size(),
-                       log::path_str(session.save_dir), rest.size());
+    int ready = 0;
+    int unreadable = 0;
+    for (const SaveList& list : lists) {
+        for (const SaveSlot& slot : list.slots) {
+            ready += slot.state == SlotState::ready ? 1 : 0;
+            unreadable += slot.state == SlotState::damaged ? 1 : 0;
+        }
+    }
+    // One line for the whole list: looking at the saves loads no game (#448).
+    OPENMOO2_LOG_INFO("app", "list of saves read, nothing loaded: {} readable, {} unreadable, {} lists, folder '{}'",
+                      ready, unreadable, lists.size(), log::path_str(session.save_dir));
     return lists;
 }
 

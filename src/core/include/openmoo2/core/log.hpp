@@ -142,6 +142,41 @@ struct ScopeInfo {
 // UTF-8 boundary) with "...(<n> bytes)".
 [[nodiscard]] std::string untrusted(std::string_view text, std::size_t max_bytes = 1024);
 
+// Leaves a folder of the player out of every later line of every place: "<folder>/x" reads "x", and the folder alone
+// reads as its last part. For the program's, the data and the save folders (the home folder is hidden anyway). A path
+// given without any separator is not a folder to hide. shutdown() forgets them; call it before init() to cover every
+// line.
+void hide_folder(const std::filesystem::path& folder) noexcept;
+
+// While one is alive, every line this thread writes starts with `text` (a string literal): for work whose lines would
+// otherwise read like real events, such as a turn that is calculated and thrown away.
+class Mark {
+public:
+    template <std::size_t N>
+    explicit Mark(const char (&text)[N]) noexcept  // NOLINT(*-avoid-c-arrays)
+        : before_(swap(text)) {}
+    Mark(const Mark&) = delete;
+    Mark& operator=(const Mark&) = delete;
+    Mark(Mark&&) = delete;
+    Mark& operator=(Mark&&) = delete;
+    ~Mark() { swap(before_); }
+
+private:
+    static const char* swap(const char* text) noexcept;
+    const char* before_;
+};
+
+// While one is alive, this thread's lines below WARN are left out: for reading files only to list them.
+class Quiet {
+public:
+    Quiet() noexcept;
+    Quiet(const Quiet&) = delete;
+    Quiet& operator=(const Quiet&) = delete;
+    Quiet(Quiet&&) = delete;
+    Quiet& operator=(Quiet&&) = delete;
+    ~Quiet();
+};
+
 namespace detail {
 
 void emit(Module& mod, Level lvl, const std::source_location& loc, std::string_view fmt,

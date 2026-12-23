@@ -412,6 +412,7 @@ std::vector<HeldButton> RefitShipScreen::held_buttons() const {
 // Scroll bar, hover, keys, then clicks: cancel, arrows, a ship.
 Transition RefitShipScreen::handle(const InputEvent& event) {
     const auto notice = [&](std::size_t number) {
+        OPENMOO2_LOG_DEBUG("ui", "refit: message box {:#x}", number);
         return push_over(*this,
                          std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(number)));
     };

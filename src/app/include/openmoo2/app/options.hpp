@@ -22,6 +22,9 @@ enum class PointerStyle : std::uint8_t { original, system };
 
 // NOLINTBEGIN(readability-redundant-member-init): GCC -Wmissing-field-initializers needs them for designated init
 struct Options {
+    // Hidden test option --test-crash: the program crashes on purpose in its first frame, so that testers can see the
+    // crash report (docs/logging.md). Only the command line knows it: no menu, no setting.
+    bool test_crash = false;
     Presentation presentation = Presentation::modern;
     bool mode_given = false;  // --classic or --modern was on the command line: over the configuration file
     std::optional<PointerStyle> pointer{};  // --pointer; empty = Classic: original, Modern: system

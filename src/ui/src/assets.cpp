@@ -38,7 +38,11 @@ Expected<std::shared_ptr<const formats::Picture>, std::string> Assets::picture(s
     }
     auto bytes = files_->entry(up, entry);
     if (!bytes) {
-        OPENMOO2_LOG_WARN("ui", "picture {}:{} missing: {}", up, entry, bytes.error());
+        if (files_->file_path(up)) {
+            OPENMOO2_LOG_WARN("ui", "picture {}:{} missing: {}", up, entry, bytes.error());
+        } else {  // the archive is missing: told once by the data files
+            OPENMOO2_LOG_TRACE("ui", "picture {}:{} missing: {}", up, entry, bytes.error());
+        }
         return Unexpected<std::string>{bytes.error()};
     }
     auto pic = formats::parse_picture(*bytes, std::format("{}:{}", up, entry));
@@ -336,7 +340,7 @@ Expected<std::string, std::string> Assets::language_message(std::string_view arc
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_strings(bool h) {
     std::string_view archive = h ? kHStringArchive : kEnglishEStrings;
     for (const LanguageArchives& l : kLanguages) {
-        if (files_->archive(l.e)) {
+        if (files_->file_path(l.e)) {  // asked first: the file of another language is not missing
             archive = h ? l.h : l.e;
             break;
         }

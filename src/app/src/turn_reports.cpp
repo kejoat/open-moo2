@@ -19,6 +19,7 @@
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -333,6 +334,9 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
             continue;
         }
         session.news_events.push_back(news_event(session, state, it.args, done.text));  // the message log (#293)
+        OPENMOO2_LOG_INFO("app", "news: event kind {} (empires {} and {}, colony {}, star {}, field {}, technology {})",
+                          it.kind, it.args.subject, it.args.second, it.args.colony.value_or(-1),
+                          it.args.star.value_or(-1), it.args.field.value_or(-1), it.args.tech1.value_or(-1));
         session.pending_news.push_back(
             {it.kind,
              broadcast ? message_entry(files, archive, static_cast<std::size_t>(it.intro_entry)) : std::string{},
@@ -413,6 +417,8 @@ ui::Transition next_turn_summary(Session& session) {
     std::vector<sim::SummaryMessage> messages;
     for (const sim::MessageRecord& record : save::queued_messages(*session.save, session.viewer)) {
         messages.push_back(sim::summary_message(*state, session.viewer, record, spy_word_first));
+        OPENMOO2_LOG_INFO("app", "turn summary tells empire {}: {}", session.viewer,
+                          sim::message_words(sim::message_from_bytes(record)));
     }
     auto texts = ui::summary_texts(*session.assets, messages);
     if (!texts) {
@@ -486,6 +492,7 @@ ui::Transition next_turn_report(Session& session) {
     }
     std::string text = std::move(session.pending_reports.front());
     session.pending_reports.erase(session.pending_reports.begin());
+    OPENMOO2_LOG_INFO("app", "report box of the program shown ({} characters)", text.size());
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {

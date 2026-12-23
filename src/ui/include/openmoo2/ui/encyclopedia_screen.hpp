@@ -48,6 +48,7 @@ public:
                        std::function<Transition(std::shared_ptr<bool>)> tree = nullptr);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "encyclopedia"; }
+    [[nodiscard]] bool takes_text() const noexcept override { return true; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;

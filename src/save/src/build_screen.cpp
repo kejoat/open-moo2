@@ -73,6 +73,7 @@ Expected<sim::BuildScreenView, SaveError> to_build_screen_view(const SaveFile& s
 
 Expected<sim::CommandResult, SaveError> preview_buy(const SaveFile& save, const sim::TurnRules& rules,
                                                     sim::PlayerId viewer, std::uint16_t colony, std::string_view name) {
+    const log::Mark mark{"[preview, nothing is changed] "};
     auto state = to_turn_state(save, name);
     if (!state) {
         return Unexpected{state.error()};

@@ -234,7 +234,10 @@ void GameMenuScreen::toggle(std::size_t option) {
 // What a menu button does.
 Transition GameMenuScreen::act(GameMenuButton button) {
     const auto call = [](const std::function<Transition()>& action) { return action ? action() : Transition::stay(); };
-    OPENMOO2_LOG_DEBUG("ui", "game menu: button {}", static_cast<int>(button));
+    static constexpr std::array<std::string_view, 9> kWords{"save",  "load",   "new game", "quit",  "settings",
+                                                            "close", "accept", "confirm",  "cancel"};
+    OPENMOO2_LOG_DEBUG("ui", "game menu: button {} ({})", static_cast<int>(button),
+                       kWords[static_cast<std::size_t>(button)]);
     switch (button) {
         case GameMenuButton::save:
             open_page(GameMenuPage::save);

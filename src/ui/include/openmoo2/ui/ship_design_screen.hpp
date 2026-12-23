@@ -147,6 +147,7 @@ public:
                      Store store = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ship-design"; }
+    [[nodiscard]] bool takes_text() const noexcept override { return typing_.has_value(); }
     [[nodiscard]] ScreenHelp help() const override {
         if (!notice_.empty()) {
             return {};

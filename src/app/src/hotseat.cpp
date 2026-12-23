@@ -196,6 +196,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
         return Unexpected<std::string>{std::format("player {}: {}", empire, *err)};
     }
     if (!seats.notice.empty()) {
+        OPENMOO2_LOG_DEBUG("app", "a report box with the hot seat's notice is queued");
         session.pending_reports.push_back(std::exchange(seats.notice, {}));
     }
     session.save = std::move(next);

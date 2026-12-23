@@ -23,6 +23,7 @@
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/colonist_transport.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
+#include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "pop_words.hpp"
@@ -419,7 +420,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     st.colonies.w8(c, cAutobuild, order.autobuild ? 1 : 0);
     ai.colony_calculation(c);
     ts.num_ships = st.num_ships;  // new ship records may have raised the count
-    OPENMOO2_LOG_DEBUG("sim", "colony {}: queue [{}] automatic={}, released ships [{}]", c, joined(items),
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: queue [{}] automatic={}, released ships [{}]", c, queue_text(items),
                        order.autobuild, joined(released));
     return {.refusal = CommandRefusal::none,
             .message = std::format("colony {}: queue set ({} items, {} new ships, automatic build {})", c, items.size(),
@@ -859,7 +860,7 @@ std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerI
 CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command) {
     // Orders with text the player typed (star and design names) are logged without it.
     OPENMOO2_LOG_DEBUG(
-        "sim", "turn {}: order [{}]", turn_text(state.stardate),
+        "sim", "turn {}: order {}: [{}]", turn_text(state.stardate), order_words(command),
         std::holds_alternative<RenameShip>(command.order)
             ? std::format("rename-ship by {}, ship {}", command.player, std::get<RenameShip>(command.order).ship)
         : std::holds_alternative<NameStar>(command.order) ? std::format("name-star by {}", command.player)
