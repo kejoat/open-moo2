@@ -46,7 +46,7 @@ has room.
 ## Where it is chosen and kept
 
 A new game of the Remake: options screen, then the Rules window, which has a third button "Galaxy" (key G) for a window
-with one row per setting and its three steps (mouse, or arrows / space / Home, Enter and Escape; right click explains).
+with one row per setting and its two to four steps (mouse, or arrows / space / Home, Enter and Escape; right click explains).
 The choice is the ordinary rule option ids: it is listed on the "Rule changes" page of the Rules window (where the steps
 of one setting exclude each other), remembered for the next game, stored in the save and makes the game show as
 "modified rules". No preset contains any of them. The original's screens are unchanged.
