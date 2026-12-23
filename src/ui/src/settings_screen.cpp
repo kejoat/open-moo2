@@ -615,6 +615,9 @@ Transition SettingsScreen::key(const InputEvent& e) {
 
 // Mouse and keys of the window.
 Transition SettingsScreen::handle(const InputEvent& e) {
+    if (refresh_) {
+        refresh_();
+    }
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
@@ -721,6 +724,9 @@ ClickSound SettingsScreen::click_sound(render::Point at) const {
 void SettingsScreen::draw(Surface& surface) {
     if (!art_) {
         return;
+    }
+    if (refresh_) {
+        refresh_();
     }
     surface.clear_clip();
     const MetalArt& art = *art_;

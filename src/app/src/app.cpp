@@ -40,6 +40,7 @@
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/display_rows.hpp"
 #include "openmoo2/app/display_store.hpp"
 #include "openmoo2/app/edge_scroll.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
@@ -3888,7 +3889,7 @@ std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::M
 // The settings screen with its key page; needs the game's pictures.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session& session, const ComfortSettings& values,
                                                                         ui::SettingsHandler handler,
-                                                                        const platform::Window& window,
+                                                                        platform::Window& window, bool start_is_set,
                                                                         ui::SettingsScreen::ActionHandler action = {}) {
     if (!session.assets) {
         return Unexpected<std::string>{"the settings screen needs the game's pictures: no data folder is open"};
@@ -3899,8 +3900,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session&
     }
     ComfortSettings shown = values;
     shown.language = session.language;  // --language over the file
-    auto screen = std::make_unique<ui::SettingsScreen>(std::move(*art), shown, std::move(handler));
-    screen->set_note([&window](const ui::SettingRow& row) { return monitor_note(row, window.monitor_state()); });
+    // The window's own settings (#536) are a block that joins the page; it lives as long as the screen.
+    auto page = std::make_shared<PageWithDisplay>(window.display(), start_is_set, ui::settings_rows());
+    auto screen = std::make_unique<ui::SettingsScreen>(std::move(*art), shown, std::move(handler), page->rows());
+    screen->set_refresh([page] { page->refresh(); });
+    screen->set_note([&window, page](const ui::SettingRow& row) {
+        const auto note = page->block().note(row);
+        return note ? note : monitor_note(row, window.monitor_state());
+    });
     // "Change the keys..." (#299) opens its page over this screen, which keeps the values and hands them on.
     std::shared_ptr<const ui::MetalArt> keys_art = screen->art();
     screen->set_action_handler([settings = screen.get(), keys_art, other = std::move(action)](std::string_view what) {
@@ -4494,7 +4501,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             stack.top()->name() == "help-box" || stack.top()->name() == "video") {
             return false;
         }
-        auto screen = open_settings_screen(session, stored, on_settings, window, settings_action);
+        auto screen =
+            open_settings_screen(session, stored, on_settings, window, options.fullscreen_given, settings_action);
         if (!screen) {
             OPENMOO2_LOG_INFO("app", "settings screen not opened: {}", screen.error());
             return false;
@@ -4518,7 +4526,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     };
     if (!classic_mode) {
         menu_host.remake_settings = [&]() -> ui::Transition {
-            auto screen = open_settings_screen(session, stored, on_settings, window, settings_action);
+            auto screen =
+                open_settings_screen(session, stored, on_settings, window, options.fullscreen_given, settings_action);
             if (!screen) {
                 OPENMOO2_LOG_WARN("app", "settings screen not opened: {}", screen.error());
                 return ui::Transition::stay();

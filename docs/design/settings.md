@@ -57,6 +57,9 @@ a battle's options panel.
 Settings of the program itself (mode, window, pointer, data folder, log) are in the same file but not part of this set:
 `core/config_file.hpp`, `ProgramSettings`.
 
+The first three rows of the group "Display" (shown as, monitor, resolution) show and move the window itself; they are
+no `ComfortSettings`, are remembered in `window.ini` and stay with **Defaults** ([`display.md`](display.md)).
+
 ## Classic
 
 Classic keeps the original's defaults (`effective_comfort_settings(stored, classic = true)`): fade speed, animation
