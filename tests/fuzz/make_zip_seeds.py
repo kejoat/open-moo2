@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 def raw(data: bytes, strategy: int = zlib.Z_DEFAULT_STRATEGY) -> bytes:
+    """A raw deflate stream."""
     c = zlib.compressobj(9, zlib.DEFLATED, -15, 9, strategy)
     return c.compress(data) + c.flush()
 
@@ -33,6 +34,7 @@ def build(items: list[tuple[str, bytes, bool, int]]) -> bytes:
 
 
 def main() -> None:
+    """Writes the seed files."""
     out = Path(__file__).parent / "zip-seeds"
     out.mkdir(exist_ok=True)
     text = b"".join(b"line %d: the quick brown fox jumps over the lazy dog; " % (i % 7) for i in range(40))

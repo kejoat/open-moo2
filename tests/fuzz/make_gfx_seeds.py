@@ -18,6 +18,7 @@ def rle(first_row, records):
 
 
 def picture(w, h, frames, flags=0, loop=0, key=0, part=None):
+    """A picture entry: header, optional palette part and frames."""
     pb = b""
     if part:
         flags |= 0x10
@@ -33,12 +34,14 @@ def picture(w, h, frames, flags=0, loop=0, key=0, part=None):
 
 
 def palette_entry():
+    """A made-up palette entry."""
     cols = b"".join(bytes((1, c % 64, (2 * c) % 64, (3 * c) % 64)) for c in range(256))
     cur = b"".join(bytes([k + 1]) + bytes(575) for k in range(20))
     return cols + cur
 
 
 def font_entry():
+    """A made-up font entry."""
     e = bytearray(0x239C)
     for i in range(16):
         e[4 * i:4 * i + 4] = bytes((10 * i, i, 2 * i, 3 * i))
@@ -53,6 +56,7 @@ def font_entry():
 
 
 def main():
+    """Writes the seed files."""
     out = Path(__file__).resolve().parent / "gfx-seeds"
     out.mkdir(exist_ok=True)
     seeds = {

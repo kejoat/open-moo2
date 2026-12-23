@@ -8,6 +8,7 @@ ORDER, TURN, TAKEN, CHANGE = range(4)
 
 
 def number(value):
+    """A number in groups of seven bits, low group first."""
     out = bytearray()
     while value >= 0x80:
         out.append((value & 0x7F) | 0x80)
@@ -17,14 +18,17 @@ def number(value):
 
 
 def text(data):
+    """Length and bytes."""
     return number(len(data)) + data
 
 
 def patch(skip, run):
+    """A patch of the start image: bytes to skip, then a run."""
     return number(skip) + text(run)
 
 
 def entry(kind, data, turn=False, winner=0):
+    """One entry of a recording."""
     out = bytes([kind]) + number(35000) + number(12345) + text(data)
     if turn:
         out += number(0x1FFF) + number(winner) + bytes([0]) + text(b"") + bytes(32)
@@ -32,6 +36,7 @@ def entry(kind, data, turn=False, winner=0):
 
 
 def record(entries, image=64, slots=(360, 72)):
+    """A whole recording."""
     out = b"RPL1" + text(b"0.1.0") + text(b"a" * 64) + number(1) + number(1) + text(b"fix.popup.colony_ship_count")
     out += number(slots[0]) + number(slots[1]) + number(image) + text(patch(0, bytes(range(32)))) + text(b"")
     return out + number(len(entries)) + b"".join(entries) + bytes(32)
@@ -52,6 +57,7 @@ SEEDS = {
 
 
 def main():
+    """Writes the seed files."""
     out = Path(__file__).resolve().parent / "replay-seeds"
     out.mkdir(exist_ok=True)
     for name, data in SEEDS.items():

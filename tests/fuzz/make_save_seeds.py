@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 def patches(items):
+    """The patch list of a seed as bytes."""
     out = bytearray()
     for off, value in items:
         out += off.to_bytes(4, "little") + bytes([value])
@@ -14,6 +15,7 @@ def patches(items):
 
 
 def text(off, s):
+    """Patches that write a string at an offset."""
     return [(off + i, b) for i, b in enumerate(s.encode("latin-1"))]
 
 
@@ -33,6 +35,7 @@ SEEDS = {
 
 
 def main():
+    """Writes the seed files."""
     out = Path(__file__).resolve().parent / "save-seeds"
     out.mkdir(exist_ok=True)
     for name, data in SEEDS.items():
