@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "command_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "pop_words.hpp"
 #include "turn_leaders.hpp"
@@ -15,6 +16,7 @@
 namespace openmoo2::sim {
 namespace {
 
+// Offsets in the player, star, leader and colony records.
 constexpr int kEliminated = 0x24;
 constexpr int kBreakthrough = 0x30;
 constexpr int kFieldTarget = 0x321;
@@ -33,7 +35,9 @@ constexpr int kColonyOutpost = 6, kColonyPops = 0x0A, kColonyPopList = 0x0C, kCo
 constexpr int kNobodyAsked = 4;
 constexpr int kColonyQueue = 0x115;
 
+// A refused order.
 CommandResult refuse(CommandRefusal why, std::string message) {
+    OPENMOO2_LOG_DEBUG("sim", "reading a report refused: {}", message);
     return {.refusal = why, .message = std::move(message)};
 }
 
@@ -41,6 +45,7 @@ bool plays(const TurnState& ts, int player) {
     return player < ts.num_players && ts.players.u8(player, kEliminated) == 0;
 }
 
+// A find the empire has not read yet (star special 10 x find + empire), and a fleet's arrival mark.
 bool marked_for(const TurnState& ts, int star, int player) {
     const int special = ts.stars.i8(star, kStarSpecial);
     return special >= kFirstMarker && special % 10 == player;
@@ -65,6 +70,7 @@ std::uint8_t found_special(int special, int player) {
     return static_cast<std::uint8_t>(special < 60 ? 2 : special < 70 ? 3 : special < 80 ? 7 : 8);
 }
 
+// Clears the marks of one star's report.
 void read_arrival(TurnState& ts, int star, int player) {
     if (marked_for(ts, star, player)) {
         ts.stars.w8(star, kStarSpecial, 0);
@@ -83,6 +89,7 @@ void drop_silent_arrivals(TurnState& ts, int player) {
 
 }  // namespace
 
+// Message numbers that ask for an answer. The next_... queries give the next window of each kind, or nothing.
 bool is_proposal_message(int m) noexcept {
     return (m >= 0x1C && m <= 0x24) || (m >= 0x53 && m <= 0x56) || (m >= 0x61 && m <= 0x6A) || m == 0x7D;
 }
@@ -137,6 +144,7 @@ std::optional<EmpireMessage> next_empire_message(const TurnState& ts, PlayerId p
     return std::nullopt;
 }
 
+// The draws of the talk scene (tune and wording), so the generator advances as in the original.
 MessageDraws draw_message_scene(Rng& rng, std::uint8_t wordings) noexcept {
     MessageDraws out;
     if (wordings != 0) {
@@ -205,6 +213,7 @@ std::optional<std::uint16_t> next_idle_colony(const TurnState& ts, PlayerId play
     return std::nullopt;
 }
 
+// Whether any window still waits.
 bool turn_window_waits(const TurnState& ts, PlayerId player) {
     return (plays(ts, player) && ts.players.u8(player, kBreakthrough) != 0) ||
            next_arrival_report(ts, player).has_value() || next_leader_level(ts, player).has_value() ||
@@ -212,6 +221,7 @@ bool turn_window_waits(const TurnState& ts, PlayerId player) {
            next_idle_colony(ts, player).has_value() || next_conquered_colony(ts, player).has_value();
 }
 
+// The order of closing a window: what it changes depends on the kind.
 CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId player, const ReadReport& o) {
     if (!plays(ts, player)) {
         return refuse(CommandRefusal::unknown_player,
@@ -277,11 +287,14 @@ CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId 
             done = "the reports of the turn are read";
             break;
     }
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: {}", player, done);
     finish_turn_reports(ts, rules);
     return {.message = std::format("empire {}: {}", player, done)};
 }
 
+// Closes every window the way a player pressing escape would (for turns run without a screen).
 void read_turn_windows(TurnState& ts, const TurnRules& rules, PlayerId player) {
+    OPENMOO2_LOG_TRACE("sim", "empire {}: all turn windows are closed", player);
     const auto read = [&](ReadReport::Kind kind, int number) {
         return apply_read_report(ts, rules, player, {.kind = kind, .number = static_cast<std::uint8_t>(number)}).ok();
     };
