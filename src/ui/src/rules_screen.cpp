@@ -7,6 +7,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 
 namespace openmoo2::ui {
@@ -36,6 +37,7 @@ constexpr std::int32_t kButtonWidth = 92;
 constexpr std::int32_t kButtonHeight = 21;
 constexpr std::int32_t kButtonY = 448;
 
+// The screen's fixed words in one language.
 struct Texts {
     std::string_view title_classic, title_remake, preset, rules, fixes, changes, planned, changes_gameplay, point_at,
         not_selectable, back, accept, fixes_help, changes_help, galaxy;
@@ -76,6 +78,7 @@ const Texts& texts_of(Language l) {
     return l == Language::german ? kGerman : kEnglish;
 }
 
+// A preset line: label and what it means in Classic and in Remake.
 struct PresetTexts {
     sim::RulePreset preset;
     Bilingual label;
@@ -105,6 +108,7 @@ constexpr std::array<PresetTexts, 4> kPresets{{
       "Deine eigene Auswahl: Schalte einzelne Optionen in der Liste."}},
 }};
 
+// A heading of the option list and the id areas that belong under it.
 struct Group {
     Bilingual title;
     std::array<std::string_view, 4> areas;  // the middle part of the option ids
@@ -123,6 +127,7 @@ constexpr std::array<Group, 9> kGroups{{
 
 // The greens of the custom race screen, by palette index.
 enum class Look : std::uint8_t { free, taken, unavailable };
+// Colours of an option line by state.
 TextLook option_look(const formats::Vga6Palette& p, Look look, bool pointed) {
     constexpr std::array<std::array<std::size_t, 2>, 3> kColours{{{145, 149}, {122, 157}, {137, 145}}};
     const auto& c = kColours[static_cast<std::size_t>(look)];
@@ -135,6 +140,7 @@ TextLook option_look(const formats::Vga6Palette& p, Look look, bool pointed) {
             .outline_colour = p[119],
             .shade_outline = formats::Vga6{}};
 }
+// Colours of the headings.
 TextLook heading_look(const formats::Vga6Palette& p) {
     return {.font = 4,
             .shade = p[122],
@@ -144,6 +150,7 @@ TextLook heading_look(const formats::Vga6Palette& p) {
             .shade_outline = formats::Vga6{}};
 }
 
+// Whether the id is among the chosen ones.
 bool has(const std::vector<std::string>& v, std::string_view id) {
     return std::find(v.begin(), v.end(), id) != v.end();
 }
@@ -165,6 +172,7 @@ void draw_option(NativePainter& painter, const ConsoleArt& art, render::Point bo
     painter.text(text, {value_x, box.y}, value);
 }
 
+// Field of the n-th line of a choice column.
 render::Rect choice_rect(std::int32_t top, std::size_t index) noexcept {
     return {kLeftBoxX - 2, top + 19 + static_cast<std::int32_t>(index) * kChoicePitch, kLeftRight - kLeftBoxX + 4,
             kChoicePitch};
@@ -192,7 +200,9 @@ Bilingual rules_group_title(std::size_t group) noexcept {
 
 // ---- layout -----------------------------------------------------------------------------------------------------
 
+// Fields of the preset lines, page lines, list lines, buttons and scroll bar.
 render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode) noexcept {
+    // Remake has no "All": it gets no field and the lines below move up.
     if (mode != sim::RuleMode::classic && index > 0) {
         return index == 1 ? render::Rect{} : choice_rect(kTop, index - 1);
     }
@@ -223,6 +233,7 @@ render::Rect rules_scroll_rect() noexcept {
 
 // ---- the screen -------------------------------------------------------------------------------------------------
 
+// Opens on the bug fixes with the caller's options.
 RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const sim::RuleOptionDef> registry,
                          sim::RuleMode mode, std::vector<std::string> initial, Accept accept, Language language)
     : art_(std::move(art)),
@@ -231,6 +242,7 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
       language_(language),
       scroller_(rules_scroll_rect(), kRulesLinesVisible),
       buttons_({rules_button_rect(0), rules_button_rect(1)}),
+      // On a wide canvas the backdrop becomes a wider frame.
       sides_(
           [this](Surface& s) {
               if (art_) {
@@ -244,10 +256,13 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
     std::sort(initial.begin(), initial.end());
     state_.enabled = std::move(initial);
     show_page(RulesPage::fixes);
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: opened, mode {}, {} options on", static_cast<int>(state_.mode), state_.enabled.size());
 }
 
+// Lists the options of the page's kind by group, with a heading before each group.
 void RulesScreen::show_page(RulesPage page) {
     if (page == RulesPage::changes && state_.mode != sim::RuleMode::remake) {
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: Classic has no rule changes page");
         return;  // Classic has corrections only
     }
     state_.page = page;
@@ -273,13 +288,16 @@ void RulesScreen::show_page(RulesPage page) {
     }
     scroller_.set_total(lines_.size());
     scroller_.scroll_to(0);
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: page {} with {} options", static_cast<int>(page), rows_.size());
 }
 
+// The list line at a visible place.
 const RulesLine* RulesScreen::line_at(std::size_t visible_line) const noexcept {
     const std::size_t i = scroller_.first() + visible_line;
     return visible_line < kRulesLinesVisible && i < lines_.size() ? &lines_[i] : nullptr;
 }
 
+// The option, preset or page under a point.
 std::optional<std::size_t> RulesScreen::row_at(render::Point p) const noexcept {
     for (std::size_t v = 0; v < kRulesLinesVisible; ++v) {
         const RulesLine* line = line_at(v);
@@ -309,20 +327,26 @@ std::optional<RulesPage> RulesScreen::page_at(render::Point p) const noexcept {
     return std::nullopt;
 }
 
+// Applies a preset; Custom is only a state.
 void RulesScreen::set_preset(sim::RulePreset preset) {
     if (preset == sim::RulePreset::custom) {
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: the preset Custom cannot be picked");
         return;
     }
     if (preset == sim::RulePreset::all && state_.mode != sim::RuleMode::classic) {
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: the preset All exists in Classic only");
         return;
     }
     state_.enabled = sim::preset_options(registry_, state_.mode, preset);
     state_.note.clear();
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: preset {} applied, {} options on", static_cast<int>(preset), state_.enabled.size());
 }
 
+// Switches one option; the steps of a galaxy setting exclude each other.
 void RulesScreen::toggle(const sim::RuleOptionDef& def) {
     if (!sim::selectable_in(def, state_.mode)) {
         state_.note = std::string{texts_of(language_).not_selectable};
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} cannot be selected", def.id);
         return;
     }
     state_.note.clear();
@@ -339,9 +363,11 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
         state_.enabled.emplace_back(def.id);
         std::sort(state_.enabled.begin(), state_.enabled.end());
     }
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} clicked, {} options on", def.id, state_.enabled.size());
 }
 
 Transition RulesScreen::accept() const {
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: accepted with {} options", state_.enabled.size());
     return accept_ ? accept_(state_.enabled) : Transition::stay();
 }
 
@@ -354,17 +380,21 @@ void RulesScreen::offer_galaxy_settings() {
 
 Transition RulesScreen::open_galaxy_settings() {
     if (!galaxy_offered_) {
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: no galaxy settings offered");
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: galaxy settings opened");
     return Transition::push(std::make_unique<GalaxySettingsScreen>(
         art_, state_.enabled,
         [this](const std::vector<std::string>& chosen) {
+            OPENMOO2_LOG_DEBUG("ui", "rules screen: galaxy settings taken over, {} options on", chosen.size());
             state_.enabled = chosen;
             return Transition::pop();
         },
         language_));
 }
 
+// A click on a preset, page or option.
 Transition RulesScreen::click(render::Point p) {
     if (const auto preset = preset_at(p)) {
         set_preset(*preset);
@@ -377,6 +407,7 @@ Transition RulesScreen::click(render::Point p) {
     return Transition::stay();
 }
 
+// The pointer decides what is explained below.
 void RulesScreen::point_at(render::Point p) {
     state_.at_preset = preset_at(p);
     state_.at_page = page_at(p);
@@ -386,6 +417,7 @@ void RulesScreen::point_at(render::Point p) {
     }
 }
 
+// Moves through the options, keeping the group heading in view.
 void RulesScreen::move_cursor(std::int32_t step) {
     if (rows_.empty()) {
         return;
@@ -407,10 +439,12 @@ void RulesScreen::move_cursor(std::int32_t step) {
     }
 }
 
+// Keys: Esc back, Enter accept, g galaxy, arrows, Space, Tab, paging.
 Transition RulesScreen::key(const InputEvent& e) {
     constexpr auto kPage = static_cast<std::int32_t>(kRulesLinesVisible) - 1;
     switch (e.key) {
         case Key::escape:
+            OPENMOO2_LOG_DEBUG("ui", "rules screen: left by Escape");
             return Transition::pop();
         case Key::enter:
             return accept();
@@ -451,6 +485,7 @@ Transition RulesScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Title and text of what is pointed at: preset, page or option.
 RulesScreen::Explained RulesScreen::explained() const {
     const Texts& tx = texts_of(language_);
     if (state_.at_preset) {
@@ -472,6 +507,7 @@ RulesScreen::Explained RulesScreen::explained() const {
     return {{}, tx.point_at};
 }
 
+// The explanation again in a help box.
 Transition RulesScreen::help_at(render::Point p) const {
     if (!art_ || !art_->help) {
         return Transition::stay();
@@ -480,15 +516,18 @@ Transition RulesScreen::help_at(render::Point p) const {
         return Transition::stay();
     }
     const Explained e = explained();
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: help box opened");
     return Transition::push(std::make_unique<HelpBoxScreen>(art_->help, std::string{e.title}, std::string{e.text}));
 }
 
+// Keys, buttons, scroll bar, then hover, left and right click.
 Transition RulesScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
     const bool button_held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: button {} clicked", *clicked);
         if (*clicked == 2) {
             return open_galaxy_settings();
         }
@@ -514,6 +553,7 @@ Transition RulesScreen::handle(const InputEvent& e) {
             point_at(e.pos);
             return help_at(e.pos);
         }
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: left by right click");
         return Transition::pop();
     }
     return Transition::stay();
@@ -527,6 +567,7 @@ ClickSound RulesScreen::click_sound(render::Point at) const {
     return scrolls || preset_at(at) || page_at(at) || row_at(at) ? ClickSound::field : ClickSound::none;
 }
 
+// The preset column, and the pages with switched on / available counts.
 void RulesScreen::draw_choices(NativePainter& painter) const {
     const ConsoleArt& art = *art_;
     const Texts& tx = texts_of(language_);
@@ -564,6 +605,7 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
     }
 }
 
+// The remark behind an option.
 std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
     const Texts& tx = texts_of(language_);
     if (!sim::selectable_in(d, state_.mode)) {
@@ -572,6 +614,7 @@ std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
     return state_.mode == sim::RuleMode::classic && !d.recommended ? tx.changes_gameplay : std::string_view{};
 }
 
+// The visible lines of the option list.
 void RulesScreen::draw_list(NativePainter& painter) const {
     const ConsoleArt& art = *art_;
     for (std::size_t v = 0; v < kRulesLinesVisible; ++v) {
@@ -594,6 +637,7 @@ void RulesScreen::draw_list(NativePainter& painter) const {
     }
 }
 
+// Name, remark and up to six lines of explanation.
 void RulesScreen::draw_explanation(NativePainter& painter) const {
     const ConsoleArt& art = *art_;
     const TextLook text = option_look(art.palette, Look::free, false);
@@ -617,6 +661,7 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
     }
 }
 
+// The whole screen in the look of the custom race screen.
 void RulesScreen::draw(Surface& s) {
     if (!art_) {
         return;
