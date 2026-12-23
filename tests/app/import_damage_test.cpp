@@ -280,6 +280,7 @@ TEST_CASE("german: every sentence the importer writes has a German form with its
         {"unknown-edition", {"P1", "ed", "1", "2", "3", "4", "close"}},
         {"patch-only-source", {"P1", "label"}},
         {"target-inside-source", {"P1", "P2"}},
+        {"target-not-ours", {"P1", "A.EXE"}},
         {"cannot-create-data", {"P1", "why"}},
         {"copy-differs", {"P1", "P2", "h1", "h2"}},
         {"not-enough-space", {"A.LBX", "40", "3", "P1"}},

@@ -18,7 +18,9 @@
 // extracted folder; issue #63) is such a source too: the English patch holds the English 1.31 texts, the German patch
 // the German ones (HGSTRNGS, GER_HELP), which replace the 1.30 ones of a German box CD. A patch alone is no game.
 // The source is only read. Re-running an import skips files that are already present and correct; interrupted runs
-// leave only *.part files that the next run replaces.
+// leave whole files, *.part files and the mark kUnfinishedName, and the next run goes on from there.
+// The target must be a folder of ours (issue #319), so that the import never changes an installed game: missing, empty,
+// with our manifest or the mark; or what an older version left half finished (see check_target in importer.cpp).
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -31,6 +33,10 @@
 namespace openmoo2::content {
 
 inline constexpr std::string_view kManifestName = "import-manifest.json";
+// Lies in the data folder from the first import's start to its end: the folder is ours, its files are not complete.
+inline constexpr std::string_view kUnfinishedName = "import-unfinished.txt";
+// The Classic texts warning was shown for this data folder (warnings.hpp).
+inline constexpr std::string_view kTextsWarningName = "classic-texts-warning.shown";
 
 struct ImportOptions {
     std::filesystem::path source{};                     // game folder (or a folder above it, see find_data_root)

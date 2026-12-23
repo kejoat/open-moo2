@@ -26,6 +26,16 @@ is already present and correct. File names in the data folder are upper case, wh
 (Linux; `$XDG_DATA_HOME` is honoured), `~/Library/Application Support/OpenMOO2/data` (macOS). The folder holds the LBX
 copies and `import-manifest.json`. The data folder must not contain the source or the other way round.
 
+An import never writes into a folder that is not its own (#319), so it cannot change an installed game. Accepted:
+
+- a folder that does not exist or is empty;
+- a folder with our manifest, or with `import-unfinished.txt`: that file is there from the start of a first import to its
+  end, so a stopped import can go on;
+- what an older version left unfinished (it wrote no such file): only upper-case `*.LBX` and `*.part` files, every archive
+  equal to the one in the source, and at least one missing or half written. With a damaged manifest the set may be complete.
+
+Anything else is refused with `target-not-ours`, also in a dry run, and nothing is written. Use an empty or a new folder.
+
 ## Finding the game (`detect`, `run` without `--source`)
 
 | Source | How |
@@ -182,7 +192,7 @@ It is written one file per line; `verify` reads that layout.
 ### Error codes
 
 `source-not-found`, `disc-image-unsupported` (NRG and other types, bad MDS), `archive-invalid`, `archive-unsupported` (zip methods other than stored/deflate), `patch-only-source`, `disc-image-invalid` (damaged image, not ISO 9660, raw sector without sync), `no-game-data`, `no-source-found` (exit 3), `unknown-edition`,
-`io-error`, `verify-failed`, `damaged-files` (#292), `target-inside-source`, `no-manifest` (exit 3), `bad-manifest`, `usage` (exit 2).
+`io-error`, `verify-failed`, `damaged-files` (#292), `target-inside-source`, `target-not-ours` (#319), `no-manifest` (exit 3), `bad-manifest`, `usage` (exit 2).
 
 ## How it is built
 

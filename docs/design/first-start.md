@@ -27,7 +27,8 @@ picture and rules, and before the import there is none; the Classic flag only de
   `--load`, `--tactical`, `--settings-screen`, a named data folder or `OPENMOO2_DATA_DIR` never open it, so no test or
   comparison run waits for a person. `--import-screen` asks for it (also headless, for pictures).
 - **State of the data folder:** usable = archives and an import manifest; archives without a manifest = an interrupted
-  import (offered again; the importer skips what is already right).
+  import (offered again; the importer skips what is already right). The importer refuses a folder that is not its own
+  ([`../tools/import.md`](../tools/import.md), "Where the data goes", #319).
 - **Portable mode:** `portable.txt` next to the executable. The data folder, the saves, `openmoo2.ini` and the logs move
   into `userdata`; `OPENMOO2_DATA_DIR` and `OPENMOO2_CONFIG_DIR` still win.
 - **Disc images are read once** (#292, round 2): `check_source()` keeps the extracted image (`SourceCheck::prepared`, a

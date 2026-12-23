@@ -217,7 +217,7 @@ Finds the player's game, recognises its edition and copies the data files into t
 Page: [`import.md`](import.md). Without `--source` it looks for installed copies on the PC; give `--source` when the
 player named a folder. All values are **strings**; flags are "yes" / "no", lists are joined with `,` or ` | `. Error
 codes: `source-not-found`, `no-source-found` (3), `no-manifest` (3), `bad-manifest`, `no-game-data`,
-`unknown-edition`, `damaged-files`, `verify-failed`, `target-inside-source`, `patch-only-source`,
+`unknown-edition`, `damaged-files`, `verify-failed`, `target-inside-source`, `target-not-ours`, `patch-only-source`,
 `disc-image-unsupported`, `disc-image-invalid`, `archive-invalid`, `archive-unsupported`, `io-error`.
 
 The *edition fields* of a source: `edition` (id or "unknown"), `edition_label`, `match` ("exact" | "close" |

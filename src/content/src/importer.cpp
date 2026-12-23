@@ -283,6 +283,71 @@ Manifest read_manifest(const fs::path& data_dir) {
     return m;
 }
 
+namespace {
+// Whose folder an import writes into.
+enum class Target : std::uint8_t {
+    ours,        // made by an import: our manifest or the mark of an unfinished one
+    fresh,       // missing or empty
+    unfinished,  // neither, but only names an import writes: check_unfinished() looks at the files
+};
+
+[[noreturn]] void refuse_target(const fs::path& dir, const std::string& file) {
+    throw ImportError("target-not-ours",
+                      std::format("the data folder '{}' holds files that no OpenMOO2 import put there (for example "
+                                  "'{}'), maybe an installed game; nothing was written. Name an empty or a new folder: "
+                                  "data_dir in openmoo2.ini, --data or OPENMOO2_DATA_DIR; for openmoo2-tool --data-dir",
+                                  to_utf8(dir), file),
+                      "target-not-ours", {to_utf8(dir), file});
+}
+
+// Names an import writes: NAME.LBX in upper case, our own files, and their *.part.
+bool import_writes(std::string_view name) {
+    if (name.ends_with(".part")) {
+        name.remove_suffix(5);
+    }
+    return name == kManifestName || name == kUnfinishedName || name == kTextsWarningName ||
+           (name.ends_with(".LBX") && name == to_upper_ascii(std::string(name)));
+}
+
+// Refuses a folder with anything an import does not write: an installed game has its program and settings there.
+Target check_target(const fs::path& dir) {
+    std::error_code ec;
+    if (!fs::exists(dir, ec) && !ec) {
+        return Target::fresh;
+    }
+    if (fs::is_regular_file(dir / std::string(kUnfinishedName), ec)) {
+        return Target::ours;
+    }
+    if (fs::is_regular_file(dir / std::string(kManifestName), ec)) {
+        try {
+            (void)read_manifest(dir);
+            return Target::ours;
+        } catch (const ImportError& e) {
+            OPENMOO2_LOG_WARN("content", "the manifest is damaged, the files decide: {}", e.what());
+        }
+    }
+    bool empty = true;
+    ec.clear();
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = to_utf8(it->path().filename());
+        if (name == ".DS_Store" || name == "desktop.ini" || name == "Thumbs.db") {
+            continue;  // written by the system's file manager
+        }
+        std::error_code type_ec;
+        if (!import_writes(name) || !it->is_regular_file(type_ec)) {
+            refuse_target(dir, name);
+        }
+        empty = false;
+    }
+    if (ec) {
+        throw ImportError("io-error", std::format("cannot read folder '{}': {}", to_utf8(dir), ec.message()),
+                          "folder-unreadable", {to_utf8(dir), ec.message()});
+    }
+    return empty ? Target::fresh : Target::unfinished;
+}
+
+}  // namespace
+
 ImportResult import_data(const ImportOptions& options, const EditionTable& table) {
     OPENMOO2_LOG_SCOPE("content::import_data", "source={} dry_run={}", to_utf8(options.source), options.dry_run);
     ImportResult r;
@@ -335,6 +400,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                                       to_utf8(r.data_dir), to_utf8(root)),
                           "target-inside-source", {to_utf8(r.data_dir), to_utf8(root)});
     }
+    const Target target = check_target(r.data_dir);
 
     // The plan: every file of the main source; the English text files may come from another source.
     struct Planned {
@@ -581,13 +647,41 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     m.english_texts = r.english_texts;
     m.text_source = r.text_source;
 
+    // Without manifest and mark: an older version's unfinished import has a *.part file or lacks files, and what is
+    // there equals the source. A complete or different set of archives may be the player's own copy.
+    if (target == Target::unfinished) {
+        bool lacks = fs::exists(r.data_dir / std::string(kManifestName));  // a damaged manifest: it was ours
+        for (const Planned& f : plan) {
+            const fs::path there = r.data_dir / f.name;
+            lacks = lacks || !fs::exists(there) || fs::exists(r.data_dir / (f.name + ".part"));
+        }
+        for (const Planned& f : plan) {
+            const fs::path there = r.data_dir / f.name;
+            if (fs::exists(there) && (!lacks || !file_is(there, f.size, f.sha256))) {
+                refuse_target(r.data_dir, f.name);
+            }
+        }
+        for (const fs::directory_entry& e : fs::directory_iterator(r.data_dir)) {
+            const std::string name = to_utf8(e.path().filename());
+            if (name.ends_with(".LBX") && find_planned(name) == plan.end()) {
+                refuse_target(r.data_dir, name);
+            }
+        }
+    }
+
     std::error_code ec;
+    const fs::path mark = r.data_dir / std::string(kUnfinishedName);
     if (!options.dry_run) {
         fs::create_directories(r.data_dir, ec);
         if (ec) {
             throw ImportError("io-error",
                               std::format("cannot create the data folder '{}': {}", to_utf8(r.data_dir), ec.message()),
                               "cannot-create-data", {to_utf8(r.data_dir), ec.message()});
+        }
+        if (target != Target::ours) {
+            write_atomically(mark,
+                             "OpenMOO2 is importing game data into this folder, or an import was stopped. "
+                             "The next import goes on from here and removes this file.\n");
         }
     }
     std::size_t done = 0;
@@ -662,6 +756,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             OPENMOO2_LOG_DEBUG("content", "no earlier manifest to clean up: {}", e.what());
         }
         write_atomically(r.manifest_path, manifest_text(m));
+        fs::remove(mark, ec);
     }
     OPENMOO2_LOG_INFO("content", "import {}: {} files, {} copied, {} skipped, {} removed into {}",
                       options.dry_run ? "planned" : "done", r.files, r.copied, r.skipped, r.removed,
