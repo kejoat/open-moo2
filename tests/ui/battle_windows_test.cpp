@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The windows of the battle's panel on a wide canvas (#468).
+// The windows of the battle's panel on a wide canvas (#468) and the cloaked ships the Remake hides (#470).
 #include "openmoo2/ui/battle_windows.hpp"
 
 #include <algorithm>
@@ -165,11 +165,40 @@ TEST_CASE("battle windows: every set of switches keeps clear of the panel's part
     SUCCEED();
 }
 
-TEST_CASE("battle windows: Classic has none", "[ui][tactical][classic]") {
+TEST_CASE("battle windows: Classic has none and finds cloaked ships as the original", "[ui][tactical][classic]") {
     CHECK(shown(1280, ComfortFeatures::none()).empty());
+    CHECK_FALSE(ComfortFeatures::none().battle_hide_cloaked);
     const ComfortSettings stored;  // all on
     CHECK(stored.comforts.battle_numbers);
     CHECK_FALSE(effective_comfort_settings(stored, true).comforts.battle_numbers);
+    CHECK_FALSE(effective_comfort_settings(stored, true).comforts.battle_hide_cloaked);
+
+    for (const bool remake : {false, true}) {
+        Played p(640);
+        p.on.battle_hide_cloaked = remake;
+        const int foe = p.foe();
+        REQUIRE(foe > 0);
+        auto& S = p.state->combat.ships;
+        const auto cell = [&](int x, int y) -> std::int16_t& {
+            return p.state->grid[static_cast<std::size_t>(x) * sim::kTacticalGridH + static_cast<std::size_t>(y)];
+        };
+        // The enemy comes to the second cell of the view.
+        const int x = p.state->view_x + 2, y = p.state->view_y + 2;
+        S.w8(foe, sf::hull_class, 0);
+        S.w8(foe, sf::grid_x, x);
+        S.w8(foe, sf::grid_y, y);
+        cell(x, y) = static_cast<std::int16_t>(foe);
+        constexpr render::Point kAt{38, 38};
+        constexpr int kFire = 12, kNothing = 2;
+        S.w8(foe, sf::cloak_state, 0);
+        CHECK(p.screen->pointer_cursor(kAt) == kFire);
+        S.w8(foe, sf::cloak_state, 1);  // half cloaked: seen
+        CHECK(p.screen->pointer_cursor(kAt) == kFire);
+        S.w8(foe, sf::cloak_state, 4);
+        CHECK(p.screen->pointer_cursor(kAt) == (remake ? kNothing : kFire));
+        CHECK(ui::battle_ship_cloaked(*p.state, foe, p.screen->setup().viewer));
+        CHECK_FALSE(ui::battle_ship_cloaked(*p.state, foe, S.u8(foe, sf::owner)));
+    }
 }
 
 TEST_CASE("battle windows: numbers of the weapon lines", "[ui][tactical][wide]") {

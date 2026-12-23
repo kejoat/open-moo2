@@ -827,7 +827,14 @@ void TacticalScreen::canvas_changed() {
 }
 
 TacticalPick TacticalScreen::pick(render::Point at) const {
-    return tactical_pick(run_->state, at, camera_->left(run_->state));
+    TacticalPick p = tactical_pick(run_->state, at, camera_->left(run_->state));
+    // The original tells everything about a cloaked ship (#470); the Remake keeps it hidden.
+    if (p.what == TacticalPick::What::ship && run_->comforts != nullptr && run_->comforts->battle_hide_cloaked &&
+        battle_ship_cloaked(run_->state, p.index, setup_.viewer)) {
+        p.what = TacticalPick::What::nothing;
+        p.index = -1;
+    }
+    return p;
 }
 
 // The windows of the panel at this width with the switches as they are now.
