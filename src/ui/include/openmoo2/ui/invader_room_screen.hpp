@@ -22,6 +22,7 @@
 
 namespace openmoo2::ui {
 
+// The pictures of the invader's room.
 struct InvaderRoomArt {
     std::optional<formats::PalettePart> palette{};  // ANTAROOM.LBX 0
     // ANTAROOM.LBX 1: every frame is drawn over the picture so far; after the last one the frames from `loop` on
@@ -35,6 +36,7 @@ struct InvaderRoomArt {
 [[nodiscard]] Expected<std::shared_ptr<const InvaderRoomArt>, std::string> load_invader_room_art(Assets& assets,
                                                                                                  int line);
 
+// The room with one line of speech; a click leaves.
 class InvaderRoomScreen final : public Screen {
 public:
     // `animated` = the settings' animations are on; otherwise the room stays on its first picture.

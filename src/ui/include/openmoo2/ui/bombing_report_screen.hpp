@@ -14,6 +14,7 @@
 
 namespace openmoo2::ui {
 
+// The box that lists what a bombing destroyed.
 class BombingReportScreen final : public Screen {
 public:
     BombingReportScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,

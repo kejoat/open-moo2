@@ -16,6 +16,7 @@ namespace openmoo2::ui {
 
 inline constexpr int kBoardingBoxTicks = 54;  // timer ticks of the box that closes by itself (the original's 0x36)
 
+// What one box after a boarding, a raid or a lost ship shows.
 struct TacticalBoardingBox {
     sim::BoardingReport report{};
     std::string name{};                     // the boarded ship's name, as the panel shows it

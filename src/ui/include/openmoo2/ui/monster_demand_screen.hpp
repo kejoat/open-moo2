@@ -30,6 +30,7 @@ namespace openmoo2::ui {
 inline constexpr render::Rect kMonsterDemandMapBox{302, 156, 148, 94};
 inline constexpr std::array<render::Rect, 2> kMonsterDemandButtons{{{186, 313, 70, 22}, {381, 313, 70, 22}}};
 
+// The pictures of the monster's demand.
 struct MonsterDemandArt {
     std::shared_ptr<RunningFrames> running = std::make_shared<RunningFrames>();     // shared by every window
     std::shared_ptr<const render::Sprite> frame{};                                  // 640 x 480, over the galaxy map
@@ -38,8 +39,10 @@ struct MonsterDemandArt {
     std::shared_ptr<const NoticeBoxArt> notice{};
     std::shared_ptr<const render::FontSet> fonts{};
 };
+// Loads them.
 [[nodiscard]] Expected<std::shared_ptr<const MonsterDemandArt>, std::string> load_monster_demand_art(Assets& assets);
 
+// A monster asks to be paid: refuse or pay, then perhaps pick a star.
 class MonsterDemandScreen final : public Screen {
 public:
     enum class State : std::uint8_t { demand, choose_star, no_money };

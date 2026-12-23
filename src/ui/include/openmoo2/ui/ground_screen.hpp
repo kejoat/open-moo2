@@ -62,6 +62,7 @@ struct GroundFacts {
     std::array<bool, 2> alt_infantry_name{};
 };
 
+// The ground combat screen's texts for one fight.
 [[nodiscard]] GroundTexts ground_texts(const formats::StringTable& e_strings, const GroundFacts& facts);
 
 // One item line of a summary box.
@@ -70,6 +71,7 @@ struct GroundLine {
     std::int32_t value = 0;
 };
 
+// What a side's pictures depend on.
 struct GroundSideArt {
     std::uint8_t colour = 0;    // the empire's colour number 0..7
     std::uint8_t race = 0;      // picture race (player byte +0x25) of the troop icons
@@ -83,9 +85,11 @@ struct GroundFrame {
     std::optional<formats::PalettePart> palette{};
 };
 using TroopIcons = std::array<std::shared_ptr<const render::Sprite>, 4>;
+// The backdrop's frame and a side's troop icons.
 [[nodiscard]] Expected<GroundFrame, std::string> load_ground_frame(Assets& assets);
 [[nodiscard]] Expected<TroopIcons, std::string> load_troop_icons(Assets& assets, const GroundSideArt& side);
 
+// All pictures of the screen.
 struct GroundArt {
     std::shared_ptr<const ColonyScreenArt> colony{};
     std::shared_ptr<const render::FontSet> fonts{};
@@ -101,6 +105,7 @@ struct GroundArt {
     bool alt_armour = false;  // the defender's
 };
 
+// Loads them for one colony and two sides.
 [[nodiscard]] Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(
     Assets& assets, std::shared_ptr<const ColonyScreenArt> colony, const sim::ColonyView& view,
     const std::array<GroundSideArt, 2>& sides);
@@ -122,6 +127,7 @@ struct TroopColumn {
     std::size_t side = 0;  // whose class names
     std::size_t cls = 0;
 };
+// One column of a summary box with its icon.
 void draw_troop_column(Surface& surface, const render::FontSet& fonts, std::uint8_t colour, const GroundTexts& texts,
                        const TroopColumn& column, const std::shared_ptr<const render::Sprite>& icon, render::Point at);
 
@@ -133,6 +139,7 @@ void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts
 void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundModel& model,
                         const ScenePlaces& places = {});
 
+// Shows the fight round by round and ends on a click after it.
 class GroundScreen final : public Screen {
 public:
     // `done` runs when the screen ends (the notice or the next screen of the invasion follows).

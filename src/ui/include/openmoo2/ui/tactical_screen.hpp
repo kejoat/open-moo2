@@ -57,6 +57,7 @@ inline constexpr std::int32_t kTacticalLayerCount = 3;
 // One combat record as the screen reads it (the original's 0x139-byte record, slot 0 = the planet / colony slot).
 inline constexpr std::int32_t kMonsterColour = 8;
 
+// A ship or the planet slot as the screen draws it.
 struct TacticalShip {
     std::int32_t slot = 0;
     std::int32_t owner = 0;  // side; the human viewer's side is TacticalSetup::viewer
@@ -82,6 +83,7 @@ struct TacticalShip {
     friend bool operator==(const TacticalShip&, const TacticalShip&) = default;
 };
 
+// What the screen draws of a battle: view, ships, planet and pointer box.
 struct TacticalSetup {
     std::int32_t viewer = 0;    // the human side
     std::int32_t attacker = 0;  // the attacking side (its ships use colours 32..63, the others 96..127)
@@ -146,6 +148,7 @@ struct TacticalFacing {
     bool flip_y = false;
     std::int32_t quarter = 0;
 };
+// A facing 0..15 as a picture step and its quarter turn.
 [[nodiscard]] TacticalFacing tactical_facing(std::int32_t facing);
 // The engine animation frame 1, 2, 3, 2 of a ship by the screen tick and its slot.
 [[nodiscard]] std::int32_t tactical_engine_frame(std::int32_t tick, std::int32_t slot);
@@ -177,6 +180,7 @@ struct TacticalArt {
     std::shared_ptr<const WarningBoxArt> warning{};                              // the same: refuses a boarding
 };
 
+// Loads the pictures the set-up needs.
 [[nodiscard]] Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Assets& assets,
                                                                                           const TacticalSetup& setup);
 
@@ -193,6 +197,7 @@ struct TacticalMover {
 [[nodiscard]] std::shared_ptr<const render::Sprite> tactical_portrait(const TacticalArt& art,
                                                                       const TacticalSetup& setup, int ship,
                                                                       std::optional<std::int32_t> facing = {});
+// Draws the ship that is on its way.
 void draw_tactical_mover(Surface& surface, const TacticalArt& art, const TacticalSetup& setup,
                          const TacticalMover& mover);
 
@@ -267,6 +272,7 @@ struct TacticalPick {
 
 class TacticalPlayer;
 
+// The battle on the screen: input becomes orders, events become animations.
 class TacticalScreen final : public Screen {
 public:
     TacticalScreen(TacticalSetup setup, std::shared_ptr<const TacticalArt> art, std::unique_ptr<TacticalRun> run = {});
