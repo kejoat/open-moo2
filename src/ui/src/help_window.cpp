@@ -42,6 +42,7 @@ constexpr std::size_t kTitleFont = 4;
 constexpr std::size_t kTextFont = 2;
 constexpr char kColumnCode = 7;  // followed by X, a number and a full stop: go on in this column
 
+// A text of a record's field: up to the first zero byte.
 std::string text_at(std::span<const std::uint8_t> bytes, std::size_t at, std::size_t length) {
     std::string out;
     for (std::size_t k = at; k < bytes.size() && k < at + length && bytes[k] != 0; ++k) {
@@ -50,6 +51,7 @@ std::string text_at(std::span<const std::uint8_t> bytes, std::size_t at, std::si
     return out;
 }
 
+// The box of the picture's pixels that are not clear.
 render::Rect shown_part(const render::Sprite& sprite) {
     const PixelImage image = to_pixels(sprite);
     std::int32_t x1 = image.size.w;
@@ -69,6 +71,7 @@ render::Rect shown_part(const render::Sprite& sprite) {
     return x2 < 0 ? render::Rect{} : render::Rect{x1, y1, x2 - x1 + 1, y2 - y1 + 1};
 }
 
+// The record's picture, if it names one; missing = a WARN and no picture.
 void load_picture(Assets& assets, std::span<const std::uint8_t> record, HelpPage& page) {
     std::string archive = text_at(record, kArchiveAt, kArchiveSize);
     if (archive.empty()) {
@@ -88,6 +91,7 @@ void load_picture(Assets& assets, std::span<const std::uint8_t> record, HelpPage
     }
 }
 
+// One cell of a table text and where it stands.
 struct Words {
     render::Point at{};  // from the first row of the text
     std::string text{};
@@ -137,6 +141,7 @@ std::vector<Words> table_words(std::string_view text, const render::FontSet& fon
     return out;
 }
 
+// Where the parts of one page stand, and the whole box.
 struct PagePlace {
     std::int32_t title_y = 0;
     std::int32_t text_y = 0;
@@ -203,18 +208,22 @@ NoticeLayout frame_of(std::int32_t body, HelpLook look) {
 
 }  // namespace
 
+// See the header.
 std::size_t help_record_count(Assets& assets) {
     const auto bytes = assets.help_entry(0);
     return bytes && bytes->size() > kTableHeader ? (bytes->size() - kTableHeader) / kRecordSize : 0;
 }
 
+// Follows the record's chain to at most nine pages.
 Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std::size_t record) {
     const auto bytes = assets.help_entry(0);
     if (!bytes) {
+        OPENMOO2_LOG_WARN("ui", "help record {}: {}", record, bytes.error());
         return Unexpected<std::string>{bytes.error()};
     }
     const std::size_t count = help_record_count(assets);
     if (record >= count) {
+        OPENMOO2_LOG_WARN("ui", "help record {} of {} does not exist", record, count);
         return Unexpected<std::string>{std::format("help record {} of {} does not exist", record, count)};
     }
     std::vector<HelpPage> pages;
@@ -238,8 +247,10 @@ Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std
         record = next == kNextRecord ? record + 1 : next;
     }
     return pages;
+    OPENMOO2_LOG_TRACE("ui", "help record: {} pages", pages.size());
 }
 
+// Loads the pages with the box pictures and fonts.
 Expected<std::shared_ptr<const HelpWindowArt>, std::string> load_help_window(Assets& assets, std::size_t record,
                                                                              bool wrap_table_lines) {
     auto art = std::make_shared<HelpWindowArt>();
@@ -259,6 +270,7 @@ Expected<std::shared_ptr<const HelpWindowArt>, std::string> load_help_window(Ass
     return std::shared_ptr<const HelpWindowArt>{std::move(art)};
 }
 
+// Draws the box with all its pages.
 void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look) {
     const std::uint8_t group = look == HelpLook::main_menu     ? 1
                                : look == HelpLook::colony      ? 2
@@ -293,12 +305,14 @@ void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look)
     }
 }
 
+// Where the box stands.
 render::Rect HelpWindow::box() const {
     const std::int32_t body = lay_out(*art_).body;
     const render::Point at = frame_of(body, look_).at;
     return {at.x, at.y, kNoticeBoxWidth, body + kNoticeExtra};
 }
 
+// Place of the More button below, else above the box.
 std::optional<render::Rect> HelpWindow::more_rect() const {
     if (!more_) {
         return std::nullopt;
@@ -312,15 +326,18 @@ std::optional<render::Rect> HelpWindow::more_rect() const {
                         fits ? below : std::max(frame.y - kGap - kMetalButtonHeight, 2), kWidth, kMetalButtonHeight};
 }
 
+// The More button opens the encyclopedia; any other click or key closes.
 Transition HelpWindow::handle(const InputEvent& event) {
     if (const auto button = more_rect(); button && event.type == InputEvent::Type::mouse_down &&
                                          event.button == MouseButton::left && button->contains(event.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "help box: More for record {}", record_);
         return more_();
     }
     const bool used = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
     return used ? Transition::pop() : Transition::stay();
 }
 
+// The box and, in the Remake, the More button.
 void HelpWindow::draw(Surface& surface) {
     if (art_ && art_->box && art_->fonts) {
         draw_help_window(surface, *art_, look_);
@@ -332,6 +349,7 @@ void HelpWindow::draw(Surface& surface) {
     }
 }
 
+// See the header.
 std::unique_ptr<Screen> open_help_window(Assets& assets, std::size_t record, HelpLook look, bool wrap_table_lines) {
     auto art = load_help_window(assets, record, wrap_table_lines);
     if (!art) {

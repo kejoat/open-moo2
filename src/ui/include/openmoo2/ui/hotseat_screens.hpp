@@ -35,11 +35,13 @@ struct MultiplayerArt {
 
 // ---- multi-player set-up ---------------------------------------------------------------------------------------
 
+// The ways to play together and the buttons of the set-up screen.
 enum class MultiplayerMode : std::uint8_t { network, modem, null_modem, hotseat };
 enum class MultiplayerButton : std::uint8_t { start, load, join, comm, cancel, service };
 inline constexpr std::size_t kMultiplayerModes = 4;
 inline constexpr std::size_t kMultiplayerButtons = 6;
 
+// Pictures of the multi-player set-up screen.
 struct MultiplayerSetupArt {
     MultiplayerArt base{};
     std::shared_ptr<const render::Sprite> panel{};                                                    // entry 1
@@ -52,6 +54,7 @@ struct MultiplayerSetupArt {
 // A button that has no use with the mode is dark: joining at one computer, the line settings without a line.
 [[nodiscard]] bool multiplayer_button_enabled(MultiplayerMode mode, MultiplayerButton button) noexcept;
 
+// Chooses how several people play together.
 class MultiplayerSetupScreen final : public Screen {
 public:
     using Action = std::function<Transition(MultiplayerMode, MultiplayerButton)>;
@@ -74,8 +77,10 @@ private:
 
 // ---- the human players of a new game ---------------------------------------------------------------------------
 
+// Buttons of the human players' box.
 enum class HotseatButton : std::uint8_t { add_human, begin, cancel };
 
+// Its pictures.
 struct HotseatSetupArt {
     MultiplayerArt base{};
     std::shared_ptr<const render::Sprite> panel{};                                  // entry 11
@@ -83,6 +88,7 @@ struct HotseatSetupArt {
 };
 [[nodiscard]] Expected<std::shared_ptr<const HotseatSetupArt>, std::string> load_hotseat_setup_art(Assets& assets);
 
+// Collects the human players of a new game.
 class HotseatSetupScreen final : public Screen {
 public:
     using Action = std::function<Transition(HotseatButton)>;
@@ -113,6 +119,7 @@ struct SeatRow {
     std::string text{};  // ruler, race and score, as the data's text builds it
 };
 
+// Pictures of the next-player box.
 struct NextPlayerArt {
     MultiplayerArt base{};
     std::shared_ptr<const render::Sprite> top{};     // entry 19, the part with the title and the first row
@@ -147,6 +154,7 @@ private:
 };
 [[nodiscard]] Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets);
 
+// The box between two turns where the next human clicks their own line.
 class NextPlayerScreen final : public Screen {
 public:
     using Choose = std::function<Transition(std::uint16_t empire)>;

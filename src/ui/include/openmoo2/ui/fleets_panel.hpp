@@ -25,6 +25,7 @@
 
 namespace openmoo2::ui {
 
+// What the fleets screen needs to write its texts: fonts, string tables and tech names of the player's data.
 struct FleetsTexts {
     std::shared_ptr<const render::FontSet> fonts{};
     std::shared_ptr<const formats::StringTable> h{}, e{};
