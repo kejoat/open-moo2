@@ -56,8 +56,9 @@ TEST_CASE("galaxy settings: counts over 200 galaxies per step", "[.galaxy-counts
     std::vector<std::pair<std::string, std::vector<std::string>>> runs{{"original", {}}};
     std::vector<std::string> least;
     std::vector<std::string> most;
-    for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
-        for (std::size_t k = 0; k < sim::kGalaxySettingSteps; ++k) {
+    // The last two (number of stars, shape) are counted per size in the second test.
+    for (const sim::GalaxySetting& s : sim::galaxy_settings().first(sim::galaxy_settings().size() - 2)) {
+        for (std::size_t k = 0; k < s.count; ++k) {
             if (k != s.original()) {
                 runs.push_back(
                     {std::string{s.name_en} + ": " + std::string{s.steps[k].name_en}, {std::string{s.steps[k].id}}});
@@ -173,8 +174,12 @@ TEST_CASE("galaxy shapes: 200 galaxies per size, distances and starting places",
     const std::vector<std::pair<std::string, std::vector<std::string>>> runs{
         {"normal", {}},
         {"wide", {"opt.galaxy.wide"}},
+        {"1.5x", {"opt.galaxy.half_more_stars"}},
+        {"1.5x wide", {"opt.galaxy.half_more_stars", "opt.galaxy.wide"}},
         {"2x", {"opt.galaxy.double_stars"}},
         {"2x wide", {"opt.galaxy.double_stars", "opt.galaxy.wide"}},
+        {"3x", {"opt.galaxy.triple_stars"}},
+        {"3x wide", {"opt.galaxy.triple_stars", "opt.galaxy.wide"}},
     };
     // "apart": for each home the nearest other home, its mean and the mean difference between the best and the worst
     // place of a galaxy; "near stars": stars within 6 parsecs of a home, mean and that difference.

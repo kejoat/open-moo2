@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 66> kRegistry{{
+constexpr std::array<RuleOptionDef, 68> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -313,6 +313,11 @@ constexpr std::array<RuleOptionDef, 66> kRegistry{{
     {"opt.galaxy.friendlier_climates", O, false, true, "Friendlier climates", "Mildere Klimazonen",
      "1.31: the climate is drawn by weights. Option: climates that give food count twice.",
      "1.31: Das Klima wird nach Gewichten gezogen. Option: Klimazonen mit Nahrung zählen doppelt."},
+    {"opt.galaxy.half_more_stars", O, false, true, "One and a half times the stars", "Eineinhalbmal so viele Sterne",
+     "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: half as many again (30, 54, 81, 106) on a map "
+     "1.2 times as wide and high. Remake saves only.",
+     "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: um die Hälfte mehr (30, 54, 81, "
+     "106) auf einer 1,2-mal so breiten und hohen Karte. Nur Remake-Spielstände."},
     {"opt.galaxy.harsher_climates", O, false, true, "Harsher climates", "Rauere Klimazonen",
      "1.31: the climate is drawn by weights. Option: climates that give no food count twice.",
      "1.31: Das Klima wird nach Gewichten gezogen. Option: Klimazonen ohne Nahrung zählen doppelt."},
@@ -382,6 +387,11 @@ constexpr std::array<RuleOptionDef, 66> kRegistry{{
      "of the next smaller size. No effect on a small galaxy.",
      "1.31: Jede Galaxiegröße hat ihre eigene Karte. Option: Die Sterne der gewählten Größe stehen dichter, auf der "
      "Karte der nächstkleineren Größe. Keine Wirkung auf eine kleine Galaxie."},
+    {"opt.galaxy.triple_stars", O, false, true, "Three times the stars", "Dreimal so viele Sterne",
+     "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: three times as many (60, 108, 162, 213) on a "
+     "map 1.8 times as wide and high. Turns take longer. Remake saves only.",
+     "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: dreimal so viele (60, 108, 162, "
+     "213) auf einer 1,8-mal so breiten und hohen Karte. Spielzüge dauern länger. Nur Remake-Spielstände."},
     {"opt.galaxy.wide", O, false, true, "Wide galaxy", "Breite Galaxie",
      "1.31: every galaxy has the shape of a 4:3 screen. Option: it is a fifth wider and a sixth lower, so the whole "
      "map "
