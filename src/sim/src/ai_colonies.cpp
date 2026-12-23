@@ -9,6 +9,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "watcom_sort.hpp"
 
 namespace openmoo2::sim {
@@ -61,8 +62,9 @@ int Ai::prod_kind(int c, std::uint32_t w, int kind) const {
 
 // Orders of pops: androids and natives first, then by what they yield more in one job than in the other.
 int Ai::cmp_fixed(std::uint32_t a, std::uint32_t b) const {
-    const int fa = ((a & 0xF) == 8 || (a & 0xF) == 9) ? 1 : 0;
-    const int fb = ((b & 0xF) == 8 || (b & 0xF) == 9) ? 1 : 0;
+    const EmpireLayout& lay = layout_of(s_.players);
+    const int fa = (EmpireLayout::kind_of(a) == lay.android() || EmpireLayout::kind_of(a) == lay.native()) ? 1 : 0;
+    const int fb = (EmpireLayout::kind_of(b) == lay.android() || EmpireLayout::kind_of(b) == lay.native()) ? 1 : 0;
     return fb - fa;
 }
 
@@ -360,7 +362,7 @@ void Ai::new_tech_queues(int p, int gained) {
 void Ai::freighter_cheat(int p) {
     auto& pl = s_.players;
     if (pl.i16(p, 0x38) < 0 || pl.i16(p, 0xB0) < 0) {
-        const int hint = freighter_hint[static_cast<std::size_t>(p & 7)];
+        const int hint = empire_entry(freighter_hint, p);
         const bool top_up = hint == 0 ? static_cast<std::int64_t>(s_.rng.rnd(50)) <=
                                             1 - static_cast<std::int64_t>(s_.difficulty) * pl.i16(p, 0x38)
                                       : hint == 1;
@@ -528,6 +530,7 @@ void Ai::min_max_ri(AiEntry& e) {
 
 // Count the fixed pops (kinds 8 and 9), free the rest, put the fixed first.
 void Ai::required(AiEntry& e) {
+    const EmpireLayout& lay = layout_of(s_.players);
     const int c = e.c;
     const auto& col = s_.colonies;
     const auto& pl = s_.players;
@@ -539,7 +542,7 @@ void Ai::required(AiEntry& e) {
     for (int k = n - 1; k >= 0; --k) {
         std::uint32_t w = word(c, k);
         bool clear = true;
-        if ((w & 0xF) == 8 || (w & 0xF) == 9) {
+        if (EmpireLayout::kind_of(w) == lay.android() || EmpireLayout::kind_of(w) == lay.native()) {
             ++e.fixed;
             const int job = static_cast<int>((w & 0x1FF) >> 7);
             clear = false;
@@ -555,7 +558,7 @@ void Ai::required(AiEntry& e) {
             w &= ~kWorking;
             set_word(c, k, w);
         }
-        if ((w & 0xF) < 8 && pl.u8(static_cast<int>(w & 0xF), 0x8B6) == 0 &&
+        if (lay.people_of_empire(EmpireLayout::kind_of(w)) && pl.u8(static_cast<int>(w & 0xF), 0x8B6) == 0 &&
             ((w & kFlagged) == 0 || (col.u8(c, 0x12F) > 1 && col.u8(c, 0x12F) < 4))) {
             ++counted;
         }

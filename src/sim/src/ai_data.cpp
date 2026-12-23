@@ -11,6 +11,7 @@
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
@@ -63,6 +64,7 @@ bool Ai::star_in_range(int sa, int sb, int range) const {
 
 // Rebuilds every table of the data pass for this turn and then the planet worths.
 void Ai::data_pass(int num_stars) {
+    const EmpireLayout& lay = layout_of(s_.players);
     data_ = AiData{};
     data_.size_for(s_.stars.count(), s_.planets.count());
     num_stars_ = num_stars;
@@ -105,14 +107,14 @@ void Ai::data_pass(int num_stars) {
         if (star >= num_stars || star < 0 || owner < 0) {
             continue;
         }
-        if (owner < 8 && turns < 10 && pl.u8(owner, econ::pKind) == 100) {
+        if (!lay.special(owner) && turns < 10 && pl.u8(owner, econ::pKind) == 100) {
             a.enroute_human[static_cast<std::size_t>(star * 10 + turns)] = 1;
         }
         for (int other = npl - 1; other >= 0; --other) {
             if (other == owner || pl.u8(other, pAlive) != 0) {
                 continue;
             }
-            if (owner < 8 && turns < 10) {
+            if (!lay.special(owner) && turns < 10) {
                 a.enroute[static_cast<std::size_t>(star * 80 + owner * 10 + turns)] = 1;
             }
         }
@@ -188,7 +190,7 @@ void Ai::data_pass(int num_stars) {
                 ++r[6];
             }
             const int race = static_cast<int>(w & 0xF);
-            if (race < 8) {
+            if (lay.people_of_empire(race)) {
                 ++total;
                 ++cnt[static_cast<std::size_t>(race)];
             }
@@ -402,7 +404,7 @@ void Ai::data_pass(int num_stars) {
     // offers of beaten empires: used and cleared before (`give_up_beaten_stars`); alone, the pass only clears them
     for (int p = npl - 1; p >= 0; --p) {
         for (int s = num_stars - 1; s >= 0; --s) {
-            if (st.i8(s, 0x67 + p) > 7) {
+            if (layout_of(s_.players).is_handed_over(st.i8(s, 0x67 + p))) {
                 st.w8(s, 0x67 + p, 0xFF);
             }
         }

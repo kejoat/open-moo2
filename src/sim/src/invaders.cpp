@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/design_rules.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "rule_read.hpp"
 
@@ -376,8 +377,8 @@ std::array<std::uint8_t, 0x63> invader_design(int size, int difficulty, const st
         at += 8;
     }
     d[0x5C] = static_cast<std::uint8_t>(size);
-    d[0x5D] = kInvaderOwner;
-    d[0x5E] = 0xF4;  // cost field: 500
+    d[0x5D] = static_cast<std::uint8_t>(kLayout8.code(SpecialOwner::invaders));  // creating the ship sets the game's
+    d[0x5E] = 0xF4;                                                              // cost field: 500
     d[0x5F] = 0x01;
     d[0x60] = design != nullptr ? static_cast<std::uint8_t>(design->drive[kDrive][ix(kFullHullSpeed + size)]) : 0;
     OPENMOO2_LOG_TRACE("sim", "invaders: design of size {} at difficulty {}", size, difficulty);

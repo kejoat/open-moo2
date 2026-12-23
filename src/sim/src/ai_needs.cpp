@@ -7,6 +7,7 @@
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
@@ -279,7 +280,7 @@ AiNeeds Ai::compute_empire_needs(const std::vector<std::uint16_t>& strengths) {
     for (int i = s_.num_ships - 1; i >= 0; --i) {
         const int mode = sh.i8(i, 0x64);
         const int owner = sh.i8(i, 0x63);
-        if (!(mode < 5 || mode == 6) || owner >= 8 || owner < 0) {
+        if (!(mode < 5 || mode == 6) || !layout_of(s_.players).empire(owner)) {
             continue;
         }
         const int kind = sh.u8(i, 0x11);

@@ -10,6 +10,7 @@
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "watcom_sort.hpp"
 
 namespace openmoo2::sim {
@@ -74,6 +75,7 @@ int Ai::proximity_worth(int c, int player) const {
 // The worth of an existing colony to an empire: output of its pops as that empire would get it, room, climate, gravity,
 // specials.
 int Ai::colony_worth(int c, int player) const {
+    const EmpireLayout& lay = layout_of(s_.players);
     const auto& col = s_.colonies;
     const auto& pp = s_.players;
     const auto& pl = s_.planets;
@@ -99,7 +101,7 @@ int Ai::colony_worth(int c, int player) const {
         if (food >= 1) {
             int bonus = 0;
             int aqua = 0;
-            if (race < 8) {
+            if (lay.people_of_empire(race)) {
                 bonus = pp.i8(race, 0x8A1);
                 if (pp.u8(race, 0x8AB) != 0) {
                     const int t = col.u8(c, 0xE2);
@@ -109,26 +111,26 @@ int Ai::colony_worth(int c, int player) const {
                         aqua = (er_.climate_food[9] - er_.climate_food[static_cast<std::size_t>(t)]) * 2;
                     }
                 }
-            } else if (race == 8) {
+            } else if (race == lay.android()) {
                 bonus = 6;
-            } else if (race == 9) {
+            } else if (race == lay.native()) {
                 bonus = 4;
             }
             food = s16(base + bonus + aqua);
         }
     }
     const int ind_base = own ? col.u8(c, 0xDE) : econ_.industry_per_worker(c, player);
-    const int ind = s16(ind_base + (race < 8 ? pp.i8(race, 0x8A2) : race == 8 ? 3 : 0));
+    const int ind = s16(ind_base + (lay.people_of_empire(race) ? pp.i8(race, 0x8A2) : race == lay.android() ? 3 : 0));
     const int res_base = own ? col.u8(c, 0xDF) : econ_.research_per_scientist(c);
     int extra = 0;
     int res_pick = 0;
-    if (race < 8) {
+    if (lay.people_of_empire(race)) {
         res_pick = pp.i8(race, 0x8A3);
         if (race == col.i8(c, 0) && pp.u8(race, 0x16B) == 3) {
             extra = 1;
         }
     } else {
-        res_pick = race == 8 ? 3 : 0;
+        res_pick = race == lay.android() ? 3 : 0;
     }
     const int res = s16(res_base + res_pick + extra);
     const int half_food = static_cast<int>(tdiv(food, 2));

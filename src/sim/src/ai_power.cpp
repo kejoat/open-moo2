@@ -10,6 +10,7 @@
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
@@ -64,7 +65,7 @@ ShipDesign Ai::design_routines() {
 
 // The strongest beam with the point defence bit the empire knows.
 int Ai::best_point_defence_weapon(int p) const {
-    if (p >= 8) {
+    if (layout_of(s_.players).special(p)) {
         return 4;
     }
     const DesignRules& dr = *env_->design;
@@ -108,7 +109,7 @@ int Ai::base_defence(int foe) {
     ShipDesign sd(*env_->design, dstate_);
     const int drive = sd.look_drive(foe);
     int v = s8c(r_.drive_defence[static_cast<std::size_t>(std::clamp(drive, 0, 6))] & 0xFF) * 5;
-    if (foe < 8) {
+    if (!layout_of(s_.players).special(foe)) {
         v += s8c(s_.players.u8(foe, 0x8A5));
         if (s_.players.u8(foe, 0x8BC) != 0) {
             v += 0x14;
@@ -119,6 +120,7 @@ int Ai::base_defence(int foe) {
 
 // The attack value of a ship: computer, officer, crew and empire; with Tactical Combat off the strategic value.
 int Ai::attack_bonus(int i) {
+    const EmpireLayout& lay = layout_of(s_.players);
     const DesignRules& dr = *env_->design;
     auto& ships = dstate_.ships;
     const int b = i * kDesignShipRecord;
@@ -126,7 +128,7 @@ int Ai::attack_bonus(int i) {
     ShipDesign sd = design_routines();
     if (env_->tactical_off != 0) {
         int v = dr.computer[static_cast<std::size_t>(std::clamp(sd.look_computer(owner), 0, 5))][7];
-        if (owner < 8) {
+        if (!lay.special(owner)) {
             v += s8c(s_.players.u8(owner, 0x8A6));
         }
         sd.update_strategic_ship(i);
@@ -149,7 +151,7 @@ int Ai::attack_bonus(int i) {
     }
     const int crew_level = std::clamp(ships.u8(0, b + kShCrew), 0, 4);
     v = s16(v + (*env_->crew)[static_cast<std::size_t>(crew_level)][1]);
-    if (owner < 8) {
+    if (!lay.special(owner)) {
         v = s16(v + s8c(s_.players.u8(owner, 0x8A6)));
     }
     return v;
@@ -176,25 +178,27 @@ int Ai::max_hits(int i) {
         return autoh;
     }
     std::int64_t base = 0;
-    if (owner < 10) {
+    if (!layout_of(s_.players).from_monsters(owner)) {
         RecordTable d(kDesignRecord, 1);
         for (int k = 0; k < kDesignRecord; ++k) {
             d.w8(0, k, ships.u8(0, b + k));
         }
         base = sd.design_structure(d, 0);
-    } else if (owner <= 14) {
-        base = r_.monster_structure[static_cast<std::size_t>((owner - 10) * 2 + (ships.u8(0, b + 0x13) != 0 ? 1 : 0))];
+    } else if (layout_of(s_.players).monster(owner)) {
+        base = r_.monster_structure[static_cast<std::size_t>(layout_of(s_.players).monster_kind(owner) * 2 +
+                                                             (ships.u8(0, b + 0x13) != 0 ? 1 : 0))];
     }
     return static_cast<int>(u32c(base + sd.ship_armour_hits(i)));
 }
 
 // The damage a foe's shields stop.
 int Ai::shield_value_of(int foe) {
-    if (foe < 8) {
+    const EmpireLayout& lay = layout_of(s_.players);
+    if (!lay.special(foe)) {
         ShipDesign sd(*env_->design, dstate_);
         return s16(env_->design->shield[static_cast<std::size_t>(std::clamp(sd.look_shield(foe), 0, 5))][13]);
     }
-    return foe == 8 ? 6 : foe == 9 ? 8 : 0;
+    return lay.is(SpecialOwner::invaders, foe) ? 6 : lay.is(SpecialOwner::guardian, foe) ? 8 : 0;
 }
 
 // A ship's strength: its weapons' damage past the shield, by hit chance and modifiers, scaled by hull and hits.
@@ -348,6 +352,7 @@ int Ai::live_strength(int ship, int foe, bool nebula) {
 }
 
 std::vector<std::uint16_t> Ai::strength_pass() {
+    const EmpireLayout& lay = layout_of(s_.players);
     std::vector<std::uint16_t> out(static_cast<std::size_t>(s_.num_ships) * 8, 0);
     nebula_.assign(static_cast<std::size_t>(s_.num_ships) * 8, 0);
     bombs_.assign(static_cast<std::size_t>(s_.num_ships) * 4, 0);
@@ -382,7 +387,7 @@ std::vector<std::uint16_t> Ai::strength_pass() {
             }
             const int v = strength_vs_ships(i, foe) & 0xFFFF;
             out[static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe)] = static_cast<std::uint16_t>(v);
-            if (owner >= 0 && owner < 8) {
+            if (lay.empire(owner)) {
                 const std::size_t at = static_cast<std::size_t>(owner * kAiEmpireInfo + 0x1A + 4 * foe);
                 std::uint32_t cur = 0;
                 for (int k = 3; k >= 0; --k) {
@@ -407,7 +412,7 @@ std::vector<std::uint16_t> Ai::strength_pass() {
     }
     for (int i = s_.num_ships - 1; i >= 0; --i) {
         const int owner = s_.ships.i8(i, kShOwner);
-        if (owner < 0 || owner >= 8) {
+        if (!lay.empire(owner)) {
             continue;
         }
         for (int foe = 0; foe < npl && foe < 8; ++foe) {

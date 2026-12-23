@@ -9,6 +9,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/watcom_qsort.hpp"
 
@@ -25,9 +26,7 @@ constexpr int kStColonised = 0x38, kStNebula = 0x6F, kStOrbits = 0x4A;
 constexpr int kModeFree = 5;
 constexpr int kTransport = 2;
 constexpr int kTaskAttack = 1, kTaskIdle = 3, kTaskInvade = 6, kTaskGather = 7;
-constexpr int kBreeder = 13, kBreedTurns = 30, kBreedLimit = 4, kMonsterReach = 15, kMonsterPicks = 7;
-constexpr int kFreeSlotOwner = 8;
-constexpr int kFirstMonster = 10;     // owner bytes 10..14 are the monsters
+constexpr int kBreedTurns = 30, kBreedLimit = 4, kMonsterReach = 15, kMonsterPicks = 7;
 constexpr int kTripBase = 500;        // star word of a ship in flight = destination star + 500
 constexpr int kEventSlowFleets = 26;  // event record whose running state (2/4/6) is read by 0x234E5
 // transport arrays: three neighbours on the original's stack, one entry per star slot each (A1 at 0, A6 at one row,
@@ -987,7 +986,7 @@ int AiFleets::monster_target(int ship, const std::vector<std::uint8_t>& marked) 
         if (star == loc || marked[static_cast<std::size_t>(star)] != 0) {
             continue;
         }
-        if (owner < 0 || owner >= 8 || !alive[static_cast<std::size_t>(owner)]) {
+        if (!layout_of(s.players).empire(owner) || !alive[static_cast<std::size_t>(owner)]) {
             ++misc_faults_;  // the original reads an unset value of a dead empire
             continue;
         }
@@ -1070,8 +1069,8 @@ std::array<std::uint8_t, 0x63> AiFleets::monster_design(int type) const {
         {4, 2, 2, 0x0A, 0, 0x0C, {{{0x2B, 5, 2, 0}, {}}}},
     }};
     std::array<std::uint8_t, 0x63> d{};
-    const auto k = static_cast<std::size_t>(type - kFirstMonster);
-    if (type < kFirstMonster || k >= kDesigns.size()) {
+    const auto k = static_cast<std::size_t>(layout_of(ai_.state().players).monster_kind(type));
+    if (k >= kDesigns.size()) {
         return d;
     }
     const Design& m = kDesigns[k];
@@ -1115,7 +1114,8 @@ int AiFleets::create_ship(int owner, const std::array<std::uint8_t, 0x63>& desig
     auto& sh = s.ships;
     int slot = -1;
     for (int i = 0; i < kFleetShipSlots; ++i) {
-        if (sh.u8(i, kShOwner) == kFreeSlotOwner && (sh.u8(i, kShMode) == kModeFree || s.num_ships <= i)) {
+        if (layout_of(s.players).is(SpecialOwner::invaders, sh.u8(i, kShOwner)) &&  // the owner of a free slot
+            (sh.u8(i, kShMode) == kModeFree || s.num_ships <= i)) {
             slot = i;
             break;
         }
@@ -1162,10 +1162,11 @@ void AiFleets::monster_moves() {
         }
         return v;
     };
+    const int breeder = layout_of(s.players).code(SpecialOwner::monster_4);  // the kind that breeds
     int breeders = -1;
     // Stars that monsters are already flying to are left out.
     for (int i = s.num_ships - 1; i >= 0; --i) {
-        if (sh.i8(i, kShOwner) < 8 || sh.u8(i, kShRoam) == 0) {
+        if (!layout_of(s.players).special(sh.i8(i, kShOwner)) || sh.u8(i, kShRoam) == 0) {
             continue;
         }
         const int mode = sh.u8(i, kShMode);
@@ -1180,7 +1181,7 @@ void AiFleets::monster_moves() {
             continue;
         }
         bool retarget = true;
-        if (sh.i8(i, kShOwner) == kBreeder) {
+        if (sh.i8(i, kShOwner) == breeder) {
             const int loc = idx(sh.i16(i, kShLoc));
             if (loc < 0) {
                 continue;
@@ -1197,7 +1198,7 @@ void AiFleets::monster_moves() {
                 if (dest != -1 && breeders == -1) {
                     breeders = 0;
                     for (int j = s.num_ships - 1; j >= 0; --j) {
-                        if (sh.i8(j, kShOwner) == kBreeder && sh.u8(j, kShRoam) != 0 && s8(sh.u8(j, kShMode)) < 5) {
+                        if (sh.i8(j, kShOwner) == breeder && sh.u8(j, kShRoam) != 0 && s8(sh.u8(j, kShMode)) < 5) {
                             ++breeders;
                         }
                     }
@@ -1205,8 +1206,8 @@ void AiFleets::monster_moves() {
                 // quirk: without a target the count stays -1, so a breeder is born anyway and the count is not redone
                 if (breeders < kBreedLimit) {
                     const int star = sh.i16(i, kShLoc);
-                    const int born = create_ship(kBreeder, monster_design(kBreeder), s.stars.i16(star, kStX),
-                                                 s.stars.i16(star, kStY));
+                    const int born =
+                        create_ship(breeder, monster_design(breeder), s.stars.i16(star, kStX), s.stars.i16(star, kStY));
                     if (born != -1) {
                         effects.push_back({AiFleetEffectKind::monster_born, sh.u8(i, kShLoc), 0});
                         OPENMOO2_LOG_DEBUG("sim", "monster {} at star {} breeds monster {}", i, star, born);
@@ -1303,9 +1304,9 @@ int AiFleets::invader_arrives(const std::array<std::uint8_t, 0x63>& design, int 
                               int crew_experience) {
     constexpr int kCrewLevel = 0x71, kCrewExperience = 0x72;
     auto& s = st();
-    const int slot = leader == -1
-                         ? create_ship_near(kInvaderOwner, design, star)
-                         : create_ship(kInvaderOwner, design, s.ships.i16(leader, kShX), s.ships.i16(leader, kShY));
+    const int invaders = layout_of(s.players).code(SpecialOwner::invaders);
+    const int slot = leader == -1 ? create_ship_near(invaders, design, star)
+                                  : create_ship(invaders, design, s.ships.i16(leader, kShX), s.ships.i16(leader, kShY));
     if (slot == -1) {
         return -1;
     }
