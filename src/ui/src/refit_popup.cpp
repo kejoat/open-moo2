@@ -171,29 +171,42 @@ render::TextStyle style_of(std::size_t font, const Colours& colours) {
     return ts;
 }
 
-// Why a ship cannot be refitted, in its cell (#497): red in font 1, wrapped to the cell, every line centred and the
-// block centred in its height (the original's squeeze printer).
+// Why a ship cannot be refitted, in its cell (#497): red in font 1, wrapped to the cell, every line and the block
+// centred (the original's squeeze printer). The height is measured as a whole paragraph, but the lines are printed one
+// by one and the printer always passes over one character after a line: the blank, or, where a word is too long for the
+// cell, a letter of it, which is then lost (verified with the German data).
 void draw_refusal(Surface& surface, const render::FontSet& fonts, const render::Rect& cell, std::string_view text) {
     render::ParagraphStyle style;
     style.font = 1;
     style.colours = {kSetRed, kSetRed, kSetRed};
     style.outline_colour = kRefusalOutline;
-    const render::ParagraphLayout layout = render::squeeze_paragraph(fonts, style, text, cell.w, cell.h);
-    render::TextStyle ts = style_of(layout.style.font, kSetRed);
-    ts.outline_style = layout.style.outline_style;
-    ts.outline_colour = layout.style.outline_colour;
-    ts.hspace = layout.style.hspace;
-    std::int32_t y = cell.y + cell.h / 2 - layout.height() / 2;
-    for (const render::ParagraphLine& line : layout.lines) {
+    const render::ParagraphLayout whole = render::squeeze_paragraph(fonts, style, text, cell.w, cell.h);
+    render::TextStyle ts = style_of(whole.style.font, kSetRed);
+    ts.outline_style = whole.style.outline_style;
+    ts.outline_colour = whole.style.outline_colour;
+    ts.hspace = whole.style.hspace;
+    std::int32_t y = cell.y + cell.h / 2 - whole.height() / 2;
+    while (!text.empty()) {
+        const render::ParagraphLayout rest = render::layout_paragraph(fonts, whole.style, text, cell.w);
+        const render::ParagraphLine& line = rest.lines.front();
         std::int32_t width = 0;
+        std::size_t printed = 0;
         for (const render::ParagraphRun& run : line.runs) {
             width = std::max(width, run.x + render::text_width(fonts, ts, run.text));
+            printed += run.text.size();
         }
         for (const render::ParagraphRun& run : line.runs) {
             render::draw_text(surface.pixels(), fonts, ts, {cell.x + (cell.w - width) / 2 + run.x, y}, run.text,
                               nullptr);
         }
-        y += layout.pitch;
+        // Past the line's characters (a soft hyphen, code 8, is none; a hyphen the printer added is none) and one more.
+        printed -= line.hyphenated && printed > 0 ? 1 : 0;
+        std::size_t used = 0;
+        for (; used < text.size() && printed > 0; ++used) {
+            printed -= text[used] == '\b' ? 0 : 1;
+        }
+        text.remove_prefix(std::min(used + 1, text.size()));
+        y += whole.pitch;
     }
 }
 
