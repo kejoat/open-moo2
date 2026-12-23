@@ -10,6 +10,7 @@
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
@@ -254,6 +255,28 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             const bool german = lang == Language::german;
             CHECK(22 + painter.width(body, german ? def.name_de : def.name_en) <= ui::rules_line_rect(0).w);
             CHECK(painter.wrap(body, german ? def.help_de : def.help_en, 528).size() <= 6);
+        }
+        // The titles of the help boxes (#514): at most two lines, each inside the box.
+        const bool german = lang == Language::german;
+        std::vector<std::string> titles;
+        for (const sim::RuleOptionDef& def : sim::rule_option_registry()) {
+            titles.emplace_back(german ? def.name_de : def.name_en);
+        }
+        for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
+            titles.emplace_back(german ? s.name_de : s.name_en);
+        }
+        for (const ui::SettingRow& row : ui::settings_rows()) {
+            titles.emplace_back(row.label.in(lang));
+        }
+        ui::TextLook head = ui::kHelpBoxText;
+        head.font = 4;
+        for (const std::string& title : titles) {
+            INFO("help box title: " << title);
+            const auto lines = ui::help_title_lines(painter, title);
+            CHECK(lines.size() <= 2);
+            for (const std::string& line : lines) {
+                CHECK(painter.line_width(head, line) <= ui::kHelpBoxTextWidth);
+            }
         }
     }
 }
