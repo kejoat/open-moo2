@@ -34,6 +34,7 @@ def main() -> None:
             orig_step = r.step
 
             def counted():
+                """Counts the generator steps a draw takes."""
                 nonlocal steps
                 steps += 1
                 return orig_step()

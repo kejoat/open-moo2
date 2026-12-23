@@ -25,6 +25,7 @@ LABELS = Path(__file__).resolve().parents[2] / 'docs' / 're' / 'labels.csv'
 
 
 def load_graph(path: Path) -> dict[int, tuple[int, int, list[int]]]:
+    """Reads the call graph: address, end and called addresses."""
     cg = {}
     for line in open(path):
         a, lo, hi, calls = line.rstrip('\n').split(',')
@@ -33,6 +34,7 @@ def load_graph(path: Path) -> dict[int, tuple[int, int, list[int]]]:
 
 
 def closure(cg, root: int) -> set[int]:
+    """Every routine reachable from root."""
     seen, todo = set(), [root]
     while todo:
         a = todo.pop()
@@ -48,6 +50,7 @@ EXTENSION_150 = (0x229500, 0x229580, 'v150_leader_offer_shuffle', '47')
 
 
 def build(cg) -> list[tuple[int, int, str, str]]:
+    """Rows of the table of drawing routines with the steps that reach them."""
     labels = {}
     for r in csv.DictReader(open(LABELS, encoding='utf8')):
         labels[int(r['address'], 16)] = r['name']

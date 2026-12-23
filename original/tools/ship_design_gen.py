@@ -37,6 +37,7 @@ def s16(v: int) -> int:
 
 
 def build(o) -> str:
+    """The text of design.rules."""
     r16 = lambda a: s16(o.r16(a))  # noqa: E731
     r8 = o.r8
     out = [HEADER]

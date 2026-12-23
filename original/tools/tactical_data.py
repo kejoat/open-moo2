@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def install_dir() -> Path | None:
+    """The installed game folder, or None."""
     root = Path(os.environ.get('MOO2_REPO_ROOT') or HERE.parents[1])
     for name in ('1.31-en', '1.31-de', '1.31-fr', '1.31-es'):
         d = root / 'original' / 'install' / name

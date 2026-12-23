@@ -32,11 +32,13 @@ MEMORY = 16 << 20                    # the DOSBox machine's memory
 
 
 def cpu_eip(inst: T.Instance) -> int:
+    """Instruction pointer of the emulated CPU."""
     st = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{inst.port}/api/v1/cpu/state', timeout=5).read())
     return int(st['registers']['eip'])
 
 
 def capture(n: int, save: Path, out: Path, clicks: list[tuple[int, int]], timeout: float = 90) -> int:
+    """Loads the save, clicks into the battle and dumps memory at the start of its round loop."""
     out.mkdir(parents=True, exist_ok=True)
     i = S.load(n, save)
     try:

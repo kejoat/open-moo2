@@ -40,6 +40,7 @@ def load(path: Path) -> tuple[int, list[tuple[int, int, int]]]:
 
 
 def _chains(state: int, n: int, after: int) -> tuple[bool, int]:
+    """Whether drawing rnd(n) from "state" gives "after"; also returns the value."""
     r = Moo2Rng(state)
     v = r.rnd(n)
     return r.state == after, v

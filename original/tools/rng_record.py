@@ -29,6 +29,7 @@ EXPECT_SRAND = bytes.fromhex("a3" "34fe3c00" "89ec")        # at SRAND+0x1e: mov
 
 
 class Api:
+    """Guest memory over the REST API."""
     def __init__(self, port: int) -> None:
         self.base = f"http://127.0.0.1:{port}/api/v1/"
 
@@ -53,6 +54,7 @@ def u32(x: int) -> bytes:
 def build_stubs() -> tuple[bytes, int, int]:
     """Returns (stub code placed at STUB, entry of the rnd stub, entry of the srand stub)."""
     def record(code: bytearray, load_n: bytes, result_reg: bytes) -> None:
+        """Code that appends one entry to the ring buffer."""
         # ebx = count; if count >= CAP skip; edx = count*12; store n, result, state; count++
         code += b"\x53\x52"                                      # push ebx; push edx
         code += b"\x8b\x1d" + u32(RING)                           # mov ebx,[RING]
@@ -85,6 +87,7 @@ def build_stubs() -> tuple[bytes, int, int]:
 
 
 def cmd_install(api: Api) -> None:
+    """install: hooks rnd and srand of the running game."""
     for addr, size in ((STUB, 0x400), (RING, 8), (RING + 8, 4096)):
         if any(api.get(addr, size)):
             sys.exit(f"memory at 0x{addr:x} is not zero: hook already installed or area in use")
@@ -98,6 +101,7 @@ def cmd_install(api: Api) -> None:
 
 
 def read_ring(api: Api) -> list[tuple[int, int, int]]:
+    """All entries of the ring buffer."""
     count = min(struct.unpack("<I", api.get(RING, 4))[0], CAP)
     raw = b"".join(api.get(RING + 4 + i, min(24000, count * 12 - i)) for i in range(0, count * 12, 24000))
     return [struct.unpack_from("<3I", raw, i * 12) for i in range(count)]

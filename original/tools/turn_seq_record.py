@@ -84,6 +84,7 @@ def select_sites(sites_csv: Path, cg_csv: Path, depth: int) -> list[tuple[int, i
     memo: dict[int, bool] = {}
 
     def draws(a: int, seen=()) -> bool:
+        """Whether the routine or one it calls draws random numbers."""
         if a in memo:
             return memo[a]
         if a not in cg or a in seen:
@@ -129,6 +130,7 @@ def find_rnd_150(i: T.Instance) -> int:
 
 
 def install(i: T.Instance, sites: list[tuple[int, int]]) -> int:
+    """Writes the stubs and patches the call sites of the running game."""
     if BUILD == '150':
         return install_150(i, sites)
     if any(i.mem(RING, 0x1000)) or any(i.mem(STUB, 0x800)) or any(i.mem(MSTUB, 0xF000)):
@@ -212,6 +214,7 @@ class Drain:
     wraps at CAP entries, so a turn of any length fits as long as it is polled before CAP new entries pile up."""
 
     def __init__(self, i: T.Instance):
+        """Reads the event ring of the running game in the background."""
         self.i, self.seq, self.ev, self.lost = i, 0, [], 0
         self.lock, self.stop = threading.Lock(), threading.Event()
 
@@ -219,6 +222,7 @@ class Drain:
         return struct.unpack('<I', self.i.mem(RING + 4, 4))[0]
 
     def poll(self) -> int:
+        """Fetches the new events, under the lock."""
         with self.lock:
             return self._poll()
 
@@ -232,6 +236,7 @@ class Drain:
             time.sleep(0.05)
 
     def _poll(self) -> int:
+        """Copies what the ring got since the last poll and counts what was lost."""
         tot = self.total()
         if tot <= self.seq:
             return 0
@@ -278,6 +283,7 @@ def contacts(i: T.Instance) -> str:
 
 
 def write_events(path: Path, ev: list[tuple[int, int, int]], head: str = '', tail: str = '') -> None:
+    """Writes the events as text lines."""
     with open(path, 'w', newline='\n') as f:
         if head:
             f.write(head + '\n')
@@ -303,6 +309,7 @@ def play_turn(i: T.Instance, dr: Drain, actions: list[str], timeout: float = 150
     t_end = time.time() + timeout
 
     def wait(sec: float, quiet: bool = False) -> None:
+        """Waits while the ring keeps being emptied."""
         end, last = time.time() + sec, time.time()
         while time.time() < min(end if not quiet else t_end, t_end):
             if dr.poll():
