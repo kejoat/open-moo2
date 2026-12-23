@@ -55,6 +55,11 @@ add_test(NAME smoke_openmoo2_import_screen_on_request
                  --snap "${CMAKE_CURRENT_BINARY_DIR}/import-screen.png" --log app=info)
 set_tests_properties(smoke_openmoo2_import_screen_on_request PROPERTIES TIMEOUT 60
                      PASS_REGULAR_EXPRESSION "import screen: data folder")
+# The documented way to a crash report (#451): report and small log are written, without folders.
+add_test(NAME smoke_openmoo2_test_crash
+         COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:openmoo2>" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/test-crash"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/crash_option.cmake")
+set_tests_properties(smoke_openmoo2_test_crash PROPERTIES TIMEOUT 90)
 add_test(NAME smoke_openmoo2_viewer_help COMMAND openmoo2-viewer --help)
 set_tests_properties(smoke_openmoo2_viewer_help PROPERTIES PASS_REGULAR_EXPRESSION "--compose")
 add_test(NAME smoke_openmoo2_tool COMMAND openmoo2-tool --json version show)

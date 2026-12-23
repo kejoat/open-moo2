@@ -14,6 +14,7 @@
 #include "openmoo2/render/blend.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/ui/access.hpp"
 
 namespace openmoo2::ui {
@@ -109,6 +110,52 @@ void print_at(Surface& surface, const render::FontSet& fonts, const render::Text
               std::int32_t y, std::string_view text) {
     const auto& clip = surface.clip();
     render::draw_text(surface.pixels(), fonts, style, {x, y}, text, clip ? &*clip : nullptr);
+}
+
+// What a menu entry or a message of the empire is, for the log (#446): our own words, never the screen's.
+std::string_view audience_words(int message) noexcept {
+    switch (message) {
+        case 31:
+            return "propose a treaty";
+        case 32:
+            return "end a treaty";
+        case 33:
+            return "demand";
+        case 34:
+            return "offer a gift";
+        case 35:
+            return "exchange technology";
+        case 36:
+            return "declare war";
+        case 37:
+            return "surrender";
+        case 38:
+            return "good bye";
+        case 43:
+            return "peace treaty";
+        case kReplyEnds:
+            return "the talks are over";
+        case kReplyRefusal:
+            return "refusal";
+        default:
+            return "reply of the empire";
+    }
+}
+
+// The counter-offer of an answer.
+std::string_view counter_words(int kind) noexcept {
+    switch (kind) {
+        case 1:
+            return "money";
+        case 2:
+            return "a system";
+        case 3:
+            return "a tribute";
+        case 4:
+            return "a technology";
+        default:
+            return "none";
+    }
 }
 
 }  // namespace
@@ -864,7 +911,7 @@ void AudienceScreen::show_message(int number, std::uint32_t wording, const sim::
     const std::string& text = it->second[rng.rnd(static_cast<std::uint32_t>(it->second.size())) - 1];
     state_.message = offer != nullptr ? with_offer(text, *offer) : text;
     shown_message_ = number;
-    OPENMOO2_LOG_DEBUG("ui", "audience: message {} of the empire shown", number);
+    OPENMOO2_LOG_DEBUG("ui", "audience: the empire says message {} ({})", number, audience_words(number));
 }
 
 // True when the order first goes to the human on the other side; `then` gets it with his answer.
@@ -930,9 +977,10 @@ void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
         return;
     }
     const sim::CommandResult result = handlers_.send(command, false);
-    OPENMOO2_LOG_DEBUG("ui", "audience: order {} to empire {} sent: refusal {}, answer {}, reply {}, offer {} {}",
-                       command.order.index(), view_.empire, static_cast<int>(result.refusal), result.answer,
-                       result.reply, result.offer_kind, result.message);
+    OPENMOO2_LOG_INFO("ui", "audience: {} to empire {}: {}, {}, counter-offer {} ({})", sim::order_words(command),
+                      view_.empire, result.ok() ? "sent" : "refused by the rules",
+                      result.answer == 1 ? "accepted" : "not accepted", counter_words(result.offer_kind),
+                      result.message);
     last_order_ = command.order;
     pending_.reset();
     state_.money_pick = false;
@@ -1031,8 +1079,8 @@ void AudienceScreen::propose(std::uint8_t kind) {
         return;
     }
     const sim::CommandResult preview = handlers_.send(command, true);
-    OPENMOO2_LOG_DEBUG("ui", "audience: treaty {} proposed to empire {}: counter-offer kind {}", kind, view_.empire,
-                       preview.offer_kind);
+    OPENMOO2_LOG_DEBUG("ui", "audience: treaty {} ({}) proposed to empire {}: counter-offer kind {}", kind,
+                       sim::treaty_words(kind), view_.empire, preview.offer_kind);
     if (preview.ok() && preview.offer_kind != 0 && !art_->counter_menu.entries.empty()) {
         pending_ = command;
         show_message(0xAA, preview.offer_wording, &preview);  // "we will agree if you ..."
@@ -1437,7 +1485,14 @@ void AudienceScreen::exchange_human(std::uint16_t take) {
 
 // A menu entry was chosen: opens a submenu or list, or sends the order.
 void AudienceScreen::choose(std::size_t entry) {
-    OPENMOO2_LOG_DEBUG("ui", "audience: entry {} chosen in menu level {}", entry, static_cast<int>(state_.level));
+    static constexpr std::array<std::string_view, 13> kLevels{
+        "main menu",     "treaty menu",       "end-treaty menu",    "war question", "surrender question",
+        "counter-offer", "better offer",      "system question",    "demand menu",  "gift menu",
+        "pick list",     "exchange question", "answer to a request"};
+    OPENMOO2_LOG_DEBUG(
+        "ui", "audience: entry {} chosen in the {}{}{}", entry, kLevels[static_cast<std::size_t>(state_.level)],
+        state_.level == AudienceLevel::main ? ": " : "",
+        state_.level == AudienceLevel::main ? audience_words(view_.messages[entry]) : std::string_view{});
     const bool asks_first = state_.level == AudienceLevel::main &&
                             (view_.messages[entry] == 36 || view_.messages[entry] == 37);  // war, surrender
     if (!asks_first && state_.level != AudienceLevel::better) {  // (the words about a better offer stay)

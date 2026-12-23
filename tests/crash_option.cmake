@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+# The hidden --test-crash option (#451): the program fails, writes a crash report and the small log, and neither holds a
+# folder of the test. Run with -DGAME=<openmoo2> -DWORK=<folder>.
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}/config" "${WORK}/private-data-folder")
+set(ENV{OPENMOO2_CONFIG_DIR} "${WORK}/config")
+execute_process(COMMAND "${GAME}" --headless --mute --skip-intro --frames 5 --window 640x480 --test-crash
+                        --data "${WORK}/private-data-folder" --save-dir "${WORK}/private-saves"
+                RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)
+if(code STREQUAL "0")
+    message(FATAL_ERROR "--test-crash ended with code 0\n${out}${err}")
+endif()
+file(GLOB reports "${WORK}/config/logs/crash/crash-*.txt")
+if(NOT reports)
+    message(FATAL_ERROR "no crash report (code ${code})\n${out}${err}")
+endif()
+file(READ "${WORK}/config/logs/openmoo2.log" small)
+if(NOT small MATCHES "command line:")
+    message(FATAL_ERROR "the small log has no start line:\n${small}")
+endif()
+foreach(report IN LISTS reports)
+    file(READ "${report}" text)
+    string(FIND "${text}${small}" "${WORK}/private" found)
+    if(NOT found EQUAL -1)
+        message(FATAL_ERROR "a folder of the test is in the report or the small log:\n${small}")
+    endif()
+endforeach()
+file(TO_NATIVE_PATH "${WORK}/private" native)
+foreach(report IN LISTS reports)
+    file(READ "${report}" text)
+    string(FIND "${text}${small}" "${native}" found)
+    if(NOT found EQUAL -1)
+        message(FATAL_ERROR "a folder of the test is in the report or the small log:\n${small}")
+    endif()
+endforeach()

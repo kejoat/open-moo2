@@ -47,6 +47,7 @@ Expected<LoadedSave, SaveError> load_remake(const Bytes& bytes, const std::files
 }  // namespace
 
 Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::path& path) {
+    log::hide_folder(path.parent_path());
     std::ifstream in(path, std::ios::binary);
     if (!in) {
         OPENMOO2_LOG_DEBUG("save", "'{}' cannot be opened", log::path_str(path));
@@ -100,6 +101,7 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
 }
 
 std::string write_save_with_sidecar(const std::filesystem::path& path, const SaveFile& save, Sidecar settings) {
+    log::hide_folder(path.parent_path());
     const auto bytes = serialize_original_save(save, path.string());
     if (!bytes) {
         return bytes.error().message;
@@ -121,6 +123,7 @@ std::string write_save_with_sidecar(const std::filesystem::path& path, const Sav
 
 std::string write_remake_game(const std::filesystem::path& path, const SaveFile& save, const Sidecar& settings,
                               std::string_view origin, std::string_view origin_sha256) {
+    log::hide_folder(path.parent_path());
     std::optional<Sidecar> carried = settings;
     auto remake = from_original_save(save, carried, origin, origin_sha256, path.string());
     if (!remake) {

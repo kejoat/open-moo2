@@ -482,6 +482,8 @@ void ResearchBoxScreen::press(render::Point at) noexcept {
         state_.cancel_pressed = true;
     } else if (state_.slot && pick_ && !view_.slots[*state_.slot].lines.empty()) {
         pick_armed_ = true;
+    } else {
+        OPENMOO2_LOG_DEBUG("ui", "research screen: nothing to choose at {},{}, the click is ignored", at.x, at.y);
     }
 }
 

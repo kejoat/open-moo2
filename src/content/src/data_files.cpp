@@ -4,6 +4,8 @@
 #include "openmoo2/content/data_files.hpp"
 
 #include <format>
+#include <mutex>
+#include <set>
 #include <system_error>
 
 #include "openmoo2/content/paths.hpp"
@@ -13,7 +15,23 @@ namespace openmoo2::content {
 
 namespace fs = std::filesystem;
 
+namespace {
+
+// A missing archive is told once per run and folder, in the small log too (module "data"): every picture of it asks.
+void report_missing(const fs::path& dir, const std::string& name) {
+    static std::mutex mutex;
+    static std::set<std::string> told;
+    const std::scoped_lock lock{mutex};
+    if (told.insert(to_utf8(dir) + '/' + name).second) {
+        OPENMOO2_LOG_WARN("data", "data file {} is not in the data folder; what needs it is left out",
+                          log::untrusted(name));
+    }
+}
+
+}  // namespace
+
 DataFiles::DataFiles(fs::path dir) : dir_(std::move(dir)) {
+    log::hide_folder(dir_);
     std::error_code ec;
     for (fs::directory_iterator it(dir_, ec), end; !ec && it != end; it.increment(ec)) {
         std::error_code ec2;
@@ -53,7 +71,9 @@ Expected<std::shared_ptr<const formats::LbxArchive>, std::string> DataFiles::arc
     }
     const auto path = paths_.find(up);
     if (path == paths_.end()) {
-        OPENMOO2_LOG_DEBUG("content", "archive {} is not there", log::untrusted(up));
+        if (error_.empty()) {
+            report_missing(dir_, up);
+        }
         return Unexpected<std::string>{
             error_.empty() ? std::format("archive '{}' is not in the data folder '{}'", up, to_utf8(dir_)) : error_};
     }

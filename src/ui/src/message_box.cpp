@@ -312,6 +312,8 @@ Transition ConfirmBoxScreen::handle(const InputEvent& event) {
         if (kConfirmNoField.contains(event.pos)) {
             return answer(false);
         }
+        OPENMOO2_LOG_DEBUG("ui", "confirm box: the click at {},{} is beside YES and NO and ignored", event.pos.x,
+                           event.pos.y);
     }
     return Transition::stay();
 }
@@ -331,7 +333,10 @@ void ConfirmBoxScreen::draw(Surface& surface) {
 
 NoticeBoxScreen::NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
                                  std::string text, std::uint8_t text_base, render::Point shift)
-    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)), text_base_(text_base), shift_(shift) {}
+    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)), text_base_(text_base), shift_(shift) {
+    // The text itself is the game's: the line before this one tells what the box is about (#446).
+    OPENMOO2_LOG_DEBUG("ui", "message box opens ({} characters of the game's text)", text_.size());
+}
 
 // Any key or left click closes.
 Transition NoticeBoxScreen::handle(const InputEvent& event) {

@@ -307,6 +307,7 @@ std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFi
 
 Expected<sim::CommandResult, SaveError> preview_command(const SaveFile& save, const sim::TurnRules& rules,
                                                         const sim::Command& command, std::string_view name) {
+    const log::Mark mark{"[preview, nothing is changed] "};
     auto state = to_turn_state(save, name);
     if (!state) {
         return Unexpected<SaveError>{state.error()};

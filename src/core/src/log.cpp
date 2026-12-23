@@ -18,6 +18,7 @@
 #include <mutex>
 #include <system_error>
 #include <thread>
+#include <utility>
 
 #include "log_internal.hpp"
 #include "openmoo2/core/crash.hpp"
@@ -268,6 +269,62 @@ std::string read_env(const char* name) {
 #endif
 }
 
+// What Mark and Quiet set for this thread.
+thread_local const char* g_mark = nullptr;
+thread_local int g_quiet = 0;
+
+// The folders of hide_folder(), with '/' as their separator, longest first.
+struct Hidden {
+    std::mutex mutex;
+    std::vector<std::string> folders;
+};
+Hidden& hidden() {
+    static Hidden instance;
+    return instance;
+}
+
+// The same character in a path: either separator, and on Windows either case.
+bool same_in_path(char a, char b) noexcept {
+    a = a == '\\' ? '/' : a;
+    b = b == '\\' ? '/' : b;
+#if defined(_WIN32)
+    return lower_ascii(a) == lower_ascii(b);
+#else
+    return a == b;
+#endif
+}
+
+// Takes the hidden folders out of the text from `from` on.
+void strip_folders(std::string& line, std::size_t from) {
+    auto& h = hidden();
+    const std::scoped_lock lock{h.mutex};
+    for (const std::string& folder : h.folders) {
+        const std::size_t leaf = folder.find_last_of('/') + 1;
+        std::size_t at = from;
+        while (at + folder.size() <= line.size()) {
+            const auto found = std::search(line.begin() + static_cast<std::ptrdiff_t>(at), line.end(), folder.begin(),
+                                           folder.end(), same_in_path);
+            if (found == line.end()) {
+                break;
+            }
+            at = static_cast<std::size_t>(found - line.begin());
+            const std::size_t end = at + folder.size();
+            const bool starts = at == from || std::string_view{" '\"=(:["}.find(line[at - 1]) != std::string_view::npos;
+            const bool below = end < line.size() && (line[end] == '/' || line[end] == '\\');
+            const bool alone =
+                end >= line.size() || std::string_view{" '\":;,)]"}.find(line[end]) != std::string_view::npos;
+            if (starts && below) {
+                line.erase(at, folder.size() + 1);
+            } else if (starts && alone) {
+                line.erase(at, leaf);
+                at += folder.size() - leaf;
+            } else {
+                ++at;
+            }
+        }
+    }
+}
+
 void set_error(std::string* error, std::string text) {
     if (error != nullptr) {
         *error = std::move(text);
@@ -494,6 +551,8 @@ void shutdown() noexcept {
     state().files.clear();
     state().small_on = false;
     apply_levels_locked(state());
+    const std::scoped_lock hidden_lock{hidden().mutex};
+    hidden().folders.clear();
 }
 
 void flush() noexcept {
@@ -568,6 +627,39 @@ std::string untrusted(std::string_view text, std::size_t max_bytes) {
     return out;
 }
 
+void hide_folder(const std::filesystem::path& folder) noexcept {
+    try {
+        std::string text = path_str(folder);
+        std::ranges::replace(text, '\\', '/');
+        while (text.size() > 1 && text.ends_with('/')) {
+            text.pop_back();
+        }
+        // A bare name is a word that lines hold anyway, and a root hides nothing.
+        if (text.size() < 4 || text.find('/') == std::string::npos) {
+            return;
+        }
+        auto& h = hidden();
+        const std::scoped_lock lock{h.mutex};
+        if (std::ranges::find(h.folders, text) == h.folders.end()) {
+            h.folders.push_back(std::move(text));
+            std::ranges::sort(h.folders, std::greater{}, &std::string::size);
+        }
+    } catch (...) {  // NOLINT(bugprone-empty-catch): logging must never throw into the caller
+    }
+}
+
+const char* Mark::swap(const char* text) noexcept {
+    return std::exchange(g_mark, text);
+}
+
+Quiet::Quiet() noexcept {
+    ++g_quiet;
+}
+
+Quiet::~Quiet() {
+    --g_quiet;
+}
+
 std::uint64_t thread_id() noexcept {
     thread_local const std::uint64_t id = internal::os_thread_id();
     return id;
@@ -577,6 +669,9 @@ namespace detail {
 
 void emit(Module& mod, Level lvl, const std::source_location& loc, std::string_view fmt,
           std::format_args args) noexcept {
+    if (g_quiet > 0 && lvl < Level::warn) {
+        return;
+    }
     auto& st = state();
     try {
         thread_local std::string line;  // reused: no allocation per line after warm-up
@@ -587,12 +682,16 @@ void emit(Module& mod, Level lvl, const std::source_location& loc, std::string_v
                        mod.name(), thread_id(), own_function_name(loc.function_name()),
                        source_file_name(loc.file_name()), loc.line());
         const std::size_t message = line.size();
+        if (g_mark != nullptr) {
+            line += g_mark;
+        }
         try {
             std::vformat_to(std::back_inserter(line), fmt, args);
         } catch (const std::exception& e) {
             std::format_to(std::back_inserter(line), "<log format error: {}; format '{}'>", e.what(), fmt);
         }
-        if (line.find_first_of("/\\", message) != std::string::npos) {  // only a path can hold the home folder
+        if (line.find_first_of("/\\", message) != std::string::npos) {  // only a path can hold a folder
+            strip_folders(line, message);
             line.resize(message + internal::hide_home(line.data() + message, line.size() - message));
         }
         st.ring.push(line);

@@ -28,6 +28,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -473,7 +474,8 @@ private:
                 w->answer(std::nullopt, nullptr);
                 return;
             }
-            OPENMOO2_LOG_INFO("app", "tactical battle ended: result {} after {} rounds", result, rounds);
+            OPENMOO2_LOG_INFO("app", "tactical battle ended: result {} ({}) after {} rounds", result,
+                              sim::winner_words(result), rounds);
             w->answer(result, &r);
         };
         auto view = ui::tactical_setup_from_state(run->state, ts.current_player);

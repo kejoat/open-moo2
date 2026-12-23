@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -257,16 +258,61 @@ void report_error(const std::string& text) {
     }
 }
 
-// The step trail of a bug report: which key or button reached which screen. What is typed is not logged.
+// A key's name for the log; of a character key the character itself.
+std::string key_words(const ui::InputEvent& e) {
+    switch (e.key) {
+        case ui::Key::escape:
+            return "Esc";
+        case ui::Key::enter:
+            return "Enter";
+        case ui::Key::backspace:
+            return "Backspace";
+        case ui::Key::tab:
+            return "Tab";
+        case ui::Key::space:
+            return "Space";
+        case ui::Key::left:
+            return "Left";
+        case ui::Key::right:
+            return "Right";
+        case ui::Key::up:
+            return "Up";
+        case ui::Key::down:
+            return "Down";
+        case ui::Key::page_up:
+            return "PageUp";
+        case ui::Key::page_down:
+            return "PageDown";
+        case ui::Key::home:
+            return "Home";
+        case ui::Key::end:
+            return "End";
+        case ui::Key::del:
+            return "Delete";
+        case ui::Key::function:
+            return std::format("F{}", e.number);
+        case ui::Key::character:
+            return std::format("'{}'", e.character);
+        case ui::Key::other:
+            break;
+    }
+    return "without a name";
+}
+
+// The step trail of a bug report: which key or button reached which screen, written before the screen acts on it. What
+// is typed into a name or search field is not logged.
 void log_input(const ui::InputEvent& e, ui::ScreenStack& stack) {
     const std::string_view screen = stack.top() != nullptr ? stack.top()->name() : std::string_view{"none"};
     if (e.type == ui::InputEvent::Type::key_down) {
-        // Key and number are those of ui::Key (input.hpp); a character key shows only that it was one.
-        OPENMOO2_LOG_DEBUG("app", "screen '{}': key {} number {} shift={} ctrl={} alt={}", screen,
-                           static_cast<int>(e.key), e.number, e.shift, e.ctrl, e.alt);
+        const bool types = stack.top() != nullptr && stack.top()->takes_text() &&
+                           (e.key == ui::Key::character || e.key == ui::Key::space || e.key == ui::Key::other);
+        OPENMOO2_LOG_DEBUG("app", "screen '{}': key {} shift={} ctrl={} alt={}", screen,
+                           types ? std::string{"typed into a field"} : key_words(e), !types && e.shift, e.ctrl, e.alt);
     } else if (e.type == ui::InputEvent::Type::mouse_down) {
-        OPENMOO2_LOG_DEBUG("app", "screen '{}': mouse button {} at {},{}", screen, static_cast<int>(e.button), e.pos.x,
-                           e.pos.y);
+        const std::string_view button = e.button == ui::MouseButton::left    ? "left"
+                                        : e.button == ui::MouseButton::right ? "right"
+                                                                             : "middle";
+        OPENMOO2_LOG_DEBUG("app", "screen '{}': {} mouse button pressed at {},{}", screen, button, e.pos.x, e.pos.y);
     } else if (e.type == ui::InputEvent::Type::mouse_wheel) {
         OPENMOO2_LOG_TRACE("app", "screen '{}': wheel {}", screen, e.wheel);
     }
@@ -842,8 +888,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.save = save;
     restore_seat_logs(session);  // a hot seat: the log of every human
     note_known_fleets(session);  // the first turn after a load must not take known fleets for new ones
-    OPENMOO2_LOG_DEBUG("app", "{}: game of player {} loaded, hot seat={}",
-                       log::path_str(content::from_utf8(options.load)), session.viewer, hotseat_game(session));
+    OPENMOO2_LOG_INFO("app", "{}: game of player {} loaded, hot seat={}",
+                      log::path_str(content::from_utf8(options.load)), session.viewer, hotseat_game(session));
     if (hotseat_game(session)) {
         return open_next_player(session, options.load);
     }
@@ -921,9 +967,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    OPENMOO2_LOG_INFO("app", "loaded {}: stardate {}.{}, {} stars, {} nebulae, galaxy {}x{}, map scale {}", name,
-                      state->stardate_x10 / 10, state->stardate_x10 % 10, view.stars.size(), view.nebulae.size(),
-                      view.width, view.height, scale);
+    OPENMOO2_LOG_DEBUG("app", "galaxy map built ({}): stardate {}.{}, {} stars, {} nebulae, galaxy {}x{}, map scale {}",
+                       name, state->stardate_x10 / 10, state->stardate_x10 % 10, view.stars.size(), view.nebulae.size(),
+                       view.width, view.height, scale);
     session.viewer = state->current_player;
     sim::MapOverlayView overlay_data = sim::map_overlay_view(*state, view);
     auto map = std::make_unique<ui::GalaxyMapScreen>(
@@ -2441,6 +2487,7 @@ Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& se
     }
     sim::TurnState& state = *prepared->state;
     state.council_preview = true;
+    const log::Mark mark{"[preview of the turn, thrown away] "};  // its lines are no events (#441)
     const sim::TurnReport report = sim::run_turn(state, *prepared->rules);
     if (!report.ok) {
         return Unexpected<std::string>{std::format("council preview: {}", report.error)};
@@ -2604,6 +2651,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         collect_turn_reports(session, *state);
     }
     if (!auto_save_error.empty()) {  // shown like the other reports of the turn, never lost silently
+        OPENMOO2_LOG_WARN("app", "a report box about the failed auto-save is queued: {}", auto_save_error);
         session.pending_reports.push_back(
             session.language == Language::german
                 ? std::format("Automatisches Speichern ist fehlgeschlagen: {}", auto_save_error)
@@ -2705,6 +2753,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     host.star_shown = [&session](std::int16_t now) { session.shown_star = now; };
     host.preview = [&session, rules, opened, shown_star = star.value_or(-1)](
                        const std::vector<sim::LeaderStep>& steps) -> std::optional<sim::LeadersView> {
+        const log::Mark mark{"[preview, nothing is changed] "};
         auto next = save::to_leaders_view_after(**opened, session.viewer, *rules, steps, session.save_name, shown_star);
         if (!next) {
             OPENMOO2_LOG_WARN("app", "leader order not possible: {}", next.error().message);
@@ -4587,6 +4636,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     std::int64_t frame = 0;
     bool running = true;
     while (running && (frame_limit == 0 || frame < frame_limit)) {
+        if (options.test_crash) {  // the hidden test option only (#451)
+            OPENMOO2_LOG_INFO("app", "--test-crash: crashing now on purpose, a crash report follows");
+            std::terminate();
+        }
         // Platform events become screen events.
         for (const platform::Event& e : window.poll_events()) {
             switch (e.type) {

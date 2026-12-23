@@ -418,7 +418,10 @@ Transition ColonyPopup::notice(const std::string& text) const {
 
 // A button of the popup: an answer leaves it, the others steer the bombing or show why not.
 Transition ColonyPopup::press(ColonyPopupButton button) {
-    OPENMOO2_LOG_DEBUG("ui", "colony popup: button {}", static_cast<int>(button));
+    static constexpr std::array<std::string_view, 7> kWords{"cancel", "bomb",         "halt",   "drop all",
+                                                            "invade", "mind control", "destroy"};
+    OPENMOO2_LOG_DEBUG("ui", "colony popup: button {} ({})", static_cast<int>(button),
+                       kWords[static_cast<std::size_t>(button)]);
     const auto leave = [this](int answer) {
         if (model_.answer) {
             model_.answer(answer);

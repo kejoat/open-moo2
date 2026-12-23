@@ -970,6 +970,7 @@ Transition BuildScreen::ask(std::size_t e_string, std::function<void(bool)> answ
         answer(true);
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "build screen: question {:#x} asked", e_string);
     return open_over(std::make_unique<ConfirmBoxScreen>(art_->confirm, art_->fonts, art_->texts.e_string(e_string),
                                                         std::move(answer)));
 }
@@ -997,6 +998,7 @@ Transition BuildScreen::tick() {
     if (pending_notice_ && art_ && art_->notice) {
         const std::size_t number = *pending_notice_;
         pending_notice_.reset();
+        OPENMOO2_LOG_DEBUG("ui", "build screen: message box {:#x}", number);
         return open_over(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(number)));
     }
     ++state_.frame;
@@ -1217,7 +1219,10 @@ BuildButton BuildScreen::button_at(render::Point at) const noexcept {
 
 // A button was let go on itself.
 Transition BuildScreen::release_button(BuildButton button) {
-    OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: button {}", view_.colony, static_cast<int>(button));
+    static constexpr std::array<std::string_view, 7> kWords{"none",   "OK",    "cancel", "automatic build",
+                                                            "repeat", "refit", "design"};
+    OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: button {} ({})", view_.colony, static_cast<int>(button),
+                       kWords[static_cast<std::size_t>(button)]);
     switch (button) {
         case BuildButton::ok:
             return on_ok();

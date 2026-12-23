@@ -364,6 +364,7 @@ ui::Transition sell(const VisitPtr& visit, std::uint8_t building, bool satellite
         return ui::Transition::stay();
     }
     // Asked on a copy: the box comes only when the building can be sold.
+    const log::Mark mark{"[preview, nothing is changed] "};
     const sim::CommandResult r = sim::apply_command(
         *state, *rules,
         sim::Command{.player = v.session.viewer, .order = sim::SellBuilding{.colony = v.colony, .building = building}});

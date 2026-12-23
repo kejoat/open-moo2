@@ -17,4 +17,5 @@ openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/gal
     src/movement_trip.cpp src/movement_retreat.cpp src/turn.cpp src/turn_history.cpp src/turn_small.cpp src/turn_reports.cpp src/invaders.cpp src/battle_film.cpp src/ai_rules.cpp src/ai_buildings.cpp src/ai_data.cpp
     src/ai_needs.cpp src/ai_colonies.cpp src/ai_colonise.cpp src/ai_power.cpp src/ai_planet_defence.cpp src/ai_worth.cpp src/ai_planner.cpp src/ai_deficit.cpp src/ai_fleets.cpp src/ai_fleet_data.cpp src/ai_fleet_attack.cpp src/ai_fleet_colony.cpp src/ai_fleet_defence.cpp src/ai_fleet_misc.cpp src/design_rules.cpp src/ship_design.cpp src/ship_design_ai.cpp src/ship_design_screen.cpp src/design_editor.cpp src/design_order.cpp
     src/new_game_rules.cpp src/new_game_start.cpp src/advanced_start.cpp src/race_rules.cpp src/race_description.cpp src/custom_race.cpp src/picks_again.cpp src/rule_options.cpp src/rule_fixes.cpp
+    src/log_words.cpp
     DEPS openmoo2::core)

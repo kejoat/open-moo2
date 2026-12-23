@@ -780,7 +780,10 @@ Transition FleetPanel::handle(const InputEvent& event) {
                         hover(std::nullopt);
                         return close();
                     }
-                    OPENMOO2_LOG_DEBUG("ui", "fleet box: button {} clicked", static_cast<int>(layout_.buttons[k]));
+                    static constexpr std::array<std::string_view, 6> kWords{"close",  "outpost",   "colonize",
+                                                                            "engage", "transport", "attack"};
+                    OPENMOO2_LOG_DEBUG("ui", "fleet box: button {} ({}) clicked", static_cast<int>(layout_.buttons[k]),
+                                       kWords[static_cast<std::size_t>(layout_.buttons[k])]);
                     const bool outpost = layout_.buttons[k] == PanelButton::outpost;
                     if ((outpost || layout_.buttons[k] == PanelButton::colonize) && hooks_.settle) {
                         hover(std::nullopt);

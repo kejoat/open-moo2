@@ -11,6 +11,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/picture.hpp"
+#include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -965,8 +966,8 @@ void TacticalScreen::finish_if_over() {
     const std::string unsupported = battle_->unsupported();
     ended_ = ended_ || result_ != 0 || rounds_ >= r.max_rounds || !unsupported.empty();
     if (ended_ && r.on_end) {
-        OPENMOO2_LOG_INFO("ui", "battle screen: battle over, result {} after {} rounds, stopped by '{}'", result_,
-                          rounds_, unsupported);
+        OPENMOO2_LOG_INFO("ui", "battle screen: battle over, result {} ({}) after {} rounds, stopped by '{}'", result_,
+                          sim::winner_words(result_), rounds_, unsupported);
         const auto tell = std::move(r.on_end);
         r.on_end = nullptr;
         tell(r, result_, rounds_, unsupported);

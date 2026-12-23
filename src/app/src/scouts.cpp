@@ -259,6 +259,7 @@ std::string scout_words(const Session& session, const ScoutReport& report) {
 // At the turn's start only "no star left" is told.
 void tell_scouts(Session& session, const ScoutReport& report) {
     if (report.done > 0) {
+        OPENMOO2_LOG_DEBUG("app", "a report box about a scout is queued");
         session.pending_reports.push_back(render::utf8_to_font_text(scout_words(session, report)));
     }
 }

@@ -52,6 +52,7 @@ public:
     ShipWindowScreen(sim::ShipWindowView view, std::shared_ptr<const ShipWindowArt> art, Rename rename = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ship-window"; }
+    [[nodiscard]] bool takes_text() const noexcept override { return typing_.has_value(); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
