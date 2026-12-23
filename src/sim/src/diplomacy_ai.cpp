@@ -228,8 +228,9 @@ void Diplomacy::ai_treaties() {
                         }
                     }
                 }
+                OPENMOO2_LOG_TRACE("sim", "diplomacy: treaty round of {} with {}: scores {} / {} / {}", i, j, t, t2,
+                                   t3);
             }
-            OPENMOO2_LOG_TRACE("sim", "diplomacy: treaty round of {} with {}: scores {} / {} / {}", i, j, t, t2, t3);
             ally_attacked(i, j);
             refusal_penalty(i, j);
             refusal_penalty(i, j);
@@ -748,9 +749,9 @@ void Diplomacy::ai_messages() {
                 set8(i, kEvPool, j, 0);
                 set8(j, kEvPool, i, 0);
             }
+            OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} has message {} for empire {} (event {})", i,
+                               u8(i, kEvPool, j), j, u8(i, kEvKind, j));
         }
-        OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} has message {} for empire {} (event {})", i, u8(i, kEvPool, j),
-                           j, u8(i, kEvKind, j));
     }
 }
 

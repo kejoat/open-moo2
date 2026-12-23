@@ -3,8 +3,9 @@
 // The data of the council screen and the outcome of a vote, computed on a copy of the state.
 #include "openmoo2/sim/council_view.hpp"
 
-namespace openmoo2::sim {
 #include "openmoo2/core/log.hpp"
+
+namespace openmoo2::sim {
 namespace {
 
 constexpr int pLeaderName = 0x01, pRaceName = 0x15, pRaceId = 0x25, pLastVote = 0xE71, kNameBytes = 20,

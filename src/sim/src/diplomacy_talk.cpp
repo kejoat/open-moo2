@@ -811,8 +811,8 @@ AskChoice Diplomacy::ask_choice(int a, int h) {
     ebx = s32(ebx + leader_bonus(h));
     ebx = s32(ebx + 0xF - difficulty());
     // The sum decides the chance, the pressure counter (+0x88F) the readiness.
-    OPENMOO2_LOG_TRACE("sim", "diplomacy: ask {} of {}: grievance {} (reason {}), weight {}", a, h, best, reason, s);
     const I s = s16(ebx);
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: ask {} of {}: grievance {} (reason {}), weight {}", a, h, best, reason, s);
     const I counter = u8(a, kV88F, h);
     I chance = 0;
     if (s >= 0) {

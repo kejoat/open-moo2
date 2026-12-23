@@ -416,13 +416,13 @@ std::vector<std::uint16_t> Ai::strength_pass() {
                        out[static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe)]);
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ai power: strengths of {} ships against {} empires rated", s_.num_ships, npl);
     return out;
 }
 
 std::array<int, 4> Ai::bomb_strengths_now(int ship) {
     sync_design(true);
     const std::array<int, 4> v = strength_vs_planet_shields(ship);
-    OPENMOO2_LOG_TRACE("sim", "ai power: strengths of {} ships against {} empires rated", s_.num_ships, npl);
     design_ships_back();
     return v;
 }
