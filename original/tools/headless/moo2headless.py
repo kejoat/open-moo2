@@ -606,7 +606,7 @@ def cmd_mouse(a):
     inst.focus()
     # relative (rel): no homing, a.x/a.y are mickey deltas from where the pointer is (use after a drag)
     with X11(a.id) as x:
-        if not a.rel and a.action != 'up':
+        if not a.rel and a.action not in ('up', 'right-up'):
             for _ in range(40):
                 x.move(-60, -60)
                 x.sync()
@@ -626,8 +626,8 @@ def cmd_mouse(a):
                 time.sleep(0.008)
             time.sleep(0.2)
 
-        if a.action == 'up':
-            x.button(1, False)
+        if a.action in ('up', 'right-up'):
+            x.button(3 if a.action == 'right-up' else 1, False)
             x.sync()
         else:
             goto(0, 0, a.x, a.y)
@@ -635,8 +635,8 @@ def cmd_mouse(a):
                 exact_correct(inst, x, a)
         if a.action in ('left', 'right'):
             click(x, a.action == 'right')
-        elif a.action in ('down', 'drag'):
-            x.button(1, True)
+        elif a.action in ('down', 'right-down', 'drag'):
+            x.button(3 if a.action == 'right-down' else 1, True)
             x.sync()
             if a.action == 'drag':
                 goto(a.x, a.y, a.to[0], a.to[1], 6)
@@ -809,7 +809,7 @@ def main():
     m.add_argument('x', type=int)
     m.add_argument('y', type=int)
     m.add_argument('action', nargs='?', default='left',
-                   choices=('left', 'right', 'move', 'down', 'up', 'drag'),
+                   choices=('left', 'right', 'move', 'down', 'up', 'drag', 'right-down', 'right-up'),
                    help='down = press and keep it, up = release (X Y ignored), drag = press at X Y, move to --to, keep')
     m.add_argument('--to', type=int, nargs=2, metavar=('X2', 'Y2'), default=(0, 0), help='drag target')
     m.add_argument('--rel', action='store_true', help='no homing: X Y are mickey deltas from the current pointer')

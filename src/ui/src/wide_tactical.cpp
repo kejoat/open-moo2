@@ -328,6 +328,11 @@ std::optional<render::Point> TacticalPanelPlaces::on_panel(render::Point canvas)
     return std::nullopt;
 }
 
+std::int32_t TacticalPanelPlaces::on_canvas(std::int32_t panel_x) const {
+    const auto p = std::ranges::find_if(kParts, [panel_x](const PanelPart& k) { return panel_x < k.to; });
+    return p == kParts.end() ? panel_x : panel_x + p->way(width);
+}
+
 ScreenHelp TacticalPanelPlaces::on_canvas(ScreenHelp help) const {
     for (HelpArea& a : help.areas) {
         const auto p = std::ranges::find_if(kParts, [&a](const PanelPart& k) { return a.x1 < k.to; });

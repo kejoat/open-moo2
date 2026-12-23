@@ -38,11 +38,10 @@ inline constexpr std::int32_t kOptionsStep = 7;         // pixels per drawn page
 inline constexpr std::int32_t kLampX = 0x10B;
 inline constexpr std::int32_t kLampRow = 0x10;    // distance of the lamps
 inline constexpr std::int32_t kLampFirst = 0x58;  // the first lamp below the picture's top row
-// The click zones of the lamps, measured in the original (2026-12-20): x 268..413 for every lamp, y rows (first and
-// last pixel) of the five lamps, which do not lie 16 apart.
-inline constexpr std::int32_t kLampZoneX1 = 268, kLampZoneX2 = 413;
+// The click zones of the lamps: 144 x 14 pixels each, 16 apart (the original's field table, 2026-12-23).
+inline constexpr std::int32_t kLampZoneX1 = 264, kLampZoneX2 = 407;
 inline constexpr std::array<std::array<std::int32_t, 2>, 5> kLampZoneY{
-    {{389, 402}, {404, 418}, {421, 434}, {437, 450}, {454, 467}}};
+    {{383, 396}, {399, 412}, {415, 428}, {431, 444}, {447, 460}}};
 inline constexpr render::Point kOptionsInfoAt{0x12A, 0x12D};      // the button that closes the panel
 inline constexpr render::Point kOptionsDestructAt{0x11B, 0x15C};  // the self destruct button
 inline constexpr std::int32_t kOptionsPictureW = 170, kOptionsPictureH = 180;

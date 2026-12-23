@@ -1293,26 +1293,38 @@ Transition TacticalScreen::click_map(render::Point at) {
     return order(fire);
 }
 
+// The portrait and the key C: the current ship in the middle of the view.
+Transition TacticalScreen::show_current() {
+    if (!waiting()) {
+        return Transition::stay();
+    }
+    const sim::RecordTable& S = run_->state.combat.ships;
+    const int cur = run_->state.current;
+    return order({sim::TacticalOrder::Kind::look, S.u8(cur, sim::sf::grid_x), S.u8(cur, sim::sf::grid_y)});
+}
+
 Transition TacticalScreen::click_panel(render::Point at) {
     using Kind = sim::TacticalOrder::Kind;
     const auto in = [at](const render::ClipRect& r) {
         return at.x >= r.x1 && at.x <= r.x2 && at.y >= r.y1 && at.y <= r.y2;
     };
-    for (std::size_t k = 0; k < kTacticalButtonCount; ++k) {
-        if (in(kTacticalButtons[k].hit)) {
-            return press(static_cast<TacticalButton>(k));
-        }
-    }
-    constexpr std::int32_t kTabW = 73, kTabH = 15;
-    for (std::size_t k = 0; k < kTacticalTabs.size(); ++k) {
-        const render::Point t = kTacticalTabs[k];
-        if (in({t.x, t.y, t.x + kTabW - 1, t.y + kTabH - 1})) {
-            specials_ = k == 1;
-            return Transition::stay();
+    if (!options_.shown()) {  // the open options panel leaves only the radar, the weapons and the portrait
+        for (std::size_t k = 0; k < kTacticalButtonCount; ++k) {
+            if (in(kTacticalButtons[k].hit)) {
+                return press(static_cast<TacticalButton>(k));
+            }
         }
     }
     if (!waiting()) {
         return Transition::stay();
+    }
+    if (!options_.shown()) {
+        for (std::size_t k = 0; k < kTacticalTabFields.size(); ++k) {
+            if (in(kTacticalTabFields[k])) {
+                specials_ = k == 1;
+                return Transition::stay();
+            }
+        }
     }
     const sim::TacticalState& s = run_->state;
     if (!specials_ && at.x >= kTacticalRowX1 && at.x <= kTacticalRowX2 && at.y >= kTacticalRowY) {
@@ -1322,15 +1334,73 @@ Transition TacticalScreen::click_panel(render::Point at) {
         }
         return Transition::stay();
     }
+    if (in(kTacticalPortrait)) {
+        return show_current();
+    }
+    if (s.step_word == 1) {
+        return in(kTacticalWarning) ? order({Kind::ignore_impact}) : Transition::stay();
+    }
     if (in(kTacticalRadar)) {
-        if (s.step_word == 1) {
-            return order({Kind::ignore_impact});  // the missile warning stands where the radar is
-        }
         const int x = std::clamp((at.x - kTacticalRadarAt.x) * 2 / 3, 0, sim::kTacticalGridW - 1);
         const int y = std::clamp((at.y - kTacticalRadarAt.y) * 2 / 3, 0, sim::kTacticalGridH - 1);
         return order({Kind::look, x, y});
     }
     return Transition::stay();
+}
+
+Transition TacticalScreen::turn_towards(render::Point at) {
+    const sim::TacticalState& s = run_->state;
+    render::Point cell = tactical_cell(s, at, camera_->left(s));
+    if (camera_->wide()) {
+        cell.x = std::min(cell.x, sim::kTacticalGridW - 1);  // right of the map's last cell
+    }
+    return order({sim::TacticalOrder::Kind::turn, cell.x, cell.y});
+}
+
+std::vector<HeldButton> TacticalScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    if (!playable() || box_waiting()) {
+        return out;
+    }
+    if (run_->panel && waiting()) {
+        const TacticalPanelArt& art = *run_->panel;
+        const TacticalPanelPlaces places = TacticalPanelPlaces::for_width(canvas_width());
+        if (!options_.shown()) {
+            const sim::TacticalState& s = run_->state;
+            for (std::size_t k = 0; k < kTacticalButtonCount; ++k) {
+                // A switch that is on shows its other picture while it is held.
+                const auto which = static_cast<TacticalButton>(k);
+                const bool on = (which == TacticalButton::scan && s.scan != 0) ||
+                                (which == TacticalButton::board && s.boarding != 0);
+                const render::Point at = kTacticalButtons[k].at;
+                out.push_back(held_button(art.buttons[k][on ? 0 : 1], {places.on_canvas(at.x), at.y}));
+            }
+            const std::size_t lit = specials_ ? 1 : 0;
+            for (std::size_t k = 0; k < kTacticalTabs.size(); ++k) {
+                const render::Point at{places.on_canvas(kTacticalTabs[k].x), kTacticalTabs[k].y};
+                const render::Point other{places.on_canvas(kTacticalTabs[lit].x), kTacticalTabs[lit].y};
+                out.push_back(held_choice(art.tabs[k][1], at, art.tabs[lit][0], other));
+            }
+        } else if (options_.is_open() && !options_zoom_ && art.options) {
+            const std::int32_t dx = (canvas_width() - kScreenSize.w) / 2;
+            out.push_back(held_button(art.options->info[1], {kOptionsInfoAt.x + dx, kOptionsInfoAt.y}));
+            out.push_back(held_button(art.options->destruct[1], {kOptionsDestructAt.x + dx, kOptionsDestructAt.y}));
+        }
+    }
+    out.push_back({.field = {0, 0, canvas_width(), kPictureH}});  // everything else has no picture of its own
+    return out;
+}
+
+Screen::KeyUse TacticalScreen::original_key_use(const InputEvent& key) const {
+    if (key.key == Key::enter) {
+        return KeyUse::click;
+    }
+    // While the computer plays there is one field without a key; the open options panel leaves C and Escape.
+    if (key.key == Key::character && playable() &&
+        ((battle_ && !waiting() && !box_waiting()) || (options_.shown() && key.character != 'c'))) {
+        return KeyUse::nothing;
+    }
+    return KeyUse::own;
 }
 
 Transition TacticalScreen::handle(const InputEvent& event) {
@@ -1356,6 +1426,10 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
+    if (event.type == Type::key_down && event.key == Key::escape && options_.shown()) {
+        options_.close();
+        return Transition::stay();
+    }
     if (event.type == Type::key_down && (event.key == Key::escape || event.key == Key::enter) && !locked) {
         return Transition::pop();
     }
@@ -1366,6 +1440,15 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == Type::key_down && event.key == Key::character) {
+        if (event.character == 'c') {
+            return show_current();
+        }
+        if (event.character == 'o') {
+            return press(TacticalButton::options);
+        }
+        if (options_.shown()) {
+            return Transition::stay();
+        }
         switch (event.character) {
             case 'a':
                 return press(TacticalButton::auto_play);
@@ -1391,40 +1474,38 @@ Transition TacticalScreen::handle(const InputEvent& event) {
                 return Transition::stay();
         }
     }
-    if (event.type != Type::mouse_down || event.button == MouseButton::middle) {
+    const bool released = event.type == Type::mouse_up && event.button == MouseButton::right;
+    if (!released && (event.type != Type::mouse_down || event.button == MouseButton::middle)) {
         return Transition::stay();
     }
     mouse_ = event.pos;
+    const bool on_map =
+        event.pos.x >= 0 && event.pos.y >= 0 && event.pos.x < canvas_width() && event.pos.y < kTacticalMapFieldH;
+    if (event.button == MouseButton::right) {  // turn towards the pointer, once the button is let go
+        const bool held = std::exchange(right_held_, !released && on_map);
+        return released && held && on_map && waiting() && !options_.shown() ? turn_towards(event.pos)
+                                                                            : Transition::stay();
+    }
+    if (battle_ && auto_on() && !waiting()) {
+        return press_auto();  // one field over the whole screen: any click stops the player's AUTO
+    }
     options_.shift = (canvas_width() - kScreenSize.w) / 2;
-    // An enlarged options panel takes its clicks where it is seen.
-    const render::Point on_options =
-        options_zoom_ && options_.is_open() ? zoom_source(*options_zoom_, event.pos) : event.pos;
-    if (event.button == MouseButton::left && options_.is_open()) {
-        if (const TacticalOptionsHit hit = options_.hit(on_options); hit.what != TacticalOptionsHit::What::nothing) {
+    if (options_.is_open()) {
+        // An enlarged options panel takes its clicks where it is seen.
+        const bool zoomed = options_zoom_ && options_zoom_->dest.contains(event.pos);
+        const render::Point at = options_zoom_ ? zoom_source(*options_zoom_, event.pos) : event.pos;
+        if (const TacticalOptionsHit hit = options_.hit(at); hit.what != TacticalOptionsHit::What::nothing) {
             return click_options(hit);
         }
-    }
-    if (options_.shown() && on_options.x >= kOptionsX + options_.shift &&
-        on_options.x < kOptionsX + options_.shift + kOptionsPictureW && on_options.y >= options_.y() &&
-        on_options.y < options_.y() + kOptionsPictureH) {
-        return Transition::stay();  // the picture covers what is under it
-    }
-    if (event.pos.y >= kTacticalPanelAt.y) {
-        const auto at = TacticalPanelPlaces::for_width(canvas_width()).on_panel(event.pos);
-        return event.button == MouseButton::left && at ? click_panel(*at) : Transition::stay();
-    }
-    if (!waiting() || event.pos.x < 0 || event.pos.y < 0 || event.pos.x >= canvas_width()) {
-        return Transition::stay();
-    }
-    if (event.button == MouseButton::right) {  // turn towards the pointer
-        const sim::TacticalState& s = run_->state;
-        render::Point cell = tactical_cell(s, event.pos, camera_->left(s));
-        if (camera_->wide()) {
-            cell.x = std::min(cell.x, sim::kTacticalGridW - 1);  // right of the map's last cell
+        if (zoomed) {
+            return Transition::stay();
         }
-        return order({Kind::turn, cell.x, cell.y});
     }
-    return click_map(event.pos);
+    if (on_map) {
+        return waiting() && !options_.shown() ? click_map(event.pos) : Transition::stay();
+    }
+    const auto at = TacticalPanelPlaces::for_width(canvas_width()).on_panel(event.pos);
+    return at ? click_panel(*at) : Transition::stay();
 }
 
 int TacticalScreen::pointer_cursor(render::Point at) const noexcept {

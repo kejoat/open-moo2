@@ -279,6 +279,9 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "tactical"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
+    // Every field of the original's battle acts when the mouse button is let go, where the pointer is then.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override;
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
@@ -316,6 +319,8 @@ private:
     void apply_switches(TacticalSetup& setup, const sim::TacticalState& state) const;
     Transition click_map(render::Point at);
     Transition click_panel(render::Point at);
+    Transition turn_towards(render::Point at);
+    Transition show_current();
     Transition board(int ship);
     Transition notice(int message);
     Transition refused(sim::TacticalRefusal refusal);
@@ -334,6 +339,7 @@ private:
     bool specials_ = false;  // the specials tab of the panel
     TacticalOptionsPanel options_{};
     std::optional<BoxZoom> options_zoom_{};  // where the panel was drawn enlarged (#297, larger boxes)
+    bool right_held_ = false;                // the right mouse button went down on the map
     bool fast_ = false;                      // no pauses between the computer's ships (key z)
     bool scan_open_ = false;  // the window of a scanned ship is open: the panel shows nothing under the pointer
     int scrolled_ = 0;        // passes the pointer has been at the screen's edge

@@ -1046,7 +1046,7 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
 // ---- the boarding popup --------------------------------------------------------------------------------------------
 namespace {
 constexpr render::Point kBoardAt{0x96, 100};
-constexpr render::Rect kSlider{0xBB, 0xF9, 0xCF, 0x0D};
+constexpr render::Rect kSlider{0xBB, 0xF9, 0xCF, 0x0D}, kSliderField{0xBB, 0xF9, 0xD0, 0x0E};
 constexpr std::int32_t kSliderTop = 0xFD, kSliderBottom = 0x107;
 constexpr std::uint8_t kSliderColour = 0xC1;
 enum BoardField : std::uint8_t { raid, capture, less, more };
@@ -1070,14 +1070,19 @@ Transition TacticalBoardScreen::handle(const InputEvent& event) {
         }
         return event.key == Key::escape ? Transition::pop() : Transition::stay();
     }
-    if (event.type != InputEvent::Type::mouse_down || event.button == MouseButton::middle) {
+    if (event.type == InputEvent::Type::mouse_up && event.button == MouseButton::left) {
+        sliding_ = false;
+    }
+    const bool pressed = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
+    if (!pressed && !(event.type == InputEvent::Type::mouse_move && sliding_)) {
         return Transition::stay();
     }
-    if (event.button == MouseButton::right) {
-        return Transition::pop();
-    }
-    if (kSlider.contains(event.pos)) {
+    if (kSliderField.contains(event.pos)) {  // the slider follows the pointer while the mouse button is held
+        sliding_ = true;
         value_ = std::clamp((event.pos.x - kSlider.x) * (max_ + 1) / kSlider.w, 0, max_);
+        return Transition::stay();
+    }
+    if (!pressed) {
         return Transition::stay();
     }
     if (kBoardFields[less].contains(event.pos)) {
@@ -1091,6 +1096,15 @@ Transition TacticalBoardScreen::handle(const InputEvent& event) {
         return Transition::pop();
     }
     return Transition::stay();
+}
+
+std::vector<HeldButton> TacticalBoardScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    for (std::size_t k = 0; k < kBoardFields.size(); ++k) {
+        const render::Rect& f = kBoardFields[k];
+        out.push_back({.field = f, .picture = art_->board_buttons[k][1].get(), .at = {f.x, f.y}});
+    }
+    return out;
 }
 
 void TacticalBoardScreen::draw(Surface& surface) {
