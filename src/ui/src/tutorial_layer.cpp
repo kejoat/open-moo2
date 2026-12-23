@@ -160,7 +160,8 @@ std::optional<TutorialLayout> tutorial_layout(const std::optional<render::Rect>&
     return std::nullopt;
 }
 
-TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, std::int32_t width) {
+TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, render::Size picture) {
+    const std::int32_t width = picture.w;
     TutorialKeep keep;
     const auto rows = static_cast<std::int32_t>(live.rows);
     if (screen == "main-menu") {
@@ -185,12 +186,13 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
         keep.box.push_back({0, 0, width, 192});  // everything about the colony, with the button for transports
         keep.box.push_back({553 + colony.right_x(), 425, 87, 55});  // LEADERS and RETURN
     } else if (screen == "races") {
-        const RacesPlaces places = RacesPlaces::for_width(width);
+        const RacesPlaces places = RacesPlaces::for_canvas(picture);
         for (std::size_t panel = 0; panel < std::min(live.rows, sim::kRacePanels); ++panel) {
             keep.box.push_back(races_field_rect(panel, places));
         }
         const std::int32_t left = kRacesButtons.front().x + places.buttons_x() - 3;
-        keep.box.push_back({left, kRacesButtons.front().y, width - left, 43});  // the four buttons and RETURN
+        keep.box.push_back(
+            {left, kRacesButtons.front().y + places.down(), width - left, 43});  // the four buttons and RETURN
     }
     return keep;
 }

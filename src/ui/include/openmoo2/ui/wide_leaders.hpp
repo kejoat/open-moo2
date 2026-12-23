@@ -4,7 +4,8 @@
 // The leaders screen on a canvas wider than 640 columns (#164, #469, docs/design/widescreen.md): wider rows for the
 // leaders, more columns for the ship grid, a star map over the whole right half. Beside the system display stands the
 // list of posts, and on a very wide canvas a card about one leader at the right end. At 640 columns everything is the
-// original's.
+// original's. More than 480 rows (#505, docs/design/tall-screens.md) give every leader more room, a larger system
+// display and star map, and more rows of ships.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +18,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/tall_picture.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
@@ -30,15 +32,41 @@ struct LeadersExtras {
     friend bool operator==(const LeadersExtras&, const LeadersExtras&) = default;
 };
 
-// Places of the leaders screen on a wide canvas.
+inline constexpr render::Size kLeadersLargest{1280, 600};  // on more rows the spaces are larger than what they part
+
+// Places of the leaders screen on a wide or tall canvas.
 struct LeadersLayout {
     std::int32_t width = 640;
+    std::int32_t height = 480;
+    std::size_t page = 1;          // 0 ship officers, 1 colony leaders: they share new rows in different ways
     std::int32_t columns = 5;      // of the ship grid
     std::int32_t rows_growth = 0;  // how much wider the leaders' rows are; HIRE, POOL and DISMISS move by it
     std::int32_t card = 0;         // columns of the card at the right end with the gap before it, 0 = no card
 
     // Odd or too small widths are corrected. `with_card`: the card stands where there is room for it.
     [[nodiscard]] static LeadersLayout for_width(std::int32_t canvas_width, bool with_card = false);
+    [[nodiscard]] static LeadersLayout for_canvas(render::Size canvas, bool with_card, std::size_t page);
+    // Any canvas but the original's: the background is one of ours.
+    [[nodiscard]] bool original_size() const noexcept { return width == 640 && height == 480; }
+
+    // ---- rows. The buttons and the line above them move down by down().
+    [[nodiscard]] std::int32_t down() const noexcept { return height - 480; }
+    // How far the leader in place `s` stands lower; the space goes to the end of every place.
+    [[nodiscard]] std::int32_t leader_down(std::size_t s) const noexcept {
+        return down() * static_cast<std::int32_t>(s) / 4;
+    }
+    // The fields of a leader: the name and skills, and the portrait.
+    [[nodiscard]] render::Rect leader_field(std::size_t s) const noexcept;
+    [[nodiscard]] render::Rect portrait_field(std::size_t s) const noexcept;
+    // The upper box (ships or system display) is higher by this; the arrows, their line and the map move by it.
+    [[nodiscard]] std::int32_t upper() const noexcept;
+    [[nodiscard]] std::int32_t grid_rows() const noexcept;  // of the ship grid
+    [[nodiscard]] std::vector<RowInsert> left_inserts() const;
+    [[nodiscard]] std::vector<RowInsert> right_inserts() const;
+    // The system display in the middle of its higher box.
+    [[nodiscard]] std::int32_t system_down() const noexcept { return page == 0 ? 0 : upper() / 2; }
+
+    // ---- columns
     // RETURN moves by this much.
     [[nodiscard]] std::int32_t extra() const noexcept { return width - 640; }
     // The scroll bar and the right arrow; the card stands right of them.
@@ -63,7 +91,7 @@ struct LeadersLayout {
     friend bool operator==(const LeadersLayout&, const LeadersLayout&) = default;
 };
 
-// The background with the box of `page` in the layout's width. `bar` is the picture with an empty line for text: it
+// The background with the box of `page` in the layout's size. `bar` is the picture with an empty line for text: it
 // fills the gap between DISMISS and RETURN. `frame`: the box of the colony page, whose frame the posts and the card
 // get.
 [[nodiscard]] render::Framebuffer8 make_wide_leaders_picture(const render::Sprite& background,

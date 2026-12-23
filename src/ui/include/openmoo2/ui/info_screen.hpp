@@ -118,7 +118,7 @@ struct InfoState {
     int hovered = -1;  // main page: the category under the pointer, or kInfoTopicHover + the topic
     std::size_t category_page = 0;
     std::size_t chosen_entry = 0;  // of the open category
-    // A canvas wider than 640 columns: where the parts stand, and the frame in that width. The places of the technology
+    // A canvas larger than 640x480: where the parts stand, and the frame in that size. The places of the technology
     // lists are in `technology`.
     InfoPlaces places{};
     std::shared_ptr<const render::Sprite> wide_background{};
@@ -149,6 +149,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "info"; }
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kInfoLargest; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;

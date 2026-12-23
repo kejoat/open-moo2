@@ -23,8 +23,9 @@ constexpr std::array<std::int32_t, 3> kRightStrips{126, 233, 338};
 constexpr std::int32_t kBonusTop = 366, kBonusBottom = 386;      // the spy and agent values
 constexpr std::int32_t kButtonsTop = 420, kButtonsBottom = 464;  // the four buttons and RETURN
 constexpr std::int32_t kBottomRail = 470;
-constexpr std::int32_t kButtonsEnd = 520;            // the line between the four buttons and RETURN
-constexpr render::Rect kStripes{345, 392, 150, 12};  // an empty part of the plate above the buttons
+constexpr std::int32_t kButtonsEnd = 520;                      // the line between the four buttons and RETURN
+constexpr std::array<std::int32_t, 3> kSpaces{147, 254, 360};  // the spaces between the plates end before these
+constexpr render::Rect kStripes{345, 392, 150, 12};            // an empty part of the plate above the buttons
 
 // Whether a row lies in a strip of buttons.
 bool in_strip(std::span<const std::int32_t> strips, std::int32_t y) {
@@ -71,7 +72,7 @@ std::vector<ColumnInsert> inserts_of(std::int32_t y, const RacesPlaces& p) {
     return out;
 }
 
-// The wide races picture.
+// The wide and tall races picture.
 render::Framebuffer8 make_wide(const render::Framebuffer8& original, const RacesPlaces& p) {
     std::vector<PictureBand> bands;
     for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
@@ -85,7 +86,13 @@ render::Framebuffer8 make_wide(const render::Framebuffer8& original, const Races
             out.put({kButtonsEnd + p.half() + x, y}, original.at({kStripes.x + x % kStripes.w, row}));
         }
     }
-    return out;
+    // The pipes at both edges have rings of their own: they become longer where they are plain.
+    constexpr std::int32_t kPipe = 13;
+    const std::array<PictureZone, 3> zones{
+        {{0, kPipe, {{.before = 290, .first = 270, .last = 290, .count = p.down()}}},
+         {kPipe, p.width - kPipe, p.inserts()},
+         {p.width - kPipe, p.width, {{.before = 207, .first = 185, .last = 207, .count = p.down()}}}}};
+    return make_tall_picture(out, zones, p.height);
 }
 
 }  // namespace
@@ -95,9 +102,27 @@ RacesPlaces RacesPlaces::for_width(std::int32_t canvas_width) noexcept {
     return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
 }
 
+RacesPlaces RacesPlaces::for_canvas(render::Size canvas) noexcept {
+    RacesPlaces p = for_width(canvas.w);
+    p.height = std::max(canvas.h, kScreenSize.h);
+    return p;
+}
+
+// The rows of the uppermost space are plain, the lower two have marks: all get their new rows from it.
+std::vector<RowInsert> RacesPlaces::inserts() const {
+    std::vector<RowInsert> out;
+    for (std::size_t k = 0; k < kSpaces.size(); ++k) {
+        const std::int32_t before = kSpaces[k];
+        out.push_back({.before = before, .first = 144, .last = 147, .count = panel_y(k + 1) - panel_y(k)});
+    }
+    return out;
+}
+
 ScreenHelp RacesPlaces::help() const {
     ScreenHelp out = help::races();
+    const std::vector<RowInsert> rows = inserts();
     for (HelpArea& a : out.areas) {
+        tall_area(a, rows);
         const bool right = a.x1 >= kScreenSize.w / 2;
         const bool to_edge = a.x2 == kScreenSize.w - 1;
         a.x1 = static_cast<std::int16_t>(a.x1 + (right ? half() : 0));

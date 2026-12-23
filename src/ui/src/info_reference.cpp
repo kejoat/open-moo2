@@ -17,15 +17,19 @@ namespace {
 std::array<Plate, 4> main_plates(const InfoPlaces& p) {
     const std::int32_t h = p.half();
     const std::int32_t right = 613 + p.extra();
-    return {{{218, 60, 414 + h, 86}, {218, 93, 414 + h, 413}, {418 + h, 60, right, 86}, {418 + h, 93, right, 413}}};
+    const std::int32_t bottom = 413 + p.down();
+    return {
+        {{218, 60, 414 + h, 86}, {218, 93, 414 + h, bottom}, {418 + h, 60, right, 86}, {418 + h, 93, right, bottom}}};
 }
 std::array<Plate, 2> topic_plates(const InfoPlaces& p) {
-    return {{{218, 60, 610 + p.extra(), 86}, {218, 93, 610 + p.extra(), 416}}};
+    return {{{218, 60, 610 + p.extra(), 86}, {218, 93, 610 + p.extra(), 416 + p.down()}}};
 }
 std::array<Plate, 3> category_plates(const InfoPlaces& p, int columns) {
     const std::int32_t right = 613 + p.extra();
-    return {
-        {{218, 60, right, 86}, {218, 93, 414 + p.entries(columns), 413}, {418 + p.entries(columns), 93, right, 413}}};
+    const std::int32_t bottom = 413 + p.down();
+    return {{{218, 60, right, 86},
+             {218, 93, 414 + p.entries(columns), bottom},
+             {418 + p.entries(columns), 93, right, bottom}}};
 }
 
 constexpr std::size_t kMsgCategories = 10;
@@ -163,8 +167,9 @@ void draw_category(Surface& surface, const InfoArt& art, const InfoState& state,
     draw_plates(surface, category_plates(places, columns));
     print_centred(surface, fonts, style(4, kNormal), 416 + places.middle(), 67,
                   art.reference.category_prefix + category.label);
-    draw_arrows(surface, art, {kArrowUpAt.x + wider, kArrowUpAt.y}, {kArrowDownAt.x + wider, kArrowDownAt.y},
-                state.category_page, shown_pages(category, columns));
+    draw_arrows(surface, art, {kArrowUpAt.x + wider, kArrowUpAt.y},
+                {kArrowDownAt.x + wider, kArrowDownAt.y + places.down()}, state.category_page,
+                shown_pages(category, columns));
     for (std::size_t k = 0; k < category.entries.size(); ++k) {
         const InfoListEntry& entry = category.entries[k];
         if (shown_page(entry, columns) == state.category_page) {
@@ -250,13 +255,19 @@ std::string load_reference(Assets& assets, InfoArt& art) {
     return error;
 }
 
+void place_reference(InfoArt& art, const InfoPlaces& places) {
+    for (InfoReference::Category& category : art.reference.categories) {
+        place_entries(category.entries, kListTop, kListBottom + places.down(), 0);
+    }
+}
+
 // Draws whichever of the three views is open.
 void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& state) {
     if (const InfoListEntry* topic = open_topic(art, state)) {
-        draw(surface, art.back_button[0], {kBackAt.x + state.places.middle(), kBackAt.y});
+        draw(surface, art.back_button[0], {kBackAt.x + state.places.middle(), kBackAt.y + state.places.down()});
         draw_topic(surface, art, *topic, state.places);
     } else if (const InfoReference::Category* category = open_category(art, state)) {
-        draw(surface, art.back_button[0], {kBackAt.x + state.places.middle(), kBackAt.y});
+        draw(surface, art.back_button[0], {kBackAt.x + state.places.middle(), kBackAt.y + state.places.down()});
         draw_category(surface, art, state, *category);
     } else {
         draw_main(surface, art, state);
@@ -320,7 +331,7 @@ void click_reference(const InfoArt& art, InfoState& state, render::Point at) {
     const InfoReference::Category* category = open_category(art, state);
     const bool topic = open_topic(art, state) != nullptr;
     if (topic || category != nullptr) {
-        if (sprite_hit(art.back_button[0], {kBackAt.x + state.places.middle(), kBackAt.y}, at)) {
+        if (sprite_hit(art.back_button[0], {kBackAt.x + state.places.middle(), kBackAt.y + state.places.down()}, at)) {
             OPENMOO2_LOG_DEBUG("ui", "reference page: back to the lists");
             state.topic = -1;
             state.category = -1;
@@ -333,7 +344,7 @@ void click_reference(const InfoArt& art, InfoState& state, render::Point at) {
         at.x -= state.places.entries(columns_of(*category, state.places));
         if (sprite_hit(art.arrows[0], kArrowUpAt, at)) {
             turn_category_page(art, state, -1);
-        } else if (sprite_hit(art.arrows[1], kArrowDownAt, at)) {
+        } else if (sprite_hit(art.arrows[1], {kArrowDownAt.x, kArrowDownAt.y + state.places.down()}, at)) {
             turn_category_page(art, state, 1);
         }
         return;

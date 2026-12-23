@@ -17,7 +17,6 @@ namespace {
 // Sizes of the window.
 constexpr std::int32_t kMargin = 8;
 constexpr std::int32_t kPanelTop = 4;
-constexpr std::int32_t kPanelHeight = 472;
 constexpr std::int32_t kButtonWidth = 130;
 constexpr std::int32_t kGutter = 14;  // between the two halves
 constexpr std::int32_t kMostText = 430;
@@ -29,10 +28,11 @@ constexpr TextLook kTitle{
 
 }  // namespace
 
-// The places of every part for a canvas width.
-EncyclopediaLayout encyclopedia_layout(std::int32_t width) noexcept {
+// The places of every part for a canvas.
+EncyclopediaLayout encyclopedia_layout(render::Size canvas) noexcept {
     EncyclopediaLayout l;
-    l.panel = {{kMargin, kPanelTop}, {width - 2 * kMargin - kMetalPanelSize.w, kPanelHeight - kMetalPanelSize.h}};
+    l.panel = {{kMargin, kPanelTop},
+               {canvas.w - 2 * kMargin - kMetalPanelSize.w, canvas.h - 2 * kPanelTop - kMetalPanelSize.h}};
     const render::Rect field = l.panel.list();
     const std::int32_t left = std::clamp(field.w / 3, 184, 240);
     l.search = {field.x + 6, field.y + 6, left - 12, kBookRow};
@@ -63,7 +63,7 @@ EncyclopediaScreen::EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std:
       book_(std::move(book)),
       language_(language),
       tree_(std::move(tree)),
-      layout_(encyclopedia_layout(kScreenSize.w)),
+      layout_(encyclopedia_layout(kScreenSize)),
       buttons_({layout_.back, layout_.tree, layout_.close}),
       list_scroll_(layout_.entry_bar, layout_.list_rows),
       page_scroll_(layout_.page_bar, layout_.page_rows) {
@@ -82,9 +82,9 @@ EncyclopediaScreen::EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std:
                        start.value_or(book_->pages.size()), static_cast<bool>(tree_));
 }
 
-// New width: places anew and keeps the scroll places.
+// New size: places anew and keeps the scroll places.
 void EncyclopediaScreen::canvas_changed() {
-    layout_ = encyclopedia_layout(canvas_width());
+    layout_ = encyclopedia_layout(frame_size());
     const std::size_t first = list_scroll_.first();
     const std::size_t line = page_scroll_.first();
     buttons_ = ButtonRow{{layout_.back, layout_.tree, layout_.close}};

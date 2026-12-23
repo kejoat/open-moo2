@@ -405,7 +405,7 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
 
     // The weapon table.
     const render::TextStyle table_heading = make_style(3, kOrange, 2);
-    surface.set_clip({16, 155, 626 + at.right_x(), 285});
+    surface.set_clip({16, 155, 626 + at.right_x(), 285 + at.specials_y()});
     print(surface, fonts, table_heading, 83, 156, tx.h_string(kHWeaponType));
     print(surface, fonts, table_heading, 249 + at.figure_x(0), 156, tx.h_string(kHDamage));
     print(surface, fonts, table_heading, 316 + at.figure_x(1), 156, tx.h_string(kHArc));
@@ -463,38 +463,39 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
     }
     const auto weapon_rows = static_cast<int>(view.weapons.size());
     if (look.hover_weapon >= weapon_rows && weapon_rows < sim::kDesignPartSlots) {
-        add_line(kHAddWeapon, look.weapon_fits, 77, y, weapon_rows, 127);
+        add_line(kHAddWeapon, look.weapon_fits, 77, y, weapon_rows, 127 + at.specials_y());
     }
     surface.clear_clip();
 
     // The special systems.
-    surface.set_clip({17, 305, 626 + at.right_x(), 435});
-    print(surface, fonts, table_heading, 30, 306, tx.h_string(kHSpecialSystem));
-    print(surface, fonts, table_heading, 280 + at.descriptions_x(), 306, tx.h_string(kHDescription));
-    std::int32_t sy = 320;
+    const std::int32_t top = at.specials_y();
+    surface.set_clip({17, 305 + top, 626 + at.right_x(), 435 + at.down()});
+    print(surface, fonts, table_heading, 30, 306 + top, tx.h_string(kHSpecialSystem));
+    print(surface, fonts, table_heading, 280 + at.descriptions_x(), 306 + top, tx.h_string(kHDescription));
+    std::int32_t sy = 320 + top;
     const auto special_rows = static_cast<int>(view.specials.size());
     for (const int id : view.specials) {
-        const bool hovered = (sy - 320) / 13 == look.hover_special;
+        const bool hovered = (sy - 320 - top) / 13 == look.hover_special;
         const render::TextStyle table_body = hovered ? flashing : make_style(2, kOrange, 2);
         print(surface, fonts, table_body, 35, sy, tx.name(kDesignNameSpecial + static_cast<std::size_t>(id)));
         print(surface, fonts, table_body, 270 + at.descriptions_x(), sy, tx.description(static_cast<std::size_t>(id)));
         sy += 13;
     }
     if (look.hover_special >= special_rows && special_rows < sim::kDesignPartSlots) {
-        add_line(kHAddSpecial, look.special_fits, 78, sy, special_rows, 125);
+        add_line(kHAddSpecial, look.special_fits, 78, sy, special_rows, 125 + at.down() - top);
     }
     surface.clear_clip();
 
     // BUILD exists only while the hull holds the design; otherwise the darkened button replaces it.
     if (!view.can_build) {
-        draw_sprite(surface, art.dark_build, {kDesignDarkBuildAt.x + at.build_x(), kDesignDarkBuildAt.y});
+        draw_sprite(surface, art.dark_build, {kDesignDarkBuildAt.x + at.build_x(), kDesignDarkBuildAt.y + at.down()});
     }
 
     // Hull space, cost and free space.
     print(surface, fonts, table_heading, 25, 129, tx.h_string(kHSpace));
     print_right(surface, fonts, table_heading, 106, 129, std::format("{}", view.hull_space));
     const render::TextStyle bottom = make_style(4, kBottom, 2);
-    const std::int32_t by = (24 - fonts.faces[4].height) / 2 + 2 + 442;
+    const std::int32_t by = (24 - fonts.faces[4].height) / 2 + 2 + 442 + at.down();
     print(surface, fonts, bottom, 24, by, tx.h_string(kHCost));
     print_right(surface, fonts, bottom, 135 + at.plate(), by, std::format("{}", view.cost));
     print(surface, fonts, bottom, 163 + at.free_x(), by, tx.h_string(kHSpaceAvailable));

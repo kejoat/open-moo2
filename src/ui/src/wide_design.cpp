@@ -116,6 +116,18 @@ DesignPlaces DesignPlaces::for_width(std::int32_t canvas_width) noexcept {
     return p;
 }
 
+DesignPlaces DesignPlaces::for_canvas(render::Size canvas) noexcept {
+    DesignPlaces p = for_width(canvas.w);
+    p.height = std::max(canvas.h, kScreenSize.h);
+    return p;
+}
+
+// Plain rows of the two lists: the stripes behind them repeat every other row.
+std::vector<RowInsert> DesignPlaces::inserts() const {
+    return {{.before = 272, .first = 262, .last = 272, .count = specials_y()},
+            {.before = 415, .first = 403, .last = 415, .count = down() - specials_y()}};
+}
+
 // Where the columns, plates and buttons move to.
 std::int32_t DesignPlaces::total_x(std::int32_t column) const noexcept {
     const std::int32_t cell = kTotalWidth + figures;
@@ -145,9 +157,10 @@ std::int32_t DesignPlaces::cancel_x() const noexcept {
 // The help areas moved with the screen's parts.
 ScreenHelp DesignPlaces::help(std::size_t weapons, std::size_t specials) const {
     ScreenHelp out = help::ship_design(weapons, specials);
-    if (extra() == 0) {
+    if (original_size()) {
         return out;
     }
+    const std::vector<RowInsert> rows = inserts();
     // In the order of the original's table: name, drive, shield, size list, picture, hull space, weapons, special
     // systems, CLEAR, CANCEL, BUILD, cost, free space.
     const std::array<std::array<std::int32_t, 2>, 13> by{{{0, 0},
@@ -165,6 +178,7 @@ ScreenHelp DesignPlaces::help(std::size_t weapons, std::size_t specials) const {
                                                           {free_x(), free_x() + plate()}}};
     for (std::size_t k = 0; k < std::min(by.size(), out.areas.size()); ++k) {
         move_area(out.areas[k], by[k][0], by[k][1]);
+        tall_area(out.areas[k], rows);
     }
     return out;
 }
@@ -172,21 +186,26 @@ ScreenHelp DesignPlaces::help(std::size_t weapons, std::size_t specials) const {
 // The help areas of a box in the middle.
 ScreenHelp DesignPlaces::box_help(ScreenHelp box) const {
     const std::int32_t left = extra() / 2;
+    const std::int32_t top = down() / 2;
     for (HelpArea& a : box.areas) {  // what is beside the box reaches to the edges of the window
         move_area(a, a.x1 == 0 ? 0 : left, a.x2 == kScreenSize.w - 1 ? extra() : left);
+        a.y1 = static_cast<std::int16_t>(a.y1 + (a.y1 == 0 ? 0 : top));
+        a.y2 = static_cast<std::int16_t>(a.y2 + (a.y2 == kScreenSize.h - 1 ? down() : top));
     }
     for (render::Rect& r : box.own) {
         r.x += left;
+        r.y += top;
     }
     return box;
 }
 
-// The wide background with its holes kept.
+// The larger background with its holes kept.
 render::Sprite make_wide_design_background(const render::Sprite& background, const DesignPlaces& places) {
     const auto over = [&](std::uint8_t ground) {
         render::Framebuffer8 original(kScreenSize, ground);
         render::draw_sprite(original, background, {0, 0}, &kWholeScreen);
-        return make_wide(original, places);
+        const std::array<PictureZone, 1> all{{{0, places.width, places.inserts()}}};
+        return make_tall_picture(make_wide(original, places), all, places.height);
     };
     return make_holed_sprite(over(0), over(1));
 }

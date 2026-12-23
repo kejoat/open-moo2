@@ -123,7 +123,7 @@ TEST_CASE("tutorial box: on every screen of every step it leaves free what the s
                                          ? std::to_string(live.fleet_box->x) + " " + std::to_string(live.fleet_box->y) +
                                                " " + std::to_string(live.fleet_box->h)
                                          : std::string{"none"}));
-                    check_places(frame, ui::tutorial_keep_free(step.screen, live, width), {width, 480}, buttons);
+                    check_places(frame, ui::tutorial_keep_free(step.screen, live, {width, 480}), {width, 480}, buttons);
                 }
             }
         }
@@ -131,7 +131,7 @@ TEST_CASE("tutorial box: on every screen of every step it leaves free what the s
 }
 
 TEST_CASE("tutorial box: with no room it is left out, only the frame stays", "[ui][tutorial]") {
-    const ui::TutorialKeep keep = ui::tutorial_keep_free("races", {.rows = 7}, 640);
+    const ui::TutorialKeep keep = ui::tutorial_keep_free("races", {.rows = 7}, {640, 480});
     CHECK_FALSE(ui::tutorial_layout(std::nullopt, keep, {640, 480}, 2, 0));
     ui::TutorialLayer layer;
     layer.show({.title = "T", .text = "text", .buttons = {"a", "b"}, .keep = keep}, {640, 480});

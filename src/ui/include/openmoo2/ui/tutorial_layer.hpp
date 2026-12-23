@@ -41,8 +41,8 @@ struct TutorialLive {
     std::size_t rows = 0;                     // empires of the race screen, colonies of the colonies list
 };
 
-// What `screen` (ui::Screen::name) needs free in a picture of `width` columns.
-[[nodiscard]] TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, std::int32_t width);
+// What `screen` (ui::Screen::name) needs free in a picture of this size.
+[[nodiscard]] TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, render::Size picture);
 
 // The words on the box's buttons; `last`: only the one that closes it.
 [[nodiscard]] std::vector<std::string> tutorial_button_labels(bool german, bool last);

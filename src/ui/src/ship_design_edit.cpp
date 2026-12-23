@@ -55,7 +55,7 @@ int pulse_of(int ticks) {
 void darken(Surface& surface) {
     if (const render::BlendTable* table = surface.blend_table()) {
         // The original's rectangle ends one column early.
-        for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
+        for (std::int32_t y = 0; y < surface.height(); ++y) {
             for (std::int32_t x = 0; x < surface.width() - 1; ++x) {
                 surface.pixels().put({x, y}, table->apply(0, surface.pixels().at({x, y})));
             }
@@ -84,11 +84,11 @@ void ShipDesignScreen::set_memory(std::shared_ptr<DesignScreenMemory> memory) {
     design_.set_name_changed(memory_->name_changed);
 }
 
-// A wide canvas stretches the background and spreads the parts.
+// A larger canvas continues the background and spreads the parts.
 void ShipDesignScreen::canvas_changed() {
-    places_ = DesignPlaces::for_width(canvas_width());
+    places_ = DesignPlaces::for_canvas(frame_size());
     wide_background_ =
-        places_.extra() > 0 && art_->background
+        !places_.original_size() && art_->background
             ? std::make_shared<const render::Sprite>(make_wide_design_background(*art_->background, places_))
             : nullptr;
     under_ = {};
@@ -134,7 +134,7 @@ ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
     }
     // Special rows.
     for (int row = 0; row < sim::kDesignPartSlots; ++row) {
-        const int y = kSpecialRows + kRowPitch * row;
+        const int y = kSpecialRows + places_.specials_y() + kRowPitch * row;
         if ((row < static_cast<int>(view.specials.size()) || design_.special_known()) &&
             corners(17, y, 623 + places_.right_x(), y + kRowPitch).contains(at)) {
             return {Part::special, row};
@@ -152,13 +152,14 @@ ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
     if (kNameField.contains(at)) {
         return {Part::name};
     }
-    if (Rect{kDesignClearAt.x + places_.clear_x(), kDesignClearAt.y, 68, 23}.contains(at)) {
+    if (Rect{kDesignClearAt.x + places_.clear_x(), kDesignClearAt.y + places_.down(), 68, 23}.contains(at)) {
         return {Part::clear};
     }
-    if (Rect{kDesignCancelAt.x + places_.cancel_x(), kDesignCancelAt.y, 68, 23}.contains(at)) {
+    if (Rect{kDesignCancelAt.x + places_.cancel_x(), kDesignCancelAt.y + places_.down(), 68, 23}.contains(at)) {
         return {Part::cancel};
     }
-    if (can_build() && Rect{kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y, 70, 23}.contains(at)) {
+    if (can_build() &&
+        Rect{kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y + places_.down(), 70, 23}.contains(at)) {
         return {Part::build};
     }
     return {};
@@ -619,6 +620,7 @@ void ShipDesignScreen::accept_weapon() {
 // The part of the open box under a point.
 DesignBoxHit ShipDesignScreen::box_hit(Point at) const {
     at.x -= places_.middle();  // the boxes stand in the middle
+    at.y -= places_.down() / 2;
     return part_ ? part_->hit(at) : special_ ? special_->hit(at) : weapon_ ? weapon_->hit(at) : DesignBoxHit{};
 }
 
@@ -805,15 +807,15 @@ void ShipDesignScreen::draw(Surface& surface) {
                     break;
                 case Part::clear:
                     look.pressed = art_->clear;
-                    look.pressed_at = {kDesignClearAt.x + places_.clear_x(), kDesignClearAt.y};
+                    look.pressed_at = {kDesignClearAt.x + places_.clear_x(), kDesignClearAt.y + places_.down()};
                     break;
                 case Part::cancel:
                     look.pressed = art_->cancel;
-                    look.pressed_at = {kDesignCancelAt.x + places_.cancel_x(), kDesignCancelAt.y};
+                    look.pressed_at = {kDesignCancelAt.x + places_.cancel_x(), kDesignCancelAt.y + places_.down()};
                     break;
                 case Part::build:
                     look.pressed = art_->build;
-                    look.pressed_at = {kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y};
+                    look.pressed_at = {kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y + places_.down()};
                     break;
                 default:
                     break;

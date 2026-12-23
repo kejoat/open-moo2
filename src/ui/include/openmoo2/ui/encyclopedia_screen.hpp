@@ -19,7 +19,9 @@
 
 namespace openmoo2::ui {
 
-// Where the parts stand on a canvas `width` columns wide.
+inline constexpr render::Size kBookLargest{1280, 720};
+
+// Where the parts stand on a canvas: more rows give longer lists and pages.
 struct EncyclopediaLayout {
     MetalPanel panel{};
     render::Rect search{};
@@ -34,7 +36,7 @@ struct EncyclopediaLayout {
     std::size_t list_rows = 0;
     std::size_t page_rows = 0;
 };
-[[nodiscard]] EncyclopediaLayout encyclopedia_layout(std::int32_t width) noexcept;
+[[nodiscard]] EncyclopediaLayout encyclopedia_layout(render::Size canvas) noexcept;
 inline constexpr std::int32_t kBookRow = 15;   // a row of the lists
 inline constexpr std::int32_t kBookLine = 13;  // a line of a page
 
@@ -50,6 +52,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "encyclopedia"; }
     [[nodiscard]] bool takes_text() const noexcept override { return true; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kBookLargest; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition tick() override;

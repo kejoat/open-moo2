@@ -3,17 +3,22 @@
 #pragma once
 // The ship design screen on a canvas wider than 640 columns (issue #164, docs/design/widescreen.md): where its parts
 // go, the two columns that are added to the weapon table, and how the background picture is continued. At 640 columns
-// everything is the original's.
+// everything is the original's. More than 480 rows (#505) make the lists of weapons and special systems longer.
 #include <cstdint>
+#include <vector>
 
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/tall_picture.hpp"
 
 namespace openmoo2::ui {
+
+inline constexpr render::Size kDesignLargest{1280, 720};
 
 // By how much the original's positions move: the drawing, the mouse and the help read the same one.
 struct DesignPlaces {
     std::int32_t width = 640;
+    std::int32_t height = 480;
     // The weapon table: how much wider the names, each column of figures and the modifications are, and whether cost
     // and space of all weapons of a row have columns of their own.
     std::int32_t names = 0;
@@ -23,6 +28,13 @@ struct DesignPlaces {
 
     // Odd or too small widths are corrected.
     [[nodiscard]] static DesignPlaces for_width(std::int32_t canvas_width) noexcept;
+    [[nodiscard]] static DesignPlaces for_canvas(render::Size canvas) noexcept;
+    [[nodiscard]] bool original_size() const noexcept { return width == 640 && height == 480; }
+    // New rows: the box of the weapons gets half of them, the special systems below it move by that; the bottom row
+    // moves by all.
+    [[nodiscard]] std::int32_t down() const noexcept { return height - 480; }
+    [[nodiscard]] std::int32_t specials_y() const noexcept { return down() / 2; }
+    [[nodiscard]] std::vector<RowInsert> inserts() const;
     [[nodiscard]] std::int32_t extra() const noexcept { return width - 640; }
 
     // The panels: name field, ship picture and size list keep their place; both text panels become wider.
@@ -53,7 +65,7 @@ struct DesignPlaces {
     friend bool operator==(const DesignPlaces&, const DesignPlaces&) = default;
 };
 
-// The background in the layout's width. Its holes stay holes.
+// The background in the layout's size. Its holes stay holes.
 [[nodiscard]] render::Sprite make_wide_design_background(const render::Sprite& background, const DesignPlaces& places);
 
 }  // namespace openmoo2::ui

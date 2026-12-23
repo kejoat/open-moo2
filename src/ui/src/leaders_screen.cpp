@@ -97,6 +97,7 @@ std::string skill_value_text(std::int32_t format, std::int32_t value) {
 void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll, std::int32_t dx) {
     render::Rect bar = kLeaderScrollBar;
     bar.x += dx;
+    bar.h = scroll.track;
     const std::int32_t h = scroll.height();
     const std::int32_t offset = scroll.top();
     std::int32_t colour = 166;
@@ -106,7 +107,12 @@ void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll
         }
         colour -= k % 2 == 0 ? 1 : 0;
     }
-    draw_sprite(surface, art.thumb, {bar.x, bar.y});
+    if (art.thumb && bar.h > kLeaderScrollBar.h) {
+        draw_tall_sprite(surface, *art.thumb, {bar.x, bar.y},
+                         {.before = 62, .first = 50, .last = 62, .count = bar.h - kLeaderScrollBar.h});
+    } else {
+        draw_sprite(surface, art.thumb, {bar.x, bar.y});
+    }
 }
 
 }  // namespace leaders_parts
@@ -175,9 +181,10 @@ std::string format_h(const LeadersTexts& texts, std::size_t number, std::int32_t
 
 // One panel (docs/re/leaders-screen.md "Panels"): `s` is the panel number, `kind` 0 ship officers, 1 colony leaders.
 void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderRow& row, std::size_t s,
-                     std::size_t kind, bool hover, std::string_view unit, std::int32_t growth) {
+                     std::size_t kind, bool hover, std::string_view unit, const LeadersLayout& layout) {
     const render::FontSet& fonts = *art.fonts;
-    const std::int32_t top = kLeaderPanelTop + kLeaderPanelPitch * static_cast<std::int32_t>(s);
+    const std::int32_t growth = layout.rows_growth;
+    const std::int32_t top = layout.leader_field(s).y;
     const std::int32_t y = top + 4;
     constexpr std::int32_t kLeft = 92;
     const std::int32_t row_width = 204 + growth;
@@ -523,19 +530,25 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
 
 // Portraits, background, system or ship grid, small map, panels, star lines and buttons.
 void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
-                  const LeadersLayout& layout, const render::Framebuffer8* wide_background, Language language,
+                  const LeadersLayout& given, const render::Framebuffer8* wide_background, Language language,
                   std::span<const LeadersMapLabel> labels) {
+    LeadersLayout layout = given;
+    layout.page = std::min<std::size_t>(state.page, 1);
     surface.clear_clip();
     surface.fill(0);
     surface.set_blend_colours(art.blend_colours);
     surface.set_palette(art.base_palette);
     surface.set_pointer_images(art.pointer_images);
-    const std::size_t page = std::min<std::size_t>(state.page, 1);
+    const std::size_t page = layout.page;
     const auto& rows = view.rows[page];
     const std::int32_t left = layout.rows_growth;
     const std::int32_t middle = layout.middle();
     const std::int32_t right = layout.right();
-    const auto moved = [](render::Point at, std::int32_t dx) { return render::Point{at.x + dx, at.y}; };
+    const std::int32_t upper = layout.upper();
+    // The buttons at the bottom.
+    const auto moved = [&layout](render::Point at, std::int32_t dx) {
+        return render::Point{at.x + dx, at.y + layout.down()};
+    };
     if (wide_background != nullptr) {
         surface.pixels().blit(*wide_background, {0, 0});
     }
@@ -550,13 +563,15 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
             continue;
         }
         const render::Size size = found->second->size;
-        draw_sprite(
-            surface, found->second,
-            {12 + (75 - size.w) / 2, 37 + kLeaderPanelPitch * static_cast<std::int32_t>(s) + (90 - size.h) / 2});
+        draw_sprite(surface, found->second,
+                    {12 + (75 - size.w) / 2, layout.portrait_field(s).y + 3 + (90 - size.h) / 2});
     }
     if (wide_background != nullptr) {
-        surface.set_clip({0, 0, 90, kScreenSize.h - 1});  // the frames of the portraits: nothing is moved there
-        draw_sprite(surface, art.background, {0, 0});
+        for (std::size_t s = 0; s < rows.size(); ++s) {  // the frames of the portraits
+            const render::Rect portrait = layout.portrait_field(s);
+            surface.set_clip({0, portrait.y, 90, portrait.y + portrait.h - 1});
+            draw_sprite(surface, art.background, {0, layout.leader_down(s)});
+        }
         surface.clear_clip();
     } else {
         draw_sprite(surface, art.background, {0, 0});
@@ -564,15 +579,15 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     }
     if (page == 1 && state.star >= 0) {
         if (const auto found = art.systems.find(static_cast<std::uint16_t>(state.star)); found != art.systems.end()) {
-            if (layout.extra() == 0) {
+            if (layout.original_size()) {
                 draw_star_system_popup(surface, *found->second, kLeadersSystemOrigin, state.system_frame,
                                        state.system_hover);
             } else {  // it knows the original's places only: drawn in a frame of that size
                 Surface frame;
-                frame.take_frame(surface, layout.system());
+                frame.take_frame(surface, render::Point{layout.system(), layout.system_down()});
                 draw_star_system_popup(frame, *found->second, kLeadersSystemOrigin, state.system_frame,
                                        state.system_hover);
-                frame.give_frame(surface, layout.system());
+                frame.give_frame(surface, render::Point{layout.system(), layout.system_down()});
             }
         }
     }
@@ -593,7 +608,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
             draw_damage_bar(surface, ships[k], {at.x + 3, at.y + kFleetsCellSize - 5}, 55);
         }
         const std::int32_t rows_needed = layout.rows_of(ships.size());
-        if (rows_needed > kLeaderGridRows) {
+        if (rows_needed > layout.grid_rows()) {
             ScrollBar bar = state.bar;
             bar.follow(rows_needed, state.first_row);
             draw_thumb(surface, art, bar, right);
@@ -620,7 +635,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
         for (std::size_t s = 0; s < rows.size(); ++s) {
             const bool lit = static_cast<std::int32_t>(s) == state.hover ||
                              static_cast<std::int32_t>(rows[s].record) == state.selected;
-            draw_panel_text(surface, art, rows[s], s, page, lit, art.texts.money_unit, left);
+            draw_panel_text(surface, art, rows[s], s, page, lit, art.texts.money_unit, layout);
         }
     }
 
@@ -629,7 +644,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
         const sim::LeadersStar& star = view.stars[static_cast<std::size_t>(state.star)];
         const std::string line = star_text(art, star);
         const render::TextStyle style = fitted_style(*art.fonts, kNormal, line, 3, 2, 203 + right - left, 1, 0);
-        print_centered(surface, *art.fonts, style, kLeaderStarLineAt.x + middle, kLeaderStarLineAt.y, line);
+        print_centered(surface, *art.fonts, style, kLeaderStarLineAt.x + middle, kLeaderStarLineAt.y + upper, line);
     }
 
     // The same line on the ship page: the ship the pointer was on last, with its officer.
@@ -647,7 +662,8 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
             }
             const std::string line = star_text(art, ship);
             const render::TextStyle style = fitted_style(*art.fonts, kNormal, line, 3, 2, 204 + right - left, 1, 4);
-            print_centered(surface, *art.fonts, style, kLeaderStarLineAt.x + middle, kLeaderStarLineAt.y + 1, line);
+            print_centered(surface, *art.fonts, style, kLeaderStarLineAt.x + middle, kLeaderStarLineAt.y + 1 + upper,
+                           line);
         }
     }
 
@@ -677,7 +693,8 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
                 }
             }
             const render::TextStyle style = fitted_style(*art.fonts, colours, line, 3, 2, 203 + right - left, 1, 0);
-            print_centered(surface, *art.fonts, style, kLeaderScanLineAt.x + middle, kLeaderScanLineAt.y, line);
+            print_centered(surface, *art.fonts, style, kLeaderScanLineAt.x + middle,
+                           kLeaderScanLineAt.y + layout.down(), line);
         }
     }
 
@@ -693,19 +710,20 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     }
     if (state.mode == LeadersMode::hire) {
         draw_sprite(surface, art.hire_bar, moved(kLeaderHireBarAt, left));
-        draw_sprite(surface, art.cancel, {kLeaderCancelAt.x + left, kLeaderCancelAt.y + (state.popup_open ? 2 : 0)});
+        draw_sprite(surface, art.cancel,
+                    moved({kLeaderCancelAt.x, kLeaderCancelAt.y + (state.popup_open ? 2 : 0)}, left));
         if (art.fonts && state.hover >= 0 && static_cast<std::size_t>(state.hover) < rows.size()) {
             const sim::LeaderRow& row = rows[static_cast<std::size_t>(state.hover)];
             const std::array<FormatArg, 2> args{row.cost, row.upkeep};
             const std::string line =
                 format_game_text(art.texts.h_string(row.upkeep == 0 ? kHPriceNoUpkeep : kHPrice), args);
             const render::TextStyle style = fitted_style(*art.fonts, kNormal, line, 3, 2, 132, 1, 0);
-            print(surface, *art.fonts, style, 315 + left, 450, line);
+            print(surface, *art.fonts, style, 315 + left, 450 + layout.down(), line);
         }
     }
 
     // The two page tabs: the shown page's one is drawn in its second frame.
-    draw_sprite(surface, art.ship_tab[page == 0 ? 1 : 0], moved(kLeaderShipTabAt, left));
+    draw_sprite(surface, art.ship_tab[page == 0 ? 1 : 0], {kLeaderShipTabAt.x + left, kLeaderShipTabAt.y});
     draw_sprite(surface, art.colony_tab[page == 1 ? 1 : 0], kLeaderColonyTabAt);
 }
 
@@ -732,13 +750,14 @@ ScreenHelp LeadersScreen::help() const {
     return layout_.help(state_.page == 0, skills, ships);
 }
 
-// A wide canvas stretches the background per page.
+// A larger canvas stretches the background per page.
 void LeadersScreen::draw(Surface& surface) {
     follow_extras();
     const auto& box = state_.page == 0 ? art_->fleet_box : art_->colony_box;
-    const bool wide = layout_.extra() > 0 && surface.width() == layout_.width && art_->background && box;
+    const bool wide = !layout_.original_size() && surface.width() == layout_.width &&
+                      surface.height() == layout_.height && art_->background && box;
     render::Framebuffer8& background = wide_backgrounds_[page()];
-    if (wide && background.width() != layout_.width) {
+    if (wide && background.size() != render::Size{layout_.width, layout_.height}) {
         background = make_wide_leaders_picture(*art_->background, *box, art_->hire_bar.get(), art_->colony_box.get(),
                                                page(), layout_);
     }

@@ -196,7 +196,7 @@ struct PostsPlaces {
 // `wide_background`: the picture of the shown page in the layout's width; null = the original's. `labels`: the names
 // on the star map.
 void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
-                  const LeadersLayout& layout = {}, const render::Framebuffer8* wide_background = nullptr,
+                  const LeadersLayout& given = {}, const render::Framebuffer8* wide_background = nullptr,
                   Language language = Language::english, std::span<const LeadersMapLabel> labels = {});
 
 // The marker centre of star `index` on the small map.
@@ -250,6 +250,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "leaders"; }
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLeadersLargest; }
     [[nodiscard]] const LeadersLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -295,6 +296,7 @@ private:
     Transition locate(const sim::LeaderRow& row);
     Transition leave();
     void show_page(std::size_t page);
+    void lay_out_page();  // the shown page's own places
     void cycle(std::int32_t direction);
     void scroll(std::int32_t rows) noexcept;
     bool hold_bar(const InputEvent& event);
