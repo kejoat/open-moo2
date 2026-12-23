@@ -60,25 +60,35 @@ accept (the ruling is recorded, the council-win flag set; when the human is the 
 the winner's clips WININFIN and GENWINFN play), refuse (every other AI empire that may surrenders to the chosen candidate, absorption, the chosen
 candidate ends trade / research / tribute / pact with the human and declares war: `council.md` section 5).
 
-## 3. The remake (`ui::CouncilScreen`, `app::preview_council`, issue #207)
+## 3. The remake (`ui::CouncilScreen`, `TurnHooks::council_vote`, issues #207 and #481)
 
-The council's session needs the human in the middle of the turn, so the remake splits it:
+The council meets **inside the turn**, at the step at which the original holds it (46, after the battles of step 25). The turn
+runs on a thread of its own and waits there, as it does for a battle or a question of the battle step (`turn_run.cpp`):
 
-1. The TURN button first runs the turn end on a **copy** of the game with `TurnState::council_preview` set: the council
-   trigger runs, and when a council convenes the set-up and the AI votes run (the same random draws as in the real turn) and a
-   snapshot of the council state is kept (`TurnState::council_snapshot`); the copy is thrown away. No council = the turn
-   runs as before.
+1. When a council convenes, the set-up and the AI votes run (`Council::open`), then the hook `TurnHooks::council_vote` gets a
+   copy of the council as it stands and the turn waits for the human's vote and answer.
 2. The council screen (`sim::council_view`) shows the candidates, the seats and the votes as the other empires cast them
    one after the other (a click for each); the human's choice
    (`sim::council_outcome` on a copy of the snapshot) shows the count at once and decides whether the answer menu follows.
-3. His vote and answer go into `Session::council_plan` and the real turn runs with `TurnState::council_plan`: the
-   council session runs completely (`Council::hold_council`) and counts what the screen showed (data-gated test
-   `tests/sim/council_view_test.cpp`: preview and planned run of a save agree for all six combinations).
+3. His vote and answer go back to the turn, which goes on from there (`Council::finish`): the count, the result and all
+   later steps. It counts what the screen showed because it is the same meeting (tests: `turn_links_test.cpp`,
+   `council_view_test.cpp`, `council_turn_data_test.cpp`).
 4. When the answer accepted a ruling, the end-of-game check of the same turn hits: the winner's clips, the score screen
    and the hall of fame follow ([`hall-of-fame.md`](hall-of-fame.md)).
 
-In the scripted `--turns` runs the human abstains and refuses a ruling (2026-12-23; before, the council was skipped,
-so the votes of the others changed no relation). Without any plan a convened council is skipped with a note. A refused ruling
+**Why this way (#481):** until 2026-12-23 the program played the turn up to the council on a copy first, without the human's
+battles, showed that meeting and then ran the real turn. Every draw of a battle moves the random numbers, so after a battle the AIs
+voted otherwise than shown, or a council met that nobody had seen. Repeating the copy with recorded battles would need every
+answer of the player twice; waiting inside the turn needs nothing new and also saves playing the turn twice.
+
+* **Several humans at one computer:** no council, as in the original (game mode 1, [`hotseat.md`](hotseat.md)).
+* **A human whose last colony fell in this turn's battles** is not asked; he counts as abstaining and refusing (`sim::kCouncilNobody`). The game
+  ends after the turn. The same answer stands in when the program is closed during the meeting.
+* **Saving:** no save can be made during the meeting. Closing the window then saves the game as it was before the turn, as during a battle.
+* **Watching a game again:** a turn with a council counts as one in which the player decided something and is taken as it was
+  ([`replay.md`](../design/replay.md)). **Running turns** stops at the council ([`message-log.md`](../design/message-log.md)).
+
+In the scripted `--turns` runs the human abstains and refuses a ruling. Without the hook a convened council is skipped with a note. A refused ruling
 records the surrender, hand-over and war effects, and the turn runs the bodies behind them ([`council.md`](council.md)
 sections 5 and 9b, `apply_council_bodies`): absorbed empires and handed-over stars give their colonies to the new owner,
 absorbed ships change owner (officers back to the pool), technologies go to the master, the empire is eliminated.

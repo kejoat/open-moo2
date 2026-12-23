@@ -99,13 +99,13 @@ class HumanCmpTest(unittest.TestCase):
         b[PLAYER + C.LAST_VOTE] = 6
         self.assertEqual(C.vote_of(bytes(b)), 6)
 
-    def test_clicks_of_the_council_screen_are_taken_out(self):
+    def test_the_council_is_answered_where_its_clicks_were(self):
         battle = ['tact', 12, [300, 373], 8.0]
         opening, message, row = ['full', 12, [321, 240]], ['full', 12, [321, 300]], ['full', 12, [254, 436]]
         closing = ['map', 0, [273, 384]]
-        self.assertEqual(C.without_council([battle, opening, message, row, closing]), [battle, closing])
-        self.assertEqual(C.without_council([['council', 12, [253, 457]], closing]), [closing])
-        self.assertEqual(C.without_council([battle, opening, closing]), [battle, opening, closing])       # an audience stays
+        self.assertEqual(C.around_council([battle, opening, message, row, closing]), ([battle], [closing]))
+        self.assertEqual(C.around_council([['council', 12, [253, 457]], closing]), ([], [closing]))
+        self.assertEqual(C.around_council([battle, opening, closing]), ([battle, opening, closing], []))       # an audience stays
 
     def test_council_answers_try_the_likely_row_first(self):
         d = a_save()
