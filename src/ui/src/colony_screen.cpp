@@ -14,7 +14,6 @@
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
-#include "openmoo2/ui/wide_landscape.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -372,13 +371,17 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
     return std::shared_ptr<const ColonyScreenArt>{std::move(art)};
 }
 
-// Moves everything to the places of a wider canvas (the difference to where it stands now).
+// Moves everything to the places of a larger canvas (the difference to where it stands now).
 void place_colony_art(ColonyScreenArt& art, const ColonyPlaces& places) {
     for (PlacedSprite& s : art.satellites) {
         s.at.x += places.landscape_x() - art.places.landscape_x();
+        s.at.y += places.rows - art.places.rows;
     }
     for (PlacedSprite* s : {&art.change_button, &art.return_button, &art.leaders_button}) {
         s->at.x += places.right_x() - art.places.right_x();
+    }
+    for (PlacedSprite* s : {&art.return_button, &art.leaders_button}) {
+        s->at.y += places.bottom_y() - art.places.bottom_y();
     }
     art.government.at.x += places.colonists_x() - art.places.colonists_x();
     for (std::size_t k = 0; k < art.pops.size();) {
@@ -416,10 +419,11 @@ bool same_picture(const render::Sprite& a, const render::Sprite& b) {
            std::ranges::equal(a.runs, b.runs, same_run);
 }
 
-}  // namespace
+// The pictures made from a landscape.
+enum class Continued : std::uint8_t { wide, sky, wide_sky };
 
-// The backdrop continued to both sides for a wide canvas; the last few are kept, as making one is slow.
-std::shared_ptr<const render::Sprite> wide_colony_backdrop(const ColonyScreenArt& art) {
+// One of them; the last few are kept, as making one is slow.
+std::shared_ptr<const render::Sprite> continued(const ColonyScreenArt& art, Continued what) {
     if (!art.backdrop) {
         return {};
     }
@@ -429,31 +433,47 @@ std::shared_ptr<const render::Sprite> wide_colony_backdrop(const ColonyScreenArt
     struct Kept {
         std::shared_ptr<const render::Sprite> from{};
         formats::Vga6Palette palette{};
+        Continued what = Continued::wide;
         std::shared_ptr<const render::Sprite> picture{};
     };
-    constexpr std::size_t kKept = 4;
+    constexpr std::size_t kKept = 8;
     static std::mutex lock;
     static std::deque<Kept> kept;
     const std::scoped_lock hold(lock);
     for (auto it = kept.begin(); it != kept.end(); ++it) {
-        if (it->palette == palette && (it->from == art.backdrop || same_picture(*it->from, *art.backdrop))) {
+        if (it->what == what && it->palette == palette &&
+            (it->from == art.backdrop || same_picture(*it->from, *art.backdrop))) {
             std::rotate(kept.begin(), it, it + 1);  // the newest first
             return kept.front().picture;
         }
     }
-    kept.push_front(
-        {art.backdrop, palette, std::make_shared<const render::Sprite>(continue_landscape(*art.backdrop, palette))});
+    kept.push_front({art.backdrop, palette, what,
+                     what == Continued::wide
+                         ? std::make_shared<const render::Sprite>(continue_landscape(*art.backdrop, palette))
+                         : continue_sky(*art.backdrop, palette, what == Continued::wide_sky)});
     if (kept.size() > kKept) {
         kept.pop_back();
     }
     return kept.front().picture;
 }
 
-// The art with the landscape placed at `left`, for another screen that shows it.
-std::shared_ptr<const ColonyScreenArt> colony_landscape_art(const ColonyScreenArt& art, std::int32_t left) {
+}  // namespace
+
+// See the header.
+std::shared_ptr<const render::Sprite> wide_colony_backdrop(const ColonyScreenArt& art) {
+    return continued(art, Continued::wide);
+}
+
+std::shared_ptr<const render::Sprite> high_colony_sky(const ColonyScreenArt& art, bool wide) {
+    return continued(art, wide ? Continued::wide_sky : Continued::sky);
+}
+
+// The art with the landscape placed at `corner`, for another screen that shows it.
+std::shared_ptr<const ColonyScreenArt> colony_landscape_art(const ColonyScreenArt& art, render::Point corner) {
     auto placed = std::make_shared<ColonyScreenArt>(art);
-    placed->places = ColonyPlaces::landscape_at(left);
-    placed->wide_backdrop = left > 0 ? wide_colony_backdrop(art) : nullptr;
+    placed->places = ColonyPlaces::landscape_at(corner);
+    placed->wide_backdrop = corner.x > 0 ? wide_colony_backdrop(art) : nullptr;
+    placed->high_sky = corner.y > 0 ? high_colony_sky(art, corner.x > 0) : nullptr;
     return placed;
 }
 
@@ -469,19 +489,13 @@ void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art) {
         surface.apply(*art.stars_palette);
     }
     if (art.stars) {
-        const std::int32_t middle = art.places.landscape_x();
-        for (std::int32_t x = middle > 0 ? middle - kScreenSize.w : 0; x < surface.width(); x += kScreenSize.w) {
-            surface.draw(*art.stars, {x, 0});  // dots: no seam is seen where the picture begins again
-        }
+        draw_landscape_stars(surface, *art.stars, art.places.landscape());
     }
     if (art.backdrop_palette) {
         surface.apply(*art.backdrop_palette);
     }
-    if (art.wide_backdrop) {
-        surface.draw(*art.wide_backdrop, {art.places.landscape_x() - kLandscapeRoom, 0});
-    } else if (art.backdrop) {
-        surface.draw(*art.backdrop, {art.places.landscape_x(), 0});
-    }
+    draw_landscape_pictures(surface, {art.backdrop.get(), art.wide_backdrop.get(), art.high_sky.get()},
+                            art.places.landscape());
 }
 
 namespace {
@@ -516,21 +530,22 @@ void draw_edge_part(Surface& surface, const ColonyScreenArt& art, const ColonySc
     if (left == 0 || !edge.part.sprite) {
         return;
     }
-    surface.set_clip(edge.right ? render::ClipRect{left + kScreenSize.w, 0, surface.width() - 1, kScreenSize.h - 1}
-                                : render::ClipRect{0, 0, left - 1, kScreenSize.h - 1});
-    draw_hoverable(surface, {edge.part.sprite, {edge.part.at.x + left, edge.part.at.y}}, darkened);
+    const std::int32_t bottom = surface.height() - 1;
+    surface.set_clip(edge.right ? render::ClipRect{left + kScreenSize.w, 0, surface.width() - 1, bottom}
+                                : render::ClipRect{0, 0, left - 1, bottom});
+    draw_hoverable(surface, {edge.part.sprite, {edge.part.at.x + left, edge.part.at.y + art.places.rows}}, darkened);
     surface.set_clip(whole_surface(surface));
 }
 
 // The plants of one cell: the original draws them twice while no building is under the pointer, first with the
 // translucent shadows, then once more without them, so a shadow darkens the ground but not the cell's other plant.
-void draw_plants(Surface& surface, const std::vector<PlacedSprite>& plants, std::int32_t left) {
+void draw_plants(Surface& surface, const std::vector<PlacedSprite>& plants, render::Point corner) {
     for (const PlacedSprite& plant : plants) {
-        surface.draw(*plant.sprite, {plant.at.x + left, plant.at.y});
+        surface.draw(*plant.sprite, {plant.at.x + corner.x, plant.at.y + corner.y});
     }
     const render::ClipRect* clip = surface.clip() ? &*surface.clip() : nullptr;
     for (const PlacedSprite& plant : plants) {
-        render::draw_sprite(surface.pixels(), *plant.sprite, {plant.at.x + left, plant.at.y}, clip,
+        render::draw_sprite(surface.pixels(), *plant.sprite, {plant.at.x + corner.x, plant.at.y + corner.y}, clip,
                             &skip_blend_table());
     }
 }
@@ -542,7 +557,7 @@ void draw_colony_roads(Surface& surface, const ColonyScreenArt& art) {
     surface.set_clip(whole_surface(surface));
     for (const auto& road : art.roads) {
         if (road) {
-            surface.draw(*road, {art.places.landscape_x(), 0});
+            surface.draw(*road, art.places.landscape());
         }
     }
     for (const ColonyScreenArt::EdgePart& end : art.edge_roads) {
@@ -567,11 +582,11 @@ void draw_colony_panel(Surface& surface, const ColonyScreenArt& art) {
 void draw_colony_buildings(Surface& surface, const ColonyScreenArt& art, const ColonyHover& darkened) {
     surface.set_clip(whole_surface(surface));
     for (const auto& [a, b] : cell_draw_order()) {
-        draw_plants(surface, art.plants[a][b], art.places.landscape_x());
+        draw_plants(surface, art.plants[a][b], art.places.landscape());
         const auto& sprite = art.buildings[a][b];
         if (sprite) {
             const bool dark = darkened == ColonyHover{ColonyHover::Kind::building, a, b};
-            draw_hoverable(surface, {sprite, {art.places.landscape_x(), 0}}, dark);
+            draw_hoverable(surface, {sprite, art.places.landscape()}, dark);
             if (a == 0 && b == kGridSide - 1) {
                 draw_edge_part(surface, art, art.edge_buildings[0], dark);
             } else if (a == kGridSide - 1 && b == 0) {
@@ -640,7 +655,7 @@ ColonyHover colony_hover_at(const ColonyScreenArt& art, render::Point at) {
             return {ColonyHover::Kind::satellite, art.satellite_slot[k], 0};
         }
     }
-    if (const auto cell = building_cell_at(art.layout, at.x - art.places.landscape_x(), at.y)) {
+    if (const auto cell = building_cell_at(art.layout, at.x - art.places.landscape_x(), at.y - art.places.rows)) {
         return {ColonyHover::Kind::building, cell->first, cell->second};
     }
     return {};
@@ -728,33 +743,42 @@ ColonyScreen::ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScr
                        view_.pops.size(), view_.planet_type);
 }
 
-// Places the art anew for the canvas width.
+// Places the art anew for the canvas.
 void ColonyScreen::canvas_changed() {
-    places_ = ColonyPlaces::for_width(canvas_width());
+    places_ = ColonyPlaces::for_canvas({canvas_width(), canvas_height()});
     take(given_);
 }
 
-// Takes new art; on a wide canvas a copy is made with the parts moved and the frame and backdrop widened.
+// Takes new art; on a larger canvas a copy is made with the parts moved and larger pictures.
 void ColonyScreen::take(std::shared_ptr<const ColonyScreenArt> art) {
     given_ = std::move(art);
-    if (!given_ || places_.extra() == 0) {
+    if (!given_ || places_.original()) {
         art_ = given_;
         return;
     }
     auto placed = std::make_shared<ColonyScreenArt>(*given_);
     place_colony_art(*placed, places_);
     if (placed->frame) {
-        if (wide_frame_.from != given_->frame || wide_frame_.width != places_.width) {
-            wide_frame_ = {given_->frame, places_.width,
+        const render::Size size{places_.width, places_.rows};
+        if (wide_frame_.from != given_->frame || wide_frame_.size != size) {
+            wide_frame_ = {given_->frame, size,
                            std::make_shared<const render::Sprite>(make_wide_colony_frame(*given_->frame, places_))};
         }
         placed->frame = wide_frame_.picture;
     }
-    if (placed->backdrop) {
+    const bool wide = places_.extra() > 0;
+    if (placed->backdrop && wide) {
         if (wide_backdrop_.from != given_->backdrop) {  // one picture for every width: resizing changes no hill
-            wide_backdrop_ = {given_->backdrop, places_.width, wide_colony_backdrop(*given_)};
+            wide_backdrop_ = {given_->backdrop, {}, wide_colony_backdrop(*given_)};
         }
         placed->wide_backdrop = wide_backdrop_.picture;
+    }
+    if (placed->backdrop && places_.rows > 0) {
+        const render::Size size{wide ? 1 : 0, 0};
+        if (high_sky_.from != given_->backdrop || high_sky_.size != size) {
+            high_sky_ = {given_->backdrop, size, high_colony_sky(*given_, wide)};
+        }
+        placed->high_sky = high_sky_.picture;
     }
     art_ = std::move(placed);
 }
@@ -830,7 +854,7 @@ Transition ColonyScreen::key(const InputEvent& event) {
         return click({kAutobuildField.x + places_.right_x(), kAutobuildField.y});
     }
     if (leaders.size() == 1 && event.character == leaders[0]) {
-        return click({kLeadersButtonAt.x + places_.right_x(), kLeadersButtonAt.y});
+        return click({kLeadersButtonAt.x + places_.right_x(), kLeadersButtonAt.y + places_.bottom_y()});
     }
     return Transition::stay();
 }
@@ -958,7 +982,8 @@ Transition ColonyScreen::click(render::Point at) {
         OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: AUTO BUILD to {}", colony, !panel->view.autobuild);
         return covered(actions_.autobuild(colony, !panel->view.autobuild));
     }
-    const bool portrait = view_.officer_assigned && moved(kOfficerField, places_.right_x()).contains(at);
+    const bool portrait =
+        view_.officer_assigned && moved(kOfficerField, places_.right_x()).contains({at.x, at.y - places_.bottom_y()});
     if ((on(art_->leaders_button) || portrait) && actions_.leaders) {
         leave();
         OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: LEADERS", colony);
@@ -999,7 +1024,8 @@ Transition ColonyScreen::click(render::Point at) {
         OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: garrison box", colony);
         Transition next = actions_.garrison(colony);
         if (next.next) {
-            next.next->set_frame_shift(places_.garrison_box_shift());
+            const render::Point shift = places_.garrison_box_shift();
+            next.next->set_frame_shift(shift.x, shift.y);
         }
         return covered(std::move(next));
     }

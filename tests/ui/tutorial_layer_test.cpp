@@ -115,7 +115,7 @@ TEST_CASE("tutorial box: on every screen of every step it leaves free what the s
                     continue;
                 }
                 INFO("width " << width << ", step " << static_cast<int>(entry.step) << ", " << step.screen);
-                const auto frame = ui::tutorial_place_rect(step.place, width);
+                const auto frame = ui::tutorial_place_rect(step.place, {width, 480});
                 const std::size_t buttons = entry.step == TutorialStep::end ? 1 : 2;
                 for (const ui::TutorialLive& live : situations(step.screen, width)) {
                     INFO("rows " << live.rows << ", fleet box "
@@ -123,15 +123,34 @@ TEST_CASE("tutorial box: on every screen of every step it leaves free what the s
                                          ? std::to_string(live.fleet_box->x) + " " + std::to_string(live.fleet_box->y) +
                                                " " + std::to_string(live.fleet_box->h)
                                          : std::string{"none"}));
-                    check_places(frame, ui::tutorial_keep_free(step.screen, live, width), {width, 480}, buttons);
+                    check_places(frame, ui::tutorial_keep_free(step.screen, live, {width, 480}), {width, 480}, buttons);
                 }
             }
         }
     }
 }
 
+TEST_CASE("tutorial box: on a tall colony screen it leaves the same parts free", "[ui][tutorial][tall]") {
+    for (const render::Size picture : {render::Size{640, 525}, {960, 540}, {960, 600}, {1280, 720}, {1500, 900}}) {
+        CAPTURE(picture.w, picture.h);
+        const render::Size own{std::min(picture.w, 1280), std::min(picture.h, 720)};
+        const render::Point corner{(picture.w - own.w) / 2, (picture.h - own.h) / 2};
+        const ui::TutorialKeep keep = ui::tutorial_keep_free("colony", {}, picture);
+        REQUIRE(keep.box.size() == 2);
+        CHECK(keep.box[0].y == corner.y);
+        CHECK(keep.box[1].y + keep.box[1].h == corner.y + own.h);  // LEADERS and RETURN at the bottom
+        CHECK(keep.box[1].x + keep.box[1].w == corner.x + own.w);
+        for (const TutorialPlace place : {TutorialPlace::colony_item, TutorialPlace::colonists}) {
+            const auto frame = ui::tutorial_place_rect(place, picture);
+            REQUIRE(frame);
+            CHECK(render::intersect(*frame, keep.box[0]) == *frame);  // in the panel
+            check_places(frame, keep, picture, 2);
+        }
+    }
+}
+
 TEST_CASE("tutorial box: with no room it is left out, only the frame stays", "[ui][tutorial]") {
-    const ui::TutorialKeep keep = ui::tutorial_keep_free("races", {.rows = 7}, 640);
+    const ui::TutorialKeep keep = ui::tutorial_keep_free("races", {.rows = 7}, {640, 480});
     CHECK_FALSE(ui::tutorial_layout(std::nullopt, keep, {640, 480}, 2, 0));
     ui::TutorialLayer layer;
     layer.show({.title = "T", .text = "text", .buttons = {"a", "b"}, .keep = keep}, {640, 480});

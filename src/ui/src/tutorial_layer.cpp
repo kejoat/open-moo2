@@ -13,6 +13,7 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/wide_colony.hpp"
+#include "openmoo2/ui/wide_landscape.hpp"
 #include "openmoo2/ui/wide_paintings.hpp"
 #include "openmoo2/ui/wide_races.hpp"
 
@@ -138,6 +139,16 @@ std::vector<render::Point> open_places(const Shape& shape, render::Size screen,
     return open;
 }
 
+// The colony screen in a picture: in its middle when the picture is larger than the screen can get.
+struct ColonyFrame {
+    ColonyPlaces places{};
+    render::Point corner{};
+};
+ColonyFrame colony_frame(render::Size picture) {
+    const render::Size own{std::min(picture.w, kLandscapeLargest.w), std::min(picture.h, kLandscapeLargest.h)};
+    return {ColonyPlaces::for_canvas(own), {(picture.w - own.w) / 2, (picture.h - own.h) / 2}};
+}
+
 }  // namespace
 
 std::optional<TutorialLayout> tutorial_layout(const std::optional<render::Rect>& frame, const TutorialKeep& keep,
@@ -160,7 +171,8 @@ std::optional<TutorialLayout> tutorial_layout(const std::optional<render::Rect>&
     return std::nullopt;
 }
 
-TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, std::int32_t width) {
+TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, render::Size picture) {
+    const std::int32_t width = picture.w;
     TutorialKeep keep;
     const auto rows = static_cast<std::int32_t>(live.rows);
     if (screen == "main-menu") {
@@ -181,9 +193,12 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
         keep.box.push_back({0, 0, width, kListRowTop - 3 + shown * kListRowPitch});
         keep.box.push_back({0, 441, width, kScreenSize.h - 441});
     } else if (screen == "colony") {
-        const ColonyPlaces colony = ColonyPlaces::for_width(width);
-        keep.box.push_back({0, 0, width, 192});  // everything about the colony, with the button for transports
-        keep.box.push_back({553 + colony.right_x(), 425, 87, 55});  // LEADERS and RETURN
+        const ColonyFrame colony = colony_frame(picture);
+        const render::Point at = colony.corner;
+        keep.box.push_back(
+            {at.x, at.y, colony.places.width, 192});  // everything about it, with the button for transports
+        keep.box.push_back({at.x + 553 + colony.places.right_x(), at.y + 425 + colony.places.bottom_y(), 87,
+                            55});  // LEADERS and RETURN
     } else if (screen == "races") {
         const RacesPlaces places = RacesPlaces::for_width(width);
         for (std::size_t panel = 0; panel < std::min(live.rows, sim::kRacePanels); ++panel) {
@@ -209,9 +224,10 @@ std::vector<std::string> tutorial_offer_labels(bool german) {
 }
 
 // The screen place a step points at.
-std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, std::int32_t width) {
+std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, render::Size canvas) {
+    const std::int32_t width = canvas.w;
     const MapLayout map = MapLayout::for_width(width);
-    const ColonyPlaces colony = ColonyPlaces::for_width(width);
+    const auto [colony, corner] = colony_frame(canvas);
     switch (place) {
         case TutorialPlace::new_game:
             return render::Rect{kMenuButtonX - 4 + MainMenuPlaces::for_width(width).menu_x(), kMenuButtonY[2] - 3, 170,
@@ -227,9 +243,10 @@ std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, std::int32_
         case TutorialPlace::colony_names:
             return render::Rect{12, 35, 90, 300};  // the name column of the list
         case TutorialPlace::colony_item:
-            return render::Rect{505 + colony.right_x(), 5, 132, 146};
+            return render::Rect{corner.x + 505 + colony.right_x(), corner.y + 5, 132, 146};
         case TutorialPlace::colonists:
-            return render::Rect{kPopRowX + colony.colonists_x(), 62, kPopFieldWidth + colony.colonists, 90};
+            return render::Rect{corner.x + kPopRowX + colony.colonists_x(), corner.y + 62,
+                                kPopFieldWidth + colony.colonists, 90};
         case TutorialPlace::none:
         case TutorialPlace::home_star:
         case TutorialPlace::own_fleet:

@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "colony_panel_fixture.hpp"
+#include "height_change.hpp"
 #include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
@@ -743,4 +744,105 @@ TEST_CASE("wide colony: the box with the colonies stands in the middle, the colo
         CHECK(chosen == 4);
         CHECK(send.handle(press({left + ui::kSendCancelAt.x, ui::kSendCancelAt.y})).kind == ui::Transition::Kind::pop);
     }
+}
+
+TEST_CASE("tall colony: every point answers as at 480 rows, below the panel moved down", "[ui][colony][tall]") {
+    for (const std::int32_t w : {640, 960}) {
+        for (const std::int32_t rows : test::kMoreRows) {
+            CAPTURE(w, rows);
+            Clicked low("openmoo2-colony-tall-low");
+            Clicked high("openmoo2-colony-tall-high");
+            low.screen->set_canvas({w, 480});
+            high.screen->set_canvas({w, 480 + rows});
+            REQUIRE(high.screen->canvas_height() == 480 + rows);
+            const auto same_at = [&](render::Point at) {
+                const render::Point there{at.x, at.y < 160 ? at.y : at.y + rows};
+                bool same = low.screen->help().record_at(at) == high.screen->help().record_at(there);
+                for (const ui::MouseButton button : {ui::MouseButton::left, ui::MouseButton::right}) {
+                    (void)low.screen->handle(press(at, button));
+                    (void)high.screen->handle(press(there, button));
+                    same = same && low.logged() == high.logged();
+                    if (low.screen->carrying()) {  // put down again
+                        (void)low.click({kScientistRow.x + low.screen->places().colonists_x(), kScientistRow.y});
+                        (void)high.click({kScientistRow.x + high.screen->places().colonists_x(), kScientistRow.y});
+                        same = same && !high.screen->carrying() && low.logged() == high.logged();
+                    }
+                }
+                return same;
+            };
+            int wrong = 0;
+            for (std::int32_t y = 0; y < 480; y += 9) {
+                for (std::int32_t x = 1; x < w; x += 13) {
+                    wrong += same_at({x, y}) ? 0 : 1;
+                }
+            }
+            CHECK(wrong == 0);
+            // The corners of the buttons at the bottom.
+            const std::int32_t right = high.screen->places().right_x();
+            CHECK(high.click({ui::kReturnButtonAt.x + right, ui::kReturnButtonAt.y + rows}).kind ==
+                  ui::Transition::Kind::pop);
+            (void)high.logged();
+            (void)high.click({ui::kReturnButtonAt.x + right, ui::kReturnButtonAt.y});
+            CHECK(high.logged() != "leave ");
+            const auto held = high.screen->held_buttons();
+            CHECK(std::ranges::any_of(held, [&](const ui::HeldButton& b) {
+                return b.at == render::Point{ui::kReturnButtonAt.x + right, ui::kReturnButtonAt.y + rows};
+            }));
+        }
+    }
+}
+
+TEST_CASE("tall colony: panel at the top, landscape at the bottom, sky between them", "[ui][colony][tall]") {
+    content::DataFiles files(test::make_colony_panel_data("openmoo2-colony-tall-drawn"));
+    ui::Assets assets(files);
+    const sim::ColonyView view = colony();
+    sim::ColonyPanelView numbers = panel();
+    for (const std::int16_t officer : {std::int16_t{-1}, std::int16_t{1}}) {
+        numbers.officer = officer;
+        const auto art = ui::load_colony_screen_art(assets, view, &numbers);
+        REQUIRE(art);
+        for (const std::int32_t w : {640, 960}) {
+            ui::ColonyScreen low(view, *art);
+            low.set_canvas({w, 480});
+            ui::Surface a;
+            a.set_size({w, 480});
+            low.draw(a);
+            for (const std::int32_t rows : test::kMoreRows) {
+                CAPTURE(w, rows, officer);
+                ui::ColonyScreen high(view, *art);
+                high.set_canvas({w, 480 + rows});
+                ui::Surface b;
+                b.set_size({w, 480 + rows});
+                high.draw(b);
+                CHECK(test::differing(a, b, 0, 150, 0) == 0);
+                CHECK(test::differing(a, b, 240, 480, rows) == 0);
+            }
+        }
+    }
+    test::check_height_change([&] {
+        const auto art = ui::load_colony_screen_art(assets, view, &numbers);
+        return std::make_unique<ui::ColonyScreen>(view, *art);
+    });
+}
+
+TEST_CASE("tall colony: the garrison box stands above the garrison, the box with the colonies at the top",
+          "[ui][colony][tall]") {
+    for (const std::int32_t rows : test::kMoreRows) {
+        CAPTURE(rows);
+        // In a picture that is larger than the screen can get too.
+        for (const render::Size picture : {render::Size{960, 480 + rows}, render::Size{1280, 900}}) {
+            const render::Size own{std::min(picture.w, ui::kLandscapeLargest.w),
+                                   std::min(picture.h, ui::kLandscapeLargest.h)};
+            const ui::ColonyPlaces p = ui::ColonyPlaces::for_canvas(own);
+            const std::int32_t top = ui::frame_top(picture.h, p.garrison_box_shift().y);
+            CHECK(top + 480 == (picture.h - own.h) / 2 + own.h);
+            CHECK(ui::frame_left(picture.w, p.garrison_box_shift().x) == 0);
+        }
+    }
+    Clicked t("openmoo2-colony-tall-send");
+    const std::vector<ui::SendRow> rows{{.colony = 4, .name = "C", .pops = {pop(0, 1)}}};
+    const auto art = ui::load_colony_send_art(t.assets, rows, t.art->panel);
+    REQUIRE(art);
+    ui::ColonySendBox send(*art, rows, nullptr);
+    CHECK(send.largest_canvas() == t.screen->largest_canvas());  // both have the same frame in every picture
 }

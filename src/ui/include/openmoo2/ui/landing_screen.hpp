@@ -89,13 +89,22 @@ struct LandingArt {
 // The text style of the scene (font 4, shadow below in colour 0x50, the colony screen's colour table).
 [[nodiscard]] render::TextStyle landing_text_style() noexcept;
 
-// The scene's landscape continued at both sides, the same picture as on the colony screen that follows.
-[[nodiscard]] std::shared_ptr<const render::Sprite> wide_landing_backdrop(const LandingArt& art);
+// The scene's landscape on a larger canvas, the same pictures as on the colony screen that follows: continued at both
+// sides, and the rows above it where its sky is painted.
+struct LandingLandscape {
+    std::shared_ptr<const render::Sprite> wide{};
+    std::shared_ptr<const render::Sprite> sky{};
+};
+[[nodiscard]] LandingLandscape landing_landscape(const LandingArt& art, const ScenePlaces& places);
 
-// One picture of the scene with lander frame `frame`. On a wider surface `places` says where everything stands and
-// `wide_backdrop` is the continued landscape.
+// How many rows above their place over the ground the landers of a frame fly on a canvas with `rows` more: they come in
+// at its top edge and are at the original's height long before they touch the ground.
+[[nodiscard]] std::int32_t lander_lift(std::size_t frame, std::int32_t rows) noexcept;
+
+// One picture of the scene with lander frame `frame`. On a larger surface `places` says where everything stands and
+// `landscape` has its pictures.
 void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTexts& texts, std::size_t frame,
-                        const ScenePlaces& places = {}, const render::Sprite* wide_backdrop = nullptr);
+                        const ScenePlaces& places = {}, const LandingLandscape& landscape = {});
 
 // The landing on a planet, with what follows as an overlay.
 class LandingScreen final : public Screen {
@@ -112,6 +121,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "landing"; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
         return overlay_ ? std::vector<HeldButton>{} : std::vector{held_everywhere()};
@@ -128,7 +138,7 @@ protected:
 private:
     Transition pass_on(Transition t);
     ScenePlaces places_{};
-    std::shared_ptr<const render::Sprite> wide_backdrop_{};
+    LandingLandscape landscape_{};
     Surface box_{};  // the 640x480 frame the overlay is drawn in on a wide canvas
     std::shared_ptr<const LandingArt> art_;
     LandingTexts texts_;

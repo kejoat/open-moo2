@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "height_change.hpp"
 #include "held_walk.hpp"
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
@@ -271,7 +272,7 @@ TEST_CASE("wide build: the landscape is the colony screen's own, in the build sc
     for (const std::int32_t w : kWidths) {
         CAPTURE(w);
         const auto l = ui::BuildLayout::for_width(w);
-        const auto build = ui::colony_landscape_art(colony, l.landscape_x());
+        const auto build = ui::colony_landscape_art(colony, l.landscape());
         CHECK(build->wide_backdrop == wide);
         ui::Surface surface;
         surface.set_width(w);
@@ -284,7 +285,7 @@ TEST_CASE("wide build: the landscape is the colony screen's own, in the build sc
             }
         }
         // At 640 columns nothing is continued: the original's picture alone.
-        CHECK(ui::colony_landscape_art(colony, 0)->wide_backdrop == nullptr);
+        CHECK(ui::colony_landscape_art(colony, {})->wide_backdrop == nullptr);
     }
 }
 
@@ -439,4 +440,107 @@ TEST_CASE("width change: the build screen", "[ui][wide]") {
     pictures->colony = colony;
     pictures->fonts = std::make_shared<render::FontSet>(plain_fonts());
     test::check_width_change([&] { return std::make_unique<ui::BuildScreen>(view(40), pictures, nullptr); });
+}
+
+TEST_CASE("tall build: queue and buttons move down, the lists and the description get the rows", "[ui][build][tall]") {
+    for (const std::int32_t w : {640, 854, 1280}) {
+        const auto low = ui::BuildLayout::for_width(w);
+        for (const std::int32_t rows : test::kMoreRows) {
+            CAPTURE(w, rows);
+            ui::BuildScreen screen(view(40), art(), nullptr);
+            screen.set_canvas({w, 480 + rows});
+            const ui::BuildLayout& l = screen.layout();
+            REQUIRE(l == ui::BuildLayout::for_canvas({w, 480 + rows}));
+            CHECK(l.landscape() == render::Point{low.landscape_x(), rows});
+            // No list gets smaller letters, the last line still ends above the lower rail.
+            for (const std::size_t count : {std::size_t{1}, std::size_t{10}, std::size_t{25}, std::size_t{42}}) {
+                const auto place = l.buildings(count);
+                CHECK((place.columns < low.buildings(count).columns || place.pitch >= low.buildings(count).pitch));
+                CHECK(place.at(place.rows - 1).y + place.pitch <= ui::kBuildListBottom + rows);
+                const auto ships = l.ships(count);
+                CHECK(ships.pitch >= low.ships(count).pitch);
+                CHECK(ships.at(count - 1).y + ships.pitch <= ui::kBuildShipListBottom + rows);
+            }
+            const render::Point last = l.buildings(42).at(41);
+            screen.handle(mouse(ui::InputEvent::Type::mouse_move, {last.x + 1, last.y + 1}));
+            CHECK(screen.state().hover_code == 40);
+            // Every slot of the queue at its first and its last row.
+            const std::int32_t x = ui::kBuildQueueSlotX + l.panel_x() + 9;
+            for (std::int32_t slot = 0; slot < static_cast<std::int32_t>(sim::kQueueSlots); ++slot) {
+                const std::int32_t top = ui::kBuildQueueSlotTop + rows + slot * ui::kBuildQueueSlotPitch;
+                screen.handle(mouse(ui::InputEvent::Type::mouse_move, {x, top}));
+                CHECK(screen.state().queue_slot == (slot == 0 ? 0 : -1));  // only slot 0 has an item
+                screen.handle(down({x, top + 3}));
+            }
+            screen.handle(mouse(ui::InputEvent::Type::mouse_move, {x, ui::kBuildQueueSlotTop + rows - 1}));
+            CHECK(screen.state().queue_slot == -1);
+
+            using enum ui::BuildButton;
+            for (const auto& [button, at, record] :
+                 {std::tuple{ok, ui::kBuildOkAt, 511}, std::tuple{cancel, ui::kBuildCancelAt, 537},
+                  std::tuple{autobuild, ui::kBuildAutoAt, 507}, std::tuple{repeat, ui::kBuildRepeatAt, 510},
+                  std::tuple{refit, ui::kBuildRefitAt, 508}, std::tuple{design, ui::kBuildDesignAt, 509}}) {
+                CAPTURE(record);
+                const render::Point corner{at.x + l.buttons_x(), at.y + rows};
+                for (const render::Point p : {corner, render::Point{corner.x + 60, corner.y + 18}}) {
+                    screen.handle(down(p));
+                    CHECK(screen.state().pressed == button);
+                    screen.handle(mouse(ui::InputEvent::Type::mouse_move, {300, 200}));
+                    screen.handle(mouse(ui::InputEvent::Type::mouse_up, {300, 200}));
+                }
+                CHECK(screen.help().record_at({corner.x + 9, corner.y + 9}) == record);
+                const auto held = screen.held_buttons();
+                CHECK(std::ranges::any_of(held, [&](const ui::HeldButton& b) { return b.at == corner; }));
+            }
+            // The help of the fields that grow reaches their new ends.
+            const auto help = screen.help();
+            const auto original = low.help();
+            CHECK(help.record_at({20, 469 + rows}) == original.record_at({20, 469}));
+            CHECK(help.record_at({490 + l.ships_x(), 308 + rows}) == original.record_at({490 + l.ships_x(), 308}));
+            CHECK(help.record_at({300 + l.panel_x(), 302 + rows}) == original.record_at({300 + l.panel_x(), 302}));
+            CHECK(help.record_at({300 + l.panel_x(), 465 + rows}) == original.record_at({300 + l.panel_x(), 465}));
+            CHECK(help.areas.back().y2 == original.areas.back().y2 + rows);
+        }
+    }
+}
+
+TEST_CASE("tall build: the frame grows in its plain rails only", "[ui][build][tall]") {
+    // Every row has a colour of its own in turn.
+    auto frame = std::make_shared<render::Sprite>(*striped_frame());
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            std::uint8_t& v = frame->bytes[static_cast<std::size_t>(y * 640 + x)];
+            v = v == 0 ? std::uint8_t{0} : static_cast<std::uint8_t>(1 + y % 200);
+        }
+    }
+    const auto drawn = [](const render::Sprite& s) {
+        render::Framebuffer8 fb(s.size, 250);
+        render::draw_sprite(fb, s, {0, 0}, nullptr);
+        return fb;
+    };
+    for (const std::int32_t w : {640, 960}) {
+        const auto low = drawn(ui::make_wide_build_frame(*frame, ui::BuildLayout::for_width(w)));
+        for (const std::int32_t rows : test::kMoreRows) {
+            CAPTURE(w, rows);
+            const auto layout = ui::BuildLayout::for_canvas({w, 480 + rows});
+            const auto high = drawn(ui::make_wide_build_frame(*frame, layout));
+            REQUIRE(high.size() == render::Size{w, 480 + rows});
+            const auto from = ui::inserted_rows(layout.cuts(), 480);
+            int wrong = 0;
+            for (std::int32_t y = 0; y < 480 + rows; ++y) {
+                const auto a = low.row(from[static_cast<std::size_t>(y)]);
+                wrong += std::ranges::equal(a, high.row(y)) ? 0 : 1;
+            }
+            CHECK(wrong == 0);
+        }
+    }
+}
+
+TEST_CASE("tall build: the height changes while the screen is open", "[ui][build][tall]") {
+    const auto pictures = art();
+    auto colony = std::make_shared<ui::ColonyScreenArt>();
+    colony->backdrop = test::patterned_painting();
+    pictures->colony = colony;
+    pictures->fonts = std::make_shared<render::FontSet>(plain_fonts());
+    test::check_height_change([&] { return std::make_unique<ui::BuildScreen>(view(40), pictures, nullptr); });
 }

@@ -69,7 +69,9 @@ struct GarrisonGroup {
     std::int32_t first = 0;
     std::int32_t slots = 0;
     bool numbered = false;
-    [[nodiscard]] render::Rect field() const noexcept;  // the mouse field
+    std::int32_t rows = 0;                                // ColonyPlaces::bottom_y
+    [[nodiscard]] render::Point corner() const noexcept;  // of the first icon
+    [[nodiscard]] render::Rect field() const noexcept;    // the mouse field
 };
 
 // The garrison row for `marines` infantry and `armour` vehicle units, without pictures: infantry
@@ -122,7 +124,7 @@ struct ColonyPanelArt {
 
 [[nodiscard]] Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_art(
     Assets& assets, const sim::ColonyView& colony, const sim::ColonyPanelView& view);
-// Moves everything to its place on a canvas of another width.
+// Moves everything to its place on a canvas of another size.
 void place_colony_panel(ColonyPanelArt& art, const ColonyPlaces& places);
 
 // RACEICON.LBX entry of one colonist: with the tool of his job (an idle one keeps the tool of the old job),

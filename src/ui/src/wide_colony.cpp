@@ -17,6 +17,7 @@ constexpr std::int32_t kAfterSystem = 122;
 constexpr std::int32_t kAfterProduction = 306;
 constexpr std::int32_t kAfterColonists = 515;
 constexpr std::int32_t kPanelRows = 159;
+constexpr std::int32_t kSkyRow = 200;  // nothing of the frame is there, in every column
 
 void move_area(HelpArea& a, std::int32_t left, std::int32_t right) {
     a.x1 = static_cast<std::int16_t>(a.x1 + left);
@@ -26,9 +27,10 @@ void move_area(HelpArea& a, std::int32_t left, std::int32_t right) {
 }  // namespace
 
 // Shares the extra width between system, production and colonists.
-ColonyPlaces ColonyPlaces::for_width(std::int32_t canvas_width) {
+ColonyPlaces ColonyPlaces::for_canvas(render::Size canvas) {
     ColonyPlaces p;
-    p.width = std::max(canvas_width / 2 * 2, kScreenSize.w);
+    p.width = std::max(canvas.w / 2 * 2, kScreenSize.w);
+    p.rows = std::max(canvas.h - kScreenSize.h, 0);
     p.system = std::min(p.extra() / 8, kSystemMost);
     // A colonist needs 30 columns and a production icon 20.
     p.production = (p.extra() - p.system) * 2 / 5;
@@ -37,9 +39,10 @@ ColonyPlaces ColonyPlaces::for_width(std::int32_t canvas_width) {
 }
 
 // Places for the surface view, which only centres.
-ColonyPlaces ColonyPlaces::landscape_at(std::int32_t left) noexcept {
+ColonyPlaces ColonyPlaces::landscape_at(render::Point corner) noexcept {
     ColonyPlaces p;
-    p.width = kScreenSize.w + 2 * std::max(left, 0);
+    p.width = kScreenSize.w + 2 * std::max(corner.x, 0);
+    p.rows = std::max(corner.y, 0);
     return p;
 }
 
@@ -75,17 +78,25 @@ std::vector<PictureBand> ColonyPlaces::bands() const {
             {117, 121, {left_field, icons_field, pops_line}},
             {121, 147, {left_field, icons_field, pops_field}},
             {147, kPanelRows, {left_bottom, icons_bottom, pops_line}},
-            {kPanelRows, 200, {to_tab, from_tab}},
-            {200, kScreenSize.h, {to_plates}}};
+            {kPanelRows, kSkyRow, {to_tab, from_tab}},
+            {kSkyRow, kScreenSize.h, {to_plates}}};
+}
+
+// The sky below the panel.
+std::vector<RowInsert> ColonyPlaces::cuts() const {
+    return {{.before = kSkyRow, .first = kSkyRow - 1, .last = kSkyRow, .count = rows}};
 }
 
 // The help areas moved with their groups.
 ScreenHelp ColonyPlaces::help() const {
     ScreenHelp out = help::colony();
-    if (extra() == 0) {
+    if (original()) {
         return out;
     }
+    const std::vector<RowInsert> tall = cuts();
     for (HelpArea& a : out.areas) {
+        a.y1 = static_cast<std::int16_t>(a.y1 + row_shift(tall, a.y1));
+        a.y2 = static_cast<std::int16_t>(a.y2 + row_shift(tall, a.y2));
         if (a.y1 > kPanelRows) {
             const std::int32_t by = a.x1 < kAfterSystem ? 0 : right_x();  // the garrison; LEADERS and RETURN
             move_area(a, by, by);
@@ -106,15 +117,18 @@ ScreenHelp ColonyPlaces::help() const {
     return out;
 }
 
-// The wide frame with its holes kept.
+// The larger frame with its holes kept.
 render::Sprite make_wide_colony_frame(const render::Sprite& frame, const ColonyPlaces& places) {
     render::Framebuffer8 on_zero(kScreenSize, 0);
     render::Framebuffer8 on_one(kScreenSize, 1);
     render::draw_sprite(on_zero, frame, {0, 0}, &kWholeScreen);
     render::draw_sprite(on_one, frame, {0, 0}, &kWholeScreen);
     const std::vector<PictureBand> bands = places.bands();
-    render::Sprite out = make_holed_sprite(make_wide_picture(on_zero, bands, places.width),
-                                           make_wide_picture(on_one, bands, places.width));
+    const std::vector<PictureZone> zones{{0, places.width, places.cuts()}};
+    const auto larger = [&](const render::Framebuffer8& picture) {
+        return make_tall_picture(make_wide_picture(picture, bands, places.width), zones, kScreenSize.h + places.rows);
+    };
+    render::Sprite out = make_holed_sprite(larger(on_zero), larger(on_one));
     out.translucent = frame.translucent;
     return out;
 }

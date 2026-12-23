@@ -428,7 +428,7 @@ void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts
         draw_boxes_text(surface, art, texts, model, lines, places);
     }
     ColonyScreenArt town;
-    town.places = ColonyPlaces::landscape_at(places.middle());
+    town.places = ColonyPlaces::landscape_at(places.landscape());
     town.buildings = art.buildings;
     town.edge_buildings = art.edge_buildings;
     draw_colony_buildings(surface, town);
@@ -464,7 +464,7 @@ void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundMode
             shot.muzzle.x += places.side_x(d.side);
             shot.aim.x += places.side_x(1U - d.side);
             for (const BeamPixel& p : ground_beam_pixels(ground_beam(shot), surface.width())) {
-                surface.pixels().put(p.at, p.colour);
+                surface.pixels().put({p.at.x, p.at.y + places.rows}, p.colour);
             }
             continue;
         }
@@ -476,7 +476,8 @@ void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundMode
                 ? art.explosion
                 : art.units[d.side][static_cast<std::size_t>(d.cls)][static_cast<std::size_t>(d.state) - 1];
         if (std::cmp_less(d.frame, frames.size())) {
-            surface.draw(*frames[static_cast<std::size_t>(d.frame)], {d.at.x + places.side_x(d.side), d.at.y});
+            surface.draw(*frames[static_cast<std::size_t>(d.frame)],
+                         {d.at.x + places.side_x(d.side), d.at.y + places.rows});
         }
     }
     settle();
@@ -496,13 +497,13 @@ GroundScreen::GroundScreen(std::shared_ptr<const GroundArt> art, GroundTexts tex
       done_(std::move(done)),
       sound_(std::move(sound)) {}
 
-// On a wide canvas the colony's landscape is widened.
+// On a larger canvas the colony's landscape is continued.
 void GroundScreen::canvas_changed() {
-    places_ = ScenePlaces::for_width(canvas_width());
+    places_ = ScenePlaces::for_canvas({canvas_width(), canvas_height()});
     art_ = given_;
-    if (places_.extra() > 0) {
+    if (!places_.original()) {
         auto placed = std::make_shared<GroundArt>(*given_);
-        placed->colony = colony_landscape_art(*given_->colony, places_.middle());
+        placed->colony = colony_landscape_art(*given_->colony, places_.landscape());
         art_ = std::move(placed);
     }
 }

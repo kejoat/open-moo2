@@ -19,6 +19,7 @@
 #include "openmoo2/ui/colony_scroll.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
+#include "openmoo2/ui/wide_landscape.hpp"
 
 namespace openmoo2::ui {
 
@@ -69,6 +70,8 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     // Wide, because the colonists hang at the pointer wherever it is; the box itself keeps its size.
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    // The colony screen's: both share one frame of the picture.
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     Transition handle(const InputEvent& event) override;

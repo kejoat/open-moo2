@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -288,6 +289,85 @@ std::uint8_t shaded(const Ground& g, render::Point place, const Colour& light, s
     return most < kShadeSeen / 2 ? index : g.closest(wanted);
 }
 
+// The light in a painted sky comes from one far point: its rays are straight and lean a little more from column to
+// column. All slopes are columns to the left for each row down, in 1 / kLeanUnit.
+constexpr std::int32_t kLeanUnit = 1024;
+constexpr std::int32_t kLeanMost = 40;   // the steepest that is tried, in 1 / 64
+constexpr std::int32_t kLeanRows = 64;   // rows below the first one that are compared with it
+constexpr std::int32_t kLeanHalf = 28;   // half the columns that are compared
+constexpr std::int32_t kLeanPitch = 16;  // from one place to the next
+constexpr std::int32_t kGrainRows = 40;  // the rows of the sky whose grain the new rows show, to and fro
+struct Lean {
+    std::int32_t at_left = 0;  // the slope at column 0
+    std::int32_t growth = 0;   // how much more it is at column kW
+
+    // The column in row `down` of the ray that passes `up` rows above the first row at column `x`. Rounded only once: a
+    // ray would get steps of its own otherwise.
+    [[nodiscard]] std::int32_t source(std::int32_t x, std::int32_t up, std::int32_t down) const {
+        constexpr std::int64_t kWhole = std::int64_t{kLeanUnit} * kW;
+        const std::int64_t root =
+            (std::int64_t{x} * kLeanUnit - std::int64_t{at_left} * up) * kWhole /
+            (kWhole + std::int64_t{growth} * up);  // its column in the first row, in 1 / kLeanUnit
+        const std::int64_t at = root - (at_left + growth * root / kWhole) * down;
+        return static_cast<std::int32_t>(std::clamp<std::int64_t>((at + kLeanUnit / 2) / kLeanUnit, 0, kW - 1));
+    }
+    // Where the ray of column `x` of the first row is `down` rows below it (negative: above).
+    [[nodiscard]] std::int32_t along(std::int32_t x, std::int32_t down) const {
+        const std::int64_t slope = at_left + std::int64_t{growth} * x / kW;
+        return x - static_cast<std::int32_t>((slope * down + (down >= 0 ? kLeanUnit / 2 : -kLeanUnit / 2)) / kLeanUnit);
+    }
+};
+
+// The slope at which the rows below the first one fit it best round a column.
+std::int32_t lean_at(const Ground& g, std::int32_t column) {
+    const auto light = [&g](std::int32_t x, std::int32_t y) {
+        const Colour& c = g.colour(g.index(x, y));
+        return 2 * c[0] + 5 * c[1] + c[2];
+    };
+    std::int64_t best = std::numeric_limits<std::int64_t>::max();
+    std::int32_t slope = 0;
+    for (std::int32_t s = 0; s <= 2 * kLeanMost; ++s) {
+        const std::int32_t lean = s % 2 == 0 ? s / 2 : -(s + 1) / 2;  // the smallest first: a plain sky has none
+        std::int64_t differs = 0;
+        std::int32_t n = 1;
+        for (std::int32_t y = 8; y <= kLeanRows; y += 8) {
+            for (std::int32_t x = column - kLeanHalf; x <= column + kLeanHalf; x += 2) {
+                const std::int32_t below = x - lean * y / 64;
+                if (x >= 0 && x < kW && below >= 0 && below < kW) {
+                    differs += std::abs(light(x, 0) - light(below, y));
+                    ++n;
+                }
+            }
+        }
+        if (differs * 256 / n < best) {
+            best = differs * 256 / n;
+            slope = lean;
+        }
+    }
+    return slope * (kLeanUnit / 64);
+}
+
+// The straight line that lies closest to the slopes found.
+Lean sky_lean(const Ground& g) {
+    std::int64_t n = 0;
+    std::int64_t sum_x = 0;
+    std::int64_t sum_s = 0;
+    std::int64_t sum_xx = 0;
+    std::int64_t sum_xs = 0;
+    for (std::int32_t x = 0; x < kW; x += kLeanPitch) {
+        const std::int64_t s = lean_at(g, x);
+        ++n;
+        sum_x += x;
+        sum_s += s;
+        sum_xx += std::int64_t{x} * x;
+        sum_xs += x * s;
+    }
+    const std::int64_t spread = n * sum_xx - sum_x * sum_x;
+    const std::int64_t rise = (n * sum_xs - sum_x * sum_s) * kW / spread;
+    return {.at_left = static_cast<std::int32_t>((sum_s - rise * sum_x / kW) / n),
+            .growth = static_cast<std::int32_t>(rise)};
+}
+
 }  // namespace
 
 // The best join of a picture with a copy of itself.
@@ -334,6 +414,72 @@ render::Sprite continue_landscape(const render::Sprite& picture, const formats::
         }
     }
     return out;
+}
+
+// See the header. Each new pixel follows its ray down into the first rows of the sky.
+std::shared_ptr<const render::Sprite> continue_sky(const render::Sprite& picture, const formats::Vga6Palette& palette,
+                                                   bool wide) {
+    const Ground g(picture, palette);
+    for (std::int32_t y = 0; y <= kLeanRows; ++y) {
+        for (std::int32_t x = 0; x < kW; ++x) {
+            if (!g.ground(x, y)) {
+                return nullptr;
+            }
+        }
+    }
+    const Lean lean = sky_lean(g);
+    // Above the continued picture its copies meet along the ray that begins at their cut; above the picture itself the
+    // other end of its first row goes on where its rays leave room at the edge.
+    LandscapeJoin join{.step = kW};
+    join.cut.fill(kW);
+    std::vector<Colour> steps(static_cast<std::size_t>(kH));
+    if (wide) {
+        join = best_join(g);
+        steps = shade_steps(g, join);
+    }
+    const std::int32_t cut = join.cut[0];
+    const Colour& light = steps[0];
+    const Colour back{-light[0], -light[1], -light[2]};
+    const std::int32_t room = wide ? kLandscapeRoom : 0;
+    auto out = std::make_shared<render::Sprite>();
+    out->size = {kW + 2 * room, kSkyRoom};
+    out->coding = render::Sprite::Coding::raw;
+    out->bytes.reserve(static_cast<std::size_t>(out->size.w) * static_cast<std::size_t>(out->size.h));
+    for (std::int32_t row = 0; row < kSkyRoom; ++row) {
+        const std::int32_t up = kSkyRoom - row;
+        const std::int32_t round = up % (2 * kGrainRows);
+        const std::int32_t down = std::min(round, 2 * kGrainRows - round);
+        const std::int32_t edge = lean.along(cut, -up);  // where the picture ends in this row, and the copy at its left
+        for (std::int32_t column = 0; column < out->size.w; ++column) {
+            const std::int32_t x = column - room;
+            const std::int32_t copy = x >= edge ? 1 : (x < edge - join.step ? -1 : 0);
+            const std::int32_t from = lean.source(x - copy * join.step, up, down);
+            const std::int32_t away = copy > 0 ? x - edge : edge - join.step - 1 - x;
+            out->bytes.push_back(!wide || copy == 0 ? g.index(from, down)
+                                                    : shaded(g, {from, down}, copy > 0 ? light : back, away));
+        }
+    }
+    return out;
+}
+
+// See the header.
+void draw_landscape_pictures(Surface& surface, const LandscapePictures& pictures, render::Point at) {
+    const std::int32_t left = pictures.wide != nullptr ? at.x - kLandscapeRoom : at.x;
+    if (const render::Sprite* ground = pictures.wide != nullptr ? pictures.wide : pictures.picture) {
+        surface.draw(*ground, {left, at.y});
+    }
+    if (pictures.sky != nullptr && at.y > 0) {
+        surface.draw(*pictures.sky, {left, at.y - kSkyRoom});
+    }
+}
+
+// See the header.
+void draw_landscape_stars(Surface& surface, const render::Sprite& stars, render::Point corner) {
+    for (std::int32_t y = corner.y; y + kScreenSize.h > 0; y -= kScreenSize.h) {
+        for (std::int32_t x = corner.x > 0 ? corner.x - kScreenSize.w : 0; x < surface.width(); x += kScreenSize.w) {
+            surface.draw(stars, {x, y});
+        }
+    }
 }
 
 }  // namespace openmoo2::ui
