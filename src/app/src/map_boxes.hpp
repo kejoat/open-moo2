@@ -17,6 +17,7 @@ namespace openmoo2::app {
 // The rule tables of the running game with its options.
 using TurnRulesSource = std::function<std::unique_ptr<sim::TurnRules>()>;
 
+// Hooks those boxes into the map.
 void install_map_boxes(Session& session, ui::GalaxyMapScreen& map, TurnRulesSource rules);
 
 // The player whose game is shown has a colony at the star.

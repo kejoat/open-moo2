@@ -16,6 +16,7 @@ namespace openmoo2::app {
 // The film `clip` in its window. Without a sound sink the program plays no films: an error, as for a missing file.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> event_film(Session& session, std::string_view clip);
 
+// The video of the player's data that shows this kind of film.
 [[nodiscard]] std::string_view battle_film_clip(sim::BattleFilm::Kind kind) noexcept;
 
 // The text of the box after the film of the beaten guardian: the message, then a line per technology.

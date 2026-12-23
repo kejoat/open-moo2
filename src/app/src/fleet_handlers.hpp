@@ -25,6 +25,7 @@ namespace openmoo2::app {
 [[nodiscard]] Expected<sim::FleetsView, std::string> fleets_view_of(Session& session);
 // The hit points of the fleet panel's ships, for their damage bars, and the names of the hull classes.
 void fill_panel_facts(Session& session, sim::FleetPanelView& view);
+// What the fleets screen asks the game: its data, the orders and the boxes.
 [[nodiscard]] ui::FleetsHooks fleets_hooks(Session& session);
 
 // The window with all data of a ship of the viewer (issue #268), as the game is after `steps` of the leaders screen.

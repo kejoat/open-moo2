@@ -16,6 +16,7 @@ namespace openmoo2::app {
 // the capital's star; nothing when the viewer has no capital either.
 [[nodiscard]] std::optional<std::uint16_t> undo_star(const Session& session, const sim::PlanetsListShip& ship);
 
+// Asks whether to take the colonise order back, then moves the ship.
 [[nodiscard]] ui::Transition undo_send_flow(Session& session, const sim::PlanetsListShip& ship,
                                             const sim::PlanetsListPlanet& planet);
 
