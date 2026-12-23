@@ -92,3 +92,38 @@ TEST_CASE("tall picture: buttons move and grow with the cuts of the picture", "[
     CHECK(ui::tall_rect({1, 12, 3, 0}, cuts) == render::Rect{1, 12, 3, 0});
     CHECK(ui::tall_rect({1, 12, 3, 4}, {}) == render::Rect{1, 12, 3, 4});
 }
+
+TEST_CASE("tall picture: a pattern goes on from above without a step", "[ui][tall]") {
+    for (std::int32_t count = 0; count <= 20; ++count) {
+        std::vector<ui::RowInsert> cut;
+        ui::add_continued_rows(cut, {.before = 9, .first = 6, .last = 9, .count = count});
+        const auto rows = ui::inserted_rows(cut, 20);
+        REQUIRE(rows.size() == static_cast<std::size_t>(20 + count));
+        for (std::int32_t y = 0; y < 9 + count; ++y) {
+            CAPTURE(count, y);
+            REQUIRE(rows[static_cast<std::size_t>(y)] % 3 == y % 3);
+        }
+        CHECK(rows[static_cast<std::size_t>(9 + count)] == 9);
+    }
+}
+
+TEST_CASE("tall picture: a sprite is made taller while it is drawn", "[ui][tall]") {
+    render::Sprite sprite;
+    sprite.size = {2, 20};
+    sprite.coding = render::Sprite::Coding::raw;
+    for (std::uint8_t y = 0; y < 20; ++y) {
+        sprite.bytes.insert(sprite.bytes.end(), 2, static_cast<std::uint8_t>(y + 1));
+    }
+    for (const std::int32_t count : {0, 1, 4, 5, 11}) {
+        ui::Surface s;
+        const ui::RowInsert cut{.before = 10, .first = 6, .last = 10, .count = count};
+        ui::draw_tall_sprite(s, sprite, {5, 7}, cut);
+        const auto rows = ui::inserted_rows({&cut, 1}, 20);
+        for (std::size_t y = 0; y < rows.size(); ++y) {
+            CAPTURE(count, y);
+            CHECK(s.pixels().at({6, 7 + static_cast<std::int32_t>(y)}) == rows[y] + 1);
+        }
+        CHECK(s.pixels().at({6, 7 + 20 + count}) == 0);
+        CHECK_FALSE(s.clip());
+    }
+}

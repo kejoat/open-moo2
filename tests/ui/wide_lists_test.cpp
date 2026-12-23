@@ -479,3 +479,404 @@ TEST_CASE("width change: the colonies and the planets list", "[ui][wide]") {
         [] { return std::make_unique<ui::ColoniesListScreen>(colonies(), colonies_art(), nullptr); });
     test::check_width_change([] { return std::make_unique<ui::PlanetsListScreen>(planets(), planets_art()); });
 }
+
+// ---- more than 480 rows (#504) ----------------------------------------------------------------------------------
+
+namespace {
+
+constexpr std::array<std::int32_t, 6> kMoreRows{0, 45, 53, 60, 120, 240};
+
+// Every row of the picture has a colour of its own in turn: 1 + y % 200.
+render::Sprite ruled_background() {
+    render::Sprite s = *block(640, 480, 0);
+    for (std::size_t i = 0; i < s.bytes.size(); ++i) {
+        s.bytes[i] = static_cast<std::uint8_t>(1 + i / 640 % 200);
+    }
+    return s;
+}
+
+// The height all cuts of a zone give together; the cuts are in order and inside the picture.
+std::int32_t height_of(const std::vector<ui::RowInsert>& inserts) {
+    std::int32_t at = 0;
+    std::int32_t sum = 480;
+    for (const ui::RowInsert& i : inserts) {
+        REQUIRE(i.before >= at);
+        REQUIRE(i.count >= 0);
+        REQUIRE(i.first >= 0);
+        REQUIRE(i.last <= 480);
+        at = i.before;
+        sum += i.count;
+    }
+    return sum;
+}
+
+// The topmost and the lowest pixel of a colour in a column of the picture.
+std::optional<std::array<std::int32_t, 2>> rows_of(const ui::Surface& s, std::int32_t x, std::uint8_t colour) {
+    std::optional<std::array<std::int32_t, 2>> out;
+    for (std::int32_t y = 0; y < s.height(); ++y) {
+        if (s.pixels().at({x, y}) == colour) {
+            out = out ? std::array{(*out)[0], y} : std::array{y, y};
+        }
+    }
+    return out;
+}
+
+// Same pixels in both pictures.
+bool same(const render::Framebuffer8& a, const render::Framebuffer8& b) {
+    return a.size() == b.size() && std::ranges::equal(a.pixels(), b.pixels());
+}
+
+// The areas on a taller canvas: the original's, moved down or longer, still apart where they were.
+void check_tall_help(const ui::ScreenHelp& tall, const ui::ScreenHelp& wide, std::int32_t more) {
+    REQUIRE(tall.areas.size() == wide.areas.size());
+    for (std::size_t i = 0; i < tall.areas.size(); ++i) {
+        CAPTURE(more, i);
+        const ui::HelpArea& a = tall.areas[i];
+        CHECK(a.x1 == wide.areas[i].x1);
+        CHECK(a.x2 == wide.areas[i].x2);
+        CHECK(a.y1 >= wide.areas[i].y1);
+        CHECK(a.y2 - a.y1 >= wide.areas[i].y2 - wide.areas[i].y1);
+        CHECK(a.y2 < 480 + more);
+        for (std::size_t k = 0; k < i; ++k) {
+            const auto apart = [](const ui::HelpArea& p, const ui::HelpArea& q) {
+                return p.x2 < q.x1 || q.x2 < p.x1 || p.y2 < q.y1 || q.y2 < p.y1;
+            };
+            CHECK(apart(a, tall.areas[k]) == apart(wide.areas[i], wide.areas[k]));
+        }
+    }
+}
+
+}  // namespace
+
+TEST_CASE("tall lists: 480 rows are the layout and the picture of the wide screen", "[ui][wide][tall]") {
+    const render::Sprite picture = ruled_background();
+    for (const std::int32_t width : kWidths) {
+        CAPTURE(width);
+        const auto c = ui::ColoniesListLayout::for_canvas({width, 480});
+        const auto p = ui::PlanetsListLayout::for_canvas({width, 480});
+        CHECK(c.rows() == ui::kListRows);
+        CHECK(c.bar_height() == ui::kListBarHeight);
+        CHECK(p.rows() == ui::kPlanetRows);
+        CHECK(p.track() == ui::kPlanetTrackLength);
+        CHECK(p.map_box().y == ui::kPlanetMapBox.y);
+        CHECK(p.map_box().h == ui::kPlanetMapBox.h);
+        for (std::size_t r = 0; r < ui::kListRows; ++r) {
+            CHECK(c.buy_y(r) == ui::kListBuyY[r]);
+            CHECK(c.buy_picture(r) == r);
+        }
+        for (std::size_t r = 0; r <= ui::kPlanetRows; ++r) {
+            CHECK(p.row_delta(r) == ui::kPlanetRowDelta[r]);
+            CHECK(p.content_delta(r) == ui::kPlanetRowDelta[r]);
+        }
+        CHECK(same(ui::make_colonies_picture(picture, c), ui::make_wide_picture(picture, c.bands(), width)));
+        CHECK(same(ui::make_planets_picture(picture, p), ui::make_wide_picture(picture, p.bands(), width)));
+        CHECK(c.help().areas == ui::ColoniesListLayout::for_width(width).help().areas);
+        CHECK(p.help().areas == ui::PlanetsListLayout::for_width(width).help().areas);
+    }
+}
+
+TEST_CASE("tall lists: the cuts fill every height, whole lines first", "[ui][wide][tall]") {
+    for (std::int32_t more = 0; more <= 240; ++more) {
+        CAPTURE(more);
+        const auto c = ui::ColoniesListLayout::for_canvas({960, 480 + more});
+        CHECK(c.rows() == static_cast<std::size_t>(10 + more / 31));
+        REQUIRE(height_of(c.row_inserts()) == 480 + more);
+        // The last line ends above the boxes, RETURN stays at the bottom.
+        CHECK(ui::kListFieldTop + 31 * static_cast<std::int32_t>(c.rows()) <= 346 + c.boxes_down());
+
+        const auto p = ui::PlanetsListLayout::for_canvas({960, 480 + more});
+        CHECK(p.rows() == static_cast<std::size_t>(8 + more / 55));
+        REQUIRE(height_of(p.table_inserts()) == 480 + more);
+        REQUIRE(height_of(p.bar_inserts()) == 480 + more);
+        REQUIRE(height_of(p.panel_inserts()) == 480 + more);
+        CHECK(p.row_delta(p.rows()) == 479 + more);
+        for (std::size_t r = 0; r + 1 < p.rows(); ++r) {
+            const std::int32_t pitch = p.row_delta(r + 1) - p.row_delta(r) - p.row_growth(r);
+            CHECK(pitch >= 54);
+            CHECK(pitch <= 55);
+            CHECK(p.row_growth(r) <= 7);
+        }
+        const render::Rect box = p.map_box();
+        CHECK(box.y >= ui::kPlanetMapBox.y);
+        CHECK(box.y + box.h <= ui::kPlanetMapBox.y + ui::kPlanetMapBox.h + more);
+        CHECK(box.h <= 142);
+    }
+}
+
+TEST_CASE("tall lists: a new line of the picture is a copy of an original one", "[ui][wide][tall]") {
+    const render::Sprite picture = ruled_background();
+    for (const std::int32_t more : kMoreRows) {
+        for (const std::int32_t width : kWidths) {
+            CAPTURE(more, width);
+            const auto c = ui::ColoniesListLayout::for_canvas({width, 480 + more});
+            const render::Framebuffer8 colony = ui::make_colonies_picture(picture, c);
+            REQUIRE(colony.size() == render::Size{width, 480 + more});
+            for (std::int32_t y = 311; y < 311 + c.boxes_down(); ++y) {
+                REQUIRE(colony.at({30, y}) == 1 + (280 + (y - 311) % 31) % 200);
+            }
+            CHECK(colony.at({30, 479 + more}) == 1 + 479 % 200);
+
+            const auto p = ui::PlanetsListLayout::for_canvas({width, 480 + more});
+            const render::Framebuffer8 planet = ui::make_planets_picture(picture, p);
+            REQUIRE(planet.size() == render::Size{width, 480 + more});
+            // The border above every line stands where the line's field begins.
+            for (std::size_t r = 1; r < p.rows(); ++r) {
+                CAPTURE(r);
+                const auto border = std::min(r, ui::kPlanetRows - 1);
+                const std::int32_t source = r + 1 == p.rows() ? 419 : 36 + ui::kPlanetRowDelta[border];
+                const std::int32_t top = planet.at({30, 36 + p.row_delta(r)});
+                CHECK((top == 1 + source % 200 || top == 1 + 365 % 200));
+            }
+            // The stripes of the small map (three rows) go on without a step down to its frame.
+            const std::int32_t x = 500 + p.extra();
+            for (std::int32_t y = 100; y < 133 + more; ++y) {
+                REQUIRE((planet.at({x, y}) - (1 + y % 200)) % 3 == 0);
+            }
+            CHECK(planet.at({x, 133 + more}) == 1 + 133);
+        }
+    }
+}
+
+TEST_CASE("tall lists: the help areas move with what they explain", "[ui][wide][tall]") {
+    for (const std::int32_t width : kWidths) {
+        for (const std::int32_t more : kMoreRows) {
+            const render::Size canvas{width, 480 + more};
+            check_tall_help(ui::ColoniesListLayout::for_canvas(canvas).help(),
+                            ui::ColoniesListLayout::for_width(width).help(), more);
+            check_tall_help(ui::PlanetsListLayout::for_canvas(canvas).help(),
+                            ui::PlanetsListLayout::for_width(width).help(), more);
+        }
+    }
+}
+
+TEST_CASE("tall colonies list: every part is clicked where it is drawn", "[ui][colonies][wide][tall]") {
+    for (const std::int32_t width : kWidths) {
+        for (const std::int32_t more : kMoreRows) {
+            CAPTURE(width, more);
+            sim::ColoniesListView view = colonies();
+            for (std::uint16_t i = 12; i < 30; ++i) {
+                view.rows.push_back(view.rows.front());
+                view.rows.back().colony = static_cast<std::uint16_t>(100 + i);
+            }
+            std::vector<std::uint16_t> opened;
+            std::vector<std::uint16_t> bought;
+            auto screen = std::make_unique<ui::ColoniesListScreen>(
+                view, colonies_art(),
+                [&](std::uint16_t colony) {
+                    opened.push_back(colony);
+                    return ui::Transition::stay();
+                },
+                [&](std::uint16_t colony) {
+                    bought.push_back(colony);
+                    return ui::Transition::stay();
+                });
+            ui::ColoniesListScreen& list = *screen;
+            list.set_hidden_features(true);
+            ui::ScreenStack stack;
+            stack.set_canvas({width, 480 + more});
+            stack.push(std::move(screen));
+            ui::Surface s;
+            stack.draw(s);
+            REQUIRE(s.pixels().size() == render::Size{width, 480 + more});
+            const ui::ColoniesListLayout& layout = list.layout();
+            const std::size_t rows = layout.rows();
+            REQUIRE(list.state().first == 30 - rows);  // opens at the end
+            const std::int32_t dx = width - 640;
+
+            // Every line: its name opens it, its BUY buys it, also at the corners of the button.
+            for (std::size_t r = 0; r < rows; ++r) {
+                CAPTURE(r);
+                const std::uint16_t colony = view.rows[list.state().order[list.state().first + r]].colony;
+                const render::Rect name = ui::list_name_field(r, layout);
+                CHECK(s.pixels().at({layout.pop_x[0] + 3, ui::kListRowTop + 31 * static_cast<std::int32_t>(r) + 3}) ==
+                      220);
+                click(stack, press({name.x + 1, name.y + 1}));
+                click(stack, press({name.x + name.w - 1, name.y + name.h - 2}));
+                CHECK(opened == std::vector<std::uint16_t>{colony, colony});
+                opened.clear();
+                const render::Point buy{ui::kListBuyX + dx, layout.buy_y(r)};
+                CHECK(s.pixels().at(buy) == 211);
+                click(stack, press({buy.x + 1, buy.y + 2}));
+                click(stack, press({buy.x + 18, buy.y + 27}));
+                CHECK(bought == std::vector<std::uint16_t>{colony, colony});
+                bought.clear();
+            }
+
+            const auto down = rows_of(s, ui::kListScrollDownAt.x + dx + 3, 208);
+            REQUIRE(down);
+            const std::int32_t arrow = ui::kListScrollUpAt.x + dx + 3;
+            click(stack, press({arrow, ui::kListScrollUpAt.y + 3}));
+            CHECK(list.state().first == 29 - rows);
+            click(stack, press({arrow, (*down)[1]}));
+            CHECK(list.state().first == 30 - rows);
+            // The bar to its upper and lower end; a page is what the window shows.
+            const std::int32_t bar = ui::kListBarField.x + dx + 2;
+            stack.handle(press({bar, ui::kListBarField.y}));
+            CHECK(list.state().first == 0);
+            stack.handle(mouse(ui::InputEvent::Type::mouse_move, {bar, ui::kListBarField.y + layout.bar_height()}));
+            CHECK(list.state().first == 30 - rows);
+            stack.handle(mouse(ui::InputEvent::Type::mouse_up, {bar, 60}));
+            ui::InputEvent key;
+            key.type = ui::InputEvent::Type::key_down;
+            key.key = ui::Key::page_up;
+            stack.handle(key);
+            CHECK(list.state().first == 30 - rows - std::min(rows, 30 - rows));
+
+            for (std::size_t b = 0; b < ui::kSortCount; ++b) {
+                const render::Point at{layout.sort_x(b) + 2, 455 + more};
+                CHECK(s.pixels().at(at) >= 209);
+                click(stack, press(at));
+                CHECK(static_cast<std::size_t>(list.state().sort) == b);
+            }
+            // A star of the small map lies inside the map's box.
+            const render::Point star = ui::list_map_star_at(list.view(), 1);
+            stack.handle(mouse(ui::InputEvent::Type::mouse_move, {star.x + dx, star.y + layout.map_down()}));
+            CHECK(list.state().scanned_star == 1);
+
+            const auto back = span_of(s, 455 + more, 206);
+            REQUIRE(back);
+            if (more > 40) {
+                click(stack, press({(*back)[0] + 5, 455}));  // where RETURN was
+                CHECK(stack.size() == 1);
+            }
+            click(stack, press({(*back)[1], 470 + more}));
+            CHECK(stack.empty());
+        }
+    }
+}
+
+TEST_CASE("tall colonies list: the second set of sort buttons and its plate stand at the bottom",
+          "[ui][colonies][tall]") {
+    ui::ColoniesListScreen list(colonies(), colonies_art(), nullptr);
+    list.set_extra_sorts(true);
+    list.set_canvas({640, 540});
+    const auto plate = [](std::int32_t down) {
+        return press({ui::kListSortPlate.x + 4, ui::kListSortPlate.y + 4 + down});
+    };
+    list.handle(plate(0));
+    CHECK_FALSE(list.state().more_sorts);
+    list.handle(plate(60));
+    CHECK(list.state().more_sorts);
+}
+
+TEST_CASE("tall colonies list: the tooltips know the new lines and the lower boxes", "[ui][colonies][tall]") {
+    const sim::ColoniesListView view = colonies();
+    ui::ColoniesListState state;
+    for (std::size_t i = 0; i < view.rows.size(); ++i) {
+        state.order.push_back(i);
+    }
+    state.selected = view.rows.front().colony;
+    const auto layout = ui::ColoniesListLayout::for_canvas({640, 542});
+    REQUIRE(layout.rows() == 12);
+    const auto tip = [&](render::Point at, const ui::ColoniesListLayout& l) {
+        return ui::colonies_list_tooltip(at, state, view, Language::english, l);
+    };
+    CHECK_FALSE(tip({layout.pop_x[1] + 5, 35 + 31 * 11 + 5}, layout).empty());
+    CHECK(tip({layout.pop_x[1] + 5, 35 + 31 * 11 + 5}, {}) == tip({layout.pop_x[1] + 5, 35 + 31 * 11 + 67}, layout));
+}
+
+TEST_CASE("tall planets list: every part is clicked where it is drawn", "[ui][planets][wide][tall]") {
+    for (const std::int32_t width : kWidths) {
+        for (const std::int32_t more : kMoreRows) {
+            CAPTURE(width, more);
+            auto screen = std::make_unique<ui::PlanetsListScreen>(planets(), planets_art());
+            ui::PlanetsListScreen& list = *screen;
+            ui::ScreenStack stack;
+            stack.set_canvas({width, 480 + more});
+            stack.push(std::move(screen));
+            ui::Surface s;
+            stack.draw(s);
+            REQUIRE(s.pixels().size() == render::Size{width, 480 + more});
+            const ui::PlanetsListLayout& layout = list.layout();
+            const auto rows = static_cast<std::int32_t>(layout.rows());
+            const std::int32_t dx = width - 640;
+            CHECK(list.state().first == 0);
+
+            // Every line reacts from its first to its last row, and none between two lines.
+            for (std::size_t r = 0; r < layout.rows(); ++r) {
+                CAPTURE(r);
+                const std::int32_t top = ui::kPlanetFieldTop + layout.row_delta(r);
+                const std::int32_t bottom = ui::kPlanetFieldBottom + layout.row_delta(r) + layout.row_growth(r);
+                CHECK(bottom < 470 + more);
+                for (const std::int32_t y : {top, bottom}) {
+                    stack.handle(mouse(ui::InputEvent::Type::mouse_move, {100, y}));
+                    CHECK(list.state().hover_row == static_cast<std::int32_t>(r));
+                }
+                stack.handle(mouse(ui::InputEvent::Type::mouse_move, {100, bottom + 1}));
+                CHECK(list.state().hover_row == -1);
+            }
+
+            const render::Point down{ui::kPlanetDownAt.x + dx + 3, ui::kPlanetDownAt.y + more + 5};
+            CHECK(s.pixels().at(down) == 208);
+            click(stack, press(down));
+            CHECK(list.state().first == 1);
+            click(stack, press({ui::kPlanetUpAt.x + dx + 3, ui::kPlanetUpAt.y + 5}));
+            CHECK(list.state().first == 0);
+            // The held bar reaches both ends of the list.
+            const std::int32_t bar = ui::kPlanetBarField.x + dx + 5;
+            stack.handle(press({bar, ui::kPlanetBarField.y + layout.track()}));
+            CHECK(list.state().first == static_cast<std::size_t>(20 - rows));
+            stack.handle(mouse(ui::InputEvent::Type::mouse_move, {bar, ui::kPlanetBarField.y}));
+            CHECK(list.state().first == 0);
+            stack.handle(mouse(ui::InputEvent::Type::mouse_up, {bar, 40}));
+            ui::InputEvent key;
+            key.type = ui::InputEvent::Type::key_down;
+            key.key = ui::Key::page_down;
+            stack.handle(key);
+            CHECK(list.state().first == static_cast<std::size_t>(std::min(rows, 20 - rows)));
+
+            for (std::size_t b = 0; b < sim::kPlanetsSortCount; ++b) {
+                const render::Point at{ui::kPlanetSortX[b] + dx + 5, ui::kPlanetSortY + more + 5};
+                CHECK(s.pixels().at(at) >= 209);
+                click(stack, press(at));
+                CHECK(static_cast<std::size_t>(list.state().sort) == b);
+            }
+            const render::Point star = ui::map_star_at(planets(), 1, layout.map_box());
+            click(stack, press(star));
+            CHECK(list.state().scanned_star == 1);
+            const render::Point filter{ui::kPlanetFilterX + dx + 5, ui::kPlanetFilterY[2] + more + 5};
+            CHECK(s.pixels().at(filter) == 211);
+            click(stack, press(filter));
+            CHECK(list.state().filters.non_hostile);
+
+            const auto back = span_of(s, ui::kPlanetReturnAt.y + more + 5, 206);
+            REQUIRE(back);
+            click(stack, press({(*back)[0] + 5, ui::kPlanetReturnAt.y + more + 5}));
+            CHECK(stack.empty());
+        }
+    }
+}
+
+TEST_CASE("tall lists: another height while the list is open, and back", "[ui][wide][tall]") {
+    const auto check = [](auto make) {
+        ui::ScreenStack kept;
+        kept.push(make());
+        ui::Surface a;
+        kept.draw(a);
+        const render::Framebuffer8 before = a.pixels();
+        for (const std::int32_t height : {525, 540, 600, 720, 480}) {
+            CAPTURE(height);
+            kept.set_canvas({640, height});
+            kept.draw(a);
+            ui::ScreenStack fresh;
+            fresh.set_canvas({640, height});
+            fresh.push(make());
+            ui::Surface b;
+            fresh.draw(b);
+            CHECK(same(a.pixels(), b.pixels()));
+        }
+        CHECK(same(a.pixels(), before));
+    };
+    check([] { return std::make_unique<ui::ColoniesListScreen>(colonies(), colonies_art(), nullptr); });
+    check([] { return std::make_unique<ui::PlanetsListScreen>(planets(), planets_art()); });
+}
+
+TEST_CASE("tall lists: on a canvas beyond the limit they stand in the middle", "[ui][wide][tall]") {
+    ui::ScreenStack stack;
+    auto screen = std::make_unique<ui::ColoniesListScreen>(colonies(), colonies_art(), nullptr);
+    const ui::ColoniesListScreen& list = *screen;
+    stack.set_canvas({1280, 900});
+    stack.push(std::move(screen));
+    CHECK(list.layout().height == ui::kLargestListCanvas.h);
+    CHECK(list.frame_y() == 90);
+}

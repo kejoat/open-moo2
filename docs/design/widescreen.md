@@ -103,8 +103,8 @@ comparison with the original's captures).
 
 `ui::ColoniesListLayout` and `ui::PlanetsListLayout` (`ui/wide_lists.hpp`) hold every position that depends on the width,
 the bands and cuts of the two background pictures and the moved help areas; `make_wide_picture` continues a picture.
-The figures of the added columns are drawn by `ui/wide_columns.*` and `planets_list_screen.cpp`. More rows do not fit: the
-height stays 480.
+The figures of the added columns are drawn by `ui/wide_columns.*` and `planets_list_screen.cpp`. More rows of
+the canvas give more lines: [`tall-screens.md`](tall-screens.md).
 
 How `extra` = width - 640 is used:
 
@@ -161,7 +161,7 @@ moved help areas. The extra width goes to the grid of ships:
   with the plate, begun at another column each time so that its repetition is not seen.
 - A ship row counts as many ships as the grid has columns: scroll steps, the thumb, marking by dragging, clicks, help
   areas, the pointer and the line of figures (overlay L4) all ask the layout. When the canvas width changes, the ship at
-  the top left stays in the top row.
+  the top left stays in the top row. More rows of the canvas give more rows of ships ([`tall-screens.md`](tall-screens.md)).
 
 ## The leaders screen
 
