@@ -9,6 +9,7 @@
 #include <cstring>
 #include <string>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/watcom_qsort.hpp"
@@ -18,6 +19,7 @@ namespace openmoo2::sim {
 
 using namespace rule_read;
 
+// The values of the set-up from the rule tables.
 Expected<TacticalSetupRules, std::string> TacticalSetupRules::from_rule_file(const RuleFile& f) {
     TacticalSetupRules r;
     OPENMOO2_TRY(matrix(f, "combat.hull_internal", r.hull_internal, 0, 30000));
@@ -50,6 +52,7 @@ constexpr int kMaxRecords = 0x100C2 / kCombatShipRecord;  // the block the origi
 constexpr int kBStation6 = 40, kBStation7 = 8, kBStation8 = 41, kBBeams = 27, kBMissiles = 26, kBFighters = 47,
               kBExtraWeapon = 42, kBShieldA = 28, kBShieldB = 23, kBShieldC = 24;
 
+// Bit n of the bit field at byte `off` of record i.
 bool bit_of(const RecordTable& t, int i, int off, int n) {
     return ((t.u8(i, off + (n >> 3)) >> (n & 7)) & 1) != 0;
 }
@@ -67,6 +70,7 @@ int slot_field(int k, int field) {
     return sf::weapon(k, field);
 }
 
+// One battle's set-up: reads the campaign tables, fills `out` with the records, the grid positions and the state.
 class Setup {
 public:
     Setup(const EconomyState& tables, const BattleFight& fight, const TacticalCampaign& c,
@@ -136,6 +140,7 @@ private:
     mutable DesignState design_{};  // the design routines' view of the tables (read only here)
 };
 
+// The best non-torpedo missile of side o (monsters and the invaders have a fixed one).
 int Setup::best_missile_nt(int o) const {
     if (o >= 8) {
         switch (o) {
@@ -185,6 +190,7 @@ int Setup::ship_structure(int ship) const {
     return ship * kShipRecord;  // the caller's register (no such side in a battle)
 }
 
+// The point defence weapon of the side: the strongest beam it knows with the bit for it (the fighters' weapon).
 int Setup::best_point_defence(int p) const {
     if (p >= 8) {
         return 4;
@@ -398,6 +404,8 @@ void Setup::load_ship(int ship, int i) {
         }
     }
     special_devices(i);
+    OPENMOO2_LOG_TRACE("sim", "setup: record {} = ship {} of empire {}, hull {}, structure {}, marines {}", i, ship,
+                       owner, S.u8(i, sf::hull_class), structure, S.u8(i, sf::marines));
 }
 
 // 0x4AA36 (the planet slot alone) and 0x4A9E9 (with the orbital base 0x4BBD5)
@@ -406,6 +414,7 @@ void Setup::load_colony(int colony, bool with_base) {
     if (colony < 0) {
         S.w8(0, sf::owner, 8);
         S.w8(0, sf::original_owner, 8);
+        // No colony: the planet slot is out of the battle.
         S.w16(0, kCampaignShip, -1);
         S.w8(0, sf::removed, 5);
         return;
@@ -425,6 +434,7 @@ void Setup::load_colony(int colony, bool with_base) {
     S.w8(0, sf::owner, owner);
     S.w8(0, sf::original_owner, owner);
     int shield = 0;
+    // The strongest planetary shield the colony has.
     if (building(kBShieldA)) {
         shield = c_.tactical->planet_shield[0];
         S.w8(0, sf::shield_type, kBShieldA);
@@ -456,6 +466,8 @@ void Setup::load_colony(int colony, bool with_base) {
     for (int k = 0; k < 8; ++k) {
         S.w16(0, slot_field(k, sf::w_id), 0);
     }
+    // The planet slot's weapons from the defence buildings: ground batteries (beams and point defence), the extra
+    // weapon, fighter garrison, missile base.
     const ShipDesign sd(dr(), design_);
     int k = 0;
     const auto put = [&S](int slot, int w, int count, int mods, int ammo) {
@@ -546,6 +558,7 @@ void Setup::load_colony(int colony, bool with_base) {
     internal_space(0);
     S.w16(0, sf::shield_hp_max, 0);
     S.w16(0, sf::shield_hp, 0);
+    // The orbital base that orbits the colony, if any.
     int kind = -1;
     if (building(kBStation6)) {
         kind = 6;
@@ -554,6 +567,8 @@ void Setup::load_colony(int colony, bool with_base) {
     } else if (building(kBStation8)) {
         kind = 8;
     }
+    OPENMOO2_LOG_TRACE("sim", "setup: planet slot of colony {} (empire {}): shield {}, {} weapon slots, base kind {}",
+                       colony, owner, shield, k, kind);
     if (kind != -1 && with_base) {
         load_base(kind);
         cs_.count = s16(cs_.count + 1);
@@ -600,6 +615,7 @@ void Setup::load_base(int kind) {
         S.w16(i, sf::armour, S.i16(i, sf::armour) * 3);
         n = 1;
     }
+    // A device the base gets when the empire knows one of the technologies: up to 8, by special id.
     struct Device {
         int tech_a, tech_b, tech_c, bit;
     };
@@ -712,6 +728,7 @@ void Setup::load_base(int kind) {
     for (int k = 0; k < 4; ++k) {
         S.w16(i, sf::shield_facing + 2 * k, S.i16(i, sf::shield_max));
     }
+    OPENMOO2_LOG_TRACE("sim", "setup: orbital base of kind {} at record {}", kind, i);
 }
 
 // 0x4D10E (a ship of hull class 0..4) and 0x4D18E (row 5, the fortress): a record of the extra star's defence. The
@@ -789,6 +806,7 @@ void Setup::load_home() {
     S.w8(0, sf::computer, 5);
     S.w8(0, sf::armour_type, 6);
     internal_space(0);
+    OPENMOO2_LOG_TRACE("sim", "setup: {} records for the extra star's defence", cs_.count);
 }
 
 // 0x3868F with flag 0 (the tactical battle): every loaded record is hit with the chance of its hull class; a hit
@@ -822,6 +840,7 @@ int Setup::apply_net() {
             S.w8(i, sf::removed, 5);
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "setup: defence net, all loaded ships destroyed: {}", all);
     return all;
 }
 
@@ -852,6 +871,7 @@ bool Setup::can_deploy(int x, int y, int fixed) const {
 }
 
 // 0x49043
+// Places the records: the attacker's and the defender's columns, largest hulls in the middle; bases by the planet.
 void Setup::deploy() {
     RecordTable& S = R();
     const int att = cs_.attacker_player;
@@ -900,6 +920,7 @@ void Setup::deploy() {
             }
         }
     }
+    // Ships alternate below and above the middle row; a full column moves one step away from the enemy.
     int fixed = -1;
     unsigned a_n = 0;
     unsigned d_n = 0;
@@ -962,9 +983,12 @@ void Setup::deploy() {
             facing = d_facing;
         }
         S.w8(i, kFacing, facing);
+        OPENMOO2_LOG_TRACE("sim", "deploy: record {} at {},{} facing {}", i, S.u8(i, sf::grid_x), S.u8(i, sf::grid_y),
+                           facing);
     }
 }
 
+// The campaign tables the battle works on (copies; the records start empty).
 void Setup::take_tables() {
     cs_.players = t_.players;
     cs_.leaders = t_.leaders;
@@ -980,12 +1004,14 @@ void Setup::take_tables() {
     s_.stardate = c_.stardate;
 }
 
+// One campaign ship as a battle record (for who wants to see a ship's battle values).
 RecordTable Setup::one_ship(int ship) {
     take_tables();
     load_ship(ship, 0);
     return first_records(cs_.ships, 1);
 }
 
+// Larger hulls first.
 int Setup::hull_order(int a, int b) const {
     const int x = t_.ships.u8(a, kShHull);
     const int y = t_.ships.u8(b, kShHull);
@@ -1010,6 +1036,9 @@ void Setup::ordnance_values() {
     const int def = cs_.defender_player;
     cs_.ordnance[static_cast<std::size_t>(att & 15)] = s16(ordnance(att) + 100);
     cs_.ordnance[static_cast<std::size_t>(def & 15)] = s16(ordnance(def) + 100);
+    OPENMOO2_LOG_TRACE("sim", "setup: ordnance side {}: {} percent, side {}: {} percent", att,
+                       cs_.ordnance[static_cast<std::size_t>(att & 15)], def,
+                       cs_.ordnance[static_cast<std::size_t>(def & 15)]);
 }
 
 // 0x42781: the fleet's records and the planet slot at cell (0, 0), ten volleys at the planet, the hits into the record.
@@ -1062,6 +1091,7 @@ void Setup::bombard(EconomyState& tables, BombRecord& rec) {
     tb.bombard_planet();
     out_.unsupported = tb.unsupported();
     if (!out_.unsupported.empty()) {
+        OPENMOO2_LOG_WARN("sim", "bombardment of colony {} stops: {}", rec[1], out_.unsupported);
         return;
     }
     const int hits = cs_.ships.i16(0, sf::structure_max) / 100;
@@ -1071,18 +1101,23 @@ void Setup::bombard(EconomyState& tables, BombRecord& rec) {
     rec[5] = static_cast<std::uint8_t>(s_.bio_flag & 0xFF);
     rec[6] = static_cast<std::uint8_t>(s_.bio_count & 0xFF);
     rec[7] = static_cast<std::uint8_t>((s_.bio_count >> 8) & 0xFF);
+    OPENMOO2_LOG_DEBUG("sim", "bombardment of colony {}: {} ships, {} bomb hits, {} biological hits", rec[1],
+                       cs_.count - 1, hits, s_.bio_count);
     tables.colonies = cs_.colony_tab;
     tables.rng = cs_.rng;
 }
 
+// The whole set-up of a battle between the fleets of `f_` (and the colony or the extra star).
 void Setup::run() {
     const RecordTable& ships = t_.ships;
     take_tables();
     const bool home = f_.star == c_.num_stars;  // the extra star, defended by side 8
     if (f_.fa.empty()) {
         out_.unsupported = "a battle without attacking ships";
+        OPENMOO2_LOG_WARN("sim", "battle at star {} not set up: {}", f_.star, out_.unsupported);
         return;
     }
+    // The battle's words as the original leaves them at the start; the player's settings.
     s_.round = 0;
     s_.bio_hit = 0;
     s_.fire_word = -2;
@@ -1112,18 +1147,22 @@ void Setup::run() {
         cs_.defender_player = f_.fd.empty() ? 0 : ships.i8(f_.fd.front(), kShOwner);
         if (f_.fd.empty()) {
             out_.unsupported = "a battle without a defender";
+            OPENMOO2_LOG_WARN("sim", "battle at star {} not set up: {}", f_.star, out_.unsupported);
             return;
         }
     } else {
         out_.population = t_.colonies.u8(f_.colony, kCoPopulation);
         cs_.defender_player = t_.colonies.i8(f_.colony, kCoOwner);
     }
+    OPENMOO2_LOG_DEBUG("sim", "battle set-up: star {}, colony {}, attacker {}, defender {}", f_.star, cs_.colony_slot,
+                       cs_.attacker_player, cs_.defender_player);
     cs_.nebula = !home && env_.in_nebula(t_.stars.i16(f_.star, kStX), t_.stars.i16(f_.star, kStY)) ? 1 : 0;
     const auto by_hull = [this](int a, int b) { return hull_order(a, b); };
     std::vector<int>& fa = out_.attackers;
     fa = f_.fa;
     watcom_qsort(fa, by_hull);
     out_.defenders = f_.fd;
+    // At most 99 warships a side take part.
     int n = 0;
     for (const int ship : fa) {
         if (ships.u8(ship, kShKind) != 0) {
@@ -1138,6 +1177,7 @@ void Setup::run() {
         }
         cs_.count = s16(cs_.count + 1);
     }
+    // The defender's net hits the attackers; a side without warships and defences has lost without a fight.
     bool decided = false;
     const int def = cs_.defender_player;
     if (def < 8 && f_.star < c_.num_stars && ((t_.stars.u8(f_.star, kStNet) >> (def & 31)) & 1) != 0) {
@@ -1164,6 +1204,7 @@ void Setup::run() {
         out_.result = 1;
     }
     if (decided) {
+        OPENMOO2_LOG_DEBUG("sim", "battle at star {} decided without a fight: result {}", f_.star, out_.result);
         out_.screen = false;
         cs_.ships = first_records(cs_.ships, cs_.count);
         return;
@@ -1206,6 +1247,8 @@ void Setup::run() {
     cs_.ships = first_records(cs_.ships, cs_.count);
     TacticalBattle tb(s_, *c_.combat, *c_.tactical, c_.pictures, c_.options);
     out_.result = tb.winner();
+    OPENMOO2_LOG_DEBUG("sim", "battle set-up: {} records, {} attacking and {} defending ships, winner already: {}",
+                       cs_.count, out_.attackers.size(), out_.defenders.size(), out_.result);
 }
 
 }  // namespace
