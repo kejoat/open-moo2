@@ -229,6 +229,7 @@ class X11:
 
 
 class Instance:
+    """One numbered instance: its display, port, folders, processes and REST connection."""
     def __init__(self, n: int):
         if not 1 <= n <= 99:
             sys.exit(f'--id must be 1..99 (got {n}); :0 is the WSLg display and 8086 the Windows default port')
@@ -251,6 +252,7 @@ class Instance:
         self.state_file.write_text(json.dumps(s, indent=1))
 
     def child_env(self) -> dict:
+        """Environment of Xvfb and DOSBox: own display and home, dummy audio, nothing of the desktop."""
         # Never the WSLg screen: without these SDL would pick Wayland (WAYLAND_DISPLAY) and WSLg's PulseAudio.
         e = {k: v for k, v in os.environ.items() if k not in ('WAYLAND_DISPLAY', 'PULSE_SERVER')}
         e.update(DISPLAY=self.display, SDL_VIDEODRIVER='x11', SDL_AUDIODRIVER='dummy', SDL_AUDIO_DRIVER='dummy', SDL_RENDER_DRIVER='software',
@@ -264,6 +266,7 @@ class Instance:
         return pid_alive(self.state().get('dosbox_pid'), 'dosbox')
 
     def require(self, dosbox=True):
+        """Exits with a message when the instance (or its DOSBox) is not running."""
         if not self.xvfb_alive():
             sys.exit(f'instance {self.id} not running: use "start --id {self.id}" first')
         if dosbox and not self.dosbox_alive():
@@ -271,6 +274,7 @@ class Instance:
                      f'(log: {self.dir / "dosbox.log"})')
 
     def xdotool(self, *args, check=True) -> str:
+        """Runs xdotool on the instance's display."""
         cmd = ['xdotool', *map(str, args)]
         log.debug('DISPLAY=%s %s', self.display, ' '.join(cmd))
         r = subprocess.run(cmd, env=self.child_env(), capture_output=True, text=True)
@@ -279,6 +283,7 @@ class Instance:
         return r.stdout.strip()
 
     def window(self) -> str:
+        """Window id of DOSBox on the instance's display."""
         w = self.xdotool('search', '--class', 'dosbox', check=False).split()
         if not w:
             sys.exit(f'no DOSBox window on display {self.display}')
@@ -289,6 +294,7 @@ class Instance:
         self.xdotool('windowfocus', '--sync', self.window())
 
     def api(self, path: str, data: bytes | None = None, timeout=10) -> bytes:
+        """One REST API request, retried once on a new connection."""
         # one keep-alive connection per Instance: long polling loops must not open a TCP connection per request
         url = f'http://127.0.0.1:{self.port}/api/v1/{path.lstrip("/")}'
         for attempt in (0, 1):
@@ -312,6 +318,7 @@ class Instance:
 
 
 def pid_alive(pid, name) -> bool:
+    """Whether this process id still runs the named program."""
     if not pid:
         return False
     try:
@@ -322,6 +329,7 @@ def pid_alive(pid, name) -> bool:
 
 
 def display_in_use(n: int) -> bool:
+    """Whether an X server already uses this display number."""
     if Path(f'/tmp/.X{n}-lock').exists():
         return True
     s = socket.socket(socket.AF_UNIX)
@@ -335,6 +343,7 @@ def display_in_use(n: int) -> bool:
 
 
 def port_in_use(port: int) -> bool:
+    """Whether something listens on the local port."""
     with socket.socket() as s:
         return s.connect_ex(('127.0.0.1', port)) == 0
 
@@ -349,6 +358,7 @@ def spawn(cmd, inst: Instance, logname: str) -> int:
 
 
 def wait_for(cond, timeout, what):
+    """Waits until cond is true; exits after the timeout."""
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         if cond():
@@ -360,6 +370,7 @@ def wait_for(cond, timeout, what):
 # --- commands ---
 
 def cmd_start(a):
+    """start: an Xvfb display and a folder for the instance."""
     inst = Instance(a.id)
     if inst.xvfb_alive():
         print(f'instance {a.id} already running (display {inst.display}, port {inst.port})')
@@ -402,6 +413,7 @@ def exe_state() -> str:
 
 
 def cmd_run(a):
+    """run: DOSBox with the chosen configuration in the instance, then wait for the REST API."""
     inst = Instance(a.id)
     inst.require(dosbox=False)
     if inst.dosbox_alive():
@@ -475,6 +487,7 @@ def cmd_boot(a):
 
 
 def screen_text(inst: Instance) -> str:
+    """Text of the DOS screen from video memory (80x25)."""
     d = inst.api('memory/0xB8000/4000')
     return '\n'.join(''.join(chr(d[(r * 80 + c) * 2]) if 32 <= d[(r * 80 + c) * 2] < 127 else ' ' for c in range(80))
                      .rstrip() for r in range(25))
@@ -540,6 +553,7 @@ def parse_keys(text: str):
 
 
 def send_keys(inst: 'Instance', text: str, delay: int):
+    """Types a key script into the game."""
     inst.focus()
     with X11(inst.id) as x:
         for chord in parse_keys(text):
@@ -564,6 +578,7 @@ def cmd_keys(a):
 
 
 def click(x: X11, right=False):
+    """Presses and releases a mouse button, held long enough for the game."""
     b = 3 if right else 1
     x.button(b, True)
     x.sync()
@@ -578,6 +593,7 @@ EXACT_GAIN = 0.6548  # mickeys per game pixel measured inside the game (0.645 la
 
 
 def game_pointer(inst):
+    """Where the game believes its pointer is."""
     y, px = struct.unpack('<hh', inst.api(f'memory/{hex(MOO2_POINTER_LINEAR)}/4'))
     return px, y
 
@@ -651,6 +667,7 @@ def cmd_click(a):
 
 
 def write_png(path: Path, w: int, h: int, rgb: bytes):
+    """Minimal PNG writer for RGB pictures."""
     def chunk(t, d):
         return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xFFFFFFFF)
     raw = b''.join(b'\0' + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h))
@@ -699,6 +716,7 @@ def cmd_snap(a):
 
 
 def cmd_rest(a):
+    """rest: a raw REST API call, for reading or writing guest memory."""
     inst = Instance(a.id)
     inst.require()
     data = None
@@ -724,6 +742,7 @@ def cmd_rest(a):
 
 
 def stop_pid(pid, name, timeout):
+    """Ends a process politely, then by force after the timeout."""
     if not pid_alive(pid, name):
         return
     os.kill(pid, signal.SIGTERM)
@@ -736,6 +755,7 @@ def stop_pid(pid, name, timeout):
 
 
 def stop_instance(inst: Instance):
+    """Stops DOSBox and Xvfb of an instance."""
     s = inst.state()
     if not s:
         print(f'instance {inst.id}: not running')
@@ -751,11 +771,13 @@ def stop_instance(inst: Instance):
 
 
 def instances():
+    """All instances that have a state file, by id."""
     return sorted((Instance(int(p.parent.name)) for p in ROOT.glob('*/state.json') if p.parent.name.isdigit()),
                   key=lambda i: i.id)
 
 
 def cmd_stop(a):
+    """stop: one instance, or all with --all."""
     if a.all:
         for inst in instances():
             stop_instance(inst)

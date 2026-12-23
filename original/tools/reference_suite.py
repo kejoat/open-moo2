@@ -66,6 +66,7 @@ class SetupError(Exception):
 
 @dataclass
 class TestResult:
+    """Outcome of one test case of one run."""
     name: str
     status: str  # passed | failed | skipped
     detail: str = ""  # failure text or skip reason
@@ -75,6 +76,7 @@ class TestResult:
 
 @dataclass
 class RunResult:
+    """Outcome of one run of the test program: exit code, time and its test cases."""
     run_id: str
     exit_code: int = 0
     seconds: float = 0.0
@@ -84,6 +86,7 @@ class RunResult:
 
 
 def load_table(path: Path = TABLE) -> dict:
+    """Reads and checks the table of runs (JSON); SetupError when it cannot be used."""
     try:
         table = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -155,6 +158,7 @@ def catch_filter(items: list[str]) -> str:
 
 
 def find_test_program(build_dir: Path) -> Path:
+    """The test program in a build folder (or the given file itself)."""
     for rel in ("tests/openmoo2_tests.exe", "tests/openmoo2_tests", "openmoo2_tests.exe", "openmoo2_tests"):
         candidate = build_dir / rel
         if candidate.is_file():
@@ -165,6 +169,7 @@ def find_test_program(build_dir: Path) -> Path:
 
 
 def parse_junit(path: Path, run_id: str) -> tuple[list[TestResult], int]:
+    """Test cases and assertion count from Catch2's JUnit report."""
     root = ET.parse(path).getroot()
     assertions = sum(int(s.get("tests", "0")) for s in root.iter("testsuite"))
     out = []
@@ -188,6 +193,7 @@ def parse_junit(path: Path, run_id: str) -> tuple[list[TestResult], int]:
 
 
 def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout: int) -> RunResult:
+    """Starts the test program for one run of the table, with its environment variables, and reads the report."""
     run_id = run["id"]
     result = RunResult(run_id)
     env = dict(os.environ)
@@ -230,6 +236,7 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
 
 
 def allowed_skip(name: str, table: dict) -> str | None:
+    """The reason from the table if this test may be skipped, else None."""
     for entry in table["allowed_skips"]:
         if name.startswith(entry["test"]):
             return entry["reason"]
@@ -259,6 +266,7 @@ def combine(results: list[RunResult], table: dict) -> dict:
 
 
 def build_report(results: list[RunResult], combined: dict, table: dict, seconds: float) -> dict:
+    """Totals over all runs as one dict (also the --json output)."""
     return {
         "ran": len(combined["passed"]) + len(combined["failed"]),
         "passed": len(combined["passed"]),
@@ -277,6 +285,7 @@ def build_report(results: list[RunResult], combined: dict, table: dict, seconds:
 
 
 def print_report(rep: dict, out=None) -> None:
+    """Prints the summary: totals, failures and the skips that are not allowed."""
     stream = out or sys.stdout
 
     def emit(text: str) -> None:
@@ -299,6 +308,7 @@ def print_report(rep: dict, out=None) -> None:
 
 
 def check_references(runs: list[dict], refs: Path, game: Path, scratch: Path) -> None:
+    """Stops before any run when a reference file or folder named in the table is missing."""
     missing = []
     for run in runs:
         for var, spec in run.get("env", {}).items():

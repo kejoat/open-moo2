@@ -42,6 +42,7 @@ def lit(rgb: bytes) -> int:
 def planets(rgb: bytes) -> list[tuple[int, int]]:
     """Middles of the planets in the box of a star: squares of 12 x 12 pixels that are not black, away from the sun."""
     def bright(x: int, y: int) -> bool:
+        """Whether a pixel of the captured screen is not dark."""
         return sum(rgb[(y * 640 + x) * 3:(y * 640 + x) * 3 + 3]) > 75
     out: list[tuple[int, int]] = []
     for y in range(160, 330, 3):
@@ -60,12 +61,15 @@ def auto_lit(rgb: bytes) -> bool:
 
 
 class Human(L.Game):
+    """The driven game plus the screens a human meets: boxes, battles, saving."""
     base: int | None = None                     # lit() of the map without a box
 
     def box(self, rgb: bytes) -> bool:
+        """A box lies over the map."""
         return self.base is not None and lit(rgb) > self.base + 900
 
     def in_battle(self, rgb: bytes) -> bool:
+        """The tactical battle screen is shown."""
         return self.crop(rgb, (BATTLE_PANEL,)) == BATTLE_HASH
 
     def step(self, st: tuple) -> tuple:
@@ -86,6 +90,7 @@ class Human(L.Game):
         return st
 
     def letter(self, c: str, wait: float) -> None:
+        """Types one letter with the key held down long enough for the game."""
         code = L.H.KEYS[c][0]
         self.x.key(code, True)
         self.x.sync()
@@ -95,6 +100,7 @@ class Human(L.Game):
         time.sleep(wait)
 
     def answer(self, rgb, count):               # only while saving
+        """Answers a question that comes up while saving."""
         k = count.get('save', 0)
         count['save'] = k + 1
         if k == 0 and random.random() < .5:
@@ -152,6 +158,7 @@ class Human(L.Game):
     def choose(self, rgb: bytes, r: random.Random, count: dict, first: int):
         """The answer to a waiting screen: (kind, a click or a key)."""
         def times(kind: str) -> int:
+            """Counts the windows of one kind seen so far (0 for the first)."""
             count[kind] = count.get(kind, 0) + 1
             return count[kind] - 1
         council = self.mem(L.COUNCIL_STATE, 1)[0]
@@ -225,6 +232,7 @@ class Human(L.Game):
 
 
 def play_turn(g: Human, out: Path, t: int, seed: int, count: int, blocked: list) -> dict:
+    """One turn: the human's orders, the next turn, its windows, then the save."""
     d = (out / f't{t:03d}.GAM').read_bytes()
     rec: dict = {'t': t, 'orders': [], 'answers': []}
     if int.from_bytes(d[0x29:0x2D], 'little') == FIRST_TURN:                # the home star wants a name

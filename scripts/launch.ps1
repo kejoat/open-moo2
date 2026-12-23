@@ -22,12 +22,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 
+# Message box (a warning line with -DryRun).
 function Show-Error([string]$Message) {
     if ($DryRun) { Write-Warning $Message; return }
     Add-Type -AssemblyName System.Windows.Forms
     [void][System.Windows.Forms.MessageBox]::Show($Message, 'OpenMOO2 launcher', 'OK', 'Warning')
 }
 
+# The newer of the two main builds, or nothing.
 function Find-NewestBuild {
     $buildRoot = Join-Path $repo 'local\build'
     if (-not (Test-Path $buildRoot)) { return $null }

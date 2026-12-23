@@ -49,10 +49,12 @@ KNOWN = {'research': ((330, 12, 460, 26), 'f176ad153557a80f1ebd14c3ad83237d052aa
 
 
 class Stuck(Exception):
+    """The original did not react as expected."""
     pass
 
 
 class Game:
+    """One headless DOSBox instance with the game, driven by mouse, keys and the REST API."""
     def __init__(self, n: int, log):
         self.inst, self.log, self.n = H.Instance(n), log, n
         self.x = None
@@ -71,6 +73,7 @@ class Game:
         time.sleep(1)
 
     def stop(self):
+        """Closes the X connection and stops the instance."""
         if self.x:
             self.x.close()
             self.x = None
@@ -81,6 +84,7 @@ class Game:
         return self.inst.api(f'memory/{hex(va + DATA)}/{n}')
 
     def poke(self, va: int, data: bytes):
+        """Writes guest memory at a data address."""
         self.inst.api(f'memory/{hex(va + DATA)}', data)
 
     def u32(self, va: int) -> int:
@@ -105,6 +109,7 @@ class Game:
             time.sleep(0.06 + 0.04 * k)
 
     def click(self, xy, wait=0.4):
+        """Moves to a point and clicks, with the timing the game needs."""
         self.move(*xy)
         self.x.button(1, True)
         self.x.sync()
@@ -114,6 +119,7 @@ class Game:
         time.sleep(wait)
 
     def key(self, name: str, wait=0.4):
+        """Presses a named key."""
         c = H.NAMED[name]
         self.x.key(c, True)
         self.x.sync()
@@ -123,6 +129,7 @@ class Game:
         time.sleep(wait)
 
     def act(self, a):
+        """An answer: a key name or a point to click."""
         if isinstance(a, str):
             self.key(a)
         else:
@@ -134,6 +141,7 @@ class Game:
 
     @staticmethod
     def crop(rgb: bytes, boxes) -> str:
+        """Hash of the screen parts given as boxes."""
         h = hashlib.sha1()
         for x0, y0, x1, y1 in boxes:
             for y in range(y0, y1):
@@ -141,6 +149,7 @@ class Game:
         return h.hexdigest()
 
     def on_map(self, rgb=None) -> bool:
+        """The galaxy map is shown."""
         return self.crop(rgb or self.grab(), MAP_BOXES) == self.map_hash
 
     def answer(self, rgb: bytes, count: dict):
@@ -156,6 +165,7 @@ class Game:
         return answers[k % len(answers)]
 
     def picture(self, name: str, rgb=None):
+        """Writes the screen as PNG into the capture folder."""
         self.pictures += 1
         p = self.inst.capture / f'{name}.png'
         H.write_png(p, 640, 480, rgb or self.grab())
@@ -189,6 +199,7 @@ class Game:
         self.map_hash = self.crop(self.grab(), MAP_BOXES)
 
     def load_first(self, save: Path):
+        """Loads a save from the main menu and waits for the map."""
         self.click((490, 205), 2.0)
         self.click((300, 80), 1.0)
         want = struct.unpack_from('<I', save.read_bytes(), 0x257)[0]
@@ -202,6 +213,7 @@ class Game:
         self.learn_map()
 
     def save(self, dest: Path):
+        """Saves the game through the menu into slot 4 and copies the file to dest."""
         f = self.inst.save / 'SAVE4.GAM'
         count: dict = {}
         for attempt in range(20):
@@ -233,6 +245,7 @@ class Game:
         raise Stuck('saving never worked')
 
     def back_to_map(self):
+        """Closes whatever lies over the map."""
         for k in range(10):
             self.move(*PARK)
             time.sleep(0.3)
@@ -243,6 +256,7 @@ class Game:
         raise Stuck('not back on the map')
 
     def end_turn(self, turn: int, limit=600.0) -> list:
+        """Presses the turn button and answers every window until the new turn stands; returns the answers."""
         date = self.u32(STARDATE)
         answers = []
         self.click(TURN, 0.2)
@@ -312,10 +326,12 @@ COUNCIL_STATE, COUNCIL = 0x1920DE, {1: (320, 300), 2: (253, 457), 3: (320, 300),
 
 
 def options(text: str) -> dict:
+    """Parses "KEY=VALUE KEY=VALUE" into numbers."""
     return {k: int(v, 0) for k, v in (t.split('=') for t in text.replace(',', ' ').split())}
 
 
 def play(g: Game, out: Path, first: int, turns: int) -> None:
+    """Plays the turns and keeps one save per turn, with a log in the output folder."""
     with (out / 'log.txt').open('a', encoding='utf-8') as f:
         def log(m):
             f.write(m + '\n')

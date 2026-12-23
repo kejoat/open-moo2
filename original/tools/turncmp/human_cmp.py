@@ -61,6 +61,7 @@ def late(messages: list[str]) -> list:
 
 
 def answer(a) -> tuple:
+    """One recorded answer as an input step (key, or click at a point)."""
     if isinstance(a, str) and a[0] != '(':
         return 'k', a, 0, 'l'
     x, y = (int(v) for v in a.strip('()').split(',')) if isinstance(a, str) else a
@@ -80,6 +81,7 @@ def one_auto(answers: list) -> list:
     """AUTO once per battle: the original lost the clicks before the last one, and one more click while AUTO plays stops it. A second
     click long after the first one is a real one: the recorder waits while the button is lit."""
     def again(x, y):
+        """Whether two answers belong to the same battle window."""
         return x[0] in BATTLE and y[0] in BATTLE and not (len(x) > 3 and y[3] - x[3] >= 8)
     return [x for i, x in enumerate(answers) if i == 0 or not again(answers[i - 1], x)]
 
@@ -98,6 +100,7 @@ def real(found: list) -> list:
 
 
 def compare(ours: Path | None, theirs: Path) -> str:
+    """Byte comparison of our save with the original's; returns the differences as text."""
     if ours is None:
         return 'no save written'
     a, b = ours.read_bytes(), theirs.read_bytes()
@@ -125,6 +128,7 @@ def play(a: argparse.Namespace, save: Path, steps: list, out: Path, orders: list
 
 
 def one(a: argparse.Namespace, rec: dict) -> dict:
+    """Plays one recorded turn with our program and compares the result."""
     t = rec['t']
     before, ordered, after = (a.series / f'{n}.GAM' for n in (f't{t:03d}', f'o{t:03d}', f't{t + 1:03d}'))
     w = a.out / f'{t:03d}'

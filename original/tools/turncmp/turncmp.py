@@ -58,12 +58,14 @@ STARDATE_BOX = (545, 25, 615, 42)       # stardate readout
 
 
 class HarnessError(Exception):
+    """Failure of the harness with its exit code."""
     def __init__(self, msg: str, code: int = 3):
         super().__init__(msg)
         self.code = code
 
 
 def find_repo() -> Path:
+    """The main checkout: the one that has original/install and original/cd."""
     for p in HERE.parents:
         if (p / 'original' / 'install').is_dir() and (p / 'original' / 'cd').is_dir():
             return p
@@ -75,6 +77,7 @@ RUNS = REPO / 'local' / 'tmp' / 'turncmp' / 'runs'
 
 
 def wsl_path(p: Path) -> str:
+    """Windows path as WSL sees it."""
     s = str(p.resolve())
     return f'/mnt/{s[0].lower()}{s[2:].replace(chr(92), "/")}'
 
@@ -120,6 +123,7 @@ def read_png(path: Path) -> tuple[int, int, bytes]:
 
 
 def crop_hash(rgb: bytes, w: int, box: tuple[int, int, int, int]) -> str:
+    """Hash of one screen box of an RGB picture."""
     x0, y0, x1, y1 = box
     return hashlib.sha1(b''.join(rgb[(y * w + x0) * 3:(y * w + x1) * 3] for y in range(y0, y1))).hexdigest()
 
@@ -135,6 +139,7 @@ class Instance:
         self.capture = REPO / 'original' / 'capture' / f'headless-{n}'
 
     def hl(self, *args, check=True, timeout=240) -> str:
+        """Runs a command of the headless runner in WSL and returns its output."""
         env = dict(os.environ, MOO2_AGENT=f'turncmp-{self.id}')
         fwd = ['MOO2_AGENT'] + [k for k in ('MOO2_INSTALL', 'MOO2_EXE') if k in env]
         env['WSLENV'] = env.get('WSLENV', '') + (':' if env.get('WSLENV') else '') + ':'.join(fwd)
@@ -147,22 +152,27 @@ class Instance:
         return r.stdout.strip()
 
     def click(self, xy, wait=1.5):
+        """Click at a point, then give the game time."""
         self.hl('mouse', '--id', self.id, *xy)
         time.sleep(wait)
 
     def mem(self, addr: int, n: int) -> bytes:
+        """Reads guest memory over the REST API."""
         return urllib.request.urlopen(f'http://127.0.0.1:{self.port}/api/v1/memory/{hex(addr)}/{n}',
                                       timeout=10).read()
 
     def put(self, addr: int, data: bytes):
+        """Writes guest memory over the REST API."""
         req = urllib.request.Request(f'http://127.0.0.1:{self.port}/api/v1/memory/{hex(addr)}', data=data,
                                      method='PUT', headers={'Content-Type': 'application/octet-stream'})
         urllib.request.urlopen(req, timeout=10).read()
 
     def rng(self) -> int:
+        """Current generator state of the game."""
         return int.from_bytes(self.mem(RNG_ADDR, 4), 'little')
 
     def snap(self, name: str) -> tuple[int, bytes]:
+        """Takes a screenshot; returns width and RGB bytes."""
         p = Path(self.hl('snap', '--id', self.id, name).splitlines()[-1].strip())
         local = self.capture / f'{name}.png'
         w, _, rgb = read_png(local if local.exists() else p)
@@ -176,6 +186,7 @@ class Instance:
 
 
 def wait_until(cond, timeout: float, what: str, step=0.5):
+    """Polls cond until it gives a true value or the time is up."""
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         v = cond()
@@ -310,6 +321,7 @@ def _same_title(inst, run, title0) -> bool:
 
 
 def load_run(name: str) -> tuple[Path, dict]:
+    """Folder and run.json of an earlier run (name or path)."""
     d = Path(name) if Path(name).is_dir() else RUNS / name
     f = d / 'after.GAM'
     if not f.is_file():
@@ -361,6 +373,7 @@ def cmd_verify(a) -> int:
 
 
 def seed_arg(s: str) -> int:
+    """Generator state argument, decimal or 0x hex."""
     v = int(s, 0)
     if not 0 <= v <= 0xFFFFFFFF:
         raise argparse.ArgumentTypeError('seed must fit in 32 bits')

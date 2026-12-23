@@ -129,6 +129,7 @@ V140_EXE_SHA256 = '7ae2ac2e5904ca330009af2827279d889906b0b9b7a8854c38eb707a56e95
 
 
 def generated_files(lang: str, exact_de: bool) -> dict[str, bytes]:
+    """Files the original installer would write itself (configuration), per language."""
     g = {'ORIONCD.INI': ORIONCD_INI, 'DIG.INI': DIG_INI, 'MDI.INI': MDI_INI}
     if lang == CD_LANGUAGE:
         g['LANGUAGE.INI'] = LANGUAGE_INI_FR
@@ -223,6 +224,7 @@ def find_root() -> Path:
 
 
 def find_7z() -> str:
+    """Path of 7-Zip; exits when it is not installed."""
     for c in SEVENZIP:
         found = shutil.which(c) or (c if Path(c).is_file() else None)
         if found:
@@ -239,6 +241,7 @@ def rmtree(path: Path):
 
 
 def sha256(path: Path) -> str:
+    """SHA-256 of a file."""
     h = hashlib.sha256()
     with open(path, 'rb') as f:
         for block in iter(lambda: f.read(1 << 20), b''):
@@ -273,6 +276,7 @@ def select_store_folder(src: Path) -> dict[str, Path]:
 
 
 def read_manifest(path: Path) -> dict[str, str]:
+    """Reads a manifest in sha256sum format."""
     m = {}
     for n, line in enumerate(path.read_text(encoding='ascii').splitlines(), 1):
         if not line.strip() or line.startswith('#'):
@@ -285,12 +289,14 @@ def read_manifest(path: Path) -> dict[str, str]:
 
 
 def write_manifest(path: Path, m: dict[str, str], lang: str, variant: str, version: str = VERSION):
+    """Writes a manifest, sorted by file name."""
     lines = [f'# SHA-256 of the files of the {version} install, language {lang}, {variant} (sha256sum format, names relative to the install)']
     lines += [f'{h}  {n}' for n, h in sorted(m.items(), key=lambda kv: kv[0].upper())]
     path.write_text('\n'.join(lines) + '\n', encoding='ascii', newline='\n')
 
 
 def compare(want: dict[str, str], got: dict[str, str], what: str) -> list[str]:
+    """Differences between two manifests as readable lines."""
     errs = [f'missing in {what}: {n}' for n in sorted(want.keys() - got.keys())]
     errs += [f'unexpected in {what}: {n}' for n in sorted(got.keys() - want.keys())]
     errs += [f'hash differs in {what}: {n} (expected {want[n][:12]}..., got {got[n][:12]}...)'

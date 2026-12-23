@@ -52,6 +52,7 @@ def differences(ours: bytes, theirs: bytes) -> list[tuple[str, int, list[int]]]:
 def rules_only(found: list[tuple[str, int, list[int]]]) -> list[tuple[str, int, list[int]]]:
     """The differences left without screen marks and answers."""
     def drop(name: str, record: int, j: int) -> bool:
+        """Whether a differing byte is one that is never compared (screen marks, generator state, options)."""
         if name == 'header':
             return j in SLOT_TEXT or j in GENERATOR or j in OPTIONS
         if name == 'tail':
@@ -66,11 +67,13 @@ def rules_only(found: list[tuple[str, int, list[int]]]) -> list[tuple[str, int, 
 
 
 def show(found: list[tuple[str, int, list[int]]]) -> str:
+    """The first differing records and bytes, short form."""
     return ' '.join(f'{n}{i}:' + ','.join(f'{j:x}' for j in js[:8]) + (f'+{len(js) - 8}' if len(js) > 8 else '')
                     for n, i, js in found)
 
 
 def one_turn(exe: Path, data: Path, rules: Path | None, save: Path, out: Path) -> str:
+    """Lets the remake run one turn from a save; returns an error text or ""."""
     out.unlink(missing_ok=True)
     cmd = [str(exe), '--headless', '--classic', '--mute', '--skip-intro', '--data', str(data), '--load', str(save),
            '--turns', '1', '--frames', '2', '--save-to', str(out)]
