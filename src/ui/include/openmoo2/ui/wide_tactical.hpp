@@ -85,6 +85,8 @@ struct TacticalPanelPlaces {
     [[nodiscard]] static TacticalPanelPlaces for_width(std::int32_t canvas_width);
     // The place on the panel under a pixel of the canvas; none where there is only metal.
     [[nodiscard]] std::optional<render::Point> on_panel(render::Point canvas) const;
+    // The other way: the column of the canvas on which a column of the panel stands.
+    [[nodiscard]] std::int32_t on_canvas(std::int32_t panel_x) const;
     // The panel's help areas where its parts stand.
     [[nodiscard]] ScreenHelp on_canvas(ScreenHelp help) const;
     // Cuts the panel out of a 640 column picture / puts its parts together again.

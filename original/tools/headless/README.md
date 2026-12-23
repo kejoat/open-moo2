@@ -10,7 +10,7 @@
 .\original\tools\headless\headless.ps1 run   --id 1 game|dos|setsound [--config test|play]
 .\original\tools\headless\headless.ps1 wait  --id 1 [--stable 3 | --text "C:\>"] [--timeout 120]
 .\original\tools\headless\headless.ps1 keys  --id 1 "orion2{ENTER}"   # {ESC} {F1} {CTRL+F5} {WAIT500}
-.\original\tools\headless\headless.ps1 mouse --id 1 490 232 [left|right|move|down|up|drag]   # 640x480 game pixels
+.\original\tools\headless\headless.ps1 mouse --id 1 490 232 [left|right|move|down|up|drag|right-down|right-up]   # 640x480 game pixels
 .\original\tools\headless\headless.ps1 snap  --id 1 name [--screen]    # -> original\capture\headless-1\name.png
 .\original\tools\headless\headless.ps1 text  --id 1                    # DOS text screen via REST
 .\original\tools\headless\headless.ps1 rest  --id 1 memory/0xB8000/64  # REST passthrough (memory, cpu/state, PUT --put HEX)

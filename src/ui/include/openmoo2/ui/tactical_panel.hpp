@@ -57,20 +57,25 @@ struct TacticalButtonPlace {
     render::Point at{};      // the picture
     render::ClipRect hit{};  // the clickable rectangle
 };
+// The fields as the original registers them (docs/re/input-fields.md "Battle").
 inline constexpr std::array<TacticalButtonPlace, kTacticalButtonCount> kTacticalButtons{{
-    {{273, 364}, {271, 362, 330, 386}},
-    {{337, 364}, {333, 362, 394, 386}},
-    {{273, 392}, {271, 389, 330, 414}},
-    {{337, 392}, {333, 389, 394, 414}},
-    {{273, 420}, {271, 418, 330, 441}},
-    {{337, 420}, {333, 418, 394, 441}},
-    {{298, 448}, {292, 446, 374, 472}},
+    {{273, 364}, {273, 364, 328, 383}},
+    {{337, 364}, {337, 364, 392, 383}},
+    {{273, 392}, {273, 392, 328, 411}},
+    {{337, 392}, {337, 392, 392, 411}},
+    {{273, 420}, {273, 420, 328, 439}},
+    {{337, 420}, {337, 420, 392, 439}},
+    {{298, 448}, {298, 448, 365, 466}},
 }};
 inline constexpr std::array<render::Point, 2> kTacticalTabs{{{114, 361}, {187, 361}}};  // weapons, specials
 inline constexpr render::ClipRect kTacticalList{114, 378, 263, 466};                    // the list below them
-inline constexpr std::int32_t kTacticalRowX1 = 114, kTacticalRowX2 = 264, kTacticalRowY = 379, kTacticalRowH = 11;
+inline constexpr std::array<render::ClipRect, 2> kTacticalTabFields{{{114, 361, 187, 374}, {187, 361, 262, 374}}};
+inline constexpr std::int32_t kTacticalRowX1 = 120, kTacticalRowX2 = 255, kTacticalRowY = 379, kTacticalRowH = 11;
 inline constexpr render::Point kTacticalRadarAt{500, 364};  // the radar's cell (0, 0); a cell is 1.5 pixels
-inline constexpr render::ClipRect kTacticalRadar{502, 360, 626, 471};
+inline constexpr render::ClipRect kTacticalRadar{500, 364, 620, 465};
+inline constexpr render::ClipRect kTacticalWarning{505, 370, 622, 464};  // the missile warning in its place
+inline constexpr render::ClipRect kTacticalPortrait{15, 379, 100, 460};  // shows the current ship on the map
+inline constexpr std::int32_t kTacticalMapFieldH = 360;  // the map's field goes on under the panel's edge
 
 struct TacticalOptionsArt;
 struct BattlePortraitArt;
@@ -218,6 +223,10 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "tactical-board"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
+    }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] int marines() const noexcept { return value_; }
 
@@ -225,6 +234,7 @@ private:
     std::shared_ptr<const TacticalPanelArt> art_;
     int max_ = 0;
     int value_ = 0;
+    bool sliding_ = false;  // the mouse button is held on the slider
     Answer answer_;
 };
 
