@@ -8,11 +8,13 @@
 #include <utility>
 
 #include "metal_list.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/text_input.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Places in the panels, in pixels.
 constexpr std::int32_t kWide = kNotesPanel.extra.w;
 constexpr std::int32_t kScrollLeft = 344 + (kWide - 106);
 constexpr std::int32_t kRuleDown = kMetalFirstRow + static_cast<std::int32_t>(kNotesRowsVisible) * kMetalRowPitch + 5;
@@ -20,6 +22,7 @@ constexpr std::int32_t kSignX = 36, kStarX = 56, kTextX = 190, kTextRight = kScr
 constexpr std::int32_t kEditSignRow = 1;  // the first sign's row in the editor
 constexpr std::int32_t kEditTextRow = 7;
 
+// Top of a row of the editor.
 std::int32_t edit_row_top(std::int32_t row) noexcept {
     return kNotePanel.at.y + kMetalFirstRow + row * kMetalRowPitch;
 }
@@ -112,6 +115,7 @@ render::Rect notes_scroll_rect() noexcept {
 
 // ---- the editor ------------------------------------------------------------------------------------------------
 
+// The editor of one star's note; `done` gets the note, or nothing to delete it.
 NoteEditScreen::NoteEditScreen(std::shared_ptr<const MetalArt> art, Language language, std::string star_name,
                                MapNote note, bool exists, Done done)
     : art_(std::move(art)),
@@ -121,15 +125,19 @@ NoteEditScreen::NoteEditScreen(std::shared_ptr<const MetalArt> art, Language lan
       done_(std::move(done)),
       buttons_({note_button_rect(0), note_button_rect(1), note_button_rect(2)}) {
     buttons_.enable(1, exists);
+    OPENMOO2_LOG_DEBUG("ui", "note editor: opened, existing note {}", exists);
 }
 
+// OK, Delete and Cancel.
 Transition NoteEditScreen::press(std::size_t button) {
+    OPENMOO2_LOG_DEBUG("ui", "note editor: button {}, sign {}", button, static_cast<int>(note_.sign));
     if (button < 2 && done_) {
         done_(button == 0 ? std::optional<MapNote>{note_} : std::nullopt);
     }
     return Transition::pop();
 }
 
+// Keys choose the sign and type the text; clicks choose the sign.
 Transition NoteEditScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         const auto sign = static_cast<std::size_t>(note_.sign);
@@ -226,6 +234,7 @@ void NoteEditScreen::draw(Surface& surface) {
 
 // ---- the list --------------------------------------------------------------------------------------------------
 
+// The list of all notes on the map.
 NotesScreen::NotesScreen(std::shared_ptr<const MetalArt> art, Language language, std::vector<Row> rows, Hooks hooks)
     : art_(std::move(art)),
       language_(language),
@@ -234,6 +243,7 @@ NotesScreen::NotesScreen(std::shared_ptr<const MetalArt> art, Language language,
       scroller_(notes_scroll_rect(), kNotesRowsVisible),
       buttons_({notes_button_rect(0), notes_button_rect(1)}) {
     scroller_.set_total(rows_.size());
+    OPENMOO2_LOG_DEBUG("ui", "notes: opened with {} notes", rows_.size());
 }
 
 std::optional<std::size_t> NotesScreen::row_at(render::Point at) const noexcept {
@@ -246,10 +256,12 @@ std::optional<std::size_t> NotesScreen::row_at(render::Point at) const noexcept 
     return std::nullopt;
 }
 
+// Goes to the star of a note, or opens its editor.
 Transition NotesScreen::go(std::size_t row) {
     if (row >= rows_.size() || !hooks_.go) {
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "notes: going to the star of row {}", row);
     Transition next = hooks_.go(rows_[row].note.star);
     if (next.kind == Transition::Kind::push && next.next) {
         return Transition::replace(std::move(next.next));
@@ -261,10 +273,12 @@ Transition NotesScreen::edit(std::size_t row) {
     if (row >= rows_.size() || !hooks_.edit) {
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "notes: changing row {}", row);
     edited_ = true;
     return hooks_.edit(rows_[row].note.star);
 }
 
+// Reads the rows again after the editor closed.
 Transition NotesScreen::tick() {
     if (edited_ && hooks_.rows) {  // only the top screen ticks: the editor is closed
         edited_ = false;
@@ -275,6 +289,7 @@ Transition NotesScreen::tick() {
     return Transition::stay();
 }
 
+// Keys: Esc and b close, Enter goes, Del removes, e changes.
 Transition NotesScreen::key(const InputEvent& e) {
     const std::size_t last = rows_.empty() ? 0 : rows_.size() - 1;
     switch (e.key) {
@@ -291,6 +306,7 @@ Transition NotesScreen::key(const InputEvent& e) {
         case Key::del:
             if (focus_ < rows_.size() && hooks_.erase) {
                 rows_ = hooks_.erase(rows_[focus_].note.star);
+                OPENMOO2_LOG_DEBUG("ui", "notes: row removed, {} left", rows_.size());
                 scroller_.set_total(rows_.size());
                 focus_ = std::min(focus_, rows_.empty() ? 0 : rows_.size() - 1);
             }
@@ -310,12 +326,14 @@ Transition NotesScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Buttons, scroll bar, hover and clicks.
 Transition NotesScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
     const bool held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
+        OPENMOO2_LOG_DEBUG("ui", "notes: button {}", *clicked);
         if (*clicked == 1) {
             return Transition::pop();
         }

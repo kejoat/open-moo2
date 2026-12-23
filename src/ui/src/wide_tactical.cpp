@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -18,6 +20,7 @@ namespace mf = sim::mf;
 constexpr std::array<std::int32_t, kTacticalLayerCount> kJump{20, 80, 160};
 constexpr std::array<std::int32_t, kTacticalLayerCount> kScroll{10, 40, 80};
 
+// Into 0 .. 639.
 std::int32_t wrapped(std::int32_t v) {
     const std::int32_t r = v % kScreenSize.w;
     return r < 0 ? r + kScreenSize.w : r;
@@ -25,6 +28,7 @@ std::int32_t wrapped(std::int32_t v) {
 
 }  // namespace
 
+// A new canvas width keeps the middle of the view.
 void TacticalCamera::set_width(std::int32_t columns) {
     const std::int32_t before = cells();
     width_ = std::max(columns, kScreenSize.w);
@@ -58,6 +62,7 @@ void TacticalCamera::place(TacticalSetup& setup) const {
     setup.view_x = to;
 }
 
+// Cell and size of a ship; ship 0 is the planet.
 TacticalCamera::Span TacticalCamera::ship_at(const sim::TacticalState& state, int ship) {
     const sim::CombatState& c = state.combat;
     if (ship < 0 || ship >= c.ships.count()) {
@@ -132,6 +137,7 @@ void TacticalCamera::aim(const Span& span, const sim::TacticalState& state) {
         }
     }
     jump(best);
+    OPENMOO2_LOG_DEBUG("ui", "tactical camera: to column {}, {} ships in sight", best, most);
 }
 
 // What the battle's own view has in its middle.
@@ -139,6 +145,7 @@ TacticalCamera::Span TacticalCamera::aimed_at(const sim::TacticalState& state) {
     return {state.view_x + kTacticalViewCells / 2, state.view_y + kTacticalViewRows / 2, 1};
 }
 
+// The first wide view: the ship to move when the battle shows it, else what the battle looks at.
 void TacticalCamera::start(const sim::TacticalState& state) {
     if (left_) {
         return;
@@ -161,6 +168,7 @@ void TacticalCamera::show(const Span& span, const sim::TacticalState& state) {
     }
 }
 
+// Brings what the event shows onto the screen.
 void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     if (!wide() || event.kind == Kind::panel) {
         return;
@@ -221,6 +229,7 @@ void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::Tactical
     }
 }
 
+// Places of the flying stacks.
 std::vector<render::Point> TacticalCamera::stack_places(const sim::TacticalState& state) {
     const sim::RecordTable& K = state.combat.stacks;
     std::vector<render::Point> out;
@@ -231,6 +240,7 @@ std::vector<render::Point> TacticalCamera::stack_places(const sim::TacticalState
     return out;
 }
 
+// The event's visibility by the wide view, not the battle's narrower one.
 sim::TacticalEvent TacticalCamera::shown(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     sim::TacticalEvent out = event;
     if (!wide()) {
@@ -249,11 +259,13 @@ sim::TacticalEvent TacticalCamera::shown(const sim::TacticalEvent& event, const 
     return out;
 }
 
+// What the battle looked at and whose move it was.
 void TacticalCamera::remember(const sim::TacticalState& state) {
     const Span ship = ship_at(state, state.current);
     settled_ = {state.view_x, state.current, ship.x, ship.y};
 }
 
+// Follows a jump of the battle's view or a change of the ship to move.
 void TacticalCamera::settle(const sim::TacticalState& state) {
     if (!wide()) {
         return;
@@ -269,6 +281,7 @@ void TacticalCamera::settle(const sim::TacticalState& state) {
     }
 }
 
+// Scrolls by columns; returns how far the battle's own view has to follow.
 int TacticalCamera::scroll(int columns, const sim::TacticalState& state) {
     start(state);
     const std::int32_t to = std::clamp(*left_ + columns, 0, max_left());
@@ -277,9 +290,11 @@ int TacticalCamera::scroll(int columns, const sim::TacticalState& state) {
         layers_[k] = wrapped(layers_[k] - way * kScroll[k]);
     }
     left_ = to;
+    OPENMOO2_LOG_TRACE("ui", "tactical camera: scroll of {} columns to {}", columns, to);
     return std::clamp(state.view_x, to, to + cells() - kTacticalViewCells) - state.view_x;
 }
 
+// A click on the radar: that column goes to the middle.
 void TacticalCamera::look(int x, const sim::TacticalState& state) {
     if (wide()) {
         start(state);
@@ -314,10 +329,12 @@ constexpr std::int32_t kPlateTop = 360, kPlateBottom = 469;
 
 }  // namespace
 
+// Where the panel's parts stand on a wide canvas.
 TacticalPanelPlaces TacticalPanelPlaces::for_width(std::int32_t canvas_width) {
     return {std::max(canvas_width, kScreenSize.w)};
 }
 
+// The panel column under a canvas point.
 std::optional<render::Point> TacticalPanelPlaces::on_panel(render::Point canvas) const {
     for (const PanelPart& p : kParts) {
         const std::int32_t x = canvas.x - p.way(width);
@@ -328,6 +345,7 @@ std::optional<render::Point> TacticalPanelPlaces::on_panel(render::Point canvas)
     return std::nullopt;
 }
 
+// The canvas column of a panel column, and the help areas moved with it.
 std::int32_t TacticalPanelPlaces::on_canvas(std::int32_t panel_x) const {
     const auto p = std::ranges::find_if(kParts, [panel_x](const PanelPart& k) { return panel_x < k.to; });
     return p == kParts.end() ? panel_x : panel_x + p->way(width);
@@ -344,6 +362,7 @@ ScreenHelp TacticalPanelPlaces::on_canvas(ScreenHelp help) const {
     return help;
 }
 
+// Panel to canvas: the three parts with plate in the gaps.
 void TacticalPanelPlaces::spread(Surface& canvas, const Surface& panel) const {
     for (std::int32_t y = kTacticalPanelAt.y; y < kScreenSize.h; ++y) {
         const auto from = panel.pixels().row(y);
@@ -360,6 +379,7 @@ void TacticalPanelPlaces::spread(Surface& canvas, const Surface& panel) const {
     }
 }
 
+// The parts of the canvas back into a panel.
 void TacticalPanelPlaces::gather(Surface& panel, const Surface& canvas) const {
     for (std::int32_t y = kTacticalPanelAt.y; y < kScreenSize.h; ++y) {
         const auto from = canvas.pixels().row(y).begin();
@@ -370,6 +390,7 @@ void TacticalPanelPlaces::gather(Surface& panel, const Surface& canvas) const {
     }
 }
 
+// Draws on a 640 column panel and spreads it.
 void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& panel)>& draw) {
     if (surface.width() == kScreenSize.w) {
         draw(surface);

@@ -8,9 +8,12 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
+// Places in the panel, in pixels.
 constexpr std::int32_t kWide = kLogPanel.extra.w;
 constexpr std::int32_t kScrollLeft = 344 + (kWide - 106);
 constexpr std::int32_t kTextDown = 4;
@@ -35,6 +38,7 @@ constexpr std::array<Bilingual, kEventKindCount> kChipWords{{{"Colonies", "Kolon
                                                              {"Leaders", "Anführer"},
                                                              {"Events", "Ereignisse"}}};
 
+// Text colours and the signs of the kinds.
 constexpr TextLook kLabel{.font = 2,
                           .shade = {15, 5, 0},
                           .body = {63, 34, 0},
@@ -59,6 +63,7 @@ constexpr std::array<TextLook, kEventKindCount> kSigns{{
     {.font = 3, .shade = {26, 26, 28}, .body = {56, 56, 58}, .outline = 4},  // events
 }};
 
+// What a click does, by the kind of place a message has.
 constexpr Bilingual kPlaceHint[]{{"", ""},
                                  {"Click: go to the star.", "Klick: zum Stern."},
                                  {"Click: go to the colony.", "Klick: zur Kolonie."},
@@ -93,6 +98,7 @@ render::Rect log_scroll_rect() noexcept {
             kRuleDown - 2 - (list.y - kLogPanel.at.y) - static_cast<std::int32_t>(kLogSwitchRows) * kMetalRowPitch};
 }
 
+// The message log: the kinds in `mask` shown; `jump` leads to a message's place.
 MessageLogScreen::MessageLogScreen(std::shared_ptr<const MetalArt> art, std::vector<TurnEvent> events,
                                    Language language, std::uint8_t mask, Jump jump,
                                    std::function<void(std::uint8_t)> filter_changed)
@@ -105,8 +111,10 @@ MessageLogScreen::MessageLogScreen(std::shared_ptr<const MetalArt> art, std::vec
       scroller_(log_scroll_rect(), kLogRowsVisible),
       buttons_({log_button_rect(0), log_button_rect(1)}) {
     refilter();
+    OPENMOO2_LOG_DEBUG("ui", "message log: opened with {} messages", all_.size());
 }
 
+// Keeps the messages of the switched-on kinds.
 void MessageLogScreen::refilter() {
     shown_.clear();
     for (const TurnEvent& e : all_) {
@@ -117,11 +125,14 @@ void MessageLogScreen::refilter() {
     scroller_.set_total(shown_.size());
     scroller_.scroll_to(0);
     focus_.reset();
+    OPENMOO2_LOG_DEBUG("ui", "message log: {} of {} messages shown, kinds {}", shown_.size(), all_.size(), static_cast<int>(mask_));
     buttons_.enable(0, mask_ != kAllEventKinds);
 }
 
+// Switches one kind, or all kinds on.
 void MessageLogScreen::toggle(std::size_t kind) {
     mask_ = static_cast<std::uint8_t>(mask_ ^ (1U << kind));
+    OPENMOO2_LOG_DEBUG("ui", "message log: kind {} switched", kind);
     refilter();
     if (filter_changed_) {
         filter_changed_(mask_);
@@ -143,10 +154,13 @@ Transition MessageLogScreen::close() const {
     return Transition::pop();
 }
 
+// Goes to the message's place; the log gives way to it.
 Transition MessageLogScreen::go(std::size_t index) {
     if (index >= shown_.size() || shown_[index].place == EventPlace::none || !jump_) {
+        OPENMOO2_LOG_DEBUG("ui", "message log: row {} leads nowhere", index);
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "message log: going to the place of row {}", index);
     Transition target = jump_(shown_[index]);
     if (target.kind == Transition::Kind::push && target.next) {
         return Transition::replace(std::move(target.next));  // the log makes room for the place it led to
@@ -154,6 +168,7 @@ Transition MessageLogScreen::go(std::size_t index) {
     return target;
 }
 
+// The message row or kind switch under a point.
 std::optional<std::size_t> MessageLogScreen::row_at(render::Point at) const noexcept {
     for (std::size_t v = 0; v < kLogRowsVisible; ++v) {
         const std::size_t i = scroller_.first() + v;
@@ -173,6 +188,7 @@ std::optional<std::size_t> MessageLogScreen::chip_at(render::Point at) const noe
     return std::nullopt;
 }
 
+// Moves the marked row.
 void MessageLogScreen::move_focus(int direction) {
     if (shown_.empty()) {
         return;
@@ -184,6 +200,7 @@ void MessageLogScreen::move_focus(int direction) {
     scroller_.show(*focus_);
 }
 
+// Keys: Esc, m and Enter close, arrows and paging, 0 or a shows all, 1 to 7 switch a kind.
 Transition MessageLogScreen::key(const InputEvent& e) {
     constexpr auto kPage = static_cast<std::int32_t>(kLogRowsVisible) - 1;
     switch (e.key) {
@@ -229,6 +246,7 @@ Transition MessageLogScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Buttons, scroll bar, hover, then clicks on switches and rows.
 Transition MessageLogScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
@@ -279,6 +297,7 @@ Transition MessageLogScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+// Tooltip of a switch or a row.
 std::string MessageLogScreen::tooltip(render::Point at) const {
     const bool german = language_ == Language::german;
     if (const auto chip = chip_at(at)) {
@@ -342,6 +361,7 @@ void MessageLogScreen::draw(Surface& surface) {
         painter.text(word_look, {chip.x + kSwitchesRight + 12, y}, word);
     }
 
+    // The rows: sign, turn, text and a mark for a message with a place.
     for (std::size_t v = 0; v < kLogRowsVisible; ++v) {
         const std::size_t i = scroller_.first() + v;
         if (i >= shown_.size()) {
@@ -370,6 +390,7 @@ void MessageLogScreen::draw(Surface& surface) {
     }
     draw_scroll_bar(surface, art.scroll, scroller_);
 
+    // Below: what is pointed at, or how the log works.
     {
         std::string text;
         if (chip_focus_) {

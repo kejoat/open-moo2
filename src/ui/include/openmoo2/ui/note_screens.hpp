@@ -29,6 +29,7 @@ inline constexpr std::size_t kNotesRowsVisible = 17;
 [[nodiscard]] render::Rect notes_button_rect(std::size_t index) noexcept;  // new, close
 [[nodiscard]] render::Rect notes_scroll_rect() noexcept;
 
+// Editor of one star's note: sign and text.
 class NoteEditScreen final : public Screen {
 public:
     // `done`: the note to store, or nullopt to remove the star's note. Not called on CANCEL.
@@ -54,6 +55,7 @@ private:
     ButtonRow buttons_;
 };
 
+// List of the notes: go to a star, change or remove a note.
 class NotesScreen final : public Screen {
 public:
     struct Row {
