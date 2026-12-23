@@ -46,20 +46,6 @@
 			"why": "Authors get full freedom, and the closed room is needed for the mods anyway. The ready blocks come first; scripts are switched on only after the security check is passed."
 		},
 		{
-			"id": "Q26",
-			"when": "later",
-			"issue": 287,
-			"title": "Campaign: how do players share their campaigns?",
-			"asked": "2026-12-19",
-			"about": "A finished campaign is one file.",
-			"options": [
-				{ "key": "a", "name": "Pass on the file; an online list later, together with the mods", "means": "No service to run now. Players share files where they like." },
-				{ "key": "b", "name": "An own online list from the start", "means": "Comfortable, but a service with uploads, checks and costs." }
-			],
-			"recommend": "a",
-			"why": "The mods need the same list, so it is built only once."
-		},
-		{
 			"id": "Q27",
 			"when": "later",
 			"issue": 434,
@@ -101,9 +87,25 @@
 			],
 			"recommend": "a",
 			"why": "Nobody is mixed up, and the map stays readable."
+		},
+		{
+			"id": "Q30",
+			"when": "later",
+			"issue": 158,
+			"title": "How do players find campaigns and mods of others, without uploads to your server?",
+			"asked": "2026-12-23",
+			"about": "Your server shall not store files of strangers, because of malware, legal trouble and traffic. A proven way is a list that holds only descriptions, addresses and checksums, while the files lie elsewhere. CKAN, the mod manager of Kerbal Space Program, has worked like that for years and is changed daily (looked up on 2026-12-23). A checksum is a fingerprint of the file: it proves that nobody changed the file after it was accepted, but not that the file is harmless. That comes from the game itself: a campaign is only data, is read under strict limits, and nothing in it is run. The same list would serve mods.",
+			"options": [
+				{ "key": "a", "name": "A list of links; the files stay with their authors", "means": "The author puts the file on a page of their own choice, for example GitHub, and proposes an entry: name, description, picture, address and checksum. You or a helper accept it. The game shows the list, loads the file from the author's address and refuses it when the checksum is wrong. Your server holds only the small list and the campaigns you picked yourself. Weak points: somebody must look at the proposals, and a file can vanish." },
+				{ "key": "b", "name": "The service mod.io", "means": "A company made for this. It stores the files and scans every upload for malware, and players can report bad content; the handling of the reports stays with you. It has an open interface for programs. Weak points: a foreign company in the middle, players need an account for some functions, and the price is not published; for a free game it must be asked for." },
+				{ "key": "c", "name": "No common list", "means": "Players pass on files where they like, and the server has only the campaigns you picked. No work and no risk, but good campaigns are hard to find." }
+			],
+			"recommend": "a",
+			"why": "No files of strangers on your server, hardly any traffic, no foreign company, and an entry can be removed at once. Importing a file by hand works in any case."
 		}
 	],
 	"solved": [
+		{ "id": "S58", "issue": 287, "date": "2026-12-23", "title": "Campaign: sharing", "decision": "Both ways: players pass on a campaign as one file and import it, and the project's server offers campaigns too. The server takes no uploads from players.", "effect": "Campaigns can be shared freely, also without the internet. How strangers find each other's campaigns without uploads is question Q30." },
 		{ "id": "S57", "issue": 287, "date": "2026-12-23", "title": "Campaign: who sets the rules", "decision": "The author sets the rules, the player chooses the difficulty.", "effect": "Every map can be won as its author planned it." },
 		{ "id": "S56", "issue": 287, "date": "2026-12-23", "title": "Campaign: after a defeat", "decision": "The map starts again without any cost, unless the author made the defeat a part of the story. A campaign can be saved at any time; a save holds the map and the state of the campaign.", "effect": "Nobody gets stuck or loses hours of play." },
 		{ "id": "S55", "issue": 287, "date": "2026-12-23", "title": "How much of the campaign belongs in 1.0", "decision": "Playing linked maps, the editor and a first campaign. Galaxies drawn star by star follow afterwards.", "effect": "1.0 becomes more complete and is released later. The original game still has priority, the campaign comes after it." },
