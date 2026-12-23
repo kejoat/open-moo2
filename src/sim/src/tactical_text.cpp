@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/tactical.hpp"
 
 namespace openmoo2::sim {
@@ -23,6 +24,7 @@ struct ArrayRef {
     std::span<std::int16_t> s16;
     std::span<std::uint8_t> u8;
     std::span<std::int32_t> s32;
+    // A named array of the state; only one of the three element types is set.
 };
 
 std::vector<ArrayRef> arrays(TacticalState& s) {
@@ -30,6 +32,7 @@ std::vector<ArrayRef> arrays(TacticalState& s) {
         {"grid", s.grid, {}, {}},
         {"turn_list", s.turn_list, {}, {}},
         {"side_mode", {}, s.side_mode, {}},
+        // The fixed arrays written to the text form.
         {"end_flags", s.end_flags, {}, {}},
         {"ordnance", {}, {}, s.combat.ordnance},
         {"fighter_bomb", {}, {}, s.combat.fighter_bomb_weapon},
@@ -44,18 +47,21 @@ struct TableRef {
 };
 
 std::vector<TableRef> tables(TacticalState& s) {
+    // A record table with its name in the text form.
     return {{"ships", &s.combat.ships},     {"stacks", &s.combat.stacks},           {"players", &s.combat.players},
             {"leaders", &s.combat.leaders}, {"campaign_ships", &s.combat.ship_tab}, {"colonies", &s.combat.colony_tab},
             {"planets", &s.planets}};
 }
 
 std::size_t array_size(const ArrayRef& a) {
+    // The tables of the state, in the order they are written.
     return !a.s16.empty() ? a.s16.size() : !a.u8.empty() ? a.u8.size() : a.s32.size();
 }
 
 std::int64_t array_at(const ArrayRef& a, std::size_t k) {
     return !a.s16.empty() ? a.s16[k] : !a.u8.empty() ? a.u8[k] : a.s32[k];
 }
+// Element count, read and write of an array of any of the three types.
 
 void array_set(const ArrayRef& a, std::size_t k, std::int64_t v) {
     if (!a.s16.empty()) {
@@ -70,6 +76,7 @@ void array_set(const ArrayRef& a, std::size_t k, std::int64_t v) {
 std::vector<std::string_view> words(std::string_view line) {
     std::vector<std::string_view> out;
     std::size_t i = 0;
+    // Splits a line at blanks.
     while (i < line.size()) {
         while (i < line.size() && (line[i] == ' ' || line[i] == '\t' || line[i] == '\r')) {
             ++i;
@@ -85,6 +92,7 @@ std::vector<std::string_view> words(std::string_view line) {
     return out;
 }
 
+// A whole word as a number; a hex digit's value or -1.
 bool to_int(std::string_view w, std::int64_t& out) {
     const auto [p, ec] = std::from_chars(w.data(), w.data() + w.size(), out);
     return ec == std::errc{} && p == w.data() + w.size();
@@ -107,6 +115,7 @@ const char* const kHex = "0123456789abcdef";
 
 }  // namespace
 
+// Reads a battle state from text; an error names the line.
 Expected<TacticalFile, std::string> parse_tactical_state(std::string_view text) {
     TacticalFile file;
     TacticalState& s = file.state;
@@ -231,9 +240,12 @@ Expected<TacticalFile, std::string> parse_tactical_state(std::string_view text) 
         return Unexpected{"tactical state: count " + std::to_string(s.combat.count) + " does not match the " +
                           std::to_string(s.combat.ships.count()) + " ship records"};
     }
+    OPENMOO2_LOG_TRACE("sim", "tactical state read: {} records, round {}, {} lines", file.state.combat.count,
+                       file.state.round, line_no);
     return file;
 }
 
+// Writes a state as text; empty records are left out.
 std::string format_tactical_state(const TacticalState& state, const EffectPictures& pictures) {
     TacticalState s = state;  // the views below need a mutable state; a copy keeps this one untouched
     std::string out(kMagic);
@@ -280,6 +292,7 @@ std::string format_tactical_state(const TacticalState& state, const EffectPictur
     return out;
 }
 
+// The first difference of two states as a sentence, empty when they are equal.
 std::string compare_tactical_states(const TacticalState& got_c, const TacticalState& want_c) {
     TacticalState got = got_c;  // the views below need mutable states
     TacticalState want = want_c;
