@@ -154,7 +154,7 @@ namespace {
 std::optional<int> hue_of(const formats::Vga6& c) {
     const int high = std::max({c.r, c.g, c.b});
     const int spread = high - std::min({c.r, c.g, c.b});
-    if (high < 8 || spread * 3 < high) {
+    if (high < 8 || spread * 8 < high) {
         return std::nullopt;
     }
     int hue = 0;
@@ -181,14 +181,14 @@ bool keeps_hue(const formats::Vga6& c, const formats::Vga6& flash) {
     const std::optional<int> hue = hue_of(c);
     const std::optional<int> wanted = hue_of(flash);
     if (!hue || !wanted) {
-        return !hue && !wanted;
+        return !hue && !wanted && c.b - c.r <= flash.b - flash.r + 2;  // no bluish grey for a warm white
     }
     // Saturation as spread over brightest channel: at least two thirds of the flash's.
     const auto spread = [](const formats::Vga6& v) { return std::max({v.r, v.g, v.b}) - std::min({v.r, v.g, v.b}); };
     if (spread(c) * std::max({flash.r, flash.g, flash.b}) * 3 < spread(flash) * high * 2) {
         return false;
     }
-    constexpr int kSameHue = 24;
+    constexpr int kSameHue = 13;  // a yellow takes its dim browns, not olive
     const int apart = std::abs(*hue - *wanted);
     return std::min(apart, 360 - apart) <= kSameHue;
 }
