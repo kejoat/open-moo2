@@ -5,6 +5,7 @@
 #include "openmoo2/app/save_slots.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -18,6 +19,7 @@
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -103,6 +105,7 @@ TEST_CASE("saves: both modes save to a slot and load it again", "[app][saves]") 
         Game g = running_game(classic ? "openmoo2-slots-classic" : "openmoo2-slots-remake", mode);
         CHECK(app::list_saves(g.session).front().empty());  // a missing folder is an empty list
         const save::Bytes before = state_of(g.session);
+        g.session.options.battle = {.fast = true, .missile_warning = false, .grid = true};
         const std::string err = app::save_to_slot(g.session, 3, "My game");
         INFO(err);
         REQUIRE(err.empty());
@@ -129,6 +132,11 @@ TEST_CASE("saves: both modes save to a slot and load it again", "[app][saves]") 
         CHECK(loaded->rules_window == nullptr);
         CHECK(g.session.game_mode == mode);
         CHECK(g.session.save->header.stardate_x10 == 35001);
+        // The battle switches stand in the file, but the loaded game keeps the player's.
+        const auto& raw = g.session.save->header.raw;
+        const std::array<int, 5> bytes{raw[0xE2], raw[0xE3], raw[0xE4], raw[0xE5], raw[0xE6]};
+        CHECK(bytes == std::array<int, 5>{1, 0, 0, 0, 1});
+        CHECK(g.session.options.battle.fast);
     }
 }
 
@@ -356,6 +364,9 @@ TEST_CASE("saves: saving, loading and playing on gives the same game as playing 
         auto a = std::make_shared<save::SaveFile>(*with.session.save);
         a->header.description = without.session.save->header.description;
         a->header.save_counter = without.session.save->header.save_counter;
+        // Nor are the player's battle switches, which the file got when it was written.
+        std::copy_n(without.session.save->header.raw.begin() + save::kBattleSwitchOffset, kBattleSwitchFields.size(),
+                    a->header.raw.begin() + save::kBattleSwitchOffset);
         with.session.save = a;
         CHECK(state_of(with.session) == state_of(without.session));
         CHECK(with.session.journal == without.session.journal);

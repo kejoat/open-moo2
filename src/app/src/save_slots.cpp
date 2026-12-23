@@ -15,6 +15,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/seats.hpp"
@@ -216,6 +217,9 @@ std::string write_slot(const Session& session, const fs::path& dir, int number, 
         return problem;
     }
     copy.header.save_counter = static_cast<std::uint8_t>(number - 1);
+    for (std::size_t i = 0; i < kBattleSwitchFields.size(); ++i) {
+        copy.header.raw[save::kBattleSwitchOffset + i] = session.options.battle.*kBattleSwitchFields[i].field ? 1 : 0;
+    }
     const fs::path file = game_save_path(session, dir, std::format("SAVE{}", number));
     if (std::string err = write_game_save(session, copy, file); !err.empty()) {
         return short_message(std::move(err), file);

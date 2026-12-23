@@ -2438,17 +2438,35 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         }
     }
     // The tactical battles of step 25 (#187): the rule options, the explosion picture sizes of the player's data. The
-    // option bytes of the game settings are not taken from a save: ship initiative comes from the player's settings
-    // file, the others keep the original's defaults (missile warning on, the rest off).
+    // option bytes of the game settings are the player's, never a save's: ship initiative and the switches the last
+    // battle left.
     {
         const std::span<const std::string> active = active_rule_options(session);
-        state->tactical_settings.initiative = session.options.ship_initiative ? 1 : 0;
+        const BattleSwitches& on = session.options.battle;
+        state->tactical_settings = {.speed = on.fast ? 1 : 0,
+                                    .legal_boxes = on.moves ? 1 : 0,
+                                    .impact_warning = on.missile_warning ? 1 : 0,
+                                    .shields = on.shields ? 1 : 0,
+                                    .grid = on.grid ? 1 : 0,
+                                    .initiative = session.options.ship_initiative ? 1 : 0};
         state->tactical_options = sim::tactical_options_from(std::vector<std::string>(active.begin(), active.end()));
     }
     if (session.files) {
         state->effect_pictures = load_effect_pictures(*session.files);
     }
     const sim::TurnReport report = sim::run_turn(*state, rules, watched);
+    const sim::TacticalSettings& left = state->tactical_settings;
+    if (const BattleSwitches now{.fast = left.speed != 0,
+                                 .moves = left.legal_boxes != 0,
+                                 .missile_warning = left.impact_warning != 0,
+                                 .shields = left.shields != 0,
+                                 .grid = left.grid != 0};
+        now != session.options.battle) {
+        session.options.battle = now;
+        if (session.remember_options) {
+            session.remember_options(session.options);
+        }
+    }
     std::size_t ran = 0;
     for (const sim::StepRun& run : report.runs) {
         if (run.ran) {

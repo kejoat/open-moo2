@@ -13,7 +13,9 @@
 
 namespace openmoo2::save {
 
-inline constexpr std::size_t kSettingsOffset = 0x2E;           // game settings block of the header
+inline constexpr std::size_t kSettingsOffset = 0x2E;  // game settings block of the header
+inline constexpr std::size_t kBattleSwitchOffset =
+    0x2E + 0xB4;  // the battle's five option switches (core/game_options.hpp)
 inline constexpr std::size_t kDifficultyOffset = 0x2E + 0xD4;  // difficulty byte, 0..4
 inline constexpr std::size_t kLeaderOffset = 0x19A9B;          // 67 records of 0x3B bytes, in the gap after the stars
 inline constexpr std::size_t kEventOffset = 0x31FDA;           // 36 records of 9 bytes, in the tail

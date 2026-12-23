@@ -1213,6 +1213,7 @@ void TacticalScreen::flip(TacticalSwitch which) {
             break;
         case TacticalSwitch::legal_boxes:
         case TacticalSwitch::grid:  // the original makes the whole screen again for these two
+            (which == TacticalSwitch::grid ? run_->grid : run_->legal_boxes) = on;
             if (player_) {
                 player_->panel_drawn();
             }

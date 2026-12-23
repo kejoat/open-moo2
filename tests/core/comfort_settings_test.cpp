@@ -29,6 +29,21 @@ TEST_CASE("comfort settings: a byte order mark does not hide the first line", "[
     CHECK(p.settings.music_volume == 30);
 }
 
+TEST_CASE("game options: the battle switches that count in a turn go with its number", "[core][settings]") {
+    CHECK(pack_game_options(GameOptions{}) >> kGameOptionCount == 0);  // as in numbers written before they were kept
+    for (const bool fast : {false, true}) {
+        for (const bool warning : {false, true}) {
+            GameOptions from;
+            from.battle.fast = fast;
+            from.battle.missile_warning = warning;
+            GameOptions into;
+            into.battle.grid = true;  // screen only: stays the reader's
+            unpack_game_options(pack_game_options(from), into);
+            CHECK(into.battle == BattleSwitches{.fast = fast, .missile_warning = warning, .grid = true});
+        }
+    }
+}
+
 TEST_CASE("comfort settings: the formatted file parses back to the same values", "[core][settings]") {
     ComfortSettings s;
     s.music_volume = 30;
@@ -40,6 +55,7 @@ TEST_CASE("comfort settings: the formatted file parses back to the same values",
     s.auto_save_every_turn = true;
     s.video_letterbox = true;
     s.game.ship_initiative = true;
+    s.game.battle = {.fast = true, .moves = true, .missile_warning = false, .shields = true, .grid = true};
     const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
     CHECK(p.warnings.empty());
     CHECK(p.settings == s);
