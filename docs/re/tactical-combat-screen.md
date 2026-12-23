@@ -240,6 +240,9 @@ drawn over the finished screen). Everything below is *verified* in the English 1
 - **Words:** missile warning 0x1918C4 (the original also keeps a copy at 0x191906), fast animations 0x19187E (the flight speed
   of `tactical-animations.md`), legal moves 0x1918EE, shield arcs 0x1918CC, grid 0x1918E4. At the start of a battle all five
   are off except the warning, which is on (the game's settings; written back after the battle: *static*).
+  **The missile warning changes battles fought with AUTO, too** (*verified* 2026-12-23, #235: memory of a running battle at its first
+  round, then the whole battle in the oracle): the ships of both sides stop where a missile would hit them. OpenMOO2 had it off at
+  the start of every battle until then. Open: OpenMOO2 does not keep the switches from one battle to the next.
 - **Grid:** lines of palette colour 4 at every 20th pixel column and row **starting at 0**, over the whole map area (y 0..350),
   above the star layers and below the ships and the arcs.
 - **Legal moves:** a box of the ship's size (20, 40, 60 or 80 pixels) from the top left of every cell the waiting ship can
