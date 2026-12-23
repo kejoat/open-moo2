@@ -264,8 +264,9 @@ public:
     };
     void set_original_keys(OriginalKeys keys) { original_keys_ = std::move(keys); }
 
-    // The home star prompt of a new game names the player's own home star (the one drawn in the empire's colour).
-    void rename_own_star(const std::string& name);
+    // The home star prompt of a new game names the player's own home star. Its number is needed: the home stars of
+    // other empires in sight have an owner's colour too.
+    void rename_star(std::size_t star, const std::string& name);
     // The overlays to draw (Modern comfort settings, docs/design/overlays.md): `settings` is read at every drawing, so
     // the settings screen acts at once; `data` is the view's derived data. Null settings = none.
     void set_overlays(const OverlaySettings* settings, sim::MapOverlayView data);

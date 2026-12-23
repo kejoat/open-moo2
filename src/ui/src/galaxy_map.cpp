@@ -1373,12 +1373,9 @@ int GalaxyMapScreen::pointer_cursor(render::Point at) const noexcept {
 }
 
 // A renamed home star shows its new name at once.
-void GalaxyMapScreen::rename_own_star(const std::string& name) {
-    for (sim::StarSight& star : view_.stars) {
-        if (star.name_tone == sim::NameTone::owner) {
-            star.name = name;
-            return;
-        }
+void GalaxyMapScreen::rename_star(std::size_t star, const std::string& name) {
+    if (star < view_.stars.size()) {
+        view_.stars[star].name = name;
     }
 }
 
