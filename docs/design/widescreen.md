@@ -190,8 +190,10 @@ frame of the original's own boxes, corner by corner, the plain part repeated.
 - **Names on the map** (colony page, setting `leaders_map_names`, key N): the stars with an own colony, with "(leader)" or "(leader, turns)". The rule
   is `place_map_names` (`ui/map_names.hpp`): a name stands beside, above or below its star at one of 20 places and never touches another
   name, a star, the box around an own star, a fleet icon or the edge, and never stands close beside another own star, where it would seem to name that one. First every star gets its bare name, those with a leader first; a single
-  name in the way moves aside if it can; then the leaders' names are added where there is still room. A name without room is
-  left out: the pointer on the star or the list of posts tells it. The places are worked out when something changes, not at every drawing.
+  name in the way moves aside if it can. A star with a leader (there or on the way) that still has no name gets one farther
+  away (up to 42 columns) with a thin line to the star; the line crosses no other star, icon or name. If that fails too,
+  names of stars without a leader give way (#524). Then the leaders' names are added where there is still room. A name
+  without room is left out: the pointer on the star or the list of posts tells it. The places are worked out when something changes, not at every drawing.
 - **List of posts** (colony page): the own colonies' stars, first those with a leader there, then those with one on the way, then the free ones,
   each group by name. The pointer on a row boxes its star on the map, a click does what a click on the star or its name does. More
   posts than rows: the ship page's scroll bar, the wheel, `+` and `-`.
