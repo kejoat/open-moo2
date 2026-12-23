@@ -126,10 +126,16 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
 - A building-list entry not in the queue is appended at the first empty slot, one in the queue is **removed** (toggle). A
   ship-list entry is appended (repeatable). No empty slot: the notice of E 0x188. Building 11 more often than free planets:
   E 0x232. The bought first item cannot be removed or moved, nor can anything move before it: E 0x23A.
-- A queue-slot click **picks the item up** (an empty slot cannot be picked), a click on another slot moves it **before** that
+- A queue-slot click **picks the item up**. All seven slots have a field and the handler does not look at the item, so **an empty
+  slot is picked, too**: the next click on a slot then moves nothing and only ends the pick, an entry of the lists goes to the end
+  as usual, and Escape ends the pick instead of closing the screen (*verified* 2026-12-23, #235: a click on an empty slot, one on the
+  first item, a ship of the list: the ship stands behind the item). A list entry clicked while an empty slot four or more places behind
+  the last item is picked leaves **one empty slot in the queue** in the original (0xB20BD goes over it only twice; routine run); the
+  remake closes it. A click on another slot moves the item **before** that
   slot (the item is inserted at the target's index of the squeezed queue: moved from before the target it lands behind it),
   a click on the picked slot removes it (a click on the other half of an item and its marker, too); deleting the marker deletes
-  the item. With an item picked, a click on a list entry inserts the new item before the picked slot.
+  the item. With an item picked, a click on a list entry inserts the new item before the picked slot. A click on a slot also ends REPEAT
+  BUILD, and with it the pick (*static*).
 - **Moves with a repeat marker** (0xB230D; *verified* 2026-12-23, #235: the routine run for all 1,362 moves in queues of up to
   seven slots, and a save): a target that is a marker counts as its item's slot, a picked marker as its item. The routine that
   removes a slot (0xB2150) goes on while a marker lands in it, so it takes the marker along. The moved item is inserted at

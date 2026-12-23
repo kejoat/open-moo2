@@ -50,6 +50,22 @@ py -3 -I original/tools/turncmp/series_cmp.py openmoo2.exe original/install/1.31
 script (an officer sent away, a research target, an audience clicked through) differ in just that; the tool's text says what it
 takes out and what it lists. Copy the start save to `t000.GAM` when the series began with `--load`.
 
+## human_rec.py and human_cmp.py: games with a human who plays (2026-12-23, #235)
+
+`human_plan.py` chooses a few actions per turn from the save alone (queues, purchases, jobs, transfers, designs, refits, fleets,
+settling, leaders, spies, audiences, war, taxes, research, selling and scrapping) and writes them down as clicks. `human_rec.py`
+(inside WSL, one process per instance) does them in the original, saves, ends the turn, fights the battles with AUTO, votes and
+answers, and saves again: about 40 seconds per turn. `human_cmp.py` plays the same clicks and answers in the remake and
+compares all bytes after the orders and after the turn. A start save with money and a few ships gives more to do.
+
+```
+wsl -d Ubuntu --exec python3 -u .../human_rec.py ID local/tmp/x/series/A 100 SEED --load .../START.GAM
+py -3 -I original/tools/turncmp/human_cmp.py openmoo2.exe original/install/1.31-en local/tmp/x/series/A local/tmp/x/out --rules data/rules
+```
+
+What differs without being a wrong rule: audiences (random numbers drawn with every picture of the ambassador), Escape in a YES / NO box
+(the original ignores it, the remake takes it for NO), a click the original lost, and turns ended by a stray click (named as such).
+
 ## session.py: one-action experiments (issue #40)
 
 `session.py` keeps an instance running between calls (`load`, `click`, `move`, `snap`, `fin`, `exp`, `stop`; see its

@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+"""Compares a game recorded by human_rec.py with our program (Classic, no fixes), byte by byte:
+
+    human_cmp.py openmoo2.exe DATA SERIES OUT [--from T] [--to T] [--rules DIR] [--jobs N] [--json]
+
+  orders   the same clicks from tNNN.GAM: the save against oNNN.GAM
+  turn     one turn from oNNN.GAM without answers; if it differs, the turn on the screen with the recorded answers; if that
+           differs too, orders and turn in one go. Against tNNN+1.GAM
+
+Not comparable, and named as differences all the same: an audience draws random numbers with every picture of the ambassador, and
+our YES / NO boxes take Escape for NO where the original ignores it. OUT gets the saves, logs and input scripts.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import struct
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import series_cmp as S  # noqa: E402
+
+FRAMES = {'s': 14, 'm': 45, 'l': 110, 'turn': 420}         # program frames after a step
+SAVE_CLICKS = [('c', 270, 14, 'l'), ('c', 230, 82, 'l'), ('c', 260, 147, 'm'), ('c', 215, 373, 'l')]      # to slot 4
+TURN = ('c', 578, 453, 'turn')
+CLOSE_ALL = [('k', 'ENTER', 0, 'l')] + [('k', 'ESC', 0, 'l')] * 8
+KEYS = {'ESC': 'escape', 'ENTER': 'enter'}
+PLAYER, PLAYER_SIZE, WAR_NEXT_TURN = 0x1AA0E, 0xEA9, 0x897
+SAME = ('EQUAL', 'marks')
+
+
+def script(steps: list) -> tuple[str, int]:
+    """The input script of the program for the steps, and the frame after the last one."""
+    out, t = [], 30
+    for kind, a, b, wait in steps:
+        if kind == 'k':
+            out.append(f'at {t} key {KEYS.get(a, a.lower())}')
+        else:
+            out += [f'at {t} move {a} {b}', f'at {t + 3} click {a} {b}']
+            if wait != 's':
+                out.append(f'at {t + 5} move 300 300')
+        t += FRAMES[wait] + 6
+    return '\n'.join(out) + '\n', t
+
+
+def late(messages: list[str]) -> list:
+    """The clicks human_rec made on screens that came between the orders (or the turn) and the save."""
+    out = []
+    for m in messages:
+        out += SAVE_CLICKS if 'save blocked' in m else []
+        out.append(answer(m.split('answer ')[1].split(' (lr')[0].strip()))
+    return out
+
+
+def answer(a) -> tuple:
+    if isinstance(a, str) and a[0] != '(':
+        return 'k', a, 0, 'l'
+    x, y = (int(v) for v in a.strip('()').split(',')) if isinstance(a, str) else a
+    return 'c', x, y, 'l'
+
+
+def wars(save: bytes) -> list[str]:
+    """Wars the human declared on the races screen. They begin at the end of the turn; a load drops them, so they are ordered again."""
+    mine = save[PLAYER + WAR_NEXT_TURN:][:8]
+    return [f'war 0 {q} 0' for q in range(8) if mine[q] == 0 and save[PLAYER + q * PLAYER_SIZE + WAR_NEXT_TURN] == 0xFF]
+
+
+def real(found: list) -> list:
+    """The differences that count: no screen marks, no scratch design of the build screen, no fields only the lists use."""
+    found = [(n, i, [j for j in js if not (n == 'player' and i == 0 and 0x515 <= j <= 0x580 or n == 'colony' and j in (0x123, 0x124))])
+             for n, i, js in S.rules_only(found)]
+    return [x for x in found if x[2]]
+
+
+def compare(ours: Path | None, theirs: Path) -> str:
+    if ours is None:
+        return 'no save written'
+    a, b = ours.read_bytes(), theirs.read_bytes()
+    off, size = next((o, z) for name, o, z, _ in S.REGIONS if name == 'ship')
+    free = {i for i in range(500) if a[off + i * size + 0x64] == 5 == b[off + i * size + 0x64]}       # what a lost ship leaves behind
+    found = [x for x in S.differences(a, b) if x[0] != 'ship' or x[1] not in free]
+    return 'EQUAL' if not found else 'marks' if not real(found) else S.show(real(found))
+
+
+def play(a: argparse.Namespace, save: Path, steps: list, out: Path, orders: list[str]) -> Path | None:
+    """Our program does the steps on its screens and saves with the game menu."""
+    out.mkdir(parents=True, exist_ok=True)
+    text, frames = script(steps + SAVE_CLICKS)
+    (out / 'in.txt').write_text(text)
+    result = out / 'SAVE4.GAM'
+    result.unlink(missing_ok=True)
+    cmd = [str(a.exe), '--headless', '--classic', '--mute', '--skip-intro', '--data', str(a.data), '--load', str(save), '--save-dir',
+           str(out), '--input-script', str(out / 'in.txt'), '--frames', str(frames + 60), '--log-file', str(out / 'log.txt')]
+    cmd += ['--rules', str(a.rules)] if a.rules else []
+    for x in orders:
+        cmd += ['--order', x]
+    r = subprocess.run(cmd, capture_output=True, text=True, errors='replace')
+    (out / 'out.txt').write_text(r.stdout + r.stderr, encoding='utf-8')
+    return result if result.exists() else None
+
+
+def one(a: argparse.Namespace, rec: dict) -> dict:
+    t = rec['t']
+    before, ordered, after = (a.series / f'{n}.GAM' for n in (f't{t:03d}', f'o{t:03d}', f't{t + 1:03d}'))
+    w = a.out / f'{t:03d}'
+    w.mkdir(parents=True, exist_ok=True)
+    orders = [tuple(s) for _, steps in rec['orders'] for s in steps] + late(rec['blocked_o'])
+    out = {'t': t, 'kinds': [k for k, _ in rec['orders']], 'turned': rec.get('turned', False)}
+    out['orders'] = compare(play(a, before, orders, w / 'orders', []), ordered)
+    error = S.one_turn(a.exe, a.data, a.rules, ordered, w / 'turn.GAM')
+    out['turn'] = error or compare(w / 'turn.GAM', after)
+    if out['turn'] in SAME:
+        return out
+    answers, talks = rec['answers'], [i for i, x in enumerate(rec['answers']) if x[0] == 'full']
+    for name, first, start, extra in (('replay', [], ordered, wars(ordered.read_bytes())), ('whole', orders, before, [])):
+        if name == 'whole' and out['orders'] not in SAME:
+            break
+        for less in range(min(3, len(talks)) + 1):          # the original needs more clicks through an audience than our screens
+            clicks = [answer(x[2]) for i, x in enumerate(answers) if i not in talks[:less]]
+            got = compare(play(a, start, first + [TURN] + clicks + late(rec['blocked_t']) + CLOSE_ALL, w / f'{name}{less}', extra), after)
+            if name not in out or got in SAME or len(got) < len(out[name]):
+                out[name] = got
+            if got in SAME:
+                return out
+    return out
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for name in ('exe', 'data', 'series', 'out'):
+        ap.add_argument(name, type=lambda s: Path(s).resolve())
+    ap.add_argument('--from', dest='first', type=int, default=0)
+    ap.add_argument('--to', dest='last', type=int, default=9999)
+    ap.add_argument('--rules', type=lambda s: Path(s).resolve())
+    ap.add_argument('--jobs', type=int, default=4)
+    ap.add_argument('--json', action='store_true', help='one JSON object per turn instead of text')
+    a = ap.parse_args(argv[1:])
+    os.environ['SDL_VIDEODRIVER'], os.environ['SDL_AUDIODRIVER'] = 'offscreen', 'dummy'
+    recs = [json.loads(x) for x in (a.series / 'log.jsonl').read_text(encoding='utf-8').splitlines()]
+    recs = [r for r in recs if a.first <= r['t'] <= a.last]
+    with ThreadPoolExecutor(a.jobs) as pool:
+        results = list(pool.map(partial(one, a), recs))
+    good_orders = good_turns = 0
+    for r in results:
+        turn = any(r.get(k) in SAME for k in ('turn', 'replay', 'whole'))
+        good_orders, good_turns = good_orders + (r['orders'] in SAME), good_turns + turn
+        if a.json:
+            print(json.dumps(r))
+            continue
+        if r['orders'] not in SAME:
+            print(f'{r["t"]:4} orders {r["kinds"]}{" (a click ended the turn)" if r["turned"] else ""}: {r["orders"][:300]}')
+        if not turn:
+            print(f'{r["t"]:4} turn: {r.get("whole", r.get("replay", r["turn"]))[:300]}')
+    if not a.json:
+        print(f'{a.series.name}: {len(results)} turns, equal after the orders {good_orders}, after the turn {good_turns}')
+    return 0 if good_orders == good_turns == len(results) else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
