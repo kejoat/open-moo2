@@ -11,6 +11,8 @@
 #include <span>
 #include <vector>
 
+#include "openmoo2/sim/empire_fields.hpp"
+
 namespace openmoo2::sim {
 
 // A table of fixed-size little-endian records in the original's layout; out-of-range reads give 0 and are counted.
@@ -20,6 +22,7 @@ public:
     RecordTable(int record_size, int count)
         : size_(record_size),
           count_(count),
+          wide_(wide::is_record(static_cast<std::size_t>(record_size))),
           data_(static_cast<std::size_t>(record_size) * static_cast<std::size_t>(count), 0) {}
 
     // Shape, the fault count and the raw bytes.
@@ -48,7 +51,67 @@ public:
     void w16(int i, int o, std::int64_t v) noexcept { wr(i, o, 2, static_cast<std::uint32_t>(v)); }
     void w32(int i, int o, std::int64_t v) noexcept { wr(i, o, 4, static_cast<std::uint32_t>(v)); }
 
+    // ---- fields with one entry per empire (empire_fields.hpp) ----
+    // Entry `e` of the array at offset `o` of record i. Up to 8 empires and in a record of the original's size this is
+    // the plain place o + e * size, also for a number that is no empire, as in the original.
+    [[nodiscard]] int u8_of(int i, int o, int e) const noexcept { return u8(i, entry(o, 1, e)); }
+    [[nodiscard]] int i8_of(int i, int o, int e) const noexcept { return i8(i, entry(o, 1, e)); }
+    [[nodiscard]] int u16_of(int i, int o, int e) const noexcept { return u16(i, entry(o, 2, e)); }
+    [[nodiscard]] int i16_of(int i, int o, int e) const noexcept { return i16(i, entry(o, 2, e)); }
+    [[nodiscard]] std::uint32_t u32_of(int i, int o, int e) const noexcept { return u32(i, entry(o, 4, e)); }
+    void w8_of(int i, int o, int e, std::int64_t v) noexcept { w8(i, entry(o, 1, e), v); }
+    void w16_of(int i, int o, int e, std::int64_t v) noexcept { w16(i, entry(o, 2, e), v); }
+    void w32_of(int i, int o, int e, std::int64_t v) noexcept { w32(i, entry(o, 4, e), v); }
+
+    // The mask at offset `o` with one bit per empire; bits above the record's empires are cut off when written.
+    [[nodiscard]] int mask(int i, int o) const noexcept {
+        return wide_ ? u8(i, o) | (u8(i, wide::mask_offset(size_, o)) << 8) : u8(i, o);
+    }
+    // Whether the bit of `e` is set; a number that is no empire (-1, 0xFF) has none.
+    [[nodiscard]] bool mask_has(int i, int o, int e) const noexcept {
+        return ((static_cast<unsigned>(mask(i, o)) >> (static_cast<unsigned>(e) & 31U)) & 1U) != 0;
+    }
+    void set_mask(int i, int o, int bits) noexcept {
+        w8(i, o, bits);
+        if (wide_) {
+            w8(i, wide::mask_offset(size_, o), bits >> 8);
+        }
+    }
+    // Sets / clears the bits of `bits` in a mask.
+    void add_to_mask(int i, int o, int bits) noexcept { set_mask(i, o, mask(i, o) | bits); }
+    void remove_from_mask(int i, int o, int bits) noexcept { set_mask(i, o, mask(i, o) & ~bits); }
+
+    // Mask number `e` of the star's array of masks (wide::kStarMaskArray).
+    [[nodiscard]] int star_mask_of(int i, int e) const noexcept {
+        if (!wide_) {
+            return u8(i, wide::kStarMaskArray + e);
+        }
+        return e >= wide::kOld ? u16(i, mask_entry(e))
+                               : u8(i, wide::kStarMaskArray + e) | (u8(i, wide::kStarMaskArrayAt + e) << 8);
+    }
+    void set_star_mask_of(int i, int e, int bits) noexcept {
+        if (wide_ && e >= wide::kOld) {
+            w16(i, mask_entry(e), bits);
+            return;
+        }
+        w8(i, wide::kStarMaskArray + e, bits);
+        if (wide_) {
+            w8(i, wide::kStarMaskArrayAt + e, bits >> 8);
+        }
+    }
+
 private:
+    // Offset of entry `e` in the array at `o`.
+    [[nodiscard]] int entry(int o, int n, int e) const noexcept {
+        if (e < wide::kOld || !wide_) [[likely]] {
+            return o + e * n;
+        }
+        return wide::entry_offset(size_, o, n, e);
+    }
+    // Offset of mask `e` (8 or more) of the star's array of masks.
+    [[nodiscard]] static int mask_entry(int e) noexcept {
+        return e < wide::kSlots ? wide::kStarMaskArrayAt + wide::kOld + 2 * (e - wide::kOld) : wide::kNowhere;
+    }
     // Position of byte `o` of record `i`, or -1 outside the table.
     [[nodiscard]] std::int64_t pos(int i, int o, int n) const noexcept {
         const std::int64_t p = static_cast<std::int64_t>(i) * size_ + o;
@@ -82,6 +145,7 @@ private:
 
     int size_ = 0;
     int count_ = 0;
+    bool wide_ = false;  // records for 13 empires
     std::vector<std::uint8_t> data_{};
     mutable std::uint32_t faults_ = 0;
 };

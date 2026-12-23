@@ -25,7 +25,7 @@ constexpr int kPlanetColony = 0, kPlanetStar = 2, kColonyPop = 0xA, kPlayerCapit
 
 // Whether the empire's mark says it has a colony at the star.
 bool has_colony(const TurnState& ts, int star, int empire) {
-    return ((ts.stars.u8(star, kStarColonized) >> empire) & 1) != 0;
+    return ts.stars.mask_has(star, kStarColonized, empire);
 }
 }  // namespace
 
@@ -65,7 +65,7 @@ bool star_in_range(TurnState& ts, RecordTable& players, const TurnRules& rules, 
     m.num_stars = ts.num_stars;
     m.num_players = ts.num_players;
     std::swap(m.players, players);
-    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+    m.take_stars(ts.stars, false);
     bool ok = false;
     {
         const Movement mv(m, rules.movement, rules.leaders);
@@ -85,7 +85,7 @@ std::vector<int> offer_star_candidates(TurnState& ts, RecordTable& players, cons
     m.num_stars = ts.num_stars;
     m.num_players = ts.num_players;
     std::swap(m.players, players);
-    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+    m.take_stars(ts.stars, false);
     {
         const Movement mv(m, rules.movement, rules.leaders);
         const int range = static_cast<int>(dipmath::s16(m.players.u16(taker, kPlayerRange)));
@@ -134,7 +134,7 @@ bool may_hand_over(TurnState& ts, RecordTable& players, const TurnRules& rules, 
     if (capital != -1 && ts.planets.u8(capital, kPlanetStar) == star) {
         return false;
     }
-    if (ts.stars.i8(star, kStarClaim + taker) == giver || ts.stars.i8(star, kStarClaim + giver) != -1) {
+    if (ts.stars.i8_of(star, kStarClaim, taker) == giver || ts.stars.i8_of(star, kStarClaim, giver) != -1) {
         return false;
     }
     if (!star_in_range(ts, players, rules, star, taker)) {
@@ -150,17 +150,18 @@ bool may_hand_over(TurnState& ts, RecordTable& players, const TurnRules& rules, 
 
 // Records the hand-over in the star's claim bytes; claims that led to the giver follow it.
 void hand_over(TurnState& ts, int star, int giver, int taker) {
-    const auto claim = [&](int k) { return kStarClaim + k; };
-    ts.stars.w8(star, claim(giver), taker);
+    const auto claim = [&](int k) { return ts.stars.i8_of(star, kStarClaim, k); };
+    const auto set_claim = [&](int k, int to) { ts.stars.w8_of(star, kStarClaim, k, to); };
+    set_claim(giver, taker);
     for (int k = ts.num_players - 1; k >= 0; --k) {
-        if (ts.stars.i8(star, claim(k)) == giver) {
-            ts.stars.w8(star, claim(k), taker);
+        if (claim(k) == giver) {
+            set_claim(k, taker);
         }
     }
-    if (ts.stars.i8(star, claim(taker)) != -1) {
+    if (claim(taker) != -1) {
         for (int k = ts.num_players - 1; k >= 0; --k) {
-            if (ts.stars.i8(star, claim(k)) == taker) {
-                ts.stars.w8(star, claim(k), ts.stars.u8(star, claim(taker)));
+            if (claim(k) == taker) {
+                set_claim(k, claim(taker));
             }
         }
     }
@@ -172,11 +173,11 @@ void give_up_beaten_stars(TurnState& ts, const TurnRules& rules) {
     const EmpireLayout& lay = layout_of(ts.players);
     for (int p = ts.num_players - 1; p >= 0; --p) {
         for (int s = ts.num_stars - 1; s >= 0; --s) {
-            const int mark = ts.stars.i8(s, kStarClaim + p);
+            const int mark = ts.stars.i8_of(s, kStarClaim, p);
             if (!lay.is_handed_over(mark)) {
                 continue;
             }
-            ts.stars.w8(s, kStarClaim + p, 0xFF);
+            ts.stars.w8_of(s, kStarClaim, p, 0xFF);
             const int taker = mark - lay.promise_base;
             if (taker < ts.num_players && ts.players.u8(p, kPlayerDead) == 0 &&
                 ts.players.u8(taker, kPlayerDead) == 0 && may_hand_over(ts, ts.players, rules, s, p, taker)) {

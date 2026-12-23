@@ -10,6 +10,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/turn_note.hpp"
 
@@ -62,8 +63,8 @@ bool quiet_turn(const Session& session, const sim::GalaxyView& map) {
         }
         const int star = star_of_place(session.save->ships[*slot].star_or_trip);
         return star >= 0 && star < static_cast<int>(session.save->stars.size()) &&
-               ((session.save->stars[static_cast<std::size_t>(star)].raw[kStarColoniesByte] >> session.viewer) & 1) !=
-                   0;
+               sim::empire_mask_has(session.save->stars[static_cast<std::size_t>(star)].raw, kStarColoniesByte,
+                                    session.viewer);
     });
 }
 

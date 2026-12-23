@@ -69,7 +69,7 @@ int star_of(const TurnState& ts, int colony) {
 }
 
 bool blockaded(const TurnState& ts, int star, int empire) {
-    return ((ts.stars.u8(star, kStarBlockade) >> empire) & 1) != 0;
+    return ts.stars.mask_has(star, kStarBlockade, empire);
 }
 
 std::uint8_t travel_turns(const TurnState& ts, PlayerId player, int from, int to) {

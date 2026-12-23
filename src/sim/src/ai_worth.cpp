@@ -51,7 +51,7 @@ int Ai::proximity_worth(int c, int player) const {
                 continue;
             }
             if (star_in_range(k, star1, range)) {
-                const bool alone = (static_cast<std::uint32_t>(st.u8(k, 0x38)) & ~(1U << (owner & 31))) == 0;
+                const bool alone = (static_cast<std::uint32_t>(st.mask(k, 0x38)) & ~(1U << (owner & 31))) == 0;
                 const int cnt = data_.counts(k, owner)[4];
                 total = (total & 0xFFFF) + (cnt != 0 ? (alone ? 0x50 : 0x78) / cnt : 0);
             }
@@ -59,7 +59,7 @@ int Ai::proximity_worth(int c, int player) const {
     } else {
         int smallest = 10000;
         for (int k = num_stars_ - 1; k >= 0; --k) {
-            if (star_in_range(k, star1, range) && ((st.u8(k, 0x38) >> (player & 31)) & 1) != 0) {
+            if (star_in_range(k, star1, range) && st.mask_has(k, 0x38, player)) {
                 const int cnt = data_.counts(k, owner)[4];
                 total = (total & 0xFFFF) + (cnt != 0 ? 100 / cnt : 0);
                 smallest = std::min(smallest, cnt);
@@ -310,7 +310,7 @@ bool Ai::can_order_ship(int ship) const {
         if (d > 5) {
             continue;
         }
-        if ((st.u8(k, 0x3C) & bit) != 0 || (d <= 2 && (st.u8(k, 0x3B) & bit) != 0)) {
+        if ((st.mask(k, 0x3C) & bit) != 0 || (d <= 2 && (st.mask(k, 0x3B) & bit) != 0)) {
             return true;
         }
     }

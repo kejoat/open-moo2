@@ -1137,7 +1137,7 @@ int ShipDesign::ai_ship_upgrade_cheat(int p, RecordTable& queue, RecordTable& st
         if (enroute_human.u8(0, star * 10 + kSafeTurns) != 0) {
             continue;
         }
-        if ((stars.u8(0, star * 0x71 + 0x38) & ~(1 << (p & 31)) & 0xFF) != 0) {
+        if ((stars.mask(star, 0x38) & ~(1 << (p & 31))) != 0) {
             continue;
         }
         const int hull = s_.ships.u8(0, rec + kDHull);

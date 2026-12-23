@@ -111,7 +111,7 @@ bool AiFleets::can_order(int ship) const {  // 0xFF6BE
         if (d > 5) {
             continue;
         }
-        if ((s.stars.u8(k, 0x3C) & mask) != 0 || (d <= 2 && (s.stars.u8(k, 0x3B) & mask) != 0)) {
+        if ((s.stars.mask(k, 0x3C) & mask) != 0 || (d <= 2 && (s.stars.mask(k, 0x3B) & mask) != 0)) {
             return true;
         }
     }
@@ -317,7 +317,7 @@ std::pair<int, int> AiFleets::turns_via(int a, int b, bool any_star) {
         if (cache[c + 1] == 0xFF) {
             for (int k = env_.num_stars - 1; cache[c] > 1 && k >= 0; --k) {
                 const auto sk = static_cast<std::size_t>(k);
-                const int col = s.stars.u8(k, kStColonised);
+                const int col = s.stars.mask(k, kStColonised);
                 if (bit(d.range_ext[sk], p_) &&
                     (k == b ||
                      (s.stars.u8(k, kStColour) != 6 && s.stars.u8(k, kStSpecial) != 9 && (bit(col, p_) || col == 0)))) {
@@ -418,7 +418,7 @@ void AiFleets::mark_enemy_stars() {
         }
         for (int star = env_.num_stars - 1; star >= 0; --star) {
             const auto m = static_cast<std::size_t>(star * 10);
-            if (star_marks_[m] == 0 && bit(s.stars.u8(star, kStColonised), k)) {
+            if (star_marks_[m] == 0 && s.stars.mask_has(star, kStColonised, k)) {
                 std::fill_n(star_marks_.begin() + static_cast<std::ptrdiff_t>(m), 10, std::uint8_t{1});
             }
         }
@@ -594,7 +594,7 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
         ++misc_faults_;
         return;
     }
-    if (mark(staging * 10 + 9) == 0 && !bit(s.stars.u8(staging, 0x2A), p_) && loc != staging) {
+    if (mark(staging * 10 + 9) == 0 && !s.stars.mask_has(staging, 0x2A, p_) && loc != staging) {
         const auto trip = plan_trip(one, staging);
         if (trip[5] != 0) {
             set_destination(one, staging, trip);
@@ -610,7 +610,7 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
     best = 0x7FFF;
     pick = -1;
     for (int star = env_.num_stars - 1; star >= 0; --star) {
-        if (mark(star * 10 + 9) != 0 || !bit(s.stars.u8(star, kStColonised), p_)) {
+        if (mark(star * 10 + 9) != 0 || !s.stars.mask_has(star, kStColonised, p_)) {
             continue;
         }
         const auto trip = plan_trip(one, star);
@@ -685,7 +685,7 @@ void AiFleets::transports() {
         }
         // From level 1 up a transport in orbit of an own star fills the garrison of a colony there.
         const int loc = sh.i16(i, kShLoc);
-        if (loc < fd_.stars && env_.difficulty >= 1 && bit(s.stars.u8(loc, kStColonised), p_) &&
+        if (loc < fd_.stars && env_.difficulty >= 1 && s.stars.mask_has(loc, kStColonised, p_) &&
             (env_.difficulty >= 2 || s.players.u8(p_, 0x28) == 1)) {
             for (int k = 4; k >= 0; --k) {
                 const int planet = s.stars.i16(loc, kStOrbits + 2 * k);
@@ -757,7 +757,7 @@ void AiFleets::idle_fleets() {
     const auto threat_off = [this](int star) { return static_cast<std::size_t>(star * 0x20 + p_ * 4); };
     // The stars to guard and their threat.
     for (int star = env_.num_stars - 1; star >= 0; --star) {
-        if (mark(star * 10 + 9) == 0 && bit(s.stars.u8(star, 0x41), p_)) {
+        if (mark(star * 10 + 9) == 0 && s.stars.mask_has(star, 0x41, p_)) {
             index_of[static_cast<std::size_t>(star)] = static_cast<std::uint8_t>(entries.size());
             entries.push_back({star, 0});
             total += rd32(fd_.star_threat, threat_off(star));
@@ -912,10 +912,10 @@ void AiFleets::gather_fleets() {
     }
     for (int star = env_.num_stars - 1; star >= 0; --star) {
         const auto si = static_cast<std::size_t>(star);
-        if (!bit(d.range_ext[si], p_) || bit(s.stars.u8(star, kStVisited), p_) || occupied[si] != 0) {
+        if (!bit(d.range_ext[si], p_) || s.stars.mask_has(star, kStVisited, p_) || occupied[si] != 0) {
             continue;
         }
-        if (env_.difficulty == 0 && s.stars.u8(star, kStColonised) != 0) {
+        if (env_.difficulty == 0 && s.stars.mask(star, kStColonised) != 0) {
             continue;
         }
         const auto arr = enemy_by_turn(star);

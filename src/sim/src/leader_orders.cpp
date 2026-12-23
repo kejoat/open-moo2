@@ -69,7 +69,7 @@ LeaderOrderResult check_target(const TurnState& ts, int player, int lid, int tar
         }
         return {};
     }
-    if (target >= ts.num_stars || ((ts.stars.u8(target, kStarColonies) >> player) & 1) == 0) {
+    if (target >= ts.num_stars || !ts.stars.mask_has(target, kStarColonies, player)) {
         return refuse(LeaderRefusal::bad_star, std::format("empire {} has no colony at star {}", player, target));
     }
     if (ts.leaders.u8(lid, kStatus) == kAtWork && ts.leaders.i16(lid, kPlace) == target) {
@@ -89,7 +89,7 @@ void clear_post(TurnState& ts, int player, int lid) {
             ts.ships.w16(place, kShipLeader, 0xFFFF);
         }
     } else if (place < ts.num_stars) {
-        ts.stars.w8(place, kStarLeader + player, 0xFF);
+        ts.stars.w8_of(place, kStarLeader, player, 0xFF);
     }
 }
 

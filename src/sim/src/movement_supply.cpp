@@ -43,7 +43,7 @@ int Movement::ship_range(int ship) const {
 bool Movement::near_supply(int star, int player, int range) const {
     const std::int64_t limit = s32(static_cast<std::int64_t>(s16(range)) * 900 * s16(range));
     for (int s = s_.num_stars - 1; s >= 0; --s) {
-        if (((static_cast<unsigned>(s_.stars.u8(s, kStColonized)) >> (static_cast<unsigned>(player) & 31U)) & 1U) ==
+        if (((static_cast<unsigned>(s_.stars.mask(s, kStColonized)) >> (static_cast<unsigned>(player) & 31U)) & 1U) ==
             0) {
             continue;
         }
@@ -62,7 +62,7 @@ bool Movement::near_supply(int star, int player, int range) const {
 // Supplied at the star, from a near colony or through a visited wormhole.
 bool Movement::star_supplied(int star, int player, int range) const {
     const auto bit = static_cast<unsigned>(player) & 31U;
-    if (((static_cast<unsigned>(s_.stars.u8(star, kStColonized)) >> bit) & 1U) != 0) {
+    if (((static_cast<unsigned>(s_.stars.mask(star, kStColonized)) >> bit) & 1U) != 0) {
         return true;
     }
     if (near_supply(star, player, range)) {
@@ -72,7 +72,7 @@ bool Movement::star_supplied(int star, int player, int range) const {
     if (partner == -1) {
         return false;
     }
-    if (((static_cast<unsigned>(s_.stars.u8(partner, kStVisited)) >> bit) & 1U) == 0) {
+    if (((static_cast<unsigned>(s_.stars.mask(partner, kStVisited)) >> bit) & 1U) == 0) {
         return false;
     }
     return near_supply(partner, player, range);

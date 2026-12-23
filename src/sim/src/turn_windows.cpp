@@ -53,7 +53,7 @@ bool marked_for(const TurnState& ts, int star, int player) {
 }
 
 bool arrived(const TurnState& ts, int star, int player) {
-    return (ts.stars.u8(star, kStarArrived) & layout_of(ts.players).bit(player)) != 0;
+    return (ts.stars.mask(star, kStarArrived) & layout_of(ts.players).bit(player)) != 0;
 }
 
 // The picture of the find (0xFD875).
@@ -76,7 +76,7 @@ void read_arrival(TurnState& ts, int star, int player) {
     if (marked_for(ts, star, player)) {
         ts.stars.w8(star, kStarSpecial, 0);
     }
-    ts.stars.w8(star, kStarArrived, ts.stars.u8(star, kStarArrived) & ~layout_of(ts.players).bit(player));
+    ts.stars.remove_from_mask(star, kStarArrived, layout_of(ts.players).bit(player));
 }
 
 // An empire that sees the whole galaxy gets no report: the original only drops the marks.

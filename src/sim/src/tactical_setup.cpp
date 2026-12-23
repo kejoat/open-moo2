@@ -1186,8 +1186,7 @@ void Setup::run() {
     // The defender's net hits the attackers; a side without warships and defences has lost without a fight.
     bool decided = false;
     const int def = cs_.defender_player;
-    if (!layout_of(t_.players).special(def) && f_.star < c_.num_stars &&
-        ((t_.stars.u8(f_.star, kStNet) >> (def & 31)) & 1) != 0) {
+    if (!layout_of(t_.players).special(def) && f_.star < c_.num_stars && t_.stars.mask_has(f_.star, kStNet, def)) {
         decided = apply_net() != 0;
         out_.result = -1;
     }

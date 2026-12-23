@@ -124,7 +124,8 @@ std::optional<Waiting> next_star(const TurnState& ts, int player, const Passed& 
                         .colony = waiting_ship(ts, player, kColonyShip, star),
                         .outpost = waiting_ship(ts, player, kOutpostShip, star)};
         const bool ships = w.colony != kNone || w.outpost != kNone;
-        if (w.base != kNone || (ships && (ts.stars.u8(star, kStarDeclined) & layout_of(ts.players).bit(player)) == 0)) {
+        if (w.base != kNone ||
+            (ships && (ts.stars.mask(star, kStarDeclined) & layout_of(ts.players).bit(player)) == 0)) {
             return w;
         }
         passed(star);
@@ -243,7 +244,7 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
         }
         if (planet < 0) {
             refund = refund_bases(st, player, w.star);
-            st.stars.w8(w.star, kStarDeclined, st.stars.u8(w.star, kStarDeclined) | layout_of(st.players).bit(player));
+            st.stars.add_to_mask(w.star, kStarDeclined, layout_of(st.players).bit(player));
         } else {
             found(st, rules, player, w.star, planet, outpost);
             if (w.base != kNone) {

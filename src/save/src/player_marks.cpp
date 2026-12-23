@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -25,8 +26,11 @@ std::uint8_t* info_byte(SaveFile& save, int empire) {
 }
 
 // Per star and empire: the orbit of the colony last opened.
-std::uint8_t& noted_orbit(Star& star, int empire) {
-    return star.raw[kStarLastColonyOffset + static_cast<std::size_t>(empire)];
+std::uint8_t noted_orbit(const Star& star, int empire) {
+    return sim::empire_u8(star.raw, kStarLastColonyOffset, static_cast<std::size_t>(empire));
+}
+void note_orbit(Star& star, int empire, std::uint8_t orbit) {
+    sim::set_empire_u8(star.raw, kStarLastColonyOffset, static_cast<std::size_t>(empire), orbit);
 }
 
 // The colony on an orbit of the star, whoever owns it.
@@ -43,7 +47,7 @@ std::optional<std::uint16_t> note_first_colony(SaveFile& save, Star& star, int e
     for (std::size_t orbit = 0; orbit < star.orbit.size(); ++orbit) {
         const auto colony = colony_on(save, star, orbit);
         if (colony && save.colonies[*colony].owner == empire && save.colonies[*colony].raw[kColonyOutpostOffset] == 0) {
-            noted_orbit(star, empire) = static_cast<std::uint8_t>(orbit);
+            note_orbit(star, empire, static_cast<std::uint8_t>(orbit));
             return colony;
         }
     }
@@ -90,7 +94,7 @@ void note_colony_opened(SaveFile& save, std::size_t colony, int empire) {
     }
     const Planet& planet = save.planets[save.colonies[colony].planet];
     if (planet.star < save.stars.size()) {
-        noted_orbit(save.stars[planet.star], empire) = planet.orbit;
+        note_orbit(save.stars[planet.star], empire, planet.orbit);
     }
 }
 
@@ -114,7 +118,7 @@ void note_first_colonies(SaveFile& save, int empire) {
     const std::size_t stars = std::min<std::size_t>(save.star_count, save.stars.size());
     for (std::size_t s = 0; s < stars; ++s) {
         for (int e = 0; e < kEmpires; ++e) {
-            noted_orbit(save.stars[s], e) = kNoOrbit;
+            note_orbit(save.stars[s], e, kNoOrbit);
         }
         if (is_empire(empire)) {
             (void)note_first_colony(save, save.stars[s], empire);

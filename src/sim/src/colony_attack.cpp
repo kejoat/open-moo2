@@ -109,7 +109,7 @@ bool ColonyAttack::converter_in_orbit(const std::vector<int>& fleet, int n) cons
 int ColonyAttack::enemy_stars_in_range(int attacker, int defender) {
     int n = 0;
     for (int st = num_stars_ - 1; st >= 0; --st) {
-        if (((s_.stars.u8(st, kStMasks) >> (defender & 31)) & 1) != 0 &&
+        if (s_.stars.mask_has(st, kStMasks, defender) &&
             env_.range_ok(st, attacker, s_.players.i16(attacker, kPyRange))) {
             ++n;
         }
@@ -122,7 +122,7 @@ int ColonyAttack::enemy_stars_in_range(int attacker, int defender) {
 int ColonyAttack::stars_of(int player) const {
     int n = 0;
     for (int st = num_stars_ - 1; st >= 0; --st) {
-        n += (s_.stars.u8(st, kStMasks) >> (player & 31)) & 1;
+        n += (s_.stars.mask(st, kStMasks) >> (player & 31)) & 1;
     }
     return n;
 }
@@ -181,14 +181,15 @@ bool ColonyAttack::may_surrender(int star, int defender, int attacker) {
     if (home != -1 && s_.planets.u8(home, kPlStar) == star) {
         return false;
     }
-    if (s_.stars.i8(star, kStSurrender + attacker) == defender || s_.stars.i8(star, kStSurrender + defender) != -1) {
+    if (s_.stars.i8_of(star, kStSurrender, attacker) == defender ||
+        s_.stars.i8_of(star, kStSurrender, defender) != -1) {
         return false;
     }
     if (!env_.range_ok(star, attacker, s_.players.i16(attacker, kPyRange))) {
         return false;
     }
     for (int st = num_stars_ - 1; st >= 0; --st) {
-        if (((s_.stars.u8(st, kStMasks) >> (defender & 31)) & 1) != 0 && st != star) {
+        if (s_.stars.mask_has(st, kStMasks, defender) && st != star) {
             return true;
         }
     }
@@ -522,7 +523,7 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
         if (surrendered) {
             OPENMOO2_LOG_DEBUG("sim", "colony {}: empire {} surrenders star {} to empire {}", colony, defender,
                                colony_star, attacker);
-            s_.stars.w8(colony_star, kStSurrender + defender, layout_of(s_.players).handed_over(attacker));
+            s_.stars.w8_of(colony_star, kStSurrender, defender, layout_of(s_.players).handed_over(attacker));
             env_.make_peace(defender, attacker);
         } else {
             const auto hit = [&] {

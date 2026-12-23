@@ -88,7 +88,7 @@ private:
 
 // The empire's bit in one of the star's masks; false for a star that does not exist.
 bool star_bit(const TurnState& ts, int star, int offset, int player) {
-    return star >= 0 && star < ts.num_stars && (ts.stars.u8(star, offset) & layout_of(ts.players).bit(player)) != 0;
+    return star >= 0 && star < ts.num_stars && (ts.stars.mask(star, offset) & layout_of(ts.players).bit(player)) != 0;
 }
 
 // The star at a map position (0x7A3E3 without the free map point, which has no marks), -1 none.
@@ -317,14 +317,14 @@ CommandResult relocate(TurnState& ts, const TurnRules& rules, PlayerId player, c
                       std::format("a relocation from star {} to star {} names a star that does not exist ({} stars)",
                                   o.from, o.to, ts.num_stars));
     }
-    const int word = kStRelocation + 2 * static_cast<int>(player);
+    const int me = static_cast<int>(player);
     CommandResult out;
     if (o.from < 0) {
         // Every relocation at once: the original checks nothing here (0x785EC, 0x77BB1).
         int n = 0;
         for (int s = 0; s < ts.num_stars; ++s) {
-            if (ts.stars.u16(s, word) != 0xFFFF) {
-                ts.stars.w16(s, word, o.to);
+            if (ts.stars.u16_of(s, kStRelocation, me) != 0xFFFF) {
+                ts.stars.w16_of(s, kStRelocation, me, o.to);
                 ++n;
             }
         }
@@ -347,7 +347,7 @@ CommandResult relocate(TurnState& ts, const TurnRules& rules, PlayerId player, c
         }
     }
     const int to = o.to == o.from ? -1 : o.to;  // the same star twice ends it
-    ts.stars.w16(o.from, word, to);
+    ts.stars.w16_of(o.from, kStRelocation, me, to);
     OPENMOO2_LOG_DEBUG("sim", "empire {}: relocation of star {} set to star {}", player, o.from, to);
     out.message =
         std::format("star {}: new ships {}", o.from, to < 0 ? std::string{"stay"} : std::format("go to star {}", to));
@@ -373,7 +373,7 @@ CommandResult engage(TurnState& ts, PlayerId player, const EngageStar& o) {
                       std::format("empire {} has {} at star {}: nothing to engage", player,
                                   warship ? "only warships that do not hold their fire" : "no warship", o.star));
     }
-    ts.stars.w8(o.star, mov::kStHold, ts.stars.u8(o.star, mov::kStHold) & ~layout_of(ts.players).bit(player));
+    ts.stars.remove_from_mask(o.star, mov::kStHold, layout_of(ts.players).bit(player));
     OPENMOO2_LOG_DEBUG("sim", "empire {} engages at star {}", player, o.star);
     CommandResult out;
     out.message = std::format("empire {} engages at star {}", player, o.star);
@@ -529,7 +529,7 @@ RelocationIssue relocation_goal_issue(const TurnState& ts, const TurnRules& rule
 }
 
 int relocation_of(const TurnState& ts, PlayerId player, int from) {
-    return from >= 0 && from < ts.num_stars ? ts.stars.i16(from, kStRelocation + 2 * static_cast<int>(player)) : -1;
+    return from >= 0 && from < ts.num_stars ? ts.stars.i16_of(from, kStRelocation, static_cast<int>(player)) : -1;
 }
 
 int barracks_room(const TurnState& ts, const TurnRules& rules, int colony) {
@@ -560,7 +560,7 @@ int send_new_ships(TurnState& ts, const TurnRules& rules, PlayerId player) {
             if (m.ships.u8(s, mov::kShMode) != kModeOrbit || star < 0 || star >= m.num_stars) {
                 continue;
             }
-            const int to = m.stars.i16(star, kStRelocation + 2 * static_cast<int>(player));
+            const int to = m.stars.i16_of(star, kStRelocation, static_cast<int>(player));
             if (to < 0 || to >= m.num_stars) {
                 continue;
             }

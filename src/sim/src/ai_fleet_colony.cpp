@@ -488,7 +488,7 @@ void AiFleets::colony_ships() {
     // Staging stars the empire has not visited.
     std::vector<int> cand;
     for (int s = env_.num_stars - 1; s >= 0; --s) {
-        if (((e.stars.u8(s, 0x41) >> p_) & 1) != 0 && ((e.stars.u8(s, 0x2A) >> p_) & 1) == 0) {
+        if (e.stars.mask_has(s, 0x41, p_) && !e.stars.mask_has(s, 0x2A, p_)) {
             cand.push_back(s);
         }
     }

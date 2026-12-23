@@ -247,7 +247,7 @@ std::optional<InvaderNotice> invader_notice(const RecordTable& ships, int num_sh
             longest = ships.u8(s, 0x6D);
         }
     }
-    const bool mine = star >= 0 && star < stars.count() && ((stars.u8(star, 0x38) >> viewer) & 1) != 0;
+    const bool mine = star >= 0 && star < stars.count() && stars.mask_has(star, 0x38, viewer);
     if (!mine || rng.rnd(10) > 4) {
         return InvaderNotice{};
     }

@@ -610,7 +610,7 @@ bool partner_ship_in_my_system(const TurnState& ts, int human, int ai) {
             if (star < 0 || star >= ts.num_stars) {
                 continue;
             }
-            const int mask = ts.stars.u8(star, kStarOwnerMask);
+            const int mask = ts.stars.mask(star, kStarOwnerMask);
             if ((mask >> human & 1) != 0 && (mask >> ai & 1) == 0) {
                 return true;
             }
@@ -644,8 +644,7 @@ int star_population(const TurnState& ts, int owner, int star) {
 std::vector<int> hand_over_stars(TurnState& ts, const TurnRules& rules, int giver, int taker) {
     std::vector<int> out;
     for (int s = 0; s < ts.num_stars; ++s) {
-        if (((ts.stars.u8(s, kStarColonized) >> giver) & 1) != 0 &&
-            may_hand_over(ts, ts.players, rules, s, giver, taker)) {
+        if (ts.stars.mask_has(s, kStarColonized, giver) && may_hand_over(ts, ts.players, rules, s, giver, taker)) {
             out.push_back(s);
         }
     }

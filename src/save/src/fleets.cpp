@@ -12,6 +12,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
@@ -35,7 +36,7 @@ std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId v
         mark.x = static_cast<std::uint16_t>(star.x + shift.x);
         mark.y = static_cast<std::uint16_t>(star.y + shift.y);
         mark.name = star.name;
-        mark.explored = ((star.raw[kStarExploredOffset] >> viewer) & 1U) != 0 || all_seeing;
+        mark.explored = sim::empire_mask_has(star.raw, kStarExploredOffset, viewer) || all_seeing;
         mark.black_hole = star.color == kBlackHole;
         const int home = star_mark(save, star, viewer, all_seeing);
         const std::uint8_t owner = static_cast<std::uint8_t>(home);
@@ -62,16 +63,16 @@ std::vector<sim::FleetsStar> star_facts(const SaveFile& save, sim::PlayerId view
     for (std::size_t s = 0; s < marks.size(); ++s) {
         const auto& raw = save.stars[s].raw;
         sim::FleetsStar fact;
-        fact.explored = ((raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+        fact.explored = sim::empire_mask_has(raw, kStarExploredOffset, viewer);
         fact.known = fact.explored || all_seeing || marks[s].home_colour >= 0;
-        const std::size_t at = kRelocationOffset + 2 * static_cast<std::size_t>(viewer);
-        const auto goal = static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8U));
+        const auto goal = static_cast<std::int16_t>(sim::empire_u16(raw, kRelocationOffset, viewer));
         if (goal >= 0 && static_cast<std::size_t>(goal) < marks.size()) {
             fact.relocate_to = goal;
         }
-        const std::size_t leader =
-            kLeaderOffset - kStarGapOffset + std::size_t{raw[kStarLeaderOffset + viewer]} * kLeaderRecordSize;
-        if (raw[kStarLeaderOffset + viewer] < kLeaderCount && leader + kLeaderRecordSize <= save.star_gap.size()) {
+        const std::size_t leader = kLeaderOffset - kStarGapOffset +
+                                   std::size_t{sim::empire_u8(raw, kStarLeaderOffset, viewer)} * kLeaderRecordSize;
+        if (sim::empire_u8(raw, kStarLeaderOffset, viewer) < kLeaderCount &&
+            leader + kLeaderRecordSize <= save.star_gap.size()) {
             for (std::size_t k = 0; k < kLeaderNameLength && save.star_gap[leader + k] != 0; ++k) {
                 fact.leader.push_back(static_cast<char>(save.star_gap[leader + k]));
             }
