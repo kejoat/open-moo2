@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "diplomacy_math.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 
@@ -15,6 +16,7 @@ using namespace dipmath;
 using I = Espionage::I;
 
 namespace {
+// Player fields espionage reads (spy bytes, technologies, government, the spy picks, contacts and agreements).
 constexpr int kSpies = 0xE57;  // u8[8]: spies against each empire (low 6 bits count, top 2 bits mode)
 constexpr int kTech = 0x117;   // u8[212]: 3 = technology known
 constexpr int kTargetField = 0x321;
@@ -30,6 +32,7 @@ constexpr int kTreaty = 0x627;
 constexpr int kTrade = 0x62F;
 constexpr int kResearchFlag = 0x637;
 constexpr int kPers = 0x27;
+// Leader and colony record fields.
 constexpr int kLExp = 0x24;
 constexpr int kLSkillChance = 0x26;
 constexpr int kLSkillAtt = 0x27;
@@ -44,11 +47,13 @@ constexpr int kApps = 0xCC;
 constexpr int kModeHide = 2;
 }  // namespace
 
+// The research cost of a field.
 I Espionage::cost_at(I field) const {
     // The model indexes with the field id, a negative one counts from the end of the table.
     return res_.field_cost[static_cast<std::size_t>(field < 0 ? field + kResearchFields : field)];
 }
 
+// A spy byte: count (max 63) and mode (0 steal, 1 sabotage, 2 hide).
 I Espionage::spies(int p, int o) const {
     return u8(p, kSpies, o) & 0x3F;
 }
@@ -70,6 +75,7 @@ I Espionage::add_spy(int p, int o) {
     return n;
 }
 
+// The spies of a against b come home.
 void Espionage::return_spies(int a, int b) {
     I n = spies(a, b);
     if (n != 0) {
@@ -77,8 +83,10 @@ void Espionage::return_spies(int a, int b) {
         set_spies(a, a, std::min<I>(n, kMaxSpies));
         set_spies(a, b, 0);
     }
+    OPENMOO2_LOG_TRACE("sim", "espionage: empire {}: spies against {} are home, now {}", a, b, spies(a, a));
 }
 
+// Empires that lost contact lose their agreements and call their spies back.
 void Espionage::release_lost_contacts() {
     for (int p = n() - 1; p >= 0; --p) {
         for (int o = n() - 1; o >= 0; --o) {
@@ -92,6 +100,7 @@ void Espionage::release_lost_contacts() {
     }
 }
 
+// A spy count's strength: it grows ever more slowly.
 I Espionage::spy_power(I n) {
     if (n <= 5) {
         return n + n;
@@ -102,6 +111,7 @@ I Espionage::spy_power(I n) {
     return (n - 10) / 2 + 15;
 }
 
+// The bonus of the technologies and the level (0..5) of a leader by experience.
 I Espionage::tech_bonus(int p) const {
     I sum = 0;
     for (int i = 0; i < kEspTechBonuses; ++i) {
@@ -131,6 +141,7 @@ I Espionage::leader_level(int lid) const {
     return std::min<I>(lv, 5);
 }
 
+// Attack and defence value of an empire: technology, picks, the best leader of each kind, the government.
 bool Espionage::skills_of(int p, I& attack, I& defence) {
     const I base = tech_bonus(p) + s8(u8(p, kPickSpy)) + 10 * s8(u8(p, kPickSpy10));
     I best_att = 0;
@@ -161,9 +172,11 @@ bool Espionage::skills_of(int p, I& attack, I& defence) {
     }
     attack = s16(base + best_att);
     defence = s16(base + best_def + r_.gov_defence[static_cast<std::size_t>(gov)]);
+    OPENMOO2_LOG_TRACE("sim", "espionage: empire {}: attack {}, defence {}", p, attack, defence);
     return true;
 }
 
+// A weighted draw and a shuffle, both with the game's generator.
 I Espionage::weighted_pick(const std::vector<I>& weights) {
     I total = 0;
     for (const I w : weights) {
@@ -192,6 +205,7 @@ void Espionage::shuffle(std::vector<I>& items) {
     }
 }
 
+// The empire a spy action is blamed on: a third one in contact with both, by a's treaty with it.
 std::pair<bool, int> Espionage::pick_framed(int a, int v, I tech, int framed) {
     std::array<I, 7> count{};
     std::array<I, 7> pick{};
@@ -225,6 +239,7 @@ std::pair<bool, int> Espionage::pick_framed(int a, int v, I tech, int framed) {
     return {found > 0, framed};
 }
 
+// A spy steals one technology, drawn by research cost; with `flag` another empire may be blamed.
 void Espionage::steal_tech(int a, int v, int flag) {
     I acc = 0;
     I got = -1;
@@ -260,11 +275,13 @@ void Espionage::steal_tech(int a, int v, int flag) {
     const I r5 = rnd(5);
     const I kind = (framed != a ? 1 : 0) + 1;
     dip_.relation_event(-r15 - r5, framed, v, kind, 0, got);
+    OPENMOO2_LOG_DEBUG("sim", "espionage: empire {} steals technology {} from {} (blamed: {})", a, got, v, framed);
     const I shown = framed == a ? 0xFF : framed;
     effect(EspEffectKind::news, {1, a & 0xFF, a >> 8, 0, shown & 0xFF, v & 0xFF, got & 0xFF, got >> 8});
     effect(EspEffectKind::news, {2, v & 0xFF, v >> 8, 0, framed & 0xFF, framed >> 8, got & 0xFF, got >> 8});
 }
 
+// Sabotage destroys one building, drawn by building cost.
 void Espionage::sabotage(int a, int v, int framed) {
     I acc = 0;
     int pc = -1;
@@ -293,6 +310,8 @@ void Espionage::sabotage(int a, int v, int framed) {
     if (s_.destroy_building) {
         s_.destroy_building(pc, pb);
     }
+    OPENMOO2_LOG_DEBUG("sim", "espionage: empire {} sabotages empire {}: building {} of colony {} (blamed: {})", a, v,
+                       pb, pc, framed);
     const I planet = s16(col.u8(pc, kCPlanet) | (col.u8(pc, kCPlanet + 1) << 8));
     const I r15 = rnd(15);
     const I r5 = rnd(5);
@@ -304,6 +323,7 @@ void Espionage::sabotage(int a, int v, int framed) {
     effect(EspEffectKind::news, {2, v & 0xFF, v >> 8, 1, framed & 0xFF, (framed >> 8) & 0xFF, pl, pb});
 }
 
+// The contest at one empire `me`: each foreign spy ring against its home spies, for the deed and then for being caught.
 void Espionage::counter_intel(int me) {
     const I home = spies(me, me);
     const I defence_power = spy_power(home);
@@ -325,6 +345,8 @@ void Espionage::counter_intel(int me) {
             x += difficulty() - 2;
         }
         const I m = mode(o, me);
+        OPENMOO2_LOG_TRACE("sim", "espionage: contest {} against {}: {} spies, mode {}, margin {}", o, me, k,
+                           mode(o, me), x);
         if (m == 0) {
             if ((x >= 60 || r1 == 100) && (x >= 80 || r1 == 100)) {
                 steal_tech(o, me, (x >= 90 || r1 == 100) ? 1 : 0);
@@ -350,6 +372,7 @@ void Espionage::counter_intel(int me) {
         }
         if (y <= -80 || r4 == 100) {
             set_spies(o, me, k - 1);
+            OPENMOO2_LOG_DEBUG("sim", "espionage: empire {} loses a spy to {} (now {})", o, me, spies(o, me));
             std::vector<I> msg{0x0A, 0, me & 0xFF, me >> 8};
             msg.resize(18, 0);
             effect(EspEffectKind::message, [&] {
@@ -363,6 +386,7 @@ void Espionage::counter_intel(int me) {
         const I left = std::max<I>(home - hits, 0);
         set_spies(me, me, left);
         const I lost = home - left;
+        OPENMOO2_LOG_TRACE("sim", "espionage: empire {} loses {} home spies", me, lost);
         if (lost > 0) {
             std::vector<I> v{me, 0x0B, 0, lost & 0xFF, lost >> 8};
             v.resize(19, 0);
@@ -371,6 +395,7 @@ void Espionage::counter_intel(int me) {
     }
 }
 
+// A spy-hunting leader catches one spy: a foreign one at the employer's, else one that defends a target.
 void Espionage::leader_spy_event(int lid) {
     const int e = static_cast<int>(s8(s_.leaders.u8(lid, kLEmployer)));
     int x = -1;
@@ -411,8 +436,10 @@ void Espionage::leader_spy_event(int lid) {
     effect(EspEffectKind::message_leader, {e, 0x0F, x & 0xFF, y & 0xFF, lid & 0xFF, e & 0xFF});
     effect(EspEffectKind::message_leader, {x, 0x0F, x & 0xFF, y & 0xFF, lid & 0xFF, e & 0xFF});
     set_spies(x, y, spies(x, y) - 1);
+    OPENMOO2_LOG_DEBUG("sim", "espionage: leader {} of empire {} catches a spy of {} against {}", lid, e, x, y);
 }
 
+// Each serving leader with the skill may act, by level.
 void Espionage::leader_pass() {
     for (int lid = kLeaderCount - 1; lid >= 0; --lid) {
         const I e = s8(s_.leaders.u8(lid, kLEmployer));
@@ -436,6 +463,7 @@ void Espionage::leader_pass() {
     }
 }
 
+// The spy plan of a computer empire: whether to spy at all, how many stay home, and where the rest go.
 void Espionage::ai_spies(int p) {
     if (u8(p, kElim) != 0 || difficulty() == 0) {
         return;
@@ -457,6 +485,7 @@ void Espionage::ai_spies(int p) {
     }
     const I ctl = u8(p, kCtl);
     const I pick = s8(u8(p, kPickSpy));
+    // Without any spy yet, a draw by difficulty and the spy pick may start.
     if (total == 0 && s_.star_stat[static_cast<std::size_t>(p)] > 0 && s_.dip.core.options.stardate_x10 > 0x88D6) {
         const I diff = difficulty();
         bool start = false;
@@ -490,6 +519,7 @@ void Espionage::ai_spies(int p) {
     if (total <= 0) {
         return;
     }
+    // Home spies answer the foreign ones, if its attack value allows it.
     I home = 0;
     if (s_.skills[static_cast<std::size_t>(2 * p)] >= 0) {
         const I cap = difficulty() > 2 ? max_h : std::max(max_h, max_a);
@@ -502,6 +532,7 @@ void Espionage::ai_spies(int p) {
     if (home >= total) {
         return;
     }
+    // The others are weighted by what there is to steal, against the target's defence and spies.
     I rest = total - home;
     std::vector<I> weights(8, 0);
     for (int c = n() - 1; c >= 0; --c) {
@@ -568,11 +599,14 @@ void Espionage::ai_spies(int p) {
             set_mode(p, static_cast<int>(t), 0);
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "espionage: spy plan of empire {}: {} spies, {} at home", p, total, home);
 }
 
+// The espionage step of a turn: leaders, the values, every computer empire's plan, then the contests.
 bool Espionage::turn() {
     leader_pass();
     std::vector<I> order;
+    OPENMOO2_LOG_TRACE("sim", "espionage: turn step for {} empires", n());
     for (int c = n(); c > 0; --c) {
         const int p = c - 1;
         if (u8(p, kElim) != 0) {
