@@ -57,6 +57,7 @@ inline constexpr std::array<std::int32_t, sim::kProductionKinds> kProductionRowY
 // Picture of a satellite building (COLONY.LBX 9 + n), nullopt for every other building id.
 [[nodiscard]] std::optional<std::size_t> colony_satellite_picture(std::uint8_t building) noexcept;
 
+// A picture and where it is drawn.
 struct PlacedSprite {
     std::shared_ptr<const render::Sprite> sprite{};
     render::Point at{};
@@ -93,6 +94,7 @@ struct ColonyScreenArt {
     std::vector<PlacedSprite> satellites{};
     std::vector<PlacedSprite> pops{};        // RACEICON.LBX icons of the employed pops, row by job
     std::vector<PlacedSprite> production{};  // COLONY2.LBX unit / ten icons of the four rows
+    // Production row (0..3) and slot of one icon.
     struct RowSlot {
         std::uint8_t row = 0;
         std::int32_t slot = 0;
@@ -122,6 +124,7 @@ struct IconSlot {
     friend bool operator==(const IconSlot&, const IconSlot&) = default;
 };
 
+// The icons of one production row.
 struct ProductionIcons {
     std::vector<IconSlot> slots{};   // drawing order, one entry per slot incl. the gaps
     std::int32_t squeeze_count = 0;  // the icon count the original squeezes the row for (counts its gaps differently)
@@ -176,6 +179,7 @@ void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art, const Col
 [[nodiscard]] std::string colony_hover_text(const ColonyScreenArt& art, const ColonyHover& hover);
 void draw_colony_screen(Surface& surface, const ColonyScreenArt& art, const ColonyFrameState& state = {});
 
+// The screen of one colony; the app supplies the orders as callbacks.
 class ColonyScreen final : public Screen {
 public:
     // `buy` is called with the colony slot when BUY is clicked; the app checks, asks and sends the buy command
@@ -255,6 +259,7 @@ private:
     void canvas_changed() override;
     // Takes over pictures made for 640 columns.
     void take(std::shared_ptr<const ColonyScreenArt> art);
+    // Leaving the screen, taking new state and the input.
     Transition close();
     void leave();
     void renew();
@@ -264,6 +269,7 @@ private:
     Transition key(const InputEvent& event);
     // The screen lies under a box until its next tick: nothing is under the pointer and no colonist hangs at it.
     Transition covered(Transition next);
+    // True while a colonist is out of work, that is in hand.
     [[nodiscard]] bool idle() const noexcept;
     sim::ColonyView view_;
     ColonyPlaces places_{};

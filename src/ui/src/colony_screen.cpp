@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The colony screen: loading and placing its pictures, drawing the landscape, panel and readouts, and its input.
 #include "openmoo2/ui/colony_screen.hpp"
 
 #include <algorithm>
@@ -9,6 +10,7 @@
 #include <map>
 #include <mutex>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -24,6 +26,7 @@ constexpr std::string_view kPanels = "COLPUPS.LBX";
 constexpr std::string_view kRoads = "COLROADS.LBX";
 constexpr std::string_view kPlants = "COLVEGGI.LBX";
 constexpr std::string_view kRaceIcons = "RACEICON.LBX";
+// Archive entries of the screen's pictures.
 constexpr std::size_t kColonyPalette = 1;  // FONTS.LBX palette 1 (the galaxy map uses 0)
 constexpr std::size_t kStarsEntry = 49;
 constexpr std::size_t kFrameEntry = 5;
@@ -41,6 +44,7 @@ constexpr std::uint8_t kShortageOutline = 0xED;
 constexpr std::size_t kGovernmentEntry = 19;
 constexpr std::size_t kSatelliteEntry = 9;
 constexpr std::size_t kSceneryCount = 3;
+// Rows of the population icons (the first at y 62) and the step of the production icons.
 constexpr std::int32_t kPopRowY = 62;
 constexpr std::int32_t kPopRowPitch = 30;
 constexpr std::int32_t kProductionPitch = 20;
@@ -63,6 +67,7 @@ std::int32_t squeezed_pitch(std::int32_t pitch, std::int32_t width, std::int32_t
     return std::min(pitch, std::max(1, width / std::max(1, count)));
 }
 
+// Step of the colonists of a job row that holds `in_row` of them.
 std::int32_t pop_pitch(const ColonyPlaces& places, std::size_t in_row) {
     return squeezed_pitch(kPopRowPitch, kPopRowWidth + places.colonists, static_cast<std::int32_t>(in_row));
 }
@@ -85,6 +90,7 @@ std::vector<std::uint8_t> population_row(const sim::ColonyView& view, std::uint8
 
 }  // namespace
 
+// COLONY.LBX picture of a satellite building's id (the order of those pictures), or none.
 std::optional<std::size_t> colony_satellite_picture(std::uint8_t building) noexcept {
     switch (building) {
         case 41:
@@ -102,6 +108,7 @@ std::optional<std::size_t> colony_satellite_picture(std::uint8_t building) noexc
     }
 }
 
+// The icons of one production row: what is made, what is used up, what is shipped in or missing.
 ProductionIcons production_icons(const sim::ColonyView& view, std::size_t kind) {
     const sim::ProductionRow& row = view.production[kind];
     const int gross = static_cast<std::int16_t>(row.total);
@@ -163,6 +170,7 @@ ProductionIcons production_icons(const sim::ColonyView& view, std::size_t kind) 
     return out;
 }
 
+// The pictures of the buildings of the grid, one per occupied cell.
 Expected<BuildingSprites, std::string> load_building_sprites(Assets& assets, const ColonyLayout& layout) {
     BuildingSprites out;
     for (int a = 0; a < kGridSide; ++a) {
@@ -182,6 +190,7 @@ Expected<BuildingSprites, std::string> load_building_sprites(Assets& assets, con
     return out;
 }
 
+// The two cells beside the original's 640 columns that a wider canvas shows.
 Expected<std::array<ColonyScreenArt::EdgePart, 2>, std::string> load_edge_buildings(Assets& assets,
                                                                                     const ColonyLayout& layout) {
     std::array<ColonyScreenArt::EdgePart, 2> out;
@@ -201,6 +210,7 @@ Expected<std::array<ColonyScreenArt::EdgePart, 2>, std::string> load_edge_buildi
     return out;
 }
 
+// Loads everything the screen draws for one colony; the first missing picture is the error.
 Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen_art(Assets& assets,
                                                                                      const sim::ColonyView& view,
                                                                                      const sim::ColonyPanelView* panel,
@@ -209,6 +219,7 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
     std::string error;
     const auto fail = [&](const std::string& what) {
         if (error.empty()) {
+            OPENMOO2_LOG_WARN("ui", "colony screen: not loaded: {}", what);
             error = std::format("colony screen: {}", what);
         }
     };
@@ -220,6 +231,7 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
         }
         return *s;
     };
+    // A picture's palette part.
     const auto palette_part = [&](std::string_view archive, std::size_t entry) -> std::optional<formats::PalettePart> {
         auto p = assets.picture(archive, entry);
         if (!p) {
@@ -230,6 +242,7 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
     };
     auto palette = assets.font_palette(kColonyPalette);
     if (!palette) {
+        OPENMOO2_LOG_WARN("ui", "colony screen: palette {} missing: {}", kColonyPalette, palette.error());
         return Unexpected<std::string>{std::format("colony screen: {}", palette.error())};
     }
     art->base_palette = (*palette)->colours;
@@ -241,6 +254,7 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
     }
     art->stars_palette = palette_part(kColony2, kStarsEntry);
     art->stars = load(kColony2, kStarsEntry);
+    // The landscape of the planet's type and scenery, and the panel frame.
     const std::size_t backdrop = static_cast<std::size_t>(view.planet_type) * kSceneryCount + view.scenery;
     art->backdrop_palette = palette_part(kPlanets, backdrop);
     art->backdrop = load(kPlanets, backdrop);
@@ -265,6 +279,7 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
             return sprite ? std::pair<int, int>{sprite->size.w, sprite->size.h} : std::pair<int, int>{1, 1};
         });
     }
+    // Roads, plants, buildings and satellites from the layout.
     for (const std::uint16_t road : art->layout.roads) {
         art->roads.push_back(load(kRoads, road));
     }
@@ -344,6 +359,7 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
         if (auto loaded = load_colony_panel_art(assets, view, *panel)) {
             art->panel = std::move(*loaded);
         } else if (error.empty()) {
+            OPENMOO2_LOG_WARN("ui", "colony screen: panel not loaded: {}", loaded.error());
             error = loaded.error();
         }
     }
@@ -351,9 +367,11 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
         return Unexpected<std::string>{error};
     }
     place_colony_art(*art, {});
+    OPENMOO2_LOG_TRACE("ui", "colony screen art of colony: {} colonists, {} satellites, {} roads", view.pops.size(), art->satellites.size(), art->roads.size());
     return std::shared_ptr<const ColonyScreenArt>{std::move(art)};
 }
 
+// Moves everything to the places of a wider canvas (the difference to where it stands now).
 void place_colony_art(ColonyScreenArt& art, const ColonyPlaces& places) {
     for (PlacedSprite& s : art.satellites) {
         s.at.x += places.landscape_x() - art.places.landscape_x();
@@ -387,6 +405,7 @@ void place_colony_art(ColonyScreenArt& art, const ColonyPlaces& places) {
 
 namespace {
 
+// True when two sprites hold the same pixels.
 bool same_picture(const render::Sprite& a, const render::Sprite& b) {
     const auto same_run = [](const render::SpriteRun& x, const render::SpriteRun& y) {
         return x.row == y.row && x.skip_from == y.skip_from && x.column == y.column && x.offset == y.offset &&
@@ -398,6 +417,7 @@ bool same_picture(const render::Sprite& a, const render::Sprite& b) {
 
 }  // namespace
 
+// The backdrop continued to both sides for a wide canvas; the last few are kept, as making one is slow.
 std::shared_ptr<const render::Sprite> wide_colony_backdrop(const ColonyScreenArt& art) {
     if (!art.backdrop) {
         return {};
@@ -428,6 +448,7 @@ std::shared_ptr<const render::Sprite> wide_colony_backdrop(const ColonyScreenArt
     return kept.front().picture;
 }
 
+// The art with the landscape placed at `left`, for another screen that shows it.
 std::shared_ptr<const ColonyScreenArt> colony_landscape_art(const ColonyScreenArt& art, std::int32_t left) {
     auto placed = std::make_shared<ColonyScreenArt>(art);
     placed->places = ColonyPlaces::landscape_at(left);
@@ -435,6 +456,7 @@ std::shared_ptr<const ColonyScreenArt> colony_landscape_art(const ColonyScreenAr
     return placed;
 }
 
+// Stars and landscape with their palette parts.
 void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art) {
     surface.clear_clip();
     surface.fill(0);
@@ -514,6 +536,7 @@ void draw_plants(Surface& surface, const std::vector<PlacedSprite>& plants, std:
 
 }  // namespace
 
+// The roads of the colony, with their parts beside the 640 columns.
 void draw_colony_roads(Surface& surface, const ColonyScreenArt& art) {
     surface.set_clip(whole_surface(surface));
     for (const auto& road : art.roads) {
@@ -526,6 +549,7 @@ void draw_colony_roads(Surface& surface, const ColonyScreenArt& art) {
     }
 }
 
+// The panel at the bottom with its frame.
 void draw_colony_panel(Surface& surface, const ColonyScreenArt& art) {
     surface.clear_clip();
     // The frame's holes show the landscape darkened to half its brightness.
@@ -538,6 +562,7 @@ void draw_colony_panel(Surface& surface, const ColonyScreenArt& art) {
     }
 }
 
+// Plants and buildings in the cells' drawing order.
 void draw_colony_buildings(Surface& surface, const ColonyScreenArt& art, const ColonyHover& darkened) {
     surface.set_clip(whole_surface(surface));
     for (const auto& [a, b] : cell_draw_order()) {
@@ -555,6 +580,7 @@ void draw_colony_buildings(Surface& surface, const ColonyScreenArt& art, const C
     }
 }
 
+// The satellites in orbit.
 void draw_colony_satellites(Surface& surface, const ColonyScreenArt& art, const ColonyHover& darkened) {
     surface.set_clip(whole_surface(surface));
     for (std::size_t k = 0; k < art.satellites.size(); ++k) {
@@ -564,6 +590,7 @@ void draw_colony_satellites(Surface& surface, const ColonyScreenArt& art, const 
     }
 }
 
+// The name the panel shows for the thing under the pointer.
 std::string colony_hover_text(const ColonyScreenArt& art, const ColonyHover& hover) {
     if (!art.panel) {
         return {};
@@ -585,6 +612,7 @@ std::string colony_hover_text(const ColonyScreenArt& art, const ColonyHover& hov
     return {};
 }
 
+// What is under a point: a colonist, a garrison group, a satellite or a building.
 ColonyHover colony_hover_at(const ColonyScreenArt& art, render::Point at) {
     for (std::size_t k = 0; k < art.pops.size() && art.panel; ++k) {
         // The icons of a row overlap when it is squeezed: the last one whose picture starts left of the pointer.
@@ -617,6 +645,7 @@ ColonyHover colony_hover_at(const ColonyScreenArt& art, render::Point at) {
     return {};
 }
 
+// Production icons, colonists, officer, morale, title, product and the name under the pointer.
 void draw_colony_readouts(Surface& surface, const ColonyScreenArt& art, const ColonyFrameState& state) {
     const ColonyPanelArt* panel = art.panel.get();
     if (panel != nullptr) {
@@ -654,6 +683,7 @@ void draw_colony_readouts(Surface& surface, const ColonyScreenArt& art, const Co
     }
 }
 
+// CHANGE, LEADERS, RETURN, BUY and TRANSPORT.
 void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art, const ColonyFrameState& state) {
     surface.clear_clip();
     for (const PlacedSprite* b : {&art.change_button, &art.leaders_button, &art.return_button}) {
@@ -670,6 +700,7 @@ void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art, const Col
     }
 }
 
+// The whole screen in the original's order.
 void draw_colony_screen(Surface& surface, const ColonyScreenArt& art, const ColonyFrameState& state) {
     draw_colony_backdrop(surface, art);
     draw_colony_roads(surface, art);
@@ -688,16 +719,20 @@ void draw_colony_screen(Surface& surface, const ColonyScreenArt& art, const Colo
     }
 }
 
+// See the header.
 ColonyScreen::ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art, Buy buy, Change change)
     : view_(std::move(view)), buy_(std::move(buy)), change_(std::move(change)) {
     take(std::move(art));
+    OPENMOO2_LOG_DEBUG("ui", "colony screen opens: colony {}, {} colonists, planet type {}", view_.colony, view_.pops.size(), view_.planet_type);
 }
 
+// Places the art anew for the canvas width.
 void ColonyScreen::canvas_changed() {
     places_ = ColonyPlaces::for_width(canvas_width());
     take(given_);
 }
 
+// Takes new art; on a wide canvas a copy is made with the parts moved and the frame and backdrop widened.
 void ColonyScreen::take(std::shared_ptr<const ColonyScreenArt> art) {
     given_ = std::move(art);
     if (!given_ || places_.extra() == 0) {
@@ -722,19 +757,23 @@ void ColonyScreen::take(std::shared_ptr<const ColonyScreenArt> art) {
     art_ = std::move(placed);
 }
 
+// True while colonists are taken off work (in hand).
 bool ColonyScreen::idle() const noexcept {
     return std::ranges::any_of(view_.pops, [](const sim::PopSight& p) { return !p.employed; });
 }
 
+// No pointer while colonists are carried.
 int ColonyScreen::pointer_cursor(render::Point /*at*/) const noexcept {
     return frame_.carrying && !covered_ ? kPointerNone : kPointerNormal;
 }
 
+// Tells the app the screen is left.
 void ColonyScreen::leave() {
     if (closed_) {
         closed_(view_.colony);
     }
     frame_.carrying = false;
+    OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {} is left", view_.colony);
 }
 
 Transition ColonyScreen::close() {
@@ -742,12 +781,14 @@ Transition ColonyScreen::close() {
     return Transition::pop();
 }
 
+// Notes that a window covers the screen after `next`, and takes the new state.
 Transition ColonyScreen::covered(Transition next) {
     covered_ = next.kind == Transition::Kind::push;
     renew();
     return next;
 }
 
+// New view and art from the app when the game changed.
 void ColonyScreen::renew() {
     if (refresh_) {
         if (auto fresh = refresh_()) {
@@ -758,11 +799,13 @@ void ColonyScreen::renew() {
     frame_.carrying = frame_.carrying && idle();
 }
 
+// Keys: Escape and Enter close, '<' '>' other colony, 'b' BUY, 'a' AUTO BUILD, the LEADERS letter.
 Transition ColonyScreen::key(const InputEvent& event) {
     if (event.key == Key::enter && enter_clicks_) {
         return frame_.pointer ? press(*frame_.pointer) : Transition::stay();
     }
     if (event.key == Key::escape || event.key == Key::enter) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: closed by key", view_.colony);
         return close();
     }
     if (event.key != Key::character) {
@@ -772,10 +815,12 @@ Transition ColonyScreen::key(const InputEvent& event) {
     if ((event.character == '<' || event.character == '>') && actions_.next) {
         // As on the build screen: '<' steps to the next colony and '>' to the previous one.
         leave();
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: to the other colony, key '{}'", view_.colony, event.character);
         return actions_.next(view_.colony, event.character == '<');
     }
     // The letter on the CHANGE button does nothing in 1.31: a hidden field with the same key comes first.
     if (event.character == 'b' && buy_) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: key 'b': BUY", view_.colony);
         return covered(buy_(view_.colony));
     }
     if (event.character == 'a') {
@@ -787,6 +832,7 @@ Transition ColonyScreen::key(const InputEvent& event) {
     return Transition::stay();
 }
 
+// Keys and the two mouse buttons.
 Transition ColonyScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
         return key(event);
@@ -800,6 +846,7 @@ Transition ColonyScreen::handle(const InputEvent& event) {
     return event.button == MouseButton::left ? press(event.pos) : right_click(event.pos);
 }
 
+// The buttons react on release.
 std::vector<HeldButton> ColonyScreen::held_buttons() const {
     std::vector<HeldButton> out;
     if (!art_) {
@@ -820,6 +867,7 @@ std::vector<HeldButton> ColonyScreen::held_buttons() const {
     return out;
 }
 
+// A left click on the state as it is now.
 Transition ColonyScreen::press(render::Point at) {
     covered_ = false;
     renew();
@@ -833,11 +881,13 @@ Transition ColonyScreen::right_click(render::Point at) {
     }
     const ColonyHover under = colony_hover_at(*art_, at);
     if (under.kind == ColonyHover::Kind::satellite) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: describes satellite {}", view_.colony, art_->layout.satellites[under.a]);
         return covered(actions_.describe(view_.colony, art_->layout.satellites[under.a]));
     }
     if (under.kind == ColonyHover::Kind::building) {
         const std::uint8_t id = art_->layout.cell[under.a][under.b];
         if (id != kGridFiller && std::ranges::find(kHouseIds, id) == kHouseIds.end()) {
+            OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: describes building {}", view_.colony, id);
             return covered(actions_.describe(view_.colony, id));
         }
     }
@@ -858,6 +908,7 @@ Transition ColonyScreen::click(render::Point at) {
     }
     if (panel != nullptr && !panel->view.settled && actions_.conquered &&
         moved(kColonyTitleField, 0, places_.extra()).contains(at)) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: conquered colony, its title asks", colony);
         return covered(actions_.conquered(colony));
     }
     for (std::size_t s = 0; panel != nullptr && s < sim::kOrbitSlots; ++s) {
@@ -867,37 +918,45 @@ Transition ColonyScreen::click(render::Point at) {
         const sim::PanelPlanet& planet = panel->view.planets[s];
         const bool settled = planet.colony != sim::kNoColony;
         if (frame_.carrying) {
+            OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: carried colonists go to planet slot {}, settled {}", colony, s, settled);
             return actions_.send ? covered(actions_.send(colony, settled ? std::optional{planet.colony} : std::nullopt))
                                  : Transition::stay();
         }
         if (settled && planet.own && !planet.outpost && planet.colony != colony && actions_.go_to) {
             leave();
+            OPENMOO2_LOG_DEBUG("ui", "colony screen: from colony {} to colony {} of the system", colony, planet.colony);
             return actions_.go_to(colony, planet.colony);
         }
         return Transition::stay();
     }
     if (on(art_->return_button)) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: RETURN", colony);
         return close();
     }
     if (panel != nullptr && on(panel->transport_button) && actions_.transport) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: TRANSPORT", colony);
         frame_.choosing = true;
         return covered(actions_.transport(colony, at));
     }
     if (buy_ && moved(kColonyBuyField, places_.right_x()).contains(at)) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: BUY", colony);
         return covered(buy_(colony));
     }
     if (change_ && on(art_->change_button)) {
         if (idle() && actions_.drop) {
             (void)actions_.drop(colony, sim::kKeepJob);
         }
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: CHANGE", colony);
         return covered(change_(colony));
     }
     if (panel != nullptr && moved(kAutobuildField, places_.right_x()).contains(at) && actions_.autobuild) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: AUTO BUILD to {}", colony, !panel->view.autobuild);
         return covered(actions_.autobuild(colony, !panel->view.autobuild));
     }
     const bool portrait = view_.officer_assigned && moved(kOfficerField, places_.right_x()).contains(at);
     if ((on(art_->leaders_button) || portrait) && actions_.leaders) {
         leave();
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: LEADERS", colony);
         return covered(actions_.leaders(colony));
     }
     for (std::size_t n = 0; n < kColonyNumberFields.size() && actions_.number; ++n) {
@@ -905,6 +964,7 @@ Transition ColonyScreen::click(render::Point at) {
         if (moved(kColonyNumberFields[n], morale ? places_.colonists_x() : places_.production_x(),
                   morale ? places_.colonists : places_.production)
                 .contains(at)) {
+            OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: number {} clicked", colony, n);
             return covered(actions_.number(colony, static_cast<ColonyNumber>(n)));
         }
     }
@@ -913,6 +973,7 @@ Transition ColonyScreen::click(render::Point at) {
     if (const std::int32_t row = (at.y - kPopRowY) / kPopRowPitch;
         at.x >= pops_x && at.x < pops_x + kPopFieldWidth + places_.colonists && at.y >= kPopRowY && row < 3) {
         if (frame_.carrying) {
+            OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: carried colonists to row {}", colony, row);
             return actions_.drop ? covered(actions_.drop(colony, static_cast<std::int8_t>(row))) : Transition::stay();
         }
         // The icon whose slot ends right of the pointer, the last one when the pointer is right of all.
@@ -924,10 +985,12 @@ Transition ColonyScreen::click(render::Point at) {
         const auto slot = std::min<std::size_t>(in_row.size() - 1, static_cast<std::size_t>((at.x - pops_x) / pitch));
         Actions::Picked picked = actions_.pick_up(colony, in_row[slot]);
         frame_.carrying = picked.carrying;
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: colonist {} of row {} picked up: {}", colony, in_row[slot], row, picked.carrying);
         return covered(std::move(picked.next));
     }
     const ColonyHover under = colony_hover_at(*art_, at);
     if (under.kind == ColonyHover::Kind::garrison && actions_.garrison) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: garrison box", colony);
         Transition next = actions_.garrison(colony);
         if (next.next) {
             next.next->set_frame_shift(places_.garrison_box_shift());
@@ -938,18 +1001,21 @@ Transition ColonyScreen::click(render::Point at) {
         return Transition::stay();
     }
     if (under.kind == ColonyHover::Kind::satellite) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: sell satellite {}?", colony, art_->layout.satellites[under.a]);
         return covered(actions_.sell(colony, art_->layout.satellites[under.a], true));
     }
     if (under.kind == ColonyHover::Kind::building) {
         // Houses, ruins and the capital are not for sale.
         const std::uint8_t id = art_->layout.cell[under.a][under.b];
         if (id != kGridFiller && id != kCapitalBuildingId && std::ranges::find(kHouseIds, id) == kHouseIds.end()) {
+            OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: sell building {}?", colony, id);
             return covered(actions_.sell(colony, id, false));
         }
     }
     return Transition::stay();
 }
 
+// Runs the clock of the blinking marks and opens a window that waits for the screen.
 Transition ColonyScreen::tick() {
     covered_ = false;
     frame_.choosing = false;
@@ -963,6 +1029,7 @@ Transition ColonyScreen::tick() {
     return covered(opening());
 }
 
+// Draws with the hover under the pointer.
 void ColonyScreen::draw(Surface& surface) {
     renew();
     if (art_) {
