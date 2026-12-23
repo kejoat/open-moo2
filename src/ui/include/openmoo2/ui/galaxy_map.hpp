@@ -154,6 +154,7 @@ using Parallax = std::array<render::Point, kStarfieldLayers>;
 // The quality-of-life overlays of the map (#170, docs/design/overlays.md): which are on and what they show. Drawn on
 // top of the original's layers, only where an overlay is on; with none on the picture is the original's, pixel for
 // pixel.
+// The overlay switches and their data.
 struct MapOverlays {
     OverlaySettings settings{};
     sim::MapOverlayView data{};
@@ -171,6 +172,7 @@ struct MapOverlays {
 // the comparison with captures can call it directly. `overlays` null = the original's picture.
 // The dashed trip line the fleet panel shows while the pointer is over a star (docs/re/fleet-panel.md "Trip line"):
 // from the centre of fleet icon `icon` to star `star`, green when the trip can be ordered, red when it is refused.
+// Which icon and star the fleet panel's trip line joins.
 struct TripLine {
     std::size_t icon = 0;
     std::size_t star = 0;
@@ -191,6 +193,7 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
                                   const MapOverlays* overlays = nullptr, const TripLine* trip = nullptr,
                                   const WideFrame* wide_frame = nullptr);
 
+// The map screen: draws the galaxy and hands every click to the handlers the app sets.
 class GalaxyMapScreen final : public Screen {
 public:
     GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art);
@@ -404,6 +407,7 @@ protected:
     void canvas_changed() override;
 
 private:
+    // Input: keys and clicks, zoom, the walks over fleets and stars.
     [[nodiscard]] MapExtent extent() const noexcept;
     Transition respond(const InputEvent& event);
     Transition original_key(const InputEvent& event);
@@ -433,6 +437,7 @@ private:
     FleetHandler fleet_handler_{};
     std::optional<TripLine> trip_{};
     std::optional<std::size_t> selected_{};
+    // Marks the selected fleet in the view.
     void apply_selection() {
         for (std::size_t i = 0; i < view_.fleets.size(); ++i) {
             view_.fleets[i].selected = selected_ && *selected_ == i;

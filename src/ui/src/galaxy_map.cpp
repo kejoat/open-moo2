@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The galaxy map (the main screen): loading its art, drawing the map with its lines, fleets and overlays, and what
+// its clicks and keys do.
 #include "openmoo2/ui/galaxy_map.hpp"
 
 #include <algorithm>
@@ -17,6 +19,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Archives, entry numbers and places of the map's pictures, and the H strings it shows.
 constexpr std::string_view kBuffer0 = "BUFFER0.LBX";
 constexpr std::string_view kStarBg = "STARBG.LBX";
 constexpr std::size_t kFrameEntry = 0;
@@ -56,6 +59,7 @@ void draw_starfield(Surface& surface, const render::Sprite& layer, render::Point
 // How far the three starfield layers move per 100 map pixels the view moves: the deeper, the slower (our choice).
 constexpr std::array<std::int32_t, kStarfieldLayers> kParallaxPercent = {10, 20, 30};
 
+// The offsets of the starfield layers for the view's corner.
 Parallax parallax_at(const MapViewport& view) noexcept {
     const auto offset = [&](std::int32_t corner, std::int32_t percent, std::int32_t size) {
         const std::int32_t pixels = std::max(corner, 0) * 10 / std::max<std::int32_t>(view.scale, 1);
@@ -339,6 +343,7 @@ void overlay_text(Surface& surface, const GalaxyMapArt& art, std::uint8_t colour
     render::draw_text(surface.pixels(), *art.fonts, style, at, text, &*surface.clip());
 }
 
+// The Remake overlays that are switched on: scanner ranges, colony counts, fleet sizes, order turns, arrivals.
 void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport,
                    const MapOverlays& overlays) {
     const OverlaySettings& on = overlays.settings;
@@ -416,14 +421,17 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
 
 }  // namespace
 
+// Width of the star sprite of a size at a zoom step.
 std::int32_t star_sprite_width(std::size_t step, std::uint8_t size) noexcept {
     return kStarSpriteWidths[std::min<std::size_t>(step + size, 5)];
 }
 
+// Height of the star names at the viewport's scale.
 std::int32_t map_name_height(const GalaxyMapArt& art, const MapViewport& viewport) noexcept {
     return art.fonts ? art.fonts->faces[name_font(viewport.scale)].height : 0;
 }
 
+// The eight corners of a scanner range outline around (cx, cy).
 std::array<render::Point, 8> scan_outline(std::int32_t cx, std::int32_t cy, std::int32_t r) noexcept {
     const std::int32_t d = r * 2 / 3;  // the corner where both axis differences are equal
     return {{{cx + r, cy},
@@ -436,6 +444,7 @@ std::array<render::Point, 8> scan_outline(std::int32_t cx, std::int32_t cy, std:
              {cx + d, cy - d}}};
 }
 
+// BUFFER0 entry of a fleet icon: empires have their sizes backwards, monsters forwards.
 std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept {
     if (picture < 8) {
         return 205 + 4 * static_cast<std::size_t>(picture) + (3 - step);
@@ -446,10 +455,12 @@ std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept {
     return 241 + 4 * static_cast<std::size_t>(picture - 9) + step;
 }
 
+// The viewport that shows the whole galaxy.
 MapViewport MapViewport::whole_galaxy(std::uint16_t max_scale, std::int16_t zoom_cap) noexcept {
     return {.scale = max_scale, .x = 0, .y = 0, .zoom_cap = zoom_cap, .whole_scale = max_scale};
 }
 
+// This viewport moved to where the camera looks.
 MapViewport MapViewport::seen_by(const MapCamera& camera, const MapExtent& extent,
                                  const MapLayout& layout) const noexcept {
     MapViewport out = *this;
@@ -460,6 +471,7 @@ MapViewport MapViewport::seen_by(const MapCamera& camera, const MapExtent& exten
     return out;
 }
 
+// Sprite size class of the scale (0 largest), capped by zoom_cap.
 std::size_t MapViewport::sprite_step() const noexcept {
     std::int32_t step = 3;
     if (scale == 10) {
@@ -473,6 +485,7 @@ std::size_t MapViewport::sprite_step() const noexcept {
     return static_cast<std::size_t>(std::clamp<std::int32_t>(step, 0, kSpriteSteps - 1));
 }
 
+// Screen position of galaxy coordinates, with the original's 16-bit wrap.
 render::Point MapViewport::to_screen(std::int32_t gx, std::int32_t gy) const noexcept {
     const std::int32_t s = scale == 0 ? 1 : scale;  // a zero scale never comes from a valid save; avoid dividing by it
     const std::int32_t sx = wrap16(wrap16(gx - x) * 10 / s + kMapOrigin);
@@ -483,11 +496,13 @@ render::Point MapViewport::to_screen(std::int32_t gx, std::int32_t gy) const noe
 Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(Assets& assets,
                                                                                const sim::GalaxyView& view) {
     auto art = std::make_shared<GalaxyMapArt>();
+    // Sprites are collected with their first error, the other data fails at once.
     std::string error;
     const auto load = [&](std::string_view archive, std::size_t entry) -> std::shared_ptr<const render::Sprite> {
         auto s = assets.sprite(archive, entry);
         if (!s) {
             if (error.empty()) {
+                OPENMOO2_LOG_WARN("ui", "galaxy map: picture missing: {}", s.error());
                 error = std::format("galaxy map: {}", s.error());
             }
             return nullptr;
@@ -496,12 +511,14 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     };
     auto palette = assets.font_palette(kGalaxyPalette);
     if (!palette) {
+        OPENMOO2_LOG_WARN("ui", "galaxy map: palette {} missing: {}", kGalaxyPalette, palette.error());
         return Unexpected<std::string>{std::format("galaxy map: {}", palette.error())};
     }
     art->base_palette = (*palette)->colours;
     art->pointer_images = *palette;
     auto frame_pic = assets.picture(kBuffer0, kFrameEntry);
     if (!frame_pic) {
+        OPENMOO2_LOG_WARN("ui", "galaxy map: frame missing: {}", frame_pic.error());
         return Unexpected<std::string>{std::format("galaxy map: {}", frame_pic.error())};
     }
     art->frame_palette = (*frame_pic)->palette;
@@ -513,6 +530,7 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     for (std::size_t k = 0; k < kStarfieldLayers; ++k) {
         art->starfield[k] = load(kStarBg, k);
     }
+    // Nebulae and stars the galaxy has.
     for (const sim::Nebula& n : view.nebulae) {
         for (std::size_t step = 0; step < kSpriteSteps && n.kind < sim::kNebulaKinds; ++step) {
             if (!art->nebulae[n.kind][step]) {
@@ -534,6 +552,7 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
         auto pic = assets.picture(kBuffer0, kFirstBlackHoleEntry + step);
         if (!pic) {
             if (error.empty()) {
+                OPENMOO2_LOG_WARN("ui", "galaxy map: black hole picture missing: {}", pic.error());
                 error = std::format("galaxy map: {}", pic.error());
             }
             continue;
@@ -551,6 +570,7 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
             art->black_hole_frames[step] = f + 1;
         }
     }
+    // Icons only for the fleets on the map, with their animation frames.
     for (const sim::FleetSight& f : view.fleets) {
         if (f.picture >= kFleetPictures) {
             continue;
@@ -576,6 +596,7 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
             art->line_anchors[step] = load(kBuffer0, kFirstFleetAnchorEntry + (kSpriteSteps - 1 - step));
         }
     }
+    // Marks of the stars with a gate.
     for (const sim::StarSight& s : view.stars) {
         for (std::size_t small = 0; small < 2; ++small) {
             if (s.gate_second && !art->gate_marks[0][small]) {
@@ -589,10 +610,12 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     if (view.hyperspace_flux) {
         auto strings = assets.h_strings();
         if (!strings) {
+            OPENMOO2_LOG_WARN("ui", "galaxy map: string table missing: {}", strings.error());
             return Unexpected<std::string>{std::format("galaxy map: {}", strings.error())};
         }
         auto flux = (*strings)->at(kFluxText);
         if (!flux) {
+            OPENMOO2_LOG_WARN("ui", "galaxy map: flux text missing: {}", flux.error().message);
             return Unexpected<std::string>{std::format("galaxy map: {}", flux.error().message)};
         }
         art->flux_text = std::string{*flux};
@@ -606,21 +629,25 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     if (any_line || own_fleet) {
         auto strings = assets.h_strings();
         if (!strings) {
+            OPENMOO2_LOG_WARN("ui", "galaxy map: string table missing: {}", strings.error());
             return Unexpected<std::string>{std::format("galaxy map: {}", strings.error())};
         }
         auto eta = (*strings)->at(kEtaText);
         if (!eta) {
+            OPENMOO2_LOG_WARN("ui", "galaxy map: eta text missing: {}", eta.error().message);
             return Unexpected<std::string>{std::format("galaxy map: {}", eta.error().message)};
         }
         art->eta_format = std::string{*eta};
     }
     auto fonts = assets.fonts();
     if (!fonts) {
+        OPENMOO2_LOG_WARN("ui", "galaxy map: fonts missing: {}", fonts.error());
         return Unexpected<std::string>{std::format("galaxy map: {}", fonts.error())};
     }
     art->fonts = *fonts;
     auto value_texts = load_map_value_texts(assets);
     if (!value_texts) {
+        OPENMOO2_LOG_WARN("ui", "galaxy map: value texts missing: {}", value_texts.error());
         return Unexpected<std::string>{std::format("galaxy map: {}", value_texts.error())};
     }
     art->value_texts = std::move(*value_texts);
@@ -628,13 +655,16 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
+    OPENMOO2_LOG_DEBUG("ui", "galaxy map art: {} stars, {} fleets, {} nebulae", view.stars.size(), view.fleets.size(), view.nebulae.size());
     return std::shared_ptr<const GalaxyMapArt>{std::move(art)};
 }
 
+// The two text colours of an empire.
 EmpireTextColours empire_text_colours(std::uint8_t colour) noexcept {
     return {kEmpireText[colour & 7U][0], kEmpireText[colour & 7U][1]};
 }
 
+// One frame of the map in the original's drawing order; returns the text style of the panel's values.
 render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                                   const MapViewport& viewport, const Parallax& parallax, const MapOverlays* overlays,
                                   const TripLine* trip, const WideFrame* wide_frame) {
@@ -771,6 +801,7 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     return {};
 }
 
+// See the header.
 GalaxyMapScreen::GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art)
     : view_(std::move(view)), viewport_(viewport), art_(std::move(art)) {
     // The icon rectangles of the fleets (#108) stop a click from picking the star below (#117).
@@ -791,6 +822,7 @@ GalaxyMapScreen::GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std
     };
 }
 
+// The fleet icon under a point, the topmost one.
 std::optional<std::size_t> GalaxyMapScreen::icon_at(render::Point at) const {
     if (!art_) {
         return std::nullopt;
@@ -810,6 +842,7 @@ std::optional<std::size_t> GalaxyMapScreen::icon_at(render::Point at) const {
     return std::nullopt;
 }
 
+// Screen position of a fleet's icon.
 std::optional<render::Point> GalaxyMapScreen::icon_position(std::size_t icon) const {
     const std::size_t step = viewport_.sprite_step();
     if (!art_ || icon >= view_.fleets.size() || view_.fleets[icon].picture >= kFleetPictures ||
@@ -820,6 +853,7 @@ std::optional<render::Point> GalaxyMapScreen::icon_position(std::size_t icon) co
     return fleet_icon_pos(*art_, view_, viewport_, f, *art_->fleet_icons[f.picture][step]);
 }
 
+// The star under a point.
 std::optional<std::size_t> GalaxyMapScreen::star_at(render::Point p) const {
     const render::ClipRect area = map_layout_.area();
     if (p.x < area.x1 || p.x > area.x2 || p.y < area.y1 || p.y > area.y2) {
@@ -836,10 +870,12 @@ std::optional<std::size_t> GalaxyMapScreen::star_at(render::Point p) const {
     return std::nullopt;
 }
 
+// The galaxy's size for the camera.
 MapExtent GalaxyMapScreen::extent() const noexcept {
     return {.width = view_.width, .height = view_.height, .whole_scale = viewport_.whole_scale};
 }
 
+// Takes scale, corner and starfield from the original's zoom view or from the Remake camera.
 void GalaxyMapScreen::look() {
     if (zoom_ != nullptr) {
         viewport_.scale = zoom_->scale == 0 ? viewport_.whole_scale : zoom_->scale;
@@ -863,6 +899,7 @@ void GalaxyMapScreen::set_zoom(MapZoomView* zoom) {
     zoom_step_ = static_cast<std::int32_t>(viewport_.sprite_step());
 }
 
+// +1 / -1 when the event is a zoom key or button, else 0.
 int GalaxyMapScreen::zoom_request(const InputEvent& event) const {
     if (event.type == InputEvent::Type::key_down && event.key == Key::character) {
         return event.character == '+' ? 1 : (event.character == '-' ? -1 : 0);
@@ -884,9 +921,11 @@ void GalaxyMapScreen::zoom_into(const render::ClipRect& frame) {
     look();
 }
 
+// One zoom step: the Remake camera at once, the original's way through its zoom screen.
 Transition GalaxyMapScreen::zoom(int direction) {
     if (camera_ != nullptr) {
         const render::ClipRect a = map_layout_.area();
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: zoom {} with the camera", direction);
         *camera_ = zoomed(*camera_, extent(), map_layout_, direction, {(a.x1 + a.x2 + 1) / 2, (a.y1 + a.y2 + 1) / 2});
         look();
         return Transition::stay();
@@ -900,6 +939,7 @@ Transition GalaxyMapScreen::zoom(int direction) {
             return Transition::stay();
         }
         zoom_step_ = std::max(zoom_step_ - 1, 0);
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: zoom in from scale {}, the zoom screen opens", viewport_.scale);
         return Transition::push(std::make_unique<MapZoomScreen>(*this, pointer_));
     }
     if (viewport_.scale < viewport_.whole_scale) {
@@ -908,6 +948,7 @@ Transition GalaxyMapScreen::zoom(int direction) {
         *zoom_ = zoomed_back(*zoom_, zoom_step_scale(zoom_step_, viewport_.whole_scale), viewport_.whole_scale,
                              zoom_step_ - before);
         look();
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: zoomed out to scale {}", viewport_.scale);
     }
     return Transition::stay();
 }
@@ -922,6 +963,7 @@ bool GalaxyMapScreen::ends_turn_at(render::Point at) const {
     return map_layout_.place(kTurnButton).contains(at);
 }
 
+// The Remake camera: drag, wheel and arrow keys; true when the event was taken.
 bool GalaxyMapScreen::navigate(const InputEvent& event) {
     if (camera_ == nullptr) {
         return false;
@@ -934,14 +976,17 @@ bool GalaxyMapScreen::navigate(const InputEvent& event) {
     return true;
 }
 
+// Opens the system window of a star through the app's handler.
 Transition GalaxyMapScreen::open_star(std::size_t star) {
     if (!star_handler_ || star >= view_.stars.size()) {
         return Transition::stay();
     }
     last_star_ = star;
+    OPENMOO2_LOG_DEBUG("ui", "galaxy map: star {} opens", star);
     return star_handler_(star, viewport_.to_screen(view_.stars[star].x, view_.stars[star].y));
 }
 
+// The buttons and value boxes that react on release.
 std::vector<HeldButton> GalaxyMapScreen::held_buttons() const {
     const bool zooms = camera_ != nullptr || zoom_ != nullptr;
     const std::array<bool, kMapButtons> works{static_cast<bool>(game_handler_),
@@ -974,6 +1019,7 @@ std::vector<HeldButton> GalaxyMapScreen::held_buttons() const {
     return out;
 }
 
+// 'T' or the TURN button.
 bool GalaxyMapScreen::ends_turn(const InputEvent& event) const {
     if (event.type == InputEvent::Type::key_down) {
         return original_keys_ && event.key == Key::character && event.character == 't';
@@ -982,6 +1028,7 @@ bool GalaxyMapScreen::ends_turn(const InputEvent& event) const {
            map_layout_.place(kTurnButton).contains(event.pos);
 }
 
+// How the box above the map lets this event pass to the map (see MapBox).
 BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) {
     if (zoom_request(event) != 0) {
         return BoxPass::aside;
@@ -1024,6 +1071,7 @@ BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) {
     return icon_at(event.pos) || star_at(event.pos) ? BoxPass::close : BoxPass::none;
 }
 
+// F1 / F2: the panel of the previous or next fleet of the same empire.
 Transition GalaxyMapScreen::next_fleet(bool forward) {
     // The original walks its list of fleets, which is in the order of their first ships, not the list of icons. With
     // the panel of another empire's fleet open it stays with that empire.
@@ -1050,6 +1098,7 @@ Transition GalaxyMapScreen::next_fleet(bool forward) {
     return Transition::stay();
 }
 
+// F5 / F6: the previous or next own star.
 Transition GalaxyMapScreen::next_own_star(bool forward) {
     const std::size_t count = view_.stars.size();
     std::size_t at = last_star_ && *last_star_ < count ? *last_star_ : 0;
@@ -1062,11 +1111,13 @@ Transition GalaxyMapScreen::next_own_star(bool forward) {
     return Transition::stay();
 }
 
+// The original's function and letter keys.
 Transition GalaxyMapScreen::original_key(const InputEvent& event) {
     const auto open = [](const std::function<Transition()>& handler) {
         return handler ? handler() : Transition::stay();
     };
     if (event.key == Key::function) {
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: key F{} (alt {})", event.number, event.alt);
         relocating_ = false;  // as in the original every function key ends it, only the pointer stays
         if (event.alt) {
             return original_keys_->toggle ? original_keys_->toggle(event.number) : Transition::stay();
@@ -1097,6 +1148,7 @@ Transition GalaxyMapScreen::original_key(const InputEvent& event) {
                 return Transition::stay();
         }
     }
+    OPENMOO2_LOG_DEBUG("ui", "galaxy map: key '{}'", event.character);
     switch (event.character) {
         case 'c':
             return open(colonies_handler_);
@@ -1117,6 +1169,7 @@ Transition GalaxyMapScreen::original_key(const InputEvent& event) {
     }
 }
 
+// Zoom first, then everything else; notes what another screen forgets.
 Transition GalaxyMapScreen::handle(const InputEvent& event) {
     if (event.type != InputEvent::Type::key_down) {
         pointer_ = event.pos;
@@ -1135,19 +1188,24 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
     return t;
 }
 
+// Keys, value boxes, the right button, the frame's buttons and clicks into the map.
 Transition GalaxyMapScreen::respond(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map closes: escape");
         if (!game_handler_) {
             return Transition::pop();
         }
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: escape, game menu {}", escape_opens_game_);
         return escape_opens_game_ ? game_handler_() : Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::character && event.character == 'g' &&
         game_handler_) {
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: key 'g': game menu");
         return game_handler_();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::character && event.character == 'd' &&
         design_handler_) {
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: key 'd': ship design");
         return design_handler_();
     }
     if (event.type == InputEvent::Type::key_down && original_keys_ &&
@@ -1162,6 +1220,7 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
         for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
             const auto box = static_cast<ValueBox>(k);
             if (box != ValueBox::research && map_layout_.place(kValueBoxes[k]).contains(event.pos)) {
+                OPENMOO2_LOG_DEBUG("ui", "galaxy map: value box {} clicked", static_cast<int>(box));
                 return value_box_handler_(box);
             }
         }
@@ -1170,6 +1229,7 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
         const render::ClipRect a = map_layout_.area();
         if (event.pos.x >= a.x1 && event.pos.x <= a.x2 && event.pos.y >= a.y1 && event.pos.y <= a.y2) {
             *zoom_ = recentred(*zoom_, event.pos, extent());
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: right click at {},{} recentres the zoomed view", event.pos.x, event.pos.y);
             look();
         }
         return Transition::stay();
@@ -1182,30 +1242,39 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
         const render::Point p = event.pos;
         const auto hit = [&](render::Rect button) { return map_layout_.place(button).contains(p); };
         if (game_handler_ && hit(kGameButton)) {
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: GAME button");
             return game_handler_();
         }
         if (colonies_handler_ && hit(kColoniesButton)) {
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: COLONIES button");
             return colonies_handler_();
         }
         if (hit(kResearchReadout)) {
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: research readout");
             return research_handler_ ? research_handler_() : Transition::stay();
         }
         if (turn_handler_ && hit(kTurnButton)) {
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: TURN button");
             return turn_handler_();
         }
         if (planets_handler_ && hit(kPlanetsButton)) {
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: PLANETS button");
             return planets_handler_();
         }
         if (leaders_handler_ && hit(kLeadersButton)) {
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: LEADERS button");
             return leaders_handler_();
         }
         if (diplomacy_handler_ && hit(kRacesButton)) {
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: RACES button");
             return diplomacy_handler_();
         }
         if (info_handler_ && hit(kInfoButton)) {
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: INFO button");
             return info_handler_();
         }
         if (fleets_handler_ && hit(kFleetsButton)) {
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: FLEETS button");
             return fleets_handler_();
         }
         const render::ClipRect area = map_layout_.area();
@@ -1218,6 +1287,7 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
                 if (const auto icon = icon_at(p)) {
                     const sim::FleetSight& f = view_.fleets[*icon];
                     last_fleet_ship_ = f.members.empty() ? std::nullopt : std::optional{f.members.front()};
+                    OPENMOO2_LOG_DEBUG("ui", "galaxy map: fleet icon {} of empire {} clicked, {} ships at star {}", *icon, f.owner, f.members.size(), f.star);
                     return fleet_handler_(*this, *icon, panel_anchor(*icon));
                 }
             }
@@ -1228,6 +1298,7 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
                 if (relocating_ && view_.stars[*star].spectral != sim::StarClass::black_hole) {
                     relocating_ = false;
                     relocate_pointer_ = false;
+                    OPENMOO2_LOG_DEBUG("ui", "galaxy map: all colonies send their new ships to star {}", *star);
                     Transition said = original_keys_->relocate_all(*star);
                     if (refresh_) {  // the lines already go there under the message
                         refresh_(*this);
@@ -1246,6 +1317,7 @@ Transition GalaxyMapScreen::open_fleet(std::size_t icon) {
     if (!fleet_handler_ || icon >= view_.fleets.size()) {
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "galaxy map: fleet icon {} opens", icon);
     const sim::FleetSight& f = view_.fleets[icon];
     last_fleet_ship_ = f.members.empty() ? std::nullopt : std::optional{f.members.front()};
     const bool at_star = f.star < view_.stars.size() && f.spot != sim::FleetSpot::in_transit;
@@ -1257,6 +1329,7 @@ Transition GalaxyMapScreen::open_fleet(std::size_t icon) {
     return fleet_handler_(*this, icon, panel_anchor(icon));
 }
 
+// Where the fleet panel hangs: the icon's corner, else the fleet's position.
 render::Point GalaxyMapScreen::panel_anchor(std::size_t icon) const {
     // The original takes the corner of the icon less the map's margin, which is in the icon's position already.
     if (const auto at = icon_position(icon)) {
@@ -1272,6 +1345,7 @@ int GalaxyMapScreen::pointer_cursor(render::Point at) const noexcept {
     return !relocate_pointer_ ? kPointerNormal : in_map ? kPointerTo : kPointerNo;
 }
 
+// A renamed home star shows its new name at once.
 void GalaxyMapScreen::rename_own_star(const std::string& name) {
     for (sim::StarSight& star : view_.stars) {
         if (star.name_tone == sim::NameTone::owner) {
@@ -1281,17 +1355,20 @@ void GalaxyMapScreen::rename_own_star(const std::string& name) {
     }
 }
 
+// Runs the screen's clock and what waits for the map: a start prompt, a demanded turn.
 Transition GalaxyMapScreen::tick() {
     if (refresh_) {
         refresh_(*this);
     }
     if (start_prompt_) {
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: start prompt opens");
         const StartPrompt prompt = std::move(start_prompt_);
         start_prompt_ = nullptr;
         return prompt(*this);
     }
     turn_picture_ = true;
     if (turn_demand_ && turn_demand_()) {
+        OPENMOO2_LOG_DEBUG("ui", "galaxy map: the turn is demanded");
         turn_demand_ = nullptr;
         return press_turn();
     }
@@ -1303,6 +1380,7 @@ void GalaxyMapScreen::tick_below(std::optional<render::Point> pointer) {
     run_clock(pointer);
 }
 
+// Marks the star or fleet under the pointer and the star of the box above.
 void GalaxyMapScreen::mark_pointer(std::optional<render::Point> pointer) {
     MapMarks& marks = viewport_.marks;
     marks.box_star = box_above() ? box_above()->star : std::nullopt;
@@ -1321,6 +1399,7 @@ void GalaxyMapScreen::mark_pointer(std::optional<render::Point> pointer) {
     }
 }
 
+// One tick: the passes (lines, marks, black holes, values) advance.
 void GalaxyMapScreen::run_clock(std::optional<render::Point> pointer) {
     mark_pointer(pointer);
     ++ticks_;
@@ -1359,6 +1438,7 @@ void GalaxyMapScreen::renew_overlays(sim::MapOverlayView data) {
     overlays_.data = std::move(data);
 }
 
+// Sets up the viewport for this frame and draws.
 void GalaxyMapScreen::draw(Surface& surface) {
     if (values_source_) {
         view_.values = values_source_();
