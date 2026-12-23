@@ -10,6 +10,7 @@
 #include "battle_questions.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/sim/battles.hpp"
 #include "openmoo2/ui/monster_demand_screen.hpp"

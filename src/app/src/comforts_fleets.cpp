@@ -8,6 +8,7 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 
