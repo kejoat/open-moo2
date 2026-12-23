@@ -295,9 +295,10 @@ redirected. Every other defender gets the move order (0xFFD08) and the fleet ind
   the first unset read is the same one: empire 6, the record of star 46, a ship parked at star 10 that would need 2 turns. In the recording it stays, so
   the byte was 3 or more; with 0 or 0xFF it leaves, as in a fresh load of turns 95 and 103 in the original. With this one byte set, the remake gives turns
   102 and 103 with every compared byte equal, random state included (screen marks such as old spy reports are never compared; in turn 102 the
-  council votes had to be entered by hand, because the recorded clicks do not fit our council screen). Another unset read in turn 103 (empire 5, star 12, 3 turns) must be 3 or less. In turn 95 the ship is
-  explained the same way, but the random state still differs after the player's battle of that turn, together with the design byte +0x16 of one ship;
-  the cause is open.
+  council votes had to be entered by hand, because the recorded clicks do not fit our council screen). Another unset read in turn 103 (empire 5, star 12, 3 turns) must be 3 or less. Turn 95
+  needs the same byte: with it set by a patch in the memory of the running original (3, before the empire's planner runs) and the recorded answers, the
+  original gives the recorded save again with every compared byte equal, random state included (*verified* 2026-12-23). What still differed in the remake was
+  our own fault in another step: a technology captured with a colony in step 25 ([combat.md](combat.md) "Ownership change").
 - A defender between stars (no star at its position) clears fleet index entry -1 of its empire, which is the previous
   empire's last entry; for empire 0 the original writes two bytes in front of the table (left out in model and port).
 - The rounds drop the last record, not the uncovered one; monsters on their way count from turn 0.

@@ -4,7 +4,8 @@ r"""Runs the original's whole end-of-turn routine (0x136B3) on saves in the rout
 every step, for the step-by-step comparison with the C++ turn loop (issues #192, #210; docs/re/turn-sequence.md).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\turn_steps_ref.py OUTDIR SAVE.GAM [...]
-        [--data GAMEDIR] [--chain N [--keep]] [--steps FIRST LAST] [--inject KIND[,KIND...]] [--vary N --change WHAT] [--seed N] [--trace ADDR[,ADDR...]]
+        [--data GAMEDIR] [--chain N [--keep]] [--steps FIRST LAST] [--inject KIND[,KIND...]] [--vary N --change WHAT] [--seed N] [--bombard real]
+        [--trace ADDR[,ADDR...]]
 
 Per save: OUTDIR/NAME.GAM (the save the turn starts from), OUTDIR/NAME.neb (the nebula pictures, with --data) and
 OUTDIR/NAME.steps (text):
@@ -19,7 +20,8 @@ takes the original's state over before the next step, so every step of every tur
 
 Nobody answers dialogs here: the human does nothing (select-combat dialog: no attack; popups, screens, clips and
 messages are stand-ins). A battle with a human side while Tactical Combat is on is not played (`c tactical`): such a
-step is not comparable. The player's texts are not loaded: name pointers point to neutral strings.
+step is not comparable. A computer's bombardment of a colony is a stand-in with drawn hits then, not comparable either;
+--bombard real lets the original's routine run (#410). The player's texts are not loaded: name pointers point to neutral strings.
 --data reads the nebula pictures from the installed game; without it the turn has no nebulae and galaxies with nebulae
 take another course than in the game. --steps runs only that range of steps (others are skipped; the AI tables of step 5 need step 5). --inject writes event
 slots of these kinds (one per run, named NAME_kNN; a random colony, star, ship or empire that fits) before the steps
@@ -102,8 +104,8 @@ for _dest, _size in TAIL:
 class TurnRunner(BS.Runner):
     """One emulator: `turn` loads a save and runs the steps."""
 
-    def __init__(self, exe: Path, save: bytes, pictures: list[bytes] | None = None):
-        super().__init__(exe, save)
+    def __init__(self, exe: Path, save: bytes, pictures: list[bytes] | None = None, bombard: str = "drawn"):
+        super().__init__(exe, save, bombard)
         o = self.o
         self.pictures = pictures                # the 12 smallest nebula pictures of the player's data, None = no nebulae
         self.grids = [o.alloc(0x10 + max(len(p) for p in pictures)) for _ in range(4)] if pictures else []
@@ -643,6 +645,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=1, help="seed of the injected slots and the changed states")
     ap.add_argument("--chain", type=int, default=0, metavar="N", help="play N turns in a row from each save")
     ap.add_argument("--keep", action="store_true", help="with --chain: go on in memory instead of loading every turn")
+    ap.add_argument("--bombard", choices=("drawn", "real"), default="drawn",
+                    help="with Tactical Combat on: a computer's bombardment of a colony by a stand-in (not comparable) or for real")
     ap.add_argument("--trace", default="", help="debug: hex addresses whose calls are logged with the draw count")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -670,7 +674,7 @@ def main() -> int:
         for k in range(max(1, a.chain)):
             keep = a.keep and k > 0
             if runner is None:
-                runner = TurnRunner(exe, save, pictures)
+                runner = TurnRunner(exe, save, pictures, a.bombard)
                 if a.trace:
                     runner.trace([int(x, 16) for x in a.trace.split(",")])
             turn = f"{name}_t{k:03d}" if a.chain else name
