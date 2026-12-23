@@ -9,6 +9,8 @@
 
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "rule_read.hpp"
@@ -17,6 +19,7 @@ namespace openmoo2::sim {
 
 using namespace rule_read;
 
+// Reads the turn.* rows of the rule file, then the invaders' rows.
 // Reads the turn.* rows of the rule file, then the invaders' rows.
 Expected<TurnSmallRules, std::string> TurnSmallRules::from_rule_file(const RuleFile& f) {
     TurnSmallRules r;
@@ -114,6 +117,7 @@ void controller_pass(TurnState& ts, int base_refund) {
         ts.stars.w8(s, kStController, kFreeController);
     }
     // The first claimant holds the star; a second empire makes it contested.
+    // The first claimant holds the star; a second empire makes it contested.
     auto claim = [&ts](int star, int owner, std::vector<std::uint8_t>* mask) {
         const int cur = ts.stars.i8(star, kStController);
         if (cur == kFreeController) {
@@ -126,6 +130,7 @@ void controller_pass(TurnState& ts, int base_refund) {
             ts.stars.w8(star, kStController, kNoController);
         }
     };
+    // Claims: colony ships and outpost ships in orbit, then colonies with building 11.
     // Claims: colony ships and outpost ships in orbit, then colonies with building 11.
     for (int i = ts.num_ships - 1; i >= 0; --i) {
         const int kind = ts.ships.u8(i, kShKind);
@@ -141,6 +146,7 @@ void controller_pass(TurnState& ts, int base_refund) {
             claim(ts.planets.u8(planet, kPlStar), ts.colonies.u8(c, kCoOwner), &by_kind1);
         }
     }
+    // A claim stands only while there is something left to settle.
     // A claim stands only while there is something left to settle.
     for (int s = stars - 1; s >= 0; --s) {
         const int ctl = ts.stars.u8(s, kStController);
@@ -206,6 +212,7 @@ void controller_pass(TurnState& ts, int base_refund) {
 }  // namespace
 
 // Per star: which empires have a ship in orbit, which monster sides are there.
+// Per star: which empires have a ship in orbit, which monster sides are there.
 StarPresence star_presence(const TurnState& ts) {
     StarPresence p;
     const auto n = static_cast<std::size_t>(std::max(ts.num_stars, 0));
@@ -232,6 +239,8 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
     for (int s = ts.num_stars - 1; s >= 0; --s) {
         // A claimed marker of an earlier turn goes away together with the planet specials of the star.
         if (ts.stars.u8(s, kStSpecial) >= 50) {
+            OPENMOO2_LOG_DEBUG("sim", "turn {}: star {}: the claimed special {} is removed", turn_text(ts.stardate), s,
+                               ts.stars.u8(s, kStSpecial));
             OPENMOO2_LOG_DEBUG("sim", "turn {}: star {}: the claimed special {} is removed", turn_text(ts.stardate), s,
                                ts.stars.u8(s, kStSpecial));
             // 1.31 wipes the planet specials of the star here too (fix.specials.claimed_system_keeps_planets keeps
@@ -270,6 +279,9 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
         OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} discovers special {} at star {}", turn_text(ts.stardate), e,
                            special, s);
         // 2 and 3 = money, 7 = a colony joins, 8 = marked for later, 10 = artifacts.
+        OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} discovers special {} at star {}", turn_text(ts.stardate), e,
+                           special, s);
+        // 2 and 3 = money, 7 = a colony joins, 8 = marked for later, 10 = artifacts.
         if (special == 2 || special == 3) {
             const int cash = r.discovery_cash[special == 2 ? 0 : 1];
             ts.players.w32(e, kPlTreasury,
@@ -300,6 +312,7 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
 }
 
 void crew_training(TurnState& ts, const TurnSmallRules& r, const LeaderRules& lr) {
+    OPENMOO2_LOG_TRACE("sim", "turn {}: crew training of {} ship slots", turn_text(ts.stardate), kShipSlotCount);
     OPENMOO2_LOG_TRACE("sim", "turn {}: crew training of {} ship slots", turn_text(ts.stardate), kShipSlotCount);
     // Best skill value of the colony leaders of each empire.
     std::array<int, 8> best{};
@@ -334,6 +347,7 @@ void crew_training(TurnState& ts, const TurnSmallRules& r, const LeaderRules& lr
             best[static_cast<std::size_t>(emp)] = value;
         }
     }
+    // Every ship of an empire gains experience and takes the level it has earned.
     // Every ship of an empire gains experience and takes the level it has earned.
     for (int i = 0; i < kShipSlotCount; ++i) {
         const int owner = ts.ships.i8(i, kShOwner);
@@ -402,6 +416,8 @@ void grow_treaty(TurnState& ts, int p, int q, int cur_off, int tgt_off, int targ
     ts.players.w16(p, cur_off + 2 * q, static_cast<std::uint16_t>(next));
     OPENMOO2_LOG_TRACE("sim", "turn {}: treaty value of empire {} with {}: {} -> {} (target {})", turn_text(ts.stardate),
                        p, q, cur, next, target);
+    OPENMOO2_LOG_TRACE("sim", "turn {}: treaty value of empire {} with {}: {} -> {} (target {})", turn_text(ts.stardate),
+                       p, q, cur, next, target);
 }
 
 }  // namespace
@@ -410,6 +426,7 @@ void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::f
     constexpr int kTradeFlag = 0x62F, kResearchFlag = 0x637, kTrade = 0x5A4, kTradeTarget = 0x5B4, kResearch = 0x5C6,
                   kResearchTarget = 0x5D6, kCitizens = 0x5A2, kCitizensAll = 0x5C4, kGovernment = 0x89F,
                   kFamous = 0x8B7;
+    // Trade and research treaties grow toward their value (leaders with the skill flags 8 and 4 add to trade).
     // Trade and research treaties grow toward their value (leaders with the skill flags 8 and 4 add to trade).
     for (int p = ts.num_players - 1; p >= 0; --p) {
         for (int q = ts.num_players - 1; q >= 0; --q) {
@@ -474,6 +491,8 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
     constexpr int kQueueWords = 7, kQueueFirst = 0x115, kQueueFree = -100, kPlControl = 0x24;
     // Free ship slots are stamped with the empire that may use them this turn: first the invaders' share, then the
     // local player's queued ships, then everybody's in turn.
+    // Free ship slots are stamped with the empire that may use them this turn: first the invaders' share, then the
+    // local player's queued ships, then everybody's in turn.
     std::array<int, 8> queued{};
     for (int c = 0; c < ts.num_colonies; ++c) {
         const int owner = ts.colonies.i8(c, kCoOwner);
@@ -512,6 +531,8 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
             rest.push_back(i);
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: free ship slots: {} for invaders, {} for empire {}, {} shared",
+                       turn_text(ts.stardate), reserved, viewer_got, viewer, rest.size());
     OPENMOO2_LOG_DEBUG("sim", "turn {}: free ship slots: {} for invaders, {} for empire {}, {} shared",
                        turn_text(ts.stardate), reserved, viewer_got, viewer, rest.size());
     const int empires = ts.num_players;
@@ -572,6 +593,8 @@ void star_controller_pass(TurnState& ts, int base_refund) {
     }
     OPENMOO2_LOG_DEBUG("sim", "turn {}: {} free colony slots, per empire [{}]", turn_text(ts.stardate),
                        free_slots.size(), joined(quota));
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: {} free colony slots, per empire [{}]", turn_text(ts.stardate),
+                       free_slots.size(), joined(quota));
     // Hand them out round robin from empire (stardate mod empires) while an empire still has less than its quota.
     const int n = std::max(ts.num_players, 1);
     std::array<int, 8> given{};
@@ -593,6 +616,7 @@ void star_controller_pass(TurnState& ts, int base_refund) {
     }
 }
 
+// Who is in contact and in range of whom, from the colonies of both; a new contact is counted and flagged.
 // Who is in contact and in range of whom, from the colonies of both; a new contact is counted and flagged.
 void contact_recalc(MovementState& m, const Movement& mv) {
     auto& pl = m.players;
@@ -678,6 +702,7 @@ bool bit(int mask, int k) {
 }  // namespace
 
 // Warships in orbit blockade the colonies of empires they are at war with; the blocked ones hold it against them.
+// Warships in orbit blockade the colonies of empires they are at war with; the blocked ones hold it against them.
 void star_blockade_pass(TurnState& ts, const std::function<void(int, int, int, int)>& relation) {
     constexpr int kTreaty = 0x627;
     auto& st = ts.stars;
@@ -713,6 +738,8 @@ void star_blockade_pass(TurnState& ts, const std::function<void(int, int, int, i
             for (int o = ts.num_players - 1; o >= 0; --o) {
                 if (bit(st.u8(star, kStarBlockers + q), o) && !bit(st.u8(star, kStarColonies), o)) {
                     const int amount = -static_cast<int>(ts.rng.rnd(5));
+                    OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} blockades empire {} at star {} (relations {})",
+                                       turn_text(ts.stardate), o, q, star, amount);
                     OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} blockades empire {} at star {} (relations {})",
                                        turn_text(ts.stardate), o, q, star, amount);
                     relation(amount, o, q, star);
@@ -778,6 +805,7 @@ constexpr int kPopPlanets = 256;  // the planet of a transport is a byte
 }  // namespace
 
 // Colonists under way (the empire's list at +0x42): count down the turns, then join the colony or die.
+// Colonists under way (the empire's list at +0x42): count down the turns, then join the colony or die.
 void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race_limit,
                          const std::function<void(int, int, int, int, bool)>& report) {
     constexpr int kCount = 0x40, kList = 0x42, kClosedBy = 25;
@@ -830,6 +858,7 @@ void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race
 }
 
 // Ships in orbit at an own colony (monsters anywhere) get the newest drive and are repaired.
+// Ships in orbit at an own colony (monsters anywhere) get the newest drive and are repaired.
 void ships_refresh(TurnState& ts, const std::array<int, 8>& drive, const std::function<int(int, int)>& speed) {
     auto& sh = ts.ships;
     for (int s = 0; s < ts.num_ships; ++s) {
@@ -869,6 +898,7 @@ constexpr int kPicks = 0x89F, kChangedPicks = 0x8BE, kPickCount = 31, kPicksChan
 constexpr int kPickTechState = 0x155, kTechKnown = 3;
 
 // The picks stored at +0x8BE become the empire's race picks (Evolutionary Mutation).
+// The picks stored at +0x8BE become the empire's race picks (Evolutionary Mutation).
 void use_changed_picks(RecordTable& players, int p) {
     for (int k = 1; k < kPickCount; ++k) {  // byte 0, the government, stays
         players.w8(p, kPicks + k, players.u8(p, kChangedPicks + k));
@@ -880,6 +910,7 @@ void changed_picks_step(TurnState& ts) {
     for (int p = ts.num_players - 1; p >= 0; --p) {
         if (ts.players.u8(p, kPicksChanged) != 0 && ts.players.u8(p, kPicksInUse) == 0) {
             OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} uses its changed race picks", turn_text(ts.stardate), p);
+            OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} uses its changed race picks", turn_text(ts.stardate), p);
             use_changed_picks(ts.players, p);
             ts.players.w8(p, kPicksInUse, 1);
         }
@@ -888,6 +919,7 @@ void changed_picks_step(TurnState& ts) {
 
 void ai_changes_picks(RecordTable& players, int p) {
     if (players.u8(p, kPickTechState) == kTechKnown && players.u8(p, kPicksChanged) == 0) {
+        OPENMOO2_LOG_DEBUG("sim", "computer empire {} changes its race picks", p);
         OPENMOO2_LOG_DEBUG("sim", "computer empire {} changes its race picks", p);
         use_changed_picks(players, p);
         players.w8(p, kPicksChanged, 1);
@@ -914,6 +946,7 @@ void star_hold_marks(TurnState& ts) {
         for (int p = ts.num_players - 1; p >= 0; --p) {
             const int hold = ts.stars.u8(star, kStarHold);
             if (bit(hold, p) && (here[static_cast<std::size_t>(star)] & ~(1 << p)) == 0) {
+                OPENMOO2_LOG_TRACE("sim", "star {}: the hold mark of empire {} is cleared", star, p);
                 OPENMOO2_LOG_TRACE("sim", "star {}: the hold mark of empire {} is cleared", star, p);
                 ts.stars.w8(star, kStarHold, hold & ~(1 << p));
             }
