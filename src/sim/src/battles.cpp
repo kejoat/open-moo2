@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -45,7 +46,7 @@ BattleSearch::BattleSearch(EconomyState& state, int num_stars, int tactical_off,
     : s_(state), num_stars_(num_stars), tactical_off_(tactical_off), game_mode_(game_mode), env_(std::move(env)) {}
 
 bool BattleSearch::human(int p) const {
-    return p >= 0 && p < 8 && s_.players.u8(p, kPlControl) == kHuman;
+    return layout_of(s_.players).empire(p) && s_.players.u8(p, kPlControl) == kHuman;
 }
 
 bool BattleSearch::anomaly_at(int star) const {
@@ -91,7 +92,7 @@ void BattleSearch::build_presence() {
                 continue;
             }
             const auto t = static_cast<std::size_t>(trip);
-            if (owner < 8) {
+            if (!layout_of(s_.players).special(owner)) {
                 if (auto* b = flat(trip, owner, 6)) {
                     *b = 1;
                 }
@@ -108,8 +109,8 @@ void BattleSearch::build_presence() {
                     continue;
                 }
             } else {
-                presence.nonplayer[t] =
-                    static_cast<std::uint8_t>(presence.nonplayer[t] | ((1U << ((owner - 8) & 31)) & 0xFF));
+                presence.nonplayer[t] = static_cast<std::uint8_t>(
+                    presence.nonplayer[t] | ((1U << (layout_of(s_.players).special_index(owner) & 31)) & 0xFF));
             }
             presence.needs[t] = static_cast<std::uint16_t>(presence.needs[t] | ((1U << (owner & 31)) & 0xFFFF));
         } else if (kind == 2 && s_.ships.u8(i, kShMode) == 1) {
@@ -142,7 +143,7 @@ bool BattleSearch::may_attack(int a, int b) {
     if (a == b) {
         return false;
     }
-    if (a < 8 && !human(a)) {
+    if (!layout_of(s_.players).special(a) && !human(a)) {
         const int t = s_.players.u8(a, kPlTreaty + b);
         if (t != 0) {
             return t >= 4 && t <= 6;
@@ -184,8 +185,9 @@ void BattleSearch::collect_targets(int star, int attacker) {
     const int np = presence.nonplayer.at(static_cast<std::size_t>(star));
     if (np != 0) {
         for (int k = 6; k >= 0; --k) {
-            if (attacker != 8 + k && ((np >> k) & 1) != 0) {
-                target_sides_.push_back(8 + k);
+            const int other = layout_of(s_.players).special_base + k;
+            if (attacker != other && ((np >> k) & 1) != 0) {
+                target_sides_.push_back(other);
             }
         }
     }
@@ -263,7 +265,7 @@ BattleSearch::Strengths BattleSearch::strength_info(int star, int player) {
                 }
             }
             for (int side = 8; side < kBattleSides; ++side) {
-                if (((np >> (side - 8)) & 1) != 0 && ((needs >> side) & 1) == 0) {
+                if (((np >> layout_of(s_.players).special_index(side)) & 1) != 0 && ((needs >> side) & 1) == 0) {
                     s.own[static_cast<std::size_t>(side)] +=
                         static_cast<std::uint32_t>(env_.strength(i, side) & 0xFFFF);
                 }
@@ -451,7 +453,8 @@ std::array<int, 3> BattleSearch::ai_target(int star, int player) {
 // The choice of a monster or the invaders: a random colony, else a random fleet; empires that monsters shy away from
 // only when there is no other.
 std::pair<int, int> BattleSearch::npc_target(int star, int side) {
-    if (side == 13) {
+    const EmpireLayout& lay = layout_of(s_.players);
+    if (lay.is(SpecialOwner::monster_4, side)) {
         return {-1, -1};
     }
     if (star == num_stars_) {
@@ -477,7 +480,7 @@ std::pair<int, int> BattleSearch::npc_target(int star, int side) {
         int n_shy = 0, n_free = 0;
         for (int k = static_cast<int>(target_sides_.size()) - 1; k >= 0; --k) {
             const int d = target_sides_[static_cast<std::size_t>(k)];
-            if (d >= 8 || s_.players.u8(d, kPlMonsterShy) != 0) {
+            if (lay.special(d) || s_.players.u8(d, kPlMonsterShy) != 0) {
                 if (rnd(++n_shy) == 1) {
                     shy = d;
                 }
@@ -524,14 +527,15 @@ bool BattleSearch::ai_can_retreat(int p, int colony) const {
 // winner (1 the attacker).
 int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std::vector<int>& fd, int star, int colony,
                            int flag) {
+    const EmpireLayout& lay = layout_of(s_.players);
     if ((fa.empty() || (fd.empty() && colony == -1)) && star != num_stars_) {
         return 0;
     }
     if (interesting != nullptr) {
-        if (attacker < 8) {
+        if (!lay.special(attacker)) {
             (*interesting)[static_cast<std::size_t>(attacker)] = 1;
         }
-        if (defender < 8 && defender >= 0) {
+        if (lay.empire(defender)) {
             (*interesting)[static_cast<std::size_t>(defender)] = 1;
         }
     }
@@ -555,7 +559,7 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
         }
     } else {
         f.ai_retreat = 1;
-        if (attacker >= 8 || defender >= 8) {
+        if (lay.special(attacker) || lay.special(defender)) {
             f.ai_retreat = 0;
         } else if (human(attacker)) {
             if (!human(defender)) {
@@ -601,7 +605,7 @@ void BattleSearch::determine_retreat(int star, int side, int colony) {
         presence.at(star, side, 6) = 0;
         return;
     }
-    if (side < 8 && s_.players.u8(side, kPlFastShips) == 0 && env_.flux_running()) {
+    if (!layout_of(s_.players).special(side) && s_.players.u8(side, kPlFastShips) == 0 && env_.flux_running()) {
         // the hyperspace flux: the ships that would withdraw are lost with their officers
         for (int i = s_.num_ships - 1; i >= 0; --i) {
             if (!here(i)) {
@@ -653,7 +657,8 @@ void BattleSearch::update_needs(int star, int a, int b) {
     const int np = presence.nonplayer.at(static_cast<std::size_t>(star));
     for (const int x : {a, b}) {
         // A monster side is tested with a shift by its side number (not side - 8), so its bit always goes.
-        const bool stays = x >= 8 ? ((np >> (x & 31)) & 1) != 0 : presence.at(star, x, 6) != 0;
+        const bool stays =
+            layout_of(s_.players).special(x) ? ((np >> (x & 31)) & 1) != 0 : presence.at(star, x, 6) != 0;
         if (!stays) {
             needs = static_cast<std::uint16_t>(needs & ~(1U << (x & 31)));
         }
@@ -662,9 +667,10 @@ void BattleSearch::update_needs(int star, int a, int b) {
 
 // One attack on a side or a planet's colony, and everything that follows from its result.
 int BattleSearch::one_battle(int star, int attacker, int side, int planet, int flag) {
+    const EmpireLayout& lay = layout_of(s_.players);
     int colony = planet != -1 ? s_.planets.i16(planet, 0) : -1;
     const int defender = side != -1 ? side : s_.colonies.i8(colony, kCoOwner);
-    if (attacker < 8 && defender < 8) {
+    if (!lay.special(attacker) && !lay.special(defender)) {
         s_.players.w8(attacker, kPlNoWar + defender, 0);
     }
     current_ = star;
@@ -675,10 +681,12 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
         colony = s_.planets.i16(planet, 0);  // read again, as the original: the battle may have destroyed the colony
     }
     auto& np = presence.nonplayer.at(static_cast<std::size_t>(star));
-    const auto clear_side = [&np](int s) { np = static_cast<std::uint8_t>(np & ~((1U << ((s - 8) & 31)) & 0xFF)); };
+    const auto clear_side = [&np, &lay](int s) {
+        np = static_cast<std::uint8_t>(np & ~((1U << (lay.special_index(s) & 31)) & 0xFF));
+    };
     // The defender lost: its ships withdraw or are lost.
     if (r >= 0) {
-        if (defender < 8) {
+        if (!lay.special(defender)) {
             if (presence.at(star, defender, 0) == 0 && colony == -1) {
                 kill_noncombat(fd);
             } else {
@@ -690,20 +698,20 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
     }
     // The attacker lost or nobody won.
     if (r <= 0) {
-        if (attacker < 8) {
+        if (!lay.special(attacker)) {
             determine_retreat(star, attacker, -1);
         } else {
             clear_side(attacker);
         }
         // Winning against or as the guardian (side 9) and winning at the extra star set the story marks.
-        if (attacker == 9) {
+        if (lay.is(SpecialOwner::guardian, attacker)) {
             s_.players.w8(defender, kPlOrion, 1);
             env_.orion_leader(defender);
         }
         if (r < 0) {
             collect_ships(star, attacker, defender, fa, fd);
             if (fd.empty()) {
-                if (defender >= 8) {
+                if (lay.special(defender)) {
                     clear_side(defender);
                 } else {
                     reset_presence(star, defender);
@@ -711,7 +719,7 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
             }
         }
     } else {
-        if (defender == 9) {
+        if (lay.is(SpecialOwner::guardian, defender)) {
             s_.players.w8(attacker, kPlOrion, 1);
             env_.orion_leader(attacker);
         }
@@ -721,7 +729,7 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
         } else {
             collect_ships(star, attacker, defender, fa, fd);
             if (fa.empty()) {
-                if (attacker >= 8) {
+                if (lay.special(attacker)) {
                     clear_side(attacker);
                 } else {
                     reset_presence(star, attacker);
@@ -738,9 +746,10 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
 // 0xE9CD3: one monster leaves (the lowest slot when several came together); the others stay and do not attack in this
 // turn, because the side's mark at the star goes.
 void BattleSearch::pay_monster(int player, int from, int to) {
+    const int payee = layout_of(s_.players).code(kPayingMonster);
     int ship = -1;
     for (int i = s_.num_ships - 1; i >= 0; --i) {
-        if (s_.ships.i8(i, kShOwner) == kPayingMonsterSide && s_.ships.u16(i, kShTrip) == (from & 0xFFFF)) {
+        if (s_.ships.i8(i, kShOwner) == payee && s_.ships.u16(i, kShTrip) == (from & 0xFFFF)) {
             ship = i;
         }
     }
@@ -749,7 +758,7 @@ void BattleSearch::pay_monster(int player, int from, int to) {
     }
     s_.players.w32(player, kPlReserve, s_.players.u32(player, kPlReserve) - static_cast<std::uint32_t>(kMonsterDemand));
     auto& np = presence.nonplayer.at(static_cast<std::size_t>(from));
-    np = static_cast<std::uint8_t>(np & ~(1U << (kPayingMonsterSide - 8)));
+    np = static_cast<std::uint8_t>(np & ~(1U << layout_of(s_.players).special_index(payee)));
     OPENMOO2_LOG_DEBUG("sim", "empire {} pays the monster at star {} to leave for star {}", player, from, to);
 }
 
@@ -772,11 +781,11 @@ void BattleSearch::run() {
         }
         int side = -1, colony = -1, flag = 0;
         // The choice: the human is asked once per star and turn, the computer decides.
-        if (attacker < 8) {
+        if (!layout_of(s_.players).special(attacker)) {
             if (human(attacker)) {
                 if (((s_.stars.u8(star, kStDeclined) >> attacker) & 1) == 0) {
                     if (star == num_stars_) {
-                        side = 8;  // the extra star: the attack needs no question
+                        side = layout_of(s_.players).code(SpecialOwner::invaders);  // the extra star needs no question
                     } else if (!target_colonies_.empty() || !target_sides_.empty()) {
                         if (interesting != nullptr) {
                             (*interesting)[static_cast<std::size_t>(attacker)] = 1;
@@ -810,7 +819,7 @@ void BattleSearch::run() {
             s_.players.w8(defender, kPlLastAttacker, attacker);
         }
         // A monster that can be paid to leave.
-        if (attacker == kPayingMonsterSide && colony != -1 && human(defender)) {
+        if (layout_of(s_.players).is(kPayingMonster, attacker) && colony != -1 && human(defender)) {
             const int answer = env_.monster_popup(defender, star);
             // The dialog only offers what can be paid and another star.
             if (answer >= 0 && answer < num_stars_ && answer != star &&
@@ -832,7 +841,7 @@ void BattleSearch::eliminated_players() {
     std::array<bool, 8> alive{};
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
         const int o = s_.colonies.i8(c, kCoOwner);
-        if (o >= 0 && o < 8 && s_.colonies.u8(c, kCoOutpost) == 0) {
+        if (layout_of(s_.players).empire(o) && s_.colonies.u8(c, kCoOutpost) == 0) {
             alive[static_cast<std::size_t>(o)] = true;
         }
     }
@@ -870,19 +879,19 @@ int TechLookups::best_weapon(int p, int kind_a, int kind_b, int fallback) const 
 
 // The strongest missile or torpedo, beam, bomb; shield, drive, computer, armour by level.
 int TechLookups::missile(int p) const {
-    if (p < 8) {
+    if (!layout_of(pl_).special(p)) {
         return best_weapon(p, 1, 2, 14);
     }
-    switch (p) {
-        case 9:
+    switch (layout_of(pl_).special_kind(p)) {
+        case SpecialOwner::guardian:
             return 0x14;
-        case 12:
+        case SpecialOwner::monster_3:
             return 0x28;
-        case 8:
-        case 10:
-        case 11:
-        case 13:
-        case 14:
+        case SpecialOwner::invaders:
+        case SpecialOwner::monster_1:
+        case SpecialOwner::monster_2:
+        case SpecialOwner::monster_4:
+        case SpecialOwner::monster_5:
             return 0x11;
         default:
             return 14;
@@ -890,22 +899,22 @@ int TechLookups::missile(int p) const {
 }
 
 int TechLookups::beam(int p) const {
-    if (p < 8) {
+    if (!layout_of(pl_).special(p)) {
         return best_weapon(p, 0, 0, 3);
     }
-    switch (p) {
-        case 8:
+    switch (layout_of(pl_).special_kind(p)) {
+        case SpecialOwner::invaders:
             return 0xB;
-        case 9:
+        case SpecialOwner::guardian:
             return 4;
-        case 10:
-        case 13:
+        case SpecialOwner::monster_1:
+        case SpecialOwner::monster_4:
             return 1;
-        case 11:
+        case SpecialOwner::monster_2:
             return 0x2A;
-        case 12:
+        case SpecialOwner::monster_3:
             return 9;
-        case 14:
+        case SpecialOwner::monster_5:
             return 0x2B;
         default:
             return 3;
@@ -913,11 +922,12 @@ int TechLookups::beam(int p) const {
 }
 
 int TechLookups::bomb(int p) const {
-    return p < 8 ? best_weapon(p, 3, 3, 0x15) : 0x18;
+    return !layout_of(pl_).special(p) ? best_weapon(p, 3, 3, 0x15) : 0x18;
 }
 
 int TechLookups::shield(int p) const {
-    if (p < 8) {
+    const EmpireLayout& lay = layout_of(pl_);
+    if (!layout_of(pl_).special(p)) {
         int best = 0;
         for (int k = 1; k < 6; ++k) {
             if (known(p, static_cast<int>(d_.shield[static_cast<std::size_t>(k)][0]))) {
@@ -926,11 +936,11 @@ int TechLookups::shield(int p) const {
         }
         return best;
     }
-    return p == 8 ? 7 : p == 9 ? 3 : 0;
+    return lay.is(SpecialOwner::invaders, p) ? 7 : lay.is(SpecialOwner::guardian, p) ? 3 : 0;
 }
 
 int TechLookups::drive(int p) const {
-    if (p < 8) {
+    if (!layout_of(pl_).special(p)) {
         int best = 0;
         for (int k = 1; k < 7; ++k) {
             if (known(p, static_cast<int>(d_.drive[static_cast<std::size_t>(k)][0]))) {
@@ -939,16 +949,16 @@ int TechLookups::drive(int p) const {
         }
         return best;
     }
-    switch (p) {
-        case 8:
-        case 12:
-        case 13:
+    switch (layout_of(pl_).special_kind(p)) {
+        case SpecialOwner::invaders:
+        case SpecialOwner::monster_3:
+        case SpecialOwner::monster_4:
             return 6;
-        case 9:
-        case 11:
+        case SpecialOwner::guardian:
+        case SpecialOwner::monster_2:
             return 4;
-        case 10:
-        case 14:
+        case SpecialOwner::monster_1:
+        case SpecialOwner::monster_5:
             return 2;
         default:
             return 0;
@@ -956,7 +966,7 @@ int TechLookups::drive(int p) const {
 }
 
 int TechLookups::computer(int p) const {
-    if (p < 8) {
+    if (!layout_of(pl_).special(p)) {
         int best = 0;
         for (int k = 1; k < 6; ++k) {
             if (known(p, static_cast<int>(d_.computer[static_cast<std::size_t>(k)][0]))) {
@@ -969,7 +979,7 @@ int TechLookups::computer(int p) const {
 }
 
 int TechLookups::armour(int p) const {
-    if (p < 8) {
+    if (!layout_of(pl_).special(p)) {
         int best = 1;
         for (int k = 2; k < 7; ++k) {
             if (known(p, static_cast<int>(d_.armour[static_cast<std::size_t>(k)][0]))) {
@@ -978,13 +988,13 @@ int TechLookups::armour(int p) const {
         }
         return best;
     }
-    return p < 10 ? 6 : (p < 15 ? 0 : 1);
+    return !layout_of(pl_).from_monsters(p) ? 6 : (layout_of(pl_).monster(p) ? 0 : 1);
 }
 
 // Beam attack of the empire's computer plus the race bonus.
 int TechLookups::attack(int p) const {
     int v = static_cast<int>(c_.computer_attack.at(static_cast<std::size_t>(computer(p))));
-    if (p < 8) {
+    if (!layout_of(pl_).special(p)) {
         v += pl_.i8(p, kPlRaceAttack);
     }
     return s16v(v);
@@ -992,8 +1002,12 @@ int TechLookups::attack(int p) const {
 
 // The best special weapon or fighter the hull can carry.
 int TechLookups::hull_special(int p, int hull) const {
-    if (p >= 8) {
-        return p == 8 ? 0x25 : p == 10 ? 0x2D : p == 13 ? 0x2C : 0;
+    const EmpireLayout& lay = layout_of(pl_);
+    if (lay.special(p)) {
+        return lay.is(SpecialOwner::invaders, p)    ? 0x25
+               : lay.is(SpecialOwner::monster_1, p) ? 0x2D
+               : lay.is(SpecialOwner::monster_4, p) ? 0x2C
+                                                    : 0;
     }
     int best = 0;
     int rank = 0;
@@ -1085,15 +1099,16 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
     h.apply_artemis = [&env](int flag) { return env.net_apply(flag); };
     h.ship_structure = [&cs, &env, &lend](int ship, int pct) {
         const int owner = cs.ship_tab.i8(ship, kShOwner);
-        if (owner <= 9) {
+        const EmpireLayout& lay = layout_of(cs.players);
+        if (!lay.from_monsters(owner)) {
             int v = 0;  // the design helper reads the campaign tables: lent back for the call
             lend([&] { v = env.design_structure(ship); });
             return v;
         }
         static constexpr std::array<std::array<int, 2>, 5> kMonster = {
             {{400, 750}, {500, 2500}, {500, 2500}, {300, 1000}, {500, 1500}}};
-        if (owner <= 14) {
-            return kMonster[static_cast<std::size_t>(owner - 10)][cs.ship_tab.u8(ship, 0x13) != 0 ? 1 : 0];
+        if (lay.monster(owner)) {
+            return kMonster[static_cast<std::size_t>(lay.monster_kind(owner))][cs.ship_tab.u8(ship, 0x13) != 0 ? 1 : 0];
         }
         return pct;  // the caller's register
     };

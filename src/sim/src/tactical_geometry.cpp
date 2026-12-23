@@ -7,6 +7,7 @@
 #include <cstdlib>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "rule_read.hpp"
 
@@ -112,7 +113,7 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
     CombatHooks& h = c_.hooks;
     h.officer_level = [this](int officer) { return officer_level(officer); };
     h.best_drive = [this](int p) {
-        if (p < 8) {
+        if (!layout_of(s_.combat.players).special(p)) {
             int best = 0;
             for (int k = 1; k <= 6; ++k) {
                 if (known(p, t_.drive_tech[static_cast<std::size_t>(k)])) {
@@ -121,10 +122,23 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
             }
             return best;
         }
-        return p == 8 || p == 12 || p == 13 ? 6 : p == 9 || p == 11 ? 4 : p == 10 || p == 14 ? 2 : 0;
+        switch (layout_of(s_.combat.players).special_kind(p)) {
+            case SpecialOwner::invaders:
+            case SpecialOwner::monster_3:
+            case SpecialOwner::monster_4:
+                return 6;
+            case SpecialOwner::guardian:
+            case SpecialOwner::monster_2:
+                return 4;
+            case SpecialOwner::monster_1:
+            case SpecialOwner::monster_5:
+                return 2;
+            default:
+                return 0;
+        }
     };
     h.best_computer = [this](int p) {
-        if (p < 8) {
+        if (!layout_of(s_.combat.players).special(p)) {
             int best = 0;
             for (int k = 1; k <= 5; ++k) {
                 if (known(p, t_.computer_tech[static_cast<std::size_t>(k)])) {
@@ -545,7 +559,7 @@ int TacticalBattle::colony_defences() const {
 // The empire's best armour level and best ship shield.
 int TacticalBattle::best_armour(int owner) const {
     owner = s16(owner);
-    if (owner < 8) {
+    if (!layout_of(s_.combat.players).special(owner)) {
         int best = 1;
         for (int k = 2; k < 7; ++k) {
             if (known(owner, r_.ground_armour[static_cast<std::size_t>(k)][0])) {
@@ -554,12 +568,13 @@ int TacticalBattle::best_armour(int owner) const {
         }
         return best;
     }
-    return owner <= 9 ? 6 : owner <= 14 ? 0 : 1;
+    return !layout_of(s_.combat.players).from_monsters(owner) ? 6 : layout_of(s_.combat.players).monster(owner) ? 0 : 1;
 }
 
 int TacticalBattle::best_ship_shield(int owner) const {
+    const EmpireLayout& lay = layout_of(s_.combat.players);
     owner = s16(owner);
-    if (owner < 8) {
+    if (!lay.special(owner)) {
         int best = 0;
         for (int k = 1; k < 6; ++k) {
             if (known(owner, t_.shield_tech[static_cast<std::size_t>(k)])) {
@@ -568,7 +583,7 @@ int TacticalBattle::best_ship_shield(int owner) const {
         }
         return best;
     }
-    return owner == 8 ? 7 : owner == 9 ? 3 : 0;
+    return lay.is(SpecialOwner::invaders, owner) ? 7 : lay.is(SpecialOwner::guardian, owner) ? 3 : 0;
 }
 
 // Hit points left for the computer's estimates: internal systems, armour, structure and shields; the planet slot

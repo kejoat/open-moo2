@@ -6,6 +6,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -16,13 +17,12 @@ constexpr int kKind = 0x11;
 constexpr int kOwner = 0x63;
 constexpr int kOfficer = 0x74;  // s16, -1 none
 constexpr int kDamage = 0x7D;
-constexpr int kFirstForeignOwner = 8;
 constexpr std::uint32_t kSeed = 0x5EED0303U;  // fixed: the same sides give the same words
 
 // Only what is known of a foreign ship stays.
-void reduce(RecordTable& ships, int ship) {
+void reduce(RecordTable& ships, const EmpireLayout& lay, int ship) {
     const int owner = ships.u8(ship, kOwner);
-    if (owner >= kFirstForeignOwner) {
+    if (lay.special(owner)) {
         ships.w16(ship, kOfficer, -1);
         ships.w8(ship, kDamage, 0);
         return;
@@ -51,7 +51,7 @@ std::optional<BattleForecast> forecast_battle(const EconomyState& state, const F
     // The attacker's knowledge: a copy with the defender's ships reduced.
     EconomyState known = state;
     for (const int ship : sides.defender) {
-        reduce(known.ships, ship);
+        reduce(known.ships, layout_of(known.players), ship);
     }
     BattleFight fight;
     fight.attacker = known.ships.u8(sides.attacker.front(), kOwner);

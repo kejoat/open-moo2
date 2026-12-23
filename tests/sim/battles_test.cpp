@@ -228,8 +228,8 @@ TEST_CASE("battles: a paid monster leaves the human's colony; without money or a
         EconomyState s = two_empires(false);
         s.players.w8(1, 0x28, 100);  // the owner of the colony is the human
         s.players.w32(1, 0x32, static_cast<std::uint32_t>(t.treasury));
-        warship(s, 0, kPayingMonsterSide, kStar);
-        warship(s, 1, kPayingMonsterSide, kStar);
+        warship(s, 0, kLayout8.code(kPayingMonster), kStar);
+        warship(s, 1, kLayout8.code(kPayingMonster), kStar);
         std::vector<std::pair<int, int>> sent;
         int asked = 0, fights = 0;
         BattleEnv env;

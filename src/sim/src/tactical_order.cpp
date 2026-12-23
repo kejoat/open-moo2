@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/tactical.hpp"
 
 namespace openmoo2::sim {
@@ -160,7 +161,7 @@ TacticalRefusal TacticalBattle::check_board(const TacticalOrder& order) const {
     }
     const int rng = s16(range_to_ship(cur, t));
     const int reach = c_.has_special(cur, kSpTransporter) != 0 ? kTransporterReach : 1;
-    if (S.u8(t, sf::owner) >= 9) {
+    if (layout_of(s_.combat.players).from_guardian(S.u8(t, sf::owner))) {
         return TacticalRefusal::board_monster;
     }
     if (t == 0) {
