@@ -38,6 +38,7 @@ bool own_colony(const Session& session, std::size_t colony) {
     return c.used() && c.owner == session.viewer && c.raw[kOutpostByte] == 0;
 }
 
+// The waiting items of one of the viewer's colonies; none = no entry.
 void set_waiting(Session& session, std::uint16_t colony, std::vector<std::int16_t> items) {
     forget_waiting(session, colony);
     if (!items.empty()) {
@@ -87,6 +88,7 @@ std::optional<ui::BuildListsArt> load_art(const Session& session, ui::ColoniesLi
     return art;
 }
 
+// The line shown after a list was put on colonies.
 std::string result_text(const std::string& list, std::size_t colonies, const ListResult& r, bool german) {
     if (colonies == 1) {
         return german ? std::format("{}: {} bestellt, {} warten", list, r.added, r.waiting)
@@ -98,6 +100,7 @@ std::string result_text(const std::string& list, std::size_t colonies, const Lis
 
 }  // namespace
 
+// The items of a colony that wait for a later turn.
 const BuildWait* waiting_at(const Session& session, std::uint16_t colony) noexcept {
     const auto it = std::ranges::find_if(
         session.build_waits, [&](const BuildWait& w) { return w.empire == session.viewer && w.colony == colony; });
@@ -109,6 +112,7 @@ void forget_waiting(Session& session, std::uint16_t colony) {
                   [&](const BuildWait& w) { return w.empire == session.viewer && w.colony == colony; });
 }
 
+// Orders what of a list the colony can build now; the rest waits.
 ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vector<std::int16_t>& items) {
     if (!session.rules || !own_colony(session, colony)) {
         return {};
@@ -138,6 +142,7 @@ ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vect
     return result;
 }
 
+// At the start of a turn: orders the waiting items that are possible now.
 void bring_in_waiting(Session& session) {
     if (!session.comforts.build_lists || !session.save) {
         return;
@@ -154,6 +159,7 @@ void bring_in_waiting(Session& session) {
     }
 }
 
+// A new colony gets the build list meant for its planet.
 void start_new_colony(Session& session, std::uint16_t planet) {
     if (!session.comforts.build_lists || session.build_lists.empty() || !session.save ||
         planet >= session.save->planets.size()) {
@@ -173,6 +179,7 @@ void start_new_colony(Session& session, std::uint16_t planet) {
     }
 }
 
+// Waiting items as sidecar lines, and back.
 std::vector<std::string> build_wait_lines(const Session& session) {
     std::vector<std::string> lines;
     for (const BuildWait& w : session.build_waits) {
@@ -195,6 +202,7 @@ void restore_build_waits(Session& session) {
     }
 }
 
+// The build lists window over the build screen, the colony screen or the colonies list.
 ui::Transition open_build_lists(Session& session, ui::Screen& top,
                                 std::function<void(const std::string&, const std::string&)> say) {
     if (!session.comforts.build_lists || !session.save || !session.assets || !session.rules) {
@@ -250,6 +258,8 @@ ui::Transition open_build_lists(Session& session, ui::Screen& top,
             all.waiting += r.waiting;
         }
         say(result_text(list.name, on.size(), all, false), result_text(list.name, on.size(), all, true));
+        OPENMOO2_LOG_DEBUG("app", "build list put on {} colonies: {} ordered, {} waiting", on.size(), all.added,
+                           all.waiting);
     };
     if (colony) {
         hooks.forget = [&session, c = *colony] { forget_waiting(session, c); };

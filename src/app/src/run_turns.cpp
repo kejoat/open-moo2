@@ -50,6 +50,7 @@ void read_windows(Session& session) {
     finish_turn_windows(session);
 }
 
+// The box shown while a run of turns goes on.
 ui::Transition status_box(Session& session, ui::GalaxyMapScreen& map);
 
 // The map's turn: the TURN button as the player presses it. A question of the turn warning or a refusal ends the run.
@@ -97,6 +98,7 @@ ui::Transition status_box(Session& session, ui::GalaxyMapScreen& map) {
 
 }  // namespace
 
+// Empires still in the game that a human plays.
 int human_empires(const Session& session) {
     int humans = 0;
     if (session.save) {
@@ -107,6 +109,7 @@ int human_empires(const Session& session) {
     return humans;
 }
 
+// Ends a run and notes why.
 void stop_run(Session& session, std::string_view english, std::string_view german) {
     if (!session.run.active) {
         return;
@@ -115,6 +118,7 @@ void stop_run(Session& session, std::string_view english, std::string_view germa
     session.run.stop(std::string{english}, std::string{german});
 }
 
+// Which of a turn's events is named as the reason to stop.
 const PendingStop* main_stop(const std::vector<PendingStop>& pending, const ComfortFeatures& settings) {
     const PendingStop* first_text = nullptr;
     const PendingStop* first = nullptr;
@@ -131,6 +135,8 @@ const PendingStop* main_stop(const std::vector<PendingStop>& pending, const Comf
     return first_text != nullptr ? first_text : first;
 }
 
+// Starts a run of turns from the map.
+// After each turn of a run: true = the next one follows.
 ui::Transition start_run(Session& session, ui::GalaxyMapScreen& map) {
     const auto refuse = [&](std::string_view english, std::string_view german) {
         session.run.note_english = english;
@@ -191,6 +197,7 @@ bool run_after_turn(Session& session, bool turn_ok) {
     return true;
 }
 
+// Puts the run's box up on the new map.
 void arm_run_turns(Session& session, ui::Screen& map) {
     auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
     if (galaxy == nullptr || !session.run.active) {
@@ -199,6 +206,7 @@ void arm_run_turns(Session& session, ui::Screen& map) {
     galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return status_box(session, self); });
 }
 
+// The message log window.
 ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.comforts.message_log || !session.assets) {
         return ui::Transition::stay();

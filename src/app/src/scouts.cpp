@@ -65,6 +65,7 @@ void wars_of(const Session& session, std::array<bool, 8>& owners, std::array<boo
     }
 }
 
+// Gives every waiting scout of the viewer its next star.
 // Sends every waiting ship of `ships` (scouts of the viewer) to its next star.
 void send(Session& session, ScoutReport& report) {
     if (!session.save || !session.rules) {
@@ -118,6 +119,7 @@ void send(Session& session, ScoutReport& report) {
         }
         const Scout scout = *entry;
         if (!choice.star) {
+            OPENMOO2_LOG_DEBUG("app", "scouts: no star left for ship {}, {} guarded", ship, choice.guarded);
             session.scouts.erase(entry);
             ++report.done;
             report.guarded += choice.guarded;
@@ -130,8 +132,10 @@ void send(Session& session, ScoutReport& report) {
                          .order = sim::MoveShips{.ships = {ship}, .star = static_cast<std::uint8_t>(*choice.star)}});
         session.last_destination = last;
         if (!result.ok()) {
+            OPENMOO2_LOG_DEBUG("app", "scouts: ship {} to star {} refused: {}", ship, *choice.star, result.message);
             continue;  // tried again at the next turn
         }
+        OPENMOO2_LOG_DEBUG("app", "scouts: ship {} sent to star {}", ship, *choice.star);
         session.scouts.push_back(scout);  // the order ended it, as every order does
         taken[*choice.star] = true;
         ++report.sent;
@@ -140,11 +144,13 @@ void send(Session& session, ScoutReport& report) {
 
 }  // namespace
 
+// Whether the viewer's ship explores by itself.
 bool is_scout(const Session& session, std::uint16_t ship) noexcept {
     return std::ranges::any_of(session.scouts,
                                [&](const Scout& s) { return s.empire == session.viewer && s.ship == ship; });
 }
 
+// The exploring key: starts the chosen ships, or ends it when all of them explore already.
 ScoutReport toggle_scouts(Session& session, const std::vector<std::uint16_t>& ships) {
     ScoutReport report;
     if (!session.comforts.scouts || !session.save || !session.rules) {
@@ -166,6 +172,7 @@ ScoutReport toggle_scouts(Session& session, const std::vector<std::uint16_t>& sh
             session.scouts.erase(find_scout(session.scouts, viewer, ship));
             ++report.stopped;
         }
+        OPENMOO2_LOG_DEBUG("app", "scouts: {} ships stop exploring", report.stopped);
         return report;
     }
     for (const std::uint16_t ship : chosen) {
@@ -175,10 +182,12 @@ ScoutReport toggle_scouts(Session& session, const std::vector<std::uint16_t>& sh
             ++report.started;
         }
     }
+    OPENMOO2_LOG_DEBUG("app", "scouts: {} ships start exploring", report.started);
     send(session, report);
     return report;
 }
 
+// The scouts' orders at the start of a turn.
 ScoutReport run_scouts(Session& session) {
     ScoutReport report;
     if (!session.comforts.scouts || !session.save || session.scouts.empty()) {
@@ -189,6 +198,7 @@ ScoutReport run_scouts(Session& session) {
     return report;
 }
 
+// An order of the player for a scout ends its exploring; a new name is taken over.
 void scouts_ordered(Session& session, const sim::Command& command) {
     if (session.scouts.empty()) {
         return;
@@ -217,6 +227,7 @@ void scouts_ordered(Session& session, const sim::Command& command) {
     }
 }
 
+// What the box says about a report; empty = nothing happened.
 std::string scout_words(const Session& session, const ScoutReport& report) {
     const bool de = session.language == Language::german;
     const auto ships = [de](int n) {
@@ -245,12 +256,14 @@ std::string scout_words(const Session& session, const ScoutReport& report) {
     return {};
 }
 
+// At the turn's start only "no star left" is told.
 void tell_scouts(Session& session, const ScoutReport& report) {
     if (report.done > 0) {
         session.pending_reports.push_back(render::utf8_to_font_text(scout_words(session, report)));
     }
 }
 
+// Scouts as sidecar lines, and back.
 std::vector<std::string> scout_lines(const Session& session) {
     std::vector<std::string> lines;
     for (const Scout& s : session.scouts) {
