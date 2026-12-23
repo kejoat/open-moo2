@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The galactic council: when it meets, how the computer players vote, the result and the end of the game.
 #include "openmoo2/sim/council.hpp"
 
 #include <algorithm>
 
 #include "economy_internal.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -21,6 +23,7 @@ constexpr int oElim = 0x24, oControl = 0x28, oPop = 0xA6, oGovernment = 0x1DF, o
 
 }  // namespace
 
+// Living empires and living humans; votes: one per started `vote_divisor` of population.
 int Council::alive_count() const {
     int n = 0;
     for (int p = 0; p < s_.num_players; ++p) {
@@ -47,6 +50,7 @@ int Council::votes_of(int p) const {
     return ceil_votes(s_.players.i16(p, oPop));
 }
 
+// A meeting when the interval is over (or none has been held), enough empires live and half the galaxy is settled.
 bool Council::trigger() {
     const int t = turn();
     if (t < r_.first_turn) {
@@ -62,9 +66,12 @@ bool Council::trigger() {
         return false;
     }
     s_.next_turn = s16((s_.stardate - r_.start_stardate + r_.interval) & 0xFFFF);
+    OPENMOO2_LOG_DEBUG("sim", "council: meeting convenes (game turn {}, {} empires alive, next at turn {})", t,
+                       alive_count(), s_.next_turn);
     return true;
 }
 
+// The colony owner of the Orion planet (kind 3 among the five orbits), 0xFF none.
 int Council::orion_owner_of(const std::array<std::array<int, 2>, 5>& orbits) {
     for (const auto& o : orbits) {
         if (o[0] == -1 || o[0] != 3 || o[1] == -1) {
@@ -75,6 +82,8 @@ int Council::orion_owner_of(const std::array<std::array<int, 2>, 5>& orbits) {
     return 0xFF;
 }
 
+// How much `voter` leans towards `cand` rather than `other`: war and alliance decide, else attitudes, traits and
+// agreements.
 int Council::leaning_score(int cand, int voter, int other) const {
     auto& pl = s_.players;
     const int tr = u8(voter, oTreaty + cand);
@@ -117,20 +126,24 @@ int Council::leaning_score(int cand, int voter, int other) const {
     if (u8(cand, oControl) == 100 && s_.difficulty > r_.scale_above_difficulty) {
         s = td(s16(s) * r_.scale_mul, s_.difficulty + r_.scale_mul);
     }
+    OPENMOO2_LOG_TRACE("sim", "council: empire {} leans to candidate {} with score {}", voter, cand, s16(s));
     return s16(s);
 }
 
+// A draw against the score.
 bool Council::leans(int cand, int voter, int other) {
     const int sc = leaning_score(cand, voter, other);
     return static_cast<int>(s_.rng.rnd(static_cast<std::uint32_t>(r_.vote_roll))) <= sc;
 }
 
+// Books a vote (0 abstain, 1 first, 2 second candidate) with its effect on relations.
 void Council::cast_vote(int vote, int voter) {
     const int a = s_.cand[0];
     const int b = s_.cand[1];
     const auto event = [&](int amount, int subject, int kind) {
         push(CouncilEffectKind::relation_event, {amount, voter, subject, kind});
     };
+    OPENMOO2_LOG_TRACE("sim", "council: empire {} casts vote {} with weight {}", voter, vote, s_.weight);
     if (vote == 0) {
         s_.state = cs_abstain;
         event(r_.abstain_event, b, 0);
@@ -153,6 +166,7 @@ void Council::cast_vote(int vote, int voter) {
     }
 }
 
+// The two most populous empires stand; the others vote, the heaviest first.
 void Council::setup() {
     const int n = s_.num_players;
     int best = 0;
@@ -200,8 +214,11 @@ void Council::setup() {
                      s16(ceil_votes(s_.players.i16(s_.cand[1], oPop)))};
     s_.total = s16(s_.total + s_.cand_votes[0]);
     s_.total = s16(s_.total + s_.cand_votes[1]);
+    OPENMOO2_LOG_TRACE("sim", "council: candidates {} and {}, {} voters, {} votes in all", s_.cand[0], s_.cand[1], nv,
+                       s_.total);
 }
 
+// Computer empires vote; the candidates vote for themselves.
 void Council::ai_votes() {
     const int a = s_.cand[0];
     const int b = s_.cand[1];
@@ -229,6 +246,7 @@ void Council::ai_votes() {
     }
 }
 
+// The human's vote: 0 first candidate, 1 second, else abstain.
 void Council::human_vote(int choice) {
     const int cur = s_.current;
     s_.weight = ceil_votes(s_.players.i16(cur, oPop));
@@ -247,8 +265,10 @@ void Council::human_vote(int choice) {
     }
     cast_vote(vote, cur);
     s_.voter = 0xFF;
+    OPENMOO2_LOG_TRACE("sim", "council: human empire {} votes {} with weight {}", cur, vote, s_.weight);
 }
 
+// A candidate with two thirds (by the rule values) is elected.
 void Council::count_votes() {
     const int need = td(s16(s_.total) * r_.need_mul + r_.need_add, r_.need_div);
     int winner = 0;
@@ -259,14 +279,19 @@ void Council::count_votes() {
         s_.side = 1;
         winner = s_.cand[1];
     } else {
+        OPENMOO2_LOG_INFO("sim", "council: nobody elected, votes {} and {} of {} (needs {})", s_.tally[0], s_.tally[1],
+                          s_.total, need);
         s_.state = cs_done;
         return;
     }
     s_.state = cs_done;
     s_.session = winner == s_.current ? council_human_elected : council_other_elected;
     s_.dip_mode = s_.session;
+    OPENMOO2_LOG_INFO("sim", "council: empire {} elected with votes {} and {} (needs {})", winner, s_.tally[0],
+                      s_.tally[1], need);
 }
 
+// An empire with no master may give itself up to another; its vassals follow.
 bool Council::may_surrender(int a, int to) const {
     return s_.players.i8(to, oMaster) != a && s_.players.i8(a, oMaster) == -1;
 }
@@ -274,6 +299,7 @@ bool Council::may_surrender(int a, int to) const {
 void Council::surrender(int a, int to) {
     auto& pl = s_.players;
     pl.w8(a, oMaster, to);
+    OPENMOO2_LOG_TRACE("sim", "council: empire {} surrenders to empire {}", a, to);
     for (int k = s_.num_players - 1; k >= 0; --k) {
         if (a == pl.i8(k, oMaster)) {
             pl.w8(k, oMaster, to);
@@ -288,6 +314,7 @@ void Council::surrender(int a, int to) {
     }
 }
 
+// The order of congratulations of the elected human's ceremony: each said once.
 std::vector<int> council_ceremony(Rng& rng, std::size_t voters) {
     std::array<bool, kCouncilCongratulations> said{};
     std::vector<int> messages(std::min(voters + 1, kCouncilCongratulations));
@@ -299,9 +326,11 @@ std::vector<int> council_ceremony(Rng& rng, std::size_t voters) {
         said[k] = true;
         message = static_cast<int>(k);
     }
+    OPENMOO2_LOG_TRACE("sim", "council: ceremony of {} voters drawn", voters);
     return messages;
 }
 
+// The answer to the result: 0 accept, 1 refuse, which means war on the chosen one.
 void Council::answer_result(int answer) {
     if (s_.session == council_in_session) {
         return;
@@ -312,6 +341,7 @@ void Council::answer_result(int answer) {
         if (s_.winner == s_.current) {
             push(CouncilEffectKind::council_win_clips, {s_.winner});
         }
+        OPENMOO2_LOG_INFO("sim", "council: the result is accepted, empire {} wins", s_.winner);
         s_.players.w8(s_.winner, oCouncilWins, 1);
         return;
     }
@@ -324,6 +354,7 @@ void Council::answer_result(int answer) {
     } else {
         s_.chosen = s_.cand[static_cast<std::size_t>(s_.side)];
     }
+    OPENMOO2_LOG_INFO("sim", "council: the result is refused; war with empire {}", s_.chosen);
     s_.state = cs_done;
     for (int p = 0; p < s_.num_players; ++p) {
         if (p != s_.chosen && p != s_.current && u8(p, oElim) == 0) {
@@ -340,8 +371,10 @@ void Council::answer_result(int answer) {
     }
 }
 
+// Hands over the stars and colonies of surrendered empires.
 void Council::absorb_vassals() {
     const int stars = std::min(s16(s_.star_count), static_cast<int>(s_.star_marks.size()));
+    OPENMOO2_LOG_TRACE("sim", "council: absorbing surrendered empires");
     for (int k = stars - 1; k >= 0; --k) {
         for (int p = s_.num_players - 1; p >= 0; --p) {
             const int v = s8(s_.star_marks[static_cast<std::size_t>(k)][static_cast<std::size_t>(p)]);
@@ -360,6 +393,7 @@ void Council::absorb_vassals() {
     }
 }
 
+// A new game has no council yet.
 void Council::init_council() {
     s_.session = council_none;
     s_.winner = -1;
@@ -370,6 +404,7 @@ void Council::init_council() {
     }
 }
 
+// The winner of the council, else the empire that took race 13's world or is the last alive.
 int Council::last_winner() const {
     if (s_.winner != -1) {
         return s_.winner;
@@ -383,16 +418,19 @@ int Council::last_winner() const {
     return w;
 }
 
+// A turn's end of game: no human left, one empire left, race 13 beaten or the council won.
 bool Council::end_check() {
     bool over = false;
     if (s_.mode != 2 && s_.mode != 3 && s_.suppress_end == 0) {
         if (humans_alive() < 1) {
+            OPENMOO2_LOG_INFO("sim", "game over at {}: no human empire is left", s_.stardate);
             push(CouncilEffectKind::loser_clip, {});
             push(CouncilEffectKind::score, {s_.current});
             over = true;
         } else if (alive_count() <= 1) {
             const int w = last_winner();
             push(CouncilEffectKind::win_clip, {});
+            OPENMOO2_LOG_INFO("sim", "game over at {}: empire {} is the last one", s_.stardate, w);
             push(CouncilEffectKind::score, {w});
             over = true;
         } else if (s_.winner == -1) {
@@ -400,14 +438,17 @@ bool Council::end_check() {
                 if (u8(p, oAntares) != 0) {
                     push(CouncilEffectKind::antares_clips, {});
                     push(CouncilEffectKind::score, {p});
+                    OPENMOO2_LOG_INFO("sim", "game over at {}: empire {} defeated the home of race 13", s_.stardate, p);
                     over = true;
                 }
             }
         } else if (s_.winner != s_.current) {
+            OPENMOO2_LOG_INFO("sim", "game over at {}: empire {} won the council", s_.stardate, s_.winner);
             push(CouncilEffectKind::loser_clip, {});
             push(CouncilEffectKind::score, {s_.current});
             over = true;
         } else {
+            OPENMOO2_LOG_INFO("sim", "game over at {}: the human empire won the council", s_.stardate);
             push(CouncilEffectKind::score, {s_.current});
             over = true;
         }
@@ -418,6 +459,7 @@ bool Council::end_check() {
     return over;
 }
 
+// Opens a meeting up to the computer votes; the whole meeting for tests.
 void Council::open() {
     setup();
     s_.session = council_in_session;
