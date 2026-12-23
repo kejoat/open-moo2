@@ -31,6 +31,7 @@ constexpr int kFacings = 16;
 constexpr int kMonsterEntries = 10;
 constexpr int kMonsterFrames = 16;  // of each of the five facings
 
+// The blend table an effect is drawn through; null draws its colours as they are.
 const render::BlendTable* glass_of(const TacticalArt& map, int table) {
     switch (table) {
         case Op::kOpaque:
@@ -46,6 +47,7 @@ const render::BlendTable* glass_of(const TacticalArt& map, int table) {
     }
 }
 
+// One pixel of a sprite, and one pixel of the screen inside the clip.
 std::uint8_t pixel(const Sprite& s, int x, int y) {
     return s.bytes[static_cast<std::size_t>(y) * static_cast<std::size_t>(s.size.w) + static_cast<std::size_t>(x)];
 }
@@ -110,6 +112,7 @@ void draw_scattered(Surface& surface, const Sprite& s, Point at, int percent, in
 }
 
 // `shift`: the defender's ships are drawn in colours of their own.
+// A monster's frame turned by the ship's quarter, in the defender's colours where asked.
 void draw_turned(Surface& surface, const Sprite& s, Point at, const TacticalFacing& facing, int shift) {
     if (s.coding != Sprite::Coding::raw) {
         return;
@@ -130,6 +133,7 @@ struct LeavingPlace {
     Point flash{};
     render::ClipRect ship{};
 };
+// Places the flash before the ship's filled part, kept on the screen, and cuts the ship at its middle.
 LeavingPlace leaving_place(const Sprite& ship, const Sprite& flash, Point middle, bool attacks) {
     constexpr int kWay = 0x1C, kDefenderWay = 0x1F, kEdge = 4;
     constexpr int kLastX = 0x27F, kRight = 0x276, kLastY = 0x15E, kLow = 0x15A;
@@ -164,11 +168,13 @@ LeavingPlace leaving_place(const Sprite& ship, const Sprite& flash, Point middle
 
 }  // namespace
 
+// How many frames an effect entry has.
 int TacticalEffectArt::frames(int entry) const {
     const auto it = pictures.find(entry);
     return it == pictures.end() ? 0 : static_cast<int>(it->second.size());
 }
 
+// Loads all pictures of explosions, devices, bombs and monsters and builds the three glass tables.
 Expected<std::shared_ptr<const TacticalEffectArt>, std::string> load_tactical_effect_art(
     Assets& assets, const formats::Vga6Palette& palette, bool monsters) {
     auto art = std::make_shared<TacticalEffectArt>();
@@ -231,6 +237,7 @@ Expected<std::shared_ptr<const TacticalEffectArt>, std::string> load_tactical_ef
     return std::shared_ptr<const TacticalEffectArt>{std::move(art)};
 }
 
+// Draws a frame's effects in order; flashes in a row are softened together with `calm`.
 void draw_tactical_effects(Surface& surface, const TacticalArt& map, const TacticalSetup& setup, std::int32_t tick,
                            const std::vector<TacticalEffectOp>& ops) {
     // With `calm` the flashes are drawn and then weakened; what is not one stays as it is.
