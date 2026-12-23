@@ -38,6 +38,7 @@ enum class BoxPass : std::uint8_t {
     keep,   // the same as aside, but the box stays visible
 };
 
+// What a screen asks its stack to do after an input or a tick.
 struct Transition {
     enum class Kind : std::uint8_t {
         stay,     // nothing changes
@@ -134,6 +135,7 @@ template <class Buttons, class... Scrollers>
     return out;
 }
 
+// One screen of the program: takes input, draws itself, may hold buttons and help areas.
 class Screen {
 public:
     Screen() = default;
