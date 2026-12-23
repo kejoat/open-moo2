@@ -522,10 +522,10 @@ private:
              "abilities, buildings and technologies add to it.",
              "Die größte Bevölkerung eines Planeten ist die Grundzahl seiner Größe mal den Prozentsatz seines Klimas. "
              "Manche Eigenschaften, Gebäude und Technologien erhöhen sie.");
-        rule("Trade goods", "Handelsgüter",
+        rule("Trade goods", "Handelswaren",
              "A colony that builds trade goods, or nothing, turns the industry it does not need into money: two points "
              "give 1 BC. A race with the trading ability for it gets 1 BC for every point.",
-             "Eine Kolonie, die Handelsgüter oder nichts baut, macht aus der nicht benötigten Industrie Geld: Zwei "
+             "Eine Kolonie, die Handelswaren oder nichts baut, macht aus der nicht benötigten Industrie Geld: Zwei "
              "Punkte geben 1 BC. Ein Volk mit der passenden Handelseigenschaft erhält 1 BC für jeden Punkt.");
         rule("Pay of leaders", "Sold der Anführer",
              "A hired leader costs a hundredth of the hiring price every turn, rounded up and at least 1 BC. Some "
