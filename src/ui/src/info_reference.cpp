@@ -8,10 +8,12 @@
 #include <optional>
 
 #include "info_draw.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::ui::info {
 namespace {
 
+// The white panels of the three views.
 std::array<Plate, 4> main_plates(const InfoPlaces& p) {
     const std::int32_t h = p.half();
     const std::int32_t right = 613 + p.extra();
@@ -56,6 +58,7 @@ constexpr render::Point kArrowUpAt{398, 96};
 constexpr render::Point kArrowDownAt{398, 396};
 constexpr render::Point kBackAt{386, 427};
 
+// A text of a fixed-size field.
 std::string text_at(std::span<const std::uint8_t> bytes, std::size_t at, std::size_t length) {
     std::string out;
     for (std::size_t k = at; k < bytes.size() && k < at + length && bytes[k] != 0; ++k) {
@@ -64,6 +67,7 @@ std::string text_at(std::span<const std::uint8_t> bytes, std::size_t at, std::si
     return out;
 }
 
+// The topic or category that is open, null if none.
 const InfoListEntry* open_topic(const InfoArt& art, const InfoState& state) {
     const auto& topics = art.reference.topics;
     const bool open = state.topic >= 0 && static_cast<std::size_t>(state.topic) < topics.size();
@@ -80,6 +84,7 @@ const InfoReference::Category* open_category(const InfoArt& art, const InfoState
 int columns_of(const InfoReference::Category& category, const InfoPlaces& places) {
     return places.entry_columns(page_count(category.entries));
 }
+// Which page an entry is on, how many pages, and an entry's width.
 std::size_t shown_page(const InfoListEntry& entry, int columns) {
     return entry.page / static_cast<std::size_t>(columns);
 }
@@ -90,6 +95,7 @@ std::int32_t entry_width(const InfoPlaces& places, int columns) {
     return kListWidth + (columns == 1 ? places.entries(columns) : 0);
 }
 
+// The main page: the two lists.
 void draw_main(Surface& surface, const InfoArt& art, const InfoState& state) {
     const InfoReference& reference = art.reference;
     const render::FontSet& fonts = *art.fonts;
@@ -109,6 +115,7 @@ void draw_main(Surface& surface, const InfoArt& art, const InfoState& state) {
     }
 }
 
+// A topic's title and text.
 void draw_topic(Surface& surface, const InfoArt& art, const InfoListEntry& topic, const InfoPlaces& places) {
     const InfoReference::Record& record = art.reference.records[topic.record];
     draw_plates(surface, topic_plates(places));
@@ -146,6 +153,7 @@ void print_squeezed(Surface& surface, const render::FontSet& fonts, const render
     }
 }
 
+// A category's entries and the chosen one's text.
 void draw_category(Surface& surface, const InfoArt& art, const InfoState& state,
                    const InfoReference::Category& category) {
     const render::FontSet& fonts = *art.fonts;
@@ -175,6 +183,7 @@ void draw_category(Surface& surface, const InfoArt& art, const InfoState& state,
 
 }  // namespace
 
+// Loads the headings, the categories with their sorted entries and the topics; returns the first error.
 std::string load_reference(Assets& assets, InfoArt& art) {
     InfoReference& out = art.reference;
     std::string error;
@@ -236,9 +245,11 @@ std::string load_reference(Assets& assets, InfoArt& art) {
         out.categories.push_back(std::move(category));
     }
     out.topics = list_of(kTopicList);
+    OPENMOO2_LOG_TRACE("ui", "reference page loaded: {} categories, {} topics", out.categories.size(), out.topics.size());
     return error;
 }
 
+// Draws whichever of the three views is open.
 void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& state) {
     if (const InfoListEntry* topic = open_topic(art, state)) {
         draw(surface, art.back_button[0], {kBackAt.x + state.places.middle(), kBackAt.y});
@@ -251,6 +262,7 @@ void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& 
     }
 }
 
+// The pointer chooses an entry or lights a row.
 void hover_reference(const InfoArt& art, InfoState& state, render::Point at) {
     const InfoReference& reference = art.reference;
     if (open_topic(art, state) != nullptr) {
@@ -298,14 +310,17 @@ void turn_category_page(const InfoArt& art, InfoState& state, int step) {
     const auto first = std::ranges::find_if(category->entries, [&](const InfoListEntry& entry) {
         return shown_page(entry, columns) == state.category_page;
     });
+    OPENMOO2_LOG_DEBUG("ui", "reference page: category page {}", state.category_page);
     state.chosen_entry = static_cast<std::size_t>(first - category->entries.begin());
 }
 
+// Back, the page arrows, or opens a topic or category.
 void click_reference(const InfoArt& art, InfoState& state, render::Point at) {
     const InfoReference::Category* category = open_category(art, state);
     const bool topic = open_topic(art, state) != nullptr;
     if (topic || category != nullptr) {
         if (sprite_hit(art.back_button[0], {kBackAt.x + state.places.middle(), kBackAt.y}, at)) {
+            OPENMOO2_LOG_DEBUG("ui", "reference page: back to the lists");
             state.topic = -1;
             state.category = -1;
             hover_reference(art, state, at);
@@ -324,9 +339,11 @@ void click_reference(const InfoArt& art, InfoState& state, render::Point at) {
     }
     hover_reference(art, state, at);
     if (state.hovered >= kInfoTopicHover) {
+        OPENMOO2_LOG_DEBUG("ui", "reference page: topic {}", state.hovered - kInfoTopicHover);
         state.topic = state.hovered - kInfoTopicHover;
     } else if (state.hovered >= 0) {
         state.category = state.hovered;
+        OPENMOO2_LOG_DEBUG("ui", "reference page: category {}", state.hovered);
         state.category_page = 0;
         state.chosen_entry = 0;
     }

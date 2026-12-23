@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The game menu's data and pictures; its input is in game_menu_screen.cpp.
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 
 #include <algorithm>
@@ -14,6 +15,7 @@ namespace {
 
 using namespace game_menu;
 
+// Archives, palettes and backdrop.
 constexpr std::string_view kArchive = "GAME.LBX";
 constexpr std::string_view kMenuArchive = "MAINMENU.LBX";
 constexpr std::size_t kMapPalette = 0;
@@ -33,10 +35,12 @@ constexpr std::size_t kMenuPanelEntry = 20;
 constexpr std::array<std::size_t, 2> kMenuButtonEntry{21, 22};
 constexpr std::array<std::size_t, 3> kMenuIconEntry{23, 24, 25};
 
+// H string numbers of the option texts and of an empty slot.
 constexpr std::array<std::size_t, kGameOptionCount> kOptionStrings{0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC,
                                                                    0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0x187};
 constexpr std::size_t kEmptySlotString = 0x184;
 
+// A font style with shade, body and light colour.
 render::TextStyle text_style(std::size_t font, std::uint8_t shade, std::uint8_t body, std::uint8_t light) {
     render::TextStyle s;
     s.font = font;
@@ -44,6 +48,7 @@ render::TextStyle text_style(std::size_t font, std::uint8_t shade, std::uint8_t 
     return s;
 }
 
+// Draws relative to the panel's corner.
 struct Painter {
     Surface& surface;
     const GameMenuArt& art;
@@ -60,6 +65,7 @@ struct Painter {
     }
 };
 
+// The main page: pressed button and volume bars.
 void draw_main_page(const Painter& p, const GameMenuState& s) {
     for (std::size_t b = 0; b < kMainButtons.size(); ++b) {
         // The panel shows the buttons as they stand: only a pressed one is drawn over it.
@@ -87,6 +93,7 @@ void draw_main_page(const Painter& p, const GameMenuState& s) {
     }
 }
 
+// The settings page: check boxes with their keys.
 void draw_settings_page(const Painter& p, const GameMenuState& s) {
     render::TextStyle style = text_style(kNameFont, 0x55, 0x7E, 0x55);
     style.outline_style = 4;
@@ -110,6 +117,7 @@ void draw_settings_page(const Painter& p, const GameMenuState& s) {
     }
 }
 
+// The load list's pager.
 void draw_pager(const Painter& p, const GameMenuState& s) {
     const auto centred = [&p](const render::TextStyle& style, std::int32_t y, std::string_view t) {
         const std::int32_t w = render::text_width(*p.art.fonts, style, t);
@@ -120,6 +128,7 @@ void draw_pager(const Painter& p, const GameMenuState& s) {
     centred(game_menu_row_style(p.art, kDateFont, false), kPager.y + kSecondLineDown, s.lists[s.list].label);
 }
 
+// The save name being typed, with its cursor.
 void draw_name_edit(const Painter& p, const SaveNameEdit& e, const render::TextStyle& style, std::int32_t y) {
     p.text(style, {kSaveNameX, y}, e.text);
     if (e.cursor_lit) {
@@ -128,6 +137,7 @@ void draw_name_edit(const Painter& p, const SaveNameEdit& e, const render::TextS
     }
 }
 
+// The load or save list.
 void draw_list_page(const Painter& p, const GameMenuState& s) {
     const bool save = s.page == GameMenuPage::save;
     const auto& buttons = save ? p.art.save_buttons : p.art.load_buttons;
@@ -175,6 +185,7 @@ render::TextStyle game_menu_row_style(const GameMenuArt& art, std::size_t font, 
     return bright ? text_style(font, 0x59, 0x7E, 0x5B) : text_style(font, 0x56, 0x5B, 0x59);
 }
 
+// The panel's place: over the map or centred in the main menu.
 render::Rect game_menu_panel(const GameMenuArt& art, GameMenuPage page) {
     const auto& panel = art.panels[static_cast<std::size_t>(page)];
     const render::Size size = panel ? panel->size : render::Size{279, 378};
@@ -184,6 +195,7 @@ render::Rect game_menu_panel(const GameMenuArt& art, GameMenuPage page) {
     return {(kScreenSize.w - size.w) / 2, (kScreenSize.h - size.h) / 2, size.w, size.h};
 }
 
+// Loads the pictures and texts of the menu; the first failure is the error.
 Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Assets& assets, bool main_menu) {
     auto art = std::make_shared<GameMenuArt>();
     art->main_menu = main_menu;
@@ -262,11 +274,13 @@ Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Ass
         failed(warning.error());
     }
     if (!error.empty()) {
+        OPENMOO2_LOG_WARN("ui", "game menu: not loaded: {}", error);
         return Unexpected<std::string>{std::format("game menu: {}", error)};
     }
     return std::shared_ptr<const GameMenuArt>{std::move(art)};
 }
 
+// Height shown after `step` steps of the slide-in.
 std::int32_t game_menu_slide(std::int32_t height, std::int32_t step) noexcept {
     std::int32_t out = 0;
     for (std::int32_t n = 1; n <= step; ++n) {
@@ -275,6 +289,7 @@ std::int32_t game_menu_slide(std::int32_t height, std::int32_t step) noexcept {
     return std::min(out, height);
 }
 
+// Draws the menu at this state.
 void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuState& state) {
     const render::Rect panel = game_menu_panel(art, state.page);
     Painter p{surface, art, {panel.x, panel.y}, std::nullopt};
