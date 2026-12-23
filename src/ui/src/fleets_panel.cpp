@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 
@@ -457,8 +458,13 @@ void draw_fleets_ship_panel(Surface& surface, const FleetsTexts& t, const sim::F
     }
     row = y;
     for (const auto& s : d.specials) {
-        print(surface, t, make_style(1, s.damaged ? kRed : kGreen, 1), kPanelX + 0xAA, row,
-              t.tech_name(kDesignNameSpecial + s.id));
+        render::TextStyle special = make_style(1, s.damaged ? kRed : kGreen, 1);
+        if (s.damaged) {  // with the accessibility switches a cross before it, and orange
+            access_battle_text(surface, special, false, false);
+            draw_battle_mark(surface, {kPanelX + 0xAA - kBattleMarkSize - 2, row + 1}, BattleMark::out,
+                             special.colours[1]);
+        }
+        print(surface, t, special, kPanelX + 0xAA, row, t.tech_name(kDesignNameSpecial + s.id));
         row += small_step;
     }
     if (d.specials.empty()) {

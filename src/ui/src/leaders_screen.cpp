@@ -294,12 +294,16 @@ void draw_map(Surface& surface, const LeadersArt& art, const sim::LeadersView& v
     // The marker colours come from the empire marks recomputed from the colonies (as the fleets screen does; the mark
     // byte in a save is only the last turn's).
     const bool recomputed = view.fleets.stars.size() == view.stars.size();
+    const auto marker_of = [&](std::size_t i) {
+        return recomputed ? view.fleets.stars[i].marker : view.stars[i].map.marker;
+    };
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
-        const sim::LeadersStar& star = view.stars[i];
         const render::Point centre = leaders_star_at(view, i, layout);
-        const std::uint8_t marker = recomputed ? view.fleets.stars[i].marker : star.map.marker;
-        draw_sprite(surface, art.map_stars[std::min<std::size_t>(marker, art.map_stars.size() - 1)],
+        draw_sprite(surface, art.map_stars[std::min<std::size_t>(marker_of(i), art.map_stars.size() - 1)],
                     {centre.x - 2, centre.y - 2});
+    }
+    for (std::size_t i = 0; i < view.stars.size(); ++i) {
+        draw_star_sign(surface, leaders_star_at(view, i, layout), marker_of(i));
     }
     surface.clear_clip();
 }

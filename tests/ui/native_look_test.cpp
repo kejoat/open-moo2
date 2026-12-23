@@ -235,6 +235,9 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             for (const ui::SettingChoice& c : row.choices) {
                 CHECK(label + 10 + painter.width(body, c.label.in(lang)) <= room);
             }
+            if (row.other) {
+                CHECK(label + 10 + painter.width(body, row.other->in(lang)) <= room);
+            }
             CHECK(label <= room);
             CHECK(painter.wrap(body, row.help.in(lang), 318).size() <= 3);
         }

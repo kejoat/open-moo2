@@ -218,7 +218,10 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
             std::string heading = e.race;
             std::ranges::transform(heading, heading.begin(),
                                    [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; });
-            print_centred(surface, fonts, style(4, kEmpire[e.colour]), centre, at.y, heading);
+            const render::TextStyle name = style(4, kEmpire[e.colour]);
+            print_centred(surface, fonts, name, centre, at.y, heading);
+            draw_empire_sign(surface, {centre - render::text_width(fonts, name, heading) / 2 - kSignBox, at.y + 7},
+                             e.colour);
             const render::FontFace& face = fonts.faces[2];
             std::int32_t y = at.y + 22;
             if (k < art.traits.size()) {  // the loader makes one list for each empire of the view it was given

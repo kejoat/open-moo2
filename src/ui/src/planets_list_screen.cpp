@@ -9,6 +9,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
@@ -234,6 +235,10 @@ void draw_row(Surface& surface, const PlanetsListArt& art, const sim::PlanetsLis
                     {kPlanetFieldLeft + (86 + name_growth - size.w) / 2, y0 + 6 + (25 - size.h) / 2});
     }
 
+    if (owner) {  // left of the planet, under the line of the special
+        draw_empire_sign(surface, {kPlanetFieldLeft + 6, y0 + 20}, *owner);
+    }
+
     // Special line, name and the owner / guardian line, clipped to the name column.
     surface.set_clip({kPlanetFieldLeft, y0, 104 + name_growth, y0 + kPlanetRowDelta[r + 1]});
     if (p.special != 0 && layout.column(PlanetColumn::special) == nullptr) {
@@ -361,6 +366,9 @@ void draw_stars(Surface& surface, const PlanetsListArt& art, const sim::PlanetsL
         const auto& frames = art.map_stars[std::min<std::size_t>(view.stars[i].marker, art.map_stars.size() - 1)];
         const bool scanned = static_cast<std::int32_t>(i) == state.scanned_star;
         draw_sprite(surface, frames[scanned ? state.star_frame % kPlanetsMapStarFrames : 0], {c.x - 2, c.y - 2});
+    }
+    for (std::size_t i = 0; i < view.stars.size(); ++i) {
+        draw_star_sign(surface, moved(map_star_at(view, i), dx), view.stars[i].marker);
     }
 }
 

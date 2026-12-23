@@ -7,18 +7,21 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
-#include <cmath>
 #include <memory>
 #include <set>
 
+#include "colour_sight.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/comfort_layer.hpp"
+#include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
+using test::distance;
+using test::Eye;
 
 namespace {
 
@@ -31,55 +34,6 @@ struct Switches {
     Switches& operator=(Switches&&) = delete;
     ~Switches() { ui::set_access_look({}); }
 };
-
-// ---- how far apart two colours are for a colour-blind eye ---------------------------------------------------------
-// The simulation of Machado, Oliveira and Fernandes (2009) at full severity, on linear light, then the distance in
-// CIELAB (CIE76). Under about 10 two colours are easily taken for each other; above 40 they are far apart.
-
-using Triple = std::array<double, 3>;
-
-// Colour vision model for the tests of the colour-blind palettes: a six-bit channel in linear light, how a colour
-double linear(int six_bit) {
-    const double v = six_bit / 63.0;
-    return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-}
-
-// The kinds of colour vision checked.
-enum class Eye { normal, protan, deutan, tritan };
-
-// A colour as that eye sees it (simulated).
-Triple seen(const formats::Vga6& c, Eye eye) {
-    const Triple in{linear(c.r), linear(c.g), linear(c.b)};
-    std::array<Triple, 3> m{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
-    if (eye == Eye::protan) {
-        m = {{{0.152286, 1.052583, -0.204868}, {0.114503, 0.786281, 0.099216}, {-0.003882, -0.048116, 1.051998}}};
-    } else if (eye == Eye::deutan) {
-        m = {{{0.367322, 0.860646, -0.227968}, {0.280085, 0.672501, 0.047413}, {-0.011820, 0.042940, 0.968881}}};
-    } else if (eye == Eye::tritan) {
-        m = {{{1.255528, -0.076749, -0.178779}, {-0.078411, 0.930809, 0.147602}, {0.004733, 0.691367, 0.303900}}};
-    }
-    Triple out{};
-    for (std::size_t i = 0; i < 3; ++i) {
-        out[i] = std::clamp(m[i][0] * in[0] + m[i][1] * in[1] + m[i][2] * in[2], 0.0, 1.0);
-    }
-    return out;
-}
-
-// Linear RGB to CIE L*a*b*.
-Triple lab(const Triple& rgb) {
-    const double x = (0.4124 * rgb[0] + 0.3576 * rgb[1] + 0.1805 * rgb[2]) / 0.95047;
-    const double y = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-    const double z = (0.0193 * rgb[0] + 0.1192 * rgb[1] + 0.9505 * rgb[2]) / 1.08883;
-    const auto f = [](double t) { return t > 0.008856 ? std::cbrt(t) : 7.787 * t + 16.0 / 116.0; };
-    return {116.0 * f(y) - 16.0, 500.0 * (f(x) - f(y)), 200.0 * (f(y) - f(z))};
-}
-
-// How far apart two colours look to that eye.
-double distance(const formats::Vga6& a, const formats::Vga6& b, Eye eye) {
-    const Triple p = lab(seen(a, eye));
-    const Triple q = lab(seen(b, eye));
-    return std::hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-}
 
 // A screen palette that holds exactly what is asked for: a cube of 6 x 6 x 6 colours from index 1.
 formats::Vga6Palette cube() {
@@ -119,17 +73,20 @@ TEST_CASE("access: off by default, round-trips, and Classic has all switches off
     for (const AccessFlag& f : kAccessFlags) {
         s.access.*(f.member) = true;
     }
+    fit_colour_sight(s.access);
     const ComfortParse parsed = parse_comfort_settings(format_comfort_settings(s));
     CHECK(parsed.warnings.empty());
     CHECK(parsed.settings.access == s.access);
     CHECK(effective_comfort_settings(s, true).access == AccessSettings{});
     CHECK(effective_comfort_settings(s, true).fade_speed == 100);
+    choose_colour_sight(s.access, ColourSight::red_green);
+    CHECK(effective_comfort_settings(s, true).access == AccessSettings{});  // the choice is off there, too
     const ComfortSettings modern = effective_comfort_settings(s, false);
     CHECK(modern.access == s.access);
     CHECK(modern.fade_speed == 0);  // "No fades" wins over the fade speed
 }
 
-TEST_CASE("access: the eight signs differ in several pixels and draw only with the switch", "[ui][access]") {
+TEST_CASE("access: the thirteen signs differ in several pixels and draw only with the switch", "[ui][access]") {
     for (std::size_t a = 0; a < ui::kSignCount; ++a) {
         for (std::size_t b = a + 1; b < ui::kSignCount; ++b) {
             int differ = 0;
@@ -155,6 +112,54 @@ TEST_CASE("access: the eight signs differ in several pixels and draw only with t
     CHECK_FALSE(std::ranges::equal(surface.pixels().pixels(), before));
     ui::draw_empire_sign(surface, {0, 0}, 0);  // at the edge: clipped, not out of bounds
     ui::draw_empire_sign(surface, {639, 479}, 7);
+}
+
+TEST_CASE("access: numbers of monsters and nobody never get the signs of the empires 9 to 13", "[ui][access]") {
+    ui::Surface surface;
+    surface.set_palette(cube());
+    surface.fill(3);
+    const auto now = surface.pixels().pixels();
+    const std::vector<std::uint8_t> before(now.begin(), now.end());
+    const Switches on({.signs = true});
+    for (std::size_t picture = ui::kSignColours; picture < 16; ++picture) {  // 8 plain, 10 black hole, 9 to 14 monsters
+        ui::draw_empire_sign(surface, {100, 100}, picture);
+        ui::draw_star_sign(surface, {100, 100}, picture);
+    }
+    CHECK(std::ranges::equal(surface.pixels().pixels(), before));
+}
+
+TEST_CASE("access: a star of a small map takes its owner's sign in the star's colour", "[ui][access]") {
+    ui::Surface surface;
+    surface.set_palette(cube());
+    surface.fill(3);
+    surface.pixels().put({50, 50}, 77);
+    ui::draw_star_sign(surface, {50, 50}, 0);
+    CHECK(surface.pixels().at({48, 48}) == 3);  // off: nothing
+    const Switches on({.signs = true});
+    ui::draw_star_sign(surface, {50, 50}, 0);
+    CHECK(surface.pixels().at({47, 47}) == 77);  // the square, 7 x 7
+    CHECK(surface.pixels().at({53, 53}) == 77);
+    CHECK(surface.pixels().at({54, 54}) == 1);  // its black rim
+    surface.set_clip({0, 0, 40, 40});
+    ui::draw_star_sign(surface, {60, 60}, 0);  // outside the map's box
+    surface.clear_clip();
+    CHECK(surface.pixels().at({60, 60}) == 3);
+}
+
+TEST_CASE("access: the lost part of a ship's bar on the fleets screen is a thin line", "[ui][access]") {
+    ui::Surface surface;
+    surface.set_palette(cube());
+    sim::FleetsShip ship;
+    ship.hits = 50;
+    ship.max_hits = 100;
+    ui::draw_damage_bar(surface, ship, {100, 100}, 54);
+    const std::uint8_t lost = surface.pixels().at({140, 101});
+    CHECK(lost != 0);
+    const Switches on({.signs = true});
+    ui::draw_damage_bar(surface, ship, {100, 200}, 54);
+    CHECK(surface.pixels().at({140, 201}) == 0);
+    CHECK(surface.pixels().at({140, 202}) == lost);
+    CHECK(surface.pixels().at({110, 201}) == surface.pixels().at({110, 101}));  // what is left stays a bar
 }
 
 TEST_CASE("access: blue and orange stay apart where green and red do not", "[ui][access]") {

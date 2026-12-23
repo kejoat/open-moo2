@@ -67,9 +67,10 @@ inline constexpr render::Size kMainButton{200, 36};
 inline constexpr std::int32_t kButtonPad = 8;  // space left and right of a label inside a button
 // Where a button stands.
 [[nodiscard]] render::Rect button_rect(ImportButton button) noexcept;
-// The accessibility switches under the result of the first start: the box and the line of switch `i`.
+// Accessibility under the result of the first start: the box and its lines, 0 = the choice for colour blindness, then
+// the switches.
 inline constexpr render::Rect kAccessBox{16, 252, 608, 160};
-inline constexpr std::int32_t kAccessPitch = 21;
+inline constexpr std::int32_t kAccessPitch = 19;
 [[nodiscard]] render::Rect access_rect(std::size_t i) noexcept;
 }  // namespace import_layout
 
@@ -107,7 +108,8 @@ private:
     // What a button or key does.
     ui::Transition press(ImportButton button);
     ui::Transition leave();
-    void flip_access(std::size_t i);
+    // Line 0 goes to the next kind of colour blindness, the others flip a switch.
+    void flip_access(std::size_t line);
     [[nodiscard]] std::string detail_text() const;
 
     ImportFlow& flow_;

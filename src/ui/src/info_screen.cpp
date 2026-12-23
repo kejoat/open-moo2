@@ -9,6 +9,7 @@
 #include "info_draw.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -122,6 +123,14 @@ InfoSprite make_bar(const render::Framebuffer8& column, const render::Framebuffe
     return std::make_shared<const render::Sprite>(std::move(out));
 }
 
+// With `access_signs`: the number that ties a bar of the chart to its line in the legend.
+void draw_chart_number(Surface& surface, const render::FontSet& fonts, std::size_t value, render::Point middle_top) {
+    if (access_signs()) {
+        info::print_centred(surface, fonts, access_label(surface, 1), middle_top.x, middle_top.y,
+                            std::to_string(value));
+    }
+}
+
 // Income chart: one bar per value, the legends and the net income.
 void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view) {
     const render::FontSet& fonts = *art.fonts;
@@ -133,6 +142,7 @@ void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view)
         for (std::size_t k = sim::kInfoChartValues - 1; k > 0; --k) {
             if (art.bars[k]) {
                 info::draw(surface, art.bars[k], {x, kBarY});
+                draw_chart_number(surface, fonts, k, {x + 9, kBarY + 95});
                 x -= 18;
             }
         }
@@ -140,6 +150,9 @@ void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view)
     for (std::size_t k = 0; k < sim::kInfoChartValues; ++k) {
         const render::Point at{25, 344 + 16 * static_cast<std::int32_t>(k)};
         info::draw(surface, art.legends[k], at);
+        if (k > 0) {
+            draw_chart_number(surface, fonts, k, {at.x + 9, at.y + 5});
+        }
         surface.set_clip({at.x, at.y, at.x + 159, at.y + 19});
         render::TextStyle text = info::style(2, kLegendColours[k]);
         if (k == 0) {

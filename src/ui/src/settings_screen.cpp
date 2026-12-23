@@ -120,6 +120,41 @@ void add_monitor_rows(std::vector<SettingRow>& rows) {
          &MonitorValues::curve);
 }
 
+// The kinds of colour blindness (#463); the player's own mix of switches is shown, but not offered.
+constexpr std::array<SettingChoice, kColourSights.size() - 1> kSightChoices = [] {
+    std::array<SettingChoice, kColourSights.size() - 1> out{};
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] = {static_cast<int>(kColourSights[i].sight), {kColourSights[i].english, kColourSights[i].german}};
+    }
+    return out;
+}();
+
+// The accessibility rows: the one choice for colour blindness, then the single switches.
+void add_access_rows(std::vector<SettingRow>& rows) {
+    const ColourSightChoice& own = colour_sight_choice(ColourSight::own);
+    rows.push_back({SettingGroup::access,
+                    SettingKind::choice,
+                    {kColourSightEnglish, kColourSightGerman},
+                    {kColourSightHelpEnglish, kColourSightHelpGerman},
+                    [](const ComfortSettings& v) { return static_cast<int>(v.access.sight); },
+                    [](ComfortSettings& v, int sight) {
+                        choose_colour_sight(v.access, static_cast<ColourSight>(
+                                                          std::clamp(sight, 0, static_cast<int>(ColourSight::none))));
+                    },
+                    kSightChoices,
+                    {},
+                    {},
+                    Bilingual{own.english, own.german}});
+    for (const AccessFlag& f : kAccessFlags) {
+        rows.push_back(switch_row(SettingGroup::access, {f.english, f.german}, {f.help_english, f.help_german},
+                                  &ComfortSettings::access, f.member));
+        rows.back().set = [member = f.member](ComfortSettings& v, int on) {
+            v.access.*member = on != 0;
+            fit_colour_sight(v.access);
+        };
+    }
+}
+
 // Every row of the settings window, group by group.
 std::vector<SettingRow> make_rows() {
     using G = SettingGroup;
@@ -164,10 +199,7 @@ std::vector<SettingRow> make_rows() {
 
     add_monitor_rows(rows);
 
-    for (const AccessFlag& f : kAccessFlags) {
-        rows.push_back(switch_row(G::access, {f.english, f.german}, {f.help_english, f.help_german},
-                                  &ComfortSettings::access, f.member));
-    }
+    add_access_rows(rows);
 
     rows.push_back(switch_row(G::overlays, {"Scanner range", "Scanreichweite"},
         {"Galaxy map: a ring shows how far your colonies can detect ships.",
@@ -355,13 +387,16 @@ bool step_setting(ComfortSettings& values, const SettingRow& row, int direction)
     return true;
 }
 
-// The label of the choice nearest to the current value.
+// The label of the choice nearest to the current value, or the row's label for any other value.
 Bilingual setting_choice_label(const ComfortSettings& values, const SettingRow& row) {
     const int now = row.get(values);
     const auto best =
         std::min_element(row.choices.begin(), row.choices.end(), [&](const SettingChoice& a, const SettingChoice& b) {
             return std::abs(a.value - now) < std::abs(b.value - now);
         });
+    if (best != row.choices.end() && best->value != now && row.other) {
+        return *row.other;
+    }
     return best == row.choices.end() ? Bilingual{} : best->label;
 }
 

@@ -55,6 +55,7 @@ struct SettingRow {
     std::span<const SettingChoice> choices{};  // choice rows only
     std::string_view action{};                 // action rows only: what the handler is told ("import")
     std::string_view topic{};                  // rows about which the program may have something to say ("monitor")
+    std::optional<Bilingual> other{};          // choice rows: the label of a value that is none of the choices
 };
 
 // Rows for members of ComfortSettings (or of a struct in it).

@@ -426,7 +426,7 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
             const render::Sprite& icon = *art.fleet_icons[f.picture][step];
             if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
                 // Past the sign that stands right of a primary fleet's icon.
-                const bool sign = access_signs() && f.spot == sim::FleetSpot::star_primary && f.picture < kSignCount;
+                const bool sign = access_signs() && f.spot == sim::FleetSpot::star_primary && f.picture < kSignColours;
                 overlay_text(surface, art, overlays.data.viewer_colour, small_font,
                              {pos->x + icon.size.w + (sign ? kSignBox - 2 : 1), pos->y - 2},
                              "x" + std::to_string(f.ships), false);
