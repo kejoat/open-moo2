@@ -18,7 +18,7 @@ The words come from 48 automatic battles: "good" from 4 of 5 won, "poor" up to 1
 |---|---|
 | own | the armed ships as they are (officer, damage, special devices) |
 | another empire | only owner and hull class of the ships seen. The automatic battle arms every ship with its owner's best equipment, which the race report shows; officers, special devices and damage are left out |
-| monsters, invaders | as they stand, without officer and damage |
+| monsters, invaders | as they stand, without officer and damage; the strip's last line says so and speaks of the best equipment only for empires (#374) |
 
 "Unknown" when the player sees no ship of that side or has not met the empire. Defences of a planet are not counted and
 the line says so. The estimate is for the **automatic** battle; a battle fought by hand can end differently, and the
