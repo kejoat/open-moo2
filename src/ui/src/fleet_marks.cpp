@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Which ships of a fleet the mark keys select.
-#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/fleet_marks.hpp"
 
 #include <algorithm>
 #include <utility>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::ui {
 namespace {

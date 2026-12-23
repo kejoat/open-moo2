@@ -7,8 +7,8 @@
 #include <format>
 
 #include "info_draw.hpp"
-#include "openmoo2/core/log.hpp"
 #include "openmoo2/content/new_game_data.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::ui {
 namespace {

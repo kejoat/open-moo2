@@ -435,7 +435,8 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
 FleetPanel::FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPanelArt> art, render::Point anchor,
                        FleetPanelHooks hooks)
     : view_(std::move(view)), art_(std::move(art)), anchor_(anchor), hooks_(std::move(hooks)) {
-    OPENMOO2_LOG_DEBUG("ui", "fleet box opens: owner {}, {} ships, star {}, takes orders {}", view_.owner, view_.ships.size(), view_.star, takes_orders());
+    OPENMOO2_LOG_DEBUG("ui", "fleet box opens: owner {}, {} ships, star {}, takes orders {}", view_.owner,
+                       view_.ships.size(), view_.star, takes_orders());
     set_view(std::move(view_));
 }
 
@@ -628,7 +629,8 @@ bool FleetPanel::mark(FleetMark what) {
 Transition FleetPanel::send_to(std::size_t star) {
     const std::vector<std::uint16_t> ships = marked_slots();
     if (ships.empty() || !view_.own() || !hooks_.order) {
-        OPENMOO2_LOG_DEBUG("ui", "fleet box: send to star {}: {} ships marked, own {}", star, ships.size(), view_.own());
+        OPENMOO2_LOG_DEBUG("ui", "fleet box: send to star {}: {} ships marked, own {}", star, ships.size(),
+                           view_.own());
         return Transition::stay();
     }
     hover(std::nullopt);  // the plan of the ships marked now, not an older one for the same star
@@ -649,7 +651,8 @@ Transition FleetPanel::send_to(std::size_t star) {
         set_view(std::move(*next));
         clear_marks();
     } else if (plan_ && hooks_.message) {
-        OPENMOO2_LOG_DEBUG("ui", "fleet box: star {} not reachable: blocked {}, no drive {}, refused {}", star, plan_->blocked, plan_->no_drive, plan_->refused);
+        OPENMOO2_LOG_DEBUG("ui", "fleet box: star {} not reachable: blocked {}, no drive {}, refused {}", star,
+                           plan_->blocked, plan_->no_drive, plan_->refused);
         // The original explains refusals by a black hole, immobile ships or a flux (not range) in a box.
         if (plan_->blocked) {
             return hooks_.message(h_text(*art_, 33));
@@ -803,7 +806,8 @@ Transition FleetPanel::handle(const InputEvent& event) {
             }
             if (const auto index = cell_at(p); index && markable) {
                 state_.marked[*index] = !state_.marked[*index];
-                OPENMOO2_LOG_DEBUG("ui", "fleet box: ship slot {} marked {}", view_.ships[*index].slot, static_cast<bool>(state_.marked[*index]));
+                OPENMOO2_LOG_DEBUG("ui", "fleet box: ship slot {} marked {}", view_.ships[*index].slot,
+                                   static_cast<bool>(state_.marked[*index]));
                 hover(std::nullopt);
             }
             return Transition::stay();

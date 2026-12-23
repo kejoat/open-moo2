@@ -5,8 +5,8 @@
 #include <utility>
 
 #include "game_menu_layout.hpp"
-#include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/wide_paintings.hpp"
 
 namespace openmoo2::ui {

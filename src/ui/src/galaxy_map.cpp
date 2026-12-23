@@ -655,7 +655,8 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
-    OPENMOO2_LOG_DEBUG("ui", "galaxy map art: {} stars, {} fleets, {} nebulae", view.stars.size(), view.fleets.size(), view.nebulae.size());
+    OPENMOO2_LOG_DEBUG("ui", "galaxy map art: {} stars, {} fleets, {} nebulae", view.stars.size(), view.fleets.size(),
+                       view.nebulae.size());
     return std::shared_ptr<const GalaxyMapArt>{std::move(art)};
 }
 
@@ -1229,7 +1230,8 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
         const render::ClipRect a = map_layout_.area();
         if (event.pos.x >= a.x1 && event.pos.x <= a.x2 && event.pos.y >= a.y1 && event.pos.y <= a.y2) {
             *zoom_ = recentred(*zoom_, event.pos, extent());
-            OPENMOO2_LOG_DEBUG("ui", "galaxy map: right click at {},{} recentres the zoomed view", event.pos.x, event.pos.y);
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: right click at {},{} recentres the zoomed view", event.pos.x,
+                               event.pos.y);
             look();
         }
         return Transition::stay();
@@ -1287,7 +1289,8 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
                 if (const auto icon = icon_at(p)) {
                     const sim::FleetSight& f = view_.fleets[*icon];
                     last_fleet_ship_ = f.members.empty() ? std::nullopt : std::optional{f.members.front()};
-                    OPENMOO2_LOG_DEBUG("ui", "galaxy map: fleet icon {} of empire {} clicked, {} ships at star {}", *icon, f.owner, f.members.size(), f.star);
+                    OPENMOO2_LOG_DEBUG("ui", "galaxy map: fleet icon {} of empire {} clicked, {} ships at star {}",
+                                       *icon, f.owner, f.members.size(), f.star);
                     return fleet_handler_(*this, *icon, panel_anchor(*icon));
                 }
             }

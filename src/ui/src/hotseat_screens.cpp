@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The hot-seat screens: multi-player set-up, the human players of a new game, the hand-over and the next player's choice.
+// The hot-seat screens: multi-player set-up, the human players of a new game, the hand-over and the next player's
+// choice.
 #include "openmoo2/ui/hotseat_screens.hpp"
 
 #include <algorithm>
@@ -157,7 +158,8 @@ Transition MultiplayerSetupScreen::press(MultiplayerButton button) {
     if (!multiplayer_button_enabled(mode_, button) || !action_) {
         return Transition::stay();
     }
-    OPENMOO2_LOG_DEBUG("ui", "multi-player set-up: button {} in mode {}", static_cast<int>(button), static_cast<int>(mode_));
+    OPENMOO2_LOG_DEBUG("ui", "multi-player set-up: button {} in mode {}", static_cast<int>(button),
+                       static_cast<int>(mode_));
     return action_(mode_, button);
 }
 

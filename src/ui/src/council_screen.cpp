@@ -410,7 +410,8 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         art->race_names.push_back(name ? std::string{*name} : std::string{});
     }
     art->decimal_comma = assets.language() != 0;
-    OPENMOO2_LOG_DEBUG("ui", "council art: {} voters, human is candidate {}", view.voters.size(), view.human_is_candidate);
+    OPENMOO2_LOG_DEBUG("ui", "council art: {} voters, human is candidate {}", view.voters.size(),
+                       view.human_is_candidate);
     if (view.human_is_candidate) {
         // The ceremony is optional: without its pictures or texts an accepted ruling just ends the meeting.
         const int other = view.candidate[0] == view.human ? view.candidate_race[1] : view.candidate_race[0];
@@ -609,7 +610,9 @@ Transition CouncilScreen::tick() {
 CouncilScreen::CouncilScreen(sim::CouncilView view, std::shared_ptr<const CouncilArt> art, Outcome outcome, Done done)
     : view_(std::move(view)), art_(std::move(art)), outcome_(std::move(outcome)), done_(std::move(done)) {
     state_.steps = vote_steps(view_);
-    OPENMOO2_LOG_DEBUG("ui", "council opens: {} voters, candidates {} and {}, {} votes, human {} ({} votes)", view_.voters.size(), view_.candidate[0], view_.candidate[1], view_.total, view_.human, view_.human_votes);
+    OPENMOO2_LOG_DEBUG("ui", "council opens: {} voters, candidates {} and {}, {} votes, human {} ({} votes)",
+                       view_.voters.size(), view_.candidate[0], view_.candidate[1], view_.total, view_.human,
+                       view_.human_votes);
 }
 
 // A menu row chosen: the human's vote, or the answer to the ruling.

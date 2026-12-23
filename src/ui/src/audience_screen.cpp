@@ -492,7 +492,8 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
             return fail(std::move(*error));
         }
     }
-    OPENMOO2_LOG_DEBUG("ui", "audience art: race {}, {} menu entries, talks {}, message {}, request message {}", race, view.entry_count, view.talks, number, view.request.message);
+    OPENMOO2_LOG_DEBUG("ui", "audience art: race {}, {} menu entries, talks {}, message {}, request message {}", race,
+                       view.entry_count, view.talks, number, view.request.message);
     return std::shared_ptr<const AudienceArt>{std::move(art)};
 }
 
@@ -738,7 +739,9 @@ AudienceScreen::AudienceScreen(sim::AudienceView view, std::shared_ptr<const Aud
     }
     state_.closing = view_.request.message != 0;  // (no menu before the request)
     reset_menu();
-    OPENMOO2_LOG_DEBUG("ui", "audience opens: empire {}, race {}, talks {}, statement {}, request message {}, {} entries", view_.empire, view_.race, view_.talks, view_.statement, view_.request.message, view_.entry_count);
+    OPENMOO2_LOG_DEBUG(
+        "ui", "audience opens: empire {}, race {}, talks {}, statement {}, request message {}, {} entries",
+        view_.empire, view_.race, view_.talks, view_.statement, view_.request.message, view_.entry_count);
 }
 
 // Number of entries of the menu shown now.
@@ -892,7 +895,8 @@ bool AudienceScreen::ask_human_entry(const sim::Command& command, const std::vec
             tracked_message_ = state_.message;
             state_.message_frames = 0;
         });
-    OPENMOO2_LOG_DEBUG("ui", "audience: order {} goes to the human of empire {} first: {}", command.order.index(), view_.empire, other_side_ != nullptr);
+    OPENMOO2_LOG_DEBUG("ui", "audience: order {} goes to the human of empire {} first: {}", command.order.index(),
+                       view_.empire, other_side_ != nullptr);
     return other_side_ != nullptr;
 }
 
@@ -915,7 +919,9 @@ void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
         return;
     }
     const sim::CommandResult result = handlers_.send(command, false);
-    OPENMOO2_LOG_DEBUG("ui", "audience: order {} to empire {} sent: refusal {}, answer {}, reply {}, offer {} {}", command.order.index(), view_.empire, static_cast<int>(result.refusal), result.answer, result.reply, result.offer_kind, result.message);
+    OPENMOO2_LOG_DEBUG("ui", "audience: order {} to empire {} sent: refusal {}, answer {}, reply {}, offer {} {}",
+                       command.order.index(), view_.empire, static_cast<int>(result.refusal), result.answer,
+                       result.reply, result.offer_kind, result.message);
     last_order_ = command.order;
     pending_.reset();
     state_.money_pick = false;
@@ -1014,7 +1020,8 @@ void AudienceScreen::propose(std::uint8_t kind) {
         return;
     }
     const sim::CommandResult preview = handlers_.send(command, true);
-    OPENMOO2_LOG_DEBUG("ui", "audience: treaty {} proposed to empire {}: counter-offer kind {}", kind, view_.empire, preview.offer_kind);
+    OPENMOO2_LOG_DEBUG("ui", "audience: treaty {} proposed to empire {}: counter-offer kind {}", kind, view_.empire,
+                       preview.offer_kind);
     if (preview.ok() && preview.offer_kind != 0 && !art_->counter_menu.entries.empty()) {
         pending_ = command;
         show_message(0xAA, preview.offer_wording, &preview);  // "we will agree if you ..."
@@ -1093,7 +1100,8 @@ void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
             pick_labels_.push_back(std::format("{} BC", m));
         }
     }
-    OPENMOO2_LOG_DEBUG("ui", "audience: pick list (demand {}, kind {}) with {} values", demand, kind, pick_values_.size());
+    OPENMOO2_LOG_DEBUG("ui", "audience: pick list (demand {}, kind {}) with {} values", demand, kind,
+                       pick_values_.size());
     state_.level = AudienceLevel::pick;
     state_.money_pick = !demand && kind == 4;
     state_.map_pick = false;
@@ -1352,7 +1360,8 @@ void AudienceScreen::ask_system(const sim::Command& proposal) {
     restart_scene();
     leave_pick();
     better_ = proposal;
-    OPENMOO2_LOG_DEBUG("ui", "audience: the other human is asked about star {}", std::get<sim::ProposeTreaty>(proposal.order).pay_value);
+    OPENMOO2_LOG_DEBUG("ui", "audience: the other human is asked about star {}",
+                       std::get<sim::ProposeTreaty>(proposal.order).pay_value);
     state_.system = handlers_.describe_system(std::get<sim::ProposeTreaty>(proposal.order).pay_value);
     state_.pick = {state_.system->heading, {state_.system->accept, state_.system->reject}};
     state_.message = state_.system->question;

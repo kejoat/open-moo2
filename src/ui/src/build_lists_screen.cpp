@@ -247,7 +247,8 @@ Transition BuildListsScreen::edit(std::optional<std::size_t> list) {
         store();
         select(at);
     };
-    OPENMOO2_LOG_DEBUG("ui", "build lists: editor opens: list {} of {} (the count = a new one)", list.value_or(lists_.size()), lists_.size());
+    OPENMOO2_LOG_DEBUG("ui", "build lists: editor opens: list {} of {} (the count = a new one)",
+                       list.value_or(lists_.size()), lists_.size());
     return Transition::push(
         std::make_unique<BuildListEditScreen>(art_, std::move(start), place_.queue, std::move(done)));
 }
@@ -273,7 +274,8 @@ Transition BuildListsScreen::press(std::size_t button) {
                 select(rows() > 0 ? std::optional<std::size_t>{0} : std::nullopt);
                 return Transition::stay();
             }
-            OPENMOO2_LOG_DEBUG("ui", "build lists: list {} used, {} items", *selected_, lists_[*selected_].items.size());
+            OPENMOO2_LOG_DEBUG("ui", "build lists: list {} used, {} items", *selected_,
+                               lists_[*selected_].items.size());
             return hooks_.use(lists_[*selected_]);
         case 1:
             return edit(std::nullopt);
@@ -477,7 +479,8 @@ BuildListEditScreen::BuildListEditScreen(BuildListsArt art, BuildList list, std:
                    : (ea ? a > b : fold_for_search(art_.names.at(a), false) < fold_for_search(art_.names.at(b), false));
     });
     all_scroller_.set_total(all_.size());
-    OPENMOO2_LOG_DEBUG("ui", "build list editor opens: {} items, queue of {}, {} to choose from", list_.items.size(), queue_.size(), all_.size());
+    OPENMOO2_LOG_DEBUG("ui", "build list editor opens: {} items, queue of {}, {} to choose from", list_.items.size(),
+                       queue_.size(), all_.size());
     items_changed();
 }
 
