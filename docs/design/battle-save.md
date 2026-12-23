@@ -73,7 +73,7 @@ turn waits. One entry per line, in this order; the size of the whole section is 
 | `order <order>`, `... xN` | an order ([`../tools/tactical-state.md`](../tools/tactical-state.md)), N times in a row |
 | `stop-auto S`, `missile-warning`, `speed`, `shields`, `legal-boxes`, `grid` `0/1` | AUTO off for side S; the switches |
 | `given-up` | the screen could not end the battle, the auto-resolve fought it |
-| `camera ...` | what a wide window shows of the battlefield; another width begins anew |
+| `camera ...` | what a window larger than 640x480 shows of the battlefield: width, first column, three layers, the battle's column, the current ship and its cell; with more than 480 rows then height, first row, three layers, the battle's row. Another size, or an older save without the rows, begins anew |
 | `told` | the open question has left its line in the message log already |
 | `check <sha256>` | the checksum |
 
@@ -89,8 +89,8 @@ sentence that says to finish the turn first. Older saves have no such section an
 
 ## Tests
 
-- `tests/ui/battle_save_test.cpp`: 60 random battles (one or two humans, with and without initiative, 640 and 1120
-  columns) saved, left and loaded over and over equal the same battles played through, after every order; the moves give
+- `tests/ui/battle_save_test.cpp`: 60 random battles (one or two humans, with and without initiative, on four
+  sizes of the window) saved, left and loaded over and over equal the same battles played through, after every order; the moves give
   the battle at any moment, also while the computer plays; damaged moves.
 - `tests/app/turn_record_test.cpp`, `tests/save/remake_save_log_test.cpp`: the record and the section.
 - `tests/app/battle_save_data_test.cpp` (the player's data, group `battle-save` of the comparison suite): whole turns

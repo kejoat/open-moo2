@@ -56,6 +56,11 @@ struct TacticalOptionsArt {
 [[nodiscard]] Expected<std::shared_ptr<const TacticalOptionsArt>, std::string> load_tactical_options_art(
     Assets& assets);
 
+// A larger canvas keeps the options panel in the middle of the columns and on the panel at the bottom.
+[[nodiscard]] constexpr render::Point options_shift(render::Size canvas) noexcept {
+    return {(canvas.w - kScreenSize.w) / 2, canvas.h - kScreenSize.h};
+}
+
 // What a click on the open panel means.
 struct TacticalOptionsHit {
     enum class What : std::uint8_t { nothing, flip, info, self_destruct };
@@ -78,9 +83,8 @@ public:
     [[nodiscard]] TacticalOptionsHit hit(render::Point at) const noexcept;  // only when fully open
 
     TacticalSwitches switches{};
-    // A wide canvas keeps the panel in the middle: the columns it is moved right by (the screen sets it for the
-    // clicks).
-    std::int32_t shift = 0;
+    // How far a larger canvas moves the panel (options_shift; the screen sets it for the clicks).
+    render::Point shift{};
 
 private:
     std::int32_t y_ = kOptionsClosedY;

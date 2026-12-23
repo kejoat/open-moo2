@@ -38,7 +38,7 @@ void TacticalOptionsPanel::step() noexcept {
 // What lies under a click on the open panel: a button, a lamp or nothing.
 TacticalOptionsHit TacticalOptionsPanel::hit(render::Point at) const noexcept {
     using What = TacticalOptionsHit::What;
-    at.x -= shift;
+    at = {at.x - shift.x, at.y - shift.y};
     if (!is_open()) {
         return {};
     }
@@ -85,8 +85,8 @@ void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, cons
         return;
     }
     surface.clear_clip();
-    const std::int32_t y = panel.y();
-    const std::int32_t dx = (surface.width() - 640) / 2;  // a wide canvas: the panel stays in the middle
+    const auto [dx, dy] = options_shift({surface.width(), surface.height()});
+    const std::int32_t y = panel.y() + dy;
     if (art.background) {
         surface.draw(*art.background, {kOptionsX + dx, y});
     }
@@ -98,10 +98,10 @@ void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, cons
     }
     if (panel.is_open()) {
         if (art.info[0]) {
-            surface.draw(*art.info[0], {kOptionsInfoAt.x + dx, kOptionsInfoAt.y});
+            surface.draw(*art.info[0], {kOptionsInfoAt.x + dx, kOptionsInfoAt.y + dy});
         }
         if (art.destruct[0]) {
-            surface.draw(*art.destruct[0], {kOptionsDestructAt.x + dx, kOptionsDestructAt.y});
+            surface.draw(*art.destruct[0], {kOptionsDestructAt.x + dx, kOptionsDestructAt.y + dy});
         }
     }
 }
@@ -114,7 +114,7 @@ void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::
     }
     render::LinePattern colour;
     colour.fill(0x54);
-    const render::ClipRect map{0, 0, surface.width() - 1, kTacticalMapClip.y2};  // a wide canvas: to its edge
+    const render::ClipRect map = tactical_map_clip(surface);
     // The far ends of the lines from the ship for the facings 0..3; four facings on they are the same lines again.
     constexpr std::int32_t kFar = 2000, kLong = 9239, kShort = 3827;  // 10000 times the cosine and sine of 67.5 degrees
     constexpr std::array<std::array<render::Point, 4>, 4> kEnds{{
@@ -150,15 +150,14 @@ void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::
 
 // A line every 20 pixels over the map.
 void draw_tactical_grid(Surface& surface) {
-    const std::int32_t kW = surface.width();  // a wide canvas: the whole map width
-    constexpr std::int32_t kH = 351;
-    for (std::int32_t x = 0; x < kW; x += 20) {
-        for (std::int32_t y = 0; y < kH; ++y) {
+    const std::int32_t w = surface.width(), h = tactical_map_height(surface.height());
+    for (std::int32_t x = 0; x < w; x += 20) {
+        for (std::int32_t y = 0; y < h; ++y) {
             surface.pixels().put({x, y}, kGridColour);
         }
     }
-    for (std::int32_t y = 0; y < kH; y += 20) {
-        for (std::int32_t x = 0; x < kW; ++x) {
+    for (std::int32_t y = 0; y < h; y += 20) {
+        for (std::int32_t x = 0; x < w; ++x) {
             surface.pixels().put({x, y}, kGridColour);
         }
     }

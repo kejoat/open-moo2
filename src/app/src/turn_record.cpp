@@ -78,10 +78,12 @@ std::vector<std::string> format_turn_record(const TurnRecord& r) {
                 if (s.given_up) {
                     out.emplace_back("given-up");
                 }
-                if (s.moves->camera[0] != 0 && &s == &r.steps.back()) {
+                if (const sim::TacticalCameraMemory& view = s.moves->camera; view[0] != 0 && &s == &r.steps.back()) {
+                    // The rows' numbers only from a taller screen: the line of a screen with 480 rows stays as it was.
+                    const bool tall = view[sim::kTacticalCameraColumns] != 0;
                     std::string camera = "camera";
-                    for (const int v : s.moves->camera) {
-                        camera += std::format(" {}", v);
+                    for (std::size_t k = 0; k < (tall ? view.size() : sim::kTacticalCameraColumns); ++k) {
+                        camera += std::format(" {}", view.at(k));
                     }
                     out.push_back(std::move(camera));
                 }
@@ -152,11 +154,15 @@ Expected<TurnRecord, std::string> parse_turn_record(std::span<const std::string>
         } else if (all == "given-up" && battle != nullptr) {
             battle->given_up = true;
         } else if (word == "camera" && battle != nullptr) {
-            const auto v = numbers<std::tuple_size_v<decltype(sim::TacticalMoves::camera)>>(rest);
-            if (!v) {
-                return bad("the view needs nine numbers");
+            sim::TacticalCameraMemory& view = battle->moves->camera;
+            if (const auto columns = numbers<sim::kTacticalCameraColumns>(rest)) {
+                view = {};
+                std::ranges::copy(*columns, view.begin());
+            } else if (const auto all_of_it = numbers<std::tuple_size_v<sim::TacticalCameraMemory>>(rest)) {
+                view = *all_of_it;
+            } else {
+                return bad("the view needs 9 or 15 numbers");
             }
-            battle->moves->camera = *v;
         } else if (all == "told") {
             r.told = true;
         } else if (word == "check") {

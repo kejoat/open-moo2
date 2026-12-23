@@ -11,6 +11,7 @@
 // compared (the screen behind it is not the box's business).
 #include "openmoo2/ui/tactical_boarding.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
 #include <iterator>
@@ -215,6 +216,29 @@ TEST_CASE("tactical boarding: the box and the options panel stay in the middle o
         }
         INFO("canvas " << width);
         CHECK(drawn > 30000);
+        CHECK(differ == 0);
+    }
+    // More rows (#507): the box in the middle, the options on the panel at the bottom.
+    for (const std::int32_t more : {45, 60, 240}) {
+        CAPTURE(more);
+        ui::Surface low_box, low_options, tall_box, tall_options;
+        ui::draw_tactical_boarding(low_box, **art, box);
+        ui::draw_tactical_options(low_options, **options, panel);
+        tall_box.set_size({640, 480 + more});
+        tall_options.set_size({640, 480 + more});
+        ui::draw_tactical_boarding(tall_box, **art, box);
+        ui::draw_tactical_options(tall_options, **options, panel);
+        int differ = 0;
+        const auto compare = [&differ, more](const ui::Surface& low, const ui::Surface& tall, std::int32_t down) {
+            for (std::int32_t y = 0; y < 480 + more; ++y) {
+                const auto row = tall.pixels().row(y);
+                const bool same = y >= down && y < 480 + down ? std::ranges::equal(row, low.pixels().row(y - down))
+                                                              : std::ranges::count(row, std::uint8_t{0}) == 640;
+                differ += same ? 0 : 1;
+            }
+        };
+        compare(low_box, tall_box, more / 2);
+        compare(low_options, tall_options, more);
         CHECK(differ == 0);
     }
 }

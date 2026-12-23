@@ -691,19 +691,25 @@ TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::Tactica
 }
 
 namespace {
+// The cell in the corner of the battle's own view.
+render::Point battle_corner(const sim::TacticalState& state) {
+    return {state.view_x, state.view_y};
+}
+
 // Draws one stack on the map.
 void draw_stack(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                 const sim::RecordTable& K, const sim::CombatRules& rules, std::int32_t tick, int m, std::int32_t clock,
-                std::int32_t left) {
+                render::Point corner) {
     const int weapon = K.i16(m, mf::weapon);
     const int kind = weapon_kind(rules, weapon);
     // Drawn as a whole or not at all, by the cell of its middle (0x3ce4f).
-    const std::int32_t cell_x = K.i16(m, mf::x) / kTacticalCell - left;
-    const std::int32_t cell_y = K.i16(m, mf::y) / kTacticalCell - state.view_y;
-    if (cell_x < 0 || cell_x >= surface.width() / kTacticalCell || cell_y < 0 || cell_y >= kTacticalViewRows) {
+    const std::int32_t cell_x = K.i16(m, mf::x) / kTacticalCell - corner.x;
+    const std::int32_t cell_y = K.i16(m, mf::y) / kTacticalCell - corner.y;
+    const std::int32_t rows = (tactical_map_height(surface.height()) + kTacticalCell - 1) / kTacticalCell;
+    if (cell_x < 0 || cell_x >= surface.width() / kTacticalCell || cell_y < 0 || cell_y >= rows) {
         return;
     }
-    const render::Point at{K.i16(m, mf::x) - left * 20, K.i16(m, mf::y) - state.view_y * 20};
+    const render::Point at{K.i16(m, mf::x) - corner.x * 20, K.i16(m, mf::y) - corner.y * 20};
     put_units(surface, art, state, K, kind, m, tick, at, clock);
     if (kind == 4) {
         fighter_sign(surface, state, K, m, at);
@@ -714,11 +720,11 @@ void draw_stack(Surface& surface, const TacticalPanelArt& art, const sim::Tactic
 // All stacks on the map (without = the target whose attackers are drawn apart).
 void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                           const sim::CombatRules& rules, std::int32_t tick, int without, std::int32_t clock,
-                          std::optional<std::int32_t> left) {
+                          std::optional<render::Point> corner) {
     const sim::RecordTable& K = state.combat.stacks;
     for (int m = std::min(sim::kTacticalStacks, K.count()) - 1; m >= 0; --m) {
         if (K.i16(m, mf::weapon) > 0 && (without < 0 || K.i16(m, mf::target) != without)) {
-            draw_stack(surface, art, state, K, rules, tick, m, clock, left.value_or(state.view_x));
+            draw_stack(surface, art, state, K, rules, tick, m, clock, corner.value_or(battle_corner(state)));
         }
     }
 }
@@ -726,9 +732,9 @@ void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const s
 // The fighters of one stack where it stands.
 void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                             const sim::RecordTable& stacks, std::int32_t tick, int stack,
-                            std::optional<std::int32_t> left) {
-    const render::Point at{stacks.i16(stack, mf::x) - left.value_or(state.view_x) * 20,
-                           stacks.i16(stack, mf::y) - state.view_y * 20};
+                            std::optional<render::Point> corner) {
+    const render::Point view = corner.value_or(battle_corner(state));
+    const render::Point at{stacks.i16(stack, mf::x) - view.x * 20, stacks.i16(stack, mf::y) - view.y * 20};
     put_units(surface, art, state, stacks, 4, stack, tick, at);
     fighter_sign(surface, state, stacks, stack, at);
 }
@@ -736,10 +742,10 @@ void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const
 // The stacks that fly at one target.
 void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                              const sim::RecordTable& stacks, const sim::CombatRules& rules, std::int32_t tick,
-                             int target, std::int32_t clock, std::optional<std::int32_t> left) {
+                             int target, std::int32_t clock, std::optional<render::Point> corner) {
     for (int m = 0; m < std::min(sim::kTacticalStacks, stacks.count()); ++m) {
         if (stacks.i16(m, mf::weapon) > 0 && stacks.i16(m, mf::target) == target) {
-            draw_stack(surface, art, state, stacks, rules, tick, m, clock, left.value_or(state.view_x));
+            draw_stack(surface, art, state, stacks, rules, tick, m, clock, corner.value_or(battle_corner(state)));
         }
     }
 }
@@ -949,16 +955,17 @@ void draw_radar(Surface& surface, const TacticalPanelArt& art, const TacticalPan
     }
     // The view: four corners.
     constexpr std::uint8_t kFrame = 0x8A;
-    constexpr std::int32_t kArm = 7, kFrameH = 29;
-    const std::int32_t frame_w = panel.view_cells * 3 / 2 + 2;  // the original: 50
-    const render::Point a{0x1F3 + panel.view_x.value_or(state.view_x) * 3 / 2, 0x16B + state.view_y * 3 / 2};
-    for (const std::int32_t y : {a.y, a.y + kFrameH}) {
+    constexpr std::int32_t kArm = 7;
+    const std::int32_t frame_w = panel.view_cells.w * 3 / 2 + 2, frame_h = panel.view_cells.h * 3 / 2 + 2;  // 50, 29
+    const render::Point view = panel.view.value_or(battle_corner(state));
+    const render::Point a{0x1F3 + view.x * 3 / 2, 0x16B + view.y * 3 / 2};
+    for (const std::int32_t y : {a.y, a.y + frame_h}) {
         line(surface, {a.x, y}, {a.x + kArm, y}, kFrame);
         line(surface, {a.x + frame_w - kArm, y}, {a.x + frame_w, y}, kFrame);
     }
     for (const std::int32_t x : {a.x, a.x + frame_w}) {
         line(surface, {x, a.y}, {x, a.y + kArm}, kFrame);
-        line(surface, {x, a.y + kFrameH - kArm}, {x, a.y + kFrameH}, kFrame);
+        line(surface, {x, a.y + frame_h - kArm}, {x, a.y + frame_h}, kFrame);
     }
 }
 

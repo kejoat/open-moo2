@@ -42,19 +42,23 @@
 
 namespace openmoo2::ui {
 
-// The map is a grid of 20 x 20 pixel cells; the screen shows 32 x 18 of them above the 129 pixel panel, a wider canvas
-// more columns (ui/tactical_view.hpp).
+// The map is a grid of 20 x 20 pixel cells; the screen shows 32 x 18 of them above the 129 pixel panel, a larger canvas
+// more columns and rows (ui/wide_tactical.hpp).
 inline constexpr std::int32_t kTacticalCell = 20;
 inline constexpr std::int32_t kTacticalViewCells = 32;
 inline constexpr std::int32_t kTacticalViewRows = 18;
 inline constexpr std::int32_t kTacticalMaxViewX = 49;  // the view's top-left cell never passes these
 inline constexpr std::int32_t kTacticalMaxViewY = 50;
 inline constexpr render::ClipRect kTacticalMapClip{0, 0, 639, 350};
-// The same on a canvas of any width.
-[[nodiscard]] inline render::ClipRect tactical_map_clip(const Surface& surface) noexcept {
-    return {0, 0, surface.width() - 1, kTacticalMapClip.y2};
-}
 inline constexpr render::Point kTacticalPanelAt{0, 351};
+// Rows of the map above the panel on a canvas of `canvas_height` rows.
+[[nodiscard]] constexpr std::int32_t tactical_map_height(std::int32_t canvas_height) noexcept {
+    return kTacticalPanelAt.y + canvas_height - kScreenSize.h;
+}
+// The clip of the map on a canvas of any size.
+[[nodiscard]] inline render::ClipRect tactical_map_clip(const Surface& surface) noexcept {
+    return {0, 0, surface.width() - 1, tactical_map_height(surface.height()) - 1};
+}
 inline constexpr std::int32_t kTacticalLayerCount = 3;
 
 // One combat record as the screen reads it (the original's 0x139-byte record, slot 0 = the planet / colony slot).
@@ -92,9 +96,9 @@ struct TacticalSetup {
     std::int32_t attacker = 0;  // the attacking side (its ships use colours 32..63, the others 96..127)
     std::int32_t view_x = 0;    // the view's top-left cell
     std::int32_t view_y = 0;
-    // How many pixels the battle's own view starts right of this one (a wide canvas): what an animation has placed in
-    // that view moves by it.
-    std::int32_t shift = 0;
+    // How many pixels the battle's own view starts right of and below this one (a larger canvas): what an animation has
+    // placed in that view moves by it.
+    render::Point shift{};
     // Draw offsets of the three background layers (nebula or space, stars, small stars). Without a `layers` line they
     // are the values the original has right after it centred the view: view * (20, 80, 160) wrapped to the picture.
     std::array<std::int32_t, 2 * kTacticalLayerCount> layers{};
@@ -263,10 +267,10 @@ class TacticalCamera;
 [[nodiscard]] TacticalSetup tactical_setup_at(const sim::TacticalState& state, std::int32_t viewer,
                                               std::optional<render::Point> mouse,
                                               const TacticalCamera* camera = nullptr);
-// The move boxes of the options panel on a map of `width` columns whose first cell is `left`: one of the current ship's
-// size for every cell it can reach.
-[[nodiscard]] std::vector<render::ClipRect> tactical_legal_boxes(const sim::TacticalState& state, std::int32_t left,
-                                                                 std::int32_t width);
+// The move boxes of the options panel on a canvas whose first cell is `corner`: one of the current ship's size for
+// every cell it can reach.
+[[nodiscard]] std::vector<render::ClipRect> tactical_legal_boxes(const sim::TacticalState& state, render::Point corner,
+                                                                 render::Size canvas);
 // The side of the human player in a battle state: the attacker, or the defender when only he is human.
 [[nodiscard]] std::int32_t tactical_human_side(const sim::TacticalState& state);
 
@@ -278,12 +282,12 @@ struct TacticalPick {
     int x = 0;       // map cell
     int y = 0;
 };
-// `left`: the cell in the first column of the screen; none: the battle's own view.
+// `corner`: the cell in the corner of the screen; none: the battle's own view.
 [[nodiscard]] TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at,
-                                         std::optional<std::int32_t> left = std::nullopt);
+                                         std::optional<render::Point> corner = std::nullopt);
 // The map cell under the pointer (its hot point).
 [[nodiscard]] render::Point tactical_cell(const sim::TacticalState& state, render::Point at,
-                                          std::optional<std::int32_t> left = std::nullopt);
+                                          std::optional<render::Point> corner = std::nullopt);
 
 class TacticalPlayer;
 struct BattleWindowPlaces;
@@ -309,6 +313,7 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override;
 
     // Gives the waiting ship an order; a refusal the original explains opens its message box.
     Transition order(const sim::TacticalOrder& order);
@@ -355,6 +360,9 @@ private:
     [[nodiscard]] TacticalTarget target() const;
     [[nodiscard]] TacticalPick pick(render::Point at) const;
     [[nodiscard]] BattleWindowPlaces windows() const;  // those of a wide panel
+    // Rows the panel stands lower than in the original, and a point of the canvas in the original's rows of the panel.
+    [[nodiscard]] std::int32_t down() const noexcept { return canvas_height() - kScreenSize.h; }
+    [[nodiscard]] render::Point in_panel_rows(render::Point at) const noexcept { return {at.x, at.y - down()}; }
     Transition click_window(render::Point at);
 
     TacticalSetup setup_;

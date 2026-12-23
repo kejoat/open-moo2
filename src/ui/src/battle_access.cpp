@@ -230,7 +230,7 @@ std::uint8_t weakened(const formats::Vga6Palette& palette, std::uint8_t now, con
 }  // namespace
 
 void CalmFlashes::soften(Surface& surface, const formats::Vga6Palette* shown) const {
-    if (!before_ || before_->size().w != surface.width()) {
+    if (!before_ || before_->size() != surface.pixels().size()) {
         return;
     }
     const formats::Vga6Palette& palette = shown != nullptr ? *shown : surface.palette();
