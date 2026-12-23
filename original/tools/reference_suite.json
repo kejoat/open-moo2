@@ -498,7 +498,7 @@
    "id": "council-save",
    "why": "",
    "tests": [
-    "council: the preview run*"
+    "council: the turn of a save*"
    ],
    "env": {
     "OPENMOO2_COUNCIL_SAVE": "refs:saves/SAVE_011.GAM"

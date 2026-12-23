@@ -4,8 +4,9 @@
 // The TURN button with tactical battles (issue #187 part 5). The turn runs on a worker thread and pauses when step 25
 // has set up a tactical battle with a human side (Tactical Combat on): the tactical screen shows the battle, the human
 // presses AUTO, the C++ computer player fights it round by round, and the end state goes back to the turn, which writes
-// the result into the campaign tables and goes on. A turn without such a battle ends before the button's handler
-// returns, exactly as before.
+// the result into the campaign tables and goes on. The other questions of the battle step and the galactic council
+// (step 46, #481) pause the turn in the same way, so the player answers at the moment at which the original asks. A
+// turn without a pause ends before the button's handler returns.
 #include <functional>
 #include <memory>
 #include <string>
@@ -24,8 +25,8 @@ namespace openmoo2::app {
 // draws depend on them, docs/re/tactical-ai.md section 9). A picture that cannot be read stays 0 x 0 (logged).
 [[nodiscard]] sim::EffectPictures load_effect_pictures(content::DataFiles& files);
 
-// The TURN button: ends the turn and returns the next galaxy map, or, when the turn pauses for a tactical battle, a
-// screen that shows the turn's battles one after the other and then the next map.
+// The TURN button: ends the turn and returns the next galaxy map, or, when the turn pauses, a screen that shows the
+// turn's battles and questions one after the other and then the next map.
 // The end-of-game screens (clips, score screens, hall of fame); `finish` runs after the last one (app.cpp).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(
     Session& session, std::function<ui::Transition()> finish);

@@ -8,8 +8,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
+#include <set>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/council_view.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_small.hpp"
@@ -79,11 +83,10 @@ TurnState two_empires() {
     return t;
 }
 
-// Runs one turn with only the given step switched on.
-TurnReport run_only(TurnState& t, const TurnRules& rules, int step) {
-    TurnHooks hooks;
+// Runs one turn with only the given step switched on, and those `hooks` replace.
+TurnReport run_only(TurnState& t, const TurnRules& rules, int step, TurnHooks hooks = {}) {
     for (int s = 1; s <= kTurnStepCount; ++s) {
-        if (s != step) {
+        if (s != step && !hooks.replace[static_cast<std::size_t>(s)]) {
             hooks.replace[static_cast<std::size_t>(s)] = [](TurnState&) {};
         }
     }
@@ -329,15 +332,21 @@ TurnState council_game(int n) {
     return t;
 }
 
+// The human's vote and answer at the council of the turn.
+TurnHooks human_votes(CouncilPlan plan) {
+    TurnHooks hooks;
+    hooks.council_vote = [plan](const CouncilState&, const CouncilRules&) { return plan; };
+    return hooks;
+}
+
 }  // namespace
 
 TEST_CASE("turn links: every vote of a council changes what the candidates think of the voter",
           "[sim][turn][council]") {
     const TurnRules rules = classic_rules();
     TurnState t = council_game(3);
-    t.council_plan = CouncilPlan{.vote = 2, .answer = 1};
     t.players.w16(1, kPopulation, 60);  // nobody reaches two thirds
-    REQUIRE(run_only(t, rules, kStepCouncilTrigger).ok);
+    REQUIRE(run_only(t, rules, kStepCouncilTrigger, human_votes(kCouncilNobody)).ok);
     CHECK(t.council.session == council_in_session);
     // Both candidates voted for themselves: each likes the other less. The human abstained: both like him less.
     for (const auto& [voter, candidate] : {std::array{1, 2}, std::array{2, 1}, std::array{0, 1}, std::array{0, 2}}) {
@@ -352,8 +361,7 @@ TEST_CASE("turn links: a refused ruling hands the other empires over and starts 
     for (const int answer : {0, 1}) {
         INFO("answer " << answer);
         TurnState t = council_game(4);
-        t.council_plan = CouncilPlan{.vote = 2, .answer = answer};
-        REQUIRE(run_only(t, rules, kStepCouncilTrigger).ok);
+        REQUIRE(run_only(t, rules, kStepCouncilTrigger, human_votes({.vote = 2, .answer = answer})).ok);
         CHECK(t.council.session == council_other_elected);
         CHECK(t.diplomacy.mode == council_other_elected);  // the total war of the later turns
         CHECK(t.council.winner == (answer == 0 ? 1 : -1));
@@ -373,11 +381,75 @@ TEST_CASE("turn links: the council knows who holds the planet at the first star"
         TurnState t = council_game(3);
         t.planets.w8(0, kPlanetKind, kind);
         t.colonies.w8(0, 0, 1);
-        t.council_preview = true;
-        REQUIRE(run_only(t, rules, kStepCouncilTrigger).ok);
-        REQUIRE(t.council_snapshot);
-        CHECK(t.council_snapshot->orion_owner == owner);
+        int seen = -2;
+        TurnHooks hooks;
+        hooks.council_vote = [&seen](const CouncilState& meeting, const CouncilRules&) {
+            seen = meeting.orion_owner;
+            return kCouncilNobody;
+        };
+        REQUIRE(run_only(t, rules, kStepCouncilTrigger, hooks).ok);
+        CHECK(seen == owner);
     }
+}
+
+TEST_CASE("turn links: the human sees the votes the turn counts, also after a battle (#481)", "[sim][turn][council]") {
+    const TurnRules rules = classic_rules();
+    std::set<std::vector<int>> meetings;  // the AIs' votes that came up
+    for (int battle = 0; battle < 24; ++battle) {
+        for (int vote = 0; vote < 3; ++vote) {
+            INFO("draws of the battle " << battle << " vote " << vote);
+            TurnState t = council_game(6);
+            for (int p = 0; p < 6; ++p) {
+                t.players.w16(p, kPopulation, 60 - p);  // close, so the random votes decide
+            }
+            TurnHooks hooks;
+            hooks.replace[kStepTurnBattleSearch] = [battle](TurnState& ts) {  // what a battle does to the votes
+                for (int k = 0; k < battle; ++k) {
+                    static_cast<void>(ts.rng.rnd(100));
+                }
+            };
+            CouncilOutcome shown;
+            int asked = 0;
+            std::size_t draws = 0;
+            hooks.council_vote = [&](const CouncilState& meeting, const CouncilRules& council) {
+                ++asked;
+                draws = t.draws.size();
+                shown = council_outcome(meeting, council, vote);
+                Rng copy = meeting.rng;
+                static_cast<void>(copy.rnd(2));
+                CHECK(t.draws.size() == draws);  // looking at the outcome draws nothing in the turn
+                meetings.insert({meeting.tally[0], meeting.tally[1]});
+                return CouncilPlan{.vote = vote, .answer = 1};
+            };
+            REQUIRE(run_only(t, rules, kStepCouncilTrigger, hooks).ok);
+            CHECK(asked == 1);
+            CHECK(draws >= static_cast<std::size_t>(battle));
+            CHECK(t.council.tally == shown.tally);
+            CHECK(t.council.session == (shown.winner < 0   ? council_in_session
+                                        : shown.human_wins ? council_human_elected
+                                                           : council_other_elected));
+        }
+    }
+    CHECK(meetings.size() > 1);  // the battle really changes the votes
+}
+
+TEST_CASE("turn links: no council with several humans, none counted without a voter (#481)", "[sim][turn][council]") {
+    const TurnRules rules = classic_rules();
+    int asked = 0;
+    TurnHooks hooks;
+    hooks.council_vote = [&asked](const CouncilState&, const CouncilRules&) {
+        ++asked;
+        return kCouncilNobody;
+    };
+    TurnState seats = council_game(3);
+    seats.game_mode = kHotseatMode;
+    REQUIRE(run_only(seats, rules, kStepCouncilTrigger, hooks).ok);
+    CHECK(asked == 0);
+    CHECK(seats.council.session == council_none);
+    TurnState alone = council_game(3);
+    REQUIRE(run_only(alone, rules, kStepCouncilTrigger).ok);
+    CHECK(alone.council.session == council_none);
+    CHECK_FALSE(alone.notes.empty());
 }
 
 TEST_CASE("turn links: technologies found at a star change the colonies' output at once", "[sim][turn]") {

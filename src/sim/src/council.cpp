@@ -469,11 +469,15 @@ void Council::open() {
     ai_votes();
 }
 
-void Council::hold_council(int human_choice, int answer) {
-    open();
+void Council::finish(int human_choice, int answer) {
     human_vote(human_choice);
     count_votes();
     answer_result(answer);
+}
+
+void Council::hold_council(int human_choice, int answer) {
+    open();
+    finish(human_choice, answer);
 }
 
 }  // namespace openmoo2::sim

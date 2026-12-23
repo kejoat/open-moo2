@@ -73,7 +73,7 @@ namespace {
 // the next wait(), never earlier: the rest of the program's frame still reads the session.
 class TurnWorker {
 public:
-    enum class State : std::uint8_t { running, battle, question, done };
+    enum class State : std::uint8_t { running, battle, question, council, done };
 
     // Starts the turn at once.
     explicit TurnWorker(Session& session) : session_(session) {
@@ -84,7 +84,7 @@ public:
     TurnWorker(TurnWorker&&) = delete;
     TurnWorker& operator=(TurnWorker&&) = delete;
     // Leaving early (the program quits during a battle): the battle is fought by the auto-resolve, every further
-    // question gets no answer, and the turn ends.
+    // question gets no answer (a council: kCouncilNobody), and the turn ends.
     ~TurnWorker() {
         {
             const std::lock_guard lock(m_);
@@ -115,6 +115,9 @@ public:
     [[nodiscard]] const sim::TurnState& turn() const { return *turn_; }
     // The waiting question (valid while wait() says `question`).
     [[nodiscard]] const BattleQuestion& question() const { return question_; }
+    // The waiting council and its rules (valid while wait() says `council`).
+    [[nodiscard]] const sim::CouncilState& meeting() const { return *meeting_; }
+    [[nodiscard]] const sim::CouncilRules& council_rules() const { return *council_rules_; }
     // The screen's side of a pause.
     // The screen's answer: the winner check and the end state, or nothing (not ended, a path that is not ported).
     void answer(std::optional<int> result, const ui::TacticalRun* end) {
@@ -138,10 +141,18 @@ public:
             answered_ = true;
         }
     }
+    // The human's vote and answer at the waiting council.
+    void vote(sim::CouncilPlan plan) {
+        const std::lock_guard lock(m_);
+        if (state_ == State::council) {
+            plan_ = plan;
+            answered_ = true;
+        }
+    }
     [[nodiscard]] const std::string& error() const noexcept { return error_; }  // after `done`
 
 private:
-    [[nodiscard]] bool waiting() const noexcept { return state_ == State::battle || state_ == State::question; }
+    [[nodiscard]] bool waiting() const noexcept { return state_ != State::running && state_ != State::done; }
 
     // The turn thread: every hook of the turn asks the screen thread and waits.
     void run() {
@@ -206,6 +217,9 @@ private:
                        .attacker = attacker,
                        .record = record});
         };
+        hooks.council_vote = [this](const sim::CouncilState& meeting, const sim::CouncilRules& rules) {
+            return council(meeting, rules);
+        };
         std::string err;
         try {
             err = end_turn(session_, hooks);
@@ -245,6 +259,22 @@ private:
         return result_;
     }
 
+    // council_vote hook: the meeting goes to the screen as it stands after the AI votes.
+    sim::CouncilPlan council(const sim::CouncilState& meeting, const sim::CouncilRules& rules) {
+        std::unique_lock lock(m_);
+        plan_ = sim::kCouncilNobody;
+        if (cancel_) {
+            return plan_;
+        }
+        meeting_ = &meeting;
+        council_rules_ = &rules;
+        OPENMOO2_LOG_DEBUG("app", "turn thread: waits at the council");
+        pause(lock, State::council);
+        meeting_ = nullptr;
+        council_rules_ = nullptr;
+        return plan_;
+    }
+
     // All other hooks: show the question and wait for the answer.
     BattleAnswer ask(BattleQuestion question) {
         std::unique_lock lock(m_);
@@ -267,6 +297,9 @@ private:
     State state_ = State::running;
     sim::TacticalSetup* setup_ = nullptr;
     sim::TurnState* turn_ = nullptr;
+    const sim::CouncilState* meeting_ = nullptr;
+    const sim::CouncilRules* council_rules_ = nullptr;
+    sim::CouncilPlan plan_ = sim::kCouncilNobody;
     BattleQuestion question_{};
     bool attacked_seen_ = false;  // the window "attacked" was shown for the battle whose report comes next
     BattleAnswer reply_ = kNoBattleAnswer;
@@ -319,8 +352,8 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     return ui::Transition::replace(std::move(*next));
 }
 
-// Stands in for the galaxy map while the turn runs: opens the tactical screen of every battle the turn pauses for,
-// then the next map.
+// Stands in for the galaxy map while the turn runs: opens the screen of every battle, question and council the turn
+// pauses for, then the next map.
 class TurnBattlesScreen final : public ui::Screen {
 public:
     TurnBattlesScreen(Session& session, std::string name, std::shared_ptr<TurnWorker> worker)
@@ -353,6 +386,10 @@ public:
             }
             worker_->answer(std::nullopt, nullptr);  // the auto-resolve fights it
             return ui::Transition::stay();
+        }
+        if (state == TurnWorker::State::council) {
+            backdrop_.reset();
+            return council_screen();
         }
         const std::string err = worker_->error();
         worker_.reset();
@@ -406,6 +443,25 @@ private:
         OPENMOO2_LOG_DEBUG("app", "hot seat: player {} is called to the computer", empire);
         backdrop_ = hand_over_screen(session_, -1);
         return hand_over_screen(session_, empire);
+    }
+
+    // The chamber of the waiting council. A human who is out of the game (the last colony fell in this turn's battles)
+    // or a chamber that cannot be shown: nobody answers.
+    ui::Transition council_screen() {
+        const sim::CouncilState& meeting = worker_->meeting();
+        constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100;
+        if (meeting.players.u8(meeting.current, kEliminated) == 0 &&
+            meeting.players.u8(meeting.current, kControl) == kHuman) {
+            stop_run(session_, "Run stopped at the council.", "Durchlauf beim Rat angehalten.");
+            auto screen = open_council_screen(session_, meeting, worker_->council_rules(),
+                                              [w = worker_](sim::CouncilPlan plan) { w->vote(plan); });
+            if (screen) {
+                return ui::Transition::push(std::move(*screen));
+            }
+            OPENMOO2_LOG_WARN("app", "{}; nobody votes for the player", screen.error());
+        }
+        worker_->vote(sim::kCouncilNobody);
+        return ui::Transition::stay();
     }
 
     // The dialog of the waiting question over the galaxy map as the battle step sees it (a picture only: the map below

@@ -328,9 +328,10 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
         }
         ts.ship_name_format = "%s %d";
         ts.ship_name_format_short = "%s%d";
-        ts.council_plan = CouncilPlan{.vote = 2, .answer = 1};  // as the reference run: abstains, refuses a ruling
         std::vector<int> wrong;
         TurnHooks hooks;
+        // As the reference run: abstains, refuses a ruling.
+        hooks.council_vote = [](const CouncilState&, const CouncilRules&) { return kCouncilNobody; };
         for (int k = 1; k <= kTurnStepCount; ++k) {  // a reference of a few steps only: the others do nothing
             if (ref.steps.find(k) == ref.steps.end()) {
                 hooks.replace[static_cast<std::size_t>(k)] = [](TurnState&) {};

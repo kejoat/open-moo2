@@ -108,7 +108,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {43, "star_hold_mask_update", K::ported, "an empire alone at a star loses its hold mark (#192)"},
     {44, "diplomacy_ai_messages", K::ported, ""},
     {45, "diplomacy_turn_end", K::ported, ""},
-    {46, "council_trigger", K::partial, "the trigger test is ported; the session is a hook (council_session)"},
+    {46, "council_trigger", K::partial, "the human's vote and answer are a hook (council_vote)"},
     {47, "leader_offer_roll", K::ported, "one roll per empire, empire 0 first"},
     {48, "event_messages", K::ported,
      "the summary's records of the running events; the 1 April one is the front end's"},
@@ -927,8 +927,8 @@ void council_session_effect(Ctx& c, const CouncilEffect& x) {
     }
 }
 
-// The meeting itself: up to the AI's votes for the preview, else to its end with the planned vote and answer. Every
-// vote changes relations at once, and a refused ruling ends agreements, hands empires over and starts the war.
+// The meeting itself: the AIs vote, then the human is asked, then the count and what follows. Every vote changes
+// relations at once, and a refused ruling ends agreements, hands empires over and starts the war.
 void council_session(Ctx& c) {
     TurnState& ts = c.ts;
     CouncilState& st = ts.council;
@@ -965,19 +965,19 @@ void council_session(Ctx& c) {
             st.rng = ts.rng;
             std::swap(st.players, ts.players);
         });
-        if (ts.council_preview) {
-            council.open();
-            ts.council_snapshot = st;                   // with the lent player table
-            ts.council_snapshot->rng.set_log(nullptr);  // it outlives this turn's log; council_outcome draws from it
-        } else {
-            council.hold_council(ts.council_plan->vote, ts.council_plan->answer);
-        }
+        council.open();
+        CouncilState meeting = st;     // with the lent player table
+        meeting.rng.set_log(nullptr);  // council_outcome draws from it: not a draw of this turn
+        const CouncilPlan plan = c.hooks.council_vote(meeting, c.r.council);
+        OPENMOO2_LOG_DEBUG(
+            "sim", "turn {}: council candidates {} and {}, tally {}:{} of {}, the human votes {} answers {}",
+            turn_text(ts.stardate), st.cand[0], st.cand[1], st.tally[0], st.tally[1], st.total, plan.vote, plan.answer);
+        council.finish(plan.vote, plan.answer);
     }
     ts.diplomacy.mode = st.session;
 }
 
-// Step 46: does a council convene this turn? Then the session runs: by a hook, as a preview or with the planned
-// answers.
+// Step 46: does a council convene this turn? Then the session runs, when somebody answers for the human.
 void council_trigger(Ctx& c) {
     TurnState& ts = c.ts;
     CouncilState& st = ts.council;
@@ -994,18 +994,13 @@ void council_trigger(Ctx& c) {
     }
     OPENMOO2_LOG_DEBUG("sim", "turn {}: council convened={} marked stars={} of {} session by {}",
                        turn_text(ts.stardate), convened, st.marked_stars, ts.num_stars,
-                       c.hooks.council_session ? "a hook"
-                       : ts.council_preview    ? "the preview"
-                       : ts.council_plan       ? "the plan"
-                                               : "nobody");
+                       c.hooks.council_vote ? "the hook" : "nobody");
     if (convened) {
         c.effect("council", {-1});  // a council convenes this turn
-        if (c.hooks.council_session) {
-            c.hooks.council_session(ts);
-        } else if (ts.council_preview || ts.council_plan) {
+        if (c.hooks.council_vote) {
             council_session(c);
         } else {
-            ts.notes.emplace_back("a council convened; no session hook set, the session was skipped");
+            ts.notes.emplace_back("a council convened; nobody votes for the human, the session was skipped");
         }
     }
     council_effects(c);
@@ -2479,9 +2474,8 @@ std::optional<int> run_tactical_battle(TurnState& ts, const TurnRules& rules, co
 TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks) {
     TurnReport rep;
     Ctx c{ts, rules, hooks, rep};
-    const char* const preview = ts.council_preview ? " (council preview, thrown away)" : "";
-    OPENMOO2_LOG_DEBUG("sim", "turn {} begins{}: {} empires, {} stars, {} colony slots, {} ship slots, game mode {}",
-                       turn_text(ts.stardate), preview, ts.num_players, ts.num_stars, ts.num_colonies, ts.num_ships,
+    OPENMOO2_LOG_DEBUG("sim", "turn {} begins: {} empires, {} stars, {} colony slots, {} ship slots, game mode {}",
+                       turn_text(ts.stardate), ts.num_players, ts.num_stars, ts.num_colonies, ts.num_ships,
                        ts.game_mode);
     ts.draws.clear();
     ts.rng.set_log(&ts.draws);
