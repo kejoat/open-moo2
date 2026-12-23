@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 
 namespace openmoo2::ui {
@@ -22,6 +23,7 @@ constexpr render::Point kStarNameAt{376, 254};  // its middle, its top
 
 }  // namespace
 
+// Loads the frame, map, buttons and fonts of the monster's demand.
 Expected<std::shared_ptr<const MonsterDemandArt>, std::string> load_monster_demand_art(Assets& assets) {
     auto art = std::make_shared<MonsterDemandArt>();
     art->running = assets.running_frames();
@@ -58,6 +60,7 @@ MonsterDemandScreen::MonsterDemandScreen(std::shared_ptr<const MonsterDemandArt>
     redraw();
 }
 
+// Takes the next picture of every map star.
 void MonsterDemandScreen::redraw() {
     star_frames_.clear();
     if (!art_) {
@@ -83,18 +86,23 @@ std::optional<std::size_t> MonsterDemandScreen::star_at(render::Point at) const 
     return std::nullopt;
 }
 
+// Gives the answer (-1 refused, else the star) and closes.
 Transition MonsterDemandScreen::close(int star) {
+    OPENMOO2_LOG_DEBUG("ui", "monster demand: answered with star {}", star);
     if (model_.answer) {
         model_.answer(star);
     }
     return Transition::pop();
 }
 
+// Y or the second button pays (then a star is picked), Escape or the first refuses.
 Transition MonsterDemandScreen::handle(const InputEvent& event) {
     const auto pay = [this] {
         // The button keeps working: without the money the monster says so, with it the choice of a star stays open.
         const State next = model_.can_pay ? State::choose_star : State::no_money;
         if (next != state_) {
+            OPENMOO2_LOG_DEBUG("ui", "monster demand: {}",
+                               next == State::no_money ? "not enough money" : "pay, choose a star");
             state_ = next;
             redraw();
         }

@@ -5,6 +5,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/paragraph.hpp"
 
@@ -24,6 +25,7 @@ constexpr std::int32_t kTextCentre = 330, kTextWidth = 550, kTextLastTop = 455;
 
 }  // namespace
 
+// Loads the room's animation and one of its spoken lines.
 Expected<std::shared_ptr<const InvaderRoomArt>, std::string> load_invader_room_art(Assets& assets, int line) {
     auto art = std::make_shared<InvaderRoomArt>();
     const auto fail = [](const std::string& what) { return Unexpected<std::string>{"invaders' room: " + what}; };
@@ -67,6 +69,7 @@ InvaderRoomScreen::InvaderRoomScreen(std::shared_ptr<const InvaderRoomArt> art, 
     draw_frame();
 }
 
+// Draws the current animation frame into the screen's own picture.
 void InvaderRoomScreen::draw_frame() {
     if (art_ && frame_ < art_->frames.size() && art_->frames[frame_]) {
         render::draw_sprite(picture_, *art_->frames[frame_], {0, 0}, nullptr);
@@ -76,6 +79,7 @@ void InvaderRoomScreen::draw_frame() {
 Transition InvaderRoomScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down ||
         (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        OPENMOO2_LOG_DEBUG("ui", "invaders' room closed");
         return Transition::pop();
     }
     return Transition::stay();

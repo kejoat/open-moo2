@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 
@@ -40,6 +41,7 @@ constexpr std::size_t kEPlain = 0x46;
 
 }  // namespace
 
+// The title and fact lines of a new colony's scene.
 LandingTexts landing_texts(const formats::StringTable& e_strings, const LandingFacts& facts) {
     const auto text = [&](std::size_t number) {
         auto s = e_strings.at(number);
@@ -67,6 +69,7 @@ LandingTexts landing_texts(const formats::StringTable& e_strings, const LandingF
     return out;
 }
 
+// Loads the pictures of the landing scene for a planet type and scenery.
 Expected<std::shared_ptr<const LandingArt>, std::string> load_landing_art(Assets& assets, std::uint8_t planet_type,
                                                                           std::uint8_t scenery) {
     auto art = std::make_shared<LandingArt>();
@@ -132,6 +135,7 @@ Expected<std::shared_ptr<const LandingArt>, std::string> load_landing_art(Assets
     return std::shared_ptr<const LandingArt>{std::move(art)};
 }
 
+// The animation frame after so many screen ticks.
 std::size_t landing_frame_at(const LandingArt& art, std::int64_t screen_ticks) noexcept {
     if (art.landers.empty() || screen_ticks <= 0) {
         return 0;
@@ -144,6 +148,7 @@ std::size_t landing_frame_at(const LandingArt& art, std::int64_t screen_ticks) n
     return art.loop_frame;  // a loop frame of the last frame: the scene stands still
 }
 
+// The text style of the scene.
 render::TextStyle landing_text_style() noexcept {
     render::TextStyle style;
     style.font = kTextFont;
@@ -153,6 +158,7 @@ render::TextStyle landing_text_style() noexcept {
     return style;
 }
 
+// The backdrop widened for a wide canvas.
 std::shared_ptr<const render::Sprite> wide_landing_backdrop(const LandingArt& art) {
     ColonyScreenArt colony;
     colony.base_palette = art.base_palette;
@@ -162,6 +168,7 @@ std::shared_ptr<const render::Sprite> wide_landing_backdrop(const LandingArt& ar
     return wide_colony_backdrop(colony);
 }
 
+// Draws stars, backdrop, title, lander frame and, later, the facts.
 void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTexts& texts, std::size_t frame,
                         const ScenePlaces& places, const render::Sprite* wide_backdrop) {
     surface.clear_clip();
@@ -221,6 +228,7 @@ void LandingScreen::canvas_changed() {
     }
 }
 
+// What an overlay returns: its end ends the scene too.
 Transition LandingScreen::pass_on(Transition t) {
     if (t.kind == Transition::Kind::pop) {
         overlay_.reset();
@@ -244,6 +252,7 @@ Transition LandingScreen::handle(const InputEvent& event) {
     if (!ends || finished_) {
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "landing scene closed by a click");
     finished_ = true;
     Transition next = done_ ? done_() : Transition::pop();
     if (next.kind == Transition::Kind::push && next.next) {
@@ -254,6 +263,7 @@ Transition LandingScreen::handle(const InputEvent& event) {
     return next;
 }
 
+// Advances the landing and plays its sounds.
 Transition LandingScreen::tick() {
     if (overlay_) {
         return pass_on(overlay_->tick());  // the scene stands still under the prompt
