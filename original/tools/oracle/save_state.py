@@ -41,6 +41,7 @@ SETTINGS_COPIED = [0x191BDE] + list(range(0x191CAF, 0x191CB7))   # bytes the loa
 
 
 class SaveState:
+    """Loads the tables of a save into the oracle and points the original's globals at them."""
     def __init__(self, o: Oracle, save: bytes):
         self.o = o
         self.base: dict[str, int] = {}
@@ -75,6 +76,7 @@ class SaveState:
         self._load_fixups()
 
     def _load_fixups(self) -> None:
+        """Converts the fields of the player records that the original's load routine changes."""
         o, p = self.o, self.base["player"]
         for i in range(8):
             rec = p + i * 0xEA9
@@ -88,11 +90,14 @@ class SaveState:
                 o.write(p + i * 0xEA9 + 0x897 + k, b"\xff")
 
     def addr(self, table: str, index: int) -> int:
+        """Address of record "index" of a table."""
         return self.base[table] + index * TABLES[table][1]
 
     def read_table(self, table: str) -> bytes:
+        """All bytes of a table from the emulated memory."""
         _, size, n, *_ = TABLES[table]
         return self.o.read(self.base[table], size * n)
 
     def write_table(self, table: str, data: bytes) -> None:
+        """Writes a table back into the emulated memory."""
         self.o.write(self.base[table], data)

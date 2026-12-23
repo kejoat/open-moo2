@@ -20,6 +20,7 @@ KIND = {"u": "U", "i": "I", "s": "T", "h": "H"}
 
 
 def load_savecmp():
+    """Imports savecmp.py from its path."""
     spec = importlib.util.spec_from_file_location("savecmp", SAVECMP)
     mod = importlib.util.module_from_spec(spec)
     sys.modules["savecmp"] = mod  # dataclasses looks the module up by name
@@ -28,6 +29,7 @@ def load_savecmp():
 
 
 def render(sc) -> str:
+    """The complete text of field_tables.cpp."""
     out = [
         "// SPDX-License-Identifier: AGPL-3.0-only",
         "// SPDX-FileCopyrightText: 2026 kejo.at",

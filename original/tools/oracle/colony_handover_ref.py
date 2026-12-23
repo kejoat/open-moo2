@@ -46,6 +46,7 @@ def vary(save: bytes, colony: int, rng: random.Random) -> bytes:
 
 
 def run_case(runner: Runner, save: bytes, op: str, colony: int, owner: int, rng: random.Random):
+    """One case: lets the original take over or destroy the colony and records before and after."""
     o = runner.o
     runner.st.load(save)
     o.w8(0x191F0D, 0)

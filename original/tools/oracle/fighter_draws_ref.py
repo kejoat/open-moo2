@@ -30,6 +30,7 @@ STACK, SIDE, MOST = 3, 1, 60
 
 
 def steps(first: int, last: int) -> int:
+    """Number of generator steps from one state to another (at most MOST)."""
     n = 0
     while first != last and n < MOST:
         first = (first * 0x41C64E6D + 0x3039) & 0xFFFFFFFF

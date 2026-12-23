@@ -90,11 +90,13 @@ class _Reader:
         self.data, self.pos, self.end, self.what = data, pos, end, what
 
     def need(self, n: int) -> None:
+        """WatcomDbgError when fewer than n bytes are left."""
         if self.pos + n > self.end:
             raise WatcomDbgError(f"{self.what}: needs {n} byte(s) at file offset {self.pos:#x}, "
                                  f"only {self.end - self.pos} left before {self.end:#x}")
 
     def unpack(self, fmt: str):
+        """Reads one struct format and moves on."""
         size = struct.calcsize(fmt)
         self.need(size)
         v = struct.unpack_from(fmt, self.data, self.pos)
@@ -110,6 +112,7 @@ class _Reader:
         return ((b & 0x7F) << 8) | self.u8() if b & 0x80 else b
 
     def pstr(self) -> str:
+        """String with a length byte in front."""
         n = self.u8()
         self.need(n)
         s = self.data[self.pos:self.pos + n].decode("latin-1")
@@ -117,6 +120,7 @@ class _Reader:
         return s
 
     def rest_str(self) -> str:
+        """The rest of the range as string."""
         s = self.data[self.pos:self.end].decode("latin-1")
         self.pos = self.end
         return s
@@ -130,6 +134,7 @@ class _Reader:
 
 @dataclass
 class MasterHeader:
+    """Header at the very end of the file that describes the debug information."""
     signature: int
     exe_major: int
     exe_minor: int
@@ -142,12 +147,14 @@ class MasterHeader:
 
 @dataclass
 class Demand:
+    """Where one module's table of one kind lies in a section."""
     offset: int  # offset of the first link table entry, from the section start
     entries: int
 
 
 @dataclass
 class Module:
+    """One source module and its tables."""
     index: int
     name: str  # source path as given to the compiler
     language: str
@@ -158,6 +165,7 @@ class Module:
 
 @dataclass
 class GlobalSymbol:
+    """A public or static symbol with its address."""
     name: str
     segment: int
     offset: int
@@ -180,6 +188,7 @@ class GlobalSymbol:
 
 @dataclass
 class AddrRange:
+    """Which module a piece of a segment belongs to."""
     segment: int
     offset: int  # start offset of the module's piece of the segment
     size: int
@@ -191,6 +200,7 @@ class AddrRange:
 
 @dataclass
 class Routine:
+    """A routine or block with address, size and register parameters."""
     module: int
     name: str
     kind: str  # SYM_NAMES value of the record (near_rtn386, block386, ...)
@@ -210,6 +220,7 @@ class Routine:
 
 @dataclass
 class LocalSymbol:
+    """A variable of a module or routine with its location."""
     module: int
     name: str
     kind: str  # module / module386 / module_loc / local
@@ -223,6 +234,7 @@ class LocalSymbol:
 
 @dataclass
 class TypeRecord:
+    """One type record."""
     module: int
     index: int  # 0 for records without an own index (fields, enum constants, table markers)
     code: int
@@ -234,6 +246,7 @@ class TypeRecord:
 
 @dataclass
 class LineEntry:
+    """Address of a source line."""
     module: int
     line: int
     segment: int
@@ -244,6 +257,7 @@ class LineEntry:
 
 @dataclass
 class Section:
+    """One section of the debug information with its tables."""
     file_offset: int
     section_id: int
     size: int
@@ -263,6 +277,7 @@ class Section:
 
 @dataclass
 class LEObject:
+    """Object of the LE program (to turn segment:offset into linear addresses)."""
     number: int
     base: int
     size: int
@@ -271,6 +286,7 @@ class LEObject:
 
 @dataclass
 class DebugInfo:
+    """Everything read from the file."""
     file_size: int
     header: MasterHeader
     start: int  # file offset of the debug information (= size of the program part)
@@ -280,6 +296,7 @@ class DebugInfo:
     objects: list[LEObject]
 
     def linear(self, segment: int, offset: int) -> int | None:
+        """Linear address of segment:offset, or None for an unknown segment."""
         for o in self.objects:
             if o.number == segment:
                 return o.base + offset
@@ -366,6 +383,7 @@ def parse(data: bytes, end_offset: int | None = None) -> DebugInfo:
 
 
 def _parse_section(data: bytes, base: int, end: int, lang_at: dict, info: DebugInfo) -> Section:
+    """Reads one section with its modules, globals and address map."""
     if base + SECTION.size > end:
         raise WatcomDbgError(f"section header at {base:#x} runs past the master header at {end:#x}")
     mod, gbl, addr, size, sid = SECTION.unpack_from(data, base)
@@ -422,6 +440,7 @@ def _blocks(data: bytes, base: int, dem: Demand, m: Module, what: str):
 
 
 def _reg(n: int) -> str:
+    """Register name of a register number."""
     return REGISTERS[n] if n < len(REGISTERS) else f"reg{n}"
 
 
@@ -443,6 +462,7 @@ def read_location(r: _Reader) -> str:
 
 
 def _loc_entry(r: _Reader) -> str:
+    """One location expression (where a variable lives) as text."""
     op = r.u8()
     cls, sub = op >> 4, op & 0xF
     if cls == 1 and sub <= 2:
@@ -476,6 +496,7 @@ def _loc_entry(r: _Reader) -> str:
 
 
 def _parse_locals(data: bytes, blk: tuple[int, int], mi: int, sec: Section, info: DebugInfo) -> None:
+    """Reads the routines and variables of one module."""
     start, end = blk
     p = start
     base_seg, base_off = 0, 0  # set by SET_BASE records; routine starts are relative to it
@@ -533,6 +554,7 @@ def _parse_locals(data: bytes, blk: tuple[int, int], mi: int, sec: Section, info
 
 
 def _parse_types(data: bytes, blk: tuple[int, int], mi: int, sec: Section) -> None:
+    """Reads the type records of one module."""
     start, end = blk
     p, idx, cue_off, owner = start, 0, None, None
     first = len(sec.types)
@@ -659,6 +681,7 @@ def _parse_cue_table(data: bytes, p: int, end: int, mi: int) -> tuple[list, list
 
 
 def _parse_lines(data: bytes, blk, mi: int, sec: Section, by_info: dict, info: DebugInfo) -> None:
+    """Reads the line numbers of one module."""
     start, end = blk
     r = _Reader(data, start, end, f"module {mi} lines")
     files = sec.includes.get(mi, [])
@@ -679,6 +702,7 @@ def _parse_lines(data: bytes, blk, mi: int, sec: Section, by_info: dict, info: D
 
 
 def _resolve_cue(cue: int, cues, files, mi: int) -> tuple[int, str]:
+    """Source file and line number a cue belongs to."""
     best = None
     for c in cues:
         if c[0] <= cue:
@@ -706,6 +730,7 @@ class TypeNames:
                 self.tag.setdefault(t.values["type"], f"{scope.name if scope else '?'} {t.name}")
 
     def name(self, idx: int, depth: int = 0) -> str:
+        """A type as C-like text."""
         t = self.by_index.get(idx)
         if t is None or depth > 8:
             return f"type{idx}"
@@ -727,10 +752,12 @@ class TypeNames:
 
     @staticmethod
     def _scalar(b: int) -> str:
+        """Name of a scalar type from its code byte."""
         cls = (b >> 4) & 7
         return f"{SCALAR_CLASSES[cls] if cls < len(SCALAR_CLASSES) else 'scalar'}{((b & 0xF) + 1) * 8}"
 
     def signature(self, rt: Routine) -> str:
+        """A routine's prototype as text, or "" without type information."""
         t = self.by_index.get(rt.type_index)
         if t is None or not 0x70 <= t.code <= 0x73:
             return ""
@@ -746,6 +773,7 @@ class TypeNames:
 
 
 def statistics(info: DebugInfo) -> dict:
+    """Counts of everything in the debug information."""
     h = info.header
     st = {"file_size": info.file_size, "program_size": info.start, "debug_size": h.debug_size,
           "version": f"{h.exe_major}.{h.exe_minor}", "obj_version": f"{h.obj_major}.{h.obj_minor}",
@@ -782,6 +810,7 @@ def statistics(info: DebugInfo) -> dict:
 
 
 def print_summary(path: str, info: DebugInfo, out=None) -> None:
+    """Prints the statistics as text."""
     out = out or sys.stdout  # looked up at call time (redirect_stdout in tests)
     st = statistics(info)
     w = lambda *a: print(*a, file=out)  # noqa: E731
@@ -848,6 +877,7 @@ def _row(addr, seg, off, kind, scope, mi, mods, name, size, source, params, sign
 
 
 def line_rows(info: DebugInfo) -> list[dict]:
+    """Line number table as CSV rows."""
     rows = []
     for s in info.sections:
         for ln in s.lines:
@@ -857,6 +887,7 @@ def line_rows(info: DebugInfo) -> list[dict]:
 
 
 def to_json(info: DebugInfo) -> dict:
+    """Everything as a dict for --json."""
     d = {"statistics": statistics(info), "header": asdict(info.header), "sections": []}
     for s in info.sections:
         sd = {k: v for k, v in asdict(s).items() if k not in ("includes", "cues")}
@@ -881,6 +912,7 @@ def ensure_untracked(path: Path) -> None:
 
 
 def write_csv(path: Path, rows: list[dict]) -> None:
+    """Writes rows as CSV; refuses a target that git would track."""
     ensure_untracked(path)
     with open(path, "w", newline="", encoding="utf-8") as f:
         if not rows:

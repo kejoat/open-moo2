@@ -13,6 +13,7 @@ SIZES = (16, 24, 32, 48, 64, 128, 256, 512)
 
 
 def mix(a, b, t):
+    """Linear blend of two colours, t from 0 to 1."""
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
 
@@ -61,6 +62,7 @@ def pixel(u, v):
 
 
 def png(size, samples=3):
+    """PNG of the icon at this size, smoothed with samples x samples per pixel."""
     rows = []
     for y in range(size):
         row = bytearray([0])
@@ -93,6 +95,7 @@ def png(size, samples=3):
 
 
 def ico(images):
+    """Windows .ico holding the given PNG pictures."""
     head = struct.pack("<HHH", 0, 1, len(images))
     entries = b""
     data = b""

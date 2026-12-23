@@ -43,11 +43,13 @@ PROVENANCE = re.compile("|".join(["exo" + "dos", "total dos" + " collection", r"
 
 
 def tracked_files() -> list[str]:
+    """Files git tracks, as repository paths."""
     out = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True).stdout
     return [p for p in out.decode("utf-8", "surrogateescape").split("\0") if p]
 
 
 def check_path(path: str) -> str | None:
+    """Why this path must not be in the tree, or None."""
     p = PurePosixPath(path)
     suffix = p.suffix.lower()
     if suffix in BAD_EXTENSIONS:
@@ -87,6 +89,7 @@ def check_media(path: str, suffix: str, screenshots: frozenset[str]) -> str | No
 
 
 def check_content(path: str) -> list[int]:
+    """Line numbers with words that name a source of the game."""
     try:
         with open(path, "rb") as f:
             data = f.read()

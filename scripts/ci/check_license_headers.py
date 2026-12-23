@@ -51,6 +51,7 @@ def repo_root() -> Path:
 
 
 def tracked_files(root: Path) -> list[str]:
+    """Files git tracks, as repository paths."""
     out = subprocess.run(
         ["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True
     ).stdout.decode("utf-8")
@@ -75,6 +76,7 @@ def _is_preamble(line: str, index: int) -> bool:
 
 
 def split_preamble(lines: list[str]) -> int:
+    """Number of lines that must stay above the header (shebang, encoding and the like)."""
     n = 0
     while n < len(lines) and _is_preamble(lines[n].rstrip("\r\n"), n):
         n += 1
@@ -91,6 +93,7 @@ def missing_lines(text: str, prefix: str) -> list[str]:
 
 
 def add_header(text: str, prefix: str) -> str:
+    """The text with the header inserted; byte order mark and line ends are kept."""
     bom = "﻿" if text.startswith("﻿") else ""
     lines = text.lstrip("﻿").splitlines(keepends=True)
     eol = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
@@ -100,6 +103,7 @@ def add_header(text: str, prefix: str) -> str:
 
 
 def license_problem(root: Path) -> str | None:
+    """Why LICENSE is not the expected licence text, or None."""
     path = root / "LICENSE"
     if not path.is_file():
         return "LICENSE is missing"
@@ -114,6 +118,7 @@ def license_problem(root: Path) -> str | None:
 
 
 def check(root: Path, fix: bool = False, files: list[str] | None = None) -> list[str]:
+    """All problems of the tracked files (or the given ones); with fix the missing headers are inserted."""
     problems: list[str] = []
     for rel in files if files is not None else tracked_files(root):
         prefix = comment_prefix(rel)
