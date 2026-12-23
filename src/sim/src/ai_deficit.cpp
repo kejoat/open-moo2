@@ -76,6 +76,14 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
         }
     };
 
+    const auto remove_building = [&](int c, int id) {
+        if (hooks.remove_building) {
+            hooks.remove_building(c, id);
+        } else if (econ_.remove_building(c, id)) {
+            colony_calculation(c);
+        }
+    };
+
     // An empire with nothing useful left to research sells its research buildings (0xED908); a queue head of one of
     // them becomes trade goods.
     if (pl.u8(p, pResearchFallback) != 0) {
@@ -87,7 +95,7 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             for (const int id : kResearchBuildings) {
                 if (col.u8(c, kCBuildings + id) != 0) {
                     const int refund = td(er_.building_cost[static_cast<std::size_t>(id)], 2);
-                    (void)econ_.remove_building(c, id);
+                    remove_building(c, id);
                     treasury_add(refund);
                     sold = true;
                 }
@@ -259,10 +267,7 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
                 return;
             }
             const int refund = td(er_.building_cost[static_cast<std::size_t>(pick_id)], 2);
-            const bool recalc = econ_.remove_building(pick_c, pick_id);
-            if (recalc) {
-                colony_calculation(pick_c);
-            }
+            remove_building(pick_c, pick_id);
             treasury_add(refund);
             colony_calculation(pick_c);
             message(0, col.u8(pick_c, 2), pick_id, refund);

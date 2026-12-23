@@ -885,6 +885,13 @@ summary's records). Differences that only a long game showed, all repaired:
 | 39 | Ships of the owners above 8 (monsters) are repaired completely every turn, wherever they are |
 | 5, 23 | A computer empire of difficulty 3 and above may **give up a star in a battle** (step 25 leaves the mark 8 + attacker at the star, +0x67 + owner). The next turn's AI data pass turns it into a hand-over when both still live and the star may be given (0xE4A09, 0xE4AB3), and step 23 moves the colonies. The oracle had a stand-in for 0xE4AB3 and the loop only cleared the mark, so **the attacker never got the colony** |
 
+| 22 | A **colony without people** loses each building with 1 chance in 10 a turn, with all that hangs on it (0x145EA), and is **destroyed** (0xDCDAC, message kind 7, cause 3) when none is left and no empire has a settler on the way to it. The loop only listed both, so an abandoned colony stayed for ever |
+| 31 | A building sold in a deficit takes its people with it (0x145EA, [`economy.md`](economy.md) "Deficit sale") |
+
+Mass comparison with the oracle on 2026-12-23 (14 starts, up to 300 turns each, 3859 turns): 3787 equal in every step. The
+others: 66 turns with a battle the human plays (the oracle has no player, so it is not fought there), 2 turns with the
+undefined value below, 3 turns the original never ends or that were cut off, 1 ship name that comes from the player's data.
+
 One undefined value is left: the first planner of step 14 may read stack bytes as "first covered turn"
 ([`ai-fleet-planner.md`](ai-fleet-planner.md) section 5).
 

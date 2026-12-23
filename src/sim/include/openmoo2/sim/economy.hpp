@@ -144,6 +144,13 @@ public:
     // and every completion closes the queue's gaps (`close_queue_gaps`); off, both stay effects only (the routine
     // oracle of the production step stubs them, so its checks run with them off).
     void use_building_routines(bool on) noexcept { building_routines_ = on; }
+    // An abandoned colony (turn step 22, 0xE3E9A) loses its buildings one by one and is given up without the last one:
+    // the complete routines behind both (0x145EA (colony, building), 0xDCDAC (colony)); without them only the effects
+    // are listed.
+    void set_abandoned_colony(std::function<void(int, int)> remove, std::function<void(int)> destroy) {
+        abandoned_remove_ = std::move(remove);
+        abandoned_destroy_ = std::move(destroy);
+    }
     // The building routine of a completed building (0x13FD9): the presence byte (not for ids 17, 37, 44, 48, which
     // change the planet instead), and per id the buildings and queue items it replaces (with a refund for id 13), the
     // capital, the ground units, the planet changes (terraforming and building a planet draw numbers) and the star
@@ -280,6 +287,8 @@ private:
     std::string name_format_short_{};
     bool spy_routine_ = false;
     bool building_routines_ = false;
+    std::function<void(int, int)> abandoned_remove_{};
+    std::function<void(int)> abandoned_destroy_{};
     DesignCost design_cost_{};
 };
 

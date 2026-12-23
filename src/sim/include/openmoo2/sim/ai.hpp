@@ -289,6 +289,9 @@ public:
         // (player, {kind, a, b, c}): kind 0 a building sold (planet byte, building, BC), 6 a ship scrapped (star, BC,
         // ship), 0x16 a leader dismissed (leader)
         std::function<void(int, const std::array<int, 4>&)> message{};
+        // 0x145EA (colony, building): the building with all that hangs on it (pops above the new limit leave, the
+        // colony is calculated, a new capital is chosen); without the hook `Economy::remove_building` does its part.
+        std::function<void(int, int)> remove_building{};
     };
     // Turn step 31, before an empire's income is added (0xEE0B0, docs/re/economy.md "Deficit sale"): an empire with
     // the research-fallback flag sells four research buildings; while treasury + income is negative it scraps ships,
