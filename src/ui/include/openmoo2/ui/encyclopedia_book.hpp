@@ -19,6 +19,7 @@
 
 namespace openmoo2::ui {
 
+// The encyclopedia book: areas, pages with facts and links.
 enum class BookArea : std::uint8_t { technologies, buildings, ship_parts, planets, races, abilities, how_to, rules };
 inline constexpr std::size_t kBookAreaCount = 8;
 [[nodiscard]] std::string_view book_area_word(BookArea area, Language language) noexcept;

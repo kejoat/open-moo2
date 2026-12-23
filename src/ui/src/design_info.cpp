@@ -40,7 +40,6 @@ std::string name_of(const BuildScreenTexts& t, std::size_t index) {
 }
 
 // The text between the control-code arguments of an E format: "%sLabel: %s%d" -> "Label:".
-// The label inside a message format.
 std::string label_of(const std::string& format) {
     std::string s = format;
     while (s.starts_with("\n")) {

@@ -16,6 +16,7 @@
 
 namespace openmoo2::ui {
 
+// The audience as another human sees it, to answer.
 class HumanAnswerScreen final : public Screen {
 public:
     // `art.counter_menu` holds the answers, the first one is the yes; without entries the message is only shown and any

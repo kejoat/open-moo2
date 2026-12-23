@@ -15,6 +15,7 @@
 
 namespace openmoo2::ui {
 
+// The accessibility switches in use, set at start and by the settings.
 [[nodiscard]] const AccessSettings& access_look() noexcept;
 void set_access_look(const AccessSettings& switches, Language language = Language::english) noexcept;
 // The language of the letters of the star classes.

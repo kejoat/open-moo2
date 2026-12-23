@@ -19,6 +19,7 @@
 
 namespace openmoo2::ui {
 
+// Remake: galaxy settings of a new game.
 class GalaxySettingsScreen final : public Screen {
 public:
     // Gets the whole list of enabled ids (the ones that are no galaxy setting unchanged).

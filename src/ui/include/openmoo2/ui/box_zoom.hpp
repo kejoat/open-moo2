@@ -18,6 +18,7 @@ namespace openmoo2::ui {
 // beside its handle would take the map behind it along).
 enum class ZoomCopy : std::uint8_t { box, painted };
 
+// A box and where its enlarged picture stands.
 struct BoxZoom {
     render::Rect box{};   // where the box draws itself, canvas pixels
     render::Rect dest{};  // where it is shown

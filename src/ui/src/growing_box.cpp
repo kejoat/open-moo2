@@ -23,7 +23,6 @@ using Crackle = std::array<std::uint8_t, kCrackleSize>;
 
 // The colours along the frame: a random walk over the eight shades 14, 16 .. 28. The first byte keeps the bare start
 // value, as in the original, so one pixel of every line of the frame may come out dark.
-// The random run of shades along the frame.
 Crackle make_crackle(std::uint8_t start, sim::Rng rng) {
     Crackle c{};
     c[0] = start;
@@ -46,7 +45,6 @@ Crackle make_crackle(std::uint8_t start, sim::Rng rng) {
 }
 
 // A horizontal or vertical line, always from its upper end; `first` is the place in the crackle of its first pixel.
-// One line of the frame, clipped to the map window.
 void crackle_line(Surface& surface, render::Point a, render::Point b, const Crackle& crackle, std::int32_t first) {
     if (std::max(a.x, b.x) < kMapWindow.x1 || std::min(a.x, b.x) > kMapWindow.x2 ||
         std::max(a.y, b.y) < kMapWindow.y1 || std::min(a.y, b.y) > kMapWindow.y2) {

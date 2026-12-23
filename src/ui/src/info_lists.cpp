@@ -58,7 +58,6 @@ void draw_arrows(Surface& surface, const InfoArt& art, render::Point up, render:
 namespace {
 
 // The lines of a paragraph as plain texts (with the blanks at their ends).
-// A paragraph's lines as plain texts.
 struct Lines {
     std::vector<std::string> texts{};
     std::vector<bool> hyphenated{};
@@ -87,7 +86,6 @@ Lines lines_of(const render::FontSet& fonts, const render::TextStyle& style, std
 // How far every character of a line moves to the right until the line is `surplus` pixels wider. The original gives
 // one pixel at a time, in rounds over the line: rounds that widen the blanks and rounds that widen every character, in
 // a pattern that depends on how many blanks the line has; after three rounds of the second kind only blanks grow.
-// How far each character moves so a line fills the width.
 std::vector<std::int32_t> spread(std::string_view words, std::int32_t surplus) {
     std::vector<std::int32_t> shift(words.size(), 0);
     const auto blanks = static_cast<std::size_t>(std::ranges::count(words, ' '));

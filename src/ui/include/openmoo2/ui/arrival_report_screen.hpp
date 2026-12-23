@@ -16,6 +16,7 @@
 
 namespace openmoo2::ui {
 
+// Picture and texts of a find.
 struct FindBoxArt {
     std::shared_ptr<const render::Sprite> frame{};    // MAINPUPS.LBX 0
     std::shared_ptr<const render::Sprite> picture{};  // MAINPUPS.LBX `special` + 4
@@ -27,6 +28,7 @@ struct FindBoxArt {
 [[nodiscard]] Expected<std::shared_ptr<const FindBoxArt>, std::string> load_find_box_art(Assets& assets, int special);
 void draw_find_box(Surface& surface, const FindBoxArt& art, render::Point popup_origin);
 
+// The box at a star a fleet has reached.
 class ArrivalReportScreen final : public Screen {
 public:
     // `find` null = nothing was found.

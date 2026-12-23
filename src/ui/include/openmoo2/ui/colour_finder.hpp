@@ -12,6 +12,7 @@
 
 namespace openmoo2::ui {
 
+// Squared distance of two colours.
 inline std::int32_t colour_distance(const formats::Vga6& a, const formats::Vga6& b) {
     const std::int32_t dr = a.r - b.r;
     const std::int32_t dg = a.g - b.g;

@@ -10,6 +10,7 @@
 
 namespace openmoo2::ui {
 
+// Scroll place of the colony list, kept as rows below the window.
 struct ColonyScroll {
     std::size_t below = 0;
     std::uint8_t list_sort = 0;  // the order chosen last in the colonies list (ColoniesSort), kept the same way
