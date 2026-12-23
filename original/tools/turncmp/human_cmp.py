@@ -9,8 +9,9 @@
   turn     one turn from oNNN.GAM without answers; if it differs, the turn on the screen with the recorded answers; if that
            differs too, orders and turn in one go. Against tNNN+1.GAM
 
-The galactic council comes before the turn in the program and inside it in the original, so its recorded clicks are not sent where
-they were made: the meeting is answered right after TURN, with the menu row that gives the vote the next save holds.
+The recorded clicks of a galactic council are not sent as they are (the menu row depends on the pointer's place, and the original
+loses clicks): at their place among the answers, after the turn's battles, the meeting is answered with the menu row that gives the
+vote the next save holds.
 
 Not comparable, and named as differences all the same: an audience draws random numbers with every picture of the ambassador, and
 our YES / NO boxes take Escape for NO where the original ignores it. OUT gets the saves, logs and input scripts.
@@ -114,12 +115,13 @@ def council_click(x: list) -> bool:
     return (252 <= px <= 255 and py >= 410) or (318 <= px <= 322 and py == 300)
 
 
-def without_council(answers: list) -> list:
-    """The answers of a turn with a meeting, without the council's clicks and the click that opened the screen."""
+def around_council(answers: list) -> tuple[list, list]:
+    """The answers of a turn with a meeting before and after it, without the council's clicks and the click that opened the screen."""
     at = [i for i, x in enumerate(answers) if council_click(x)]
-    if at and at[0] and answers[at[0] - 1][0] == 'full':
-        at.append(at[0] - 1)
-    return [x for i, x in enumerate(answers) if i not in at]
+    if not at:
+        return answers, []
+    start = at[0] - 1 if at[0] and answers[at[0] - 1][0] == 'full' else at[0]
+    return answers[:start], [x for i, x in enumerate(answers) if i > start and i not in at]
 
 
 def councils(after: bytes) -> list[tuple[int, list]]:
@@ -132,7 +134,7 @@ def councils(after: bytes) -> list[tuple[int, list]]:
             steps = [ADVANCE] * OPENING + [('c', ROW_X, ROW_Y + ROW_PITCH * row, 'l'), ADVANCE, ADVANCE]
             if refuse:
                 steps += [('c', ROW_X, ROW_Y + ROW_PITCH * REFUSE, 'l'), ADVANCE]
-            out.append((row, steps[:-1] + [(*steps[-1][:3], 'turn')]))        # the turn runs after the screen closes
+            out.append((row, steps[:-1] + [(*steps[-1][:3], 'turn')]))        # the turn goes on after the screen closes
     return out
 
 
@@ -192,9 +194,10 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
         return out
     answers = one_auto(rec['answers'])
     next_save = after.read_bytes()
-    meetings = [(None, [])]
+    meetings, council_at = [(None, [])], 0
     if council_met(ordered.read_bytes(), next_save):
-        answers, meetings = without_council(answers), councils(next_save)
+        early, rest = around_council(answers)
+        answers, council_at, meetings = early + rest, len(early), councils(next_save)
     talks = [i for i, x in enumerate(answers) if x[0] == 'full']
     for name, first, start, extra in (('replay', [], ordered, wars(ordered.read_bytes())), ('whole', orders, before, [])):
         if name == 'whole' and out['orders'] not in SAME:
@@ -206,8 +209,9 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
             if voted is not None and row != voted:
                 continue
             for less in range(min(3, len(talks)) + 1):      # the original needs more clicks through an audience than our screens
-                clicks = clicks_of([x for i, x in enumerate(answers) if i not in talks[:less]])
-                steps = first + named + [TURN] + meeting + clicks + late(rec['blocked_t']) + CLOSE_ALL
+                early, rest = (clicks_of([x for i, x in enumerate(answers) if i not in talks[:less] and (i < council_at) == part])
+                               for part in (True, False))
+                steps = first + named + [TURN] + early + meeting + rest + late(rec['blocked_t']) + CLOSE_ALL
                 ours = play(a, start, steps, w / (f'{name}{less}' if row is None else f'{name}{less}-council{n}'), extra)
                 got = compare(ours, after)
                 wrong = row is not None and (ours is None or vote_of(ours.read_bytes()) != vote_of(next_save))
