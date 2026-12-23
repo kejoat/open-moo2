@@ -23,8 +23,12 @@ class Surface;
 
 // Widths of the buttons "morale", "growth", "distance", "people".
 inline constexpr std::array<std::int32_t, 4> kExtraSortWidth{62, 70, 80, 62};
-// Their widths where all buttons share one row: narrower, the words not bold.
-inline constexpr std::array<std::int32_t, 4> kRowSortWidth{46, 60, 68, 44};
+// Their widths where all buttons share one row, on a canvas with room for bold words: as far apart as the original's.
+inline constexpr std::array<std::int32_t, 4> kRowSortWidth{58, 78, 88, 58};
+// The same on a narrower canvas, the words not bold.
+inline constexpr std::array<std::int32_t, 4> kNarrowSortWidth{46, 60, 68, 44};
+// Columns beyond 640 from which one row holds the bold ones (canvas 916 and wider).
+inline constexpr std::int32_t kBoldRowNeed = 276;
 // Columns a wide canvas needs to show all eleven buttons in one row.
 inline constexpr std::int32_t kAllSortsNeed = 212;
 // The bar's plate with the word "sort": where the row is too short, a click on it shows the other set of buttons.
@@ -39,9 +43,10 @@ inline constexpr render::Rect kListSortPlate{8, 445, 80, 26};
 [[nodiscard]] bool sort_shown(std::size_t button, const ColoniesListLayout& layout, bool more) noexcept;
 
 // The picture of a button: in one row the original's own ones are those without their background and the further
-// ones are the narrow ones.
+// ones are the bold or, below `kBoldRowNeed`, the narrow ones.
 [[nodiscard]] const std::shared_ptr<const render::Sprite>& sort_picture(const ColoniesListArt& art, std::size_t button,
-                                                                        bool one_row, bool lit) noexcept;
+                                                                        const ColoniesListLayout& layout,
+                                                                        bool lit) noexcept;
 
 // Makes the pictures of the four further buttons (normal and selected) from the "name" button's lit picture and the
 // game's font, and those for the one row. Needs the palette, the fonts and the original's buttons; without them nothing

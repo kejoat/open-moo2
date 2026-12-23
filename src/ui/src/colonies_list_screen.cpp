@@ -734,7 +734,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
     for (std::size_t i = 0; i < kAllSortCount; ++i) {
         if (sort_shown(i, layout, state.more_sorts)) {
             const bool on = static_cast<std::size_t>(state.sort) == i;
-            draw_sprite(surface, sort_picture(art, i, layout.sorts_in_one_row(), on), {layout.sort_x(i), kListSortY});
+            draw_sprite(surface, sort_picture(art, i, layout, on), {layout.sort_x(i), kListSortY});
         }
     }
     // Only on the second set: the first one is the original's picture.
@@ -993,9 +993,8 @@ std::vector<HeldButton> ColoniesListScreen::held_buttons() const {
     const bool chosen_shown = sort_shown(chosen, layout_, state_.more_sorts);
     for (std::size_t i = 0; i < kAllSortCount; ++i) {
         if (sort_shown(i, layout_, state_.more_sorts)) {
-            const bool one_row = layout_.sorts_in_one_row();
-            out.push_back(held_choice(sort_picture(*art_, i, one_row, true), {layout_.sort_x(i), kListSortY},
-                                      chosen_shown ? sort_picture(*art_, chosen, one_row, false) : nullptr,
+            out.push_back(held_choice(sort_picture(*art_, i, layout_, true), {layout_.sort_x(i), kListSortY},
+                                      chosen_shown ? sort_picture(*art_, chosen, layout_, false) : nullptr,
                                       {layout_.sort_x(chosen), kListSortY}));
         }
     }
@@ -1039,7 +1038,7 @@ Transition ColoniesListScreen::click(render::Point at) {
     }
     for (std::size_t i = 0; i < kAllSortCount; ++i) {
         if (sort_shown(i, layout_, state_.more_sorts) &&
-            hit(sort_picture(*art_, i, layout_.sorts_in_one_row(), false), {layout_.sort_x(i), kListSortY})) {
+            hit(sort_picture(*art_, i, layout_, false), {layout_.sort_x(i), kListSortY})) {
             sort_by(static_cast<ColoniesSort>(i));
             return Transition::stay();
         }

@@ -108,11 +108,12 @@ std::shared_ptr<const render::Sprite> part_of(const ColoniesListArt& art, const 
 }  // namespace
 
 std::int32_t one_row_sort_x(std::size_t button, std::int32_t extra) noexcept {
-    const auto width = [](std::size_t i) {
+    const auto& further = extra >= kBoldRowNeed ? kRowSortWidth : kNarrowSortWidth;
+    const auto width = [&further](std::size_t i) {
         if (i == kSortCount - 1) {
             return kLastWidth;
         }
-        return i < kSortCount ? kOriginalWidth[i] : kRowSortWidth[i - kSortCount];
+        return i < kSortCount ? kOriginalWidth[i] : further[i - kSortCount];
     };
     std::int32_t all = 0;
     for (std::size_t i = 0; i < kAllSortCount; ++i) {
@@ -140,12 +141,16 @@ std::int32_t page_sort_x(std::size_t further, std::int32_t extra) noexcept {
     return x;
 }
 
-const std::shared_ptr<const render::Sprite>& sort_picture(const ColoniesListArt& art, std::size_t button, bool one_row,
-                                                          bool lit) noexcept {
+const std::shared_ptr<const render::Sprite>& sort_picture(const ColoniesListArt& art, std::size_t button,
+                                                          const ColoniesListLayout& layout, bool lit) noexcept {
+    const bool one_row = layout.sorts_in_one_row();
     if (one_row && button >= kSortCount) {
-        const auto& narrow = lit ? art.row_selected[button - kSortCount] : art.row_normal[button - kSortCount];
-        if (narrow) {
-            return narrow;
+        const bool bold = layout.extra() >= kBoldRowNeed;
+        const std::size_t i = button - kSortCount;
+        const auto& own = bold ? (lit ? art.row_selected[i] : art.row_normal[i])
+                               : (lit ? art.narrow_selected[i] : art.narrow_normal[i]);
+        if (own) {
+            return own;
         }
     }
     if (one_row && button < kSortCount) {
@@ -175,8 +180,10 @@ void make_extra_sort_buttons(ColoniesListArt& art) {
         const render::Sprite* lit = art.sort_selected.front().get();
         art.sort_normal[kSortCount + i] = button_picture(art, nullptr, word, kExtraSortWidth[i], true);
         art.sort_selected[kSortCount + i] = button_picture(art, lit, word, kExtraSortWidth[i], true);
-        art.row_normal[i] = button_picture(art, nullptr, word, kRowSortWidth[i], false);
-        art.row_selected[i] = button_picture(art, lit, word, kRowSortWidth[i], false);
+        art.row_normal[i] = button_picture(art, nullptr, word, kRowSortWidth[i], true);
+        art.row_selected[i] = button_picture(art, lit, word, kRowSortWidth[i], true);
+        art.narrow_normal[i] = button_picture(art, nullptr, word, kNarrowSortWidth[i], false);
+        art.narrow_selected[i] = button_picture(art, lit, word, kNarrowSortWidth[i], false);
     }
     for (std::size_t i = 0; i < kSortCount; ++i) {
         if (const auto& normal = art.sort_normal[i]) {
