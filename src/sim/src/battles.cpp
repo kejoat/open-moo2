@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
 
 namespace openmoo2::sim {
@@ -32,6 +33,7 @@ constexpr int kLdLevel = 0x37;
 constexpr int kEventAnomaly = 25;   // event slot of the space anomaly (+1 state, +3 star)
 constexpr int kPresenceStars = 76;  // the original's per-star arrays (stars + the extra star + spare)
 
+// The low 16 bits as a signed number: the original's word arithmetic.
 int s16v(int v) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xFFFF));
 }
@@ -51,6 +53,8 @@ bool BattleSearch::anomaly_at(int star) const {
     return (st == 2 || st == 4 || st == 6) && star == s16v(s_.events.u16(kEventAnomaly, 3));
 }
 
+// Who has what at each star: colonies and ships per empire, the sides that are not empires, and the list of stars
+// that may see a battle (not under the anomaly).
 void BattleSearch::build_presence() {
     presence.player.assign(kPresenceStars, {});
     presence.nonplayer.assign(kPresenceStars, 0);
@@ -64,6 +68,7 @@ void BattleSearch::build_presence() {
         return &presence.player[static_cast<std::size_t>(idx / (8 * kBattlePresenceBytes))]
                                [static_cast<std::size_t>(idx % (8 * kBattlePresenceBytes))];
     };
+    // Colonies per empire and star.
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
         const int owner = s_.colonies.i8(c, kCoOwner);
         if (owner != -1) {
@@ -76,6 +81,7 @@ void BattleSearch::build_presence() {
     if (num_stars_ >= 0 && num_stars_ < kPresenceStars) {
         presence.nonplayer[static_cast<std::size_t>(num_stars_)] |= 1;
     }
+    // Ships in orbit (trip below 0x48); ships under way that have arrived at a star's marker (500 + star).
     for (int i = 0; i < s_.num_ships; ++i) {
         const int trip = s_.ships.i16(i, kShTrip);
         const int owner = s_.ships.i8(i, kShOwner);
@@ -127,9 +133,11 @@ void BattleSearch::build_presence() {
             list_.push_back(static_cast<std::uint8_t>(s));
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "battles: ships or colonies at {} stars may fight", list_.size());
 }
 
 // ---- targets ------------------------------------------------------------------------------------------------------
+// Whether a attacks b: computer empires by their treaty, pacts and personality; all others always.
 bool BattleSearch::may_attack(int a, int b) {
     if (a == b) {
         return false;
@@ -151,6 +159,8 @@ bool BattleSearch::may_attack(int a, int b) {
     return true;
 }
 
+// What the attacker can go for at the star: enemy colonies, then fleets of empires without a colony there, then the
+// other sides.
 void BattleSearch::collect_targets(int star, int attacker) {
     target_colonies_.clear();
     if (star < num_stars_) {
@@ -181,6 +191,7 @@ void BattleSearch::collect_targets(int star, int attacker) {
     }
 }
 
+// A random one of the sides that still have to decide at the star, empires before the others.
 int BattleSearch::pick_attacker(int star) {
     const int mask = presence.needs.at(static_cast<std::size_t>(star));
     int pick = -1;
@@ -204,6 +215,7 @@ int BattleSearch::pick_attacker(int star) {
     return pick;
 }
 
+// The next star and attacker with something to attack; stars without are dropped from the list.
 std::pair<int, int> BattleSearch::pick_star_and_attacker() {
     int star = -1;
     int attacker = -1;
@@ -227,9 +239,12 @@ std::pair<int, int> BattleSearch::pick_star_and_attacker() {
             }
         } while (attacker == -1 && star != -1);
     }
+    OPENMOO2_LOG_DEBUG("sim", "battle search: star {}, attacker {}: {} enemy colonies, {} enemy fleets", star, attacker,
+                       target_colonies_.size(), target_sides_.size());
     return {star, attacker};
 }
 
+// The attacker's and the enemies' strengths at the star per opponent, and the attacker's bombs per planetary shield.
 BattleSearch::Strengths BattleSearch::strength_info(int star, int player) {
     Strengths s;
     std::uint32_t hulls = 0;
@@ -261,6 +276,7 @@ BattleSearch::Strengths BattleSearch::strength_info(int star, int player) {
             s.enemy[static_cast<std::size_t>(owner)] += static_cast<std::uint32_t>(env_.strength(i, player) & 0xFFFF);
         }
     }
+    // Large fleets count more.
     if (hulls > 150) {
         for (auto& v : s.own) {
             const std::uint32_t old = v;
@@ -273,6 +289,7 @@ BattleSearch::Strengths BattleSearch::strength_info(int star, int player) {
     return s;
 }
 
+// The colony the computer would attack and its worth: only where it is stronger and can break the ground defence.
 std::pair<std::uint32_t, int> BattleSearch::best_colony_target(const Strengths& s, int star, int player, int prev) {
     std::uint32_t value = 0, prev_value = 0;
     int best = -1, prev_best = -1;
@@ -310,6 +327,7 @@ std::pair<std::uint32_t, int> BattleSearch::best_colony_target(const Strengths& 
         if (!take) {
             continue;
         }
+        // Worth times the odds in space (at least 3:1 counts the same) times the odds on the ground.
         const auto w = static_cast<std::uint32_t>(env_.colony_value(c, player));
         std::uint32_t num = own, den = enemy;
         if (den * 3 < num) {
@@ -344,13 +362,17 @@ std::pair<std::uint32_t, int> BattleSearch::best_colony_target(const Strengths& 
             prev_best = c;
         }
     }
+    // A colony of the empire it takes revenge on wins over the others.
     if (prev != -1 && prev_best != -1) {
         value = prev_value;
         best = prev_best;
     }
+    OPENMOO2_LOG_DEBUG("sim", "battle search: empire {} at star {}: best colony {} worth {}", player, star, best,
+                       value);
     return {value, best};
 }
 
+// The computer empire's choice: {side, colony, revenge flag}; a fleet only where it is not weaker.
 std::array<int, 3> BattleSearch::ai_target(int star, int player) {
     std::array<int, 3> out{-1, -1, 0};  // side, colony, flag
     if (star == num_stars_) {
@@ -420,9 +442,14 @@ std::array<int, 3> BattleSearch::ai_target(int star, int player) {
             out[2] = 1;
         }
     }
+    OPENMOO2_LOG_DEBUG(
+        "sim", "battle search: computer empire {} at star {}: side {} (worth {}), colony {} (worth {}), revenge {}",
+        player, star, out[0], best, out[1], colony_value, out[2]);
     return out;
 }
 
+// The choice of a monster or the invaders: a random colony, else a random fleet; empires that monsters shy away from
+// only when there is no other.
 std::pair<int, int> BattleSearch::npc_target(int star, int side) {
     if (side == 13) {
         return {-1, -1};
@@ -464,6 +491,7 @@ std::pair<int, int> BattleSearch::npc_target(int star, int side) {
 }
 
 // ---- one battle ----------------------------------------------------------------------------------------------------
+// The ships of both sides in orbit at the star.
 void BattleSearch::collect_ships(int star, int attacker, int defender, std::vector<int>& fa,
                                  std::vector<int>& fd) const {
     fa.clear();
@@ -482,6 +510,7 @@ void BattleSearch::collect_ships(int star, int attacker, int defender, std::vect
     std::reverse(fd.begin(), fd.end());  // the original fills the defenders from the end of its buffer
 }
 
+// A computer empire may retreat in a tactical battle only if it has another colony to go to.
 bool BattleSearch::ai_can_retreat(int p, int colony) const {
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
         if (s_.colonies.i8(c, kCoOwner) == p && c != colony) {
@@ -491,6 +520,8 @@ bool BattleSearch::ai_can_retreat(int p, int colony) const {
     return false;
 }
 
+// Fights one battle: auto-resolve, or tactical if a human takes part and tactical combat is on. -1, 0 or 1 = the
+// winner (1 the attacker).
 int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std::vector<int>& fd, int star, int colony,
                            int flag) {
     if ((fa.empty() || (fd.empty() && colony == -1)) && star != num_stars_) {
@@ -538,8 +569,11 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
         fd = f.fd;
     }
     return res < 0 ? -1 : (res > 0 ? 1 : 0);
+    OPENMOO2_LOG_INFO("sim", "battle at star {}: side {} ({} ships) against side {} ({} ships), colony {}: result {}",
+                      star, attacker, fa.size(), defender, fd.size(), colony, res);
 }
 
+// The side's "has warships here" mark again, from its ship kinds.
 void BattleSearch::reset_presence(int star, int side) {
     presence.at(star, side, 0) = 0;
     presence.at(star, side, 6) = 0;
@@ -550,6 +584,7 @@ void BattleSearch::reset_presence(int star, int side) {
     }
 }
 
+// The losing side's ships: they stay with a colony, are lost in a hyperspace flux, or withdraw.
 void BattleSearch::determine_retreat(int star, int side, int colony) {
     const int colonies_here = presence.at(star, side, 7);
     const auto here = [this, star, side](int i) {
@@ -583,6 +618,7 @@ void BattleSearch::determine_retreat(int star, int side, int colony) {
             env_.remove_ship(i);
         }
         presence.at(star, side, 6) = 0;
+        OPENMOO2_LOG_DEBUG("sim", "battle at star {}: hyperspace flux, the ships of side {} are lost", star, side);
         return;
     }
     for (int i = s_.num_ships - 1; i >= 0; --i) {
@@ -590,9 +626,11 @@ void BattleSearch::determine_retreat(int star, int side, int colony) {
             s_.ships.w8(i, kShMode, 9);  // withdraws (the retreat pass moves it)
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "battle at star {}: the ships of side {} withdraw", star, side);
     presence.at(star, side, 6) = 0;
 }
 
+// A beaten side without warships loses its other ships there.
 void BattleSearch::kill_noncombat(const std::vector<int>& fleet) {
     if (fleet.empty()) {
         return;
@@ -604,9 +642,12 @@ void BattleSearch::kill_noncombat(const std::vector<int>& fleet) {
     for (auto it = fleet.rbegin(); it != fleet.rend(); ++it) {
         env_.remove_ship(*it);
     }
+    OPENMOO2_LOG_DEBUG("sim", "battle at star {}: {} ships of empire {} without weapons are lost", current_,
+                       fleet.size(), owner);
     presence.at(current_, owner, 6) = 0;
 }
 
+// A side with nothing left at the star takes no further part.
 void BattleSearch::update_needs(int star, int a, int b) {
     auto& needs = presence.needs.at(static_cast<std::size_t>(star));
     const int np = presence.nonplayer.at(static_cast<std::size_t>(star));
@@ -619,6 +660,7 @@ void BattleSearch::update_needs(int star, int a, int b) {
     }
 }
 
+// One attack on a side or a planet's colony, and everything that follows from its result.
 int BattleSearch::one_battle(int star, int attacker, int side, int planet, int flag) {
     int colony = planet != -1 ? s_.planets.i16(planet, 0) : -1;
     const int defender = side != -1 ? side : s_.colonies.i8(colony, kCoOwner);
@@ -634,6 +676,7 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
     }
     auto& np = presence.nonplayer.at(static_cast<std::size_t>(star));
     const auto clear_side = [&np](int s) { np = static_cast<std::uint8_t>(np & ~((1U << ((s - 8) & 31)) & 0xFF)); };
+    // The defender lost: its ships withdraw or are lost.
     if (r >= 0) {
         if (defender < 8) {
             if (presence.at(star, defender, 0) == 0 && colony == -1) {
@@ -645,12 +688,14 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
             clear_side(defender);
         }
     }
+    // The attacker lost or nobody won.
     if (r <= 0) {
         if (attacker < 8) {
             determine_retreat(star, attacker, -1);
         } else {
             clear_side(attacker);
         }
+        // Winning against or as the guardian (side 9) and winning at the extra star set the story marks.
         if (attacker == 9) {
             s_.players.w8(defender, kPlOrion, 1);
             env_.orion_leader(defender);
@@ -705,9 +750,11 @@ void BattleSearch::pay_monster(int player, int from, int to) {
     s_.players.w32(player, kPlReserve, s_.players.u32(player, kPlReserve) - static_cast<std::uint32_t>(kMonsterDemand));
     auto& np = presence.nonplayer.at(static_cast<std::size_t>(from));
     np = static_cast<std::uint8_t>(np & ~(1U << (kPayingMonsterSide - 8)));
+    OPENMOO2_LOG_DEBUG("sim", "empire {} pays the monster at star {} to leave for star {}", player, from, to);
 }
 
 // ---- the step -------------------------------------------------------------------------------------------------------
+// Step 25 of the turn: until no star is left, pick an attacker, let it choose, fight.
 void BattleSearch::run() {
     build_presence();
     const int n = static_cast<int>(list_.size());
@@ -724,6 +771,7 @@ void BattleSearch::run() {
             continue;
         }
         int side = -1, colony = -1, flag = 0;
+        // The choice: the human is asked once per star and turn, the computer decides.
         if (attacker < 8) {
             if (human(attacker)) {
                 if (((s_.stars.u8(star, kStDeclined) >> attacker) & 1) == 0) {
@@ -738,6 +786,8 @@ void BattleSearch::run() {
                             *current_player = attacker;
                         }
                         std::tie(side, colony) = env_.human_target(star, attacker);
+                        OPENMOO2_LOG_DEBUG("sim", "battle search: empire {} at star {} chooses side {}, colony {}",
+                                           attacker, star, side, colony);
                     }
                     if (side == -1 && colony == -1) {
                         s_.stars.w8(star, kStDeclined, s_.stars.u8(star, kStDeclined) | (1 << attacker));
@@ -751,12 +801,15 @@ void BattleSearch::run() {
             }
         } else {
             std::tie(side, colony) = npc_target(star, attacker);
+            OPENMOO2_LOG_DEBUG("sim", "battle search: side {} at star {} picks side {}, colony {}", attacker, star,
+                               side, colony);
         }
         int defender = side;
         if (colony != -1) {
             defender = s_.colonies.i8(colony, kCoOwner);
             s_.players.w8(defender, kPlLastAttacker, attacker);
         }
+        // A monster that can be paid to leave.
         if (attacker == kPayingMonsterSide && colony != -1 && human(defender)) {
             const int answer = env_.monster_popup(defender, star);
             // The dialog only offers what can be paid and another star.
@@ -774,6 +827,7 @@ void BattleSearch::run() {
     }
 }
 
+// Empires without a colony (outposts do not count) are eliminated.
 void BattleSearch::eliminated_players() {
     std::array<bool, 8> alive{};
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
@@ -786,12 +840,14 @@ void BattleSearch::eliminated_players() {
         if (s_.players.u8(p, kPlEliminated) == 0) {
             if (!alive[static_cast<std::size_t>(p)]) {
                 env_.eliminate(p);
+                OPENMOO2_LOG_INFO("sim", "empire {} is eliminated: no colony left", p);
             }
             s_.players.w8(p, kPlLastAttacker, 0xFF);
         }
     }
 }
 
+// What an empire knows best of each kind (fixed values for the sides 8..14).
 // ---- tech lookups ---------------------------------------------------------------------------------------------------
 bool TechLookups::known(int p, int tech) const {
     return pl_.u8(p, kPlTechKnown + tech) == 3;
@@ -812,6 +868,7 @@ int TechLookups::best_weapon(int p, int kind_a, int kind_b, int fallback) const 
     return best;
 }
 
+// The strongest missile or torpedo, beam, bomb; shield, drive, computer, armour by level.
 int TechLookups::missile(int p) const {
     if (p < 8) {
         return best_weapon(p, 1, 2, 14);
@@ -924,6 +981,7 @@ int TechLookups::armour(int p) const {
     return p < 10 ? 6 : (p < 15 ? 0 : 1);
 }
 
+// Beam attack of the empire's computer plus the race bonus.
 int TechLookups::attack(int p) const {
     int v = static_cast<int>(c_.computer_attack.at(static_cast<std::size_t>(computer(p))));
     if (p < 8) {
@@ -932,6 +990,7 @@ int TechLookups::attack(int p) const {
     return s16v(v);
 }
 
+// The best special weapon or fighter the hull can carry.
 int TechLookups::hull_special(int p, int hull) const {
     if (p >= 8) {
         return p == 8 ? 0x25 : p == 10 ? 0x2D : p == 13 ? 0x2C : 0;
@@ -1058,12 +1117,15 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
 
 int campaign_strategic_combat(EconomyState& st, const BattleFight& f, int num_stars, int tactical_off,
                               const CombatRules& combat, const DesignRules& design, const CampaignCombatEnv& env) {
+    OPENMOO2_LOG_TRACE("sim", "auto-resolve at star {}: side {} ({} ships) against {} ({} ships), colony {}", f.star,
+                       f.attacker, f.fa.size(), f.defender, f.fd.size(), f.colony);
     return with_campaign_combat(st, num_stars, tactical_off, combat, design, env, [&f](Combat& c, CombatState&) {
         return c.strategic_combat(f.fa, static_cast<int>(f.fa.size()), f.fd, static_cast<int>(f.fd.size()), f.star,
                                   f.colony, 0, 0);
     });
 }
 
+// The planet damage a fleet would do in three volleys, in hits of 40.
 int campaign_bombardment(EconomyState& st, const std::vector<int>& fleet, int n, int colony, int num_stars,
                          int tactical_off, const CombatRules& combat, const DesignRules& design,
                          const CampaignCombatEnv& env) {
@@ -1086,12 +1148,15 @@ int campaign_bombardment(EconomyState& st, const std::vector<int>& fleet, int n,
                                             (void)c.q_missiles(i, 0);
                                             (void)c.q_beams(i, 0);
                                             c.q_bombs(i);
+                                            // Stop as if done: the damage is capped.
                                             if (cs.q.i16(0, qf::damage) > 30000) {
                                                 round = 6;
                                                 break;
                                             }
                                         }
                                     }
+                                    OPENMOO2_LOG_DEBUG("sim", "bombardment of colony {} by {} ships: planet damage {}",
+                                                       colony, n, cs.q.i16(0, qf::damage));
                                     return cs.q.i16(0, qf::damage) / 40;
                                 });
 }
