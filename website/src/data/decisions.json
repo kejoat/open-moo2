@@ -1,6 +1,20 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q38",
+			"when": "now",
+			"issue": 532,
+			"title": "May the tutorial game add the enemy guard ship shortly before the battle?",
+			"asked": "2026-12-24",
+			"about": "The tutorial ends with a guided battle. A guard ship placed at the start of the game flew away before the player came, in a trial, and then there is no battle at all. If the game adds one weak ship on the last turn of the flight, it stays and fights.",
+			"options": [
+				{ "key": "a", "name": "Add it on the last turn", "means": "The battle always happens. The tutorial game changes the running game once, and only this practice game." },
+				{ "key": "b", "name": "Prepare only the start", "means": "Nothing is changed later, but the tutorial may end without a battle." }
+			],
+			"recommend": "a",
+			"why": "Without the ship there is no battle to show."
+		}
 	],
 	"solved": [
 		{ "id": "S72", "issue": 495, "date": "2026-12-23", "title": "Rule 'Empire economy before colonies': no money from new buildings and spies", "decision": "The fix stays on by default in the Remake, but its side effect goes: a new building or spy brings in no money in its first turn.", "effect": "The money trick stays closed, and new buildings and spies cost and bring nothing in their first turn, as in the original. The Remake differs here from the fans' version 1.40. Classic without the fix is unchanged (#495)." },
