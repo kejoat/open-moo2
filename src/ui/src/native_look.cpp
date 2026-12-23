@@ -258,6 +258,29 @@ PixelImage blank_face(const PixelImage& button, render::Rect letters) {
     return out;
 }
 
+PixelImage blank_face(const PixelImage& button, render::Rect letters, const formats::Vga6Palette& palette) {
+    PixelImage out = button;
+    const ColourFinder finder(palette);
+    const std::int32_t steps = letters.h + 1;
+    for (std::int32_t x = letters.x; x < letters.x + letters.w; ++x) {
+        const std::int16_t above = button.at(x, letters.y - 1);
+        const std::int16_t below = button.at(x, letters.y + letters.h);
+        if (above < 0 || below < 0) {
+            continue;
+        }
+        const formats::Vga6& a = palette[static_cast<std::size_t>(above)];
+        const formats::Vga6& b = palette[static_cast<std::size_t>(below)];
+        for (std::int32_t k = 1; k < steps; ++k) {
+            const auto between = [k, steps](std::uint8_t from, std::uint8_t to) {
+                return static_cast<std::uint8_t>((from * (steps - k) + to * k + steps / 2) / steps);
+            };
+            out.set(x, letters.y + k - 1,
+                    a == b ? above : finder.closest({between(a.r, b.r), between(a.g, b.g), between(a.b, b.b)}));
+        }
+    }
+    return out;
+}
+
 PixelImage with_width(const PixelImage& image, std::int32_t width) {
     const std::int32_t middle = image.size.w / 2;
     if (width >= image.size.w) {
@@ -606,8 +629,8 @@ Expected<std::shared_ptr<const MetalArt>, std::string> load_metal_art(Assets& as
     art->volume = {cropped(menu, kDarkVolume), l.image(kGameArchive, kVolumeLitEntry)};
     // Button faces from the original's ACCEPT with the lettering painted over.
     ButtonArt& b = art->button;
-    b.faces[0] = blank_face(l.image(kGameArchive, kAcceptEntry, 0), {5, 6, 65, 8});
-    b.faces[1] = blank_face(l.image(kGameArchive, kAcceptEntry, 1), {7, 7, 66, 9});
+    b.faces[0] = blank_face(l.image(kGameArchive, kAcceptEntry, 0), {5, 6, 65, 8}, art->palette);
+    b.faces[1] = blank_face(l.image(kGameArchive, kAcceptEntry, 1), {7, 7, 66, 9}, art->palette);
     b.faces[2] = dimmed(b.faces[0], art->palette, 60);
     // The colours of the painted words: near black; held, orange with brighter upper and left edges.
     b.letters = kMetalLetters;
@@ -642,13 +665,12 @@ Expected<std::shared_ptr<const ConsoleArt>, std::string> load_console_art(Assets
     art->boxes = {l.image(kRaceOptArchive, 1, 0), l.image(kRaceOptArchive, 1, 1), l.image(kRaceOptArchive, 5, 0)};
     art->fonts = l.fonts();
     ButtonArt& b = art->button;
-    b.faces[0] = blank_face(l.image(kRaceOptArchive, 2, 0), {12, 7, 44, 9});
-    b.faces[1] = blank_face(l.image(kRaceOptArchive, 2, 1), {13, 9, 45, 9});
+    b.faces[0] = blank_face(l.image(kRaceOptArchive, 2, 0), {12, 7, 44, 9}, art->palette);
+    b.faces[1] = blank_face(l.image(kRaceOptArchive, 2, 1), {13, 9, 45, 9}, art->palette);
     b.faces[2] = dimmed(b.faces[0], art->palette, 60);
-    // The painted words of these screens stay black when held and get a bright edge.
     b.letters = kConsoleLetters;
     b.looks[0] = {.body = {2, 2, 2}};
-    b.looks[1] = {.body = {0, 0, 0}, .glow = {40, 40, 34}, .glow_percent = 45};
+    b.looks[1] = {.body = kOrange, .lit = formats::Vga6{63, 41, 10}};
     b.looks[2] = {.body = {2, 2, 2}};
     b.letters_top = {8, 10};
     b.margin = 7;

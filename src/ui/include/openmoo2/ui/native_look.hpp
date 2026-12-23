@@ -9,9 +9,9 @@
 //            texts. The frame comes in one size only; `stretched` makes it larger by repeating its plain parts.
 //   console  the new-game screens (the original's custom race screen): pipes around a green grid, green texts.
 //
-// The pictures carry words in the original's lettering; `blank_face` wipes them, and the labels are written with the
-// player's fonts, so one set of parts serves every label in both languages. The logic parts (ListScroller, ButtonRow)
-// know no pictures and are tested without game data.
+// The pictures carry words in the original's lettering; `blank_face` wipes them, and the labels are written in our
+// own lettering (lettering.hpp), so one set of parts serves every label in both languages. The logic parts
+// (ListScroller, ButtonRow) know no pictures and are tested without game data.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -73,6 +73,9 @@ void fill_with_tile(PixelImage& image, render::Rect area, render::Rect tile);
 // The button without its word: the rows of `letters` take the plain row above (upper half) or below (lower half), which
 // carry the same shine from left to right.
 [[nodiscard]] PixelImage blank_face(const PixelImage& button, render::Rect letters);
+// The same without a seam: from the row above to the row below in even steps of `palette`, the picture's own.
+[[nodiscard]] PixelImage blank_face(const PixelImage& button, render::Rect letters,
+                                    const formats::Vga6Palette& palette);
 // Wider or narrower by columns in the middle.
 [[nodiscard]] PixelImage with_width(const PixelImage& image, std::int32_t width);
 // The same picture with every colour at `percent` of its brightness (the original's dimmed buttons), in colours of

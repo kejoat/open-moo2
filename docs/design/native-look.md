@@ -30,7 +30,7 @@ The original's settings dialog ([`../re/game-menu.md`](../re/game-menu.md)), pal
 | Part | How |
 |---|---|
 | Frame | the dialog's picture with its title, switch column and button wiped (`fill_with_tile`: plain rows or columns next to them are repeated over them), made larger by `stretched`, which repeats a range whose ends fit together without a seam: rows 173..230 (the notches of the side pipes repeat every 58 rows), columns 74..179 |
-| Title | font 4, capitals, bold (`TextLook::bold`), light grey, centred, 14 below the top |
+| Title | our lettering (`draw_metal_title`), capitals 9 high, light grey with a shadow, centred, 17 below the top |
 | List field | 22 from the left, 32 below the top; rows 17 apart, the first at 38; labels 52 from the left |
 | Labels | font 2, spacing 1, orange (63,34,0); outline black, at the shade pixels (15,5,0) |
 | Headings | font 3, grey (41,41,44), no switch beside them |
@@ -63,9 +63,10 @@ The row under the pointer is written as bright as a taken one; its box still sho
 ## Shared parts
 
 - **Buttons** (`ButtonArt`, `draw_button`, `ButtonRow`): the original's buttons carry their word in the picture.
-  `blank_face` replaces the rows of the lettering by the plain rows above and below, which have the same shine;
-  `with_width` adds or removes columns in the middle; the label is font 4, capitals, bold. Dimmed = the same face at 60 %
-  brightness (the original darkens its dimmed buttons alike). Held = the pressed picture with orange lettering.
+  `blank_face` replaces the rows of the lettering by even steps between the plain rows above and below;
+  `with_width` adds or removes columns in the middle; the label is written in our own lettering (below). Dimmed = the
+  same face at 60 % brightness (the original darkens its dimmed buttons alike). Held = the pressed picture; the word turns
+  orange, brighter at its upper and left edges.
 - **Scroll bar** (`ScrollBarArt`, `ListScroller`, `draw_scroll_bar`): track and arrows of the original's fleet panel, the
   thumb in its green. Arrow = one row, wheel = three rows, the thumb can be dragged, a press in the track brings it there.
   It is only drawn when there is something to scroll.
@@ -74,6 +75,30 @@ The row under the pointer is written as bright as a taken one; its box still sho
   per screen in `help_areas.*` (#258, [`../re/help-areas.md`](../re/help-areas.md)); a screen names its table in `Screen::help()`. The
   list of keys (F1, `KeyHelpScreen`) is one with two columns.
 - **Without game data** (tests) the screens work the same and draw nothing, so behaviour is tested with made-up data.
+
+## Lettering (`ui/lettering.*`, #537)
+
+The words on the original's buttons are painted: wide capitals, thick stems, thin bars, soft edges. They are the same
+English pictures in all five language editions, in many sizes, and F, K, Q, X, Z, the umlauts and the digits do not occur in the wide
+style. Letters cut out of them at run time (tried 2026-12-24) look mixed within one word, so the letters are **our own
+drawing**: `lettering.cpp` builds each from a few strokes on a grid of quarter pixels. No shape is taken from the game, and
+they need no game data.
+
+- **Styles** (`LetterStyle`: height, widths, strokes, gaps): metal buttons (capitals 8 high, stems 3.5 pixels), console
+  buttons (7, 2.5), titles of metal dialogs (9, 4.25), tabs of the lists with small letters (7, 2; a one-pixel ring), and
+  ready for the game menu (#538: narrow upright letters, 10, 2.5) and the main menu's monitor (#539: 10, 5). A further place
+  is a new set of numbers, not new letters.
+- **Colours** (`LetterLook`, one for each state): soft edges are mixed with what is on the screen and matched to its
+  palette; `opaque_percent` lets the monitor's lines through.
+- **One width for all words** (the main menu): `filled_word`.
+- **Long words**: `fitted_word` takes the widest of five widths that fits; the letters and stems get narrower, the height stays.
+- **A character without a drawing** (`can_letter`): the whole word is written in the game's font, never two styles in one word.
+  Drawn are A to Z, a to z, German umlauts, digits and ` .,:;!?-+/()'&%`. A new language adds its letters there.
+- **Used by** `draw_button`, `draw_metal_panel`, the four added sort words of the colonies list and the added column
+  headings of the wide colonies and planets lists. Use it for a word beside
+  painted ones; texts, lists and values stay in the player's fonts, as in the original.
+- **Tests**: `tests/ui/lettering_test.cpp`; `lettering_data_test.cpp` compares our words with the painted ones
+  (`MOO2_LBX_DIR`) and writes enlarged pictures of both and of all our buttons with `OPENMOO2_PICTURES_DIR`.
 
 ## A new setting
 

@@ -99,6 +99,23 @@ TEST_CASE("native look: tiles and blank button faces wipe lettering", "[ui][nati
     CHECK(blank.at(0, 2) == 20);  // outside the lettering nothing changes
 }
 
+TEST_CASE("native look: a wiped face has no seam between the rows above and below", "[ui][native]") {
+    formats::Vga6Palette greys{};
+    for (std::uint8_t i = 0; i < 64; ++i) {
+        greys[i] = {i, i, i};
+    }
+    PixelImage button({4, 6}, 60);
+    for (std::int32_t x = 0; x < 4; ++x) {
+        button.set(x, 0, 20);
+        button.set(x, 5, 30);
+    }
+    const PixelImage blank = ui::blank_face(button, {1, 1, 2, 4}, greys);
+    CHECK(row_text(blank, 0) == "20 20 20 20 ");
+    CHECK(row_text(blank, 1) == "60 22 22 60 ");
+    CHECK(row_text(blank, 4) == "60 28 28 60 ");
+    CHECK(row_text(blank, 5) == "30 30 30 30 ");
+}
+
 TEST_CASE("native look: the scroll bar follows wheel, arrows, track and thumb", "[ui][native]") {
     ui::ListScroller s({100, 50, ui::kScrollBarWidth, 200}, 10);
     s.set_total(8);
