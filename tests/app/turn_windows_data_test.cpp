@@ -5,8 +5,8 @@
 // find, the messages of other empires. Owner's PC only (the player's own data and saves). Runs when MOO2_LBX_DIR names
 // the data folder and OPENMOO2_TURN_WINDOW_CASES a local text file with one case per line:
 //
-//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [hover=x,y | hold=x,y] [wait=<ticks>] [still] [settle]
-//   [only=x,y,w,h] [tolerance=n] [ticks=<n>] [ignore=x,y,w,h]...
+//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [hover=x,y | hold=x,y [drag=x,y]] [wait=<ticks>] [still]
+//   [settle] [only=x,y,w,h] [tolerance=n] [ticks=<n>] [ignore=x,y,w,h]...
 //
 // The save is one whose reports are not through; the clicks lead from the first window to the one of the capture
 // (`screen` = its name), `wait` ticks of 1/60 s before each of them; `still` = the GAME menu's animations are off.
@@ -142,6 +142,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         int most_ticks = kAllTicks;
         std::optional<render::Point> hover;  // where the pointer stands in the capture
         bool hold = false;                   // with the left mouse button down
+        std::optional<render::Point> drag;   // and moved there with it
         int before_click = 40;
         bool animations = true;
         bool settle = false;
@@ -165,6 +166,10 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
                 const std::vector<int> v = numbers(word.substr(word.find('=') + 1));
                 REQUIRE(v.size() == 2);
                 hover = render::Point{v[0], v[1]};
+            } else if (word.rfind("drag=", 0) == 0) {
+                const std::vector<int> v = numbers(word.substr(5));
+                REQUIRE(v.size() == 2);
+                drag = render::Point{v[0], v[1]};
             } else if (word.rfind("tolerance=", 0) == 0) {
                 tolerance = std::stoi(word.substr(10));
             } else if (word.rfind("ticks=", 0) == 0) {
@@ -237,6 +242,11 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             stack.handle(e);
             if (hold) {
                 e.type = ui::InputEvent::Type::mouse_down;
+                stack.handle(e);
+            }
+            if (hold && drag) {
+                e.type = ui::InputEvent::Type::mouse_move;
+                e.pos = *drag;
                 stack.handle(e);
             }
         }

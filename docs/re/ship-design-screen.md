@@ -148,7 +148,7 @@ with the screen's working copy of the design, and the remake gives the same pict
 
 | Click | Effect |
 |---|---|
-| a hull size | the new hull class with its first picture (class x 8; class 5 has only picture 43) and a **default name**, also when the size was chosen already. All six sizes are always offered: what the empire cannot build is refused by the build screen, not here (the messages about orbital bases and techniques exist in the program, but the routine that asks for them answers only "allowed" or "refit", *static*) |
+| a hull size | the new hull class with its first picture (class x 8; class 5 has only picture 43) and a **default name**, also when the size was chosen already. All six sizes are always offered: what the empire cannot build is refused by the build screen, not here (the messages about orbital bases and techniques exist in the program, but the routine that asks for them answers only "allowed" or "refit", *static*). Held and let go beside the list the size changes too, but the name stays (*verified* 2026-12-23) |
 | the picture arrows | the next or previous of the hull's eight pictures (round the corner; nothing for class 5). The name follows (see "Names") |
 | plus, minus | one weapon more when it fits (at most 99), one less but never below one; holding the button repeats (the pace is *static*) |
 | a weapon line, the first free line | the weapon box of that slot; nothing when the empire knows no weapon |

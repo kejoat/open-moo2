@@ -85,6 +85,8 @@ private:
     [[nodiscard]] std::optional<Held> button_at(render::Point at) const;
     void release_held(InputEvent event);  // the click that was held back
     bool holding_ = false;                // the left button went down on a button and is still held
+    void note_kept();
+    std::optional<render::Point> kept_{};  // the pointer on the last button held that stays chosen (HeldButton::stays)
     void draw_one(Screen& s, Surface& surface);
     // The pointer as the top screen sees it while its box is shown enlarged (#297).
     [[nodiscard]] render::Point unzoomed(render::Point at) const noexcept;

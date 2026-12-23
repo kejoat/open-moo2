@@ -204,7 +204,7 @@ void DesignEditor::default_name() {
     }
 }
 
-bool DesignEditor::set_hull(int hull) {
+bool DesignEditor::set_hull(int hull, bool rename) {
     if (refit_ || hull < 0 || hull > kDesignLargestHull) {
         return false;
     }
@@ -213,8 +213,10 @@ bool DesignEditor::set_hull(int hull) {
         p16(template_, kTPicture, hull == kDesignLargestHull ? kDesignLargestPicture : hull * 8);
         recalculate();
     }
-    name_changed_ = false;
-    default_name();
+    if (rename) {
+        name_changed_ = false;
+        default_name();
+    }
     return true;
 }
 

@@ -6,6 +6,7 @@
 #include <cctype>
 #include <format>
 #include <tuple>
+#include <utility>
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
@@ -281,7 +282,8 @@ Transition ShipDesignScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
-// Everything that acts at the press; the sprite buttons act at the release (act()).
+// The count buttons and the name act at the press, everything else for the field under the pointer at the release
+// (act()).
 Transition ShipDesignScreen::click(Point at) {
     const Hit h = hit(at);
     const bool name_again = typing_ && h.part == Part::name;
@@ -300,15 +302,20 @@ Transition ShipDesignScreen::click(Point at) {
             pressed_ = h;
             held_ = 0;
             return act(h);
-        case Part::left:
-        case Part::right:
-        case Part::clear:
-        case Part::cancel:
-        case Part::build:
-            pressed_ = h;
-            return Transition::stay();
         default:
-            return act(h);
+            holding_ = true;
+            held_size_ = -1;
+            hold(at);
+            return Transition::stay();
+    }
+}
+
+void ShipDesignScreen::hold(Point at) {
+    pressed_ = hit(at);
+    if (pressed_.part == Part::plus || pressed_.part == Part::minus) {
+        pressed_ = {};
+    } else if (pressed_.part == Part::size) {
+        held_size_ = pressed_.index;
     }
 }
 
@@ -384,30 +391,51 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
+    if (event.type == Type::mouse_move && holding_) {
+        if (box_open()) {
+            box_pressed_ = box_hit(event.pos);
+        } else {
+            hold(event.pos);
+        }
+        return Transition::stay();
+    }
     if (event.button != MouseButton::left || (event.type != Type::mouse_down && event.type != Type::mouse_up)) {
         return Transition::stay();
     }
     if (event.type == Type::mouse_down) {
         if (box_open()) {
-            box_click(box_hit(event.pos));
+            box_pressed_ = box_hit(event.pos);
+            holding_ = box_pressed_.kind != BoxKind::bar;  // the bar follows the pointer at once
+            if (!holding_) {
+                box_click(box_pressed_);
+            }
             return Transition::stay();
         }
         return click(event.pos);
     }
+    const bool held = std::exchange(holding_, false);
     if (box_open()) {
-        const DesignBoxHit h = box_pressed_;
         box_pressed_ = {};
-        if (h.kind != BoxKind::none && h == box_hit(event.pos)) {
-            box_release(h);
+        if (const DesignBoxHit on = box_hit(event.pos); held && on.kind != BoxKind::bar) {
+            box_click(on);
         }
         return Transition::stay();
     }
-    const Hit h = pressed_;
-    pressed_ = {};
-    if (h.part != Part::none && h.part != Part::plus && h.part != Part::minus && h == hit(event.pos)) {
+    if (held) {
+        hold(event.pos);
+    }
+    const Hit h = std::exchange(pressed_, {});
+    const int size = std::exchange(held_size_, -1);
+    if (!held) {
+        return Transition::stay();
+    }
+    if (size >= 0 && h.part == Part::size) {
         return act(h);
     }
-    return Transition::stay();
+    if (size >= 0 && !design_.set_hull(size, false)) {  // let go beside the list: the new size with the old name
+        notice_ = art_->texts.refit_size;
+    }
+    return h.part != Part::name ? act(h) : Transition::stay();
 }
 
 Transition ShipDesignScreen::tick() {
@@ -568,10 +596,9 @@ void ShipDesignScreen::box_click(const DesignBoxHit& h) {
         case BoxKind::accept:
         case BoxKind::up:
         case BoxKind::down:
-            box_pressed_ = h;
+            box_release(h);
             return;
         case BoxKind::bar:
-            box_pressed_ = h;
             (special_ ? special_->scroll : weapon_->scroll).drag_to(h.index);
             return;
         default:
@@ -693,6 +720,7 @@ void ShipDesignScreen::draw(Surface& surface) {
         look.weapon_fits = look.hover_weapon < 0 || design_.any_weapon_fits();
         look.special_fits = look.hover_special < 0 || design_.any_special_fits();
         look.pulse = pulse_of(ticks_);
+        look.held_size = held_size_;
         if (h == pressed_) {
             const auto row_y = [&](int slot) {
                 int row = 0;

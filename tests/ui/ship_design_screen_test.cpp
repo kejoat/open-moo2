@@ -112,6 +112,37 @@ TEST_CASE("ship design screen: sizes, picture arrows and count buttons change th
     CHECK(s.design().spec().weapons[0].count == 1);
 }
 
+TEST_CASE("ship design screen: the field under the pointer counts when the button is let go", "[ui][ship_design]") {
+    auto s = make();
+    const auto send = [&s](ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
+        ui::InputEvent e;
+        e.pos = {x, y};
+        e.button = ui::MouseButton::left;
+        e.type = type;
+        return s.handle(e).kind;
+    };
+    using Type = ui::InputEvent::Type;
+    const int hull = s.design().spec().hull;
+    // a size counts when the button is let go, the last one it was held on also beside them all
+    send(Type::mouse_down, 170, 140);
+    CHECK(s.design().spec().hull == hull);
+    send(Type::mouse_move, 170, 92);
+    send(Type::mouse_move, 330, 3);
+    CHECK(s.design().spec().hull == hull);
+    const std::string name = s.design().name();
+    send(Type::mouse_up, 330, 3);
+    CHECK(s.design().spec().hull == 2);
+    CHECK(s.design().name() == name);  // only a click on the size gives the default name
+    // the other buttons only under the pointer, wherever the button went down
+    const int picture = s.design().spec().picture;
+    send(Type::mouse_down, 100, 88);
+    send(Type::mouse_up, 330, 3);
+    CHECK(s.design().spec().picture == picture);
+    send(Type::mouse_down, 480, 454);
+    CHECK(send(Type::mouse_up, 100, 88) == Kind::stay);
+    CHECK(s.design().spec().picture != picture);
+}
+
 TEST_CASE("ship design screen: a held plus button repeats", "[ui][ship_design]") {
     auto s = make();
     click(s, 170, 140);

@@ -3,6 +3,7 @@
 #include "openmoo2/ui/screen_stack.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -63,6 +64,7 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
     OPENMOO2_LOG_INFO("ui", "screen '{}' opened ({} open)", screen->name(), screens_.size() + 1);
     screens_.push_back(std::move(screen));
     holding_ = false;
+    kept_.reset();
     lay_out();
 }
 
@@ -122,7 +124,9 @@ void ScreenStack::handle(const InputEvent& event) {
     // The original's buttons wait for the release and act where the pointer is then (docs/re/input-fields.md).
     if (e.type == InputEvent::Type::mouse_down) {
         holding_ = e.button == MouseButton::left && button_at(pointer_).has_value();
+        kept_.reset();
         if (holding_) {
+            note_kept();
             InputEvent moved = e;
             moved.type = InputEvent::Type::mouse_move;
             apply(screens_.back()->handle(moved));
@@ -131,6 +135,8 @@ void ScreenStack::handle(const InputEvent& event) {
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left && holding_) {
         release_held(e);
         return;
+    } else if (e.type == InputEvent::Type::mouse_move && holding_) {
+        note_kept();
     }
     apply(screens_.back()->handle(e));
 }
@@ -160,13 +166,30 @@ std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const 
     return std::nullopt;
 }
 
+void ScreenStack::note_kept() {
+    if (const auto held = button_at(pointer_); held && held->button.stays) {
+        kept_ = pointer_;
+    }
+}
+
 void ScreenStack::release_held(InputEvent event) {
     holding_ = false;
-    if (!button_at(pointer_)) {  // let go beside the button: nothing happens
+    const auto kept = std::exchange(kept_, std::nullopt);
+    const auto on = button_at(pointer_);
+    const Screen* const clicked = screens_.back().get();
+    if (kept && !(on && on->button.stays)) {  // the chosen one of a group counts wherever the button is let go
+        InputEvent choice = event;
+        choice.type = InputEvent::Type::mouse_down;
+        choice.pos = {kept->x - clicked->frame_x(), kept->y};
+        apply(screens_.back()->handle(choice));
+        if (finished() || phase_ != Phase::none || screens_.back().get() != clicked) {
+            return;
+        }
+    }
+    if (!on) {  // let go beside the button: nothing (else) happens
         apply(screens_.back()->handle(event));
         return;
     }
-    const Screen* const clicked = screens_.back().get();
     event.type = InputEvent::Type::mouse_down;
     apply(screens_.back()->handle(event));
     if (finished() || phase_ != Phase::none || screens_.back().get() != clicked) {
@@ -210,6 +233,7 @@ void ScreenStack::reset(std::unique_ptr<Screen> base) {
     fade_ticks_ = 0;
     pending_ = {};
     holding_ = false;
+    kept_.reset();
     push(std::move(base));
 }
 
@@ -282,13 +306,17 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
     const auto draw_screen = [&](Surface& target) {
         s.draw(target);
         const auto held = holding_ ? button_at(pointer_) : std::nullopt;  // after draw(): it may colour the pictures
-        if (held && held->screen == &s) {
-            target.clear_clip();
-            if (held->button.other != nullptr) {
-                target.draw(*held->button.other, held->button.other_at);
+        const auto kept = holding_ && kept_ && !(held && held->button.stays) ? button_at(*kept_) : std::nullopt;
+        for (const auto& shown : {kept, held}) {
+            if (!shown || shown->screen != &s) {
+                continue;
             }
-            if (held->button.picture != nullptr) {
-                target.draw(*held->button.picture, held->button.at);
+            target.clear_clip();
+            if (shown->button.other != nullptr) {
+                target.draw(*shown->button.other, shown->button.other_at);
+            }
+            if (shown->button.picture != nullptr) {
+                target.draw(*shown->button.picture, shown->button.at);
             }
         }
     };

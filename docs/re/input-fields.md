@@ -42,10 +42,13 @@ Routine 0x1171AB (*static*, the pictures *verified*):
 - while the left button is held, the field **under the pointer** is drawn pressed; off it, it is drawn released again, and another field under
   the pointer is pressed instead;
 - the click counts **on release**, for the field under the pointer then, wherever the button went down. Beside every field nothing happens;
-- a held switch shows the value it would get; a held radio button is drawn chosen and the chosen one of its group released; released beside
-  the group, everything is as before;
-- the spy modes of the races screen count **while they are held**: let go beside them the new mode stays (*verified*; it is still set when the screen
-  is opened again);
+- a held switch shows the value it would get, and its old one again off it;
+- a held radio button is drawn chosen and the others of its group released, and **it stays chosen off the group too**: the variable behind the
+  group changes while the button is held (*verified* 2026-12-23, English and German: tax rates, sort buttons of both lists, tabs of the race report, spy
+  modes, hull sizes of the ship design). Let go beside the group, the tax rate and the spy mode hold. The hull size holds with its first picture, but
+  the design keeps its name (a click gives the default name). At the lists and the tabs only the light has changed: the rows stand as before
+  until the screen is opened again; **the remake sorts them and turns the page at once**. The pages of the information screen are the exception: off
+  them the first one is lit and the page shown stays; the remake lights the shown page;
 - a key draws its button pressed for one pass and acts;
 - Enter is a click at the pointer, wherever it stands (*verified* on the colony screen and in a question);
 - the right button works in the same way and opens the help of the field where the screen has no use for it.
@@ -77,6 +80,7 @@ Rectangles as x, y, width x height.
 | Race, picture of the own race | 14 (13) buttons 123x45, two columns at x 351 and 477, 48 apart from y 90; lit under the pointer, dark while held |
 | Custom race | CLEAR 76,448 68x21; ACCEPT 506,448 67x21; the name 248,15 151x15; the options as wide as their column, 10 high, without a held picture |
 | Ruler name | ACCEPT 273,225 99x29, without a held picture; the name 211,179 103x27 |
+| Ship design | the six sizes x 118 to 227, y 54 to 149 (radio buttons); picture arrows 17,82 and 94,82, 21x14; count buttons at x 19 and 55 from y 169, 13 apart, 11x9 (act at the press and repeat); the weapon rows x 77 to 556, the special rows x 17 to 623, 14 high; CANCEL 461,443, CLEAR 374,443, 68x23, BUILD 547,443 70x23 |
 | Tax rate | ACCEPT 237,254 73x19; the six rates at y 198, 22 high (radio buttons) |
 | Research | CANCEL 269,452 92x19; the headers, lines and fields: [`research-screen.md`](research-screen.md) |
 | GAME menu | SAVE 184,68, LOAD 291,68, NEW 184,113, QUIT 291,113 (91x28), SETTINGS 184,332, RETURN 295,332 (91x27); let go beside the panel it closes, wherever the button went down (*verified*) |

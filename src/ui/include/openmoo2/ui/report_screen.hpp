@@ -65,6 +65,7 @@ struct ReportArt {
     std::array<std::shared_ptr<const render::Sprite>, 2> arrow_buttons{};  // over them while the list has a page there
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, kReportTabs> tabs{};  // 6..9: normal, chosen
     std::array<std::shared_ptr<const render::Sprite>, kReportTabs> tabs_released{};        // set_released_tabs
+    std::array<std::shared_ptr<const render::Sprite>, kReportTabs> tabs_held{};            // the same, chosen
     std::shared_ptr<const render::Sprite> return_pressed{};                                // 1, second frame
     std::shared_ptr<const render::FontSet> fonts{};
     std::string header{};  // the screen's title
