@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "movement_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/movement.hpp"
 
@@ -12,6 +13,7 @@ namespace openmoo2::sim {
 
 using namespace mov;
 
+// Distance in parsecs of 30 map units, rounded up.
 int Movement::parsecs_between(int x1, int y1, int x2, int y2) noexcept {
     const std::int64_t dx = s16(x1) - s16(x2);
     const std::int64_t dy = s16(y1) - s16(y2);
@@ -23,6 +25,7 @@ int Movement::parsecs_between(int x1, int y1, int x2, int y2) noexcept {
     return static_cast<int>(q);
 }
 
+// A ship's range; the extended fuel tanks special adds half; non-players reach everywhere.
 int Movement::ship_range(int ship) const {
     const int owner = s8(s_.ships.u8(ship, kShOwner));
     if (owner >= 8) {
@@ -35,6 +38,7 @@ int Movement::ship_range(int ship) const {
     return r;
 }
 
+// Whether a colony of the player is within range with no black hole in the way.
 bool Movement::near_supply(int star, int player, int range) const {
     const std::int64_t limit = s32(static_cast<std::int64_t>(s16(range)) * 900 * s16(range));
     for (int s = s_.num_stars - 1; s >= 0; --s) {
@@ -54,6 +58,7 @@ bool Movement::near_supply(int star, int player, int range) const {
     return false;
 }
 
+// Supplied at the star, from a near colony or through a visited wormhole.
 bool Movement::star_supplied(int star, int player, int range) const {
     const auto bit = static_cast<unsigned>(player) & 31U;
     if (((static_cast<unsigned>(s_.stars.u8(star, kStColonized)) >> bit) & 1U) != 0) {
@@ -72,6 +77,7 @@ bool Movement::star_supplied(int star, int player, int range) const {
     return near_supply(partner, player, range);
 }
 
+// Supplied by the own colonies or those of an ally (treaty 2).
 bool Movement::range_ok(int star, int player, int range) const {
     if (star_supplied(star, player, range)) {
         return true;
@@ -90,6 +96,7 @@ bool Movement::range_ok(int star, int player, int range) const {
     return false;
 }
 
+// Whether the straight way passes too close to a black hole.
 bool Movement::path_near_black_hole(int x0, int y0, int x1, int y1) const {
     if (x0 == x1 && y0 == y1) {
         return false;
@@ -104,6 +111,7 @@ bool Movement::path_near_black_hole(int x0, int y0, int x1, int y1) const {
     return false;
 }
 
+// The closest colony star a ship at `dest` can fly to, -1 none.
 int Movement::nearest_colony_star(int player, int dest) const {
     std::int64_t best_d = 0xFFFFFFFFLL;
     int best = 0xFFFF;
@@ -132,6 +140,7 @@ int Movement::nearest_colony_star(int player, int dest) const {
     return s16(best);
 }
 
+// An officer's level from the experience; famous leaders reach one higher.
 int Movement::officer_level(int lid) const {
     bool famous = false;
     if (lid != lr_.no_famous_leader) {
@@ -152,6 +161,7 @@ int Movement::officer_level(int lid) const {
     return std::min(level, 5);
 }
 
+// The navigator bonus of the officer on board.
 int Movement::officer_bonus(int ship) const {
     const int lid = s16(s_.ships.u16(ship, kShOfficer));
     if (lid == -1) {
@@ -171,6 +181,7 @@ int Movement::officer_bonus(int ship) const {
     return 0;
 }
 
+// The technologies behind drive, range and speed.
 bool Movement::known(int player, int tech) const {
     return s_.players.u8(player, kPlTech + tech) == 3;
 }
@@ -193,6 +204,7 @@ void Movement::update_range(int player) {
             break;
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "movement: empire {} has range {}", player, range);
     s_.players.w16(player, kPlRange, range);
 }
 
@@ -208,11 +220,14 @@ int Movement::empire_speed(int player) const {
     return v;
 }
 
+// Writes every empire's range, drive and speed into its record.
 void Movement::update_empires() {
     for (int p = s_.num_players - 1; p >= 0; --p) {
         update_range(p);
         s_.players.w8(p, kPlBestDrive, best_drive(p));
         s_.players.w8(p, kPlSpeed, empire_speed(p) & 0xFF);
+        OPENMOO2_LOG_TRACE("sim", "movement: empire {}: drive {}, speed {}", p, s_.players.u8(p, kPlBestDrive),
+                           s_.players.u8(p, kPlSpeed));
     }
 }
 

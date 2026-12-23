@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "movement_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/movement.hpp"
 
 namespace openmoo2::sim {
@@ -14,6 +15,7 @@ namespace openmoo2::sim {
 using namespace mov;
 
 namespace {
+// Offsets and leader states.
 constexpr int kNoShipLeader = 0xFFFF;
 constexpr int kStateDead = 0xFE;
 constexpr int kStateMarooned = 5;
@@ -22,6 +24,7 @@ constexpr int kStateMarooned = 5;
 constexpr int kExtraPointTarget = -2;
 }  // namespace
 
+// A leader leaves its post and waits to be assigned again.
 void Movement::leader_release(int lid) {
     auto& ld = s_.leaders;
     const int loc = s16(ld.u16(lid, kLdLoc));
@@ -42,6 +45,7 @@ void Movement::leader_release(int lid) {
     }
 }
 
+// A leader is gone for good.
 void Movement::leader_dismiss(int lid) {
     auto& ld = s_.leaders;
     const int loc = s16(ld.u16(lid, kLdLoc));
@@ -63,6 +67,7 @@ void Movement::leader_dismiss(int lid) {
     }
 }
 
+// Takes a ship out of the game; an officer on the way leaves it first.
 void Movement::remove_ship(int slot) {
     for (int lid = 0; lid < kLeaderSlotCount; ++lid) {
         if (s_.leaders.u8(lid, kLdKind) == 0 && s_.leaders.u16(lid, kLdLoc) == (slot & 0xFFFF) &&
@@ -75,6 +80,7 @@ void Movement::remove_ship(int slot) {
     s_.ships.w8(slot, kShMode, kModeFree);
 }
 
+// The officer of a lost ship: released if on the way, else killed and counted.
 void Movement::lose_leader(int ship, std::array<int, 3>& stat, bool release_first) {
     const int lid = s16(s_.ships.u16(ship, kShOfficer));
     if (lid == -1) {
@@ -92,6 +98,7 @@ void Movement::lose_leader(int ship, std::array<int, 3>& stat, bool release_firs
     stat[2] = (stat[2] + 1) & 0xFF;
 }
 
+// Sends every retreating group to the nearest colony, or loses it.
 bool Movement::retreat_pass() {
     auto& sh = s_.ships;
     std::array<int, 8> target{};
@@ -102,6 +109,7 @@ bool Movement::retreat_pass() {
         const int i = slot;
         const int star = s16(sh.u16(i, kShTrip));
         const int owner = s8(sh.u8(i, kShOwner));
+        // Ships at the extra map point (number = star count) go to one drawn jump star per owner.
         if (star == star_count) {
             if (owner < 0 || owner >= 8) {
                 continue;  // outside the table of the pick (the model stops here)
@@ -135,6 +143,7 @@ bool Movement::retreat_pass() {
             }
             continue;
         }
+        // Monsters and other non-players that stopped may leave the map.
         if (sh.u8(i, kShMode) != kModeRetreat) {
             if (owner == 8 && sh.u8(i, kShMode) == 0) {
                 s_.effects.push_back({MovementEffectKind::monster_left, {sh.u8(i, 0x10)}});
@@ -153,6 +162,7 @@ bool Movement::retreat_pass() {
             }
             continue;
         }
+        // All retreating ships of one owner at one star move together.
         std::vector<int> group{i};
         sh.w8(i, kShAiTask, 0);
         for (int j = i - 1; j >= 0; --j) {
@@ -180,6 +190,8 @@ bool Movement::retreat_pass() {
                 reason = trip[kTrRefused] != 0 ? kReasonRefused : kReasonLost;
             }
         }
+        OPENMOO2_LOG_DEBUG("sim", "retreat: {} ships of empire {} leave star {} for star {} (lost {}, reason {})",
+                           group.size(), owner, star, dest, kill, reason);
         if (!kill) {
             set_destination(group, dest, trip);
             for (auto it = group.rbegin(); it != group.rend(); ++it) {
@@ -196,6 +208,7 @@ bool Movement::retreat_pass() {
             }
         }
     }
+    // One message per empire and star with losses.
     for (int owner = s_.num_players - 1; owner >= 0; --owner) {
         for (int k = star_count; k >= 0; --k) {
             const auto it = stats.find({owner, k});
@@ -208,6 +221,7 @@ bool Movement::retreat_pass() {
     return true;
 }
 
+// Ships out of supply range get the retreat order, then the retreat pass runs, empire by empire.
 bool Movement::recall_pass() {
     for (int p = s_.num_players - 1; p >= 0; --p) {
         const int range = s16(s_.players.u16(p, kPlRange));
@@ -227,6 +241,7 @@ bool Movement::recall_pass() {
                 if (!inside15[static_cast<std::size_t>(st)] ||
                     (!inside[static_cast<std::size_t>(st)] && bit_test(s_.ships, i, kShSpecials, 11) == 0)) {
                     s_.ships.w8(i, kShMode, kModeRetreat);
+                    OPENMOO2_LOG_DEBUG("sim", "retreat: supply recall of ship {} of empire {} at star {}", i, p, st);
                 }
             }
         }

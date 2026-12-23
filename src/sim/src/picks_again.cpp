@@ -11,11 +11,13 @@
 #include <vector>
 
 #include "command_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
 namespace {
 
+// Group and ability indexes with their own rules.
 constexpr std::size_t kFoodGroup = 1;
 constexpr std::size_t kRockEater = 9;
 // The home world picks: the planet is what it is.
@@ -36,8 +38,10 @@ Expected<PicksAgainRules, std::string> PicksAgainRules::from_rule_file(const Rul
     }
     r.race = *race;
     OPENMOO2_TRY(rule_read::row(file, "newgame.pick_remap", r.amount, -128, 127));
+    OPENMOO2_LOG_TRACE("sim", "picks again: rules read");
     return r;
 }
+// A record stores amounts in the stat groups, the screen the option 1..3; these two convert.
 
 CustomRace race_of_record(const PicksAgainRules& rules, const std::array<std::int8_t, kPickBytes>& bytes) noexcept {
     std::array<std::int8_t, kPickBytes> picks = bytes;
@@ -62,10 +66,12 @@ std::array<std::int8_t, kPickBytes> record_of_race(const PicksAgainRules& rules,
     }
     return bytes;
 }
+// The score percentage the picks left give.
 
 int PicksAgain::score_percent(const RaceRules& rules) const noexcept {
     return std::max(0, 100 + 10 * picks_left(rules));
 }
+// Which options the screen offers on top of the picks owned.
 
 bool PicksAgain::stat_open(const RaceRules& rules, std::size_t group, std::size_t option) const noexcept {
     const std::size_t have = owned_.stat[group];
@@ -83,6 +89,7 @@ bool PicksAgain::ability_open(const RaceRules& rules, std::size_t index) const n
     }
     return cost <= start_;
 }
+// How each option is drawn.
 
 PickLook PicksAgain::stat_look(const RaceRules& rules, std::size_t group, std::size_t option) const noexcept {
     if (now_.stat[group] == option + 1) {
@@ -102,6 +109,7 @@ PickLook PicksAgain::ability_look(const RaceRules& rules, std::size_t index) con
     }
     return ability_open(rules, index) ? now_.ability_look(rules, index, kPicksAgainBonus) : PickLook::disabled;
 }
+// A click on a stat or ability, limited to what the screen offers.
 
 CustomRace::Click PicksAgain::click_stat(const RaceRules& rules, std::size_t group, std::size_t option,
                                          CustomRace* applied) noexcept {
@@ -134,6 +142,7 @@ CustomRace::Click PicksAgain::click_ability(const RaceRules& rules, std::size_t 
     }
     return now_.click_ability(rules, index, applied);
 }
+// Replays clicks to see whether the screen can reach the wanted race from the owned one.
 
 bool picks_again_possible(const RaceRules& rules, const CustomRace& owned, const CustomRace& wanted) noexcept {
     PicksAgain screen{rules, owned};
@@ -168,6 +177,7 @@ bool picks_again_possible(const RaceRules& rules, const CustomRace& owned, const
     }
     return screen.race() == wanted && screen.acceptable(rules);
 }
+// The race an empire may still change: needs the technology (byte 0x155 = 3) and no earlier choice.
 
 std::optional<CustomRace> pending_picks_again(const TurnState& state, const PicksAgainRules& rules, PlayerId player) {
     const int me = static_cast<int>(player);
@@ -182,6 +192,7 @@ std::optional<CustomRace> pending_picks_again(const TurnState& state, const Pick
     bytes[0] = static_cast<std::int8_t>(bytes[0] & 0xE);  // an advanced government counts as its first form
     return race_of_record(rules, bytes);
 }
+// The order: checks the picks and stores them for the next turn.
 
 CommandResult apply_picks_again(TurnState& ts, const TurnRules& rules, PlayerId player, const ChoosePicksAgain& order) {
     const auto no = [](CommandRefusal why, std::string message) {
@@ -207,8 +218,10 @@ CommandResult apply_picks_again(TurnState& ts, const TurnRules& rules, PlayerId 
         ts.players.w8(me, kPicksNext + static_cast<int>(k), static_cast<std::uint8_t>(bytes[k]));
     }
     ts.players.w8(me, kChoseAgain, 1);
+    OPENMOO2_LOG_DEBUG("sim", "picks again: empire {} chose new race picks", me);
     return {};
 }
+// The order's text form and its parser.
 
 std::string picks_again_text(PlayerId player, const ChoosePicksAgain& order) {
     std::string out = std::format("race-picks {}", player);
