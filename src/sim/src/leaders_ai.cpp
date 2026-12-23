@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <vector>
 
 #include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
@@ -48,7 +49,7 @@ int Leaders::ship_travel(int lid, int ship) const {
     int at = s16(s_.leaders.u16(lid, lAssigned));
     if (at >= 500 && at < 1000) {
         at -= 500;
-    } else if (at >= 1000 && at < 0x430) {
+    } else if (at >= 1000 && at < 1000 + s_.stars.count()) {
         at -= 1000;
     }
     if (at >= 0 && at < s_.ships.count() && s_.ships.u16(at, shX) == s_.ships.u16(ship, shX) &&
@@ -119,7 +120,7 @@ void Leaders::ai_assign_colony_leader(int player, int lid, const LeaderAssignTab
         const auto i = static_cast<std::size_t>(star * 0x31 + k);
         return i < t.star_counts.size() ? t.star_counts[i] : 0;
     };
-    std::array<std::int32_t, 72> weight{};
+    std::vector<std::int32_t> weight(static_cast<std::size_t>(s_.stars.count()), 0);
     for (int c = t.num_colonies - 1; c >= 0; --c) {
         if (col.i8(c, cOwner) != player || col.u8(c, cInactive) != 0) {
             continue;
