@@ -19,6 +19,8 @@ namespace openmoo2::sim {
 [[nodiscard]] std::string queue_text(std::span<const std::int16_t> codes);
 // What kind of order a command is, e.g. "report marked as read".
 [[nodiscard]] std::string_view order_words(const Command& command) noexcept;
+// The order as text for the log: as `to_text`, but without the names a player typed or a design holds.
+[[nodiscard]] std::string command_log_text(const Command& command);
 // A record of the turn summary: "colony: ship or building finished [bytes 2..9 ...]".
 [[nodiscard]] std::string message_words(const Message& m);
 // Who won by the 16-bit result of a battle (> 0 the attacker).

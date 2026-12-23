@@ -372,11 +372,11 @@ public:
             if (auto call = call_human(human_of(worker_->question()))) {
                 return ui::Transition::push(std::move(call));
             }
-            stop_run(session_, "Run stopped at a battle.", "Durchlauf bei einem Kampf angehalten.");
+            stop_run(session_, "a battle", "Run stopped at a battle.", "Durchlauf bei einem Kampf angehalten.");
             return question_screen();
         }
         if (state == TurnWorker::State::battle) {
-            stop_run(session_, "Run stopped at a battle.", "Durchlauf bei einem Kampf angehalten.");
+            stop_run(session_, "a battle", "Run stopped at a battle.", "Durchlauf bei einem Kampf angehalten.");
             backdrop_.reset();
             if (auto call = call_human(human_of(worker_->battle()))) {
                 return ui::Transition::push(std::move(call));
@@ -452,7 +452,7 @@ private:
         constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100;
         if (meeting.players.u8(meeting.current, kEliminated) == 0 &&
             meeting.players.u8(meeting.current, kControl) == kHuman) {
-            stop_run(session_, "Run stopped at the council.", "Durchlauf beim Rat angehalten.");
+            stop_run(session_, "the council", "Run stopped at the council.", "Durchlauf beim Rat angehalten.");
             auto screen = open_council_screen(session_, meeting, worker_->council_rules(),
                                               [w = worker_](sim::CouncilPlan plan) { w->vote(plan); });
             if (screen) {

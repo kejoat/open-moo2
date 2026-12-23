@@ -97,6 +97,7 @@
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
+#include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
@@ -1323,10 +1324,11 @@ static void fill_ship_texts(const Session& session, sim::TurnState& state) {
 // Gives one order of the player to the rules; on success the session's save, journal, undo and replay take it. The
 // result says why an order was refused.
 sim::CommandResult issue_command(Session& session, const sim::Command& command) {
-    const std::string text = sim::to_text(command);
-    OPENMOO2_LOG_SCOPE("app::issue_command", "command={}", text);
+    const std::string text = sim::to_text(command);             // for the journal
+    const std::string logged = sim::command_log_text(command);  // the log gets no names (#517)
+    OPENMOO2_LOG_SCOPE("app::issue_command", "command={}", logged);
     const auto failed = [&](std::string message) {
-        OPENMOO2_LOG_WARN("app", "command '{}' not applied: {}", text, message);
+        OPENMOO2_LOG_WARN("app", "command '{}' not applied: {}", logged, message);
         return sim::CommandResult{.refusal = sim::CommandRefusal::unsupported, .message = std::move(message)};
     };
     if (!session.save || !session.rules) {
@@ -1364,8 +1366,11 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     const std::uint32_t generator = state->rng.seed();
     sim::CommandResult result =
         sim::apply_command(*state, *make_turn_rules(*session.rules, active_rule_options(session)), command);
+    // The answer to a star name quotes it.
+    const std::string_view answer =
+        std::holds_alternative<sim::NameStar>(command.order) ? std::string_view{} : std::string_view{result.message};
     if (!result.ok()) {
-        OPENMOO2_LOG_WARN("app", "command '{}' refused ({}): {}", text, sim::to_string(result.refusal), result.message);
+        OPENMOO2_LOG_WARN("app", "command '{}' refused ({}): {}", logged, sim::to_string(result.refusal), answer);
         return result;
     }
     auto next = std::make_shared<save::SaveFile>(*session.save);
@@ -1382,7 +1387,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         session.last_destination = move->star;
     }
     scouts_ordered(session, command);
-    OPENMOO2_LOG_INFO("app", "command '{}' applied: {}", text, result.message);
+    OPENMOO2_LOG_INFO("app", "command '{}' applied: {}", logged, answer);
     return result;
 }
 

@@ -17,12 +17,14 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
@@ -475,4 +477,31 @@ TEST_CASE("run turns: every key and click stops a run in every phase and goes no
     }
     // Without a run the same keys are not taken by it.
     CHECK_FALSE(g.comforts->interrupt_run());
+}
+
+// The text of a stop or a message may name a star or a leader: the log gets the kind and the length only (#517).
+TEST_CASE("run turns: the log of a run that stops holds no names", "[app][run][log]") {
+    Game g;
+    setup(g, "openmoo2-run-no-names");
+    g.session.comforts = ComfortFeatures{};
+    g.session.run.active = true;
+    g.session.run.limit = 10;
+    g.session.run.done = 2;
+    g.session.run.pending = {{app::StopCause::arrival, "A ship at Zyxstar waits for your order"}};
+    CHECK(app::run_after_turn(g.session, true) == false);
+    CHECK(g.session.run.note_english.find("Zyxstar") != std::string::npos);  // the player still reads it
+    g.comforts->tick();                                                      // shows it as a message
+    // An order with a name the player typed.
+    const sim::Command naming{.player = 0, .order = sim::NameStar{.star = 0, .name = "Zyxstar"}};
+    CHECK(sim::command_log_text(naming).find("Zyxstar") == std::string::npos);
+    (void)app::issue_command(g.session, naming);
+    int stops = 0;
+    int shown = 0;
+    for (const std::string& line : log::recent_lines()) {
+        CHECK(line.find("Zyxstar") == std::string::npos);
+        stops += line.find("run of turns ends after 2 turns: an arrival") != std::string::npos ? 1 : 0;
+        shown += line.find("message shown: why the run of turns ended") != std::string::npos ? 1 : 0;
+    }
+    CHECK(stops == 1);
+    CHECK(shown == 1);
 }

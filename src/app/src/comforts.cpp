@@ -235,9 +235,10 @@ std::shared_ptr<const render::FontSet> Comforts::fonts() {
     return fonts_;
 }
 
-void Comforts::message(std::string_view english, std::string_view german) {
+void Comforts::message(std::string_view what, std::string_view english, std::string_view german) {
     const std::string_view text = session_.language == Language::german ? german : english;
-    OPENMOO2_LOG_INFO("app", "comforts: {}", english);
+    // The text may name a star or a leader: the log gets the kind and the length only (#517).
+    OPENMOO2_LOG_INFO("app", "comforts: message shown: {} ({} bytes)", what, text.size());
     layer_.set_fonts(fonts());
     layer_.message(std::string{text});
 }
@@ -250,7 +251,7 @@ bool Comforts::interrupt_run() {
     if (stack_.top()->name() != "galaxy-map" && !stack_.fading()) {
         return false;  // the box of the run (or a question) takes its own input
     }
-    stop_run(session_, "Run stopped.", "Durchlauf angehalten.");
+    stop_run(session_, "a key or a click", "Run stopped.", "Durchlauf angehalten.");
     return true;
 }
 
@@ -340,8 +341,9 @@ void Comforts::run(ui::ComfortAction action) {
             }
             return;
         case ui::ComfortAction::build_lists:
-            stack_.request(open_build_lists(session_, *stack_.top(),
-                                            [this](const std::string& en, const std::string& de) { message(en, de); }));
+            stack_.request(open_build_lists(
+                session_, *stack_.top(),
+                [this](const std::string& en, const std::string& de) { message("build lists", en, de); }));
             return;
         case ui::ComfortAction::replay:
             stack_.request(open_replay(session_));
@@ -463,18 +465,19 @@ void Comforts::open(ui::ComfortAction action) {
 void Comforts::quick_save() {
     const std::filesystem::path path = quick_save_path(options_, session_);
     if (path.empty()) {
-        message("No folder for quick saves (--save-dir)", "Kein Ordner für Schnellspeicherungen (--save-dir)");
+        message("no folder for quick saves", "No folder for quick saves (--save-dir)",
+                "Kein Ordner für Schnellspeicherungen (--save-dir)");
         OPENMOO2_LOG_DEBUG("app", "quick save refused: no folder");
         return;
     }
     if (const std::string error = write_quick_save(session_, path); !error.empty()) {
         OPENMOO2_LOG_WARN("app", "quick save: {}", error);
-        message("The game could not be saved (see the log)",
+        message("quick save failed", "The game could not be saved (see the log)",
                 "Das Spiel konnte nicht gespeichert werden (siehe Protokoll)");
         return;
     }
     OPENMOO2_LOG_INFO("app", "quick save written to {}", log::path_str(path));
-    message("Game saved", "Spiel gespeichert");
+    message("game saved", "Game saved", "Spiel gespeichert");
 }
 
 // Loads the quick save after a question; the load itself runs in the next tick().
@@ -482,7 +485,7 @@ void Comforts::ask_quick_load() {
     const std::filesystem::path path = quick_save_path(options_, session_);
     std::error_code ec;
     if (path.empty() || !std::filesystem::exists(path, ec)) {
-        message("There is no quick save yet", "Es gibt noch keinen Schnellspeicherstand");
+        message("no quick save", "There is no quick save yet", "Es gibt noch keinen Schnellspeicherstand");
         return;
     }
     // Read it now: the question names its date, and an unusable file never costs the running game.
@@ -493,7 +496,7 @@ void Comforts::ask_quick_load() {
                                : Unexpected<std::string>{std::string{"no data folder is open"}};
     if (!state || !art || !fonts()) {
         OPENMOO2_LOG_WARN("app", "quick load: {}", !state ? state.error().message : !art ? art.error() : "no fonts");
-        message("The quick save cannot be read (see the log)",
+        message("quick save not readable", "The quick save cannot be read (see the log)",
                 "Der Schnellspeicherstand ist nicht lesbar (siehe Protokoll)");
         return;
     }
@@ -534,12 +537,13 @@ void Comforts::take_back_order() {
     if (const auto what = session_.undo.take_back(session_)) {
         OPENMOO2_LOG_INFO("app", "order taken back ({})", undo_what_text(*what, false));
         const std::string_view thing = undo_what_text(*what, german);
-        message(std::format("Taken back: {}", undo_what_text(*what, false)),
+        message("order taken back", std::format("Taken back: {}", undo_what_text(*what, false)),
                 std::format("Zurückgenommen: {}", german ? thing : undo_what_text(*what, true)));
         return;
     }
     OPENMOO2_LOG_DEBUG("app", "nothing to take back: {}", undo_end_text(session_.undo.end(), false));
-    message(undo_end_text(session_.undo.end(), false), undo_end_text(session_.undo.end(), true));
+    message("nothing to take back", undo_end_text(session_.undo.end(), false),
+            undo_end_text(session_.undo.end(), true));
 }
 
 // The build screen of the next idle colony.
@@ -553,7 +557,7 @@ void Comforts::jump_to_colony() {
     }
     const auto colony = next_idle_colony(*view, last_colony_);
     if (!colony) {
-        message("Every colony is building something", "Jede Kolonie baut etwas");
+        message("no idle colony", "Every colony is building something", "Jede Kolonie baut etwas");
         return;
     }
     last_colony_ = colony;
@@ -574,7 +578,7 @@ void Comforts::jump_to_fleet() {
     }
     const auto icon = next_idle_fleet(map->view(), session_.viewer, last_fleet_star_);
     if (!icon) {
-        message("No fleet waits for an order", "Keine Flotte wartet auf einen Befehl");
+        message("no fleet waits", "No fleet waits for an order", "Keine Flotte wartet auf einen Befehl");
         return;
     }
     last_fleet_star_ = map->view().fleets[*icon].star;
@@ -602,7 +606,7 @@ void Comforts::tick() {
     }
     refresh_star_marks();
     if (!session_.run.note_english.empty()) {  // why the run of turns ended (#294)
-        message(session_.run.note_english, session_.run.note_german);
+        message("why the run of turns ended", session_.run.note_english, session_.run.note_german);
         session_.run.note_english.clear();
         session_.run.note_german.clear();
     }
@@ -616,7 +620,7 @@ void Comforts::tick() {
         auto map = load_into_session(options_, session_, path);
         if (!map) {
             OPENMOO2_LOG_WARN("app", "quick load: {}", map.error());
-            message("The quick save cannot be loaded (see the log)",
+            message("quick load failed", "The quick save cannot be loaded (see the log)",
                     "Der Schnellspeicherstand lässt sich nicht laden (siehe Protokoll)");
             return;
         }
@@ -624,7 +628,7 @@ void Comforts::tick() {
         OPENMOO2_LOG_INFO("app", "quick load of {} done", log::path_str(path));
         last_fleet_star_.reset();
         stack_.reset(std::move(*map));
-        message("Game loaded", "Spiel geladen");
+        message("game loaded", "Game loaded", "Spiel geladen");
     }
 }
 

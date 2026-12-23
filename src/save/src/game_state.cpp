@@ -167,18 +167,17 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         const std::size_t at = kStarOffset + i * kStarSize;
         if (s.x > block->galaxy_width || s.y > block->galaxy_height) {
             return Unexpected{error(SaveErrorCode::count_out_of_range, name, at + 15,
-                                    std::format("star {} ('{}'): position ({}, {}) outside the {}x{} galaxy", i, s.name,
-                                                s.x, s.y, block->galaxy_width, block->galaxy_height))};
+                                    std::format("star {}: position ({}, {}) outside the {}x{} galaxy", i, s.x, s.y,
+                                                block->galaxy_width, block->galaxy_height))};
         }
         if (s.size >= sim::kStarSizes) {
-            return Unexpected{
-                error(SaveErrorCode::count_out_of_range, name, at + 0x13,
-                      std::format("star {} ('{}'): size {}", i, s.name, outside(s.size, 0, sim::kStarSizes - 1)))};
+            return Unexpected{error(SaveErrorCode::count_out_of_range, name, at + 0x13,
+                                    std::format("star {}: size {}", i, outside(s.size, 0, sim::kStarSizes - 1)))};
         }
         if (s.color >= sim::kStarClasses) {
-            return Unexpected{error(SaveErrorCode::count_out_of_range, name, at + 0x16,
-                                    std::format("star {} ('{}'): spectral class {}", i, s.name,
-                                                outside(s.color, 0, sim::kStarClasses - 1)))};
+            return Unexpected{
+                error(SaveErrorCode::count_out_of_range, name, at + 0x16,
+                      std::format("star {}: spectral class {}", i, outside(s.color, 0, sim::kStarClasses - 1)))};
         }
         // Colonies per empire on the star's orbits, and whether all of them are outposts.
         std::array<std::uint8_t, sim::kMaxPlayers> colonies{};

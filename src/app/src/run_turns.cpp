@@ -65,7 +65,7 @@ ui::Transition press(Session& session, ui::GalaxyMapScreen& map) {
     session.turn_confirmed = false;
     if (next.kind != ui::Transition::Kind::replace) {
         --session.run.done;
-        stop_run(session, "Run stopped at a question.", "Durchlauf bei einer Frage angehalten.");
+        stop_run(session, "a question came up", "Run stopped at a question.", "Durchlauf bei einer Frage angehalten.");
     }
     return next;
 }
@@ -94,7 +94,7 @@ ui::Transition status_box(Session& session, ui::GalaxyMapScreen& map) {
         }
         return ui::Transition::pop();
     };
-    auto stopped = [&session] { stop_run(session, "Run stopped.", "Durchlauf angehalten."); };
+    auto stopped = [&session] { stop_run(session, "a key or a click", "Run stopped.", "Durchlauf angehalten."); };
     return ui::Transition::push(
         std::make_unique<ui::RunStatusScreen>(std::move(art), title, text, std::move(step), std::move(stopped)));
 }
@@ -123,12 +123,31 @@ int human_empires(const Session& session) {
     return humans;
 }
 
+// The log's word for a reason to stop.
+std::string_view stop_words(StopCause cause) noexcept {
+    static constexpr std::array<std::string_view, 12> kWords{"nothing",
+                                                             "a question",
+                                                             "a notice of the program",
+                                                             "the end of the game",
+                                                             "an arrival",
+                                                             "a fleet",
+                                                             "a battle",
+                                                             "diplomacy",
+                                                             "a leader",
+                                                             "spies",
+                                                             "an event",
+                                                             "the turn summary"};
+    const auto at = static_cast<std::size_t>(cause);
+    return at < kWords.size() ? kWords[at] : "something";
+}
+
 // Ends a run and notes why.
-void stop_run(Session& session, std::string_view english, std::string_view german) {
+void stop_run(Session& session, std::string_view what, std::string_view english, std::string_view german) {
     if (!session.run.active) {
         return;
     }
-    OPENMOO2_LOG_INFO("app", "run of turns ends after {} turns: {}", session.run.done, english);
+    // The texts may name a star or a leader: the log gets the reason in our own words only (#517).
+    OPENMOO2_LOG_INFO("app", "run of turns ends after {} turns: {}", session.run.done, what);
     session.run.stop(std::string{english}, std::string{german});
 }
 
@@ -181,27 +200,30 @@ bool run_after_turn(Session& session, bool turn_ok) {
         return false;
     }
     if (!turn_ok) {
-        stop_run(session, "Run stopped: the turn did not finish.",
+        stop_run(session, "the turn did not finish", "Run stopped: the turn did not finish.",
                  "Durchlauf angehalten: der Spielzug ging nicht zu Ende.");
         return false;
     }
     const std::string count = std::to_string(run.done);
     if (!session.comforts.run_turns) {
-        stop_run(session, "Run stopped.", "Durchlauf angehalten.");
+        stop_run(session, "running turns is switched off", "Run stopped.", "Durchlauf angehalten.");
         return false;
     }
     if (const PendingStop* stop = main_stop(run.pending, session.comforts)) {
         const bool summary = stop->text.empty() && stop->cause == StopCause::summary;
         const std::string why = !stop->text.empty() ? ": " + stop->text : std::string{};
         const std::string en = summary ? ": the turn summary" : why, ge = summary ? ": die Zugübersicht" : why;
+        const std::string what = std::format("{} (a text of {} bytes)", stop_words(stop->cause), stop->text.size());
         stop_run(
-            session, fmt(run.done == 1 ? "Run stopped after {} turn{}" : "Run stopped after {} turns{}", count, en),
+            session, what,
+            fmt(run.done == 1 ? "Run stopped after {} turn{}" : "Run stopped after {} turns{}", count, en),
             fmt(run.done == 1 ? "Durchlauf nach {} Spielzug angehalten{}" : "Durchlauf nach {} Spielzügen angehalten{}",
                 count, ge));
         return false;
     }
     if (run.done >= run.limit) {
-        stop_run(session, fmt(run.done == 1 ? "Run ended after {} turn." : "Run ended after {} turns.", count),
+        stop_run(session, "the limit is reached",
+                 fmt(run.done == 1 ? "Run ended after {} turn." : "Run ended after {} turns.", count),
                  fmt(run.done == 1 ? "Durchlauf nach {} Spielzug beendet." : "Durchlauf nach {} Spielzügen beendet.",
                      count));
         return false;
