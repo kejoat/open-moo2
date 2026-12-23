@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The LBX container: parsing, writing back byte for byte, layout check and a guess of an entry's kind.
 #include "openmoo2/formats/lbx.hpp"
 
 #include <algorithm>
@@ -33,13 +34,16 @@ std::uint32_t u32_at(Span d, std::size_t o) noexcept {
     return read_le(d, o, 4);
 }
 
+// Appends a little-endian value.
 void put_le(Bytes& out, std::uint64_t v, std::size_t width) {
     for (std::size_t i = 0; i < width; ++i) {
         out.push_back(static_cast<std::uint8_t>((v >> (8 * i)) & 0xFF));
     }
 }
 
+// Every refusal of this file is made here.
 LbxError make_error(LbxErrorCode code, std::string_view file, std::uint64_t offset, std::string detail) {
+    OPENMOO2_LOG_DEBUG("formats", "{}: LBX {} at offset {}: {}", log::untrusted(file), to_string(code), offset, detail);
     return {.code = code,
             .file = std::string{file},
             .offset = offset,
@@ -52,6 +56,7 @@ bool starts_with(Span data, std::string_view tag, std::size_t at = 0) noexcept {
                       [](char c, std::uint8_t b) { return static_cast<std::uint8_t>(c) == b; });
 }
 
+// Video signature, and a byte that a text table may hold.
 bool is_smacker(Span data) noexcept {
     return starts_with(data, "SMK2") || starts_with(data, "SMK4");
 }
@@ -238,6 +243,8 @@ Expected<Bytes, LbxError> LbxArchive::serialize(std::string_view name) const {
         out.insert(out.end(), e.begin(), e.end());
     }
     out.insert(out.end(), tail.begin(), tail.end());
+    OPENMOO2_LOG_TRACE("formats", "{}: LBX written, {} entries, {} bytes", log::untrusted(name), entries.size(),
+                       out.size());
     return out;
 }
 
@@ -292,8 +299,8 @@ Expected<LbxFile, LbxError> parse_lbx_file(Span data, std::string_view name) {
                                      std::format("last offset {} is beyond the file size {}", offsets[count], size))};
     }
     if (offsets[count] != size) {
-        OPENMOO2_LOG_WARN("formats", "{}: last offset {} != file size {}, keeping {} trailing bytes", name,
-                          offsets[count], size, size - offsets[count]);
+        OPENMOO2_LOG_WARN("formats", "{}: last offset {} != file size {}, keeping {} trailing bytes",
+                          log::untrusted(name), offsets[count], size, size - offsets[count]);
     }
     LbxFile file{.kind = LbxFileKind::archive, .size = size};
     LbxArchive& a = file.archive;
@@ -305,6 +312,8 @@ Expected<LbxFile, LbxError> parse_lbx_file(Span data, std::string_view name) {
         a.entries.emplace_back(data.begin() + offsets[i], data.begin() + offsets[i + 1]);
     }
     a.tail.assign(data.begin() + offsets[count], data.end());
+    OPENMOO2_LOG_TRACE("formats", "{}: LBX archive, {} entries, {} bytes, version {}", log::untrusted(name), count,
+                       size, a.version);
     return file;
 }
 
@@ -337,6 +346,7 @@ Expected<LbxFile, LbxError> read_lbx_file(const std::filesystem::path& path) {
     if (!in) {
         return Unexpected{make_error(LbxErrorCode::io, name, 0, std::format("read failed ({} bytes expected)", end))};
     }
+    OPENMOO2_LOG_DEBUG("formats", "read {} ({} bytes)", log::path_str(path), data.size());
     return parse_lbx_file(data, name);
 }
 
@@ -403,6 +413,7 @@ Expected<LbxFileKind, LbxError> check_lbx_layout(const std::filesystem::path& pa
         return Unexpected{make_error(LbxErrorCode::offset_beyond_file, name, kLbxHeaderSize + 4 * count,
                                      std::format("last offset {} is beyond the file size {}", previous, size))};
     }
+    OPENMOO2_LOG_TRACE("formats", "{}: layout ok, {} entries, {} bytes", log::untrusted(name), count, size);
     return LbxFileKind::archive;
 }
 

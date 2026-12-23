@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The game's bitmap fonts: the font file, glyph decoding, text rendering and the outline styles.
 #include "openmoo2/formats/font.hpp"
 
 #include <algorithm>
@@ -13,6 +14,7 @@ namespace {
 using detail::make_gfx_error;
 using detail::Span;
 
+// Layout of a font entry: blend table, then per-font tables at these offsets behind it.
 constexpr std::size_t kBlendBytes = 64;
 constexpr std::size_t kHeightTable = 1324;
 constexpr std::size_t kHspaceTable = 1340;
@@ -20,6 +22,7 @@ constexpr std::size_t kVspaceTable = 1356;
 constexpr std::size_t kWidthTable = 1372;
 constexpr std::size_t kOffsetTable = 2908;
 
+// Pixel offsets the outline styles repeat the text at.
 const std::vector<std::pair<int, int>> kLowerRight{{1, 1}, {0, 1}, {1, 0}};
 const std::vector<std::pair<int, int>> kUpperLeft{{-1, 0}, {-1, -1}, {0, -1}};
 const std::vector<std::pair<int, int>> kThick{{2, 2}, {1, 2}, {2, 1}};
@@ -57,6 +60,8 @@ Expected<FontFile, GfxError> parse_font_file(Span e, std::string_view name) {
         }
     }
     ff.glyph_data.assign(e.begin() + static_cast<std::ptrdiff_t>(kFontGlyphStart), e.end());
+    OPENMOO2_LOG_TRACE("formats", "{}: font file, {} fonts, {} bytes of glyph data", log::untrusted(name), kFontCount,
+                       ff.glyph_data.size());
     return ff;
 }
 
@@ -73,6 +78,7 @@ Expected<Glyph, GfxError> decode_glyph(const FontFile& ff, std::size_t font, std
     if (g.advance == 0) {
         return g;
     }
+    // Rows of runs: 0x80 ends a row, a byte above it skips pixels, else it is one pixel.
     std::size_t p = fo.offsets[code];
     const auto& data = ff.glyph_data;
     for (std::size_t y = 0; y < g.rows.size(); ++y) {

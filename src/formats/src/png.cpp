@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Our own PNG reader (8-bit, not interlaced) and writer (stored blocks), with the inflate they need.
 #include "openmoo2/formats/png.hpp"
 
 #include <algorithm>
 #include <array>
 #include <format>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::formats {
 namespace {
@@ -13,6 +16,7 @@ using Bytes = std::vector<std::uint8_t>;
 
 // ---- inflate (after the structure of zlib's puff.c: canonical Huffman decoding bit by bit) -------------------------
 
+// Bits from the least significant end; `overrun` is set past the end.
 struct BitReader {
     std::span<const std::uint8_t> data;
     std::size_t pos = 0;
@@ -36,6 +40,7 @@ struct BitReader {
     }
 };
 
+// A canonical Huffman code: codes per length and the symbols in code order.
 struct Huffman {
     std::array<std::uint16_t, 16> count{};
     std::array<std::uint16_t, 288> symbol{};
@@ -70,6 +75,7 @@ bool build(Huffman& h, std::span<const std::uint8_t> lengths) {
     return true;
 }
 
+// The next symbol, -1 on bad input.
 int decode_symbol(BitReader& in, const Huffman& h) {
     int code = 0;
     int first = 0;
@@ -91,6 +97,7 @@ int decode_symbol(BitReader& in, const Huffman& h) {
     return -1;
 }
 
+// Lengths and distances of the back references (the deflate tables).
 constexpr std::array<std::uint16_t, 29> kLenBase = {3,  4,  5,  6,  7,  8,  9,  10, 11,  13,  15,  17,  19,  23, 27,
                                                     31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
 constexpr std::array<std::uint8_t, 29> kLenExtra = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
@@ -101,6 +108,7 @@ constexpr std::array<std::uint16_t, 30> kDistBase = {1,    2,    3,    4,    5, 
 constexpr std::array<std::uint8_t, 30> kDistExtra = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
                                                      6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
 
+// One compressed block, then the whole stream; an empty text means success, `max_size` bounds the output.
 std::string codes(BitReader& in, Bytes& out, std::size_t max_size, const Huffman& lit, const Huffman& dist) {
     for (;;) {
         const int sym = decode_symbol(in, lit);
@@ -252,6 +260,7 @@ std::string inflate_raw(BitReader& in, Bytes& out, std::size_t max_size) {
 
 // ---- PNG ----------------------------------------------------------------------------------------------------------
 
+// Big-endian values, the CRC of a chunk and the Paeth predictor.
 std::uint32_t be32(const std::uint8_t* p) {
     return (static_cast<std::uint32_t>(p[0]) << 24) | (static_cast<std::uint32_t>(p[1]) << 16) |
            (static_cast<std::uint32_t>(p[2]) << 8) | p[3];
@@ -323,6 +332,7 @@ Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data) {
     int colour_type = -1;
     Bytes idat;
     Bytes plte;
+    // Walk the chunks (each CRC checked), then inflate, then undo the row filters.
     std::size_t pos = 8;
     bool seen_ihdr = false;
     bool seen_iend = false;
@@ -447,11 +457,15 @@ Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data) {
         }
         std::swap(prev, cur);
     }
+    OPENMOO2_LOG_TRACE("formats", "PNG decoded: {}x{}, colour type {}, {} bytes", width, height, colour_type,
+                       data.size());
     return img;
 }
 
 Bytes encode_png_rgb(std::uint32_t width, std::uint32_t height, std::span<const std::uint8_t> rgb) {
     if (width == 0 || height == 0 || rgb.size() != static_cast<std::size_t>(width) * height * 3) {
+        OPENMOO2_LOG_WARN("formats", "PNG not encoded: {} bytes are not a {}x{} RGB picture", rgb.size(), width,
+                          height);
         return {};
     }
     Bytes raw;
@@ -492,6 +506,7 @@ Bytes encode_png_rgb(std::uint32_t width, std::uint32_t height, std::span<const 
     add_chunk(png, "IHDR", ihdr);
     add_chunk(png, "IDAT", z);
     add_chunk(png, "IEND", {});
+    OPENMOO2_LOG_TRACE("formats", "PNG encoded: {}x{}, {} bytes", width, height, png.size());
     return png;
 }
 
