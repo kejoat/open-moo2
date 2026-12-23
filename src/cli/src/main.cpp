@@ -52,7 +52,7 @@ private:
 }  // namespace
 
 int main(int argc, char** argv) {
-    const Utf8Console console;
+    [[maybe_unused]] const Utf8Console console;  // only Windows has something to do
     // Logging only on request (OPENMOO2_LOG): stdout is for results, stderr for diagnostics.
     openmoo2::log::Config log_config;
     log_config.default_levels = "warn";
