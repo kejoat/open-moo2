@@ -56,6 +56,7 @@ def synthetic(draw_in_wrong_step: bool = False, break_chain: bool = False) -> li
 
 class AnnotateTest(unittest.TestCase):
     def run_check(self, lines):
+        """Runs the check on a temporary tree."""
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / 'rec.txt'
             p.write_text('\n'.join(lines) + '\n')
@@ -109,6 +110,7 @@ class RingDrainTest(unittest.TestCase):
         self.R = R
 
     def fake(self, n_written: int, cap: int):
+        """Puts records into a fake ring buffer."""
         R = self.R
         R.CAP = cap
         mem = bytearray(0x20 + cap * 12)

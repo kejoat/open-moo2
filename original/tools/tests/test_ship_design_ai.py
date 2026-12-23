@@ -21,6 +21,7 @@ RULES = S.read_rules()
 
 
 def ai_world(**kw):
+    """A world with a computer player."""
     w = all_known()
     w.p[0 * S.PLAYER_REC + S.P_CONTROL] = 100                     # empire 0 is the human (the rival of every AI)
     for p in range(1, 8):

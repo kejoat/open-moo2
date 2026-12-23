@@ -16,6 +16,7 @@ FARMER, WORKER, SCIENTIST = 0x0200, 0x0280, 0x0300
 
 
 def order(keys, size, aligned):
+    """The order the original's quicksort leaves."""
     items = [(k, i) for i, k in enumerate(keys)]
     A.wc_qsort(items, lambda a, b: (a[0] & 7) - (b[0] & 7), size, aligned)
     return [i for _, i in items]
@@ -39,6 +40,7 @@ class Qsort(unittest.TestCase):
 
 
 def planned(pops, **kw):
+    """A synthetic game after the job planner."""
     g = T.synthetic(pops, kind=2, tax=10, **kw)
     E.all_colony_calculations(g)
     ai = A.Ai(g, 0)

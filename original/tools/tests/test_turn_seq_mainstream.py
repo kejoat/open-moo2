@@ -11,6 +11,7 @@ from moo2rng import Moo2Rng  # noqa: E402
 
 
 def draw(r: Moo2Rng, n: int, site: int) -> tuple[int, int, int]:
+    """One recorded draw: limit, result and call site."""
     r.rnd(n)
     return n, site, r.state
 

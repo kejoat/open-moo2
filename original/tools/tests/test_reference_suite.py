@@ -19,6 +19,7 @@ NOT_TEST_INPUT = {"OPENMOO2_MUTE", "OPENMOO2_LOG", "OPENMOO2_LOG_SCOPE", "OPENMO
 
 
 def variables_read_by_tests() -> set[str]:
+    """Environment variables the C++ tests read."""
     found = set()
     for path in [*(REPO / "tests").rglob("*.cpp"), *(REPO / "tests").rglob("*.hpp")]:
         found.update(VARIABLE.findall(path.read_text(encoding="utf-8", errors="replace")))

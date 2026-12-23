@@ -25,6 +25,7 @@ class Script(Moo2Rng):
         self.asked = []
 
     def rnd(self, n):
+        """Returns the scripted values and records the requests."""
         self.asked.append(n)
         if self.values:
             v = self.values.pop(0)
@@ -34,12 +35,14 @@ class Script(Moo2Rng):
 
 
 def tables():
+    """Small technology tables for the tests."""
     cost = [dict(cost=100 * (f + 1), f8=0) for f in range(R.N_FIELDS)]
     flags = [dict(f6=1 + a // 4, flag=1, w9=0) for a in range(212)]
     return R.Tables.from_rows(cost, flags)
 
 
 def make(n=3, values=(), human=(0,)):
+    """A small synthetic game."""
     t = bytearray(D.SLOTS * D.REC)
     d = D.Dip(t, n, Script(values), D.Tables(), 35000, 2, 0)
     for p in range(n):
@@ -172,6 +175,7 @@ class Contest(unittest.TestCase):
         self.w.skills[1] = 10                                 # defence of empire 0
 
     def run_with(self, values, mode=0):
+        """One espionage turn with the given draws."""
         E.set_mode(self.w.d, 1, 0, mode)
         self.w.d.rng.values = list(values)
         E.counter_intel(self.w, 0)

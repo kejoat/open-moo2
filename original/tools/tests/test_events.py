@@ -16,6 +16,7 @@ from moo2rng import Moo2Rng  # noqa: E402
 
 
 def make(players=3, colonies=3, stars=8):
+    """A small synthetic game."""
     def tab(size, n):
         return Table(bytearray(size * n), size, n)
 
@@ -39,6 +40,7 @@ def make(players=3, colonies=3, stars=8):
 
 
 def put(w, kind, state, subject=0xFF, timer=0xFF, target=0xFFFF, a=0xFFFF, b=0xFFFF):
+    """Sets fields of a test record."""
     ev = w.g.events
     ev.w8(kind, 0, subject)
     ev.w8(kind, 1, state)

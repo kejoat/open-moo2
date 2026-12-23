@@ -15,16 +15,20 @@ class Memory:
         self.m = bytearray(0x1000000)
 
     def put(self, addr, data):
+        """Sets fields of a test record."""
         self.m[addr:addr + len(data)] = data
 
     def g(self, va, v):
+        """Writes a global into the fake memory."""
         self.put(va + S.DS, struct.pack('<h', v))
 
     def read(self, addr, n):
+        """Reads from the fake memory."""
         return bytes(self.m[addr:addr + n])
 
 
 def battle() -> Memory:
+    """A small synthetic battle."""
     mem = Memory()
     mem.g(S.GLOBALS['count'], 2)
     mem.g(S.GLOBALS['attacker'], 0)

@@ -18,6 +18,7 @@ import ground as G  # noqa: E402
 
 
 def rules():
+    """Small rule tables for the tests."""
     r = G.GroundRules()
     r.armour_a[0], r.armour_b[0] = 4, 1
     r.rifle_a[0], r.rifle_b[0] = 3, 2
@@ -53,6 +54,7 @@ class Setup(unittest.TestCase):
 
 class Round(unittest.TestCase):
     def fixed(self, *values):
+        """A generator that returns the given values."""
         vals = list(values)
         return lambda n: vals.pop(0)
 
@@ -83,6 +85,7 @@ class Round(unittest.TestCase):
 
 class Boarding(unittest.TestCase):
     def ships(self):
+        """A battle with two sides of ships."""
         b = C.Battle(3, rng=None)
         b.ground_rules = rules()
         b.ships[1].owner, b.ships[2].owner = 0, 1

@@ -13,6 +13,7 @@ from moo2rng import Moo2Rng  # noqa: E402
 
 
 def synthetic_data() -> G.PlayerData:
+    """Made-up player data for the generator."""
     names = [f'S{k:03d}'.encode() + b'x' * (k % 7) for k in range(829)]
     widths = {f: ([0] * 32 + [4 + (c % 3) for c in range(32, 256)], 1) for f in range(6)}
     masks = []
@@ -77,6 +78,7 @@ class FullRun(unittest.TestCase):
     data = synthetic_data()
 
     def check_galaxy(self, size: int, players: int, seed: int) -> G.Generator:
+        """Generates a galaxy and checks what must always hold."""
         g = G.Generator(G.Settings(seed, size=size, players=players), self.data, trace=True).run()
         n = G.GALAXY[size][0]
         self.assertEqual(g.star_total, n)

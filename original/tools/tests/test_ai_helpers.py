@@ -73,6 +73,7 @@ class Rating(unittest.TestCase):
 
 class Travel(unittest.TestCase):
     def world(self):
+        """A small synthetic world."""
         stars = bytearray(M.REC_STAR * 72)
         for k, (x, y) in enumerate(((0, 0), (90, 0), (300, 0))):
             struct.pack_into("<hh", stars, k * M.REC_STAR + M.T_X, x, y)
@@ -120,6 +121,7 @@ class Stage(unittest.TestCase):
 
 class PowerRating(unittest.TestCase):
     def pw(self, **kw):
+        """Power rating of a synthetic empire."""
         g = TE.synthetic([TE.FARMER])
         crew = [list(r) for r in combat_rules.parse_tables()["combat.crew"]]
         return PW.PowerWorld(g, S.read_rules(), crew, **kw)

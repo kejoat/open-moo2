@@ -148,6 +148,7 @@ class PictureTest(unittest.TestCase):
 
 
 def palette_entry(colours=None, cursor_value=0):
+    """Builds a palette entry."""
     cols = colours or [(i % 64, (i * 3) % 64, (i * 7) % 64) for i in range(256)]
     return b"".join(bytes((1, r, g, b)) for r, g, b in cols) + bytes([cursor_value]) * (20 * 24 * 24)
 

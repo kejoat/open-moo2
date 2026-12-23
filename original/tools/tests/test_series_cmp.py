@@ -14,6 +14,7 @@ COLONY, LEADER, PLAYER, TAIL = 0x25D, 0x19A9B, 0x1AA0E, 0x31B4C
 
 
 def changed(*offsets: int) -> list:
+    """The differences after changing bytes at the offsets."""
     a = bytes(SIZE)
     b = bytearray(a)
     for o in offsets:

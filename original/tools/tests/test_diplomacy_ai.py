@@ -23,11 +23,13 @@ class Script:
         self.state = 0
 
     def rnd(self, n):
+        """Returns the scripted values and records the requests."""
         self.calls.append(n)
         return self.values.pop(0) if self.values else 1
 
 
 def make(n=4, human=(0,), rng=None):
+    """A small synthetic game."""
     t = bytearray(D.SLOTS * D.REC)
     d = D.Dip(t, n, rng or Script())
     for p in range(n):

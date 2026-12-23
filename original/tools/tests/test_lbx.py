@@ -15,6 +15,7 @@ import lbx  # noqa: E402
 
 
 def make_lbx(entries, pad_to=0x800, version=0):
+    """Builds an LBX archive of the given entries."""
     count = len(entries)
     first = max(pad_to, 8 + 4 * (count + 1))
     offs = [first]
@@ -26,6 +27,7 @@ def make_lbx(entries, pad_to=0x800, version=0):
 
 
 def make_image(w=4, h=3, frames=1):
+    """Builds a small picture entry."""
     hdr = 12 + 4 * (frames + 1)
     body = b"\x01" * 8
     offs = [hdr + i * len(body) for i in range(frames + 1)]
@@ -33,6 +35,7 @@ def make_image(w=4, h=3, frames=1):
 
 
 def make_text_table(n=2, rec=8):
+    """Builds a small text table entry."""
     return struct.pack("<HH", n, rec) + b"hello\0\0\0" * n
 
 

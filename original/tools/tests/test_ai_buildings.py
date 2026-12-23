@@ -14,6 +14,7 @@ import test_economy as T  # noqa: E402
 
 
 def setup(kind=2, **kw):
+    """A synthetic colony with its AI data."""
     g = T.synthetic([T.FARMER] * 6, kind=kind, **kw)
     return g, B.AiData()
 

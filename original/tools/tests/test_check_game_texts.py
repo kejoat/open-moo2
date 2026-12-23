@@ -13,6 +13,7 @@ import lbx  # noqa: E402
 
 
 def archive(entries):
+    """An LBX archive of the given entries."""
     pad = b"\0" * (2048 - 8 - 4 * (len(entries) + 1))
     offs, pos = [], 2048
     for e in entries:
@@ -24,6 +25,7 @@ def archive(entries):
 
 
 def make_install(root: Path, techs=(b"Foo Cannon", b"Zorbium", b"Plain")):
+    """A small install folder with the given names."""
     root.mkdir(parents=True, exist_ok=True)
     (root / "TECHNAME.LBX").write_bytes(archive([b"\0".join(techs) + b"\0"]))
     return root

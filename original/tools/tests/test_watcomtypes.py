@@ -10,6 +10,7 @@ import watcomtypes  # noqa: E402
 
 
 def rec(index, kind, values=None, name="", members=None):
+    """One type record."""
     return {"module": 1, "index": index, "kind": kind, "values": values or {}, "name": name, "members": members or []}
 
 

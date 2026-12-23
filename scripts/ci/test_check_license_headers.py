@@ -16,6 +16,7 @@ PY_HEAD = "# SPDX-License-Identifier: AGPL-3.0-only\n# SPDX-FileCopyrightText: 2
 
 class HeaderTest(unittest.TestCase):
     def run_check(self, files: dict[str, str], fix: bool = False) -> tuple[list[str], Path]:
+        """Runs the check on a temporary tree."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)

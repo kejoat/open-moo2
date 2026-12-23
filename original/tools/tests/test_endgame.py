@@ -16,6 +16,7 @@ from economy import Table  # noqa: E402
 
 
 def make(n=3, colonies=4, ships=3, stars=3, size=1):
+    """A small synthetic game."""
     def tab(sz, cnt):
         return Table(bytearray(sz * cnt), sz, cnt)
 
@@ -36,6 +37,7 @@ def make(n=3, colonies=4, ships=3, stars=3, size=1):
 
 
 def colony(w, c, planet, owner, pop):
+    """Sets owner and population of a colony."""
     w.g.colonies.w8(c, E.COL_OWNER, owner)
     w.g.colonies.w16(c, E.COL_PLANET, planet)
     w.g.colonies.w8(c, E.COL_POP, pop)
