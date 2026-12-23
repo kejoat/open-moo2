@@ -81,6 +81,9 @@ battles, showed that meeting and then ran the real turn. Every draw of a battle 
 voted otherwise than shown, or a council met that nobody had seen. Repeating the copy with recorded battles would need every
 answer of the player twice; waiting inside the turn needs nothing new and also saves playing the turn twice.
 
+* **Checked (2026-12-23):** nine recorded turns of the original with a meeting (`human_cmp.py`), four of them after windows of the battle
+  step: eight equal every compared byte. The ninth equals when one unset byte of the original is given
+  ([`ai-fleet-planner.md`](ai-fleet-planner.md), first cover); without it one ship leaves and the votes are drawn otherwise.
 * **Several humans at one computer:** no council, as in the original (game mode 1, [`hotseat.md`](hotseat.md)).
 * **A human whose last colony fell in this turn's battles** is not asked; he counts as abstaining and refusing (`sim::kCouncilNobody`). The game
   ends after the turn. The same answer stands in when the program is closed during the meeting.
