@@ -1,6 +1,6 @@
 # Filling the height (issue #438)
 
-Status 2026-12-23: **steps 1 and 2 are built** ("What step 1 built", "What step 2 built"), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-23: **steps 1 to 3 are built** ("What step 1 built" and so on), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
@@ -63,7 +63,7 @@ Rows of the original's 480. "Left", "middle", "right" are the zones at 960 colum
 
 | Screen | Cuts (before <- repeated rows) | What becomes taller |
 |---|---|---|
-| Galaxy map | left border 390 <- 350-389; rail 299 <- 287-298; right border 430 <- 405-429; panel 44 <- 43 and 420 <- 420 | the map window; the five boxes of the panel stand in the middle, the dark space above and below them grows |
+| Galaxy map (built) | left border 403 <- 402; rail 299 <- 287-298; right border 394 <- 393 (the pipes widen downwards: longer pieces showed a joint every 40 or 25 rows); panel 44 <- 43 and 420 <- 420, half each | the map window; the five boxes of the panel stand in the middle, the dark space above and below them grows |
 | Colonies list | 311 <- 280-310 (a row of 31); rest 437 <- 435-436 | one more line per 31 rows; rest in the lower boxes, small map centred |
 | Planets list | 421 <- 366-420 (a row of 55); rest over the 8 rows, 45+55i <- 43+55i, 44+55i; panel 130 <- 118-129; bar 440 <- 400-439; rails 290 <- 260-289 | one more planet per 55 rows, else rows up to 7 higher; the small map |
 | Fleets | cells 292 <- 232-291 (a row of 60); rest: plate laid at 372; data panel 440 <- 380-439; divider 300 <- 284-298; rails 330 <- 300-329 | one more row of ships per 60 rows; the data panel |
@@ -203,7 +203,6 @@ the layout the rows beside the columns (`for_width` becomes a function of both),
 
 | Step | Files with a 480 or a fixed bottom of their own | Also |
 |---|---|---|
-| 3 | `map_layout`, `galaxy_map`, `map_zoom`, `map_boxes`, `map_distance_screen`, `map_zoom_screen`, `turn_note`, `fleet_panel`, `replay_screen` | rows in `map_frame_shift` and `map_popup_place` (`app.cpp`); the three wide boxes over the map need the map's `largest_canvas()`; map entries of `tutorial_layer`, `tooltips`, `help_areas` |
 | 4 | `wide_lists`, `colonies_list_screen`, `planets_list_screen`, `wide_fleets`, `fleets_actions` | `tutorial_layer` (sort bar of the colonies list) |
 | 5 | `wide_leaders`, `leaders_screen`, `wide_races`, `wide_info`, `report_screen`, `wide_design`, `ship_design_edit`, `encyclopedia_screen`, `tech_tree_screen` | the leaders' system display uses a frame at the top (`take_frame(surface, column)`) |
 | 6 | `wide_colony`, `colony_screen`, `colony_panel`, `wide_build`, `build_screen`, `wide_landscape`, `wide_scenes`, `ground_model`, `landing_screen` | the box with the colonies is a wide box: it needs the colony screen's limit |
@@ -214,6 +213,19 @@ the layout the rows beside the columns (`for_width` becomes a function of both),
 **Side by side:** steps 2 to 8 share no layout, picture or screen file. Common are only `help_areas.cpp` (3 to 7) and `tutorial_layer.cpp` (3, 4, 5, 6), where each screen
 has functions of its own: small diffs, no waiting.
 
+## What step 3 built
+
+| Part | Now |
+|---|---|
+| `ui::MapLayout` | `for_canvas(size)`; `zones()` = the cuts; `place`, `moved` and `area` take buttons, value boxes, stardate and map window from them. `make_wide_frame` and `make_wide_part` (pressed buttons) make the picture wide, then tall |
+| `kMapLargestCanvas` | the limit of the map, of the three wide boxes over it (zoom, distance, note between two turns), of the turn's background and of the replay: any window |
+| whole galaxy | in the middle, the extra rows above and below. At a canvas on which it fits at the original's next closer scale it is shown at that one (from 1.33 or 1.5 times the original's map window in both directions, e.g. a huge galaxy at 1280x720). The scale of the save is kept, so a smaller window shows the old one again. A wide galaxy (#432) uses the height as it does the width, never closer than scale 10 because of the rows |
+| scales between the original's four | the star and fleet pictures of the next scale further away (at a scale below 20 they were too small in a large window; at 480 rows nothing changes) |
+| boxes of a star or a fleet | `map_frame_shift(canvas, point)` gives columns and rows: the frame moves up or down so that the star has the free rows of its frame |
+| help areas, tooltips, tutorial | get the size of the canvas instead of its width |
+| replay | the bar stands at the bottom edge, the map uses the rows |
+| scrolling at the window's edge (#437) | needed nothing: it looks at the window, and the view ends at the galaxy's last row |
+
 ## Steps
 
 Each step can be merged alone. Until step 9 the height is used only with `--canvas-height`; a screen without its own cuts reports 480 rows as its
@@ -223,7 +235,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 |---|---|---|
 | 1 (built) | Height in canvas, surface, stack (`frame_y`), stage, pointer; `--canvas-height`; `largest_canvas()`; `RowInsert` and `make_tall_picture` with tests | L |
 | 2 (built) | Pipe frame and grid (all screens of a new game, rules, multi-player) | M |
-| 3 | Galaxy map with panel, map boxes, replay | M |
+| 3 (built) | Galaxy map with panel, map boxes, replay | M |
 | 4 | Colonies list, planets list, fleets | M |
 | 5 | Leaders, races, report, information, ship design, encyclopedia, tree | L |
 | 6 | Landscapes: colony, build, landing, ground combat | M |

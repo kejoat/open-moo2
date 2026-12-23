@@ -225,6 +225,25 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
         CHECK(s.save == before);  // watching changes nothing in the running game
         CHECK(app::replay_image(*s.save) == final_image);
 
+        // The screen: its bar stands at the bottom of every canvas and its buttons are hit there.
+        auto screen = app::ReplayScreen::open(s);
+        REQUIRE(screen.has_value());
+        const render::Rect low = (*screen)->button(app::ReplayButton::forward);
+        CHECK((*screen)->button(app::ReplayButton::play).y == 454);
+        for (const render::Size canvas : {render::Size{640, 480}, {960, 540}, {840, 525}, {1280, 720}}) {
+            (*screen)->set_canvas(canvas);
+            const render::Rect now = (*screen)->button(app::ReplayButton::forward);
+            CHECK(now == render::Rect{low.x + (canvas.w - 640) / 2, low.y + canvas.h - 480, low.w, low.h});
+            (*screen)->player().go_to(0);
+            for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                ui::InputEvent e;
+                e.type = type;
+                e.pos = {now.x + now.w / 2, now.y + now.h / 2};
+                (void)(*screen)->handle(e);
+            }
+            CHECK((*screen)->player().turn() == 1);
+        }
+
         // A difference is told with the turn and the value.
         app::ReplayRecord wrong = *s.replay.record();
         for (app::ReplayEntry& e : wrong.entries) {

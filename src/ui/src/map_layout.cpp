@@ -79,10 +79,11 @@ constexpr std::int32_t kBoxesColumn = 543;        // the five boxes of the right
 constexpr std::int32_t kRightBorderColumn = 625;  // the right border
 
 // Where the part with the original's column `x` takes `rows` new rows. The boxes of the panel stay together in the
-// middle: the dark space above them and the one below share the rows. Everything below row 430 moves down by all.
+// middle: the dark space above them and the one below share the rows. Everything below row 420 moves down by all. The
+// pipes of the two borders widen from row to row: one row repeated has no step, a longer piece shows a joint each time.
 std::vector<RowInsert> row_inserts(std::int32_t x, std::int32_t rows) {
     if (x < kWindowColumn) {
-        return {{390, 350, 390, rows}};
+        return {{403, 402, 403, rows}};
     }
     if (x < kRailColumn) {
         return {{400, 380, 400, rows}};  // the picture is transparent here
@@ -93,7 +94,7 @@ std::vector<RowInsert> row_inserts(std::int32_t x, std::int32_t rows) {
     if (x < kRightBorderColumn) {
         return {{44, 43, 44, rows / 2}, {420, 420, 421, rows - rows / 2}};
     }
-    return {{430, 405, 430, rows}};
+    return {{394, 393, 394, rows}};
 }
 
 // Where the 480 rows of a box's frame start for a star at row `at`. The star's box leaves the rows 22..147 of its frame

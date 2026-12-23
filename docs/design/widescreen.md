@@ -74,7 +74,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 
 ## The galaxy map
 
-`ui::MapLayout` (`ui/map_layout.hpp`) holds every position that depends on the width. With `extra` = width - 640:
+`ui::MapLayout` (`ui/map_layout.hpp`) holds every position that depends on the size of the canvas (rows: [`tall-screens.md`](tall-screens.md)). With `extra` = width - 640:
 
 - The **map window** is (22, 22) to (527 + extra, 421); the right panel moves by `extra`.
 - The **frame** is continued with its own parts. A row band is cut at plain places and the gap is filled from columns next to
@@ -527,7 +527,7 @@ Looked at in full size at 854 and 1280 columns and not taken:
 `--snap`, `--snap-at` and `--input-script` work at 640x480 unless `--canvas-width` is given ([`../tools/input-script.md`](../tools/input-script.md)):
 
 - `--canvas-width N` (even, 640 or more; not with `--classic`) fixes the canvas width. Snapshots are then N x 480 pictures of
-  the canvas including the backdrop; script positions are pixels of that picture. Screens end at 1280 columns.
+  the canvas including the backdrop; script positions are pixels of that picture. Screens end at 1280 columns, the map at any width.
 - `--canvas-height M` with it: M rows (480 or more).
 - `--canvas-width window` takes the size from the window (`--window WxH`) and the setting, as an interactive run does.
 
@@ -537,7 +537,6 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 
 - The council, the audience and all others do not use the extra width. Each would need a layout of its own.
 - In a battle only columns are added. More rows would need a smaller panel.
-- The original's panel readouts are not drawn on the map yet; they will use `MapLayout` positions.
 - Nothing that is a rule depends on the visible area: the map is a view only.
 
 With the comforts (#234): tooltips and messages are drawn over the whole picture; the question what lies under the

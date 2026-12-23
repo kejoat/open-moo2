@@ -83,6 +83,13 @@ TEST_CASE("edge scroll: the zoomed map moves at the edges and stays within the g
         z.moved_from({0, 0});
     }
     CHECK(z.moved_from({0, 0}) == render::Point{0, 0});  // the galaxy's corner
+    // On a canvas with more rows the galaxy's last row stops above the button bar (#503).
+    z.stack.set_canvas({960, 540});
+    for (int i = 0; i < 500; ++i) {
+        z.moved_from({640, 959});
+    }
+    CHECK(z.moved_from({640, 959}) == render::Point{0, 0});
+    CHECK(dynamic_cast<const ui::GalaxyMapScreen&>(*z.stack.top()).viewport().to_screen(0, 1200).y == 481);
     z.edge.left();
     CHECK_FALSE(z.edge.tick(z.stack, z.on));
 }
