@@ -56,7 +56,8 @@ def main_checkout() -> Path:
 
 MAIN = main_checkout()
 TABLE = Path(__file__).with_name("reference_suite.json")
-MAX_JOBS = 4
+DEFAULT_JOBS = 4
+MAX_JOBS = 32
 EXIT_OK, EXIT_FAIL, EXIT_SETUP = 0, 1, 2
 
 
@@ -326,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--refs", type=Path, default=MAIN / "local" / "refs", help="reference folder (default local/refs)")
     ap.add_argument("--game", type=Path, default=MAIN / "original" / "install" / "1.31-en", help="installed game data")
     ap.add_argument("--only", help="only the runs whose id contains this text")
-    ap.add_argument("--jobs", type=int, default=MAX_JOBS, help=f"processes side by side (1 to {MAX_JOBS}, default {MAX_JOBS})")
+    ap.add_argument("--jobs", type=int, default=DEFAULT_JOBS, help=f"processes side by side (1 to {MAX_JOBS}, default {DEFAULT_JOBS})")
     ap.add_argument("--timeout", type=int, default=1500, help="seconds per run before it counts as hung (default 1500)")
     ap.add_argument("--json", action="store_true", help="print the report as JSON on stdout (the text goes to stderr)")
     ap.add_argument("--list", action="store_true", help="print the table (runs, variables, exclusions) and exit")

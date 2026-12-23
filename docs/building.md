@@ -56,6 +56,8 @@ Output goes to `local/build/<preset>`. Without the scripts: set `VCPKG_ROOT` and
 | Preset | Compiler | Notes |
 |---|---|---|
 | `windows-debug` / `windows-release` | MSVC | triplet `x64-windows-static-md`; release = RelWithDebInfo |
+| `windows-checked` | MSVC | optimised, but asserts and the bounds checks of the standard containers stay on; for the tests against the original ([reference suite](tools/reference-suite.md)) |
+| `windows-debug-fast` | MSVC | Debug with optimisation: the checked iterators of the debug libraries, no check for unset variables |
 | `windows-asan` | MSVC | Debug + AddressSanitizer |
 | `linux-gcc-debug` / `linux-gcc-release` | g++ | debug has `_GLIBCXX_ASSERTIONS` |
 | `linux-clang-sanitize` | clang++ | Debug + AddressSanitizer + UndefinedBehaviorSanitizer, `-fno-sanitize-recover` |
