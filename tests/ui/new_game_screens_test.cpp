@@ -471,7 +471,13 @@ TEST_CASE("main menu: what ends the opening", "[ui][newgame]") {
         CHECK_FALSE(menu.state().opening);
         CHECK(actions.empty());
     }
-    SECTION("N, other keys and the moving mouse do nothing") {
+    SECTION("in the Remake N ends it and starts a new game (#491)") {
+        menu.start_opening(nullptr, true);
+        menu.handle(press(ui::Key::character, 'n'));
+        CHECK_FALSE(menu.state().opening);
+        CHECK(actions == std::vector{ui::MenuButton::new_game});
+    }
+    SECTION("in Classic N, other keys and the moving mouse do nothing") {
         menu.handle(press(ui::Key::character, 'n'));
         menu.handle(press(ui::Key::character, 'x'));
         menu.handle(mouse(ui::InputEvent::Type::mouse_move, {450, 220}));
