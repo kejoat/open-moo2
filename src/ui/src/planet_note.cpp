@@ -29,12 +29,14 @@ constexpr std::string_view kRight =
     "\x1a"
     "1";
 
+// Picture number of a planet: climate and size.
 std::size_t planet_entry(const sim::PlanetFacts& p) {
     return static_cast<std::size_t>(p.climate) * kSizes + p.size;
 }
 
 }  // namespace
 
+// The note's frame and the pictures of the listed planets.
 Expected<PlanetNoteArt, std::string> load_planet_note_art(Assets& assets, const sim::ColoniesListView& view) {
     PlanetNoteArt art;
     auto frame = assets.sprite(kFrameArchive, kFrameEntry, 0);
@@ -57,6 +59,7 @@ Expected<PlanetNoteArt, std::string> load_planet_note_art(Assets& assets, const 
     return art;
 }
 
+// The note's text about one colony's planet.
 std::string planet_note_text(const formats::StringTable& strings, const sim::ColoniesListRow& row,
                              const std::string& race_name) {
     const auto e = [&](std::size_t number) {
@@ -93,6 +96,7 @@ std::string planet_note_text(const formats::StringTable& strings, const sim::Col
     return out;
 }
 
+// The note: planet picture, frame and text.
 void draw_planet_note(Surface& surface, const PlanetNoteArt& art, const render::FontSet& fonts,
                       const render::ParagraphStyle& style, const sim::ColoniesListRow& row, const std::string& text) {
     constexpr render::Point at = kPlanetNoteAt;

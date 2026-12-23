@@ -5,6 +5,7 @@
 #include <array>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 
 namespace openmoo2::ui {
@@ -38,6 +39,7 @@ constexpr std::int32_t kWallColumns = 18;  // plain columns between it and the n
 
 }  // namespace
 
+// Studio, the stories' pictures and the font.
 Expected<std::shared_ptr<const NewsArt>, std::string> load_news_art(Assets& assets, std::vector<NewsStory> stories) {
     auto art = std::make_shared<NewsArt>();
     const auto fail = [](const std::string& what) { return Unexpected<std::string>{"news: " + what}; };
@@ -74,6 +76,7 @@ Expected<std::shared_ptr<const NewsArt>, std::string> load_news_art(Assets& asse
     return std::shared_ptr<const NewsArt>{std::move(art)};
 }
 
+// Widens the screen on the studio's wall that the right edge cuts off.
 void prepare_news_side(render::Framebuffer8& studio) {
     const std::int32_t edge = kCutScreen.x + kCutScreen.w;
     for (std::int32_t y = kCutScreen.y; y < kCutScreen.y + kCutScreen.h; ++y) {
@@ -89,6 +92,7 @@ void prepare_news_side(render::Framebuffer8& studio) {
     }
 }
 
+// One page: a story's intro, or its picture and text.
 void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page) {
     const std::size_t n = page / 2;
     if (n >= art.stories.size()) {
@@ -125,10 +129,13 @@ void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page) {
     }
 }
 
+// The news broadcast, one intro and one text page per story.
 NewsScreen::NewsScreen(std::shared_ptr<const NewsArt> art, bool animated) : art_(std::move(art)), animated_(animated) {
     draw_frame();
+    OPENMOO2_LOG_DEBUG("ui", "news: opened with {} stories", art_ ? art_->stories.size() : 0);
 }
 
+// Draws the studio's current frame.
 void NewsScreen::draw_frame() {
     if (art_ && state_.frame < art_->frames.size() && art_->frames[state_.frame]) {
         render::draw_sprite(picture_, *art_->frames[state_.frame], {0, 0}, nullptr);
@@ -137,18 +144,22 @@ void NewsScreen::draw_frame() {
     }
 }
 
+// A key or click turns the page; after the last one the screen fades out.
 Transition NewsScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down ||
         (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
         if (!art_ || state_.page + 1 >= 2 * art_->stories.size()) {
+            OPENMOO2_LOG_DEBUG("ui", "news: closed");
             return Transition::pop().fading(true, true);
         }
         ++state_.page;
         state_.bare = true;
+        OPENMOO2_LOG_DEBUG("ui", "news: page {}", state_.page);
     }
     return Transition::stay();
 }
 
+// Animates the studio and shows the page text after the first frame.
 Transition NewsScreen::tick() {
     // One picture per two ticks of the original's 18.2 Hz clock (the screen clock runs at 60 Hz).
     constexpr std::int32_t kClockPerScreenTick = 18207;

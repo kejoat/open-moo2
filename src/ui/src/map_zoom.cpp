@@ -18,6 +18,7 @@ constexpr std::int32_t kFirst = 22;         // first column and row of the map w
 constexpr std::int32_t kZoomedOffset = 22;  // every starfield offset after zooming in
 constexpr std::int32_t kGlide = 50;         // galaxy units per step of a moving view
 
+// Pixels to galaxy units, and a value wrapped into a range.
 std::int32_t units(std::int32_t pixels, std::uint16_t scale) noexcept {
     return pixels * scale / 10;
 }
@@ -39,11 +40,13 @@ void drift(std::array<render::Point, 3>& layers, std::int32_t dx, std::int32_t d
 
 }  // namespace
 
+// The scale a zoom step leads to.
 std::uint16_t zoom_step_scale(std::int32_t step, std::uint16_t whole_scale) noexcept {
     constexpr std::array<std::uint16_t, 4> kScales{10, 15, 20, 30};
     return std::min(kScales[static_cast<std::size_t>(std::clamp(step, 0, 3))], whole_scale);
 }
 
+// The rectangle a zoom in would show, under the pointer.
 render::ClipRect zoom_frame(render::Point pointer, std::uint16_t from, std::uint16_t to) noexcept {
     constexpr std::int32_t kRightTest = 535;
     constexpr std::int32_t kRight = 526;
@@ -63,6 +66,7 @@ render::ClipRect zoom_frame(render::Point pointer, std::uint16_t from, std::uint
     return {x, y, x + w, y + h};
 }
 
+// The view after a zoom into the rectangle.
 MapZoomView zoomed_into(const MapZoomView& view, const render::ClipRect& frame, std::uint16_t from,
                         std::uint16_t to) noexcept {
     MapZoomView out = view;
@@ -72,6 +76,7 @@ MapZoomView zoomed_into(const MapZoomView& view, const render::ClipRect& frame, 
     return out;
 }
 
+// The view after zooming back out.
 MapZoomView zoomed_back(const MapZoomView& view, std::uint16_t to, std::uint16_t whole_scale,
                         std::int32_t steps) noexcept {
     MapZoomView out = view;
@@ -89,6 +94,7 @@ MapZoomView zoomed_back(const MapZoomView& view, std::uint16_t to, std::uint16_t
     return out;
 }
 
+// The view after centring on a point, gliding in steps.
 MapZoomView recentred(const MapZoomView& view, render::Point pointer, const MapExtent& extent) noexcept {
     if (view.scale == 0) {
         return view;
@@ -125,6 +131,7 @@ MapZoomView recentred(const MapZoomView& view, render::Point pointer, const MapE
     return out;
 }
 
+// Darkens the map outside the rectangle and draws its moving frame.
 void draw_zoom_frame(Surface& surface, const render::ClipRect& frame, std::uint8_t phase) {
     const render::ClipRect area = MapLayout::for_width(surface.width()).area();
     surface.clear_clip();

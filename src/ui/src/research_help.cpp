@@ -19,6 +19,7 @@ constexpr std::int32_t kCostGap = 3;      // rows between the text and the cost
 
 }  // namespace
 
+// The box, fonts and words of the technology help.
 Expected<std::shared_ptr<ResearchHelpArt>, std::string> load_research_help(Assets& assets) {
     auto box = load_notice_box_art(assets);
     auto fonts = assets.fonts();
@@ -34,6 +35,7 @@ Expected<std::shared_ptr<ResearchHelpArt>, std::string> load_research_help(Asset
     return art;
 }
 
+// Loads one technology's help once.
 void add_research_help(Assets& assets, ResearchHelpArt& art, std::uint16_t app) {
     if (app == 0 || art.texts.contains(app)) {
         return;
@@ -45,6 +47,7 @@ void add_research_help(Assets& assets, ResearchHelpArt& art, std::uint16_t app) 
     }
 }
 
+// The help box: title, justified text and cost.
 void draw_research_help(Surface& surface, const ResearchHelpArt& art, const Assets::HelpRecord& record,
                         std::int32_t cost, BoxPlace place) {
     const render::FontSet& fonts = *art.fonts;
@@ -69,6 +72,7 @@ void draw_research_help(Surface& surface, const ResearchHelpArt& art, const Asse
     render::draw_text(surface.pixels(), fonts, style, {at.x + (wide - width + 1) / 2, at.y + below}, price, nullptr);
 }
 
+// Any key or click closes the help.
 Transition ResearchHelpBox::handle(const InputEvent& event) {
     const bool used = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
     return used ? Transition::pop() : Transition::stay();

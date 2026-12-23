@@ -4,6 +4,8 @@
 
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -13,6 +15,7 @@ constexpr std::size_t kIntroduction = 77;  // and the message after it
 constexpr std::size_t kRefusedFood = 0, kRefusedPenalties = 1, kRefusedAccept = 2;
 constexpr std::size_t kFoodGroup = 1, kRockEater = 9;
 
+// How a pick of the sheet looks here.
 RaceOptionLook look_of(const sim::PicksAgain& state, const sim::RaceRules& rules, const CustomOption& o) {
     switch (o.kind) {
         case CustomOptionKind::stat: {
@@ -32,6 +35,7 @@ RaceOptionLook look_of(const sim::PicksAgain& state, const sim::RaceRules& rules
 
 }  // namespace
 
+// The sheet's pictures, the message box and the introduction.
 Expected<std::shared_ptr<const PicksAgainArt>, std::string> load_picks_again_art(Assets& assets,
                                                                                  const sim::RaceRules& rules) {
     auto sheet = load_custom_race_art(assets, rules, 0, false);
@@ -55,6 +59,7 @@ Expected<std::shared_ptr<const PicksAgainArt>, std::string> load_picks_again_art
     return std::shared_ptr<const PicksAgainArt>{std::move(art)};
 }
 
+// Choosing the race picks again, starting from those owned.
 PicksAgainScreen::PicksAgainScreen(std::shared_ptr<const PicksAgainArt> art, const sim::CustomRace& owned,
                                    Accept accept)
     : art_(std::move(art)),
@@ -65,20 +70,24 @@ PicksAgainScreen::PicksAgainScreen(std::shared_ptr<const PicksAgainArt> art, con
                                                       kNoticeTextBaseMap, kNoticeMapShift)),
       sides_(pipe_frame_sides(art_->sheet->background, PipeDevice::buttons)) {}
 
+// Whether a point is on the accept button.
 bool PicksAgainScreen::on_accept(render::Point at) const {
     const render::Size size = art_->sheet->buttons[1]->size;
     return render::Rect{kCustomAcceptAt.x, kCustomAcceptAt.y, size.w, size.h}.contains(at);
 }
 
+// Shows a refusal with its warning box.
 void PicksAgainScreen::warn(std::size_t message) {
     warning_ = art_->sheet->refusals[message];
     warning_frame_ = 0;
     warning_step_ = 1;
 }
 
+// The introduction or a warning first; then picks and the accept button.
 Transition PicksAgainScreen::handle(const InputEvent& event) {
     if (introduction_) {
         if (introduction_->handle(event).kind == Transition::Kind::pop) {
+            OPENMOO2_LOG_DEBUG("ui", "picks again: introduction closed");
             introduction_.reset();
         }
         return Transition::stay();
@@ -96,10 +105,12 @@ Transition PicksAgainScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_up) {
         if (std::exchange(pressed_, false) && on_accept(event.pos)) {
             if (state_.acceptable(rules)) {
+                OPENMOO2_LOG_DEBUG("ui", "picks again: accepted");
                 return accept_ ? accept_(state_.race().to_picks()) : Transition::pop();
             }
             shown_ = state_;
             warn(kRefusedAccept);
+            OPENMOO2_LOG_DEBUG("ui", "picks again: refused, not acceptable");
         }
         return Transition::stay();
     }
@@ -118,6 +129,8 @@ Transition PicksAgainScreen::handle(const InputEvent& event) {
     } else if (option->kind == CustomOptionKind::ability) {
         result = state_.click_ability(rules, option->index);
     }
+    OPENMOO2_LOG_DEBUG("ui", "picks again: option {}/{} clicked, result {}", option->group, option->index,
+        static_cast<int>(result));
     if (result == sim::CustomRace::Click::refused_rock_eater) {
         warn(kRefusedFood);
     } else if (result == sim::CustomRace::Click::refused_penalties) {
@@ -126,6 +139,7 @@ Transition PicksAgainScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// Runs the warning box's lights.
 Transition PicksAgainScreen::tick() {
     if (passes_.tick() && !warning_.empty()) {
         // The lights step 0..6 and back, one step per pass.
@@ -139,6 +153,7 @@ Transition PicksAgainScreen::tick() {
     return Transition::stay();
 }
 
+// The race sheet with introduction and warning on top.
 void PicksAgainScreen::draw(Surface& surface) {
     const CustomRaceArt& sheet = *art_->sheet;
     const sim::PicksAgain& shown = warning_.empty() ? state_ : shown_;

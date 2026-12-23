@@ -25,6 +25,7 @@ constexpr std::int32_t kMarkDx = 2, kMarkTop = 16, kMarkRow = 6,
                        kMarkLength = 7;  // the bent mark, from the group's corner
 constexpr std::size_t kTitleFont = 4, kEntryFont = 3;
 
+// Text colours of the list in the box and with the advisor.
 constexpr ResearchColourSets kBoxColours{
     kResearchNormal, kResearchHover, kResearchTarget, {0xE1, 0xE5, 0xE5, 0xE5, 0xE4, 0xE5, 0xE5, 0xE5}};
 constexpr ResearchColourSets kAdvisorColours{{0xF1, 0xF4, 0xF4, 0xF4, 0xF3, 0xF3, 0xF4, 0xF5},
@@ -32,6 +33,7 @@ constexpr ResearchColourSets kAdvisorColours{{0xF1, 0xF4, 0xF4, 0xF4, 0xF3, 0xF3
                                              {0xF1, 0xF8, 0xF8, 0xF8, 0xF7, 0xF8, 0xF8, 0xF9},
                                              {0xF1, 0xF5, 0xF5, 0xF5, 0xF4, 0xF5, 0xF5, 0xF5}};
 
+// Colours by an entry's state.
 const ResearchColours& colours_of(const ResearchColourSets& sets, sim::ResearchListState state) noexcept {
     switch (state) {
         case sim::ResearchListState::open:
@@ -43,6 +45,7 @@ const ResearchColours& colours_of(const ResearchColourSets& sets, sim::ResearchL
     }
 }
 
+// One line, squeezed into its width.
 void draw_line(Surface& surface, const render::FontSet& fonts, std::size_t font, const ResearchColours& colours,
                render::Point at, std::string_view text, std::int32_t width) {
     render::TextStyle style;
@@ -62,6 +65,7 @@ const ResearchColourSets& research_colours(ResearchMode mode) noexcept {
     return mode == ResearchMode::box ? kBoxColours : kAdvisorColours;
 }
 
+// The list's box, return and scroll pictures for a mode.
 Expected<ResearchListPictures, std::string> load_research_list_pictures(Assets& assets, ResearchMode mode) {
     const std::size_t first = mode == ResearchMode::box ? 23 : 9;  // box, RETURN, up, down
     ResearchListPictures out;
@@ -82,6 +86,7 @@ Expected<ResearchListPictures, std::string> load_research_list_pictures(Assets& 
     return out;
 }
 
+// Splits the groups into pages and sets their rows.
 void lay_out_research_list(ResearchListArt& list) {
     list.pages = 1;
     std::int32_t y = kFirstY;
@@ -97,6 +102,7 @@ void lay_out_research_list(ResearchListArt& list) {
     }
 }
 
+// Places of a list and its scroll arrows by research slot.
 render::Point research_list_at(ResearchMode mode, std::size_t slot) noexcept {
     return {research_dialog_x(mode) + (slot % 2 == 0 ? kRightHalf : kLeftHalf), kListY};
 }
@@ -109,6 +115,7 @@ render::Rect research_list_down_rect(ResearchMode mode, std::size_t slot) noexce
     return moved(kDown, research_list_at(mode, slot).x);
 }
 
+// The group and entry under a point.
 std::optional<std::pair<std::size_t, std::size_t>> research_list_entry_at(const ResearchListArt& list,
                                                                           ResearchMode mode,
                                                                           const ResearchListState& state,
@@ -128,6 +135,7 @@ std::optional<std::pair<std::size_t, std::size_t>> research_list_entry_at(const 
     return std::nullopt;
 }
 
+// The bent line that marks a hovered entry.
 void draw_research_mark(render::Framebuffer8& fb, std::int32_t x, std::int32_t top, std::int32_t row,
                         std::int32_t length, std::uint8_t colour) {
     fb.fill_rect({x, top, 1, row - top + 1}, colour);
@@ -138,6 +146,7 @@ void draw_research_mark(render::Framebuffer8& fb, std::int32_t x, std::int32_t t
     }
 }
 
+// The open list: title, arrows, groups and entries of the page.
 void draw_research_list(Surface& surface, const render::FontSet& fonts, const ResearchListPictures& pictures,
                         const ResearchListArt& list, ResearchMode mode, const ResearchListState& state) {
     using Part = ResearchListState::Part;

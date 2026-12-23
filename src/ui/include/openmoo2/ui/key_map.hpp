@@ -17,6 +17,7 @@ namespace openmoo2::ui {
 // The screen of the keys themselves; no key is translated or taken there.
 inline constexpr std::string_view kKeyPageName = "key-page";
 
+// Whether a key of the scope works on the named screen.
 [[nodiscard]] bool in_key_scope(KeyScope scope, std::string_view screen) noexcept;
 // The key of a press; none for keys that cannot be chosen.
 [[nodiscard]] KeyChord chord_of(const InputEvent& event) noexcept;

@@ -38,6 +38,7 @@ struct KeyHelpRow {
 // The lines the box holds at 640 x 480.
 inline constexpr std::size_t kKeyHelpRows = 28;
 
+// The list of keys in a box, scrolled when it is long.
 class KeyHelpScreen final : public Screen {
 public:
     // `fonts` with composed umlauts (render::with_composed_umlauts).

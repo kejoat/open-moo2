@@ -4,6 +4,7 @@
 
 namespace openmoo2::ui {
 
+// Draws a mouse pointer of the data; false for an unknown number.
 bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number,
                   render::Point at) noexcept {
     if (number < 1 || number > kPointerCount) {

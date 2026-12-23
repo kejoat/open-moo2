@@ -12,6 +12,7 @@
 
 namespace openmoo2::ui {
 
+// The choice of the part of the map to zoom into.
 class MapZoomScreen final : public Screen {
 public:
     // `map` lies below and must outlive this screen.

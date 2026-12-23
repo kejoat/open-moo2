@@ -15,6 +15,7 @@ constexpr std::size_t kFirstMapPicture = 1;  // the same in the colours of the g
 
 constexpr std::int32_t kFullWidth = 506000, kFullHeight = 400000;  // the map at scale 10, in thousandths
 
+// Screen place of a star in the small map.
 render::Point scaled(const sim::ColoniesListView& view, std::size_t star, std::int32_t extra, render::Rect box) {
     const sim::ListMapStar& s = view.stars[star];
     const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
@@ -24,6 +25,7 @@ render::Point scaled(const sim::ColoniesListView& view, std::size_t star, std::i
 
 }  // namespace
 
+// The star pictures of a small map.
 Expected<ListMapArt, std::string> load_list_map_art(Assets& assets, ListMapLook look) {
     ListMapArt art;
     const std::size_t frames = look == ListMapLook::galaxy_map ? kMapStarFrames : kListMapFrames;
@@ -42,6 +44,7 @@ Expected<ListMapArt, std::string> load_list_map_art(Assets& assets, ListMapLook 
     return art;
 }
 
+// Position and field of a star, and the star under a point.
 render::Point list_map_star_at(const sim::ColoniesListView& view, std::size_t star, render::Rect box) {
     return scaled(view, star, 0, box);
 }
@@ -61,6 +64,7 @@ std::optional<std::size_t> list_map_star_under(const sim::ColoniesListView& view
     return std::nullopt;
 }
 
+// The stars of the small map; the scanned one blinks.
 void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesListView& view, std::int32_t scanned,
                    std::uint32_t pass, std::int32_t right, render::Rect box, std::span<const std::uint8_t> frames) {
     surface.set_clip({box.x + right, box.y, box.x + right + box.w, box.y + box.h});
@@ -81,6 +85,7 @@ void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesL
     surface.clear_clip();
 }
 
+// The running line between two stars of the small map.
 void draw_list_map_line(Surface& surface, const sim::ColoniesListView& view, std::size_t from, std::size_t to,
                         std::uint32_t pass, std::int32_t right) {
     // The last two values are whatever the original has on its stack there; it walks six colours.

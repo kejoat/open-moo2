@@ -10,6 +10,7 @@
 
 namespace openmoo2::ui {
 
+// The room and scientist of a race's research advisor.
 Expected<std::shared_ptr<const ResearchAdvisorArt>, std::string> load_research_scientist(Assets& assets, int race) {
     constexpr int kLateStartRace = 7;  // this race's scientist stands ready only in a later picture
     constexpr std::size_t kLateStartFrame = 17;
@@ -36,6 +37,7 @@ Expected<std::shared_ptr<const ResearchAdvisorArt>, std::string> load_research_s
     return std::shared_ptr<const ResearchAdvisorArt>{std::move(art)};
 }
 
+// Draws the scientist and blanks the right half for the lists.
 void draw_research_scientist(Surface& surface, const ResearchAdvisorArt& art) {
     surface.pixels() = art.scientist;
     for (const formats::PalettePart& part : art.palettes) {
@@ -44,6 +46,7 @@ void draw_research_scientist(Surface& surface, const ResearchAdvisorArt& art) {
     surface.pixels().fill_rect({165, 4, 468, 469}, 0);
 }
 
+// The advisor's art plus the research box's.
 Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_advisor_art(Assets& assets,
                                                                                        const sim::ResearchBoxView& view,
                                                                                        int race) {

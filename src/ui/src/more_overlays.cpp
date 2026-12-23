@@ -25,6 +25,7 @@ constexpr Glyph kFull{".......", ".......", "#######", ".......", "#######", "..
 constexpr Glyph kPickaxe{".####..", "....##.", "....###", "...#.##", "..#...#", ".#....#", "#......"};
 constexpr std::int32_t kGlyphSide = 7;
 
+// A small glyph with an outline, inside the clip.
 void draw_glyph(Surface& surface, const Glyph& glyph, render::Point at, std::uint8_t colour, std::uint8_t outline) {
     const render::ClipRect clip = *surface.clip();
     render::Framebuffer8& fb = surface.pixels();
@@ -50,6 +51,7 @@ void draw_glyph(Surface& surface, const Glyph& glyph, render::Point at, std::uin
     for_each([&](std::int32_t x, std::int32_t y) { plot(x, y, colour); });
 }
 
+// One-colour text style with an outline.
 render::TextStyle outlined(std::size_t font, std::uint8_t colour, std::uint8_t outline) {
     render::TextStyle style;
     style.font = font;
@@ -62,6 +64,7 @@ render::TextStyle outlined(std::size_t font, std::uint8_t colour, std::uint8_t o
 
 }  // namespace
 
+// Marks at the stars: unexplored, colony growth, production.
 void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                      const MapViewport& viewport, const MapOverlays& overlays) {
     const OverlaySettings& on = overlays.settings;
@@ -120,6 +123,7 @@ void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     }
 }
 
+// Outline of the area ships reach from the supply stars.
 void draw_ship_range(Surface& surface, const sim::GalaxyView& view, const MapViewport& viewport,
                      const MapOverlays& overlays) {
     if (!overlays.settings.ship_range || !surface.clip()) {
@@ -176,6 +180,7 @@ void draw_ship_range(Surface& surface, const sim::GalaxyView& view, const MapVie
     }
 }
 
+// Net output of each job in the colonies list's cells.
 void draw_net_output(Surface& surface, const render::FontSet& fonts, const sim::ColoniesListView& view,
                      const ColoniesListState& state, const ColoniesListLayout& layout) {
     constexpr std::int32_t kDown = 19;  // in the lower right corner of the cell
@@ -199,6 +204,7 @@ void draw_net_output(Surface& surface, const render::FontSet& fonts, const sim::
     }
 }
 
+// Each planet's distance in the planets list.
 void draw_distances(Surface& surface, const render::FontSet& fonts, const sim::PlanetsListView& view,
                     const PlanetsListState& state, const std::vector<std::int16_t>& parsecs,
                     const PlanetsListLayout& layout) {
@@ -221,6 +227,7 @@ void draw_distances(Surface& surface, const render::FontSet& fonts, const sim::P
     }
 }
 
+// Turns to finish in each research slot.
 void draw_research_turns(Surface& surface, const render::FontSet& fonts, const ResearchTurns& turns, Language language,
                          ResearchMode mode) {
     constexpr std::int32_t kTurnsDy = 84;  // the last line of a slot, at its right border

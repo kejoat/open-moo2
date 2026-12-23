@@ -42,12 +42,14 @@ std::int32_t button_growth(std::int32_t extra, std::size_t k) noexcept {
     return half * (i + 1) / 3 - half * i / 3;
 }
 
+// Columns added into one row of the frame picture.
 struct Insert {
     std::int32_t at = 0;     // the new columns come before this one
     std::int32_t count = 0;  // how many
     std::int32_t tile = 1;   // filled with this many columns left of `at`, repeated; 0 = nothing (transparent)
 };
 
+// Where the wide map screen takes new columns, by row.
 std::vector<Insert> inserts(std::int32_t extra, std::int32_t y) {
     if (y < kMapTopRow) {
         return {{kRailCutLeft, extra / 2, 1}, {kRailCutRight, extra - extra / 2, 1}};
@@ -72,10 +74,12 @@ std::vector<Insert> inserts(std::int32_t extra, std::int32_t y) {
 
 }  // namespace
 
+// The layout for a canvas width, even and not below the original's.
 MapLayout MapLayout::for_width(std::int32_t canvas_width) noexcept {
     return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
 }
 
+// How far a point of the original moves right in the wide frame.
 std::int32_t MapLayout::shift(render::Point at) const noexcept {
     if (extra() == 0) {
         return 0;
@@ -101,6 +105,7 @@ render::Rect MapLayout::place(render::Rect r) const noexcept {
     return {r.x + left, r.y, r.w + right - left, r.h};
 }
 
+// For each wide column of a row the source column, -1 for none.
 std::vector<std::int32_t> MapLayout::columns(std::int32_t y) const {
     std::vector<std::int32_t> out;
     out.reserve(static_cast<std::size_t>(width));
@@ -120,6 +125,7 @@ std::vector<std::int32_t> MapLayout::columns(std::int32_t y) const {
     return out;
 }
 
+// The frame picture stretched to the wide canvas, with its transparency.
 WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, render::Point corner) {
     // A pixel is transparent when two drawings over different grounds differ there.
     render::Framebuffer8 on_zero(kScreenSize, 0);
@@ -147,6 +153,7 @@ WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, 
     return out;
 }
 
+// The same as a sprite of runs.
 render::Sprite make_wide_part(const render::Sprite& part, const MapLayout& layout, render::Point corner) {
     const WideFrame wide = make_wide_frame(part, layout, corner);
     render::Sprite out;
@@ -173,6 +180,7 @@ render::Sprite make_wide_part(const render::Sprite& part, const MapLayout& layou
     return out;
 }
 
+// Draws the opaque pixels of the wide frame.
 void draw_wide_frame(render::Framebuffer8& fb, const WideFrame& frame) noexcept {
     if (fb.size() != frame.pixels.size()) {
         return;
@@ -186,6 +194,7 @@ void draw_wide_frame(render::Framebuffer8& fb, const WideFrame& frame) noexcept 
     }
 }
 
+// Where the original's 640 columns go on a wide map so that a star's box stays free.
 std::int32_t map_frame_shift(std::int32_t canvas_width, std::int32_t star_x) noexcept {
     // The boxes stand at the right end of the original's map window for a star in its left half and at the left end
     // otherwise (popup_origin, fleet_panel_layout). The widest box leaves the columns 22..179 or 370..527 free.

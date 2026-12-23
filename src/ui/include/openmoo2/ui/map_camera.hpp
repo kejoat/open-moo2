@@ -14,6 +14,7 @@
 
 namespace openmoo2::ui {
 
+// Which part of the galaxy the map shows.
 struct MapCamera {
     std::uint16_t scale = 0;  // tenths of a galaxy unit per pixel (MapViewport::scale); 0 = the whole galaxy
     render::Point middle{};   // galaxy point in the middle of the map window (only with a scale)
