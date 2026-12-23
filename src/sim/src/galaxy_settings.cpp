@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The galaxy options of the Remake: their texts (EN/DE) and the rule fix ids behind each step.
 #include "openmoo2/sim/galaxy_settings.hpp"
 
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::sim {
 namespace {
 
+// Name, description and the three steps of each option; the step without an id is the original.
 constexpr std::array<GalaxySetting, 8> kSettings{{
     {"Planets per star",
      "Planeten je Stern",
@@ -68,6 +72,7 @@ constexpr std::array<GalaxySetting, 8> kSettings{{
 
 }  // namespace
 
+// Index of the original's step.
 std::size_t GalaxySetting::original() const noexcept {
     for (std::size_t i = 0; i < steps.size(); ++i) {
         if (steps[i].id.empty()) {
@@ -77,6 +82,7 @@ std::size_t GalaxySetting::original() const noexcept {
     return 0;
 }
 
+// All options; the one a fix id belongs to.
 std::span<const GalaxySetting> galaxy_settings() noexcept {
     return kSettings;
 }
@@ -92,6 +98,7 @@ const GalaxySetting* galaxy_setting_of(std::string_view id) noexcept {
     return nullptr;
 }
 
+// The step the enabled ids select.
 std::size_t galaxy_setting_step(const GalaxySetting& setting, const std::vector<std::string>& enabled) noexcept {
     for (std::size_t i = 0; i < setting.steps.size(); ++i) {
         const std::string_view id = setting.steps[i].id;
@@ -102,12 +109,14 @@ std::size_t galaxy_setting_step(const GalaxySetting& setting, const std::vector<
     return setting.original();
 }
 
+// Selects a step: replaces the option's ids and keeps the list sorted.
 void set_galaxy_setting(std::vector<std::string>& enabled, const GalaxySetting& setting, std::size_t step) {
     std::erase_if(enabled, [&](const std::string& id) { return galaxy_setting_of(id) == &setting; });
     if (step < setting.steps.size() && !setting.steps[step].id.empty()) {
         enabled.emplace_back(setting.steps[step].id);
         std::sort(enabled.begin(), enabled.end());
     }
+    OPENMOO2_LOG_DEBUG("sim", "galaxy settings: option step {} chosen ({} ids enabled)", step, enabled.size());
 }
 
 }  // namespace openmoo2::sim

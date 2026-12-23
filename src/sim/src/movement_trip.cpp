@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "movement_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/movement.hpp"
 
@@ -11,6 +12,7 @@ namespace openmoo2::sim {
 
 using namespace mov;
 
+// The star at a map point (the extra point counts), -1 none.
 int Movement::star_at(int x, int y) const {
     for (int i = 0; i <= s_.num_stars; ++i) {
         if (s_.stars.u16(i, kStX) == (x & 0xFFFF) && s_.stars.u16(i, kStY) == (y & 0xFFFF)) {
@@ -20,6 +22,7 @@ int Movement::star_at(int x, int y) const {
     return -1;
 }
 
+// Whether the ships can fly to `dest` and how long: range, black holes, gates and wormholes; empty = guard hit.
 std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std::vector<int>& ships, int dest) const {
     std::array<std::uint8_t, kTripSize> tr{};
     const int first = ships.front();
@@ -35,6 +38,7 @@ std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std
     int x0 = 0;
     int y0 = 0;
     bool seen = false;
+    // The fleet flies with its best navigator and its shortest range.
     for (const int sh : ships) {
         const int range = ship_range(sh);
         nav = std::max(nav, officer_bonus(sh));
@@ -52,6 +56,7 @@ std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std
     const auto has = [&](int star, int off) {
         return ((static_cast<unsigned>(s_.stars.u8(star, off)) >> bit) & 1U) != 0;
     };
+    // From a jump star to the extra map point takes one turn.
     if (dest == s_.num_stars && src != -1 && has(src, kStJumpMask)) {
         tr[kTrEta] = 1;
         tr[kTrSpeed] = 0xFF;
@@ -89,6 +94,7 @@ std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std
             }
         }
     }
+    // Flies the way step by step and counts the turns; gates and wormholes take one.
     int steps = -1;
     if (tr[kTrGate] != 0 || tr[kTrWormhole] != 0) {
         tr[kTrEta] = dest == src ? 0 : 1;
@@ -128,6 +134,7 @@ std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std
     return tr;
 }
 
+// Writes the trip into every ship; the trip word holds the star plus 500 (from a star) or 1000 (under way).
 void Movement::set_destination(const std::vector<int>& ships, int dest, const std::array<std::uint8_t, kTripSize>& tr) {
     int mode = 0;
     const int at = s16(s_.ships.u16(ships.front(), kShTrip));
@@ -155,8 +162,10 @@ void Movement::set_destination(const std::vector<int>& ships, int dest, const st
     if (refresh) {
         s_.effects.push_back({MovementEffectKind::ship_refresh, {}});
     }
+    OPENMOO2_LOG_DEBUG("sim", "movement: {} ships ordered to star word {} (turns {})", ships.size(), dest, tr[kTrEta]);
 }
 
+// Recounts the turns left of every ship under way; false when the guard was hit.
 bool Movement::recompute_etas(int skip_owner) {
     auto& sh = s_.ships;
     for (int i = s_.num_ships - 1; i >= 0; --i) {
