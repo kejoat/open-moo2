@@ -71,6 +71,7 @@ struct BuildScreenTexts {
     std::shared_ptr<const formats::StringTable> h{};
     std::shared_ptr<const std::vector<std::string>> tech{};
 
+    // A string of the E or H table, empty when missing.
     [[nodiscard]] std::string e_string(std::size_t number) const;
     [[nodiscard]] std::string h_string(std::size_t number) const;
     // Name of a queue code: a building (tech name table), a special item (E strings), a design (the player's design
@@ -95,8 +96,10 @@ struct BuildScreenTexts {
 // without industry (docs/re/build-screen.md "Selection panel").
 [[nodiscard]] std::int32_t build_time_turns(std::int32_t cost, std::int32_t industry) noexcept;
 
+// The art of the REFIT popups (ui/refit_popup.hpp).
 struct RefitPopupArt;
 
+// Everything the build screen draws with, loaded once.
 struct BuildScreenArt {
     std::shared_ptr<const ColonyScreenArt> colony{};  // the landscape layers under the frame
     std::optional<formats::PalettePart> frame_palette{};
@@ -219,6 +222,7 @@ public:
     [[nodiscard]] bool design_mode() const noexcept { return state_.design_mode; }
 
 private:
+    // Input: OK and its question, button releases, list and queue clicks, the pointer.
     void canvas_changed() override;
     Transition on_ok();
     [[nodiscard]] std::unique_ptr<Screen> marker_question(int marker);
@@ -229,16 +233,19 @@ private:
     [[nodiscard]] BuildButton button_at(render::Point at) const noexcept;
     [[nodiscard]] bool refit_item(std::int16_t code) const noexcept;
     [[nodiscard]] std::size_t unbuildable_notice(std::int16_t code) const noexcept;
+    // Windows and boxes over the screen.
     Transition open_over(std::unique_ptr<Screen> window);
     [[nodiscard]] Transition placed(Transition t) const;
     void uncover() noexcept;
     Transition ask(std::size_t e_string, std::function<void(bool)> answer);
+    // REFIT: the two popups, or the design screen.
     Transition open_refit();
     Transition refit_chosen(std::size_t ship, bool officer_to_pool);
     Transition design_chosen(std::size_t ship, bool officer_to_pool, int slot);
     Transition own_design(std::size_t ship, bool officer_to_pool);
     bool add_refit(const sim::RefitOrder& order, const std::string& name, const std::array<std::uint8_t, 99>& record,
                    std::int32_t price);
+    // The notice of a refused edit; `finish` sends the queue.
     Transition notice(BuildNotice notice);
     bool finish(bool commit);  // false: the command was refused, the screen stays open
     // CANCEL, Escape and a right click: first leave a mode (design / repeat / picked slot), then the screen.

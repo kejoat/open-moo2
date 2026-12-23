@@ -197,6 +197,7 @@ struct AudienceState {
     std::optional<AudienceSystem> system{};  // the system offered (level system_ask)
 };
 
+// The other human's answer: the chosen entry and where the pointer is.
 using HumanAnswer = std::function<void(int entry, render::Point pointer)>;
 
 // What the app gives the scene: `send` applies a command (or, with `preview`, only says what it would do), `refresh`
@@ -236,7 +237,9 @@ struct AudienceRowText {
 [[nodiscard]] AudienceColumns audience_outline(const AudienceArt& art, const AudienceState& state, std::int32_t row,
                                                std::span<const AudienceRowText> texts);
 
+// The room with the hologram at state.frame, without any text.
 void draw_audience_room(render::Framebuffer8& out, const AudienceArt& art, const AudienceState& state);
+// The whole scene with its texts.
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view, const AudienceState& state);
 
 class AudienceScreen final : public Screen {
@@ -247,6 +250,7 @@ public:
     // Adds a screen tick to `clock`; true when the next picture is due.
     [[nodiscard]] static bool next_frame(std::int32_t& clock) noexcept;
 
+    // Opens on a greeting, a refusal (empty room) or a request of the other empire.
     AudienceScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "audience"; }
@@ -274,41 +278,52 @@ public:
     [[nodiscard]] bool closing() const noexcept { return state_.closing; }
 
 private:
+    // The entrance: a click or key ends it; true while one could.
     void skip_entrance();
     [[nodiscard]] bool entrance_runs() const noexcept;
+    // Menu actions: a chosen entry, a treaty proposal, the pick lists.
     void choose(std::size_t entry);
     void propose(std::uint8_t kind);
     void open_pick(bool demand, std::uint8_t kind);
+    // Exchange of technology: the list, a line of it, the "is it a trade" question, with a human.
     void open_exchange();
     void exchange_picked(std::size_t line);
     void ask_exchange(std::uint16_t take, std::uint16_t give);
     void exchange_human(std::uint16_t take);
+    // A human wants a better offer: what is added, the system question, the refusal.
     void begin_better(const sim::Command& proposal);
     void restart_scene();
     void finish_better(std::int32_t value);
     void decline_better();
     void ask_system(const sim::Command& proposal);
+    // Leaving, filling and answering the pick level.
     void leave_pick();
     void fill_pick_page();
     void pick_chosen(std::size_t entry);
     void map_clicked(render::Point at);
+    // The words of a counter-offer's item, and a message with it filled in.
     [[nodiscard]] std::string offer_item(const sim::CommandResult& offer) const;
     [[nodiscard]] std::string with_offer(const std::string& text, const sim::CommandResult& offer) const;
+    // Sends an order and shows the reply; `ends`: the audience is over afterwards.
     void send_and_show(const sim::Command& command, bool ends);
     bool ask_human(const sim::Command& command, std::function<void(const sim::Command&)> then);
     bool ask_human_entry(const sim::Command& command, const std::vector<std::uint16_t>& choices,
                          std::function<void(int)> then);
     void show_reply(const sim::CommandResult& result);
     void show_message(int number, std::uint32_t wording, const sim::CommandResult* offer = nullptr);
+    // Keys and clicks of the scene.
     Transition react(const InputEvent& event);
     // The scene of an empire that asks something (audience_request.cpp).
     [[nodiscard]] bool question_open() const noexcept;  // the lines of a request wait for an answer
     Transition request_event(const InputEvent& event);
+    // Shows the request's answers; `answer_request` sends one (`take`: the technology it wants).
     void open_request();
     Transition answer_request(bool accept, std::uint16_t take);
+    // Highlight and message bookkeeping.
     void reset_menu();
     void select_under_pointer();
     void track_message();
+    // The shown menu: where entry i is, how many there are, which can be chosen.
     [[nodiscard]] render::Rect entry_field(std::size_t i) const;
     [[nodiscard]] std::size_t entry_count() const;
     [[nodiscard]] bool entry_enabled(std::size_t i) const;

@@ -28,6 +28,7 @@ enum class BuildNotice : std::uint8_t {
 
 class BuildQueueEditor {
 public:
+    // Seven queue codes.
     using Queue = std::array<std::int16_t, sim::kQueueSlots>;
 
     explicit BuildQueueEditor(const sim::BuildScreenView& view);
@@ -73,11 +74,13 @@ public:
     // Deletes every such marker item.
     void delete_markers_before_items();
 
+    // OK: the edited queue, the AUTO BUILD switch and the ordered refits.
     [[nodiscard]] sim::SetBuildQueue command() const;
     // CANCEL: nothing to send, or (after a refit was ordered) the queue as it was and the refits, whose ships are lost.
     [[nodiscard]] std::optional<sim::SetBuildQueue> cancel_command() const;
 
 private:
+    // The steps of an edit.
     [[nodiscard]] bool ship_record_left() const noexcept;
     [[nodiscard]] bool marker_code(std::int16_t code) const noexcept;
     [[nodiscard]] bool bought_first() const noexcept { return bought_ != 0; }

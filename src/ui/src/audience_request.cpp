@@ -13,12 +13,14 @@
 #include <utility>
 
 #include "openmoo2/formats/text.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/rng.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Messages of the two text archives and the numbers of the diplomacy messages this file needs.
 constexpr std::string_view kTexts = "JIMTEXT.LBX", kTexts2 = "JIMTEXT2.LBX";
 constexpr std::size_t kMsgAccusation = 69;  // JIMTEXT2
 constexpr std::array kFramed{0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2A, 0x31, 0x33, 0x3A, 0x3C, 0x48, 0x4A, 0x8F, 0x91};
@@ -37,10 +39,12 @@ Expected<formats::DiplomacyEntry, std::string> load_diplomacy_message(Assets& as
     const std::string archive = std::format("DIPLOMS{}.LBX", letter_of_language(assets.language()));
     auto bytes = assets.files().entry(archive, n);
     if (!bytes) {
+        OPENMOO2_LOG_DEBUG("ui", "diplomacy message {} of {} missing: {}", n, archive, bytes.error());
         return Unexpected<std::string>{bytes.error()};
     }
     auto entry = formats::parse_diplomacy(*bytes, std::format("{}:{}", archive, n));
     if (!entry) {
+        OPENMOO2_LOG_DEBUG("ui", "diplomacy message {} of {} not read: {}", n, archive, entry.error().message);
         return Unexpected<std::string>{entry.error().message};
     }
     if (framed) {
@@ -95,7 +99,9 @@ std::optional<std::string> add_audience_request(Assets& assets, const sim::Audie
 }
 
 // The greeting makes room for the request and its answers.
+// The greeting makes room for the request and its answers.
 void AudienceScreen::open_request() {
+    OPENMOO2_LOG_DEBUG("ui", "audience: request message {} of empire {} is put to the player", view_.request.message, view_.empire);
     state_.message = art_->request_text;
     request_ = Request::asked;
     if (view_.request.message == kNoQuestion) {
@@ -120,6 +126,7 @@ void AudienceScreen::open_request() {
     select_under_pointer();
 }
 
+// Sends the answer to the request and shows the empire's reply, if it has one.
 Transition AudienceScreen::answer_request(bool accept, std::uint16_t take) {
     if (!handlers_.send) {
         return Transition::pop();
@@ -127,6 +134,7 @@ Transition AudienceScreen::answer_request(bool accept, std::uint16_t take) {
     const sim::CommandResult result = handlers_.send(
         {.player = view_.viewer, .order = sim::AnswerEmpire{.empire = view_.empire, .accept = accept, .take = take}},
         false);
+    OPENMOO2_LOG_DEBUG("ui", "audience: request of empire {} answered: accept {}, technology {}: refusal {}, reply {} {}", view_.empire, accept, take, static_cast<int>(result.refusal), result.reply, result.message);
     if (!result.ok() || result.reply == 0) {
         return Transition::pop();
     }
@@ -137,10 +145,12 @@ Transition AudienceScreen::answer_request(bool accept, std::uint16_t take) {
     return Transition::stay();
 }
 
+// True while the answers of a request are on screen.
 bool AudienceScreen::question_open() const noexcept {
     return request_ != Request::answered && request_ != Request::greeting && view_.request.message != kNoQuestion;
 }
 
+// Keys and clicks of a request: skip the entrance, open the request, answer it, leave.
 Transition AudienceScreen::request_event(const InputEvent& event) {
     const bool pressed = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
