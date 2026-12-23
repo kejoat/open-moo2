@@ -34,6 +34,7 @@ constexpr std::array<int, 8> kShieldDiameter{25, 46, 63, 76, 117, 155, 193, 215}
 
 constexpr std::array<int, 4> kFieldDiameter{29, 52, 71, 86};
 
+// Limits of the plan.
 constexpr std::size_t kSlots = 2;  // beams on the screen at a time
 constexpr int kEntries = 16;       // of a volley's list
 constexpr int kNone = -1;          // a slot without an entry
@@ -43,6 +44,7 @@ constexpr int kNumberStay = 9;     // frames of a damage number
 constexpr int kPoints = 5;         // most fire points of a weapon
 constexpr std::size_t kMostFrames = 3000;
 
+// Weapon modification bits.
 constexpr int kModThree = 0x80;     // three pulses one after the other
 constexpr int kModStrong = 0x10;    // heavy mount
 constexpr int kModEnvelop = 0x100;  // surrounds the target
@@ -65,6 +67,7 @@ struct Look {
     bool ball = false;
 };
 
+// The look of a beam by weapon number and modifications; none for a weapon that draws no beam.
 std::optional<Look> look_of(int weapon, int mods) {
     using E = audio::Effect;
     const auto look = [](E sound, const BeamMix& mix, int burst = 0) {
@@ -150,6 +153,7 @@ std::optional<Look> look_of(int weapon, int mods) {
     return l;
 }
 
+// Distance on the longer axis, and the game's angle from one point to another.
 int range_of(Point a, Point b) {
     return std::max(std::abs(b.x - a.x), std::abs(b.y - a.y));
 }
@@ -194,6 +198,7 @@ Point towards(Point at, Point to, int step) {
     return {at.x + mid.x, at.y + mid.y};
 }
 
+// A fire point turned with the ship (screen drawing only, so floating point is fine here).
 Point rotated(Point p, int degrees) {
     const double a = degrees * std::numbers::pi / 180.0;
     constexpr double kOne = 65536.0;
@@ -206,6 +211,7 @@ Point rotated(Point p, int degrees) {
     return {part(p.x * c - p.y * s), part(p.x * s + p.y * c)};
 }
 
+// Plans the frames of one volley: two slots of beams side by side, with shield, field and numbers.
 class Plan {
 public:
     Plan(const TacticalVolley& v, const TacticalBeamArt* art)
@@ -324,6 +330,7 @@ private:
     bool again_ = false;        // the picture is drawn again after a beam that went back: not the last one
 };
 
+// A beam without mixed colours.
 void Plan::plain_bolt(int base, const Look& look, const sim::TacticalShot& s, Point a, Point b) {
     Bolt t;
     t.base = base;
@@ -345,6 +352,7 @@ void Plan::plain_bolt(int base, const Look& look, const sim::TacticalShot& s, Po
     }
 }
 
+// One frame of a slot's beam from a to b: muzzle flash, head and tail, explosion, shield or field reached.
 void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, Point a, Point b, int frame) {
     const int way = (angle_of(a, b) / 22 + 8) % 16;
     for (Slot& k : slots_) {
@@ -381,6 +389,7 @@ void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, 
         (void)rnd(3);
     }
     int stop = 0;
+    // A shield or the throwing field stops the beam short until a shot gets through.
     if (s.shield_hit && !s.hull_hit && !pierced_ && !bare_) {
         stop = edge() / 3;
     } else if (field_ == Field::target && !s.hull_hit && !pierced_ && !bare_) {
@@ -423,6 +432,7 @@ void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, 
     field_hit_ = field_ == Field::target && std::abs(end.x - b.x) <= field && std::abs(end.y - b.y) <= field;
 }
 
+// More fire points the more of a weapon fire.
 int Plan::fire_points(int weapon, int count) const {
     const int n = thrown_back_ || count < 11 ? 1 : count < 30 ? 2 : count < 60 ? 3 : count < 99 ? 4 : kPoints;
     constexpr int kTwin = 0x1B;
@@ -473,6 +483,7 @@ void Plan::spread(Slot& slot) {
     }
 }
 
+// One frame of a slot: every fire point's beam and its sound.
 void Plan::fire(std::size_t slot) {
     Slot& k = slots_.at(slot);
     const sim::TacticalShot s = shot(k.entry);
@@ -568,6 +579,7 @@ void Plan::advance(std::size_t index) {
     }
 }
 
+// The next frame, or the next entry once the beam is over or old enough to run beside a new one.
 void Plan::after(std::size_t slot) {
     Slot& k = slots_.at(slot);
     const Slot& other = slots_.at(1 - slot);
@@ -604,6 +616,7 @@ void Plan::shield() {
             return;
         }
     }
+    // Which shield picture: pierced, enveloping, a planet's or the usual, by where the shot comes from.
     const int first = slots_[0].entry;
     const int with_second = first == 0 ? 1 : 0;  // the original looks at the wrong one of the list here
     const bool through = pierced_ || (has(first) && shot(first).hull_hit) ||
@@ -723,6 +736,7 @@ void Plan::numbers() {
     }
 }
 
+// The thrown-back beam's own frames; counters and numbers pass to and from the outer plan.
 std::vector<TacticalBeamFrame> Plan::run_thrown_back(Plan& outer) {
     thrown_back_ = true;
     rng_ = outer.rng_;
@@ -758,6 +772,7 @@ std::vector<TacticalBeamFrame> Plan::run_thrown_back(Plan& outer) {
     return frames;
 }
 
+// Frame after frame until both slots, the shield, the field and the numbers are done.
 std::vector<TacticalBeamFrame> Plan::run() {
     if (shots_.empty()) {
         return {};
@@ -796,6 +811,7 @@ std::vector<TacticalBeamFrame> Plan::run() {
     return std::move(out_);
 }
 
+// A missile hit: the shield lights once and the number rises.
 std::vector<TacticalBeamFrame> Plan::run_stack_hit() {
     std::vector<TacticalBeamFrame> out;
     to_ = {e_.x - v_.view_x, e_.y - v_.view_y};
@@ -875,6 +891,7 @@ std::vector<TacticalBeamFrame> Plan::run_fighters(const std::vector<Point>& unit
 
 }  // namespace
 
+// The public entry points.
 int TacticalBeamArt::frames(int entry) const {
     const auto it = pictures.find(entry);
     return it == pictures.end() ? 0 : static_cast<int>(it->second.size());
