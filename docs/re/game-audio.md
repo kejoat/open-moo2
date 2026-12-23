@@ -64,7 +64,7 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 | 41 | default field click; also selecting a ship or a star on the galaxy map | *static* |
 | 40 | button field click | *static* |
 | 51 | start of a turn for a human player; also on entering the colony action handler and the combat result popups | *static* role, "new turn" wiring = hypothesis |
-| 54 | main menu button animation (two call sites) | *static* |
+| 53, 54 | the opening of the main menu: 53 while the monitor moves in, 54 when it stops or is skipped ([`new-game.md`](new-game.md)) | *static* |
 | 24, 29, 30 + 43 | a ship breaks up: hull class + rnd(3) - 1 picks one ([tactical-animations](tactical-animations.md)); 24 also the bomb drop and its hits | *verified* (the original's own code, #252) |
 | 62, 63, 64, 65, 66 | a monster of the sides 14, 10, 13, 12 and 11 breaks up | *verified* for 10, 12 and 14, the others *static* (#252) |
 | 38 (and 42) | beam or missile hits a shield (42 when a flag is set), 2500 samples a second slower for each hull class; 38 also a hit on a reflecting defence | *verified* (#252); 42 *static* |

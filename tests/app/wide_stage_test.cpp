@@ -78,6 +78,17 @@ TEST_CASE("widescreen: who gets more than 640 columns", "[app][scaling][wide]") 
     CHECK(app::wide_canvas_width(scripted, Widescreen::off, layout(scripted, Widescreen::off, window)) == 1120);
 }
 
+TEST_CASE("main menu: which runs begin with its opening", "[app][options][menu]") {
+    app::Options o;
+    CHECK(app::plays_menu_opening(o));
+    o.skip_intro = true;  // the videos only, as in the original
+    CHECK(app::plays_menu_opening(o));
+    o.headless = true;
+    CHECK_FALSE(app::plays_menu_opening(o));
+    o.skip_intro = false;
+    CHECK(app::plays_menu_opening(o));
+}
+
 TEST_CASE("widescreen: the screen in the middle, darkened stars around it, the pointer on top", "[app][scene][wide]") {
     content::DataFiles files(test::make_galaxy_data("openmoo2-wide-stage"));
     ui::Assets assets(files);

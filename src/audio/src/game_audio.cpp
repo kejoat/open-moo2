@@ -32,7 +32,7 @@ struct EffectInfo {
     std::string_view name;
 };
 // Entry numbers of SOUND.LBX as the original's call sites pass them (docs/re/game-audio.md).
-constexpr std::array<EffectInfo, 51> kEffects{{
+constexpr std::array<EffectInfo, 53> kEffects{{
     {41, "click"},
     {40, "button"},
     {51, "new-turn"},
@@ -83,6 +83,8 @@ constexpr std::array<EffectInfo, 51> kEffects{{
     {10, "device-10"},
     {27, "device-27"},
     {68, "device-68"},
+    {53, "menu-monitor-moves"},
+    {54, "menu-monitor-stops"},
     {0, "?"},
 }};
 

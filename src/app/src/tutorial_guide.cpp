@@ -16,6 +16,7 @@
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 
 namespace openmoo2::app {
@@ -222,8 +223,10 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
     }
     const bool german = session_.language == Language::german;
     const std::string_view screen = stack_.top()->name();
+    const auto* menu = dynamic_cast<const ui::MainMenuScreen*>(stack_.top());
+    const bool opening = menu != nullptr && menu->state().opening;  // the monitor with the buttons still moves in
     if (offering()) {
-        if (screen != kMainMenu) {
+        if (screen != kMainMenu || opening) {
             return std::nullopt;
         }
         ui::TutorialBox out;
@@ -240,7 +243,7 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
         return std::nullopt;
     }
     const auto place = run_.place_on(screen);
-    if (!place) {
+    if (!place || opening) {
         return std::nullopt;
     }
     const TutorialEntry& entry = run_.entry();

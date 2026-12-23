@@ -76,7 +76,7 @@ Read tool. Never commit screenshots of game data.
 
 ## Example: a new game (#135)
 
-Without `--load` the program opens the main menu; with a fixed `--seed` the galaxy is the same every run. Since the Rules
+Without `--load` the program opens the main menu (with `--skip-intro` the finished one, else videos and opening come first); with a fixed `--seed` the galaxy is the same every run. Since the Rules
 window (#194) a click on ACCEPT of the options screen opens it, and it needs its own Accept click (about 530 451) before
 the race screen appears: every later tick of an older script is wrong without it.
 

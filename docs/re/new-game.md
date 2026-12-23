@@ -18,7 +18,7 @@ picture entry (frame 1 of the button pictures is a delta that is drawn over fram
 ## Main menu (`MAINMENU.LBX`, base palette 5)
 
 Draw order (verified, 307,200 / 307,200 pixels equal): entry 1 (640x480, palette part for all 256 colours), entry 0 frames
-0 to 49 (the title animation: frame 0 is the only full frame, the other 49 are deltas; the menu shows the last), the six
+0 to 49 (the opening: the monitor with the buttons moves in; frame 0 is the only full frame, the other 49 are deltas; the menu shows the last), the six
 buttons, the version text. The reference composition is `docs/tools/viewer-compositions/main-menu.txt`.
 
 | Button | x | y | Entries (normal / highlighted / greyed) | Size |
@@ -50,14 +50,29 @@ buttons, the version text. The reference composition is `docs/tools/viewer-compo
   the rate is 6.06 to 6.07 steps a second): the last row has left the window at step about 461, the window then stays empty and the
   roll starts again at step 0 **87.59 s after the previous start** (531.6 steps; the remake restarts after 532 steps, so the
   blank phase lasts about 11.8 s). Whether the 1.8 s of the first start is part of the cycle is not separable: the cycle length
-  (not 1.8 s plus the scroll) is what was measured. What resets the roll after leaving and re-entering the menu was not
-  examined (the remake's screen does not tick while the options screen is on top, so the roll waits). Frames of this roll made it look as if the title picture behind moved: that was a mismatch of the step, not an
+  (not 1.8 s plus the scroll) is what was measured. **Every return to the menu starts the roll
+  anew** (*verified* 2026-12-23 after options and hall of fame: its first row comes in about 2 s after the menu is back). Frames of this roll made it look as if the title picture behind moved: that was a mismatch of the step, not an
   animation.
-- **Title animation:** none to draw. The 50 frames of the title picture are composed at once when the menu opens (verified: the
-  window of the roll shows the same background at four steps); the only moving part of the menu is the credit roll. Between some screens the original fades
+- Apart from the opening the credit roll is the only moving part of the menu. Between some screens the original fades
   the whole picture through the palette, see "Fades" below.
 - **Pointer:** the normal pointer (palette 5's cursor 1).
 - New game opens the options screen; quit game ends the program. Multi player: [`hotseat.md`](hotseat.md).
+
+### The opening (#473, *verified* 2026-12-23)
+
+Headless 1.31 English, instance 47, X screen grabs with times; all 49 pictures equal the remake's pixel by pixel outside the pointer.
+
+- The menu appears without a fade, with the painting (entry 1) and without the monitor. Then the monitor moves in from the right edge: **frames 0 to 48 of entry 0,
+  one per tick of the PC's timer (54.9 ms)**; 48 changes took 2.66 s. The next tick shows the finished menu (entry 2, equal to frame 49) with the state of
+  the buttons, the version text and the help areas. The 1.8 s before the credits count from there.
+- **Once per run of the program**, at the first menu: not after the options, the load list or the hall of fame (*verified*), nor after a game (*static*: the flag
+  is set only at program start). It also comes with `/skipintro` (*static*).
+- **Skipped** by the space bar, Escape or a mouse click anywhere (*verified*; a very short click was missed once); the finished menu then shows at once. The letters
+  C, L, M, H and Q skip it and do what their button does (M *verified*, the others *static*). **N and X do nothing** (*verified*); in N's place the code asks for S, which only
+  skips (*static*).
+- **Sound** (*static*, the runs were silent): `SOUND.LBX` 53 starts with picture 5; with picture 46, or when the opening is skipped, it stops and 54 plays.
+- **Remake:** `MainMenuScreen::start_opening`; Classic and Remake the same, in the Remake also on a wide canvas and not with "calm pictures".
+  Scripted runs with `--skip-intro` begin with the finished menu, so their ticks count from there.
 
 ## New game options (`NEWGAME.LBX` and `RACEOPT.LBX`, base palette 9)
 
@@ -316,6 +331,8 @@ Measured with X screen grabs of the headless run (a new picture every change, ti
   the black time is the galaxy generation); **no fade** between race selection and the ruler name dialog, the picture choice and the custom race
   screen, the custom race screen and the ruler name dialog, the ruler name dialog and the banner screen, and when the home star name
   prompt opens over the map.
+- Main menu to the hall of fame and back: fade-out only, both ways; *continue* in the main menu to the galaxy map: fade-out and **fade-in**
+  (*verified* 2026-12-23). A game from the load list goes the same way (*hypothesis*; the remake does it so).
 - **Race selection fades in without the portrait:** the picture shows the frame, buttons and the description lines of the highlighted
   race, the portrait window is empty (the palette part of the portrait is already loaded); the portrait is drawn right after the fade.
 - The remake: `Transition::fading(out, in)` and `ScreenStack::fade_level()` (10 = normal; 9 .. 0 out; 1 .. 10 in; one step 1.714 screen

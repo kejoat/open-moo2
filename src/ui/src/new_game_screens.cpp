@@ -9,6 +9,7 @@
 
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 
 namespace openmoo2::ui {
@@ -184,11 +185,11 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
 
 }  // namespace
 
-// Backdrop and title picture, without buttons and texts.
-static void draw_menu_background(Surface& surface, const MainMenuArt& art) {
+// The painting with the monitor as picture `last` of the opening shows it, without buttons and texts.
+static void draw_menu_background(Surface& surface, const MainMenuArt& art, std::size_t last = kMenuTitleFrames - 1) {
     surface.draw(*art.backdrop, {0, 0});
-    for (const auto& frame : art.title) {  // the key frame, then the delta frames up to the last one
-        surface.draw(*frame, {0, 0});
+    for (std::size_t f = 0; f <= last; ++f) {  // the key frame, then the delta frames
+        surface.draw(*art.title[f], {0, 0});
     }
 }
 
@@ -201,7 +202,10 @@ void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuStat
     if (wide != nullptr) {
         surface.pixels().blit(*wide, {0, 0});
     } else {
-        draw_menu_background(surface, art);
+        draw_menu_background(surface, art, state.opening.value_or(kMenuTitleFrames - 1));
+    }
+    if (state.opening) {
+        return;  // buttons, version and credits come with the finished menu
     }
     for (std::size_t b = 0; b < kMenuButtons; ++b) {
         const bool hover = state.hover && static_cast<std::size_t>(*state.hover) == b;
@@ -238,7 +242,58 @@ void MainMenuScreen::shown_again() {
     state_.credit_step = -1;
 }
 
+// The first menu of a run: the monitor moves in.
+void MainMenuScreen::start_opening(Sound sound) {
+    if (access_look().calm) {
+        OPENMOO2_LOG_DEBUG("ui", "main menu: no opening with calm pictures");
+        return;
+    }
+    sound_ = std::move(sound);
+    state_.opening = 0;
+}
+
+void MainMenuScreen::play(audio::Effect effect, audio::EffectOrder::Kind kind) const {
+    if (sound_) {
+        sound_({.effect = effect, .kind = kind});
+    }
+}
+
+// The finished menu; skipped = by the player, with the sound of the stop.
+void MainMenuScreen::end_opening(bool skipped) {
+    OPENMOO2_LOG_DEBUG("ui", "main menu: opening {} at picture {}", skipped ? "skipped" : "done",
+                       state_.opening.value_or(0));
+    if (skipped) {
+        play(audio::Effect::menu_monitor_moves, audio::EffectOrder::Kind::fade);
+        play(audio::Effect::menu_monitor_stops);
+    }
+    state_.opening.reset();
+}
+
+// Input during the opening: a click, the space bar, Escape and the letters of the buttons end it; C, L,
+// M, H and Q also do what their buttons do. The original waits for S instead of N: S only ends the opening, N does
+// nothing yet.
+Transition MainMenuScreen::opening_input(const InputEvent& e) {
+    if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left && std::exchange(held_, false)) {
+        end_opening(true);
+        state_.hover = button_at(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
+        held_ = true;
+    } else if (e.type == InputEvent::Type::key_down) {
+        const char c = e.key == Key::character ? e.character : '\0';
+        if (e.key == Key::escape || e.key == Key::space || c == 's') {
+            end_opening(true);
+        } else if (c == 'c' || c == 'l' || c == 'm' || c == 'h' || c == 'q') {
+            end_opening(true);
+            return handle(e);
+        }
+    }
+    return Transition::stay();
+}
+
 Transition MainMenuScreen::handle(const InputEvent& e) {
+    if (state_.opening) {
+        return opening_input(e);
+    }
     if (e.type == InputEvent::Type::mouse_move) {
         state_.hover = button_at(e.pos);
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
@@ -263,6 +318,23 @@ Transition MainMenuScreen::handle(const InputEvent& e) {
 }
 
 Transition MainMenuScreen::tick() {
+    if (state_.opening) {
+        if (opening_clock_.tick()) {
+            const std::size_t next = *state_.opening + 1;
+            if (next == kMenuOpeningPictures) {
+                end_opening(false);
+                return Transition::stay();
+            }
+            state_.opening = next;
+            if (next == kMenuMoveSoundPicture) {
+                play(audio::Effect::menu_monitor_moves);
+            } else if (next == kMenuStopSoundPicture) {
+                play(audio::Effect::menu_monitor_moves, audio::EffectOrder::Kind::fade);
+                play(audio::Effect::menu_monitor_stops);
+            }
+        }
+        return Transition::stay();
+    }
     ++ticks_;
     // The roll loops: after kCreditCycleSteps steps (the last row has long left the window) it starts again.
     state_.credit_step = ticks_ < kCreditStartTicks

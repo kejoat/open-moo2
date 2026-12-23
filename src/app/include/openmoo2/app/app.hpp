@@ -177,6 +177,8 @@ struct Session {
     // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};
+    // The next main menu is the first one of the run and begins with its opening (#473); open_main_menu clears it.
+    bool menu_opening = false;
     // Sound effects that game actions asked for (a turn end): the main loop plays and clears them every frame (#206).
     std::vector<audio::EffectOrder> pending_effects{};
     // The palette of the window in which the place of the next battle was chosen (ui::TacticalSetup::screen_before).
@@ -538,6 +540,9 @@ struct NewGameChoices {
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.
 // `files` and `sink` must outlive the loader and every player it made.
 [[nodiscard]] ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& sink);
+
+// Whether the first main menu of the run begins with its opening (docs/re/new-game.md).
+[[nodiscard]] bool plays_menu_opening(const Options& options) noexcept;
 
 // The start-up screen: the start-up clips of the player's data in the original's order, or null when the data folder
 // has none of them (nothing to play, no error) or `options.skip_intro` is set. Letterbox scaling only in Modern.
