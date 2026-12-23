@@ -1,46 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q36",
-			"when": "now",
-			"issue": 463,
-			"title": "Which five colours do the empires 9 to 13 get?",
-			"asked": "2026-12-23",
-			"about": "The first eight empires keep their colours. The five new colours were found by calculation: as far as possible from the old eight and from each other, bright enough on the dark map, and also checked for the kinds of colour blindness. The numbers say how different the two most similar colours are: under 10 is easy to confuse, over 20 is clearly different. The old eight reach 13 for normal eyes and 4 for the most common colour blindness, so every choice is better than what the original has. Nobody without any colour sight can tell 13 colours apart; for them there are the optional signs. Classic never has more than eight empires and does not change.",
-			"pictures": [
-				{ "title": "a. Light and clear", "note": "Normal eyes 21, colour-blind eyes 12 to 13.", "images": [
-					{ "file": "q36-1.webp", "label": "All 13 colours on a map (test picture)", "alt": "Map with 13 colours, set a", "width": 976, "height": 880 },
-					{ "file": "q36-2.webp", "label": "The same, as players with the most common colour blindness see it", "alt": "Set a with red-green colour blindness", "width": 976, "height": 880 },
-					{ "file": "q36-3.webp", "label": "The 13 colours for each kind of colour blindness", "alt": "Set a, kinds of colour blindness", "width": 976, "height": 616 }
-				] },
-				{ "title": "b. Full colours", "note": "Normal eyes 16, colour-blind eyes 11 to 15.", "images": [
-					{ "file": "q36-4.webp", "label": "All 13 colours on a map (test picture)", "alt": "Map with 13 colours, set b", "width": 976, "height": 880 },
-					{ "file": "q36-5.webp", "label": "The same, as players with the most common colour blindness see it", "alt": "Set b with red-green colour blindness", "width": 976, "height": 880 },
-					{ "file": "q36-6.webp", "label": "The 13 colours for each kind of colour blindness", "alt": "Set b, kinds of colour blindness", "width": 976, "height": 616 }
-				] },
-				{ "title": "c. First for colour-blind players", "note": "Normal eyes 17, colour-blind eyes 14 to 15.", "images": [
-					{ "file": "q36-7.webp", "label": "All 13 colours on a map (test picture)", "alt": "Map with 13 colours, set c", "width": 976, "height": 880 },
-					{ "file": "q36-8.webp", "label": "The same, as players with the most common colour blindness see it", "alt": "Set c with red-green colour blindness", "width": 976, "height": 880 },
-					{ "file": "q36-9.webp", "label": "The 13 colours for each kind of colour blindness", "alt": "Set c, kinds of colour blindness", "width": 976, "height": 616 }
-				] },
-				{ "title": "d. Only colours the map already has", "note": "Normal eyes 18, colour-blind eyes 8 to 11.", "images": [
-					{ "file": "q36-10.webp", "label": "All 13 colours on a map (test picture)", "alt": "Map with 13 colours, set d", "width": 976, "height": 880 },
-					{ "file": "q36-11.webp", "label": "The same, as players with the most common colour blindness see it", "alt": "Set d with red-green colour blindness", "width": 976, "height": 880 },
-					{ "file": "q36-12.webp", "label": "The 13 colours for each kind of colour blindness", "alt": "Set d, kinds of colour blindness", "width": 976, "height": 616 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Light and clear", "means": "Cyan, lime, lilac, salmon, cream. Normal eyes 21, colour-blind eyes 12 to 13. All five are lighter than the old colours, so new empires stand out on the map. Some free places in the game's colour tables are needed; a check comes first." },
-				{ "key": "b", "name": "Full colours", "means": "Turquoise, sky blue, violet, salmon, apricot. Normal eyes 16, colour-blind eyes 11 to 15. Stronger colours, none is nearly white. Violet is the nearest to the old blue. Needs the same free places." },
-				{ "key": "c", "name": "First for colour-blind players", "means": "Sea green, lime, ice, pink, cream. Normal eyes 17, colour-blind eyes 14 to 15. The best for colour-blind players, but sea green is near the old green, and ice and cream are both nearly white. Needs the same free places." },
-				{ "key": "d", "name": "Only colours the map already has", "means": "Bright green, light blue, mauve, salmon, cream. Normal eyes 18, colour-blind eyes 8 to 11. The least work and no risk on the map, but weaker for colour-blind players, and there are two greens." }
-			],
-			"recommend": "a",
-			"why": "It is the clearest for normal eyes by far and still about three times as clear for the most common colour blindness as the old eight colours are. If the check finds no free places on a screen, that screen shows the nearest colours it has; on the map these are nearly those of choice d."
-		}
 	],
 	"solved": [
+		{ "id": "S71", "issue": 463, "date": "2026-12-23", "title": "Colours of the empires 9 to 13: light and clear", "decision": "The five additional empires get cyan, lime, lilac, salmon and cream.", "effect": "The most similar two of the 13 colours are clearly easier to tell apart than the most similar two of the original's eight, also for colour-blind players. A screen without a free place for a colour shows the nearest one it has. Classic does not change (#434, #463)." },
 		{ "id": "S70", "issue": 469, "date": "2026-12-23", "title": "Leaders: wider star map with names, and a card where there is room", "decision": "On a wide window the star map uses the whole width and shows the names of your colonies with their leaders; beside the star system stands the list of your colonies: who leads, who is on the way, where nobody is. Where there is enough room, for example on an ultrawide display, a card shows everything about the leader under the pointer.", "effect": "The names on this star map and the card can each be switched off in the settings of the Remake. Full HD shows map and list, a very wide window also the card. Classic and the normal window stay as they are (#469)." },
 		{ "id": "S69", "issue": 472, "date": "2026-12-23", "title": "Use of the development PC: automatic, a running game comes first", "decision": "While a game runs, it gets 32 GB of memory, and the development uses only the half of the processor that is not made for games. Otherwise the development may use nearly everything; at least 4 GB of memory always stay free.", "effect": "Nothing in the game changes; building and testing get faster. The switch happens by itself: when a game starts, running work stops and goes on under the small limits." },
 		{ "id": "S68", "issue": 468, "date": "2026-12-23", "title": "Space battle: all new windows of the bottom panel, each with its own switch", "decision": "All proposed windows are built, and each can be switched on and off in the settings of the Remake. Own ship, by importance: weapons with numbers, special systems, crew, list of the ships that still have their turn (without bars). Ship under the pointer: systems, weapons, crew.", "effect": "The panel shows as many of the switched-on windows as fit, the most important ones first, so an ultrawide display shows more than Full HD. Nothing new is given away: in the original SCAN and a click already show all of this for every ship in a battle, also foreign ones, without any technology. Cloaked enemy ships are left out. Classic and the normal window stay as they are (#468)." },
