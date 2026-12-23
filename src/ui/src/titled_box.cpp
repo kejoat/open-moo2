@@ -5,11 +5,13 @@
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Places and fonts of the titled box.
 constexpr std::int32_t kMapBoxX = 84;
 constexpr std::int32_t kMapTop = 21, kMapHeight = 400, kLeastTop = 5;
 constexpr render::Point kTitleAt{190, 11};  // centre column and top, from the box's corner
@@ -39,6 +41,7 @@ render::TextStyle fitted_title(const render::FontSet& fonts, std::string_view ti
 
 }  // namespace
 
+// Layout of the box; over the map it stands left of the panel.
 NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcept {
     NoticeLayout geo = notice_layout(text_height);
     if (place == BoxPlace::map) {
@@ -50,6 +53,7 @@ NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcep
     return geo;
 }
 
+// The shaded title, centred.
 void draw_box_title(Surface& surface, const render::FontSet& fonts,
                     const std::array<std::uint8_t, formats::kFontColourSlots>& ramp, render::Point box,
                     std::string_view title) {
@@ -62,6 +66,7 @@ void draw_box_title(Surface& surface, const render::FontSet& fonts,
                       nullptr);
 }
 
+// The whole box with flowing text or rows of two columns.
 void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
                      std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows,
                      std::int32_t right) {
@@ -93,6 +98,7 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     }
 }
 
+// A titled box as a screen.
 TitledBoxScreen::TitledBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
                                  std::string title, std::string text, std::uint8_t text_base, BoxPlace place)
     : art_(std::move(art)),
@@ -102,6 +108,7 @@ TitledBoxScreen::TitledBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::s
       text_base_(text_base),
       place_(place) {}
 
+// Any key or click closes, or goes on to the follow-up screen.
 Transition TitledBoxScreen::handle(const InputEvent& event) {
     if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {
         return Transition::stay();
@@ -109,9 +116,11 @@ Transition TitledBoxScreen::handle(const InputEvent& event) {
     if (follow_up_) {
         Transition next = follow_up_();
         if (next.kind == Transition::Kind::push && next.next) {
+            OPENMOO2_LOG_DEBUG("ui", "titled box: on to the follow-up screen");
             return Transition::replace(std::move(next.next));
         }
     }
+    OPENMOO2_LOG_DEBUG("ui", "titled box: closed");
     return Transition::pop();
 }
 

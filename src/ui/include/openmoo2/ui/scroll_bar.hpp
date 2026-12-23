@@ -13,6 +13,7 @@
 
 namespace openmoo2::ui {
 
+// A vertical scroll bar with the original's arithmetic.
 struct ScrollBar {
     std::int32_t visible = 1;    // rows in the window
     std::int32_t track = 1;      // the track's height in pixels

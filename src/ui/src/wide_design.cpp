@@ -27,6 +27,7 @@ constexpr std::int32_t kCostCut = 100, kFreeCut = 290;             // inside the
 // The bare metal left of the plate with the free space and of the three buttons.
 constexpr std::array<std::int32_t, 4> kMetalCuts{150, 365, 452, 538};
 
+// Moves a help area sideways and widens it.
 void move_area(HelpArea& a, std::int32_t left, std::int32_t right) {
     a.x1 = static_cast<std::int16_t>(a.x1 + left);
     a.x2 = static_cast<std::int16_t>(a.x2 + right);
@@ -48,11 +49,13 @@ void fill_metal(render::Framebuffer8& picture, const render::Framebuffer8& origi
     }
 }
 
+// Columns added at one place of the design screen.
 struct Gap {
     std::int32_t at = 0;  // the original's column
     std::int32_t count = 0;
 };
 
+// The design screen's picture stretched to the wide canvas.
 render::Framebuffer8 make_wide(const render::Framebuffer8& original, const DesignPlaces& p) {
     const std::int32_t e = p.extra();
     const std::array<Gap, 2> title{{{kTitleLeftCut, e / 2}, {kTitleRightCut, e - e / 2}}};
@@ -101,6 +104,7 @@ render::Framebuffer8 make_wide(const render::Framebuffer8& original, const Desig
 
 }  // namespace
 
+// How the extra width is shared between names, figures, modifications and totals.
 DesignPlaces DesignPlaces::for_width(std::int32_t canvas_width) noexcept {
     DesignPlaces p;
     p.width = std::max(canvas_width / 2 * 2, kScreenSize.w);
@@ -112,6 +116,7 @@ DesignPlaces DesignPlaces::for_width(std::int32_t canvas_width) noexcept {
     return p;
 }
 
+// Where the columns, plates and buttons move to.
 std::int32_t DesignPlaces::total_x(std::int32_t column) const noexcept {
     const std::int32_t cell = kTotalWidth + figures;
     return kModsLeft + names + 4 * figures + cell * column + cell / 2;
@@ -137,6 +142,7 @@ std::int32_t DesignPlaces::cancel_x() const noexcept {
     return extra() - std::min(extra() / 16, kMostGap);
 }
 
+// The help areas moved with the screen's parts.
 ScreenHelp DesignPlaces::help(std::size_t weapons, std::size_t specials) const {
     ScreenHelp out = help::ship_design(weapons, specials);
     if (extra() == 0) {
@@ -163,6 +169,7 @@ ScreenHelp DesignPlaces::help(std::size_t weapons, std::size_t specials) const {
     return out;
 }
 
+// The help areas of a box in the middle.
 ScreenHelp DesignPlaces::box_help(ScreenHelp box) const {
     const std::int32_t left = extra() / 2;
     for (HelpArea& a : box.areas) {  // what is beside the box reaches to the edges of the window
@@ -174,6 +181,7 @@ ScreenHelp DesignPlaces::box_help(ScreenHelp box) const {
     return box;
 }
 
+// The wide background with its holes kept.
 render::Sprite make_wide_design_background(const render::Sprite& background, const DesignPlaces& places) {
     const auto over = [&](std::uint8_t ground) {
         render::Framebuffer8 original(kScreenSize, ground);

@@ -6,10 +6,12 @@
 
 namespace openmoo2::ui {
 
+// Places of a battle scene on a wide canvas.
 ScenePlaces ScenePlaces::for_width(std::int32_t canvas_width) noexcept {
     return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
 }
 
+// The help areas of the ground combat, pushed apart.
 ScreenHelp ScenePlaces::ground_help() const {
     ScreenHelp out = help::ground_combat();
     for (HelpArea& a : out.areas) {
@@ -21,6 +23,7 @@ ScreenHelp ScenePlaces::ground_help() const {
     return out;
 }
 
+// The star field repeated across the canvas.
 void draw_scene_stars(Surface& surface, const render::Sprite& stars, const ScenePlaces& places) {
     for (std::int32_t x = places.middle() > 0 ? places.middle() - kScreenSize.w : 0; x < surface.width();
          x += kScreenSize.w) {

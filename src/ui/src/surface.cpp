@@ -6,8 +6,10 @@
 
 namespace openmoo2::ui {
 
+// The 640 x 480 canvas with palette and clip rectangle.
 Surface::Surface() : pixels_(kScreenSize, 0) {}
 
+// Widens the canvas; a new size starts black.
 void Surface::set_width(std::int32_t columns) {
     const render::Size size{std::max(columns, kScreenSize.w), kScreenSize.h};
     if (size != pixels_.size()) {
@@ -17,6 +19,7 @@ void Surface::set_width(std::int32_t columns) {
     }
 }
 
+// Colours and frames passed between the wide and the original's canvas.
 void Surface::take_colours(const Surface& from) {
     palette_ = from.palette_;
     pointer_images_ = from.pointer_images_;
@@ -36,6 +39,7 @@ void Surface::give_frame(Surface& wide, std::int32_t left) const {
     wide.take_colours(*this);
 }
 
+// Puts a part of a palette into the current one.
 void Surface::apply(const formats::PalettePart& part) noexcept {
     for (std::size_t i = 0; i < part.colours.size() && part.start + i < palette_.size(); ++i) {
         palette_[part.start + i] = part.colours[i];
@@ -43,6 +47,7 @@ void Surface::apply(const formats::PalettePart& part) noexcept {
     table_.reset();
 }
 
+// The table for translucent pictures, made when first needed.
 const render::BlendTable* Surface::blend_table() {
     if (!blend_colours_) {
         return nullptr;
@@ -53,6 +58,7 @@ const render::BlendTable* Surface::blend_table() {
     return &*table_;
 }
 
+// A blend table that uses another palette part, without changing the colours shown.
 void Surface::blend_with(const formats::PalettePart& part) {
     if (!blend_colours_) {
         return;
@@ -63,6 +69,7 @@ void Surface::blend_with(const formats::PalettePart& part) {
     palette_ = kept;
 }
 
+// The palette as RGB, at full strength or faded (10 = full).
 formats::Palette Surface::rgb_palette() const noexcept {
     return formats::to_palette(palette_);
 }
@@ -81,6 +88,7 @@ formats::Palette Surface::rgb_palette(std::int32_t level) const noexcept {
     return formats::to_palette(faded);
 }
 
+// Sets the clip rectangle, limited to the canvas.
 void Surface::set_clip(render::ClipRect clip) noexcept {
     // As the original's clip setter: negative corners become 0, corners past the screen its last column / row.
     clip.x1 = std::max(clip.x1, 0);
@@ -90,6 +98,7 @@ void Surface::set_clip(render::ClipRect clip) noexcept {
     clip_ = clip;
 }
 
+// Draws a picture through the clip.
 void Surface::draw(const render::Sprite& sprite, render::Point at) noexcept {
     render::draw_sprite(pixels_, sprite, at, clip_ ? &*clip_ : nullptr, sprite.translucent ? blend_table() : nullptr);
 }

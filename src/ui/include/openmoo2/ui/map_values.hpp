@@ -37,6 +37,7 @@ struct MapValueTexts {
     return language == 1 ? "MC" : "BC";
 }
 
+// The units and texts from the player's data.
 [[nodiscard]] Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets);
 
 // A number as the panel writes it: groups of three digits joined by `separator`, '-' in front when negative.

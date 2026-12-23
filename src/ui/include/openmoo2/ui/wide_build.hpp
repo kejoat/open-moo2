@@ -36,6 +36,7 @@ struct BuildListPlace {
     [[nodiscard]] std::optional<std::size_t> entry_at(render::Point p) const noexcept;
 };
 
+// Places of the build screen on a wide canvas.
 struct BuildLayout {
     std::int32_t width = 640;
     // How much wider the building list, the middle panel and the ship list are.

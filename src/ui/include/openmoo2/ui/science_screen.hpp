@@ -34,6 +34,7 @@ struct ScienceApp {
     std::string text{};
 };
 
+// Pictures and texts of the research scene.
 struct ScienceArt {
     std::optional<formats::PalettePart> scientist_palette{};  // SR_R<race>_SC.LBX 0: colours 0..148
     std::optional<formats::PalettePart> palette{};            // SCIENCE.LBX 0: colours 192..255
@@ -59,6 +60,7 @@ struct ScienceCaption {
 [[nodiscard]] Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(
     Assets& assets, int race, int field, const std::vector<std::uint16_t>& apps, const ScienceCaption& caption = {});
 
+// The scene that shows what was just researched.
 class ScienceScreen final : public Screen {
 public:
     // `done` is asked for the transition once the last application was clicked away and the monitor has closed; null =

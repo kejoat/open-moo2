@@ -23,6 +23,7 @@ constexpr std::int32_t kColonyRowHeight = 30;
 constexpr render::Rect kListIcons{0x6A, 349, 0x16E - 0x6A, 18 * 4};
 constexpr std::int32_t kListIconPitch = 18;
 
+// Count of the colonists in one job.
 std::string job_line(const sim::ColonyView& view, std::size_t job, Language language) {
     static constexpr std::array<std::array<std::string_view, sim::kJobCount>, 2> kJobs{
         {{"Farmers", "Workers", "Scientists"}, {"Bauern", "Arbeiter", "Forschende"}}};
@@ -31,6 +32,7 @@ std::string job_line(const sim::ColonyView& view, std::size_t job, Language lang
     return std::format("{}: {}", kJobs[language == Language::german ? 1 : 0][job], count);
 }
 
+// The tooltip of one column of the colonies list.
 std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, Language language) {
     const bool de = language == Language::german;
     switch (what) {
@@ -56,6 +58,7 @@ std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, Lang
 
 }  // namespace
 
+// Made and used of one kind of production.
 std::string production_line(const sim::ColonyView& view, std::size_t kind, Language language) {
     const bool de = language == Language::german;
     const sim::ProductionRow& row = view.production[std::min(kind, sim::kProductionKinds - 1)];
@@ -88,6 +91,7 @@ std::string production_line(const sim::ColonyView& view, std::size_t kind, Langu
     }
 }
 
+// The tooltip of a value box of the map's right panel.
 std::string map_panel_tooltip(render::Point at, std::int32_t width, const sim::MapValues& v, Language language) {
     const MapLayout layout = MapLayout::for_width(width);
     const auto box = std::ranges::find_if(kValueBoxes, [&](render::Rect r) { return layout.place(r).contains(at); });
@@ -114,6 +118,7 @@ std::string map_panel_tooltip(render::Point at, std::int32_t width, const sim::M
     return {};
 }
 
+// The tooltip of a fleet icon.
 std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language) {
     const bool de = language == Language::german;
     const bool own = fleet.owner == viewer;
@@ -130,6 +135,7 @@ std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, La
     return text;
 }
 
+// The tooltip at a point of the colony screen.
 std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language,
                            const ColonyPlaces& places) {
     if (render::Rect{kColonyJobs.x + places.colonists_x(), kColonyJobs.y, kColonyJobs.w + places.colonists,
@@ -149,6 +155,7 @@ std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Langua
     return {};
 }
 
+// The tooltip at a point of the colonies list.
 std::string colonies_list_tooltip(render::Point at, const ColoniesListState& state, const sim::ColoniesListView& view,
                                   Language language, const ColoniesListLayout& layout) {
     render::Rect icons = kListIcons;

@@ -18,6 +18,7 @@ constexpr std::int32_t kSecondEntries = 420;  // extra columns from which the en
 
 }  // namespace
 
+// Columns and list width of the technology lists.
 TechnologyPlaces TechnologyPlaces::for_width(std::int32_t canvas_width, int pages) noexcept {
     TechnologyPlaces p;
     p.extra = std::max(canvas_width / 2 * 2, kScreenSize.w) - kScreenSize.w;
@@ -28,10 +29,12 @@ TechnologyPlaces TechnologyPlaces::for_width(std::int32_t canvas_width, int page
     return p;
 }
 
+// Places of the wide info screen.
 InfoPlaces InfoPlaces::for_width(std::int32_t canvas_width) noexcept {
     return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
 }
 
+// Columns and widths that grow with the canvas, up to a readable line length.
 std::int32_t InfoPlaces::card_columns() const noexcept {
     return std::min((392 + extra()) / 196, 4);
 }
@@ -52,6 +55,7 @@ std::int32_t InfoPlaces::entry_text(int columns) const noexcept {
     return std::min(186 + extra() - entries(columns), kLongestLine);
 }
 
+// The wide background: the pipes above and below the field continued.
 render::Sprite make_wide_info_background(const render::Sprite& background, std::int32_t width) {
     const std::int32_t extra = width - kScreenSize.w;
     // Pipes between two clamps: above the field from column 240 to 595, below it from 240 to 485, where the frame of

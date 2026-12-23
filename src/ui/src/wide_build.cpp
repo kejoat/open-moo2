@@ -10,6 +10,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Where the build screen's extra width goes and where the plate is cut.
 constexpr std::int32_t kTwoColumns = 190;  // extra columns from which a long building list gets a second column
 constexpr std::int32_t kFirstWide = 214;   // 854 columns, the common 16:9 canvas: the shares are chosen for it
 constexpr std::int32_t kColumnGap = 10;    // between the two columns of names
@@ -22,6 +23,7 @@ constexpr std::int32_t kPanelSplit = 293;  // right of the item picture
 constexpr std::int32_t kShipsSplit = 470;  // between the middle panel and the ship list
 
 // Rows of the plate that reach from the border to a button: they are continued with their own columns.
+// A span of rows.
 struct Rows {
     std::int32_t top = 0;
     std::int32_t bottom = 0;
@@ -30,6 +32,7 @@ constexpr std::array<Rows, 2> kClamps{{{376, 400}, {444, kPlateBottom}}};
 // Plain parts of the plate.
 constexpr std::array<render::Rect, 2> kPlain{{{500, 333, 110, 7}, {492, 365, 128, 9}}};
 
+// Row distance and font of a list by the number of its entries.
 std::int32_t list_pitch(std::size_t count, std::int32_t bottom) {
     // The original's list fit: the space between the first row and the bottom edge over the number of rows, at most
     // the normal pitch.
@@ -68,6 +71,7 @@ void fill_plate(render::Framebuffer8& picture, const render::Framebuffer8& origi
 
 }  // namespace
 
+// The place of a list entry, and the entry under a point.
 render::Point BuildListPlace::at(std::size_t entry) const noexcept {
     const std::size_t in_column = std::max<std::size_t>(rows, 1);
     return {x + step * static_cast<std::int32_t>(entry / in_column),
@@ -87,6 +91,7 @@ std::optional<std::size_t> BuildListPlace::entry_at(render::Point p) const noexc
     return row < rows ? column * rows + row : static_cast<std::size_t>(columns) * rows;
 }
 
+// Splits the extra width over building list, middle panel and ship list.
 BuildLayout BuildLayout::for_width(std::int32_t canvas_width) {
     BuildLayout l;
     l.width = std::max(canvas_width / 2 * 2, kScreenSize.w);
@@ -101,6 +106,7 @@ BuildLayout BuildLayout::for_width(std::int32_t canvas_width) {
     return l;
 }
 
+// The building list; a long one on a wide canvas gets two columns.
 BuildListPlace BuildLayout::buildings(std::size_t count) const noexcept {
     BuildListPlace p{.x = kBuildLeftX, .width = kBuildLeftWidth + left, .rows = count};
     if (extra() >= kTwoColumns && list_pitch(count, kBuildListBottom) < kBuildListPitch) {
@@ -113,6 +119,7 @@ BuildListPlace BuildLayout::buildings(std::size_t count) const noexcept {
     return p;
 }
 
+// The ship list.
 BuildListPlace BuildLayout::ships(std::size_t count) const noexcept {
     return {.x = kBuildRightX + ships_x(),
             .width = kBuildRightWidth + right,
@@ -120,6 +127,7 @@ BuildListPlace BuildLayout::ships(std::size_t count) const noexcept {
             .rows = count};
 }
 
+// Where the build screen's picture is cut, by row.
 std::vector<PictureBand> BuildLayout::bands() const {
     // The panels are holes; only the rails above and below them and the lines between the queue's slots are continued.
     const ColumnInsert list{.at = 110, .count = left, .from = 110, .length = 40};
@@ -144,6 +152,7 @@ std::vector<PictureBand> BuildLayout::bands() const {
               {.at = 580, .count = right, .from = 533, .length = 60}}}};
 }
 
+// The help areas moved with the panels.
 ScreenHelp BuildLayout::help() const {
     ScreenHelp out = help::build();
     if (extra() == 0) {
@@ -167,6 +176,7 @@ ScreenHelp BuildLayout::help() const {
     return out;
 }
 
+// The font in which the names fit the list.
 render::TextStyle build_list_style(const render::FontSet& fonts, render::TextStyle style, const BuildListPlace& place,
                                    std::span<const std::string> names, bool wide) {
     const auto too_wide = [&](const std::string& name) { return render::text_width(fonts, style, name) > place.width; };
@@ -189,6 +199,7 @@ render::TextStyle build_list_style(const render::FontSet& fonts, render::TextSty
     return style;
 }
 
+// The wide frame with its holes kept.
 render::Sprite make_wide_build_frame(const render::Sprite& frame, const BuildLayout& layout) {
     // A pixel that shows what was there before is a hole: the frame is drawn over two different colours.
     render::Framebuffer8 on_black(kScreenSize, 0);
