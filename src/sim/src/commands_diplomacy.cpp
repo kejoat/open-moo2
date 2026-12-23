@@ -1353,9 +1353,8 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
     if (shows_reply(command, out)) {
         out.reply_wording = draw_wording(ts.rng);
     }
-    if (out.ok()) {
-        OPENMOO2_LOG_DEBUG("sim", "diplomacy: {} (answer {}, reply {:#x})", out.message, out.answer, out.reply);
-    }
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: {} (done {}, answer {}, reply {:#x})", out.message, out.ok(), out.answer,
+                       out.reply);
     // A demand or proposal that brings the relations to the bottom ends the talks: the empire says so after its reply.
     if (out.ok() && partner >= 0 && !is_human(ts, partner) && worst_relation(ts, command.player, partner) < -99) {
         out.farewell_wording = draw_wording(ts.rng);
