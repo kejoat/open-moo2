@@ -151,6 +151,7 @@ class WishNeedsContact(unittest.TestCase):
     right before it runs, so a wish needs real range contact (a poked flag is wiped first)."""
 
     def run_chooser(self, contact):
+        """Runs the AI chooser for one contact."""
         import diplomacy_ai as A
         d = make(3, human=(0,), rng=Script(1, 12, 12, 12, 300, 1, 1, 1))
         d.set8(1, D.O_CONTACT, 0, contact)

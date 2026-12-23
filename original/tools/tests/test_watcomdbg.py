@@ -19,6 +19,7 @@ CODE_BASE, DATA_BASE = 0x10000, 0x170000
 
 
 def pstr(s: str) -> bytes:
+    """A length-prefixed string."""
     b = s.encode("latin-1")
     return bytes([len(b)]) + b
 
@@ -29,6 +30,7 @@ def rec(code: int, payload: bytes) -> bytes:
 
 
 def idx(i: int) -> bytes:
+    """An index in the debug format."""
     return bytes([i]) if i < 0x80 else bytes([0x80 | (i >> 8), i & 0xFF])
 
 
@@ -47,6 +49,7 @@ def program_part(via_lfanew: bool = True) -> bytes:
 
 
 def locals_block() -> bytes:
+    """A debug block with local variables."""
     b = rec(0x12, struct.pack("<IH", 0x20, 2) + idx(2) + b"counter")  # module variable at 2:0x20
     b += rec(0x32, struct.pack("<IH", 0x10, 1))  # SET_BASE386 1:0x10
     main_at = len(b)
@@ -62,6 +65,7 @@ def locals_block() -> bytes:
 
 
 def types_block() -> bytes:
+    """A debug block with types."""
     t = rec(0x13, struct.pack("<I", 0))  # CUE_TABLE, offset patched below (no own index)
     t += rec(0x11, b"struct")  # 1
     t += rec(0x10, b"\x03int")  # 2
@@ -87,12 +91,14 @@ def types_block() -> bytes:
 
 
 def lines_block() -> bytes:
+    """A debug block with line numbers."""
     # addr_info entry of module 0 in segment 1 sits at offset 8 of the address class (after the seg_info header)
     return struct.pack("<IH", 8, 3) + struct.pack("<HI", 10, 0x10) + struct.pack("<HI", 11, 0x18) + \
         struct.pack("<HI", 0x8000 | 4, 0x30)
 
 
 def debug_info(program: bytes, *, bad_order: bool = False, locals_override: bytes | None = None) -> bytes:
+    """A whole synthetic debug information blob."""
     lang = b"C\x00"
     segs = struct.pack("<HH", 1, 2)
     loc, _, _ = locals_block()
@@ -208,6 +214,7 @@ class ParseTest(unittest.TestCase):
 
 class LocationTest(unittest.TestCase):
     def loc(self, b: bytes) -> str:
+        """Decodes one location expression."""
         return w.read_location(w._Reader(b, 0, len(b), "test"))
 
     def test_entries_and_lists(self):

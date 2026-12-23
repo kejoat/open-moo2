@@ -15,6 +15,7 @@ class FakeRng:
         self.vals, self.asked = list(vals), []
 
     def rnd(self, n):
+        """Returns the scripted values and records the requests."""
         self.asked.append(n)
         return self.vals.pop(0)
 
@@ -31,6 +32,7 @@ def tables():
 
 
 def player(**kw):
+    """A player record with the given fields."""
     rec = bytearray(R.REC_SIZE)
     rec[R.OFF_FIELD_STATE + 1] = 2
     for a in (10, 11, 12, 13, 14, 15, 16):
@@ -135,6 +137,7 @@ def ai_world():
 
 
 def ai_player(specials_done):
+    """A computer player's record."""
     rec = bytearray(R.REC_SIZE)
     for f in (1, 22):
         rec[R.OFF_FIELD_STATE + f] = 2

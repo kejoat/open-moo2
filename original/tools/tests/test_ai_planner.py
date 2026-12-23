@@ -17,6 +17,7 @@ import test_economy as T  # noqa: E402
 
 
 def inputs(g, **kw):
+    """Planner inputs for a synthetic game."""
     pi = P.PlannerInputs(ai=B.AiData(), info=N.AiInfo(bytes(8 * 0x3A)), nm=N.NeedsMem(), strengths=bytes(500 * 16),
                          enroute_human=bytes(72 * 10), planet_worth=bytes(8 * 0x2D0))
     for k, v in kw.items():

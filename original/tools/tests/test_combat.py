@@ -25,12 +25,14 @@ class FixedRng:
         self.state = 0
 
     def rnd(self, n):
+        """Returns the scripted values and records the requests."""
         v = self.values.pop(0) if self.values else n
         assert 1 <= v <= n, (v, n)
         return v
 
 
 def battle(n=4, rng_values=()):
+    """A small synthetic battle."""
     rules = C.Rules()
     rules.weapons[3] = C.Weapon(kind=0, flags=0, dmin=1, dmax=4)
     rules.weapons[9] = C.Weapon(kind=0, flags=0, dmin=5, dmax=20)
@@ -252,6 +254,7 @@ class SpecialWeaponsFightersLeaders(unittest.TestCase):
         self.assertEqual(calls[0], (2, (100 // 20 + 50) * 10 // 100 + 10, 3, 0, 0))     # 15
 
     def _fighter_battle(self, weapon, shots):
+        """A battle with fighters of the given weapon."""
         b = battle(4)
         b.rules.weapons[weapon] = C.Weapon(kind=4, flags=0, dmin=1, dmax=1)
         b.fighter_beam_weapon[0] = 3

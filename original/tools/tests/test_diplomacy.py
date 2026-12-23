@@ -15,6 +15,7 @@ from moo2rng import Moo2Rng  # noqa: E402
 
 
 def make(n=3, human=(0,), seed=1):
+    """A small synthetic game."""
     t = bytearray(D.SLOTS * D.REC)
     d = D.Dip(t, n, Moo2Rng(seed))
     for p in range(n):
@@ -27,6 +28,7 @@ def make(n=3, human=(0,), seed=1):
 
 
 def comps(d, a, b):
+    """The relation fields of one player towards another."""
     return [d.i16(a, c, b) for c in D.O_REL]
 
 

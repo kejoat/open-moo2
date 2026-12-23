@@ -11,6 +11,7 @@ import check_layers  # noqa: E402
 
 
 def make_tree(root: Path, files: dict[str, str]) -> None:
+    """Writes the files of a test tree."""
     for name, text in files.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -19,6 +20,7 @@ def make_tree(root: Path, files: dict[str, str]) -> None:
 
 class CheckLayersTest(unittest.TestCase):
     def run_check(self, files: dict[str, str]) -> list[str]:
+        """Runs the check on a temporary tree."""
         with tempfile.TemporaryDirectory() as tmp:
             make_tree(Path(tmp), files)
             return check_layers.check(Path(tmp))

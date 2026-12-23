@@ -17,6 +17,7 @@ import combat_callees as X  # noqa: E402
 
 
 def tables():
+    """Small technology tables for the tests."""
     t = X.TechTables()
     t.weapon_tech = list(range(100, 140))
     t.weapon_kind = [0] * 10 + [1] * 10 + [3] * 10 + [4] * 10
@@ -31,6 +32,7 @@ def tables():
 
 
 def players(known):
+    """Player records with the given known technologies."""
     buf = bytearray(8 * X.PLAYER_REC)
     for p, techs in known.items():
         for t in techs:

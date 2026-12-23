@@ -32,6 +32,7 @@ TABLE_COST, TABLE_FLAGS = 0x175904, 0x176079
 
 
 def default_exe() -> Path:
+    """The installed EXE of the own copy."""
     for base in HERE.parents:
         p = base / "original" / "install" / "1.31-en" / "ORION2.EXE"
         if p.is_file():

@@ -13,6 +13,7 @@ import ai_fleet_misc as FM  # noqa: E402
 
 
 def sign(x) -> int:
+    """Sign of a number."""
     return (x > 0) - (x < 0)
 
 

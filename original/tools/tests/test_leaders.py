@@ -24,6 +24,7 @@ class Script(Moo2Rng):
         self.asked = []
 
     def rnd(self, n):
+        """Returns the scripted values and records the requests."""
         self.asked.append(n)
         if self.values:
             v = self.values.pop(0)
@@ -33,6 +34,7 @@ class Script(Moo2Rng):
 
 
 def make(n=3, values=(), stardate=35100):
+    """A small synthetic game."""
     t = bytearray(D.SLOTS * D.REC)
     for p in range(n):
         t[p * D.REC + L.O_PENDING_OFFER] = 0xFF
@@ -54,6 +56,7 @@ def make(n=3, values=(), stardate=35100):
 
 
 def put(w, lid, **kw):
+    """Sets fields of a test record."""
     offs = dict(kind=L.L_KIND, status=L.L_STATUS, employer=L.L_EMPLOYER, timer=L.L_TIMER)
     for k, v in kw.items():
         if k == "exp":

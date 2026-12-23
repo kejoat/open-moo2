@@ -14,6 +14,7 @@ import movement as M  # noqa: E402
 
 
 def world(stars, ships=()):
+    """A small synthetic world."""
     st = bytearray((len(stars) + 1) * M.REC_STAR)
     for i, (x, y) in enumerate(stars):
         st[i * M.REC_STAR + M.T_X:i * M.REC_STAR + M.T_X + 2] = x.to_bytes(2, "little")

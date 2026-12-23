@@ -80,6 +80,7 @@ class EmuTest(unittest.TestCase):
         self.o.map(DATA, b"", 0x1000)
 
     def code(self, raw: bytes) -> int:
+        """Places machine code in the emulator."""
         self.o.write(CODE, raw)
         return CODE
 

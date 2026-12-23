@@ -18,11 +18,13 @@ RULES = N.read_rules(HERE.parents[2] / "data" / "rules" / "classic-1.31" / "newg
 
 
 def synthetic_picks() -> list:
+    """Random race picks."""
     rnd = random.Random(3)
     return [[rnd.choice((0, 0, 1, 2, 3, -1)) for _ in range(31)] for _ in range(13)]
 
 
 def synthetic_designs(players: int) -> dict:
+    """Made-up designs per player."""
     out = {}
     for p in range(players):
         out[p] = [bytes([0x41 + s] + [0] * 15) + bytes([s]) + bytes(range(1, 83)) for s in range(6)]
@@ -74,6 +76,7 @@ class LeaderDraws(unittest.TestCase):
 
 class Players(unittest.TestCase):
     def run_game(self, seed, diff, players):
+        """One new game with the given settings."""
         g = Moo2Rng(seed)
         N.leader_init_draws(g, RULES)
         pd = N.draw_players(g, RULES, players, 0, 5, 0, diff, synthetic_picks())
@@ -148,6 +151,7 @@ class Fleets(unittest.TestCase):
         self.assertEqual(rec[0x76:], bytes(0x81 - 0x76))
 
     def homes(self):
+        """The home stars of a generated game."""
         return [N.Home(1, 9, 10, 20), N.Home(0, 4, 30, 40), N.Home(2, 12, 50, 60)]
 
     def test_average_start_in_home_order_before_monsters(self):

@@ -17,6 +17,7 @@ import combat as C  # noqa: E402
 
 
 def battle(n_missiles=300):
+    """A small synthetic battle."""
     r = C.Rules()
     r.weapons[28] = C.Weapon(kind=4)
     r.weapons[14] = C.Weapon(kind=1)

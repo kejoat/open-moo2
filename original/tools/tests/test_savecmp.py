@@ -12,6 +12,7 @@ from savecmp import COLONY, PLANET, PLAYER, STAR, diff_saves, parse_ignore, summ
 
 
 def blank() -> bytearray:
+    """An empty save of the right size."""
     return bytearray(savecmp.EXPECTED_SIZE)
 
 

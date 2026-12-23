@@ -16,10 +16,12 @@ import lbxtext as T  # noqa: E402
 
 
 def table(count, size, payload):
+    """Builds a record table entry."""
     return struct.pack("<HH", count, size) + payload.ljust(count * size, b"\0")
 
 
 def wav(channels=1, rate=22050, data=b"\x80" * 10, extra=b""):
+    """Builds a small WAV entry."""
     fmt = struct.pack("<HHIIHH", 1, channels, rate, rate * channels, channels, 8)
     body = b"WAVE" + b"fmt " + struct.pack("<I", 16) + fmt + b"data" + struct.pack("<I", len(data)) + data
     if len(data) & 1:
@@ -29,6 +31,7 @@ def wav(channels=1, rate=22050, data=b"\x80" * 10, extra=b""):
 
 
 def archive(name, entries):
+    """An LBX archive of the given entries."""
     pad = b"\0" * (2048 - 8 - 4 * (len(entries) + 1))
     offs, pos = [], 2048
     for e in entries:
@@ -120,6 +123,7 @@ class CliTests(unittest.TestCase):
         self.dir = d
 
     def run_cli(self, *argv):
+        """Runs the command line and returns its output."""
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             rc = T.main(list(argv))
@@ -163,6 +167,7 @@ class CliTests(unittest.TestCase):
 
 class RecordTests(unittest.TestCase):
     def leader(self, name=b"Aa", kind=1, xp=60, a=0x3, b=0x4, gifts=(7, 0, 0), portrait=0):
+        """A test leader record."""
         r = bytearray(59)
         r[: len(name)] = name
         r[15:20] = b"Title"
@@ -185,6 +190,7 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(T.parse_leaders(table(1, 60, b"")), [])
 
     def help_record(self, title=b"T", text=b"body", nxt=0, pic=b"", entry=0, frame=0, cat=0):
+        """Builds a help record."""
         r = bytearray(1403)
         r[: len(title)] = title
         r[80 : 80 + len(pic)] = pic
@@ -227,6 +233,7 @@ class RecordTests(unittest.TestCase):
 class WrapTests(unittest.TestCase):
     @staticmethod
     def w(b):
+        """Builds a text entry from bytes."""
         return 1 if b == 0x2D else 2  # every glyph 2, hyphen 1
 
     def test_breaks_at_spaces(self):

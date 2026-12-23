@@ -15,11 +15,13 @@ CHECK = "## Release checklist\n\n- [{a}] first\n- [{b}] second\n- [ ] owner go\n
 
 
 def doc(rows, c1="met", c2="met", a="x", b="x"):
+    """A parity file with the given rows."""
     return "# T\n\n" + HEAD + rows + "\n" + COV.format(c1=c1, c2=c2) + "\n" + CHECK.format(a=a, b=b)
 
 
 class ParityStatusTest(unittest.TestCase):
     def run_doc(self, text):
+        """The summary made from it."""
         return ps.summarise(*ps.parse(text))
 
     def test_counts_and_closed(self):

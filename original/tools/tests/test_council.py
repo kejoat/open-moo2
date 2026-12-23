@@ -16,6 +16,7 @@ from moo2rng import Moo2Rng  # noqa: E402
 
 
 def make(n=5, human=0, pops=None, seed=1):
+    """A small synthetic game."""
     t = bytearray(D.SLOTS * D.REC)
     d = D.Dip(t, n, Moo2Rng(seed))
     c = C.Council(current=human)

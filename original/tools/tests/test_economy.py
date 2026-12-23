@@ -119,6 +119,7 @@ class Growth(unittest.TestCase):
 
 class Officers(unittest.TestCase):
     def leader(self, g, lid=1, *, value=100, exp=0, skills=0, owner=0, state=0):
+        """A test leader record."""
         ld = g.leaders
         ld.w8(lid, 0x3A, owner)
         ld.w8(lid, 0x39, state)

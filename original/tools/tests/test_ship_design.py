@@ -16,6 +16,7 @@ RULES = S.read_rules()
 
 
 def world(known=(), govt=2, hull_tech=0, cur=0, flag=0, fields=()):
+    """A small synthetic world."""
     t = bytearray(8 * S.PLAYER_REC)
     for p in range(8):
         t[p * S.PLAYER_REC + S.P_GOVERNMENT] = govt
@@ -28,10 +29,12 @@ def world(known=(), govt=2, hull_tech=0, cur=0, flag=0, fields=()):
 
 
 def all_known():
+    """A world where every technology is known."""
     return world(known=[k for k in range(1, 212) if k != 89])        # tech #89 would raise the hull space by a quarter
 
 
 def put_design(w, hull, wid=3, count=1, arc=0x10, ammo=0, mods=0, specials=(), p=0, slot=0):
+    """Writes a design into a player record."""
     d = bytearray(S.DESIGN_REC)
     d[S.D_HULL] = hull
     b = S.D_WEAPONS
@@ -168,6 +171,7 @@ class Script:
         self.values, self.asked = list(values), []
 
     def rnd(self, n):
+        """Returns the scripted values and records the requests."""
         self.asked.append(n)
         v = self.values.pop(0)
         assert 1 <= v <= n
