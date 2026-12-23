@@ -35,6 +35,7 @@ struct ImportScreenHost {
     std::function<void(const AccessSettings&)> keep_access{};
 };
 
+// The buttons of the screen.
 enum class ImportButton : std::uint8_t {
     folder,
     image,
@@ -64,6 +65,7 @@ inline constexpr std::int32_t kDetailLines = 10;  // lines of body text that fit
 inline constexpr render::Size kSideButton{176, 30};
 inline constexpr render::Size kMainButton{200, 36};
 inline constexpr std::int32_t kButtonPad = 8;  // space left and right of a label inside a button
+// Where a button stands.
 [[nodiscard]] render::Rect button_rect(ImportButton button) noexcept;
 // The accessibility switches under the result of the first start: the box and the line of switch `i`.
 inline constexpr render::Rect kAccessBox{16, 252, 608, 160};
@@ -71,6 +73,7 @@ inline constexpr std::int32_t kAccessPitch = 21;
 [[nodiscard]] render::Rect access_rect(std::size_t i) noexcept;
 }  // namespace import_layout
 
+// The import screen: draws the flow's state and passes the player's input to it.
 class ImportScreen final : public ui::Screen {
 public:
     ImportScreen(ImportFlow& flow, Language language, ImportScreenHost host);
@@ -101,6 +104,7 @@ public:
     [[nodiscard]] bool offers_access() const noexcept;
 
 private:
+    // What a button or key does.
     ui::Transition press(ImportButton button);
     ui::Transition leave();
     void flip_access(std::size_t i);

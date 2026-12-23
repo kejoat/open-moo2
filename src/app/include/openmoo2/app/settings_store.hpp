@@ -26,8 +26,10 @@ struct ConfigPlaces {
 };
 [[nodiscard]] ConfigPlaces config_places();  // of this program run
 
+// Where the configuration file of a run was found.
 enum class ConfigPlace : std::uint8_t { none, command_line, environment, portable, program, user };
 
+// The file of this run and what it takes over from.
 struct ConfigLocation {
     ConfigPlace place = ConfigPlace::none;
     std::filesystem::path file{};                // empty = this run has no configuration file
@@ -40,6 +42,7 @@ struct ConfigLocation {
 // user's folder. A headless run has a file only with one of the first two.
 [[nodiscard]] ConfigLocation locate_config(const Options& options, const ConfigPlaces& places);
 
+// The file's settings and its problems.
 struct LoadedConfig {
     PlayerConfig config{};
     std::vector<std::string> warnings{};  // problems of the file's lines, or why it could not be read

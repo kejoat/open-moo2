@@ -21,12 +21,14 @@ namespace openmoo2::app {
 // The galaxy the viewer sees (the map's data); nullopt when the save cannot be read.
 [[nodiscard]] std::optional<sim::GalaxyView> session_galaxy_view(const Session& session);
 
+// One event of a turn, for the message log and for runs of turns.
 struct CollectedEvent {
     TurnEvent event{};
     StopCause cause = StopCause::event;  // what it would stop a run as
     bool logged = true;                  // false: only a reason to stop (a question), not a message
 };
 
+// What the events of a turn came to.
 struct CollectedTurn {
     std::vector<CollectedEvent> events{};
     // (owner, star) of the foreign fleets seen at the viewer's colonies now: the next turn tells which are new.

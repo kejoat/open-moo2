@@ -15,6 +15,7 @@
 
 namespace openmoo2::app {
 
+// Classic = the original's presentation and rules, Modern = the Remake.
 enum class Presentation : std::uint8_t { modern, classic };
 // Which mouse pointer the window shows: the original's own cursor pictures (drawn into the frame) or the system's.
 enum class PointerStyle : std::uint8_t { original, system };
@@ -85,6 +86,7 @@ struct Options {
 };
 // NOLINTEND(readability-redundant-member-init)
 
+// The options of a command line, or why it is wrong.
 struct ParseResult {
     Options options{};
     std::string error{};  // non-empty: the command line is invalid; names the argument and the problem
@@ -100,6 +102,7 @@ struct ParseResult {
 // The pointer the program really uses: --pointer, else the original's in Classic and the system's in Modern.
 [[nodiscard]] PointerStyle pointer_style(const Options& options) noexcept;
 
+// The text of --help.
 [[nodiscard]] std::string_view usage_text() noexcept;
 
 }  // namespace openmoo2::app

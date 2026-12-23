@@ -67,6 +67,7 @@ enum class UndoWhat : std::uint8_t {
 
 inline constexpr std::size_t kUndoSteps = 100;  // more than the orders of any turn
 
+// The orders of this turn that can be taken back (#302).
 class UndoHistory {
 public:
     // Another game: nothing is left of the last one.
@@ -89,6 +90,7 @@ public:
     [[nodiscard]] UndoEnd end() const noexcept { return end_; }
 
 private:
+    // The game as it was before a step.
     struct State {
         std::shared_ptr<const save::SaveFile> save{};
         std::size_t journal = 0;

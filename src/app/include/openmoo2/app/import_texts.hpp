@@ -14,6 +14,7 @@
 
 namespace openmoo2::app {
 
+// The fixed words of the screen in one language.
 struct ImportLabels {
     std::string_view title;
     std::string_view intro;       // what this screen is for
@@ -46,8 +47,10 @@ struct ImportLabels {
     std::string_view dialog_image_filter;
 };
 
+// The labels of the language.
 [[nodiscard]] const ImportLabels& import_labels(Language language) noexcept;
 
+// Colour class of a list entry.
 enum class Tone : unsigned char { good, caution, bad };
 
 // How the entry is marked in the list.

@@ -22,11 +22,13 @@
 
 namespace openmoo2::app {
 
+// One input of a script and the screen tick it happens at.
 struct ScriptedEvent {
     std::int64_t tick = 0;
     ui::InputEvent event{};
 };
 
+// A parsed --input-script file.
 struct InputScript {
     std::vector<ScriptedEvent> events;  // sorted by tick, file order within a tick
 };

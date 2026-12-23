@@ -14,6 +14,7 @@
 
 namespace openmoo2::app {
 
+// What applying a build list did.
 struct ListResult {
     int added = 0;    // items that went into the queue
     int waiting = 0;  // items that wait for their turn

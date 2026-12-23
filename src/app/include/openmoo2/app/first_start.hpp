@@ -13,6 +13,7 @@
 
 namespace openmoo2::app {
 
+// How the first start ended.
 enum class FirstStart : std::uint8_t {
     not_needed,  // nothing to do, the program goes on
     imported,    // the player imported the game, the program goes on
