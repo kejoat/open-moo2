@@ -7,6 +7,7 @@
 #include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -37,8 +38,10 @@ int int_sqrt(std::int64_t value) {
 // Max population of `race` by planet size and type: pollution_proof races get +25 % climate, water_dweller races see
 // tundra and swamp as terran and ocean and terran as gaia, underground races add (size + 1) x 2.
 int Economy::race_max_pop(int size, int ptype, int race) const {
-    const bool pollution_proof = (race < 8 && s_.players.u8(race, pPollutionProof) != 0) || race == 8;
-    if (race < 8 && s_.players.u8(race, pWaterDweller) != 0) {
+    const EmpireLayout& lay = layout_of(s_.players);
+    const bool pollution_proof =
+        (lay.people_of_empire(race) && s_.players.u8(race, pPollutionProof) != 0) || race == lay.android();
+    if (lay.people_of_empire(race) && s_.players.u8(race, pWaterDweller) != 0) {
         if (ptype == 4 || ptype == 6) {
             ptype = 8;
         } else if (ptype == 5 || ptype == 8) {
@@ -47,7 +50,7 @@ int Economy::race_max_pop(int size, int ptype, int race) const {
     }
     const int pct = std::min(pick(r_.climate_pop_percent, ptype) + (pollution_proof ? 25 : 0), 100);
     int v = td(static_cast<std::int64_t>(pct) * pick(r_.size_pop_base, size) + 50, 100);
-    if (race < 8 && s_.players.u8(race, pUnderground) != 0) {
+    if (lay.people_of_empire(race) && s_.players.u8(race, pUnderground) != 0) {
         v += s16((size + 1) * 2);
     }
     return v;

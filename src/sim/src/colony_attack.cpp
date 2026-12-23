@@ -11,6 +11,7 @@
 
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -48,7 +49,7 @@ void block_set16(ground::Block& b, int off, int v) {
 
 // the per-star presence bytes: +7 = colonies of the empire at the star
 void colony_count_add(std::uint8_t* row, int empire, int d) {
-    if (empire >= 0 && empire < 8) {
+    if (kLayout8.empire(empire)) {
         auto& b = row[static_cast<std::size_t>(empire * kBattlePresenceBytes + 7)];
         b = static_cast<std::uint8_t>(b + d);
     }
@@ -196,7 +197,7 @@ bool ColonyAttack::may_surrender(int star, int defender, int attacker) {
 
 // 0x4B11E: the other computer empires dislike the use of biological weapons.
 void ColonyLoss::biological_penalty(int attacker, int star, int amount) {
-    if (attacker >= 8) {
+    if (layout_of(s_.players).special(attacker)) {
         return;
     }
     for (int p = 0; p < s_.num_players; ++p) {
@@ -300,6 +301,7 @@ void ColonyAttack::invade(const std::vector<int>& fleet, int n, int colony, Inva
 // ---------------------------------------------------------------------------------------------------------
 // Outpost, monster or Antaran, human or computer attacker: each takes its own path.
 void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattlePresence& presence, int star) {
+    const EmpireLayout& lay = layout_of(s_.players);
     if (fleet.empty() || n <= 0) {
         OPENMOO2_LOG_WARN("sim", "colony {}: attack without ships in orbit is ignored", colony);
         s_.notes.emplace_back("colony attack without ships in orbit");
@@ -316,21 +318,21 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
     if (s_.colonies.u8(colony, kCoOutpost) != 0) {  // an outpost is simply gone
         destroy_colony(colony, 1);
         colony_count_add(row, defender, -1);
-    } else if (attacker >= 8) {
+    } else if (lay.special(attacker)) {
         // monster sides and side 8 bomb
-        if (attacker >= 10 && attacker <= 14) {
+        if (lay.monster(attacker)) {
             env_.monster_update(attacker, col_planet(colony), -1);
         }
         rec_[0] = static_cast<std::uint8_t>(attacker);
         rec_[1] = static_cast<std::uint8_t>(colony);
-        if (attacker == 10) {
+        if (lay.is(SpecialOwner::monster_1, attacker)) {
             set16(rec_, 3, 0x14);  // overwritten by the bombardment (the original's leftover)
             set16(rec_, 6, 0);
         }
         bombardment(rec_);
         apply_bomb_hits(rec_);
         if (human(defender) && rec_[0x41] != 0) {
-            if (attacker == 10) {
+            if (lay.is(SpecialOwner::monster_1, attacker)) {
                 env_.screen("monster_clip", colony, attacker);
                 if (rec_[0x42] == 0) {  // the planet turns barren
                     const int planet = col_planet(colony);
@@ -354,7 +356,7 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
     } else {
         computer_attacker(fleet, n, colony, row);
     }
-    if (attacker == 8) {  // the Antaran raiders leave
+    if (lay.is(SpecialOwner::invaders, attacker)) {  // the Antaran raiders leave
         for (int k = n - 1; k >= 0; --k) {
             env_.antaran_restock(s_.ships.u8(fleet.at(static_cast<std::size_t>(k)), kShHull));
             env_.remove_ship(fleet.at(static_cast<std::size_t>(k)));
@@ -520,7 +522,7 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
         if (surrendered) {
             OPENMOO2_LOG_DEBUG("sim", "colony {}: empire {} surrenders star {} to empire {}", colony, defender,
                                colony_star, attacker);
-            s_.stars.w8(colony_star, kStSurrender + defender, attacker + 8);
+            s_.stars.w8(colony_star, kStSurrender + defender, layout_of(s_.players).handed_over(attacker));
             env_.make_peace(defender, attacker);
         } else {
             const auto hit = [&] {

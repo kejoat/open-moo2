@@ -11,6 +11,7 @@
 #include "command_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/turn_small.hpp"
 #include "pop_words.hpp"
@@ -185,7 +186,7 @@ CommandResult validate_send(const TurnState& ts, PlayerId player, const SendColo
                       std::format("colony {}: colonist {} does not exist ({} colonists)", o.from, o.pop, count));
     }
     const std::uint32_t picked = ts.colonies.u32(o.from, cPopList + 4 * o.pop);
-    if ((picked & 0xFU) == kPopKindRequiredFarmer) {
+    if (EmpireLayout::kind_of(picked) == layout_of(ts.players).native()) {
         return refuse(CommandRefusal::pop_locked,
                       std::format("colony {}: colonist {} is of a kind that cannot be moved", o.from, o.pop));
     }
@@ -219,7 +220,7 @@ CommandResult change_job(TurnState& ts, int c, int pop, int job, bool& changed) 
     if (job == kKeepJob || pop_job(w) == job) {
         return {};
     }
-    if (CommandResult r = check_new_job(ts.colonies, c, pop, job); !r.ok()) {
+    if (CommandResult r = check_new_job(layout_of(ts.players), ts.colonies, c, pop, job); !r.ok()) {
         return r;
     }
     ts.colonies.w32(c, cPopList + 4 * pop, (w & ~(3U << 7)) | (static_cast<std::uint32_t>(job) << 7));
@@ -323,7 +324,7 @@ CommandResult lift_colonists(TurnState& state, const TurnRules& rules, PlayerId 
         return refuse(CommandRefusal::bad_pop, std::format("colony {}: colonist {} does not exist ({} colonists)", c,
                                                            pop, state.colonies.u8(c, cPops)));
     }
-    if ((state.colonies.u32(c, cPopList + 4 * pop) & 0xFU) == kPopKindRequiredFarmer) {
+    if (EmpireLayout::kind_of(state.colonies.u32(c, cPopList + 4 * pop)) == layout_of(state.players).native()) {
         return refuse(CommandRefusal::pop_locked,
                       std::format("colony {}: colonist {} is of a kind that cannot be moved", c, pop));
     }
