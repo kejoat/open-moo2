@@ -9,6 +9,7 @@
 
 #include "command_support.hpp"
 #include "movement_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 
@@ -17,6 +18,7 @@ using namespace econ;
 
 namespace {
 
+// Offsets in the player, star, colony and ship records; ship kinds.
 constexpr int kEliminated = 0x24;
 constexpr int kTreasury = 0x32;
 constexpr int kStarMarkOwner = 0x14;
@@ -34,7 +36,9 @@ constexpr int kColonyShip = 1;
 constexpr int kOutpostShip = 4;
 constexpr int kNone = -1;
 
+// A refused order.
 CommandResult refuse(CommandRefusal why, std::string message) {
+    OPENMOO2_LOG_DEBUG("sim", "colonise order refused: {}", message);
     return {.refusal = why, .message = std::move(message), .bc = 0, .production = 0};
 }
 
@@ -47,6 +51,7 @@ CommandResult not_in_game(const TurnState& ts, PlayerId player) {
                   std::format("empire {} is not in the game ({} empires)", player, ts.num_players));
 }
 
+// The planet in an orbit of the star, -1 none.
 int star_planet(const RecordTable& stars, int star, int orbit) {
     return stars.i16(star, cmd::kStarOrbits + 2 * orbit);
 }
@@ -84,6 +89,7 @@ int free_ordered_planet(const TurnState& ts, int ship) {
     return planet >= 0 && planet < ts.num_planets && ts.planets.u16(planet, 0) == 0xFFFF ? planet : kNone;
 }
 
+// The turn's bit set of stars that need no question any more.
 bool star_done(const TurnState& ts, int star) {
     const auto byte = static_cast<std::size_t>(star) / 8;
     return byte < ts.colonise_done.size() && ((ts.colonise_done[byte] >> (star & 7)) & 1) != 0;
@@ -96,6 +102,7 @@ void set_star_done(TurnState& ts, int star) {
     }
 }
 
+// What waits at one star for the answer.
 struct Waiting {
     int star = kNone;
     int base = kNone;     // colony with a finished base
@@ -124,6 +131,7 @@ std::optional<Waiting> next_star(const TurnState& ts, int player, const Passed& 
     return std::nullopt;
 }
 
+// The question the screen shows for that star.
 ColoniseQuestion question_of(const TurnState& ts, const Waiting& w) {
     const bool outpost = w.founds_outpost();
     const int ship = w.base != kNone ? kNone : outpost ? w.outpost : w.colony;
@@ -181,6 +189,7 @@ CommandResult check_target(const TurnState& ts, PlayerId player, int star, int p
     return {};
 }
 
+// Founds the colony or outpost and recomputes the star's owner byte.
 void found(EconomyState& st, const TurnRules& rules, int player, int star, int planet, bool outpost) {
     Ai ai(st, rules.economy, rules.ai);
     if (outpost) {
@@ -206,6 +215,7 @@ int refund_bases(EconomyState& st, int player, int star) {
     return bc;
 }
 
+// The ship is used up by the founding.
 void leave_service(EconomyState& st, int ship) {
     st.ships.w16(ship, kShipStar, 0xFFFF);
     st.ships.w8(ship, mov::kShMode, mov::kModeFree);
@@ -255,6 +265,8 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
     if (done) {
         set_star_done(ts, w.star);
     }
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: star {} answered: {} on planet {} (base refund {} BC)", player, w.star,
+                       planet < 0 ? "nothing" : outpost ? "outpost" : "colony", planet, refund);
     finish_turn_reports(ts, rules);
     return {.refusal = CommandRefusal::none,
             .message =
@@ -266,6 +278,7 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
             .production = 0};
 }
 
+// Refusal of an answer for a star that does not ask.
 CommandResult no_question(int star) {
     return refuse(CommandRefusal::bad_star, std::format("star {} has no colonise question to answer now", star));
 }
@@ -273,6 +286,7 @@ CommandResult no_question(int star) {
 }  // namespace
 
 std::optional<ColoniseQuestion> next_colonise_question(const TurnState& ts, PlayerId player) {
+    OPENMOO2_LOG_TRACE("sim", "next colonise question of empire {}", player);
     if (!plays(ts, player) || ts.stardate == 35000) {
         return std::nullopt;  // the original reports nothing at the start of a game
     }
@@ -337,6 +351,8 @@ CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, Play
     EconomyState& st = ts.economy_shell;
     found(st, rules, player, star, o.planet, outpost);
     st.ships.w8(o.ship, mov::kShMode, mov::kModeFree);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: ship {} founds {} on planet {}", player, o.ship,
+                       outpost ? "an outpost" : "a colony", o.planet);
     return {
         .refusal = CommandRefusal::none,
         .message = std::format("ship {}: {} founded on planet {}", o.ship, outpost ? "outpost" : "colony", o.planet),
@@ -344,7 +360,9 @@ CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, Play
         .production = 0};
 }
 
+// What a colony on the planet would give the empire: the numbers of the planet choice.
 ColonyOutlook colony_outlook(const EconomyState& st, const EconomyRules& rules, int planet, int player) {
+    OPENMOO2_LOG_TRACE("sim", "colony outlook of planet {} for empire {}", planet, player);
     constexpr int kFoodTrait = 0x8A1, kIndustryTrait = 0x8A2, kResearchTrait = 0x8A3, kLowGravity = 0x8A9,
                   kHighGravity = 0x8AA, kAquatic = 0x8AB, kTolerant = 0x8B6;
     constexpr int kFarmTech = 0x134, kIndustryTech = 0x183, kResearchTech = 0x16B, kKnown = 3;
