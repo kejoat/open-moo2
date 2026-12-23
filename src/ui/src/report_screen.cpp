@@ -289,12 +289,18 @@ std::string load_technology_lists(Assets& assets, const std::array<std::vector<s
                 }
                 if (auto help = assets.help_text(app)) {
                     entry.help = *help;
+                } else {
+                    OPENMOO2_LOG_WARN("ui", "report screen: no help text of application {}: {}", app, help.error());
                 }
                 if (auto picture = assets.picture("APP_PICS.LBX", app)) {
                     entry.palette = (*picture)->palette;
+                } else {
+                    OPENMOO2_LOG_WARN("ui", "report screen: no palette of application {}: {}", app, picture.error());
                 }
                 if (auto sprite = assets.sprite("APP_PICS.LBX", app)) {
                     entry.picture = *sprite;
+                } else {
+                    OPENMOO2_LOG_WARN("ui", "report screen: no picture of application {}: {}", app, sprite.error());
                 }
                 out.entries.push_back(std::move(entry));
             }

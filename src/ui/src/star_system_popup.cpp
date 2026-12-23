@@ -816,6 +816,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         art->frame = *frame;
         if (auto pressed = assets.sprite(kArchive, kCloseEntry, 1)) {
             art->close_pressed = *pressed;
+        } else {
+            OPENMOO2_LOG_WARN("ui", "star system box: no picture of the pressed button: {}", pressed.error());
         }
     }
     // Title: the given one, the star's name once it is known, else "unexplored".
@@ -887,6 +889,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     std::shared_ptr<const formats::StringTable> estrings;
     if (auto e = assets.e_strings()) {
         estrings = *e;
+    } else {
+        OPENMOO2_LOG_WARN("ui", "star system box: the names for the hover texts are missing: {}", e.error());
     }
     const auto text = [](const std::shared_ptr<const formats::StringTable>& t, std::size_t n) -> std::string {
         if (!t) {
@@ -898,6 +902,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     std::shared_ptr<const std::vector<std::string>> names;
     if (auto t = assets.tech_names()) {
         names = *t;
+    } else {
+        OPENMOO2_LOG_WARN("ui", "star system box: the technology names are missing: {}", t.error());
     }
     const auto name_at = [&](std::size_t n) -> std::string { return names && n < names->size() ? (*names)[n] : ""; };
     const auto count_line = [&](std::size_t number, std::int32_t count) {
