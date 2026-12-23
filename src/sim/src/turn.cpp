@@ -1631,40 +1631,59 @@ void with_research_tables(Ctx& c, EconomyState& st, Fn fn) {
     std::swap(r.players, st.players);
 }
 
-// A technology captured with a colony (0xE4204 on the battle step's tables): the player record part
-// (Research::gain_app), then the side effects the original runs inside the routine: the design refresh and the empire
-// speed and range for most technologies, the star masks of every star for four of them; the colony recalculation of
-// the empire (0xE2D72) is an effect, as in the rest of the battle step. The research bookkeeping of the original runs
-// after the side effects, here before them (no draws in between with Tactical Combat off).
+// A technology captured with a colony (0xE4204 on the battle step's tables). The side effects run inside the gain,
+// where the original has them: the design refresh and the empire speed and range for most technologies, the star masks
+// of every star for four of them, the colony recalculation of the empire (0xE2D72). The rest of the gain follows; its
+// Random_research reveal draws after the rolls of the computer's five designs (#410).
 void battle_gain_tech(Ctx& c, Ai& ai, ColonyLoss& loss, int player, int app) {
     TurnState& ts = c.ts;
     EconomyState& st = ai.state();
+    ResearchState& shell = ts.research_shell;
     OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} captures technology {}", turn_text(ts.stardate), player, app);
-    bool ok = true;
-    with_research_tables(c, st, [player, app, &ok](Research& r) { ok = r.gain_app(player, app); });
-    if (!ok) {
-        c.fail("research", "a technology gain the original would not leave");
-    }
-    for (const auto& e : ts.research_shell.effects) {
-        c.effect("research", {static_cast<std::int64_t>(e.kind), e.player, e.value});
-        if (e.kind == ResearchEffectKind::recalc_design_lists) {
+    // The player table and the generator are lent to the research shell: the battle step gets them back for each call.
+    const auto lent_back = [&shell, &st](const auto& body) {
+        const auto swap = [&shell, &st] {
+            std::swap(shell.players, st.players);
+            std::swap(shell.rng, st.rng);
+        };
+        swap();
+        body();
+        swap();
+    };
+    shell.on_design_lists = [&c, &ts, &st, &lent_back](int p) {
+        lent_back([&c, &ts, &st, p] {
             std::swap(ts.players, st.players);
             std::swap(ts.ships, st.ships);
             std::swap(ts.rng, st.rng);
-            design_update(c, e.player);
+            design_update(c, p);
             std::swap(ts.rng, st.rng);
             std::swap(ts.ships, st.ships);
             std::swap(ts.players, st.players);
             with_movement_tables(c, st, [](Movement& m) { m.update_empires(); });
-        } else if (e.kind == ResearchEffectKind::all_colonies_update) {
-            for (int s = ts.num_stars - 1; s >= 0; --s) {
-                loss.star_masks(s);
+        });
+    };
+    shell.on_recalculation = [&c, &ts, &ai, &loss, &lent_back](ResearchEffectKind kind, int p) {
+        lent_back([&c, &ts, &ai, &loss, kind, p] {
+            if (kind == ResearchEffectKind::all_colonies_update) {
+                for (int s = ts.num_stars - 1; s >= 0; --s) {
+                    loss.star_masks(s);
+                }
+            } else if (kind == ResearchEffectKind::recalc_colonies && !c.hooks.battles_alone) {
+                ai.player_calculations(p);
             }
-        } else if (e.kind == ResearchEffectKind::recalc_colonies && !c.hooks.battles_alone) {
-            ai.player_calculations(e.player);
-        }
+        });
+    };
+    bool ok = true;
+    with_research_tables(c, st, [player, app, &ok](Research& r) { ok = r.gain_app(player, app); });
+    shell.on_design_lists = nullptr;
+    shell.on_recalculation = nullptr;
+    if (!ok) {
+        c.fail("research", "a technology gain the original would not leave");
     }
-    ts.research_shell.effects.clear();
+    for (const auto& e : shell.effects) {
+        c.effect("research", {static_cast<std::int64_t>(e.kind), e.player, e.value});
+    }
+    shell.effects.clear();
 }
 
 // The reward of the empire that beats the guardian, on the battle step's tables.

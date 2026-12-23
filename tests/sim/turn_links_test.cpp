@@ -314,6 +314,54 @@ TEST_CASE("turn links: a technology a spy steals belongs to his empire at once (
     CHECK(stolen);
 }
 
+// The original designs a computer's five warships inside the gain, before the gain's own draw that reveals a hidden
+// application (turn 95 of a recorded game: every compared byte equal only in this order).
+TEST_CASE("turn links: a technology captured with a colony draws the ship designs before the reveal (#410)",
+          "[sim][turn][battles]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kWar = 0x627, kRandomResearch = 0x8B4, kTransports = 6, kTechs = 80;
+    int revealed = 0;
+    for (std::uint32_t seed = 1; seed < 40; ++seed) {
+        CAPTURE(seed);
+        TurnState t = two_empires();
+        t.rng.set_seed(seed * 7919U);
+        t.difficulty = 2;
+        t.players.w8(0, kController, 0);
+        t.players.w8(0, kWar + 1, 5);
+        t.players.w8(1, kWar + 0, 5);
+        t.players.w8(1, kRandomResearch, 1);
+        for (int k = 1; k < kTechs; ++k) {
+            t.players.w8(0, kTech + k, 3);
+        }
+        // Empire 1: a warship and transports with troops at the undefended colony of empire 0.
+        t.num_ships = 1 + kTransports;
+        for (int i = 0; i < t.num_ships; ++i) {
+            t.ships.w8(i, 0x10, i == 0 ? 2 : 0);
+            t.ships.w8(i, 0x11, i == 0 ? 0 : 2);
+            t.ships.w8(i, 0x63, 1);
+            t.ships.w8(i, 0x64, 0);
+            t.ships.w16(i, 0x65, 0);
+        }
+        t.ships.w16(0, 0x1C, 4);  // a beam weapon, eight pieces
+        t.ships.w8(0, 0x1E, 8);
+        t.ships.w8(0, 0x1F, 8);
+        REQUIRE(run_only(t, rules, kStepTurnBattleSearch).ok);
+        if (t.colonies.u8(0, 0) != 1) {
+            continue;  // the colony holds
+        }
+        for (int k = 1; k < 204; ++k) {
+            revealed += t.players.u8(1, kTech + k) == 1 ? 1 : 0;
+        }
+        // rnd(1000) allows a capture, rnd(weights) picks it, then the first design rolls rnd(20).
+        for (std::size_t i = 0; i + 2 < t.draws.size(); ++i) {
+            if (t.draws[i].n == 1000 && t.draws[i + 1].n > 20 && t.draws[i + 1].n < kTechs) {
+                CHECK(t.draws[i + 2].n == 20);
+            }
+        }
+    }
+    CHECK(revealed > 0);  // else the order was not tested
+}
+
 namespace {
 
 constexpr int kPopulation = 0xA6, kAttitude = 0x617, kTreaty = 0x627;

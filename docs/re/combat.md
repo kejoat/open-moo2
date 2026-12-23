@@ -658,6 +658,10 @@ result too; with `--bombard real` the original's own routine runs (2026-12-18, s
   against 125 (computer: 115 + 5 x difficulty) divided by the number of captures + 1, then per pop one more draw against 65
   (55 + 5 x difficulty) for a weighted pick among the old owner's technologies. A captured technology runs the gain routine
   (design refresh, speed and range of the empire, the star masks for four technologies, the empire's colony recalculation).
+  All of this runs inside the gain, before its last part: with Tactical Combat on a computer empire draws the rolls of its five
+  designs first, and an empire with the Random-research pick draws the reveal of a hidden application of the field after them
+  (*verified* 2026-12-23, #410: turn 95 of a recorded game; the remake had the two the other way round, so every later draw of
+  the turn, the player's battle included, was shifted). `battle_gain_tech` in the turn loop, also for the guardian's reward.
 - **Building removal** (`colony_remove_defence_building`, also called by the auto-resolve and the tactical end of combat for
   lost stations and bases): the building byte; stations (8, 40, 41) drop queued ships of hull class 2 and more, building 22
   drops queued transports, building 9 moves the home planet, buildings 3, 8, 14, 40, 41, 45 recompute the star masks (45 also
