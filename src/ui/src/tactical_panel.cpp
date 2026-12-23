@@ -16,6 +16,7 @@
 #include "openmoo2/ui/wrapped_text.hpp"
 #include "tactical_formations.hpp"
 #include "tactical_sprites.hpp"
+#include "tactical_text.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -38,7 +39,6 @@ constexpr std::size_t kEntryBoardBox = 36, kEntryLess = 6, kEntryRaid = 39, kEnt
 constexpr std::size_t kMissileTypes = 7, kFighterTypes = 4, kFacings = 16;
 constexpr int kRaiders = 8;  // the side with fighters of its own, one type only
 
-constexpr std::size_t kTitleFont = 2, kListFont = 1;
 constexpr std::int32_t kNameX = 59, kTitleX = 0x1BD, kTitleY = 0x16A;
 constexpr std::int32_t kListY = 0x17C, kCountRight = 0x7F, kWeaponX = 0x83, kSpecialX = 0x7B;
 constexpr std::int32_t kSystemsX = 0x191, kSystemsY = 0x17B, kValueRight = kSystemsX + 0x55;
@@ -48,54 +48,6 @@ constexpr int kSpecialCount = 0x27;
 constexpr int kSpecialOn = 0xB8;                      // per special slot: 1 = switched on
 constexpr int kWeaponMax = 0xCE, kSpecialMax = 0xEE;  // hit points of the slots when they are whole
 
-// Colour slots of the panel's texts (slot 0, the others).
-render::TextStyle style_of(std::size_t font, std::uint8_t first, std::uint8_t rest) {
-    render::TextStyle s;
-    s.font = font;
-    s.colours.fill(rest);
-    s.colours[0] = first;
-    s.outline_style = 1;  // shadow to the lower right, colour 0
-    s.outline_colour = 0;
-    return s;
-}
-// The titles' and list lines' text styles; a line's colours say lit, used, off or normal.
-render::TextStyle title_style(std::size_t font) {
-    return style_of(font, 0x81, 0x89);
-}
-render::TextStyle line_style(Look look) {
-    render::TextStyle s;
-    switch (look) {
-        case Look::lit:
-            s = style_of(kListFont, 0x53, 0x56);
-            break;
-        case Look::used:
-            s = style_of(kListFont, 0xDF, 0xDC);
-            break;
-        case Look::off:
-            s = style_of(kListFont, 0x48, 0x4A);
-            break;
-        case Look::normal:
-            s = style_of(kListFont, 0x50, 0x53);
-            break;
-    }
-    s.hspace = 1;
-    return s;
-}
-
-// Text drawing: left, right aligned and centred at x.
-void print(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
-           std::int32_t y, std::string_view text) {
-    const auto& clip = surface.clip();
-    render::draw_text(surface.pixels(), fonts, style, {x, y}, text, clip ? &*clip : nullptr);
-}
-void print_right(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
-                 std::int32_t y, std::string_view text) {
-    print(surface, fonts, style, x + 1 - render::text_width(fonts, style, text), y, text);
-}
-void print_centred(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
-                   std::int32_t y, std::string_view text) {
-    print(surface, fonts, style, x - render::text_width(fonts, style, text) / 2, y, text);
-}
 // Small drawing helpers: a sprite, one pixel, a straight line of pixels.
 void put(Surface& surface, const Sprite& sprite, render::Point at) {
     if (sprite) {
@@ -133,15 +85,6 @@ void blip(Surface& surface, std::int32_t x, std::int32_t y, int size, int ramp) 
 // Where a map cell lies on the radar.
 render::Point radar_at(int cell_x, int cell_y) {
     return {kTacticalRadarAt.x + cell_x * 3 / 2, kTacticalRadarAt.y + cell_y * 3 / 2};
-}
-
-// The style of a line of the lists; with `line_colours` blue for what works and orange for what is out of order.
-render::TextStyle shown_style(const Surface& surface, Look look) {
-    render::TextStyle s = line_style(look);
-    if (look != Look::used) {
-        access_battle_text(surface, s, look != Look::off, look == Look::lit);
-    }
-    return s;
 }
 
 // With `signs`: what the colours of a line say, as a mark left of it.
@@ -242,12 +185,12 @@ Look weapon_look(const sim::TacticalState& state, const sim::TacticalBattle* bat
 // One line of the weapon list: shots, name with modification, and ammunition, reload or arc.
 TacticalPanelLine weapon_line(const sim::TacticalState& state, const sim::TacticalBattle* battle,
                               const sim::CombatRules& rules, const TacticalTexts& texts, int cur, int slot,
-                              TacticalTarget target) {
+                              TacticalTarget target, bool mounts) {
     const sim::RecordTable& S = state.combat.ships;
     const int weapon = S.i16(cur, sf::weapon(slot, sf::w_id));
     const int mods = S.u16(cur, sf::weapon(slot, sf::w_mods));
     const int ammo = S.i16(cur, sf::weapon(slot, sf::w_ammo));
-    const int shots = S.u8(cur, sf::weapon(slot, sf::w_shots));
+    const int shots = S.u8(cur, sf::weapon(slot, mounts ? sf::w_count : sf::w_shots));
     const int kind = weapon_kind(rules, weapon);
     TacticalPanelLine l;
     l.slot = slot;
@@ -653,6 +596,53 @@ TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship,
     return p;
 }
 
+// The weapon list of a ship.
+std::vector<TacticalPanelLine> tactical_weapon_lines(const sim::TacticalState& state, const sim::TacticalBattle* battle,
+                                                     const sim::CombatRules& rules, const TacticalTexts& texts,
+                                                     int ship, TacticalTarget target, bool mounts) {
+    std::vector<TacticalPanelLine> out;
+    for (int k = 0; k < 8; ++k) {
+        if (state.combat.ships.i16(ship, sf::weapon(k, sf::w_id)) != 0) {
+            out.push_back(weapon_line(state, battle, rules, texts, ship, k, target, mounts));
+        }
+    }
+    return out;
+}
+
+// The list of its special systems.
+std::vector<TacticalPanelLine> tactical_special_lines(const sim::TacticalState& state, const TacticalTexts& texts,
+                                                      int ship) {
+    const sim::RecordTable& S = state.combat.ships;
+    std::vector<TacticalPanelLine> out;
+    for (int id = 0; id < kSpecialCount; ++id) {
+        if (!bit(S, ship, sf::specials, id)) {
+            continue;
+        }
+        const int slot = static_cast<int>(out.size());
+        TacticalPanelLine l;
+        l.slot = id;
+        l.row = slot;
+        l.text = texts.name(kDesignNameSpecial + static_cast<std::size_t>(id));
+        if (bit(S, ship, sf::damaged_specials, id)) {
+            l.look = Look::off;
+        } else if (slot >= 8 || S.u8(ship, kSpecialOn + slot) != 1) {
+            l.look = Look::used;
+        }
+        out.push_back(std::move(l));
+    }
+    return out;
+}
+
+// Mounts of a slot that would fire now; 0 when nothing is left to fire.
+int tactical_slot_shots(const sim::TacticalState& state, const sim::CombatRules& rules, int ship, int slot) {
+    const sim::RecordTable& S = state.combat.ships;
+    if (slot_spent(state, ship, slot, weapon_kind(rules, S.i16(ship, sf::weapon(slot, sf::w_id))))) {
+        return 0;
+    }
+    const int shots = S.u8(ship, sf::weapon(slot, sf::w_shots));
+    return shots == 0 ? S.u8(ship, sf::weapon(slot, sf::w_count)) : shots;
+}
+
 // Everything the panel shows for the current ship and what the pointer is on.
 TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::TacticalBattle* battle,
                              const sim::CombatRules& rules, const sim::DesignRules* design, const TacticalTexts& texts,
@@ -675,31 +665,8 @@ TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::Tactica
     if (target.stack >= 0) {
         p.stack = panel_stack(state, rules, texts, target.stack);
     }
-    if (specials) {
-        int slot = 0;
-        for (int id = 0; id < kSpecialCount; ++id) {
-            if (!bit(S, cur, sf::specials, id)) {
-                continue;
-            }
-            TacticalPanelLine l;
-            l.slot = id;
-            l.row = slot;
-            l.text = texts.name(kDesignNameSpecial + static_cast<std::size_t>(id));
-            if (bit(S, cur, sf::damaged_specials, id)) {
-                l.look = Look::off;
-            } else if (slot >= 8 || S.u8(cur, kSpecialOn + slot) != 1) {
-                l.look = Look::used;
-            }
-            p.lines.push_back(std::move(l));
-            ++slot;
-        }
-    } else {
-        for (int k = 0; k < 8; ++k) {
-            if (S.i16(cur, sf::weapon(k, sf::w_id)) != 0) {
-                p.lines.push_back(weapon_line(state, battle, rules, texts, cur, k, target));
-            }
-        }
-    }
+    p.lines = specials ? tactical_special_lines(state, texts, cur)
+                       : tactical_weapon_lines(state, battle, rules, texts, cur, target);
     if (cur > 0) {
         const auto add = [&](int message, int value, int y) {
             p.systems.push_back({texts.message(message), std::to_string(value), y});
@@ -1016,12 +983,25 @@ bool tactical_computer_plays(const sim::TacticalState& state, int ship) {
     return !human || state.side_auto == 1;
 }
 
+// The window of the ship under the pointer, in the place of the systems.
+void draw_tactical_target(Surface& surface, const TacticalPanelArt& art, const TacticalPanelShip& ship,
+                          const sim::TacticalState& state, const TacticalPortrait& portrait) {
+    draw_panel_ship(surface, art, ship, kRightX, kTitleX, state, portrait);
+}
+
 // Draws the bottom panel: tabs, pressed buttons, radar or warning, ship windows, list and systems.
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
                          const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick,
                          const TacticalPortrait& portrait, const TacticalRadarNow& radar_now) {
     const auto& fonts = *art.fonts;
-    for (std::size_t k = 0; panel.tabs && k < art.tabs.size(); ++k) {
+    if (panel.specials_apart) {  // the picture of the panel has the SPECIALS tab in it: the plain strip goes over it
+        for (std::int32_t y = kTacticalTabFields[1].y1; y <= kTacticalTabFields[1].y2; ++y) {
+            const auto row = surface.pixels().row(y);
+            std::fill(row.begin() + kTacticalTabFields[1].x1, row.begin() + kTacticalTabFields[1].x2,
+                      row[static_cast<std::size_t>(kTacticalTabFields[1].x2)]);
+        }
+    }
+    for (std::size_t k = 0; panel.tabs && k < (panel.specials_apart ? 1 : art.tabs.size()); ++k) {
         put(surface, art.tabs[k][(k == 1) == panel.tab_specials ? 1 : 0], kTacticalTabs[k]);
     }
     for (std::size_t k = 0; k < kTacticalButtonCount; ++k) {
@@ -1055,7 +1035,7 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
         print_centred(surface, fonts, title_style(kTitleFont), 0xBB, 0x1A2, art.texts.message(tm::no_specials));
     }
     if (panel.right.ship >= 0) {
-        draw_panel_ship(surface, art, panel.right, kRightX, kTitleX, state, portrait);
+        draw_tactical_target(surface, art, panel.right, state, portrait);
         return;
     }
     if (panel.stack.stack >= 0) {

@@ -89,12 +89,14 @@ struct TacticalPanelPlaces {
     [[nodiscard]] std::int32_t on_canvas(std::int32_t panel_x) const;
     // The panel's help areas where its parts stand.
     [[nodiscard]] ScreenHelp on_canvas(ScreenHelp help) const;
-    // Cuts the panel out of a 640 column picture / puts its parts together again.
-    void spread(Surface& canvas, const Surface& panel) const;
+    // Cuts the panel out of a 640 column picture / puts its parts together again; without `plates` what stands between
+    // the parts is left as it is.
+    void spread(Surface& canvas, const Surface& panel, bool plates = true) const;
     void gather(Surface& panel, const Surface& canvas) const;
 };
 
 // Calls `draw` with a surface on which the panel has its original place, and shows the result where its parts stand.
-void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& panel)>& draw);
+// `plates`: the metal between them is drawn, too (the bare panel); else what is there stays.
+void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& panel)>& draw, bool plates = false);
 
 }  // namespace openmoo2::ui

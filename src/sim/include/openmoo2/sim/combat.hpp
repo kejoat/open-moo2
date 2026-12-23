@@ -280,6 +280,18 @@ struct StrategicHooks {
     std::function<void(int)> kill_antaran_offence = [](int) {};
 };
 
+// A beam mount aimed at a target: everything that is fixed before the first roll.
+struct BeamAim {
+    int mods = 0;       // with the weapon's own bits that act like modifications
+    int flags = 0;      // of the weapon
+    int facing = 0;     // the target's shield side that is hit
+    int shots = 1;      // rolls per mount (three with auto fire)
+    int diff = 0;       // added to every roll
+    int threshold = 0;  // the smallest roll that hits
+    int low = 0;        // damage of a shot before reflection and shields
+    int high = 0;
+};
+
 // The combat rules working on one battle's state.
 class Combat {
 public:
@@ -310,6 +322,13 @@ public:
     // To-hit of a range band; {to-hit, damage percent} with modifications; one mount fires.
     [[nodiscard]] int range_to_hit(int i, int band) const;
     [[nodiscard]] std::pair<int, int> beam_modifiers(int i, int band, int mods, int weapon) const;
+    // The aim of a mount of ship a at ship t (or missile stack t); without a target (t < 0) at distance 0.
+    [[nodiscard]] BeamAim beam_aim(int a, int t, int weapon, int mods, int at_missile) const;
+    // The roll that counts after a throw of 1..100, and the damage of a roll that hits.
+    [[nodiscard]] static int beam_roll(const BeamAim& aim, int thrown) noexcept;
+    [[nodiscard]] static int beam_damage(const BeamAim& aim, int roll) noexcept;
+    // A special of the target makes three of ten shots miss.
+    [[nodiscard]] bool dodges_beams(int t, int at_missile) const;
     BeamResult beam_fire(int a, int t, int weapon, int mods, int at_missile);
 
     // ---- damage to a ship (section 5) ----
@@ -354,6 +373,7 @@ public:
     int missile_hit(int m, int dmg);
     [[nodiscard]] int missile_evasion(int t, int owner, int mods, int weapon) const;
     int missile_damage_per_hit(int m);
+    [[nodiscard]] int missile_start_damage(int weapon, int mods, int owner) const;  // before any loss on the way
     [[nodiscard]] int weakest_shield(int t) const;
     void resolve_missile(int m, int x, int y);
 

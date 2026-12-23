@@ -329,6 +329,38 @@ Tried, looked at in full size and not taken:
 | the whole panel in the middle, metal at both sides | two empty plates at the edges, where the eye looks for something |
 | a wider list of weapons | eight short lines in a black box of up to 790 columns |
 
+### The panel's windows
+
+Issue #468, decision S68. `ui/battle_windows.hpp`: `BattleWindowPlaces` says which windows stand where, `draw_battle_windows` fills
+them. They stand in the plates beside the buttons; nothing else of the panel moves. Each has its switch
+([`settings.md`](settings.md)), all on at first.
+
+| Side | Window, the most important first | Columns | Contents |
+|---|---|---|---|
+| own ship, left of the buttons | `battle_numbers` | 153, or 100 without the first number | the weapon list goes on: damage of a shot, of the volley, chance to hit |
+| | `battle_specials` | 150 | the special systems; the list beside it then always shows the weapons, the tab is the window's heading |
+| | `battle_crew` | 101 to 122 | attack, defence, evasion, marines |
+| | `battle_ships_to_move` | 101 to 122 | names of the ships that still have their turn; a click chooses one, the wheel scrolls |
+| ship under the pointer, right of them | `battle_target_systems` | 101 to 146 | shields on the side towards the own ship, armour, structure, defences, distance |
+| | `battle_target_weapons` | 150 | its weapon list |
+| | `battle_target_crew` | 101 to 122 | as above |
+| | (no switch) | 95 | its picture and bars, only beside `battle_target_systems` and where room is left |
+
+- **What fits:** the windows are taken in this order, each at its smallest width, as long as there is room; what is left makes them
+  wider. With everything on: 854 and 960 columns numbers and the target's systems, 1066 also the target's crew, 1280 numbers,
+  special systems, the target's systems and weapons. Below about 850 columns nothing fits.
+- **The own systems stay** while the pointer is on a ship when that ship's systems have a window; its name is then the title. Else
+  its picture covers them, as in the original. Stacks always do.
+- **Numbers:** `TacticalBattle::shot_forecast` counts all 100 throws with the functions the shot itself uses (`Combat::beam_aim`,
+  `beam_roll`, `beam_damage`), so it cannot drift from the rules and draws no random number. Damage is for the target's distance,
+  before its shields and what reflects or absorbs; without a target for distance 0. A shot that goes round the ship counts all
+  four sides, three shots of auto fire count in the volley. The chance stands only at a foreign target the slot reaches (arc,
+  distance, legal). Missiles, torpedoes and bombs have no chance; missiles show the damage at the start (two kinds lose some on
+  the way). Fighters and devices show nothing. Ranges too long for their column are written in thousands ("20k-50k").
+- **Cloaked enemy ships** are left out of every window; the list of ships has only the viewer's.
+- **Look:** title, edges and rows are the systems window's own columns, its plain column goes on; black insides are those of the
+  weapon list.
+
 ## The landing scene and the ground combat
 
 `ui::ScenePlaces` (`ui/wide_scenes.hpp`). Both stand on the colony screen's landscape, continued as there (`wide_colony_backdrop`), so the

@@ -320,7 +320,7 @@ TEST_CASE("settings: the wheel scrolls and the explanation follows the pointer",
     f.screen.handle(mouse(kMove, middle(ui::settings_line_rect(1))));
     CHECK(f.screen.focus() == 0);
     ui::InputEvent wheel = mouse(ui::InputEvent::Type::mouse_wheel, middle(ui::settings_line_rect(1)));
-    wheel.wheel = -20;
+    wheel.wheel = -40;
     f.screen.handle(wheel);
     const std::size_t lines = ui::settings_lines(ui::settings_rows()).size();
     REQUIRE(lines > ui::kSettingsLinesVisible);

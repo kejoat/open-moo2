@@ -363,13 +363,16 @@ ScreenHelp TacticalPanelPlaces::on_canvas(ScreenHelp help) const {
 }
 
 // Panel to canvas: the three parts with plate in the gaps.
-void TacticalPanelPlaces::spread(Surface& canvas, const Surface& panel) const {
+void TacticalPanelPlaces::spread(Surface& canvas, const Surface& panel, bool plates) const {
     for (std::int32_t y = kTacticalPanelAt.y; y < kScreenSize.h; ++y) {
         const auto from = panel.pixels().row(y);
         const auto to = canvas.pixels().row(y);
         const bool plate = y >= kPlateTop && y <= kPlateBottom;  // else a rail of one shade
         std::int32_t x = 0;
         for (const PanelPart& p : kParts) {
+            if (!plates) {
+                x = p.from + p.way(width);
+            }
             for (; x < p.from + p.way(width); ++x) {
                 to[static_cast<std::size_t>(x)] = from[static_cast<std::size_t>(plate ? plate_column(x, y) : p.from)];
             }
@@ -391,7 +394,7 @@ void TacticalPanelPlaces::gather(Surface& panel, const Surface& canvas) const {
 }
 
 // Draws on a 640 column panel and spreads it.
-void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& panel)>& draw) {
+void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& panel)>& draw, bool plates) {
     if (surface.width() == kScreenSize.w) {
         draw(surface);
         return;
@@ -401,7 +404,7 @@ void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& 
     panel.take_frame(surface, 0);  // its colours; the part above the panel does not matter
     places.gather(panel, surface);
     draw(panel);
-    places.spread(surface, panel);
+    places.spread(surface, panel, plates);
 }
 
 }  // namespace openmoo2::ui

@@ -26,6 +26,8 @@
 #include <vector>
 
 #include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/core/comfort_features.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
@@ -201,6 +203,9 @@ struct TacticalMover {
 void draw_tactical_mover(Surface& surface, const TacticalArt& art, const TacticalSetup& setup,
                          const TacticalMover& mover);
 
+// The panel at its place in 640 columns, without any contents.
+void draw_tactical_panel_frame(Surface& panel, const TacticalArt& art);
+
 // Draws the whole screen.
 void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup& setup);
 
@@ -235,6 +240,9 @@ struct TacticalRun {
     int close_after = 0;
     bool animations = true;                                  // off: the ships jump to their new cells
     std::function<void(const audio::EffectOrder&)> sound{};  // plays the battle's sounds; null = silent
+    // The switches of the Remake's additions in use, which the player may change during the battle; null = none.
+    const ComfortFeatures* comforts = nullptr;
+    Language language = Language::english;      // of the remake's own texts
     std::optional<std::int32_t> time_of_day{};  // a clock that stands still for the tremble of fighters (tests)
 };
 
@@ -271,6 +279,7 @@ struct TacticalPick {
                                           std::optional<std::int32_t> left = std::nullopt);
 
 class TacticalPlayer;
+struct BattleWindowPlaces;
 
 // The battle on the screen: input becomes orders, events become animations.
 class TacticalScreen final : public Screen {
@@ -337,6 +346,8 @@ private:
     Transition ask(int message, const sim::TacticalOrder& order, bool close_options = false);
     [[nodiscard]] TacticalTarget target() const;
     [[nodiscard]] TacticalPick pick(render::Point at) const;
+    [[nodiscard]] BattleWindowPlaces windows() const;  // those of a wide panel
+    Transition click_window(render::Point at);
 
     TacticalSetup setup_;
     std::unique_ptr<TacticalCamera> camera_;
@@ -354,8 +365,9 @@ private:
     std::optional<BoxZoom> options_zoom_{};  // where the panel was drawn enlarged (#297, larger boxes)
     bool right_held_ = false;                // the right mouse button went down on the map
     bool fast_ = false;                      // no pauses between the computer's ships (key z)
-    bool scan_open_ = false;  // the window of a scanned ship is open: the panel shows nothing under the pointer
-    int scrolled_ = 0;        // passes the pointer has been at the screen's edge
+    bool scan_open_ = false;         // the window of a scanned ship is open: the panel shows nothing under the pointer
+    std::size_t first_waiting_ = 0;  // the first line of the window with the ships still to move
+    int scrolled_ = 0;               // passes the pointer has been at the screen's edge
     bool ended_ = false;
     std::int32_t wait_ = 0;
     std::int64_t ticks_ = 0;         // screen ticks (60 a second)
