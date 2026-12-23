@@ -158,6 +158,29 @@ TEST_CASE("build queue editor: the bought first item cannot be changed", "[ui][b
     CHECK(b.click_building(5) == ui::BuildNotice::bought_locked);  // removing building 5 = slot 0
 }
 
+TEST_CASE("build queue editor: the original's ship list keeps building 11 one click too long", "[ui][build]") {
+    sim::BuildScreenView v = view_with({7, kE, kE, kE, kE, kE, kE});  // 2 free planets
+    v.whole_moves = false;
+    v.ships = {{sim::kQueueFreighters, false}, {sim::kQueueColonyShip, false}};
+    ui::BuildQueueEditor e(v);
+    CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
+    CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
+    CHECK(e.colony_base_listed());  // no planet is left
+    CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
+    CHECK(!e.colony_base_listed());
+    CHECK(e.queue() == Queue{7, sim::kColonyBaseBuilding, sim::kColonyBaseBuilding, sim::kQueueFreighters, kE, kE, kE});
+    e.click_slot(2);
+    e.click_slot(2);  // one is taken out: the entry does not come back
+    CHECK(!e.colony_base_listed());
+
+    v.whole_moves = true;
+    ui::BuildQueueEditor fixed(v);
+    CHECK(fixed.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
+    CHECK(fixed.colony_base_listed());
+    CHECK(fixed.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
+    CHECK(!fixed.colony_base_listed());
+}
+
 TEST_CASE("build queue editor: building 11 is limited by the free planets; new ships are queued as their code",
           "[ui][build]") {
     ui::BuildQueueEditor e(view_with({kE, kE, kE, kE, kE, kE, kE}));

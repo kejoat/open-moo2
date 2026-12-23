@@ -357,7 +357,7 @@ std::vector<std::int16_t> build_building_list(const BuildScreenTexts& texts, con
 
 std::vector<sim::BuildListEntry> build_ship_list(const sim::BuildScreenView& view, const BuildQueueEditor& editor) {
     std::vector<sim::BuildListEntry> out;
-    if (view.building11_listed && editor.count_of(sim::kColonyBaseBuilding) < view.free_planets) {
+    if (view.building11_listed && editor.colony_base_listed()) {
         out.push_back({sim::kColonyBaseBuilding, false});
     }
     out.insert(out.end(), view.ships.begin(), view.ships.end());

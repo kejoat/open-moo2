@@ -42,6 +42,10 @@ public:
 
     // A click on an entry of the building list: not queued = appended, queued = removed (toggle).
     BuildNotice click_building(std::int16_t code);
+    // Building 11 stands in the ship list (when the colony can build it at all). The original makes the list when the
+    // screen opens and when that entry is clicked, before the item is added: it stays after the last free planet is
+    // taken, and the next click on it adds what stands there then (0xB2D21).
+    [[nodiscard]] bool colony_base_listed() const noexcept;
     // A click on an entry of the ship list: appended (repeatable).
     BuildNotice click_ship(std::int16_t code);
     // A click on queue slot `slot`: the first click picks the item up, a click on another slot moves it before that
@@ -86,6 +90,7 @@ private:
 
     std::vector<sim::BuildListEntry> ships_{};
     int free_planets_ = 0;
+    bool base_listed_ = false;  // the original's list (whole_moves_ off)
     Queue queue_{};
     Queue old_queue_{};  // as the screen opened
     bool autobuild_ = false;

@@ -168,7 +168,7 @@ class Human(L.Game):
                                                        (300, 360), (260, 390)]
             return 'map', (318, 316) if k == 1 else r.choice(some)
         if council in L.COUNCIL:                # the vote; a foreign ruler is refused, or the game is over
-            return 'council', {2: (300, 415 + 21 * r.randrange(3)), 4: (300, 436)}.get(council, (320, 300))
+            return 'council', {2: (253, 415 + 21 * r.randrange(3)), 4: (230, 436)}.get(council, (320, 300))
         if self.in_battle(rgb):
             return 'battle', (AUTO, BATTLE_REST, (320, 440), BATTLE_REST)[times('battle') % 4]
         mid = (320, 240)
