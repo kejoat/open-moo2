@@ -15,6 +15,7 @@ namespace openmoo2::save {
 namespace {
 
 constexpr int kEmpires = 8;
+constexpr std::size_t kPlayerEliminated = 0x24;  // player byte: not 0 = out of the game
 
 // One byte behind the ship table by file offset; reads past the end give 0 and writes are dropped.
 std::uint8_t tail_byte(const SaveFile& save, std::size_t offset) {
@@ -67,6 +68,24 @@ std::vector<sim::MessageRecord> queued_messages(const SaveFile& save, int empire
     OPENMOO2_LOG_TRACE("save", "message queue of empire {}: {} of {} records from {}", empire, s.count, s.capacity,
                        s.first);
     return out;
+}
+
+void share_message_queue(SaveFile& save, const SaveFile& before) {
+    const std::size_t empires = std::min<std::size_t>({before.player_count, before.players.size(), kEmpires});
+    const auto lives = [&before](std::size_t e) { return before.players[e].raw[kPlayerEliminated] == 0; };
+    int living = 0;
+    for (std::size_t e = 0; e < empires; ++e) {
+        living += lives(e) ? 1 : 0;
+    }
+    int k = 0;
+    for (std::size_t e = 0; e < empires; ++e) {
+        const int first = lives(e) ? kMessageSlots * k / living : 0;
+        const int end = lives(e) ? kMessageSlots * (k + 1) / living : 0;
+        set_tail_byte(save, kMessageFirstOffset + e, static_cast<std::uint8_t>(first));
+        set_tail_byte(save, kMessageCapacityOffset + e, static_cast<std::uint8_t>(end - first));
+        k += lives(e) ? 1 : 0;
+    }
+    OPENMOO2_LOG_TRACE("save", "message queue shared by {} of {} empires", living, empires);
 }
 
 void write_queued_messages(SaveFile& save, std::span<const std::pair<int, sim::Message>> messages) {

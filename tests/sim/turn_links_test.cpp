@@ -333,16 +333,36 @@ TEST_CASE("turn links: a technology captured with a colony draws the ship design
         // Empire 1: a warship and transports with troops at the undefended colony of empire 0.
         t.num_ships = 1 + kTransports;
         for (int i = 0; i < t.num_ships; ++i) {
-            t.ships.w8(i, 0x10, i == 0 ? 2 : 0);
             t.ships.w8(i, 0x11, i == 0 ? 0 : 2);
             t.ships.w8(i, 0x63, 1);
             t.ships.w8(i, 0x64, 0);
             t.ships.w16(i, 0x65, 0);
         }
-        t.ships.w16(0, 0x1C, 4);  // a beam weapon, eight pieces
-        t.ships.w8(0, 0x1E, 8);
-        t.ships.w8(0, 0x1F, 8);
-        REQUIRE(run_only(t, rules, kStepTurnBattleSearch).ok);
+        t.ships.w8(0, 0x10, 4);  // a large hull with drive, computer and armour
+        t.ships.w8(0, 0x13, 1);
+        t.ships.w8(0, 0x15, 1);
+        t.ships.w8(0, 0x16, 1);
+        t.ships.w16(0, 0x1C, 4);  // two pieces of a beam weapon: too little to destroy the colony
+        t.ships.w8(0, 0x1E, 2);
+        t.ships.w8(0, 0x1F, 2);
+        t.ships.w8(0, 0x20, 0x10);
+        t.colonies.w8(0, 0x0A, 4);  // four colonists
+        for (int k = 0; k < 4; ++k) {
+            t.colonies.w32(0, 0x0C + 4 * k, 0);
+        }
+        // The search asks a human for the target; the hook names the colony and leaves the fight to the computer.
+        t.players.w8(1, kController, kHuman);
+        TurnHooks hooks;
+        for (int k = 1; k <= kTurnStepCount; ++k) {
+            if (k != kStepTurnBattleSearch) {
+                hooks.replace[static_cast<std::size_t>(k)] = [](TurnState&) {};
+            }
+        }
+        hooks.battle_target = [](TurnState&, EconomyState& st, int, int empire) {
+            st.players.w8(empire, kController, 0);
+            return std::pair<int, int>{-1, 0};
+        };
+        REQUIRE(run_turn(t, rules, hooks).ok);
         if (t.colonies.u8(0, 0) != 1) {
             continue;  // the colony holds
         }

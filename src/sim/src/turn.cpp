@@ -42,7 +42,7 @@ constexpr int kStarHandover = 0x67;
 // Number, name, how much of it is ported, and what it does or leaves out.
 const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {1, "screen_callback_assign", K::ui_only, "installs the progress callback"},
-    {2, "turn_progress_slices", K::ui_only, "progress bar shares"},
+    {2, "turn_progress_slices", K::ui_only, "the message queue's places per living empire: save/message_queue.hpp"},
     {3, "fn_invader_turn", K::ported, "income, buying, attack test and wave of the invaders (#192)"},
     {4, "player_picks_restore", K::ported, "race picks changed with tech #62 come into use (#172)"},
     {5, "ai_compute_data", K::ported,

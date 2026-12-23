@@ -358,6 +358,7 @@ void store_turn_messages(Session& session, save::SaveFile& next, const sim::Turn
             messages.emplace_back(empire, sim::make_message(sim::MessageKind::joke));
         }
     }
+    save::share_message_queue(next, *session.save);  // the game as the turn began
     save::write_queued_messages(next, messages);
     OPENMOO2_LOG_DEBUG("app", "store_turn_messages: {} messages queued", messages.size());
     session.pending_summary = summary_opens(session, next);
