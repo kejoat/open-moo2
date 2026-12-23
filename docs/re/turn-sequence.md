@@ -592,7 +592,7 @@ Control: with the steps 4 and 7 switched off the `roles` set fails in exactly th
 
 Until 2026-12-19 the recorder had a stand-in for the owner marks of the stars (0x8A4C4). Two of the 91 turns with contact therefore held a
 mark the game does not have; the next saves DOSBox wrote have the new value in both. The battle cases of step 25
-(`battle_search_ref.py`) still have stand-ins for the marks, the recalculation of an empire and the elimination; their test leaves the four
+(`battle_search_ref.py`) still have stand-ins for the marks, the recalculation of an empire, the elimination and the monsters' event slots; their test leaves the five
 routines out of the C++ turn as well (`TurnHooks::battles_alone`, 808 of 808 equal), and the whole turns above compare them.
 
 ### Turn number, history block and empire flags (issue #177)
