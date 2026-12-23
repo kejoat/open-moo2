@@ -6,6 +6,7 @@
 
 #include "info_draw.hpp"
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/build_screen.hpp"
@@ -13,6 +14,7 @@
 namespace openmoo2::ui::info {
 namespace {
 
+// Message numbers, name list places and layout of the list.
 constexpr Plate kPlate{218, 60, 612, 414};
 constexpr std::size_t kMsgNone = 16;
 constexpr std::size_t kMsgHeading = 26;
@@ -44,6 +46,7 @@ struct Texts {
     }
 };
 
+// The words of one value of a message.
 std::string value_text(const sim::SummaryValue& value, const Texts& texts) {
     using Kind = sim::SummaryValue::Kind;
     const auto index = static_cast<std::size_t>(std::max(value.value, 0));
@@ -87,6 +90,7 @@ std::string value_text(const sim::SummaryValue& value, const Texts& texts) {
     return {};
 }
 
+// One message from its parts and formats.
 std::string message_text(const sim::SummaryMessage& message, const Texts& texts) {
     std::string out;
     for (const sim::SummaryPart& part : message.parts) {
@@ -109,6 +113,7 @@ std::string message_text(const sim::SummaryMessage& message, const Texts& texts)
     return out;
 }
 
+// A message wrapped to the list's width.
 render::ParagraphLayout layout_of(const InfoArt& art, const std::string& text, const Colours& colours,
                                   const InfoPlaces& places) {
     render::ParagraphStyle paragraph;
@@ -118,12 +123,14 @@ render::ParagraphLayout layout_of(const InfoArt& art, const std::string& text, c
     return render::layout_paragraph(*art.fonts, paragraph, text, places.message_width());
 }
 
+// The message chosen on this page, -1 for none.
 int chosen_message(const InfoState& state) {
     return state.summary_page < state.chosen_messages.size() ? state.chosen_messages[state.summary_page] : -1;
 }
 
 }  // namespace
 
+// Loads the heading and the turn's messages; returns the first error.
 std::string load_summary(Assets& assets, const sim::InfoView& view, InfoArt& art) {
     auto heading = assets.language_message("BILLTEXT.LBX", kMsgHeading);
     auto none = assets.language_message("BILLTEXT.LBX", kMsgNone);
@@ -148,10 +155,12 @@ std::string load_summary(Assets& assets, const sim::InfoView& view, InfoArt& art
         entry.colony = view.messages[k].colony;
         art.summary.messages.push_back(std::move(entry));
     }
+    OPENMOO2_LOG_TRACE("ui", "turn summary loaded: {} messages", art.summary.messages.size());
     place_summary(art, {});
     return {};
 }
 
+// Entry heights and pages for these places.
 void place_summary(InfoArt& art, const InfoPlaces& places) {
     for (InfoListEntry& entry : art.summary.messages) {
         // The list counts in rows of ten pixels although the lines stand further apart.
@@ -161,6 +170,7 @@ void place_summary(InfoArt& art, const InfoPlaces& places) {
     place_entries(art.summary.messages, kListTop, kListBottom, kEntryGap);
 }
 
+// Draws the page.
 void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& state) {
     const render::FontSet& fonts = *art.fonts;
     const InfoPlaces& places = state.places;
@@ -188,10 +198,12 @@ void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& st
     }
 }
 
+// The message under the pointer.
 int message_at(const InfoArt& art, const InfoState& state, render::Point at) {
     return list_entry_at(art.summary.messages, state.summary_page, kListX, state.places.message_width(), at);
 }
 
+// Pointing chooses a message.
 void hover_summary(const InfoArt& art, InfoState& state, render::Point at) {
     if (const int hit = message_at(art, state, at); hit >= 0) {
         if (state.chosen_messages.size() <= state.summary_page) {
@@ -201,13 +213,16 @@ void hover_summary(const InfoArt& art, InfoState& state, render::Point at) {
     }
 }
 
+// Pages the list.
 void turn_summary_page(const InfoArt& art, InfoState& state, int step) {
     const int page = static_cast<int>(state.summary_page) + step;
     if (page >= 0 && page < static_cast<int>(page_count(art.summary.messages))) {
         state.summary_page = static_cast<std::size_t>(page);
+        OPENMOO2_LOG_DEBUG("ui", "turn summary: page {}", state.summary_page);
     }
 }
 
+// The page arrows.
 void click_summary(const InfoArt& art, InfoState& state, render::Point at) {
     at.x -= state.places.extra();
     if (sprite_hit(art.arrows[0], kArrowUpAt, at)) {
@@ -221,6 +236,7 @@ void click_summary(const InfoArt& art, InfoState& state, render::Point at) {
 
 namespace openmoo2::ui {
 
+// The texts of the turn's messages from the player's strings.
 Expected<std::vector<std::string>, std::string> summary_texts(Assets& assets,
                                                               std::span<const sim::SummaryMessage> messages) {
     std::vector<std::string> out;
