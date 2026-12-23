@@ -2,55 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q11",
-			"when": "now",
-			"issue": 164,
-			"title": "Keep the wide screens as they are arranged now?",
-			"asked": "2026-12-22",
-			"about": "On a wide window the Remake does not stretch the screens; it uses the extra width. The pictures show each screen three ways: as in the original, on Full HD and, where it matters, on an ultrawide display. With widescreen switched off everything looks like the original, and Classic is never wide. Not shown: the council, which stays one picture in the middle, because no saved game at hand leads to a vote.",
-			"pictures": [
-				{ "title": "1. Colonies list", "note": "Seven new columns: population, morale, food, industry, pollution, research and money.", "images": [
-					{ "file": "q11-colonies-640.webp", "label": "A normal window, as in the original", "alt": "Colonies list, normal width", "width": 640, "height": 480 },
-					{ "file": "q11-colonies-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Colonies list, wide", "width": 960, "height": 480 },
-					{ "file": "q11-colonies-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Colonies list, very wide", "width": 1280, "height": 480 }
-				] },
-				{ "title": "2. Planets list", "note": "Three new columns: distance, special and owner. In the original, special and owner are squeezed in above and below the name.", "images": [
-					{ "file": "q11-planets-640.webp", "label": "A normal window, as in the original", "alt": "Planets list, normal width", "width": 640, "height": 480 },
-					{ "file": "q11-planets-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Planets list, wide", "width": 960, "height": 480 }
-				] },
-				{ "title": "3. Ship design", "note": "Two new columns: total cost and total space of each weapon.", "images": [
-					{ "file": "q11-design-640.webp", "label": "A normal window, as in the original", "alt": "Ship design, normal width", "width": 640, "height": 480 },
-					{ "file": "q11-design-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Ship design, wide", "width": 960, "height": 480 }
-				] },
-				{ "title": "4. What a colony builds", "note": "The lists get wider; a long list of buildings uses two columns.", "images": [
-					{ "file": "q11-building-640.webp", "label": "A normal window, as in the original", "alt": "Building screen, normal width", "width": 640, "height": 480 },
-					{ "file": "q11-building-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Building screen, wide", "width": 960, "height": 480 }
-				] },
-				{ "title": "5. Leaders", "note": "More room for the names and skills. The two maps keep their size, so there is empty space beside them.", "images": [
-					{ "file": "q11-leaders-640.webp", "label": "A normal window, as in the original", "alt": "Leaders, normal width", "width": 640, "height": 480 },
-					{ "file": "q11-leaders-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Leaders, wide", "width": 960, "height": 480 },
-					{ "file": "q11-leaders-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Leaders, very wide", "width": 1280, "height": 480 }
-				] },
-				{ "title": "6. Space battle", "note": "You see much more of the battlefield without scrolling. The panel at the bottom only gets longer: the new part is bare metal.", "images": [
-					{ "file": "q11-battle-640.webp", "label": "A normal window, as in the original", "alt": "Space battle, normal width", "width": 640, "height": 480 },
-					{ "file": "q11-battle-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Space battle, wide", "width": 960, "height": 480 },
-					{ "file": "q11-battle-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Space battle, very wide", "width": 1280, "height": 480 }
-				] },
-				{ "title": "7. Ground combat", "note": "The armies stand at the edges of the window, with more land between them.", "images": [
-					{ "file": "q11-ground-640.webp", "label": "A normal window, as in the original", "alt": "Ground combat, normal width", "width": 640, "height": 480 },
-					{ "file": "q11-ground-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Ground combat, wide", "width": 960, "height": 480 },
-					{ "file": "q11-ground-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Ground combat, very wide", "width": 1280, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Keep everything", "means": "No more work. The bare metal in the battle panel and the empty space beside the leaders' maps stay." },
-				{ "key": "b", "name": "Change single parts", "means": "You write the numbers of the screens you do not like and what bothers you." },
-				{ "key": "c", "name": "Keep everything, but use the empty places", "means": "In battle (6) the list of weapons and the ship's data get wider in place of the bare metal, so long entries fit. For the leaders (5) the star map is spread over the empty space; the stars themselves stay as they are, nothing is stretched. You see test pictures before it is built." }
-			],
-			"recommend": "c",
-			"why": "The lists (1 to 4) and ground combat (7) use the width well. The pictures show that only 5 and 6 leave much of it empty."
-		},
-		{
 			"id": "Q16",
 			"when": "later",
 			"issue": 23,
@@ -89,6 +40,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S65", "issue": 164, "date": "2026-12-23", "title": "Wide screens: keep them, use the empty places of two", "decision": "The colonies list, the planets list, ship design, the building screen and ground combat stay as they are on a wide window. The leaders screen and the bottom panel of the space battle shall use their empty places better, also with additional information.", "effect": "For these two you first get test pictures with several choices as a new question (#468, #469). With widescreen switched off, and in Classic, nothing changes." },
 		{ "id": "S64", "issue": 436, "date": "2026-12-23", "title": "Colonies list: also sort by the people who live there", "decision": "The list gets one more way to sort: colonies with the same people stand together, your own people first.", "effect": "Useful after conquests; a mixed colony counts for its largest group. Classic keeps the original's list (#466)." },
 		{ "id": "S63", "issue": 158, "date": "2026-12-23", "title": "Campaigns and mods of others: players pass them on themselves", "decision": "There are official campaigns, made or chosen by the project. Campaigns of others are not collected or checked by the project: players copy a file into the campaigns folder, or paste a link in the game, which loads the file into the same folder.", "effect": "The campaign browser shows name, description, version and a check number (hash) of each file, so players can compare. In a network game everybody needs exactly the same file; the game checks this before the start. No list, no upload server and no work with files of others (#464, #465)." },
 		{ "id": "S62", "issue": 434, "date": "2026-12-23", "title": "13 empires are told apart by new colours only", "decision": "The five additional empires get new colours and no signs of their own. The colours are as far from the existing eight and from each other as possible, easy to see on the dark map, and chosen with colour-blind players in mind.", "effect": "The map stays calm. The distance between the colours is measured, also as seen with the kinds of colour blindness, and you get pictures of all 13. With 13 colours no choice is clear for every eye, so the optional signs are extended to all 13 empires as part of the new colour-blind support for the whole game (#463)." },
