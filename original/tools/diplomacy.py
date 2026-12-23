@@ -151,6 +151,7 @@ class Dip:
         return self.t[p * REC + off + o]
 
     def i8(self, p: int, off: int, o: int = 0) -> int:
+        """Fields of the player table: empire p, offset off, o the other empire (index)."""
         return s8(self.t[p * REC + off + o])
 
     def set8(self, p: int, off: int, o: int, v: int) -> None:
@@ -205,6 +206,7 @@ def war_partners(d: Dip, a: int, b: int) -> int:
 
 
 def contacts_plus_one(d: Dip, a: int) -> int:
+    """One more than the number of empires a has contact with."""
     return 1 + sum(1 for k in range(d.n) if k != a and d.u8(a, O_CONTACT, k) == 1)
 
 
@@ -222,12 +224,14 @@ def strength_ratio(d: Dip, a: int, b: int) -> int:
 
 
 def score_ratio(d: Dip, a: int, b: int) -> int:
+    """Score of a in percent of the score of b, plus one."""
     x = (d.i16(a, O_SCORE) * 100) & 0xFFFFFFFF
     y = (d.i16(b, O_SCORE) + 1) & 0xFFFFFFFF
     return (x // y + 1) & 0xFFFFFFFF if y else 0
 
 
 def upkeep_ratio(d: Dip, a: int, b: int) -> int:
+    """The same for the upkeep."""
     x = (d.i32(a, O_UPKEEP) * 100) & 0xFFFFFFFF
     y = (d.i32(b, O_UPKEEP) + 1) & 0xFFFFFFFF
     return (x // y + 1) & 0xFFFFFFFF if y else 0
@@ -481,6 +485,7 @@ def end_trade(d: Dip, a: int, b: int) -> None:
 
 
 def _broken_pact_penalty(d: Dip, a: int, b: int, old: int, small: int, big: int, code: int, _flag: int) -> None:
+    """Reputation, attitude and relation costs for the one who broke a pact."""
     if s8(d.u8(b, O_TREATY, a)) < 4 and old == 1:
         d.set8(a, O_REP, b, d.u8(a, O_REP, b) - (big if d.u8(a, O_PERS) == 4 else small))
         r = d.rnd(20) + d.rnd(20)

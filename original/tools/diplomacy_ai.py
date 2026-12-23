@@ -34,16 +34,19 @@ def _offer(d: Dip, eax: int, edx: int, ecx: int, ebx: int, stack: tuple) -> int:
 
 
 def _war_talk(d: Dip, a: int, b: int) -> None:
+    """The war talk, or the stand-in a test has set."""
     from diplomacy_talk import war_talk
     d.war_talk(a, b) if d.war_talk else war_talk(d, a, b)
 
 
 def _wishes(d: Dip, a: int, b: int) -> None:
+    """The AI's wishes, or the stand-in a test has set."""
     from diplomacy_talk import ai_wish
     d.wishes(a, b) if d.wishes else ai_wish(d, a, b)
 
 
 def _human(d: Dip, p: int) -> bool:
+    """Whether the empire is a human player."""
     return d.u8(p, O_CTL) == 100
 
 

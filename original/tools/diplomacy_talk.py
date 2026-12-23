@@ -25,6 +25,7 @@ O_TECH_GOV = 0x89F       # u8: government byte the research model reads
 
 
 def _human(d: Dip, p: int) -> bool:
+    """Whether the empire is a human player."""
     return d.u8(p, O_CTL) == 100
 
 
@@ -34,6 +35,7 @@ def recs_of(d: Dip) -> list:
 
 
 def _options(d: Dip) -> R.Options:
+    """The game options the research model needs."""
     return R.Options(tactical_combat_off=d.tech_options[0], invader_attacks=d.tech_options[1], difficulty=d.difficulty,
                      stardate_x10=d.stardate & 0xFFFFFFFF)
 
@@ -572,6 +574,7 @@ def _add16(ebx: int, w: int) -> int:
 
 
 def _hist(d: Dip, p: int, i: int) -> int:
+    """A byte of the empire's statistics; IndexError outside the table."""
     pos = p * REC + O_HIST + i
     if not 0 <= pos < len(d.t):
         raise IndexError(f"statistics index {i} of empire {p} outside the table")

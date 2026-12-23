@@ -175,6 +175,7 @@ def leaning_score(d: Dip, c: Council, cand: int, voter: int, other: int) -> int:
 
 
 def leans(d: Dip, c: Council, cand: int, voter: int, other: int) -> bool:
+    """Draws whether the voter follows its leaning towards the candidate."""
     sc = leaning_score(d, c, cand, voter, other)
     return d.rnd(VOTE_ROLL) <= sc
 

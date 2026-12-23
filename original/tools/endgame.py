@@ -76,6 +76,7 @@ class End:
         return self.g.num_players
 
     def eff(self, *t) -> None:
+        """Records an effect for the caller and the comparison."""
         self.effects.append(t)
 
 
@@ -257,11 +258,13 @@ def spy_count(w: End, p: int, o: int) -> int:
 
 
 def spy_set_count(w: End, p: int, o: int, n: int) -> None:
+    """Sets the number of spies of p against o, keeping the two mode bits."""
     pl = w.g.players
     pl.w8(p, P_SPIES + o, (pl.u8(p, P_SPIES + o) & 0xC0) | (n & 0x3F))
 
 
 def spy_return_home(w: End, a: int, b: int) -> None:
+    """Sends the spies of a against b home, up to the most an empire can keep."""
     n = spy_count(w, a, b)
     if n != 0:
         n += spy_count(w, a, a)

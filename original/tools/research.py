@@ -100,6 +100,7 @@ class Effects:
     log: list = field(default_factory=list)
 
     def add(self, *what) -> None:
+        """Keeps an effect for the caller and the comparison."""
         self.log.append(what)
 
 
@@ -215,6 +216,7 @@ def may_get(rec, t: Tables, o: Options, a: int) -> bool:
 
 
 def is_special_field(f: int) -> bool:
+    """Whether the field is one of the special fields."""
     return f in SPECIAL_FIELDS
 
 
@@ -433,6 +435,7 @@ def rival_tiers(recs, p: int, t: Tables) -> tuple:
 
 
 def all_special_fields_done(rec) -> bool:
+    """Whether every special field is researched."""
     return all(fstate(rec, f) == 3 for f in sorted(SPECIAL_FIELDS))
 
 

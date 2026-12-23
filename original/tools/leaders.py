@@ -79,6 +79,7 @@ def level_of_exp(exp: int, famous: bool) -> int:
 
 @dataclass
 class World:
+    """The tables the leader rules work on."""
     d: Dip                                   # player table (d.t), empire count (d.n), generator (d.rng)
     leaders: bytearray                       # 67 x 59
     ships: bytearray                         # nships x 0x81
