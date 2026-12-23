@@ -43,6 +43,7 @@ InputEvent click() {
     return e;
 }
 
+// Input events for the screen under test.
 InputEvent key() {
     InputEvent e;
     e.type = InputEvent::Type::key_down;

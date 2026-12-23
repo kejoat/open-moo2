@@ -87,6 +87,7 @@ ui::InputEvent key(ui::Key k, char c = '\0', bool shift = false) {
     e.shift = shift;
     return e;
 }
+// Input events for the screen under test.
 ui::InputEvent letter(char c, bool shift = false) {
     return key(ui::Key::character, c, shift);
 }

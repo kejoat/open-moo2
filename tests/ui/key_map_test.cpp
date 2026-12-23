@@ -36,6 +36,7 @@ ui::InputEvent press(ui::Key k) {
     e.key = k;
     return e;
 }
+// Input events for the screen under test.
 ui::InputEvent click(render::Point at, ui::MouseButton button = ui::MouseButton::left) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;

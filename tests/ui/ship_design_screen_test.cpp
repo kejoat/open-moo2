@@ -71,6 +71,7 @@ ui::InputEvent key(ui::Key k) {
     e.key = k;
     return e;
 }
+// Input events for the screen under test.
 ui::Transition::Kind click(ui::ShipDesignScreen& s, std::int32_t x, std::int32_t y) {
     ui::InputEvent e;
     e.pos = {x, y};

@@ -49,6 +49,7 @@ ui::InputEvent move(render::Point at) {
     return e;
 }
 
+// Input events for the screen under test.
 ui::InputEvent letter(char c) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

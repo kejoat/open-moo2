@@ -60,6 +60,7 @@ ui::InputEvent at(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
     e.pos = {x, y};
     return e;
 }
+// Input events for the screen under test.
 ui::InputEvent click(std::int32_t x, std::int32_t y) {
     return at(ui::InputEvent::Type::mouse_down, x, y);
 }

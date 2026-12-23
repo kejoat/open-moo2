@@ -171,6 +171,7 @@ ui::InputEvent press_at(render::Point at) {
     return e;
 }
 
+// Input events for the screen under test.
 ui::InputEvent key(char c) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

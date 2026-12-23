@@ -26,6 +26,7 @@ ui::InputEvent click_at(std::int32_t x, std::int32_t y) {
     return e;
 }
 
+// Input events for the screen under test.
 ui::InputEvent key(ui::Key k) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;
