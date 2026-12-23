@@ -90,7 +90,7 @@ TEST_CASE("encyclopedia: opens at the page of a record, Tab goes through the are
 
 TEST_CASE("encyclopedia: the parts stand inside the canvas, wider with it", "[ui][book]") {
     for (const std::int32_t width : {640, 854, 1120}) {
-        const ui::EncyclopediaLayout l = ui::encyclopedia_layout(width);
+        const ui::EncyclopediaLayout l = ui::encyclopedia_layout({width, 480});
         CHECK(l.panel.rect().x >= 0);
         CHECK(l.panel.rect().x + l.panel.rect().w <= width);
         CHECK(l.list.x + l.list.w < l.page.x);
@@ -134,9 +134,9 @@ TEST_CASE("technology tree: as many branches as fit, the others by turning; a li
     }
     branches[5].lines[20].kind = ui::TreeLineKind::researching;
     branches[5].lines[10].unfinished = true;
-    CHECK(ui::tree_layout(640, 8).columns == 3);
-    CHECK(ui::tree_layout(854, 8).columns == 4);
-    CHECK(ui::tree_layout(1600, 8).columns == 8);
+    CHECK(ui::tree_layout({640, 480}, 8).columns == 3);
+    CHECK(ui::tree_layout({854, 480}, 8).columns == 4);
+    CHECK(ui::tree_layout({1600, 480}, 8).columns == 8);
     std::size_t opened = 99;
     ui::TechTreeScreen s(nullptr, std::move(branches), Language::english, [&](std::size_t n) {
         opened = n;
@@ -173,10 +173,10 @@ TEST_CASE("technology tree: Close closes it and the window below, a page over it
     ui::TechTreeScreen tree(nullptr, std::vector<ui::TreeBranch>(8), Language::english, {}, flag);
     ui::EncyclopediaScreen page(nullptr, book(), Language::english, 0);
     page.set_over_tree(flag);
-    CHECK(click(ui::encyclopedia_layout(640).back, page).kind == Kind::pop);
+    CHECK(click(ui::encyclopedia_layout({640, 480}).back, page).kind == Kind::pop);
     CHECK_FALSE(*flag);
     CHECK(tree.tick().kind == Kind::stay);
-    CHECK(click(ui::encyclopedia_layout(640).close, page).kind == Kind::pop);
+    CHECK(click(ui::encyclopedia_layout({640, 480}).close, page).kind == Kind::pop);
     CHECK(*flag);
     CHECK(tree.tick().kind == Kind::pop);
     *flag = false;

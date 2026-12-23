@@ -167,7 +167,7 @@ void place_summary(InfoArt& art, const InfoPlaces& places) {
         const auto layout = layout_of(art, entry.text, kNormal, places);
         entry.height = static_cast<std::int32_t>(layout.lines.size()) * layout.pitch / 10 * 10;
     }
-    place_entries(art.summary.messages, kListTop, kListBottom, kEntryGap);
+    place_entries(art.summary.messages, kListTop, kListBottom + places.down(), kEntryGap);
 }
 
 // Draws the page.
@@ -176,12 +176,14 @@ void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& st
     const InfoPlaces& places = state.places;
     Plate plate = kPlate;
     plate.x2 += places.extra();
+    plate.y2 += places.down();
     draw_plates(surface, std::array{plate});
     print_centred(surface, fonts, style(4, kNormal), 414 + places.middle(), 66, art.summary.heading);
     line(surface, {238, 81}, {580 + places.extra(), 81}, kNormal[4]);
     const auto& messages = art.summary.messages;
     draw_arrows(surface, art, {kArrowUpAt.x + places.extra(), kArrowUpAt.y},
-                {kArrowDownAt.x + places.extra(), kArrowDownAt.y}, state.summary_page, page_count(messages));
+                {kArrowDownAt.x + places.extra(), kArrowDownAt.y + places.down()}, state.summary_page,
+                page_count(messages));
     if (messages.empty()) {
         print_centred(surface, fonts, style(4, kNormal), 414 + places.middle(), 216, art.summary.none);
         return;
@@ -227,7 +229,7 @@ void click_summary(const InfoArt& art, InfoState& state, render::Point at) {
     at.x -= state.places.extra();
     if (sprite_hit(art.arrows[0], kArrowUpAt, at)) {
         turn_summary_page(art, state, -1);
-    } else if (sprite_hit(art.arrows[1], kArrowDownAt, at)) {
+    } else if (sprite_hit(art.arrows[1], {kArrowDownAt.x, kArrowDownAt.y + state.places.down()}, at)) {
         turn_summary_page(art, state, 1);
     }
 }

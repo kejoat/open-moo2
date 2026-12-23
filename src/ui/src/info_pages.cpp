@@ -17,14 +17,17 @@ constexpr std::array<std::uint8_t, 3> kPlateLeft{180, 178, 178};
 constexpr std::array<std::uint8_t, 3> kPlateRight{178, 176, 176};
 
 // Plates of the history and technology pages.
-std::array<Plate, 2> history_plates(std::int32_t extra) {
-    return {{{220, 60, 609 + extra, 122}, {220, 132, 609 + extra, 413}}};
+std::array<Plate, 2> history_plates(const InfoPlaces& p) {
+    return {{{220, 60, 609 + p.extra(), 122}, {220, 132, 609 + p.extra(), 413 + p.down()}}};
 }
 std::array<Plate, 4> technology_plates(const TechnologyPlaces& places) {
     const std::int32_t left = 433 + places.list;
     const std::int32_t right = 612 + places.extra;
-    return {
-        {{218, 60, 425 + places.list, 413}, {left, 60, right, 104}, {left, 114, right, 254}, {left, 264, right, 413}}};
+    const std::int32_t bottom = 413 + places.down;
+    return {{{218, 60, 425 + places.list, bottom},
+             {left, 60, right, 104},
+             {left, 114, right, 254},
+             {left, 264, right, bottom}}};
 }
 
 // The graph: the axes cross at (238, 390), one tick mark every 10 pixels with these lengths, over and over.
@@ -34,6 +37,8 @@ constexpr std::int32_t kAxisY = 390;
 constexpr std::int32_t kGraphSteps = 35;
 constexpr std::int32_t kGraphWidth = 350;
 constexpr std::int32_t kGraphTop = 140;
+constexpr std::int32_t kGraphHeight = kAxisY - kGraphTop;  // of the highest value
+constexpr std::int32_t kGraphRows = 25;                    // tick marks above the crossing
 
 // The race cards: a plate and the corner of its text. There are never more than eight.
 constexpr std::size_t kMostCards = 8;
@@ -43,31 +48,35 @@ struct RaceCard {
     Plate plate{};
     render::Point at{};
     std::int32_t wider = 0;  // than the original's
+    std::int32_t higher = 0;
 };
 RaceCard race_card(const InfoPlaces& places, std::size_t slot) {
     const auto columns = static_cast<std::size_t>(places.card_columns());
     const std::int32_t pitch = places.card_pitch();
     const std::int32_t x = 223 + pitch * static_cast<std::int32_t>(slot % columns);
-    const std::int32_t y = slot < columns ? 60 : 243;
-    return {{x, y, x + pitch - 9, y + 170}, {x + 3, y + 4}, pitch - 196};
+    const std::int32_t step = places.card_step();
+    const std::int32_t y = 60 + step * static_cast<std::int32_t>(slot / columns);
+    return {{x, y, x + pitch - 9, y + step - 13}, {x + 3, y + 4}, pitch - 196, step - 183};
 }
 
 // The graph's axes, tick marks and year labels.
 void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
     std::size_t tick = 0;
     const std::int32_t right = kAxisX + state.places.graph();
+    const std::int32_t axis_y = kAxisY + state.places.down();
     for (std::int32_t k = 0; k <= kGraphSteps; ++k) {
         const std::int32_t x = kAxisX - 1 + k * state.places.graph() / kGraphSteps;
-        const std::int32_t bottom = kAxisY + kTickLength[tick % kTickLength.size()];
-        line(surface, {x, kAxisY - 1}, {x, bottom}, kDarkLine);
-        line(surface, {x + 1, kAxisY - 1}, {x + 1, bottom}, kGreenLine);
+        const std::int32_t bottom = axis_y + kTickLength[tick % kTickLength.size()];
+        line(surface, {x, axis_y - 1}, {x, bottom}, kDarkLine);
+        line(surface, {x + 1, axis_y - 1}, {x + 1, bottom}, kGreenLine);
         ++tick;
     }
-    line(surface, {232, kAxisY}, {right, kAxisY}, kGreenLine);
-    line(surface, {kAxisX - 1, kGraphTop}, {kAxisX - 1, kAxisY + 6}, kDarkLine);
-    line(surface, {kAxisX, kGraphTop}, {kAxisX, kAxisY + 6}, kGreenLine);
+    line(surface, {232, axis_y}, {right, axis_y}, kGreenLine);
+    line(surface, {kAxisX - 1, kGraphTop}, {kAxisX - 1, axis_y + 6}, kDarkLine);
+    line(surface, {kAxisX, kGraphTop}, {kAxisX, axis_y + 6}, kGreenLine);
     tick = 0;
-    for (std::int32_t y = kAxisY; y >= kGraphTop; y -= 10) {
+    for (std::int32_t k = 0; k <= kGraphRows; ++k) {
+        const std::int32_t y = axis_y - k * state.places.graph_height() / kGraphRows;
         const std::int32_t left = kAxisX - kTickLength[tick % kTickLength.size()];
         surface.pixels().put({left - 1, y}, kDarkLine);
         line(surface, {left, y}, {kAxisX + 1, y}, kGreenLine);
@@ -80,7 +89,7 @@ void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
         const std::int32_t tenth = date % 10;
         const std::string text =
             tenth == 5 ? std::format("{}{}{}", date / 10, art.date_separator, tenth) : std::format("{}", date / 10);
-        print_centred(surface, *art.fonts, small, kAxisX + 1 + state.places.graph() * k / 7, 400, text);
+        print_centred(surface, *art.fonts, small, kAxisX + 1 + state.places.graph() * k / 7, axis_y + 10, text);
     }
 }
 
@@ -105,6 +114,11 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
     }
     const sim::HistoryCurves curves = sim::history_curves(view, state.graphs);
     const std::int32_t step = sim::history_axis(view.stardate).turn_width;
+    // The row of a value: the curves are 250 rows high in the original.
+    const auto row_of = [&state](auto height) {
+        return kAxisY + state.places.down() -
+               static_cast<std::int32_t>(height) * state.places.graph_height() / kGraphHeight;
+    };
     print(surface, *art.fonts, style(1, kNormal), {246, 138}, std::format("{}", curves.limit));
     for (std::size_t k = view.graph_empires.size(); k-- > 0;) {  // the viewer's curve is on top
         const std::uint8_t colour = kEmpire[view.graph_empires[k].colour][7];
@@ -112,8 +126,8 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
             const auto turn = static_cast<std::int32_t>(i);
             const std::int32_t x = kAxisX + turn * step * state.places.graph() / kGraphWidth;
             const std::int32_t next_x = kAxisX + (turn + 1) * step * state.places.graph() / kGraphWidth;
-            const std::int32_t y = kAxisY - static_cast<std::int32_t>(curves.heights[k][i]);
-            const std::int32_t next = kAxisY - static_cast<std::int32_t>(curves.heights[k][i + 1]);
+            const std::int32_t y = row_of(curves.heights[k][i]);
+            const std::int32_t next = row_of(curves.heights[k][i + 1]);
             line(surface, {x + 1, y + 1}, {next_x + 1, next + 1}, kDarkLine);
             line(surface, {x, y}, {next_x, next}, colour);
         }
@@ -123,7 +137,7 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
             draw_empire_sign(surface,
                              {kAxisX + last * step * state.places.graph() / kGraphWidth + 1 +
                                   static_cast<std::int32_t>(k % 4) * kSignBox,
-                              kAxisY - static_cast<std::int32_t>(curves.heights[k].back())},
+                              row_of(curves.heights[k].back())},
                              view.graph_empires[k].colour);
         }
     }
@@ -185,7 +199,7 @@ void draw(Surface& surface, const InfoSprite& sprite, render::Point at) {
 
 // The history graph page.
 void draw_history_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
-    draw_plates(surface, history_plates(state.places.extra()));
+    draw_plates(surface, history_plates(state.places));
     draw_names(surface, art, view, state);
     draw_axes(surface, art, view, state);
     draw_curves(surface, art, view, state);
@@ -210,7 +224,7 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
         draw_plates(surface, std::array{card.plate});
         const render::Point at = card.at;
         const std::int32_t centre = at.x + 91 + card.wider / 2;
-        surface.set_clip({at.x, at.y, at.x + 182 + card.wider, at.y + kCardHeight - 1});
+        surface.set_clip({at.x, at.y, at.x + 182 + card.wider, at.y + kCardHeight + card.higher - 1});
         if (k >= view.stat_empires.size()) {
             print_centred(surface, fonts, style(4, kNormal), centre, at.y, art.no_contact);
         } else {

@@ -84,8 +84,10 @@ void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& st
 void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& state);
 
 // The texts of the two last pages; the result is the first error (empty = none).
-// Breaks the messages into lines and pages for the width of `places`.
+// Breaks the messages into lines and pages for the size of `places`.
 void place_summary(InfoArt& art, const InfoPlaces& places);
+// The pages of the reference's lists for the rows of `places`.
+void place_reference(InfoArt& art, const InfoPlaces& places);
 [[nodiscard]] std::string load_summary(Assets& assets, const sim::InfoView& view, InfoArt& art);
 [[nodiscard]] std::string load_reference(Assets& assets, InfoArt& art);
 // Input of the two last pages: the pointer chooses, a click turns pages and opens texts.

@@ -204,7 +204,7 @@ TEST_CASE("wide information: the frame is continued, its ends stay", "[ui][info]
     const auto original = columns();
     for (const std::int32_t w : kWidths) {
         CAPTURE(w);
-        const render::Sprite wide = ui::make_wide_info_background(*original, w);
+        const render::Sprite wide = ui::make_wide_info_background(*original, {w, 480}, ui::InfoFrame::report);
         render::Framebuffer8 out(wide.size, 0);
         render::draw_sprite(out, wide, {0, 0}, nullptr);
         bool same = true;

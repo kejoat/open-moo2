@@ -282,12 +282,16 @@ PanelPlace panel_place(std::size_t panel, const RacesPlaces& places) {
     p.knob_x += places.portrait_x(panel);
     p.text_x += places.text_x(panel);
     p.box_x += places.plate_x(panel);
+    for (std::int32_t* y : {&p.portrait_y, &p.bar_y, &p.text_y, &p.strip_y, &p.box_y}) {
+        *y += places.panel_y(panel);
+    }
     return p;
 }
 
 render::Point mode_button_at(std::size_t panel, std::size_t mode, const RacesPlaces& places) {
     static constexpr std::array<std::int32_t, 3> dx{0, 76, 149};
-    return {kPanels[panel].strip_x + dx[mode] + places.mode_x(panel, mode), kPanels[panel].strip_y};
+    return {kPanels[panel].strip_x + dx[mode] + places.mode_x(panel, mode),
+            kPanels[panel].strip_y + places.panel_y(panel)};
 }
 
 }  // namespace
@@ -329,7 +333,8 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
     }
     if (state.mode != RacesMode::none) {  // the chosen button's second frame
         const auto b = static_cast<std::size_t>(state.mode) - 1;
-        draw_sprite(surface, art.chosen_buttons[b], {kRacesButtons[b].x + places.buttons_x(), kRacesButtons[b].y});
+        draw_sprite(surface, art.chosen_buttons[b],
+                    {kRacesButtons[b].x + places.buttons_x(), kRacesButtons[b].y + places.down()});
     }
     if (!art.fonts) {
         return;
@@ -415,8 +420,8 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
     // The viewer's spy values.
     const std::string spy = std::format("{}{}%", art.texts.spy, view.spy_attack);
     const std::string agent = std::format("{}{}%", art.texts.agent, view.spy_defence);
-    print_centered(surface, fonts, make_style(3, kTextColours), 466 + places.spy_x(), 372, spy);
-    print_centered(surface, fonts, make_style(3, kTextColours), 567 + places.agent_x(), 372, agent);
+    print_centered(surface, fonts, make_style(3, kTextColours), 466 + places.spy_x(), 372 + places.down(), spy);
+    print_centered(surface, fonts, make_style(3, kTextColours), 567 + places.agent_x(), 372 + places.down(), agent);
 }
 
 render::Rect races_portrait_rect(std::size_t panel, const RacesPlaces& places) noexcept {
@@ -438,11 +443,11 @@ RacesScreen::RacesScreen(sim::RacesView view, std::shared_ptr<const RacesArt> ar
     OPENMOO2_LOG_DEBUG("ui", "races screen: opened, {} empires listed", view_.rows.size());
 }
 
-// A wide canvas moves the panels and widens the background.
+// A larger canvas moves the panels and continues the background.
 void RacesScreen::canvas_changed() {
-    state_.places = RacesPlaces::for_width(canvas_width());
+    state_.places = RacesPlaces::for_canvas(frame_size());
     state_.wide_background =
-        state_.places.extra() > 0 && art_->background
+        !state_.places.original_size() && art_->background
             ? std::make_shared<const render::Sprite>(make_wide_races_background(*art_->background, state_.places))
             : nullptr;
     state_.hover = -1;
@@ -457,11 +462,11 @@ bool knows_somebody(const sim::RacesView& view) {
 
 // Return, the four mode buttons and the spy modes of the listed empires.
 std::vector<HeldButton> RacesScreen::held_buttons() const {
-    std::vector<HeldButton> out{
-        held_button(art_->return_pressed, {kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y})};
+    std::vector<HeldButton> out{held_button(
+        art_->return_pressed, {kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y + state_.places.down()})};
     for (std::size_t b = 0; knows_somebody(view_) && b < kRacesButtons.size(); ++b) {
-        out.push_back(
-            held_button(art_->chosen_buttons[b], {kRacesButtons[b].x + state_.places.buttons_x(), kRacesButtons[b].y}));
+        out.push_back(held_button(art_->chosen_buttons[b], {kRacesButtons[b].x + state_.places.buttons_x(),
+                                                            kRacesButtons[b].y + state_.places.down()}));
     }
     // The spy modes follow the button themselves; named so a press beside them that ends on one chooses it.
     for (std::size_t k = 0; k < std::min(view_.rows.size(), kPanels.size()); ++k) {
@@ -516,8 +521,8 @@ Transition RacesScreen::handle(const InputEvent& event) {
         for (std::size_t k = 0; k < std::min(view_.rows.size(), kPanels.size()); ++k) {
             const sim::RaceRow& row = view_.rows[k];
             if (row.contact && !row.eliminated &&
-                render::Rect{panel_place(k, state_.places).bar_x - 5, kPanels[k].bar_y - 1, 16, 90}.contains(
-                    event.pos)) {
+                render::Rect{panel_place(k, state_.places).bar_x - 5, panel_place(k, state_.places).bar_y - 1, 16, 90}
+                    .contains(event.pos)) {
                 state_.hover = static_cast<std::int32_t>(k);
             }
         }
@@ -540,7 +545,8 @@ Transition RacesScreen::handle(const InputEvent& event) {
         choose_spy_mode(event.pos);
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
-        if (render::Rect{kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y, 73, 18}.contains(event.pos)) {
+        if (render::Rect{kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y + state_.places.down(), 73, 18}
+                .contains(event.pos)) {
             OPENMOO2_LOG_DEBUG("ui", "races screen: closed by the return button");
             return Transition::pop();
         }
@@ -551,7 +557,8 @@ Transition RacesScreen::handle(const InputEvent& event) {
         }
         // The four buttons choose a mode; while one is on, a click on any of them only leaves it.
         for (std::size_t b = 0; knows_somebody(view_) && b < kRacesButtons.size(); ++b) {
-            if (kRacesButtons[b].contains({event.pos.x - state_.places.buttons_x(), event.pos.y})) {
+            if (kRacesButtons[b].contains(
+                    {event.pos.x - state_.places.buttons_x(), event.pos.y - state_.places.down()})) {
                 press_button(b);
                 return Transition::stay();
             }

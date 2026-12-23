@@ -131,8 +131,8 @@ void draw_chart_number(Surface& surface, const render::FontSet& fonts, std::size
     }
 }
 
-// Income chart: one bar per value, the legends and the net income.
-void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view) {
+// Income chart: one bar per value, the legends (`down` rows lower than in the original) and the net income.
+void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view, std::int32_t down) {
     const render::FontSet& fonts = *art.fonts;
     const sim::InfoChart chart = sim::info_chart(view.chart);
     info::draw(surface, art.bars[0], {30, kBarY});
@@ -148,7 +148,7 @@ void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view)
         }
     }
     for (std::size_t k = 0; k < sim::kInfoChartValues; ++k) {
-        const render::Point at{25, 344 + 16 * static_cast<std::int32_t>(k)};
+        const render::Point at{25, 344 + down + 16 * static_cast<std::int32_t>(k)};
         info::draw(surface, art.legends[k], at);
         if (k > 0) {
             draw_chart_number(surface, fonts, k, {at.x + 9, at.y + 5});
@@ -342,12 +342,12 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     }
     surface.set_pointer_images(art.pointer_images);
     const InfoPlaces& places = state.places;
-    info::fill_rows(surface, {212, 23, 620 + places.extra(), 457}, {178, 179, 179});
+    info::fill_rows(surface, {212, 23, 620 + places.extra(), 457 + places.down()}, {178, 179, 179});
     info::draw(surface, state.wide_background ? state.wide_background : art.background, {0, 0});
     const render::FontSet& fonts = *art.fonts;
     info::print_centred(surface, fonts, info::style(4, info::kNormal), 151, 27,
                         std::format("{}{}{}", view.stardate / 10, art.date_separator, view.stardate % 10));
-    draw_chart(surface, art, view);
+    draw_chart(surface, art, view, places.down());
     const auto page = static_cast<std::size_t>(state.page);
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         info::draw(surface, art.page_buttons[p][p == page ? 1 : 0], kPageButtonAt[p]);
@@ -356,7 +356,8 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     switch (state.page) {
         case InfoPage::history:
             for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
-                info::draw(surface, art.graph_buttons[g][state.graphs[g] ? 1 : 0], {kGraphButtonX[g], kGraphButtonY});
+                info::draw(surface, art.graph_buttons[g][state.graphs[g] ? 1 : 0],
+                           {kGraphButtonX[g], kGraphButtonY + places.down()});
             }
             info::draw_history_page(surface, art, view, state);
             break;
@@ -365,7 +366,7 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
             break;
         case InfoPage::races:
             if (view.stat_empires.size() > places.cards()) {
-                info::draw(surface, art.more_button[0], {kMoreAt.x + places.middle(), kMoreAt.y});
+                info::draw(surface, art.more_button[0], {kMoreAt.x + places.middle(), kMoreAt.y + places.down()});
             }
             info::draw_races_page(surface, art, view, state);
             break;
@@ -403,20 +404,23 @@ void InfoScreen::turn_to(InfoPage page) {
     }
 }
 
-// New width: the lists are cut anew and start at their first page.
+// New size: the lists are cut anew and start at their first page.
 void InfoScreen::canvas_changed() {
-    state_.places = InfoPlaces::for_width(canvas_width());
-    const std::int32_t width = state_.places.width;
-    place_technology_lists(art_->technology, state_.technology, width);
-    state_.wide_background =
-        width > kScreenSize.w && art_->background
-            ? std::make_shared<const render::Sprite>(make_wide_info_background(*art_->background, width))
-            : nullptr;
-    if (art_->fonts) {
-        auto placed = std::make_shared<InfoArt>(*art_);
-        info::place_summary(*placed, state_.places);
-        art_ = std::move(placed);
+    state_.places = InfoPlaces::for_canvas(frame_size());
+    place_technology_lists(art_->technology, state_.technology, frame_size());
+    state_.wide_background = !state_.places.original_size() && art_->background
+                                 ? std::make_shared<const render::Sprite>(make_wide_info_background(
+                                       *art_->background, frame_size(), InfoFrame::information))
+                                 : nullptr;
+    auto placed = std::make_shared<InfoArt>(*art_);
+    if (art_->background) {
+        set_released_tabs(placed->technology, *art_->background, state_.places.down());
     }
+    if (art_->fonts) {
+        info::place_summary(*placed, state_.places);
+    }
+    info::place_reference(*placed, state_.places);
+    art_ = std::move(placed);
     // Pages are cut differently now: the lists begin with their first one.
     state_.race_page = 0;
     state_.summary_page = 0;
@@ -436,8 +440,8 @@ Transition InfoScreen::leave() {
 
 // Buttons react on release.
 std::vector<HeldButton> InfoScreen::held_buttons() const {
-    std::vector<HeldButton> out{
-        held_button(art_->return_pressed, {kReturnField.x + state_.places.extra(), kReturnField.y})};
+    std::vector<HeldButton> out{held_button(
+        art_->return_pressed, {kReturnField.x + state_.places.extra(), kReturnField.y + state_.places.down()})};
     const auto page = static_cast<std::size_t>(state_.page);
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         out.push_back(
@@ -446,13 +450,14 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
     }
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
-            out.push_back(
-                held_button(art_->graph_buttons[g][state_.graphs[g] ? 0 : 1], {kGraphButtonX[g], kGraphButtonY}));
+            out.push_back(held_button(art_->graph_buttons[g][state_.graphs[g] ? 0 : 1],
+                                      {kGraphButtonX[g], kGraphButtonY + state_.places.down()}));
         }
     } else if (state_.page == InfoPage::technology) {
         add_technology_buttons(art_->technology, state_.technology, out);
     } else if (state_.page == InfoPage::races && view_.stat_empires.size() > state_.places.cards()) {
-        out.push_back(held_button(art_->more_button[1], {kMoreAt.x + state_.places.middle(), kMoreAt.y}));
+        out.push_back(
+            held_button(art_->more_button[1], {kMoreAt.x + state_.places.middle(), kMoreAt.y + state_.places.down()}));
     }
     out.push_back(held_everywhere());  // the lines of the pages count where the button is let go
     return out;
@@ -473,7 +478,7 @@ Transition InfoScreen::click(render::Point at) {
     }
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
-            if (hits(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY})) {
+            if (hits(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY + state_.places.down()})) {
                 OPENMOO2_LOG_DEBUG("ui", "info screen: graph {} {}", g, state_.graphs[g] ? "off" : "on");
                 state_.graphs[g] = !state_.graphs[g];
                 if (keep_.graphs) {
@@ -484,7 +489,7 @@ Transition InfoScreen::click(render::Point at) {
     } else if (state_.page == InfoPage::technology) {
         click_technology_lists(art_->technology, state_.technology, at);
     } else if (state_.page == InfoPage::races && view_.stat_empires.size() > state_.places.cards() &&
-               hits(art_->more_button[0], {kMoreAt.x + state_.places.middle(), kMoreAt.y})) {
+               hits(art_->more_button[0], {kMoreAt.x + state_.places.middle(), kMoreAt.y + state_.places.down()})) {
         state_.race_page = 1 - state_.race_page;
     } else if (state_.page == InfoPage::summary) {
         const int message = info::message_at(*art_, state_, at);
@@ -538,7 +543,7 @@ Transition InfoScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
-        if (kReturnField.contains({event.pos.x - state_.places.extra(), event.pos.y})) {
+        if (kReturnField.contains({event.pos.x - state_.places.extra(), event.pos.y - state_.places.down()})) {
             return leave();
         }
         return click(event.pos);
@@ -551,6 +556,9 @@ ScreenHelp InfoScreen::help() const {
     ScreenHelp out = help::information(state_, info::statistics_help(view_, state_));
     if (!out.areas.empty()) {  // the last one is the page
         out.areas.back().x2 = static_cast<std::int16_t>(out.areas.back().x2 + state_.places.extra());
+    }
+    for (HelpArea& a : out.areas) {  // it and the income reach down to the edge
+        a.y2 = static_cast<std::int16_t>(a.y2 + (a.y2 == kScreenSize.h - 1 ? state_.places.down() : 0));
     }
     return out;
 }

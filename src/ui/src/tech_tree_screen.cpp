@@ -15,7 +15,6 @@ namespace {
 // Places and text colours of the technology tree.
 constexpr std::int32_t kMargin = 8;
 constexpr std::int32_t kPanelTop = 4;
-constexpr std::int32_t kPanelHeight = 472;
 constexpr std::int32_t kColumnWish = 176;  // a branch needs about this much
 constexpr std::int32_t kWheelStep = 3;
 
@@ -50,10 +49,11 @@ Style style_of(TreeLineKind kind) noexcept {
 
 }  // namespace
 
-// The panel, columns, rows and buttons for a canvas width.
-TreeLayout tree_layout(std::int32_t width, std::size_t branches) noexcept {
+// The panel, columns, rows and buttons for a canvas.
+TreeLayout tree_layout(render::Size canvas, std::size_t branches) noexcept {
     TreeLayout l;
-    l.panel = {{kMargin, kPanelTop}, {width - 2 * kMargin - kMetalPanelSize.w, kPanelHeight - kMetalPanelSize.h}};
+    l.panel = {{kMargin, kPanelTop},
+               {canvas.w - 2 * kMargin - kMetalPanelSize.w, canvas.h - 2 * kPanelTop - kMetalPanelSize.h}};
     const render::Rect field = l.panel.list();
     const std::int32_t inner = field.w - 16 - kScrollBarWidth;
     l.columns =
@@ -82,7 +82,7 @@ TechTreeScreen::TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<
       language_(language),
       open_page_(std::move(open_page)),
       closing_(std::move(close_all)),
-      layout_(tree_layout(kScreenSize.w, branches_.size())),
+      layout_(tree_layout(kScreenSize, branches_.size())),
       buttons_({layout_.left, layout_.pages, layout_.right, layout_.close}),
       scroll_(layout_.bar, layout_.rows) {
     OPENMOO2_LOG_DEBUG("ui", "technology tree: opened with {} branches", branches_.size());
@@ -130,10 +130,10 @@ void TechTreeScreen::turn(std::int32_t step) {
     OPENMOO2_LOG_DEBUG("ui", "technology tree: branches from {}", first_);
 }
 
-// A new canvas width lays the tree out again.
+// A new canvas size lays the tree out again.
 void TechTreeScreen::canvas_changed() {
     const std::size_t row = scroll_.first();
-    layout_ = tree_layout(canvas_width(), branches_.size());
+    layout_ = tree_layout(frame_size(), branches_.size());
     buttons_ = ButtonRow{{layout_.left, layout_.pages, layout_.right, layout_.close}};
     scroll_ = ListScroller{layout_.bar, layout_.rows};
     measure();

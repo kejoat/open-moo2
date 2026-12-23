@@ -71,17 +71,18 @@ render::Rect PostsPlaces::row(std::int32_t shown) const noexcept {
 }
 
 PostsPlaces posts_places(const LeadersLayout& layout, std::size_t posts) noexcept {
-    constexpr std::int32_t kHeading = 27, kRoomy = 24, kTight = 17, kTwoLines = 25, kRoom = 154, kBar = 19;
+    constexpr std::int32_t kHeading = 27, kRoomy = 24, kTight = 17, kTwoLines = 25, kBar = 19;
     constexpr std::int32_t kThreeColumns = 230;
     const render::Rect box = layout.posts_box();
     PostsPlaces p;
     if (box.w <= 0) {
         return p;
     }
+    const std::int32_t room = box.h - 35;  // below the heading
     p.two_lines = box.w < kThreeColumns;
     const auto count = static_cast<std::int32_t>(posts);
-    p.pitch = p.two_lines ? kTwoLines : count * kRoomy <= kRoom ? kRoomy : kTight;
-    p.visible = kRoom / p.pitch;
+    p.pitch = p.two_lines ? kTwoLines : count * kRoomy <= room ? kRoomy : kTight;
+    p.visible = room / p.pitch;
     p.bar = count > p.visible;
     p.rows = {box.x + 5, box.y + kHeading, box.w - 9 - (p.bar ? kBar : 0), p.visible * p.pitch};
     return p;
@@ -100,8 +101,13 @@ void draw_posts(Surface& surface, const LeadersArt& art, const sim::LeadersView&
     if (places.bar) {  // the scroll bar of the ship page with its arrows stands at the same place
         constexpr std::int32_t kBarLeft = 609, kBarRight = 627;
         const std::int32_t dx = layout.right();
-        surface.set_clip({kBarLeft + dx, box.y, kBarRight + dx, box.y + box.h - 1});
-        draw_sprite(surface, art.fleet_box, {kLeaderBoxAt.x + dx, kLeaderBoxAt.y});
+        constexpr std::int32_t kCut = 120;  // a plain row of the track: below it the picture stands lower
+        for (const bool lower : {false, true}) {
+            const std::int32_t down = lower ? layout.upper() : 0;
+            surface.set_clip(
+                {kBarLeft + dx, lower ? kCut : box.y, kBarRight + dx, lower ? box.y + box.h - 1 : kCut - 1});
+            draw_sprite(surface, art.fleet_box, {kLeaderBoxAt.x + dx, kLeaderBoxAt.y + down});
+        }
         surface.clear_clip();
         ScrollBar bar = state.post_bar;
         bar.visible = places.visible;
