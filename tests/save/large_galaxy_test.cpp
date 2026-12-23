@@ -70,7 +70,8 @@ sim::GalaxySettings galaxy_settings(std::uint8_t size, std::uint8_t players, std
 }
 
 // Everything a new game's save needs, from made-up inputs.
-save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std::uint32_t seed) {
+save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std::uint32_t seed,
+                                   const std::vector<std::string>& options = {"opt.galaxy.double_stars"}) {
     const auto inputs = synthetic_inputs();
     sim::NewGameSettings s;
     s.players = players;
@@ -85,7 +86,7 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     in.seed = seed;
     in.start = sim::new_game_start(rules().new_game, s, 5, 0, seed, picks);
     sim::GalaxySettings gs = sim::make_galaxy_settings(s, in.start.traits, seed);
-    gs.options = sim::galaxy_options_from({"opt.galaxy.double_stars"});
+    gs.options = sim::galaxy_options_from(options);
     const auto galaxy = sim::generate_galaxy(rules().galaxy, inputs, gs);
     if (!galaxy) {
         FAIL(galaxy.error());
@@ -347,4 +348,108 @@ TEST_CASE("large galaxy: an original-size game keeps the original's layout and e
     // fewer slots than the original's are refused
     s.stars.resize(save::kStarSlots - 1);
     CHECK_FALSE(save::serialize_save(s, "small").has_value());
+}
+
+TEST_CASE("wide galaxy: a Remake rule change in no preset, off = the same galaxy", "[galaxy][large][wide]") {
+    const sim::RuleOptionDef* def = sim::find_rule_option(sim::rule_option_registry(), "opt.galaxy.wide");
+    REQUIRE(def != nullptr);
+    CHECK(sim::available_in(*def, sim::RuleMode::remake));
+    CHECK_FALSE(sim::available_in(*def, sim::RuleMode::classic));
+    CHECK(def->implemented);
+    CHECK_FALSE(def->recommended);
+    CHECK(sim::galaxy_options_from({"opt.galaxy.wide"}).wide);
+    CHECK_FALSE(sim::galaxy_options_from({}).wide);
+}
+
+TEST_CASE("wide galaxy: the same stars and area in the shape of a wide window, every size", "[galaxy][large][wide]") {
+    const auto inputs = synthetic_inputs();
+    for (std::uint8_t size = 0; size < 4; ++size) {
+        for (const bool doubled : {false, true}) {
+            INFO("size " << int{size} << " doubled " << doubled);
+            sim::GalaxyOptions plain;
+            plain.double_stars = doubled;
+            sim::GalaxyOptions on = plain;
+            on.wide = true;
+            const auto p = sim::galaxy_dimensions(rules().galaxy, size, plain);
+            const auto d = sim::galaxy_dimensions(rules().galaxy, size, on);
+            CHECK(d.stars == p.stars);
+            CHECK(d.planet_limit == p.planet_limit);
+            CHECK(d.scale == p.scale);
+            CHECK(sim::wide_galaxy(d.extent_x, d.extent_y));
+            CHECK_FALSE(sim::wide_galaxy(p.extent_x, p.extent_y));
+            CHECK(d.even_x == p.extent_x);
+            const double area = static_cast<double>(d.extent_x * d.extent_y) / (p.extent_x * p.extent_y);
+            CHECK(area > 0.99);
+            CHECK(area < 1.01);
+            // the whole map fits into the original's window, and no original save can hold it
+            CHECK(d.extent_x * 10 / d.whole_scale <= 506);
+            CHECK(d.extent_y * 10 / d.whole_scale <= 400);
+            CHECK(d.star_slots > sim::kOriginalStarSlots);
+            for (const std::uint32_t seed : {0x1234U, 0xBADF00DU, 77U}) {
+                auto gs = galaxy_settings(size, 8, seed, doubled);
+                gs.options = on;
+                const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
+                if (!g) {
+                    FAIL(g.error());
+                }
+                CHECK(g->stars.size() == static_cast<std::size_t>(d.stars));
+                CHECK(g->width == d.extent_x);
+                CHECK(g->height == d.extent_y);
+                int right = 0;
+                std::set<std::pair<int, int>> spots;
+                for (const auto& st : g->stars) {
+                    CHECK((st.x >= 0 && st.x <= d.extent_x && st.y >= 0 && st.y <= d.extent_y));
+                    right += st.x > p.extent_x ? 1 : 0;
+                    spots.emplace(st.x, st.y);
+                }
+                CHECK(spots.size() == g->stars.size());
+                CHECK(right > 0);  // the added width is used
+                CHECK(std::ranges::count(g->home_planets, -1) == 0);
+            }
+        }
+    }
+}
+
+TEST_CASE("wide galaxy: turns, the Remake save and its shape, no original save", "[galaxy][large][wide][save]") {
+    const auto in = make_input(6, 0, 0x13572468, {"opt.galaxy.wide"});
+    auto built = save::build_new_game_save(in, "wide");
+    REQUIRE(built.has_value());
+    CHECK(built->star_count == 20);
+    CHECK_FALSE(save::SaveLayout::of(*built).original());
+    REQUIRE(save::check_original_layout(*built, "wide").has_value());
+    const auto block = save::read_galaxy_block(*built, "wide");
+    REQUIRE(block.has_value());
+    CHECK(block->galaxy_width == 607);
+    CHECK(block->galaxy_height == 333);
+    CHECK(block->whole_galaxy_scale == 12);
+    CHECK(save::small_map_shift(*block).x == 0);
+    CHECK(save::small_map_shift(*block).y == (480 - 333) / 2);
+    auto normal = *block;
+    normal.galaxy_width = 506;
+    normal.galaxy_height = 400;
+    CHECK(save::small_map_shift(normal).y == 0);
+    auto state = save::to_turn_state(*built, "wide");
+    REQUIRE(state.has_value());
+    const sim::TurnRules tr = turn_rules();
+    for (int turn = 0; turn < 20; ++turn) {
+        const sim::TurnReport report = sim::run_turn(*state, tr);
+        INFO("turn " << turn << ": " << report.error);
+        REQUIRE(report.ok);
+    }
+    CHECK(state->stars.faults() == 0);
+    REQUIRE_FALSE(save::apply_turn_state(*built, *state, "wide").has_value());
+    const auto remake = save::from_original_save(*built, std::nullopt, save::kOriginNewGame, "", "wide");
+    REQUIRE(remake.has_value());
+    const auto bytes = save::serialize_remake_save(*remake, "wide");
+    REQUIRE(bytes.has_value());
+    const auto parsed = save::parse_remake_save(*bytes, "wide");
+    REQUIRE(parsed.has_value());
+    const auto game = save::to_game_save(*parsed, "wide");
+    REQUIRE(game.has_value());
+    CHECK(*save::serialize_save(*game, "again") == *save::serialize_save(*built, "wide"));
+    const auto view = save::to_game_state(*game, "wide");
+    REQUIRE(view.has_value());
+    CHECK(view->galaxy.width == 607);
+    CHECK(view->galaxy.height == 333);
+    CHECK_FALSE(save::to_original_save(*parsed, "wide").has_value());
 }

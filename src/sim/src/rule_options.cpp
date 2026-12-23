@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 65> kRegistry{{
+constexpr std::array<RuleOptionDef, 66> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -382,6 +382,13 @@ constexpr std::array<RuleOptionDef, 65> kRegistry{{
      "of the next smaller size. No effect on a small galaxy.",
      "1.31: Jede Galaxiegröße hat ihre eigene Karte. Option: Die Sterne der gewählten Größe stehen dichter, auf der "
      "Karte der nächstkleineren Größe. Keine Wirkung auf eine kleine Galaxie."},
+    {"opt.galaxy.wide", O, false, true, "Wide galaxy", "Breite Galaxie",
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is a fifth wider and a sixth lower, so the whole "
+     "map "
+     "fills a wide window. Number and distances of the stars stay. Remake saves only.",
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist ein Fünftel breiter und ein Sechstel "
+     "niedriger, die ganze Karte füllt so ein breites Fenster. Zahl und Abstände der Sterne bleiben. Nur "
+     "Remake-Spielstände."},
     {"opt.newgame.post_warp_start", O, false, true, "Post-warp start", "Start nach dem Warp-Zeitalter",
      "1.31: an average start knows six research fields. Option: at an average start every empire also knows the "
      "technologies that cost up to 250 research points. No effect on the other start levels.",

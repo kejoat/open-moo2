@@ -28,6 +28,13 @@ struct MapExtent {
     std::uint16_t whole_scale = 0;  // the scale that shows everything
 };
 
+// The scale that shows the whole galaxy in this window: `whole_scale` for the original's shape, for a wide galaxy
+// (#432) the closest one at which its width and height fit, so that it fills a wide window.
+[[nodiscard]] std::uint16_t whole_scale_for(const MapExtent& extent, const MapLayout& layout) noexcept;
+
+// The scale the camera shows; never further away than the whole galaxy (a window that became wider may show it closer).
+[[nodiscard]] std::uint16_t scale_of(const MapCamera& camera, const MapExtent& extent) noexcept;
+
 // The galaxy point of the map window's top-left corner. An axis that fits completely is centred; otherwise the view
 // stays inside the galaxy.
 [[nodiscard]] render::Point view_corner(const MapCamera& camera, const MapExtent& extent,

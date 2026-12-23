@@ -108,6 +108,44 @@ TEST_CASE("map camera: zoom and scroll stay inside the galaxy", "[ui][galaxy][wi
     CHECK(ui::zoomed(c, big, l, -3, at) == ui::MapCamera{});  // back to the whole galaxy
 }
 
+TEST_CASE("map camera: a wide galaxy fills a wide window and fits into a narrow one (#432)", "[ui][galaxy][wide]") {
+    const ui::MapExtent huge{.width = 1821, .height = 1000, .whole_scale = 36};
+    struct Case {
+        std::int32_t width;
+        std::uint16_t scale;
+    };
+    // 640 columns: the scale of the save; 16:9: larger than the normal huge galaxy's 30; 21:9: the height decides.
+    for (const Case& c : {Case{640, 36}, Case{854, 26}, Case{960, 25}, Case{1148, 25}, Case{1280, 25}}) {
+        CAPTURE(c.width);
+        const MapLayout l = MapLayout::for_width(c.width);
+        const std::uint16_t scale = ui::whole_scale_for(huge, l);
+        CHECK(scale == c.scale);
+        ui::MapExtent fitted = huge;
+        fitted.whole_scale = scale;
+        CHECK(ui::whole_scale_for(fitted, l) == scale);  // asked again: the same
+        const render::ClipRect a = l.area();
+        const ui::MapViewport v = ui::MapViewport::whole_galaxy(36, 3).seen_by({}, fitted, l);
+        CHECK(v.scale == scale);
+        CHECK(v.whole_scale == scale);
+        const render::Point first = v.to_screen(0, 0);
+        const render::Point last = v.to_screen(1821, 1000);
+        CHECK(first.x >= a.x1 - 1);
+        CHECK(first.y >= a.y1 - 1);
+        CHECK(last.x <= a.x2 + 1);
+        CHECK(last.y <= a.y2 + 1);
+        CHECK(std::abs((first.x - a.x1) - (a.x2 - last.x)) <= 2);  // in the middle
+        CHECK(std::abs((first.y - a.y1) - (a.y2 - last.y)) <= 2);
+        // zoomed in and back; a view further away than the whole galaxy is the whole galaxy
+        const ui::MapCamera near = ui::zoomed({}, fitted, l, 1, {200, 200});
+        CHECK(near.scale == (scale > 30 ? 30 : 20));
+        CHECK(ui::zoomed(near, fitted, l, -1, {200, 200}) == ui::MapCamera{});
+        CHECK(ui::scale_of({.scale = 40, .middle = {}}, fitted) == scale);
+    }
+    // Every other galaxy keeps the scale of its save in every window.
+    const ui::MapExtent normal{.width = 1518, .height = 1200, .whole_scale = 30};
+    CHECK(ui::whole_scale_for(normal, MapLayout::for_width(1280)) == 30);
+}
+
 TEST_CASE("map camera: wheel, drag and arrow keys", "[ui][galaxy][wide]") {
     const ui::MapExtent big{.width = 1518, .height = 1200, .whole_scale = 30};
     const MapLayout l = MapLayout::for_width(854);

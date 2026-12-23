@@ -24,14 +24,15 @@ constexpr std::size_t kLeaderTimerOffset = 0x37;  // leader: turns until it arri
 constexpr std::size_t kRelocationOffset = 0x54;   // star: u16 per empire, the star its new ships go to
 
 // The small star map's stars (the same markers as the planets list: docs/re/planets-list.md "Star map").
-std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId viewer, bool all_seeing) {
+std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId viewer, bool all_seeing,
+                                           MapShift shift) {
     std::vector<sim::PlanetsMapStar> out;
     const std::size_t count = std::min<std::size_t>(save.star_count, save.stars.size());
     for (std::size_t s = 0; s < count; ++s) {
         const Star& star = save.stars[s];
         sim::PlanetsMapStar mark;
-        mark.x = star.x;
-        mark.y = star.y;
+        mark.x = static_cast<std::uint16_t>(star.x + shift.x);
+        mark.y = static_cast<std::uint16_t>(star.y + shift.y);
         mark.name = star.name;
         mark.explored = ((star.raw[kStarExploredOffset] >> viewer) & 1U) != 0 || all_seeing;
         mark.black_hole = star.color == kBlackHole;
@@ -145,12 +146,17 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     sim::FleetsView out;
     out.viewer = viewer;
     out.map_scale = block->whole_galaxy_scale;
-    out.stars = map_stars(save, viewer, all_seeing);
+    const MapShift shift = small_map_shift(*block);
+    out.stars = map_stars(save, viewer, all_seeing, shift);
     out.star_facts = star_facts(save, viewer, all_seeing || me.raw[kPlayerGalacticLoreOffset] != 0, out.stars);
     for (std::size_t p = 0; p < save.players.size() && p < save.player_count; ++p) {
         out.race_names.push_back(save.players[p].race);
     }
     out.icons = seen.fleets;
+    for (sim::FleetSight& icon : out.icons) {
+        icon.x = static_cast<decltype(icon.x)>(icon.x + shift.x);
+        icon.y = static_cast<decltype(icon.y)>(icon.y + shift.y);
+    }
 
     // The save ships that `GameState::ships` holds, in the same order.
     std::vector<const Ship*> on_map;
