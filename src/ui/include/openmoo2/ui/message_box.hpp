@@ -29,6 +29,7 @@ namespace openmoo2::ui {
 inline constexpr render::Point kWarningBoxAt{154, 144};  // the picture's top-left corner (331 x 191)
 inline constexpr std::size_t kWarningBoxFrames = 7;      // the lights step 0..6 and back, one frame per pass
 
+// Frames and text colours of the warning box.
 struct WarningBoxArt {
     std::vector<std::shared_ptr<const render::Sprite>> frames{};  // remapped to the screen palette
     std::array<std::uint8_t, formats::kFontColourSlots> text_colours{};

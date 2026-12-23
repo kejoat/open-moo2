@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
@@ -13,6 +14,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Archives and places of the three boxes.
 constexpr std::string_view kWarningArchive = "WARNING.LBX";
 constexpr std::int32_t kTextLeft = 210;  // the paragraph's box: x 208, 226 wide
 constexpr std::int32_t kTextWidth = 226;
@@ -33,11 +35,13 @@ constexpr std::int32_t kNoticeCloseDown = 58;  // CLOSE: box top + text height +
 
 using Remap = PictureRemap;
 
+// The three colours of a text ramp in the box's palette.
 std::array<std::uint8_t, formats::kFontColourSlots> text_ramp(const Remap& remap, std::uint8_t base) {
     const std::uint8_t light = remap[static_cast<std::uint8_t>(base + 2)];
     return {remap[base], light, remap[static_cast<std::uint8_t>(base + 1)], light, light, light, light, light};
 }
 
+// Prints a laid-out text, centred line by line; rows of two columns keep their places.
 void draw_centred_lines(Surface& surface, const render::FontSet& fonts, const render::ParagraphLayout& layout,
                         std::int32_t left, std::int32_t width, std::int32_t top,
                         const std::array<std::uint8_t, formats::kFontColourSlots>& colours) {
@@ -94,6 +98,7 @@ Expected<std::shared_ptr<const ConfirmBoxArt>, std::string> load_confirm_box_art
                           std::size_t frame) -> Expected<std::shared_ptr<const render::Sprite>, std::string> {
         return assets.sprite(kConfirmArchive, entry, frame);
     };
+    // The box and both frames of yes and no.
     for (std::size_t entry = 0; entry < 3; ++entry) {
         for (std::size_t frame = 0; frame < (entry == 0 ? 1U : 2U); ++frame) {
             auto s = load(entry, frame);
@@ -123,6 +128,7 @@ Expected<std::shared_ptr<const NoticeBoxArt>, std::string> load_notice_box_art(A
                           std::size_t frame) -> Expected<std::shared_ptr<const render::Sprite>, std::string> {
         return assets.sprite(kTextBoxArchive, entry, frame);
     };
+    // The notice box: top, body, bottom and the two frames of its button.
     auto top = load(0, 0);
     auto body = load(1, 0);
     auto bottom = load(2, 0);
@@ -265,7 +271,9 @@ ConfirmBoxScreen::ConfirmBoxScreen(std::shared_ptr<const ConfirmBoxArt> art,
       answer_(std::move(answer)),
       text_base_(text_base) {}
 
+// Hands the answer on; a follow-up may put another screen in the box's place.
 Transition ConfirmBoxScreen::answer(bool yes) {
+    OPENMOO2_LOG_DEBUG("ui", "confirm box: answered {}", yes);
     if (answer_) {
         answer_(yes);
     }
@@ -286,6 +294,7 @@ std::vector<HeldButton> ConfirmBoxScreen::held_buttons() const {
             HeldButton{.field = kConfirmNoField, .picture = held_[1].get(), .at = kConfirmNoAt}};
 }
 
+// y or Enter and n or Escape answer, as does a click on a button.
 Transition ConfirmBoxScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::enter || (event.key == Key::character && event.character == 'y')) {
@@ -307,6 +316,7 @@ Transition ConfirmBoxScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// Also keeps the pressed buttons in the colours of the screen below.
 void ConfirmBoxScreen::draw(Surface& surface) {
     if (art_ && fonts_) {
         draw_confirm_box(surface, *art_, *fonts_, text_, text_base_);
@@ -323,9 +333,11 @@ NoticeBoxScreen::NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::s
                                  std::string text, std::uint8_t text_base, render::Point shift)
     : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)), text_base_(text_base), shift_(shift) {}
 
+// Any key or left click closes.
 Transition NoticeBoxScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down ||
         (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        OPENMOO2_LOG_DEBUG("ui", "notice box: closed");
         if (const auto on_close = std::exchange(on_close_, nullptr)) {
             on_close();
         }
@@ -359,6 +371,7 @@ Expected<std::shared_ptr<const WarningBoxArt>, std::string> load_warning_box_art
     for (std::size_t i = 0; i < part.colours.size() && part.start + i < remap.size(); ++i) {
         remap[part.start + i] = finder.closest(part.colours[i]);
     }
+    // The animation's frames, recoloured.
     auto art = std::make_shared<WarningBoxArt>();
     for (std::size_t frame = 0; frame < kWarningBoxFrames; ++frame) {
         auto sprite = assets.sprite(kWarningArchive, 0, frame);
