@@ -301,6 +301,8 @@ TEST_CASE("the one-time Classic warning about 1.30 English texts", "[content][pa
 
     const std::string de = c::classic_texts_warning_text(c::UiLanguage::de, "1.30");
     CHECK(de.find("Patch 1.31") != std::string::npos);
+    CHECK(de.find("französische") != std::string::npos);  // real umlauts (#511)
+    CHECK(de.find("Für die") != std::string::npos);
     CHECK(de != *en);
 
     // 1.31 texts: no warning, and the "shown" mark is forgotten so a later downgrade warns again.
