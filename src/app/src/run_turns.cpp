@@ -6,6 +6,7 @@
 #include <memory>
 #include <utility>
 
+#include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -53,13 +54,15 @@ void read_windows(Session& session) {
 // The box shown while a run of turns goes on.
 ui::Transition status_box(Session& session, ui::GalaxyMapScreen& map);
 
-// The map's turn: the TURN button as the player presses it. A question of the turn warning or a refusal ends the run.
+// The map's turn: the TURN button as the player presses it. A question or a refusal ends the run.
 ui::Transition press(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.run.active) {
         return ui::Transition::stay();
     }
     ++session.run.done;
+    session.turn_confirmed = true;  // start_run asked before the first turn; what comes up later stops the run itself
     ui::Transition next = map.press_turn();
+    session.turn_confirmed = false;
     if (next.kind != ui::Transition::Kind::replace) {
         --session.run.done;
         stop_run(session, "Run stopped at a question.", "Durchlauf bei einer Frage angehalten.");
@@ -94,6 +97,17 @@ ui::Transition status_box(Session& session, ui::GalaxyMapScreen& map) {
     auto stopped = [&session] { stop_run(session, "Run stopped.", "Durchlauf angehalten."); };
     return ui::Transition::push(
         std::make_unique<ui::RunStatusScreen>(std::move(art), title, text, std::move(step), std::move(stopped)));
+}
+
+// Starts the run itself: nothing refuses it any more.
+ui::Transition begin_run(Session& session, ui::GalaxyMapScreen& map) {
+    session.run.active = true;
+    session.run.limit = session.comforts.run_limit;
+    session.run.done = 0;
+    session.run.note_english.clear();
+    session.run.note_german.clear();
+    OPENMOO2_LOG_INFO("app", "run of turns starts (at most {})", session.run.limit);
+    return status_box(session, map);
 }
 
 }  // namespace
@@ -153,13 +167,12 @@ ui::Transition start_run(Session& session, ui::GalaxyMapScreen& map) {
         return refuse("Running turns needs a game with one human player.",
                       "Der Durchlauf braucht ein Spiel mit einem menschlichen Spieler.");
     }
-    session.run.active = true;
-    session.run.limit = session.comforts.run_limit;
-    session.run.done = 0;
-    session.run.note_english.clear();
-    session.run.note_german.clear();
-    OPENMOO2_LOG_INFO("app", "run of turns starts (at most {})", session.run.limit);
-    return status_box(session, map);
+    // The question of the turn warning comes once, before the run (comfort `turn_warning`); YES starts the run.
+    if (auto question =
+            ask_before_turn(session, map, [&session](ui::GalaxyMapScreen& self) { return begin_run(session, self); })) {
+        return std::move(*question);
+    }
+    return begin_run(session, map);
 }
 
 bool run_after_turn(Session& session, bool turn_ok) {

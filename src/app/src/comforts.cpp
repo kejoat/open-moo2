@@ -121,7 +121,8 @@ std::string forgotten_orders(const Session& session) {
 }
 
 // The question before the turn (comfort setting); empty = end the turn now.
-std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScreen& map) {
+std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScreen& map,
+                                              std::function<ui::Transition(ui::GalaxyMapScreen&)> on_yes) {
     if (std::exchange(session.turn_confirmed, false) || !session.comforts.turn_warning || !session.assets) {
         return std::nullopt;
     }
@@ -136,10 +137,13 @@ std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScr
         return std::nullopt;
     }
     // The turn replaces the map, so it runs from the map's own tick once the box is gone.
-    auto answer = [&session, &map](bool yes) {
+    auto answer = [&session, &map, on_yes = std::move(on_yes)](bool yes) {
         if (yes) {
-            map.set_start_prompt([&session](ui::GalaxyMapScreen& self) {
+            map.set_start_prompt([&session, on_yes](ui::GalaxyMapScreen& self) {
                 OPENMOO2_LOG_DEBUG("app", "turn confirmed although orders are forgotten");
+                if (on_yes) {
+                    return on_yes(self);
+                }
                 session.turn_confirmed = true;
                 ui::Transition next = self.press_turn();
                 session.turn_confirmed = false;
