@@ -895,6 +895,25 @@ every language; verified for 8 and 9). A row height that does not follow lines x
 step (integer division); captures with 1, 2, 3 and 4 lines were needed. Kinds 0-22 of the message queue are fully read in
 [`docs/re/info-screen.md`](../docs/re/info-screen.md).
 
+### Whole games against the original (2026-12-23, 8 real games, 1335 turns, 1.31 EN; addresses English 1.31)
+
+*Verified* unless marked; details `docs/re/turn-sequence.md`, `docs/re/economy.md`, `docs/re/events.md`, `docs/re/new-game-state.md`.
+
+- Star given up in a battle: a computer empire (difficulty 3+) may leave mark 8 + attacker at star +0x67 + owner (step 25). The next turn's step 5 (end of
+  0xD3D34; test 0xE4A09, hand-over 0xE4AB3) makes it a hand-over, step 23 moves the colonies.
+- Colony without people (0xE3E9A, step 22): every building goes with 1 in 10 per turn with all its side effects (0x145EA); with none left and no settler on the
+  way the colony ends (0xDCDAC).
+- Deficit sale (step 31): selling building 15, 23, 24 or 28 recalculates the environment; people above the new limit leave in random order (0xEC97C).
+- Roaming monsters (owners 10..14 = event slots 19..23): 0xF9711 -> 0x2332C writes the slot when one bombs a colony, is beaten or leaves.
+- Council: every vote changes relations at once; a refused ruling ends agreements and starts the war.
+- Option bytes in the save: random events 0x30, attacks of race 13 0x101 (0x102 difficulty, 0x103 players, 0x104 size, 0x106 tactical off, 0x107 tech).
+- Hire value of a leader (0x946B7): by research cost (below 1000: 1, below 5000: 3, else 4); an ability of no research field sets the sum to 1 (0x947F2).
+- Endless loop: the event that completes a research field never returns for an empire without a research target (0xE401D).
+- Still open: turns with a tactical battle of a human are not part of these series; 2 emulator turns depend on an undefined stack value.
+
+For a player: a beaten computer empire can hand over a whole star system one turn after the battle, without an invasion; an empty colony decays before it ends,
+and a settler on the way keeps the place; debts can cost people when a building that makes a planet livable is sold; always choose a research target.
+
 ## Computer empires' turn and the lockstep check (#192, [`docs/re/ai-fleet-planner.md`](../docs/re/ai-fleet-planner.md))
 
 `original/tools/ai_lockstep.py` plays one remake turn from each save of an original series and compares the computer

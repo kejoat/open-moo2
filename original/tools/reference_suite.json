@@ -352,6 +352,26 @@
    }
   },
   {
+   "id": "turn-steps-long-parity-b",
+   "why": "turns of long games: stars handed over, abandoned colonies, deficit sales, a refused ruling, every 200th turn of the series",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/long-parity-b"
+   }
+  },
+  {
+   "id": "turn-steps-monsters-parity-b",
+   "why": "step 25 and whole turns with roaming monsters that bomb, are beaten or leave",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/monsters-parity-b"
+   }
+  },
+  {
    "id": "turn-steps-spies",
    "why": "step 21 of saves with many spies (--change spies)",
    "tests": [
