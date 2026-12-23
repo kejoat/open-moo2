@@ -24,6 +24,7 @@ struct ShipDesignTexts;
 
 using DesignSprite = std::shared_ptr<const render::Sprite>;
 
+// The pictures of the three boxes.
 struct DesignBoxArt {
     DesignSprite system_top{}, system_mid{}, system_bottom{}, system_bar{};
     DesignSprite weapon_top{}, weapon_mid{}, weapon_bottom{}, weapon_bar{};
@@ -111,6 +112,7 @@ struct DesignPartBox {
               const DesignBoxLook& look) const;
 };
 
+// The box of the special systems.
 struct DesignSpecialBox {
     int slot = 0;
     std::vector<sim::DesignSpecialOption> options{};
@@ -131,6 +133,7 @@ struct DesignWeaponRow {
     sim::DesignDamage damage{};
 };
 
+// The weapon box with filters, arcs or racks and modifications.
 struct DesignWeaponBox {
     int slot = 0;
     sim::DesignWeaponFilter filter{};
