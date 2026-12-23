@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reading WAV data and the silent audio device, with made-up entries (text_builder.hpp). No player data, no sound card.
 #include "openmoo2/audio/audio.hpp"
 
 #include <catch2/catch_test_macros.hpp>

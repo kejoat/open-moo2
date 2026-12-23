@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// How the canvas is placed and scaled in the window (render/scaling.hpp, ADR 0007).
 #include "openmoo2/render/scaling.hpp"
 
 #include <catch2/catch_test_macros.hpp>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The viewer's own inflate and PNG reader on made-up streams.
 #include "openmoo2/viewer/png.hpp"
 
 #include <catch2/catch_test_macros.hpp>

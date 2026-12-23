@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The viewer's compose mode: composition files, drawing and comparison with a capture, on made-up data.
 #include "openmoo2/viewer/compose.hpp"
 
 #include <catch2/catch_test_macros.hpp>

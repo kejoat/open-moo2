@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The viewer's command line and its window loop, run headless on a made-up data folder.
 #include "openmoo2/viewer/run.hpp"
 
 #include <catch2/catch_test_macros.hpp>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The viewer's browsing model on a made-up data folder (viewer_fixture.hpp).
 #include "openmoo2/viewer/model.hpp"
 
 #include <catch2/catch_test_macros.hpp>

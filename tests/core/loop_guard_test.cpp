@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The guard against loops that do not end (core/loop_guard.hpp).
 #include "openmoo2/core/loop_guard.hpp"
 
 #include <catch2/catch_test_macros.hpp>

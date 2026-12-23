@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The log (core/log.hpp): levels per module, the ring of recent lines, the log file and its rotation. No player data.
 #include "openmoo2/core/log.hpp"
 
 #include <catch2/catch_test_macros.hpp>

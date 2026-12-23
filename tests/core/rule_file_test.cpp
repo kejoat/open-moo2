@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The reader of the rule table files (core/rule_file.hpp): values, tables, overlays and error messages.
 #include "openmoo2/core/rule_file.hpp"
 
 #include <catch2/catch_test_macros.hpp>

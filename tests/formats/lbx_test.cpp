@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reading and writing LBX archives (formats/lbx.hpp) on made-up archives (lbx_builder.hpp). No game data.
 #include "openmoo2/formats/lbx.hpp"
 
 #include <catch2/catch_test_macros.hpp>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// What a player sees of the galaxy (sim/player_view.hpp, docs/re/galaxy-map.md) on hand-made states.
 #include "openmoo2/sim/player_view.hpp"
 
 #include <array>

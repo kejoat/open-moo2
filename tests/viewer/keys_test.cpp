@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The viewer's keys and the frame order of animations.
 #include "openmoo2/viewer/keys.hpp"
 
 #include <catch2/catch_test_macros.hpp>

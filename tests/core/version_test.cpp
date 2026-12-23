@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The version string of the build (core/version.hpp).
 #include "openmoo2/core/version.hpp"
 
 #include <catch2/catch_test_macros.hpp>

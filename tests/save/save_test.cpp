@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reading and writing original saves (save/save.hpp) and the `save` commands of openmoo2-tool, on synthetic saves.
 #include "openmoo2/save/save.hpp"
 
 #include <algorithm>
