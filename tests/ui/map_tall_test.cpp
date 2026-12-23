@@ -301,7 +301,7 @@ TEST_CASE("tall map: help areas, tooltips and the tutorial follow the parts", "[
             CHECK(ui::map_panel_tooltip(money, canvas, values, Language::english).starts_with("Treasury"));
             CHECK(ui::map_panel_tooltip({money.x, 24}, canvas, values, Language::english).empty());
 
-            CHECK(ui::tutorial_place_rect(ui::TutorialPlace::turn_button, canvas) == l.place(ui::kTurnButton));
+            CHECK(ui::tutorial_place_rect(TutorialPlace::turn_button, canvas) == l.place(ui::kTurnButton));
             const ui::TutorialKeep keep = ui::tutorial_keep_free("galaxy-map", {}, canvas);
             const auto box = ui::tutorial_layout(l.place(ui::kTurnButton), keep, canvas, 2, 0);
             REQUIRE(box);

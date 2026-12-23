@@ -398,7 +398,7 @@ follow the freighter box (*verified* 2026-12-19); F10, the Alt keys, the star bo
 also stand over the frame's picture: the original draws the button when the map takes over (*verified* 2026-12-22 on more than 50 captures, #235). The three notices of the spies show the button. The colonise
 question is taken to be like the other windows (*hypothesis*).
 
-**Wide canvas** (Remake): values, click targets and the TURN picture move with the panel (`MapLayout`,
+**Larger canvas** (Remake): values, click targets and the TURN picture move with the panel (`MapLayout`,
 [`../design/widescreen.md`](../design/widescreen.md)). The tooltips of the panel read the same `GalaxyView::values`.
 
 **Checks** (2026-12-19, `tests/ui/galaxy_map_data_test.cpp`, no panel or button rectangle is ignored any more): all captures of the reference suite,
