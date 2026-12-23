@@ -235,7 +235,7 @@ captured save, `--variants 2`, up to 300 calls per routine):
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
   replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
   frames instead of 12) and ran past its radius table into stack data. See section 9.
-- A captured battle at the extra star (section 17 is checked in the routine oracle only). Colony, missile and fighter
+- Two recorded battles at the extra star (2026-12-23): turns equal, pictures but for the light of one shield. Colony, missile and fighter
   battles: section 14 (the seed jump of the colony recording of [`turn-sequence.md`](turn-sequence.md) 3a is the stack
   drawing routine's timer seed inside a saved and restored bracket).
 - Done 2026-12-17: the set-up of a battle from the campaign tables (with the deployment) and its end (section 13).
@@ -718,7 +718,7 @@ weapons and the safety test gave both answers. The 97 older cases stay equal, no
 ## 17. The battle at the extra star (2026-12-18, #187)
 
 The star past the last one of the galaxy (number = star count) belongs to side 8. *Verified* in the routine oracle
-(whole combat routine and whole turn step 25, below); not yet seen in a live battle.
+(whole combat routine and whole turn step 25, below) and in two recorded battles (2026-12-23, `tactical-animations.md`).
 
 - **Who fights:** every fleet in orbit there attacks side 8 in step 25. A human is **not asked** (0xe7cdb answers side 8
   at once, without the star's visit bit), the computer and the monsters pick side 8 as well.

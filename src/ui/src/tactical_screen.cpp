@@ -37,6 +37,7 @@ constexpr std::size_t kEntryStars = 47;
 constexpr std::size_t kEntrySmallStars = 48;
 constexpr std::size_t kShipsPerColour = 45;
 constexpr std::size_t kShipPaletteEntry = 44;  // inside a colour block: the 1 x 2 picture with colours 32..63
+constexpr std::int32_t kExtraStarPlanet = 10;  // the block behind the planet types: the planet at the extra star
 constexpr std::size_t kPlanetsPerType = 6;     // sizes 0..4, then the palette picture (colours 224..255)
 constexpr std::size_t kFontPalette = 3;
 constexpr std::uint8_t kLegalBoxColour = 0x81;
@@ -333,16 +334,17 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
         }
     }
     if (setup.planet_type >= 0) {
+        const bool extra = setup.planet_type == kExtraStarPlanet;  // three pictures: map, portrait, palette (0x4a8d3)
         const std::size_t block = static_cast<std::size_t>(setup.planet_type) * kPlanetsPerType;
-        art->planet = load(kPlanetArchive, block + static_cast<std::size_t>(setup.planet_size));
-        if (auto p =
-                tactical_sprite(assets, kPlanetArchive, block + static_cast<std::size_t>(setup.planet_size), 0, {})) {
+        const std::size_t on_map = block + (extra ? 0U : static_cast<std::size_t>(setup.planet_size));
+        art->planet = load(kPlanetArchive, on_map);
+        if (auto p = tactical_sprite(assets, kPlanetArchive, on_map, 0, {})) {
             art->planet_pixels = *p;
         } else {
             fail(p.error());
         }
-        art->planet_portrait = load(kPlanetArchive, block);
-        if (auto p = assets.picture(kPlanetArchive, block + 5); p && (*p)->palette) {
+        art->planet_portrait = load(kPlanetArchive, block + (extra ? 1U : 0U));
+        if (auto p = assets.picture(kPlanetArchive, block + (extra ? 2U : 5U)); p && (*p)->palette) {
             put_part(art->palette, *(*p)->palette, 0);
         } else {
             fail(p ? "a planet palette picture has no palette part" : p.error());
@@ -404,7 +406,7 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
             const auto map = assets.font_palette(kMapPalette);
             before = std::make_shared<formats::Vga6Palette>(map ? (*map)->colours : art->palette);
         }
-        if (auto beams = load_tactical_beam_art(assets, art->palette, *before)) {
+        if (auto beams = load_tactical_beam_art(assets, art->palette, *before, setup.beams_black)) {
             art->beams = std::move(*beams);
         } else {
             fail(beams.error());
@@ -535,8 +537,9 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
             if (art.planet) {
                 const bool offset = setup.planet_size == 2;
                 surface.draw(*art.planet, {cell_x(s.x) + (offset ? 9 : 0), cell_y(s.y) + (offset ? 7 : 0)});
-                if (const auto side = setup.sides.find(s.owner); side != setup.sides.end() && s.owner < kMonsterSide) {
-                    draw_battle_sign_beside(surface, *art.planet,
+                if (const auto side = setup.sides.find(s.owner);
+                    art.planet_pixels && side != setup.sides.end() && s.owner < kMonsterSide) {
+                    draw_battle_sign_beside(surface, *art.planet_pixels,  // the drawn one is packed, its edge unknown
                                             {cell_x(s.x) + (offset ? 9 : 0), cell_y(s.y) + (offset ? 7 : 0)},
                                             static_cast<std::size_t>(side->second));
                 }
@@ -632,6 +635,27 @@ void read_devices(TacticalShip& ship, const sim::RecordTable& S, int i) {
         ship.makes_holes = ship.makes_holes || S.i16(i, sim::sf::weapon(k, sim::sf::w_id)) == sim::kWeaponVortex;
     }
 }
+
+// The glasses of two weapons and of a colony's defence of the second kind are made at the start of a battle with
+// somebody who has them; that leaves the entries 144..175 black (0x48418, 0x48887, 0x489c8).
+bool beams_start_black(const sim::CombatState& c) {
+    constexpr int kFleetShip = 0x1E, kSecondGlass = 0x26, kColonyDefence = 0x160;
+    if (c.colony_slot >= 0 && c.colony_slot < c.colony_tab.count() &&
+        c.colony_tab.u8(c.colony_slot, kColonyDefence) != 0) {
+        return true;
+    }
+    for (int i = 1; i < c.count && i < c.ships.count(); ++i) {
+        // the bases of a colony are not asked, only the ships of fleets and the defence of the extra star
+        const bool asked = c.ships.i16(i, kFleetShip) >= 0 || c.colony_slot < 0;
+        for (int k = 0; asked && k < 8; ++k) {
+            const int weapon = c.ships.i16(i, sim::sf::weapon(k, sim::sf::w_id));
+            if (weapon == sim::kWeaponVortex || weapon == kSecondGlass) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
 }  // namespace
 
 TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::int32_t viewer) {
@@ -647,6 +671,7 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
     s.layers = {l[4], l[5], l[2], l[3], l[0], l[1]};
     s.layers_given = true;
     s.nebula = c.nebula != 0;
+    s.beams_black = beams_start_black(c);
     s.all_pictures = true;
     s.selected = state.current >= 0 && state.current < c.count ? state.current : -1;
     s.ring = s.selected < 0 || !tactical_computer_plays(state, s.selected);
@@ -657,6 +682,9 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
             s.planet_type = state.planets.u8(planet, 8);
             s.planet_size = state.planets.u8(planet, 5);
         }
+    } else if (c.count > 0 && c.ships.u8(0, sim::sf::removed) == 0) {
+        s.planet_type = kExtraStarPlanet;  // a planet without a colony; all other battles without one remove slot 0
+        s.planet_size = 2;
     }
     const auto side_colour = [&c](int side) -> std::int32_t {
         constexpr int kColour = 0x26;

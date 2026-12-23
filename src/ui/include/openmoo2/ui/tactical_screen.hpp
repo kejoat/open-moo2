@@ -116,6 +116,7 @@ struct TacticalSetup {
     // The palette of the screen before the battle, the window in which its place was chosen: the light of a ship below
     // a shield depends on it. Without it the galaxy map's.
     std::shared_ptr<const formats::Vga6Palette> screen_before{};
+    bool beams_black = false;   // the palette entries of the beams are black until one is fired
     bool all_pictures = false;  // load the ships for every facing and for both sides (a battle that is played)
     // The options panel's switches (screen only, not part of the set-up text): the grid lines over the map, and the
     // move boxes (filled rectangles of the current ship's size) under the ships.

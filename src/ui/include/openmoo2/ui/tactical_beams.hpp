@@ -41,7 +41,7 @@ struct TacticalBeamArt {
 };
 // `palette`: the battle's palette; `listed`: that of the screen before it (render::make_brighten_tables).
 [[nodiscard]] Expected<std::shared_ptr<const TacticalBeamArt>, std::string> load_tactical_beam_art(
-    Assets& assets, const formats::Vga6Palette& palette, const formats::Vga6Palette& listed);
+    Assets& assets, const formats::Vga6Palette& palette, const formats::Vga6Palette& listed, bool starts_black = false);
 
 // One thing drawn over the map; the list of a frame is drawn in order.
 struct TacticalBeamOp {

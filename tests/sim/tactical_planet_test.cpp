@@ -376,6 +376,26 @@ TEST_CASE("tactical battle: beams kill units of a stack only with the effects on
     CHECK(units_left(1, 1, false) == 0);
 }
 
+// When a volley or a blast moves the view, the whole screen is made again, also with the rules that do not depend on
+// the screen: without that word the pictures would keep the ships of the old view.
+TEST_CASE("tactical battle: a moved view tells that the screen is made again (#252)", "[sim][tactical]") {
+    for (const bool fix : {false, true}) {
+        for (const int fast : {0, 1}) {
+            CAPTURE(fix, fast);
+            SphereBattle b;
+            b.options.screen_independent_rules = fix;
+            b.state.effects = 1;
+            b.state.fast_forward = fast;
+            auto tb = b.battle();
+            std::vector<TacticalEvent::Kind> told;
+            tb.on_event([&](const TacticalEvent& e, const TacticalState&) { told.push_back(e.kind); });
+            TacticalTestAccess::snap_view(tb, 60, 10);
+            const std::vector<TacticalEvent::Kind> made{TacticalEvent::Kind::panel};
+            CHECK(told == (fast == 0 ? made : std::vector<TacticalEvent::Kind>{}));
+        }
+    }
+}
+
 // The bombs' pictures come after the slot's shots, their damage done; nothing of the battle depends on them.
 TEST_CASE("tactical planet: dropped bombs are told with their damage (#252)", "[sim][tactical]") {
     for (const int weapon : {kBomb, kBio, kBeam}) {
