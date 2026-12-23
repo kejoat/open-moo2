@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Text in the game's own fonts: font sets, the text codes of the two languages, width and drawing.
 #include "openmoo2/render/text.hpp"
 
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::render {
 namespace {
 
+// A code that ends a text, the first code with a glyph, and the last one a font file draws.
 constexpr std::uint8_t kEndOfString = 21;
 constexpr std::uint8_t kFirstPrintable = 32;
 constexpr std::size_t kLastDrawnCode = 254;
@@ -16,6 +20,7 @@ std::span<const std::uint8_t> bytes_of(std::string_view s) noexcept {
             s.size()};  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
 }
 
+// The bytes of a text; a style's spacing, and the pen's advance for one code (a style may set the blank's).
 std::int32_t hspace_of(const FontFace& face, const TextStyle& style) noexcept {
     return style.hspace.value_or(face.hspace);
 }
@@ -54,6 +59,7 @@ void draw_pass(Framebuffer8& fb, const FontFace& face, const TextStyle& style, P
 }  // namespace
 
 Expected<FontSet, formats::GfxError> make_font_set(const formats::FontFile& file, std::string_view name) {
+    // Every face: its metrics, then the set pixels of each glyph with a width.
     FontSet set;
     for (std::size_t f = 0; f < formats::kFontCount; ++f) {
         FontFace& face = set.faces[f];
@@ -80,6 +86,7 @@ Expected<FontSet, formats::GfxError> make_font_set(const formats::FontFile& file
             }
         }
     }
+    OPENMOO2_LOG_TRACE("render", "font set of {}: {} faces decoded", log::untrusted(name), formats::kFontCount);
     return set;
 }
 
@@ -93,6 +100,7 @@ FontSet with_composed_umlauts(FontSet fonts, bool german) {
     // The German fonts' own letters (docs/re/formats/lbx-text.md "Letters beyond ASCII").
     constexpr std::array<Composed, 7> kGerman{
         {{0xC4, ']'}, {0xD6, '{'}, {0xDC, '$'}, {0xE4, '['}, {0xF6, '}'}, {0xFC, '#'}, {0xDF, '|'}}};
+    // Each missing letter is built from its base letter and two dots; a missing sharp s from two s.
     for (FontFace& face : fonts.faces) {
         for (const Composed& c : kGerman) {
             if (german && face.advance[c.code] == 0 && face.glyphs[c.code].empty()) {
@@ -247,6 +255,7 @@ std::int32_t text_width(const FontSet& fonts, const TextStyle& style, std::strin
 }
 
 TextStyle squeezed_style(const FontSet& fonts, TextStyle style, std::string_view text, std::int32_t width) noexcept {
+    // Narrow the blank first, then the letter spacing, then take the next smaller font.
     constexpr std::array<std::int32_t, formats::kFontCount> kSmallestBlank{0, 1, 1, 1, 2, 3};
     style.font = std::min<std::size_t>(style.font, formats::kFontCount - 1);
     while (text_width(fonts, style, text) > width) {
@@ -271,6 +280,7 @@ TextStyle squeezed_style(const FontSet& fonts, TextStyle style, std::string_view
 void draw_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, Point at,
                std::span<const std::uint8_t> text, const ClipRect* clip) noexcept {
     const FontFace& face = fonts.faces[std::min<std::size_t>(style.font, formats::kFontCount - 1)];
+    // The outline passes first, the letters on top.
     for (const auto& [dx, dy] : formats::style_passes(style.outline_style)) {
         draw_pass(fb, face, style, {at.x + dx, at.y + dy}, text, clip, [&](std::uint8_t slot) noexcept {
             return slot == 0 ? style.outline_slot0.value_or(style.outline_colour) : style.outline_colour;

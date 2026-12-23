@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The original's lines with a moving colour pattern: its clipping and its run-length drawing.
 #include "openmoo2/render/pattern_line.hpp"
 
 #include <algorithm>
@@ -11,6 +12,7 @@ namespace {
 // The original's clip step, transcribed: first the columns, then the rows. Returns true when nothing is left. The
 // divisions truncate toward zero like the original's 32-bit signed division.
 bool clip_line(std::int32_t& x0, std::int32_t& y0, std::int32_t& x1, std::int32_t& y1, const ClipRect& c) noexcept {
+    // Columns: a vertical line is trimmed at once, any other is cut at the left and right limit.
     if (x0 == x1) {
         if (x0 < c.x1 || x1 > c.x2) {
             return true;
@@ -45,6 +47,7 @@ bool clip_line(std::int32_t& x0, std::int32_t& y0, std::int32_t& x1, std::int32_
             return true;
         }
     }
+    // Rows: the same at the top and bottom limit.
     if (y0 == y1) {
         if (y0 < c.y1 || y1 > c.y2) {
             return true;
@@ -158,6 +161,7 @@ void run_length_line(std::int32_t major, std::int32_t minor, Run run) noexcept {
 
 void draw_line(Framebuffer8& fb, Point a, Point b, std::span<const std::uint8_t> colours, std::int32_t mask,
                std::int32_t phase, const ClipRect* clip) noexcept {
+    // Clip, draw downwards, then by the line's slope: straight, diagonal, shallow or steep.
     std::int32_t x0 = a.x;
     std::int32_t y0 = a.y;
     std::int32_t x1 = b.x;

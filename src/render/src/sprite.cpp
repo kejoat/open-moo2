@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Sprites made from the game's pictures, and drawing them as the original's blitters do.
 #include "openmoo2/render/sprite.hpp"
 
 #include <algorithm>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::render {
 namespace {
@@ -14,6 +17,7 @@ struct Target {
     const BlendTable* blend;
 };
 
+// One pixel, blended with what is underneath when the sprite is translucent.
 void put_if_inside(const Target& t, std::int32_t x, std::int32_t y, std::uint8_t v) noexcept {
     if (t.blend != nullptr && v >= formats::kBlendFirst) {
         if (x < 0 || y < 0 || x >= t.fb.width() || y >= t.fb.height()) {
@@ -102,6 +106,9 @@ void draw_raw(const Target& fb, const Sprite& s, Point at, const ClipRect& c) no
 
 Expected<Sprite, formats::GfxError> make_sprite(std::span<const std::uint8_t> entry, const formats::Picture& picture,
                                                 std::size_t frame, std::string_view name) {
+    OPENMOO2_LOG_TRACE("render", "sprite from {}: frame {}, {}x{}", log::untrusted(name), frame, picture.width,
+                       picture.height);
+    // Raw frames are kept as pixels, coded ones as their runs.
     Sprite s;
     s.size = {picture.width, picture.height};
     s.translucent = picture.translucent();
@@ -163,6 +170,7 @@ void outline_pass(std::vector<std::uint8_t>& b, std::size_t length, std::size_t 
 }  // namespace
 
 Sprite make_outlined_sprite(const Sprite& src, Point offset, Size canvas, std::uint8_t colour) {
+    // The source on a blank canvas of the new size, then the two outline passes.
     Sprite out;
     out.size = canvas;
     out.coding = Sprite::Coding::raw;
@@ -200,6 +208,7 @@ Sprite make_outlined_sprite(const Sprite& src, Point offset, Size canvas, std::u
 
 void draw_sprite(Framebuffer8& framebuffer, const Sprite& sprite, Point at, const ClipRect* clip,
                  const BlendTable* blend) noexcept {
+    // Without a limit, outside of it (nothing), or partly inside: the original has a blitter for each.
     const Target fb{framebuffer, sprite.translucent ? blend : nullptr};
     const ClipRect screen{0, 0, framebuffer.width() - 1, framebuffer.height() - 1};
     if (clip == nullptr) {

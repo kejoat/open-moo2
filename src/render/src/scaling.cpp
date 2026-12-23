@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// How the canvas is laid into the window: size, factor and position for each aspect mode, and pointer mapping.
 #include "openmoo2/render/scaling.hpp"
 
 #include <algorithm>
@@ -25,6 +26,7 @@ constexpr Rect centre(Size outer, Size inner) noexcept {
             to_i32(floor_div(std::int64_t{outer.h} - inner.h, 2)), inner.w, inner.h};
 }
 
+// Unusable settings fall back to the classic size or to 1; a size times a factor.
 Size valid_fixed(Size fixed) noexcept {
     return (fixed.w > 0 && fixed.h > 0) ? fixed : kClassicSize;
 }
@@ -54,6 +56,7 @@ Size canvas_at(Size output, std::int32_t k, std::int32_t ratio_w, std::int32_t r
     return {to_i32(w), to_i32(h)};
 }
 
+// Whole-number zoom; the canvas takes the window's size (native) or a set aspect (ratio).
 Presentation native_or_ratio(Size output, const ScalingSettings& s, bool ratio) noexcept {
     const Size min = valid_min(s.min_logical);
     const std::int32_t rw = ratio ? s.ratio_w : 0;
@@ -69,6 +72,7 @@ Presentation native_or_ratio(Size output, const ScalingSettings& s, bool ratio) 
     return {.logical = canvas, .dest = centre(output, scaled(canvas, k)), .scale = k, .smooth = false};
 }
 
+// A canvas of fixed size at the largest whole factor that fits.
 Presentation fixed(Size output, const ScalingSettings& s) noexcept {
     const Size canvas = valid_fixed(s.fixed_size);
     const std::int32_t fit = std::max(1, std::min(output.w / canvas.w, output.h / canvas.h));
@@ -76,6 +80,7 @@ Presentation fixed(Size output, const ScalingSettings& s) noexcept {
     return {.logical = canvas, .dest = centre(output, scaled(canvas, k)), .scale = k, .smooth = false};
 }
 
+// A canvas of fixed size stretched to the window, keeping its aspect.
 Presentation fit(Size output, const ScalingSettings& s) noexcept {
     const Size canvas = valid_fixed(s.fixed_size);
     Size dest{};
@@ -97,12 +102,14 @@ constexpr std::int32_t even_up(std::int64_t v) noexcept {
     return to_i32(v + (v & 1));
 }
 
+// The classic picture as large as it goes, with a wider or higher stage round it.
 Presentation wide(Size output, const ScalingSettings& s) noexcept {
     constexpr Size base = kClassicSize;
     const std::int64_t w = output.w;
     const std::int64_t h = output.h;
     const bool height_limits = w * base.h >= h * base.w;
     const std::int32_t k = std::min(output.w / base.w, output.h / base.h);
+    // A whole factor is used when it fills the window, or (without `fill`) at least 7/8 of it; else it is stretched.
     const std::int64_t covered = std::int64_t{k} * (height_limits ? base.h : base.w);
     const std::int64_t side = height_limits ? h : w;
     if (k >= 1 && (covered == side || (!s.fill && covered * 8 >= side * 7))) {
@@ -123,6 +130,7 @@ Presentation wide(Size output, const ScalingSettings& s) noexcept {
 
 }  // namespace
 
+// The mode's word in settings and logs.
 std::string_view to_string(AspectMode mode) noexcept {
     switch (mode) {
         case AspectMode::native:
