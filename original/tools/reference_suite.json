@@ -352,6 +352,16 @@
    }
   },
   {
+   "id": "turn-steps-human-parity-c",
+   "why": "single turns of recorded games with a human who plays: orders of every kind, repeated buildings, AUTO BUILD, spies without room",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/human-parity-c"
+   }
+  },
+  {
    "id": "turn-steps-long-parity-b",
    "why": "turns of long games: stars handed over, abandoned colonies, deficit sales, a refused ruling, every 200th turn of the series",
    "tests": [

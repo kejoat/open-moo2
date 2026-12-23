@@ -849,6 +849,51 @@ For a player:
 - Any key or click skips a film. On the pages Enter, Escape or a left click; the box does not take Escape.
 - Votes: abstaining is always allowed; an empire needs two thirds of all votes (see docs/re/council.md), abstentions count in the total.
 
+### Games with a human who plays (#235, 2026-12-23, 1.31 EN)
+
+*Verified* unless marked otherwise.
+
+- The order chosen in the colonies list is kept while the program runs (index 0x17B104, written only by the seven buttons / letters);
+  every entry builds the list in slot order and sorts it once, also after a colony or build screen. No save holds it. Key N on the list = by name.
+- Colonists still in hand when the colonies list is left work again, but the sums of colony and empire stay without them until the next
+  calculation. The build screen calculates its colony in every pass (0xB2542 -> 0xBB1A6).
+- Build queue: an empty slot can be picked up; the next click only ends the pick. REPEAT BUILD ends with a click on the queue. The entry
+  that settles the star's last free planet stays listed; the next click on it adds the entry below.
+- New ships are counted and leave for their relocation star after the last message of the turn.
+- YES / NO boxes ignore Escape. The boxes of refit are only left with CANCEL (318, 451).
+- Council: the lines of the vote are at (253, 415 + 21 k), the refusal at (230, 436).
+- War declared on the races screen and an accepted demand act at the end of the turn and are dropped by a load.
+- Undefined bytes: the AI defence planner reads stack leftovers (U13): 2 of the recorded turns differ for that reason only.
+- Not rules: header 0x42 at the first save (slot text); leftovers in free ship records (status 5); the scratch design slot.
+- Audiences draw random numbers with every picture of the ambassador: orders with an audience cannot be compared byte for byte by clicks.
+- 17 of 189 recorded turns differ in the step test in step 25 only: the reference's own answers in battles are others; the whole turn is equal.
+- AUTO BUILD: the flag (colony +0x129) makes the production step call the planner of the computer empires for a colony whose queue holds only
+  housing / trade goods or ran empty. A repeat marker behind a building ends when the colony cannot build it again. Oracle (40 edited saves).
+- A spy without room (63) removes every spy entry and then the head of the queue: the item that moved up is lost (bug of the original).
+- The missile warning (settings block +0xB6 = 0x191C92 -> word 0x1918C4, default 1) counts in battles fought with AUTO: ships stop before a
+  missile hits. With the switch off (our old default) the same battle, same random state, ends otherwise. Found by a memory dump at the loop head 0x48AFE of
+  the running original, the same battle in the oracle, and a text comparison of the two start states.
+
+For a player:
+
+- *verified* Build queue: a click picks an item up, a second click on another place puts it in front of that item, a second click on the same place
+  deletes it. An empty place can be picked up, too: the next click then does nothing. Pitfall: moving an item with "repeat" deletes the item
+  behind it.
+- *verified* The entry that settles another planet of the same star stays in the list after the last free planet is used up. *Static:* clicking it once
+  more adds the entry below it (freighters).
+- *verified* OK on the build screen asks once per endless item (housing, trade goods, repeated items) that stands before something else.
+- *verified* Escape does nothing in a YES/NO box; click an answer or press Y or N.
+- *verified* War declared on the races screen starts at the end of the turn. Saving and loading in between forgets it.
+- *verified* The same holds for an accepted demand: it takes effect at the end of the turn, a load in between loses it.
+- *verified* A fleet at a foreign colony asks each turn whom to attack; a planet without a colony is refused with a message.
+- *verified* The council may choose another ruler early in a tiny galaxy (first meeting at stardate 3502.5). Accepting ends the game; refusing goes on.
+- *verified* New ships count for the fleet and leave to their relocation star after the last message of the turn.
+- *verified* AUTO BUILD fills an empty queue by itself at the end of the turn with a building the computer would choose; housing and trade goods are replaced, too.
+- *verified* "Repeat" behind a building has no effect except for the entry that settles another planet of the star; that one goes on while there is a free planet.
+- *verified (oracle)* With 63 spies at home a finished spy gives 100 BC back, all spies leave the queue, and the next item is lost: do not queue anything behind spies then.
+- *verified* The missile warning is on by default and also stops ships in a battle fought with AUTO, so switching it off changes how such battles end.
+- *verified* The order chosen in the colonies list stays until the program ends.
+
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
 
 *Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the event-luck roll, the
