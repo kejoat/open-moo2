@@ -109,10 +109,12 @@ Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::st
     const std::uint16_t scale = b.whole_galaxy_scale;
     const bool original_scale = scale == 10 || scale == 15 || scale == 20 || scale == 30;
     const bool larger_scale = scale >= 10 && scale <= kMaxLargeGalaxyScale;
-    if (!original_scale && !(larger && larger_scale)) {
+    // A small or medium Remake galaxy with more stars, but not more than the original's 72 slots (#496).
+    const bool step_scale = scale == 12 || scale == 14 || scale == 18;
+    if (!original_scale && !step_scale && !(larger && larger_scale)) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kWholeGalaxyScaleOffset,
                                 std::format("galaxy map scale value {} is not one of 10, 15, 20, 30 (the original's "
-                                            "sizes; a 1.31 save?){}",
+                                            "sizes; a 1.31 save?), 12, 14, 18 (more stars){}",
                                             scale, larger ? " or 10 to 65 (a larger galaxy)" : ""))};
     }
     if (b.zoom_cap < 0 || b.zoom_cap > 3) {
