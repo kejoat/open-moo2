@@ -21,6 +21,7 @@ using formats::EntryType;
 using formats::LbxFile;
 using formats::LbxFileKind;
 
+// Error results.
 CommandResult usage_error(std::string message) {
     return {.code = ExitCode::usage, .error_code = "usage", .message = std::move(message)};
 }
@@ -33,6 +34,7 @@ CommandResult from_lbx_error(const formats::LbxError& e) {
     return failure(std::string{formats::to_string(e.code)}, e.message);
 }
 
+// Positional arguments and options of an lbx command.
 struct Args {
     std::vector<std::string_view> positional;
     std::string_view out;
@@ -88,10 +90,12 @@ Expected<LbxFile, CommandResult> load(const std::string& path) {
     return std::move(file).value();
 }
 
+// The kind of an LBX file in words.
 const char* kind_name(LbxFileKind k) {
     return k == LbxFileKind::video ? "video" : "archive";
 }
 
+// JSON and text helpers.
 std::string json_bool(bool b) {
     return b ? "true" : "false";
 }
@@ -116,6 +120,7 @@ std::string video_text(const LbxFile& f) {
                        f.video.frames);
 }
 
+// The `lbx list` command.
 CommandResult run_list(const CommandContext& ctx) {
     Args args;
     if (const std::string err = parse_args(ctx.args, false, args); !err.empty()) {
@@ -150,6 +155,7 @@ CommandResult run_list(const CommandContext& ctx) {
     return r;
 }
 
+// The `lbx info` command.
 CommandResult run_info(const CommandContext& ctx) {
     Args args;
     if (const std::string err = parse_args(ctx.args, false, args); !err.empty()) {
@@ -201,6 +207,7 @@ CommandResult run_info(const CommandContext& ctx) {
     return r;
 }
 
+// The `lbx extract` command.
 CommandResult run_extract(const CommandContext& ctx) {
     Args args;
     if (const std::string err = parse_args(ctx.args, true, args); !err.empty()) {
@@ -291,6 +298,7 @@ CommandResult run_extract(const CommandContext& ctx) {
 
 }  // namespace
 
+// Adds the lbx commands.
 void register_lbx_commands(Tool& tool) {
     tool.add({.area = "lbx",
               .action = "list",

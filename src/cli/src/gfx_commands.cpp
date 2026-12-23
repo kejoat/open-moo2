@@ -28,6 +28,7 @@ using namespace common;
 
 constexpr std::size_t kMaxTextLength = 4096;
 
+// A graphics error as the command's result.
 CommandResult from_gfx_error(const GfxError& e) {
     return failure(std::string{to_string(e.code)}, e.message);
 }
@@ -49,6 +50,7 @@ struct PaletteSource {
     std::string file;  // path of the font archive
 };
 
+// The palette named on the command line.
 Expected<PaletteSource, CommandResult> load_palette_source(std::string_view spec) {
     std::string path;
     std::uint64_t n = 0;
@@ -77,6 +79,7 @@ Expected<PaletteSource, CommandResult> load_palette_source(std::string_view spec
     return out;
 }
 
+// Shades of grey for pictures without a palette.
 Vga6Palette grey_ramp() {
     Vga6Palette p{};
     for (std::size_t i = 0; i < p.size(); ++i) {
@@ -134,6 +137,7 @@ struct Writer {
     }
 };
 
+// The result of an export: the files written.
 CommandResult export_result(const Writer& w, std::string_view what, std::string_view source) {
     CommandResult r;
     std::string files;
@@ -160,6 +164,7 @@ CommandResult export_result(const Writer& w, std::string_view what, std::string_
 
 // ---- colours ----------------------------------------------------------------------------------------------------
 
+// A 6-bit colour as RGBA.
 std::array<std::uint8_t, 4> rgba_of(const Vga6& c, std::uint8_t alpha = 255) {
     return {expand_6bit(c.r), expand_6bit(c.g), expand_6bit(c.b), alpha};
 }
@@ -190,10 +195,12 @@ std::vector<std::uint8_t> frame_rgba(const Picture& pic, const Frame& f, const V
 
 // ---- image ------------------------------------------------------------------------------------------------------
 
+// Which palette a picture brings, in words.
 std::string palette_text(const Picture& p) {
     return p.palette ? std::format("{}+{}", p.palette->start, p.palette->colours.size()) : std::string{};
 }
 
+// One picture as JSON.
 std::string picture_json(std::size_t index, const Picture& p) {
     const std::string part =
         p.palette ? std::format("{{\"start\": {}, \"count\": {}}}", p.palette->start, p.palette->colours.size())
@@ -205,6 +212,7 @@ std::string picture_json(std::size_t index, const Picture& p) {
         p.complete_frames() ? "true" : "false", p.translucent() ? "true" : "false", part);
 }
 
+// One picture as a text line.
 std::string picture_line(std::size_t index, const Picture& p) {
     std::string line =
         std::format("  {:4d}  {}x{}  frames {}  loop {}  key {}  flags 0x{:02X}  {}", index, p.width, p.height,
@@ -221,6 +229,7 @@ std::string picture_line(std::size_t index, const Picture& p) {
     return line + "\n";
 }
 
+// The `image info` command.
 CommandResult run_image_info(const CommandContext& ctx) {
     constexpr std::string_view kUsage = "(usage: openmoo2-tool image info FILE [ENTRY])";
     Args args;
@@ -271,6 +280,7 @@ CommandResult run_image_info(const CommandContext& ctx) {
     return r;
 }
 
+// A palette entry given as FILE:INDEX.
 Expected<PalettePart, CommandResult> load_part_source(std::string_view spec, std::string& file) {
     std::uint64_t n = 0;
     if (!split_spec(spec, file, n)) {
@@ -294,6 +304,7 @@ Expected<PalettePart, CommandResult> load_part_source(std::string_view spec, std
     return *pic->palette;
 }
 
+// The `image export` command.
 CommandResult run_image_export(const CommandContext& ctx) {
     static constexpr OptionSpec kOptions[] = {{"--out", true},     {"--frame", true},        {"--frames", false},
                                               {"--palette", true}, {"--with-palette", true}, {"--force", false},
@@ -424,6 +435,7 @@ CommandResult run_image_export(const CommandContext& ctx) {
 
 // ---- palette ----------------------------------------------------------------------------------------------------
 
+// The `palette export` command.
 CommandResult run_palette_export(const CommandContext& ctx) {
     static constexpr OptionSpec kOptions[] = {
         {"--out", true}, {"--palette", true}, {"--force", false}, {"--dry-run", false}};
@@ -515,6 +527,7 @@ CommandResult run_palette_export(const CommandContext& ctx) {
 
 // ---- font -------------------------------------------------------------------------------------------------------
 
+// The fonts of an archive.
 Expected<FontFile, CommandResult> load_fonts(const Loaded& loaded) {
     if (loaded.archive.entries.empty()) {
         return Unexpected{failure("no-fonts", std::format("{}: the archive has no entries", base_name(loaded.path)))};
@@ -526,6 +539,7 @@ Expected<FontFile, CommandResult> load_fonts(const Loaded& loaded) {
     return std::move(*ff);
 }
 
+// The `font info` command.
 CommandResult run_font_info(const CommandContext& ctx) {
     Args args;
     const std::string err = parse_args(ctx.args, {}, args);
@@ -570,6 +584,7 @@ CommandResult run_font_info(const CommandContext& ctx) {
     return r;
 }
 
+// The --colours list of a font rendering.
 bool parse_colours(std::string_view text, std::array<std::uint8_t, kFontColourSlots>& out) {
     std::vector<std::uint64_t> v;
     while (!text.empty()) {
@@ -590,12 +605,14 @@ bool parse_colours(std::string_view text, std::array<std::uint8_t, kFontColourSl
     return true;
 }
 
+// A rendered RGBA picture.
 struct Image {
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     std::vector<std::uint8_t> rgba;
 };
 
+// All glyphs of one font as a sheet.
 Expected<Image, CommandResult> render_sheet(const FontFile& ff, std::size_t font, const Vga6Palette& pal,
                                             const std::array<std::uint8_t, kFontColourSlots>& colours,
                                             std::string_view name) {
@@ -625,6 +642,7 @@ Expected<Image, CommandResult> render_sheet(const FontFile& ff, std::size_t font
     return img;
 }
 
+// A line of text in one font.
 Expected<Image, CommandResult> render_string(const FontFile& ff, std::size_t font, std::string_view text,
                                              const Vga6Palette& pal,
                                              const std::array<std::uint8_t, kFontColourSlots>& colours, unsigned style,
@@ -658,6 +676,7 @@ Expected<Image, CommandResult> render_string(const FontFile& ff, std::size_t fon
     return img;
 }
 
+// The `font render` command.
 CommandResult run_font_render(const CommandContext& ctx) {
     static constexpr OptionSpec kOptions[] = {
         {"--out", true},     {"--font", true},  {"--text", true},    {"--sheet", false}, {"--palette", true},
@@ -744,6 +763,7 @@ CommandResult run_font_render(const CommandContext& ctx) {
 
 }  // namespace
 
+// Adds the image, palette and font commands.
 void register_gfx_commands(Tool& tool) {
     tool.add({.area = "image",
               .action = "info",
