@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,9 @@ namespace openmoo2::app {
 // `star`. Empty: comfort off, no armed ship marked or no such fleet there.
 [[nodiscard]] std::vector<std::string> panel_forecast(Session& session, const std::vector<std::uint16_t>& marked,
                                                       std::size_t star);
+
+// The last line of the strip: what the estimate assumes about these enemies (owner numbers; 8 and up are no empires).
+[[nodiscard]] std::string forecast_assumption(Language language, const std::set<int>& enemies);
 
 // The lines as a strip under a window with its corner at `origin`; empty when there is nothing to say.
 [[nodiscard]] std::function<void(ui::Surface&)> forecast_footer(Session& session, std::vector<std::string> lines,
