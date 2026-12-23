@@ -147,6 +147,9 @@ struct PlanetsListState {
 // is opened again, so the next row asks whether to re-route a ship that has a course.
 void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListView& view);
 
+// No colony or outpost ship is left to send: then the original's notices over the list ignore Escape (#409).
+[[nodiscard]] bool planets_list_none_free(const sim::PlanetsListView& view) noexcept;
+
 // One drawing pass of the original's generic vertical scroll bar: a position that moved more than half a thumb since
 // the last recomputation, or that had to be clamped to the track, makes the first row follow from the position (so a
 // click on a map star that jumps a few rows keeps the row but clamps the position, which then moves the row back).

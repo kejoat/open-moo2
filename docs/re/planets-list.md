@@ -261,9 +261,12 @@ command of the fleet panel's button (`FoundByShip`, then the landing scene), NO 
 was (`app::send_settles_here`). The settled planet leaves the list at once; the other rows keep their planets and their order
 (`ui::planets_list_view_changed`).
 
-**Escape and the notice of the course** (*verified* 2026-12-23, English 1.31, a save with two free colony ships): the notice of the first
-ship goes with Escape, Enter or a click; the notice of the second (last) one ignores Escape and goes with a click only (a letter was not
-tried). A question before it makes no difference. The reason is not known (*open*); the remake closes both with Escape.
+**Escape and the notices over the list** (*verified* 2026-12-23, English 1.31, saves with two colony ships and with one colony
+and one outpost ship, #409): as long as a free ship of either kind is left, a notice goes with Escape, Enter or a click. Once
+none is left, **every** notice over the list ignores Escape (the course of the last ship, a later course, "already has a course
+set"); Enter and a click close it, and Escape on the list itself still leaves it. A question before the notice makes no
+difference. The reason is not known (*open*). The field over the whole screen still carries the key Escape. Classic does the
+same; the Remake closes every notice with Escape (`NoticeBoxScreen::ignore_escape`).
 
 **Trip planner and the nearest ship.** For every ship of the summary and every star the original runs the trip planner
 (`fleet-movement.md` "The trip planner": the eta in turns and an ok flag, plus a *blocked* flag when a black hole lane

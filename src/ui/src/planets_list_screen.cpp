@@ -650,6 +650,10 @@ void with_bar(PlanetsListState& state, Work work) {
 
 }  // namespace
 
+bool planets_list_none_free(const sim::PlanetsListView& view) noexcept {
+    return std::ranges::none_of(view.ships, &sim::PlanetsListShip::free);
+}
+
 void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListView& view) {
     // The original's button check (docs/re/planets-list.md "Buttons"): a free colony ship lights and chooses its
     // button, else a free outpost ship does; with neither (or an empty list) both are dark and the choice stays as it

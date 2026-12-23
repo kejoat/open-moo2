@@ -160,8 +160,12 @@ public:
     Transition handle(const InputEvent& event) override;
     // The original's box is one field over the whole screen with the key Escape.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
+        return key.key == Key::enter                        ? KeyUse::click
+               : key.key == Key::escape && !ignores_escape_ ? KeyUse::own
+                                                            : KeyUse::nothing;
     }
+    // Where the original's notice does not hear Escape (#409); it counts with the original's keys only.
+    void ignore_escape() noexcept { ignores_escape_ = true; }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     void draw(Surface& surface) override;
 
@@ -169,6 +173,7 @@ private:
     std::shared_ptr<const NoticeBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;
     std::string text_;
+    bool ignores_escape_ = false;
     std::uint8_t text_base_ = kNoticeTextBase;
     render::Point shift_{};
     std::function<void()> on_close_{};
