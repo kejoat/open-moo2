@@ -19,7 +19,8 @@ endif()
 # Applied to every OpenMOO2 target via openmoo2_configure_target().
 function(openmoo2_configure_target target)
     if(MSVC)
-        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus /EHsc)
+        # /bigobj: large files have more sections than a normal object file can hold (C1128), e.g. app.cpp in Debug.
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus /EHsc /bigobj)
         if(OPENMOO2_WARNINGS_AS_ERRORS)
             target_compile_options(${target} PRIVATE /WX)
         endif()
@@ -60,8 +61,7 @@ function(openmoo2_configure_target target)
         if(MSVC)
             # MSVC supports AddressSanitizer only. Its container annotations must match all linked libraries;
             # vcpkg builds the dependencies without ASan, so the annotations are switched off everywhere.
-            # /bigobj: the instrumented large test files have more sections than a normal object file can hold (C1128).
-            target_compile_options(${target} PRIVATE /fsanitize=address /bigobj)
+            target_compile_options(${target} PRIVATE /fsanitize=address)
             target_compile_definitions(${target} PRIVATE
                 _DISABLE_STRING_ANNOTATION _DISABLE_VECTOR_ANNOTATION _DISABLE_OPTIONAL_ANNOTATION)
         else()
