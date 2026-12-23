@@ -57,11 +57,13 @@ inline constexpr std::size_t kResearchTextFont = 3;
 inline constexpr std::int32_t kResearchTitleWidth = 218;  // longer texts are squeezed (render::squeezed_style)
 inline constexpr std::int32_t kResearchLineWidth = 208;
 
+// One application line of a slot.
 struct ResearchLineArt {
     std::string text{};
     bool bright = false;
 };
 
+// One of the eight research slots as shown.
 struct ResearchSlotArt {
     bool present = false;
     bool target = false;
@@ -123,6 +125,7 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
 // Expected turns of the projects by slot; nullopt = no figure (no research at all).
 using ResearchTurns = std::array<std::optional<int>, sim::kResearchColumns>;
 
+// The research choice: eight slots, their lists and the pick.
 class ResearchBoxScreen final : public Screen {
 public:
     // Called with the slot's field and the chosen app when a slot was clicked and has blinked; returns the transition

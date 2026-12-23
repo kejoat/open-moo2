@@ -13,6 +13,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Archive entries, text numbers and the slot's outline.
 constexpr std::string_view kTechSel = "TECHSEL.LBX";
 constexpr std::size_t kBackgroundEntry = 14;  // + 1..8 the headers; the advisor dialog's from entry 0
 constexpr std::size_t kCancelEntry = 27;
@@ -30,10 +31,12 @@ constexpr std::int32_t kBracketTopDy = 37;
 constexpr std::int32_t kBracketRowDy = 45;
 constexpr std::int32_t kBracketLength = 8;
 
+// Numerals of the repeatable fields.
 constexpr std::array<std::string_view, 21> kRoman{"",    "I",    "II",  "III",  "IV",    "V",   "VI",
                                                   "VII", "VIII", "IX",  "X",    "XI",    "XII", "XIII",
                                                   "XIV", "XV",   "XVI", "XVII", "XVIII", "XIX", "XX"};
 
+// A text style with a colour set.
 render::TextStyle text_style(std::size_t font, const ResearchColours& colours) {
     render::TextStyle style;
     style.font = font;
@@ -111,6 +114,7 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
         }
         return (*pic)->palette;
     };
+    // Palette, background and the column headers.
     const std::size_t background = advisor ? 0 : kBackgroundEntry;
     art->palette = load_palette(kTechSel, background);
     art->background = load(kTechSel, background, 0);
@@ -119,11 +123,13 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
             art->headers[p][f] = load(kTechSel, background + 1 + p, f);
         }
     }
+    // The advisor's dialog has no cancel button.
     if (!advisor) {
         for (std::size_t f = 0; f < 2; ++f) {
             art->cancel[f] = load(kTechSel, kCancelEntry, f);
         }
     }
+    // List pictures, fonts and names.
     if (auto pictures = load_research_list_pictures(assets, art->mode())) {
         art->list_pictures = std::move(*pictures);
     } else {
@@ -138,6 +144,7 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
     if (!names) {
         fail(names.error());
     }
+    // Texts: field and application names; a repeatable field has its own title and a numeral.
     const std::string_view unit = research_unit_text(assets.language());
     const auto name_of = [&](std::size_t index) -> std::string {
         if (index >= (*names)->size()) {
@@ -178,6 +185,7 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
         }
         return text;
     };
+    // The slots: cost, title and lines.
     for (std::size_t p = 0; p < sim::kResearchColumns && names; ++p) {
         const sim::ResearchSlot& in = view.slots[p];
         ResearchSlotArt& out = art->slots[p];
@@ -195,6 +203,7 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
                                  line.bright});
         }
     }
+    // The lists behind the column headers.
     for (std::size_t p = 0; p < sim::kResearchColumns && names; ++p) {
         ResearchListArt& list = art->lists[p];
         if (view.columns[p] == 0) {
@@ -217,6 +226,7 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
+    // Right-click help for every application shown.
     if (auto help = load_research_help(assets)) {
         for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
             for (const sim::ResearchLine& line : view.slots[p].lines) {
@@ -237,6 +247,7 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
 
 namespace {
 
+// Gives the highlight colour its step of the pulse.
 void set_pulse(Surface& surface, std::uint8_t colour, std::uint32_t frame) {
     auto palette = surface.palette();
     palette[colour] = research_pulse(frame);
@@ -295,6 +306,7 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
         surface.pixels().fill_rect({x + 4, kResearchBoxAt.y + 4, 468, 469}, 0);
         surface.draw(*art.background, {x, kResearchBoxAt.y});
     }
+    // Column headers and cancel button.
     for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
         if (const auto& header = art.headers[p][state.header_pressed == p ? 1 : 0]) {
             const render::Point o = research_slot_origin(art.mode(), p);
@@ -319,6 +331,7 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
         render::draw_text(surface.pixels(), fonts, style, {o.x + kResearchCostRight - (w - 1), o.y + kResearchCostDy},
                           text, nullptr);
     };
+    // The slots' texts.
     for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
         const ResearchSlotArt& slot = art.slots[p];
         if (!slot.present) {
@@ -336,6 +349,7 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
                 line.text, kResearchLineWidth);
         }
     }
+    // The pointed slot, then an open list.
     if (state.slot && *state.slot < sim::kResearchColumns && art.slots[*state.slot].present) {
         draw_slot_highlight(surface, art, state, draw_text, draw_cost);
     }
@@ -348,7 +362,9 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
 }
 
 ResearchBoxScreen::ResearchBoxScreen(std::shared_ptr<const ResearchBoxArt> art, sim::ResearchBoxView view)
-    : art_(std::move(art)), view_(std::move(view)) {}
+    : art_(std::move(art)), view_(std::move(view)) {
+    OPENMOO2_LOG_DEBUG("ui", "research screen: opened, advisor {}", advisor());
+}
 
 ClickSound ResearchBoxScreen::click_sound(render::Point at) const {
     const bool button = state_.list ? research_list_up_rect(mode(), state_.list->slot).contains(at) ||
@@ -368,6 +384,7 @@ std::optional<std::size_t> ResearchBoxScreen::header_at(render::Point at) const 
     return std::nullopt;
 }
 
+// The slot under the pointer and its line.
 void ResearchBoxScreen::hover(render::Point at) noexcept {
     state_.slot.reset();
     for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
@@ -380,14 +397,17 @@ void ResearchBoxScreen::hover(render::Point at) noexcept {
     }
 }
 
+// Escape closes the list or the screen; hover, press, release, help.
 Transition ResearchBoxScreen::handle(const InputEvent& event) {
     if (pick_ticks_ > 0 || list_close_ticks_ > 0 || !art_) {
         return Transition::stay();  // the dialog only plays the end of the last click
     }
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape && state_.list) {
+            OPENMOO2_LOG_DEBUG("ui", "research screen: list closed by Escape");
             close_list();
         } else if (event.key == Key::escape && !advisor()) {
+            OPENMOO2_LOG_DEBUG("ui", "research screen: closed by Escape");
             return Transition::pop();
         }
         return Transition::stay();
@@ -414,6 +434,7 @@ Transition ResearchBoxScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// Help on the pointed application.
 Transition ResearchBoxScreen::open_help(render::Point at) {
     if (!art_->help) {
         return Transition::stay();
@@ -437,15 +458,18 @@ Transition ResearchBoxScreen::open_help(render::Point at) {
         }
     }
     if (!art_->help->texts.contains(app)) {
+        OPENMOO2_LOG_DEBUG("ui", "research screen: no help for application {}", app);
         return Transition::stay();  // the line of a field without a technology to choose
     }
     if (state_.list) {
         state_.list->marked = true;
     }
+    OPENMOO2_LOG_DEBUG("ui", "research screen: help on application {}", app);
     return Transition::push(
         std::make_unique<ResearchHelpBox>(art_->help, app, cost, advisor() ? BoxPlace::map : BoxPlace::screen));
 }
 
+// Arms a header, cancel or a pick; the release acts.
 void ResearchBoxScreen::press(render::Point at) noexcept {
     if (state_.list) {
         press_list(at);
@@ -461,17 +485,20 @@ void ResearchBoxScreen::press(render::Point at) noexcept {
     }
 }
 
+// Acts on what the press armed.
 Transition ResearchBoxScreen::release(render::Point at) {
     if (state_.list) {
         release_list(at);
         return Transition::stay();
     }
     if (std::exchange(state_.cancel_pressed, false) && kResearchCancelRect.contains(at)) {
+        OPENMOO2_LOG_DEBUG("ui", "research screen: closed by cancel");
         return Transition::pop();
     }
     if (std::exchange(pick_armed_, false)) {
         hover(at);  // the line under the pointer now counts, not the one where the button went down
         if (state_.slot && pick_ && !view_.slots[*state_.slot].lines.empty()) {
+            OPENMOO2_LOG_DEBUG("ui", "research screen: column {} chosen, line {}", *state_.slot, state_.line[*state_.slot]);
             picked_ = *state_.slot;
             pick_ticks_ = 3 * kTimerTicks4;
             state_.slot.reset();
@@ -481,6 +508,7 @@ Transition ResearchBoxScreen::release(render::Point at) {
     if (state_.header_pressed) {
         if (header_at(at) == state_.header_pressed) {
             state_.slot.reset();
+            OPENMOO2_LOG_DEBUG("ui", "research screen: list of column {} opened", *state_.header_pressed);
             state_.list = ResearchListState{.slot = *state_.header_pressed};
             list_outside_ = false;
         } else {
@@ -490,6 +518,7 @@ Transition ResearchBoxScreen::release(render::Point at) {
     return Transition::stay();
 }
 
+// Arms an arrow, or notes a press beside the list.
 void ResearchBoxScreen::press_list(render::Point at) noexcept {
     using Part = ResearchListState::Part;
     ResearchListState& list = *state_.list;
@@ -506,24 +535,30 @@ void ResearchBoxScreen::press_list(render::Point at) noexcept {
     }
 }
 
+// Turns the page or closes the list.
 void ResearchBoxScreen::release_list(render::Point at) noexcept {
     using Part = ResearchListState::Part;
     ResearchListState& list = *state_.list;
     const Part pressed = std::exchange(list.pressed, Part::none);
     if (pressed == Part::up && research_list_up_rect(mode(), list.slot).contains(at)) {
         --list.page;
+        OPENMOO2_LOG_DEBUG("ui", "research screen: list turned to page {}", list.page);
     } else if (pressed == Part::down && research_list_down_rect(mode(), list.slot).contains(at)) {
         ++list.page;
+        OPENMOO2_LOG_DEBUG("ui", "research screen: list turned to page {}", list.page);
     } else if (std::exchange(list_outside_, false)) {
+        OPENMOO2_LOG_DEBUG("ui", "research screen: list closed by a click beside it");
         close_list();
     }
 }
 
+// The list shows its closing picture before it goes.
 void ResearchBoxScreen::close_list() noexcept {
     state_.list->pressed = ResearchListState::Part::back;
     list_close_ticks_ = kTimerTicks4;
 }
 
+// Pulse, list closing, and the blink before the pick is handed on.
 Transition ResearchBoxScreen::tick() {
     // The highlight pulses at half speed while a line is pressed and stands still while the picked slot blinks.
     half_tick_ = pick_armed_ && !half_tick_;
@@ -539,6 +574,7 @@ Transition ResearchBoxScreen::tick() {
         hover(pointer_);
     }
     if (advisor() && std::ranges::none_of(view_.slots, &sim::ResearchSlot::present)) {
+        OPENMOO2_LOG_DEBUG("ui", "research screen: nothing left to choose, closed");
         return Transition::pop();  // nothing left to choose
     }
     if (pick_ticks_ > 0) {
@@ -548,6 +584,7 @@ Transition ResearchBoxScreen::tick() {
         if (pick_ticks_ == 0) {
             state_.marks = true;
             const sim::ResearchSlot& slot = view_.slots[picked_];
+            OPENMOO2_LOG_DEBUG("ui", "research screen: field {} picked", static_cast<int>(slot.field));
             return pick_(slot.field, slot.lines[std::min(state_.line[picked_], slot.lines.size() - 1)].app);
         }
     }
