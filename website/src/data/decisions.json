@@ -1,0 +1,416 @@
+{
+	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
+	"open": [
+		{
+			"id": "Q1",
+			"when": "now",
+			"issue": 170,
+			"title": "Which extra information is shown on the map and in lists from the start?",
+			"asked": "2026-12-19",
+			"about": "The Remake can draw extra information over the original screens, for example the range of your scanners, the number of colonies at a star, how many turns a fleet still needs, or the exact production in the colonies list. It never changes a rule, and every item can be switched on or off during a game with F10. This is only about what a new player sees first.",
+			"options": [
+				{ "key": "a", "name": "All off", "means": "The screens look like the original until the player switches something on. Clean, but many players will never find the extras." },
+				{ "key": "b", "name": "All on", "means": "Everybody sees the extras at once. The map gets crowded, above all in large galaxies." },
+				{ "key": "c", "name": "A small selection on", "means": "For example arrival turns, colony counts and research turns on, the rest off. A middle way; you would name the items or let me choose them." }
+			],
+			"recommend": "a",
+			"why": "The first impression should be the original game. The extras are one key away."
+		},
+		{
+			"id": "Q2",
+			"when": "now",
+			"issue": 170,
+			"title": "Should helpers that speak up unasked be on from the start?",
+			"asked": "2026-12-19",
+			"about": "Two helpers of the Remake show something without being asked: a question before the turn ends while a colony builds nothing or no research is chosen, and short explanations when the pointer rests on a picture. Both exist and are off today.",
+			"options": [
+				{ "key": "a", "name": "Both off", "means": "Nothing interrupts the game. New players may lose turns with idle colonies without noticing." },
+				{ "key": "b", "name": "Both on", "means": "Friendly for new players. People who know the game will switch them off once." },
+				{ "key": "c", "name": "Only the explanations on", "means": "Help for new players without any question that has to be answered." }
+			],
+			"recommend": "c",
+			"why": "The explanations disturb nobody and help new players most. A question before every turn can annoy."
+		},
+		{
+			"id": "Q3",
+			"when": "now",
+			"issue": 163,
+			"title": "Offer a wide galaxy for wide screens?",
+			"asked": "2026-12-23",
+			"about": "The original's galaxies have the shape of an old 4:3 screen. On a wide monitor the whole map therefore leaves empty space at both sides. The Remake could offer a galaxy shape that fills a wide screen.",
+			"options": [
+				{ "key": "a", "name": "Yes, as an option for a new game", "means": "The player chooses it before the game starts. Distances and starting places differ a little from a normal galaxy. Classic and normal galaxies stay as they are." },
+				{ "key": "b", "name": "No", "means": "Every galaxy keeps the original's shape; the sides stay empty when the whole map is shown." }
+			],
+			"recommend": "a",
+			"why": "It uses the space of today's screens and changes nothing for those who do not choose it."
+		},
+		{
+			"id": "Q4",
+			"when": "now",
+			"issue": 306,
+			"title": "Where can a player start the tutorial later on?",
+			"asked": "2026-12-19",
+			"about": "The Remake offers the tutorial once at the first start. Afterwards it can be started again in the settings (F10). The question is whether the main menu gets a button for it as well.",
+			"options": [
+				{ "key": "a", "name": "Only in the settings (F10)", "means": "The main menu keeps the original's picture without any change. The tutorial is a little harder to find again." },
+				{ "key": "b", "name": "Button in the main menu", "means": "Easy to find, but the menu picture gets a button that the original never had." }
+			],
+			"recommend": "a",
+			"why": "The tutorial is offered by itself at the first start, so a button is rarely needed."
+		},
+		{
+			"id": "Q5",
+			"when": "now",
+			"issue": 292,
+			"title": "Build the Linux package once more?",
+			"asked": "2026-12-23",
+			"about": "The packages that players download are only built when you say so. The Linux package was repaired after its last build, so nobody knows for certain whether it starts now. A run on the build servers makes a test package; nothing is published.",
+			"options": [
+				{ "key": "a", "name": "Yes, one run for Linux", "means": "The build server works for a while. Afterwards the package can be tested, and faults are found now instead of shortly before the release." },
+				{ "key": "b", "name": "Not yet", "means": "No cost now. The repair stays unproven until the next package run." }
+			],
+			"recommend": "a",
+			"why": "It is cheap and proves a repair that cannot be tested in any other way."
+		},
+		{
+			"id": "Q6",
+			"when": "now",
+			"issue": 64,
+			"title": "Which contact stands in the imprint of the website?",
+			"asked": "2026-12-16",
+			"about": "The imprint names you as the operator, but the contact is still a placeholder. The page is public, so the contact will also be found by senders of unwanted mail.",
+			"options": [
+				{ "key": "a", "name": "The project's e-mail address", "means": "Visitors can write directly, and your private address stays private." },
+				{ "key": "b", "name": "Only the GitHub page", "means": "No address is public. Visitors need a GitHub account to reach you." },
+				{ "key": "c", "name": "Another address", "means": "You tell me which one." }
+			],
+			"recommend": "a",
+			"why": "It is a direct way to reach you without giving away anything private."
+		},
+		{
+			"id": "Q7",
+			"when": "now",
+			"issue": 173,
+			"title": "Protect the main version of the code against unchecked changes?",
+			"asked": "2026-12-15",
+			"about": "Today GitHub does not stop anybody with write access from changing the main version directly, and a contribution could be accepted by mistake although its author has not agreed to the contributor agreement (the text that gives you the rights). GitHub can enforce both.",
+			"options": [
+				{ "key": "a", "name": "Yes, with an exception for you", "means": "Contributions of others need your approval and the agreement. Your own work and the tested batches go in as before." },
+				{ "key": "b", "name": "Yes, without an exception", "means": "Every change needs an approval, also ours. Safest, but each batch then waits for you." },
+				{ "key": "c", "name": "Not yet", "means": "Everything stays as it is. As long as nobody else contributes, little can happen." }
+			],
+			"recommend": "a",
+			"why": "It protects your rights before the first contribution arrives and does not slow the work."
+		},
+		{
+			"id": "Q8",
+			"when": "now",
+			"issue": 163,
+			"title": "How many empires may play in a large galaxy?",
+			"asked": "2026-12-19",
+			"about": "The original allows up to eight empires. More players in 1.0 is decided, the number is not. The game stores many things in groups of eight, so every further empire needs changes in the computer players, the diplomacy, the council and all screens with one row per empire. The original's data also has only eight banner colours.",
+			"options": [
+				{ "key": "a", "name": "Up to 16", "means": "Doubles the original. Much work; lists of empires must scroll, and eight new colours are needed." },
+				{ "key": "b", "name": "Up to 12", "means": "Almost the same work, but the screens stay clearer and the colours easier to tell apart." },
+				{ "key": "c", "name": "Stay at 8 for 1.0", "means": "Only the galaxies get larger in 1.0; more empires come after the release." }
+			],
+			"recommend": "c",
+			"why": "Larger galaxies already work. More empires is the largest change left and could delay 1.0 and bring new faults. It would change your earlier decision, so it is yours to make."
+		},
+		{
+			"id": "Q9",
+			"when": "now",
+			"issue": 163,
+			"title": "How does a player choose the size of a larger galaxy?",
+			"asked": "2026-12-19",
+			"about": "Today there is one switch in the rules window that doubles the number of stars. The program could handle a free choice up to 254 stars.",
+			"options": [
+				{ "key": "a", "name": "Fixed steps", "means": "For example normal, one and a half, double and triple. Easy to understand, and every step can be tested." },
+				{ "key": "b", "name": "A free number of stars", "means": "Full freedom, but odd numbers can give strange maps, and very large games get slow turns." },
+				{ "key": "c", "name": "Keep the one switch", "means": "No more work; normal or double." }
+			],
+			"recommend": "a",
+			"why": "Enough choice for almost everybody, and all of it can be checked."
+		},
+		{
+			"id": "Q10",
+			"when": "now",
+			"issue": 164,
+			"title": "How does the picture fill a Full HD screen?",
+			"asked": "2026-12-22",
+			"about": "The game is drawn with 480 rows. On a screen with 1920 x 1080 dots, exactly double size leaves a narrow strip above and below, while filling the whole height makes some dots larger than others. On 2560 x 1440 the picture fills the screen either way.",
+			"options": [
+				{ "key": "a", "name": "Sharp, with narrow strips", "means": "Every dot of the game has the same size. A star field is shown in the strips. This is the setting today." },
+				{ "key": "b", "name": "Fill the height", "means": "No strips, but slightly softer edges." }
+			],
+			"recommend": "a",
+			"why": "The old pictures look best with equal dots. Everybody can change it in the settings."
+		},
+		{
+			"id": "Q11",
+			"when": "now",
+			"issue": 164,
+			"title": "Keep the wide screens as they are arranged now?",
+			"asked": "2026-12-22",
+			"about": "Several screens use the extra width: two more columns in the colonies and planets lists and in ship design, a building list in two columns, more room for the leaders, a wider battle panel, and armies at the edges of the window in ground combat. The council stays a single picture in the middle. With widescreen switched off, all of this looks like the original.",
+			"options": [
+				{ "key": "a", "name": "Keep everything", "means": "No more work; the parts belong to the one widescreen setting." },
+				{ "key": "b", "name": "Change single parts", "means": "You name the screens you do not like and what bothers you." }
+			],
+			"recommend": "a",
+			"why": "All of them were tested and nothing hides the original's content. Your own look at them counts most here."
+		},
+		{
+			"id": "Q12",
+			"when": "now",
+			"issue": 164,
+			"title": "Two more comforts for the map and the colonies list?",
+			"asked": "2026-12-22",
+			"about": "Two things that newer games have are not built: the map scrolls when the pointer touches the edge of the window, and the colonies list can be sorted by morale, growth, distance or owner as well.",
+			"options": [
+				{ "key": "a", "name": "Only the sorting", "means": "Useful in large empires. New buttons are needed that fit the original's style." },
+				{ "key": "b", "name": "Both", "means": "Scrolling at the edge comes as a setting that is off at first, because it disturbs when the game runs in a window." },
+				{ "key": "c", "name": "Neither", "means": "The map scrolls with keys and the mouse, the list sorts as in the original." }
+			],
+			"recommend": "a",
+			"why": "Sorting saves real time. For scrolling there are already good ways."
+		},
+		{
+			"id": "Q13",
+			"when": "later",
+			"issue": 23,
+			"title": "Network play: who calculates the game?",
+			"asked": "2026-12-15",
+			"about": "When several people play over a network, all of them must have the same game. There are two common ways to reach that.",
+			"options": [
+				{ "key": "a", "name": "One computer decides", "means": "One player's computer or your server calculates, the others only send orders and receive what they may see. Cheating is hard, small differences between computers do no harm. The host has an advantage in trust and must stay online." },
+				{ "key": "b", "name": "Every computer calculates", "means": "Only the orders are sent, so little data flows. A single difference breaks the game, and every computer knows all secrets, so cheating is easy." }
+			],
+			"recommend": "a",
+			"why": "It fits your central server and the wish for checks on the server."
+		},
+		{
+			"id": "Q14",
+			"when": "later",
+			"issue": 23,
+			"title": "Network play: what comes first?",
+			"asked": "2026-12-15",
+			"about": "Players can take turns at different times, with the turn passed on as a file or through the server, or they can all be online at the same time.",
+			"options": [
+				{ "key": "a", "name": "Turns at different times first", "means": "Much simpler, and it suits a game that takes many evenings. A game may last weeks." },
+				{ "key": "b", "name": "Live games first", "means": "What most people expect of network play, but more work with connections, waiting and players who leave." }
+			],
+			"recommend": "a",
+			"why": "It is usable early, and live play builds on the same parts."
+		},
+		{
+			"id": "Q15",
+			"when": "later",
+			"issue": 23,
+			"title": "Network play: how do two players at home find each other?",
+			"asked": "2026-12-15",
+			"about": "Home routers block incoming connections. Players could type a short code, and a free public service tells both computers their addresses. For an estimated 15 to 30 of 100 pairs this does not work; they need a server that passes the data on.",
+			"options": [
+				{ "key": "a", "name": "Codes, and your server as a fallback", "means": "Works for nearly everybody. Your server carries the data of some games, which is little for a turn-based game." },
+				{ "key": "b", "name": "Only codes", "means": "No load on your server, but some players cannot play together at home." },
+				{ "key": "c", "name": "Always through your server", "means": "Simplest and most reliable. No server, no game." }
+			],
+			"recommend": "a",
+			"why": "Reliable for the players and still usable when the server is away."
+		},
+		{
+			"id": "Q16",
+			"when": "later",
+			"issue": 23,
+			"title": "Network play: may we use a small foreign library for the connection?",
+			"asked": "2026-12-15",
+			"about": "Connecting through home routers is hard to write well. A small free library does it. Its licence (MPL-2.0) allows use in free and in sold programs; only changes to the library itself must be published.",
+			"options": [
+				{ "key": "a", "name": "Yes, the small one", "means": "Less work and well tested. The commercial licence of the project stays possible." },
+				{ "key": "b", "name": "No foreign code", "means": "No obligations, but clearly more work and more faults at first." }
+			],
+			"recommend": "a",
+			"why": "The obligation is small and does not touch your own code. It gets a security check and a report before it is used."
+		},
+		{
+			"id": "Q17",
+			"when": "later",
+			"issue": 23,
+			"title": "Network play: encryption and a hint about addresses?",
+			"asked": "2026-12-15",
+			"about": "In a direct connection the players see each other's internet address. That tells roughly where somebody lives and can be misused.",
+			"options": [
+				{ "key": "a", "name": "Always encrypted, with a short hint before a direct game", "means": "Nobody on the way can read along, and players know what they share." },
+				{ "key": "b", "name": "Without encryption", "means": "A little simpler; chat and orders can be read on the way." }
+			],
+			"recommend": "a",
+			"why": "It is expected today and costs hardly any speed."
+		},
+		{
+			"id": "Q18",
+			"when": "later",
+			"issue": 23,
+			"title": "Network play: how do two people fight a battle against each other?",
+			"asked": "2026-12-15",
+			"about": "A battle on the battle screen can take many minutes. The other players would have to wait.",
+			"options": [
+				{ "key": "a", "name": "Live, with a time limit", "means": "Both fight themselves. When the time is up, the computer finishes the battle." },
+				{ "key": "b", "name": "Always calculated", "means": "Fast for everybody, but the ship battles, a main part of the game, are missing between people." },
+				{ "key": "c", "name": "The players agree before the game", "means": "Both ways are offered. Most freedom, a little more work." }
+			],
+			"recommend": "a",
+			"why": "It keeps the battles and limits the waiting."
+		},
+		{
+			"id": "Q19",
+			"when": "later",
+			"issue": 23,
+			"title": "Network play: must everybody have exactly the same version and mods?",
+			"asked": "2026-12-15",
+			"about": "Different versions or mods can calculate different results.",
+			"options": [
+				{ "key": "a", "name": "Yes, exactly the same", "means": "The program compares version, rules and mods at the start and says what differs. No strange faults later on." },
+				{ "key": "b", "name": "Allow small differences", "means": "More comfortable after an update, but games can break in the middle." }
+			],
+			"recommend": "a",
+			"why": "A clear message at the start is better than a broken game after ten evenings."
+		},
+		{
+			"id": "Q20",
+			"when": "later",
+			"issue": 23,
+			"title": "Network play: leave out the services of Steam and GOG?",
+			"asked": "2026-12-15",
+			"about": "Both stores have their own services for friends and invitations. They need contracts and keys and only work for games sold there.",
+			"options": [
+				{ "key": "a", "name": "Leave them out", "means": "Network play works the same for everybody, no matter where the original was bought." },
+				{ "key": "b", "name": "Plan them", "means": "Invitations through friends lists, but contracts, fees and a dependency on the stores." }
+			],
+			"recommend": "a",
+			"why": "OpenMOO2 is not sold in these stores."
+		},
+		{
+			"id": "Q21",
+			"when": "later",
+			"issue": 288,
+			"title": "Campaign editor: higher resolution and an own font?",
+			"asked": "2026-12-19",
+			"about": "The game's screens have 480 rows and the original's small letters. A flow chart with many boxes needs more room and well readable text.",
+			"options": [
+				{ "key": "a", "name": "Yes, only for the editor", "means": "Clear and readable. It gets a free font that you approve by name. The game itself stays unchanged." },
+				{ "key": "b", "name": "No, like the game", "means": "Everything looks the same, but large campaigns are hard to survey." }
+			],
+			"recommend": "a",
+			"why": "The editor is a tool and not a part of the original's look."
+		},
+		{
+			"id": "Q22",
+			"when": "later",
+			"issue": 287,
+			"title": "Campaign: how much of it belongs in 1.0?",
+			"asked": "2026-12-19",
+			"about": "The campaign consists of playing linked maps, an editor, a first campaign and later galaxies drawn star by star. It has low priority today.",
+			"options": [
+				{ "key": "a", "name": "Playing, editor and a first campaign", "means": "A complete feature in 1.0, but the release comes later. Galaxies drawn by hand follow afterwards." },
+				{ "key": "b", "name": "Everything after 1.0", "means": "1.0 is finished sooner and concentrates on the original game." },
+				{ "key": "c", "name": "Everything in 1.0", "means": "The largest scope and the latest release." }
+			],
+			"recommend": "b",
+			"why": "You put the working game first. This differs from the plan of 19 December, which had recommended (a)."
+		},
+		{
+			"id": "Q23",
+			"when": "later",
+			"issue": 287,
+			"title": "Campaign: what happens after a defeat?",
+			"asked": "2026-12-19",
+			"about": "The author of a campaign can make a defeat a part of the story. The question is about maps where the author planned nothing.",
+			"options": [
+				{ "key": "a", "name": "Start the map again without any cost", "means": "Nobody gets stuck. The score card shows the number of tries." },
+				{ "key": "b", "name": "The campaign ends", "means": "More tension, but hours of play can be lost." }
+			],
+			"recommend": "a",
+			"why": "Most people play a story to see its end."
+		},
+		{
+			"id": "Q24",
+			"when": "later",
+			"issue": 287,
+			"title": "Campaign: who sets the rules?",
+			"asked": "2026-12-19",
+			"about": "In a normal game the player chooses rule options before the start. In a campaign the goals are made for certain rules.",
+			"options": [
+				{ "key": "a", "name": "The author; the player chooses the difficulty", "means": "Every map can be won as planned." },
+				{ "key": "b", "name": "The player chooses everything", "means": "More freedom, but goals can become too easy or impossible." }
+			],
+			"recommend": "a",
+			"why": "The goals stay fair."
+		},
+		{
+			"id": "Q25",
+			"when": "later",
+			"issue": 287,
+			"title": "Campaign: may a campaign bring its own small programs (scripts)?",
+			"asked": "2026-12-19",
+			"about": "Scripts allow things the editor does not offer. They are also foreign program code that runs on the player's computer.",
+			"options": [
+				{ "key": "a", "name": "Only through a named mod", "means": "A campaign alone is only data and safe to open. Who wants scripts makes a mod, and the player sees and confirms it." },
+				{ "key": "b", "name": "Directly in the campaign", "means": "Easier for authors, more risk for players." }
+			],
+			"recommend": "a",
+			"why": "Opening a campaign of a stranger should be harmless."
+		},
+		{
+			"id": "Q26",
+			"when": "later",
+			"issue": 287,
+			"title": "Campaign: how do players share their campaigns?",
+			"asked": "2026-12-19",
+			"about": "A finished campaign is one file.",
+			"options": [
+				{ "key": "a", "name": "Pass on the file; an online list later, together with the mods", "means": "No service to run now. Players share files where they like." },
+				{ "key": "b", "name": "An own online list from the start", "means": "Comfortable, but a service with uploads, checks and costs." }
+			],
+			"recommend": "a",
+			"why": "The mods need the same list, so it is built only once."
+		}
+	],
+	"solved": [
+		{ "id": "S35", "issue": 428, "date": "2026-12-23", "title": "Questions and faults are tracked in fixed places", "decision": "Open and solved questions stand on this page; every fault and every enhancement has its own GitHub issue.", "effect": "No change in the game. Nothing gets lost, and everybody can follow why something was changed." },
+		{ "id": "S34", "issue": 318, "date": "2026-12-23", "title": "One settings file", "decision": "All settings stand in one commented file next to the program.", "effect": "Players find every setting with its meaning, its allowed values and an example in openmoo2.ini." },
+		{ "id": "S33", "issue": 317, "date": "2026-12-23", "title": "Logging", "decision": "Small log by default, a detailed one on request, files rotate by themselves.", "effect": "Nothing fills the disk, and a fault report can show step by step what happened." },
+		{ "id": "S32", "issue": 316, "date": "2026-12-23", "title": "Comments in the code", "decision": "Every part of the code gets a short comment about what it does.", "effect": "No change in the game; reviews are easier." },
+		{ "id": "S31", "issue": 290, "date": "2026-12-19", "title": "Campaign: own videos", "decision": "Put off. Campaigns use the scenes and clips the player's copy already has.", "effect": "No own video files and no further video library." },
+		{ "id": "S30", "issue": 288, "date": "2026-12-19", "title": "Campaign editor: its look", "decision": "The bridge console design, with the goals shown at the stars of a star chart and a helper that guides through the work.", "effect": "One look for the whole editor." },
+		{ "id": "S29", "issue": 287, "date": "2026-12-19", "title": "What comes first", "decision": "The game working like the original, and widescreen, come before the campaign and its editor.", "effect": "The campaign has low priority." },
+		{ "id": "S28", "issue": 64, "date": "2026-12-16", "title": "The website", "decision": "GitHub Pages, English and German, the navy design with the star map; only proven facts about the game.", "effect": "Guesses stay in the developer documents and do not reach the player wiki." },
+		{ "id": "S27", "issue": 156, "date": "2026-12-15", "title": "Two modes", "decision": "Classic is the original's last official version. Remake has fixes, rule changes and extras, and is what starts by default.", "effect": "Players choose between the old game as it was and an improved one. The idea of a third version was dropped." },
+		{ "id": "S26", "issue": 165, "date": "2026-12-15", "title": "Faults of the original in Classic", "decision": "A menu with the presets None, Recommended and All.", "effect": "None is the original with its faults. Recommended, the default, repairs what does not change how the game plays." },
+		{ "id": "S25", "issue": 166, "date": "2026-12-15", "title": "How exact is Classic without fixes?", "decision": "Exactly like the original, faults included.", "effect": "The comparison with the original runs with this setting." },
+		{ "id": "S24", "issue": 156, "date": "2026-12-15", "title": "The recommended set of the Remake", "decision": "Every fix and every enhancement, except those you take out.", "effect": "A new Remake game starts with the improvements on." },
+		{ "id": "S23", "issue": 156, "date": "2026-12-15", "title": "When rules can be changed", "decision": "Only before a game starts.", "effect": "A running game keeps its rules, so results stay clear and saves stay safe." },
+		{ "id": "S22", "issue": 156, "date": "2026-12-15", "title": "The changes of the version sold today (1.40)", "decision": "Its repairs become fixes in both modes, its rule changes options of the Remake.", "effect": "Nobody loses the repairs, and Classic keeps the old rules." },
+		{ "id": "S21", "issue": 157, "date": "2026-12-15", "title": "Saved games", "decision": "Classic uses the original's saves. The Remake has its own format and also loads original saves and those of the community patch.", "effect": "Old games can be continued; larger galaxies are possible in the Remake." },
+		{ "id": "S20", "issue": 163, "date": "2026-12-15", "title": "Larger galaxies and more players", "decision": "Options of the Remake, already in 1.0.", "effect": "Double the stars works today. How many players there can be is question Q8." },
+		{ "id": "S19", "issue": 170, "date": "2026-12-15", "title": "Extra information on the screens", "decision": "In 1.0, only in the Remake.", "effect": "Every layer can be switched with F10. What is on at first is question Q1." },
+		{ "id": "S18", "issue": 158, "date": "2026-12-15", "title": "Mods", "decision": "Low priority. Mods as in the sister project, installable with the common mod managers.", "effect": "The game itself comes first." },
+		{ "id": "S17", "issue": 159, "date": "2026-12-15", "title": "Scripts of mods", "decision": "Lua scripts see only what the player may see; the server checks them in network play.", "effect": "Mods can do much, but not spy or cheat." },
+		{ "id": "S16", "issue": 23, "date": "2026-12-15", "title": "Network play", "decision": "Part of 1.0 with low priority, with an own central server whose code is not public.", "effect": "Players will find games through the server. The details are the questions Q13 to Q20." },
+		{ "id": "S15", "issue": 162, "date": "2026-12-15", "title": "Releases", "decision": "Releases and previews are only made on your word.", "effect": "Nothing is published by itself." },
+		{ "id": "S14", "issue": 168, "date": "2026-12-15", "title": "Licence", "decision": "Free under AGPL-3.0, with a commercial licence beside it. Contributors hand their rights to you, and copyright notices are protected.", "effect": "The project stays free, and only you can sell other licences." },
+		{ "id": "S13", "issue": 164, "date": "2026-12-15", "title": "A completely new surface in high resolution", "decision": "Put off. The original's pictures are used, with more room on wide screens.", "effect": "The game keeps its look." },
+		{ "id": "S12", "issue": null, "date": "2026-12-15", "title": "The community patches 1.50 and 1.51", "decision": "Not taken over for now; their changes stay documented.", "effect": "Single ideas can be chosen later." },
+		{ "id": "S11", "issue": 14, "date": "2026-12-15", "title": "Contact with the makers of the community patch", "decision": "Put off. Their documentation is credited where it is used.", "effect": "No change in the game." },
+		{ "id": "S10", "issue": null, "date": "2026-12-15", "title": "Relation to the sister project", "decision": "Code may be copied, but neither project depends on the other.", "effect": "Both can be developed and released on their own." },
+		{ "id": "S9", "issue": null, "date": "2026-12-15", "title": "Name", "decision": "OpenMOO2; the full title of the original only describes what it is.", "effect": "The program is called openmoo2." },
+		{ "id": "S8", "issue": null, "date": "2026-12-13", "title": "Language and technology", "decision": "C++20 with a small own drawing layer, no ready-made game engine.", "effect": "Fast, small, and exact down to the single dot." },
+		{ "id": "S7", "issue": 31, "date": "2026-12-13", "title": "Tools for fans", "decision": "Tools to look into the game's files come with the releases.", "effect": "Modders need no foreign programs. The tools never change the player's files." },
+		{ "id": "S6", "issue": null, "date": "2026-12-13", "title": "Where the rule values come from", "decision": "From our own published tables, not from the player's program file.", "effect": "The game does not depend on which version the player owns." },
+		{ "id": "S5", "issue": 44, "date": "2026-12-13", "title": "Names and texts of the game", "decision": "Always read from the player's own copy, never published.", "effect": "An original copy of the game is needed to play." },
+		{ "id": "S4", "issue": 57, "date": "2026-12-13", "title": "Intro and ending videos", "decision": "In 1.0, with an own player for the original's video format.", "effect": "All clips of the player's copy can be seen, without a foreign library." },
+		{ "id": "S3", "issue": null, "date": "2026-12-13", "title": "Languages", "decision": "English and German first.", "effect": "Others can follow later." },
+		{ "id": "S2", "issue": null, "date": "2026-12-13", "title": "Platforms", "decision": "Packages for Windows and Linux. For macOS it is only checked that the program builds.", "effect": "Mac users have to build it themselves for now." },
+		{ "id": "S1", "issue": null, "date": "2026-12-13", "title": "Goal", "decision": "Understand the original completely, then build a remake that runs with the player's own data.", "effect": "The remake contains nothing of the original." }
+	]
+}

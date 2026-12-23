@@ -1,0 +1,106 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* Decisions page (#428): open questions to the owner, then the solved ones. Everything comes from
+   src/data/decisions.json; only the headings are translated. */
+import data from '../data/decisions.json';
+import { langOf } from '../data/site';
+
+const de = langOf(Astro.locals.starlightRoute.lang) === 'de';
+const REPO = 'https://github.com/kejoat/open-moo2/issues/';
+const t = de
+	? { now: 'Jetzt wichtig', later: 'Kann warten', none: 'Zurzeit ist keine Frage offen.', rec: 'Empfehlung', solved: 'Gelöst', asked: 'gestellt am', effect: 'Für das Spiel:', done: 'gelöst' }
+	: { now: 'Needed now', later: 'Can wait', none: 'No question is open at the moment.', rec: 'Recommended', solved: 'Solved', asked: 'asked', effect: 'For the game:', done: 'solved' };
+const groups = [
+	{ key: 'now', label: t.now, items: data.open.filter((q) => q.when === 'now') },
+	{ key: 'later', label: t.later, items: data.open.filter((q) => q.when === 'later') },
+].filter((g) => g.items.length > 0);
+---
+
+<div class="dec not-content" lang="en">
+	{data.open.length === 0 && <p class="dec-none">{t.none}</p>}
+	{
+		groups.map((g) => (
+			<section>
+				<h2 id={g.key}>
+					{g.label} <span class="dec-count">{g.items.length}</span>
+				</h2>
+				{g.items.map((q) => (
+					<article class="dec-q" id={q.id.toLowerCase()}>
+						<p class="dec-meta">
+							<strong>{q.id}</strong>
+							<a href={`${REPO}${q.issue}`}>#{q.issue}</a>
+							<span>
+								{t.asked} {q.asked}
+							</span>
+						</p>
+						<h3>{q.title}</h3>
+						<p>{q.about}</p>
+						<ul>
+							{q.options.map((o) => (
+								<li class={o.key === q.recommend ? 'dec-rec' : undefined}>
+									<span class="dec-key">{o.key}</span>
+									<div>
+										<strong>{o.name}</strong>
+										{o.key === q.recommend && <span class="dec-tag">{t.rec}</span>}
+										<p>{o.means}</p>
+										{o.key === q.recommend && <p class="dec-why">{q.why}</p>}
+									</div>
+								</li>
+							))}
+						</ul>
+					</article>
+				))}
+			</section>
+		))
+	}
+	<details id="solved" open={data.open.length === 0}>
+		<summary>
+			{t.solved} <span class="dec-count">{data.solved.length}</span>
+		</summary>
+		{
+			data.solved.map((s) => (
+				<article class="dec-s" id={s.id.toLowerCase()}>
+					<p class="dec-meta">
+						<span class="dec-done">✓ {t.done}</span>
+						<strong>{s.id}</strong>
+						{s.issue && <a href={`${REPO}${s.issue}`}>#{s.issue}</a>}
+						<span>{s.date}</span>
+					</p>
+					<h3>{s.title}</h3>
+					<p>{s.decision}</p>
+					<p class="dec-effect">
+						<strong>{t.effect}</strong> {s.effect}
+					</p>
+				</article>
+			))
+		}
+	</details>
+</div>
+
+<style>
+	.dec { line-height: 1.6; }
+	.dec h2, .dec summary { font-size: 1.5rem; font-weight: 600; margin: 2.5rem 0 1rem; color: var(--mo-text); }
+	.dec h3 { font-size: 1.2rem; line-height: 1.35; margin: 0.25rem 0 0.5rem; color: var(--mo-text); }
+	.dec p { margin: 0 0 0.6rem; }
+	.dec-count { font-size: 1rem; font-weight: 400; color: var(--mo-muted); }
+	.dec-q { background: var(--mo-surface); border: 1px solid var(--mo-line); border-radius: 10px; padding: 1.25rem 1.4rem; margin-bottom: 1.25rem; scroll-margin-top: 5rem; }
+	.dec-meta { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; font-size: 0.9rem; color: var(--mo-muted); }
+	.dec-meta strong { color: var(--mo-a2); }
+	.dec-meta a { color: var(--mo-a1); }
+	.dec ul { list-style: none; padding: 0; margin: 1rem 0 0; }
+	.dec li { display: flex; gap: 0.9rem; padding: 0.8rem 0.9rem; border-radius: 8px; border: 1px solid transparent; }
+	.dec li p:last-child { margin-bottom: 0; }
+	.dec-rec { background: var(--mo-surface2); border-color: var(--mo-line2) !important; }
+	.dec-key { flex: none; width: 1.8rem; height: 1.8rem; line-height: 1.7rem; text-align: center; border: 1px solid var(--mo-line2); border-radius: 50%; font-weight: 600; color: var(--mo-text); }
+	.dec-tag { margin-left: 0.6rem; font-size: 0.85rem; color: var(--mo-ok); }
+	.dec-why { color: var(--mo-muted); }
+	.dec summary { cursor: pointer; }
+	.dec-s { border-top: 1px solid var(--mo-line); padding: 1rem 0 0.6rem; scroll-margin-top: 5rem; }
+	.dec-done { color: var(--mo-ok); }
+	.dec-effect { color: var(--mo-muted); }
+	@media (max-width: 40rem) {
+		.dec-q { padding: 1rem; }
+		.dec li { padding: 0.7rem 0.5rem; gap: 0.6rem; }
+	}
+</style>

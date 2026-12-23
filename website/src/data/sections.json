@@ -59,7 +59,7 @@
       "slot": "ab", "ring": 3,
       "en": { "title": "About", "blurb": "Licence, legal notes, credits and the imprint." },
       "de": { "title": "Über", "blurb": "Lizenz, rechtliche Hinweise, Danksagungen und Impressum." },
-      "pages": ["about/legal", "about/imprint"]
+      "pages": ["about/legal", "about/imprint", "about/decisions"]
     }
   ]
 }
