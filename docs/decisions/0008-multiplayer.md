@@ -54,4 +54,4 @@ runs even single-player games through its server), or asynchronous turn exchange
 ## Open questions for the owner
 
 1. ~~Hotseat only for 1.0?~~ Yes, decided 2026-12-13.
-2. Host-authoritative or lockstep: deferred to the network planning session (issue #23).
+2. Host-authoritative or lockstep: **host-authoritative** (owner, 2026-12-23, decision S46, issue #23).

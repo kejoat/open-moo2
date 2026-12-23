@@ -80,7 +80,7 @@ turn"), so B is a stepping stone to C and D.
 
 ## 6. Security, cheating, privacy
 
-- **Lockstep vs host-authoritative.** Lockstep: every PC holds the full state, so hidden information (other empires'
+- **Lockstep vs host-authoritative** (decided 2026-12-23: host-authoritative, S46). Lockstep: every PC holds the full state, so hidden information (other empires'
   research, fleets, spies) is readable by a modified client, and any nondeterminism (mods, scripts, differing builds
   on Windows/Linux/macOS) causes desyncs; the integer-only simulation reduces but does not remove this.
   Host-authoritative: the host sees everything (trust the host, as in most games), clients see only their view; no

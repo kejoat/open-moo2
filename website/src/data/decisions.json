@@ -31,35 +31,6 @@
 			"why": "All of them were tested and nothing hides the original's content. Your own look at them counts most here."
 		},
 		{
-			"id": "Q12",
-			"when": "now",
-			"issue": 164,
-			"title": "Two more comforts for the map and the colonies list?",
-			"asked": "2026-12-22",
-			"about": "Two things that newer games have are not built: the map scrolls when the pointer touches the edge of the window, and the colonies list can be sorted by morale, growth, distance or owner as well.",
-			"options": [
-				{ "key": "a", "name": "Only the sorting", "means": "Useful in large empires. New buttons are needed that fit the original's style." },
-				{ "key": "b", "name": "Both", "means": "Scrolling at the edge comes as a setting that is off at first, because it disturbs when the game runs in a window." },
-				{ "key": "c", "name": "Neither", "means": "The map scrolls with keys and the mouse, the list sorts as in the original." }
-			],
-			"recommend": "a",
-			"why": "Sorting saves real time. For scrolling there are already good ways."
-		},
-		{
-			"id": "Q13",
-			"when": "later",
-			"issue": 23,
-			"title": "Network play: who calculates the game?",
-			"asked": "2026-12-15",
-			"about": "When several people play over a network, all of them must have the same game. There are two common ways to reach that.",
-			"options": [
-				{ "key": "a", "name": "One computer decides", "means": "One player's computer or your server calculates, the others only send orders and receive what they may see. Cheating is hard, small differences between computers do no harm. The host has an advantage in trust and must stay online." },
-				{ "key": "b", "name": "Every computer calculates", "means": "Only the orders are sent, so little data flows. A single difference breaks the game, and every computer knows all secrets, so cheating is easy." }
-			],
-			"recommend": "a",
-			"why": "It fits your central server and the wish for checks on the server."
-		},
-		{
 			"id": "Q14",
 			"when": "later",
 			"issue": 23,
@@ -246,6 +217,8 @@
 		}
 	],
 	"solved": [
+		{ "id": "S46", "issue": 23, "date": "2026-12-23", "title": "Network play: who calculates the game", "decision": "One computer decides: a player's computer or the project's server calculates, the others send orders and receive what they may see.", "effect": "Cheating is hard and small differences between computers do no harm. The host must stay online." },
+		{ "id": "S45", "issue": 164, "date": "2026-12-23", "title": "Two more comforts for the map and the colonies list", "decision": "Both: scrolling the map at the edge of the window, as a setting that is off at first, and sorting the colonies list by morale, growth, distance and owner as well.", "effect": "Large empires in the Remake are easier to manage. The original's sorting stays. Classic has neither." },
 		{ "id": "S44", "issue": 163, "date": "2026-12-23", "title": "Size of a larger galaxy", "decision": "Fixed steps, for example normal, one and a half, double and triple.", "effect": "The Remake's switch for twice the stars becomes a choice of a few sizes, each of them tested. Classic keeps the original's sizes." },
 		{ "id": "S43", "issue": 163, "date": "2026-12-23", "title": "Number of empires in a large galaxy", "decision": "As many as there are races: up to 13, and each race plays only once.", "effect": "The Remake allows up to five empires more than the original. A custom race takes the place of the race whose picture it uses. Classic stays at eight." },
 		{ "id": "S42", "issue": 173, "date": "2026-12-23", "title": "Protection of the main version", "decision": "Contributions of others need the owner's approval and the contributor agreement; the owner is excepted.", "effect": "No change in the game. Nobody can bring in unchecked code or remove the owner's rights." },
