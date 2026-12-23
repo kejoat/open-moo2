@@ -937,7 +937,7 @@ For a player:
 - **U13 seen in play** (first covered turn of the defence planner, unset stack byte): in a running game the byte was a small positive number every time it mattered (series A2b turn 11, G1 turns 12, 15, 20, 22): a lone ship that blocks a star leaves. After a load it is 0 or 0xFF and the ship stays. Proven: the save loaded fresh into the original gives the port's turn, two turns in a row without a load give the recorded one, and the oracle gives the recorded orders with 1, 6 or 18 on the stack.
 - **Slider fields** (0x1156E2): value = start + (pointer - left) * (end - start) / width, then limited. The freighter box passes end = most + 1: (x - 212) * (most + 1) / 207. 20 clicks in the original.
 - **Star window, mouse fields** (0xA1C74): a planet's field = picture + 1 pixel, two pixels right and down of the picture (leaders screen: one left and up, static). A belt has none: the nearest of seven ellipses around box + (171, 134) decides (0xEBFCB), so it answers along its whole orbit.
-- **Colony base in the build list** (0xAFF9E): stands while the star has a planet without a colony *or with an outpost* and the build check is not 0 (2 is enough).
+- **Building 11 in the build list** (0xAFF9E): stands while the star has a planet without a colony *or with an outpost* and the build check is not 0 (2 is enough).
 - **Notice of a course on the planets list:** Escape closes the one of the first ship, not the one of the last free ship (3 live tries; reason open).
 - **Lore officer:** hiring him sets +0xE75, and the owner marks (star +0x14) are written again when the map comes back, now with empires nobody has met (verified: G1 turn 93, running game and fresh load).
 - **News after a turn:** the original swallowed nine clicks (about 18 s) in one recording, ours closes at the first; a replay must leave the swallowed clicks out (G2 turn 78 is then equal).
@@ -953,7 +953,7 @@ For a player:
 - *verified* AUTO BUILD keeps the queue you made and adds a building of its own choice when the queue runs out; endless items (housing, trade goods) at the head of the queue give way to its pick.
 - *verified* Beating the invaders' home ends the game at once with a win and 250 extra points. 24 very strong ships of the largest class won in the first round.
 - *verified* The game ends as soon as you lose your last colony, whatever ships you have left.
-- *verified* (offered in the list; that it then settles there is read from the code) A colony base can also be built when every other planet of the system is taken, as long as one of them only carries an outpost of yours: the base turns the outpost into a colony.
+- *verified* (offered in the list; that it then settles there is read from the code) Building 11 can also be built when every other planet of the system is taken, as long as one of them only carries an outpost of yours: the base turns the outpost into a colony.
 - *verified* In the window of a star you may point at any place of an asteroid belt's ring, not only at one spot.
 - *verified* A ship officer with the lore skill shows at once which stars belong to whom, also of empires you have not met.
 - *verified* You lose as soon as the last colony with people is gone; outposts do not count (six outposts were left).
