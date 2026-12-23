@@ -9,7 +9,9 @@
 #include <utility>
 
 #include "command_support.hpp"
+#include "log_support.hpp"
 #include "movement_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/design_spec.hpp"
 #include "openmoo2/sim/economy.hpp"
@@ -22,6 +24,7 @@ namespace {
 
 using cmd::EconomyLoan;
 
+// Offsets in the player, ship, star and colony records; ship kinds and modes.
 constexpr int kEliminated = 0x24;
 constexpr int kTreasury = 0x32;
 constexpr int kAppState = 0x117;  // u8 per application: 3 = known
@@ -38,7 +41,9 @@ constexpr int kMarinesPerTransport = 4;
 constexpr int kSpecialsFirst = 1, kSpecialsLast = 0x26;
 constexpr int kMonsterOwner = 8;
 
+// A refused order: the reason and the message.
 CommandResult refuse(CommandRefusal why, std::string message) {
+    OPENMOO2_LOG_DEBUG("sim", "fleet order refused ({}): {}", to_string(why), message);
     CommandResult r;
     r.refusal = why;
     r.message = std::move(message);
@@ -81,6 +86,7 @@ private:
     TurnState& ts_;
 };
 
+// The empire's bit in one of the star's masks; false for a star that does not exist.
 bool star_bit(const TurnState& ts, int star, int offset, int player) {
     return star >= 0 && star < ts.num_stars && ((ts.stars.u8(star, offset) >> (player & 7)) & 1) != 0;
 }
@@ -95,10 +101,12 @@ int star_at(const TurnState& ts, int x, int y) {
     return -1;
 }
 
+// By the ship's map position, so also for a ship already ordered away.
 int star_of_ship(const TurnState& ts, int ship) {
     return star_at(ts, ts.ships.u16(ship, mov::kShX), ts.ships.u16(ship, mov::kShY));
 }
 
+// The empire exists and still plays.
 CommandResult check_player(const TurnState& ts, PlayerId player) {
     if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
         return refuse(CommandRefusal::unknown_player,
@@ -218,6 +226,7 @@ std::vector<int> plunder_ship(TurnState& ts, const TurnRules& rules, int ship, i
     }
     std::vector<int> taken;
     if (found.empty()) {
+        OPENMOO2_LOG_DEBUG("sim", "empire {} learns nothing from ship {}", player, ship);
         return taken;
     }
     const auto draw = [&ts](int n) { return static_cast<int>(ts.rng.rnd(static_cast<std::uint32_t>(n))); };
@@ -229,12 +238,15 @@ std::vector<int> plunder_ship(TurnState& ts, const TurnRules& rules, int ship, i
         }
     }
     std::erase(taken, 0);
+    OPENMOO2_LOG_DEBUG("sim", "empire {} learns from ship {}: technologies [{}] of {} unknown", player, ship,
+                       joined(taken), found.size());
     for (const int app : taken) {
         gain_technology(ts, rules, player, app);
     }
     return taken;
 }
 
+// Refund (at an own colony, with what captured ships teach), officers to the pool, ships removed.
 CommandResult scrap_ships(TurnState& ts, const TurnRules& rules, PlayerId player, const ScrapShips& o) {
     if (auto r = check_ships(ts, player, o.ships); !r.ok()) {
         return r;
@@ -269,11 +281,14 @@ CommandResult scrap_ships(TurnState& ts, const TurnRules& rules, PlayerId player
         }
     }
     recalc_empire(ts, rules, static_cast<int>(player));
+    OPENMOO2_LOG_DEBUG("sim", "empire {} scraps {} ships (first {}) for {} BC, {} officers, {} technologies", player,
+                       o.ships.size(), o.ships.front(), out.bc, facts.officers_on.size(), out.technologies.size());
     out.message = std::format("{} ship(s) scrapped for {} BC, {} officer(s) back in the pool, {} technologies",
                               o.ships.size(), out.bc, facts.officers_on.size(), out.technologies.size());
     return out;
 }
 
+// The end of the refusal message of a relocation.
 std::string_view relocation_text(RelocationIssue issue) {
     switch (issue) {
         case RelocationIssue::black_hole:
@@ -292,6 +307,7 @@ std::string_view relocation_text(RelocationIssue issue) {
     return "is fine";
 }
 
+// New ships of star `from` go to star `to`; from -1 = all relocations at once, to -1 = end them.
 CommandResult relocate(TurnState& ts, const TurnRules& rules, PlayerId player, const RelocateShips& o) {
     if (auto r = check_player(ts, player); !r.ok()) {
         return r;
@@ -312,6 +328,7 @@ CommandResult relocate(TurnState& ts, const TurnRules& rules, PlayerId player, c
                 ++n;
             }
         }
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: {} relocations changed to star {}", player, n, o.to);
         out.message = std::format("{} relocation(s) {}", n,
                                   o.to < 0 ? std::string{"ended"} : std::format("now go to star {}", o.to));
         return out;
@@ -331,11 +348,13 @@ CommandResult relocate(TurnState& ts, const TurnRules& rules, PlayerId player, c
     }
     const int to = o.to == o.from ? -1 : o.to;  // the same star twice ends it
     ts.stars.w16(o.from, word, to);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: relocation of star {} set to star {}", player, o.from, to);
     out.message =
         std::format("star {}: new ships {}", o.from, to < 0 ? std::string{"stay"} : std::format("go to star {}", to));
     return out;
 }
 
+// The fleet that held its fire at the star attacks after all.
 CommandResult engage(TurnState& ts, PlayerId player, const EngageStar& o) {
     if (auto r = check_player(ts, player); !r.ok()) {
         return r;
@@ -355,11 +374,13 @@ CommandResult engage(TurnState& ts, PlayerId player, const EngageStar& o) {
                                   warship ? "only warships that do not hold their fire" : "no warship", o.star));
     }
     ts.stars.w8(o.star, mov::kStHold, ts.stars.u8(o.star, mov::kStHold) & ~(1 << (player & 7)));
+    OPENMOO2_LOG_DEBUG("sim", "empire {} engages at star {}", player, o.star);
     CommandResult out;
     out.message = std::format("empire {} engages at star {}", player, o.star);
     return out;
 }
 
+// Transports in orbit become infantry of the colony while its barracks have room.
 CommandResult unload(TurnState& ts, const TurnRules& rules, PlayerId player, const UnloadTransports& o) {
     if (auto r = check_ships(ts, player, o.ships); !r.ok()) {
         return r;
@@ -393,12 +414,15 @@ CommandResult unload(TurnState& ts, const TurnRules& rules, PlayerId player, con
         EconomyLoan loan(ts);
         Economy(ts.economy_shell, rules.economy).player_stats(static_cast<int>(player));
     }
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: {} of {} transports unloaded at colony {}", player, landed, o.ships.size(),
+                       o.colony);
     CommandResult out;
     out.message = std::format("{} of {} transport(s) unloaded at colony {} (infantry {} of {})", landed, o.ships.size(),
                               o.colony, ts.colonies.i16(o.colony, kCoInfantry), room);
     return out;
 }
 
+// Ships at a star with a portal go to the extra star behind the last one (number `num_stars`).
 CommandResult portal_attack(TurnState& ts, const TurnRules& rules, PlayerId player, const PortalAttack& o) {
     if (auto r = check_ships(ts, player, o.ships); !r.ok()) {
         return r;
@@ -418,6 +442,8 @@ CommandResult portal_attack(TurnState& ts, const TurnRules& rules, PlayerId play
     }
     mv.set_destination(ships, ts.num_stars, *trip);
     cmd::clear_colonise_orders(ts.movement_shell, ships);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: {} ships ordered through the portal of star {}, {} turns", player,
+                       ships.size(), star, (*trip)[mov::kTrEta]);
     CommandResult out;
     out.message = std::format("{} ship(s) ordered through the portal of star {}, {} turn(s)", ships.size(), star,
                               (*trip)[mov::kTrEta]);
@@ -425,6 +451,7 @@ CommandResult portal_attack(TurnState& ts, const TurnRules& rules, PlayerId play
     return out;
 }
 
+// The order text with its ship slots appended.
 std::string with_ships(std::string head, const std::vector<std::uint16_t>& ships) {
     for (const std::uint16_t ship : ships) {
         head += std::format(" {}", ship);
@@ -444,6 +471,7 @@ int guardian_at(const TurnState& ts, int star) {
     return -1;
 }
 
+// What forbids a relocation from or to the star (without the colony and lane checks).
 RelocationIssue star_issue(const TurnState& ts, PlayerId player, int star, int* monster) {
     if (ts.stars.u8(star, mov::kStColor) == mov::kBlackHoleClass) {
         return RelocationIssue::black_hole;
@@ -515,6 +543,7 @@ int barracks_room(const TurnState& ts, const TurnRules& rules, int colony) {
 }
 
 int send_new_ships(TurnState& ts, const TurnRules& rules, PlayerId player) {
+    OPENMOO2_LOG_TRACE("sim", "empire {}: new ships are sent along their relocations", player);
     bool any = false;
     int sent = 0;
     {
@@ -537,6 +566,8 @@ int send_new_ships(TurnState& ts, const TurnRules& rules, PlayerId player) {
             }
             const auto trip = mv.plan_trip({s}, to);
             if (trip && (*trip)[mov::kTrOk] != 0) {
+                OPENMOO2_LOG_DEBUG("sim", "empire {}: new ship {} is relocated from star {} to star {}", player, s,
+                                   star, to);
                 mv.set_destination({s}, to, *trip);
                 cmd::clear_colonise_orders(m, {s});
                 ++sent;
@@ -551,6 +582,7 @@ int send_new_ships(TurnState& ts, const TurnRules& rules, PlayerId player) {
 
 namespace {
 
+// Stores the trimmed name in the ship record (the name itself is not logged).
 CommandResult rename_ship(TurnState& ts, PlayerId player, const RenameShip& o) {
     if (auto r = check_ships(ts, player, {o.ship}); !r.ok()) {
         return r;
@@ -562,12 +594,14 @@ CommandResult rename_ship(TurnState& ts, PlayerId player, const RenameShip& o) {
         return refuse(CommandRefusal::not_allowed,
                       std::format("a ship name has 1 to {} characters, not {}", kShipNameMax, name.size()));
     }
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: ship {} renamed ({} characters)", player, o.ship, name.size());
     for (std::size_t k = 0; k <= kShipNameMax; ++k) {
         ts.ships.w8(o.ship, static_cast<int>(k), k < name.size() ? static_cast<unsigned char>(name[k]) : 0);
     }
     return {};
 }
 
+// "rename-ship player ship name".
 Expected<Command, std::string> parse_rename(const std::vector<std::string_view>& words) {
     const auto number = [](std::string_view w, int high) -> std::optional<int> {
         int v = 0;
@@ -648,6 +682,7 @@ std::optional<Expected<Command, std::string>> parse_fleet_order(const std::vecto
     if (!words.empty() && words[0] == "rename-ship") {
         return parse_rename(words);
     }
+    // The other orders: the player, some numbers, then possibly a list of ships.
     struct Form {
         std::string_view name;
         std::size_t numbers;  // after the player
