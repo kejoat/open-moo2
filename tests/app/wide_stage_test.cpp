@@ -68,6 +68,15 @@ TEST_CASE("height of the canvas: only with the test option, never in Classic", "
     CHECK(canvas(window_run, Widescreen::crisp, {1920, 1080}) == render::Size{960, 540});
     CHECK(canvas(window_run, Widescreen::fill, {1920, 1080}) == render::Size{854, 480});
 
+    // A screen that fills the height by its scale has 480 rows, also where the others would get more.
+    for (const render::Size window : {render::Size{1920, 1080}, render::Size{1920, 1200}, render::Size{1680, 1050}}) {
+        CAPTURE(window.w, window.h);
+        const render::Presentation menu =
+            render::compute_presentation(window, app::run_scaling(window_run, Widescreen::crisp, true));
+        CHECK(menu.logical.h == 480);
+        CHECK(app::wide_canvas(window_run, Widescreen::crisp, menu).h == 480);
+    }
+
     app::Options classic;
     classic.presentation = app::Presentation::classic;
     for (const render::Size window : {render::Size{1920, 1080}, render::Size{1920, 1200}, render::Size{3840, 2160},
