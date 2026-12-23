@@ -4,12 +4,14 @@
 // original/tools/combat.py; the effects switched off (the drawing parts are not rules).
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
 
 namespace openmoo2::sim {
 
 constexpr int kFacing = 0x23;  // facing 0..15 of a ship record
 
+// The beam weapon of the owner's fighters; unwritten words behind the table read as 0.
 int Combat::fighter_beam_weapon(int owner) const {
     constexpr int kUnused = 16;  // words behind the table that nothing writes
     const auto n = static_cast<int>(s_.fighter_beam_weapon.size());
@@ -20,6 +22,7 @@ int Combat::fighter_beam_weapon(int owner) const {
     return owner < n ? s16(s_.fighter_beam_weapon[static_cast<std::size_t>(owner)]) : 0;
 }
 
+// The bomb weapon of the owner's fighters.
 int Combat::fighter_bomb_weapon(int owner) const {
     const auto n = static_cast<int>(s_.fighter_bomb_weapon.size());
     if (owner >= n) {
@@ -32,6 +35,7 @@ int Combat::fighter_bomb_weapon(int owner) const {
     return s16(s_.fighter_bomb_weapon[static_cast<std::size_t>(owner)]);
 }
 
+// The bombs of a fighter stack on its target: {damage, shields took}.
 std::pair<int, int> Combat::fighter_bomb(int m, int facing) {
     RecordTable& K = s_.stacks;
     const int t = K.i16(m, mf::target);
@@ -56,9 +60,11 @@ std::pair<int, int> Combat::fighter_bomb(int m, int facing) {
             tot2 = s16(tot2 + res.absorbed);
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "fighter bombs of stack {} on ship {}: damage {}, shields took {}", m, t, tot1, tot2);
     return {tot1, tot2};
 }
 
+// The beams of a fighter stack on a ship or a stack: {damage or units destroyed, shields took}.
 std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
     RecordTable& K = s_.stacks;
     const int t = K.i16(m, mf::target);
@@ -69,6 +75,7 @@ std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
     const int mods = (w.flags & 0x100) != 0 ? 0x40 : 0;
     const int lo = w.dmin & 0xFFFF;
     const int span = s16(w.dmax - lo);
+    // To hit: the fighters' attack minus the target's defence.
     int base = 0;
     if (at_missile == 0) {
         base = s16(fighter_attack(owner) - s_.ships.i16(t, sf::beam_defence));
@@ -101,6 +108,7 @@ std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "fighter beams of stack {} on {}: {} damage or units, shields took {}", m, t, tot1, tot2);
     if (hooks.target_alive(m) == 0 && at_missile == 1) {
         hooks.retarget_missile(m);
         hooks.kill_missile(t);
@@ -122,6 +130,7 @@ int Combat::gyro_spin() {
     return spin;
 }
 
+// The spinning weapon: structure damage by hull class, at most what is left.
 int Combat::special_gyro(int a, int t, int shots) {
     RecordTable& S = s_.ships;
     const CombatWeapon w = r_.weapon(0x22);
@@ -138,9 +147,11 @@ int Combat::special_gyro(int a, int t, int shots) {
         dmg = s16(S.i16(t, sf::structure_max) - S.i16(t, sf::structure_damage));
     }
     S.w16(t, sf::structure_damage, S.i16(t, sf::structure_damage) + dmg);
+    OPENMOO2_LOG_DEBUG("sim", "ship {} spins ship {}: structure damage {}", a, t, dmg);
     return dmg;
 }
 
+// Web weapon: adds web damage to the target.
 void Combat::special_web(int a, int t, int slot) {
     RecordTable& S = s_.ships;
     const CombatWeapon w = r_.weapon(s16(S.i16(a, sf::weapon(slot, sf::w_id))));
@@ -153,9 +164,11 @@ void Combat::special_web(int a, int t, int slot) {
     for (int k = 0; k < shots; ++k) {
         total = static_cast<std::int32_t>(total + lo + tdiv(static_cast<std::int64_t>(s16(rnd(100))) * span, 100));
     }
+    OPENMOO2_LOG_DEBUG("sim", "ship {} webs ship {}: web damage +{}", a, t, total);
     S.w16(t, sf::web_damage, S.i16(t, sf::web_damage) + total);
 }
 
+// The device that hits all four facings (weapon 38).
 ShipDamageResult Combat::special_all_facings(int a, int t, int shots) {
     RecordTable& S = s_.ships;
     const std::int64_t d = static_cast<std::int32_t>(
@@ -169,15 +182,20 @@ ShipDamageResult Combat::special_all_facings(int a, int t, int shots) {
         all.damage += r.damage;
         all.absorbed += r.absorbed;
     }
+    OPENMOO2_LOG_DEBUG("sim", "ship {} hits all facings of ship {}: damage {}, shields took {}", a, t, all.damage,
+                       all.absorbed);
     return all;
 }
 
+// Slowing beam: holds the target and slows it.
 void Combat::special_hold(int a, int t) {
     s_.ships.w8(a, sf::tractor_target, t);
     s_.ships.w16(t, sf::speed, current_speed(t));
+    OPENMOO2_LOG_DEBUG("sim", "ship {} holds ship {} with a beam", a, t);
     hooks.screen_rebuild();
 }
 
+// Uses the special weapon of `slot` on target t (at_missile: a stack). draw_effects: 0 not drawn, 1 or 2 drawn.
 void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile, int draw_effects) {
     RecordTable& S = s_.ships;
     RecordTable& K = s_.stacks;
@@ -185,6 +203,7 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
     t = s16(t);
     slot = s16(slot);
     const auto [ox, oy] = hooks.center_offsets(a);
+    // Range to the ship, or to the stack's position.
     int range_units = 0;
     if (at_missile == 0) {
         range_units = hooks.range_to_ship(a, t);
@@ -195,6 +214,8 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
     const int w = S.i16(a, sf::weapon(slot, sf::w_id)) & 0xFFFF;
     const auto clear = [&] { S.w8(a, sf::weapon(slot, sf::w_shots), 0); };
     const int shots = S.u8(a, sf::weapon(slot, sf::w_shots));
+    OPENMOO2_LOG_DEBUG("sim", "ship {} uses special weapon {} on {} {} (range {}, {} shots)", a, w,
+                       at_missile != 0 ? "stack" : "ship", t, range_units, shots);
     DeviceUse use{.weapon = w, .ship = a, .target = t};
     const auto done = [&](int damage, int absorbed) {
         use.done = true;
@@ -202,9 +223,11 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
         use.absorbed = absorbed;
         hooks.device_used(use);
     };
+    // Weapons that are only used up here.
     if (w == 0xD || w == 0x24 || w == 0x2C) {
         clear();
     } else if (w == kWeaponFreeze) {
+        // Stasis: freezes the ship and turns its missiles away.
         if (t != 0 && at_missile == 0) {
             hooks.show_ship(t, true);
             hooks.device_used(use);
@@ -213,6 +236,7 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
             S.w8(a, sf::weapon(slot, sf::w_shots), S.u8(a, sf::weapon(slot, sf::w_shots)) - 1);
         }
     } else if (w == kWeaponMissileKiller) {
+        // Point defence against missiles and fighters of other sides.
         if (at_missile != 0) {
             const int kind = r_.weapon(s16(K.i16(t, mf::weapon))).kind;
             if ((kind == 1 || kind == 4) && s16(K.i16(t, mf::owner)) != S.u8(a, sf::owner)) {
@@ -220,6 +244,7 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
             }
         }
     } else if (w == 0x22) {
+        // Spin: the new facing is rolled only when drawn, then the damage.
         if (t != 0 && at_missile == 0) {
             hooks.show_ship(t, false);
             if (draw_effects != 0) {
@@ -269,6 +294,7 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
     }
 }
 
+// Releases the ship's stored energy at target t.
 void Combat::energy_discharge(int a, int t) {
     RecordTable& S = s_.ships;
     const int energy = s16(S.i16(a, sf::absorbed_energy));
@@ -291,6 +317,7 @@ void Combat::energy_discharge(int a, int t) {
         done = ship_damage(t, static_cast<int>(dmg), facing, 0, 0, has_special(a, sp::damage_x2),
                            has_special(a, sp::armour_bypass), 0);
     }
+    OPENMOO2_LOG_DEBUG("sim", "ship {} releases {} stored energy at ship {}: damage {}", a, energy, t, dmg);
     const int dead = is_dead(t);
     hooks.show_ship(t, false);
     hooks.energy_released(a, t, done);

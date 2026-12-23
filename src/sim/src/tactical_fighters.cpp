@@ -35,10 +35,12 @@ constexpr int kFighterMargin = 2;  // the beam leaves its fighter this far up an
 
 }  // namespace
 
+// Fighters drawn for a stack of `count`: a quarter, 1..9.
 int fighter_units(int count) noexcept {
     return std::clamp(count / 4, 1, 9);
 }
 
+// Places of the drawn units round the middle of the stack.
 std::vector<UnitPlace> missile_formation(int n, int facing, bool odd_date) {
     std::vector<UnitPlace> out;
     if (n % 2 == 1) {
@@ -80,6 +82,7 @@ std::vector<UnitPlace> missile_formation(int n, int facing, bool odd_date) {
     return out;
 }
 
+// Length and speed of a fighter's beam by weapon; nullopt = the weapon draws no beam.
 std::optional<FighterBeam> fighter_beam_look(int weapon) noexcept {
     switch (weapon) {
         case 1:
@@ -112,6 +115,7 @@ std::optional<FighterBeam> fighter_beam_look(int weapon) noexcept {
     }
 }
 
+// Pictures the beam takes over this range and the one on which it hits.
 FighterBeamTime fighter_beam_time(const FighterBeam& beam, int range) noexcept {
     constexpr int kFewest = 2;
     constexpr int kSlow = 6;  // a beam of more pictures flies twice as fast
@@ -125,6 +129,8 @@ FighterBeamTime fighter_beam_time(const FighterBeam& beam, int range) noexcept {
     return {frames, std::min((range + speed - 1) / speed, frames - 2)};
 }
 
+// Random numbers drawing the attack would take (two per beam and picture from the hit on), so an attack that is not
+// drawn can draw the same.
 int fighter_attack_draws(const FighterAttack& a) {
     const auto look = fighter_beam_look(a.weapon);
     if (!look) {

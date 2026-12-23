@@ -3,9 +3,12 @@
 // Ground fights (docs/re/combat.md section 7c). Follows original/tools/ground.py.
 #include "openmoo2/sim/ground.hpp"
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::sim::ground {
 namespace {
 
+// A value cut to a signed byte or word, and the block's byte and word access.
 [[nodiscard]] int s8v(int v) noexcept {
     return static_cast<std::int8_t>(static_cast<std::uint8_t>(v & 0xFF));
 }
@@ -40,6 +43,7 @@ template <std::size_t R>
     return 0;
 }
 
+// Moves on to the next troop class that still has members.
 void settle_class(Block& s) {
     while (word(s, 0xA + 2 * by(s, 0x16)) == 0 && by(s, 0x16) < 4) {
         set_byte(s, 0x16, by(s, 0x16) + 1);
@@ -47,6 +51,7 @@ void settle_class(Block& s) {
     set_byte(s, 0x17, 0);
 }
 
+// One hit on the front troop; it falls after its class's number of hits.
 void hit(Block& s) {
     set_byte(s, 0x17, by(s, 0x17) + 1);
     const int cls = by(s, 0x16);
@@ -67,10 +72,12 @@ void hit(Block& s) {
 
 }  // namespace
 
+// Little-endian word of the block.
 int word(const Block& b, int off) noexcept {
     return b[static_cast<std::size_t>(off)] | (b[static_cast<std::size_t>(off) + 1] << 8);
 }
 
+// The strength bytes of a player's troops from technology and race; other owners have fixed values.
 Troop troop_block(const CombatRules& rules, const RecordTable& players, int level, int player, int flag) {
     Troop b{};
     const int p = s16v(player);
@@ -90,6 +97,7 @@ Troop troop_block(const CombatRules& rules, const RecordTable& players, int leve
         b[0xF] = static_cast<std::uint8_t>(level * 2 - 4);
         return b;
     }
+    // Bonuses of single technologies.
     if (players.u8(p, 0x120) == 3) {
         b[0] = 10;
     }
@@ -101,6 +109,7 @@ Troop troop_block(const CombatRules& rules, const RecordTable& players, int leve
         b[3] = 10;
         b[4] = 1;
     }
+    // The best armour, rifle and shield.
     const auto at = [](const auto& m, int k, int c) {
         return m[static_cast<std::size_t>(k)][static_cast<std::size_t>(c)];
     };
@@ -113,6 +122,7 @@ Troop troop_block(const CombatRules& rules, const RecordTable& players, int leve
     const int s = known(players, p, rules.ground_shield[1][0]) ? 1 : 0;
     b[7] = static_cast<std::uint8_t>(at(rules.ground_shield, s, 1));
     b[8] = static_cast<std::uint8_t>(at(rules.ground_shield, s, 2));
+    // Race traits and the difficulty offset.
     b[0xB] = static_cast<std::uint8_t>(players.u8(p, 0x8A7));
     if (players.u8(p, 0x8AA) != 0) {
         b[0xC] = 1;
@@ -126,6 +136,7 @@ Troop troop_block(const CombatRules& rules, const RecordTable& players, int leve
     return b;
 }
 
+// Fills a side's strength and hits per troop class (q = the enemy's troops).
 void side_setup(Block& s, const Troop& p, const Troop* q) {
     const auto P = [&p](int i) { return static_cast<int>(p[static_cast<std::size_t>(i)]); };
     const int base = (P(6) + P(0) + P(8) + P(0xA)) & 0xFFFF;
@@ -163,6 +174,7 @@ void side_setup(Block& s, const Troop& p, const Troop* q) {
     settle_class(s);
 }
 
+// Sets up the two sides of a fight.
 std::pair<Block, Block> board_setup(const CombatRules& rules, const RecordTable& players, int level, int a_player,
                                     int a_count, int a_bonus, int b_player, int b_count, int b_bonus, int flag) {
     Block A{}, B{};
@@ -195,9 +207,13 @@ std::pair<Block, Block> board_setup(const CombatRules& rules, const RecordTable&
     const Troop tb = get(B);
     side_setup(A, ta, &tb);
     side_setup(B, tb, &ta);
+    OPENMOO2_LOG_TRACE("sim",
+                       "ground fight set up: player {} ({} troops, bonus {}) against player {} ({} troops, bonus {})",
+                       a_player, a_count, a_bonus, b_player, b_count, b_bonus);
     return {A, B};
 }
 
+// One round: each side rolls 1..100 plus strength; the lower one (both on a tie) takes a hit.
 void fight_round(Rng& rng, Block& a, Block& b) {
     const int sa = s16v(word(a, 2 + 2 * by(a, 0x16)) + static_cast<int>(rng.rnd(100)));
     const int sb = s16v(word(b, 2 + 2 * by(b, 0x16)) + static_cast<int>(rng.rnd(100)));
