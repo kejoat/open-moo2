@@ -16,9 +16,21 @@ to the owner and, below, the solved ones. Its only source is
 
 Changes of the website alone go to `main` without a CI run; GitHub Pages shows them after a few minutes.
 
+## Answering by a click (issue #431)
+
+The public page is only for reading. The desktop shortcut opens a second one at `http://127.0.0.1:4280/` that runs on the
+owner's computer alone (`website/scripts/decisions_local.py`): the same questions, with choices to click and a field for a
+note. It answers no other computer and no foreign website, and ends half an hour after it was last open.
+
+The answers lie in `local/decisions/` (git-ignored). They are not sent to a window or a session: the coordinating session
+of this project, and no other, waits for them (`--wait` as a background task; `--pending` at its start and in the
+regular check), marks them as read (`--read Q1 Q3`), repeats them in the chat and follows rule 2 above. An answer changed
+after it was read counts as new.
+
 ## Checks
 
 - `py -3 -I website/scripts/check_decisions.py` finds missing fields, numbers used twice and recommendations without a
   choice; `--list` prints the open questions.
 - The start of a session lists the open questions, and the check before a batch refuses faults in the file and every
   `fix` or `feat` commit without an issue number.
+- `py -3 -I website/scripts/test_decisions_local.py` tests the local page, foreign requests included.
