@@ -122,6 +122,7 @@ struct PopupHover {
     std::uint32_t icon_frame = 1;         // frame of the hovered fleet icon
 };
 
+// Everything the box draws, loaded once.
 struct StarSystemPopupArt {
     std::shared_ptr<RunningFrames> running = std::make_shared<RunningFrames>();  // shared by every window
     PopupLayout layout = PopupLayout::popup;
@@ -206,6 +207,7 @@ void popup_advance_animation(const StarSystemPopupArt& art, PopupHover& hover) n
 [[nodiscard]] std::vector<std::string> wrap_paragraph(const render::FontSet& fonts, const render::TextStyle& style,
                                                       std::string_view text, std::int32_t max_width);
 
+// The box over the galaxy map: hover, CLOSE, clicks on own colonies and fleet icons.
 class StarSystemPopup final : public Screen {
 public:
     // `open_colony` is called with the colony index of an own colony that was clicked; it returns the transition (the

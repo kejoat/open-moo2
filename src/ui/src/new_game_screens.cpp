@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/content/new_game_data.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 
 namespace openmoo2::ui {
@@ -24,6 +25,7 @@ constexpr std::size_t kMenuPalette = 5;
 constexpr std::size_t kNewGamePalette = 9;
 
 // Loads one sprite or records the first error.
+// Loads the pictures of one screen and keeps the first error, so a loader checks once at the end.
 class Loader {
 public:
     explicit Loader(Assets& assets, std::string screen) : assets_(&assets), screen_(std::move(screen)) {}
@@ -56,6 +58,7 @@ private:
     std::string error_;
 };
 
+// A palette of FONTS.LBX (with the pointer pictures), or null and the error noted.
 std::shared_ptr<const formats::PaletteEntry> palette_entry(Loader& l, Assets& assets, std::size_t n) {
     auto p = assets.font_palette(n);
     if (!p) {
@@ -65,6 +68,7 @@ std::shared_ptr<const formats::PaletteEntry> palette_entry(Loader& l, Assets& as
     return *p;
 }
 
+// A new screen: its palette and pointer, no clip.
 void start_screen(Surface& s, const formats::Vga6Palette& base,
                   const std::shared_ptr<const formats::PaletteEntry>& pointers) {
     s.set_palette(base);
@@ -118,6 +122,7 @@ constexpr std::int32_t kCreditHSpace = 1;
 // Palette indices of the orange of the roll as body / shade (glyph colour slots 2 / 1), by the top of the row: full up
 // to 410, then fading to darker oranges as the row comes in at the bottom (verified for the rows at 404, 406, 418, 420;
 // the steps in between 412..416 are *hypothesis*, taken from the colours seen there).
+// The row's two orange shades by its top.
 std::array<std::uint8_t, 2> credit_colours(std::int32_t top) {
     if (top <= 410) {
         return {220, 213};
@@ -131,6 +136,7 @@ std::array<std::uint8_t, 2> credit_colours(std::int32_t top) {
     return top <= 418 ? std::array<std::uint8_t, 2>{215, 211} : std::array<std::uint8_t, 2>{213, 211};
 }
 
+// The credit names, two pixels up per step.
 void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t step) {
     const auto rows = static_cast<std::int32_t>(art.credit_rows.size());
     if (rows == 0) {
@@ -178,6 +184,7 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
 
 }  // namespace
 
+// Backdrop and title picture, without buttons and texts.
 static void draw_menu_background(Surface& surface, const MainMenuArt& art) {
     surface.draw(*art.backdrop, {0, 0});
     for (const auto& frame : art.title) {  // the key frame, then the delta frames up to the last one
@@ -298,6 +305,7 @@ constexpr std::array<std::int32_t, sim::kOptionKinds> kOptionTextCentre{169, 325
 
 }  // namespace
 
+// The text on an option's value plate (from the player's data).
 std::string OptionTexts::value_text(const sim::NewGameSettings& s, sim::OptionKind kind) const {
     if (!e) {
         return {};
@@ -448,14 +456,17 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
         return Transition::stay();
     }
     if (kOptionButtonField[0].contains(e.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "new game options: cancelled");
         return Transition::pop().fading(true, false);  // cancel: back to the main menu
     }
     if (kOptionButtonField[1].contains(e.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "new game options: accepted: difficulty {}, size {}, age {}, {} players, tech level {}, tactical {}, events {}, antarans {}", state_.settings.difficulty, state_.settings.galaxy_size, state_.settings.galaxy_age, state_.settings.players, state_.settings.tech_level, state_.settings.tactical_combat, state_.settings.random_events, state_.settings.antarans);
         return accept_ ? accept_(state_.settings) : Transition::stay();
     }
     for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
         if (kOptionPictureField[k].contains(e.pos) || kOptionPlateField[k].contains(e.pos)) {
             sim::cycle_option(state_.settings, static_cast<sim::OptionKind>(k));
+            OPENMOO2_LOG_DEBUG("ui", "new game options: option {} cycled to {}", k, sim::option_index(state_.settings, static_cast<sim::OptionKind>(k)));
             return Transition::stay();
         }
     }
@@ -464,6 +475,7 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
     for (std::size_t k = 0; k < 3; ++k) {
         if (kOptionSwitchField[k].contains(e.pos)) {
             *flags[k] = !*flags[k];
+            OPENMOO2_LOG_DEBUG("ui", "new game options: switch {} set to {}", k, *flags[k]);
         }
     }
     return Transition::stay();
@@ -554,6 +566,7 @@ Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art
     return std::shared_ptr<const RaceSelectArt>{std::move(art)};
 }
 
+// The note of a taken race, every line centred on its own.
 static void draw_taken_note(Surface& surface, const RaceSelectArt& art) {
     render::ParagraphLayout line = art.taken_note;
     line.lines.resize(1);
@@ -644,11 +657,14 @@ Transition RaceSelectScreen::handle(const InputEvent& e) {
         if (const auto b = button_at(e.pos)) {
             state_.highlight = *b;
             state_.lit = !state_.taken[*b];
+            OPENMOO2_LOG_DEBUG("ui", "race selection: race {} clicked, taken {}", *b, state_.taken[*b]);
             if (choose_ && state_.lit) {
+                OPENMOO2_LOG_DEBUG("ui", "race selection: race {} chosen", *b);
                 return choose_(static_cast<std::uint8_t>(*b));
             }
         }
     } else if (e.type == InputEvent::Type::key_down && e.key == Key::escape && cancel_) {
+        OPENMOO2_LOG_DEBUG("ui", "race selection: cancelled with Escape");
         return cancel_();
     }
     return Transition::stay();
@@ -687,6 +703,7 @@ constexpr formats::Vga6 kRulerTextShade{1, 0, 0};
 std::uint8_t nearest_colour(const formats::Vga6Palette& screen, const formats::Vga6& c) {
     std::uint8_t best = 0;
     int best_distance = std::numeric_limits<int>::max();
+    // Squared distance over the 6-bit values.
     for (std::size_t i = 0; i < screen.size(); ++i) {
         const int dr = int{screen[i].r} - int{c.r};
         const int dg = int{screen[i].g} - int{c.g};
@@ -717,6 +734,7 @@ render::Sprite remapped_with(const render::Sprite& sprite, const Lookup& lookup,
     return out;
 }
 
+// The same, matched by plain distance or by the original's colour search.
 render::Sprite remapped(const render::Sprite& sprite, const formats::Vga6Palette& screen,
                         const formats::PalettePart& part) {
     return remapped_with(sprite, [&](const formats::Vga6& c) { return nearest_colour(screen, c); }, part);
@@ -808,6 +826,7 @@ void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameS
     }
 }
 
+// Whether one more character fits the field.
 bool ruler_name_has_room(const RulerNameArt& art, const std::string& name) {
     render::TextStyle field;
     field.font = kRulerNameFont;
@@ -840,6 +859,7 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
                 state_.name.pop_back();
             }
         } else if (e.key == Key::enter) {
+            OPENMOO2_LOG_DEBUG("ui", "ruler name: accepted with Enter");
             return accept_ ? accept_(state_.name) : Transition::stay();
         }
         if (c != 0 && ruler_name_has_room(*art_, state_.name)) {
@@ -851,6 +871,7 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
         const bool act = pressed_ && on_accept(e.pos);
         pressed_ = false;
         if (act && accept_) {
+            OPENMOO2_LOG_DEBUG("ui", "ruler name: accepted with the button");
             return accept_(state_.name);
         }
     }
@@ -960,8 +981,10 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
     // An empty name, or one of spaces only, closes the prompt and keeps the old name (original 1.31, issue #181).
     const auto finish = [&]() -> Transition {
         if (state_.name.find_first_not_of(' ') == std::string::npos) {
+            OPENMOO2_LOG_DEBUG("ui", "home star prompt: empty name, the old one stays");
             return Transition::pop();
         }
+        OPENMOO2_LOG_DEBUG("ui", "home star prompt: new name accepted");
         return accept_ ? accept_(state_.name) : Transition::stay();
     };
     const auto on_accept = [&](render::Point p) {
@@ -986,6 +1009,7 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
         } else if (e.key == Key::enter) {
             return finish();
         } else if (e.key == Key::escape) {
+            OPENMOO2_LOG_DEBUG("ui", "home star prompt: closed with Escape, the old name stays");
             return Transition::pop();  // closes without renaming (original 1.31, issue #181)
         }
         render::TextStyle field;
@@ -1078,6 +1102,7 @@ std::optional<std::size_t> BannerScreen::banner_at(render::Point p) const {
 
 Transition BannerScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down && e.key == Key::escape && cancel_) {
+        OPENMOO2_LOG_DEBUG("ui", "banner colour: cancelled with Escape");
         return cancel_();
     }
     if (e.button != MouseButton::left) {
@@ -1088,6 +1113,7 @@ Transition BannerScreen::handle(const InputEvent& e) {
     } else if (e.type == InputEvent::Type::mouse_up) {
         const auto banner = banner_at(e.pos);
         if (std::exchange(held_, false) && banner && choose_) {
+            OPENMOO2_LOG_DEBUG("ui", "banner colour: banner {} chosen", *banner);
             return choose_(static_cast<std::uint8_t>(*banner));
         }
     }
@@ -1154,6 +1180,7 @@ std::array<CustomOption, 9 * 3 + 4 + 22> make_custom_options() {
     return o;
 }
 
+// Stat options skip each group's heading in the list; then governments and abilities.
 // The index of an option's text in the pick name list.
 std::size_t custom_name_index(const CustomOption& o) {
     switch (o.kind) {
@@ -1167,6 +1194,7 @@ std::size_t custom_name_index(const CustomOption& o) {
     return 0;
 }
 
+// How an option is drawn (available, selected, disabled).
 sim::PickLook custom_look(const sim::CustomRace& r, const sim::RaceRules& rules, const CustomOption& o) {
     switch (o.kind) {
         case CustomOptionKind::stat:
@@ -1179,6 +1207,7 @@ sim::PickLook custom_look(const sim::CustomRace& r, const sim::RaceRules& rules,
     return sim::PickLook::available;
 }
 
+// The picks an option costs.
 int custom_cost(const sim::RaceRules& rules, const CustomOption& o) {
     switch (o.kind) {
         case CustomOptionKind::stat:
@@ -1362,6 +1391,7 @@ render::Rect custom_option_field(const CustomOption& o) {
     return {o.box.x, o.box.y, kAreaRight[o.column] - o.box.x, kAreaHeight};
 }
 
+// The option whose line has the point.
 const CustomOption* custom_option_at(render::Point at) {
     for (const CustomOption& o : custom_options()) {
         if (custom_option_field(o).contains(at)) {
@@ -1387,6 +1417,7 @@ void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRa
     }
 }
 
+// Whether `next` still fits: a character limit and a width limit.
 bool custom_name_has_room(const CustomRaceArt& art, const std::string& name, char next) {
     if (name.size() >= kCustomNameMaxChars) {
         return false;
@@ -1405,6 +1436,7 @@ CustomRaceScreen::CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, con
     state_.name = art_->race_name;
 }
 
+// Shows the warning box; `shown` is on the sheet until it closes, then the old state returns.
 void CustomRaceScreen::refuse(std::size_t message, const sim::CustomRace& shown) {
     kept_ = state_.race;
     state_.race = shown;
@@ -1415,9 +1447,11 @@ void CustomRaceScreen::refuse(std::size_t message, const sim::CustomRace& shown)
 
 Transition CustomRaceScreen::accept() {
     if (!state_.race.acceptable(art_->rules)) {
+        OPENMOO2_LOG_DEBUG("ui", "custom race: accept refused, the picks are not acceptable ({} left)", state_.race.picks_left(art_->rules));
         refuse(2, state_.race);
         return Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("ui", "custom race: accepted with {} picks left, score {} %", state_.race.picks_left(art_->rules), state_.race.score_percent(art_->rules));
     return accept_ ? accept_(state_.race.to_picks(), state_.name) : Transition::stay();
 }
 
@@ -1443,7 +1477,9 @@ std::vector<HeldButton> CustomRaceScreen::held_buttons() const {
 Transition CustomRaceScreen::handle(const InputEvent& e) {
     if (!state_.warning.empty()) {
         // Any click or key closes the box; the kept state returns.
+        // A warning box takes all input.
         if (e.type == InputEvent::Type::mouse_down || e.type == InputEvent::Type::key_down) {
+            OPENMOO2_LOG_DEBUG("ui", "custom race: warning box closed");
             state_.warning.clear();
             state_.race = kept_;
         }
@@ -1451,6 +1487,7 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
     }
     if (e.type == InputEvent::Type::key_down) {
         if (state_.editing_name) {
+            // Typing into the name.
             if (e.key == Key::backspace) {
                 if (!state_.name.empty()) {
                     state_.name.pop_back();
@@ -1470,6 +1507,7 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
                 }
             }
         } else if (e.key == Key::character && e.character == 'c') {
+            OPENMOO2_LOG_DEBUG("ui", "custom race: all picks cleared");
             state_.race.clear();
         } else if (e.key == Key::character && e.character == 'a') {
             return accept();
@@ -1483,12 +1521,14 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
         // A click on the name bar starts editing, a click anywhere else ends it.
         state_.editing_name = kCustomNameField.contains(e.pos);
         if (field(0).contains(e.pos)) {
+            OPENMOO2_LOG_DEBUG("ui", "custom race: all picks cleared");
             state_.race.clear();
             return Transition::stay();
         }
         if (field(1).contains(e.pos)) {
             return accept();
         }
+        // A click on an option line.
         if (const CustomOption* option = custom_option_at(e.pos)) {
             const CustomOption& o = *option;
             sim::CustomRace shown;
@@ -1504,6 +1544,7 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
                     result = state_.race.click_ability(art_->rules, o.index, &shown);
                     break;
             }
+            OPENMOO2_LOG_DEBUG("ui", "custom race: option kind {} group {} index {} clicked, result {}, {} picks left", static_cast<int>(o.kind), o.group, o.index, static_cast<int>(result), state_.race.picks_left(art_->rules));
             if (result == sim::CustomRace::Click::refused_penalties) {
                 refuse(1, shown);
             } else if (result == sim::CustomRace::Click::refused_rock_eater) {
