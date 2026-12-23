@@ -47,6 +47,7 @@ _ORIG_RECALC = AC.Ai.recalc
 
 
 def _guarded_recalc(self, c: int) -> None:
+    """Stops a model loop that does not end."""
     _CALLS[0] += 1
     if _CALLS[0] > 200_000:
         raise RuntimeError("model loop guard")
@@ -57,6 +58,7 @@ AC.Ai.recalc = _guarded_recalc
 
 
 def diff_lines(base: "E.Game", g: "E.Game") -> list[str]:
+    """The bytes that changed, as case lines."""
     out = []
     for table, a, b in ((0, base.colonies, g.colonies), (2, base.stars, g.stars), (4, base.players, g.players),
                         (6, base.ships, g.ships)):
@@ -68,6 +70,7 @@ def diff_lines(base: "E.Game", g: "E.Game") -> list[str]:
 
 
 def tables_hex(g: "E.Game", d: "AD.AiDataTables") -> str:
+    """The AI data tables of this state as hex."""
     ns, ncol, npl = g.num_stars, g.num_colonies, g.num_players
     return b"".join(bytes(x) for x in (d.colony_info[:ncol * 7], d.star_info[:ns * AD.STAR_INFO_STRIDE],
                                        d.player_info[:npl * AD.INFO_STRIDE], d.enroute_ships[:ns * 80],
@@ -75,6 +78,7 @@ def tables_hex(g: "E.Game", d: "AD.AiDataTables") -> str:
 
 
 def case(path: Path) -> list[str] | None:
+    """The case of one save, None for a file that is not a 1.31 save."""
     data = path.read_bytes()
     if len(data) != E.SAVE_SIZE:
         return None

@@ -118,6 +118,7 @@ def watcom_qsort(items: list, cmp, pivot_in_place: bool) -> None:
     median-of-3 / ninther pivot), so that equal keys end in the same order as in the original.
     pivot_in_place: True when the element size is not a multiple of 4 (the pivot is swapped to the front)."""
     def sort(lo: int, n: int) -> None:
+        """Sorts one range as the original's compiled quicksort does."""
         while n > 1:
             if n < 16:
                 for gap in (3, 1):          # the first pass only sorts the chain 0, 3, 6, ...
@@ -202,6 +203,7 @@ class PlayerData:
 
     @staticmethod
     def load(install: Path) -> 'PlayerData':
+        """Reads from the player's install what the generator needs."""
         import lbx
 
         def entries(name: str) -> list:
@@ -223,6 +225,7 @@ class PlayerData:
         return PlayerData(names, widths, first, masks)
 
     def text_width(self, font: int, text: bytes) -> int:
+        """Width of a text in a font of the game, in pixels."""
         w, hsp = self.font_widths[font]
         total = 0
         for c in text:
@@ -268,6 +271,7 @@ class AdvEmpire:
 
 @dataclass
 class Settings:
+    """The choices of the new game screen."""
     seed: int
     size: int = 1               # 0 small .. 3 huge
     age: int = 1                # 0 mineral rich, 1 average, 2 organic rich
@@ -279,6 +283,7 @@ class Settings:
 
 
 class Generator:
+    """One generator run: the settings, the random state and the tables being built."""
     def __init__(self, settings: Settings, data: PlayerData, trace: bool = False) -> None:
         self.cfg = settings
         self.data = data
@@ -692,6 +697,7 @@ class Generator:
         return ZONE[c][o] if c < 6 else 0
 
     def climate(self, zone: int) -> int:
+        """Draws the climate of a planet by zone and galaxy age."""
         table = CLIMATE_ORGANIC if self.cfg.age == 2 else CLIMATE_NORMAL
         weights = [table[k][zone] for k in range(10)]
         if self.make_food:
@@ -705,6 +711,7 @@ class Generator:
         return self.weighted(weights)
 
     def secondary(self, s: int, p: int) -> None:
+        """Farm and food values from size and climate."""
         livable = self.cls(s) < 6 or self.sget(s, S_SPECIAL) == SPECIAL_ORION
         self.pset(p, P_FARMS, FARMS[self.pget(p, P_SIZE)] if livable else 0)
         self.pset(p, P_FOOD, FOOD[self.pget(p, P_CLIMATE)] if livable else 0)
@@ -720,6 +727,7 @@ class Generator:
         self.specials_made[special] += 1
 
     def pick_special(self, s: int, apply: bool, excluded: int) -> int:
+        """Draws a special for a star and its planets, excluding one."""
         free, big, livable = [0] * 5, [0] * 5, [0] * 5
         for o in range(5):
             p = self.orbit(s, o)
@@ -810,6 +818,7 @@ class Generator:
                 self.sset(s, S_VISITED, 0)
 
     def block_lanes(self, radius: int) -> None:
+        """Sets for every pair of stars whether a black hole blocks the way."""
         holes = [s for s in range(self.star_total) if self.cls(s) == BLACK_HOLE]
         for s in range(self.star_total):
             base = s * STAR_REC + S_BLOCKED
@@ -830,6 +839,7 @@ class Generator:
         return bool(self.stars[i * STAR_REC + S_BLOCKED + (j >> 3)] >> (j & 7) & 1)
 
     def connected(self) -> bool:
+        """Whether every star can be reached despite the black holes."""
         self.tag = 'lanes'
         parent = [-1] * self.star_total
 
@@ -891,6 +901,7 @@ class Generator:
         return True
 
     def home_group(self, min_d2: int) -> list | None:
+        """Draws a group of stars far enough apart to be home stars, else None."""
         n = self.star_total
         far = [[j for j in range(n) if self.dist2(i, j) >= min_d2] for i in range(n)]
         far_sets = [set(f) for f in far]
@@ -923,6 +934,7 @@ class Generator:
         return sum(1 for o in range(5) if self.orbit(s, o) != -1 and self.pget(self.orbit(s, o), P_KIND) == 3)
 
     def usable_orbit(self, s: int) -> int:
+        """A random orbit of the star that can take a planet."""
         tries = 0
         while tries <= 100:
             c = self.rnd(5) - 1
@@ -975,6 +987,7 @@ class Generator:
                 self.bodies_used = saved
 
     def home_climate(self, s: int, climate: int) -> int:
+        """Gives the home planet this climate and returns its orbit."""
         bodies = []
         for o in range(5):
             p = self.orbit(s, o)
@@ -999,6 +1012,7 @@ class Generator:
         return FOOD[self.pget(p, P_CLIMATE)] if livable else 0
 
     def mineral_richness(self, p: int, m: int) -> None:
+        """Sets the minerals and changes the star class until it allows them."""
         self.pset(p, P_MINERALS, m)
         s = self.pget(p, P_STAR)
         while not (self.cls(s) < 5 and any(MINERALS[r][self.cls(s)] == m for r in range(10))):
@@ -1006,6 +1020,7 @@ class Generator:
         self.pset(p, P_GRAVITY, GRAVITY[m][self.pget(p, P_SIZE)])
 
     def modify_homes(self) -> None:
+        """Adjusts the home systems to the races' picks."""
         for s in range(self.star_total):
             owner = self.sget(s, S_OWNER, signed=True)
             if not 0 <= owner < 8:
@@ -1094,6 +1109,7 @@ class Generator:
                     break
 
     def food_planets(self) -> None:
+        """Makes sure home systems have planets that give food."""
         non_food: list[int] = []        # quirk: one list for all players, never cleared between them
         for owner, home_p in self.colonies:
             if home_p <= -1 or self.races[owner].no_food:
@@ -1151,6 +1167,7 @@ class Generator:
         return any(self.orbit(s, o) > -1 and self.orbit(s, o) in self.home_planets for o in range(5))
 
     def orion_star(self) -> int:
+        """The star nearest the middle that becomes the guarded special system."""
         cx = c_div(self.scale * 253, 10) + 21
         cy = c_div(self.scale * 200, 10) + 21
         taken = [False] * MAX_STARS
@@ -1258,6 +1275,7 @@ class Generator:
                 self.sset(s, S_VISITED, 0xFF)
 
     def place_monsters(self) -> None:
+        """Puts guards on stars with something worth guarding (at most 20)."""
         self.tag = 'monsters'
         n = min(self.monster_count, 20)
         if n <= 0:
@@ -1357,6 +1375,7 @@ class Generator:
         return (c_div(self.star_total // 2 * 10, self.cfg.players) + 9) // 10 - 1
 
     def adv_proximity(self, p: int, pl: int) -> int:
+        """How close a planet is to an empire's stars (advanced start)."""
         a, star, total = self.adv[p], self.pget(pl, P_STAR), 0
         for k in range(self.star_total):
             s = a.star_id[k]
@@ -1385,6 +1404,7 @@ class Generator:
         return w + ex, flag, ex
 
     def adv_average(self, p: int) -> int:
+        """Mean worth of the planets an empire has so far."""
         total = 0
         for pl in range(self.bodies_used):
             if self.adv_flag[pl] == p:
@@ -1454,6 +1474,7 @@ class Generator:
         return -1
 
     def adv_choose(self) -> None:
+        """Advanced start: the empires pick further planets in turns."""
         n_pl, limit = self.cfg.players, self.adv_limit()
         order = list(range(n_pl)) + [-1] * (8 - n_pl)
         left = n_pl
@@ -1562,6 +1583,7 @@ class Generator:
                 pl += 1
 
     def advanced_colonies(self) -> None:
+        """The colonies of an advanced start."""
         self.tag = 'advanced colonies'
         n_pl = self.cfg.players
         self.rng.seed(self.cfg.seed)
@@ -1590,6 +1612,7 @@ class Generator:
         return all(self.orbit(s, o) == -1 for o in range(5))
 
     def monsters_into_ships(self) -> None:
+        """Turns the guards on the stars into ships."""
         self.tag = 'monster ships'
         for s in range(self.star_total - 1, -1, -1):
             if self.sget(s, S_SPECIAL) != SPECIAL_MONSTER:
@@ -1607,6 +1630,7 @@ class Generator:
             self.rnd(5)                      # placement of the Orion guardian ship
 
     def upgrade_guarded(self, p: int, kind: int) -> None:
+        """Improves a guarded planet according to its guard."""
         sizes, minerals, climates = [0] * 5, [0] * 5, [0] * 10
         change_climate = True
         k = kind - 10
@@ -1676,6 +1700,7 @@ class Generator:
                 self.link_wormhole(a, homes)
 
     def link_wormhole(self, a: int, homes: set) -> None:
+        """Draws the other end of a wormhole from star a."""
         cand = [-1] * 20
         count = 0
         for b in range(self.star_total):

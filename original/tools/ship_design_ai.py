@@ -38,6 +38,7 @@ def _slot(d: bytearray, i: int) -> int:
 
 
 def put_header(d: bytearray, c: int, wid: int, arc: int, mods: int, ammo: int) -> None:
+    """Writes weapon, arc, modifications and ammunition of slot i."""
     o = _slot(d, c)
     d[o:o + 2] = (wid & 0xFFFF).to_bytes(2, "little")
     d[o + 4] = arc & 0xFF
@@ -46,6 +47,7 @@ def put_header(d: bytearray, c: int, wid: int, arc: int, mods: int, ammo: int) -
 
 
 def put_counts(d: bytearray, c: int, n: int) -> None:
+    """Writes the two counts of a weapon slot."""
     o = _slot(d, c)
     d[o + 2] = n & 0xFF
     d[o + 3] = n & 0xFF
@@ -110,6 +112,7 @@ def _tech_known(w: S.World, p: int, tech: int) -> bool:
 
 
 def _tier_of(w: S.World, tech: int) -> int:
+    """Tier of the research field of a technology, 0 when it has none."""
     f = s16(w.r.app_field[tech])
     return w.r.field_tier[f] if f >= 0 else 0
 
@@ -184,6 +187,7 @@ def add_theme_specials(w: S.World, p: int, d: bytearray, ctr: list, budget: int)
 
 
 def wish_list(w: S.World, n: int) -> list:
+    """The AI's wish list n: rows of the rule table as pairs."""
     return [(row[1], row[2]) for row in w.r["design.ai_wish"] if row[0] == n]
 
 
@@ -295,6 +299,7 @@ def missile_choice(w: S.World, p: int, hull: int, budget: int, ammo: list, diffi
     mn = s16(r["design.ai_hull_min"][hull][0])
 
     def short() -> bool:
+        """Whether the budget does not buy the smallest number of this weapon."""
         return s16(cdiv(s16(budget), S.weapon_space(w, p, wid, 1, 1, ammo[0], s16(m)))) < mn
 
     if short():
@@ -661,6 +666,7 @@ def refresh_ai_designs(w: S.World, rng, p: int, ships: bytearray, n_ships: int, 
     """0x57112 for an AI empire with Tactical Combat on: the ships being built take the best drive and armour, then the five
     warship classes (hull class = design slot 0..4) are designed anew."""
     def design_slot(world: S.World, q: int, slot: int) -> None:
+        """Runs the AI's design routine on one design slot of an empire."""
         o = S.slot_off(q, slot)
         rec = bytearray(world.p[o:o + S.DESIGN_REC])
         ai_design_ship(world, rng, q, rec, slot, no_design_global, difficulty, hull_names)
