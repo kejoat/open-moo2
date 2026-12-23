@@ -7,6 +7,7 @@
 #include <iterator>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/tactical_boarding.hpp"
@@ -42,6 +43,7 @@ bool held(const sim::TacticalState& state, int ship) {
 
 }  // namespace
 
+// The scene of a flight or turn: the state without one ship, which keeps its old facing in the panel.
 std::shared_ptr<const TacticalScene> TacticalPlayer::scene(const sim::TacticalState& state, int hidden,
                                                            int panel_facing) {
     auto s = std::make_shared<TacticalScene>();
@@ -53,6 +55,7 @@ std::shared_ptr<const TacticalScene> TacticalPlayer::scene(const sim::TacticalSt
     return s;
 }
 
+// A copy of the stacks when any of them flies at the ship, else null.
 std::shared_ptr<const sim::RecordTable> TacticalPlayer::attackers(const sim::TacticalState& state, int ship) {
     const sim::RecordTable& K = state.combat.stacks;
     for (int m = 0; m < std::min(sim::kTacticalStacks, K.count()); ++m) {
@@ -63,6 +66,7 @@ std::shared_ptr<const sim::RecordTable> TacticalPlayer::attackers(const sim::Tac
     return nullptr;
 }
 
+// Drops every queued frame and everything remembered about the running animation.
 void TacticalPlayer::clear() {
     if (!frames_.empty()) {
         frames_.clear();
@@ -81,10 +85,12 @@ void TacticalPlayer::clear() {
     turning_ = -1;
 }
 
+// The facing kept for one ship's portrait.
 std::optional<int> TacticalPlayer::portrait_facing(int ship) const {
     return old_facing_ && old_facing_->ship == ship ? std::optional<int>{old_facing_->facing} : std::nullopt;
 }
 
+// The screen's set-up for a state, with that facing.
 TacticalSetup TacticalPlayer::setup_of(const sim::TacticalState& state) const {
     TacticalSetup setup = make_setup_(state);
     setup.portrait_facing = portrait_facing(state.current);
@@ -111,6 +117,7 @@ void TacticalPlayer::keep_pulse() {
     }
 }
 
+// Takes one event of the battle and queues the frames that show it.
 void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     const std::size_t known = frames_.size();
     record_event(event, state);
@@ -120,8 +127,11 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             frames_[k].beams = TacticalBeamFrame{.colours = beam_colours_, .balls = beam_balls_};
         }
     }
+    OPENMOO2_LOG_TRACE("ui", "animation: event {} of ship {} gave {} frames", static_cast<int>(event.kind), event.ship,
+                       frames_.size() - known);
 }
 
+// Frames by event kind; SCAN-like events only update what the panel remembers.
 void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     if (event.kind == Kind::panel) {
         panel_drawn();
@@ -131,6 +141,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
     if (!on_) {
         return;
     }
+    // A queued frame takes the sounds waiting for it.
     const auto add = [&](TacticalFrame frame) {
         frame.effects = std::exchange(pending_, {});
         frames_.push_back(std::move(frame));
@@ -149,6 +160,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
     // While the computer plays a ship only the making of the whole screen changes the panel, not each shot or step.
     const auto kept = [&] { return !event.computer ? nullptr : lists_ ? lists_ : made_; };
     switch (event.kind) {
+        // A flight starts: the still picture without the ship is made once.
         case Kind::flight_begin:
             flying_ = event.ship;
             turning_ = -1;
@@ -161,6 +173,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
             still_tick_ = tick_++;
             keep_pulse();
             break;
+        // A turn: remember what the panel showed before it.
         case Kind::turn_begin:
             turning_ = event.ship;
             before_turn_ = scene(state, event.ship, state.combat.ships.u8(event.ship, kFacing));
@@ -201,6 +214,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
             add(std::move(f));
             break;
         }
+        // One step of a flight, over the still picture (held ships need the whole picture again).
         case Kind::flight_step: {
             x_ = event.x;
             y_ = event.y;
@@ -227,6 +241,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
             ++tick_;
             break;
         }
+        // The flight is over: its still picture becomes the stored screen.
         case Kind::flight_end:
             flying_ = -1;
             if (made_) {
@@ -235,6 +250,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
             }
             background_.reset();
             break;
+        // Shots follow: keep the panel as it is before them.
         case Kind::fire_begin:
             // The panel is drawn before the shots and shows the weapons as they were until the volley is over; point
             // defence shoots with the panel (and its radar) from before the stacks have started.
@@ -259,6 +275,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
         case Kind::raid_begin:  // the panel stays as it is now while the ship breaks up
             before_fire_ = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
             break;
+        // The box after a raid or boarding, with its sound.
         case Kind::raid:
         case Kind::boarding: {
             auto box = std::make_shared<TacticalBoardingBox>();
@@ -302,6 +319,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
             add(std::move(f));
             break;
         }
+        // Volleys, stack moves, explosions and devices have their own recorders.
         case Kind::volley:
             record_volley(event, state);
             break;
@@ -339,6 +357,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
         case Kind::leave:
             record_leave(event, state);
             break;
+        // The whole screen is made anew: forget the stored pictures.
         case Kind::panel: {
             auto now = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
             now->setup.as_made = true;
@@ -348,6 +367,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
             blast_stored_.reset();
             break;
         }
+        // One plain picture; after the computer's shots the lists are renewed one picture later.
         case Kind::drawn: {
             TacticalFrame f;
             f.scene = whole(state);
@@ -368,6 +388,7 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
     }
 }
 
+// What the beam plan needs to know about the ship in a slot, from the scene's ships.
 TacticalBeamShip TacticalPlayer::beam_ship(const TacticalScene& scene, int slot) {
     TacticalBeamShip out;
     for (const TacticalShip& s : scene.setup.ships) {
@@ -387,6 +408,7 @@ TacticalBeamShip TacticalPlayer::beam_ship(const TacticalScene& scene, int slot)
     return out;
 }
 
+// The event with the view, the random state and the colours the earlier beams left.
 TacticalVolley TacticalPlayer::volley_of(const sim::TacticalEvent& event, const sim::TacticalState& state) const {
     TacticalVolley v;
     v.event = event;
@@ -399,6 +421,7 @@ TacticalVolley TacticalPlayer::volley_of(const sim::TacticalEvent& event, const 
     return v;
 }
 
+// One frame for every picture of the planned volley.
 void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     std::shared_ptr<const TacticalScene> still = whole(state);
     int lost = 0;
@@ -450,6 +473,7 @@ void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::T
     }
 }
 
+// Whether the panel has its tabs and a lit AUTO button in this picture.
 TacticalAutoLook tactical_auto_look(const sim::TacticalState& now, const sim::TacticalState& known, bool as_made,
                                     int shown, int viewer) {
     const bool on = (as_made ? now : known).side_auto == 1;
@@ -461,6 +485,7 @@ TacticalAutoLook tactical_auto_look(const sim::TacticalState& now, const sim::Ta
     return {.tabs = false, .pressed = (attacks ? known.auto_attacker : known.auto_defender) != 0};
 }
 
+// Map, stacks and panel of one state; in_panel and status keep the panel as it was.
 void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const TacticalSetup& setup,
                          const sim::TacticalState& state, int shown, const sim::TacticalBattle* battle,
                          TacticalTarget target, const TacticalScene* in_panel, const TacticalScene* status) {
@@ -472,6 +497,7 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     draw_tactical_stacks(surface, *art.panel, state, *art.combat, setup.tick, setup.stacks_apart ? setup.hidden : -1,
                          art.clock, setup.view_x);
     surface.clear_clip();
+    // The panel may still show older facings and damage than the map.
     const sim::TacticalState& known = in_panel != nullptr ? in_panel->state : state;
     const sim::TacticalState& in_portrait = status != nullptr ? status->state : known;
     std::optional<std::int32_t> facing = (in_panel != nullptr ? in_panel->setup : setup).portrait_facing;
@@ -525,6 +551,7 @@ void draw_under(Surface& surface, const TacticalFrameArt& art, const TacticalSce
 }
 }  // namespace
 
+// One queued frame: stored screen below, state, ship apart, effects, beams and the boarding box.
 void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame) {
     const TacticalScene& scene = *frame.scene;
     TacticalSetup setup = scene.setup;
