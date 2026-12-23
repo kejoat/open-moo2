@@ -446,7 +446,12 @@ ui::Transition ask_conquered(const VisitPtr& visit, const std::function<ui::Tran
         return ui::Transition::stay();
     }
     if (!sim::may_annihilate(*state, v.session.viewer)) {
+        // The program's own order, not a step the player could take back.
+        v.session.undo.observe(v.session);
         treat_conquered(visit, false);
+        v.session.undo.absorb(v.session, [colony = v.colony](Session& s) {
+            (void)issue_command(s, {.player = s.viewer, .order = sim::TreatConquered{.colony = colony}});
+        });
         return then();
     }
     return question(

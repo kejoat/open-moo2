@@ -37,7 +37,7 @@ back; they are recorded for the replay like the player's own orders.
 `app/undo.hpp` (`UndoHistory`): `ordered()` is told every applied command, `observe()` runs after every input event
 and tick (what changed since is one step, so one click is one step), `end_chain()` ends the chain, `absorb()` takes in
 what the program does by itself (marks of the screens; the trade goods given to an empty build list on leaving a
-colony); taking the order before it back makes such a change once more where it still applies, so only the player's
+colony; conquered people who become citizens because the government kills nobody); taking the order before it back makes such a change once more where it still applies, so only the player's
 order goes back. Every order type is named in `app/src/undo.cpp`; a new one does not compile without a rule. Steps live in
 memory only (at most 100) and are never saved.
 
