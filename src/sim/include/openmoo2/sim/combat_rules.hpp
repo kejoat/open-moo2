@@ -14,6 +14,7 @@
 
 namespace openmoo2::sim {
 
+// Rows of the weapon and component tables.
 inline constexpr std::size_t kCombatWeaponCount = 46;
 inline constexpr std::size_t kCombatComponentCount = 39;
 
@@ -26,6 +27,7 @@ struct CombatWeapon {
     std::int32_t dmax = 0;
 };
 
+// The combat values of one rule set.
 struct CombatRules {
     std::array<std::int32_t, 9> range_to_hit{};   // by range band
     std::array<std::int32_t, 9> range_damage{};   // by range band
@@ -44,6 +46,7 @@ struct CombatRules {
     bool fix_out_of_range_shot = false;              // fix.combat.out_of_range_reads
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
 
+    // A weapon's row; an unknown id gives zeros.
     [[nodiscard]] CombatWeapon weapon(std::int32_t id) const noexcept {
         if (id < 0 || id >= static_cast<std::int32_t>(kCombatWeaponCount)) {
             return {};

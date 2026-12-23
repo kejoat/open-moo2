@@ -41,6 +41,7 @@ struct EffectPicture {
     int width = 0;
     int frames = 0;
 };
+// The pictures of all five explosion kinds.
 using EffectPictures = std::array<EffectPicture, 5>;
 
 // Rule options of the tactical battle (ADR 0006; off = the original 1.31 behaviour, docs/re/original-bugs.md Q8, Q9).

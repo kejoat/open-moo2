@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/battles.hpp"
 
 namespace openmoo2::sim {
@@ -41,11 +42,13 @@ void reduce(RecordTable& ships, int ship) {
 std::optional<BattleForecast> forecast_battle(const EconomyState& state, const ForecastSides& sides, int num_stars,
                                               const CombatRules& combat, const DesignRules& design,
                                               const EconomyRules& economy, int runs) {
+    // A side that is empty or names no ship: nothing to say.
     const auto exists = [&state](int ship) { return ship >= 0 && ship < state.ships.count(); };
     if (sides.attacker.empty() || sides.defender.empty() || runs <= 0 || !std::ranges::all_of(sides.attacker, exists) ||
         !std::ranges::all_of(sides.defender, exists)) {
         return std::nullopt;
     }
+    // The attacker's knowledge: a copy with the defender's ships reduced.
     EconomyState known = state;
     for (const int ship : sides.defender) {
         reduce(known.ships, ship);
@@ -57,6 +60,7 @@ std::optional<BattleForecast> forecast_battle(const EconomyState& state, const F
     fight.fa = sides.attacker;
     fight.fd = sides.defender;
     BattleForecast out{.runs = runs};
+    // Each run fights on a fresh copy with its own generator.
     for (int i = 0; i < runs; ++i) {
         EconomyState copy = known;
         copy.rng = Rng{kSeed + static_cast<std::uint32_t>(i) * 2654435761U};
@@ -72,6 +76,8 @@ std::optional<BattleForecast> forecast_battle(const EconomyState& state, const F
     } else if (out.wins * 5 <= runs) {
         out.chance = BattleChance::poor;
     }
+    OPENMOO2_LOG_DEBUG("sim", "battle forecast at star {}: empire {} wins {} of {} trial battles", sides.star,
+                       fight.attacker, out.wins, runs);
     return out;
 }
 

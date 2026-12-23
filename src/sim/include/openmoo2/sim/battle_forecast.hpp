@@ -13,20 +13,24 @@
 
 namespace openmoo2::sim {
 
+// The two sides of the battle to try out.
 struct ForecastSides {
     int star = 0;
     std::vector<int> attacker{};  // the own armed ships, taken as they are
     std::vector<int> defender{};  // the other side's ships as far as the attacker sees them
 };
 
+// good: at least 4 of 5 runs won; poor: at most 1 of 5.
 enum class BattleChance : std::uint8_t { good, even, poor };
 
+// The answer of the trial battles.
 struct BattleForecast {
     BattleChance chance = BattleChance::even;
     int wins = 0;  // battles the attacker won
     int runs = 0;
 };
 
+// Battles fought for one forecast.
 inline constexpr int kForecastRuns = 48;
 
 // nullopt when a side has no ship. An empire's ship of the defender enters with its owner and hull class only: the

@@ -35,6 +35,7 @@
 
 namespace openmoo2::sim {
 
+// Size of the battle map and of the state's lists.
 inline constexpr int kTacticalGridW = 81, kTacticalGridH = 68;  // grid cells (20 x 20 pixels), x 0..80, y 0..67
 inline constexpr int kTacticalTurnList = 0xD2;                  // words of the turn order list
 inline constexpr int kTacticalStacks = 300, kTacticalPlayers = 8, kTacticalLeaders = 67;
@@ -94,6 +95,7 @@ struct TacticalState {
     int bomb_flag = 0;
 };
 
+// A named number of the state.
 // The named scalar values of a state (for the text format and comparisons); the random state is "rng".
 struct TacticalValue {
     std::string_view name;
@@ -132,6 +134,7 @@ struct TacticalOrder {
     int b = 0;
     friend bool operator==(const TacticalOrder&, const TacticalOrder&) = default;
 };
+// The order's word in the text form.
 [[nodiscard]] std::string_view tactical_order_name(TacticalOrder::Kind kind) noexcept;
 // One line of text ("move 30 34"); parsing the line gives the order again.
 [[nodiscard]] std::string format_tactical_order(const TacticalOrder& order);
@@ -172,6 +175,7 @@ enum class TacticalRefusal : std::uint8_t {
 // battle's own tables; the record (BombRecord, sim/colony_attack.hpp) says what they destroyed.
 using ColonyHits = std::function<void(TacticalState& state, std::array<std::uint8_t, 0x49>& record)>;
 
+// One battle on a state the caller keeps: runs the turns and takes the orders.
 class TacticalBattle {
 public:
     TacticalBattle(TacticalState& state, const CombatRules& rules, const TacticalRules& tactical,
@@ -179,6 +183,7 @@ public:
     TacticalBattle(const TacticalBattle&) = delete;  // the combat hooks refer to this object
     TacticalBattle& operator=(const TacticalBattle&) = delete;
 
+    // How a battle played with AUTO ended.
     struct Outcome {
         int result = 0;  // 1 the attacker won, -1 the defender, 666 nobody left, 0 not ended
         int rounds = 0;
@@ -225,6 +230,7 @@ public:
     void bombard_planet();
 
     // ---- geometry and ranges ----
+    // Direction and distance calculations, in the original's integer arithmetic.
     [[nodiscard]] static int angle(int dx, int dy) noexcept;
     [[nodiscard]] std::pair<int, int> center_offsets(int i) const;
     [[nodiscard]] int bearing(int a, int t) const;
@@ -240,10 +246,12 @@ public:
     [[nodiscard]] static int turn_direction(int facing, int target) noexcept;
 
     // ---- ship state and the computer player's estimates ----
+    // Hit points left, colony defences and best armour and shield of an owner.
     [[nodiscard]] int total_hits(int i) const;
     [[nodiscard]] int colony_defences() const;
     [[nodiscard]] int best_armour(int owner) const;
     [[nodiscard]] int best_ship_shield(int owner) const;
+    // The computer player's estimates: damage, target worth, retreat, role and fire target.
     [[nodiscard]] static int actual_expected_damage(int dmin, int dmax, int threshold, int diff, int shield) noexcept;
     [[nodiscard]] int expected_slot_damage(int a, int k, int t, int is_stack, int rng);
     [[nodiscard]] int target_value(int a, int t, int with_range);
@@ -251,6 +259,7 @@ public:
     [[nodiscard]] int retreat_check(int side);
     [[nodiscard]] int role(int a, int t);
     [[nodiscard]] int fire_target(int a, int prev);
+    // Fills the move grid for a ship; reads a cell.
     void fill_grid(int ship);
     [[nodiscard]] int grid(int x, int y) const;
 
@@ -264,12 +273,14 @@ public:
 private:
     friend class TacticalTestAccess;
     // shorthands on the state
+    // Shorthands on the state.
     [[nodiscard]] RecordTable& ships() noexcept { return s_.combat.ships; }
     [[nodiscard]] const RecordTable& ships() const noexcept { return s_.combat.ships; }
     [[nodiscard]] RecordTable& stacks() noexcept { return s_.combat.stacks; }
     [[nodiscard]] const RecordTable& stacks() const noexcept { return s_.combat.stacks; }
     [[nodiscard]] int count() const noexcept { return s_.combat.count; }
     [[nodiscard]] int rnd(int n) { return static_cast<int>(s_.combat.rng.rnd(static_cast<std::uint32_t>(n))); }
+    // A grid cell, and the stop at a path that is not modelled.
     void set_grid(int x, int y, int v);
     void unsupported(std::string_view what);
     [[nodiscard]] bool stopped() const noexcept { return !unsupported_.empty(); }
@@ -296,6 +307,8 @@ private:
     void refresh_after_order(int points_before);
     [[nodiscard]] TacticalRefusal check_board(const TacticalOrder& order) const;
     void human_board(const TacticalOrder& order);
+    // Small lookups in the state and the rule tables: specials switched on, ordnance, turn list, weapon columns, shield
+    // and armour values, planet, technologies, ship flags and positions.
     [[nodiscard]] bool special_turned_on(int i, int special) const;
     [[nodiscard]] int ordnance(int owner) const;
     [[nodiscard]] int turn_entry(int k) const;
@@ -340,6 +353,7 @@ private:
     [[nodiscard]] int stack_target_value(int a, int k, int with_range);
     [[nodiscard]] std::pair<int, int> ship_fire_target(int a, int prev);
     [[nodiscard]] std::pair<int, int> stack_fire_target(int a);
+    // Which squares can be flown to, and the computer's move towards a target.
     void legal_moves(int ship, int points, int flag);
     [[nodiscard]] int ai_move(int ship, int target);
 
@@ -351,18 +365,22 @@ private:
             listener_(told, s_);
         }
     }
+    // Telling the listener what is shown: the picture, redraws, cloak, special weapons and the energy release.
     void tell_drawn() const;
     void screen_rebuild_shown();     // with the picture that making the screen again always ends with
     void tell_redrawn(int i) const;  // the whole screen is drawn anew after ship `i` is gone
     void tell_cloak(int i, int change, int target = -1) const;
     void tell_device(const DeviceUse& use) const;
     void tell_energy(int a, int t, const ShipDamageResult& done) const;  // stored energy as a volley of its own
+    // Officer level; whether a point or ship is in the view; moves the view.
     [[nodiscard]] int officer_level(int officer) const;
     [[nodiscard]] int on_screen(int x, int y) const;
     [[nodiscard]] int completely_on_screen(int i) const;
     [[nodiscard]] int partly_on_screen(int i) const;
     void snap_view(int x, int y);
+    // A ship fires at a target or a map position; the returned value says whether it fired.
     int fire_ship(int i, int dx, int dy, int t, int x, int y, int flag);
+    // Damage to the colony and its defences, devices before weapons, stacks losing or changing their target.
     void lose_defences(int n);
     int strike_colony(int bombs, int biological);
     void pre_weapon_specials(int i, int t, int flag);
@@ -370,6 +388,7 @@ private:
     void kill_missile(int m);
     void retarget_missile(int m);
     int move_missile(int m, int x, int y, int step);
+    // Destruction with its blast, end of held effects, retreat, ammunition and stasis.
     void destroy_ship(int i, int x, int y, int how);
     void destroy_fx(int i, int x, int y, int how);
     [[nodiscard]] int explosion_shots(int i) const;
@@ -379,6 +398,7 @@ private:
     [[nodiscard]] int out_of_ammo(int i);
     int stasis_count(int side);
     void release_smallest(int owner);
+    // Flight: turning cost, stacks that follow, turning, moving and point defence on the way.
     [[nodiscard]] int turn_cost(int i) const;
     std::vector<int> stacks_follow(int i, int cx, int cy, int base_step);
     void rotate(int i, int facing, int px, int py);
@@ -387,6 +407,7 @@ private:
     void turn_start(int i);
     [[nodiscard]] int max_defence_range(int i);
     void overwatch(int mover, int x1, int y1, int x2, int y2);
+    // Planet damage and salvo, boarding and capture, monsters.
     std::pair<int, int> planet_damage(int dmg, int mods, int wflags);
     int planet_salvo(int a, int slot);
     [[nodiscard]] int board_kind(int a, int t);
@@ -395,6 +416,7 @@ private:
     void ai_board(int a, int t, int kind);
     void take_ship(int t, int x, int y);
     void monster_control(int t);
+    // Repairs after the battle, self-destruct and the stacks' turn.
     [[nodiscard]] int engineer_bonus(int side) const;
     void repair_all();
     void repair_ship(int i, int pct);
@@ -409,6 +431,7 @@ private:
     void point_defence(int i, int x, int y, int m);
     [[nodiscard]] int launched_fighters(int i) const;
     [[nodiscard]] int legal_square(int ship, int x, int y, int ex, int ey) const;
+    // The missile impact test of a move: saves the stacks, flies them and puts them back.
     struct SavedStack {
         int x = 0, y = 0, flight = 0;
         bool saved = false;

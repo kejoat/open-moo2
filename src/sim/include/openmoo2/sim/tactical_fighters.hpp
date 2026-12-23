@@ -9,6 +9,7 @@
 
 namespace openmoo2::sim {
 
+// A unit's place relative to the middle of its stack, in pixels.
 struct UnitPlace {
     int x = 0;
     int y = 0;
