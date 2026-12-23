@@ -12,6 +12,8 @@
 #include "command_support.hpp"
 #include "diplomacy_galaxy.hpp"
 #include "diplomacy_math.hpp"
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/economy.hpp"
@@ -24,6 +26,7 @@ namespace openmoo2::sim {
 
 namespace {
 
+// Offsets in the player record.
 constexpr int kEliminated = 0x24;
 constexpr int kIgnoreMask = 0xE60;  // u8: bit o = the empire o is ignored
 constexpr int kSpies = 0xE57;       // u8 per empire: low 6 bits the spy count, top two bits the mode
@@ -37,7 +40,9 @@ constexpr int kResearchCount = 0x5C4;   // s16: counter the research values scal
 constexpr int kResearchValue = 0x5C6;   // s16 per empire
 constexpr int kResearchValue2 = 0x5D6;  // s16 per empire
 
+// A refused order: the reason and the message for the player.
 CommandResult refuse(CommandRefusal why, std::string message) {
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy order refused ({}): {}", to_string(why), message);
     CommandResult r;
     r.refusal = why;
     r.message = std::move(message);
@@ -124,6 +129,7 @@ CommandResult check_pair(const TurnState& ts, PlayerId player, int other) {
     return {};
 }
 
+// The lowest of the four parts of `player`'s relation to `other`.
 int worst_relation(const TurnState& ts, PlayerId player, int other) {
     int worst = 0x7FFF;
     for (int j = 0; j < 4; ++j) {
@@ -132,6 +138,7 @@ int worst_relation(const TurnState& ts, PlayerId player, int other) {
     return worst;
 }
 
+// Player byte 0x28 == 100 marks a human.
 bool is_human(const TurnState& ts, int player) {
     return ts.players.u8(player, 0x28) == 100;
 }
@@ -165,6 +172,7 @@ int treaty_halves(int a_count, int b_count) {
     return (std::min(a_count, b_count)) / 2;
 }
 
+// What a research treaty brings under the government (half to 7/4 of the count).
 int research_value(int count, int government) {
     switch (government) {
         case 0:
@@ -180,6 +188,7 @@ int research_value(int count, int government) {
     }
 }
 
+// A new trade treaty: both start at minus half of the smaller colony count and grow to the value with bonuses.
 void sign_trade(RecordTable& pl, const OfficerBonuses& officers, int a, int b) {
     const int x = static_cast<int>(dipmath::s16(treaty_halves(pl.i16(a, kColonyCount), pl.i16(b, kColonyCount))));
     for (const auto& [p, q] : {std::pair{a, b}, std::pair{b, a}}) {
@@ -194,15 +203,18 @@ void sign_trade(RecordTable& pl, const OfficerBonuses& officers, int a, int b) {
         pl.w8(p, dip::kTrade + q, 1);
         pl.w16(p, kTradeValue + 2 * q, -x);
         pl.w16(p, kTradeValueNow + 2 * q, (x * (factor + officers.treaty[static_cast<std::size_t>(p)])) / 100);
+        OPENMOO2_LOG_DEBUG("sim", "trade treaty of empire {} with {}: base {}, factor {}", p, q, x, factor);
     }
 }
 
+// The same for a research treaty, from the other counter.
 void sign_research(RecordTable& pl, int a, int b) {
     const int y = static_cast<int>(dipmath::s16(treaty_halves(pl.i16(a, kResearchCount), pl.i16(b, kResearchCount))));
     for (const auto& [p, q] : {std::pair{a, b}, std::pair{b, a}}) {
         pl.w8(p, dip::kResearch + q, 1);
         pl.w16(p, kResearchValue + 2 * q, -y);
         pl.w16(p, kResearchValue2 + 2 * q, research_value(y, pl.u8(p, kGovernment)));
+        OPENMOO2_LOG_DEBUG("sim", "research treaty of empire {} with {}: base {}", p, q, y);
     }
 }
 
@@ -231,6 +243,7 @@ void rebuild_exchange_lines(Diplomacy& dip, int player, int other, CommandResult
     }
 }
 
+// Helpers of the orders that are defined further down.
 constexpr std::int64_t kTechMax =
     0xC343CB00LL;  // the upper bound the original passes to the tech list: no limit in practice
 std::vector<int> hand_over_stars(TurnState& ts, const TurnRules& rules, int giver, int taker);
@@ -240,6 +253,7 @@ constexpr std::array<int, 5> kProposals{1, 2, 3, 7, 8};
 constexpr std::array<int, 9> kAcceptedReply{0, 0x83, 0x84, 0x87, 0, 0, 0, 0x85, 0x86};  // by proposal
 constexpr int kDeclinedReply = 0x8A;
 
+// The audience's treaty proposal: the answer, a possible counter-offer, the penalty and the treaty itself.
 CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId player, const ProposeTreaty& o,
                              Consent consent) {
     const int other = o.other;
@@ -301,6 +315,9 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
         } else {
             reply = dip.audience_answer(other, a, o.kind);
         }
+        OPENMOO2_LOG_DEBUG("sim", "empire {} proposes treaty {} to empire {}: answer class {}, message {:#x}", a,
+                           o.kind, other, reply.cls, reply.message);
+        // Class 3 = yes, 0 = no, anything else = a counter-offer.
         const bool plain_accept = reply.cls == 3;
         const bool refused = reply.cls == 0;
         const bool counter = !plain_accept && !refused;
@@ -327,6 +344,8 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
             loan.gained(rules, dip);
         }
         if (counter) {
+            OPENMOO2_LOG_DEBUG("sim", "empire {} counter-offers: kind {}, {} BC, technology {}, star {}, taken={}",
+                               other, reply.out_kind, reply.out_bc, reply.out_tech, reply.out_star, o.accept_counter);
             dip.write_offer_queue(other, a);  // the empire queued its offer in both records before it asked
             out.offer_kind = reply.out_kind;
             out.offer_bc = static_cast<std::int32_t>(dipmath::s16(reply.out_bc));
@@ -401,6 +420,7 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
     return out;
 }
 
+// Ending a pact, alliance, trade, research or tribute; the other empire may react with a message.
 CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId player, const BreakTreaty& o,
                            Consent consent) {
     const int other = o.other;
@@ -461,6 +481,7 @@ CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId playe
     return out;
 }
 
+// War from the races screen (when the turn ends) or in the audience (at once).
 CommandResult declare_war(TurnState& ts, const TurnRules& rules, PlayerId player, const DeclareWar& o,
                           Consent consent) {
     const int other = o.other;
@@ -497,6 +518,7 @@ CommandResult declare_war(TurnState& ts, const TurnRules& rules, PlayerId player
     return out;
 }
 
+// The player's empire gives itself up to the other one (council code decides whether it may).
 CommandResult surrender(TurnState& ts, const TurnRules& rules, PlayerId player, const Surrender& o, Consent consent) {
     const int other = o.other;
     if (auto r = check_audience(ts, player, other, consent); !r.ok()) {
@@ -521,6 +543,7 @@ CommandResult surrender(TurnState& ts, const TurnRules& rules, PlayerId player, 
     return out;
 }
 
+// The IGNORE button: the other empire's messages are suppressed or heard again.
 CommandResult toggle_ignore(TurnState& ts, PlayerId player, const ToggleIgnore& o) {
     if (auto r = check_pair(ts, player, o.other); !r.ok()) {
         return r;
@@ -536,6 +559,7 @@ CommandResult toggle_ignore(TurnState& ts, PlayerId player, const ToggleIgnore& 
     return out;
 }
 
+// The spy buttons: the mode sits in the top two bits above the spy count.
 CommandResult set_spy_mode(TurnState& ts, PlayerId player, const SetSpyMode& o) {
     if (auto r = check_pair(ts, player, o.other); !r.ok()) {
         return r;
@@ -555,6 +579,7 @@ CommandResult set_spy_mode(TurnState& ts, PlayerId player, const SetSpyMode& o) 
     return out;
 }
 
+// Star and ship fields of the demand checks.
 constexpr int kStarOwnerMask = 0x38;
 constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipPlace = 0x65;
 
@@ -626,6 +651,7 @@ std::vector<int> hand_over_stars(TurnState& ts, const TurnRules& rules, int give
     }
     return out;
 }
+// The audience's demand: each kind has its own list of valid targets; the other empire answers, a yes is done at once.
 CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, const Demand& o, Consent consent) {
     const int other = o.other;
     if (auto r = check_audience(ts, player, other, consent); !r.ok()) {
@@ -636,6 +662,7 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
         return refuse(CommandRefusal::not_possible,
                       std::format("empire {} is at war with empire {}: no demands in an audience", h, other));
     }
+    // `third` = the empire, technology or star the demand names.
     int third = 0;
     switch (o.kind) {
         case 0:
@@ -739,6 +766,7 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
     return out;
 }
 
+// The empire's BC.
 std::int32_t treasury_of(const TurnState& ts, int p) {
     return static_cast<std::int32_t>(ts.players.u32(p, dip::kTreasury));
 }
@@ -759,6 +787,7 @@ std::vector<int> money_gift_options(std::int64_t treasury) {
     return out;
 }
 
+// The audience's gift: tribute, technology, system or money; a computer empire thanks and remembers it.
 CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player, const OfferGift& o, Consent consent) {
     const int other = o.other;
     if (auto r = check_audience(ts, player, other, consent); !r.ok()) {
@@ -799,6 +828,7 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
                                       o.amount, h, other, stars.size()));
         }
     }
+    // The gift itself, per kind (systems change hands after the loan).
     CommandResult out;
     {
         DiplomacyLoan loan(ts, &rules);
@@ -920,8 +950,10 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
 }
 }  // namespace
 
+// The entries of the audience menus that are usable, and their lists; the game state is left as it was.
 AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, const ResearchRules& research,
                                PlayerId player, int other) {
+    OPENMOO2_LOG_TRACE("sim", "audience menus of empire {} with empire {}", player, other);
     AudienceOffers out;
     const int h = static_cast<int>(player);
     if (!check_audience(ts, player, other, true).ok()) {
@@ -987,7 +1019,11 @@ void with_diplomacy(TurnState& ts, const TurnRules& rules, Body body) {
 void deliver_offer(TurnState& ts, const TurnRules& rules, int giver, int taker) {
     int star = -1;
     with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan& loan) {
+        // The queued offer, per pair of records: 0x75F tribute, 0x767 technology, 0x777 BC, 0x7B7 star.
         RecordTable& pl = ts.diplomacy.core.players;
+        OPENMOO2_LOG_DEBUG("sim", "empire {} hands its offer to empire {}: tribute {}, technology {}, {} BC, star {}",
+                           giver, taker, pl.u8(giver, 0x75F + taker), pl.u8(giver, 0x767 + taker),
+                           pl.i16(giver, 0x777 + 2 * taker), pl.i16(giver, 0x7B7 + 2 * taker));
         if (const int tribute = pl.u8(giver, 0x75F + taker); tribute != 0) {
             dip.set_tribute(giver, taker, tribute == 1 ? 1 : 2);
         } else if (const int tech = pl.u8(giver, 0x767 + taker); tech != 0) {
@@ -1028,6 +1064,7 @@ void open_request_scene(Rng& rng) {
 // What a statement of another empire does once the player has heard it (the end of 0x1A5A0). The original names the
 // player as the one who ends the treaties or starts the war, so the player's reputation takes the penalty.
 void hear_empire_message(TurnState& ts, const TurnRules& rules, int player, int empire, int message) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {} hears the statement {:#x} of empire {}", player, message, empire);
     if (message >= 0x30 && message <= 0x33) {
         with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { end_all_treaties(dip, player, empire); });
     } else if (message == 0x39 || message == 0x3A) {
@@ -1060,6 +1097,8 @@ int agree_with_empire(TurnState& ts, const TurnRules& rules, int player, int emp
             pl.w8(empire, 0x71F + player, 0);
         });
     };
+    OPENMOO2_LOG_DEBUG("sim", "empire {} agrees with empire {} (message {:#x}, third empire {})", player, empire,
+                       message, third);
     if ((message >= 0x1C && message <= 0x24) || message == 0x69 || message == 0x6A) {  // a demand: the player pays
         wording = draw_wording(ts.rng);
         pleased();
@@ -1119,6 +1158,7 @@ int agree_with_empire(TurnState& ts, const TurnRules& rules, int player, int emp
 
 // What happens when the player refuses (0x1AA0E).
 int refuse_empire(TurnState& ts, const TurnRules& rules, int player, int empire, int message, std::uint32_t& wording) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {} refuses empire {} (message {:#x})", player, empire, message);
     if (message >= 0x1C && message <= 0x24) {  // the demand was an ultimatum
         with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { end_all_treaties(dip, player, empire); });
         wording = draw_wording(ts.rng);
@@ -1154,6 +1194,7 @@ int refuse_empire(TurnState& ts, const TurnRules& rules, int player, int empire,
 
 constexpr int kExchangeRequest = 0x65;  // the empire wants one technology and lets the player choose another for it
 
+// The technologies the player may offer in exchange, up to the worth the empire stored.
 std::vector<std::pair<int, int>> request_exchange_list(TurnState& ts, Diplomacy& dip, int player, int empire) {
     const auto most = static_cast<std::int32_t>(ts.diplomacy.core.players.u32(empire, 0x78F + 4 * player));
     std::vector<std::pair<int, int>> out;
@@ -1165,8 +1206,10 @@ std::vector<std::pair<int, int>> request_exchange_list(TurnState& ts, Diplomacy&
 
 }  // namespace
 
+// That list for the screen; the generator is put back.
 std::vector<std::uint16_t> empire_request_techs(TurnState& ts, const DiplomacyRules& diplomacy,
                                                 const ResearchRules& research, PlayerId player, int empire) {
+    OPENMOO2_LOG_TRACE("sim", "exchange list of empire {} for empire {}'s request", player, empire);
     std::vector<std::uint16_t> out;
     const Rng saved = ts.rng;
     {
@@ -1223,11 +1266,14 @@ CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerI
     out.answer = agreed || exchange ? 1 : 0;
     ts.players.w8(empire, kMessage + h, 0);
     finish_turn_reports(ts, rules);
+    OPENMOO2_LOG_DEBUG("sim", "empire {} answered empire {}'s message {:#x}: agreed={}, reply {:#x}", h, empire,
+                       message, agreed, out.reply);
     out.message = std::format("empire {} {} empire {} (message {:#x}, answer {:#x})", h,
                               out.answer == 1 ? "agreed with" : "refused", empire, message, out.reply);
     return out;
 }
 
+// The orders that apply_diplomacy_command handles.
 bool is_diplomacy_order(const Command& command) {
     return std::holds_alternative<ProposeTreaty>(command.order) || std::holds_alternative<BreakTreaty>(command.order) ||
            std::holds_alternative<DeclareWar>(command.order) || std::holds_alternative<Surrender>(command.order) ||
@@ -1269,6 +1315,7 @@ int partner_of(const Command& command) {
         command.order);
 }
 
+// Sends the order to its routine.
 CommandResult apply_order(TurnState& ts, const TurnRules& rules, const Command& command) {
     return std::visit(
         [&](const auto& order) -> CommandResult {
@@ -1306,6 +1353,9 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
     if (shows_reply(command, out)) {
         out.reply_wording = draw_wording(ts.rng);
     }
+    if (out.ok()) {
+        OPENMOO2_LOG_DEBUG("sim", "diplomacy: {} (answer {}, reply {:#x})", out.message, out.answer, out.reply);
+    }
     // A demand or proposal that brings the relations to the bottom ends the talks: the empire says so after its reply.
     if (out.ok() && partner >= 0 && !is_human(ts, partner) && worst_relation(ts, command.player, partner) < -99) {
         out.farewell_wording = draw_wording(ts.rng);
@@ -1314,6 +1364,7 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
 }
 
 std::vector<int> systems_to_hand_over(TurnState& ts, const TurnRules& rules, int giver, int taker) {
+    OPENMOO2_LOG_TRACE("sim", "systems empire {} may hand over to empire {}", giver, taker);
     if (giver < 0 || taker < 0 || giver >= ts.num_players || taker >= ts.num_players || giver == taker) {
         return {};
     }
