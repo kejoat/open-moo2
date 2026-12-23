@@ -465,7 +465,8 @@ MapViewport MapViewport::seen_by(const MapCamera& camera, const MapExtent& exten
                                  const MapLayout& layout) const noexcept {
     MapViewport out = *this;
     const render::Point corner = view_corner(camera, extent, layout);
-    out.scale = camera.scale == 0 ? extent.whole_scale : camera.scale;
+    out.scale = scale_of(camera, extent);
+    out.whole_scale = extent.whole_scale;
     out.x = static_cast<std::int16_t>(std::clamp(corner.x, -32768, 32767));
     out.y = static_cast<std::int16_t>(std::clamp(corner.y, -32768, 32767));
     return out;
@@ -885,7 +886,9 @@ void GalaxyMapScreen::look() {
         parallax_ = zoom_->starfield;
         return;
     }
-    viewport_ = viewport_.seen_by(camera_ != nullptr ? *camera_ : MapCamera{}, extent(), map_layout_);
+    MapExtent whole = extent();
+    whole.whole_scale = whole_scale_for(whole, map_layout_);  // a wide galaxy's depends on the window (#432)
+    viewport_ = viewport_.seen_by(camera_ != nullptr ? *camera_ : MapCamera{}, whole, map_layout_);
     parallax_ = parallax_at(viewport_);
 }
 

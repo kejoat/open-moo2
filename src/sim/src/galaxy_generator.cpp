@@ -35,6 +35,7 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.richer_home_systems = on("opt.galaxy.richer_home_systems");
     o.star_cluster = on("opt.galaxy.star_cluster");
     o.double_stars = on("opt.galaxy.double_stars");
+    o.wide = on("opt.galaxy.wide");
     const auto step = [&](std::string_view less, std::string_view more) {
         return static_cast<std::int8_t>(on(more) ? 1 : (on(less) ? -1 : 0));
     };
@@ -85,15 +86,25 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
         d.rows = (d.stars + d.cols - 1) / d.cols;
         d.planet_limit *= 2;
     }
+    d.even_x = d.extent_x;
+    d.even_y = d.extent_y;
+    if (options.wide) {
+        // The same area as 6/5 of the width and 5/6 of the height. The whole map must fit into 506 x 400 pixels; a
+        // wider window shows it larger (ui::whole_scale_for).
+        d.extent_x = d.extent_x * 6 / 5;
+        d.extent_y = d.extent_y * 5 / 6;
+        d.whole_scale = std::max((d.extent_x * 10 + 505) / 506, (d.extent_y * 10 + 399) / 400);
+    }
     // The original's map is 506 x 400 pixels whatever the size row says (the rows are made to fill it); the larger
     // map is its extent at the placement scale.
     d.map_width = 506;
     d.map_height = 400;
-    if ((options.double_stars || cluster) && d.scale > 0) {
+    if ((options.double_stars || cluster || options.wide) && d.scale > 0) {
         d.map_width = d.extent_x * 10 / d.scale;
         d.map_height = d.extent_y * 10 / d.scale;
     }
-    d.star_slots = std::max(kOriginalStarSlots, d.stars + 1);
+    // A wide map always has a slot more than the original's table, so that no save of it can pass for an original one.
+    d.star_slots = std::max(kOriginalStarSlots + (options.wide ? 1 : 0), d.stars + 1);
     d.planet_slots = d.star_slots * kOrbitsPerStar;
     OPENMOO2_LOG_TRACE(
         "sim", "galaxy dimensions: size {}, {} stars, grid {}x{}, extent {}x{}, scale {}, planet limit {}",
@@ -1350,8 +1361,8 @@ private:
             for (int s = 0; s < star_total_; ++s) {
                 sset(s, S_OWNER, 0xFF);
             }
-            const std::int64_t dx = c_div(static_cast<std::int64_t>(ext_x_) * scale_, spacing * 10);
-            const std::int64_t dy = c_div(static_cast<std::int64_t>(ext_y_) * scale_, spacing * 10);
+            const std::int64_t dx = c_div(static_cast<std::int64_t>(dims_.even_x) * scale_, spacing * 10);
+            const std::int64_t dy = c_div(static_cast<std::int64_t>(dims_.even_y) * scale_, spacing * 10);
             const std::int64_t min_d2 = std::max<std::int64_t>(dx * dx + dy * dy, R.home_min_distance_sq);
             // Home distance: closer halves the squared distance; farther asks for more at this spacing first and
             // falls back to the original's, so it never needs more retries than the original.
@@ -1891,8 +1902,12 @@ private:
 
     // The star whose place Orion takes: one near the map's middle, else any that is no home or food world.
     int orion_star() {
-        const int cx = static_cast<int>(c_div(static_cast<std::int64_t>(dims_.whole_scale) * 253, 10)) + 21;
-        const int cy = static_cast<int>(c_div(static_cast<std::int64_t>(dims_.whole_scale) * 200, 10)) + 21;
+        int cx = static_cast<int>(c_div(static_cast<std::int64_t>(dims_.whole_scale) * 253, 10)) + 21;
+        int cy = static_cast<int>(c_div(static_cast<std::int64_t>(dims_.whole_scale) * 200, 10)) + 21;
+        if (cfg_.options.wide) {  // its middle is not that of the 506 x 400 pixels
+            cx = ext_x_ / 2 + 21;
+            cy = ext_y_ / 2 + 21;
+        }
         std::vector<bool> taken(uz(star_slots_), false);
         std::vector<Pair> lst(uz(star_total_), Pair{-1, -1});
         int count = 0;
@@ -2539,8 +2554,8 @@ private:
         }
         // The map's diagonal in pixels is compared with distances in galaxy units: on a larger map the monsters keep
         // a smaller part of it between them. Fix: in units.
-        const std::int64_t wide = cfg_.options.fix_generator_quirks ? ext_x_ : px(ext_x_);
-        const std::int64_t high = cfg_.options.fix_generator_quirks ? ext_y_ : px(ext_y_);
+        const std::int64_t wide = cfg_.options.fix_generator_quirks ? dims_.even_x : px(dims_.even_x);
+        const std::int64_t high = cfg_.options.fix_generator_quirks ? dims_.even_y : px(dims_.even_y);
         const std::int64_t far = wide * wide + high * high;
         std::vector<int> free(uz(star_total_), 0);
         for (int s = 0; s < star_total_; ++s) {
@@ -2907,12 +2922,13 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
     if (!settings.leaders.empty() && settings.leaders.size() != 67) {
         return Unexpected{"leaders: 67 states expected, " + std::to_string(settings.leaders.size()) + " given"};
     }
-    const int stars = galaxy_dimensions(rules, settings.size, settings.options).stars;
+    const GalaxyDimensions dims = galaxy_dimensions(rules, settings.size, settings.options);
+    const int stars = dims.stars;
     if (inputs.star_names.size() < static_cast<std::size_t>(stars) || inputs.star_names.size() > 4096) {
         return Unexpected{"the star name list has " + std::to_string(inputs.star_names.size()) + " names, at least " +
                           std::to_string(stars) + " are needed"};
     }
-    if (inputs.nebula_width >= 506 || inputs.nebula_height >= 400) {
+    if (inputs.nebula_width >= dims.map_width || inputs.nebula_height >= dims.map_height) {
         return Unexpected{"nebula picture " + std::to_string(inputs.nebula_width) + " x " +
                           std::to_string(inputs.nebula_height) + " does not fit the map"};
     }
