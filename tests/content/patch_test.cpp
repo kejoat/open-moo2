@@ -305,6 +305,16 @@ TEST_CASE("the one-time Classic warning about 1.30 English texts", "[content][pa
     CHECK(de.find("Für die") != std::string::npos);
     CHECK(de != *en);
 
+    // A version that is not known is not put into the sentence (#521).
+    for (const auto language : {c::UiLanguage::en, c::UiLanguage::de}) {
+        const std::string unknown = c::classic_texts_warning_text(language, "unknown");
+        CHECK(unknown.find("unknown") == std::string::npos);
+        CHECK(unknown.find("1.31") != std::string::npos);
+        CHECK(unknown == c::classic_texts_warning_text(language, ""));
+    }
+    CHECK(c::classic_texts_warning_text(c::UiLanguage::en, "unknown").find("not known") != std::string::npos);
+    CHECK(c::classic_texts_warning_text(c::UiLanguage::de, "unknown").find("nicht bekannt") != std::string::npos);
+
     // 1.31 texts: no warning, and the "shown" mark is forgotten so a later downgrade warns again.
     for (const std::string_view n : c::english_text_files()) {
         write_file(root / "en" / std::string(n), dummy(std::string(n), 1));

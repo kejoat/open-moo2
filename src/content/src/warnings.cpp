@@ -53,6 +53,18 @@ UiLanguage ui_language_from_environment() {
 }
 
 std::string classic_texts_warning_text(UiLanguage language, std::string_view english_texts) {
+    // A version that is not known gets sentences of its own, without a version word (#521).
+    if (english_texts == "unknown" || english_texts.empty()) {
+        if (language == UiLanguage::de) {
+            return "Hinweis zum Classic-Modus: Die Version der englischen Texte deiner Spieldaten ist nicht bekannt; "
+                   "es sind nicht die offiziellen Texte der Version 1.31. Classic ist auf 1.31 ausgelegt. Für die "
+                   "genauen 1.31-Texte importiere zusätzlich den offiziellen Patch 1.31 (Englisch) als weitere "
+                   "Quelle, oder eine englische 1.31-Installation (GOG, Steam).";
+        }
+        return "Classic mode notice: the version of the English texts of your game data is not known; they are not "
+               "the official 1.31 ones. Classic mode is built for 1.31. To get the exact 1.31 texts, import the "
+               "official 1.31 patch (English) as an additional source, or an English 1.31 install (GOG, Steam).";
+    }
     if (language == UiLanguage::de) {
         return std::format(
             "Hinweis zum Classic-Modus: Die englischen Texte deiner Spieldaten sind die Version {}, nicht die "

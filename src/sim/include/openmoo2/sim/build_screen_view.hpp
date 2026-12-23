@@ -53,6 +53,7 @@ struct RefitShip {
     bool captured = false;        // built by another empire
     std::uint8_t crew_level = 0;  // ship +0x71: 0 green .. 4 ultra elite
     std::int16_t officer = -1;
+    std::uint8_t officer_level = 0;         // 0..5, the rank word
     std::string officer_name{};             // filled by the save layer
     std::array<std::uint8_t, 99> design{};  // the ship's 99 design bytes (the hover paragraph shows them)
     std::array<std::int32_t, 5> price{};    // refit price to design slot k (-1: another hull class or empty slot)
