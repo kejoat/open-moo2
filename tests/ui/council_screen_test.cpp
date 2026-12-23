@@ -276,7 +276,8 @@ TEST_CASE("council screen: an accepted ruling of the elected human starts the ce
           "[ui][council]") {
     Fixture f;
     sim::CouncilOutcome win;
-    win.winner = 0;     // the human (empire 0 in view())
+    win.winner = 0;  // the human (empire 0 in view())
+    win.ceremony = {4, 9, 0};
     (void)f.make(win);  // sets up the texts of the art
     f.art->ceremony_text.assign(ui::kCeremonyMessages, "c");
     // Two voters are seated: three figures speak (the other candidate and the two voters).
@@ -303,13 +304,7 @@ TEST_CASE("council screen: an accepted ruling of the elected human starts the ce
     with_voters.handle(digit('1'));  // accept
     REQUIRE(with_voters.state().stage == ui::CouncilStage::ceremony);
     CHECK(f.calls == 0);
-    // The congratulations are all different.
-    auto messages = with_voters.state().ceremony_messages;
-    REQUIRE(messages.size() == ui::kCeremonyMessages);
-    std::sort(messages.begin(), messages.end());
-    for (std::size_t i = 0; i < messages.size(); ++i) {
-        CHECK(messages[i] == static_cast<int>(i));
-    }
+    CHECK(with_voters.state().ceremony_messages == std::vector<int>{4, 9, 0});  // the outcome's, drawn by the rules
     with_voters.handle(click());
     CHECK(with_voters.state().ceremony_step == 1);
     with_voters.handle(click());

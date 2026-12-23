@@ -155,7 +155,9 @@ clock of its own. Because the room is copied to the screen as a whole, the outli
 
 ## The end
 
-When no human lives the losing end plays; when one empire is left, or somebody takes the last enemy's home star, the ends of a single game play
+One human beaten while others play: his row is missing from the choice of the next player, nothing is shown to him; with one human left the choice
+is gone and the game goes on as with one player (*verified* 2026-12-23, prepared saves; how it looks in the turn in which he falls is not recorded).
+When no human lives the losing end plays (*verified*: the score page and the table for the empire at the computer; the clip *static*); when one empire is left, or somebody takes the last enemy's home star, the ends of a single game play
 (*static*, [`council.md`](council.md) section 6).
 
 ## The remake

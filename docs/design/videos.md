@@ -166,7 +166,7 @@ LGPL-2.1, result of a source security review).
   reached, late frames are skipped. A device that stops consuming (no progress of the position for 1 s, e.g. the dummy driver)
   stops being the clock and the screen clock takes over; a clip also ends at most 2 s after its nominal length in screen
   time (#97).
-- `ui::VideoSequenceScreen`: a list of clips, one after the other. Any key or the left mouse button (not right or middle, as in the original; #98) ends the current clip (a
+- `ui::VideoSequenceScreen`: a list of clips, one after the other. Any key or the left or right mouse button (as in the original, seen 2026-12-23) ends the current clip (a
   step with `skip_rest` ends all later ones too); a clip that cannot be opened is logged and skipped.
 - Start-up (`ui::startup_steps`, `app::open_startup_videos`): `SIMTEX` (only when the data has it), then `INTRO`,
   before the screen the main menu will take over. `--skip-intro` plays none (as the original's `/skipintro`); a data

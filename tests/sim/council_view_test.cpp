@@ -4,6 +4,7 @@
 // choice of the human, and the turn's preview run and planned run on a save (data-gated, local save file).
 #include "openmoo2/sim/council_view.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 
@@ -103,6 +104,24 @@ TEST_CASE("council outcome: the human's choice decides when it tips the count; t
     CHECK(s.session == before.session);
 }
 
+TEST_CASE("council ceremony: a different congratulation for every figure, drawn again while one is taken",
+          "[sim][council][view]") {
+    Rng rng(0x1234U);
+    const std::vector<int> messages = council_ceremony(rng, 6);
+    REQUIRE(messages.size() == 7);  // the other candidate and six voters
+    Rng again(0x1234U);
+    std::vector<int> expected;
+    while (expected.size() < messages.size()) {
+        const int k = static_cast<int>(again.rnd0(kCouncilCongratulations));
+        if (std::ranges::find(expected, k) == expected.end()) {
+            expected.push_back(k);
+        }
+    }
+    CHECK(messages == expected);
+    CHECK(rng.seed() == again.seed());
+    CHECK(council_ceremony(rng, 40).size() == kCouncilCongratulations);  // never more than there are
+}
+
 TEST_CASE("council: the preview run and the planned run of a save agree (needs OPENMOO2_COUNCIL_SAVE)",
           "[sim][council][data]") {
     const std::string path = content::environment_variable("OPENMOO2_COUNCIL_SAVE");
@@ -132,6 +151,13 @@ TEST_CASE("council: the preview run and the planned run of a save agree (needs O
     preview.council_preview = true;
     REQUIRE(run_turn(preview, *rules, marked).ok);
     REQUIRE(preview.council_snapshot);
+    {
+        // The snapshot's generator does not write into the log of the turn it came from.
+        const std::size_t logged = preview.draws.size();
+        Rng rng = preview.council_snapshot->rng;
+        static_cast<void>(rng.rnd(2));
+        CHECK(preview.draws.size() == logged);
+    }
     const CouncilView view = council_view(*preview.council_snapshot, rules->council);
     for (int choice = 0; choice < 3; ++choice) {
         const CouncilOutcome predicted = council_outcome(*preview.council_snapshot, rules->council, choice);

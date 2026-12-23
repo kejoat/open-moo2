@@ -101,10 +101,16 @@ congratulations of `COUNCMSG.LBX` (messages 0..13, language l = entries 14 l + n
 (same layout as the other messages). A click goes on. **Order:** the first figure is the *other* candidate (the one
 not elected: the routine takes the candidate of the other index), then the voters in slot order (the order of their
 windows); the window of a voter goes dark when its own figure speaks, so the slots below the current step are dark. The
-count of figures is the number of seated voters + 1; the messages are drawn at random without repetition (the original
-with the game's generator, the remake with a private one: the simulation's stream stays out of a screen). The remake
+count of figures is the number of seated voters + 1. **The messages are drawn with the game's generator** (0x16BFC: rnd(14) again until
+one comes that nobody has said), before the rest of the turn, so they shift every later draw of that turn (*verified* 2026-12-23: message of
+the first figure and the generator's state at the score page). `sim::council_ceremony` draws them in the turn and, on the copy of the
+snapshot, for the screen (`CouncilOutcome::ceremony`). The remake
 loads the pictures and texts only when the human is a candidate; data-gated test against a capture of the first
 figure (`tests/ui/council_screen_data_test.cpp`: text pixels equal; the figure itself equals frame 0 of the entry).
+
+**Keys of the meeting** (*live* 2026-12-23): a message goes on with Enter or the left button; Escape, the space bar, letters and the right button
+do nothing. The two menus take no key at all, only a click on a row. Classic does the same; the Remake goes on with any key and takes the
+digits and Enter in the menus (`CouncilScreen::set_remake`).
 
 ## 5. Animation (*verified* 2026-12-20, every pixel)
 
@@ -123,6 +129,7 @@ How it was checked: two meetings of five and eight empires (the human a candidat
 forced rulings (accepted and refused). Votes, totals, the voters' order and all counters were read from the memory of the running
 original right before and after every picture (the counters: file animation slot 0 at the pointer 0x1A86FC, word +4; heads at the
 pointers 0x192060, banners at 0x192058, word +4 each; the next frame to draw, so the picture shows one less for what moves).
-454 pictures with every stage, chamber frame and head, banner and figure frame: **0 of 307,200 pixels differ** outside the mouse pointer. 59
+A meeting of three empires (one voter, no majority) and one of five that convened by the rules (votes 14 : 1 and 15 : 1 of 18 and 19) were compared
+on 2026-12-23 the same way. 454 earlier pictures with every stage, chamber frame and head, banner and figure frame: **0 of 307,200 pixels differ** outside the mouse pointer. 59
 more pictures were caught in the middle of the switch to the next one (upper part new, lower part old). The older captures fit at exactly one frame
 of the chamber, too. `ui::CouncilScreen::tick` runs the steps from the 60 Hz screen clock.
