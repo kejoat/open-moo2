@@ -69,6 +69,8 @@ C++20 with CMake presets and vcpkg; one command per platform (details, prerequis
 start imports your own copy of the game through the import screen ([`docs/installation.md`](docs/installation.md));
 `openmoo2 --load SAVE1.GAM` shows the galaxy map of your own 1.31 save, read-only, `--data <folder>` names the imported
 data. The same import runs without a window as `openmoo2-tool import run`.
+Settings: `openmoo2.ini` next to the program ([`docs/configuration.md`](docs/configuration.md)); logs for a bug report:
+[`docs/logging.md`](docs/logging.md).
 `openmoo2-tool --help` lists the fan and modding tool ([`docs/tools/README.md`](docs/tools/README.md)).
 
 Open work is tracked in [GitHub issues](https://github.com/kejoat/open-moo2/issues).

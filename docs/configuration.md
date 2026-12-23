@@ -23,12 +23,13 @@ What the command line says is never written into the file.
 ## Good to know
 
 - **An older `settings.ini`** (user's folder, or the folder of places 2 and 3) is taken over when `openmoo2.ini` is written
-  for the first time. It stays where it is, unchanged, and is not read again.
+  for the first time. It stays where it is, unchanged, and is not read while `openmoo2.ini` is there.
 - **Saving in the game** changes only the lines whose values change. Your comments, the order and lines the program does
   not know stay. Missing settings are added to their section with their comment.
 - **A wrong value or name** gives a warning in the small log with file, line, name and the allowed values; that setting has
   its default.
-- **Back to the defaults:** delete a line, or the file.
+- **Back to the defaults:** delete a line, or the file. An older `settings.ini` would then be taken over again; delete it too
+  if you do not want that.
 - **Classic** keeps the original's look: comforts, map information and accessibility are off there, whatever the file says
   ([`design/settings.md`](design/settings.md)).
 - An update or an uninstallation of the program never changes or deletes the file.

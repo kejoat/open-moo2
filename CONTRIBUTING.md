@@ -11,6 +11,11 @@ version and file hashes is enough. Screenshots of the running game (cropped or s
 the documentation under `docs/screenshots/`, with the credit line "Screenshot: Master of Orion II: Battle at Antares
 (c) 1996 Simtex / MicroProse".
 
+## Code
+
+How files, functions and blocks are commented, and what is logged at which level:
+[`docs/coding-style.md`](docs/coding-style.md).
+
 ## Third-party work
 
 Community patches and tools are references only: describe what you learned from them in your own words and credit

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The turn loop (turn.hpp). In this order: the table of the 51 steps, the shells that lend the loop's tables to the
+// port of an area (`with_<area>`), the steps with a body of their own, the battles (step 25), run_turn() with its
+// switch, and the entry points that run single routines for an order of the player.
 #include "openmoo2/sim/turn.hpp"
 
 #include <algorithm>
@@ -9,6 +12,8 @@
 
 #include "command_support.hpp"
 #include "diplomacy_galaxy.hpp"
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
@@ -22,8 +27,9 @@ namespace {
 
 using K = StepKind;
 
-constexpr int kElim = 0x24;
-constexpr int kCtl = 0x28;
+// Fields of the player record, then of the star record.
+constexpr int kElim = 0x24;  // not 0: eliminated
+constexpr int kCtl = 0x28;   // who plays: kHumanCtl or a computer player
 constexpr int kHumanCtl = 100;
 constexpr int kTreasury = 0x32;
 constexpr int kNetIncome = 0xB2;
@@ -31,6 +37,7 @@ constexpr int kKnownCost = 0x224;
 constexpr int kStarMarkOwner = 0x14;
 constexpr int kStarHandover = 0x67;
 
+// Number, name, how much of it is ported, and what it does or leaves out.
 const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {1, "screen_callback_assign", K::ui_only, "installs the progress callback"},
     {2, "turn_progress_slices", K::ui_only, "progress bar shares"},
@@ -108,6 +115,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {51, "mouse_field_table_set", K::ui_only, "UI only"},
 }};
 
+// Swaps tables between the loop and a port; at the end of the scope they are swapped back.
 class Lend {
 public:
     Lend() = default;
@@ -128,6 +136,7 @@ private:
     std::vector<std::pair<RecordTable*, RecordTable*>> swaps_;
 };
 
+// What every step gets: the state, the rules, the hooks, the report, and the number of the running step.
 struct Ctx {
     TurnState& ts;
     const TurnRules& r;
@@ -136,13 +145,24 @@ struct Ctx {
     int step = 0;
     std::vector<std::string> failures{};
 
+    // Stops the turn after this step: a port met a case the original would not have got out of.
     void fail(const char* port, const char* what) {
         rep.ok = false;
         rep.error = "step " + std::to_string(step) + " (" + kSteps[static_cast<std::size_t>(step - 1)].label +
                     "): " + port + ": " + what;
+        OPENMOO2_LOG_ERROR("sim", "turn {}: {}", turn_text(ts.stardate), rep.error);
     }
-    void effect(const char* source, std::vector<std::int64_t> v) { ts.effects.push_back({step, source, std::move(v)}); }
-    void message(int empire, const Message& m) { push_message(ts, empire, m); }
+    // Lists something a step did besides changing the tables. The log names the numbers: a kind, then its values.
+    void effect(const char* source, std::vector<std::int64_t> v) {
+        OPENMOO2_LOG_TRACE("sim", "turn {} step {}: effect {} [{}]", turn_text(ts.stardate), step, source, joined(v));
+        ts.effects.push_back({step, source, std::move(v)});
+    }
+    // A record of the turn summary for one empire, or for all.
+    void message(int empire, const Message& m) {
+        OPENMOO2_LOG_DEBUG("sim", "turn {} step {}: message kind {} for empire {}", turn_text(ts.stardate), step,
+                           m.kind, empire);
+        push_message(ts, empire, m);
+    }
     void message_all(const Message& m) {
         for (int e = ts.num_players - 1; e >= 0; --e) {
             message(e, m);
@@ -213,6 +233,10 @@ private:
     TurnState& ts_;
     Rng& shell_;
 };
+
+// ---- the shells ----
+// Each lends the loop's tables and generator to the port of one area, runs `fn` on the port, takes everything back and
+// moves the port's effects and messages into the turn. A port that calls another area hands the tables back for it.
 
 // ---- diplomacy ----
 // The colony of `b` a fleet of `a` threatens (0xDBCC8): needs the AI's fleet tables (defined after the shells).
@@ -288,6 +312,7 @@ void movement_message(Ctx& c, const MovementEffect& e) {
 }
 
 // ---- espionage ----
+// The spies' deeds also go into the reports of the turn (spy_reports) and the turn summary.
 template <class Fn>
 void with_espionage(Ctx& c, Fn fn) {
     TurnState& ts = c.ts;
@@ -394,6 +419,7 @@ void with_leaders(Ctx& c, Fn fn) {
 }
 
 // ---- economy ----
+// All seven tables: also the AI, the battles and the colony losses work on the economy shell.
 void lend_economy(Lend& lend, TurnState& ts) {
     EconomyState& st = ts.economy_shell;
     lend.table(st.colonies, ts.colonies);
@@ -405,6 +431,7 @@ void lend_economy(Lend& lend, TurnState& ts) {
     lend.table(st.ships, ts.ships);
 }
 
+// Moves the shell's effects, messages and notes into the turn.
 void economy_effects(Ctx& c) {
     TurnState& ts = c.ts;
     EconomyState& st = ts.economy_shell;
@@ -422,6 +449,7 @@ void economy_effects(Ctx& c) {
     st.notes.clear();
 }
 
+// The experience at which each crew level starts.
 std::array<int, 5> crew_experience(const RuleMatrix<5, 4>& crew) {
     std::array<int, 5> out{};
     for (std::size_t i = 0; i < out.size(); ++i) {
@@ -523,6 +551,7 @@ void with_ai(Ctx& c, Fn fn) {
 }
 
 // ---- AI fleet pass (#192): the data pass tables (step 5) and the fleet planner (step 14) ----
+// The scalars and rules the fleet planner reads.
 AiFleetEnv fleet_env(Ctx& c) {
     const TurnState& ts = c.ts;
     AiFleetEnv e;
@@ -555,6 +584,8 @@ std::optional<NearColony> near_colony(Ctx& c, int a, int b) {
     });
     std::swap(ts.diplomacy.core.players, ts.players);
     const int colony = near.star == -1 ? -1 : static_cast<int>(ts.planets.i16(near.target.planet, kPlanetColony));
+    OPENMOO2_LOG_TRACE("sim", "turn {}: empire {} looks for a colony of empire {} to threaten: colony {} at star {}",
+                       turn_text(ts.stardate), a, b, colony, near.star);
     if (colony == -1) {
         return std::nullopt;
     }
@@ -568,6 +599,8 @@ void fleet_pass(Ctx& c, Ai& ai) {
     EconomyState& st = ai.state();
     AiFleetEnv env = fleet_env(c);
     env.declare_war = [&c, &ts, &st](int a, int b) {
+        OPENMOO2_LOG_DEBUG("sim", "turn {}: the fleet planner of empire {} declares war on empire {}",
+                           turn_text(ts.stardate), a, b);
         std::swap(ts.diplomacy.core.players, st.players);
         std::swap(ts.diplomacy.core.rng, st.rng);
         {
@@ -654,6 +687,7 @@ void with_research(Ctx& c, Fn fn) {
 }
 
 // ---- events ----
+// The random events; their calls into other areas are set up by event_step().
 template <class Fn>
 void with_events(Ctx& c, Fn fn) {
     TurnState& ts = c.ts;
@@ -691,6 +725,8 @@ void colony_to_empire(TurnState& ts, int colony, int owner) {
     constexpr int kColOwner = 0, kColPlanet = 2, kColCount = 0x0A, kColPops = 0x0C, kColTransfer = 0x13F,
                   kColOrder = 0x129, kPlanetStarAt = 2;
     const int old = ts.colonies.i8(colony, kColOwner);
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: colony {} passes from empire {} to empire {}", turn_text(ts.stardate), colony,
+                       old, owner);
     if (ts.colonies.u8(colony, kColTransfer) != 0) {
         ts.colonies.w8(colony, kColTransfer, 0);
     }
@@ -729,15 +765,18 @@ void apply_end_effect(Ctx& c, const EndEffect& e) {
             star_marks(ts, e.v[0]);
             break;
         case EndEffectKind::ship_remove:
+            OPENMOO2_LOG_TRACE("sim", "turn {}: ship {} goes with its empire", turn_text(ts.stardate), e.v[0]);
             with_movement(c, [&e](Movement& m) {
                 m.remove_ship(e.v[0]);
                 return true;
             });
             break;
         case EndEffectKind::leader_release:  // 0x933F2: out of the game, the experience of the next level
+            OPENMOO2_LOG_TRACE("sim", "turn {}: leader {} leaves the game", turn_text(ts.stardate), e.v[0]);
             with_leaders(c, [&e](Leaders& l) { l.release(e.v[0]); });
             break;
         case EndEffectKind::leader_to_pool:  // 0x944A3
+            OPENMOO2_LOG_TRACE("sim", "turn {}: officer {} goes back to the pool", turn_text(ts.stardate), e.v[0]);
             with_ai(c, [&c, &e](Ai& ai) {
                 const AiFleetEnv env = fleet_env(c);
                 AiFleets fl(ai, c.ts.movement_shell, c.r.movement, c.r.leaders, c.ts.ai_fleet_data, env);
@@ -801,13 +840,16 @@ void refresh_owner_marks(Ctx& c) {
 void apply_end_bodies(Ctx& c, const std::vector<CouncilEffect>& fx) {
     for (const CouncilEffect& x : fx) {
         if (x.kind == CouncilEffectKind::star_handover && x.v.size() == 3) {
+            OPENMOO2_LOG_DEBUG("sim", "turn {}: star hand-over [{}]", turn_text(c.ts.stardate), joined(x.v));
             with_endgame(c, [&x](Endgame& body) { body.star_handover(x.v[0], x.v[1], x.v[2]); });
         } else if (x.kind == CouncilEffectKind::absorb && x.v.size() == 2 && x.v[0] != x.v[1]) {
+            OPENMOO2_LOG_DEBUG("sim", "turn {}: absorption of an empire [{}]", turn_text(c.ts.stardate), joined(x.v));
             with_endgame(c, [&x](Endgame& body) { body.absorb_empire(x.v[0], x.v[1]); });
         }
     }
 }
 
+// Lists what the council port reported, then runs its hand-overs and absorptions.
 void council_effects(Ctx& c) {
     const std::vector<CouncilEffect> fx = std::move(c.ts.council.effects);
     c.ts.council.effects.clear();
@@ -819,6 +861,7 @@ void council_effects(Ctx& c) {
     apply_end_bodies(c, fx);
 }
 
+// Step 23: the stars marked for a hand-over and the empires that joined another one change hands.
 void absorb_pass(Ctx& c) {
     TurnState& ts = c.ts;
     CouncilState& st = ts.council;
@@ -930,6 +973,8 @@ void council_session(Ctx& c) {
     ts.diplomacy.mode = st.session;
 }
 
+// Step 46: does a council convene this turn? Then the session runs: by a hook, as a preview or with the planned
+// answers.
 void council_trigger(Ctx& c) {
     TurnState& ts = c.ts;
     CouncilState& st = ts.council;
@@ -944,6 +989,12 @@ void council_trigger(Ctx& c) {
         Stream stream(ts, st.rng);
         convened = Council(st, c.r.council).trigger();
     }
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: council convened={} marked stars={} of {} session by {}",
+                       turn_text(ts.stardate), convened, st.marked_stars, ts.num_stars,
+                       c.hooks.council_session ? "a hook"
+                       : ts.council_preview    ? "the preview"
+                       : ts.council_plan       ? "the plan"
+                                               : "nobody");
     if (convened) {
         c.effect("council", {-1});  // a council convenes this turn
         if (c.hooks.council_session) {
@@ -958,6 +1009,7 @@ void council_trigger(Ctx& c) {
 }
 
 // ---- steps with a small body of their own ----
+// Step 16: every living computer empire chooses what to research.
 void ai_research_pass(Ctx& c) {
     // The pass starts with the empire rating table again (the original's 100 rnd(2) draws; its data pass of step 5
     // builds it too): without these draws every later step of the turn runs on a shifted generator.
@@ -979,10 +1031,13 @@ void ai_research_pass(Ctx& c) {
     }
     with_research(c, [&c, &order](Research& r) {
         for (const int p : order) {
-            if (!r.ai_select_target(p).has_value()) {
+            const auto target = r.ai_select_target(p);
+            if (!target.has_value()) {
                 c.fail("research", "an AI target choice the original would not leave");
                 return;
             }
+            OPENMOO2_LOG_DEBUG("sim", "turn {}: computer empire {} researches field {}", turn_text(c.ts.stardate), p,
+                               c.ts.research_shell.players.u8(p, 0x321));
             ai_changes_picks(c.ts.research_shell.players, p);
         }
     });
@@ -1012,6 +1067,8 @@ void with_ship_design(Ctx& c, Fn fn) {
 // The ship design update of an empire (0x57112, `update_player_ship_designs`): strategic designs with Tactical Combat
 // off; with it on a human's slots are refreshed and an AI designs its five warship classes (draws).
 void design_update(Ctx& c, int p) {
+    OPENMOO2_LOG_TRACE("sim", "turn {}: ship designs of empire {} updated (computer={})", turn_text(c.ts.stardate), p,
+                       is_ai(c.ts, p));
     with_ship_design(c, [&c, p, ai = is_ai(c.ts, p)](ShipDesign& sd) {
         sd.update_player_ship_designs(p, c.ts.hull_names, ai, c.ts.difficulty, c.ts.no_design_global);
     });
@@ -1072,6 +1129,8 @@ void with_research_designs(Ctx& c, Fn fn) {
 
 // A technology gain (0xE4204) with everything the original runs inside it (with_research_designs).
 void gain_technology(Ctx& c, int player, int tech) {
+    OPENMOO2_LOG_DEBUG("sim", "turn {} step {}: empire {} gains technology {}", turn_text(c.ts.stardate), c.step,
+                       player, tech);
     with_research_designs(c, [&c, player, tech](Research& r) {
         if (!r.gain_app(player, tech)) {
             c.fail("research", "a technology gain the original would not leave");
@@ -1079,13 +1138,18 @@ void gain_technology(Ctx& c, int player, int tech) {
     });
 }
 
+// Whether `player` can get technology `tech` at all (a leader's gift, a hand-over).
 bool leader_tech_gate(Ctx& c, int player, int tech) {
     bool may = false;
     with_research(c, [&may, player, tech](Research& r) { may = r.may_get(player, tech); });
+    OPENMOO2_LOG_TRACE("sim", "turn {}: may empire {} get technology {}: {}", turn_text(c.ts.stardate), player, tech,
+                       may);
     return may;
 }
 
 void leader_effect(Ctx& c, const LeaderEffect& e) {
+    OPENMOO2_LOG_TRACE("sim", "turn {} step {}: leader effect {} ({}, {})", turn_text(c.ts.stardate), c.step,
+                       static_cast<int>(e.kind), e.a, e.b);
     switch (e.kind) {
         case LeaderEffectKind::recalc_star:
             with_ai(c, [&e](Ai& ai) { ai.star_calculation(e.a, e.b); });
@@ -1177,6 +1241,7 @@ std::vector<int> event_tech_choices(const RecordTable& players, int num_players,
     if (!known(shield_app)) {
         out.push_back(shield_app);
     }
+    OPENMOO2_LOG_TRACE("sim", "an event offers empire {} the technologies [{}]", victim, joined(out));
     return out;
 }
 
@@ -1198,6 +1263,8 @@ std::array<int, 3> event_fleet_pick(Ctx& c, int victim) {
         }
     }
     if (pick < 0) {
+        OPENMOO2_LOG_DEBUG("sim", "turn {}: the fleet event finds no ship of empire {} in flight",
+                           turn_text(ts.stardate), victim);
         return {0, 0, 0};
     }
     const int trip = ts.ships.i16(pick, kTrip);
@@ -1216,15 +1283,19 @@ std::array<int, 3> event_fleet_pick(Ctx& c, int victim) {
         }
         return true;
     });
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: the fleet event brings {} ships of empire {} (one of {}) to star {}",
+                       turn_text(ts.stardate), count, victim, n, dest);
     return {1, count, dest};
 }
 
-// Applies one effect of the event code where the original calls the other subsystem.
 // Runs `fn(fleets, colony loss)` on the event step's tables (defined after the battle shells it shares).
 void with_event_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn);
 
+// Applies one effect of the event code where the original calls the other subsystem.
 void apply_event_effect(Ctx& c, const EventEffect& e) {
     TurnState& ts = c.ts;
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: event effect {} [{}]", turn_text(ts.stardate), static_cast<int>(e.kind),
+                       joined(e.v));
     const auto v = [&e](std::size_t i) { return i < e.v.size() ? static_cast<int>(e.v[i]) : 0; };
     switch (e.kind) {
         case EventEffectKind::gain_tech: {
@@ -1300,6 +1371,8 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
     }
 }
 
+// Steps 26 (`create`: may a new event start?) and 28 (what the running events do): sets the calls into the other areas
+// and runs the port.
 void event_step(Ctx& c, bool create) {
     TurnState& ts = c.ts;
     EventHooks& h = ts.event_world.hooks;
@@ -1345,6 +1418,9 @@ void deficit_sale(Ctx& c, int p) {
     if (!deficit && ts.players.u8(p, 0x59D) == 0) {
         return;
     }
+    OPENMOO2_LOG_DEBUG("sim",
+                       "turn {}: empire {} sells to cover its costs (treasury after income {}, research flag {})",
+                       turn_text(ts.stardate), p, sum, ts.players.u8(p, 0x59D));
     with_ai(c, [&c, p](Ai& ai) {
         TurnState& t = c.ts;
         EconomyState& st = ai.state();
@@ -1385,6 +1461,8 @@ void deficit_sale(Ctx& c, int p) {
     });
 }
 
+// Step 31, the empires from the last to the first: sale at a deficit, income, empire sums, the research check with its
+// gains, the warning of an empty treasury.
 void player_economy_step(Ctx& c) {
     TurnState& ts = c.ts;
     for (int p = ts.num_players - 1; p >= 0 && c.rep.ok; --p) {
@@ -1395,6 +1473,8 @@ void player_economy_step(Ctx& c) {
         // Income into the treasury (wraps like the original's 32-bit word), then the empire sums again (0xE2710).
         ts.players.w32(p, kTreasury,
                        static_cast<std::int64_t>(ts.players.u32(p, kTreasury)) + ts.players.i16(p, kNetIncome));
+        OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} gets {} BC, treasury {}", turn_text(ts.stardate), p,
+                           ts.players.i16(p, kNetIncome), static_cast<std::int32_t>(ts.players.u32(p, kTreasury)));
         with_economy(c, [p](Economy& e) { e.player_stats(p); });
         const auto check = [&c, p](Research& r) {
             c.ts.research_shell.players.w32(p, kKnownCost, static_cast<std::int64_t>(r.known_cost(p)));
@@ -1469,6 +1549,7 @@ void event_messages(Ctx& c) {
     }
 }
 
+// Step 41: who knows whom, from the colonies and ranges; spies at an empire that is out of contact come home.
 void contact_recalc(Ctx& c) {
     with_movement(c, [&c](Movement& m) {
         openmoo2::sim::contact_recalc(c.ts.movement_shell, m);
@@ -1489,6 +1570,8 @@ constexpr int kShColoniseWord = 0x1C, kShColoniseFlag = 0x24, kShKindByte = 0x11
 // cause, leader, outpost, owner), 12 an Antaran ship back home (hull), 13 a screen or clip of the colony attack (code:
 // 1 bombing results, 2 ground combat, 3 captured technologies, 4 monster clip, 5 planet destroyed; two values),
 // 14 a tactical bombardment (not ported: colony).
+
+// A battle changes the relations of two empires, on the battle step's tables.
 void battle_relations(Ctx& c, EconomyState& st, int amount, int a, int b, int kind, int star, int flag) {
     TurnState& ts = c.ts;
     std::swap(ts.diplomacy.core.players, st.players);
@@ -1558,6 +1641,7 @@ void with_research_tables(Ctx& c, EconomyState& st, Fn fn) {
 void battle_gain_tech(Ctx& c, Ai& ai, ColonyLoss& loss, int player, int app) {
     TurnState& ts = c.ts;
     EconomyState& st = ai.state();
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} captures technology {}", turn_text(ts.stardate), player, app);
     bool ok = true;
     with_research_tables(c, st, [player, app, &ok](Research& r) { ok = r.gain_app(player, app); });
     if (!ok) {
@@ -1589,6 +1673,7 @@ void battle_gain_tech(Ctx& c, Ai& ai, ColonyLoss& loss, int player, int app) {
 BattleFilm beaten_guardian(Ctx& c, Ai& ai, ColonyLoss& loss, int empire) {
     TurnState& ts = c.ts;
     EconomyState& st = ai.state();
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} has beaten the guardian", turn_text(ts.stardate), empire);
     const auto may_get = [&c, &st](int player, int app) {
         bool may = false;
         with_research_tables(c, st, [player, app, &may](Research& r) { may = r.may_get(player, app); });
@@ -1646,6 +1731,7 @@ void battle_monster_event(const Ctx& c, EconomyState& st, int side, int planet, 
     }
 }
 
+// The rule tables of an attack on a colony.
 ColonyAttackRules colony_rules(const Ctx& c) {
     return ColonyAttackRules{&c.r.economy, &c.r.combat, &c.r.design, &c.r.ai, &c.r.leaders};
 }
@@ -1702,9 +1788,10 @@ ColonyHits battle_colony_hits(ColonyLoss& loss, EconomyState& st) {
     };
 }
 
-// The routines of other areas the colony attack calls, on the battle step's tables.
 // A battle destroyed an invader ship.
 void invader_lost(Ctx& c, int hull, bool at_home) {
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: an invader ship of hull class {} is destroyed (at home={})",
+                       turn_text(c.ts.stardate), hull, at_home);
     invader_ship_lost(c.ts.invaders, hull, at_home);
     c.effect("battles", {7, hull, at_home ? 1 : 0});
 }
@@ -1712,6 +1799,8 @@ void invader_lost(Ctx& c, int hull, bool at_home) {
 // Step 3: one ship of an invader wave.
 int place_invader(Ctx& c, int size, int leader, int star);
 
+// The routines of other areas the colony attack calls, on the battle step's tables. `loss` is set by the caller after
+// this call (both need each other).
 ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, ColonyLoss*& loss) {
     TurnState& ts = c.ts;
     ColonyAttackEnv e;
@@ -1772,7 +1861,10 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         report();
     };
     e.human_choice = [&c, &ts, &st](const ColonyChoice& q) {
-        return c.hooks.colony_choice ? c.hooks.colony_choice(ts, st, q) : -1;
+        const int choice = c.hooks.colony_choice ? c.hooks.colony_choice(ts, st, q) : -1;
+        OPENMOO2_LOG_DEBUG("sim", "turn {}: the player's choice at a beaten colony: {} (asked={})",
+                           turn_text(ts.stardate), choice, static_cast<bool>(c.hooks.colony_choice));
+        return choice;
     };
     if (c.hooks.colony_bombing) {
         e.human_bombing = [&c, &ts, &st](const ColonyChoice& q, const ColonyBombing& bombing) {
@@ -1780,10 +1872,15 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         };
     }
     e.message = [&c](int planet, int cause, int leader, int outpost, int owner) {
+        OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} loses its colony on planet {} (cause {}, outpost={}, leader {})",
+                           turn_text(c.ts.stardate), owner, planet, cause, outpost, leader);
         c.effect("battles", {11, planet, cause, leader, outpost, owner});
         c.message(owner, make_message(MessageKind::colony_lost).w(2, planet).w(4, cause).w(6, leader).b(8, outpost));
     };
     e.rising = [&c, &st](int colony, int rebels, int fighters, bool won, int owner, int lost) {
+        OPENMOO2_LOG_DEBUG("sim",
+                           "turn {}: rising at colony {} of empire {}: {} fighters for empire {}, won={}, lost {}",
+                           turn_text(c.ts.stardate), colony, owner, fighters, rebels, won, lost);
         c.effect("ground", {colony, rebels, fighters, won ? 1 : 0});
         // Both empires get the record (the colony's owner and the rebels' empire); the planet is a byte.
         const int planet = st.colonies.i16(colony, 2) & 0xFF;  // the step works on the lent tables
@@ -1828,6 +1925,7 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
     return e;
 }
 
+// The fleet planner and the colony losses on the loop's tables, for every step but the battles.
 void with_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn) {
     TurnState& ts = c.ts;
     with_ai(c, [&c, &ts, &fn](Ai& ai) {
@@ -1852,6 +1950,8 @@ int place_invader(Ctx& c, int size, int leader, int star) {
     int slot = -1;
     with_fleets(c,
                 [&](AiFleets& fl, ColonyLoss&) { slot = fl.invader_arrives(design, leader, star, level, experience); });
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: an invader ship of size {} arrives at star {}: ship {}",
+                       turn_text(c.ts.stardate), size, star, slot);
     return slot;
 }
 
@@ -1939,6 +2039,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         }
         return std::nullopt;
     }
+    // The fight: on the screen of the program, or played here with AUTO for both sides.
     int result = setup.result;
     if (setup.screen && result == 0) {  // the winner check before the loop may end it at once
         if (c.hooks.tactical_play) {
@@ -1969,6 +2070,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         }
         return std::nullopt;
     }
+    // The aftermath on the campaign tables: ships, officers, relations, experience.
     ts.tactical_side_modes = setup.state.side_mode;
     // The options panel's switches stay for the next battle.
     ts.tactical_settings.speed = setup.state.super_fast;
@@ -2001,6 +2103,8 @@ void withdraw(Ctx& c, Pass pass) {
             waiting.emplace_back(i, ships.u8(i, kShModeByte));
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "turn {} step {}: withdrawal pass, {} colony and outpost ships", turn_text(c.ts.stardate),
+                       c.step, waiting.size());
     if (!with_movement(c, pass)) {
         c.fail("movement", "a trip loop the original would not leave");
     }
@@ -2013,6 +2117,8 @@ void withdraw(Ctx& c, Pass pass) {
     }
 }
 
+// Step 25: find the battles star by star and fight them (BattleSearch asks through BattleEnv), send the losers home,
+// the discoveries at stars reached, then the empires that have nothing left.
 void battle_step(Ctx& c) {
     TurnState& ts = c.ts;
     StarPresence presence;
@@ -2022,6 +2128,7 @@ void battle_step(Ctx& c) {
         ts.movement_shell.restrict_mode = ts.diplomacy.flux_state;
         AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
         const bool flux = ts.diplomacy.flux_state == 2 || ts.diplomacy.flux_state == 4 || ts.diplomacy.flux_state == 6;
+        // What a battle resolved at once (Tactical Combat off) calls.
         CampaignCombatEnv ce;
         ce.remove_ship = [&fl](int ship) { fl.remove_campaign_ship(ship); };
         ce.officer_pool = [&fl](int l) { fl.officer_to_pool(l); };
@@ -2054,6 +2161,7 @@ void battle_step(Ctx& c) {
         };
         ce.antaran = [&c](int hull, bool defence) { invader_lost(c, hull, defence); };
         ce.home_ships = [&ts] { return home_fleet(ts); };
+        // What the search for battles asks: strengths, the player's decisions, and the fights themselves.
         BattleEnv be;
         be.strength = [&ai](int ship, int foe) { return ai.strength_now(ship, foe, false); };
         be.bomb_strengths = [&ai](int ship) { return ai.bomb_strengths_now(ship); };
@@ -2075,6 +2183,9 @@ void battle_step(Ctx& c) {
             summary->reset();
             const int r = campaign_strategic_combat(st, f, ts.num_stars, ts.options.tactical_combat_off, c.r.combat,
                                                     c.r.design, ce);
+            OPENMOO2_LOG_DEBUG("sim",
+                               "turn {}: battle at star {} colony {}: {} attacks {}, resolved at once, result {}",
+                               turn_text(ts.stardate), f.star, f.colony, f.attacker, f.defender, r);
             c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, r});
             return r;
         };
@@ -2098,14 +2209,21 @@ void battle_step(Ctx& c) {
         be.tactical = [&c, &ts, &st, &ai, &fl, strategic](BattleFight& f) {
             if (c.hooks.tactical_battle) {
                 const int r = c.hooks.tactical_battle(ts, st, f);
+                OPENMOO2_LOG_DEBUG("sim",
+                                   "turn {}: battle at star {} colony {}: {} attacks {}, fought by a hook, result {}",
+                                   turn_text(ts.stardate), f.star, f.colony, f.attacker, f.defender, r);
                 c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, r});
                 return r;
             }
             std::string why;
             if (const auto r = tactical_auto(c, ai, fl, st, f, &why)) {
+                OPENMOO2_LOG_DEBUG("sim", "turn {}: battle at star {} colony {}: {} attacks {}, tactical, result {}",
+                                   turn_text(ts.stardate), f.star, f.colony, f.attacker, f.defender, *r);
                 c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, *r});
                 return *r;
             }
+            OPENMOO2_LOG_WARN("sim", "turn {}: tactical battle at star {} not possible ({}), it is resolved at once",
+                              turn_text(ts.stardate), f.star, why);
             c.effect("battles", {10, f.attacker, f.defender, f.star});
             ts.notes.emplace_back("a tactical battle at star " + std::to_string(f.star) +
                                   " was fought by the auto-resolve (" + why + ")");
@@ -2113,6 +2231,8 @@ void battle_step(Ctx& c) {
         };
         be.colony_beaten = [&c, &ts, &st, &rules, &cae, &ce](const std::vector<int>& fleet, int colony,
                                                              BattlePresence& step_tables, int star) {
+            OPENMOO2_LOG_DEBUG("sim", "turn {}: colony {} at star {} is beaten, attack with the ships [{}]",
+                               turn_text(ts.stardate), colony, star, joined(fleet));
             c.effect("battles", {2, colony, fleet.empty() ? -1 : st.ships.i8(fleet.front(), 0x63)});
             ColonyAttack attack(st, rules, cae, ce, ts.num_stars, ts.options.tactical_combat_off);
             attack.run(fleet, static_cast<int>(fleet.size()), colony, step_tables, star);
@@ -2147,10 +2267,13 @@ void battle_step(Ctx& c) {
     if (!c.hooks.battles_alone) {
         refresh_owner_marks(c);  // the end of the retreat pass: a colony that joins below is marked by step 29 only
     }
+    // What an empire finds at a star it reaches: natives that join, technologies.
     DiscoveryEffects fx;
     fx.join = [&c](int star, int empire) {
         bool ok = false;
         with_ai(c, [&](Ai& ai) { ok = ai.join_colony(star, empire); });
+        OPENMOO2_LOG_DEBUG("sim", "turn {}: the natives at star {} join empire {}: {}", turn_text(c.ts.stardate), star,
+                           empire, ok);
         return ok;
     };
     fx.artifacts = [&c](int star, int empire) {
@@ -2158,15 +2281,19 @@ void battle_step(Ctx& c) {
         // so the update runs inside every gain, not at the research check of step 31 (#192).
         std::array<int, 2> techs{};
         with_research_designs(c, [empire, &techs](Research& r) { techs = r.artifact_technologies(empire); });
+        OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} finds the technologies [{}] at star {}", turn_text(c.ts.stardate),
+                           empire, joined(techs), star);
         // quirk: with two technologies of which the second finds nothing left, the original says nothing at all
         if (techs[0] != 0) {
             c.message(empire, make_message(MessageKind::artifacts).b(2, star).b(3, techs[0]).b(4, techs[1]));
         }
     };
     star_discoveries(ts, c.r.small, presence, fx);
+    // Empires without colonies and ships are out.
     with_ai(c, [&c, &ts](Ai& ai) {
         BattleEnv be;
         be.eliminate = [&c, &ts](int empire) {
+            OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} is eliminated", turn_text(ts.stardate), empire);
             c.effect("battles", {9, empire});
             if (c.hooks.battles_alone) {
                 return;
@@ -2213,6 +2340,8 @@ void colony_step(Ctx& c) {
 
 void council_colony_routines(Ctx& c, int colony, int owner, bool destroy) {
     TurnState& ts = c.ts;
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: colony {} {} (owner {})", turn_text(ts.stardate), colony,
+                       destroy ? "is destroyed" : "is set up for its new owner", owner);
     with_ai(c, [&](Ai& ai) {
         EconomyState& st = ai.state();
         const AiFleetEnv env = fleet_env(c);
@@ -2247,10 +2376,13 @@ void council_colony_routines(Ctx& c, int colony, int owner, bool destroy) {
 
 }  // namespace
 
+// ---- the public entry points ----
+
 const std::array<StepInfo, kTurnStepCount>& turn_steps() {
     return kSteps;
 }
 
+// Reads the tables area by area; the first error ends it.
 Expected<TurnRules, std::string> TurnRules::from_rule_file(const RuleFile& file) {
     auto economy = EconomyRules::from_rule_file(file);
     if (!economy) {
@@ -2335,12 +2467,18 @@ std::optional<int> run_tactical_battle(TurnState& ts, const TurnRules& rules, co
         BattleFight f = fight;
         result = tactical_auto(c, ai, fl, st, f, why);
     });
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: tactical battle at star {}: {} attacks {}, result {}", turn_text(ts.stardate),
+                       fight.star, fight.attacker, fight.defender, result ? std::to_string(*result) : "none");
     return result;
 }
 
 TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks) {
     TurnReport rep;
     Ctx c{ts, rules, hooks, rep};
+    const char* const preview = ts.council_preview ? " (council preview, thrown away)" : "";
+    OPENMOO2_LOG_DEBUG("sim", "turn {} begins{}: {} empires, {} stars, {} colony slots, {} ship slots, game mode {}",
+                       turn_text(ts.stardate), preview, ts.num_players, ts.num_stars, ts.num_colonies, ts.num_ships,
+                       ts.game_mode);
     ts.draws.clear();
     ts.rng.set_log(&ts.draws);
     ts.economy_shell.job_memory = JobMemory{!rules.small.fix_job_memory, {}};  // fix.economy.job_memory: no memory
@@ -2384,10 +2522,14 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
             ran = ts.game_mode == 0 && ts.council.suppress_end == 0;
         }
         if (!ran) {
+            OPENMOO2_LOG_TRACE("sim", "turn {} step {} {}: not called", turn_text(ts.stardate), info.number,
+                               info.label);
             rep.runs.push_back(run);
             continue;
         }
         run.ran = true;
+        OPENMOO2_LOG_SCOPE("sim::turn step", "turn={} step={} {}", ts.stardate, info.number, info.label);
+        OPENMOO2_LOG_TRACE("sim", "turn {} step {} {} begins", turn_text(ts.stardate), info.number, info.label);
         sync_shells(ts);
         ts.step_first_draw = ts.draws.size();
         run.first_draw = ts.draws.size();
@@ -2400,6 +2542,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
             run.hooked = true;
             replace(ts);
         } else {
+            // What each step is: kSteps.
             switch (info.number) {
                 case kStepInvaderTurn:
                     invader_turn(ts, rules.small.invaders,
@@ -2683,6 +2826,8 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
         run.draws = ts.draws.size() - run.first_draw;
         run.effects = ts.effects.size() - effects_before;
         rep.runs.push_back(run);
+        OPENMOO2_LOG_DEBUG("sim", "turn {} step {} {}: draws={} effects={} hooked={}", turn_text(ts.stardate),
+                           info.number, info.label, run.draws, run.effects, run.hooked);
         if (hooks.after_step) {
             hooks.after_step(ts, run);
         }
@@ -2692,6 +2837,10 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     }
     ts.rng.set_log(nullptr);
     ts.economy_shell.job_memory = JobMemory{};
+    OPENMOO2_LOG_DEBUG("sim", "turn {} ends{}: ok={} draws={} effects={} notes={} colony slots={} ship slots={}",
+                       turn_text(ts.stardate), preview, rep.ok, ts.draws.size(), ts.effects.size(), ts.notes.size(),
+                       ts.num_colonies, ts.num_ships);
+    // The new date, the map's owner marks and what the human empires have to look at.
     if (rep.ok) {
         ++ts.stardate;
         if (!c.hooks.battles_alone) {
@@ -2713,6 +2862,8 @@ void refresh_owner_marks(TurnState& ts, const TurnRules& rules) {
 }
 
 void take_seat(TurnState& ts, const TurnRules& rules, PlayerId player) {
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} sits down after empire {}", turn_text(ts.stardate),
+                       static_cast<int>(player), ts.current_player);
     ts.current_player = static_cast<int>(player);
     ts.council.current = ts.current_player;
     const TurnHooks hooks;
@@ -2742,6 +2893,8 @@ void update_reports_done(TurnState& ts) {
         const bool pending = no_field || ts.players.u8(p, 0x30) != 0 || ts.players.u8(p, 0x5A1) != 0xFF ||
                              (ts.players.u8(p, 0x155) == 3 && ts.players.u8(p, 0x8DD) == 0) ||
                              turn_window_waits(ts, static_cast<PlayerId>(p)) || mark_settled_stars(ts, p);
+        OPENMOO2_LOG_TRACE("sim", "turn {}: empire {} has something to look at: {}", turn_text(ts.stardate), p,
+                           pending);
         if (!pending) {
             ts.reports_done = static_cast<std::uint8_t>(ts.reports_done | bit);
         }
@@ -2757,22 +2910,22 @@ void finish_turn_reports(TurnState& ts, const TurnRules& rules) {
         // The audiences come first too: a tribute agreed there counts in the calculation (#235).
         if (reports_turn(ts, p) && !mark_settled_stars(ts, p) &&
             !next_empire_message(ts, static_cast<PlayerId>(p)).has_value()) {
+            OPENMOO2_LOG_TRACE("sim", "turn {}: the new ships of empire {} leave", turn_text(ts.stardate), p);
             (void)send_new_ships(ts, rules, static_cast<PlayerId>(p));
         }
     }
 }
 
-// The part of the technology gain routine that is not a change of the player record (0xE4204): the design lists and the
-// empires' drive and range bytes (0x57112, 0x10038C), the star marks of an empire that gained a technology that shows
-// on every system (0xE5296 per star) and the recalculation of the empire's colonies and sums (0xE2D72). The effects
-// come from `Research::gain_app` in the order the original runs them.
 namespace {
+// The summary masks of one star from its colonies.
 void star_marks(TurnState& ts, int star) {
     recalc_star_marks(ts.stars, ts.planets, ts.colonies, ts.players, star);
 }
 }  // namespace
 
-// The leader shell for the player's orders (leader_orders.cpp, #247).
+// ---- single routines for the player's orders and the tests, on a state outside a turn ----
+
+// The leader shell for the player's orders (leader_orders.cpp, #247). Returns the error text.
 std::string run_leader_routine(TurnState& ts, const TurnRules& rules, const std::function<void(Leaders&)>& fn) {
     sync_shells(ts);
     TurnReport report;
@@ -2780,10 +2933,13 @@ std::string run_leader_routine(TurnState& ts, const TurnRules& rules, const std:
     Ctx c{ts, rules, hooks, report};
     c.step = 1;
     with_leaders(c, [&fn](Leaders& l) { fn(l); });
+    OPENMOO2_LOG_TRACE("sim", "turn {}: leader order run, ok={}", turn_text(ts.stardate), report.ok);
     return report.ok ? std::string{} : report.error;
 }
 
+// The colonies of `player` at `star`, or all of that empire with its sums, are calculated again after an order.
 void recalculate_star(TurnState& ts, const TurnRules& rules, int star, int player) {
+    OPENMOO2_LOG_TRACE("sim", "turn {}: star {} calculated again for empire {}", turn_text(ts.stardate), star, player);
     sync_shells(ts);
     TurnReport report;
     const TurnHooks hooks;
@@ -2793,6 +2949,7 @@ void recalculate_star(TurnState& ts, const TurnRules& rules, int star, int playe
 }
 
 void recalculate_empire(TurnState& ts, const TurnRules& rules, int player) {
+    OPENMOO2_LOG_TRACE("sim", "turn {}: empire {} calculated again", turn_text(ts.stardate), player);
     sync_shells(ts);
     TurnReport report;
     const TurnHooks hooks;
@@ -2838,6 +2995,10 @@ void update_flux_state(TurnState& ts) {
     ts.diplomacy.flux_state = ts.events.u8(kFluxSlot, kEventState);
 }
 
+// The part of the technology gain routine that is not a change of the player record (0xE4204): the design lists and the
+// empires' drive and range bytes (0x57112, 0x10038C), the star marks of an empire that gained a technology that shows
+// on every system (0xE5296 per star) and the recalculation of the empire's colonies and sums (0xE2D72). The effects
+// come from `Research::gain_app` in the order the original runs them.
 void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::vector<ResearchEffect>& effects) {
     sync_shells(ts);
     TurnReport report;
@@ -2847,6 +3008,8 @@ void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::v
     const std::size_t effects_before = ts.effects.size();
     const std::size_t notes_before = ts.notes.size();
     for (const ResearchEffect& e : effects) {
+        OPENMOO2_LOG_TRACE("sim", "turn {}: effect {} of a technology gain of empire {} (value {})",
+                           turn_text(ts.stardate), static_cast<int>(e.kind), e.player, e.value);
         switch (e.kind) {
             case ResearchEffectKind::recalc_design_lists:
                 design_update(c, e.player);
@@ -2884,6 +3047,7 @@ void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::v
                 break;
         }
     }
+    // Outside a turn nobody reads the effects and notes of these calls.
     ts.effects.resize(effects_before);
     ts.notes.resize(notes_before);
 }

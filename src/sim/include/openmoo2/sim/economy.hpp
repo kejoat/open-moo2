@@ -50,6 +50,7 @@ enum class EffectKind : std::uint8_t {
     delete_from_queue,
     fleet_etas,  // building id 45 completed: the travel times of the other empires' fleets (value = the owner)
 };
+// One side effect; `value` depends on the kind.
 struct Effect {
     EffectKind kind{};
     int colony = 0;
@@ -103,6 +104,7 @@ struct JobBreakdown;
 struct MoneyBreakdown;
 struct MoraleBreakdown;
 
+// The rules of colonies and empires on the tables of one EconomyState. `c` is always a colony slot, `player` an empire.
 class Economy {
 public:
     Economy(EconomyState& state, const EconomyRules& rules) : s_(state), r_(rules) {}
@@ -119,10 +121,10 @@ public:
     [[nodiscard]] std::vector<int> live_colonies() const;
 
     // ---- steps of the pass, public for tests ----
-    void food_shipping(int player);
-    void population_growth(int c);
+    void food_shipping(int player);  // surplus food goes by freighter to the empire's hungry colonies
+    void population_growth(int c);   // the growth of each race for the next turn
     void specialty(int c);
-    void player_stats(int player);
+    void player_stats(int player);  // the sums of the empire: income, food, research, freighters, command points
     void player_upkeep(int player);
     // The parts of the command points player_upkeep stores (command_summary.cpp).
     [[nodiscard]] CommandSummary command_summary(int player) const;
@@ -243,6 +245,7 @@ public:
     [[nodiscard]] int officer_upkeep(int player, int leader) const;
 
 private:
+    // parts of the colony pass
     [[nodiscard]] bool event_active(int rec) const;
     [[nodiscard]] int event_target(int rec) const { return s_.events.u16(rec, 3); }
     [[nodiscard]] bool colony_event(int rec, int c) const { return event_active(rec) && event_target(rec) == c; }
@@ -268,7 +271,7 @@ private:
     [[nodiscard]] int famous_bonus(int player) const;
     [[nodiscard]] int officer_cost(int player, int leader) const;
 
-    // turn step
+    // turn step (economy_turn.cpp; production and queue: economy_production.cpp)
     void apply_pop_growth(int c);
     void apply_integration(int c);
     void produce_ground_military(int c);

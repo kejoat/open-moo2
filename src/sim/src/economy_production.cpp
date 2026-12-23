@@ -12,18 +12,23 @@
 #include <tuple>
 
 #include "economy_internal.hpp"
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
 
 namespace {
+// Bits of a colonist's word.
 constexpr std::uint32_t kPopRace = 0xF;
 constexpr std::uint32_t kPopWorking = 0x200;
 constexpr std::uint32_t kPopFlagged = 0x400;
+// Queue codes: 1..48 a building, below -99 the ship in slot -(code + 100), -10 (0xFFF6) "repeat the item before".
 constexpr int kQueueNone = 0xFFFF;
 constexpr int kQueueHousing = 0xFFFD;
 constexpr int kPlayerDesign0 = 0x326, kDesignBytes = 99, kPlayerNameCounts = 0x578;
+// Fields of the ship record, its modes, fields of the star record.
 constexpr int kShipOwner = 0x63, kShipOwnerCopy = 0x5D, kShipMode = 0x64, kShipStar = 0x65, kShipX = 0x67,
               kShipY = 0x69, kShipOfficer = 0x74, kShipHull = 0x10, kShipKind = 0x11, kShipCrewLevel = 0x71,
               kShipCrewExperience = 0x72, kShipBuilt = 0x80;
@@ -54,7 +59,7 @@ std::string format_ship_name(std::string_view format, const std::string& text, i
 }
 }  // namespace
 
-// Create_Ship_: the first slot of the empire that is free (mode 5) or beyond the ship count.
+// The first slot of the empire that is free (mode 5) or beyond the ship count becomes a new ship of the design.
 int Economy::create_ship(int player, int design_slot, int colony, bool count_names) {
     auto& ships = s_.ships;
     const int star = s_.planets.u8(planet_of(colony), 2);
@@ -66,11 +71,14 @@ int Economy::create_ship(int player, int design_slot, int colony, bool count_nam
         ++i;
     }
     if (i >= kShipSlotCount) {
+        OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: no free ship slot for design {}", colony, player,
+                           design_slot);
         return -1;
     }
     if (s_.num_ships <= i) {
         s_.num_ships = i + 1;
     }
+    // An empty record, the design, then owner and place.
     for (int k = 0; k < kShipRecord; ++k) {
         ships.w8(i, k, 0);
     }
@@ -106,6 +114,8 @@ int Economy::create_ship(int player, int design_slot, int colony, bool count_nam
         ships.w8(i, static_cast<int>(name.size()), 0);
         s_.players.w16(player, kPlayerNameCounts + 2 * h, counter + 1);
     }
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: ship {} from design {} at star {}", colony, player, i,
+                       design_slot, star);
     return i;
 }
 
@@ -118,6 +128,9 @@ void Economy::complete_ship(int c, int code) {
     auto& col = s_.colonies;
     const int s = -(code + 100);
     const int mode = ships.u8(s, kShipMode);
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: ship {} is finished (refit={}, repeat={})", c, owner(c), s,
+                       mode == kShipModeRefit, col.i16(c, cQueue1) == -10);
+    // Building 38 trains the crew one level up.
     if (mode != kShipModeRefit && col.u8(c, kColonyCrewBuilding) != 0) {
         const int level = (ships.u8(s, kShipCrewLevel) + 1) & 0xFF;
         ships.w8(s, kShipCrewLevel, level);
@@ -211,6 +224,7 @@ int Economy::cost_to_buy(int c, int q_in, int progress) const {
     return total + (half - progress) * r_.buy_rate[1];
 }
 
+// The same for the first item of the queue.
 int Economy::cost_to_buy(int c) const {
     return cost_to_buy(c, s_.colonies.i16(c, cQueue0), s_.colonies.i16(c, cProgress));
 }
@@ -222,7 +236,7 @@ int Economy::product_cost(int c, int q) const {
     if (q >= 1 && q <= 0x30) {
         const int cost = r_.building_cost[static_cast<std::size_t>(q)];
         if (q == 8) {
-            return has_building(c, 40) ? cost - 400 : cost;
+            return has_building(c, 40) ? cost - 400 : cost;  // what it replaces counts
         }
         if (q == 0x17) {
             if (has_building(c, 24)) {
@@ -330,6 +344,7 @@ bool Economy::room_for_another(int c, int race) const {
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "colony {}: room for one more of race {}: {}", c, race, !full);
     return !full;
 }
 
@@ -379,6 +394,8 @@ std::pair<bool, bool> Economy::complete_troop(int c, int q) {
             if (pick_k == -1) {
                 ok = false;
             } else {
+                OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: colonist {} makes room for the new one", c, own,
+                                   pick_k);
                 s_.effects.push_back({EffectKind::pop_replaced, c, 0});
                 s_.messages.emplace_back(own, colony_message(ColonyNote::pop_replaced, planet_of(c))
                                                   .b(4, static_cast<int>(pop_word(c, pick_k) & kPopRace)));
@@ -388,6 +405,8 @@ std::pair<bool, bool> Economy::complete_troop(int c, int q) {
     } else {
         ok = false;
     }
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: special colonist (queue code {:#x}): built={} replaced={}", c,
+                       own, q, ok, replaced);
     if (!ok) {
         s_.effects.push_back({EffectKind::no_room, c, 0});
         s_.messages.emplace_back(own, colony_message(ColonyNote::no_room, planet_of(c)));
@@ -401,13 +420,18 @@ std::pair<bool, bool> Economy::complete_troop(int c, int q) {
     return {false, replaced};
 }
 
+// BC in or out (negative) of the empire's treasury.
 void Economy::treasury_add(int player, int amount) {
     s_.players.w32(player, pTreasury, static_cast<std::int64_t>(s_.players.u32(player, pTreasury)) + amount);
+    OPENMOO2_LOG_TRACE("sim", "empire {}: treasury {:+} BC = {}", player, amount,
+                       static_cast<std::int32_t>(s_.players.u32(player, pTreasury)));
 }
 
+// One more spy at home; the pool holds 63.
 bool Economy::add_spy(int player) {
     const int slot = 0xE57 + player;
     const int count = (s_.players.u8(player, slot) & 0x3F) + 1;
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: spy number {} at home, room={}", player, count, count <= 0x3F);
     if (count > 0x3F) {
         return false;
     }
@@ -415,6 +439,7 @@ bool Economy::add_spy(int player) {
     return true;
 }
 
+// Every place of `item` in the queue is closed up, together with the repeat markers behind it.
 void queue_delete_item(RecordTable& colonies, int c, int item) {
     for (;;) {
         int k = -1;
@@ -427,6 +452,7 @@ void queue_delete_item(RecordTable& colonies, int c, int item) {
         if (k == -1) {
             return;
         }
+        OPENMOO2_LOG_TRACE("sim", "colony {}: item {} leaves place {} of the queue", c, item, k);
         for (;;) {
             for (int j = k; j < 6; ++j) {
                 colonies.w16(c, cQueue0 + 2 * j, colonies.u16(c, cQueue0 + 2 * (j + 1)));
@@ -439,6 +465,8 @@ void queue_delete_item(RecordTable& colonies, int c, int item) {
     }
 }
 
+// One bit per empire in each mask: who has a colony here, and which of them have certain buildings and technologies.
+// Not logged: it runs for every star at once, and the values follow from the colonies.
 void recalc_star_marks(RecordTable& stars, const RecordTable& planets, const RecordTable& colonies,
                        const RecordTable& players, int star) {
     constexpr int kStarOrbitsAt = 0x4A;
@@ -484,6 +512,7 @@ void recalc_star_marks(RecordTable& stars, const RecordTable& planets, const Rec
     }
 }
 
+// Moves the queue up over empty places and drops repeat markers that have become the first item.
 void Economy::close_queue_gaps(int c) {
     auto& col = s_.colonies;
     const auto squeeze = [&col, c](int from) {
@@ -501,8 +530,12 @@ void Economy::close_queue_gaps(int c) {
     while (col.i16(c, cQueue0) == -10) {
         squeeze(0);
     }
+    OPENMOO2_LOG_TRACE("sim", "colony {}: queue closed up, first item {}, second {}", c, col.i16(c, cQueue0),
+                       col.i16(c, cQueue1));
 }
 
+// A building is finished: what it replaces, what it does at once (troops, planet, capital), then its presence byte and
+// the marks of the star.
 void Economy::add_building(int c, int id) {
     auto& col = s_.colonies;
     auto& pl = s_.planets;
@@ -511,6 +544,8 @@ void Economy::add_building(int c, int id) {
     const int own = owner(c);
     const int planet = planet_of(c);
     const int star = star_of(c);
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: building {} is finished (planet {}, star {})", c, own, id,
+                       planet, star);
     const auto remove = [&](int other) {
         col.w8(c, cBuildings + other, 0);
         queue_delete_item(col, c, other);
@@ -682,8 +717,11 @@ void Economy::add_building(int c, int id) {
     }
 }
 
+// A building is gone (sold, bombed, replaced): the queue items that needed it go too. True: the caller calculates the
+// colony again.
 bool Economy::remove_building(int c, int id) {
     auto& col = s_.colonies;
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: building {} is gone", c, owner(c), id);
     col.w8(c, cBuildings + id, 0);
     // Queue slots holding a ship that `drop` matches lose it (0xB1E19: the ship is released, the slot closed up);
     // the slot is looked at again after a removal.
@@ -750,7 +788,10 @@ bool Economy::remove_building(int c, int id) {
     return false;
 }
 
+// The automatic builder fills the queue; false without the planner.
 bool Economy::autobuild(int c) {
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: automatic builder, available={}", c, owner(c),
+                       static_cast<bool>(queue_routines_.autobuild));
     s_.effects.push_back({EffectKind::autobuild, c, 0});
     if (!queue_routines_.autobuild) {
         return false;
@@ -813,6 +854,7 @@ void Economy::apply_production(int c, bool spy_added) {
     auto& col = s_.colonies;
     auto& pl = s_.players;
     if (production_blackout(c)) {
+        OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: no production in a blackout", c, owner(c));
         return;
     }
     const int own = owner(c);
@@ -822,6 +864,7 @@ void Economy::apply_production(int c, bool spy_added) {
     const int q = col.u16(c, cQueue0);
     const int cost = s16(product_cost(c, col.i16(c, cQueue0)));
     col.w16(c, cBuilt, 0xFFFF);
+    // Nothing to build, trade goods or housing; housing ends when the planet is full.
     if (q >= kQueueHousing) {
         if (q > kQueueHousing) {
             return;
@@ -829,6 +872,7 @@ void Economy::apply_production(int c, bool spy_added) {
         if (col.u8(c, cPops) != (s16(max_pop_for_player(planet_of(c), own)) & 0xFFFF)) {
             return;
         }
+        OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: full, housing ends", c, own);
         col.w16(c, cBuilt, kQueueHousing);
         col.w16(c, cQueue0, kQueueNone);
         s_.effects.push_back({EffectKind::fix_queue, c, 0});
@@ -842,6 +886,8 @@ void Economy::apply_production(int c, bool spy_added) {
     if (col.u8(c, cIndustryUpkeep) < col.i16(c, cIndustry)) {
         progress += col.i16(c, cIndustry) - col.u8(c, cIndustryUpkeep);
     }
+    OPENMOO2_LOG_TRACE("sim", "colony {} of empire {}: item {} has {} of {} production", c, own, col.i16(c, cQueue0),
+                       progress, cost);
     if (cost <= progress) {
         const int qs = col.i16(c, cQueue0);
         Message done = colony_message(ColonyNote::produced, planet_of(c)).w(4, qs);
@@ -851,6 +897,7 @@ void Economy::apply_production(int c, bool spy_added) {
         if (col.i16(c, cQueue1) == -1) {
             col.w16(c, cBuilt, q);
         }
+        // The item takes effect: a building, a ship, or one of the special items.
         bool refund = false;
         if (qs > 0 && qs < 0x31) {
             s_.effects.push_back({EffectKind::add_building, c, qs});
@@ -890,6 +937,7 @@ void Economy::apply_production(int c, bool spy_added) {
                 col.w16(c, cQueue1, kQueueNone);
             }
         }
+        // What is left over counts for the next item.
         progress -= cost;
         s_.effects.push_back({EffectKind::fix_queue, c, 0});
         if (building_routines_) {
@@ -899,6 +947,8 @@ void Economy::apply_production(int c, bool spy_added) {
             autobuild(c);
             done.b(9, 1);
         }
+        OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: item {} done for {}, refund={}, {} left, next item {}", c,
+                           own, qs, cost, refund, progress, col.i16(c, cQueue0));
         s_.messages.emplace_back(own, done.w(6, col.i16(c, cQueue0)));
     }
     col.w16(c, cProgress, progress < 0x7FFF ? progress : 0x7FFF);

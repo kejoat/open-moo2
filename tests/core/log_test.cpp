@@ -105,6 +105,19 @@ TEST_CASE("ring buffer keeps the last lines in order, including levels below the
     CHECK(lines[3].find(" DEBUG ") != std::string::npos);
 }
 
+TEST_CASE("a turn of the simulation does not push the player's steps out of the ring", "[core][log]") {
+    auto config = test_config("info");
+    REQUIRE(openmoo2::log::init(config));
+    const std::size_t before = openmoo2::log::recent_lines().size();
+    OPENMOO2_LOG_DEBUG("sim", "a result of the rules");
+    CHECK_FALSE(openmoo2::log::module("sim").enabled(Level::debug));  // not even formatted
+    CHECK(openmoo2::log::recent_lines().size() == before);
+    OPENMOO2_LOG_INFO("sim", "a step");
+    CHECK(openmoo2::log::recent_lines().size() == before + 1);
+    REQUIRE(openmoo2::log::set_levels("info,sim=trace"));
+    CHECK(openmoo2::log::module("sim").enabled(Level::trace));
+}
+
 TEST_CASE("formatted lines carry level, module, thread and source location", "[core][log]") {
     REQUIRE(openmoo2::log::init(test_config("info")));
     log_from_helper(42);
