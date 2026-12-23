@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* SPDX-FileCopyrightText: 2026 kejo.at */
+/* The large picture over the page (picture-view.js). */
+.pv { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #e8eef8; overflow: hidden; }
+html:has(.pv[open]) { overflow: hidden; }
+.pv[open] { display: flex; flex-direction: column; }
+.pv-stage { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.pv-zoomed .pv-stage { overflow: auto; }
+.pv-img { display: block; flex: none; max-width: none; margin: auto; border: 0; border-radius: 0; cursor: zoom-in; }
+.pv-zoomed .pv-img { cursor: zoom-out; }
+.pv-bar { flex: none; display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.8rem; font-size: 0.9rem; line-height: 1.4; background: #0a1020; }
+.pv-text { flex: 1; }
+.pv-button { margin: 0; width: 2.2rem; height: 1.8rem; font-size: 1.3rem; line-height: 1; color: inherit; background: none; border: 1px solid #3a4d70; border-radius: 6px; cursor: pointer; }
+.pv-button:hover, .pv-button:focus-visible { border-color: #5ad1f5; color: #5ad1f5; outline: none; }
+a[data-view] { display: block; cursor: zoom-in; }

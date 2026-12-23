@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 /* Decisions page (#428): open questions to the owner, then the solved ones. Everything comes from
    src/data/decisions.json; only the headings are translated. */
+import '../scripts/picture-view.css';
 import data from '../data/decisions.json';
 import { langOf } from '../data/site';
 
@@ -14,8 +15,8 @@ const CREDIT = 'Screenshot: Master of Orion II: Battle at Antares (c) 1996 Simte
 const de = langOf(Astro.locals.starlightRoute.lang) === 'de';
 const REPO = 'https://github.com/kejoat/open-moo2/issues/';
 const t = de
-	? { now: 'Jetzt wichtig', later: 'Kann warten', none: 'Zurzeit ist keine Frage offen.', rec: 'Empfehlung', solved: 'Gelöst', asked: 'gestellt am', effect: 'Für das Spiel:', done: 'gelöst', big: 'Ein Klick auf ein Bild zeigt es groß.' }
-	: { now: 'Needed now', later: 'Can wait', none: 'No question is open at the moment.', rec: 'Recommended', solved: 'Solved', asked: 'asked', effect: 'For the game:', done: 'solved', big: 'A click on a picture shows it in full size.' };
+	? { now: 'Jetzt wichtig', later: 'Kann warten', none: 'Zurzeit ist keine Frage offen.', rec: 'Empfehlung', solved: 'Gelöst', asked: 'gestellt am', effect: 'Für das Spiel:', done: 'gelöst', big: 'Ein Klick auf ein Bild zeigt es im ganzen Fenster: noch ein Klick vergrößert die Stelle, Pfeiltasten wechseln das Bild, Escape schließt.' }
+	: { now: 'Needed now', later: 'Can wait', none: 'No question is open at the moment.', rec: 'Recommended', solved: 'Solved', asked: 'asked', effect: 'For the game:', done: 'solved', big: 'A click on a picture fills the window with it: another click zooms in, the arrow keys change the picture, Escape closes.' };
 const groups = [
 	{ key: 'now', label: t.now, items: data.open.filter((q) => q.when === 'now') },
 	{ key: 'later', label: t.later, items: data.open.filter((q) => q.when === 'later') },
@@ -48,7 +49,7 @@ const groups = [
 								<div>
 									{g.images.map((i) => (
 										<figure style={`flex:${i.width} 1 ${i.width / 4}px`}>
-											<a href={urlOf(i.file)} target="_blank" rel="noreferrer">
+											<a href={urlOf(i.file)} data-view={`${q.id}, ${g.title}: ${i.label}`}>
 												<img src={urlOf(i.file)} alt={i.alt} width={i.width} height={i.height} loading="lazy" />
 											</a>
 											<figcaption>{i.label}</figcaption>
@@ -99,6 +100,10 @@ const groups = [
 		}
 	</details>
 </div>
+
+<script>
+	import '../scripts/picture-view.js';
+</script>
 
 <style>
 	.dec { line-height: 1.6; }

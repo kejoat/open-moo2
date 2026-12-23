@@ -36,6 +36,7 @@ NAME = "openmoo2-decisions"
 
 REPO = Path(__file__).resolve().parents[2]
 ISSUES = "https://github.com/kejoat/open-moo2/issues/"
+VIEWER = REPO / "website" / "src" / "scripts"  # picture-view.js and .css, the same as on the public page
 PICTURES = REPO / "docs" / "screenshots" / "decisions"
 CREDIT = "Screenshot: Master of Orion II: Battle at Antares (c) 1996 Simtex / MicroProse"
 
@@ -196,7 +197,7 @@ async function refresh(first) {
     const s = await (await fetch('/state')).json();
     if (s.version !== document.body.dataset.version) {
       const typing = [...document.querySelectorAll('textarea')].some(t => t === document.activeElement && t.value);
-      if (!typing) location.reload();
+      if (!typing && !document.querySelector('dialog[open]')) location.reload();
       return;
     }
     document.querySelectorAll('.q').forEach(q => {
@@ -233,11 +234,13 @@ def render(store: Store, secret: str, nonce: str) -> str:
             out += f'<section class="pics"><h4>{escape(g["title"])}</h4><p>{escape(g.get("note", ""))}</p><div>'
             for i in g["images"]:
                 url = f'/pictures/{escape(i["file"])}'
-                out += (f'<figure class="w{int(i["width"])}"><a href="{url}" target="_blank"><img src="{url}" '
+                out += (f'<figure class="w{int(i["width"])}"><a href="{url}" '
+                        f'data-view="{escape(q["id"] + ", " + g["title"] + ": " + i["label"])}"><img src="{url}" '
                         f'alt="{escape(i["alt"])}" width="{int(i["width"])}" height="{int(i["height"])}" loading="lazy">'
                         f'</a><figcaption>{escape(i["label"])}</figcaption></figure>')
             out += "</div></section>"
-        return out + (f'<p class="credit">A click on a picture shows it in full size. {CREDIT}</p>' if out else "")
+        return out + (f'<p class="credit">A click on a picture fills the window with it: another click zooms in, the arrow '
+                      f'keys change the picture, Escape closes. {CREDIT}</p>' if out else "")
 
     def question(q: dict) -> str:
         return (f'<article class="q{" wide" if q.get("pictures") else ""}" id="{escape(q["id"])}"><p class="meta"><strong>{escape(q["id"])}</strong>'
@@ -265,15 +268,16 @@ def render(store: Store, secret: str, nonce: str) -> str:
     if not data["open"]:
         parts.append("<p>No question is open at the moment.</p>")
     is_open = "" if data["open"] else " open"
+    viewer_style, viewer = ((VIEWER / f"picture-view.{kind}").read_text(encoding="utf-8") for kind in ("css", "js"))
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
             f'content="width=device-width,initial-scale=1"><title>OpenMOO2 decisions</title>'
-            f'<style nonce="{nonce}">{STYLE}</style></head><body data-secret="{escape(secret)}" '
+            f'<style nonce="{nonce}">{STYLE}{viewer_style}</style></head><body data-secret="{escape(secret)}" '
             f'data-version="{version_of(store)}"><main><h1>Decisions</h1><p>Click a choice to answer. It is saved at '
             f'once; another click changes it, a second click on the same choice takes it back. This page runs only on '
             f'your computer.</p><p>All questions are about the <strong>Remake</strong>, the default mode. '
             f'<strong>Classic</strong> stays the original game, with nothing but its optional bug fixes.</p>{"".join(parts)}<details{is_open}><summary>Solved <span class="n">'
             f'{len(data["solved"])}</span></summary>{"".join(map(solved, data["solved"]))}</details></main>'
-            f'<script nonce="{nonce}">{SCRIPT}</script></body></html>')
+            f'<script nonce="{nonce}">{SCRIPT}</script><script nonce="{nonce}">{viewer}</script></body></html>')
 
 
 def make_server(store: Store, port: int) -> ThreadingHTTPServer:

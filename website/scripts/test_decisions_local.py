@@ -119,6 +119,8 @@ class LocalPage(unittest.TestCase):
         page = self.ask("GET", "/")[2]
         self.assertIn('src="/pictures/x-1.webp"', page)
         self.assertIn("A &lt;i&gt;", page)
+        self.assertIn('data-view="Q1, T: A &lt;i&gt;"', page)
+        self.assertIn("picture-view.js", page)  # the viewer is part of the page
 
 
 if __name__ == "__main__":

@@ -14,7 +14,8 @@ to the owner and, below, the solved ones. Its only source is
    keep it up, what it cannot do, and the alternatives by name.
    **What one has to see gets pictures (`pictures`):** questions about looks show the choices or widths side by side, each with
    a sentence on what differs. Captures of the running program or test pictures (the note says which), as lossless WebP named
-   `q11-...webp` in [`../screenshots/decisions/`](../screenshots/decisions/), with the credit line both pages add. When the
+   `q11-...webp` in [`../screenshots/decisions/`](../screenshots/decisions/), with the credit line both pages add. A click fills the window with a picture, another one zooms in, the arrow
+   keys go to the next one, Escape closes (`website/src/scripts/picture-view.js`, shared by both pages). When the
    question is solved, its pictures are deleted.
 2. **Answering:** the entry leaves `open` at once and a new one comes first in `solved` (`S36`, date, what was decided,
    what it means for the game), in own words, never as a quotation. `website/scripts/decisions_solve.py` does it. The issue gets a comment with the decision.
