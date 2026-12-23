@@ -28,6 +28,7 @@ inline constexpr int kAiNeedsBase = 0x19F234, kAiNeedsEnd = 0x19F4B4;
 
 // The tables of the data pass (runtime only, never saved): per colony 7 bytes, per star 0x31 bytes (planet count and 6
 // bytes per empire), per empire 0x3A bytes, ships en route per star / empire / turn, star range masks. The per-star and
+// Sizes of the records of the data pass and the address range of the needs table.
 // per-planet tables have one entry per slot of the game's star and planet tables (72 and 360 in the original).
 struct AiData {
     int star_slots = kAiStarSlots;
@@ -103,11 +104,13 @@ struct AiDesignEnv {
     int current_player = 0;    // the "current player" global the design cost routines read
     int stardate = 35000;
 };
+// The colony planner of the computer players; works on the economy state's tables.
 
 class Ai {
 public:
     Ai(EconomyState& state, const EconomyRules& economy_rules, const AiRules& rules)
         : s_(state), econ_(state, economy_rules), er_(economy_rules), r_(rules) {}
+    // Access to the parts and tables, and the settings of a pass.
 
     [[nodiscard]] Economy& economy() { return econ_; }
     [[nodiscard]] const EconomyRules& economy_rules() const { return er_; }
@@ -208,6 +211,7 @@ public:
     std::array<std::int8_t, 8> freighter_hint{};  // by empire: 0 draw, 1 forced yes, 2 forced no (turn pairs, tests)
     std::vector<AiEntry> entries{};               // blockaded colonies first
     int n_block = 0;
+    // Collecting, the steps before the jobs, and the parts of the planner (see ai_colonies.cpp).
 
     void collect(int p);
     void new_tech_queues(int p, int gained);
@@ -215,12 +219,14 @@ public:
     // Late game (stardate above 3503.5): refits queued ships to the newest design by chance (the original's "ship
     // upgrade cheat"; ShipDesign::ai_ship_upgrade_cheat) on the empire's refit list.
     void ship_upgrade_cheat(int p);
+    // Treasury and buying.
     [[nodiscard]] int treasury(int p) const;
     [[nodiscard]] int cost_to_buy(int c) const;
     [[nodiscard]] int turns_to_produce(int c) const;
     void buy_outright(int p);
     // New-tech queue clearing (above Tutor level, not at war level 3), freighter top-up, buying.
     void before_jobs(int p);
+    // The job steps.
     // All job steps of one empire; `buildings` runs the colony building choice for colonies whose queue head is
     // "nothing yet", housing, trade goods or empty.
     void jobs(int p, bool buildings);
