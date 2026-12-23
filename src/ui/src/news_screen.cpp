@@ -144,17 +144,38 @@ void NewsScreen::draw_frame() {
     }
 }
 
-// A key or click turns the page; after the last one the screen fades out.
+// The next page; after the last one the screen fades out.
+Transition NewsScreen::next_page() {
+    if (!art_ || state_.page + 1 >= 2 * art_->stories.size()) {
+        OPENMOO2_LOG_DEBUG("ui", "news: closed");
+        return Transition::pop().fading(true, true);
+    }
+    ++state_.page;
+    state_.bare = true;
+    OPENMOO2_LOG_DEBUG("ui", "news: page {}", state_.page);
+    return Transition::stay();
+}
+
+// A key or click turns the page; the original's way of clicking needs the button held until it is seen.
 Transition NewsScreen::handle(const InputEvent& event) {
-    if (event.type == InputEvent::Type::key_down ||
-        (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
-        if (!art_ || state_.page + 1 >= 2 * art_->stories.size()) {
-            OPENMOO2_LOG_DEBUG("ui", "news: closed");
-            return Transition::pop().fading(true, true);
+    const bool left = event.button == MouseButton::left;
+    if (event.type == InputEvent::Type::mouse_down && left && original_clicks_) {
+        press_ = Press::down;
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::mouse_up && left && original_clicks_) {
+        const bool counts = press_ == Press::seen;
+        if (press_ == Press::down) {
+            OPENMOO2_LOG_DEBUG("ui", "news: click too short, not seen");
         }
-        ++state_.page;
-        state_.bare = true;
-        OPENMOO2_LOG_DEBUG("ui", "news: page {}", state_.page);
+        press_ = Press::none;
+        return counts ? next_page() : Transition::stay();
+    }
+    if (event.type == InputEvent::Type::key_down && original_clicks_ && event.key != Key::enter) {
+        return Transition::stay();  // the original's pages have no key; only Enter stands for a click
+    }
+    if (event.type == InputEvent::Type::key_down || (event.type == InputEvent::Type::mouse_down && left)) {
+        return next_page();
     }
     return Transition::stay();
 }
@@ -167,6 +188,9 @@ Transition NewsScreen::tick() {
     clock_ += kClockPerScreenTick;
     if (clock_ >= kClockPerFrame) {
         clock_ -= kClockPerFrame;
+        if (press_ == Press::down) {  // the original looks at the mouse once per picture
+            press_ = Press::seen;
+        }
         state_.bare = false;
         if (animated_ && art_ && !art_->frames.empty()) {
             ++state_.frame;
