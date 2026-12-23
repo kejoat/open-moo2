@@ -6,17 +6,20 @@
 #include <array>
 
 #include "economy_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
 
 namespace {
+// Fields of a colonist word: race, original empire, working flag, unintegrated flag.
 constexpr std::uint32_t kPopRace = 0xF;
 constexpr std::uint32_t kPopOrigin = 0x70;
 constexpr std::uint32_t kPopWorking = 0x200;
 constexpr std::uint32_t kPopFlagged = 0x400;
 
+// The colonist word with another original empire.
 std::uint32_t with_origin(std::uint32_t word, int owner) {
     return (word & ~kPopOrigin) | (static_cast<std::uint32_t>(owner & 7) << 4);
 }
@@ -118,6 +121,7 @@ void Economy::apply_pop_growth(int c) {
         return;
     }
     const int own = owner(c);
+    // Without integration one pop that does not belong to the colony's people is removed, picked at random.
     if (col.u8(c, cIntegrationState) == 0) {
         std::uint32_t count = 0;
         int pick = -1;
@@ -140,6 +144,7 @@ void Economy::apply_pop_growth(int c) {
                 s_.messages.emplace_back(own, colony_message(ColonyNote::annihilated, planet_of(c))
                                                   .b(4, static_cast<int>(pop_word(c, pick) & kPopRace)));
             }
+            OPENMOO2_LOG_DEBUG("sim", "colony {}: unintegrated pop {} is removed ({} candidates)", c, pick, count);
             remove_pop(c, pick);
         }
     }
@@ -173,6 +178,7 @@ void Economy::apply_pop_growth(int c) {
     } else {
         keep[static_cast<std::size_t>(own & 7)] = 1;
     }
+    // Starvation: a race with negative growth loses a pop for every 1000 its accumulator falls below 0.
     bool starved = false;
     for (int r = 0; r < 10; ++r) {
         if ((r >= npl && r < 8) || col.i16(c, cGrowth + 2 * r) >= 0) {
@@ -192,6 +198,7 @@ void Economy::apply_pop_growth(int c) {
         col.w16(c, cGrowthAcc + 2 * r, acc);
     }
     if (starved) {
+        OPENMOO2_LOG_DEBUG("sim", "colony {}: starvation, {} pops left", c, col.u8(c, cPops));
         s_.effects.push_back({EffectKind::starvation, c, 0});
         const int food = s16(col.u8(c, cFoodUpkeep) - col.i16(c, cFood) - col.i16(c, cFoodReceived));
         const int industry = s16(col.u8(c, cIndustryUpkeep) - col.i16(c, cIndustry));
@@ -228,6 +235,8 @@ void Economy::apply_pop_growth(int c) {
                                            (static_cast<std::uint32_t>(job & 3) << 7) | kPopWorking;
                 set_pop_word(c, pops_now, word);
                 col.w8(c, cPops, pops_now + 1);
+                OPENMOO2_LOG_DEBUG("sim", "colony {}: a pop of race {} is born (job {}), now {}", c, r, job,
+                                   pops_now + 1);
                 acc = s16(acc - 1000);
             } else {
                 acc = 999;
@@ -282,6 +291,7 @@ void Economy::apply_integration(int c) {
                 s_.messages.emplace_back(own, colony_message(ColonyNote::assimilated, planet_of(c))
                                                   .b(4, static_cast<int>(pop_word(c, pick_k) & kPopRace)));
             }
+            OPENMOO2_LOG_DEBUG("sim", "colony {}: pop {} is integrated", c, pick_k);
             set_pop_word(c, pick_k, with_origin(pop_word(c, pick_k) & ~kPopFlagged, own));
         }
         progress -= 0xF0;
@@ -296,6 +306,8 @@ void Economy::produce_ground_military(int c) {
     const bool famous = s_.players.u8(owner(c), pFamous) != 0;
     const int n = col.u8(c, cPops);
     const int base = pick(r_.ground_force_base, s_.planets.u8(planet_of(c), 5));
+    OPENMOO2_LOG_TRACE("sim", "colony {}: ground forces: {} infantry, {} tanks", c, col.i16(c, cInfantry),
+                       col.i16(c, cTanks));
     if (has_building(c, 22)) {
         const int limit = std::max(famous ? n : n / 2, 1);
         if (col.i16(c, cInfantry) < limit) {
@@ -330,6 +342,7 @@ void Economy::empty_colony(int c) {
     for (int bid = 0x30; bid >= 0; --bid) {
         if (has_building(c, bid)) {
             if (s_.rng.rnd(10) == 1) {
+                OPENMOO2_LOG_DEBUG("sim", "abandoned colony {}: building {} decays", c, bid);
                 s_.effects.push_back({EffectKind::remove_building, c, bid});
                 if (abandoned_remove_) {
                     abandoned_remove_(c, bid);
@@ -348,6 +361,7 @@ void Economy::empty_colony(int c) {
                 }
             }
         }
+        OPENMOO2_LOG_DEBUG("sim", "abandoned colony {} is given up", c);
         s_.effects.push_back({EffectKind::destroy_colony, c, 0});
         if (abandoned_destroy_) {
             abandoned_destroy_(c);
@@ -359,8 +373,10 @@ void Economy::empty_colony(int c) {
 void Economy::apply_colony_changes(int c, bool production, bool spy_added) {
     auto& col = s_.colonies;
     if (production_blackout(c)) {
+        OPENMOO2_LOG_DEBUG("sim", "colony {}: no turn changes, its star has a blackout", c);
         return;
     }
+    OPENMOO2_LOG_TRACE("sim", "colony {}: turn changes, {} pops", c, col.u8(c, cPops));
     if (col.u8(c, cIntegrationState) == 4) {
         col.w8(c, cIntegrationState, 3);
     }
