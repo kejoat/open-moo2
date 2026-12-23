@@ -24,7 +24,8 @@ constexpr render::Rect kCloseField{242, 374, 65, 19};
 constexpr std::int32_t kBulletX = 105;
 constexpr std::int32_t kTextX = 118;
 constexpr std::int32_t kTextWidth = 320;
-constexpr std::int32_t kRowRight = 399;  // of a row's field
+constexpr std::int32_t kRowLeft = 92;  // the rows' fields (the original's field table)
+constexpr std::int32_t kRowRight = 399;
 constexpr std::int32_t kListTop = 103;
 constexpr std::int32_t kListBottom = 373;
 constexpr std::int32_t kRowGap = 8;
@@ -105,7 +106,7 @@ TurnSummaryScreen::TurnSummaryScreen(std::shared_ptr<const TurnSummaryArt> art, 
 }
 
 std::optional<std::size_t> TurnSummaryScreen::row_at(render::Point at) const {
-    if (at.x < kBulletX || at.x > kRowRight) {
+    if (at.x < kRowLeft || at.x > kRowRight) {
         return std::nullopt;
     }
     for (std::size_t i = 0; i < places_.size(); ++i) {
@@ -124,9 +125,26 @@ std::vector<HeldButton> TurnSummaryScreen::held_buttons() const {
     if (!art_) {
         return {};
     }
-    return {held_button(art_->arrow_up[1], {kUpField.x, kUpField.y}),
-            held_button(art_->arrow_down[1], {kDownField.x, kDownField.y}),
-            held_button(art_->close[1], {kCloseField.x, kCloseField.y})};
+    std::vector<HeldButton> out;
+    if (page_ > 0) {  // an arrow without a page there is switched off (verified in the field table)
+        out.push_back(held_button(art_->arrow_up[1], {kUpField.x, kUpField.y}));
+    }
+    if (page_ + 1 < pages()) {
+        out.push_back(held_button(art_->arrow_down[1], {kDownField.x, kDownField.y}));
+    }
+    out.push_back(held_button(art_->close[1], {kCloseField.x, kCloseField.y}));
+    // The rows and the picture around the window have fields without a picture: they act on the release too.
+    for (std::size_t i = 0; i < rows_.size(); ++i) {
+        if (places_[i].page == page_) {
+            out.push_back({.field = {kRowLeft, places_[i].y, kRowRight - kRowLeft + 1, places_[i].height}});
+        }
+    }
+    constexpr std::int32_t kFar = 2000;  // the wide canvas too
+    out.push_back({.field = {-kFar, 0, kFar + kWindowField.x, 480}});
+    out.push_back({.field = {kWindowField.x + kWindowField.w, 0, kFar, 480}});
+    out.push_back({.field = {-kFar, 0, 2 * kFar, kWindowField.y}});
+    out.push_back({.field = {-kFar, kWindowField.y + kWindowField.h, 2 * kFar, 480}});
+    return out;
 }
 
 Transition TurnSummaryScreen::handle(const InputEvent& event) {

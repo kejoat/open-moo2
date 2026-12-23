@@ -383,7 +383,10 @@ TEST_CASE("wide build: both refit boxes and a question over them stand over the 
         const ui::Screen* ships = stack.top();
         REQUIRE(ships != screen);
         CHECK(ships->frame_x() == frame);
-        stack.handle(down({ui::kRefitShipCentre.x + frame, ui::kRefitShipCentre.y}));
+        const render::Point ship{ui::kRefitShipCentre.x + frame, ui::kRefitShipCentre.y};
+        stack.handle(down(ship));
+        CHECK(stack.top() == ships);  // it waits for the release
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, ship));
         REQUIRE(stack.top() != ships);  // the question about the leader
         CHECK(stack.top()->frame_x() == frame);
         stack.handle(down({360 + frame, 310}));

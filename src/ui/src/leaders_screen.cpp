@@ -578,6 +578,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
         draw_box(surface, leaders_star_at(view, static_cast<std::size_t>(state.star), layout), colour);
     }
     if (art.fleets) {
+        fleets_draw_courses(surface, *art.fleets, view.fleets, layout.map(), state.line_phase);
         fleets_draw_small_icons(surface, *art.fleets, view.fleets, layout.map(), page == 0 ? state.fleet_icon : -1,
                                 state.fleet_flash % kLeadersSmallFrames);
     }
@@ -712,6 +713,7 @@ Transition LeadersScreen::tick() {
     if (!access_look().calm) {
         ++state_.fleet_flash;
     }
+    state_.line_phase = (state_.line_phase + 1) % 8;
     if (state_.page == 1) {
         art_->running->next_system();
         state_.system_frame = art_->running->system;

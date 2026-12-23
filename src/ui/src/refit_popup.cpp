@@ -382,9 +382,14 @@ void RefitShipScreen::scroll(bool down) {
 }
 
 std::vector<HeldButton> RefitShipScreen::held_buttons() const {
-    return {held_button(art_->cancel[1], kRefitCancelAt),
-            held_button(art_->up_pressed, {kRefitScrollUp.x, kRefitScrollUp.y}),
-            held_button(art_->down_pressed, {kRefitScrollDown.x, kRefitScrollDown.y})};
+    std::vector<HeldButton> out{held_button(art_->cancel[1], kRefitCancelAt),
+                                held_button(art_->up_pressed, {kRefitScrollUp.x, kRefitScrollUp.y}),
+                                held_button(art_->down_pressed, {kRefitScrollDown.x, kRefitScrollDown.y})};
+    // The ships have fields without a picture: they only wait for the release (verified).
+    for (int k = 0; k < kRefitCells && state_.first + static_cast<std::size_t>(k) < view_->refit_ships.size(); ++k) {
+        out.push_back({.field = refit_cell_rect(k)});
+    }
+    return out;
 }
 
 Transition RefitShipScreen::handle(const InputEvent& event) {
@@ -501,7 +506,14 @@ void RefitDesignScreen::draw(Surface& surface) {
 }
 
 std::vector<HeldButton> RefitDesignScreen::held_buttons() const {
-    return {held_button(art_->cancel[1], kRefitCancelAt)};
+    std::vector<HeldButton> out{held_button(art_->cancel[1], kRefitCancelAt),
+                                {.field = refit_design_row_rect(kRefitDesignLineField)}};
+    for (int row = 0; row < 5; ++row) {
+        if (view_->refit_designs[static_cast<std::size_t>(row)].named) {
+            out.push_back({.field = refit_design_row_rect(row)});
+        }
+    }
+    return out;
 }
 
 Transition RefitDesignScreen::handle(const InputEvent& event) {

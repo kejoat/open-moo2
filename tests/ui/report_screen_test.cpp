@@ -155,6 +155,15 @@ TEST_CASE("race report: a held tab shows the chosen one released, on the picture
     ui::set_released_tabs(art, *raw({640, 480}, 5, false));
     REQUIRE(art.tabs_released[0]);
     CHECK(art.tabs_released[0]->bytes == std::vector<std::uint8_t>{5, 7, 7, 7, 7, 7, 7, 7});
+
+    // Holes of the background show the rows of the panel, and those cover the chosen tab too.
+    ui::set_released_tabs(art, *raw({640, 480}, 0, false));
+    ui::Surface surface;
+    surface.draw(*art.tabs[0][1], {10, 10});
+    surface.draw(*art.tabs_released[0], {10, 10});
+    const int row = surface.pixels().at({10, 10});
+    CHECK((row == 178 || row == 179));
+    CHECK(int{surface.pixels().at({11, 10})} == 7);
 }
 
 TEST_CASE("race report: a draw never moves anything, the picture follows the screen clock (#277)",

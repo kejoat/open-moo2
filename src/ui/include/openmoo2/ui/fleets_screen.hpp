@@ -142,6 +142,11 @@ void draw_damage_bar(Surface& surface, const sim::FleetsShip& ship, render::Poin
 [[nodiscard]] render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, std::size_t icon,
                                            const FleetsMapLayout& layout = kFleetsMapLayout);
 
+// The courses of the fleets on their way on a small map: dashed lines from the icon to the star, the viewer's green,
+// the others' red where the view names their destination. `phase` 0..7 moves the pattern.
+void fleets_draw_courses(Surface& surface, const FleetsArt& art, const sim::FleetsView& view,
+                         const FleetsMapLayout& layout, std::uint32_t phase);
+
 // The fleet icons of the small map, the last of the list first, then the icon of fleet `shown` (-1 none) again in the
 // frame `flash_frame` (it blinks).
 void fleets_draw_small_icons(Surface& surface, const FleetsArt& art, const sim::FleetsView& view,

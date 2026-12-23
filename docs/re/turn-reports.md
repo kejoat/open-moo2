@@ -248,6 +248,8 @@ follow; a row that would end below y 373 opens the next page. One row is bright 
 `6E 72 71 71 71 72 72 73`): first the first one, then the one the pointer touched last; it stays bright when the pointer leaves the list.
 The arrows turn whole pages. A click on a row of kind 0 opens the screen of that colony, and the list comes back on the same page
 afterwards; on the other kinds nothing happens. CLOSE, ESC and a click outside the window close the list.
+CLOSE and the arrows are lit while they are held; an arrow without a page in its direction is switched off and does not light up.
+Everything acts on the release, the rows (fields from x 92 to 399) and the map around the window too (*verified* 2026-12-23).
 
 ## 5. What the remake shows
 

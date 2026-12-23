@@ -521,6 +521,8 @@ void turn_technology_page(const ReportArt& art, ReportState& state, int step) {
 
 void set_released_tabs(ReportArt& art, const render::Sprite& background) {
     Surface page;
+    draw_panel_fill(
+        page, TechnologyPlaces{});  // seen through the holes of the background (the information screen's is equal)
     page.draw(background, {0, 0});
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         if (!art.tabs[t][0]) {
@@ -528,8 +530,12 @@ void set_released_tabs(ReportArt& art, const render::Sprite& background) {
         }
         const render::Size size = art.tabs[t][0]->size;
         page.draw(*art.tabs[t][0], {kTabX[t], kTabY});
-        render::Sprite out{.size = size, .coding = render::Sprite::Coding::raw};
+        // One run a row: every pixel covers, also colour 0 (a raw picture would let the chosen tab show through there).
+        render::Sprite out{.size = size, .coding = render::Sprite::Coding::rle};
         for (std::int32_t y = 0; y < size.h; ++y) {
+            out.runs.push_back({.row = y,
+                                .offset = static_cast<std::uint32_t>(out.bytes.size()),
+                                .count = static_cast<std::uint32_t>(size.w)});
             for (std::int32_t x = 0; x < size.w; ++x) {
                 out.bytes.push_back(page.pixels().at({kTabX[t] + x, kTabY + y}));
             }
