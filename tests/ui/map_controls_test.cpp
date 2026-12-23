@@ -21,8 +21,10 @@ using ui::BoxPass;
 
 namespace {
 
+// A galaxy twice the original's screen size at whole zoom.
 constexpr ui::MapExtent kGalaxy{.width = 1518, .height = 1200, .whole_scale = 30};
 
+// Input events: press, move, a letter, a function key.
 ui::InputEvent press(render::Point at, ui::MouseButton button = ui::MouseButton::left) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;
@@ -62,9 +64,11 @@ ui::InputEvent function_key(std::uint8_t n) {
     return e;
 }
 
+// Centres of the zoom buttons.
 constexpr render::Point kPlus{271, 436};
 constexpr render::Point kMinus{271, 466};
 
+// A made-up galaxy view.
 sim::GalaxyView galaxy() {
     sim::GalaxyView v;
     v.width = static_cast<std::uint16_t>(kGalaxy.width);
@@ -78,11 +82,13 @@ sim::GalaxyView galaxy() {
     return v;
 }
 
+// The map screen on it.
 std::unique_ptr<ui::GalaxyMapScreen> screen() {
     return std::make_unique<ui::GalaxyMapScreen>(galaxy(), ui::MapViewport::whole_galaxy(kGalaxy.whole_scale, 3),
                                                  nullptr);
 }
 
+// A box over the map that records what reaches it.
 class Box final : public ui::Screen {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "box"; }

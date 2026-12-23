@@ -19,6 +19,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A made-up audience view.
 sim::AudienceView view() {
     sim::AudienceView v;
     v.leader = "Speaker";
@@ -31,6 +32,7 @@ std::shared_ptr<const ui::AudienceArt> art() {
     return std::make_shared<ui::AudienceArt>();  // no pictures or fonts: the logic only
 }
 
+// Mouse events at a canvas position: a move, and a left press.
 ui::InputEvent move_to(std::int32_t x, std::int32_t y) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_move;
@@ -45,6 +47,7 @@ ui::InputEvent click_at(std::int32_t x, std::int32_t y) {
     return e;
 }
 
+// A key press ends the entrance.
 void skip_entrance(ui::AudienceScreen& screen) {
     ui::InputEvent key;
     key.type = ui::InputEvent::Type::key_down;
@@ -155,6 +158,7 @@ std::shared_ptr<const ui::AudienceArt> art_with_menus() {
     return a;
 }
 
+// The view of a talk between two empires.
 sim::AudienceView talking_view() {
     sim::AudienceView v = view();
     v.viewer = 0;
@@ -165,6 +169,7 @@ sim::AudienceView talking_view() {
     return v;
 }
 
+// Canvas y inside the menu entry `i`.
 constexpr std::int32_t entry_y(int i) {
     return 139 + 21 * i + 4;
 }
@@ -622,6 +627,7 @@ TEST_CASE("audience scene: the exchange lines stay as they are until a command b
 
 namespace {
 
+// The changed columns given as ranges first..last.
 ui::AudienceColumns columns(std::initializer_list<std::pair<int, int>> spans) {
     ui::AudienceColumns out;
     for (const auto& [first, last] : spans) {
@@ -632,6 +638,7 @@ ui::AudienceColumns columns(std::initializer_list<std::pair<int, int>> spans) {
     return out;
 }
 
+// A change of one row: its range and the pixels inside it.
 ui::AudienceRowChange drawn(int first, int last) {
     return {.first = first, .last = last, .pixels = columns({{first, last}})};
 }

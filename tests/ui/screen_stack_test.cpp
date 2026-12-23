@@ -15,6 +15,7 @@ using namespace openmoo2;
 
 namespace {
 
+// What the test screens were asked to do, in order.
 struct Log {
     std::vector<std::string> lines;
 };
@@ -67,6 +68,7 @@ private:
     std::uint8_t colour_;
 };
 
+// A key press.
 ui::InputEvent key(ui::Key k, char c = 0) {
     ui::InputEvent e;
     e.key = k;
@@ -203,6 +205,7 @@ TEST_CASE("screen stack: a fading transition fades out, switches, fades in, and 
 }
 
 namespace {
+// A screen that counts ticks and draws.
 class Counter final : public ui::Screen {
 public:
     int ticks = 0;
@@ -243,6 +246,7 @@ TEST_CASE("screen stack: animation speed scales the top screen's clock", "[ui][s
 }
 
 namespace {
+// A screen that asks for a transition on the next input.
 class Fader final : public ui::Screen {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "fader"; }
@@ -306,6 +310,7 @@ private:
     bool opaque_;
 };
 
+// Mouse events at a canvas position.
 ui::InputEvent press_at(render::Point at) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;
@@ -530,6 +535,7 @@ TEST_CASE("screen stack: with the original's keys Enter clicks at the pointer an
 }
 
 namespace {
+// Mouse event of the left button.
 ui::InputEvent mouse_at(ui::InputEvent::Type type, render::Point at) {
     ui::InputEvent e;
     e.type = type;

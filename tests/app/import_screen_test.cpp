@@ -30,6 +30,7 @@ namespace {
 
 constexpr Language kLanguages[] = {Language::english, Language::german};
 
+// Input events: a key press and a left press.
 ui::InputEvent key(ui::Key k, char ch = 0) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;
@@ -46,10 +47,12 @@ ui::InputEvent click(render::Point at) {
     return e;
 }
 
+// The middle of a rectangle.
 render::Point centre(const render::Rect& r) {
     return {r.x + r.w / 2, r.y + r.h / 2};
 }
 
+// Configuration of the start flow inside a scratch root with the made-up edition table.
 app::FlowConfig config_for(const fs::path& root, const c::EditionTable& table, std::vector<c::Candidate> found = {},
                            Language language = Language::english) {
     app::FlowConfig cfg;
@@ -69,6 +72,7 @@ void settle(app::ImportFlow& flow, app::ImportScreen& screen) {
     (void)screen.tick();
 }
 
+// True when the screen shows that button in that state.
 bool has_button(const app::ImportScreen& screen, app::ImportButton id, bool enabled = true) {
     for (const auto& b : screen.buttons()) {
         if (b.id == id) {

@@ -54,12 +54,14 @@ using namespace openmoo2;
 
 namespace {
 
+// The rule tables a battle needs.
 struct Rules {
     sim::CombatRules combat;
     sim::TacticalRules tactical;
     sim::DesignRules design;
 };
 
+// The classic rules from data/rules, loaded once.
 const Rules& classic() {
     static const Rules rules = [] {
         const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
@@ -76,11 +78,13 @@ const Rules& classic() {
     return rules;
 }
 
+// The whole file as bytes.
 std::string read_all(const std::string& path) {
     std::ifstream f(content::from_utf8(path), std::ios::binary);
     return std::string{std::istreambuf_iterator<char>(f), {}};
 }
 
+// A comma separated list of numbers.
 std::vector<int> numbers(const std::string& text) {
     std::stringstream in(text);
     std::vector<int> v;
@@ -90,6 +94,7 @@ std::vector<int> numbers(const std::string& text) {
     return v;
 }
 
+// One `anim` line of the case file.
 struct AnimCase {
     std::string state;
     std::string action;
@@ -104,6 +109,7 @@ struct AnimCase {
     std::vector<render::Rect> ignore;
 };
 
+// Parses the words after `anim`: the action, its numbers, tick, viewer, pointer and the frames to compare.
 AnimCase read_case(std::istringstream& words) {
     AnimCase c;
     words >> c.state >> c.action;
@@ -163,6 +169,7 @@ struct Bombed {
         swap();
     }
 };
+// The colony of a recorded save, for the bombs of a recorded battle.
 std::shared_ptr<Bombed> bombed_colony(const std::string& save_file) {
     const auto saved = save::read_save_file(content::from_utf8(save_file));
     REQUIRE(saved.has_value());
@@ -392,6 +399,7 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
 
 namespace {
 
+// End state and length of one played battle, to compare animations on, off and skipped.
 struct Played {
     std::string state;  // text of the end state: ships, stacks, random state, everything
     int rounds = 0;

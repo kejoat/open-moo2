@@ -15,6 +15,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The program's rule tables, loaded once.
 const content::GameRules& rules() {
     static const content::GameRules r = [] {
         auto loaded = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
@@ -47,6 +48,7 @@ sim::DesignEditor editor(int slot = 0, bool all = true) {
     return {rules().design, rules().combat, std::move(state), 0, slot};
 }
 
+// The screen on a made-up editor, for one design slot.
 ui::ShipDesignScreen make(int slot = 0, bool all = true) {
     return ui::ShipDesignScreen(
         editor(slot, all), std::make_shared<ui::ShipDesignArt>(),
@@ -54,6 +56,7 @@ ui::ShipDesignScreen make(int slot = 0, bool all = true) {
         [](const sim::DesignEditor&) { return ui::Transition::pop(); });
 }
 
+// Input: a typed character, a named key, a click at a canvas position.
 ui::InputEvent key(char c) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

@@ -45,6 +45,7 @@ std::string dummy(const std::string& name, int v = 0) {
            std::to_string(v) + std::string(100 + name.size(), 'x');
 }
 
+// The file names of the made-up edition.
 constexpr std::array<const char*, 4> kNames{"FONTS.LBX", "MAINMENU.LBX", "HESTRNGS.LBX", "HGSTRNGS.LBX"};
 
 // Test table: profile 0 "fake-a" (variants 0), profile 1 "fake-b" (same files, but FONTS.LBX is variant 1).
@@ -63,6 +64,7 @@ c::EditionTable fake_table() {
     return t;
 }
 
+// A made-up game folder; `fonts_variant` changes FONTS.LBX and so the recognised edition.
 void make_game(const fs::path& dir, int fonts_variant = 0) {
     for (const char* n : kNames) {
         const std::string name = n;
@@ -72,6 +74,7 @@ void make_game(const fs::path& dir, int fonts_variant = 0) {
     write_file(dir / "README.TXT", "text");
 }
 
+// Doubles backslashes, as Steam's library file writes paths.
 std::string vdf_escape(const std::string& path) {
     std::string out;
     for (const char ch : path) {
@@ -552,11 +555,13 @@ TEST_CASE("builtin edition table is well formed", "[content][import]") {
 }
 
 namespace {
+// Exit code and output of one call of the tool.
 struct Run {
     int code;
     std::string out;
     std::string err;
 };
+// Runs openmoo2-tool in this process.
 Run run_tool(std::initializer_list<std::string> args_in) {
     const std::vector<std::string> store(args_in);
     const std::vector<std::string_view> args(store.begin(), store.end());

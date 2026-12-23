@@ -29,6 +29,7 @@ using Kind = sim::TacticalEvent::Kind;
 
 namespace {
 
+// Canvas widths above the original's 640.
 constexpr std::array<std::int32_t, 6> kWidths{704, 854, 960, 1066, 1120, 1280};
 
 struct Rules {
@@ -36,6 +37,7 @@ struct Rules {
     sim::TacticalRules tactical;
 };
 
+// The classic rules from data/rules, loaded once.
 const Rules& classic() {
     static const Rules rules = [] {
         const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
@@ -79,12 +81,14 @@ sim::TacticalState two_ships(int x1, int x2) {
     return s;
 }
 
+// A camera for a canvas of this width.
 ui::TacticalCamera camera(std::int32_t width) {
     ui::TacticalCamera c;
     c.set_width(width);
     return c;
 }
 
+// True when the ship's cell is inside the columns the camera shows.
 bool whole(const ui::TacticalCamera& c, const sim::TacticalState& s, int ship) {
     const int x = s.combat.ships.u8(ship, sf::grid_x);
     return x >= c.left(s) && x < c.left(s) + c.cells();
@@ -121,6 +125,7 @@ std::unique_ptr<ui::TacticalScreen> human_screen(std::int32_t width, sim::Tactic
     return screen;
 }
 
+// Sends one mouse event to the screen.
 void mouse(ui::TacticalScreen& screen, ui::InputEvent::Type type, render::Point at,
            ui::MouseButton button = ui::MouseButton::left) {
     ui::InputEvent e;

@@ -14,6 +14,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A one-colour picture.
 std::shared_ptr<const render::Sprite> block(std::int32_t w, std::int32_t h, std::uint8_t colour = 9) {
     auto s = std::make_shared<render::Sprite>();
     s->size = {w, h};
@@ -22,6 +23,7 @@ std::shared_ptr<const render::Sprite> block(std::int32_t w, std::int32_t h, std:
     return s;
 }
 
+// Mouse events at a canvas position.
 ui::InputEvent mouse(ui::InputEvent::Type type, render::Point p, ui::MouseButton b = ui::MouseButton::left) {
     ui::InputEvent e;
     e.type = type;
@@ -37,6 +39,7 @@ ui::InputEvent click_up(render::Point p) {
     return mouse(ui::InputEvent::Type::mouse_up, p);
 }
 
+// Made-up art of the three new-game screens.
 std::shared_ptr<const ui::MainMenuArt> menu_art() {
     auto art = std::make_shared<ui::MainMenuArt>();
     for (auto& row : art->buttons) {
@@ -234,6 +237,7 @@ TEST_CASE("race selection: the highlight follows the pointer, a click chooses", 
 
 namespace {
 
+// A key press.
 ui::InputEvent key(ui::Key k, char c = 0, bool shift = false) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;
@@ -399,6 +403,7 @@ TEST_CASE("main menu: the credit roll starts after 1.8 seconds and steps 6 times
 
 namespace {
 
+// Art of the custom race screen with a font that has widths.
 std::shared_ptr<const ui::CustomRaceArt> custom_art() {
     auto art = std::make_shared<ui::CustomRaceArt>();
     auto fonts = std::make_shared<render::FontSet>();
@@ -416,6 +421,7 @@ std::shared_ptr<const ui::CustomRaceArt> custom_art() {
     return art;
 }
 
+// A point inside the box of the given ability.
 render::Point ability_at(std::size_t index) {
     for (const ui::CustomOption& o : ui::custom_options()) {
         if (o.kind == ui::CustomOptionKind::ability && o.index == index) {
@@ -494,6 +500,7 @@ std::shared_ptr<const ui::MainMenuArt> drawable_menu_art() {
     return art;
 }
 
+// Options art with pictures that can be drawn.
 std::shared_ptr<const ui::NewGameOptionsArt> drawable_options_art() {
     auto art = std::make_shared<ui::NewGameOptionsArt>(*options_art());
     art->frame = block(640, 480);

@@ -34,6 +34,7 @@ TEST_CASE("map viewport: the whole galaxy after a load, sprite step and screen p
 
 namespace {
 
+// A small made-up galaxy view.
 sim::GalaxyView test_view() {
     sim::GalaxyView v;
     v.width = 759;
@@ -159,6 +160,7 @@ TEST_CASE("galaxy map screen: Escape closes it, other input keeps it", "[ui][gal
 
 namespace {
 
+// A star with a name and, if wanted, an owner's colour.
 sim::StarSight named_star(std::uint16_t x, std::uint16_t y, std::uint8_t size, std::string name, sim::NameTone tone,
                           std::uint8_t colour = 0) {
     sim::StarSight s;

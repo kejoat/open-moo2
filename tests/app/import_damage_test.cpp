@@ -29,6 +29,7 @@ namespace {
 
 const std::string kHeader("\0\0\xAD\xFE\0\0\0\0\x0C\0\0\0", 12);  // a valid LBX without entries
 
+// File `i` of a made-up copy with 20 files, and its content.
 std::string big_name(int i) {
     return std::format("A{:02}.LBX", i);
 }
@@ -46,6 +47,7 @@ c::EditionTable big_table() {
     return t;
 }
 
+// Writes the whole copy.
 void make_big(const fs::path& dir) {
     for (int i = 1; i <= 20; ++i) {
         fx::write_file(dir / big_name(i), big_content(i));
@@ -59,11 +61,13 @@ void write_cut(const fs::path& file) {
     fx::write_file(file, cut);
 }
 
+// The whole file.
 std::string read_all(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
+// Configuration of the start flow inside a scratch root.
 app::FlowConfig config_for(const fs::path& root, const c::EditionTable& table, Language language = Language::english) {
     app::FlowConfig cfg;
     cfg.data_dir = root / "data";
@@ -76,6 +80,7 @@ app::FlowConfig config_for(const fs::path& root, const c::EditionTable& table, L
     return cfg;
 }
 
+// A key press.
 ui::InputEvent key_down(ui::Key k) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;
@@ -83,6 +88,7 @@ ui::InputEvent key_down(ui::Key k) {
     return e;
 }
 
+// Runs the import and returns the error it threw.
 c::ImportError import_error(const c::ImportOptions& io, const c::EditionTable& table) {
     try {
         (void)c::import_data(io, table);
