@@ -108,6 +108,25 @@ TEST_CASE("sprite: the outlined bitmap holds the picture at its offset with a on
     CHECK(at(4, 3) == 0);
 }
 
+TEST_CASE("sprite: a resized picture keeps its holes and its kind", "[render][sprite]") {
+    const formats::Bytes entry =
+        make_picture(4, 2, {RleFrame(0).run(0, {5, 5, 6, 6}).done()}, formats::kFlagTranslucent);
+    auto pic = formats::parse_picture(entry, "test");
+    REQUIRE(pic);
+    auto s = render::make_sprite(entry, *pic, 0, "test");
+    REQUIRE(s);
+    const render::Sprite half = render::make_resized_sprite(*s, 10, 20);
+    CHECK(half.size == render::Size{2, 1});
+    CHECK(half.translucent);
+    const render::Sprite same = render::make_resized_sprite(*s, 15, 15);
+    CHECK(same.bytes == std::vector<std::uint8_t>{5, 5, 6, 6, 0, 0, 0, 0});
+    const render::Sprite twice = render::make_resized_sprite(*s, 2, 1);
+    REQUIRE(twice.size == render::Size{8, 4});
+    CHECK(std::vector<std::uint8_t>(twice.bytes.begin(), twice.bytes.begin() + 8) ==
+          std::vector<std::uint8_t>{5, 5, 5, 5, 6, 6, 6, 6});
+    CHECK(twice.bytes.back() == 0);
+}
+
 TEST_CASE("brighten tables: the lightness rises, the hue stays", "[render][blend]") {
     formats::Vga6Palette palette{};
     for (std::uint8_t v = 0; v < 64; ++v) {
