@@ -8,6 +8,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdlib>
 #include <numeric>
+#include <optional>
 #include <string>
 
 #include "galaxy_fixture.hpp"
@@ -335,6 +336,26 @@ TEST_CASE("galaxy map: TURN presses itself once when the empire surrendered", "[
     (void)map.tick();
     (void)map.tick();
     CHECK(turns == 1);
+}
+
+TEST_CASE("the word of a pressed map button is not repeated on a wide canvas", "[ui][map][wide]") {
+    // The word has sunk: only the pressed button's rows are cut beside the word there, its neighbours keep theirs.
+    const ui::MapLayout l = ui::MapLayout::for_width(960);
+    const auto once = [&](std::int32_t y, std::optional<std::size_t> pressed, std::int32_t from, std::int32_t to) {
+        const std::vector<std::int32_t> c = l.columns(y, pressed);
+        CHECK(c.size() == 960);
+        bool all = true;
+        for (std::int32_t x = from; x < to; ++x) {
+            all = all && std::ranges::count(c, x) == 1;
+        }
+        return all;
+    };
+    CHECK(once(455, 0, 18, 79));        // the first button is down: its word stands here
+    CHECK_FALSE(once(455, 1, 18, 79));  // the second is down: here the first shows its ribs
+    CHECK(once(446, 1, 18, 79));        // and its word here
+    CHECK_FALSE(once(446, 0, 18, 79));  // the lamps go on over the whole width
+    CHECK(once(455, 1, 92, 154));
+    CHECK(l.columns(446) == l.columns(446, std::nullopt));
 }
 
 TEST_CASE("a pressed part of the map's frame is widened like the frame", "[ui][map][wide]") {
