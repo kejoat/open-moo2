@@ -44,7 +44,7 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
     base_listed_ = count_of(sim::kColonyBaseBuilding) < free_planets_;
 }
 
-bool BuildQueueEditor::colony_base_listed() const noexcept {
+bool BuildQueueEditor::building11_listed() const noexcept {
     return whole_moves_ ? count_of(sim::kColonyBaseBuilding) < free_planets_ : base_listed_;
 }
 
