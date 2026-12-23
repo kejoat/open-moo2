@@ -161,7 +161,7 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
     }
-    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_screen()}; }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     void draw(Surface& surface) override;
 
 private:

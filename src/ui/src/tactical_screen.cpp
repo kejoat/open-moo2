@@ -1365,6 +1365,10 @@ Transition TacticalScreen::turn_towards(render::Point at) {
     return order({sim::TacticalOrder::Kind::turn, cell.x, cell.y});
 }
 
+bool TacticalScreen::drag_from(render::Point press) const {
+    return press.y < kTacticalMapFieldH;
+}
+
 std::vector<HeldButton> TacticalScreen::held_buttons() const {
     std::vector<HeldButton> out;
     if (!playable() || box_waiting()) {
@@ -1402,7 +1406,10 @@ std::vector<HeldButton> TacticalScreen::held_buttons() const {
             out.push_back(held_button(art.options->destruct[1], {kOptionsDestructAt.x + dx, kOptionsDestructAt.y}));
         }
     }
-    out.push_back(held_screen());  // everything else has no picture of its own
+    HeldButton map = held_everywhere();  // a field of its own: drag_from
+    map.field.h = kTacticalMapFieldH - map.field.y;
+    out.push_back(map);
+    out.push_back(held_everywhere());  // everything else has no picture of its own
     return out;
 }
 

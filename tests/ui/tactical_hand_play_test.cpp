@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../sim/tactical_cases.inc"
+#include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -520,4 +521,41 @@ TEST_CASE("tactical screen: a draw never moves anything, the picture follows the
           "[ui][tactical][speed]") {
     // Only the test: the battle's own code stays as it is (feat-wide-combat works on it).
     speed_test::check_screen_speed([] { return open_screen(human_run()); });
+}
+
+TEST_CASE(
+    "tactical screen: every held button takes its click once; a drag from the map clicks no button in the Remake "
+    "(#252)",
+    "[ui][tactical]") {
+    using Type = ui::InputEvent::Type;
+    for (const bool classic_keys : {false, true}) {
+        CAPTURE(classic_keys);
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic_keys] { return classic_keys; });
+        auto opened = open_screen(human_run());
+        ui::TacticalScreen& screen = *opened;
+        stack.push(std::move(opened));
+        ticks_to_wait(screen);
+        REQUIRE(screen.waiting());
+        CHECK(test::walk_held(screen) >= 1);
+        const sim::TacticalState& s = screen.run()->state;
+        const auto drag = [&stack](render::Point from, render::Point to) {
+            ui::InputEvent e;
+            e.button = ui::MouseButton::left;
+            e.type = Type::mouse_down;
+            e.pos = from;
+            stack.handle(e);
+            e.type = Type::mouse_move;
+            e.pos = to;
+            stack.handle(e);
+            e.type = Type::mouse_up;
+            stack.handle(e);
+        };
+        const render::Point scan = centre(ui::TacticalButton::scan), map{20, 20}, panel{108, 440};
+        drag(map, scan);
+        CHECK(s.scan == (classic_keys ? 1 : 0));
+        const int before = s.scan;
+        drag(panel, scan);  // not a drag of the screen's own
+        CHECK(s.scan == 1 - before);
+    }
 }

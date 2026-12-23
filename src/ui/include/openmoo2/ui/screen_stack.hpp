@@ -83,8 +83,9 @@ private:
         HeldButton button{};
     };
     [[nodiscard]] std::optional<Held> button_at(render::Point at) const;
-    void release_held(InputEvent event);  // the click that was held back
-    bool holding_ = false;                // the left button went down on a button and is still held
+    [[nodiscard]] bool ends_drag(const Held& on) const;  // held since a drag's start on another field (Remake)
+    void release_held(InputEvent event);                 // the click that was held back
+    bool holding_ = false;                               // the left button went down on a button and is still held
     void note_kept();
     [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
     void click_at_pointer(InputEvent event);  // press and release for the screen on top
@@ -105,6 +106,7 @@ private:
     std::optional<BoxZoom> zoom_{};
     const Screen* zoomed_ = nullptr;
     render::Point pointer_{-1, -1};      // canvas pixels
+    render::Point held_from_{-1, -1};    // where the left button went down
     render::Point raw_pointer_{-1, -1};  // the same as handle() got it
     std::function<bool()> original_keys_{};
 

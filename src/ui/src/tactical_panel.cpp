@@ -1098,6 +1098,10 @@ Transition TacticalBoardScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+bool TacticalBoardScreen::drag_from(render::Point press) const {
+    return kSliderField.contains(press);
+}
+
 std::vector<HeldButton> TacticalBoardScreen::held_buttons() const {
     std::vector<HeldButton> out;
     for (std::size_t k = 0; k < kBoardFields.size(); ++k) {
