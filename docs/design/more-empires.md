@@ -145,6 +145,9 @@ first 50 of a run). It then has no bit and an empty entry of its own, so nothing
 before, `& 7` gave it the bit and the entry of another empire. `scripts/ci/check_empire_codes.py` (CI) refuses new
 raw numbers in `src/sim` and `src/save`.
 
+Measured in Classic (CPU cycles per turn, 30 runs of 300 turns on two saves, before and after): median +0.9 % and +0.4 %, with
+quartiles 2 to 5 % around the median. 136 saves played 40 turns gave the same bytes in both modes.
+
 **Left for later steps on purpose:** loops, arrays and strides of 8 (steps 5 and 6); `presence.needs` and the AI's side
 masks, which have one bit per owner *code* in 16 bits and need `slots + special_index` as the bit (steps 5 and 6);
 `1 << player` on star masks (step 2); fields read with `field + owner` (steps 2 and 3); the drawing code in `src/ui`,
