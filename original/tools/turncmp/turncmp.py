@@ -72,7 +72,10 @@ def find_repo() -> Path:
     raise HarnessError('main repo with original/install not found above this script', 2)
 
 
-REPO = find_repo()
+try:
+    REPO = find_repo()
+except HarnessError:  # e.g. on a build machine: reading pictures works without the game, `main` still stops with the reason
+    REPO = HERE.parents[3]
 RUNS = REPO / 'local' / 'tmp' / 'turncmp' / 'runs'
 
 
@@ -381,6 +384,7 @@ def seed_arg(s: str) -> int:
 
 
 def main(argv=None) -> int:
+    find_repo()
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
     r = sub.add_parser('run', help='boot, load a save, pin the seed, end one turn, save, copy the files')
