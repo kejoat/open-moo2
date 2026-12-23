@@ -460,6 +460,14 @@ void Ai::choose_colony_building(int c) {
     }
 }
 
+void Ai::assign_colony_building(int c) {
+    const int head = s_.colonies.u16(c, 0x115);
+    if (s_.colonies.u8(c, 6) == 0 && s_.colonies.u8(c, 0x0A) != 0 &&
+        (head == 0xFFDA || head == 0xFFFD || head == 0xFFFE || head == 0xFFFF)) {
+        choose_colony_building(c);
+    }
+}
+
 bool Ai::room_for_another_pop(int c, int race) const {
     const auto& col = s_.colonies;
     std::array<int, 0x2A> flags{};

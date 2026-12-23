@@ -224,6 +224,14 @@ public:
     // ship whose refit is done); without it that field stays as it is.
     using DesignCost = std::function<int(int player, const std::array<std::uint8_t, 99>& design)>;
     void set_design_cost(DesignCost cost) { design_cost_ = std::move(cost); }
+    // What the production step asks of the computer player's planner (sim/ai.hpp): the automatic builder (0xD2783), may
+    // the colony build this item now (0xE11BC, 0 = no), and the colony step with its owner's food shipping (0xE1E84).
+    struct QueueRoutines {
+        std::function<void(int colony)> autobuild{};
+        std::function<int(int colony, int item)> can_build{};
+        std::function<void(int colony)> step_and_shipping{};
+    };
+    void set_queue_routines(QueueRoutines routines) { queue_routines_ = std::move(routines); }
     // The two printf-style formats of the ship name option (the player's own texts: name and counter, with and without
     // a space between); empty keeps the defaults "%s %d" and "%s%d". Only %s and %d are understood.
     void set_ship_name_formats(std::string first, std::string second) {
@@ -278,6 +286,8 @@ private:
     [[nodiscard]] std::pair<bool, bool> complete_troop(int c, int q);
     void treasury_add(int player, int amount);
     void complete_ship(int c, int code);
+    void building_completed(int c, int id);
+    bool autobuild(int c);
 
     EconomyState& s_;
     const EconomyRules& r_;
@@ -290,6 +300,7 @@ private:
     std::function<void(int, int)> abandoned_remove_{};
     std::function<void(int)> abandoned_destroy_{};
     DesignCost design_cost_{};
+    QueueRoutines queue_routines_{};
 };
 
 // Removes every queue slot of colony `c` that holds `item` (0xB206F; building items): the slots behind move up, the
