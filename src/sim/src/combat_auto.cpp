@@ -295,7 +295,7 @@ int Combat::q_rounds(int strongest_damage) {
             }
         }
     }
-    OPENMOO2_LOG_DEBUG("sim", "auto-resolve ends after round {}: {} attackers, {} defenders left", s_.turn,
+    OPENMOO2_LOG_TRACE("sim", "auto-resolve ends after round {}: {} attackers, {} defenders left", s_.turn,
                        s_.attacker_count, s_.defender_count);
     if (s_.turn < 50) {
         return s16(s_.attacker_count - s_.defender_count);
@@ -353,8 +353,8 @@ void Combat::q_load_home(const std::array<int, 9>& ships) {
         }
     }
     load(kFortress);
+    OPENMOO2_LOG_TRACE("sim", "auto-resolve: {} records of the extra star's defence loaded", s_.count - 1);
 }
-OPENMOO2_LOG_TRACE("sim", "auto-resolve: {} records of the extra star's defence loaded", s_.count - 1);
 
 // The records of one side from its ships (n = 0: only the planet record), with the technology of its empire.
 void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int bonus_b, int stack1) {
