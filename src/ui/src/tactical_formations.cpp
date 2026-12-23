@@ -36,6 +36,7 @@ constexpr int kFighter = 4, kTorpedo = 2, kMissile = 1;
 constexpr int kTorpedoLikeMissile = 0x12;  // flies in the formation of the missiles
 constexpr int kUnitsPerPicture = 5;
 
+// How many units are drawn for a stack of this kind and size.
 int pictures(const TacticalUnits& u) {
     switch (u.kind) {
         case kMissile:
@@ -51,6 +52,7 @@ int pictures(const TacticalUnits& u) {
 
 }  // namespace
 
+// Torpedoes have their own places by facing; the others use the missiles' formation.
 std::vector<Point> tactical_formation(const TacticalUnits& u) {
     const auto facing = static_cast<std::size_t>(u.facing & 15);
     const int n = pictures(u);

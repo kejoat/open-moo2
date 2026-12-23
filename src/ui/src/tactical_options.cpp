@@ -20,12 +20,14 @@ constexpr std::string_view kArchive = "COMBAT.LBX";
 constexpr std::size_t kEntryBackground = 9, kEntryInfo = 10, kEntryLamp = 2, kEntryDestruct = 3;
 constexpr render::Point kInfoSize{68, 19}, kDestructSize{100, 20};
 
+// Is the point inside the box.
 [[nodiscard]] bool inside(render::Point at, render::Point corner, render::Point size) noexcept {
     return at.x >= corner.x && at.y >= corner.y && at.x < corner.x + size.x && at.y < corner.y + size.y;
 }
 
 }  // namespace
 
+// One drawn page of the slide.
 void TacticalOptionsPanel::step() noexcept {
     if (y_ == target_) {
         return;
@@ -33,6 +35,7 @@ void TacticalOptionsPanel::step() noexcept {
     y_ = target_ < y_ ? std::max(target_, y_ - kOptionsStep) : std::min(target_, y_ + kOptionsStep);
 }
 
+// What lies under a click on the open panel: a button, a lamp or nothing.
 TacticalOptionsHit TacticalOptionsPanel::hit(render::Point at) const noexcept {
     using What = TacticalOptionsHit::What;
     at.x -= shift;
@@ -53,6 +56,7 @@ TacticalOptionsHit TacticalOptionsPanel::hit(render::Point at) const noexcept {
     return {};
 }
 
+// Loads the panel's pictures.
 Expected<std::shared_ptr<const TacticalOptionsArt>, std::string> load_tactical_options_art(Assets& assets) {
     auto art = std::make_shared<TacticalOptionsArt>();
     std::string error;
@@ -75,6 +79,7 @@ Expected<std::shared_ptr<const TacticalOptionsArt>, std::string> load_tactical_o
     return std::shared_ptr<const TacticalOptionsArt>(std::move(art));
 }
 
+// The panel at its row with the lamps; the buttons once it is open.
 void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, const TacticalOptionsPanel& panel) {
     if (!panel.shown()) {
         return;
@@ -101,6 +106,7 @@ void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, cons
     }
 }
 
+// The four shield arc lines from the ship and their letters.
 void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::Point middle, int facing,
                         int hull_class) {
     if (facing < 0 || facing > 15 || hull_class < 0 || hull_class > 5) {
@@ -142,6 +148,7 @@ void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::
     }
 }
 
+// A line every 20 pixels over the map.
 void draw_tactical_grid(Surface& surface) {
     const std::int32_t kW = surface.width();  // a wide canvas: the whole map width
     constexpr std::int32_t kH = 351;
