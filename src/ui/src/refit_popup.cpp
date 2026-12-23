@@ -144,8 +144,6 @@ Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art
     } else if (error.empty()) {
         error = notice.error();
     }
-    static_cast<void>(kScrollUpEntry);
-    static_cast<void>(kScrollDownEntry);
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
