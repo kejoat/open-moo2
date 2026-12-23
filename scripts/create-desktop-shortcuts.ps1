@@ -2,12 +2,12 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 <#
 .SYNOPSIS
-    Creates (or refreshes) the owner's three desktop shortcuts: OpenMOO2 (Remake), OpenMOO2 Classic, Master of Orion II
-    (Original 1.31).
+    Creates (or refreshes) the owner's four desktop shortcuts: OpenMOO2 (Remake), OpenMOO2 Classic, Master of Orion II
+    (Original 1.31) and the decisions page of the website (#428).
 .DESCRIPTION
-    Each shortcut runs scripts\launch.ps1 without a console window. Remake and Classic always start the newest local
+    The three games run scripts\launch.ps1 without a console window. Remake and Classic always start the newest local
     build, so the shortcuts never need updating. All three use the original game's icon (from ORION95.EXE of the
-    owner's own copy).
+    owner's own copy). The fourth is an internet shortcut and opens the default browser.
 #>
 [CmdletBinding()]
 param([string]$Desktop = [Environment]::GetFolderPath('Desktop'))
@@ -49,3 +49,14 @@ foreach ($s in $shortcuts) {
     $lnk.Save()
     Write-Output "created: $path"
 }
+
+# The decisions page (#428): an internet shortcut, so Windows opens it in the default browser.
+$page = Join-Path $Desktop 'OpenMOO2 Decisions.url'
+$iconFile, $iconIndex = $gameIcon -split ',(?=\d+$)'   # 'file,number'
+Set-Content -LiteralPath $page -Encoding Unicode -Value @(
+    '[InternetShortcut]'
+    'URL=https://kejoat.github.io/open-moo2/about/decisions/'
+    "IconFile=$iconFile"
+    "IconIndex=$iconIndex"
+)
+Write-Output "created: $page"

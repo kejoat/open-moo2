@@ -46,6 +46,8 @@ jobs:
       - name: Check (types, every page in both languages)
         working-directory: website
         run: npm run check
+      - name: Check the questions and decisions (#428)
+        run: python3 -I website/scripts/check_decisions.py
       - name: Build (fails on broken internal links)
         working-directory: website
         run: npm run build
