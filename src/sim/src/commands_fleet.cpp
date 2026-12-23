@@ -15,6 +15,7 @@
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/design_spec.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/research.hpp"
@@ -39,7 +40,6 @@ constexpr int kStRelocation = 0x54;  // u16 per empire: the star its new ships g
 constexpr int kCoInfantry = 0x130, kCoPlanet = 2, kPlanetSize = 5;
 constexpr int kMarinesPerTransport = 4;
 constexpr int kSpecialsFirst = 1, kSpecialsLast = 0x26;
-constexpr int kMonsterOwner = 8;
 
 // A refused order: the reason and the message.
 CommandResult refuse(CommandRefusal why, std::string message) {
@@ -88,7 +88,7 @@ private:
 
 // The empire's bit in one of the star's masks; false for a star that does not exist.
 bool star_bit(const TurnState& ts, int star, int offset, int player) {
-    return star >= 0 && star < ts.num_stars && ((ts.stars.u8(star, offset) >> (player & 7)) & 1) != 0;
+    return star >= 0 && star < ts.num_stars && (ts.stars.u8(star, offset) & layout_of(ts.players).bit(player)) != 0;
 }
 
 // The star at a map position (0x7A3E3 without the free map point, which has no marks), -1 none.
@@ -373,7 +373,7 @@ CommandResult engage(TurnState& ts, PlayerId player, const EngageStar& o) {
                       std::format("empire {} has {} at star {}: nothing to engage", player,
                                   warship ? "only warships that do not hold their fire" : "no warship", o.star));
     }
-    ts.stars.w8(o.star, mov::kStHold, ts.stars.u8(o.star, mov::kStHold) & ~(1 << (player & 7)));
+    ts.stars.w8(o.star, mov::kStHold, ts.stars.u8(o.star, mov::kStHold) & ~layout_of(ts.players).bit(player));
     OPENMOO2_LOG_DEBUG("sim", "empire {} engages at star {}", player, o.star);
     CommandResult out;
     out.message = std::format("empire {} engages at star {}", player, o.star);
@@ -463,8 +463,8 @@ std::string with_ships(std::string head, const std::vector<std::uint16_t>& ships
 // always on it (hypothesis for one the player does not see).
 int guardian_at(const TurnState& ts, int star) {
     for (int s = 0; s < ts.num_ships; ++s) {
-        if (ts.ships.u8(s, mov::kShMode) == kModeOrbit && ts.ships.i8(s, mov::kShOwner) >= kMonsterOwner &&
-            ts.ships.u16(s, mov::kShTrip) == star) {
+        if (ts.ships.u8(s, mov::kShMode) == kModeOrbit &&
+            layout_of(ts.players).special(ts.ships.i8(s, mov::kShOwner)) && ts.ships.u16(s, mov::kShTrip) == star) {
             return ts.ships.i8(s, mov::kShOwner);
         }
     }

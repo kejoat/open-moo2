@@ -6,6 +6,7 @@
 
 #include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -191,7 +192,7 @@ std::array<int, 8> Endgame::star_colony_counts(int star, bool restrict_to_visibl
         } else {
             vis = s_.players.u8(s_.current, pContact + own) != 0;
         }
-        if (vis && own < 8) {
+        if (vis && !layout_of(s_.players).special(own)) {
             ++arr[static_cast<std::size_t>(own)];
         }
     }
@@ -203,14 +204,14 @@ int Endgame::star_mark(int star) const {
     auto& pl = s_.players;
     const bool restrict_to_visible = !(pl.u8(s_.current, pSeeAll) != 0 || pl.u8(s_.current, pSeeAll2) != 0);
     const auto arr = star_colony_counts(star, restrict_to_visible);
-    if (arr[static_cast<std::size_t>(s_.current & 7)] > 0) {
+    if (empire_entry(arr, s_.current) > 0) {
         return s_.current;
     }
     int best = 0;
     int who = -1;
     for (int k = 0; k < s_.num_players; ++k) {
-        if (best < arr[static_cast<std::size_t>(k & 7)]) {
-            best = arr[static_cast<std::size_t>(k & 7)];
+        if (best < empire_entry(arr, k)) {
+            best = empire_entry(arr, k);
             who = k;
         }
     }
@@ -296,7 +297,7 @@ void Endgame::empire_eliminate(int e) {
     pl.w16(e, pTotalB, 0);
     pl.w32(e, pTreasury, 0);
     const int killer = pl.u8(e, pKiller);
-    if (killer < 8) {
+    if (!layout_of(s_.players).special(killer)) {
         pl.w16(killer, pConquered + 2 * e, s_.stardate);
     }
 }

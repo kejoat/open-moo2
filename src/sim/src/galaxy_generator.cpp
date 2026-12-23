@@ -18,6 +18,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/rng.hpp"
 namespace openmoo2::sim {
 
@@ -1638,7 +1639,7 @@ private:
     void modify_homes() {
         for (int s = 0; s < star_total_; ++s) {
             const int owner = sget_signed(s, S_OWNER);
-            if (owner < 0 || owner >= 8) {
+            if (!kLayout8.empire(owner)) {
                 continue;
             }
             const RaceTraits race = races_.at(uz(owner));
@@ -2928,7 +2929,7 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
                           std::to_string(settings.age) + " (0..2), difficulty " + std::to_string(settings.difficulty) +
                           " (0..4)"};
     }
-    if (settings.players < 1 || settings.players > 8) {
+    if (settings.players < 1 || settings.players > kLayout8.slots) {
         return Unexpected{"players must be 1..8, is " + std::to_string(settings.players)};
     }
     if (!settings.races.empty() && settings.races.size() != settings.players) {

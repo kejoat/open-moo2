@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -232,7 +233,8 @@ Message message_from_bytes(const MessageRecord& b) {
 // The turn after a wave started: a warning when it heads for a colony of the viewer (six chances in ten).
 std::optional<InvaderNotice> invader_notice(const RecordTable& ships, int num_ships, const RecordTable& stars,
                                             std::int64_t stardate, std::int64_t last_wave, int viewer, Rng& rng) {
-    constexpr int kInvaders = 8, kTravelling = 1, kStarBase = 500;
+    const int invaders = kLayout8.code(SpecialOwner::invaders);
+    constexpr int kTravelling = 1, kStarBase = 500;
     constexpr std::int64_t kFirstStardate = 35000;
     if (stardate - 1 != last_wave) {
         return std::nullopt;
@@ -240,7 +242,7 @@ std::optional<InvaderNotice> invader_notice(const RecordTable& ships, int num_sh
     // The ship with the longest way to go tells where the wave heads.
     int star = -1, longest = 0;
     for (int s = num_ships; s-- > 0;) {
-        if (ships.u8(s, 0x63) == kInvaders && ships.u8(s, 0x64) == kTravelling && ships.u8(s, 0x6D) > longest) {
+        if (ships.u8(s, 0x63) == invaders && ships.u8(s, 0x64) == kTravelling && ships.u8(s, 0x6D) > longest) {
             star = ships.i16(s, 0x65) - kStarBase;
             longest = ships.u8(s, 0x6D);
         }

@@ -35,7 +35,7 @@ constexpr std::size_t kSmoothingPasses = 10;
 InfoEmpire empire_of(const TurnState& ts, int p) {
     InfoEmpire e;
     e.empire = static_cast<std::uint8_t>(p);
-    e.colour = static_cast<std::uint8_t>(ts.players.u8(p, kColour) & 7);
+    e.colour = empire_colour(ts.players.u8(p, kColour));
     e.eliminated = ts.players.u8(p, kEliminated) != 0;
     for (int k = 0; k < kRaceNameLength; ++k) {
         const auto c = static_cast<char>(ts.players.u8(p, kRaceName + k));

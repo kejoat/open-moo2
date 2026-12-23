@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/event_rules.hpp"
 #include "openmoo2/sim/record_table.hpp"
 #include "openmoo2/sim/rng.hpp"  // size of the request of the damage routine
@@ -97,7 +98,7 @@ struct EventWorld {
 // What a roaming monster did, for its event slot (0x2332C; type 10..14 = slot 19..23): it bombs the colony of planet
 // `star`, or (`star` -1) it was beaten by `player`, or went away by itself (`player` -1).
 // The event code over one world.
-void monster_event(RecordTable& events, int type, int star, int player);
+void monster_event(RecordTable& events, const EmpireLayout& lay, int type, int star, int player);
 
 // The random events over an EventWorld.
 class Events {
