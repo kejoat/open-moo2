@@ -45,7 +45,7 @@ struct LeadersLayout {
 
     // Odd or too small widths are corrected. `with_card`: the card stands where there is room for it.
     [[nodiscard]] static LeadersLayout for_width(std::int32_t canvas_width, bool with_card = false);
-    [[nodiscard]] static LeadersLayout for_canvas(render::Size canvas, bool with_card, std::size_t page);
+    [[nodiscard]] static LeadersLayout for_canvas(render::Size canvas, bool with_card, std::size_t shown);
     // Any canvas but the original's: the background is one of ours.
     [[nodiscard]] bool original_size() const noexcept { return width == 640 && height == 480; }
 
@@ -84,8 +84,8 @@ struct LeadersLayout {
     [[nodiscard]] std::int32_t rows_of(std::size_t ships) const noexcept;   // grid rows that many ships need
     [[nodiscard]] render::Point cell_at(std::int32_t cell) const noexcept;  // top-left corner
     [[nodiscard]] FleetsMapLayout map() const noexcept;
-    // `page`: 0 ship officers, 1 colony leaders.
-    [[nodiscard]] std::vector<PictureBand> bands(std::size_t page) const;
+    // `shown`: the page, 0 ship officers, 1 colony leaders.
+    [[nodiscard]] std::vector<PictureBand> bands(std::size_t shown) const;
     [[nodiscard]] ScreenHelp help(bool ship_page, std::span<const int> skill_lines, std::size_t ships) const;
 
     friend bool operator==(const LeadersLayout&, const LeadersLayout&) = default;

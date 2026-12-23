@@ -43,10 +43,10 @@ LeadersLayout LeadersLayout::for_width(std::int32_t canvas_width, bool with_card
     return l;
 }
 
-LeadersLayout LeadersLayout::for_canvas(render::Size canvas, bool with_card, std::size_t page) {
+LeadersLayout LeadersLayout::for_canvas(render::Size canvas, bool with_card, std::size_t shown) {
     LeadersLayout l = for_width(canvas.w, with_card);
     l.height = std::max(canvas.h, kScreenSize.h);
-    l.page = page;
+    l.page = shown;
     return l;
 }
 
@@ -83,9 +83,9 @@ std::vector<RowInsert> LeadersLayout::left_inserts() const {
 
 // The stars of the display have no pattern: so many rows are taken that none is seen more than twice.
 std::vector<RowInsert> LeadersLayout::right_inserts() const {
-    const RowInsert ships{.before = kGridCut, .first = kGridCut - kFleetsCellStepY, .last = kGridCut, .count = upper()};
+    const RowInsert grid{.before = kGridCut, .first = kGridCut - kFleetsCellStepY, .last = kGridCut, .count = upper()};
     const RowInsert stars{.before = kStarsCut, .first = 45, .last = kStarsCut, .count = upper()};
-    return {page == 0 ? ships : stars, {.before = kMapCut, .first = 360, .last = kMapCut, .count = down() - upper()}};
+    return {page == 0 ? grid : stars, {.before = kMapCut, .first = 360, .last = kMapCut, .count = down() - upper()}};
 }
 
 // The boxes beside the system display and at the right end.
@@ -128,19 +128,19 @@ FleetsMapLayout LeadersLayout::map() const noexcept {
 }
 
 // Where the leaders picture is cut, by row and page.
-std::vector<PictureBand> LeadersLayout::bands(std::size_t page) const {
+std::vector<PictureBand> LeadersLayout::bands(std::size_t shown) const {
     const std::int32_t grid = extra() - rows_growth;
     const std::int32_t map = panel();
     const ColumnInsert rows{.at = 280, .count = rows_growth, .from = 110, .length = 160};
     // The grid gets copies of its fourth column of cells, the system display more of its stars.
     // Beside the posts it keeps its size; their box is painted into the gap.
-    const bool posts = page == 1 && posts_box().w > 0;
-    const ColumnInsert box = page == 0 ? ColumnInsert{.at = 548, .count = map, .from = 486, .length = 62}
+    const bool posts = shown == 1 && posts_box().w > 0;
+    const ColumnInsert box = shown == 0 ? ColumnInsert{.at = 548, .count = map, .from = 486, .length = 62}
                              : posts   ? ColumnInsert{.at = kBoxesEnd, .count = map, .from = 300, .length = 2}
                                        : ColumnInsert{.at = 465, .count = map, .from = 315, .length = 150};
     const ColumnInsert middle_part{.at = 466, .count = map, .from = 440, .length = 20};
     const ColumnInsert tabs{.at = 157, .count = rows_growth, .from = 155};
-    const ColumnInsert top = page == 0 ? ColumnInsert{.at = 548, .count = grid, .from = 486, .length = 62}
+    const ColumnInsert top = shown == 0 ? ColumnInsert{.at = 548, .count = grid, .from = 486, .length = 62}
                                        : ColumnInsert{.at = 465, .count = grid, .from = 315, .length = 150};
     const ColumnInsert card_part{.at = kBoxesEnd, .count = card, .from = 300, .length = 2};
     return {{0,
