@@ -1541,7 +1541,7 @@ void event_messages(Ctx& c) {
         for (const auto& [slot, note] :
              {std::pair{16, ColonyNote::plague}, std::pair{17, ColonyNote::boom}, std::pair{2, ColonyNote::comet}}) {
             if (running(slot) && ts.events.i16(slot, 3) == k) {
-                c.message(owner, colony_message(note, ts.colonies.u8(k, 2)));
+                c.message(owner, colony_message(note, ts.colonies.i16(k, 2)));
             }
         }
     }
@@ -1885,8 +1885,8 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
                            "turn {}: rising at colony {} of empire {}: {} fighters for empire {}, won={}, lost {}",
                            turn_text(c.ts.stardate), colony, owner, fighters, rebels, won, lost);
         c.effect("ground", {colony, rebels, fighters, won ? 1 : 0});
-        // Both empires get the record (the colony's owner and the rebels' empire); the planet is a byte.
-        const int planet = st.colonies.i16(colony, 2) & 0xFF;  // the step works on the lent tables
+        // Both empires get the record (the colony's owner and the rebels' empire).
+        const int planet = st.colonies.i16(colony, 2);  // the step works on the lent tables
         const Message m = rising_message(planet, rebels, fighters, lost);
         c.message(owner, m);
         c.message(rebels, m);
@@ -2758,7 +2758,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                             return limit;
                         },
                         [&c](int empire, int planet, int arrived, int killed, bool blockade) {
-                            c.message(empire, settlers_message(planet & 0xFF, arrived, killed, blockade));
+                            c.message(empire, settlers_message(planet, arrived, killed, blockade));
                         });
                     break;
                 case kStepColonyGroundPass:

@@ -258,8 +258,14 @@ std::optional<InvaderNotice> invader_notice(const RecordTable& ships, int num_sh
 // A message travels through the turn as an effect and is read back by message_of.
 void push_message(TurnState& state, int empire, const Message& m) {
     OPENMOO2_LOG_TRACE("sim", "message of kind {} for empire {}", m.kind, empire);
-    std::vector<std::int64_t> v{empire, m.kind, m.priority};
-    v.insert(v.end(), m.f.begin(), m.f.end());
+    Message sent = m;
+    // During some steps the tables are lent to the economy.
+    const int planet_slots = std::max(state.planets.count(), state.economy_shell.planets.count());
+    if (m.kind == static_cast<int>(MessageKind::colony) && planet_slots <= kPlanetSlotCount) {
+        sent.b(kColonyPlanetHigh, 0);  // the original's record
+    }
+    std::vector<std::int64_t> v{empire, sent.kind, sent.priority};
+    v.insert(v.end(), sent.f.begin(), sent.f.end());
     state.effects.push_back({state.step, "message", std::move(v)});
 }
 

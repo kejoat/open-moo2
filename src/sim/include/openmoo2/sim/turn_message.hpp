@@ -35,7 +35,8 @@ enum class MessageKind : std::uint8_t {
     leader_dismissed = 22,
 };
 
-enum class ColonyNote : std::uint8_t {  // byte 3 of a record of kind `colony`; byte 2 is the planet
+enum class ColonyNote : std::uint8_t {  // byte 3 of a record of kind `colony`; byte 2 is the planet (see
+                                        // colony_message)
     scrapped = 0,
     produced = 1,
     annihilated = 2,
@@ -77,8 +78,14 @@ struct Message {
     m.kind = static_cast<int>(kind);
     return m;
 }
+// Byte 2 is the planet; its part above a byte goes into byte 8, which the original leaves 0: `push_message` keeps it
+// only in a game with more planet slots than the original (#475).
+inline constexpr int kColonyPlanetHigh = 8;
 [[nodiscard]] constexpr Message colony_message(ColonyNote note, int planet) {
-    return make_message(MessageKind::colony).b(2, planet).b(3, static_cast<int>(note));
+    return make_message(MessageKind::colony)
+        .b(2, planet)
+        .b(3, static_cast<int>(note))
+        .b(kColonyPlanetHigh, planet >> 8);
 }
 
 }  // namespace openmoo2::sim
