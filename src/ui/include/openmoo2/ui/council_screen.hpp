@@ -147,6 +147,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "council"; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const render::Framebuffer8* side_picture() const override;  // the chamber without any empire

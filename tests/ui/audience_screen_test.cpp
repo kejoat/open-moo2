@@ -184,7 +184,15 @@ TEST_CASE("audience scene: the entries send commands through the handlers", "[ui
     };
     h.refresh = [] { return std::optional<sim::AudienceView>{talking_view()}; };
     screen.set_handlers(h);
+    CHECK(screen.held_buttons().empty());  // a click during the entrance skips it at once
     skip_entrance(screen);
+    // only the lines that can be used are fields; they act when the button is let go (ScreenStack)
+    const auto fields = screen.held_buttons();
+    CHECK_FALSE(fields.empty());
+    for (const ui::HeldButton& f : fields) {
+        CHECK(f.picture == nullptr);
+    }
+    CHECK(fields.front().field.contains({60, entry_y(0)}));
     // propose a treaty -> the submenu -> the trade treaty
     screen.handle(click_at(60, entry_y(0)));
     CHECK(screen.state().level == ui::AudienceLevel::treaty);

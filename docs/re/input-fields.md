@@ -49,6 +49,8 @@ Routine 0x1171AB (*static*, the pictures *verified*):
   the design keeps its name (a click gives the default name). At the lists and the tabs only the light has changed: the rows stand as before
   until the screen is opened again; **the remake sorts them and turns the page at once**. The pages of the information screen are the exception: off
   them the first one is lit and the page shown stays; the remake lights the shown page;
+- the lines of a menu (audience, *verified* 2026-12-23; the council's is the same kind of field) light under the pointer, held or not, the last one stays lit
+  beside them, and the line under the pointer counts on release;
 - a key draws its button pressed for one pass and acts;
 - Enter is a click at the pointer, wherever it stands (*verified* on the colony screen and in a question);
 - the right button works in the same way and opens the help of the field where the screen has no use for it.
