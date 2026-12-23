@@ -8,19 +8,14 @@
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
-namespace {
-
-constexpr std::uint8_t kFirstForeignOwner = 8;  // the invaders and the monsters: enemies of everybody
-
-}  // namespace
-
 // Stars with a known enemy fleet, colony or share.
 std::vector<bool> known_danger(const GalaxyView& view, const std::array<bool, 8>& war_owner,
                                const std::array<bool, 8>& war_colour) {
     std::vector<bool> out(view.stars.size(), false);
     for (const FleetSight& fleet : view.fleets) {
+        // The invaders and the monsters are enemies of everybody.
         const bool enemy =
-            fleet.owner >= kFirstForeignOwner || (fleet.owner < war_owner.size() && war_owner[fleet.owner]);
+            view.layout.special(fleet.owner) || (fleet.owner < war_owner.size() && war_owner[fleet.owner]);
         if (enemy && fleet.spot != FleetSpot::in_transit && fleet.star < out.size()) {
             out[fleet.star] = true;
         }

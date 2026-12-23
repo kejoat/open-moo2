@@ -12,6 +12,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/trip_planner.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
@@ -31,7 +32,6 @@ constexpr std::size_t kShipOrderWordOffset = 0x1C;
 constexpr std::size_t kShipOrderFlagOffset = 0x24;
 constexpr std::uint8_t kBlackHole = 6;
 constexpr std::uint8_t kBrownStar = 5;
-constexpr std::uint8_t kMonsterOwner = 8;  // ship owners from 8 are monsters
 constexpr std::uint16_t kOrbitLimit = 500;
 constexpr std::uint16_t kOrderedBase = 1000;
 constexpr std::uint16_t kOrderedEnd = 1500;
@@ -134,13 +134,13 @@ bool enemy_at(const Context& c, std::size_t s) {
 const Ship* monster_at(const Context& c, std::size_t s) {
     const bool seen = std::any_of(c.view.fleets.begin(), c.view.fleets.end(), [&](const sim::FleetSight& f) {
         return f.star == s && f.spot != sim::FleetSpot::star_ordered && f.spot != sim::FleetSpot::in_transit &&
-               f.owner >= kMonsterOwner;
+               c.view.layout.special(f.owner);
     });
     if (!seen) {
         return nullptr;
     }
     for (const Ship& ship : c.save.ships) {
-        if (ship.used() && ship.mode == 0 && ship.owner >= kMonsterOwner && ship.star_or_trip == s) {
+        if (ship.used() && ship.mode == 0 && c.view.layout.special(ship.owner) && ship.star_or_trip == s) {
             return &ship;
         }
     }

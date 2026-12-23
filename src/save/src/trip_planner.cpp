@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 
 namespace openmoo2::save {
@@ -18,7 +19,6 @@ constexpr std::size_t kStarVisitedOffset = 0x33;
 constexpr std::size_t kStarColonizedOffset = 0x38;
 constexpr std::size_t kStarGateAOffset = 0x3D;
 constexpr std::size_t kStarGateBOffset = 0x3E;
-constexpr std::uint8_t kMonsterOwner = 8;
 constexpr std::int32_t kUnitsPerParsec = 30;
 constexpr std::size_t kMaxSteps = 4096;
 
@@ -137,7 +137,7 @@ TripPlan plan_trip(const SaveFile& save, std::size_t ship_slot, std::size_t dest
             break;
         }
     }
-    const bool empire = owner < kMonsterOwner && owner < save.players.size();
+    const bool empire = sim::layout_for_slots(save.players.size()).empire(ship.owner) && owner < save.players.size();
     std::int32_t speed = empire ? save.players[owner].raw[kPlayerSpeedOffset] : 1;
     if (empire) {
         std::int32_t range = static_cast<std::int16_t>(save.players[owner].raw[kPlayerShipRangeOffset] |

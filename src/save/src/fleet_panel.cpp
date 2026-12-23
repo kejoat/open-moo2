@@ -12,6 +12,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -24,7 +25,6 @@ constexpr std::uint8_t kOutpostShip = 4;
 constexpr std::uint8_t kPlanetKindPlanet = 3;
 constexpr std::uint16_t kNoColony = 0xFFFF;
 constexpr int kTripBase = 500, kOrderBase = 1000;  // + star: the goal of a ship on its way or ordered
-constexpr std::uint8_t kEmpireLimit = 9;           // owners below 9 are empires with a race name
 
 bool has_kind(const std::vector<sim::FleetsShip>& ships, std::uint8_t kind) {
     return std::ranges::any_of(ships, [&](const sim::FleetsShip& s) { return s.kind == kind; });
@@ -83,7 +83,7 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
     v.owner = sight.owner;
     v.colour = sight.picture;
     v.ships = fleets.ships[icon];
-    if (sight.owner < kEmpireLimit && sight.owner < save.players.size()) {
+    if (sim::layout_for_slots(save.players.size()).empire(sight.owner) && sight.owner < save.players.size()) {
         v.race_name = save.players[sight.owner].race;
     }
     v.head_name = sight.head_name;

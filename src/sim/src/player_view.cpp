@@ -12,10 +12,13 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/map_overlay.hpp"
 
 namespace openmoo2::sim {
 namespace {
+
+constexpr int kSpecialPictures = 8;  // fleet pictures: one per colour, then the owners that are no empires
 
 // The empire a star shows as its owner to `viewer` (docs/re/galaxy-map.md "Star names"): the viewer itself when it has
 // a colony there, else the empire with the most colonies among those it has met (an all-seeing viewer: among all;
@@ -145,11 +148,12 @@ int best_scan_value(const GameState& state, const Empire& viewer_empire, PlayerI
 // monsters with a shield compare a stealth value with the best scan value; shieldless monsters are seen when the
 // viewer has explored the star they are at.
 bool ship_seen(const GameState& state, PlayerId viewer, const Ship& ship, int best, const ViewOptions& options) {
-    if (ship.owner <= 8 || ship.shield != 0) {
+    if (!state.layout.from_guardian(ship.owner) || ship.shield != 0) {
         int stealth = 0;
-        if (ship.owner == 8) {
+        if (state.layout.is(SpecialOwner::invaders, ship.owner)) {
             stealth = -5;
-        } else if (ship.owner < 8 && ship.owner < state.empires.size() && state.empires[ship.owner].racial_stealth) {
+        } else if (state.layout.empire(ship.owner) && ship.owner < state.empires.size() &&
+                   state.empires[ship.owner].racial_stealth) {
             stealth = kStealthRacial;
         } else if (ship.mode == kModeTransit) {
             stealth = -static_cast<int>(ship.hull);
@@ -418,15 +422,16 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
     std::vector<FleetSight> out;
     for (const Group& g : groups) {
         const Ship& head = *g.ships.front();
-        FleetSight f{.owner = head.owner,
-                     .picture = head.owner < 8 ? (head.owner < state.empires.size() ? state.empires[head.owner].colour
-                                                                                    : std::uint8_t{0})
-                                               : head.owner,
-                     .x = head.x,
-                     .y = head.y,
-                     .ships = static_cast<std::uint16_t>(g.ships.size()),
-                     .counts = fleet_counts(state, head),
-                     .head_name = head.name};
+        FleetSight f{
+            .owner = head.owner,
+            .picture = !state.layout.special(head.owner)
+                           ? (head.owner < state.empires.size() ? state.empires[head.owner].colour : std::uint8_t{0})
+                           : static_cast<std::uint8_t>(kSpecialPictures + state.layout.special_index(head.owner)),
+            .x = head.x,
+            .y = head.y,
+            .ships = static_cast<std::uint16_t>(g.ships.size()),
+            .counts = fleet_counts(state, head),
+            .head_name = head.name};
         for (const Ship* member : g.ships) {
             f.members.push_back(static_cast<std::uint16_t>(member - state.ships.data()));
         }
@@ -513,7 +518,7 @@ void fill_system_fleets(StarSystemView& view, const GalaxyView& galaxy) {
     for (const FleetSight* f : list) {
         const bool at_star =
             f->spot == FleetSpot::star_primary || f->spot == FleetSpot::star_second || f->spot == FleetSpot::star_third;
-        if (at_star && f->star == view.star && f->owner < 15) {
+        if (at_star && f->star == view.star && galaxy.layout.special_index(f->owner) < kSpecialOwners) {
             view.fleets.push_back(
                 {.owner = f->owner, .picture = f->picture, .counts = f->counts, .head_name = f->head_name});
         }
@@ -531,6 +536,7 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
     OPENMOO2_LOG_TRACE("sim", "galaxy view of empire {}: {} stars, {} ships", viewer, state.galaxy.stars.size(),
                        state.ships.size());
     GalaxyView v;
+    v.layout = state.layout;
     v.viewer = viewer;
     v.width = state.galaxy.width;
     v.height = state.galaxy.height;

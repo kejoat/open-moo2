@@ -15,6 +15,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 #include "settings_effects.hpp"
@@ -40,7 +41,6 @@ constexpr std::array<std::size_t, 3> kJobWords{0x123, 0x22D, 0x1C7};
 constexpr unsigned kItalian = 4;
 
 constexpr std::size_t kPlayerRaceName = 0x15;
-constexpr std::uint32_t kFarmerKind = 9, kFixedKind = 8;
 
 // What the boxes need from the player's data.
 struct Boxes {
@@ -89,12 +89,13 @@ std::shared_ptr<const Boxes> load_boxes(const Session& session) {
 
 // Origin, race and job of a colonist in the order of the data's language.
 std::string colonist_name(const Boxes& boxes, const save::SaveFile& save, std::uint32_t word) {
-    const std::uint32_t kind = word & 0xFU;
+    const sim::EmpireLayout& layout = sim::layout_for_slots(save.players.size());
+    const int kind = sim::EmpireLayout::kind_of(word);
     std::string race;
-    if (kind == kFarmerKind || kind == kFixedKind) {
-        race = boxes.text(kind == kFarmerKind ? kFarmerKindName : kFixedKindName);
-    } else if (kind < save.players.size()) {
-        const auto& raw = save.players[kind].raw;
+    if (kind == layout.native() || kind == layout.android()) {
+        race = boxes.text(kind == layout.native() ? kFarmerKindName : kFixedKindName);
+    } else if (static_cast<std::size_t>(kind) < save.players.size()) {
+        const auto& raw = save.players[static_cast<std::size_t>(kind)].raw;
         for (std::size_t i = kPlayerRaceName; i < raw.size() && raw[i] != 0; ++i) {
             race.push_back(static_cast<char>(raw[i]));
         }
@@ -139,10 +140,9 @@ std::size_t job_refusal_text(sim::CommandRefusal why, const save::SaveFile& save
     if (why != sim::CommandRefusal::pop_locked) {
         return kNoRoomInJob;
     }
-    // The kind is the low four bits of the colonist's word.
-    const std::uint32_t kind =
-        save.colonies[carried.colony].raw[save::kColonyPopOffset + 4 * std::size_t{carried.pop}] & 0xFU;
-    return kind == kFarmerKind ? kFarmersOnly : kFixedJob;
+    const int kind = sim::EmpireLayout::kind_of(
+        save.colonies[carried.colony].raw[save::kColonyPopOffset + 4 * std::size_t{carried.pop}]);
+    return kind == sim::layout_for_slots(save.players.size()).native() ? kFarmersOnly : kFixedJob;
 }
 
 // One drop on another colony: walks through the plan colonist by colonist as the original's loop does, asks, and gives

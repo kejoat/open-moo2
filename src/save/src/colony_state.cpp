@@ -9,6 +9,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -105,6 +106,7 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
     for (std::size_t i = 0; i < sim::kBuildingFlagCount; ++i) {
         v.buildings[i] = raw[kColonyBuildingFlagsOffset + i] != 0;
     }
+    const sim::EmpireLayout& layout = sim::layout_for_slots(save.players.size());
     for (std::size_t k = 0; k < v.population; ++k) {
         const std::uint32_t pop = le32(raw, kColonyPopOffset + 4 * k);
         // The race is the one of the empire named by the pop's race nibble (the owner's when that is no empire).
@@ -116,9 +118,9 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
         p.employed = (pop & kPopEmployed) != 0;
         p.conquered = (pop & kPopConquered) != 0;
         p.empire = static_cast<std::uint8_t>(pop & kPopBits);
-        p.kind = p.empire == sim::kNativeEmpire    ? sim::PopKind::native
-                 : p.empire == sim::kAndroidEmpire ? sim::PopKind::android
-                                                   : sim::PopKind::ordinary;
+        p.kind = p.empire == layout.native()    ? sim::PopKind::native
+                 : p.empire == layout.android() ? sim::PopKind::android
+                                                : sim::PopKind::ordinary;
         v.pops.push_back(p);
     }
     for (std::size_t k = 0; k < sim::kProductionKinds; ++k) {
@@ -161,7 +163,8 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
         v.viewer_colour = save.players[viewer].raw[kPlayerColourOffset];
     }
     // A black hole has no planets to show: its description stays, or the panel of its guard.
-    const bool visited = viewer < 8 && ((star_record.raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+    const bool visited = sim::layout_for_slots(save.players.size()).empire(viewer) &&
+                         ((star_record.raw[kStarExploredOffset] >> viewer) & 1U) != 0;
     const bool black_hole = star_record.color == kBlackHole;
     // An all-seeing viewer (the see-everything byte, or a hired officer with the lore skill) may view every star, as
     // the original's view check does; the galaxy map still names the unexplored ones in brackets.
@@ -175,13 +178,14 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
         v.wormhole = true;
         if (partner < save.star_count && partner < save.stars.size()) {
             v.wormhole_end_name = save.stars[partner].name;
-            v.wormhole_end_explored =
-                viewer < 8 && ((save.stars[partner].raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+            v.wormhole_end_explored = sim::layout_for_slots(save.players.size()).empire(viewer) &&
+                                      ((save.stars[partner].raw[kStarExploredOffset] >> viewer) & 1U) != 0;
         }
     }
     const auto known = [&](sim::PlayerId owner) {
         return owner == viewer ||
-               (viewer < save.players.size() && owner < 8 && save.players[viewer].raw[kPlayerKnownOffset + owner] != 0);
+               (viewer < save.players.size() && sim::layout_for_slots(save.players.size()).empire(owner) &&
+                save.players[viewer].raw[kPlayerKnownOffset + owner] != 0);
     };
     // The five orbits: planet and, when there is one, its colony.
     for (std::size_t s = 0; s < sim::kOrbitSlots; ++s) {
