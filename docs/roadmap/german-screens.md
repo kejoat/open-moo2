@@ -5,6 +5,9 @@ State 2026-12-20. Which screens have reference cases with the German data (`loca
 of recorded cases of that group; the German column what existed before this work; the last column the cases added
 by it (kept as `pending-272.txt` until merged).
 
+The audit of 2026-12-23 added about 240 German cases (main screens and their boxes with every button held, new game pages, score message, ship
+design); the counts of today are in the screen inventory of [`parity-1.0.md`](parity-1.0.md).
+
 | group | screens | English cases | German cases | new German cases (#272) |
 |---|---|---|---|---|
 | ui-audience | audience with another empire (greeting, offers, answers) | 18 | 0 | 2 |
