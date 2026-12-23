@@ -27,6 +27,7 @@ std::string tr(const Session& s, std::string_view english, std::string_view germ
     return std::string{s.language == Language::german ? german : english};
 }
 
+// A star's name is shown only to who has explored it or sees its owner.
 bool star_name_known(const sim::GalaxyView& view, std::size_t star) {
     return star < view.stars.size() &&
            (view.stars[star].explored || view.stars[star].name_tone != sim::NameTone::hidden);
@@ -76,6 +77,7 @@ std::shared_ptr<const ui::MetalArt> metal(Session& session) {
     return std::move(*art);
 }
 
+// The Find list's leader entries.
 void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::FindEntry>& out) {
     if (!session.rules) {
         return;
@@ -106,6 +108,7 @@ void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::
     }
 }
 
+// The Find list's fleet entries.
 void add_fleets(Session& session, const sim::GalaxyView& view, std::vector<ui::FindEntry>& out) {
     for (const sim::FleetSight& fleet : view.fleets) {
         const auto slot = save::slot_of_fleet(*session.save, fleet);
@@ -132,6 +135,7 @@ void add_fleets(Session& session, const sim::GalaxyView& view, std::vector<ui::F
     }
 }
 
+// The rows of the notes screen.
 std::vector<ui::NotesScreen::Row> note_rows(Session& session) {
     std::vector<ui::NotesScreen::Row> rows;
     const MapNotes* notes = own_notes(session);
@@ -153,6 +157,7 @@ ui::Transition open_star_at(Session& session, ui::GalaxyMapScreen& map, std::siz
     return star < map.view().stars.size() ? map.open_star(star) : ui::Transition::stay();
 }
 
+// Choosing the star of a new note.
 ui::Transition open_star_choice(Session& session) {
     auto art = metal(session);
     if (!art) {
@@ -169,6 +174,7 @@ ui::Transition open_star_choice(Session& session) {
 
 }  // namespace
 
+// The viewer's notes; nullptr when notes are off or nobody has sat down (hot seat).
 MapNotes* own_notes(Session& session) {
     if (!session.comforts.map_notes || !session.save || session.viewer >= session.notes.size() ||
         (human_empires(session) > 1 && !(session.seats && session.seats->at_computer))) {
@@ -177,6 +183,7 @@ MapNotes* own_notes(Session& session) {
     return &session.notes[session.viewer];
 }
 
+// Notes as sidecar lines: "@empire" then its notes.
 std::vector<std::string> note_lines(const Session& session) {
     std::vector<std::string> lines;
     for (std::size_t e = 0; e < session.notes.size(); ++e) {
@@ -207,6 +214,7 @@ void restore_map_notes(Session& session) {
     }
 }
 
+// Everything the viewer may find by name: stars, colonies, fleets, leaders.
 std::vector<ui::FindEntry> find_entries(Session& session) {
     std::vector<ui::FindEntry> out;
     const auto view = session_galaxy_view(session);
@@ -234,10 +242,13 @@ std::vector<ui::FindEntry> find_entries(Session& session) {
     }
     add_fleets(session, *view, out);
     add_leaders(session, *view, out);
+    OPENMOO2_LOG_TRACE("app", "find_entries: {} entries for player {}", out.size(), session.viewer);
     return out;
 }
 
+// Goes to the place of a turn event or a find entry.
 ui::Transition jump_to_place(Session& session, ui::GalaxyMapScreen& map, const TurnEvent& event) {
+    OPENMOO2_LOG_DEBUG("app", "jump to place kind {} number {}", static_cast<int>(event.place), event.number);
     if (const auto view = session_galaxy_view(session); !view || !event_place_known(session, *view, event)) {
         return ui::Transition::stay();  // also a place stored in a save is checked now
     }
@@ -273,6 +284,7 @@ ui::Transition jump_to_place(Session& session, ui::GalaxyMapScreen& map, const T
     return ui::Transition::stay();
 }
 
+// The "Find by name" list.
 ui::Transition open_find(Session& session, ui::GalaxyMapScreen& map) {
     auto art = session.comforts.find_by_name ? metal(session) : nullptr;
     if (!art) {
@@ -290,6 +302,7 @@ ui::Transition open_find(Session& session, ui::GalaxyMapScreen& map) {
                                          tr(session, "Find by name", "Nach Namen suchen"), std::move(pick)));
 }
 
+// The editor of the note at a star.
 ui::Transition open_note_editor(Session& session, std::uint16_t star) {
     const MapNotes* notes = own_notes(session);
     const auto view = session_galaxy_view(session);
@@ -303,6 +316,7 @@ ui::Transition open_note_editor(Session& session, std::uint16_t star) {
         if (viewer >= session.notes.size()) {
             return;
         }
+        OPENMOO2_LOG_DEBUG("app", "note at star {} of player {}: {}", star, viewer, note ? "set" : "erased");
         if (note) {
             session.notes[viewer].set(std::move(*note));
         } else {
@@ -314,6 +328,7 @@ ui::Transition open_note_editor(Session& session, std::uint16_t star) {
         old != nullptr ? *old : MapNote{.star = star}, old != nullptr, std::move(done)));
 }
 
+// The list of the viewer's notes.
 ui::Transition open_notes(Session& session, ui::GalaxyMapScreen& map) {
     auto art = own_notes(session) != nullptr ? metal(session) : nullptr;
     if (!art) {
@@ -326,6 +341,7 @@ ui::Transition open_notes(Session& session, ui::GalaxyMapScreen& map) {
         .erase =
             [&session](std::uint16_t star) {
                 if (MapNotes* notes = own_notes(session)) {
+                    OPENMOO2_LOG_DEBUG("app", "note at star {} erased", star);
                     notes->erase(star);
                 }
                 return note_rows(session);
@@ -336,6 +352,7 @@ ui::Transition open_notes(Session& session, ui::GalaxyMapScreen& map) {
         std::make_unique<ui::NotesScreen>(std::move(art), session.language, note_rows(session), std::move(hooks)));
 }
 
+// Draws the note marks over the map and the words of the one under the pointer.
 void decorate_map(Session& session, ui::GalaxyMapScreen& map) {
     auto art = std::make_shared<std::shared_ptr<const ui::MetalArt>>();  // loaded at the first note
     map.set_decoration(
@@ -375,6 +392,7 @@ void decorate_map(Session& session, ui::GalaxyMapScreen& map) {
         });
 }
 
+// The note strip under a star's popup.
 void add_note_footer(Session& session, ui::StarSystemPopup& popup, std::uint16_t star) {
     if (own_notes(session) == nullptr) {
         return;
