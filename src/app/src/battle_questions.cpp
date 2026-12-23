@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The questions, notices and reports the battles of a turn put on the screen (battle_questions.hpp): target of an
+// attack, what to do with a colony, ground combat, attack notice, combat report, bombing result.
 #include "battle_questions.hpp"
 
 #include <algorithm>
@@ -47,6 +49,7 @@ constexpr std::size_t kRResearch = 63;
 constexpr std::size_t kRTribute = 64;
 constexpr std::size_t kRRiskWar = 65;
 
+// Offsets in the player, colony and planet records.
 constexpr int kEmpires = 8;
 constexpr int kPlayerTreaty = 0x627;
 constexpr int kPlayerTrade = 0x62F;
@@ -61,6 +64,7 @@ std::string table_text(const formats::StringTable& table, std::size_t number) {
     return s ? std::string{*s} : std::string{};
 }
 
+// Names from the save for the texts.
 std::string race_name(const save::SaveFile& game, int player) {
     return player >= 0 && static_cast<std::size_t>(player) < game.players.size()
                ? game.players[static_cast<std::size_t>(player)].race
@@ -101,6 +105,7 @@ struct Picked {
     int defender = -1;
 };
 
+// Which target a click in the dialog means, or why not.
 Picked judge_pick(const TargetSetup& s, const ui::TargetPick& pick) {
     const auto& slots = s.system.slots;
     if (pick.kind == ui::TargetPick::Kind::planet) {
@@ -126,13 +131,16 @@ Picked judge_pick(const TargetSetup& s, const ui::TargetPick& pick) {
     return {0, {pick.value, -1}, pick.value};
 }
 
+// A click in the target dialog: notice, treaty warning or the answer.
 ui::Transition on_pick(const std::shared_ptr<const TargetSetup>& s, const ui::TargetPick& pick) {
     if (pick.kind == ui::TargetPick::Kind::none) {
+        OPENMOO2_LOG_DEBUG("app", "target dialog: pick kind {} value {}", static_cast<int>(pick.kind), pick.value);
         s->reply(kNoBattleAnswer);
         return ui::Transition::pop();
     }
     const Picked p = judge_pick(*s, pick);
     if (p.refusal != 0) {
+        OPENMOO2_LOG_DEBUG("app", "target dialog: refused, text {}", p.refusal);
         return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
             s->notice, s->fonts, table_text(*s->e, p.refusal), ui::kNoticeTextBaseMap));
     }
@@ -143,6 +151,7 @@ ui::Transition on_pick(const std::shared_ptr<const TargetSetup>& s, const ui::Ta
             auto box = std::make_unique<ui::ConfirmBoxScreen>(
                 s->confirm, s->fonts, warning,
                 [s, pair, answer = p.answer](bool yes) {
+                    OPENMOO2_LOG_DEBUG("app", "attack on treaty partner {}: yes={}", pair.second, yes);
                     if (yes) {
                         s->confirmed->insert(pair);
                         s->reply(answer);
@@ -155,6 +164,8 @@ ui::Transition on_pick(const std::shared_ptr<const TargetSetup>& s, const ui::Ta
             return ui::Transition::replace(std::move(box));
         }
     }
+    OPENMOO2_LOG_DEBUG("app", "target dialog: attack colony {} / fleet of {} (defender {})", p.answer.second,
+                       p.answer.first, p.defender);
     s->reply(p.answer);
     return ui::Transition::pop();
 }
@@ -166,6 +177,7 @@ std::unique_ptr<ui::Screen> target_dialog(const std::shared_ptr<const TargetSetu
     return dialog;
 }
 
+// The "attack which target" dialog of a human attacker at a star.
 Expected<std::unique_ptr<ui::Screen>, std::string> target_screen(Session& session, const BattleQuestion& q,
                                                                  const save::SaveFile& game,
                                                                  std::shared_ptr<ConfirmedAttacks> confirmed,
@@ -226,6 +238,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> target_screen(Session& sessio
     return target_dialog(s);
 }
 
+// The popup about a colony after a won battle (choice) or during the bombing.
 Expected<std::unique_ptr<ui::Screen>, std::string> colony_screen(Session& session, const BattleQuestion& q,
                                                                  std::function<void(BattleAnswer)> reply) {
     const sim::EconomyState& st = *q.tables;
@@ -246,7 +259,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> colony_screen(Session& sessio
             return left;
         };
     }
-    model.answer = [reply = std::move(reply)](int answer) { reply({answer, -1}); };
+    model.answer = [reply = std::move(reply), colony = q.choice.colony](int answer) {
+        OPENMOO2_LOG_DEBUG("app", "colony {}: the player answers {}", colony, answer);
+        reply({answer, -1});
+    };
     auto art = ui::load_colony_popup_art(*session.assets, model.view(), planet_name_of(session, st, q.choice.colony));
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -322,6 +338,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+// The result of an invasion: the ground combat screen, else a notice.
 Expected<std::unique_ptr<ui::Screen>, std::string> invasion_notice(Session& session, const BattleQuestion& q,
                                                                    const save::SaveFile& game,
                                                                    std::function<void(BattleAnswer)> reply) {
@@ -377,6 +394,7 @@ constexpr std::size_t kENonPlayerDefender = 0xA5;
 constexpr std::array<std::size_t, 7> kENonPlayerSides{0x1FF, 0x202, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3};
 constexpr std::size_t kENonPlayerOther = 0xA4;
 
+// "X attacks Y at Z".
 Expected<std::unique_ptr<ui::Screen>, std::string> attacked_notice(Session& session, const BattleQuestion& q,
                                                                    const save::SaveFile& game,
                                                                    std::function<void(BattleAnswer)> reply) {
@@ -448,6 +466,7 @@ Expected<std::function<std::string(int)>, std::string> side_namer(Session& sessi
     }};
 }
 
+// The combat report of a battle from its summary.
 Expected<ui::CombatReport, std::string> make_report(Session& session, const sim::CombatSummary& s,
                                                     const std::string& place, const save::SaveFile& game) {
     auto namer = side_namer(session, game);
@@ -581,6 +600,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> bombed_screen(Session& sessio
 
 }  // namespace
 
+// The lines of the bombing box from the bombing record.
 std::vector<std::string> bombing_report_lines(const sim::BombRecord& r, const std::string& planet,
                                               const std::string& attacker, const BombTexts& texts) {
     const auto number = [&r](std::size_t at) {
@@ -618,6 +638,7 @@ std::vector<std::string> bombing_report_lines(const sim::BombRecord& r, const st
     return lines;
 }
 
+// The name of a monster or invader side (8..14); "" for an empire. See the header.
 std::string report_side_name(int side, bool english, const std::function<std::string(std::size_t)>& text) {
     constexpr int kFirst = 8;
     constexpr std::size_t kEInvaderFleet = 0x1FF;
@@ -641,6 +662,7 @@ std::string extra_star_name(std::string_view destination) {
     return std::string{space == std::string_view::npos ? destination : destination.substr(space + 1)};
 }
 
+// The name stored in a leader record (up to 15 characters).
 std::string leader_name(const sim::RecordTable& leaders, int record) {
     if (record < 0 || record >= leaders.count()) {
         return {};
@@ -652,6 +674,7 @@ std::string leader_name(const sim::RecordTable& leaders, int record) {
     return name;
 }
 
+// The text of the question before an attack on a partner; empty without any agreement.
 std::string treaty_warning(const sim::EconomyState& st, int attacker, int defender, const TreatyTexts& texts) {
     std::string lines;
     const int treaty = st.players.u8(attacker, kPlayerTreaty + defender);
@@ -671,6 +694,7 @@ std::string treaty_warning(const sim::EconomyState& st, int attacker, int defend
     return lines.empty() ? lines : texts.heading + "\n" + lines + texts.question;
 }
 
+// A copy of the game as the battle step sees it, for the pictures behind a dialog.
 Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(const Session& session,
                                                                              const BattleQuestion& q) {
     auto game = std::make_shared<save::SaveFile>(*session.save);
@@ -683,6 +707,7 @@ Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(con
     return std::shared_ptr<const save::SaveFile>{std::move(game)};
 }
 
+// The screen of one question of the turn; `reply` gets the answer and lets the turn go on.
 Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     Session& session, const BattleQuestion& q, std::shared_ptr<const save::SaveFile> snapshot,
     std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply) {

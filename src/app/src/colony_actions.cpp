@@ -49,6 +49,7 @@ constexpr std::size_t kENativeStays = 0x17E;
 constexpr std::size_t kENoColony = 0x210;
 constexpr std::size_t kESoldThisTurn = 0x243;
 
+// Offsets in a colony record of the save.
 constexpr std::size_t kColonyOwner = 0x00;
 constexpr std::size_t kColonyPlanet = 0x02;
 constexpr std::size_t kColonyOutpost = 0x06;
@@ -64,6 +65,7 @@ std::int16_t colony_word(const save::SaveFile& game, std::uint16_t colony, std::
     return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
 }
 
+// The word of one colonist of a colony.
 std::uint32_t colonist_word(const save::SaveFile& game, std::uint16_t colony, std::uint8_t pop) {
     return static_cast<std::uint16_t>(
         colony_word(game, colony, save::kColonyPopOffset + 4 * static_cast<std::size_t>(pop)));
@@ -94,8 +96,10 @@ struct Visit {
 };
 using VisitPtr = std::shared_ptr<Visit>;
 
+// Picks up (or with nullopt puts back) the colonists in hand; the screen is rebuilt.
 void hold_colonists(Visit& v, std::optional<std::uint8_t> pop) {
     v.hand = pop;
+    OPENMOO2_LOG_DEBUG("app", "colony {}: colonists in hand from {}", v.colony, pop ? static_cast<int>(*pop) : -1);
     v.stale = true;
 }
 
@@ -114,6 +118,7 @@ std::optional<save::SaveFile> lift(const Visit& v, const save::SaveFile& game, s
     return std::move(*lifted);
 }
 
+// Loads the screen's view and pictures from the game again; false with the reason in `error`.
 bool load_visit(Visit& v, std::string& error) {
     const Session& s = v.session;
     v.lifted = lift(v, *s.save, v.hand);
@@ -219,10 +224,12 @@ void show_report_picture(Visit& v, TripWas trip) {
     v.stale = true;
 }
 
+// Gives one order for the viewer.
 sim::CommandResult order(const Visit& v, decltype(sim::Command::order) what) {
     return issue_command(v.session, sim::Command{.player = v.session.viewer, .order = std::move(what)});
 }
 
+// The boxes over the colony screen.
 ui::Transition notice(const Visit& v, std::string text) {
     auto art = ui::load_notice_box_art(*v.session.assets);
     auto fonts = v.session.assets->fonts();
@@ -258,10 +265,12 @@ ui::Transition open_or_stay(Expected<std::unique_ptr<ui::Screen>, std::string> s
 
 // ---- colonists ----
 
+// Picking up: natives refuse with a notice.
 ui::ColonyScreen::Actions::Picked pick_up(Visit& v, std::uint8_t pop) {
     const std::uint32_t word = colonist_word(*v.session.save, v.colony, pop);
     if ((word & 0xFU) == kNativeKind) {
         return {.next = notice(v, v.text(kENativeStays))};
+        OPENMOO2_LOG_DEBUG("app", "colony {}: colonist {} is a native and stays", v.colony, pop);
     }
     v.in_hand = word;
     hold_colonists(v, pop);
@@ -275,6 +284,8 @@ ui::Transition put_down(const VisitPtr& visit, std::uint16_t to, std::int8_t job
         return ui::Transition::stay();
     }
     const auto refused = std::make_shared<bool>(false);
+    OPENMOO2_LOG_DEBUG("app", "colony {}: put colonists {} to colony {}, job {}, chosen in the box {}", v.colony,
+                       *v.hand, to, static_cast<int>(job), chosen);
     return drop_carried(v.session, {.colony = v.colony, .pop = *v.hand}, to, job,
                         {.done =
                              [visit, refused, to, chosen](std::optional<ui::CarriedColonists> left, bool asked) {
@@ -290,11 +301,14 @@ ui::Transition put_down(const VisitPtr& visit, std::uint16_t to, std::int8_t job
                          .refused =
                              [visit, refused, to](std::uint8_t sent) {
                                  *refused = true;
+                                 OPENMOO2_LOG_DEBUG("app", "colonists refused at colony {} after {} were sent", to,
+                                                    sent);
                                  show_half_sent(*visit, to, sent);
                              },
                          .reported = [visit] { visit->hold = false; }});
 }
 
+// A click on a colony of the send box; none when the empire has no other.
 ui::Transition send_to(const VisitPtr& visit, std::optional<std::uint16_t> to, bool chosen) {
     return to ? put_down(visit, *to, sim::kKeepJob, chosen) : notice(*visit, visit->text(kENoColony));
 }
@@ -339,6 +353,7 @@ ui::Transition choose_target(const VisitPtr& visit, render::Point pointer) {
 
 // ---- buildings ----
 
+// A click on a building: the sell question, or the notice that one was sold this turn.
 ui::Transition sell(const VisitPtr& visit, std::uint8_t building, bool satellite) {
     const Visit& v = *visit;
     const auto rules = session_turn_rules(v.session);
@@ -354,6 +369,7 @@ ui::Transition sell(const VisitPtr& visit, std::uint8_t building, bool satellite
         sim::Command{.player = v.session.viewer, .order = sim::SellBuilding{.colony = v.colony, .building = building}});
     if (r.refusal == sim::CommandRefusal::already_sold) {
         return notice(v, v.text(kESoldThisTurn));
+        OPENMOO2_LOG_DEBUG("app", "colony {}: a building was sold this turn already", v.colony);
     }
     if (!r.ok()) {
         OPENMOO2_LOG_INFO("app", "building {} of colony {} is not for sale ({}): {}", building, v.colony,
@@ -363,6 +379,8 @@ ui::Transition sell(const VisitPtr& visit, std::uint8_t building, bool satellite
     const std::string name = v.art->panel->texts.building_name(building);
     return question(v, v.text(kESellQuestion, {std::string_view{name}, sim::building_refund(*rules, building)}),
                     [visit, building, satellite](bool yes) {
+                        OPENMOO2_LOG_DEBUG("app", "selling building {} of colony {}: yes={}", building, visit->colony,
+                                           yes);
                         if (!yes) {
                             return ui::Transition::stay();
                         }
@@ -391,6 +409,7 @@ ui::Transition entry_notice(const VisitPtr& visit, bool recalculated) {
     if (code == save::kNoColonyNotice || !v.art || !v.art->panel) {
         return ui::Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("app", "colony {}: notice on entry, code {}", v.colony, code);
     const ui::ColonyPanelTexts& texts = v.art->panel->texts;
     const std::string planet = texts.planet_name(v.art->panel->view);
     std::string line;
@@ -431,8 +450,10 @@ ui::Transition entry_notice(const VisitPtr& visit, bool recalculated) {
 
 // ---- conquered people ----
 
+// The answer about conquered people: annihilate or keep.
 void treat_conquered(const VisitPtr& visit, bool annihilate) {
     (void)order(*visit, sim::TreatConquered{.colony = visit->colony, .annihilate = annihilate});
+    OPENMOO2_LOG_DEBUG("app", "conquered people of colony {}: annihilate={}", visit->colony, annihilate);
     visit->stale = true;
 }
 
@@ -445,6 +466,7 @@ ui::Transition ask_conquered(const VisitPtr& visit, const std::function<ui::Tran
         OPENMOO2_LOG_WARN("app", "conquered people: {}", state.error().message);
         return ui::Transition::stay();
     }
+    // A government that may not annihilate is not asked.
     if (!sim::may_annihilate(*state, v.session.viewer)) {
         // The program's own order, not a step the player could take back.
         v.session.undo.observe(v.session);
@@ -497,6 +519,7 @@ void fill_empty_slot(Session& s, std::uint16_t colony) {
     if (out == 0) {
         queue.items[0] = sim::kQueueTradeGoods;
     }
+    OPENMOO2_LOG_DEBUG("app", "colony {}: empty build list filled, first item {}", colony, queue.items[0]);
     (void)issue_command(s, sim::Command{.player = s.viewer, .order = queue});
 }
 
@@ -509,8 +532,10 @@ void tidy_up(Visit& v) {
     v.session.undo.absorb(v.session, [colony = v.colony](Session& s) { fill_empty_slot(s, colony); });
 }
 
+// The autobuild switch of the screen.
 ui::Transition set_autobuild(const Visit& v, bool autobuild) {
     sim::SetBuildQueue queue{.colony = v.colony, .items = {}, .autobuild = autobuild};
+    OPENMOO2_LOG_DEBUG("app", "colony {}: autobuild={}", v.colony, autobuild);
     for (std::size_t k = 0; k < sim::kQueueSlots; ++k) {
         queue.items[k] = colony_word(*v.session.save, v.colony, kColonyQueue + 2 * k);
     }
@@ -533,6 +558,7 @@ ui::Transition leaders(Visit& v) {
 
 }  // namespace
 
+// The colony screen with all its actions; orders only for the viewer's own colony.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session, std::uint16_t colony) {
     OPENMOO2_LOG_SCOPE("app::open_colony_screen", "colony={}", colony);
     if (!session.save || !session.assets || !session.rules) {
@@ -564,6 +590,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
         actions.conquered = [visit](std::uint16_t) { return ask_conquered(visit, ui::Transition::stay); };
         actions.leaders = [visit](std::uint16_t) { return leaders(*visit); };
     }
+    // What a click on a number, a building or the garrison explains.
     const auto shown = [visit]() {
         return ColonyOnScreen{
             .session = visit->session, .game = visit->game(), .colony = visit->colony, .panel = *visit->art->panel};
@@ -575,6 +602,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     // (docs/re/formats/save.md `last_colony`).
     actions.go_to = [&session](std::uint16_t, std::uint16_t to) {
         note_colony_opened(session, to);
+        OPENMOO2_LOG_DEBUG("app", "colony screen: from colony to colony {}", to);
         return open_or_stay(open_colony_screen(session, to), true);
     };
     actions.next = [&session](std::uint16_t from, bool forward) {
