@@ -374,7 +374,16 @@ void leaders_advance_flash(LeadersState& state) noexcept {
 LeadersState leaders_initial_state(const sim::LeadersView& view) {
     LeadersState s;
     s.star = view.capital_star;
-    s.chosen = view.capital_star;
+    // A lost capital: the next star with a colony (0x85BDD).
+    const std::size_t count = view.has_colony.size();
+    for (std::size_t k = 0; s.star >= 0 && k < count; ++k) {
+        const std::size_t at = (static_cast<std::size_t>(view.capital_star) + k) % count;
+        if (view.has_colony[at]) {
+            s.star = static_cast<std::int16_t>(at);
+            break;
+        }
+    }
+    s.chosen = s.star;
     s.fleet_icon = view.fleets.first_own_icon();
     return s;
 }

@@ -27,7 +27,18 @@
 namespace openmoo2::app {
 
 struct BattleQuestion {
-    enum class Kind : std::uint8_t { target, choice, bombing, invasion, attacked, report, monster, film, bombed };
+    enum class Kind : std::uint8_t {
+        target,
+        choice,
+        bombing,
+        invasion,
+        attacked,
+        report,
+        noncombat,
+        monster,
+        film,
+        bombed
+    };
     Kind kind = Kind::target;
     sim::TurnState* turn = nullptr;       // valid while the turn waits
     sim::EconomyState* tables = nullptr;  // the same; the battle step keeps the tables here

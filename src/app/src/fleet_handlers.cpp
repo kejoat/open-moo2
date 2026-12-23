@@ -203,7 +203,7 @@ ui::FleetsHooks fleets_hooks(Session& session) {
     };
     hooks.ship_window = [&session](std::uint16_t ship) { return open_ship_window(session, ship); };
     hooks.leaders = [&session]() -> ui::Transition {
-        auto screen = open_leaders_screen(session);
+        auto screen = open_leaders_screen(session, session.shown_star);
         if (!screen) {
             OPENMOO2_LOG_WARN("app", "{}", screen.error());
             return ui::Transition::stay();

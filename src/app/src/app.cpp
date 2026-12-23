@@ -968,9 +968,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         }
         return ui::Transition::push(std::move(*list));
     });
-    // The LEADERS button opens the leaders screen.
-    map->set_leaders_handler([&session]() -> ui::Transition {
-        auto screen = open_leaders_screen(session);
+    // The LEADERS button opens the leaders screen, on the star of the open box when the viewer has a colony there.
+    map->set_leaders_handler([&session, shown = map.get()]() -> ui::Transition {
+        const std::optional<std::size_t> box = shown->box_star();
+        auto screen = open_leaders_screen(session, box && has_own_colony(session, *box)
+                                                       ? std::optional{static_cast<std::int16_t>(*box)}
+                                                       : std::nullopt);
         if (!screen) {
             OPENMOO2_LOG_WARN("app", "{}", screen.error());
             return ui::Transition::stay();
@@ -1523,6 +1526,7 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
         OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());
         return ui::Transition::stay();
     }
+    session.shown_star = static_cast<std::int16_t>(star);
     auto popup = std::make_unique<ui::StarSystemPopup>(std::move(*popup_art), origin,
                                                        [&session](std::uint16_t colony) -> ui::Transition {
                                                            auto screen = open_colony_screen(session, colony);
@@ -2534,7 +2538,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         return Unexpected<std::string>{"leaders screen: no save, data or rule tables are loaded"};
     }
     const std::shared_ptr<const sim::TurnRules> rules = make_turn_rules(*session.rules, active_rule_options(session));
-    auto view = save::to_leaders_view_after(*session.save, session.viewer, *rules, {}, session.save_name);
+    if (star && (*star < 0 || static_cast<std::size_t>(*star) >= session.save->stars.size())) {
+        star.reset();  // nothing shown yet
+    }
+    auto view =
+        save::to_leaders_view_after(*session.save, session.viewer, *rules, {}, session.save_name, star.value_or(-1));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -2559,9 +2567,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
             shown->refresh();  // its ship list shows the new name (#280)
         });
     };
-    host.preview = [&session, rules,
-                    opened](const std::vector<sim::LeaderStep>& steps) -> std::optional<sim::LeadersView> {
-        auto next = save::to_leaders_view_after(**opened, session.viewer, *rules, steps, session.save_name);
+    host.star_shown = [&session](std::int16_t now) { session.shown_star = now; };
+    host.preview = [&session, rules, opened, shown_star = star.value_or(-1)](
+                       const std::vector<sim::LeaderStep>& steps) -> std::optional<sim::LeadersView> {
+        auto next = save::to_leaders_view_after(**opened, session.viewer, *rules, steps, session.save_name, shown_star);
         if (!next) {
             OPENMOO2_LOG_WARN("app", "leader order not possible: {}", next.error().message);
             return std::nullopt;

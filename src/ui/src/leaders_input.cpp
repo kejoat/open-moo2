@@ -88,7 +88,21 @@ const std::vector<sim::FleetsShip>* LeadersScreen::shown_ships() const noexcept 
 void LeadersScreen::open_at_star(std::int16_t star) {
     state_.page = 1;
     state_.star = star;
-    state_.chosen = star;
+    const auto i = static_cast<std::size_t>(star);
+    // Without a colony of the viewer the system is only looked at: nobody is sent there.
+    state_.chosen = star >= 0 && i < view_.has_colony.size() && view_.has_colony[i] ? star : std::int16_t{-1};
+}
+
+void LeadersScreen::set_host(LeadersHost host) {
+    host_ = std::move(host);
+    show_system(state_.star);
+}
+
+void LeadersScreen::show_system(std::int16_t star) {
+    state_.star = star;
+    if (state_.page == 1 && host_.star_shown) {
+        host_.star_shown(star);
+    }
 }
 
 int LeadersScreen::pointer_cursor(render::Point) const noexcept {
@@ -373,7 +387,7 @@ void LeadersScreen::cycle(std::int32_t direction) {
             const std::int32_t star = ((state_.star + direction * k) % count + count) % count;
             if (static_cast<std::size_t>(star) < view_.has_colony.size() &&
                 view_.has_colony[static_cast<std::size_t>(star)]) {
-                state_.star = static_cast<std::int16_t>(star);
+                show_system(static_cast<std::int16_t>(star));
                 state_.chosen = state_.star;
                 return;
             }
@@ -580,7 +594,7 @@ Transition LeadersScreen::click(render::Point at) {
             const render::Point star = leaders_star_at(view_, i, layout_);
             if (render::Rect{star.x - 2, star.y - 2, 5, 5}.contains(at) && i < view_.has_colony.size() &&
                 view_.has_colony[i]) {
-                state_.star = static_cast<std::int16_t>(i);
+                show_system(static_cast<std::int16_t>(i));
                 if (state_.chosen == state_.star) {
                     state_.chosen = -1;
                 } else {
@@ -614,7 +628,7 @@ Transition LeadersScreen::locate(const sim::LeaderRow& row) {
     }
     if (state_.page == 1) {
         const bool shown = state_.star == row.place_index;
-        state_.star = row.place_index;
+        show_system(row.place_index);
         state_.chosen = row.place_index;
         return shown ? Transition::stay() : notice(text_of(art_->texts, kHShowStar, {std::string_view{row.place}}));
     }

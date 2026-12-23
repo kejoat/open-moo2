@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/sim/tactical_fighters.hpp"
 
 using namespace openmoo2;
 using Kind = ui::TacticalBeamOp::Kind;
@@ -175,4 +176,25 @@ TEST_CASE("tactical beams: the planet stops a beam at the shield of its hull cla
     REQUIRE(last_x(6, -1) > 0);
     CHECK(last_x(6, -1) == last_x(6, 6));
     CHECK(last_x(6, 3) > last_x(6, 6));  // nearer to the middle
+}
+
+// The rules count the random draws an attack leaves behind (sim/tactical_fighters.hpp): they must know how long the
+// beams drawn here last.
+TEST_CASE("tactical beams: a fighter's beam lasts as long as the rules think", "[ui][tactical]") {
+    constexpr int kWeapons = 47;
+    for (int weapon = 0; weapon < kWeapons; ++weapon) {
+        const auto look = sim::fighter_beam_look(weapon);
+        for (int range = 0; range < 400; range += 7) {
+            ui::TacticalVolley v;
+            v.event = {.kind = sim::TacticalEvent::Kind::fighter_attack,
+                       .x = 102,
+                       .y = 102,
+                       .x2 = 100 + range,
+                       .y2 = 100,
+                       .weapon = weapon};
+            const auto frames = ui::plan_fighter_attack(v, {{0, 0}}, nullptr);
+            INFO("weapon " << weapon << " range " << range);
+            REQUIRE(static_cast<int>(frames.size()) == (look ? sim::fighter_beam_time(*look, range).frames + 1 : 0));
+        }
+    }
 }

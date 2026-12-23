@@ -189,14 +189,15 @@ struct LeadersHost {
     std::function<void(const std::vector<sim::LeaderStep>& steps)> commit{};
     // A right click on a ship: the window with its data after the steps of this visit.
     std::function<Transition(std::uint16_t ship, const std::vector<sim::LeaderStep>& steps)> ship_window{};
-    Assets* assets = nullptr;  // for the popups; outlives the screen
+    std::function<void(std::int16_t star)> star_shown{};  // the colony page shows this star's system
+    Assets* assets = nullptr;                             // for the popups; outlives the screen
 };
 
 class LeadersScreen final : public Screen {
 public:
     LeadersScreen(sim::LeadersView view, std::shared_ptr<const LeadersArt> art);
 
-    void set_host(LeadersHost host) { host_ = std::move(host); }
+    void set_host(LeadersHost host);
     // Opens on the colony page with the system of `star` (the LEADERS button of the colony screen).
     void open_at_star(std::int16_t star);
     [[nodiscard]] const std::vector<sim::LeaderStep>& steps() const noexcept { return steps_; }
@@ -237,6 +238,7 @@ private:
     void canvas_changed() override;
     [[nodiscard]] std::size_t page() const noexcept { return state_.page == 0 ? 0 : 1; }
     [[nodiscard]] const sim::LeaderRow* row_of(std::int32_t record) const noexcept;
+    void show_system(std::int16_t star);
     void track_pointer(render::Point at);
     Transition click(render::Point at);
     Transition key(const InputEvent& event);

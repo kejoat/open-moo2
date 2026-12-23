@@ -279,8 +279,8 @@ flight the units tremble:** in every picture whose screen tick is a multiple of 
 directions, from a generator that is seeded with the time of day (hundredths of a second) + the unit's number + the stack's number and
 put back afterwards. *Verified* with the time of day 0 (the emulator's); the remake uses its own tick counter there.
 
-When a stack of fighters arrives at its target (ship or stack) the attack is shown, if the effects are on and the faster speed
-option is not (the rules run the same either way):
+When a stack of fighters arrives at its target (ship or stack) the attack is shown, if the effects are on and nobody fast
+forwards. The option for fast animations does not matter (*static*, 0x3dac0; OpenMOO2 left the attack out with it until 2026-12-23):
 
 - If the target is not completely on the screen the view goes there first: one whole picture of its own. *Verified.*
 - **Beams:** the stack is left out of the picture and its units are drawn over it where the stack is, without trembling. Each
@@ -290,7 +290,9 @@ option is not (the rules run the same either way):
   muzzle, no explosion and no shield light at the target, nothing ends it short of the target, at least 2 frames
   (not 3) and, for a weapon without mixed colours, at most 20 pixels long at speed 5. The sound of the weapon starts with the
   first frame of every unit. The units' pictures go by the tick after the map's, and lists of the panel that were drawn again show from the second frame on
-  (*verified* 2026-12-23, an attack on the planet in its own turn). Every frame's beams put the random state back, so each frame draws its pixels from the same state.
+  (*verified* 2026-12-23, an attack on the planet in its own turn). The routine that gives a unit's beam its next picture (0xa9033) puts the random state back at its end, so each frame draws its pixels
+  from the same state. **Exception:** once the beam of an earlier unit is over, it returns early (0xa90e9) for the units behind it that still fly, and
+  their two rnd(3) of the arrival stay in the game's stream (original-bugs.md Q8; *verified* 2026-12-23).
   Frames are drawn until the beams are over, one empty frame included. *Verified* for the weapons 1, 3, 6, 10 as the fighters'
   beam, with 3 to 12 units, at the faster and slower speed of the beams.
 - **Damage:** then the damage numbers of the hit rise as for a stack that hits a ship (nine frames, to the right of the ship, the

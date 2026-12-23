@@ -302,6 +302,8 @@ public:
     // The same for the PLANETS button (the app pushes the planets list).
     using PlanetsHandler = std::function<Transition()>;
     void set_planets_handler(PlanetsHandler handler) { planets_handler_ = std::move(handler); }
+    // The star of the box that lies over the map.
+    [[nodiscard]] std::optional<std::size_t> box_star() const { return box_above() ? box_above()->star : std::nullopt; }
     // The same for the LEADERS button (the app pushes the leaders screen).
     using LeadersHandler = std::function<Transition()>;
     void set_leaders_handler(LeadersHandler handler) { leaders_handler_ = std::move(handler); }

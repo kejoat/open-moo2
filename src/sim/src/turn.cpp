@@ -2077,6 +2077,11 @@ void battle_step(Ctx& c) {
                 c.hooks.battle_attacked(ts, st, attacker, defender, colony, star);
             }
         };
+        be.noncombat_lost = [&c, &ts, &st](int owner) {
+            if (c.hooks.noncombat_lost) {
+                c.hooks.noncombat_lost(ts, st, owner);
+            }
+        };
         be.auto_battle_done = [&c, &ts, &st, summary](const BattleFight&, int) {
             if (summary->has_value() && c.hooks.battle_summary) {
                 c.hooks.battle_summary(ts, st, **summary);

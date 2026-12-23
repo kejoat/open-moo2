@@ -364,6 +364,8 @@ struct TurnHooks {
     // (-1: the star is meant) and the star. No effect on the simulation; without a hook nothing is shown.
     std::function<void(TurnState&, EconomyState& tables, int attacker, int defender, int colony, int star)>
         battle_attacked{};
+    // Step 25, after such a battle: the ships the human `defender` had there were no warships and are lost.
+    std::function<void(TurnState&, EconomyState& tables, int defender)> noncombat_lost{};
     // Step 25, after an auto-resolve battle with a human side (Tactical Combat off): the box with the counts of both
     // sides. Called after the battle's effects (the tables are the result's), no effect on the simulation.
     std::function<void(TurnState&, EconomyState& tables, const CombatSummary&)> battle_summary{};
