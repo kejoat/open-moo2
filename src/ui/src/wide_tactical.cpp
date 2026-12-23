@@ -19,47 +19,78 @@ namespace mf = sim::mf;
 // long: as the battle moves its own (sim::TacticalBattle::snap_view, scroll_view).
 constexpr std::array<std::int32_t, kTacticalLayerCount> kJump{20, 80, 160};
 constexpr std::array<std::int32_t, kTacticalLayerCount> kScroll{10, 40, 80};
+// Columns and rows: cells of the battle's own view, pixels of the layers' pictures, cells a ship is kept off the edge.
+constexpr std::array<std::int32_t, 2> kBattleView{kTacticalViewCells, kTacticalViewRows};
+constexpr std::array<std::int32_t, 2> kLayerSize{kScreenSize.w, kScreenSize.h};
+constexpr std::array<std::int32_t, 2> kMargin{8, 4};
 
-// Into 0 .. 639.
-std::int32_t wrapped(std::int32_t v) {
-    const std::int32_t r = v % kScreenSize.w;
-    return r < 0 ? r + kScreenSize.w : r;
+// Into 0 .. size of the layer's picture - 1.
+std::int32_t wrapped(std::int32_t v, std::size_t axis) {
+    const std::int32_t size = kLayerSize.at(axis);
+    const std::int32_t r = v % size;
+    return r < 0 ? r + size : r;
+}
+
+// Corner of the battle's own view.
+std::int32_t battle_view(const sim::TacticalState& state, std::size_t axis) {
+    return axis == 0 ? state.view_x : state.view_y;
 }
 
 }  // namespace
 
-// A new canvas width keeps the middle of the view.
-void TacticalCamera::set_width(std::int32_t columns) {
-    const std::int32_t before = cells();
-    width_ = std::max(columns, kScreenSize.w);
-    if (left_) {
-        jump(*left_ + (before - cells()) / 2);
+// A new size of the canvas keeps the middle of the view. A direction that has no more cells than the battle's view
+// follows that one and begins anew when it has more again.
+void TacticalCamera::set_size(render::Size canvas) {
+    const std::array<std::int32_t, 2> before{cells(), rows()};
+    size_ = {std::max(canvas.w, kScreenSize.w), std::max(canvas.h, kScreenSize.h)};
+    for (std::size_t k = 0; k < axes_.size(); ++k) {
+        if (!own(k)) {
+            axes_.at(k).at.reset();
+        } else if (axes_.at(k).at) {
+            jump(k, *axes_.at(k).at + (before.at(k) - whole(k)) / 2);
+        }
     }
 }
 
+// The first cell in a direction.
+std::int32_t TacticalCamera::first(std::size_t axis, const sim::TacticalState& state) const noexcept {
+    const std::optional<std::int32_t>& at = axes_[axis].at;
+    return own(axis) && at ? *at : battle_view(state, axis);
+}
+
+// Every direction of its own has a place.
+bool TacticalCamera::started() const noexcept {
+    return (!wide() || axes_[0].at) && (!tall() || axes_[1].at);
+}
+
 void TacticalCamera::place(TacticalSetup& setup, const sim::TacticalState& state) const {
-    if (!wide()) {
+    if (!started()) {  // the battle has not begun
+        TacticalCamera begun = *this;
+        begun.start(state);
+        begun.place(setup, state);
         return;
     }
-    if (!left_) {  // the battle has not begun
-        TacticalCamera first = *this;
-        first.start(state);
-        first.place(setup, state);
-        return;
-    }
-    setup.view_x = *left_;
-    setup.shift = (state.view_x - *left_) * kTacticalCell;
-    for (std::size_t k = 0; k < layers_.size(); ++k) {
-        setup.layers[2 * k] = layers_[k];
+    setup.view_x = left(state);
+    setup.view_y = top(state);
+    setup.shift = {(state.view_x - setup.view_x) * kTacticalCell, (state.view_y - setup.view_y) * kTacticalCell};
+    for (std::size_t axis = 0; axis < axes_.size(); ++axis) {
+        for (std::size_t k = 0; own(axis) && k < kJump.size(); ++k) {
+            setup.layers.at(2 * k + axis) = axes_.at(axis).layers.at(k);
+        }
     }
 }
 
 void TacticalCamera::place(TacticalSetup& setup) const {
-    const std::int32_t to = std::clamp(setup.view_x - (cells() - kTacticalViewCells) / 2, 0, max_left());
-    for (std::size_t k = 0; k < kJump.size(); ++k) {
-        setup.layers[2 * k] = wrapped(setup.layers[2 * k] + (to - setup.view_x) * kJump[k]);
+    const std::array<std::int32_t*, 2> view{&setup.view_x, &setup.view_y};
+    for (std::size_t axis = 0; axis < view.size(); ++axis) {
+        std::int32_t& at = *view.at(axis);
+        const std::int32_t to = std::clamp(at - (whole(axis) - kBattleView.at(axis)) / 2, 0, last(axis));
+        for (std::size_t k = 0; k < kJump.size(); ++k) {
+            std::int32_t& layer = setup.layers.at(2 * k + axis);
+            layer = wrapped(layer + (to - at) * kJump.at(k), axis);
+        }
+        at = to;
     }
-    setup.view_x = to;
 }
 
 // Cell and size of a ship; ship 0 is the planet.
@@ -99,45 +130,73 @@ TacticalCamera::Span TacticalCamera::target_of(const sim::TacticalEvent& event, 
 
 // A part of it is on the screen.
 bool TacticalCamera::sees(const Span& span, const sim::TacticalState& state) const {
-    const std::int32_t from = left(state);
-    const std::int32_t to = from + (width_ + kTacticalCell - 1) / kTacticalCell;
-    return span.size > 0 && span.x < to && span.x + span.size > from && span.y < state.view_y + kTacticalViewRows &&
-           span.y + span.size > state.view_y;
+    const std::array<std::int32_t, 2> pixels{size_.w, map_height()};
+    bool in = span.size > 0;
+    for (std::size_t axis = 0; axis < axes_.size(); ++axis) {
+        const std::int32_t from = first(axis, state);
+        const std::int32_t to = from + (pixels.at(axis) + kTacticalCell - 1) / kTacticalCell;
+        in = in && span.at(axis) < to && span.at(axis) + span.size > from;
+    }
+    return in;
 }
 
-void TacticalCamera::jump(std::int32_t left) {
-    const std::int32_t to = std::clamp(left, 0, max_left());
-    for (std::size_t k = 0; k < layers_.size(); ++k) {
-        layers_[k] = wrapped(layers_[k] + (to - left_.value_or(to)) * kJump[k]);
+// A direction goes to a cell, its background with it.
+void TacticalCamera::jump(std::size_t axis, std::int32_t to) {
+    Axis& a = axes_.at(axis);
+    to = std::clamp(to, 0, last(axis));
+    for (std::size_t k = 0; k < kJump.size(); ++k) {
+        a.layers.at(k) = wrapped(a.layers.at(k) + (to - a.at.value_or(to)) * kJump.at(k), axis);
     }
-    left_ = to;
+    a.at = to;
+}
+
+// Whether a ship is well in sight with the first cell `at`; where the battle's own view is shown a part is enough.
+bool TacticalCamera::in_sight(const Span& span, std::size_t axis, std::int32_t at,
+                              const sim::TacticalState& state) const {
+    const std::int32_t from = span.at(axis);
+    if (!own(axis)) {
+        const std::int32_t view = battle_view(state, axis);
+        return from < view + kBattleView.at(axis) && from + span.size > view;
+    }
+    return from > at && from + span.size < at + whole(axis);  // the pictures are larger than the cells
 }
 
 // Goes to `span`: it stands well inside, and from there as many ships as possible are in sight, so that a battle that
 // fits on the screen needs no more jumps. Of equal places the one with `span` nearest to the middle.
-void TacticalCamera::aim(const Span& span, const sim::TacticalState& state) {
-    constexpr int kMargin = 8;
-    const std::int32_t middle = span.x + span.size / 2 - cells() / 2;
-    const std::int32_t first = std::clamp(span.x + span.size + kMargin - cells(), 0, max_left());
-    const std::int32_t last = std::clamp(span.x - kMargin, 0, max_left());
-    std::int32_t best = std::clamp(middle, 0, max_left());
-    int most = -1;
-    for (std::int32_t at = first; at <= last; ++at) {
-        int ships = 0;
-        for (int i = 0; i < state.combat.count; ++i) {
-            const Span s = ship_at(state, i);
-            const bool there = s.size > 0 && state.combat.ships.u8(i, sf::removed) == 0;
-            const bool in_rows = s.y < state.view_y + kTacticalViewRows && s.y + s.size > state.view_y;
-            // Not in the very first or last column: the pictures are larger than the cells.
-            ships += there && in_rows && s.x > at && s.x + s.size < at + cells() ? 1 : 0;
-        }
-        if (ships > most || (ships == most && std::abs(at - middle) < std::abs(best - middle))) {
-            most = ships;
-            best = at;
+void TacticalCamera::aim(const Span& span, const sim::TacticalState& state, Moves moves) {
+    std::array<std::int32_t, 2> middle{}, from{}, to{}, best{};
+    for (std::size_t axis = 0; axis < axes_.size(); ++axis) {
+        const std::int32_t size = whole(axis), at = span.at(axis);
+        middle.at(axis) = moves.at(axis) ? at + span.size / 2 - size / 2 : first(axis, state);
+        from.at(axis) =
+            moves.at(axis) ? std::clamp(at + span.size + kMargin.at(axis) - size, 0, last(axis)) : middle.at(axis);
+        to.at(axis) = moves.at(axis) ? std::clamp(at - kMargin.at(axis), 0, last(axis)) : middle.at(axis);
+    }
+    std::vector<Span> ships;
+    for (int i = 0; i < state.combat.count; ++i) {
+        if (const Span s = ship_at(state, i); s.size > 0 && state.combat.ships.u8(i, sf::removed) == 0) {
+            ships.push_back(s);
         }
     }
-    jump(best);
-    OPENMOO2_LOG_DEBUG("ui", "tactical camera: to column {}, {} ships in sight", best, most);
+    int most = -1, nearest = 0;
+    for (std::int32_t x = from[0]; x <= to[0]; ++x) {
+        for (std::int32_t y = from[1]; y <= to[1]; ++y) {
+            const auto seen = static_cast<int>(std::ranges::count_if(
+                ships, [&](const Span& s) { return in_sight(s, 0, x, state) && in_sight(s, 1, y, state); }));
+            const int away = std::abs(x - middle[0]) + std::abs(y - middle[1]);
+            if (seen > most || (seen == most && away < nearest)) {
+                most = seen;
+                nearest = away;
+                best = {x, y};
+            }
+        }
+    }
+    for (std::size_t axis = 0; axis < axes_.size(); ++axis) {
+        if (moves.at(axis)) {
+            jump(axis, best.at(axis));
+        }
+    }
+    OPENMOO2_LOG_DEBUG("ui", "tactical camera: to column {}, row {}, {} ships in sight", best[0], best[1], most);
 }
 
 // What the battle's own view has in its middle.
@@ -145,32 +204,58 @@ TacticalCamera::Span TacticalCamera::aimed_at(const sim::TacticalState& state) {
     return {state.view_x + kTacticalViewCells / 2, state.view_y + kTacticalViewRows / 2, 1};
 }
 
-// The first wide view: the ship to move when the battle shows it, else what the battle looks at.
+// The first larger view: the ship to move when the battle shows it, else what the battle looks at.
 void TacticalCamera::start(const sim::TacticalState& state) {
-    if (left_) {
+    if (started()) {
         return;
     }
-    left_ = state.view_x;  // the layers as the battle has them there
-    layers_ = {state.layer[4], state.layer[2], state.layer[0]};
+    const std::array<std::array<int, kTacticalLayerCount>, 2> layers{{
+        {state.layer[4], state.layer[2], state.layer[0]},
+        {state.layer[5], state.layer[3], state.layer[1]},
+    }};
     const Span ship = ship_at(state, state.current);
-    const bool in_view = ship.size > 0 && ship.x >= state.view_x && ship.x < state.view_x + kTacticalViewCells;
-    aim(in_view ? ship : aimed_at(state), state);
+    bool in_view = ship.size > 0;
+    Moves moves{};
+    for (std::size_t axis = 0; axis < axes_.size(); ++axis) {
+        if (!own(axis)) {
+            continue;
+        }
+        const std::int32_t view = battle_view(state, axis);
+        in_view = in_view && ship.at(axis) >= view && ship.at(axis) < view + kBattleView.at(axis);
+        if (!axes_.at(axis).at) {
+            axes_.at(axis) = {view, layers.at(axis)};  // the layers as the battle has them there
+            moves.at(axis) = true;
+        }
+    }
+    aim(in_view ? ship : aimed_at(state), state, moves);
 }
 
 // The battle brings what it shows into its own view. So when it is not on the screen, the screen goes there; what is
 // outside of both the original does not show either.
 void TacticalCamera::show(const Span& span, const sim::TacticalState& state) {
     start(state);
-    const bool whole = span.x >= *left_ && span.x + span.size <= *left_ + cells();
-    const bool in_battle_view = span.x < state.view_x + kTacticalViewCells && span.x + span.size > state.view_x;
-    if (span.size > 0 && !whole && in_battle_view) {
-        aim(span, state);
+    if (span.size <= 0) {
+        return;
+    }
+    Moves moves{};
+    for (std::size_t axis = 0; axis < axes_.size(); ++axis) {
+        if (!own(axis)) {
+            continue;
+        }
+        const std::int32_t from = span.at(axis), view = battle_view(state, axis), at = first(axis, state);
+        if (from >= view + kBattleView.at(axis) || from + span.size <= view) {
+            return;
+        }
+        moves.at(axis) = from < at || from + span.size > at + whole(axis);
+    }
+    if (moves[0] || moves[1]) {
+        aim(span, state, moves);
     }
 }
 
 // Brings what the event shows onto the screen.
 void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::TacticalState& state) {
-    if (!wide() || event.kind == Kind::panel) {
+    if (!larger() || event.kind == Kind::panel) {
         return;
     }
     start(state);
@@ -240,10 +325,10 @@ std::vector<render::Point> TacticalCamera::stack_places(const sim::TacticalState
     return out;
 }
 
-// The event's visibility by the wide view, not the battle's narrower one.
+// The event's visibility by the larger view, not the battle's own one.
 sim::TacticalEvent TacticalCamera::shown(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     sim::TacticalEvent out = event;
-    if (!wide()) {
+    if (!larger()) {
         return out;
     }
     if (event.kind == Kind::turn_step || event.kind == Kind::cloak) {
@@ -262,63 +347,95 @@ sim::TacticalEvent TacticalCamera::shown(const sim::TacticalEvent& event, const 
 // What the battle looked at and whose move it was.
 void TacticalCamera::remember(const sim::TacticalState& state) {
     const Span ship = ship_at(state, state.current);
-    settled_ = {state.view_x, state.current, ship.x, ship.y};
+    settled_ = {{state.view_x, state.view_y}, {state.current, ship.x, ship.y}};
 }
 
-std::array<int, 9> TacticalCamera::memory() const {
-    if (!wide() || !left_) {
+sim::TacticalCameraMemory TacticalCamera::memory() const {
+    if (!larger() || !started()) {
         return {};
     }
-    return {width_, *left_, layers_[0], layers_[1], layers_[2], settled_[0], settled_[1], settled_[2], settled_[3]};
+    const Axis& x = axes_[0];
+    const Axis& y = axes_[1];
+    sim::TacticalCameraMemory out{size_.w,         x.at.value_or(0), x.layers[0],      x.layers[1],     x.layers[2],
+                                  settled_.view.x, settled_.ship[0], settled_.ship[1], settled_.ship[2]};
+    if (tall()) {
+        const std::array<int, 6> rows{size_.h, *y.at, y.layers[0], y.layers[1], y.layers[2], settled_.view.y};
+        std::ranges::copy(rows, out.begin() + sim::kTacticalCameraColumns);
+    }
+    return out;
 }
 
-void TacticalCamera::restore(const std::array<int, 9>& memory) {
-    if (!wide() || memory[0] != width_) {
+void TacticalCamera::restore(const sim::TacticalCameraMemory& memory) {
+    constexpr std::size_t kRows = sim::kTacticalCameraColumns;
+    const int height = memory[kRows] == 0 ? kScreenSize.h : memory[kRows];
+    if (!larger() || memory[0] != size_.w || height != size_.h) {
         return;
     }
-    left_ = std::clamp(memory[1], 0, max_left());
-    for (std::size_t k = 0; k < layers_.size(); ++k) {
-        layers_[k] = wrapped(memory[2 + k]);
+    const std::array<std::size_t, 2> places{1, kRows + 1};
+    for (std::size_t axis = 0; axis < axes_.size(); ++axis) {
+        if (!own(axis)) {
+            continue;
+        }
+        const std::size_t from = places.at(axis);
+        axes_.at(axis).at = std::clamp(memory.at(from), 0, last(axis));
+        for (std::size_t k = 0; k < kJump.size(); ++k) {
+            axes_.at(axis).layers.at(k) = wrapped(memory.at(from + 1 + k), axis);
+        }
     }
-    std::copy_n(memory.begin() + 5, settled_.size(), settled_.begin());
+    settled_ = {{memory[5], memory[kRows + 5]}, {memory[6], memory[7], memory[8]}};
 }
 
 // Follows a jump of the battle's view or a change of the ship to move.
 void TacticalCamera::settle(const sim::TacticalState& state) {
-    if (!wide()) {
+    if (!larger()) {
         return;
     }
     start(state);
-    const std::array<int, 4> before = settled_;
+    const Settled before = settled_;
     remember(state);
-    if (before[0] != settled_[0]) {  // the battle's view has jumped: what it went to is in its middle
-        show(aimed_at(state), state);
+    if ((wide() && before.view.x != settled_.view.x) || (tall() && before.view.y != settled_.view.y)) {
+        show(aimed_at(state), state);  // the battle's view has jumped: what it went to is in its middle
     }
-    if (!std::equal(before.begin() + 1, before.end(), settled_.begin() + 1)) {
+    if (before.ship != settled_.ship) {
         show(ship_at(state, state.current), state);
     }
 }
 
-// Scrolls by columns; returns how far the battle's own view has to follow.
-int TacticalCamera::scroll(int columns, const sim::TacticalState& state) {
+// Scrolls by cells; returns how far the battle's own view has to follow.
+render::Point TacticalCamera::scroll(render::Point by, const sim::TacticalState& state) {
     start(state);
-    const std::int32_t to = std::clamp(*left_ + columns, 0, max_left());
-    const std::int32_t way = (to > *left_ ? 1 : 0) - (to < *left_ ? 1 : 0);
-    for (std::size_t k = 0; k < layers_.size(); ++k) {
-        layers_[k] = wrapped(layers_[k] - way * kScroll[k]);
+    std::array<std::int32_t, 2> along{by.x, by.y};
+    for (std::size_t axis = 0; axis < axes_.size(); ++axis) {
+        if (!own(axis)) {
+            continue;
+        }
+        Axis& a = axes_.at(axis);
+        const std::int32_t from = *a.at, view = battle_view(state, axis);
+        const std::int32_t to = std::clamp(from + along.at(axis), 0, last(axis));
+        const std::int32_t way = (to > from ? 1 : 0) - (to < from ? 1 : 0);
+        for (std::size_t k = 0; k < kScroll.size(); ++k) {
+            a.layers.at(k) = wrapped(a.layers.at(k) - way * kScroll.at(k), axis);
+        }
+        a.at = to;
+        along.at(axis) = std::clamp(view, to, to + whole(axis) - kBattleView.at(axis)) - view;
     }
-    left_ = to;
-    OPENMOO2_LOG_TRACE("ui", "tactical camera: scroll of {} columns to {}", columns, to);
-    return std::clamp(state.view_x, to, to + cells() - kTacticalViewCells) - state.view_x;
+    OPENMOO2_LOG_TRACE("ui", "tactical camera: scroll of {},{} cells to {},{}", by.x, by.y, left(state), top(state));
+    return {along[0], along[1]};
 }
 
-// A click on the radar: that column goes to the middle.
-void TacticalCamera::look(int x, const sim::TacticalState& state) {
-    if (wide()) {
-        start(state);
-        jump(x - cells() / 2);
-        remember(state);
+// A click on the radar: that cell goes to the middle.
+void TacticalCamera::look(render::Point cell, const sim::TacticalState& state) {
+    if (!larger()) {
+        return;
     }
+    start(state);
+    if (wide()) {
+        jump(0, cell.x - cells() / 2);
+    }
+    if (tall()) {
+        jump(1, cell.y - rows() / 2);
+    }
+    remember(state);
 }
 
 // ---- the panel ---------------------------------------------------------------------------------------------------
@@ -347,9 +464,13 @@ constexpr std::int32_t kPlateTop = 360, kPlateBottom = 469;
 
 }  // namespace
 
-// Where the panel's parts stand on a wide canvas.
+// Where the panel's parts stand on a larger canvas.
 TacticalPanelPlaces TacticalPanelPlaces::for_width(std::int32_t canvas_width) {
-    return {std::max(canvas_width, kScreenSize.w)};
+    return for_canvas({canvas_width, kScreenSize.h});
+}
+
+TacticalPanelPlaces TacticalPanelPlaces::for_canvas(render::Size canvas) {
+    return {std::max(canvas.w, kScreenSize.w), std::max(canvas.h - kScreenSize.h, 0)};
 }
 
 // The panel column under a canvas point.
@@ -357,13 +478,13 @@ std::optional<render::Point> TacticalPanelPlaces::on_panel(render::Point canvas)
     for (const PanelPart& p : kParts) {
         const std::int32_t x = canvas.x - p.way(width);
         if (x >= p.from && x < p.to) {
-            return render::Point{x, canvas.y};
+            return render::Point{x, canvas.y - down};
         }
     }
     return std::nullopt;
 }
 
-// The canvas column of a panel column, and the help areas moved with it.
+// The canvas column of a panel column, and the help areas moved with their part.
 std::int32_t TacticalPanelPlaces::on_canvas(std::int32_t panel_x) const {
     const auto p = std::ranges::find_if(kParts, [panel_x](const PanelPart& k) { return panel_x < k.to; });
     return p == kParts.end() ? panel_x : panel_x + p->way(width);
@@ -376,6 +497,8 @@ ScreenHelp TacticalPanelPlaces::on_canvas(ScreenHelp help) const {
             a.x1 = static_cast<std::int16_t>(a.x1 + p->way(width));
             a.x2 = static_cast<std::int16_t>(a.x2 + p->way(width));
         }
+        a.y1 = static_cast<std::int16_t>(a.y1 + down);
+        a.y2 = static_cast<std::int16_t>(a.y2 + down);
     }
     return help;
 }
@@ -411,18 +534,33 @@ void TacticalPanelPlaces::gather(Surface& panel, const Surface& canvas) const {
     }
 }
 
-// Draws on a 640 column panel and spreads it.
-void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& panel)>& draw, bool plates) {
-    if (surface.width() == kScreenSize.w) {
+// The lowest 480 rows as a picture of their own.
+void draw_in_panel_rows(Surface& surface, const std::function<void(Surface& rows)>& draw) {
+    const std::int32_t down = surface.height() - kScreenSize.h;
+    if (down == 0) {
         draw(surface);
         return;
     }
-    const TacticalPanelPlaces places = TacticalPanelPlaces::for_width(surface.width());
-    Surface panel;
-    panel.take_frame(surface, 0);  // its colours; the part above the panel does not matter
-    places.gather(panel, surface);
-    draw(panel);
-    places.spread(surface, panel, plates);
+    Surface rows;
+    rows.take_frame(surface, {0, down}, {surface.width(), kScreenSize.h});
+    draw(rows);
+    rows.give_frame(surface, {0, down});
+}
+
+// Draws on a 640 column panel and spreads it.
+void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& panel)>& draw, bool plates) {
+    draw_in_panel_rows(surface, [&](Surface& canvas) {
+        if (canvas.width() == kScreenSize.w) {
+            draw(canvas);
+            return;
+        }
+        const TacticalPanelPlaces places = TacticalPanelPlaces::for_width(canvas.width());
+        Surface panel;
+        panel.take_frame(canvas, 0);  // its colours; the part above the panel does not matter
+        places.gather(panel, canvas);
+        draw(panel);
+        places.spread(canvas, panel, plates);
+    });
 }
 
 }  // namespace openmoo2::ui

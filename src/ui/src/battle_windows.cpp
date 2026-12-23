@@ -657,7 +657,7 @@ std::optional<std::size_t> battle_window_row(render::Point point) noexcept {
 
 void add_battle_window_help(ScreenHelp& help, const BattleWindowPlaces& places,
                             const std::vector<std::int16_t>& weapon_technologies,
-                            const std::vector<std::int16_t>& special_technologies) {
+                            const std::vector<std::int16_t>& special_technologies, std::int32_t down) {
     constexpr std::int16_t kListRecord = 629;  // the text about the two lists
     const auto s = [](std::int32_t v) { return static_cast<std::int16_t>(v); };
     const auto add = [&](BattleWindow what, const std::vector<std::int16_t>& technologies) {
@@ -666,10 +666,10 @@ void add_battle_window_help(ScreenHelp& help, const BattleWindowPlaces& places,
             return;
         }
         for (std::size_t k = 0; k < std::min(technologies.size(), kBattleWindowRows); ++k) {
-            const std::int32_t y = kTacticalRowY + kTacticalRowH * static_cast<std::int32_t>(k);
+            const std::int32_t y = kTacticalRowY + kTacticalRowH * static_cast<std::int32_t>(k) + down;
             help.areas.push_back({technologies[k], s(p->from), s(y), s(p->to - 1), s(y + kTacticalRowH - 1)});
         }
-        help.areas.push_back({kListRecord, s(p->from), s(kTop), s(p->to - 1), s(kBottom)});
+        help.areas.push_back({kListRecord, s(p->from), s(kTop + down), s(p->to - 1), s(kBottom + down)});
     };
     add(BattleWindow::numbers, weapon_technologies);
     add(BattleWindow::specials, special_technologies);
@@ -679,7 +679,7 @@ void draw_battle_windows(Surface& surface, const BattleWindowScene& scene, const
     if (scene.places.windows.empty() || !scene.art.fonts) {
         return;
     }
-    Painter(surface, scene).draw(portrait);
+    draw_in_panel_rows(surface, [&](Surface& rows) { Painter(rows, scene).draw(portrait); });
 }
 
 void clear_battle_numbers(Surface& surface, const BattleWindowPlaces& places) {
@@ -687,10 +687,12 @@ void clear_battle_numbers(Surface& surface, const BattleWindowPlaces& places) {
     if (p == nullptr) {
         return;
     }
-    for (std::int32_t y = kInsideTop; y <= kInsideBottom; ++y) {
-        const auto row = surface.pixels().row(y);
-        std::fill(row.begin() + p->from, row.begin() + p->to - 4, std::uint8_t{0});
-    }
+    draw_in_panel_rows(surface, [p](Surface& rows) {
+        for (std::int32_t y = kInsideTop; y <= kInsideBottom; ++y) {
+            const auto row = rows.pixels().row(y);
+            std::fill(row.begin() + p->from, row.begin() + p->to - 4, std::uint8_t{0});
+        }
+    });
 }
 
 }  // namespace openmoo2::ui

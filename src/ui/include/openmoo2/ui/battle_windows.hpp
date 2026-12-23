@@ -51,7 +51,7 @@ struct BattleWindowPlaces {
     [[nodiscard]] static BattleWindowPlaces for_width(std::int32_t canvas_width, const ComfortFeatures& on);
     [[nodiscard]] const Place* find(BattleWindow what) const noexcept;
     [[nodiscard]] bool has(BattleWindow what) const noexcept { return find(what) != nullptr; }
-    // The window under a point of the canvas.
+    // The window under a point of the canvas, in the original's rows of the panel.
     [[nodiscard]] const Place* at(render::Point point) const noexcept;
     // The own systems stay on the screen while the pointer is on a ship.
     [[nodiscard]] bool target_apart() const noexcept {
@@ -124,9 +124,9 @@ void clear_battle_numbers(Surface& surface, const BattleWindowPlaces& places);
 [[nodiscard]] std::optional<std::size_t> battle_window_row(render::Point point) noexcept;
 
 // The help of the lines that stand in the windows: technologies of the weapon list go on into the numbers, those of the
-// special systems belong to their window.
+// special systems belong to their window. `down`: rows the panel stands lower than in the original.
 void add_battle_window_help(ScreenHelp& help, const BattleWindowPlaces& places,
                             const std::vector<std::int16_t>& weapon_technologies,
-                            const std::vector<std::int16_t>& special_technologies);
+                            const std::vector<std::int16_t>& special_technologies, std::int32_t down = 0);
 
 }  // namespace openmoo2::ui

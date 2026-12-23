@@ -1,6 +1,6 @@
 # Filling the height (issue #438)
 
-Status 2026-12-23: **steps 1 to 6 are built** ("What step 1 built" and so on), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-23: **steps 1 to 7 are built** ("What step 1 built" and so on), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
@@ -74,7 +74,7 @@ Rows of the original's 480. "Left", "middle", "right" are the zones at 960 colum
 | Ship design (built) | 272 <- 262-271 (the frame at the left 222 <- 178-221) and 415 <- 403-414 | both lists |
 | Build (built) | 260 <- 240-259 in every column: the rails of all three panels are plain there | both lists and the description; queue and buttons stay at the bottom |
 | Colony (built) | 200 <- 199, below the panel: the frame is empty there | sky; panel and title stay at the top, buttons, officer and troops at the bottom |
-| Battle | none: more cells | the field, 3 cells for 60 rows; the panel stays at the bottom |
+| Battle (built) | none: more cells | the field, 3 cells for 60 rows; the panel stays at the bottom |
 | Pipe frame and grid | left pipe (columns 0-38) 250 <- 227-249; right pipe (the last 37) 236 <- 198-235; grid in its period of 42 | the grid; contents move down by half, name plate and buttons stay on the frame; the Rules window's list gets a line per 16 rows |
 | Hall of fame | table: before each of the ten lines, 1 row repeated; wall 432 <- 420-431; pipes 330 <- 306-329; corners 384 <- 360-383 | lines of the table become higher; the wall below the feet of the statues |
 | Score | frame as hall of fame; field before the sum | the space before the sum |
@@ -101,7 +101,7 @@ No taller pictures were made of the score screen, encyclopedia, tree, replay and
 |---|---|---|---|
 | Galaxy map, replay | any (tried 600) | any (tried 1920) | - . The whole galaxy looks small on a very large canvas: the whole view then starts one zoom step nearer |
 | Pipe frame with grid | any (tried 600) | any (tried 1920) | - . The frame stays at the edges, contents in the middle |
-| Battle | 1000 (the field has 68 rows of cells) | 1620 (81 columns of cells) | field in the middle, space goes on; the panel fills the width |
+| Battle | 1000 (the field has 68 rows of cells) | 1280; 1620 with step 10 (81 columns of cells) | the same; the panel fills the width |
 | Colonies, planets, fleets | 240, by whole rows also more | 1280 | in the middle on the darkened star field |
 | Information, report, ship design, encyclopedia, tree | 240 (much empty field) | 1280 | the same |
 | Colony, landing, ground combat, build | 240 | 1280; the continued picture has 1520 | the same |
@@ -137,7 +137,7 @@ than seven plates without scrolling (#163), a longer build queue, texts of the f
   a test for every layout checks "0 rows = same pixels, same rectangles, same help areas".
 - Classic: `uses_wide_stage` is false, so canvas and stage are 640x480 whatever the settings say. A test sets every value of the setting in Classic
   and compares the picture byte by byte.
-- The rules' own view in a battle (32 x 18 cells) stays; only `TacticalCamera` gets rows, as it has columns.
+- The rules' own view in a battle (32 x 18 cells) stays; only `TacticalCamera` has more rows and columns.
 - New tests per screen: at 0, 45, 53, 60, 120, 240 rows each new row equals its source row; every button is hit in its middle and at its corners.
 
 **Main menu, made 2026-12-23 (S67):** not a taller wide menu, but the original picture whole in the middle at the full height of the window, own space beside it
@@ -206,7 +206,6 @@ the layout the rows beside the columns (`for_width` becomes a function of both),
 | 4 | `wide_lists`, `colonies_list_screen`, `planets_list_screen`, `wide_fleets`, `fleets_actions` | `tutorial_layer` (sort bar of the colonies list) |
 | 5 | `wide_leaders`, `leaders_screen`, `wide_races`, `wide_info`, `report_screen`, `wide_design`, `ship_design_edit`, `encyclopedia_screen`, `tech_tree_screen` | the leaders' system display uses a frame at the top (`take_frame(surface, column)`) |
 | 6 | `wide_colony`, `colony_screen`, `colony_panel`, `wide_build`, `build_screen`, `wide_landscape`, `wide_scenes`, `ground_model`, `landing_screen` | the box with the colonies is a wide box: it needs the colony screen's limit |
-| 7 | `wide_tactical`, `battle_windows`, `tactical_screen`, `tactical_panel`, `tactical_devices`, `tactical_anim`, `battle_access` (compares only the width of two pictures) | - |
 | 8 | `wide_paintings`, `score_screen`; `wide_stage` for the place of a mirrored scene | the score screen's frame at the top, as for the leaders; the main menu needs nothing |
 | 9 | `app::wide_canvas`, `render::compute_presentation` | the stage's rows are rounded up to an even number, so 1680x1050 gives 526 instead of 525. **`fills_height`:** the new automatic rule is for the screens that fill by rows only. For the others `run_scaling` goes on asking for today's filling (`ScalingSettings::fill`), so that branch of `compute_presentation` stays, and 480 rows. Test every window of the table with the menu, the way to the map and back. A step chosen by the player (step 10) does not change the menu either |
 
@@ -243,6 +242,26 @@ have `for_canvas(size)` beside `for_width`; drawing, clicks, held buttons, help 
 - **Build screen:** a long list needs less squeezing: 42 lines at 640 columns stand 10 rows apart at 480 rows, 12 at 540, 13 at 600, 16 at 720. The font is chosen as on a wide canvas.
 - **Boxes:** the garrison box stands above the garrison at the bottom, the box with the colonies at the top over the panel. It has the limit of the colony screen, so both
   share one frame in every picture.
+
+## What step 7 built
+
+The battle takes up to 1280x1480 (`kTacticalLargestCanvas`: with more rows the field of 68 cells would end above the panel). Cells stay 20 pixels.
+
+| Rows of the canvas | 480 | 525 | 540 | 600 | 720 | 1480 |
+|---|---|---|---|---|---|---|
+| Rows of cells (the last one is cut by the panel, as in the original) | 18 | 20 | 21 | 24 | 30 | 68 |
+
+- **Camera:** `TacticalCamera` has a way of its own in each direction that has more cells than the battle's view, with the rules of
+  [`widescreen.md`](widescreen.md) "The battle's view and the screen's view" for both: it moves only for what is not in sight, only in the direction
+  that needs it, and to the place with the most ships in sight. A direction without more cells follows the battle's view as in the original. Up and
+  down a ship is kept 4 cells off the edge.
+- **Rules:** they know their 32 x 18 cells only. A test plays the same orders on five sizes of the canvas and compares the whole state after each.
+- **Panel:** `draw_in_panel_rows` gives the lowest 480 rows as a picture in which the panel and its windows (#468) have the original's rows, so no number
+  of the panel changed. `TacticalPanelPlaces::for_canvas` moves clicks, held buttons and help areas; the options panel stands on the panel, the box after
+  a boarding in the middle of the window.
+- **Animations** are planned in the battle's view and moved by `TacticalSetup::shift`, now with rows. Each frame of the recorded animations is also drawn with
+  45, 60, 120 or 240 more rows and compared with the one at 480.
+- **Saved battles** (#439): the line `camera` has six more numbers when the window has more than 480 rows ([`battle-save.md`](battle-save.md)).
 
 **Side by side:** steps 2 to 8 share no layout, picture or screen file. Common are only `help_areas.cpp` (3 to 7) and `tutorial_layer.cpp` (3, 4, 5, 6), where each screen
 has functions of its own: small diffs, no waiting.
@@ -289,7 +308,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 | 4 (built) | Colonies list, planets list, fleets: "What step 4 built" | M |
 | 5 (built) | Leaders, races, report, information, ship design, encyclopedia, tree: "What step 5 built" | L |
 | 6 (built) | Landscapes: colony, build, landing, ground combat: "What step 6 built" | M |
-| 7 | Battle: rows in the camera, panel at the bottom | M |
+| 7 (built) | Battle: rows in the camera, panel at the bottom: "What step 7 built" | M |
 | 8 | Score, hall of fame, mirrored scenes | M |
 | 9 | Automatic rule on, 1920x1200 at a whole number; test by a separate agent at every window of the table | S |
 | 10 | Chosen step (#454): columns beyond 1280 for map, grid, battle, main menu; setting with the steps that fit | M |

@@ -301,7 +301,7 @@ Tried with several planets, looked at in full size and not taken:
 ## The battle screen
 
 `ui/wide_tactical.hpp`: `TacticalCamera` decides which part of the battlefield is shown, `TacticalPanelPlaces` where the parts of the
-panel stand. Cells stay 20 pixels, so only columns are added; the field has 81 of them:
+panel stand. Cells stay 20 pixels, so columns are added; the field has 81 of them (rows: [`tall-screens.md`](tall-screens.md), "What step 7 built"):
 
 | Canvas | Whole cells in a row | Pixels of a cut cell at the right |
 |---|---|---|
@@ -321,16 +321,16 @@ clicks, but a ship there does not count as seen.
 The original's view of 32 x 18 cells is part of the battle's state, and rules read it (a shot at a ship outside of it moves the view, which
 fills the grid of legal cells again; [`../re/tactical-ai.md`](../re/tactical-ai.md) section 10). Therefore:
 
-- **The battle keeps its own view**, at every width, with the original's 32 x 18 cells. The simulation does not know how wide the window
+- **The battle keeps its own view**, at every size, with the original's 32 x 18 cells. The simulation does not know how wide the window
   is, so a battle ends the same way in every window.
-- The **screen has a view of its own**, `TacticalCamera::left`. Drawing, the pointer's box, clicks, ship and stack hits, scrolling,
-  animations and the radar's frame all read it, through `TacticalSetup::view_x` and `shift` (the way from the one view to
+- The **screen has a view of its own**, `TacticalCamera::corner`. Drawing, the pointer's box, clicks, ship and stack hits, scrolling,
+  animations and the radar's frame all read it, through `TacticalSetup::view_x`, `view_y` and `shift` (the way from the one view to
   the other in pixels: an animation is planned in the battle's view and moved by it when it is drawn). At 640 columns it is the battle's view.
 - **It moves only when it must.** When the battle moves its view to show something (the ship whose turn it is, a target, a ship that
   breaks up), the screen looks whether that stands whole in its own columns. If so, nothing moves. If not, it goes there: the
   ship stands at least 8 cells from the edge, and of these places the one with the most ships in sight is taken. The original puts the ship in
   the middle.
-- **Rows** are not wider, so the view still jumps up and down as in the original.
+- **Rows:** with 480 rows the view still jumps up and down as in the original; with more they follow the same rules as the columns.
 - A ship that turns and a stack that flies only in the added columns are shown too. In the original they jump to their new place, because
   nobody sees them; the events say so (`visible`) and the camera corrects it for the wider view.
 - **Scrolling**: the pointer at the left and right edge of the window, at the original's pace, until the last of the 81 columns. The
@@ -539,7 +539,6 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 ## Limits
 
 - The council, the audience and all others do not use the extra width. Each would need a layout of its own.
-- In a battle only columns are added. More rows would need a smaller panel.
 - Nothing that is a rule depends on the visible area: the map is a view only.
 
 With the comforts (#234): tooltips and messages are drawn over the whole picture; the question what lies under the

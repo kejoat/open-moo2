@@ -41,11 +41,15 @@ struct TacticalMove {
 // More steps than any battle has: a damaged save must not run for ever.
 inline constexpr std::uint32_t kTacticalMaxMoves = 2'000'000;
 
+// What a larger screen shows of the map (ui::TacticalCamera): the numbers of its columns, then those of its rows.
+inline constexpr std::size_t kTacticalCameraColumns = 9;
+using TacticalCameraMemory = std::array<int, kTacticalCameraColumns + 6>;
+
 // The moves of one battle as the screen writes them down.
 struct TacticalMoves {
     std::vector<TacticalMove> list{};
-    // What a wide screen shows of the map (ui::TacticalCamera); all zero = not wide. Never read by the rules.
-    std::array<int, 9> camera{};
+    // All zero: the screen is not larger than the original's. Never read by the rules.
+    TacticalCameraMemory camera{};
     // The battle that runs, while its screen is open.
     const TacticalState* state = nullptr;
 

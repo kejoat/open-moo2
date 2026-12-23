@@ -60,6 +60,28 @@ TEST_CASE("turn record: written and read back (#439)", "[app][battle-save]") {
     CHECK(app::format_turn_record(*back) == lines);  // saved again before anything was done
 }
 
+// The rows of the battle's view (#507): in the same line, and only from a window that has more than 480.
+TEST_CASE("turn record: the view of a battle with and without rows of its own (#507)", "[app][battle-save]") {
+    app::TurnRecord r = sample();
+    const auto camera = [&r] {
+        for (const std::string& line : app::format_turn_record(r)) {
+            if (line.starts_with("camera")) {
+                return line;
+            }
+        }
+        return std::string{};
+    };
+    CHECK(camera() == "camera 1120 4 1 2 3 5 6 7 8");  // as before the rows
+    auto& view = r.steps.back().moves->camera;
+    view = {960, 4, 1, 2, 3, 5, 6, 7, 8, 540, 30, 11, 12, 13, 25};
+    CHECK(camera() == "camera 960 4 1 2 3 5 6 7 8 540 30 11 12 13 25");
+    const auto back = app::parse_turn_record(app::format_turn_record(r));
+    REQUIRE(back.has_value());
+    CHECK(back->steps.back().moves->camera == view);
+    CHECK_FALSE(
+        app::parse_turn_record(std::vector<std::string>{"battle", "camera 960 4 1 2 3 5 6 7 8 540"}).has_value());
+}
+
 TEST_CASE("turn record: damaged lines are refused, never a crash (#439)", "[app][battle-save]") {
     for (const std::string line : {"options x", "options 70000", "switches 1 0", "council-winner 8", "answer 1 2",
                                    "check abc", "given-up", "camera 1", "step 4", "invader-prices 1 2", "nonsense"}) {
