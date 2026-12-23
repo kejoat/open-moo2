@@ -47,6 +47,7 @@ enum class MonitorState : std::uint8_t {
     too_slow,     // frames were too slow even in the cheap form: off
 };
 
+// What the window reports to the program.
 enum class EventType : std::uint8_t { quit, key_down, resized, mouse_move, mouse_down, mouse_up, mouse_wheel };
 
 // Modifier bits of Event::modifiers (either side of the keyboard).
@@ -63,6 +64,7 @@ struct Event {
     std::int32_t wheel = 0;      // mouse_wheel: rows scrolled, positive = up (away from the user)
 };
 
+// SDL's codes of the keys the program names.
 namespace keys {
 inline constexpr std::uint32_t backspace = 0x08;
 inline constexpr std::uint32_t tab = 0x09;
@@ -85,6 +87,7 @@ inline constexpr std::uint32_t keypad_minus = 0x40000056;
 inline constexpr std::uint32_t keypad_plus = 0x40000057;
 }  // namespace keys
 
+// The game's window: shows the picture and reports input.
 class Window {
 public:
     // Throws PlatformError. Needs a live Platform.

@@ -46,6 +46,7 @@ constexpr unsigned char kGlowMsl[] = {
 #include "shader_blobs/monitor_glow.msl.inc"
 };
 
+// The compiled shaders of one format of the graphics driver.
 struct Blob {
     const unsigned char* code;
     std::size_t size;
@@ -99,6 +100,7 @@ SDL_FRect whole(render::Size size) {
 
 }  // namespace
 
+// Loads the three shaders for the graphics driver; the error says why not.
 std::string MonitorPasses::create(SDL_Renderer* renderer) {
     destroy();
     renderer_ = renderer;
@@ -141,9 +143,12 @@ std::string MonitorPasses::create(SDL_Renderer* renderer) {
     if (!error.empty()) {
         destroy();
     }
+    OPENMOO2_LOG_DEBUG("platform", "old monitor look: shaders loaded, format {:#x}",
+                       static_cast<std::uint64_t>(format->format));
     return error;
 }
 
+// Frees textures, states and shaders.
 void MonitorPasses::destroy() noexcept {
     for (SDL_Texture** texture : {&mid_, &small_}) {
         SDL_DestroyTexture(*texture);
@@ -166,10 +171,12 @@ void MonitorPasses::destroy() noexcept {
     renderer_ = nullptr;
 }
 
+// A render target of this size, made anew when the size changes.
 SDL_Texture* MonitorPasses::target(SDL_Texture*& texture, render::Size& held, render::Size size, SDL_BlendMode blend) {
     if (texture != nullptr && held == size) {
         return texture;
     }
+    OPENMOO2_LOG_TRACE("platform", "old monitor look: render target {}x{}", size.w, size.h);
     SDL_DestroyTexture(texture);
     texture = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, size.w, size.h);
     held = size;
@@ -180,6 +187,7 @@ SDL_Texture* MonitorPasses::target(SDL_Texture*& texture, render::Size& held, re
     return texture;
 }
 
+// Draws the picture with the look: scanlines, glow from a small copy, colour stripes.
 bool MonitorPasses::draw(SDL_Texture* source, render::Rect dest, render::Size canvas, const MonitorValues& values,
                          bool cheap) {
     if (!ready() || dest.empty()) {

@@ -21,8 +21,10 @@
 namespace openmoo2::platform {
 namespace {
 
+// Set while a Platform exists.
 std::atomic<bool> g_alive{false};
 
+// SDL's packed version number as text.
 std::string version_text(int v) {
     return std::format("{}.{}.{}", SDL_VERSIONNUM_MAJOR(v), SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v));
 }
@@ -58,12 +60,14 @@ void SDLCALL sdl_log_output(void* /*userdata*/, int category, SDL_LogPriority pr
     }
 }
 
+// Sets an SDL hint; a failure is only a warning.
 void set_hint(const char* name, const char* value, SDL_HintPriority priority = SDL_HINT_NORMAL) {
     if (!SDL_SetHintWithPriority(name, value, priority)) {
         detail::warn_sdl_error("SDL_SetHintWithPriority", std::format("{}={}", name, value));
     }
 }
 
+// The video drivers this SDL has, for the log and errors.
 std::string list_video_drivers() {
     std::string list;
     const int count = SDL_GetNumVideoDrivers();
@@ -76,6 +80,7 @@ std::string list_video_drivers() {
 
 }  // namespace
 
+// Starts SDL (video and events); headless takes dummy drivers and the software renderer.
 Platform::Platform(const InitOptions& options) : headless_(options.headless) {
     OPENMOO2_LOG_SCOPE("Platform::Platform", "app={} headless={}", options.app_name, options.headless);
     if (g_alive.exchange(true)) {
@@ -132,6 +137,7 @@ Platform::Platform(const InitOptions& options) : headless_(options.headless) {
                       info_.display_width, info_.display_height);
 }
 
+// Stops SDL.
 Platform::~Platform() {
     OPENMOO2_LOG_DEBUG("platform", "SDL_Quit");
     SDL_Quit();

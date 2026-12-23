@@ -14,6 +14,7 @@
 
 namespace openmoo2::platform {
 
+// What the dialog and its callback share.
 struct FileDialog::State {
     std::mutex mutex;
     bool busy = false;
@@ -26,6 +27,7 @@ struct FileDialog::State {
 
 namespace {
 
+// A path as UTF-8, as SDL takes it.
 std::string utf8(const std::filesystem::path& p) {
     const auto u8 = p.u8string();
     return {u8.begin(), u8.end()};
@@ -63,6 +65,7 @@ void FileDialog::open_file(Window& parent, std::string_view filter_name, std::st
     {
         const std::scoped_lock lock(state_->mutex);
         if (state_->busy) {
+            OPENMOO2_LOG_DEBUG("platform", "file dialog not opened: one is open already");
             return;
         }
         state_->busy = true;
@@ -82,6 +85,7 @@ void FileDialog::open_folder(Window& parent, const std::filesystem::path& start)
     {
         const std::scoped_lock lock(state_->mutex);
         if (state_->busy) {
+            OPENMOO2_LOG_DEBUG("platform", "folder dialog not opened: one is open already");
             return;
         }
         state_->busy = true;

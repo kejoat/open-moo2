@@ -19,6 +19,7 @@
 namespace openmoo2::platform {
 namespace {
 
+// SDL objects, freed with their owners.
 struct WindowDeleter {
     void operator()(SDL_Window* w) const noexcept { SDL_DestroyWindow(w); }
 };
@@ -42,6 +43,7 @@ render::Size automatic_size(render::Size base) {
 
 }  // namespace
 
+// The window's SDL objects and what was asked of it.
 struct Window::Impl {
     std::unique_ptr<SDL_Window, WindowDeleter> window;
     std::unique_ptr<SDL_Renderer, RendererDeleter> renderer;
@@ -97,6 +99,7 @@ struct Window::Impl {
     }
 };
 
+// Creates the window and its renderer.
 Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
     OPENMOO2_LOG_SCOPE("Window::Window", "title={} size={}x{} fullscreen={}", options.title, options.size.w,
                        options.size.h, options.fullscreen);
@@ -127,6 +130,7 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
                       impl_->renderer_name);
 }
 
+// Makes the renderer (anew): the graphics card's for the monitor look, else SDL's default, else software.
 void Window::create_renderer(bool graphics_card) {
     impl_->passes.destroy();
     impl_->enlarged.reset();
@@ -156,9 +160,11 @@ void Window::create_renderer(bool graphics_card) {
         SDL_GetRendererName(impl_->renderer.get()) != nullptr ? SDL_GetRendererName(impl_->renderer.get()) : "?";
     if (impl_->vsync && !SDL_SetRenderVSync(impl_->renderer.get(), 1)) {
         detail::warn_sdl_error("SDL_SetRenderVSync", "1");
+        OPENMOO2_LOG_DEBUG("platform", "renderer '{}' made, vsync={}", impl_->renderer_name, impl_->vsync);
     }
 }
 
+// Takes new settings of the old monitor look (#307).
 void Window::set_monitor_look(const MonitorValues& values) {
     if (values == impl_->monitor) {
         return;
@@ -168,6 +174,7 @@ void Window::set_monitor_look(const MonitorValues& values) {
     impl_->watchdog.reset(false);
     impl_->last_present = std::chrono::steady_clock::now();
     if (!values.enabled()) {
+        OPENMOO2_LOG_DEBUG("platform", "old monitor look off");
         impl_->monitor_state = MonitorState::off;
         return;  // the renderer stays: the plain picture is drawn without any pass
     }
@@ -204,6 +211,7 @@ const std::string& Window::renderer_name() const noexcept {
     return impl_->renderer_name;
 }
 
+// SDL's events as the program's own.
 std::vector<Event> Window::poll_events() {
     std::vector<Event> events;
     SDL_Event e;
@@ -254,6 +262,7 @@ std::vector<Event> Window::poll_events() {
                 break;
             }
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+                OPENMOO2_LOG_DEBUG("platform", "window resized, output {}x{} pixels", output_size().w, output_size().h);
                 events.push_back({.type = EventType::resized});
                 break;
             default:
@@ -263,6 +272,7 @@ std::vector<Event> Window::poll_events() {
     return events;
 }
 
+// The drawing area in pixels.
 render::Size Window::output_size() const {
     int w = 0;
     int h = 0;
@@ -272,12 +282,14 @@ render::Size Window::output_size() const {
     return {w, h};
 }
 
+// Where the picture goes in the window, with the curve the look bends it by.
 render::Presentation Window::layout(const render::ScalingSettings& settings) const {
     render::Presentation p = render::compute_presentation(output_size(), settings);
     p.curve = impl_->monitor_drawn() && !impl_->cheap ? impl_->monitor.curve : 0;
     return p;
 }
 
+// Shows an indexed picture through its palette.
 void Window::present(const render::Framebuffer8& canvas, const formats::Palette& palette,
                      const render::Presentation& presentation) {
     if (canvas.size() != presentation.logical) {
@@ -289,6 +301,7 @@ void Window::present(const render::Framebuffer8& canvas, const formats::Palette&
     present(impl_->rgba, presentation);
 }
 
+// Shows a finished picture: upload, enlarge if wanted, the monitor look, present.
 void Window::present(const render::Rgba32Image& picture, const render::Presentation& presentation) {
     const render::Size size = picture.size;
     if (size != presentation.logical) {
@@ -303,6 +316,7 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
         if (!impl_->texture) {
             detail::throw_sdl_error("SDL_CreateTexture", std::format("size={}x{}", size.w, size.h));
         }
+        OPENMOO2_LOG_DEBUG("platform", "picture size {}x{}", size.w, size.h);
         impl_->texture_size = size;
     }
     if (!SDL_UpdateTexture(impl_->texture.get(), nullptr, picture.bytes.data(), static_cast<int>(picture.pitch()))) {
@@ -369,6 +383,7 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
     }
 }
 
+// The picture enlarged by a whole number, for sharp scaling and the curve.
 SDL_Texture* Window::enlarge(const render::Presentation& p) {
     SDL_Renderer* renderer = impl_->renderer.get();
     const render::Size from = p.logical;
@@ -382,6 +397,7 @@ SDL_Texture* Window::enlarge(const render::Presentation& p) {
                                    std::format("enlarged {}x{}, plain scaling instead", size.w, size.h));
             return nullptr;
         }
+        OPENMOO2_LOG_DEBUG("platform", "enlarged picture {}x{}", size.w, size.h);
         impl_->enlarged_size = size;
         if (!SDL_SetTextureScaleMode(impl_->enlarged.get(), SDL_SCALEMODE_LINEAR)) {
             detail::warn_sdl_error("SDL_SetTextureScaleMode", "linear");
@@ -396,24 +412,29 @@ SDL_Texture* Window::enlarge(const render::Presentation& p) {
     return ok ? impl_->enlarged.get() : nullptr;
 }
 
+// The SDL_Window, for the dialogs.
 void* Window::native_handle() const noexcept {
     return impl_->window.get();
 }
 
+// Shows or hides the system's mouse pointer.
 void Window::set_system_pointer_visible(bool visible) {
     if (visible == impl_->pointer_visible) {
         return;
     }
     const bool ok = visible ? SDL_ShowCursor() : SDL_HideCursor();
     if (ok) {
+        OPENMOO2_LOG_DEBUG("platform", "system pointer visible={}", visible);
         impl_->pointer_visible = visible;
     } else {
         detail::warn_sdl_error(visible ? "SDL_ShowCursor" : "SDL_HideCursor", "");
     }
 }
 
+// Switches between window and borderless fullscreen.
 void Window::toggle_fullscreen() {
     impl_->fullscreen = !impl_->fullscreen;
+    OPENMOO2_LOG_INFO("platform", "fullscreen {}", impl_->fullscreen ? "on" : "off");
     if (!SDL_SetWindowFullscreen(impl_->window.get(), impl_->fullscreen)) {
         detail::warn_sdl_error("SDL_SetWindowFullscreen", impl_->fullscreen ? "true" : "false");
         impl_->fullscreen = !impl_->fullscreen;
