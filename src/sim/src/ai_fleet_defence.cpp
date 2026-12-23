@@ -7,12 +7,15 @@
 #include <utility>
 #include <vector>
 
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
 
 namespace openmoo2::sim {
 
 namespace {
 
+// Threats are looked at over 10 turns; kTripEta is the byte of a trip plan with its turns.
 constexpr int kTurns = 10;
 constexpr int kMonsterClasses = 7;
 constexpr int kMissionDefend = 5;
@@ -69,6 +72,7 @@ int AiFleets::compare_ratios(std::uint32_t a, std::uint32_t b, std::uint32_t c, 
     }
 }
 
+// Strength of empire `e` that is at the star (at_star) or can be there (reach) against `foe` within `turn` turns.
 std::uint32_t AiFleets::at_star(int star, int e, int foe, int turn) const {
     return rd32(fd_.at_star, static_cast<std::size_t>(star * 0xA00 + e * 0x140 + foe * 0x28 + turn * 4));
 }
@@ -77,6 +81,7 @@ std::uint32_t AiFleets::reach(int star, int e, int foe, int turn) const {
     return rd32(fd_.reach, static_cast<std::size_t>(star * 0xA00 + e * 0x140 + foe * 0x28 + turn * 4));
 }
 
+// The star a ship is at or flies to (the word holds star + 500 or + 1000 in flight).
 int AiFleets::ship_destination(int ship) const {
     auto& sh = ai_.state().ships;
     int loc = sh.u16(ship, 0x65);
@@ -89,6 +94,7 @@ int AiFleets::ship_destination(int ship) const {
     return s16c(loc);
 }
 
+// The ship's lowest strength against the empires and monster classes of `mask` at the star, 0x7FFF with none.
 int AiFleets::fleet_strength_at(int ship, int mask, int star) {
     const bool neb = st().stars.u8(star, 0x6F) != 0;
     int best = 0x7FFF;
@@ -120,6 +126,7 @@ int AiFleets::fleet_strength_at(int ship, int mask, int star) {
     return best;
 }
 
+// Turns from star `a` to `b` and the first stop on the way, cached per (a, b, owner).
 std::pair<int, int> AiFleets::turns_and_hop(int owner, int a, int b, bool any_star) {
     // 0xD3576 with the output word requested: (turns, first hop or 0xFFFF); cache [a][b][owner] 4 bytes.
     auto& cache = fd_.stop_cache;
@@ -185,6 +192,7 @@ std::pair<int, int> AiFleets::turns_and_hop(int owner, int a, int b, bool any_st
     return {any_star ? cache[c + 2] : cache[c], hop_byte < no_stop() ? hop_byte : 0xFFFF};
 }
 
+// The same from where the ship is now (cached per ship and star).
 std::pair<int, int> AiFleets::ship_turns(int ship, int star) {
     // 0xD383F: cache [ship][star] (turns, hop): hop 0xFF = not computed yet, no_stop() (0x48) = none.
     auto& t2 = fd_.ship_turns2;
@@ -240,6 +248,7 @@ std::pair<int, int> AiFleets::ship_turns(int ship, int star) {
     return {t2[e], t2[e + 1] < no_stop() ? t2[e + 1] : 0xFFFF};
 }
 
+// The warships that may defend: those that can be re-ordered and those already under way to a threatened star.
 std::vector<int> AiFleets::defence_ships(const StarIndex& index) {
     // 0xD99D8
     std::vector<int> out;
@@ -263,6 +272,7 @@ std::vector<int> AiFleets::defence_ships(const StarIndex& index) {
     return out;
 }
 
+// Gives up the stars where no turn has less enemy strength than own reach (a weak empire keeps its last one).
 void AiFleets::drop_hopeless(std::vector<Threat>& recs, bool weak) {
     // 0xD983F
     for (int r = static_cast<int>(recs.size()) - 1; r >= 0; --r) {
@@ -283,6 +293,7 @@ void AiFleets::drop_hopeless(std::vector<Threat>& recs, bool weak) {
         if (ok || (weak && recs.size() <= 1)) {
             continue;
         }
+        OPENMOO2_LOG_TRACE("sim", "ai fleet defence: empire {} gives up star {}", p_, rec.star);
         recs.erase(recs.begin() + r);
         for (int i = 0; i < kTurns; ++i) {
             star_marks_[static_cast<std::size_t>(rec.star * kTurns + i)] = 1;
@@ -290,6 +301,7 @@ void AiFleets::drop_hopeless(std::vector<Threat>& recs, bool weak) {
     }
 }
 
+// Gives every defender the threatened star it helps most and moves it; repeats without stars it cannot cover.
 void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& index, bool weak) {
     // 0xD9A7E
     auto& sh = st().ships;
@@ -299,6 +311,7 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
     std::vector<std::uint8_t> first_cover = defence_stale_;
     std::vector<std::uint8_t> need(star_slots, 0);
     std::vector<int> str_at(star_slots, 0);
+    // Until the choice stays: each round may drop the last star.
     bool done = false;
     while (!done && !recs.empty()) {
         std::array<std::uint8_t, kFleetShipSlots> rec_star{};
@@ -307,6 +320,7 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
         rec_star.fill(0xFF);
         via.fill(0xFF);
         std::vector<std::array<std::uint32_t, kTurns>> assigned(star_slots);
+        // Each ship takes the reachable star it gets to first; ties by how far that star is covered.
         for (auto it = ships.rbegin(); it != ships.rend(); ++it) {
             const int ship = *it;
             const auto su = static_cast<std::size_t>(ship);
@@ -364,6 +378,7 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
                 }
             }
         }
+        // Which stars are covered, and from which turn on they have more than enough.
         bool drop = false;
         for (int r = static_cast<int>(recs.size()) - 1; r >= 0; --r) {
             const Threat& rec = recs[static_cast<std::size_t>(r)];
@@ -388,10 +403,13 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
             }
         }
         if (drop) {
+            OPENMOO2_LOG_TRACE("sim", "ai fleet defence: empire {} cannot cover star {}, it is left out", p_,
+                               recs.back().star);
             recs.pop_back();
             continue;
         }
         done = true;
+        // The moves: ships that would arrive too late stay; early ones wait.
         for (auto it = ships.rbegin(); it != ships.rend(); ++it) {
             const int ship = *it;
             const auto su = static_cast<std::size_t>(ship);
@@ -422,6 +440,9 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
                 }
             }
             set_destination({ship}, dest, trip);
+            OPENMOO2_LOG_DEBUG("sim",
+                               "ai fleet defence: empire {} sends ship {} to defend star {} by way of {} ({} turns)",
+                               p_, ship, static_cast<int>(rec_star[su]), dest, eta);
             // a defender between stars (pt -1) clears the previous empire's last entry; empire 0 would write in
             // front of the table (left out)
             if (p_ * fd_.fleet_row() + pt * 2 >= 0) {
@@ -432,6 +453,7 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
     defence_stale_ = first_cover;  // the next empire of the pass finds these bytes on the stack
 }
 
+// The own stars under threat with the strength against them by turn.
 std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
     std::vector<Threat> recs;
     index.assign(static_cast<std::size_t>(fd_.stars), 0xFF);
@@ -442,6 +464,7 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
         if (((stars.u8(s, 0x38) >> p_) & 1) == 0) {
             continue;
         }
+        // Fleets on the way that the empire sees.
         const auto su = static_cast<std::size_t>(s);
         for (int foe = np - 1; foe >= 0; --foe) {
             if (foe == p_) {
@@ -479,6 +502,7 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
             }
         }
     }
+    // Monsters in orbit of or under way to own stars.
     // monsters in orbit of or flying to own colonised stars: [star][class] turn and strength
     struct Mon {
         int turn = 0;
@@ -516,6 +540,7 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
         }
         seen = true;
     }
+    // They join the star's record, one bit per monster class.
     if (seen) {
         for (int cls = kMonsterClasses - 1; cls >= 0; --cls) {
             const int bit = 1 << (cls + 8);
@@ -542,10 +567,12 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
     return recs;
 }
 
+// Defence part of one empire's planner.
 void AiFleets::defence() {
     // 0xD9F85
     StarIndex index(static_cast<std::size_t>(fd_.stars), 0);
     std::vector<Threat> recs = defence_threats(index);
+    OPENMOO2_LOG_TRACE("sim", "ai fleet defence: empire {} has {} threatened stars", p_, recs.size());
     if (!recs.empty()) {
         assign_defenders(recs, index, ai_.data().empire_s16(p_, 6) <= 3);
     }
