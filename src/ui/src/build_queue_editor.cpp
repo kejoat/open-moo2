@@ -41,6 +41,11 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
         }
     }
     committed_ships_ = static_cast<int>(committed_codes_.size());
+    base_listed_ = count_of(sim::kColonyBaseBuilding) < free_planets_;
+}
+
+bool BuildQueueEditor::colony_base_listed() const noexcept {
+    return whole_moves_ ? count_of(sim::kColonyBaseBuilding) < free_planets_ : base_listed_;
 }
 
 bool BuildQueueEditor::in_queue(std::int16_t code) const noexcept {
@@ -143,8 +148,12 @@ BuildNotice BuildQueueEditor::click_ship(std::int16_t code) {
     if (code == sim::kQueueGap || code == sim::kQueueEmpty) {
         return BuildNotice::none;
     }
-    if (is_building(code)) {
-        return add(code);  // building 11
+    if (is_building(code)) {  // building 11
+        base_listed_ = count_of(code) < free_planets_;
+        if (!whole_moves_ && !base_listed_ && !ships_.empty()) {
+            return click_ship(ships_.front().code);
+        }
+        return add(code);
     }
     for (const sim::BuildListEntry& e : ships_) {
         if (e.code == code && e.dim) {

@@ -125,7 +125,13 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
 
 - A building-list entry not in the queue is appended at the first empty slot, one in the queue is **removed** (toggle). A
   ship-list entry is appended (repeatable). No empty slot: the notice of E 0x188. Building 11 more often than free planets:
-  E 0x232. The bought first item cannot be removed or moved, nor can anything move before it: E 0x23A.
+  E 0x232 (the original cannot get there, next point). The bought first item cannot be removed or moved, nor can anything move before it: E 0x23A.
+- **Building 11 stays in the ship list one click too long.** The list (0xAFF9E) is made only when the screen opens and when the entry of
+  building 11 is clicked, there from the queue *before* the item is added. After the item for the last free planet the entry still
+  stands; the next click on it makes the list anew, building 11 is gone, and **the entry that now stands in its row is added**
+  (freighters). A building 11 taken out of the queue does not come back to the list. *Verified* 2026-12-23 (#235: after the
+  only free planet was taken, a click on the second row added the item that stands there with building 11 above it); the second click on
+  building 11 itself is *static* (0xB2D21). `fix.ui.queue_moves` lets the list follow the queue.
 - A queue-slot click **picks the item up**. All seven slots have a field and the handler does not look at the item, so **an empty
   slot is picked, too**: the next click on a slot then moves nothing and only ends the pick, an entry of the lists goes to the end
   as usual, and Escape ends the pick instead of closing the screen (*verified* 2026-12-23, #235: a click on an empty slot, one on the
