@@ -3731,9 +3731,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
         return Unexpected<std::string>{art.error()};
     }
     const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
-    return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::HallScreen>(load_hall(session), std::move(*art), std::function<ui::Transition()>{},
-                                         classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key)};
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::HallScreen>(
+        load_hall(session), std::move(*art), [] { return ui::Transition::pop().fading(true, false); },
+        classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key)};
 }
 
 // The end of a game: per empire of the score list the ending clips, the score and the hall of fame; then finish.

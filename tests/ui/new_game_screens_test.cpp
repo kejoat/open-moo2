@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "held_walk.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -380,6 +381,22 @@ TEST_CASE("banner screen: a click on a banner picks its colour", "[ui][newgame]"
     screen.handle(click_up({230, 150}));
     REQUIRE(chosen.size() == 2);
     CHECK(chosen[1] == 1);
+}
+
+TEST_CASE("main menu: the credits begin again after another full screen", "[ui][newgame]") {
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<ui::MainMenuScreen>(menu_art(), nullptr));
+    const auto* menu = dynamic_cast<const ui::MainMenuScreen*>(stack.top());
+    REQUIRE(menu != nullptr);
+    for (int i = 0; i < 400; ++i) {
+        stack.tick();
+    }
+    CHECK(menu->state().credit_step > 0);
+    stack.push(std::make_unique<ui::NewGameOptionsScreen>(options_art(), nullptr));
+    CHECK(menu->state().credit_step > 0);
+    stack.request(ui::Transition::pop());
+    REQUIRE(stack.top() == menu);
+    CHECK(menu->state().credit_step == -1);
 }
 
 TEST_CASE("main menu: the credit roll starts after 1.8 seconds and steps 6 times a second", "[ui][newgame]") {
