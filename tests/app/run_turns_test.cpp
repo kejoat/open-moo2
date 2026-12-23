@@ -18,6 +18,8 @@
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -378,6 +380,30 @@ TEST_CASE("message log: a place the player does not know is no place, now and at
     g.session.save = save;
     CHECK(app::event_place_known(g.session, view, {EventKind::colony, 5, EventPlace::colony, 0, "x"}));
     CHECK_FALSE(app::event_place_known(g.session, view, {EventKind::event, 5, EventPlace::colony, 1, "x"}));
+    // An empire is a place only when the race screen lists it: met, gone, or any for a viewer who sees all (#462).
+    const auto viewer = g.session.viewer;
+    const std::size_t other = viewer + 1U;
+    const auto empire = [&] {
+        return app::event_place_known(g.session, view,
+                                      {EventKind::event, 5, EventPlace::empire, static_cast<int>(other), "x"});
+    };
+    const auto set = [&](std::size_t player, std::size_t offset, std::uint8_t value) {
+        auto next = std::make_shared<save::SaveFile>(*g.session.save);
+        next->players[player].raw[offset] = value;
+        g.session.save = std::move(next);
+    };
+    set(viewer, save::kPlayerContactOffset + other, 0);
+    set(viewer, save::kPlayerGalacticLoreOffset, 0);
+    set(other, save::kPlayerEliminatedOffset, 0);
+    CHECK_FALSE(empire());
+    set(viewer, save::kPlayerContactOffset + other, 1);
+    CHECK(empire());
+    set(viewer, save::kPlayerContactOffset + other, 0);
+    set(viewer, save::kPlayerGalacticLoreOffset, 1);
+    CHECK(empire());
+    set(viewer, save::kPlayerGalacticLoreOffset, 0);
+    set(other, save::kPlayerEliminatedOffset, 1);
+    CHECK(empire());
     // A stored place the player does not know is refused as well (the window checks again at the click).
     const auto live = app::session_galaxy_view(g.session);
     REQUIRE(live.has_value());
