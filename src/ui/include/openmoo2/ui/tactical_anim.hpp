@@ -26,6 +26,9 @@ namespace openmoo2::ui {
 struct TacticalScene {
     TacticalSetup setup{};
     sim::TacticalState state{};
+    std::shared_ptr<const TacticalScene> radar{};  // a panel: the last flight's still picture, whose radar is on it
+    std::shared_ptr<const TacticalScene> below{};  // drawn under its ships: the map of the blast that led to this one
+    std::int32_t below_tick = 0;
 };
 
 struct TacticalBoardingBox;
@@ -73,6 +76,9 @@ public:
             beam_colours_ = beam_art_->first_colours;
         }
     }
+
+    // The colours that the last beams have left on the screen.
+    [[nodiscard]] const std::array<formats::Vga6, 32>& colours() const noexcept { return beam_colours_; }
 
     // The pictures of the explosions, for the number of their frames.
     void set_effect_art(std::shared_ptr<const TacticalEffectArt> art) { effect_art_ = std::move(art); }
@@ -128,6 +134,8 @@ private:
 
     void keep_pulse();
     void over_stored(TacticalFrame& frame) const;
+    void in_turn(TacticalFrame& frame, const sim::TacticalState& state);
+    void record_event(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_stacks(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_break_up(const sim::TacticalEvent& event, const sim::TacticalState& state);
@@ -135,6 +143,7 @@ private:
     void record_cloak(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_teleport(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_leave(const sim::TacticalEvent& event, const sim::TacticalState& state);
+    void record_bombs(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_blast(const sim::TacticalEvent& event, const sim::TacticalState& state);
 
     MakeSetup make_setup_;
@@ -165,13 +174,17 @@ private:
         int facing = 0;
     };
     std::optional<OldFacing> old_facing_{};
+    int turned_ = -1;   // the ship that has just turned a step where it is; stacks that reach it hit it now
     int turning_ = -1;  // a ship that turns where it is, and what the panel showed before
     std::shared_ptr<const TacticalScene> before_turn_{};
     std::shared_ptr<const TacticalScene> before_fire_{};  // what the panel shows during a volley
     std::shared_ptr<const TacticalScene> bars_{};  // but for the ship's status after a beam was thrown back at it
     sim::TacticalEvent blast_{};                   // the blast that is being recorded
+    bool answered_ = false;  // the current ship has shot at the stacks: its lists are drawn again (word 0x1918f4)
     std::shared_ptr<const TacticalScene> blast_scene_{};
     std::int32_t blast_tick_ = 0;
+    std::shared_ptr<const TacticalScene> blast_stored_{};  // the map of the last blast, until the screen is made anew
+    std::int32_t blast_stored_tick_ = 0;
     std::vector<audio::EffectOrder> pending_{};  // sounds for the next frame
 };
 

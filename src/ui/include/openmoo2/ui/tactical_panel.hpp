@@ -96,6 +96,7 @@ struct TacticalPanelArt {
     using Burning = std::vector<std::shared_ptr<const render::Sprite>>;
     std::array<std::vector<Burning>, 2> missiles{};
     std::array<std::vector<Burning>, 2> fighters{};
+    std::array<std::vector<Burning>, 2> raiders{};  // the fighters of side 8
     std::shared_ptr<const NoticeBoxArt> notice{};
     std::shared_ptr<const ConfirmBoxArt> confirm{};
     std::shared_ptr<const BattlePortraitArt> portraits{};  // shield outlines, the colony's lines
@@ -107,6 +108,7 @@ struct TacticalPanelArt {
 struct TacticalPanelLine {
     enum class Look : std::uint8_t { normal, lit, used, off };
     int slot = 0;  // weapon slot (or special id)
+    int row = 0;   // the line it stands on: an empty weapon slot leaves its line free
     std::string count{};
     std::string text{};
     Look look = Look::normal;
@@ -188,6 +190,8 @@ void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, cons
 void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                             const sim::RecordTable& stacks, std::int32_t tick, int stack,
                             std::optional<std::int32_t> left = std::nullopt);
+// Whether the current ship belongs to a human player (also when AUTO plays it).
+[[nodiscard]] bool tactical_human_ship(const sim::TacticalState& state);
 // The computer plays the ship: its own or one of a player with AUTO.
 [[nodiscard]] bool tactical_computer_plays(const sim::TacticalState& state, int ship);
 // The panel's contents over the panel picture. `portrait(ship)` gives the picture of a record for the portrait window.
@@ -197,7 +201,8 @@ void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const
 struct TacticalRadarNow {
     const sim::TacticalState* state = nullptr;
     bool all = false;
-    std::optional<std::int32_t> pulse_kept{};  // the tick whose pulse the blob at the old place kept; none: no pulse
+    const sim::TacticalState* still = nullptr;  // the still picture of a flight since then has drawn everything anew
+    std::optional<std::int32_t> pulse_kept{};   // the tick whose pulse the blob at the old place kept; none: no pulse
 };
 using TacticalPortrait = std::function<std::shared_ptr<const render::Sprite>(int ship)>;
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,

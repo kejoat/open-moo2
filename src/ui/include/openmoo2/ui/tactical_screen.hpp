@@ -160,7 +160,8 @@ struct TacticalArt {
     std::array<std::shared_ptr<const render::Sprite>, kTacticalLayerCount> layers{};
     std::shared_ptr<const render::Sprite> panel{};
     std::shared_ptr<const render::Sprite> planet{};
-    std::shared_ptr<const render::Sprite> planet_portrait{};                      // the small picture in the panel
+    std::shared_ptr<const render::Sprite> planet_pixels{};    // the same as pixels, for the light of its shield
+    std::shared_ptr<const render::Sprite> planet_portrait{};  // the small picture in the panel
     std::array<std::array<std::shared_ptr<const render::Sprite>, 4>, 3> rings{};  // [size][frame]
     // Ship pictures by (colour, picture, step, animation frame, flip x, flip y, defender), made once. A defender's
     // picture uses the colours 96..127 instead of 32..63.

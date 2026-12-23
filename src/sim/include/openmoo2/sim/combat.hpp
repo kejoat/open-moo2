@@ -228,6 +228,8 @@ struct CombatHooks {
     std::function<std::pair<int, int>(int)> center_offsets = [](int) { return std::pair<int, int>{0, 0}; };
     // the view snaps to a ship not fully on screen, with the effects on or (true) always (view = game state, Q9)
     std::function<void(int, bool)> show_ship = [](int, bool) {};
+    // A web has done its lasting damage to a ship: what the four facings took together.
+    std::function<void(int, const ShipDamageResult&)> web_damage = [](int, const ShipDamageResult&) {};
     // The stored energy has been released at a ship (attacker, target, what it did); the target is still there.
     std::function<void(int, int, const ShipDamageResult&)> energy_released = [](int, int, const ShipDamageResult&) {};
     // A special weapon is used at a ship and shown, before and after it did its work.

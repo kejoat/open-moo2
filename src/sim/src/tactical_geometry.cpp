@@ -151,6 +151,18 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
             tell({.kind = TacticalEvent::Kind::view, .ship = i});
         }
     };
+    h.web_damage = [this](int i, const ShipDamageResult& done) {
+        if (listener_ && effects_on()) {
+            const auto [ox, oy] = center_offsets(i);
+            tell({.kind = TacticalEvent::Kind::web_hit,
+                  .ship = i,
+                  .target = i,
+                  .x = ships().u8(i, sf::grid_x) * 20 + ox,
+                  .y = ships().u8(i, sf::grid_y) * 20 + oy,
+                  .damage = done.damage,
+                  .absorbed = done.absorbed});
+        }
+    };
     h.energy_released = [this](int a, int t, const ShipDamageResult& done) {
         if (listener_ && effects_on()) {
             tell_energy(a, t, done);

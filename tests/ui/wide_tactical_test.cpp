@@ -513,6 +513,120 @@ TEST_CASE("tactical panel: a stack whose middle is off the map is not drawn at a
     CHECK_FALSE(drawn(kLeft + 100, kBottom));
 }
 
+// The fighters of side 8 are pictures of their own (0x4a269).
+TEST_CASE("tactical panel: the raiders' fighters are not those of an empire (#252)", "[ui][tactical]") {
+    constexpr int kFighter = 0x1F, kSide = 24, kEmpire = 9, kRaid = 7;
+    const auto block = [](int colour) {
+        auto s = std::make_shared<render::Sprite>();
+        s->size = {kSide, kSide};
+        s->coding = render::Sprite::Coding::raw;
+        s->bytes.assign(static_cast<std::size_t>(kSide * kSide), static_cast<std::uint8_t>(colour));
+        return std::shared_ptr<const render::Sprite>{std::move(s)};
+    };
+    ui::TacticalPanelArt art;
+    for (std::size_t side = 0; side < 2; ++side) {
+        art.fighters.at(side).assign(std::size_t{4} * 16, {block(kEmpire)});
+        art.raiders.at(side).assign(16, {block(kRaid)});
+    }
+    sim::TacticalState s = two_ships(25, 55);
+    sim::RecordTable& K = s.combat.stacks;
+    K.w16(0, mf::weapon, kFighter);
+    K.w16(0, mf::count, 4);
+    K.w16(0, mf::x, (s.view_x + 5) * 20);
+    K.w16(0, mf::y, (s.view_y + 5) * 20);
+    for (const int owner : {0, 7, 8}) {
+        K.w16(0, mf::owner, owner);
+        ui::Surface surface;
+        ui::draw_tactical_stacks(surface, art, s, classic().combat, 1, -1, -1, std::nullopt);
+        std::ptrdiff_t empire = 0, raid = 0;
+        for (std::int32_t row = 0; row < ui::kScreenSize.h; ++row) {
+            const auto line = std::as_const(surface).pixels().row(row);
+            empire += std::ranges::count(line, std::uint8_t{kEmpire});
+            raid += std::ranges::count(line, std::uint8_t{kRaid});
+        }
+        CAPTURE(owner);
+        CHECK((empire > 0) == (owner != 8));
+        CHECK((raid > 0) == (owner == 8));
+    }
+}
+
+// Both bars of a monster are drawn whole, then the lost ends of the lower one, then those of the upper one: the line
+// they share belongs to the upper one.
+TEST_CASE("tactical panel: a monster's upper bar loses its ends last (#252)", "[ui][tactical]") {
+    constexpr int kWide = 88, kHigh = 7, kUpper = 2, kLower = 3, kLost = 4;
+    const auto bar = [](int colour) {
+        auto s = std::make_shared<render::Sprite>();
+        s->size = {kWide, kHigh};
+        s->coding = render::Sprite::Coding::raw;
+        s->bytes.assign(static_cast<std::size_t>(kWide * kHigh), static_cast<std::uint8_t>(colour));
+        return std::shared_ptr<const render::Sprite>{std::move(s)};
+    };
+    ui::TacticalPanelArt art;
+    art.fonts = std::make_shared<render::FontSet>();
+    art.bar_monster = bar(kUpper);
+    art.bar_full = bar(kLower);
+    art.bar_lost = bar(kLost);
+    ui::TacticalPanel panel;
+    panel.left.ship = 2;
+    panel.left.bars = ui::TacticalPanelShip::Bars::monster;
+    panel.left.upper_lost = 10;
+    panel.left.lower_lost = -1;
+    ui::Surface surface;
+    ui::draw_tactical_panel(surface, art, panel, two_ships(25, 55), classic().combat, 0,
+                            [](int) { return std::shared_ptr<const render::Sprite>{}; });
+    std::int32_t shared = 0;  // the first line with the lower bar is the last one of the upper bar
+    while (shared < ui::kScreenSize.h &&
+           std::ranges::count(std::as_const(surface).pixels().row(shared), std::uint8_t{kLower}) == 0) {
+        ++shared;
+    }
+    REQUIRE(shared < ui::kScreenSize.h - 1);
+    CHECK(std::ranges::count(std::as_const(surface).pixels().row(shared), std::uint8_t{kLost}) > 0);
+    CHECK(std::ranges::count(std::as_const(surface).pixels().row(shared + 1), std::uint8_t{kLost}) == 0);
+}
+
+// The warning takes the radar's place only in the turn of a human player's ship (0x2fd2e).
+TEST_CASE("tactical panel: a monster's turn has no missile warning (#252)", "[ui][tactical]") {
+    constexpr int kHuman = 0x64, kSign = 6;
+    ui::TacticalPanelArt art;
+    art.fonts = std::make_shared<render::FontSet>();
+    auto sign = std::make_shared<render::Sprite>();
+    sign->size = {4, 4};
+    sign->coding = render::Sprite::Coding::raw;
+    sign->bytes.assign(16, kSign);
+    art.warning.fill(sign);
+    sim::TacticalState s = two_ships(25, 55);
+    s.step_word = 1;
+    for (int p = 0; p < 8; ++p) {
+        s.combat.players.w8(p, sim::pf::control, p == 0 ? kHuman : 0);
+    }
+    for (const int owner : {0, 1, 8, 11}) {
+        s.combat.ships.w8(s.current, sf::owner, owner);
+        ui::Surface surface;
+        ui::draw_tactical_panel(surface, art, ui::TacticalPanel{}, s, classic().combat, 0, nullptr);
+        CAPTURE(owner);
+        CHECK((surface.pixels().at({500, 0x16B}) == kSign) == (owner == 0));
+    }
+}
+
+// A stack launched since the panel was made is on the radar once a flight has drawn its still picture.
+TEST_CASE("tactical panel: the still picture of a flight brings the radar up to date (#252)", "[ui][tactical]") {
+    constexpr int kFighter = 0x1C, kDot = 0x1C, kCell = 40;
+    ui::TacticalPanelArt art;
+    art.fonts = std::make_shared<render::FontSet>();
+    const sim::TacticalState made = two_ships(25, 55);
+    sim::TacticalState now = made;
+    now.combat.stacks.w16(0, mf::weapon, kFighter);
+    now.combat.stacks.w16(0, mf::x, kCell * 20);
+    now.combat.stacks.w16(0, mf::y, kCell * 20);
+    const auto dot = [&](const ui::TacticalRadarNow& radar) {
+        ui::Surface surface;
+        ui::draw_tactical_panel(surface, art, ui::TacticalPanel{}, made, classic().combat, 0, nullptr, radar);
+        return surface.pixels().at({500 + kCell * 3 / 2, 364 + kCell * 3 / 2}) == kDot;
+    };
+    CHECK_FALSE(dot({.state = &now}));
+    CHECK(dot({.state = &now, .still = &now}));
+}
+
 // The grid, the move boxes, the shield arcs and the pointer's box stand where they stand at 640 columns, seen from the
 // ship (#252: the first two overlays took the battle's own view instead of the screen's).
 TEST_CASE("wide battle: the options' overlays stay at the ship, also at both ends of the field",
@@ -632,4 +746,86 @@ TEST_CASE("wide battle: the switched on move boxes follow the screen's view", "[
         CHECK(setup.arcs_at->x > cell);
         CHECK(setup.arcs_at->x <= cell + 40);
     }
+}
+
+// The column right of the view belongs to no cell on the screen (0x33b19), though a ship there may start a pixel
+// earlier.
+TEST_CASE("tactical screen: a ship right of the view is not drawn at all (#252)", "[ui][tactical]") {
+    constexpr int kSide = 24, kColour = 9;
+    ui::TacticalArt art;
+    render::Sprite block;
+    block.size = {kSide, kSide};
+    block.coding = render::Sprite::Coding::raw;
+    block.bytes.assign(static_cast<std::size_t>(kSide * kSide), kColour);
+    const auto drawn = [&](int column, int hull) {
+        ui::TacticalSetup setup;
+        setup.view_x = 10;
+        setup.view_y = 10;
+        setup.ships.push_back({.slot = 1, .x = 10 + column, .y = 15, .hull = hull});
+        const auto picture = std::make_shared<const render::Sprite>(block);
+        for (std::int32_t k = 0; k < 4 * 2; ++k) {  // every engine frame, both sides
+            art.ships[{0, 0, 0, k % 4, 0, 0, k / 4}] = picture;
+        }
+        ui::Surface surface;
+        ui::draw_tactical(surface, art, setup);
+        std::ptrdiff_t n = 0;
+        for (std::int32_t row = 0; row < ui::kScreenSize.h; ++row) {
+            n += std::ranges::count(std::as_const(surface).pixels().row(row), std::uint8_t{kColour});
+        }
+        return n > 0;
+    };
+    for (int hull = 0; hull < 6; ++hull) {
+        CAPTURE(hull);
+        CHECK(drawn(31, hull));
+        CHECK_FALSE(drawn(32, hull));
+    }
+}
+
+// 0x2e96f: the list has a line for each of the eight slots, an empty one stays free.
+TEST_CASE("tactical panel: an empty weapon slot leaves its line free (#252)", "[ui][tactical]") {
+    sim::TacticalState s = two_ships(25, 55);
+    sim::RecordTable& S = s.combat.ships;
+    for (int k = 0; k < 8; ++k) {
+        S.w16(1, sf::weapon(k, sf::w_id), k == 1 || k == 4 ? 3 : 0);
+        S.w8(1, sf::weapon(k, sf::w_count), k == 1 || k == 4 ? 2 : 0);
+    }
+    const ui::TacticalPanel panel =
+        ui::tactical_panel(s, nullptr, classic().combat, nullptr, ui::TacticalTexts{}, 1, false, {});
+    REQUIRE(panel.lines.size() == 2);
+    CHECK(panel.lines[0].row == 1);
+    CHECK(panel.lines[1].row == 4);
+}
+
+// 0x1489f4: a unit whose picture starts in the last column is not seen, one that reaches into it is.
+TEST_CASE("tactical panel: a fighter that starts in the last column is not drawn (#252)", "[ui][tactical]") {
+    constexpr int kFighter = 0x1F, kSide = 24, kColour = 9, kLast = 639;
+    ui::TacticalPanelArt art;
+    render::Sprite block;
+    block.size = {kSide, kSide};
+    block.coding = render::Sprite::Coding::raw;
+    block.bytes.assign(static_cast<std::size_t>(kSide * kSide), kColour);
+    for (auto& side : art.fighters) {
+        side.assign(std::size_t{4} * 16, {std::make_shared<const render::Sprite>(block)});
+    }
+    sim::TacticalState s = two_ships(25, 55);
+    sim::RecordTable& K = s.combat.stacks;
+    K.w16(0, mf::weapon, kFighter);
+    K.w16(0, mf::count, 12);
+    K.w16(0, mf::y, (s.view_y + 5) * 20);
+    bool reached = false;
+    for (int back = 1; back <= 40; ++back) {
+        CAPTURE(back);
+        K.w16(0, mf::x, s.view_x * 20 + 640 - back);
+        ui::Surface surface;
+        surface.set_clip({0, 0, kLast, 350});
+        ui::draw_tactical_stacks(surface, art, s, classic().combat, 1, -1, -1, std::nullopt);
+        for (std::int32_t y = 0; y < 350; ++y) {
+            const auto row = std::as_const(surface).pixels().row(y);
+            if (row[kLast] == kColour) {
+                reached = true;
+                CHECK(row[kLast - 1] == kColour);
+            }
+        }
+    }
+    CHECK(reached);
 }

@@ -61,6 +61,7 @@ struct TacticalEvent {
         stacks_step,     // the stacks have flown one step
         stack_field,     // the field round `ship`, middle (x, y), has caught units of a stack at (x2, y2)
         stack_hit,       // a stack has hit `ship`, middle (x, y), from direction `facing`: `damage` and `absorbed`
+        web_hit,         // the web round `ship`, middle (x, y), has done its lasting `damage` and `absorbed`
         fighter_attack,  // the fighters of stack `target`, middle (x, y), have attacked `ship` (the stack `ship` when
                          // `at_stack`) at pixel (x2, y2) with `weapon`'s beam: `damage` and `absorbed` is what it did
         break_up,        // `ship` at pixel (x, y) is about to fall apart; `roll` 1..3 picks the sound
@@ -78,7 +79,11 @@ struct TacticalEvent {
         teleport,  // `ship` leaves pixel (x, y) and appears at (x2, y2)
         leave,     // `ship` at pixel (x, y), its middle `centre` further, has turned to its side's edge and retreats
         panel,     // the whole screen is made again, with the portrait of the current ship (nothing to show by itself)
-        drawn,     // a picture more while the computer plays `ship`: the map as it is, the panel as it was last made
+        control,   // the monster `ship` has taken `target`: a message box waits
+        bombs,  // `ship`, middle (x, y), has dropped `weapon` on the planet `target`, middle (x2, y2): `damage`. `roll`
+                // 1: the weapon kills people instead (`damage` of them); `at_stack`: a transporter sets the bombs down
+                // near the planet
+        drawn,  // a picture more while the computer plays `ship`: the map as it is, the panel as it was last made
     };
     Kind kind = Kind::flight_begin;
     int ship = -1;

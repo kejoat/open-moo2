@@ -253,6 +253,10 @@ private:
     [[nodiscard]] int diameter() const {
         return kShieldDiameter.at(static_cast<std::size_t>(std::clamp(v_.to.size, 0, 7)));
     }
+    // Where the shield ends a beam: the original looks at the hull class, also for the planet (0xa6eae, 0xa96d2).
+    [[nodiscard]] int edge() const {
+        return v_.to.edge < 0 ? diameter() : kShieldDiameter.at(static_cast<std::size_t>(std::clamp(v_.to.edge, 0, 7)));
+    }
     // Where the shots come from as the target sees it, 0..15.
     [[nodiscard]] int way() const { return way_ ? *way_ : angle_of(from_, to_) / 22 % 16; }
 
@@ -316,6 +320,7 @@ private:
     int field_picture_ = 0;  // never starts again at 0
     bool field_hit_ = false;
     bool thrown_back_ = false;  // this plan is one beam that goes back
+    int units_lost_ = 0;        // of the stack that is the target
     bool again_ = false;        // the picture is drawn again after a beam that went back: not the last one
 };
 
@@ -377,7 +382,7 @@ void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, 
     }
     int stop = 0;
     if (s.shield_hit && !s.hull_hit && !pierced_ && !bare_) {
-        stop = diameter() / 3;
+        stop = edge() / 3;
     } else if (field_ == Field::target && !s.hull_hit && !pierced_ && !bare_) {
         stop = field_diameter(v_.to) / 3;
     } else {
@@ -412,10 +417,10 @@ void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, 
         constexpr int kPictures = 6;  // of its seven frames
         picture(Op::Kind::picture, kEntryExplosion + i, std::abs(k) % kPictures, {b.x - 8, b.y - 8});
     }
-    const int reach = diameter() / 2;
+    const int reach = edge() / 2;
     shield_hit_ = s.shield_hit && std::abs(end.x - b.x) <= reach && std::abs(end.y - b.y) <= reach;
-    const int edge = field_diameter(v_.to) / 2;
-    field_hit_ = field_ == Field::target && std::abs(end.x - b.x) <= edge && std::abs(end.y - b.y) <= edge;
+    const int field = field_diameter(v_.to) / 2;
+    field_hit_ = field_ == Field::target && std::abs(end.x - b.x) <= field && std::abs(end.y - b.y) <= field;
 }
 
 int Plan::fire_points(int weapon, int count) const {
@@ -683,6 +688,7 @@ void Plan::numbers() {
         if (e_.at_stack) {
             aside = 8;
             n.right = true;
+            units_lost_ += std::max(s.damage, 0);
             play(audio::Effect::ground_hit);
         } else {
             n.right = (angle_of(to_, from_) / 22 + 4) % 16 < 8;  // on the far side of the target
@@ -764,6 +770,7 @@ std::vector<TacticalBeamFrame> Plan::run() {
     while (!over && out.size() < kMostFrames) {
         now_.ops.clear();
         now_.effects.clear();
+        now_.units_lost = units_lost_;
         again_ = false;
         for (std::size_t k = 0; k < kSlots; ++k) {
             if (slots_.at(k).entry >= 0) {
@@ -802,7 +809,7 @@ std::vector<TacticalBeamFrame> Plan::run_stack_hit() {
     do {
         now_.ops.clear();
         now_.effects.clear();
-        if (e_.absorbed > 0) {
+        if (e_.absorbed > 0 && e_.kind == sim::TacticalEvent::Kind::stack_hit) {  // a web lights no shield
             shield();
         }
         shield_hit_ = false;

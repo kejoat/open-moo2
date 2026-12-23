@@ -24,6 +24,9 @@ using Op = TacticalEffectOp;
 
 constexpr std::string_view kEffectArchive = "CMBTSFX.LBX";
 constexpr std::string_view kBlastArchive = "SPHERSFX.LBX";
+constexpr std::string_view kMissileArchive = "CMBTMISL.LBX";
+constexpr int kFirstBomb = 0x90;
+constexpr int kBombEntries = 32;
 constexpr int kFacings = 16;
 constexpr int kMonsterEntries = 10;
 constexpr int kMonsterFrames = 16;  // of each of the five facings
@@ -192,19 +195,23 @@ Expected<std::shared_ptr<const TacticalEffectArt>, std::string> load_tactical_ef
             frames.push_back(std::move(*sprite));
         }
     };
-    for (const int entry : {kEffectField, kEffectBreakUp, kEffectBreakUp + 1, kEffectBreakUp + 2, kEffectBlastSmall,
-                            kEffectBlastSphere, kEffectWebBall, kEffectWebOpens, kEffectWebOpens + 1,
-                            kEffectWebOpens + 2, kEffectWebOpens + 3, kEffectConverterHit, kEffectRetreat}) {
+    for (const int entry :
+         {kEffectField, kEffectBreakUp, kEffectBreakUp + 1, kEffectBreakUp + 2, kEffectBlastSmall, kEffectBlastSphere,
+          kEffectWebBall, kEffectWebOpens, kEffectWebOpens + 1, kEffectWebOpens + 2, kEffectWebOpens + 3,
+          kEffectConverterHit, kEffectRetreat, kEffectBombHit}) {
         load(kEffectArchive, entry, entry, false);
     }
     change.over_earlier = true;  // these are copied into a bitmap first
     for (const int entry : {kEffectFieldBeam, kEffectHoldBeam, kEffectSpinBeam, kEffectSpinColours,
-                            kEffectConverterBeam, kEffectHoleBeam}) {
+                            kEffectConverterBeam, kEffectHoleBeam, kEffectTransport}) {
         load(kEffectArchive, entry, entry, true);
     }
     change.over_earlier = false;
     load(kBlastArchive, 0, kBlastPictures, false);
     load(kBlastArchive, 1, kBlastPictures + 1, false);
+    for (int k = 0; k < kBombEntries; ++k) {
+        load(kMissileArchive, kFirstBomb + k, kBombPictures + k, false);
+    }
     for (int k = 0; monsters && k < kMonsterEntries; ++k) {
         load(kEffectArchive, kEffectMonsters + k, kEffectMonsters + k, true);
     }

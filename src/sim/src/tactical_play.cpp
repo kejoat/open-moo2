@@ -381,6 +381,23 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                     if (S.u8(i, sf::cloak_state) == 7) {
                         S.w8(i, sf::cloak_state, 6);
                     }
+                    if (screen && kind == 3 && acted == 1) {
+                        if (completely_on_screen(i) == 0) {
+                            snap_view(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y));
+                        }
+                        tell({.kind = TacticalEvent::Kind::bombs,
+                              .ship = i,
+                              .target = t,
+                              .at_stack = c_.has_special(i, 0x23) != 0,
+                              .x = S.u8(i, sf::grid_x) * 20 + center_offsets(i).first,
+                              .y = S.u8(i, sf::grid_y) * 20 + center_offsets(i).second,
+                              .x2 = S.u8(t, sf::grid_x) * 20 + center_offsets(t).first,
+                              .y2 = S.u8(t, sf::grid_y) * 20 + center_offsets(t).second,
+                              .centre2 = center_offsets(t).first,
+                              .weapon = wid,
+                              .damage = total,
+                              .roll = (w_flags(wid) & 0x80) != 0 ? 1 : 0});
+                    }
                     if (screen && listener_ && shot.count > 0) {
                         shots.push_back(shot);
                         if (thrown_back.damage > 0 || thrown_back.absorbed > 0) {
@@ -1056,6 +1073,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
             if (s_.fast_forward == 0) {
                 if (on_screen(x, y) == 0) {
                     snap_view(x, y);
+                    tell({.kind = TacticalEvent::Kind::view, .ship = i});
                 }
                 tell({.kind = TacticalEvent::Kind::teleport,
                       .ship = i,
@@ -1599,7 +1617,11 @@ void TacticalBattle::monster_control(int t) {
     }
     take_ship(t, S.u8(t, sf::grid_x) * 20, S.u8(t, sf::grid_y) * 20);
     S.w8(t, sf::departed, 0);
-    screen_rebuild_shown();  // after the message
+    if (listener_) {
+        box_closed_ = true;
+        tell({.kind = TacticalEvent::Kind::control, .ship = s_.current, .target = t});
+    }
+    screen_rebuild_shown();
 }
 
 void TacticalBattle::take_ship(int t, int x, int y) {

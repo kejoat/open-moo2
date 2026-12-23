@@ -375,3 +375,56 @@ TEST_CASE("tactical battle: beams kill units of a stack only with the effects on
     CHECK(units_left(0, 100, true) == left);
     CHECK(units_left(1, 1, false) == 0);
 }
+
+// The bombs' pictures come after the slot's shots, their damage done; nothing of the battle depends on them.
+TEST_CASE("tactical planet: dropped bombs are told with their damage (#252)", "[sim][tactical]") {
+    for (const int weapon : {kBomb, kBio, kBeam}) {
+        CAPTURE(weapon);
+        std::vector<TacticalState> ends;
+        for (const bool watched : {false, true}) {
+            ColonyBattle b({});
+            b.state.effects = 1;
+            CombatState& c = b.state.combat;
+            RecordTable& S = c.ships;
+            c.colony_tab.w8(kColony, 0xA, 5);
+            S.w8(1, sf::owner, c.attacker_player);
+            for (int k = 0; k < 8; ++k) {
+                S.w16(1, sf::weapon(k, sf::w_id), 0);
+            }
+            S.w16(1, sf::weapon(0, sf::w_id), weapon);
+            S.w8(1, sf::weapon(0, sf::w_count), 3);
+            S.w8(1, sf::weapon(0, sf::w_state), 1);
+            S.w8(1, sf::weapon(0, sf::w_shots), 3);
+            S.w16(1, sf::weapon(0, sf::w_ammo), 5);
+            S.w8(1, sf::weapon(0, sf::w_arc), 0xF);
+            S.w8(1, sf::weapon(0, sf::w_fired), 1);
+            S.w8(1, sf::grid_x, S.u8(0, sf::grid_x) + 1);
+            S.w8(1, sf::grid_y, S.u8(0, sf::grid_y));
+            b.state.current = 1;
+            TacticalBattle tb = b.battle();
+            tb.on_colony_hits([](TacticalState&, BombRecord&) {});
+            std::vector<TacticalEvent> told;
+            if (watched) {
+                tb.on_event([&](const TacticalEvent& e, const TacticalState&) {
+                    if (e.kind == TacticalEvent::Kind::bombs) {
+                        told.push_back(e);
+                    }
+                });
+            }
+            (void)TacticalTestAccess::fire_ship(tb, 1, 0);
+            if (watched) {
+                REQUIRE(told.size() == (weapon == kBeam ? 0U : 1U));
+                if (!told.empty()) {
+                    CHECK(told[0].ship == 1);
+                    CHECK(told[0].target == 0);
+                    CHECK(told[0].weapon == weapon);
+                    CHECK((told[0].damage > 0 || weapon == kBio));  // a biological load may kill nobody
+                    CHECK(told[0].roll == (weapon == kBio ? 1 : 0));
+                    CHECK_FALSE(told[0].at_stack);
+                }
+            }
+            ends.push_back(b.state);
+        }
+        CHECK(compare_tactical_states(ends[0], ends[1]).empty());
+    }
+}

@@ -355,10 +355,14 @@ void Combat::web_turn(int side) {
     for (int i = 0; i < s_.count; ++i) {
         if (S.u8(i, sf::removed) == 0 && S.i16(i, sf::web_damage) > 0 && S.u8(i, sf::owner) == (side & 0xFFFF) &&
             !in_stasis(i)) {
+            ShipDamageResult all;
             for (int f = 0; f < 4; ++f) {
-                ship_damage(i, S.i16(i, sf::web_damage), f, 0, 0, 0, 0, 0);
+                const ShipDamageResult r = ship_damage(i, S.i16(i, sf::web_damage), f, 0, 0, 0, 0, 0);
+                all.damage += r.damage;
+                all.absorbed += r.absorbed;
             }
             hooks.show_ship(i, false);
+            hooks.web_damage(i, all);
             const int dead = is_dead(i);
             if (dead == 0) {
                 S.w16(i, sf::web_damage, std::max(S.i16(i, sf::web_damage) - 5, 0));

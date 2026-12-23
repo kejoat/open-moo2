@@ -110,7 +110,7 @@ void draw_shield(Surface& surface, const TacticalArt& map, const TacticalBeamArt
         if (s.slot != op.ship) {
             continue;
         }
-        const auto ship = tactical_portrait(map, setup, op.ship);
+        const auto ship = s.slot == 0 ? map.planet_pixels : tactical_portrait(map, setup, op.ship);
         if (!ship || ship->coding != Sprite::Coding::raw) {
             break;
         }
@@ -157,10 +157,22 @@ void draw_number(Surface& surface, const TacticalPanelArt& panel, const Op& op) 
                                                                     {0xC3, 0xCB},
                                                                     {0xCA, 0xC3},
                                                                     {0xC2, 0xCA}}};
-    const auto& pair = (op.absorbed ? kAbsorbed : kDamage).at(static_cast<std::size_t>(std::clamp(op.frame, 0, 8)));
+    constexpr std::array<std::array<std::uint8_t, 2>, 9> kKilled{{{0x57, 0x57},
+                                                                  {0x56, 0x57},
+                                                                  {0x55, 0x56},
+                                                                  {0x54, 0x55},
+                                                                  {0x53, 0x54},
+                                                                  {0x52, 0x53},
+                                                                  {0x51, 0x52},
+                                                                  {0x50, 0x51},
+                                                                  {0x50, 0x50}}};
+    const auto& pair = (op.killed     ? kKilled
+                        : op.absorbed ? kAbsorbed
+                                      : kDamage)
+                           .at(static_cast<std::size_t>(std::clamp(op.frame, 0, 8)));
     render::TextStyle style;
     style.font = 1;
-    style.colours = {static_cast<std::uint8_t>(op.absorbed ? 0xC0 : 0xB0), pair[0], pair[1]};
+    style.colours = {static_cast<std::uint8_t>(op.killed ? 0x50 : op.absorbed ? 0xC0 : 0xB0), pair[0], pair[1]};
     style.outline_style = 1;
     const auto& clip = surface.clip();
     render::draw_text(surface.pixels(), *panel.fonts, style, op.at, std::format("{}", op.value),

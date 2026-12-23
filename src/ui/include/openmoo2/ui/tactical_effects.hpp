@@ -31,6 +31,9 @@ inline constexpr int kEffectBlastSmall = 0x06;
 inline constexpr int kEffectBlastSphere = 0x34;
 inline constexpr int kEffectMonsters = 0x45;  // two for each kind of monster: the larger hulls and the others
 inline constexpr int kBlastPictures = 0x100;
+inline constexpr int kEffectBombHit = 0x07;
+inline constexpr int kEffectTransport = 0x0F;
+inline constexpr int kBombPictures = 0x200;  // falling bombs, sixteen facings; then those with a biological load
 // Special devices at work.
 inline constexpr int kEffectFieldBeam = 0x01;
 inline constexpr int kEffectHoldBeam = 0x02;

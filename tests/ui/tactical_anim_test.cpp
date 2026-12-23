@@ -41,6 +41,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/tactical_boarding.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
@@ -996,8 +997,7 @@ TEST_CASE("tactical screen: after a computer's flight pictures are drawn over it
     CHECK_FALSE(last_under(step));
 }
 
-TEST_CASE("tactical screen: the stacks aimed at a turning ship leave the still picture only for the current one (#252)",
-          "[ui][tactical]") {
+TEST_CASE("tactical screen: the stacks aimed at a turning ship stay in the picture below it (#252)", "[ui][tactical]") {
     const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
     REQUIRE(file.has_value());
     sim::TacticalState s = file->state;
@@ -1008,6 +1008,367 @@ TEST_CASE("tactical screen: the stacks aimed at a turning ship leave the still p
         player.record({.kind = sim::TacticalEvent::Kind::turn_step, .ship = 1, .facing = 1, .from = 0}, s);
         REQUIRE_FALSE(player.empty());
         CHECK(player.front().scene->setup.hidden == 1);
-        CHECK(player.front().scene->setup.stacks_apart == (current == 1));
+        CHECK_FALSE(player.front().scene->setup.stacks_apart);  // only a flight's still picture leaves them out
+    }
+}
+
+TEST_CASE("tactical screen: volleys and turns after a flight start with its still picture (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    const sim::TacticalState& s = file->state;
+    const sim::TacticalEvent volley{.kind = Kind::volley,
+                                    .ship = 1,
+                                    .target = 2,
+                                    .x = 100,
+                                    .y = 100,
+                                    .x2 = 300,
+                                    .y2 = 100,
+                                    .shots = {{.weapon = 3, .count = 1, .damage = 7, .hull_hit = true}}};
+    const sim::TacticalEvent turn{.kind = Kind::turn_step, .ship = 1, .computer = true, .facing = 1, .from = 0};
+    for (const sim::TacticalEvent& event : {volley, turn}) {
+        for (const bool flown : {false, true}) {
+            ui::TacticalPlayer player(
+                [](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+            player.enable(true);
+            player.record({.kind = Kind::panel, .ship = 1}, s);
+            if (flown) {
+                player.record({.kind = Kind::flight_begin, .ship = 1, .computer = true}, s);
+                player.record({.kind = Kind::flight_end, .ship = 1, .computer = true}, s);
+            }
+            player.record(event, s);
+            REQUIRE_FALSE(player.empty());
+            while (!player.empty()) {
+                CHECK((player.front().under != nullptr) == flown);
+                player.pop();
+            }
+        }
+    }
+}
+
+// The units a beam has hit are gone from the next picture on (0xa8f5d).
+TEST_CASE("tactical screen: a stack that beams have destroyed does not outlast the hit (#252)", "[ui][tactical]") {
+    constexpr int kFighter = 0x1C;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState s = file->state;
+    s.combat.stacks.w16(0, sim::mf::weapon, kFighter);
+    s.combat.stacks.w16(0, sim::mf::count, 4);
+    for (const int killed : {3, 4}) {
+        ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+        player.enable(true);
+        player.record({.kind = sim::TacticalEvent::Kind::volley,
+                       .ship = 1,
+                       .target = 0,
+                       .at_stack = true,
+                       .x = 100,
+                       .y = 100,
+                       .x2 = 300,
+                       .y2 = 100,
+                       .shots = {{.weapon = 3, .count = 1, .damage = killed, .hull_hit = true}}},
+                      s);
+        REQUIRE(player.size() > 9);
+        const auto units = [&] {
+            const sim::RecordTable& K = player.front().scene->state.combat.stacks;
+            return K.i16(0, sim::mf::weapon) == 0 ? 0 : static_cast<int>(K.i16(0, sim::mf::count));
+        };
+        int before = 0;
+        while (!player.empty() && units() == 4) {
+            ++before;
+            player.pop();
+        }
+        CAPTURE(killed);
+        CHECK(before > 1);  // also in the picture of the hit
+        REQUIRE_FALSE(player.empty());
+        while (!player.empty()) {
+            CHECK(units() == 4 - killed);
+            player.pop();
+        }
+        CHECK(s.combat.stacks.i16(0, sim::mf::count) == 4);
+    }
+}
+
+TEST_CASE("tactical screen: lasting web damage rises as numbers without a shield (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    for (const Kind kind : {Kind::web_hit, Kind::stack_hit}) {
+        ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+        player.enable(true);
+        player.record({.kind = kind, .ship = 1, .target = 1, .x = 200, .y = 200, .damage = 5, .absorbed = 80},
+                      file->state);
+        if (kind == Kind::web_hit) {
+            CHECK(player.size() == 9);
+        }
+        bool shield = false, number = false;
+        while (!player.empty()) {
+            REQUIRE(player.front().beams.has_value());
+            for (const ui::TacticalBeamOp& op : player.front().beams->ops) {
+                shield = shield || op.kind == ui::TacticalBeamOp::Kind::shield;
+                number = number || op.kind == ui::TacticalBeamOp::Kind::number;
+            }
+            player.pop();
+        }
+        CHECK(number);
+        CHECK(shield == (kind == Kind::stack_hit));
+    }
+}
+
+TEST_CASE("tactical screen: the colours of the last beams stay for the pictures after them (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    auto art = std::make_shared<ui::TacticalBeamArt>();
+    art->first_colours.fill({1, 2, 3});
+    art->colours.assign(256, {40, 0, 0});
+    ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+    player.enable(true);
+    player.set_beam_art(art);
+    player.record({.kind = Kind::panel, .ship = 1}, file->state);
+    const auto after = [&] {
+        while (!player.empty()) {
+            player.pop();
+        }
+        player.record({.kind = Kind::drawn, .ship = 1}, file->state);
+        REQUIRE_FALSE(player.empty());
+        REQUIRE(player.front().beams.has_value());
+        CHECK(player.front().beams->ops.empty());
+        return player.front().beams->colours;
+    };
+    CHECK(after() == art->first_colours);
+    player.record({.kind = Kind::volley,
+                   .ship = 1,
+                   .target = 2,
+                   .x = 100,
+                   .y = 100,
+                   .x2 = 300,
+                   .y2 = 100,
+                   .shots = {{.weapon = 3, .count = 1, .damage = 7, .hull_hit = true}}},
+                  file->state);
+    const auto last = player.colours();
+    CHECK(last != art->first_colours);
+    CHECK(after() == last);
+}
+
+// Ships without a drive turn at the start of a round, in nobody's turn: the panel is the one made before.
+TEST_CASE("tactical screen: a turn without an order leaves the panel alone (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+    player.enable(true);
+    player.record({.kind = Kind::panel, .ship = 1}, file->state);
+    player.record({.kind = Kind::turn_step, .ship = 1, .facing = 1, .from = 0}, file->state);
+    REQUIRE_FALSE(player.empty());
+    CHECK(player.front().panel != nullptr);
+}
+
+TEST_CASE("tactical screen: a monster that takes a ship says so in a box (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+    player.enable(true);
+    player.record({.kind = Kind::control, .ship = 2, .target = 1}, file->state);
+    REQUIRE(player.size() == 1);
+    REQUIRE(player.front().boarding != nullptr);
+    CHECK(player.front().boarding->control);
+}
+
+// 0x33f60: a picture for every 6 pixels of the way, then the explosion with the number over it.
+TEST_CASE("tactical screen: bombs fall on the planet and the damage rises (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    constexpr int kNumberPictures = 9;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    for (const bool people : {false, true}) {
+        for (const bool transporter : {false, true}) {
+            CAPTURE(people, transporter);
+            ui::TacticalPlayer player(
+                [](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+            player.enable(true);
+            player.record({.kind = Kind::bombs,
+                           .ship = 1,
+                           .target = 0,
+                           .at_stack = transporter,
+                           .x = 400,
+                           .y = 300,
+                           .x2 = 160,
+                           .y2 = 300,
+                           .centre2 = 40,
+                           .weapon = 21,
+                           .damage = 35,
+                           .roll = people ? 1 : 0},
+                          file->state);
+            std::size_t numbers = 0, beams = 0, falling = 0, sounds = 0;
+            while (!player.empty()) {
+                const ui::TacticalFrame& f = player.front();
+                CHECK(f.under != nullptr);
+                REQUIRE(f.beams.has_value());
+                for (const ui::TacticalBeamOp& op : f.beams->ops) {
+                    CHECK(op.kind == ui::TacticalBeamOp::Kind::number);
+                    CHECK(op.killed == people);
+                    CHECK(op.value == 35);
+                    ++numbers;
+                }
+                for (const ui::TacticalEffectOp& op : f.ops) {
+                    beams += op.kind == ui::TacticalEffectOp::Kind::line ? 1 : 0;
+                    if (op.entry >= ui::kBombPictures) {
+                        ++falling;
+                        CHECK((op.entry >= ui::kBombPictures + 16) == people);
+                    }
+                }
+                sounds += static_cast<std::size_t>(std::ranges::count_if(f.effects, [](const audio::EffectOrder& o) {
+                    return o.effect == audio::Effect::explosion_small && o.kind == audio::EffectOrder::Kind::play;
+                }));
+                player.pop();
+            }
+            CHECK(numbers == kNumberPictures);
+            CHECK(sounds == 1);
+            CHECK(beams == (transporter ? 8 : 0));
+            if (transporter) {
+                CHECK(falling > 0);
+                CHECK(falling < 240 / 6);
+            } else {
+                CHECK(falling == 240 / 6);
+            }
+        }
+    }
+}
+
+// A stack that reaches a ship while it turns on the spot: the ship is drawn apart, with the panel as last made.
+TEST_CASE("tactical screen: a stack can hit a ship in the middle of its turn (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    const sim::TacticalEvent hit{
+        .kind = Kind::stack_hit, .ship = 1, .target = 1, .x = 200, .y = 200, .damage = 5, .absorbed = 0};
+    for (const bool turning : {false, true}) {
+        CAPTURE(turning);
+        ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+        player.enable(true);
+        player.record({.kind = Kind::panel, .ship = 1}, file->state);
+        player.record({.kind = Kind::turn_step, .ship = 1, .computer = true, .facing = 1, .from = 0}, file->state);
+        if (!turning) {
+            player.record({.kind = Kind::drawn, .ship = 1}, file->state);
+        }
+        while (!player.empty()) {
+            player.pop();
+        }
+        player.record(hit, file->state);
+        REQUIRE_FALSE(player.empty());
+        CHECK((player.front().mover.slot == 1) == turning);
+        CHECK((player.front().scene->setup.hidden == 1) == turning);
+    }
+}
+
+// A blast of a ship that the last blast has destroyed lies over the map of that one until the screen is made anew.
+TEST_CASE("tactical screen: a second blast is drawn over the map of the first (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    for (const bool made_anew : {false, true}) {
+        CAPTURE(made_anew);
+        ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+        player.enable(true);
+        const auto blast = [&](int ship) {
+            const std::vector<sim::TacticalHarm> harm{{.ship = 2, .damage = 4}};
+            player.record({.kind = Kind::blast, .ship = ship, .x = 200, .y = 200, .sphere = 100, .harm = harm},
+                          file->state);
+            player.record({.kind = Kind::blast_step, .ship = ship, .frame = 0}, file->state);
+            const auto scene = player.empty() ? nullptr : player.front().scene;
+            player.record({.kind = Kind::blast_harm, .ship = ship, .harm = harm}, file->state);
+            while (!player.empty()) {
+                player.pop();
+            }
+            return scene;
+        };
+        const auto first = blast(1);
+        REQUIRE(first != nullptr);
+        CHECK(first->below == nullptr);
+        if (made_anew) {
+            player.record({.kind = Kind::panel, .ship = 1}, file->state);
+        }
+        const auto second = blast(2);
+        REQUIRE(second != nullptr);
+        CHECK((second->below != nullptr) == !made_anew);
+    }
+}
+
+// The radar of the panel keeps the stacks of the moment it was made while the stacks fly.
+TEST_CASE("tactical screen: stacks in flight do not move on the panel's radar (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    constexpr int kMissile = 14;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState s = file->state;
+    ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+    player.enable(true);
+    player.record({.kind = Kind::panel, .ship = 1}, s);
+    const int before = s.combat.stacks.i16(0, sim::mf::weapon);
+    REQUIRE(before != kMissile);
+    s.combat.stacks.w16(0, sim::mf::weapon, kMissile);  // launched since
+    player.record({.kind = Kind::stacks_begin, .visible = true}, s);
+    while (!player.empty()) {
+        player.pop();
+    }
+    player.record({.kind = Kind::stacks_step, .visible = true}, s);
+    REQUIRE_FALSE(player.empty());
+    REQUIRE(player.front().panel != nullptr);
+    CHECK(player.front().panel->state.combat.stacks.i16(0, sim::mf::weapon) == before);
+    CHECK(player.front().scene->state.combat.stacks.i16(0, sim::mf::weapon) == kMissile);
+}
+
+// After the point defence of the current ship the lists of the panel are drawn again before the fighters shoot, the
+// portrait and its bars are not (word 0x1918f4).
+TEST_CASE("tactical screen: the lists lose a weapon before the fighters' next shots (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    const int slot = sim::sf::weapon(0, sim::sf::w_count);
+    for (const bool answered : {false, true}) {
+        CAPTURE(answered);
+        sim::TacticalState s = file->state;
+        s.current = 1;
+        s.combat.stacks.w16(0, sim::mf::weapon, 0x1C);
+        s.combat.stacks.w16(0, sim::mf::count, 4);
+        s.combat.ships.w8(1, slot, 7);
+        ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+        player.enable(true);
+        player.record({.kind = Kind::panel, .ship = 1}, s);
+        player.record({.kind = Kind::stacks_begin, .visible = true}, s);
+        if (answered) {
+            player.record({.kind = Kind::fire_begin, .ship = 1, .target = 0, .at_stack = true, .answer = true}, s);
+            player.record({.kind = Kind::volley,
+                           .ship = 1,
+                           .target = 0,
+                           .at_stack = true,
+                           .x = 100,
+                           .y = 100,
+                           .x2 = 300,
+                           .y2 = 100,
+                           .shots = {{.weapon = 3, .count = 1, .damage = 1, .hull_hit = true}}},
+                          s);
+        }
+        while (!player.empty()) {
+            player.pop();
+        }
+        s.combat.ships.w8(1, slot, 2);
+        player.record({.kind = Kind::fighter_attack,
+                       .ship = 1,
+                       .target = 0,
+                       .x = 300,
+                       .y = 100,
+                       .x2 = 100,
+                       .y2 = 100,
+                       .weapon = 3},
+                      s);
+        REQUIRE_FALSE(player.empty());
+        REQUIRE(player.front().panel != nullptr);
+        CHECK(player.front().panel->state.combat.ships.u8(1, slot) == 7);  // drawn on the page behind
+        player.pop();
+        REQUIRE_FALSE(player.empty());
+        REQUIRE(player.front().panel != nullptr);
+        CHECK(player.front().panel->state.combat.ships.u8(1, slot) == (answered ? 2 : 7));
     }
 }

@@ -35,6 +35,7 @@ constexpr std::size_t kEntryPortrait = 45, kEntryStar = 42, kEntryBarLine = 43, 
                       kEntryBarFull = 88, kEntryBarMonster = 89;
 constexpr std::size_t kEntryBoardBox = 36, kEntryLess = 6, kEntryRaid = 39, kEntryMore = 40, kEntryCapture = 41;
 constexpr std::size_t kMissileTypes = 7, kFighterTypes = 4, kFacings = 16;
+constexpr int kRaiders = 8;  // the side with fighters of its own, one type only
 
 constexpr std::size_t kTitleFont = 2, kListFont = 1;
 constexpr std::int32_t kNameX = 59, kTitleX = 0x1BD, kTitleY = 0x16A;
@@ -241,6 +242,7 @@ TacticalPanelLine weapon_line(const sim::TacticalState& state, const sim::Tactic
     const int kind = weapon_kind(rules, weapon);
     TacticalPanelLine l;
     l.slot = slot;
+    l.row = slot;  // 0x2e96f
     const Look look = weapon_look(state, battle, cur, slot, target);
     l.count_look = slot_spent(state, cur, slot, kind) ? Look::used : look;
     l.look = look == Look::off ? l.count_look : look;  // the original picks no colour for the name then
@@ -338,13 +340,33 @@ std::shared_ptr<const render::Sprite> stack_sprite(const TacticalPanelArt& art, 
     const std::size_t side = K.i16(stack, mf::owner) == state.combat.attacker_player ? 0 : 1;
     const std::size_t at = static_cast<std::size_t>(stack_type(weapon)) * kFacings +
                            static_cast<std::size_t>(K.u8(stack, mf::facing)) % kFacings;
-    const auto& set = kind == 4 ? art.fighters[side] : art.missiles[side];
+    // The raiders' fighters are the block after those of the empires (0x4a269).
+    const bool raiders = kind == 4 && K.i16(stack, mf::owner) == kRaiders && at < art.raiders[side].size();
+    const auto& set = raiders ? art.raiders[side] : kind == 4 ? art.fighters[side] : art.missiles[side];
     return at < set.size() && !set[at].empty() ? set[at].at((first + ahead) % set[at].size()) : nullptr;
 }
 // Half the size of the picture round the stack's point (torpedo pictures are larger).
 std::int32_t stack_half(int kind, int weapon) {
     constexpr int kMissileLike = 0x12;
     return kind == 4 || kind == 1 || weapon == kMissileLike ? 12 : 23;
+}
+// The clipped draw of the original leaves out a run of pixels that starts in the last column (0x1489f4).
+void put_unit(Surface& surface, const Sprite& sprite, render::Point at) {
+    constexpr std::int32_t kLastColumn = kScreenSize.w - 1;
+    const std::int32_t column = kLastColumn - at.x;
+    if (!sprite || surface.width() != kScreenSize.w || column < 0 || column >= sprite->size.w - 1 ||
+        sprite->coding != render::Sprite::Coding::raw) {
+        put(surface, sprite, at);
+        return;
+    }
+    render::Sprite cut = *sprite;
+    for (std::int32_t y = 0; y < cut.size.h; ++y) {
+        const auto k = static_cast<std::size_t>(y * cut.size.w + column);
+        if (column == 0 || cut.bytes[k - 1] == 0) {
+            cut.bytes[k] = 0;
+        }
+    }
+    surface.draw(cut, at);
 }
 // All units of the stack round `at`.
 void put_units(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
@@ -364,8 +386,8 @@ void put_units(Surface& surface, const TacticalPanelArt& art, const sim::Tactica
             shake.x = static_cast<std::int32_t>(rng.rnd(3)) - 2;
             shake.y = static_cast<std::int32_t>(rng.rnd(3)) - 2;
         }
-        put(surface, stack_sprite(art, state, K, kind, stack, tick, unit++),
-            {at.x + d.x - half + shake.x, at.y + d.y - half + shake.y});
+        put_unit(surface, stack_sprite(art, state, K, kind, stack, tick, unit++),
+                 {at.x + d.x - half + shake.x, at.y + d.y - half + shake.y});
     }
 }
 
@@ -487,6 +509,7 @@ Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_pan
                                    0x2D,
                                    0x2E,
                                    0x2F,
+                                   0x4C,
                                    0x5E,
                                    0x5F,
                                    0x60,
@@ -545,8 +568,8 @@ Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_pan
                 keep(burning.at(f), tactical_sprite(assets, kMissileArchive, k, f, {}));
             }
         }
-        for (std::size_t k = 0; k < kFighterTypes * kFacings; ++k) {
-            auto& burning = art->fighters[side].emplace_back();
+        for (std::size_t k = 0; k < (kFighterTypes + 1) * kFacings; ++k) {
+            auto& burning = (k < kFighterTypes * kFacings ? art->fighters : art->raiders)[side].emplace_back();
             burning.resize(3);
             for (std::size_t f = 0; f < burning.size(); ++f) {
                 keep(burning.at(f), tactical_sprite(assets, kFighterArchive, k, f, change));
@@ -641,6 +664,7 @@ TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::Tactica
             }
             TacticalPanelLine l;
             l.slot = id;
+            l.row = slot;
             l.text = texts.name(kDesignNameSpecial + static_cast<std::size_t>(id));
             if (bit(S, cur, sf::damaged_specials, id)) {
                 l.look = Look::off;
@@ -777,9 +801,11 @@ void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const Tactic
     };
     if (ship.bars == Bars::monster) {
         put(surface, art.bar_monster, {x + 1, kUpper});
+        put(surface, art.bar_full, {x + 1, kLower});
+        lost_ends(ship.lower_lost, kLower);  // before the upper one: they share a line
     }
     lost_ends(ship.upper_lost, kUpper);
-    if (ship.bars != Bars::ship) {
+    if (ship.bars == Bars::planet) {
         put(surface, art.bar_full, {x + 1, kLower});
         lost_ends(ship.lower_lost, kLower);  // the planet's loses its ends at once
     }
@@ -915,6 +941,11 @@ void draw_radar(Surface& surface, const TacticalPanelArt& art, const TacticalPan
         radar_things(surface, art, state, pulse_of(tick), panel.viewer, true);
     } else {  // things keep their places from when the panel was made, but what is drawn now
         radar_things(surface, art, state, now.pulse_kept ? pulse_of(*now.pulse_kept) : 0, panel.viewer, false);
+        if (now.still != nullptr) {
+            const bool everything = now.still->step_word == 2 && tactical_human_ship(*now.still);
+            const auto kept = now.pulse_kept && !everything ? std::optional{pulse_of(*now.pulse_kept)} : std::nullopt;
+            radar_things(surface, art, *now.still, kept, panel.viewer, false);
+        }
         if (now.all) {
             radar_things(surface, art, *now.state, std::nullopt, panel.viewer, false);
         }
@@ -939,6 +970,16 @@ void draw_radar(Surface& surface, const TacticalPanelArt& art, const TacticalPan
 
 }  // namespace
 
+bool tactical_human_ship(const sim::TacticalState& state) {
+    constexpr int kHuman = 0x64;
+    const int ship = state.current;
+    if (ship < 0 || ship >= state.combat.count) {
+        return false;
+    }
+    const int owner = state.combat.ships.u8(ship, sf::owner);
+    return owner < 8 && state.combat.players.u8(owner, sim::pf::control) == kHuman;
+}
+
 bool tactical_computer_plays(const sim::TacticalState& state, int ship) {
     constexpr int kHuman = 0x64;
     const int owner = state.combat.ships.u8(ship, sf::owner);
@@ -958,7 +999,8 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
             put(surface, art.buttons[k][1], kTacticalButtons[k].at);
         }
     }
-    if (state.step_word == 1) {
+    // Only a ship of a human player has the warning, a monster's turn keeps the radar (0x2fd2e).
+    if (state.step_word == 1 && tactical_human_ship(state)) {
         const std::size_t frame = access_look().calm ? 0 : static_cast<std::size_t>(tick / 4) % art.warning.size();
         put(surface, art.warning[frame], {500, 0x16B});
         put(surface, art.warning_word, {0x211, 0x197});
@@ -969,8 +1011,8 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
         return;
     }
     draw_panel_ship(surface, art, panel.left, kLeftX, kNameX, state, portrait);
-    std::int32_t y = kListY;
     for (const TacticalPanelLine& l : panel.lines) {
+        const std::int32_t y = kListY + l.row * kTacticalRowH;
         const render::TextStyle s = shown_style(surface, l.look);
         if (!l.count.empty()) {
             print_right(surface, fonts, shown_style(surface, l.count_look), kCountRight, y, l.count);
@@ -978,7 +1020,6 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
         print(surface, fonts, s, panel.specials ? kSpecialX : kWeaponX, y, l.text);
         const Look told = l.count_look == Look::off ? Look::off : l.look;
         draw_battle_mark(surface, {kTacticalList.x1 + 1, y + 1}, mark_of(l), shown_style(surface, told).colours[1]);
-        y += kTacticalRowH;
     }
     if (panel.specials && panel.lines.empty()) {
         print_centred(surface, fonts, title_style(kTitleFont), 0xBB, 0x1A2, art.texts.message(tm::no_specials));
