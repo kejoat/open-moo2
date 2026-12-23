@@ -447,6 +447,16 @@ std::vector<HeldButton> RacesScreen::held_buttons() const {
         out.push_back(
             held_button(art_->chosen_buttons[b], {kRacesButtons[b].x + state_.places.buttons_x(), kRacesButtons[b].y}));
     }
+    // The spy modes follow the button themselves; named so a press beside them that ends on one chooses it.
+    for (std::size_t k = 0; k < std::min(view_.rows.size(), kPanels.size()); ++k) {
+        for (std::uint8_t m = 0; m < 3 && view_.rows[k].contact && !view_.rows[k].eliminated; ++m) {
+            const auto& sprite = art_->mode_buttons[k][m][0];
+            const render::Point corner = mode_button_at(k, m, state_.places);
+            if (sprite) {
+                out.push_back({.field = {corner.x, corner.y, sprite->size.w, sprite->size.h}, .own = true});
+            }
+        }
+    }
     return out;
 }
 

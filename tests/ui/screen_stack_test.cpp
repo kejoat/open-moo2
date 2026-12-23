@@ -608,9 +608,11 @@ TEST_CASE("screen stack: the button under the pointer counts, wherever the butto
     CHECK(clicks == 2);          // the press beside it, then the click
     slide({5, 200}, {105, 55});  // a drag of the bar clicks nothing at its end
     CHECK(clicks == 3);
+    slide({5, 200}, {5, 210});  // press and release on one button of the screen's own: one click, not two
+    CHECK(clicks == 4);
     original = true;  // the original clicks it
     slide({5, 200}, {105, 55});
-    CHECK(clicks == 5);
+    CHECK(clicks == 6);
 }
 
 TEST_CASE("screen stack: a second click right after a screen closed does not end the turn in the Remake (#227)",

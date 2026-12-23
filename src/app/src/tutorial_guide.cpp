@@ -217,7 +217,7 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
             return std::nullopt;
         }
         ui::TutorialBox out;
-        out.title = german ? "EINFÜHRUNG" : "Tutorial";
+        out.title = german ? "Einführung" : "Tutorial";
         out.text = german ? "Möchtest du ein kurzes geführtes Spiel? Diese Frage kommt nur einmal; später schaltest "
                             "du es mit F10 in den Einstellungen ein."
                           : "Would you like a short guided game? This is asked only once; later F10 opens the "
@@ -235,7 +235,7 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
     }
     const TutorialEntry& entry = run_.entry();
     ui::TutorialBox out;
-    out.title = std::format("{} {}/{}", german ? "EINFÜHRUNG" : "Tutorial", run_.index() + 1, kTutorialSteps);
+    out.title = std::format("{} {}/{}", german ? "Einführung" : "Tutorial", run_.index() + 1, kTutorialSteps);
     out.text = german ? entry.german : entry.english;
     out.buttons = ui::tutorial_button_labels(german, run_.last());
     out.frame = frame(*place, picture);
