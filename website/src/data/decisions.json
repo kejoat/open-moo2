@@ -34,15 +34,16 @@
 			"id": "Q25",
 			"when": "later",
 			"issue": 287,
-			"title": "Campaign: may a campaign bring its own small programs (scripts)?",
+			"title": "Campaign: scripts in the campaign editor?",
 			"asked": "2026-12-19",
-			"about": "Scripts allow things the editor does not offer. They are also foreign program code that runs on the player's computer.",
+			"about": "Scripts are small programs by the author of a campaign, for things the editor has no block for. This is common: the editor of StarCraft II turns its blocks into scripts and takes own ones too, Warcraft III has them in its maps, OpenRA, Factorio and Battle for Wesnoth use the language Lua. It can be made safe, but never perfectly: Warcraft III (up to 1.24b), Factorio (before 1.1.101) and Wesnoth (up to 1.14.3) each had a hole through which a prepared map or save could run any program on the computer; all three were repaired. In Factorio and Wesnoth the holes had to do with loading ready-made machine-like code, which our plan forbids from the start. Planned for this game: Lua without access to files, network or the system, only readable script text, a limit on time and memory (OpenRA does the same), and a security check of its own with many automatic attack tests.",
 			"options": [
-				{ "key": "a", "name": "Only through a named mod", "means": "A campaign alone is only data and safe to open. Who wants scripts makes a mod, and the player sees and confirms it." },
-				{ "key": "b", "name": "Directly in the campaign", "means": "Easier for authors, more risk for players." }
+				{ "key": "a", "name": "Yes, in the editor, in a closed room", "means": "Most of a campaign is still built from ready blocks. A script is one more block for what the blocks cannot do. It can only use the functions of the game that we allow, and the player is told before a campaign with scripts starts for the first time. A campaign without scripts opens without a question." },
+				{ "key": "b", "name": "Only through a separate mod", "means": "A campaign is only data and always harmless. Who wants scripts makes a mod beside it, which players must install as well." },
+				{ "key": "c", "name": "No scripts at all", "means": "The safest and least work. Authors have only the ready blocks." }
 			],
 			"recommend": "a",
-			"why": "Opening a campaign of a stranger should be harmless."
+			"why": "Authors get full freedom, and the closed room is needed for the mods anyway. The ready blocks come first; scripts are switched on only after the security check is passed."
 		},
 		{
 			"id": "Q26",
