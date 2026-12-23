@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q10",
-			"when": "now",
-			"issue": 164,
-			"title": "Strips above and below, or fill the whole height?",
-			"asked": "2026-12-22",
-			"about": "The game is 480 dots high and only looks exactly sharp when it is enlarged by a whole number. 480 fits three times into 1440, so 2560 x 1440 and 3440 x 1440 are filled without any loss. But 1080 divided by 480 is 2.25, and 2160 divided by 480 is 4.5. There the picture is either a little smaller with a strip above and below, or enlarged by the uneven number with slightly soft edges. The width is never a problem: a wider screen simply shows more of the map.",
-			"options": [
-				{ "key": "a", "name": "Always sharp, with strips", "means": "Every dot of the game becomes an exact square. On Full HD, 4K and 5120 x 2160 the picture uses 89 percent of the height; a dark star field fills the strip above and below. This is the setting today." },
-				{ "key": "b", "name": "Always fill the height", "means": "No strips, and everything is an eighth larger. On Full HD the edges of letters look slightly soft; on 4K and larger you hardly see it. A little less of the map fits beside each other, because everything is larger." },
-				{ "key": "c", "name": "Automatic: fill on 4K and larger, sharp below", "means": "Large screens get the whole height, because the softness cannot be seen there. Full HD keeps exact squares with strips. Both can still be chosen by hand in the settings." }
-			],
-			"recommend": "c",
-			"why": "It gives every screen the better of the two pictures. A comparison at 5120 x 2160 showed almost no difference in sharpness."
-		},
-		{
 			"id": "Q11",
 			"when": "now",
 			"issue": 164,
@@ -188,6 +173,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S49", "issue": 164, "date": "2026-12-23", "title": "Filling the whole height of the screen", "decision": "Neither strips nor uneven enlargement: every dot stays an exact square, and the frames and backgrounds are continued until the screen is full. Frames grow only at places where a repeating pattern is not noticed; patterns such as the green grid simply go on. Menus and their contents are not stretched.", "effect": "On Full HD, 4K and similar screens the Remake will fill the whole height sharply. Until it is built, the strips stay. Classic stays as it is." },
 		{ "id": "S48", "issue": 23, "date": "2026-12-23", "title": "Network play: how two players at home find each other", "decision": "With short codes; the project's server passes the data on when a direct connection does not work.", "effect": "Nearly everybody can play together from home, and most games run without load on the server." },
 		{ "id": "S47", "issue": 23, "date": "2026-12-23", "title": "Network play: turns at different times or live", "decision": "Work on both: turns at different times and live games.", "effect": "Neither kind is put off until later. Both use the same base, in which one computer decides." },
 		{ "id": "S46", "issue": 23, "date": "2026-12-23", "title": "Network play: who calculates the game", "decision": "One computer decides: a player's computer or the project's server calculates, the others send orders and receive what they may see.", "effect": "Cheating is hard and small differences between computers do no harm. The host must stay online." },
