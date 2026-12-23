@@ -10,6 +10,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/fleets_view.hpp"
+#include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -243,6 +244,26 @@ TEST_CASE("fleet orders: new ships of a star without a relocation only lose thei
     CHECK(s.ships.u8(1, kShipNew) == 0);
     CHECK(s.ships.u8(3, kShipNew) == 1);  // the other empire's report comes at its own turn
     CHECK(s.ships.u8(1, 0x64) == 0);
+}
+
+TEST_CASE("fleet orders: new ships wait for the messages of other empires", "[commands][fleet-orders]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = fleet_state();
+    s.stardate = 35010;
+    s.ships.w8(1, kShipNew, 1);
+    s.players.w16(0, 0x324, 10);  // ship range
+    s.players.w8(0, 0x5A0, 3);    // parsecs per turn
+    s.players.w8(0, 0x59F, 1);
+    s.stars.w16(0, 0x54, 1);    // star 0 sends its new ships to star 1
+    s.players.w8(1, 0x657, 1);  // empire 1 has a statement for empire 0
+    finish_turn_reports(s, rules);
+    CHECK(s.ships.u8(1, kShipNew) == 1);
+    CHECK(s.ships.u8(1, 0x64) == 0);
+    s.players.w8(1, 0x657, 0);
+    finish_turn_reports(s, rules);
+    CHECK(s.ships.u8(1, kShipNew) == 0);
+    CHECK(s.ships.u8(1, 0x64) == 2);  // under orders
+    CHECK(s.ships.u16(1, 0x65) == 1001);
 }
 
 TEST_CASE("fleets view: the arrows walk the fleets by their first ship, round the ends", "[fleet-orders]") {
