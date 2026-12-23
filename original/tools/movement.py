@@ -74,6 +74,7 @@ TR_RANGE_GAP, TR_WORMHOLE, TR_LANE_B, TR_GATE, TR_REFUSED = 9, 0xA, 0xB, 0xC, 0x
 
 
 def s8(v: int) -> int:
+    """Signed views of the original's 8, 16 and 32 bit values."""
     v &= 0xFF
     return v - 0x100 if v & 0x80 else v
 
@@ -143,6 +144,7 @@ class World:
         return self.ships[i * REC_SHIP + off]
 
     def l16(self, i: int, off: int) -> int:
+        """Read and write 16 bit fields of the ship, star and player records."""
         r = i * REC_SHIP + off
         return self.ships[r] | self.ships[r + 1] << 8
 

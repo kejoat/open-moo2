@@ -556,6 +556,7 @@ def survey_file(path: Path) -> dict:
 
 
 def _crc(*chunks: bytes) -> int:
+    """CRC32 over several pieces."""
     c = 0
     for ch in chunks:
         c = zlib.crc32(ch, c)

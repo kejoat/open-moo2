@@ -139,6 +139,7 @@ def start_up_tables(o: Oracle) -> None:
 
 
 def s16(v: int) -> int:
+    """Signed views of 16 and 32 bit values."""
     v &= 0xFFFF
     return v - 0x10000 if v & 0x8000 else v
 
@@ -225,6 +226,7 @@ class Runner:
                              s16(o.r16(rec + 6)), f"{o.r32(RNG_STATE):#010x}"))
 
     def _on_watched(self, uc, address, size, _):
+        """Records a call of a watched routine."""
         from unicorn import x86_const as X
         self.calls.append((WATCHED[address], s32(uc.reg_read(X.UC_X86_REG_EAX))))
 

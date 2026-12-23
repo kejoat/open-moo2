@@ -25,6 +25,7 @@ COL0, NCOL_OFF, PLAN0 = 0x25D, 0x25B, 0x162E9
 
 
 def load_world(b: bytes) -> M.World:
+    """A movement world from a save."""
     u16 = lambda o: b[o] | b[o + 1] << 8  # noqa: E731
     ns = u16(STAR0 - 2)
     return M.World(bytearray(b[PL0:PL0 + 8 * M.REC_PLAYER]), bytearray(b[SHIP0:SHIP0 + 500 * M.REC_SHIP]),
@@ -34,6 +35,7 @@ def load_world(b: bytes) -> M.World:
 
 
 def compare(before: bytes, after: bytes, turns: int = 1) -> dict:
+    """Moves the ships of the first save and compares with the second."""
     w = load_world(before)
     moving = [i for i in range(w.n_ships) if w.lb(i, M.S_MODE) in (1, 2)]
     prior = {i: bytes(w.ships[i * M.REC_SHIP:(i + 1) * M.REC_SHIP]) for i in moving}

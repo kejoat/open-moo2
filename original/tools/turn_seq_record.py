@@ -260,6 +260,7 @@ class Drain:
         return tot - first
 
     def reset(self) -> None:
+        """Empties the record ring."""
         with self.lock:
             self.i.put(RING, b'\0' * 8)
             self.seq, self.ev, self.lost = 0, [], 0

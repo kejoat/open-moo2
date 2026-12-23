@@ -38,6 +38,7 @@ NSHIPS, NSTARS = 12, 12
 
 
 def default_exe() -> Path:
+    """The installed EXE of the own copy."""
     for base in HERE.parents:
         p = base / "original" / "install" / "1.31-en" / "ORION2.EXE"
         if p.is_file():
@@ -51,6 +52,7 @@ def gate(p: int, tech: int) -> bool:
 
 
 def rand_table(rng: random.Random) -> bytearray:
+    """Random tables of players, leaders, ships and stars."""
     t = bytearray(SIZE)
     for p in range(D.SLOTS):
         base = p * D.REC

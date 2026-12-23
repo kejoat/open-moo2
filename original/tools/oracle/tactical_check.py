@@ -173,6 +173,7 @@ def _impact(t: TM.Tactical, a: list[int]) -> int:
 
 
 def _avg_kills(t: TM.Tactical, a: list[int], s: list[int]) -> int:
+    """Adapters for routines that return through pointers."""
     left = [t.m.i16(s[0])]
     v = t.avg_kills(a[0], a[1], a[2], a[3], left, TM.s16(s[1]))
     t.m.w16(s[0], left[0])

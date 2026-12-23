@@ -108,6 +108,7 @@ class World:
         self.leaders[lid * LREC + off] = v & 0xFF
 
     def l16(self, lid: int, off: int) -> int:
+        """Read and write fields of the leader, player and ship records."""
         r = lid * LREC + off
         return self.leaders[r] | self.leaders[r + 1] << 8
 

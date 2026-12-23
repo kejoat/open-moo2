@@ -47,6 +47,7 @@ log = logging.getLogger("lbxtext")
 
 @dataclass
 class Table:
+    """A record table: number and size of the records."""
     count: int
     size: int
     payload: bytes  # exactly count * size bytes
@@ -156,11 +157,13 @@ def entry_layout(name: str, index: int, entry: bytes) -> dict:
 
 
 def iter_files(paths: list[str]):
+    """All LBX files under the given paths."""
     for p in lbx.iter_lbx_files(paths):
         yield p
 
 
 def load_archive(path: Path) -> lbx.Lbx | None:
+    """The parsed archive, or None when the file is none."""
     try:
         return lbx.parse_lbx(path.read_bytes(), path.name)
     except lbx.NotLbxError as exc:
@@ -290,6 +293,7 @@ class HelpRecord:
 
 
 def parse_help_records(entry: bytes) -> list[HelpRecord]:
+    """The help records of an entry, or None when it is no help table."""
     t = parse_table(entry)
     if t is None or t.size != HELP_RECORD_SIZE:
         return []
@@ -420,6 +424,7 @@ def wrap_paragraph(text: bytes, width: int, glyph_width, spacing: int = 1, hyphe
 
 @dataclass
 class WavInfo:
+    """Format of a sound entry."""
     channels: int
     rate: int
     bits: int
@@ -434,6 +439,7 @@ class WavInfo:
 
 
 def parse_wav(entry: bytes) -> WavInfo | None:
+    """Reads a WAV header, or None."""
     if len(entry) < 12 or entry[:4] != b"RIFF" or entry[8:12] != b"WAVE":
         return None
     riff = struct.unpack_from("<I", entry, 4)[0]
@@ -477,6 +483,7 @@ def is_inside_repo_local(path: Path) -> bool:
 
 
 def cmd_tables(args) -> int:
+    """Subcommand: record tables per entry."""
     result = {}
     for f in iter_files(args.files):
         a = load_archive(f)
@@ -499,6 +506,7 @@ def cmd_tables(args) -> int:
 
 
 def cmd_survey(args) -> int:
+    """Subcommand: what kinds of entries the files hold."""
     kinds: Counter = Counter()
     files: Counter = Counter()
     per_file = {}
@@ -534,6 +542,7 @@ def cmd_survey(args) -> int:
 
 
 def _ensure_local(out: Path) -> bool:
+    """Refuses to write game texts outside the git-ignored local folder."""
     if not is_inside_repo_local(out):
         print(f"error: {out} is outside <repo>/local/; text and sounds are game data and must stay in local/",
               file=sys.stderr)
@@ -542,6 +551,7 @@ def _ensure_local(out: Path) -> bool:
 
 
 def cmd_dump(args) -> int:
+    """Subcommand: writes the texts to files."""
     out = Path(args.outdir).resolve()
     if not _ensure_local(out):
         return 2
@@ -564,6 +574,7 @@ def cmd_dump(args) -> int:
 
 
 def cmd_codes(args) -> int:
+    """Subcommand: histogram of control codes."""
     hist: Counter = Counter()
     per_file: dict[str, Counter] = {}
     for f in iter_files(args.paths):
@@ -592,6 +603,7 @@ def cmd_codes(args) -> int:
 
 
 def _sound_rows(f: Path):
+    """The sound entries of one file."""
     a = load_archive(f)
     if a is None:
         return []
@@ -609,6 +621,7 @@ def _sound_rows(f: Path):
 
 
 def cmd_sound(args) -> int:
+    """Subcommand: lists the sounds."""
     result = {}
     for f in iter_files(args.files):
         rows = _sound_rows(f)
@@ -626,6 +639,7 @@ def cmd_sound(args) -> int:
 
 
 def cmd_sound_extract(args) -> int:
+    """Subcommand: writes the sounds to files."""
     out = Path(args.outdir).resolve()
     if not _ensure_local(out):
         return 2
@@ -706,6 +720,7 @@ def cmd_records(args) -> int:
 
 
 def cmd_digest(args) -> int:
+    """Subcommand: hashes of the text entries."""
     for p in iter_files([args.dir]):
         for line in digest_file(p):
             print(line)

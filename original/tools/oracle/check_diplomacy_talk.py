@@ -429,6 +429,7 @@ _last: dict = {}
 
 
 def _call_ret(o, addr, a, b, key):
+    """Calls a routine and compares its return value with the model's last one."""
     r = o.call(addr, eax=a, edx=b)
     if (r.eax & 0xFFFFFFFF) != (_last[key] & 0xFFFFFFFF):
         raise OracleError(f"{key} result {r.eax:#x} != model {_last[key]}")
@@ -440,6 +441,7 @@ def _ret_model(d, key, v):
 
 
 def _wish_model(d, chk, a, b):
+    """The model side of the individual talk routines."""
     T.ai_wish(d, a, b)
     msg = d.u8(a, T.O_MSG, b)
     k = f"  wish message {msg:#x}" if msg else "  wish no message"
@@ -455,6 +457,7 @@ def _wartalk_model(d, chk, a, b):
 
 
 def _call_offer(o, chk, a, b, lvl, k4, s1, s2, s3):
+    """Calls the offer routine of the original."""
     r = o.call(ADDR["offer"], eax=a, edx=b, ebx=lvl & 0xFFFF, ecx=k4, stack=(s1, s2, s3))
     got = (r.eax & 0xFFFFFFFF, o.r16(G_OFFER_BC), o.r16(G_OFFER_STAR), o.r8(G_OFFER_KIND), o.r8(G_OFFER_TECH))
     want = _last["offer"]
@@ -475,6 +478,7 @@ def _offer_model(d, chk, a, b, lvl, k4, s1, s2, s3):
 
 
 def _call_partner(o, a):
+    """Calls the peace partner search of the original."""
     r = o.call(ADDR["partner"], eax=a)
     if (r.eax & 0xFFFFFFFF) != (_last["model"] & 0xFFFFFFFF):
         raise OracleError(f"partner result {r.eax:#x} != model {_last['model']}")

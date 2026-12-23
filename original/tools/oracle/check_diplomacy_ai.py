@@ -126,6 +126,7 @@ class ForcedRng:
         self.calls: list = []
 
     def rnd(self, n: int) -> int:
+        """Records the request and returns the forced or a drawn value."""
         self.calls.append(n)
         if n == 0:                      # the original returns 1 without drawing
             return 1
@@ -164,6 +165,7 @@ class AiCheck(C.Check):
         self.o.write(STUB_TALK2, b"\xC3")
 
     def _msg_stub(self, o, regs, name):
+        """Stand-ins that record messages, offers and talks."""
         a, b = regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF
         a = a - 0x10000 if a & 0x8000 else a
         b = b - 0x10000 if b & 0x8000 else b

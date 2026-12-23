@@ -41,6 +41,7 @@ NLEAD = 67
 
 
 def default_exe() -> Path:
+    """The installed EXE of the own copy."""
     for base in HERE.parents:
         p = base / "original" / "install" / "1.31-en" / "ORION2.EXE"
         if p.is_file():
@@ -89,6 +90,7 @@ class Check:
             M.S_RETREAT_REASON_LOST = 3
 
     def _message(self, o, regs):
+        """Records a message call."""
         sp = regs["esp"]
         self.eff.append(("message", o.r32(sp + 0x18) & 0xFF, o.r8(sp + 6), o.r8(sp + 7), o.r16(sp + 8), o.r8(sp + 10)))
 

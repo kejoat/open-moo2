@@ -40,6 +40,7 @@ HYPER_STEP = 10000       # extra cost per completion of a repeatable field
 
 
 def s16(v: int) -> int:
+    """Signed views of 16 and 32 bit values."""
     v &= 0xFFFF
     return v - 0x10000 if v & 0x8000 else v
 

@@ -45,6 +45,7 @@ CALLEES = dict(message=0xEF629, news=0xFD846, gain=0xE4204, destroy=0x145EA, bla
 
 
 def default_exe() -> Path:
+    """The installed EXE of the own copy."""
     for base in HERE.parents:
         p = base / "original" / "install" / "1.31-en" / "ORION2.EXE"
         if p.is_file():
@@ -63,6 +64,7 @@ def spy_byte(rng: random.Random) -> int:
 
 
 def rand_table(rng: random.Random, n: int) -> bytearray:
+    """Random tables of the players, leaders and colonies."""
     t = bytearray(SIZE)
     for p in range(D.SLOTS):
         base = p * D.REC
@@ -159,6 +161,7 @@ class Check:
             E.TECH_BONUS = ((43, 10), (114, 10), (147, 10), (173, 10), (182, 6))
 
     def _dip_tables(self) -> D.Tables:
+        """The diplomacy rule tables read from the EXE."""
         o = self.o
         att = struct.unpack("<196h", o.read(0x178ED4, 196 * 2))
         rel = struct.unpack("<8h", o.read(0x178CCC, 16))

@@ -80,6 +80,7 @@ class FileOracle(Oracle):
     files: dict[int, list]
 
     def _on_intr(self, uc, intno, _):
+        """Serves the file calls of the program from the player's data."""
         eax, ebx, ecx, edx = (uc.reg_read(r) for r in (X.UC_X86_REG_EAX, X.UC_X86_REG_EBX, X.UC_X86_REG_ECX,
                                                         X.UC_X86_REG_EDX))
         what, handle = (eax >> 8) & 0xFF, ebx & 0xFFFF
@@ -200,6 +201,7 @@ class Frames:
         return at
 
     def palette(self) -> bytes:
+        """The current palette as RGB triples."""
         p = self.o.read(PALETTE + DD, 1024)
         return b''.join(p[4 * k + 1:4 * k + 4] for k in range(256))
 

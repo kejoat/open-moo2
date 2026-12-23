@@ -26,6 +26,7 @@ TROOP = 0x13
 
 
 def s8(v: int) -> int:
+    """Signed views of 8 and 16 bit values."""
     v &= 0xFF
     return v - 256 if v >= 128 else v
 

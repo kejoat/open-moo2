@@ -98,6 +98,7 @@ WATCHED = {0x646F9: "antaran_defence", 0x6474B: "antaran_offence"}
 
 
 def s16(v: int) -> int:
+    """Signed views of 16 and 32 bit values."""
     v &= 0xFFFF
     return v - 0x10000 if v & 0x8000 else v
 
@@ -267,6 +268,7 @@ class Runner:
             o.replace(a, fn, ret_pop=4 * nstack)
 
     def _archive(self, name: str):
+        """An LBX archive of the player's data, cached."""
         if name not in self._lbx:
             import lbx
             data = tactical_data.install_dir()
