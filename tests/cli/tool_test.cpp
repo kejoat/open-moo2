@@ -8,6 +8,7 @@
 using openmoo2::cli::Tool;
 
 namespace {
+// Exit code and output of one call of the tool, run in this process.
 struct Run {
     int code;
     std::string out;

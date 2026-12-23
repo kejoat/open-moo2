@@ -14,6 +14,7 @@ using namespace openmoo2;
 namespace fs = std::filesystem;
 
 namespace {
+// Exit code and output of one call of the tool, run in this process.
 struct Run {
     int code;
     std::string out;
@@ -27,6 +28,7 @@ Run run(std::initializer_list<std::string_view> args) {
     return {code, out.str(), err.str()};
 }
 
+// File helpers.
 std::string write_file(const fs::path& path, const formats::Bytes& bytes) {
     fs::create_directories(path.parent_path());
     std::ofstream(path, std::ios::binary)
@@ -43,6 +45,7 @@ bool has(const std::string& text, std::string_view part) {
     return text.find(part) != std::string::npos;
 }
 
+// Made-up archives with text tables and sounds.
 struct Files {
     fs::path dir;
     std::string estrings;  // one packed table with 3 strings (one with a placeholder byte)

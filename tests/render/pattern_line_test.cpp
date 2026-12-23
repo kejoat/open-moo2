@@ -8,6 +8,7 @@
 using namespace openmoo2::render;
 
 namespace {
+// The line pattern of the tests and the pixels a line set.
 constexpr LinePattern kPat = {10, 11, 12, 13, 14, 15, 16, 17};
 
 std::vector<Point> lit(const Framebuffer8& fb) {

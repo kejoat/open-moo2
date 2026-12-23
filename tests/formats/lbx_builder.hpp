@@ -17,6 +17,7 @@ inline void put(formats::Bytes& b, std::uint64_t v, int width) {
     }
 }
 
+// The characters of a string as bytes.
 inline formats::Bytes bytes_of(std::string_view s) {
     return {s.begin(), s.end()};
 }

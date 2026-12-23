@@ -13,6 +13,7 @@ using namespace openmoo2::viewer;
 
 namespace {
 
+// Key presses, and a canvas with palette to draw the model into.
 KeyPress key(Key k, char c = 0) {
     return {k, c};
 }

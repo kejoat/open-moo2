@@ -15,6 +15,7 @@
 using namespace openmoo2::formats;
 
 namespace {
+// Parse an entry as text table, string table or WAV and read what was found.
 void fuzz_table(std::span<const std::uint8_t> e) {
     if (const auto t = parse_text_table(e, "fuzz")) {
         (void)record_strings(*t);

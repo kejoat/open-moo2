@@ -15,6 +15,7 @@ using test::RleFrame;
 
 namespace {
 
+// A sprite from a made-up picture entry, and a board to draw on.
 render::Sprite sprite_of(const formats::Bytes& entry, std::size_t frame = 0) {
     auto pic = formats::parse_picture(entry, "test");
     REQUIRE(pic);

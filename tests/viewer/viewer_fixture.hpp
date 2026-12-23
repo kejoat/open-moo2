@@ -11,6 +11,7 @@
 
 namespace openmoo2::test {
 
+// Writes the bytes as a file.
 inline void write_file(const std::filesystem::path& path, const formats::Bytes& bytes) {
     std::ofstream out(path, std::ios::binary);
     out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));

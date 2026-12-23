@@ -15,6 +15,7 @@ namespace {
 
 using openmoo2::log::Level;
 
+// A log set-up that ignores the developer's environment.
 openmoo2::log::Config test_config(std::string levels) {
     openmoo2::log::Config config;
     config.levels = std::move(levels);
@@ -23,10 +24,12 @@ openmoo2::log::Config test_config(std::string levels) {
     return config;
 }
 
+// Logs from a named function, to check the location.
 void log_from_helper(int value) {
     OPENMOO2_LOG_INFO("test", "helper value {}", value);
 }
 
+// The whole file.
 std::string read_file(const std::filesystem::path& path) {
     std::ifstream in{path, std::ios::binary};
     return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};

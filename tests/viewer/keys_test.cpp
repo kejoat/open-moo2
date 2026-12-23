@@ -38,6 +38,7 @@ TEST_CASE("scripted key names parse", "[viewer][keys]") {
 }
 
 namespace {
+// A picture header with that many frames.
 openmoo2::formats::Picture anim(std::uint16_t frames, std::uint8_t loop, std::uint8_t flags) {
     openmoo2::formats::Picture p;
     p.frame_count = frames;

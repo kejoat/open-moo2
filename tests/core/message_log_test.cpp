@@ -10,6 +10,7 @@
 using namespace openmoo2;
 
 namespace {
+// A made-up turn event.
 TurnEvent event(EventKind kind, int turn, std::string text, EventPlace place = EventPlace::none, int number = 0) {
     return {kind, turn, place, number, std::move(text)};
 }

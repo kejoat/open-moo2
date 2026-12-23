@@ -15,6 +15,7 @@ namespace fs = std::filesystem;
 namespace sk = openmoo2::tests::smk;
 
 namespace {
+// Exit code and output of one call of the tool, run in this process.
 struct Run {
     int code;
     std::string out;
@@ -32,6 +33,7 @@ bool has(const std::string& text, std::string_view part) {
     return text.find(part) != std::string::npos;
 }
 
+// Writes a tiny made-up video clip.
 std::string write_clip(const fs::path& path) {
     sk::FileSpec f;
     f.audio_rate[0] = sk::kAudioHeader8Mono;

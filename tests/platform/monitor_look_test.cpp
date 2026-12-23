@@ -19,9 +19,11 @@ using namespace openmoo2;
 
 namespace {
 
+// A 640x480 canvas in a window three times as large.
 constexpr render::Size kCanvas{640, 480};
 constexpr render::Size kWindow{1920, 1440};  // three window pixels for each of the canvas: everything is drawn
 
+// A picture of one grey level, and the red value of one of its pixels.
 render::Rgba32Image flat(std::uint8_t level) {
     render::Rgba32Image picture{.size = kCanvas, .bytes = {}};
     picture.bytes.assign(static_cast<std::size_t>(kCanvas.w) * static_cast<std::size_t>(kCanvas.h) * 4, level);
@@ -37,6 +39,7 @@ int red_at(const render::Rgba32Image& picture, int x, int y) {
                          4];
 }
 
+// Presents a picture with the monitor look and reads the window back.
 render::Rgba32Image shown(platform::Window& window, const render::Rgba32Image& picture, int curve_expected) {
     render::Presentation p{.logical = kCanvas, .dest = {0, 0, kWindow.w, kWindow.h}, .scale = 3};
     p.curve = window.layout({.mode = render::AspectMode::fixed}).curve;
@@ -47,6 +50,7 @@ render::Rgba32Image shown(platform::Window& window, const render::Rgba32Image& p
     return got;
 }
 
+// A platform with a window, or nothing where no video driver draws.
 struct Rig {
     std::unique_ptr<platform::Platform> platform;
     std::unique_ptr<platform::Window> window;

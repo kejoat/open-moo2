@@ -46,6 +46,7 @@ std::string env_value(const char* name) {
 
 using Digests = std::map<std::string, std::string>;  // "P file entry sub" -> crc
 
+// One line of the reference list and its checksums.
 std::string key_of(char kind, const std::string& file, std::size_t entry, const std::string& sub) {
     return std::format("{} {} {} {}", kind, file, entry, sub);
 }
@@ -62,6 +63,7 @@ std::uint32_t crc_of(std::initializer_list<std::span<const std::uint8_t>> chunks
     return c;
 }
 
+// Reads the reference list of checksums.
 Digests load_reference(const std::string& path) {
     Digests d;
     std::ifstream in(path);

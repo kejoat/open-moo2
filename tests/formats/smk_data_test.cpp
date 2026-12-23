@@ -40,6 +40,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// The whole file and the upper case name without extension.
 std::vector<std::uint8_t> read_file(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
@@ -51,6 +52,7 @@ std::string upper_stem(const fs::path& p) {
     return s;
 }
 
+// What the reference says about one clip.
 struct Expect {
     std::uint32_t width, height, frames, rate;
     bool stereo;

@@ -26,6 +26,7 @@ namespace t = openmoo2::test;
 
 namespace {
 
+// A fresh scratch folder and file helpers.
 fs::path scratch(const std::string& name) {
     const fs::path p = t::unique_root("moo2-src-" + name);
     std::error_code ec;

@@ -16,6 +16,7 @@ using namespace openmoo2::viewer;
 
 namespace {
 
+// Compares one viewer screen with a capture, when the data and the capture are there.
 void check_screen(const char* spec_file, const char* capture_var, std::size_t expect_ignored) {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     const std::string capture = content::environment_variable(capture_var);

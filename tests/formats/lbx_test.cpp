@@ -14,6 +14,7 @@ using namespace openmoo2::formats;
 using namespace openmoo2::test;
 
 namespace {
+// Made-up entries, one of them empty.
 std::vector<Bytes> sample_entries() {
     return {bytes_of("hello"), {}, make_image_entry(4, 3, 2), bytes_of("0123456789")};
 }

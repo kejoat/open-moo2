@@ -11,6 +11,7 @@ namespace render = openmoo2::render;
 
 namespace {
 
+// Number of set pixels in a rectangle.
 std::int32_t lit(const render::Framebuffer8& fb, render::Rect r) {
     std::int32_t n = 0;
     for (std::int32_t y = r.y; y < r.y + r.h; ++y) {
