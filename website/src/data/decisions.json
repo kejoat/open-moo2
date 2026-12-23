@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q40",
+			"when": "now",
+			"issue": 532,
+			"title": "Tutorial game: an entry in the hall of fame?",
+			"asked": "2026-12-24",
+			"about": "The practice game starts with gifts: warships, transports and a weak neighbour. It can be played on to its end as an ordinary game.",
+			"options": [
+				{ "key": "a", "name": "No entry", "means": "The hall of fame holds only games won from an ordinary start." },
+				{ "key": "b", "name": "Entry as usual", "means": "A player who goes on to the end sees the score in the list, though the start was easier." }
+			],
+			"recommend": "a",
+			"why": "The start is a gift, so the score cannot be compared."
+		},
+		{
 			"id": "Q39",
 			"when": "now",
 			"issue": 532,
