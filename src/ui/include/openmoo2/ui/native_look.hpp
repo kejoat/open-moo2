@@ -46,6 +46,7 @@ struct Bilingual {
 
 // ---- pictures as plain pixels -----------------------------------------------------------------------------------
 
+// A picture as palette indices with holes (kClear), for cutting and stretching.
 struct PixelImage {
     static constexpr std::int16_t kClear = -1;  // transparent
     render::Size size{};
@@ -59,6 +60,7 @@ struct PixelImage {
     void set(std::int32_t x, std::int32_t y, std::int16_t value) noexcept;
 };
 
+// The sprite decoded; pixels without colour become kClear.
 [[nodiscard]] PixelImage to_pixels(const render::Sprite& sprite);
 [[nodiscard]] PixelImage cropped(const PixelImage& image, render::Rect part);
 // Fills `area` with the part `tile` of the same picture, repeated (wipes a title or a button out of a frame).
@@ -97,6 +99,7 @@ enum class TextPlace : std::uint8_t { left, centre, right };
 class NativePainter {
 public:
     NativePainter(Surface& surface, const formats::Vga6Palette& picture_palette, const render::FontSet* fonts);
+    // Draws a picture in the screen's colours; `lamp` keeps its lit parts visible on any palette.
     void image(const PixelImage& image, render::Point at, const render::ClipRect* clip = nullptr);
     // A picture with a light in it (switches, volume segments, held arrows): blue, or green where the screen's palette
     // has no blue to show it with.
@@ -105,6 +108,7 @@ public:
     // `at.x` is the left edge, the centre or the right edge of the text. Returns its width.
     std::int32_t text(const TextLook& look, render::Point at, std::string_view utf8,
                       TextPlace place = TextPlace::left) const;
+    // Width of the text in this look.
     [[nodiscard]] std::int32_t width(const TextLook& look, std::string_view utf8) const;
     // Word wrap at `width` pixels, a longer word is cut; gives the lines in the fonts' own codes, so draw them with
     // `line`.
@@ -132,6 +136,7 @@ public:
     static constexpr std::int32_t kWheelRows = 3;
     // `bar` = the whole bar with its arrows, `visible` = rows shown at once.
     ListScroller(render::Rect bar, std::size_t visible) noexcept : bar_(bar), visible_(visible) {}
+    // The number of rows of the list; the first visible one is pulled back into range.
     void set_total(std::size_t total) noexcept;
     [[nodiscard]] std::size_t first() const noexcept { return first_; }
     [[nodiscard]] std::size_t visible() const noexcept { return visible_; }
@@ -139,6 +144,7 @@ public:
     [[nodiscard]] bool dragging() const noexcept { return drag_.has_value(); }
     // 0 = the upper, 1 = the lower arrow while the button is held on it.
     [[nodiscard]] std::optional<std::size_t> pressed_arrow() const noexcept { return pressed_; }
+    // Moves the view, kept within the list.
     void scroll_by(std::int32_t rows) noexcept;
     void scroll_to(std::size_t first) noexcept;
     void show(std::size_t row) noexcept;  // scrolls just so far that `row` is visible
@@ -151,6 +157,7 @@ public:
     [[nodiscard]] render::Rect thumb() const noexcept;  // the whole track when everything is visible
 
 private:
+    // Puts the thumb's top at this pixel row and takes the first row from it.
     [[nodiscard]] std::size_t max_first() const noexcept { return total_ > visible_ ? total_ - visible_ : 0; }
     void drag_to(std::int32_t thumb_top) noexcept;
     render::Rect bar_;
@@ -189,6 +196,7 @@ private:
 
 // ---- the parts --------------------------------------------------------------------------------------------------
 
+// Pictures and colours of the scroll bar.
 struct ScrollBarArt {
     formats::Vga6Palette palette{};                     // the palette its pictures belong to
     PixelImage track{};                                 // 15 x 106, open in the middle
@@ -198,6 +206,7 @@ struct ScrollBarArt {
 inline constexpr std::int32_t kScrollBarWidth = 15;
 inline constexpr std::int32_t kScrollArrowHeight = 25;
 
+// Faces and lettering of a drawn button: normal, pressed, disabled.
 struct ButtonArt {
     std::array<PixelImage, 3> faces{};        // the original's button without its word: normal, pressed, dimmed
     std::array<std::int32_t, 2> label_top{};  // top of the label in the normal / pressed face
@@ -228,6 +237,7 @@ struct MetalArt {
     ScrollBarArt scroll{};
     std::shared_ptr<const HelpBoxArt> help{};
 };
+// Loads the parts of the metal dialog; errors name the archive and entry.
 [[nodiscard]] Expected<std::shared_ptr<const MetalArt>, std::string> load_metal_art(Assets& assets);
 
 // The console look (palette 9 with the colours of the custom race screen).
@@ -242,6 +252,7 @@ struct ConsoleArt {
     ScrollBarArt scroll{};
     std::shared_ptr<const HelpBoxArt> help{};
 };
+// Loads the parts of the console look (the custom race screen's).
 [[nodiscard]] Expected<std::shared_ptr<const ConsoleArt>, std::string> load_console_art(Assets& assets);
 
 // Where the metal dialog has its parts, for a dialog at `at` larger than the original's by `extra`.
@@ -273,6 +284,7 @@ void draw_metal_rule(NativePainter& painter, const MetalArt& art, const MetalPan
 // The recess around a button of the metal look; draw it before the button.
 void draw_socket(NativePainter& painter, const MetalArt& art, render::Rect button);
 
+// A button of the given size with its label in capitals.
 void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, std::string_view label, bool pressed,
                  bool enabled);
 // A third button of the console windows: its place in the middle of the pipe frame's device, and the dark slot that
