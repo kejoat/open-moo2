@@ -32,6 +32,7 @@
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/sim/tactical_moves.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -242,7 +243,13 @@ struct TacticalRun {
     std::function<void(const audio::EffectOrder&)> sound{};  // plays the battle's sounds; null = silent
     // The switches of the Remake's additions in use, which the player may change during the battle; null = none.
     const ComfortFeatures* comforts = nullptr;
-    Language language = Language::english;      // of the remake's own texts
+    Language language = Language::english;  // of the remake's own texts
+    // Saving during the battle (#439): what is done is written down here; null = it is not. A battle that goes on after
+    // loading brings its engine, made on `state` with the moves played, and the rounds it has had.
+    std::shared_ptr<sim::TacticalMoves> moves{};
+    std::unique_ptr<sim::TacticalBattle> battle{};
+    int rounds = 0;
+    std::function<Transition()> menu{};         // Escape opens it (the game menu of the Remake); null = nothing
     std::optional<std::int32_t> time_of_day{};  // a clock that stands still for the tremble of fighters (tests)
 };
 
@@ -325,6 +332,7 @@ private:
     void start();
     void advance();
     void show_next_frame();
+    void note_move(const sim::TacticalMove& move);
     void close_box_sound();  // the boarding box fades its sound out when it closes
     void update();
     void finish_if_over();

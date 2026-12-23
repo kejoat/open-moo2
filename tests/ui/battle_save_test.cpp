@@ -1,0 +1,370 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Saving in a battle without game data (#439, docs/design/battle-save.md): the moves a screen writes down give the same
+// battle again, byte for byte, and a battle that is saved and loaded again and again ends like one played through.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <random>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "../sim/tactical_cases.inc"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/comfort_features.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/sim/tactical_moves.hpp"
+#include "openmoo2/ui/comfort_keys.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
+
+using namespace openmoo2;
+namespace sf = sim::sf;
+
+namespace {
+
+using Order = sim::TacticalOrder;
+using Random = std::mt19937;
+
+struct Rules {
+    sim::CombatRules combat;
+    sim::TacticalRules tactical;
+};
+
+const Rules& classic() {
+    static const Rules rules = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        const auto c = sim::CombatRules::from_rule_file(*file);
+        const auto t = sim::TacticalRules::from_rule_file(*file);
+        REQUIRE(c.has_value());
+        REQUIRE(t.has_value());
+        return Rules{*c, *t};
+    }();
+    return rules;
+}
+
+int pick(Random& random, int n) {
+    return static_cast<int>(random() % static_cast<unsigned>(std::max(n, 1)));
+}
+
+// Battle `number`: one of the invented set-ups with its own random state, humans, initiative and fuller ships.
+std::unique_ptr<ui::TacticalRun> battle(unsigned number) {
+    Random random(number);
+    constexpr std::size_t kCases = std::size(sim::tactical_cases::kBattles);
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[number % kCases].state);
+    REQUIRE(file.has_value());
+    auto run = std::make_unique<ui::TacticalRun>();
+    run->state = file->state;
+    run->pictures = file->pictures;
+    run->combat = &classic().combat;
+    run->rules = &classic().tactical;
+    run->in_turn = true;
+    run->max_rounds = 12;
+    sim::CombatState& c = run->state.combat;
+    c.rng.set_seed(static_cast<std::uint32_t>(random()));
+    constexpr int kHuman = 0x64;
+    const bool two = number % 3 == 0;
+    for (int p = 0; p < c.players.count(); ++p) {
+        c.players.w8(p, sim::pf::control, p == c.attacker_player || (two && p == c.defender_player) ? kHuman : 1);
+    }
+    run->state.auto_attacker = 0;
+    run->state.auto_defender = 0;
+    run->state.initiative = number % 4 == 1 ? 1 : 0;
+    for (int k = 1; k < c.count; ++k) {
+        c.ships.w8(k, sf::drive, 2);
+        c.ships.w8(k, sf::base_speed, 12);
+        c.ships.w16(k, sf::speed, 12);
+        c.ships.w16(k, sf::drive_hp, 10);
+        c.ships.w16(k, sf::drive_max, 10);
+    }
+    return run;
+}
+
+std::unique_ptr<ui::TacticalScreen> open_screen(std::unique_ptr<ui::TacticalRun> run, std::int32_t width) {
+    if (!run->moves) {
+        run->moves = std::make_shared<sim::TacticalMoves>();
+    }
+    auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
+    auto screen =
+        std::make_unique<ui::TacticalScreen>(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
+    screen->set_canvas_width(width);
+    return screen;
+}
+
+// The moves as a save holds them.
+std::shared_ptr<sim::TacticalMoves> through_text(const sim::TacticalMoves& moves) {
+    auto out = std::make_shared<sim::TacticalMoves>();
+    for (const std::string& line : moves.lines()) {
+        INFO(line);
+        REQUIRE(out->read(line));
+    }
+    CHECK(out->list == moves.list);
+    out->camera = moves.camera;
+    return out;
+}
+
+// The battle `number` after the moves, ready for a new screen.
+std::unique_ptr<ui::TacticalRun> loaded(unsigned number, const sim::TacticalMoves& moves) {
+    auto run = battle(number);
+    run->moves = through_text(moves);
+    run->battle = std::make_unique<sim::TacticalBattle>(run->state, *run->combat, *run->rules, run->pictures);
+    const sim::PlayedMoves played = sim::play_moves(*run->battle, *run->moves, run->max_rounds, {});
+    INFO(played.problem);
+    REQUIRE(played.problem.empty());
+    run->rounds = played.rounds;
+    return run;
+}
+
+// An order that may or may not be allowed.
+Order any_order(const sim::TacticalState& s, Random& random) {
+    using Kind = Order::Kind;
+    const int ship = pick(random, s.combat.count);
+    switch (pick(random, 16)) {
+        case 0:
+        case 1:
+        case 2: {  // a cell the ship can fly to
+            std::vector<std::pair<int, int>> cells;
+            for (int x = 0; x < sim::kTacticalGridW; ++x) {
+                for (int y = 0; y < sim::kTacticalGridH; ++y) {
+                    if (s.grid[static_cast<std::size_t>(x * sim::kTacticalGridH + y)] == sim::kGridLegal) {
+                        cells.emplace_back(x, y);
+                    }
+                }
+            }
+            if (cells.empty()) {
+                return {Kind::done};
+            }
+            const auto [x, y] = cells[static_cast<std::size_t>(pick(random, static_cast<int>(cells.size())))];
+            return {Kind::move, x, y};
+        }
+        case 3:
+        case 4:
+        case 5:
+        case 6:
+            return {Kind::fire_ship, ship};
+        case 7:
+            return {Kind::fire_stack, pick(random, 20)};
+        case 8:
+            return {Kind::weapon_state, pick(random, 8)};
+        case 9:
+            return {Kind::turn, pick(random, sim::kTacticalGridW), pick(random, sim::kTacticalGridH)};
+        case 10:
+            return {Kind::scroll, pick(random, 7) - 3, pick(random, 7) - 3};
+        case 11:
+            return {Kind::look, pick(random, sim::kTacticalGridW), pick(random, sim::kTacticalGridH)};
+        case 12:
+            return pick(random, 2) == 0 ? Order{Kind::wait} : Order{Kind::select, ship};
+        case 13:
+            return pick(random, 6) == 0 ? Order{Kind::self_destruct} : Order{Kind::board_mode};
+        case 14:
+            return pick(random, 3) == 0 ? Order{Kind::retreat} : Order{Kind::capture, ship, 1};
+        default:
+            return pick(random, 4) == 0 ? Order{Kind::end_turn} : Order{Kind::done};
+    }
+}
+
+void to_wait(ui::TacticalScreen& screen) {
+    for (int k = 0; k < 20000 && !screen.waiting() && !(screen.ended() && !screen.animating()); ++k) {
+        if (screen.box_waiting()) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::key_down;
+            e.key = ui::Key::escape;
+            screen.handle(e);
+        }
+        screen.tick();
+    }
+}
+
+void type(ui::TacticalScreen& screen, char c) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::character;
+    e.character = c;
+    screen.handle(e);
+}
+
+}  // namespace
+
+TEST_CASE("battle save: battles saved and loaded over and over end like battles played through (#439)",
+          "[ui][tactical][battle-save]") {
+    int ended = 0;
+    int stacks = 0;
+    for (unsigned number = 0; number < 60; ++number) {
+        INFO("battle " << number);
+        const std::int32_t width = number % 2 == 0 ? 640 : 1120;
+        const auto through = open_screen(battle(number), width);
+        auto again = open_screen(battle(number), width);
+        Random random(number + 1000);
+        for (int k = 0; k < 120 && !through->ended(); ++k) {
+            to_wait(*through);
+            to_wait(*again);
+            INFO("order " << k);
+            REQUIRE(sim::compare_tactical_states(again->run()->state, through->run()->state).empty());
+            REQUIRE(again->ended() == through->ended());
+            REQUIRE(again->run()->moves->list == through->run()->moves->list);
+            if (through->ended()) {
+                break;
+            }
+            if (pick(random, 3) == 0) {
+                const auto saved = again->run()->moves;
+                again.reset();  // the player leaves
+                CHECK(saved->state == nullptr);
+                again = open_screen(loaded(number, *saved), width);
+                to_wait(*again);
+                // The wide view stands where it was, too.
+                CHECK(again->setup().view_x == through->setup().view_x);
+                CHECK(again->setup().layers == through->setup().layers);
+            }
+            const Order order = k > 90 ? Order{Order::Kind::auto_play} : any_order(through->run()->state, random);
+            INFO(sim::format_tactical_order(order));
+            through->order(order);
+            again->order(order);
+            const sim::RecordTable& flying = through->run()->state.combat.stacks;
+            for (int m = 0; m < flying.count(); ++m) {
+                stacks += flying.i16(m, sim::mf::weapon) > 0 ? 1 : 0;
+            }
+        }
+        ended += through->ended() ? 1 : 0;
+    }
+    CHECK(ended > 20);
+    CHECK(stacks > 0);  // some were saved with missiles in flight
+}
+
+TEST_CASE("battle save: at any moment the moves give the battle as it stands (#439)", "[ui][tactical][battle-save]") {
+    for (unsigned number = 0; number < 30; ++number) {
+        INFO("battle " << number);
+        const auto screen = open_screen(battle(number), 640);
+        Random random(number + 5000);
+        for (int k = 0; k < 40 && !screen->ended(); ++k) {
+            for (int t = pick(random, 90); t > 0; --t) {
+                screen->tick();
+            }
+            if (screen->waiting()) {
+                if (pick(random, 5) == 0) {
+                    type(*screen, 'a');
+                } else {
+                    screen->order(any_order(screen->run()->state, random));
+                }
+            } else if (screen->auto_on() && pick(random, 3) == 0) {
+                type(*screen, 'a');  // takes the ships back while the computer plays them
+            }
+            const auto run = loaded(number, *screen->run()->moves);
+            REQUIRE(sim::compare_tactical_states(run->state, screen->run()->state).empty());
+        }
+    }
+}
+
+TEST_CASE("battle save: the switches of the options panel belong to the moves (#439)", "[ui][tactical][battle-save]") {
+    const auto screen = open_screen(battle(2), 640);
+    to_wait(*screen);
+    type(*screen, 'o');
+    for (int k = 0; k < 60; ++k) {
+        screen->tick();
+    }
+    for (const auto& row : ui::kLampZoneY) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.pos = {ui::kLampZoneX1 + 5, row[0] + 5};
+        screen->handle(e);
+    }
+    using Kind = sim::TacticalMove::Kind;
+    int switches = 0;
+    for (const sim::TacticalMove& m : screen->run()->moves->list) {
+        switches += m.kind != Kind::step && m.kind != Kind::order ? 1 : 0;
+    }
+    CHECK(switches == 5);
+    auto run = battle(2);
+    sim::TacticalBattle again(run->state, *run->combat, *run->rules, run->pictures);
+    const auto played = sim::play_moves(again, *through_text(*screen->run()->moves), 12, {});
+    CHECK(played.problem.empty());
+    CHECK(played.grid == screen->options().switches[ui::TacticalSwitch::grid]);
+    CHECK(played.legal_boxes == screen->options().switches[ui::TacticalSwitch::legal_boxes]);
+    CHECK(sim::compare_tactical_states(run->state, screen->run()->state).empty());
+}
+
+TEST_CASE("battle save: moves that do not fit are refused, damaged ones never crash (#439)",
+          "[ui][tactical][battle-save]") {
+    sim::TacticalMoves none;
+    for (const std::string_view line :
+         {"", "step", "step 0", "step -1", "step 9999999999", "order", "order fly 1 2", "order done x0", "grid 2",
+          "stop-auto 99", "stop-auto -1", "speed", "march 3", "step 3 3"}) {
+        INFO(line);
+        CHECK_FALSE(none.read(line));
+    }
+    CHECK(none.list.empty());
+    // An order while no ship waits.
+    auto run = battle(0);
+    sim::TacticalBattle fight(run->state, *run->combat, *run->rules, run->pictures);
+    sim::TacticalMoves early;
+    REQUIRE(early.read("order done"));
+    CHECK_FALSE(sim::play_moves(fight, early, 12, {}).problem.empty());
+    // Too many steps end as soon as the battle is over or cannot go on.
+    auto endless = battle(0);
+    sim::TacticalBattle long_fight(endless->state, *endless->combat, *endless->rules, endless->pictures);
+    sim::TacticalMoves many;
+    REQUIRE(many.read("step 2000000"));
+    REQUIRE(many.read("step 2000000"));
+    CHECK_FALSE(sim::play_moves(long_fight, many, 12, {}).problem.empty());
+    // Any numbers at all.
+    Random random(77);
+    for (int n = 0; n < 200; ++n) {
+        auto wild = battle(static_cast<unsigned>(n));
+        sim::TacticalBattle b(wild->state, *wild->combat, *wild->rules, wild->pictures);
+        sim::TacticalMoves moves;
+        for (int k = 0; k < 30; ++k) {
+            moves.add({.times = static_cast<std::uint32_t>(1 + random() % 40)});
+            moves.add({.kind = sim::TacticalMove::Kind::order,
+                       .order = {static_cast<Order::Kind>(random() % 19), static_cast<int>(random()),
+                                 static_cast<int>(random())}});
+        }
+        (void)sim::play_moves(b, moves, 12, {});
+    }
+}
+
+TEST_CASE("battle save: Escape opens the game menu in a battle of the Remake only, F5 and F9 work there (#439)",
+          "[ui][tactical][battle-save]") {
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    int opened = 0;
+    auto run = battle(1);
+    run->menu = [&opened] {
+        ++opened;
+        return ui::Transition::stay();
+    };
+    const auto remake = open_screen(std::move(run), 640);
+    to_wait(*remake);
+    type(*remake, 'o');
+    remake->tick();
+    remake->handle(escape);  // closes the options panel first
+    CHECK(opened == 0);
+    for (int k = 0; k < 60; ++k) {
+        remake->tick();
+    }
+    remake->handle(escape);
+    CHECK(opened == 1);
+    const auto original = open_screen(battle(1), 640);
+    to_wait(*original);
+    CHECK(original->handle(escape).kind == ui::Transition::Kind::stay);
+
+    ui::InputEvent f;
+    f.type = ui::InputEvent::Type::key_down;
+    f.key = ui::Key::function;
+    for (const std::string_view screen : {"tactical", "ground-combat"}) {
+        f.number = 5;
+        CHECK(ui::comfort_action(screen, f, ComfortFeatures{}) == ui::ComfortAction::quick_save);
+        CHECK_FALSE(ui::comfort_action(screen, f, ComfortFeatures::none()));
+        ComfortFeatures off;
+        off.save_in_battle = false;
+        CHECK_FALSE(ui::comfort_action(screen, f, off));
+        f.number = 9;
+        CHECK(ui::comfort_action(screen, f, ComfortFeatures{}) == ui::ComfortAction::quick_load);
+        CHECK_FALSE(ui::comfort_action(screen, f, ComfortFeatures::none()));
+    }
+}

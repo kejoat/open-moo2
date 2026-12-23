@@ -30,7 +30,7 @@ All numbers little-endian. A file is a fixed start, a list of sections and a che
   the game would be incomplete without it), a lower-case first letter an **ancillary** one (a reader that does not
   know it keeps it and writes it back unchanged). The idea comes from PNG's chunk naming.
 - **Order:** `META` first (exactly once), `SUMS` last (exactly once, nothing after it); the rest in any order. The
-  writer uses: `META GAME RAND TABL... BLOB... jrnl SUMS`.
+  writer uses: `META GAME RAND TABL... BLOB... TURN jrnl ... SUMS`.
 - **Integrity:** `SUMS` holds the SHA-256 (32 bytes) of every byte before its tag. A file whose sum does not match is
   refused (`checksum`, "the file is damaged"); there is no "load anyway". SHA-256 is already in `core` (rule-set and
   sidecar hashes); the cost is irrelevant for a file of about 200 KB.
@@ -59,6 +59,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `xplr` | text, ancillary | the ships that explore by themselves (#301, [`scouts.md`](scouts.md)): `<empire> <ship slot> <hash of the ship name>` per line, printable ASCII. Written only when a ship explores; not in a save in the original's format |
 | `note` | text, ancillary | the notes on the map (#304, [`find-and-notes.md`](find-and-notes.md)): per empire a line `@<empire>`, then one line per note, `<star> <sign> [<text>]`; UTF-8 without control characters. Written only when there is a note; not in the sidecar of an exported game |
 | `rply` | binary, ancillary | what the game keeps to be watched again (#300, [`replay.md`](replay.md)). Written only while recording; not in the sidecar of an exported game |
+| `TURN` | text, critical | the turn that waits in a battle or at a question (#439, [`battle-save.md`](battle-save.md)): the answers and the moves of the battles since the turn began; `GAME` and the tables are the game before the turn. Printable ASCII, written only while a turn waits |
 | `SUMS` | binary, critical | SHA-256 of everything before |
 
 **`META` keys:**
@@ -181,7 +182,7 @@ effort); its import becomes an own origin value (`community-1.50.25`) and conver
 `to_original_save` builds a `SaveFile` from a Remake save when it **fits the original's limits**: every one of the
 seven tables at layout 1 with the 1.31 record size and slot count, counts within the original's fields (u16), both
 blobs present with the header at 0x25D bytes and the tail long enough for the event table, the generator
-`lcg-1.31`. Otherwise the error names the first thing that does not fit ("table ship has 600 slots, the original holds
+`lcg-1.31`, and no turn that waits in a battle (`TURN`). Otherwise the error names the first thing that does not fit ("table ship has 600 slots, the original holds
 500"). The file is then the 1.31 bytes: tables at their offsets, the counts before the planet, star, player and ship
 tables, the colony count and the named values written into the header, the event table into the tail. A Remake save
 imported from an original save and exported unchanged gives the original file **byte for byte** (tested with

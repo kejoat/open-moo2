@@ -65,11 +65,12 @@ TEST_CASE("comfort keys: letters work on the map only, function keys on every ma
     CHECK_FALSE(ui::comfort_action("galaxy-map", letter('d'), on));
     CHECK_FALSE(ui::comfort_action("galaxy-map", function(10), on));
     // Nothing leaves a screen with something unfinished.
-    for (const char* screen : {"build", "confirm-box", "notice-box", "tactical", "council", "landing"}) {
+    for (const char* screen : {"build", "confirm-box", "notice-box", "council", "landing"}) {
         CHECK_FALSE(ui::comfort_action(screen, function(2), on));
         CHECK_FALSE(ui::comfort_action(screen, function(5), on));
         CHECK_FALSE(ui::comfort_action(screen, function(9), on));
     }
+    CHECK_FALSE(ui::comfort_action("tactical", function(2), on));  // F5 and F9 work there: battle_save_test.cpp
     ui::InputEvent ctrl = letter('c');
     ctrl.ctrl = true;
     CHECK_FALSE(ui::comfort_action("galaxy-map", ctrl, on));
@@ -125,7 +126,10 @@ TEST_CASE("comfort keys: a list of keys longer than the box is scrolled", "[ui][
     wheel.type = ui::InputEvent::Type::mouse_wheel;
     wheel.wheel = 1;
     CHECK(help.handle(wheel).kind == ui::Transition::Kind::stay);
-    help.handle(wheel);  // a notch moves three lines
+    CHECK(help.first() == lines - ui::kKeyHelpRows - 3);  // a notch moves three lines
+    for (std::size_t n = 0; n < lines; ++n) {
+        help.handle(wheel);
+    }
     CHECK(help.first() == 0);
     CHECK(help.handle(letter('x')).kind == ui::Transition::Kind::pop);  // any other key still closes it
 }

@@ -53,6 +53,10 @@ public:
     // The player looks at column `x` (a click on the radar).
     void look(int x, const sim::TacticalState& state);
 
+    // What it shows, for a save (#439); at another width on the way back it begins anew. All zero = not wide.
+    [[nodiscard]] std::array<int, 9> memory() const;
+    void restore(const std::array<int, 9>& memory);
+
 private:
     struct Span {  // cells
         int x = 0;

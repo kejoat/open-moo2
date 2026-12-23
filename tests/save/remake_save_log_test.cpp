@@ -135,3 +135,23 @@ TEST_CASE("remake save: what waits outside the build queues comes back (#295)", 
     r.build_waits = {"0 3 9\n1 5 7"};
     CHECK_FALSE(serialize_remake_save(r, "r.omsave").has_value());
 }
+
+TEST_CASE("remake save: a turn saved in a battle comes back and is never given to the original (#439)",
+          "[save][remake][battle-save]") {
+    RemakeSave r = game({});
+    const Bytes without = written(r);
+    CHECK(std::string(without.begin(), without.end()).find("TURN") == std::string::npos);
+    CHECK(to_original_save(r, "r.omsave").has_value());
+    r.turn = {"options 3", "battle", "step 12", "order move 30 34"};
+    const auto back = parse_remake_save(written(r), "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->turn == r.turn);
+    CHECK(remake_settings_sidecar(*back).turn == r.turn);
+    CHECK(to_game_save(*back, "r.omsave").has_value());
+    const auto original = to_original_save(*back, "r.omsave");
+    REQUIRE_FALSE(original.has_value());
+    CHECK(original.error().code == RemakeErrorCode::does_not_fit);
+    CHECK(original.error().message.find("battle") != std::string::npos);
+    r.turn = {"step 1\nstep 2"};
+    CHECK_FALSE(serialize_remake_save(r, "r.omsave").has_value());
+}

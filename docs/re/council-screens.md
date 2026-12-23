@@ -87,7 +87,8 @@ answer of the player twice; waiting inside the turn needs nothing new and also s
 * **Several humans at one computer:** no council, as in the original (game mode 1, [`hotseat.md`](hotseat.md)).
 * **A human whose last colony fell in this turn's battles** is not asked; he counts as abstaining and refusing (`sim::kCouncilNobody`). The game
   ends after the turn. The same answer stands in when the program is closed during the meeting.
-* **Saving:** no save can be made during the meeting. Closing the window then saves the game as it was before the turn, as during a battle.
+* **Saving:** closing the window during the meeting saves the game: in Classic as it was before the turn, in the Remake so that it opens
+  at the meeting again ([`../design/battle-save.md`](../design/battle-save.md)).
 * **Watching a game again:** a turn with a council counts as one in which the player decided something and is taken as it was
   ([`replay.md`](../design/replay.md)). **Running turns** stops at the council ([`message-log.md`](../design/message-log.md)).
 

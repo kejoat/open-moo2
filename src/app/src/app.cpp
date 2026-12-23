@@ -53,6 +53,7 @@
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/app/tutorial_guide.hpp"
 #include "openmoo2/audio/game_audio.hpp"
@@ -703,6 +704,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     sc.map_notes = note_lines(session);
     sc.build_waits = build_wait_lines(session);
     sc.scouts = scout_lines(session);
+    sc.turn = turn_record_lines(session);
     if (written == nullptr) {
         written = session.save.get();
     }
@@ -888,6 +890,23 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     note_known_fleets(session);  // the first turn after a load must not take known fleets for new ones
     OPENMOO2_LOG_INFO("app", "{}: game of player {} loaded, hot seat={}",
                       log::path_str(content::from_utf8(options.load)), session.viewer, hotseat_game(session));
+    if (session.sidecar && !session.sidecar->turn.empty()) {
+        // Saved in the middle of a turn (#439): the turn runs again up to that place and goes on from there.
+        auto turn = parse_turn_record(session.sidecar->turn);
+        session.sidecar->turn.clear();
+        session.turn = std::make_shared<TurnRecord>();
+        if (turn) {
+            *session.turn = std::move(*turn);
+            session.council_winner = session.turn->council_winner;
+            session.invader_prices = session.turn->invader_prices;
+        } else {
+            OPENMOO2_LOG_WARN("app", "{}: {}", log::path_str(content::from_utf8(options.load)), turn.error());
+            session.turn->again = session.turn->broken = true;
+        }
+        OPENMOO2_LOG_INFO("app", "the game was saved in the middle of a turn: {} answers and battles are played again",
+                          session.turn->steps.size());
+        return turn_screen(session, options.load);
+    }
     if (hotseat_game(session)) {
         return open_next_player(session, options.load);
     }
@@ -2504,8 +2523,11 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     // For the replay (#300): what the turn is given, and whether the player decides something in it.
     session.replay.catch_up(session);
     const auto before = session.save;
+    // A turn that goes on after loading (#439) runs with the switches it was started with.
+    const GameOptions switches = session.turn ? session.turn->options : session.options;
+    const bool again = session.turn && session.turn->again;
     ReplayEntry recorded{.kind = ReplayEntry::Kind::turn,
-                         .options = pack_game_options(session.options),
+                         .options = pack_game_options(switches),
                          .council_winner = session.council_winner};
     bool decided = false;
     const sim::TurnHooks watched = watch_decisions(hooks, decided);
@@ -2516,11 +2538,11 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_DEBUG("app", "end turn: stardate {}.{}, player {}, game mode {}", stardate_before / 10,
                        stardate_before % 10, session.viewer, state->game_mode);
     std::string auto_save_error;
-    if (state->game_mode <= 1 && stardate_before % 4 == 0) {
+    if (!again && state->game_mode <= 1 && stardate_before % 4 == 0) {
         auto_save_error = auto_save(session, stardate_before);
     }
     // Comfort setting (#161): an own slot before every turn end. A failure is logged, the turn goes on.
-    if (!session.turn_save_dir.empty()) {
+    if (!again && !session.turn_save_dir.empty()) {
         save::SaveFile copy = *session.save;
         copy.header.description = session.language == Language::german ? "Vor dem Zugende" : "Auto-save";
         std::error_code ec;
@@ -2559,13 +2581,13 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     // battle left.
     {
         const std::span<const std::string> active = active_rule_options(session);
-        const BattleSwitches& on = session.options.battle;
+        const BattleSwitches& on = switches.battle;
         state->tactical_settings = {.speed = on.fast ? 1 : 0,
                                     .legal_boxes = on.moves ? 1 : 0,
                                     .impact_warning = on.missile_warning ? 1 : 0,
                                     .shields = on.shields ? 1 : 0,
                                     .grid = on.grid ? 1 : 0,
-                                    .initiative = session.options.ship_initiative ? 1 : 0};
+                                    .initiative = switches.ship_initiative ? 1 : 0};
         state->tactical_options = sim::tactical_options_from(std::vector<std::string>(active.begin(), active.end()));
     }
     if (session.files) {
@@ -4185,6 +4207,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             return 1;
         }
         base = std::move(*screen);
+        if (session.turn && (options.turns > 0 || !options.orders.empty())) {
+            OPENMOO2_LOG_WARN("app", "--turns and --order start from before the turn {} was saved in", options.load);
+            session.turn.reset();
+        }
         session.undo.observe(session);
         for (const std::string& order : options.orders) {
             // --order TEXT: player commands before the first frame (headless tests), as if given on the screens.
