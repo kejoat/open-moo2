@@ -29,6 +29,18 @@ inline bool pops_identical(std::uint32_t a, std::uint32_t b) {
            (a & kPopConquered) == (b & kPopConquered);
 }
 
+// The planet a colonist under way flies to: a byte (bits 8 to 15) in the original. A game with more planet slots than
+// the original (#163) keeps the rest of the number in the free bits 26 to 28 (#475).
+inline constexpr int kOriginalPlanetSlots = 360;
+inline int transport_planet(std::uint32_t word, int planet_slots) {
+    const std::uint32_t high = planet_slots > kOriginalPlanetSlots ? (word >> 26) & 7U : 0U;
+    return static_cast<int>(((word >> 8) & 0xFFU) | (high << 8));
+}
+inline std::uint32_t transport_planet_bits(int planet, int planet_slots) {
+    const auto n = static_cast<std::uint32_t>(planet);
+    return ((n & 0xFFU) << 8) | (planet_slots > kOriginalPlanetSlots ? ((n >> 8) & 7U) << 26 : 0U);
+}
+
 // Whether colonist `k` of colony `c` may start to work as `job`, another one than its own (docs/re/colony-jobs.md): the
 // kinds 8 and 9, 42 colonists in a row, a farmer for every field at most.
 [[nodiscard]] CommandResult check_new_job(const EmpireLayout& lay, const RecordTable& colonies, int c, int k, int job);

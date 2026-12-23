@@ -56,7 +56,7 @@ bool room_for_settler(TurnState& ts, const TurnRules& rules, PlayerId player, in
     }
     for (int k = ts.players.i16(player, kTransportCount) - 1; k >= 0; --k) {
         const std::uint32_t w = ts.players.u32(player, kTransportList + 4 * k);
-        if (ts.planets.i16(static_cast<int>((w >> 8) & 0xFFU), 0) == colony) {
+        if (ts.planets.i16(transport_planet(w, ts.planets.count()), 0) == colony) {
             same += race_limit(ts, rules, colony, static_cast<int>((w >> 16) & 0xFU)) <= limit ? 1 : 0;
         }
     }
@@ -139,10 +139,10 @@ void settle(TurnState& ts, const TurnRules& rules, PlayerId player, int from, in
         (void)pop_joins_colony(ts, to, on_way, [&](int c, int race) { return race_limit(ts, rules, c, race); });
     } else {
         const int at = ts.players.i16(player, kTransportCount);
-        const auto planet = static_cast<std::uint32_t>(ts.colonies.i16(to, cPlanet)) & 0xFFU;
-        ts.players.w32(player, kTransportList + 4 * at,
-                       on_way | (static_cast<std::uint32_t>(from) & 0xFFU) | (planet << 8) |
-                           (static_cast<std::uint32_t>(turns) << 20));
+        const std::uint32_t planet = transport_planet_bits(ts.colonies.i16(to, cPlanet), ts.planets.count());
+        ts.players.w32(
+            player, kTransportList + 4 * at,
+            on_way | (static_cast<std::uint32_t>(from) & 0xFFU) | planet | (static_cast<std::uint32_t>(turns) << 20));
         ts.players.w16(player, kTransportCount, at + 1);
     }
     const int left = ts.colonies.u8(from, cPops) - 1;
