@@ -11,6 +11,7 @@
 
 namespace openmoo2::ui {
 
+// The keys the screens know.
 enum class Key : std::uint8_t {
     other,  // any key without a name here: no effect
     escape,
@@ -34,6 +35,7 @@ enum class Key : std::uint8_t {
 
 enum class MouseButton : std::uint8_t { left, right, middle };
 
+// One key press or mouse event.
 struct InputEvent {
     // mouse_wheel (#197): `wheel` rows scrolled (positive = up, away from the user), `pos` the pointer; it is delivered
     // with button = middle, so screens that only look for left button events never mistake it for a release.

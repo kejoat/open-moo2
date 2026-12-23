@@ -17,6 +17,7 @@ namespace openmoo2::ui {
 inline constexpr std::size_t kIconFrames = 8;  // frames of a fleet icon
 inline constexpr std::size_t kMarkedPictures = 15;
 
+// What the map marks, and the counters of its animations.
 struct MapMarks {
     std::optional<std::size_t> hover_star{};
     std::optional<std::size_t> box_star{};  // the star whose box is open

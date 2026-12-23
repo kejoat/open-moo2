@@ -14,6 +14,7 @@
 
 namespace openmoo2::ui {
 
+// Places of the galaxy map screen on a canvas of any width.
 struct MapLayout {
     std::int32_t width = 640;  // canvas columns, even, at least 640
 

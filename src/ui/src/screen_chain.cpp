@@ -2,8 +2,11 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/screen_chain.hpp"
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::ui {
 
+// Shows screens one after the other; stages that give none are skipped.
 ScreenChain::ScreenChain(std::vector<Stage> stages, Finish finish)
     : stages_(std::move(stages)), finish_(std::move(finish)) {
     while (!current_ && next_ < stages_.size()) {
@@ -14,6 +17,7 @@ ScreenChain::ScreenChain(std::vector<Stage> stages, Finish finish)
     }
 }
 
+// On to the next stage, or to the end.
 Transition ScreenChain::advance() {
     current_.reset();
     while (!current_ && next_ < stages_.size()) {
@@ -23,13 +27,16 @@ Transition ScreenChain::advance() {
         }
     }
     if (current_) {
+        OPENMOO2_LOG_DEBUG("ui", "screen chain: stage {} of {}", next_, stages_.size());
         current_->set_canvas_width(canvas_width());
         return Transition::stay();
     }
 
+    OPENMOO2_LOG_DEBUG("ui", "screen chain: finished");
     return finish_ ? finish_() : Transition::pop();
 }
 
+// A pop of the current screen advances the chain.
 Transition ScreenChain::after(Transition t) {
     return t.kind == Transition::Kind::pop ? advance() : std::move(t);
 }

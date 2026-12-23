@@ -6,11 +6,13 @@
 #include <array>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/native_look.hpp"
 
 namespace openmoo2::ui {
 
+// The help lines of the keys whose comfort feature is on.
 std::vector<KeyHelp> active_key_help(const ComfortFeatures& on) {
     std::vector<KeyHelp> out;
     for (const KeyHelp& line : key_help()) {
@@ -25,6 +27,7 @@ namespace {
 
 constexpr std::int32_t kColumnGap = 8;
 
+// Shortens a key text that would push the meanings too far right.
 std::string shorter_keys(std::string keys) {
     constexpr std::array<std::pair<std::string_view, std::string_view>, 5> kShorter{
         {{"Umschalt", "Umsch."}, {" + ", "+"}, {" / ", "/"}, {"  oder  ", " oder "}, {"  or  ", " or "}}};
@@ -38,6 +41,7 @@ std::string shorter_keys(std::string keys) {
 
 }  // namespace
 
+// Places the meaning column; meanings that still do not fit end in dots.
 std::vector<KeyHelpRow> key_help_rows(std::vector<KeyHelpRow> lines, std::int32_t room,
                                       const std::function<std::int32_t(std::string_view)>& width_of) {
     std::int32_t widest_meaning = 0;
@@ -80,12 +84,14 @@ KeyHelpScreen::KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::share
                              const ComfortFeatures& on, Language language, const KeyBindings& keys)
     : art_(std::move(art)), fonts_(std::move(fonts)), lines_(active_key_help(on)), keys_(keys), language_(language) {}
 
+// Scrolls the list, stopping at both ends.
 void KeyHelpScreen::scroll(std::int32_t rows) noexcept {
     const std::size_t last = lines_.size() > kKeyHelpRows ? lines_.size() - kKeyHelpRows : 0;
     const auto to = static_cast<std::int64_t>(first_) + rows;
     first_ = static_cast<std::size_t>(std::clamp<std::int64_t>(to, 0, static_cast<std::int64_t>(last)));
 }
 
+// A long list scrolls; any other key or click closes.
 Transition KeyHelpScreen::handle(const InputEvent& event) {
     if (lines_.size() > kKeyHelpRows) {
         constexpr std::int32_t kPage = kKeyHelpRows - 1;
@@ -113,6 +119,7 @@ Transition KeyHelpScreen::handle(const InputEvent& event) {
         }
     }
     if (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down) {
+        OPENMOO2_LOG_DEBUG("ui", "key help: closed");
         return Transition::pop();
     }
     return Transition::stay();

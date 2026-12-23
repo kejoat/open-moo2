@@ -27,6 +27,7 @@ inline constexpr std::size_t kListMapPictures = 11;       // sim::ListMapStar::p
 inline constexpr std::size_t kListMapFrames = 8;
 inline constexpr std::size_t kMapStarFrames = 6;  // of the pictures for the galaxy map
 
+// Star pictures of the small map, by picture and frame.
 struct ListMapArt {
     std::array<std::array<std::shared_ptr<const render::Sprite>, kListMapFrames>, kListMapPictures> stars{};
 };

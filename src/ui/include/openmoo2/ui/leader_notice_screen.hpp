@@ -12,6 +12,7 @@
 
 namespace openmoo2::ui {
 
+// A popup telling about one leader; any key or click closes it.
 class LeaderNoticeScreen final : public Screen {
 public:
     // `closed` is called once when the popup closes.

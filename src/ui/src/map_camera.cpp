@@ -5,9 +5,12 @@
 #include <algorithm>
 #include <cstddef>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
+// Window size, pixels to galaxy units, the scale in use.
 render::Size window_size(const MapLayout& layout) noexcept {
     const render::ClipRect a = layout.area();
     return {a.x2 - a.x1 + 1, a.y2 - a.y1 + 1};
@@ -22,6 +25,7 @@ std::uint16_t scale_of(const MapCamera& camera, const MapExtent& extent) noexcep
     return s == 0 ? std::uint16_t{10} : s;
 }
 
+// Keeps one axis inside the galaxy, or centres a small galaxy.
 std::int32_t corner_on_axis(std::int32_t middle, std::int32_t visible, std::int32_t size) noexcept {
     if (visible >= size) {
         return -((visible - size) / 2);
@@ -42,6 +46,7 @@ MapCamera at_corner(render::Point corner, std::uint16_t scale, const MapExtent& 
 
 }  // namespace
 
+// The galaxy position at the map window's corner.
 render::Point view_corner(const MapCamera& camera, const MapExtent& extent, const MapLayout& layout) noexcept {
     const std::uint16_t scale = scale_of(camera, extent);
     if (scale == extent.whole_scale) {
@@ -60,6 +65,7 @@ render::Point view_corner(const MapCamera& camera, const MapExtent& extent, cons
             corner_on_axis(camera.middle.y, units(px.h, scale), extent.height)};
 }
 
+// The zoom steps up to the whole galaxy.
 std::vector<std::uint16_t> map_scales(std::uint16_t whole_scale) {
     std::vector<std::uint16_t> out;
     for (const std::uint16_t s : {std::uint16_t{10}, std::uint16_t{15}, std::uint16_t{20}, std::uint16_t{30}}) {
@@ -71,6 +77,7 @@ std::vector<std::uint16_t> map_scales(std::uint16_t whole_scale) {
     return out;
 }
 
+// Zooms in steps, keeping the point under the pointer where it is.
 MapCamera zoomed(const MapCamera& camera, const MapExtent& extent, const MapLayout& layout, std::int32_t steps,
                  render::Point at) noexcept {
     const std::vector<std::uint16_t> scales = map_scales(extent.whole_scale);
@@ -92,6 +99,7 @@ MapCamera zoomed(const MapCamera& camera, const MapExtent& extent, const MapLayo
     return at_corner({under.x - units(in.x, scale), under.y - units(in.y, scale)}, scale, extent, layout);
 }
 
+// Scrolls by pixels, not past the galaxy's edge.
 MapCamera scrolled(const MapCamera& camera, const MapExtent& extent, const MapLayout& layout,
                    render::Point by) noexcept {
     const std::uint16_t scale = scale_of(camera, extent);
@@ -102,6 +110,7 @@ MapCamera scrolled(const MapCamera& camera, const MapExtent& extent, const MapLa
     return at_corner({corner.x + units(by.x, scale), corner.y + units(by.y, scale)}, scale, extent, layout);
 }
 
+// Wheel, drag and arrow keys; true when the event moved or started to move the map.
 bool MapNavigator::handle(const InputEvent& event, MapCamera& camera, const MapExtent& extent, const MapLayout& layout,
                           bool free_ground) {
     const render::ClipRect a = layout.area();
@@ -111,6 +120,7 @@ bool MapNavigator::handle(const InputEvent& event, MapCamera& camera, const MapE
             if (!inside) {
                 return false;
             }
+            OPENMOO2_LOG_TRACE("ui", "map: wheel zoom {}", event.wheel > 0 ? 1 : -1);
             camera = zoomed(camera, extent, layout, event.wheel > 0 ? 1 : -1, event.pos);
             return true;
         case InputEvent::Type::mouse_down:

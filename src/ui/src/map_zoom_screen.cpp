@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
 
 namespace openmoo2::ui {
@@ -22,25 +23,30 @@ std::uint8_t pattern_phase(std::uint32_t pictures) noexcept {
 
 }  // namespace
 
+// The rectangle under the pointer for the next zoom step.
 render::ClipRect MapZoomScreen::frame() const noexcept {
     const MapViewport& v = map_.viewport();
     return zoom_frame(pointer_, v.scale, zoom_step_scale(map_.zoom_step(), v.whole_scale));
 }
 
+// Right click leaves; zoom keys change the step; a click in the map zooms in.
 Transition MapZoomScreen::handle(const InputEvent& event) {
     if (event.type != InputEvent::Type::key_down) {
         pointer_ = event.pos;
     }
     const bool click = event.type == InputEvent::Type::mouse_down;
     if (click && event.button == MouseButton::right) {
+        OPENMOO2_LOG_DEBUG("ui", "zoom: closed by right click");
         return Transition::pop();
     }
     switch (map_.zoom_request(event)) {
         case 1:
             map_.set_zoom_step(std::max(map_.zoom_step() - 1, 0));
+            OPENMOO2_LOG_DEBUG("ui", "zoom: step {}", map_.zoom_step());
             return Transition::stay();
         case -1:
             map_.set_zoom_step(map_.zoom_step() + 1);
+            OPENMOO2_LOG_DEBUG("ui", "zoom: step {}", map_.zoom_step());
             return map_.zoom_step() >= static_cast<std::int32_t>(map_.viewport().sprite_step()) ? Transition::pop()
                                                                                                 : Transition::stay();
         default:
@@ -49,12 +55,14 @@ Transition MapZoomScreen::handle(const InputEvent& event) {
     const render::ClipRect area = MapLayout::for_width(canvas_width()).area();
     if (click && event.button == MouseButton::left && event.pos.x >= area.x1 && event.pos.x <= area.x2 &&
         event.pos.y >= area.y1 && event.pos.y <= area.y2) {
+        OPENMOO2_LOG_DEBUG("ui", "zoom: into the frame, step {}", map_.zoom_step());
         map_.zoom_into(frame());
         return Transition::pop();
     }
     return Transition::stay();
 }
 
+// Keeps the frame's pattern and the map moving.
 Transition MapZoomScreen::tick() {
     if (passes_.tick()) {
         ++pictures_;

@@ -3,6 +3,7 @@
 #include "openmoo2/ui/map_distance_screen.hpp"
 
 #include "map_star_names.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
 
 namespace openmoo2::ui {
@@ -17,11 +18,13 @@ constexpr std::uint8_t kDistanceText[3] = {112, 114, 113};
 constexpr std::uint8_t kBlockedText[3] = {76, 80, 78};
 }  // namespace
 
+// The first star's box stays live while the second one is picked.
 std::optional<Screen::LiveBox> MapDistanceScreen::live_box() const {
     // The first star's name glows as with its box open, but the pointer marks nothing.
     return LiveBox{.box = {0, 0, canvas_width(), kScreenSize.h}, .star = from_};
 }
 
+// Pointer shape: "from" or "to" over the map.
 int MapDistanceScreen::pointer_cursor(render::Point at) const noexcept {
     // The original's regions with the normal pointer: the top, the right panel, the buttons and the very first column
     // (of the left border only that one).
@@ -33,17 +36,21 @@ int MapDistanceScreen::pointer_cursor(render::Point at) const noexcept {
     return from_ ? kPointerTo : kPointerFrom;
 }
 
+// Left click picks the first star, hovering the second; Esc, F9 or right click leave.
 Transition MapDistanceScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
         const bool again = event.key == Key::function && event.number == 9 && !event.alt;
+        OPENMOO2_LOG_DEBUG("ui", "star distance: key, leaving {}", event.key == Key::escape || again);
         return event.key == Key::escape || again ? Transition::pop() : Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) {
+        OPENMOO2_LOG_DEBUG("ui", "star distance: closed by right click");
         return Transition::pop();
     }
     const auto star = map_.star_at(event.pos);
     if (star && event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         from_ = star;
+        OPENMOO2_LOG_DEBUG("ui", "star distance: from star {}", *star);
     }
     if (star && from_ && star != from_) {
         to_ = star;
@@ -52,6 +59,7 @@ Transition MapDistanceScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// The distance text and the running line between the two stars.
 void MapDistanceScreen::draw(Surface& surface) {
     const GalaxyMapArt* art = map_.art();
     if (art == nullptr || !art->fonts || !from_ || !to_ || from_ == to_) {

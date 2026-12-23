@@ -15,6 +15,7 @@
 
 namespace openmoo2::ui {
 
+// Measuring the distance between two stars on the map.
 class MapDistanceScreen final : public Screen {
 public:
     using Measure = std::function<StarDistance(std::size_t from, std::size_t to)>;

@@ -4,8 +4,11 @@
 
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::ui {
 
+// A box that stays while work runs in steps; any input stops it.
 RunStatusScreen::RunStatusScreen(std::shared_ptr<const HelpBoxArt> art, std::string title, std::string text, Step step,
                                  std::function<void()> stopped)
     : art_(std::move(art)),
@@ -17,6 +20,7 @@ RunStatusScreen::RunStatusScreen(std::shared_ptr<const HelpBoxArt> art, std::str
 Transition RunStatusScreen::handle(const InputEvent& e) {
     // Any key or click ends the run; mouse movement and the wheel do not.
     if (e.type == InputEvent::Type::key_down || e.type == InputEvent::Type::mouse_down) {
+        OPENMOO2_LOG_DEBUG("ui", "run status: stopped by input");
         if (stopped_) {
             stopped_();
         }
@@ -35,6 +39,7 @@ Transition RunStatusScreen::tick() {
     return step_ ? step_() : Transition::pop();
 }
 
+// The box with title and text.
 void RunStatusScreen::draw(Surface& surface) {
     if (!art_ || !art_->box || !art_->fonts) {
         return;

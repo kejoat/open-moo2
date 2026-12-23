@@ -15,18 +15,21 @@ constexpr std::array<std::string_view, 13> kSomeScreens{
     "star-system-popup", "galaxy-map",   "fleet-panel", "fleets",  "colonies-list", "colony",  "build",
     "main-menu",         "planets-list", "info",        "leaders", "races",         "help-box"};
 
+// Whether two scopes share a screen.
 bool overlap(KeyScope a, KeyScope b) noexcept {
     return std::ranges::any_of(kSomeScreens,
                                [&](std::string_view s) { return in_key_scope(a, s) && in_key_scope(b, s); });
 }
 
 // Punctuation is found on other keys on every keyboard: Shift does not count for it.
+// Whether two chords are the same key press.
 bool same_key(const KeyChord& a, const KeyChord& b) noexcept {
     const bool punctuation =
         a.kind == KeyChord::Kind::character && (a.code < 'a' || a.code > 'z') && (a.code < '0' || a.code > '9');
     return a.kind == b.kind && a.code == b.code && (punctuation || a.shift == b.shift);
 }
 
+// The key event as if the chord had been pressed.
 InputEvent with_key(InputEvent event, const KeyChord& chord) noexcept {
     event.shift = chord.shift;
     event.character = 0;
@@ -55,6 +58,7 @@ InputEvent with_key(InputEvent event, const KeyChord& chord) noexcept {
 
 }  // namespace
 
+// Whether a key of this scope works on the named screen.
 bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
     if (screen == kKeyPageName) {
         return false;
@@ -86,6 +90,7 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
     return false;
 }
 
+// The chord a key event stands for; none for keys that cannot be bound.
 KeyChord chord_of(const InputEvent& event) noexcept {
     KeyChord out{KeyChord::Kind::none, 0, event.shift};
     switch (event.key) {
@@ -109,6 +114,7 @@ KeyChord chord_of(const InputEvent& event) noexcept {
     return out;
 }
 
+// Translates a pressed key into the action's own key; nothing for a key moved away.
 std::optional<InputEvent> apply_key_bindings(std::string_view screen, const InputEvent& event,
                                              const KeyBindings& bindings) {
     const KeyChord pressed = chord_of(event);
@@ -138,6 +144,7 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
     return moved_away ? std::nullopt : std::optional{event};
 }
 
+// Other actions on the same key on a shared screen.
 std::vector<std::size_t> key_conflicts(const KeyBindings& bindings, std::size_t action, std::size_t slot) {
     std::vector<std::size_t> out;
     const KeyChord& chord = bindings.keys[action][slot];
@@ -153,6 +160,7 @@ std::vector<std::size_t> key_conflicts(const KeyBindings& bindings, std::size_t 
     return out;
 }
 
+// A key as the help shows it.
 std::string shown_key(const KeyChord& chord, Language language) {
     if (chord.none()) {
         return "-";
@@ -167,6 +175,7 @@ std::string shown_key(const KeyChord& chord, Language language) {
     return chord.shift ? std::string{de ? "Umschalt + " : "Shift + "} + name : name;
 }
 
+// A help line's keys with the player's own bindings put in.
 std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language) {
     constexpr std::array<std::string_view, 6> kSeparators{"  or  ", "  oder  ", " / ", " and ", " und ", ", "};
     const auto replaced = [&](std::string_view token) -> std::string {
