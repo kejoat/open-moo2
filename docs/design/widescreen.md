@@ -166,21 +166,39 @@ moved help areas. The extra width goes to the grid of ships:
 ## The leaders screen
 
 `ui::LeadersLayout` (`ui/wide_leaders.hpp`). The extra width is shared: the rows of the leaders get at least 60 columns,
-the grid of the ship page as many whole cells as fit into the rest, and what is left over goes to the rows too.
+the right half the rest in steps of 62, the width of a ship cell; what is left over goes to the rows too. In the right half the star
+map and the list of posts come first, the card last (#469).
 
-| Canvas | Width of a leader's text | Ships in a row | Ships seen at once |
-|---|---|---|---|
-| 640 | 204 | 5 | 15 |
-| 854 (16:9 at 1440p) | 294 | 7 | 21 |
-| 960 (1080p) | 276 | 9 | 27 |
-| 1120 | 312 | 11 | 33 |
-| 1280 | 286 | 14 | 42 |
+| Canvas | Width of a leader's text | Star map | List of posts | Card | Ships in a row (without the card) |
+|---|---|---|---|---|---|
+| 640 | 204 | 318 | - | - | 5 |
+| 854 (16:9 at 1440p) | 294 | 442 | 122, two lines a post | - | 7 |
+| 960 (1080p) | 276 | 566 | 246 | - | 9 |
+| 1148 (21:9 at 1440p) | 278 | 504 | 184, two lines a post | 246 | 8 (12) |
+| 1280 | 286 | 628 | 308 | 246 | 10 (14) |
+
+The list stands there from 824 columns on, the card from 1134. The boxes of both are painted into the widened background from the
+frame of the original's own boxes, corner by corner, the plain part repeated.
 
 - The wider rows give air, not more text: at 640 columns no skill is cut either. Measured for all 54 skills at all six
   levels in five languages: at least 4 pixels stay free between name and value (German), 22 or more in the others. The
   portraits keep their place, the tab of the ship officers moves to the new end of the rows.
-- The system display, the star map and the two lines of text keep their size and stand in the middle of wider boxes. The
-  star field of the display is continued with its own stars; the display is drawn in a 640x480 frame as a popup is.
+- The **system display** keeps its size: at the left beside the posts, without them in the middle of a wider box with more of its
+  own stars. It is drawn in a 640x480 frame as a popup is.
+- The **star map** reaches over the whole box on both pages: the stars go farther apart from left to right, markers and icons keep their
+  size. Distances from left to right look longer than they are; a leader's travel time does not depend on them.
+- **Names on the map** (colony page, setting `leaders_map_names`, key N): the stars with an own colony, with "(leader)" or "(leader, turns)". The rule
+  is `place_map_names` (`ui/map_names.hpp`): a name stands beside, above or below its star at one of 20 places and never touches another
+  name, a star, the box around an own star, a fleet icon or the edge, and never stands close beside another own star, where it would seem to name that one. First every star gets its bare name, those with a leader first; a single
+  name in the way moves aside if it can; then the leaders' names are added where there is still room. A name without room is
+  left out: the pointer on the star or the list of posts tells it. The places are worked out when something changes, not at every drawing.
+- **List of posts** (colony page): the own colonies' stars, first those with a leader there, then those with one on the way, then the free ones,
+  each group by name. The pointer on a row boxes its star on the map, a click does what a click on the star or its name does. More
+  posts than rows: the ship page's scroll bar, the wheel, `+` and `-`.
+- **Card** (both pages, setting `leaders_card`, key K): portrait, post, arrival, price, upkeep and every skill with a sentence of our own on what it gives. It
+  shows the leader under the pointer, else the selected one, the one the pointer was on last, the one of the shown star, the first one. The
+  sentences (`ui/leader_words.*`) take their numbers from the rules that use the skill, which differ from the printed value for a few
+  skills ([`../re/leaders.md`](../re/leaders.md) section 9); a skill that works at a post only says so while the leader has none.
 - HIRE, POOL and DISMISS stay together, because the original covers them with one picture while a leader is hired.
   RETURN stands at the right; the same picture's empty line fills the gap between them.
 
