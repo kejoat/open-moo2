@@ -121,6 +121,19 @@ TEST_CASE("app: a quick save brings the game back as it was", "[app][comforts]")
     CHECK(g.session.save->header.stardate_x10 == written->header.stardate_x10);
 }
 
+TEST_CASE("app: a quick save has a name in the language of the game", "[app][comforts]") {
+    Game g;
+    setup(g, "openmoo2-quick-save-name");
+    const fs::path path = app::quick_save_path(g.options, g.session);
+    for (const auto& [language, name] :
+         {std::pair{Language::english, "Quick save"}, std::pair{Language::german, "Schnellspeicherung"}}) {
+        g.session.language = language;
+        REQUIRE(app::write_quick_save(g.session, path).empty());
+        REQUIRE(app::load_into_session(g.options, g.session, path).has_value());
+        CHECK(g.session.save->header.description == name);
+    }
+}
+
 TEST_CASE("app: an unusable quick save leaves the running game alone", "[app][comforts]") {
     Game g;
     setup(g, "openmoo2-quick-load-broken");
