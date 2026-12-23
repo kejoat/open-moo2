@@ -515,6 +515,126 @@ TEST_CASE("main menu: the credits begin again after another full screen", "[ui][
     CHECK(stack.fills_height());
 }
 
+TEST_CASE("main menu: under a box the credits rest and begin anew", "[ui][newgame][tutorial]") {
+    ui::MainMenuScreen menu(menu_art(), nullptr);
+    for (int i = 0; i < 400; ++i) {
+        menu.tick();
+    }
+    CHECK(menu.state().credit_step > 0);
+    menu.rest_credits(false);
+    CHECK(menu.state().credit_step > 0);
+    menu.rest_credits(true);
+    CHECK(menu.state().credit_step == -1);
+    CHECK_FALSE(menu.state().credits_behind);  // the original's way unless the Remake asks
+}
+
+namespace {
+
+// A menu whose picture is colour 1 with a frame of metal (colour 2) from row 445 and a device from row 432 in the
+// columns 180 and up; its credits are 57 rows of blocks in both columns.
+std::shared_ptr<const ui::MainMenuArt> credits_art() {
+    const auto painted = [](render::Size size, const auto& colour) {
+        auto s = std::make_shared<render::Sprite>();
+        s->size = size;
+        s->coding = render::Sprite::Coding::raw;
+        for (std::int32_t y = 0; y < size.h; ++y) {
+            for (std::int32_t x = 0; x < size.w; ++x) {
+                s->bytes.push_back(colour(x, y));
+            }
+        }
+        return s;
+    };
+    auto art = std::make_shared<ui::MainMenuArt>(*menu_art());
+    art->base_palette[1] = {6, 0, 0};
+    art->base_palette[2] = {20, 20, 18};
+    art->base_palette[213] = {40, 24, 8};
+    art->base_palette[220] = {60, 40, 10};
+    art->backdrop = painted({640, 480}, [](std::int32_t x, std::int32_t y) {
+        return static_cast<std::uint8_t>(y >= (x >= 180 ? 432 : 445) ? 2 : 1);
+    });
+    for (auto& s : art->title) {
+        s = painted({1, 1}, [](std::int32_t, std::int32_t) { return std::uint8_t{0}; });
+    }
+    auto fonts = std::make_shared<render::FontSet>();
+    render::FontFace& face = fonts->faces[3];
+    face.height = 10;
+    face.advance.fill(8);
+    for (std::int16_t y = 0; y < 10; ++y) {
+        for (std::int16_t x = 0; x < 8; ++x) {
+            face.glyphs['A'].push_back({.x = x, .y = y, .slot = 2});
+        }
+    }
+    art->fonts = fonts;
+    art->credit_rows.assign(57, {"AAAA", "AAAA"});
+    return art;
+}
+
+}  // namespace
+
+TEST_CASE("main menu: the Remake's credits come out from behind the frame and fade at the top", "[ui][newgame]") {
+    const auto art = credits_art();
+    ui::MainMenuState state;
+    state.credits_behind = true;
+    ui::Surface bare;
+    ui::draw_main_menu(bare, *art, state);
+    ui::Surface shown;
+    state.credit_step = 0;  // the first row is still hidden
+    ui::draw_main_menu(shown, *art, state);
+    CHECK(std::ranges::equal(shown.pixels().pixels(), bare.pixels().pixels()));
+    bool frame_stays = true;
+    bool rail_reached = false;
+    bool device_reached = false;
+    bool none_above = true;
+    for (state.credit_step = 1; state.credit_step < 200; ++state.credit_step) {
+        ui::draw_main_menu(shown, *art, state);
+        for (std::int32_t x = 60; x < 301; ++x) {
+            const std::int32_t top = x >= 180 ? 432 : 445;
+            for (std::int32_t y = top; y < 480; ++y) {
+                frame_stays = frame_stays && shown.pixels().at({x, y}) == 2;
+            }
+            none_above = none_above && shown.pixels().at({x, 297}) == 1;
+        }
+        rail_reached = rail_reached || shown.pixels().at({70, 444}) == 220;
+        device_reached = device_reached || shown.pixels().at({200, 431}) == 220;
+    }
+    CHECK(frame_stays);
+    CHECK(rail_reached);
+    CHECK(device_reached);
+    CHECK(none_above);
+    // Classic: the same rows, but only down to row 422 and with the original's colours there.
+    state.credits_behind = false;
+    bool below = false;
+    for (state.credit_step = 0; state.credit_step < 200; ++state.credit_step) {
+        ui::draw_main_menu(shown, *art, state);
+        for (std::int32_t y = 423; y < 445; ++y) {
+            below = below || shown.pixels().at({70, y}) != 1;
+        }
+    }
+    CHECK_FALSE(below);
+}
+
+TEST_CASE("main menu: after the last credits the window stays empty until the roll starts again", "[ui][newgame]") {
+    const auto art = credits_art();
+    ui::MainMenuState state;
+    ui::Surface bare;
+    ui::draw_main_menu(bare, *art, state);
+    ui::Surface shown;
+    const auto empty_at = [&](std::int32_t step) {
+        state.credit_step = step;
+        ui::draw_main_menu(shown, *art, state);
+        return std::ranges::equal(shown.pixels().pixels(), bare.pixels().pixels());
+    };
+    for (const bool behind : {false, true}) {
+        CAPTURE(behind);
+        state.credits_behind = behind;
+        CHECK_FALSE(empty_at(440));
+        for (std::int32_t step = 480; step < ui::kCreditCycleSteps; ++step) {
+            CHECK(empty_at(step));
+        }
+        CHECK_FALSE(empty_at(ui::kCreditCycleSteps + 20));
+    }
+}
+
 TEST_CASE("main menu: it fills the height by its scale, not by rows", "[ui][newgame][tall]") {
     ui::ScreenStack stack;
     stack.set_canvas({854, 540});
