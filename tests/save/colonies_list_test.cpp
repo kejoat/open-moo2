@@ -27,6 +27,7 @@ sim::EconomyRules classic_rules() {
     return *rules;
 }
 
+// Writes little-endian values into the save image.
 void put16(save::Bytes& b, std::size_t at, std::uint16_t v) {
     b[at] = static_cast<std::uint8_t>(v & 0xFF);
     b[at + 1] = static_cast<std::uint8_t>(v >> 8);
@@ -36,6 +37,7 @@ void put32(save::Bytes& b, std::size_t at, std::uint32_t v) {
     put16(b, at + 2, static_cast<std::uint16_t>(v >> 16));
 }
 
+// Where a record starts in the save image.
 std::size_t colony_at(std::size_t slot) {
     return save::kColonyOffset + slot * save::kColonySize;
 }

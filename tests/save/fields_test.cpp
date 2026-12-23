@@ -15,12 +15,14 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// Parses the image as a save.
 SaveFile parse_ok(const Bytes& bytes) {
     auto parsed = parse_save(bytes, "synthetic");
     REQUIRE(parsed.has_value());
     return std::move(parsed).value();
 }
 
+// True when two fields share a byte.
 bool overlaps(const FieldDef& a, const FieldDef& b) {
     return a.offset < b.offset + b.size && b.offset < a.offset + a.size;
 }

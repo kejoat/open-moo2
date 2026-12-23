@@ -25,18 +25,21 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The session's game as save bytes.
 std::vector<std::uint8_t> bytes_of(const app::Session& s) {
     auto b = save::serialize_save(*s.save, "s.gam");
     REQUIRE(b.has_value());
     return {b->begin(), b->end()};
 }
 
+// The program's rule tables.
 std::shared_ptr<const content::GameRules> load_rules() {
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
     return std::make_shared<const content::GameRules>(std::move(*rules));
 }
 
+// Gives the session the synthetic galaxy save.
 void synthetic(app::Session& s) {
     auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
@@ -54,6 +57,7 @@ void change(app::Session& s, const sim::Command& command, std::uint32_t seed_ste
     s.undo.ordered(command, seed_step != 0);
 }
 
+// Orders used by the cases.
 const sim::Command kTax{.player = 0, .order = sim::SetTaxRate{.percent = 10}};
 
 }  // namespace

@@ -26,9 +26,11 @@ using namespace openmoo2;
 
 namespace {
 
+// Seats and seed of the games with several humans.
 constexpr std::array<sim::HumanSetup, 4> kHumans{{{5, 0}, {2, 3}, {7, 1}, {11, 6}}};
 constexpr std::uint32_t kSeed = 0x13572468;
 
+// A new game's save with that many human players.
 save::SaveFile new_game(std::size_t humans, std::uint8_t players) {
     sim::NewGameSettings s;
     s.players = players;
@@ -40,6 +42,7 @@ save::SaveFile new_game(std::size_t humans, std::uint8_t players) {
     return std::move(*built);
 }
 
+// Turn state of a save, and writing it back.
 sim::TurnState state_of(const save::SaveFile& save) {
     auto state = save::to_turn_state(save, "test");
     REQUIRE(state.has_value());
@@ -52,6 +55,7 @@ void store(save::SaveFile& save, const sim::TurnState& state) {
     REQUIRE_FALSE(err.has_value());
 }
 
+// The save as bytes.
 std::vector<std::uint8_t> bytes_of(const save::SaveFile& save) {
     auto bytes = save::serialize_save(save);
     REQUIRE(bytes.has_value());

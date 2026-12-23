@@ -11,6 +11,7 @@
 using namespace openmoo2::app;
 
 namespace {
+// Made-up words for the placeholders of a story.
 StoryValues values() {
     StoryValues v;
     v.viewer_word = "yours";
@@ -28,6 +29,7 @@ StoryValues values() {
     v.n2 = 1;
     return v;
 }
+// Expands a story and checks that every placeholder was known.
 std::string run(std::string_view text, const StoryValues& v) {
     const ExpandedStory e = expand_story(text, v);
     CHECK(e.missing_code == 0);
@@ -151,6 +153,7 @@ StoryNames names() {
     return n;
 }
 
+// A made-up planet table.
 const openmoo2::sim::RecordTable& planets() {
     static const openmoo2::sim::RecordTable t = [] {
         openmoo2::sim::RecordTable r{openmoo2::sim::kPlanetRecord, openmoo2::sim::kPlanetSlotCount};

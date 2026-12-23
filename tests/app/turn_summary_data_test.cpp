@@ -39,6 +39,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A comma separated list of numbers.
 std::vector<int> numbers(const std::string& text) {
     std::vector<int> out;
     std::stringstream in(text);
@@ -49,6 +50,7 @@ std::vector<int> numbers(const std::string& text) {
     return out;
 }
 
+// Reads a capture PNG.
 formats::RgbImage read_capture(const std::string& path) {
     std::ifstream in(content::from_utf8(path), std::ios::binary);
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
@@ -60,10 +62,12 @@ formats::RgbImage read_capture(const std::string& path) {
     return std::move(*png);
 }
 
+// Number of differing pixels and where the first one is.
 struct Difference {
     int count = 0;
     std::string first{};
 };
+// Compares our screen with a capture outside the ignored rectangles.
 Difference compare(const ui::Surface& surface, const formats::RgbImage& capture,
                    const std::vector<render::Rect>& ignore) {
     Difference d;

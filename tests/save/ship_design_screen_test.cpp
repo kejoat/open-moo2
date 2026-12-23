@@ -25,6 +25,7 @@ content::GameRules classic_rules() {
     return *rules;
 }
 
+// Where a design slot of a player starts in the save image.
 std::size_t slot_at(std::size_t player, std::size_t slot) {
     return save::kPlayerOffset + player * save::kPlayerSize + save::kPlayerDesignNamesOffset + slot * 99;
 }

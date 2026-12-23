@@ -9,6 +9,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A save whose colony slots have the given owners; some slots are outposts.
 save::SaveFile colonies_of(std::initializer_list<std::uint8_t> owners,
                            std::initializer_list<std::size_t> outposts = {}) {
     save::SaveFile s;

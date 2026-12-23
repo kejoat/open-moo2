@@ -44,6 +44,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A comma separated list of numbers.
 std::vector<int> numbers(const std::string& text) {
     std::vector<int> out;
     std::stringstream in(text);
@@ -54,6 +55,7 @@ std::vector<int> numbers(const std::string& text) {
     return out;
 }
 
+// Reads a capture PNG.
 formats::RgbImage read_capture(const std::string& path) {
     std::ifstream in(content::from_utf8(path), std::ios::binary);
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
@@ -65,6 +67,7 @@ formats::RgbImage read_capture(const std::string& path) {
     return std::move(*png);
 }
 
+// Counts the pixels that differ from the capture and says where.
 int differing(const ui::Surface& surface, const formats::RgbImage& capture, const std::vector<render::Rect>& ignore,
               const std::optional<render::Rect>& only, int tolerance, int stop_at, std::string& where) {
     int count = 0;
@@ -90,6 +93,7 @@ int differing(const ui::Surface& surface, const formats::RgbImage& capture, cons
     return count;
 }
 
+// Clicks at a canvas position.
 void click(ui::ScreenStack& stack, std::int32_t x, std::int32_t y) {
     ui::InputEvent e;
     e.button = ui::MouseButton::left;

@@ -30,6 +30,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The saves named in a case file.
 std::vector<std::string> saves_of(const std::string& cases_file) {
     std::ifstream in(content::from_utf8(cases_file));
     std::set<std::string> distinct;
@@ -49,12 +50,14 @@ std::vector<std::string> saves_of(const std::string& cases_file) {
     return {distinct.begin(), distinct.end()};
 }
 
+// The parts of the running program.
 struct Game {
     app::Options options;
     app::Session session;
     ui::ScreenStack stack;
 };
 
+// Loads a save of a case into it.
 bool open(Game& g, const std::string& dir, const std::string& save, std::shared_ptr<const content::GameRules> rules) {
     g.options.load = save;
     g.options.data_dir = dir;
@@ -185,6 +188,7 @@ void let_run(Game& g, app::Comforts& comforts) {
     }
 }
 
+// Clicks the turn button.
 void press_turn(Game& g) {
     ui::InputEvent click;
     click.type = ui::InputEvent::Type::mouse_down;
@@ -195,6 +199,7 @@ void press_turn(Game& g) {
     g.stack.handle(click);
 }
 
+// The session's game as save bytes.
 std::vector<std::uint8_t> bytes_of(const Game& g) {
     auto bytes = save::serialize_save(*g.session.save, "x.gam");
     REQUIRE(bytes.has_value());

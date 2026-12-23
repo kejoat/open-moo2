@@ -19,6 +19,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// A program with a save file on disk, and its set-up.
 struct Game {
     app::Options options;
     fs::path path;

@@ -23,6 +23,7 @@ using Items = std::vector<std::int16_t>;
 
 namespace {
 
+// The saves named in a case file.
 std::set<std::string> saves_of(const std::string& cases_file) {
     std::ifstream in(content::from_utf8(cases_file));
     std::set<std::string> saves;
@@ -39,6 +40,7 @@ std::set<std::string> saves_of(const std::string& cases_file) {
     return saves;
 }
 
+// The colony's build queue as it stands in the save.
 Items queue_of(const app::Session& session, std::uint16_t colony) {
     const auto& q = session.save->colonies[colony].queue;
     return {q.begin(), q.begin() + sim::kQueueSlots};

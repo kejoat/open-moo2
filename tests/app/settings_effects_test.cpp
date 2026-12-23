@@ -21,6 +21,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A running program on the synthetic galaxy save.
 struct Game {
     app::Options options;
     app::Session session;

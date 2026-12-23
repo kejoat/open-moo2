@@ -18,6 +18,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// A save file on disk and the options that load it.
 struct Fixture {
     app::Options options;
     fs::path save_path;
@@ -38,6 +39,7 @@ Fixture make_fixture(const std::string& name) {
     return f;
 }
 
+// A session with a minimal rule set in the given mode.
 app::Session session_with_rules(save::SidecarMode mode) {
     app::Session session;
     auto rules = std::make_shared<content::GameRules>();
@@ -123,6 +125,7 @@ TEST_CASE("app: a Remake game is written in the Remake format and loads as the s
 
 namespace {
 
+// Made-up price tables of the invaders' ships.
 sim::InvaderPrices cut_tables() {
     sim::InvaderPrices p;
     p.cost = {40, 50, 60, 70, 80, 0, 0, 0, 0};

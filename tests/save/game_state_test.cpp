@@ -11,6 +11,7 @@
 using namespace openmoo2;
 
 namespace {
+// Parses the image as a save.
 save::SaveFile parsed(const save::Bytes& bytes) {
     auto s = save::parse_save(bytes, "test.GAM");
     REQUIRE(s);
@@ -86,15 +87,18 @@ TEST_CASE("save: a file that ends before the galaxy block is too short", "[save]
 }
 
 namespace {
+// The error with which the save is refused.
 std::string error_of(const save::Bytes& bytes) {
     auto g = save::to_game_state(parsed(bytes), "bad.GAM");
     REQUIRE_FALSE(g);
     return g.error().message;
 }
+// Writes a little-endian value into the save image.
 void put16(save::Bytes& b, std::size_t at, std::uint16_t v) {
     b[at] = static_cast<std::uint8_t>(v & 0xFF);
     b[at + 1] = static_cast<std::uint8_t>(v >> 8);
 }
+// True when the log holds that text.
 bool logged(std::string_view needle) {
     for (const std::string& line : log::recent_lines()) {
         if (line.find(needle) != std::string::npos) {

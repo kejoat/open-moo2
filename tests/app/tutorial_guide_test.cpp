@@ -13,6 +13,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A screen that has nothing but a name.
 class Named final : public ui::Screen {
 public:
     [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
@@ -20,6 +21,7 @@ public:
     void draw(ui::Surface& /*surface*/) override {}
 };
 
+// The tutorial guide with a screen stack and settings.
 struct Guide {
     app::Session session;
     ui::ScreenStack stack;

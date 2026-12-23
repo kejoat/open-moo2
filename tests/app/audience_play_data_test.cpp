@@ -88,6 +88,7 @@ struct Table {
     std::string_view name;
     std::size_t start, count, size;
 };
+// Place of the compared tables in the original's save format.
 constexpr std::array<Table, 6> kTables{{{"colony", 0x25D, 250, 0x169},
                                         {"planet", 0x162E9, 360, 0x11},
                                         {"star", 0x17AD3, 72, 0x71},

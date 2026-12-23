@@ -13,6 +13,7 @@ namespace fs = std::filesystem;
 namespace fx = openmoo2::test::first_start;
 
 namespace {
+// The whole file.
 std::string slurp(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
     std::ostringstream ss;

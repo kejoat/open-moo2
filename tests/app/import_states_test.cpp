@@ -45,10 +45,12 @@ ui::InputEvent click(openmoo2::render::Point at) {
     return e;
 }
 
+// The middle of a rectangle.
 openmoo2::render::Point centre(const openmoo2::render::Rect& r) {
     return {r.x + r.w / 2, r.y + r.h / 2};
 }
 
+// Configuration of the start flow inside a scratch root.
 app::FlowConfig config_for(const fs::path& root, const c::EditionTable& table, std::vector<c::Candidate> found = {},
                            Language language = Language::english) {
     app::FlowConfig cfg;
@@ -62,11 +64,13 @@ app::FlowConfig config_for(const fs::path& root, const c::EditionTable& table, s
     return cfg;
 }
 
+// Waits for the flow's worker and lets the screen see the result.
 void settle(app::ImportFlow& flow, app::ImportScreen& screen) {
     flow.wait_idle();
     (void)screen.tick();
 }
 
+// Clicks the button if it is there and enabled, and says whether it did something.
 bool pressed(app::ImportScreen& screen, app::ImportButton id) {
     for (const auto& b : screen.buttons()) {
         if (b.id == id && b.enabled) {

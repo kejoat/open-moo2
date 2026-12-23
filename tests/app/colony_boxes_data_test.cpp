@@ -43,6 +43,7 @@ constexpr int kPhases = 3 * kRoundPhases;
 constexpr int kPhaseTicks = ui::ScreenStack::kTicksPerSecond / 2;
 constexpr int kRoundTicks = kPhaseTicks / 3;
 
+// `count` comma separated numbers.
 std::vector<int> numbers(const std::string& text, std::size_t count) {
     std::stringstream in(text);
     std::vector<int> out;
@@ -53,6 +54,7 @@ std::vector<int> numbers(const std::string& text, std::size_t count) {
     return out;
 }
 
+// One line of the case file.
 struct Case {
     std::string save{};
     std::string screen{};

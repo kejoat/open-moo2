@@ -21,6 +21,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// A colonies list row.
 sim::ColoniesListRow row_of(std::uint16_t colony, std::int16_t item, bool autobuild = false) {
     sim::ColoniesListRow row;
     row.colony = colony;
@@ -29,6 +30,7 @@ sim::ColoniesListRow row_of(std::uint16_t colony, std::int16_t item, bool autobu
     return row;
 }
 
+// A running program on the synthetic galaxy save.
 struct Game {
     app::Options options;
     app::Session session;
@@ -58,6 +60,7 @@ void setup(Game& g, const std::string& name) {
     g.session.game_mode = save::SidecarMode::classic;  // an original save plays on in Classic (#203)
 }
 
+// Writes and reads a whole text file.
 void write_text(const fs::path& path, const std::string& text) {
     std::ofstream(path, std::ios::binary) << text;
 }

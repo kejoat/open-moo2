@@ -17,6 +17,7 @@ using namespace openmoo2;
 using namespace std::string_view_literals;
 
 namespace {
+// Parses a command line.
 app::ParseResult parse(std::initializer_list<std::string_view> args) {
     const std::vector<std::string_view> v(args);
     return app::parse_options(v);
