@@ -1218,6 +1218,44 @@ research booked is 152 (150 with current values). Open: the messages when attack
   and start the replay at a fitting tick modulo 24. German addresses are 0..0x1C lower, not by a constant.
 - Hypothesis: a waiting player's lit tab is drawn after the flip (pages read at the flip do not have it).
 
+### Battles with monsters, raiders, cloaked ships and defended planets (#252, 2026-12-23, German 1.31; addresses 1.31)
+
+*Verified* by recordings unless marked; `docs/re/tactical-animations.md`.
+
+- A monster that takes a ship opens a message box (0x29790, message 0x4C + the ship's name). Its turn goes on after CLOSE and ends with one more picture (word 0x19194C).
+- Fighters of side 8 are entries 64..79 of the fighter archive, first type only (0x4a263..0x4a338).
+- Monster bars: both whole, then the lost ends of the lower one, then of the upper one.
+- Missile warning in the radar's place only if word 0x1918da = 1 and the current ship belongs to a human player (0x2fd2e).
+- Stored screen (0x124d41): start of every picture of a volley, of the numbers of a hit and of a turn step on the spot. Word 0x191904 (stacks aimed at the ship left out) is only set for a flight's still picture.
+- Palette 144..175 keeps the colours of the last beams for all later pictures.
+- Web damage at the start of a round (0x4a5ce): four facings together, numbers for nine pictures, no shield light, then the dead check, then web - 5.
+- A stack loses its destroyed units in the picture after the beam's hit (0xa8f5d).
+- A stack can reach a ship while it turns on the spot: the hit is shown with the ship drawn apart.
+- Teleporter: a target cell outside the view moves the view first and that is one picture.
+- Beams at a planet end at the shield size of slot 0's hull class (63 pixels), not of the drawn shield (0xa6eae, 0xa96d2). The planet is drawn lightened below the shield (0xa9e69).
+- A second blast from a ship the first one destroyed is drawn over the first one's map.
+- An empty weapon slot leaves its line of the list free (0x2e96f), also for clicks.
+- After the current ship's or planet's defence fire the lists are drawn again on the page behind (word 0x1918f4).
+- Fighters that attack: their pictures go by the tick after the map's (0x2f4ee counts it up before 0x3dbd1 draws them).
+- Clipped sprite draw 0x1489f4: a run of pixels that starts in the last column is not drawn. The remake's `render::draw_sprite` has the rule for run-coded sprites, not for unpacked ones (stacks): there it is in `put_unit`.
+- Bombs: 0x33f60 (flight, explosion, number), beam 0xad7f5 for special 0x23 (*static*).
+- Shield light: mask values 29, 31, 143 index behind the 16 tables at 0x17c5e8: undefined memory, a few pixels in up to six pictures of a flash.
+- A roaming monster must be on its way (state 1, star 500) for its battle to start. Side 13 could not be recorded that way.
+- Scanners: nothing in the battle's drawing asks for one (it only reads the cloak state, byte 0x40); they count on the galaxy map (0x5d953). *Static.*
+- The extra star has a planet picture though it has no colony: `CMBTPLNT.LBX` 60 (map), 61 (portrait), 62 (palette), loaded at 0x4a8d3; elsewhere slot 0 is removed when there is no colony (0x4aa1a). *Verified.*
+- Palette 144..175 starts black if a fleet's ship carries weapon 0x25 or 0x26 or the colony has the building of byte +0x160 (0x48457, 0x3a142, 0x48887, 0x489c8). *Verified* but for weapon 0x26.
+- Making a battle there from a save: ships in orbit at star number = star count (36 here); no question is asked, TURN and three clicks lead to the battle.
+
+For a player:
+
+- **Guard monsters** act like a ship of their own side. One kind can take over a ship that has no marines left: a message names the ship, and from then on it fights against you (verified). Keep marines on board.
+- **The raiders of side 8** launch interceptors like an empire does; they fight until one side is gone (verified).
+- **Webs** go on hurting a ship at the start of every round, on all four shield sides at once; the damage falls by 5 each round (verified). Strong shields take most of it.
+- **Cloaked ships** get visible when they fire and hide again at the end of their side's turn (verified). A scanner does not help inside a battle (read in the code), it only finds ships on the galaxy map.
+- **Bombs** only work next to the planet (one cell), with a transporter from up to four cells (read in the code). The number that rises is the damage of the whole salvo (verified).
+- **A planet's defences:** when its missile bases, batteries or fighters are shot down, their weapons vanish from its list and the free lines stay empty (verified).
+- **Fighters** can reach a ship while it still turns, so a turn does not shake them off (verified).
+
 ### Tactical battle for a player (verified 2026-12-22)
 
 - Retreat: works at the start of the ship's next turn; it turns to its own side's edge and jumps out. Enemy point
