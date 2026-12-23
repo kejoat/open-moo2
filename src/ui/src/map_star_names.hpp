@@ -4,6 +4,10 @@
 // The texts and small marks at the stars of the galaxy map (docs/re/galaxy-map.md "Star names", "Marks at a star").
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -24,10 +28,26 @@ inline constexpr render::LinePattern kOwnLinePattern = {110, 111, 114, 116, 116,
 [[nodiscard]] std::size_t name_font(std::uint16_t scale) noexcept;
 [[nodiscard]] bool has_map_name(const sim::GalaxyView& view, std::size_t star) noexcept;
 
+// The signs beside the colours at one star (#297): where the class letter and the empire shapes go, chosen so that
+// they cover no other star's name (#516).
+struct StarSigns {
+    std::optional<render::Point> letter{};                         // top left corner of the class letter
+    std::vector<std::pair<render::Point, std::uint8_t>> shapes{};  // centre and empire colour
+};
+
+// One entry per star of the view; none at all without the switch `signs`.
+[[nodiscard]] std::vector<StarSigns> layout_map_signs(std::int32_t screen_width, const GalaxyMapArt& art,
+                                                      const sim::GalaxyView& view, const MapViewport& viewport,
+                                                      std::span<const render::Rect> rather_not);
+
+// The letter of a star's class in the language of the signs; empty for a black hole.
+[[nodiscard]] std::string_view class_letter(sim::StarClass spectral) noexcept;
+
 // Names go under the star: centred on x + 1, top at y + half the star sprite's width - the star size. `shine` = the
 // name is marked. Draws the line under the name of a star the viewer has promised to another empire, too.
 void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport,
-                    std::size_t star, const std::optional<MapMarks::Shine>& shine = std::nullopt);
+                    std::size_t star, std::span<const StarSigns> signs,
+                    const std::optional<MapMarks::Shine>& shine = std::nullopt);
 
 // The words in the upper right corner of the map window during a hyperspace flux, between red lines. `pulse` = the glow
 // of the panel's negative values.

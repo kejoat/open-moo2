@@ -331,17 +331,8 @@ void draw_stardate(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
 }
 
 // With the accessibility signs (#297): the class of a star, which the original tells by its colour alone, as a letter
-// at its lower left.
+// at the place chosen for it (#516: usually at its lower left).
 void draw_class_letter(Surface& surface, const GalaxyMapArt& art, sim::StarClass spectral, render::Point at) {
-    if (!access_look().signs || !art.fonts) {
-        return;
-    }
-    static constexpr std::array<std::string_view, 6> kEnglish{"B", "W", "Y", "O", "R", "N"};
-    static constexpr std::array<std::string_view, 6> kGerman{"B", "W", "G", "O", "R", "N"};
-    const auto cls = static_cast<std::size_t>(spectral);
-    if (cls >= kEnglish.size()) {
-        return;
-    }
     render::TextStyle style;
     style.font = 0;
     style.outline_style = kNameOutlineStyle;
@@ -349,8 +340,24 @@ void draw_class_letter(Surface& surface, const GalaxyMapArt& art, sim::StarClass
     style.outline_slot0 = kNameOutlineSlot0;
     style.colours.fill(kPlainText[1]);
     style.colours[0] = kPlainText[0];
-    render::draw_text(surface.pixels(), *art.fonts, style, at,
-                      access_language() == Language::german ? kGerman[cls] : kEnglish[cls], &*surface.clip());
+    render::draw_text(surface.pixels(), *art.fonts, style, at, class_letter(spectral), &*surface.clip());
+}
+
+// The fleet icons on the map: a moved sign rather stays beside them.
+std::vector<render::Rect> fleet_boxes(const GalaxyMapArt& art, const sim::GalaxyView& view,
+                                      const MapViewport& viewport) {
+    std::vector<render::Rect> out;
+    const std::size_t step = viewport.sprite_step();
+    for (const sim::FleetSight& f : view.fleets) {
+        if (f.picture >= kFleetPictures || !art.fleet_icons[f.picture][step]) {
+            continue;
+        }
+        const render::Sprite& icon = *art.fleet_icons[f.picture][step];
+        if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
+            out.push_back({pos->x, pos->y, icon.size.w, icon.size.h});
+        }
+    }
+    return out;
 }
 
 // ---- Overlays (#170) ----
@@ -758,15 +765,20 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     }
 
     MapMarks marks = viewport.marks;
+    const std::vector<StarSigns> signs =
+        access_signs() ? layout_map_signs(surface.width(), art, view, viewport, fleet_boxes(art, view, viewport))
+                       : std::vector<StarSigns>{};
     const auto marked_name = [&](std::optional<std::size_t> star) {
         if (star && has_map_name(view, *star)) {
-            draw_star_name(surface, art, view, viewport, *star, marks.take_name(view.stars[*star].shares.size() > 1));
+            draw_star_name(surface, art, view, viewport, *star, signs,
+                           marks.take_name(view.stars[*star].shares.size() > 1));
         }
     };
     const auto draw_stars = [&] {
         // Stars whose centre lies strictly inside the map window border (21 < x < 527, 21 < y < 421), sprite by class
         // and size + step, frame 0.
-        for (const sim::StarSight& s : view.stars) {
+        for (std::size_t i = 0; i < view.stars.size(); ++i) {
+            const sim::StarSight& s = view.stars[i];
             const auto cls = static_cast<std::size_t>(s.spectral);
             const std::size_t size_step = static_cast<std::size_t>(s.size) + step;
             if (s.spectral == sim::StarClass::black_hole || cls >= art.stars.size() || size_step >= kStarSpriteSizes ||
@@ -779,8 +791,9 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
             }
             const render::Sprite& sprite = *art.stars[cls][size_step];
             surface.draw(sprite, centred(sprite, c));
-            draw_class_letter(surface, art, s.spectral,
-                              {c.x - kStarSpriteWidths[std::min<std::size_t>(size_step, 5)] / 2, c.y + 2});
+            if (i < signs.size() && signs[i].letter) {
+                draw_class_letter(surface, art, s.spectral, *signs[i].letter);
+            }
         }
     };
     if (viewport.measuring) {  // the original's other drawing order: the names cover the stars and their marks
@@ -788,7 +801,7 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
         draw_gate_marks(surface, art, view, viewport);
     }
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
-        draw_star_name(surface, art, view, viewport, i);
+        draw_star_name(surface, art, view, viewport, i, signs);
     }
     // Black holes before the stars, centred on their position. Each hole runs one frame ahead of the one before it in
     // the star table (verified with three holes, docs/re/new-game.md); the first shows the animation counter's frame.

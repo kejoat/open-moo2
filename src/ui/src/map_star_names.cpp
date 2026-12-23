@@ -6,6 +6,7 @@
 #include <string>
 
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/map_names.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -21,6 +22,7 @@ constexpr std::size_t kWhiteEmpire = 3;  // two empire colours have their own ru
 constexpr std::size_t kPurpleEmpire = 5;
 constexpr std::uint8_t kPromiseLine[8] = {0x80, 0x7B, 0x78, 0x2C, 0x86, 0x9F, 0x83, 0x7E};
 constexpr std::int32_t kGateGap = 4;
+constexpr std::int32_t kMiddle = 4;  // a star's bright middle reaches this far: no sign of another star lies on it
 
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 
@@ -51,6 +53,78 @@ std::string shown_name(const sim::StarSight& s) {
                                [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
     }
     return name;
+}
+
+// The style of the names, without colours.
+render::TextStyle name_style(std::uint16_t scale) noexcept {
+    render::TextStyle style;
+    style.font = name_font(scale);
+    style.outline_style = kNameOutlineStyle;
+    style.outline_colour = kNameOutline;
+    style.outline_slot0 = kNameOutlineSlot0;
+    style.hspace = kNameSpacing;
+    return style;
+}
+
+// Where a star's name stands.
+struct NamePlace {
+    std::string text{};
+    render::Point centre{};  // of the star
+    render::Rect box{};
+    bool at_border = false;  // moved in from the window's left or right edge
+};
+
+NamePlace name_place(std::int32_t screen_width, const GalaxyMapArt& art, const sim::StarSight& s,
+                     const MapViewport& viewport) {
+    const render::TextStyle style = name_style(viewport.scale);
+    NamePlace out{.text = shown_name(s), .centre = viewport.to_screen(s.x, s.y)};
+    const std::int32_t width = render::text_width(*art.fonts, style, out.text);
+    const std::int32_t top = out.centre.y + star_sprite_width(viewport.sprite_step(), s.size) / 2 - s.size;
+    std::int32_t left = out.centre.x + 1 - width / 2;
+    // In the whole galaxy view a name that would leave the window sticks to its left or right border. There the
+    // original skips the spacing of zero-width glyphs (issue #92; inside it does not). A shared name does not.
+    if (s.shares.size() <= 1 && viewport.scale == viewport.whole_scale) {
+        const render::ClipRect area = MapLayout::for_width(screen_width).area();
+        if (left < area.x1) {
+            left = area.x1;
+            out.at_border = true;
+        } else if (left + width > area.x2) {
+            left = area.x2 + 1 - width;
+            out.at_border = true;
+        }
+    }
+    out.box = {left, top, width, art.fonts->faces[style.font].height};
+    return out;
+}
+
+// The box a shape or a row of shapes takes, around its first centre.
+render::Rect shape_box(render::Point centre, std::int32_t count = 1) noexcept {
+    return {centre.x - kSignBox / 2, centre.y - kSignBox / 2, count * kSignBox, kSignBox};
+}
+
+// The places of a shape (or a row of `count`) at a named star, the original spot `usual` first: beside the name, below
+// it, above the star.
+std::vector<render::Rect> shape_places(const NamePlace& name, render::Point usual, std::int32_t count,
+                                       std::int32_t half_star) {
+    const std::int32_t width = count * kSignBox;
+    const std::int32_t middle = name.box.y + name.box.h / 2;
+    const std::int32_t below = name.box.y + name.box.h + kSignBox / 2 + 1;
+    const std::int32_t above = name.centre.y - half_star / 2 - kSignBox / 2 - 2;
+    const auto row = [&](std::int32_t left, std::int32_t y) {
+        return render::Rect{left, y - kSignBox / 2, width, kSignBox};
+    };
+    return {shape_box(usual, count),
+            row(name.box.x - width - 1, middle),
+            row(name.box.x + name.box.w + 1, middle),
+            row(name.centre.x - width / 2, below),
+            row(name.centre.x - width / 2, above),
+            row(name.centre.x - half_star / 2 - width, above),
+            row(name.centre.x + half_star / 2, above)};
+}
+
+// The centre of the shape at the left end of a placed row.
+render::Point first_centre(const render::Rect& r) noexcept {
+    return {r.x + kSignBox / 2, r.y + kSignBox / 2};
 }
 
 // A name in the colours of every empire that has a colony at the star: each gets columns for its colonies, in the order
@@ -147,19 +221,126 @@ std::size_t name_font(std::uint16_t scale) noexcept {
     return scale <= 10 ? 3 : (scale >= 25 ? 1 : 2);
 }
 
+std::string_view class_letter(sim::StarClass spectral) noexcept {
+    static constexpr std::array<std::string_view, 6> kEnglish{"B", "W", "Y", "O", "R", "N"};
+    static constexpr std::array<std::string_view, 6> kGerman{"B", "W", "G", "O", "R", "N"};
+    const auto cls = static_cast<std::size_t>(spectral);
+    if (cls >= kEnglish.size()) {
+        return {};
+    }
+    return access_language() == Language::german ? kGerman[cls] : kEnglish[cls];
+}
+
+std::vector<StarSigns> layout_map_signs(std::int32_t screen_width, const GalaxyMapArt& art, const sim::GalaxyView& view,
+                                        const MapViewport& viewport, std::span<const render::Rect> rather_not) {
+    std::vector<StarSigns> out;
+    if (!access_signs() || !art.fonts) {
+        return out;
+    }
+    const std::size_t stars = view.stars.size();
+    out.resize(stars);
+    std::vector<NamePlace> places(stars);
+    std::vector<render::Rect> names(stars), middles(stars);
+    for (std::size_t i = 0; i < stars; ++i) {
+        const sim::StarSight& s = view.stars[i];
+        const render::Point c = viewport.to_screen(s.x, s.y);
+        middles[i] = {c.x - kMiddle, c.y - kMiddle, 2 * kMiddle + 1, 2 * kMiddle + 1};
+        if (has_map_name(view, i)) {
+            places[i] = name_place(screen_width, art, s, viewport);
+            names[i] = {places[i].box.x - 1, places[i].box.y, places[i].box.w + 2, places[i].box.h};
+        }
+    }
+    // The owners' shapes first, since they stay; then the promises and the letters.
+    std::vector<MapSignWish> wishes;
+    struct Take {
+        std::size_t star = 0;
+        std::vector<std::uint8_t> colours{};  // empty: the class letter
+    };
+    std::vector<Take> takes;
+    const auto wish = [&](std::size_t star, std::vector<render::Rect> rects, bool stays,
+                          std::vector<std::uint8_t> colours) {
+        wishes.push_back({.own = star, .places = std::move(rects), .stays = stays});
+        takes.push_back({star, std::move(colours)});
+    };
+    const auto half_of = [&](std::size_t i) {
+        return star_sprite_width(viewport.sprite_step(), view.stars[i].size) / 2;
+    };
+    for (const bool promise : {false, true}) {
+        for (std::size_t i = 0; i < stars; ++i) {
+            const sim::StarSight& s = view.stars[i];
+            if (!has_map_name(view, i)) {
+                continue;
+            }
+            const NamePlace& n = places[i];
+            const std::int32_t middle = n.box.y + n.box.h / 2;
+            if (promise) {
+                if (s.shares.size() <= 1 && s.promised_to_colour < 8) {
+                    const std::int32_t after = n.centre.x - n.box.w / 2 + n.box.w + kSignBox / 2 + 1;
+                    wish(i, shape_places(n, {after, n.box.y + n.box.h}, 1, 2 * half_of(i)), true,
+                         {s.promised_to_colour});
+                }
+            } else if (s.shares.size() > 1) {
+                const auto count = static_cast<std::int32_t>(s.shares.size());
+                std::vector<std::uint8_t> colours;
+                for (const sim::StarShare& share : s.shares) {
+                    colours.push_back(share.colour);
+                }
+                const render::Point usual{n.box.x - kSignBox / 2 - 1 - (count - 1) * kSignBox, middle};
+                wish(i, shape_places(n, usual, count, 2 * half_of(i)), true, std::move(colours));
+            } else if (s.name_tone == sim::NameTone::owner) {
+                wish(i, shape_places(n, {n.box.x - kSignBox / 2 - 1, middle}, 1, 2 * half_of(i)), true,
+                     {s.owner_colour});
+            }
+        }
+    }
+    const render::ClipRect area = MapLayout::for_width(screen_width).area();
+    const std::int32_t height = art.fonts->faces[0].height;
+    for (std::size_t i = 0; i < stars; ++i) {
+        const sim::StarSight& s = view.stars[i];
+        const std::string_view letter = class_letter(s.spectral);
+        const render::Point c = viewport.to_screen(s.x, s.y);
+        if (letter.empty() || c.x <= area.x1 - 1 || c.x >= area.x2 || c.y <= area.y1 - 1 || c.y >= area.y2) {
+            continue;
+        }
+        render::TextStyle style;
+        style.font = 0;
+        const std::int32_t w = render::text_width(*art.fonts, style, letter);
+        const std::int32_t half = half_of(i);
+        const auto at = [&](std::int32_t x, std::int32_t y) { return render::Rect{x - 1, y - 1, w + 2, height + 2}; };
+        wish(i,
+             {at(c.x - half, c.y + 2), at(c.x + half - w, c.y + 2), at(c.x - half, c.y - 2 - height),
+              at(c.x + half - w, c.y - 2 - height), at(c.x - half - w, c.y - height / 2),
+              at(c.x + half, c.y - height / 2)},
+             false, {});
+    }
+    const auto chosen = place_map_signs(wishes, names, middles, rather_not);
+    for (std::size_t k = 0; k < wishes.size(); ++k) {
+        if (chosen[k] < 0) {
+            continue;
+        }
+        const render::Rect& r = wishes[k].places[static_cast<std::size_t>(chosen[k])];
+        StarSigns& star = out[takes[k].star];
+        if (takes[k].colours.empty()) {
+            star.letter = render::Point{r.x + 1, r.y + 1};
+            continue;
+        }
+        render::Point centre = first_centre(r);
+        for (const std::uint8_t colour : takes[k].colours) {
+            star.shapes.emplace_back(centre, colour);
+            centre.x += kSignBox;
+        }
+    }
+    return out;
+}
+
 // A star's name below it, with the signs of its owners and of a promise.
 void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport,
-                    std::size_t star, const std::optional<MapMarks::Shine>& shine) {
+                    std::size_t star, std::span<const StarSigns> signs, const std::optional<MapMarks::Shine>& shine) {
     if (!art.fonts || !has_map_name(view, star)) {
         return;
     }
     const sim::StarSight& s = view.stars[star];
-    render::TextStyle style;
-    style.font = name_font(viewport.scale);
-    style.outline_style = kNameOutlineStyle;
-    style.outline_colour = kNameOutline;
-    style.outline_slot0 = kNameOutlineSlot0;
-    style.hspace = kNameSpacing;
+    render::TextStyle style = name_style(viewport.scale);
     const int bright = shine ? shine->name : 0;
     const bool owned = s.name_tone == sim::NameTone::owner;
     style.colours = owned ? empire_colours(s.owner_colour, bright) : plain_colours(bright);
@@ -169,44 +350,31 @@ void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
             style.colours[k] = static_cast<std::uint8_t>(std::max(style.colours[k] - darker, 0));
         }
     }
-    const std::string name = shown_name(s);
-    const render::Point c = viewport.to_screen(s.x, s.y);
-    const std::int32_t width = render::text_width(*art.fonts, style, name);
-    const std::int32_t top = c.y + star_sprite_width(viewport.sprite_step(), s.size) / 2 - s.size;
-    std::int32_t left = c.x + 1 - width / 2;
-    if (s.shares.size() > 1) {
-        draw_shared_name(surface, art, style, s, name, {left, top}, width, shine);
-        std::int32_t x = left - kSignBox / 2 - 1;
-        for (auto it = s.shares.rbegin(); it != s.shares.rend(); ++it, x -= kSignBox) {
-            draw_empire_sign(surface, {x, top + art.fonts->faces[style.font].height / 2}, it->colour);
+    const NamePlace place = name_place(surface.width(), art, s, viewport);
+    const std::int32_t left = place.box.x;
+    const std::int32_t top = place.box.y;
+    const std::int32_t width = place.box.w;
+    const auto draw_shapes = [&] {
+        if (star < signs.size()) {
+            for (const auto& [centre, colour] : signs[star].shapes) {
+                draw_empire_sign(surface, centre, colour);
+            }
         }
+    };
+    if (s.shares.size() > 1) {
+        draw_shared_name(surface, art, style, s, place.text, {left, top}, width, shine);
+        draw_shapes();
         return;
     }
-    // In the whole galaxy view a name that would leave the window sticks to its left or right border. There the
-    // original skips the spacing of zero-width glyphs (issue #92; inside it does not).
-    const bool whole = viewport.scale == viewport.whole_scale;
-    const render::ClipRect area = MapLayout::for_width(surface.width()).area();
-    if (whole && left < area.x1) {
-        left = area.x1;
-        style.zero_width_no_advance = true;
-    } else if (whole && left + width > area.x2) {
-        left = area.x2 + 1 - width;
-        style.zero_width_no_advance = true;
-    }
-    render::draw_text(surface.pixels(), *art.fonts, style, {left, top}, name, &*surface.clip());
-    if (owned) {
-        draw_empire_sign(surface, {left - kSignBox / 2 - 1, top + art.fonts->faces[style.font].height / 2},
-                         s.owner_colour);
-    }
+    style.zero_width_no_advance = place.at_border;
+    render::draw_text(surface.pixels(), *art.fonts, style, {left, top}, place.text, &*surface.clip());
+    draw_shapes();
     if (s.promised_to_colour < 8) {
-        draw_empire_sign(surface,
-                         {c.x - width / 2 + width + kSignBox / 2 + 1, top + art.fonts->faces[style.font].height},
-                         s.promised_to_colour);
         // Where the name would stand without the border.
         const std::uint8_t colour = kPromiseLine[s.promised_to_colour];
         const bool lighter_above = s.promised_to_colour == kWhiteEmpire || s.promised_to_colour == kPurpleEmpire;
         const std::uint8_t second = static_cast<std::uint8_t>(lighter_above ? colour - 3 : colour + 1);
-        const render::Point from{c.x - width / 2, top + art.fonts->faces[style.font].height};
+        const render::Point from{place.centre.x - width / 2, top + art.fonts->faces[style.font].height};
         const auto line = [&](std::int32_t y, std::uint8_t index) {
             render::LinePattern pattern;
             pattern.fill(index);
