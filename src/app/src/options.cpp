@@ -8,6 +8,7 @@
 #include <format>
 
 #include "openmoo2/core/config_file.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/scaling.hpp"
 
 namespace openmoo2::app {

@@ -15,6 +15,7 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/economy.hpp"
