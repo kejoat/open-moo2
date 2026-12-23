@@ -26,6 +26,7 @@
 
 namespace openmoo2::app {
 
+// The page the flow is on.
 enum class FlowPhase : std::uint8_t {
     choose,     // the list of sources; the player adds, removes, selects and starts the import
     importing,  // copying and verifying
@@ -50,6 +51,7 @@ struct EntryRepair {
     std::vector<std::string> from{};  // labels of the entries that supply them
 };
 
+// What the flow is given; the functions are hooks for tests.
 struct FlowConfig {
     std::filesystem::path data_dir{};     // where the import goes
     std::filesystem::path scratch_dir{};  // disc images are extracted here (empty = the importer's default)
@@ -67,6 +69,7 @@ struct FlowConfig {
     std::optional<std::uint64_t> simulated_free_bytes{};
 };
 
+// A copy of the flow's state for the screen to draw.
 struct FlowSnapshot {
     FlowPhase phase = FlowPhase::choose;
     bool searching = true;  // the first search for installed copies has not ended yet
@@ -95,6 +98,7 @@ struct FlowSnapshot {
     }
 };
 
+// Finds copies of the game, checks and imports them on a worker thread.
 class ImportFlow {
 public:
     explicit ImportFlow(FlowConfig config);
@@ -127,6 +131,7 @@ public:
     void set_state_for_test(FlowSnapshot state);
 
 private:
+    // Work runs on the worker thread, one task after the other.
     void post(std::function<void()> task);
     void worker_loop();
     void add_checked(content::SourceCheck check);

@@ -15,6 +15,7 @@
 
 namespace openmoo2::app {
 
+// Plays a recorded game again in a session of its own (#300).
 class ReplayPlayer {
 public:
     // Of the running game. The error is a sentence for the player, in the session's language.
@@ -43,6 +44,7 @@ public:
     [[nodiscard]] const std::string& problem() const noexcept { return problem_; }
 
 private:
+    // A game kept on the way, to jump back to.
     struct Kept {
         std::size_t entry = 0;
         ReplayBytes image{};
@@ -50,6 +52,7 @@ private:
     };
 
     ReplayPlayer() = default;
+    // Puts an image into the shadow session; fail() notes a difference.
     [[nodiscard]] bool load(const ReplayBytes& image);
     bool fail(const ReplayEntry& entry, std::uint32_t got);
 

@@ -28,11 +28,13 @@ enum class StopCause : std::uint8_t {
     summary,
 };
 
+// One reason for a run of turns to stop.
 struct PendingStop {
     StopCause cause = StopCause::question;
     std::string text{};  // what it is about, in the language of the program's own windows (UTF-8)
 };
 
+// The state of "run turns" (#294).
 struct RunState {
     bool active = false;
     int limit = 0;  // turns the run may take at most
@@ -43,6 +45,7 @@ struct RunState {
     std::string note_english{};
     std::string note_german{};
 
+    // Ends the run and keeps why.
     void stop(std::string english, std::string german) {
         active = false;
         note_english = std::move(english);

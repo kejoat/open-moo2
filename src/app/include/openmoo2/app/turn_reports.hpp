@@ -69,6 +69,7 @@ struct StoryNames {
 [[nodiscard]] StoryValues story_values(const sim::StoryArgs& args, int viewer, const StoryNames& names,
                                        const StoryValues& base);
 
+// A story with its values put in.
 struct ExpandedStory {
     std::string text{};
     int missing_code = 0;  // the first code whose value the kind did not set (0: none; the text is then complete)

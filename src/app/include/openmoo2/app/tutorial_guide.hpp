@@ -22,6 +22,7 @@ namespace openmoo2::app {
 // What the program knows about the running game; `in_game` false when there is none or it cannot be read.
 [[nodiscard]] TutorialFacts tutorial_facts(const Session& session);
 
+// The tutorial beside the running game (#306): the step, its box and frame.
 class TutorialGuide {
 public:
     // Stores the switch, the step and that the offer was answered; the effective settings show the switch afterwards.
@@ -42,6 +43,7 @@ public:
     [[nodiscard]] const ui::TutorialLayer& layer() const noexcept { return layer_; }
 
 private:
+    // The offer to start, the step's box and frame, and the answer to them.
     [[nodiscard]] bool offering() const noexcept;
     [[nodiscard]] std::optional<ui::TutorialBox> box(render::Size picture);
     [[nodiscard]] std::optional<render::Rect> frame(TutorialPlace place, render::Size picture) const;

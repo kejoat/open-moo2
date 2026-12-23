@@ -33,6 +33,7 @@ struct SeatView {
     MessageLog log{};           // his message log (#293): nobody else reads it
     bool fleets_noted = false;  // the fleets he knows at his colonies are taken (note_known_fleets)
 };
+// Per empire what its screens keep, and whose view the session holds.
 struct SeatMemory {
     std::array<SeatView, 8> views{};
     std::optional<std::uint16_t> at_computer{};  // the human whose view is in the session now

@@ -22,6 +22,7 @@ struct ScoutReport {
     int guarded = 0;  // dangerous stars that were left out for one of those
 };
 
+// Whether the ship explores by itself.
 [[nodiscard]] bool is_scout(const Session& session, std::uint16_t ship) noexcept;
 // The explore key and button for the marked ships: warships only; when every one of them explores already, the order
 // is taken back, otherwise all of them explore and those that wait at a star leave at once.

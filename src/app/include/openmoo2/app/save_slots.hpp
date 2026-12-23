@@ -23,6 +23,7 @@ namespace openmoo2::app {
 inline constexpr int kSaveSlots = 10;
 inline constexpr int kAutoSaveSlot = 10;
 
+// What a slot holds.
 enum class SlotState : std::uint8_t {
     empty,    // no file
     ready,    // loads
@@ -40,6 +41,7 @@ struct SaveTime {
     friend bool operator==(const SaveTime&, const SaveTime&) = default;
 };
 
+// One line of a load or save list.
 struct SaveSlot {
     int number = 0;  // 1 .. 10; in the list of other files their place
     SlotState state = SlotState::empty;
@@ -52,6 +54,7 @@ struct SaveSlot {
     std::string problem{};
 };
 
+// Which list of the load dialog.
 enum class SaveListKind : std::uint8_t {
     own,         // the ten slots of the save folder: the only list the program writes to
     own_second,  // a slot that holds a save of both formats: the older one
@@ -59,6 +62,7 @@ enum class SaveListKind : std::uint8_t {
     original,    // the saves of the original game: loading only
 };
 
+// The ten lines of one list.
 struct SaveList {
     SaveListKind kind = SaveListKind::own;
     std::filesystem::path dir{};
@@ -107,6 +111,7 @@ void shift_auto_saves(const Session& session, const std::filesystem::path& dir, 
                                                                                    Session& session,
                                                                                    const std::filesystem::path& path);
 
+// A loaded game: its map and, for an imported save, the rule window over it.
 struct LoadedGame {
     std::unique_ptr<ui::Screen> map{};
     std::unique_ptr<ui::Screen> rules_window{};  // an imported original save: opens over the map (#203)

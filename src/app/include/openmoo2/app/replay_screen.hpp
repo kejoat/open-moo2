@@ -13,6 +13,7 @@
 
 namespace openmoo2::app {
 
+// The buttons under the replay.
 enum class ReplayButton : std::uint8_t { play, back_ten, back, forward, forward_ten, speed, view, leave };
 inline constexpr std::size_t kReplayButtons = 8;
 inline constexpr int kReplaySpeeds = 3;
@@ -21,6 +22,7 @@ inline constexpr int kReplayViewAll = -1;
 // The replay screen over the running game, or a box that says why the game cannot be watched.
 [[nodiscard]] ui::Transition open_replay(Session& session);
 
+// Shows a recorded game turn by turn.
 class ReplayScreen final : public ui::Screen {
 public:
     // Of the running game; the error is a sentence for the player.

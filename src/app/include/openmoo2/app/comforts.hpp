@@ -51,6 +51,7 @@ namespace openmoo2::app {
 // Per star the parsecs to the viewer's nearest colony (overlay `distances`); empty when the game cannot be read.
 [[nodiscard]] std::vector<std::int16_t> own_colony_distances(const Session& session);
 
+// The Remake's comforts over the open screens: their keys, tooltips, messages and actions.
 class Comforts {
 public:
     // All four outlive the object; `settings` are the effective ones (effective_comfort_settings), read at every event.
@@ -72,12 +73,14 @@ public:
     [[nodiscard]] const ui::ComfortLayer& layer() const noexcept { return layer_; }
 
 private:
+    // The action a key or button asked for.
     void run(ui::ComfortAction action);
     // Closes the main screens above the galaxy map as Escape does; null when the map is not reached.
     ui::Screen* back_to_map();
     void open(ui::ComfortAction action);
     void open_help();
     void open_book();  // the encyclopedia (#305)
+    // The single actions.
     void quick_save();
     void ask_quick_load();
     void take_back_order();

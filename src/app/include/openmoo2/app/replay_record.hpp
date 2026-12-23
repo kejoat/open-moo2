@@ -24,6 +24,7 @@ namespace openmoo2::app {
 
 struct Session;
 
+// The raw bytes of a recorded game.
 using ReplayBytes = std::vector<std::uint8_t>;
 
 // The bytes of `to` that differ from `from` (same size): pairs of "so many stay" and "these follow".
@@ -31,6 +32,7 @@ using ReplayBytes = std::vector<std::uint8_t>;
 // False when the patch does not fit the image (a damaged recording).
 [[nodiscard]] bool apply_replay_patch(ReplayBytes& image, std::span<const std::uint8_t> patch);
 
+// One step of a recording.
 struct ReplayEntry {
     enum class Kind : std::uint8_t {
         order,   // the text of a command
@@ -51,6 +53,7 @@ struct ReplayEntry {
     Sha256Digest after{};          // turn: the game after it
 };
 
+// A recorded game: where it starts and what happened.
 struct ReplayRecord {
     std::string version{};  // of the program that recorded
     std::string rules_hash{};
@@ -64,6 +67,7 @@ struct ReplayRecord {
     std::vector<ReplayEntry> entries{};
 };
 
+// The recording as bytes of a file, and back.
 [[nodiscard]] ReplayBytes encode_replay(const ReplayRecord& record, const Sha256Digest& end);
 struct ReadReplay {
     ReplayRecord record;
