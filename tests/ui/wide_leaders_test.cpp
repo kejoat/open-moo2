@@ -536,7 +536,7 @@ TEST_CASE("wide leaders: 640 columns stay the original's with every extra on, Cl
         }
         ui::Surface s;
         e.screen->draw(s);
-        CHECK(e.screen->layout() == ui::LeadersLayout{});
+        CHECK(e.screen->layout() == ui::LeadersLayout{.page = ship_page ? 0U : 1U});
         return std::vector<std::uint8_t>(s.pixels().pixels().begin(), s.pixels().pixels().end());
     };
     CHECK(pixels(true, false) == pixels(false, false));
