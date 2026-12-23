@@ -210,6 +210,7 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
     cmd = [str(exe), "-r", "junit", "-o", str(report)]
     spec = catch_filter(run["tests"])
     cmd.append(spec)
+    log.debug("run %s: start, filter %s, variables %s", run_id, spec, ",".join(sorted(run.get("env", {}))) or "none")
     started = time.monotonic()
     try:
         proc = subprocess.run(cmd, env=env, cwd=str(workdir), capture_output=True, text=True, timeout=timeout,
@@ -225,6 +226,7 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
             result.tests, result.assertions = parse_junit(report, run_id)
         except ET.ParseError as exc:
             result.problem = f"the report {report} is damaged: {exc}"
+    log.debug("run %s: exit code %d, %d tests, %.1f s", run_id, result.exit_code, len(result.tests), result.seconds)
     tail = (proc.stdout + proc.stderr).strip().splitlines()[-6:]
     if not result.tests and not result.problem and run.get("optional"):
         log.warning("run %s: no test matched %s (optional: %s)", run_id, spec, run["optional"])
