@@ -6,6 +6,9 @@
 // with the transports in orbit. Ported in the original's order (addresses in the comments).
 #include "openmoo2/sim/colony_attack.hpp"
 
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
+
 #include <cstdint>
 #include <string>
 
@@ -13,6 +16,7 @@ namespace openmoo2::sim {
 
 namespace {
 
+// Offsets in the colony, planet, star, player, leader and ship records.
 constexpr int kCoOwner = 0, kCoPlanet = 2, kCoOutpost = 6, kCoPopulation = 0xA, kCoPops = 0xC;
 constexpr int kPlStar = 2, kPlKind = 4, kPlType = 8, kPlFood = 0xB, kPlSpecial = 0xF;
 constexpr int kStSpecial = 0x28, kStMasks = 0x38, kStSurrender = 0x67;
@@ -23,6 +27,7 @@ constexpr int kHuman = 0x64;
 constexpr int kConverterWeapon = 0x26;  // the planet-destroying weapon
 constexpr int kRelationsBattle = -10000, kRelationsKind = 10;
 
+// 16-bit reads and writes of the bombing record and the ground side blocks.
 int s16(int v) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(v));
 }
@@ -58,6 +63,7 @@ ColonyAttack::ColonyAttack(EconomyState& state, const ColonyAttackRules& rules, 
 // ---- 0x4267B
 // ---------------------------------------------------------------------------------------------------------
 void ColonyAttack::bombardment(BombRecord& rec) {
+    // The attacker's warships in orbit at the colony's star.
     const int star = s_.planets.u8(col_planet(rec[1]), kPlStar);
     std::vector<int> list;
     for (int i = 0; i < kShipSlotCount; ++i) {  // every slot of the table, as the original
@@ -76,10 +82,13 @@ void ColonyAttack::bombardment(BombRecord& rec) {
     } else {
         env_.tactical_bombardment(list, static_cast<int>(list.size()), rec);
     }
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: bombardment by {} ships of empire {}: {} bomb and {} biological hits", rec[1],
+                       list.size(), rec[0], rec16(rec, 3), rec16(rec, 6));
 }
 
 // ---- small tests of the attack
 // ----------------------------------------------------------------------------------------
+// A ship of the fleet in orbit carries the planet-destroying weapon.
 bool ColonyAttack::converter_in_orbit(const std::vector<int>& fleet, int n) const {
     for (int k = n - 1; k >= 0; --k) {
         const int ship = fleet.at(static_cast<std::size_t>(k));
@@ -95,6 +104,7 @@ bool ColonyAttack::converter_in_orbit(const std::vector<int>& fleet, int n) cons
     return false;
 }
 
+// Stars with a colony of the defender inside the attacker's supply range.
 int ColonyAttack::enemy_stars_in_range(int attacker, int defender) {
     int n = 0;
     for (int st = num_stars_ - 1; st >= 0; --st) {
@@ -106,6 +116,8 @@ int ColonyAttack::enemy_stars_in_range(int attacker, int defender) {
     return n;
 }
 
+// Stars where the empire has a colony, its transports (kind 2) that exist, an active officer of its with a skill at a
+// star.
 int ColonyAttack::stars_of(int player) const {
     int n = 0;
     for (int st = num_stars_ - 1; st >= 0; --st) {
@@ -201,6 +213,7 @@ bool ColonyAttack::invasion_will_succeed(int attacker, const std::vector<int>& f
                                          const std::uint8_t* row) {
     ground::Block a{}, b{};
     invasion_info(fleet, n, colony, a, b);
+    // Presence bytes 8 and 9: transports of the attacker that arrive next turn, four troops each.
     const int arriving = s16(row[static_cast<std::size_t>(attacker * kBattlePresenceBytes + 8)] |
                              (row[static_cast<std::size_t>(attacker * kBattlePresenceBytes + 9)] << 8));
     if (arriving > 0) {
@@ -224,10 +237,12 @@ bool ColonyAttack::invasion_will_succeed(int attacker, const std::vector<int>& f
         a = keep_a;
         b = keep_b;
     }
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: empire {} wins {} of {} trial invasions", colony, attacker, wins, 10 - left);
     return wins >= 7;
 }
 
 // ---- 0xED48B with 0xECE05 ------------------------------------------------------------------------------------------
+// The winners stay as the colony's infantry up to its limit; the transports they came in are used up.
 void ColonyAttack::landing(const ground::Block& a, const std::vector<int>& fleet) {
     auto& col = s_.colonies;
     int troops = s16(block16(a, 0xC) - 1);
@@ -249,6 +264,7 @@ void ColonyAttack::landing(const ground::Block& a, const std::vector<int>& fleet
     if (col.i16(c, 0x130) >= limit) {
         col.w16(c, 0x130, limit);
     }
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: {} infantry after the landing (limit {})", c, col.i16(c, 0x130), limit);
     star_masks(s_.planets.u8(col_planet(c), kPlStar));
 }
 
@@ -262,6 +278,9 @@ void ColonyAttack::invade(const std::vector<int>& fleet, int n, int colony, Inva
     while (a[0x16] < 4 && b[0x16] < 4) {
         ground::fight_round(s_.rng, a, b);
     }
+    // Byte 0x16 of a side reaches 4 when it has lost.
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: invasion by empire {} {}", colony, block16(a, 0),
+                       a[0x16] < 4 ? "succeeds" : "fails");
     if (a[0x16] < 4) {
         change_owner(colony, block16(a, 0), &out);
         landing(a, fleet);
@@ -279,8 +298,10 @@ void ColonyAttack::invade(const std::vector<int>& fleet, int n, int colony, Inva
 
 // ---- 0xE87D2
 // ---------------------------------------------------------------------------------------------------------
+// Outpost, monster or Antaran, human or computer attacker: each takes its own path.
 void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattlePresence& presence, int star) {
     if (fleet.empty() || n <= 0) {
+        OPENMOO2_LOG_WARN("sim", "colony {}: attack without ships in orbit is ignored", colony);
         s_.notes.emplace_back("colony attack without ships in orbit");
         return;
     }
@@ -290,6 +311,8 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
     const int attacker = s_.ships.i8(fleet.front(), kShOwner);
     const int colony_star = s_.planets.u8(col_planet(colony), kPlStar);
     const int defender = s_.colonies.i8(colony, kCoOwner);
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {} at star {}: attacked by empire {} with {} ships", colony, defender,
+                       colony_star, attacker, n);
     if (s_.colonies.u8(colony, kCoOutpost) != 0) {  // an outpost is simply gone
         destroy_colony(colony, 1);
         colony_count_add(row, defender, -1);
@@ -341,6 +364,7 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
     }
 }
 
+// The player decides in the popup until the colony is left, gone or taken.
 void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row) {
     const int attacker = s_.ships.i8(fleet.front(), kShOwner);
     const int defender = s_.colonies.i8(colony, kCoOwner);
@@ -368,7 +392,10 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
     };
     count_troops();
     int choice = env_.human_choice(q);
+    // The choice plus one: 0 leave, 2 destroy, 3 bomb, 4 invade, 5 mind control.
     for (bool done = false; !done;) {
+        OPENMOO2_LOG_DEBUG("sim", "colony {}: empire {} chooses {} (stage {}, {} bombs, {} troops)", colony, attacker,
+                           choice, q.stage, q.bombs, q.troops);
         switch ((choice + 1) & 0xFFFF) {
             case 0:  // leave it
                 done = true;
@@ -450,6 +477,7 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
                 break;
             }
             default:  // the original's popup never answers these (it would ask forever)
+                OPENMOO2_LOG_WARN("sim", "colony {}: choice {} is not valid, the colony is left alone", colony, choice);
                 s_.notes.emplace_back("colony attack: answer " + std::to_string(choice) +
                                       " of the choice is not valid");
                 done = true;
@@ -461,6 +489,7 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
     }
 }
 
+// Mind control if possible; else surrender, bombs (as far as needed for an invasion) or destruction, then invasion.
 void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row) {
     auto& col = s_.colonies;
     const int attacker = s_.ships.i8(fleet.front(), kShOwner);
@@ -489,6 +518,8 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
             surrendered = true;
         }
         if (surrendered) {
+            OPENMOO2_LOG_DEBUG("sim", "colony {}: empire {} surrenders star {} to empire {}", colony, defender,
+                               colony_star, attacker);
             s_.stars.w8(colony_star, kStSurrender + defender, attacker + 8);
             env_.make_peace(defender, attacker);
         } else {
@@ -525,6 +556,7 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
                 } while (!success && !stop && bombs + bio != 0);
             } else if (enemy_stars_in_range(attacker, defender) >= 2 || stars_of(defender) == 1) {
                 if (converter) {
+                    OPENMOO2_LOG_DEBUG("sim", "colony {}: empire {} destroys the planet", colony, attacker);
                     destroyed = true;
                     destroy_colony(colony, 2);
                 } else {
@@ -563,6 +595,7 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
     }
     ground::Block a{}, b{};
     invasion_info(fleet, n, colony, a, b);  // 0xCF34C: troops in orbit
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: empire {} has {} troops in orbit", colony, attacker, block16(a, 0xC));
     if (block16(a, 0xC) == 0) {
         return;
     }
