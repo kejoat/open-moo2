@@ -4,10 +4,12 @@
 // damage and the record loader. Follows original/tools/combat.py.
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
 
 namespace openmoo2::sim {
 
+// A random enemy still alive; the planet (0) for the attacker when no ship is left; -1 none.
 int Combat::q_target(int a) {
     const RecordTable& Q = s_.q;
     const int own = Q.u8(a, qf::owner);
@@ -26,6 +28,7 @@ int Combat::q_target(int a) {
     return alive[static_cast<std::size_t>(rnd(static_cast<int>(alive.size())) - 1)];
 }
 
+// The enemy with the most hit points left (for the planet's fighter garrison).
 int Combat::q_target_strongest(int a) const {
     const RecordTable& Q = s_.q;
     const int own = Q.u8(a, qf::owner);
@@ -41,6 +44,7 @@ int Combat::q_target_strongest(int a) const {
     return best;
 }
 
+// One hit on record t after its shield; state 1 = destroyed in this round.
 void Combat::q_damage(int t, int dmg) {
     RecordTable& Q = s_.q;
     dmg = s16(dmg);
@@ -62,6 +66,7 @@ void Combat::q_damage(int t, int dmg) {
     }
 }
 
+// All beam shots of record a, going on to a new target when one dies; returns the last target.
 std::optional<int> Combat::q_beams(int a, int t) {
     RecordTable& Q = s_.q;
     const int w = Q.i16(a, qf::beam_weapon);
@@ -99,6 +104,7 @@ std::optional<int> Combat::q_beams(int a, int t) {
     }
 }
 
+// The missiles of record a, against the target's missile defence and the empire's jammer bonus.
 int Combat::q_missiles(int a, int t) {
     RecordTable& Q = s_.q;
     const int w = Q.i16(a, qf::missile_weapon);
@@ -143,6 +149,7 @@ int Combat::q_missiles(int a, int t) {
     }
 }
 
+// The special weapon of record a.
 int Combat::q_specials(int a, int t) {
     RecordTable& Q = s_.q;
     const int w = Q.i16(a, qf::special_weapon);
@@ -173,6 +180,7 @@ int Combat::q_specials(int a, int t) {
     }
 }
 
+// The bombs of record a on the colony.
 void Combat::q_bombs(int a) {
     RecordTable& Q = s_.q;
     const int w = Q.i16(a, qf::bomb_weapon);
@@ -194,12 +202,14 @@ void Combat::q_bombs(int a) {
     }
 }
 
+// The defender's net weapon: four hits of weapon 38.
 void Combat::q_special38(int i) {
     for (int k = 0; k < 4; ++k) {
         q_damage(i, r_.weapon(38).dmax);
     }
 }
 
+// Damage on the planet in steps of 40 costs one defence building each.
 void Combat::q_colony_damage() {
     RecordTable& Q = s_.q;
     int step = 40;
@@ -222,6 +232,8 @@ void Combat::q_colony_damage() {
     }
 }
 
+// The rounds of the auto-resolve: every record fires, then the dead leave. Attackers minus defenders left, -1
+// after 50 rounds.
 int Combat::q_rounds(int strongest_damage) {
     RecordTable& Q = s_.q;
     s_.defender_count = s16(s_.count - s_.attacker_count);
@@ -231,6 +243,8 @@ int Combat::q_rounds(int strongest_damage) {
     while (s_.attacker_count > 0 && s_.defender_count > 0 && s_.turn < 50) {
         s_.turn = s16(s_.turn + 1);
         int i = 0;
+        OPENMOO2_LOG_TRACE("sim", "auto-resolve round {}: {} attackers, {} defenders", s_.turn, s_.attacker_count,
+                           s_.defender_count);
         while (i < s_.count) {
             if (Q.u8(i, qf::state) != 2) {
                 int t = s16(q_target(i));
@@ -245,6 +259,7 @@ int Combat::q_rounds(int strongest_damage) {
                         }
                         t = s16(q_target(0));
                     }
+                    // The planet's defences fire first: four hits on the strongest enemy.
                     // The original throws the target away that a volley ends with: the next one starts at the first.
                     const auto next = [&](int target) { t = r_.fix_damage_quirks ? s16(target) : t; };
                     if (t != -1 && (s_.turn < 4 || Q.u8(i, qf::hull_class) > 5 || i == 0)) {
@@ -280,6 +295,8 @@ int Combat::q_rounds(int strongest_damage) {
             }
         }
     }
+    OPENMOO2_LOG_DEBUG("sim", "auto-resolve ends after round {}: {} attackers, {} defenders left", s_.turn,
+                       s_.attacker_count, s_.defender_count);
     if (s_.turn < 50) {
         return s16(s_.attacker_count - s_.defender_count);
     }
@@ -287,6 +304,7 @@ int Combat::q_rounds(int strongest_damage) {
 }
 
 // ---- the loader (0x42371, 0x416cf) ---------------------------------------------------------------------------------
+// The planet's hit points: population, pop counters and buildings, 40 each.
 int Combat::colony_hit_points() {
     const RecordTable& T = s_.colony_tab;
     const int c = s16(s_.colony_slot);
@@ -299,6 +317,7 @@ int Combat::colony_hit_points() {
     return s16(n) * 0x28;  // only the low 16 bits are defined (the upper half is the caller's register)
 }
 
+// The extra star's defence from the rule tables: ships by hull class and the fortress.
 void Combat::q_load_home(const std::array<int, 9>& ships) {
     constexpr int kSide = 8;
     constexpr int kFortress = 8;  // hull class of the fortress record
@@ -335,7 +354,9 @@ void Combat::q_load_home(const std::array<int, 9>& ships) {
     }
     load(kFortress);
 }
+OPENMOO2_LOG_TRACE("sim", "auto-resolve: {} records of the extra star's defence loaded", s_.count - 1);
 
+// The records of one side from its ships (n = 0: only the planet record), with the technology of its empire.
 void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int bonus_b, int stack1) {
     RecordTable& Q = s_.q;
     const RecordTable& T = s_.ship_tab;
@@ -382,6 +403,7 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
         Q.w16(slot, qf::missile_bonus, 0);
         Q.w16(slot, qf::beam_attack, comp_att);
         Q.w16(slot, qf::beam_defence, s16((hull < 9 ? r_.hull[static_cast<std::size_t>(hull)][4] : 0) + def_base));
+        // Bonuses of the ship's specials by their kind (only the best of each counts).
         for (int c = 0; c < 0x27; ++c) {
             if (((T.u8(idx, 0x17 + (c >> 3)) >> (c & 7)) & 1) != 0 &&
                 ((T.u8(idx, 0x76 + (c >> 3)) >> (c & 7)) & 1) == 0) {
@@ -425,6 +447,7 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
         Q.w16(slot, qf::damage, T.i16(idx, 0x7D));
         s_.count = s16(s_.count + 1);
     }
+    OPENMOO2_LOG_TRACE("sim", "auto-resolve: {} ships of side {} loaded, {} records", n, p, s_.count);
     // the colony record (slot 0)
     const int base_special = hooks.hull_special(p, 5);
     Q.w8(0, qf::hull_class, 4);
@@ -499,6 +522,7 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
 
 // ---- leaders' fleet bonuses (0x40034 with 0x35f4d, 0x3607a)
 // ----------------------------------------------------------
+// The officer's ordnance skill (5 or 7.5 percent per level).
 int Combat::leader_skill_b(int officer) const {
     const int bits = s_.leaders.u8(officer, lf::skills_b);
     if ((bits & 4) != 0) {
@@ -510,6 +534,7 @@ int Combat::leader_skill_b(int officer) const {
     return 0;
 }
 
+// The engineer's skill (2 or 3 percent per level).
 int Combat::leader_engineer(int officer) const {
     const int bits = s_.leaders.u8(officer, lf::skills_a);
     if ((bits & 1) != 0) {
@@ -521,6 +546,7 @@ int Combat::leader_engineer(int officer) const {
     return 0;
 }
 
+// The best skill of each of the five kinds among the fleet's officers.
 void Combat::leader_combat_bonuses(const std::vector<int>& fleet, int n, std::array<int, 5>& best) const {
     for (int k = 0; k < s16(n); ++k) {
         const int leader = s_.ship_tab.i16(fleet.at(static_cast<std::size_t>(k)), 0x74);
