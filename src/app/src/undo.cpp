@@ -63,7 +63,7 @@ constexpr auto kKindOf = [](const auto& order) -> Kind {
     } else if constexpr (kOneOf<T, sim::ColoniseShip, sim::SettleStar, sim::FoundByShip, sim::NameStar>) {
         return ends(UndoEnd::settled);
     } else if constexpr (kOneOf<T, sim::ProposeTreaty, sim::BreakTreaty, sim::DeclareWar, sim::Surrender, sim::Demand,
-                                sim::OfferGift, sim::ExchangeTech, sim::AnswerEmpire>) {
+                                sim::OfferGift, sim::ExchangeTech, sim::AnswerEmpire, sim::TalkScene>) {
         return ends(UndoEnd::answered);
     } else if constexpr (std::is_same_v<T, sim::ReadReport>) {
         return ends(UndoEnd::report);

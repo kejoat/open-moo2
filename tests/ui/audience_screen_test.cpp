@@ -790,6 +790,8 @@ TEST_CASE("audience scene: another human who wants more is offered what the firs
         answered = std::move(answer);
         return std::unique_ptr<ui::Screen>{std::make_unique<ui::AudienceScreen>(talk, art)};
     };
+    int changes = 0;
+    h.sides_changed = [&] { ++changes; };
     h.describe_system = [](std::int32_t) {
         return ui::AudienceSystem{
             .name = "star", .heading = "ask", .accept = "yes", .reject = "no", .question = "this?"};
@@ -810,6 +812,7 @@ TEST_CASE("audience scene: another human who wants more is offered what the firs
     screen.handle(click_at(60, entry_y(1)));  // cancel: the proposal is refused
     REQUIRE(sent.size() == 1);
     CHECK(sent[0] == "declined propose 0 2 7 0");
+    CHECK(changes == 2);  // to the other human and back (#411)
     CHECK(screen.state().level == ui::AudienceLevel::main);
     ask_for_more();
     screen.handle(click_at(60, entry_y(0)));
@@ -819,5 +822,6 @@ TEST_CASE("audience scene: another human who wants more is offered what the firs
     screen.handle(click_at(60, 123 + 4));  // the two answers stand higher than the other menus
     REQUIRE(sent.size() == 2);
     CHECK(sent[1] == "agreed propose 0 2 7 0 2 4");
+    CHECK(changes == 5);  // there, back, and to the question about the system: nothing changes back after it
     CHECK_FALSE(screen.state().system.has_value());
 }

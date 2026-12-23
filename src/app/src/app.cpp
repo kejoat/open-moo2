@@ -2930,6 +2930,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     };
     set_talk_handlers(session, empire, handlers);
     screen->set_handlers(std::move(handlers));
+    begin_talk(session, empire);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 

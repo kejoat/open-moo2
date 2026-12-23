@@ -328,6 +328,38 @@ TEST_CASE("diplomacy commands: war, surrender and the screen's buttons", "[comma
     }
 }
 
+TEST_CASE("diplomacy commands: the scene of two humans draws three numbers at its start and one per change of sides",
+          "[commands][diplomacy][hotseat]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = diplomacy_state();
+    const std::uint32_t before = s.rng.seed();
+    // A computer player: the scene is not this one.
+    CHECK(apply_command(s, rules, cmd(TalkScene{kAi, true})).refusal == CommandRefusal::unsupported);
+    s.players.w8(kAi, dip::kCtl, 100);  // a human, but at another computer
+    CHECK(apply_command(s, rules, cmd(TalkScene{kAi, true})).refusal == CommandRefusal::unsupported);
+    CHECK(s.rng.seed() == before);
+    s.game_mode = 1;
+    const RecordTable players = s.players;
+    Rng expected(before);
+    REQUIRE(apply_command(s, rules, cmd(TalkScene{kAi, true})).ok());
+    for (int k = 0; k < 3; ++k) {
+        (void)expected.next_raw();
+    }
+    CHECK(s.rng.seed() == expected.seed());
+    REQUIRE(apply_command(s, rules, cmd(TalkScene{kAi, false})).ok());
+    CHECK(s.rng.seed() == expected.next_raw());
+    CHECK(s.players.bytes() == players.bytes());  // nothing else changes
+    for (const bool opens : {true, false}) {
+        const Command c = cmd(TalkScene{kThird, opens});
+        const auto back = parse_command(to_text(c));
+        REQUIRE(back.has_value());
+        CHECK(*back == c);
+    }
+    CHECK(to_text(cmd(TalkScene{kThird, true})) == "talk 0 2 1");
+    CHECK_FALSE(parse_command("talk 0 2").has_value());
+    CHECK_FALSE(parse_command("talk 0 2 2").has_value());
+}
+
 TEST_CASE("diplomacy commands: demands and gifts", "[commands][diplomacy]") {
     const TurnRules rules = classic_rules();
     TurnState s = diplomacy_state();
