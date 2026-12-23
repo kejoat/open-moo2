@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "held_walk.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -193,4 +194,24 @@ TEST_CASE("combat report: the columns and lines of the report", "[ui][battle]") 
     CHECK(texts.back().text == "R");
     CHECK(texts.back().line == 6);
     CHECK(texts.back().centred);
+}
+
+TEST_CASE("target dialog: what lies under the pointer stands still while CLOSE is held (#348)", "[ui][battle]") {
+    auto art = std::make_shared<ui::StarSystemPopupArt>();
+    auto owned = std::make_unique<ui::TargetDialog>(art, [](const ui::TargetPick&) { return ui::Transition::stay(); });
+    const std::vector<ui::HeldButton> buttons = owned->held_buttons();
+    REQUIRE(buttons.size() == 2);
+    CHECK(buttons[0].still);
+    // The star system box of the map has the same CLOSE.
+    const ui::StarSystemPopup box(art, {0, 0}, {});
+    REQUIRE_FALSE(box.held_buttons().empty());
+    CHECK(box.held_buttons().front().still);
+    std::vector<InputEvent> seen;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<openmoo2::test::HeldProbe>(buttons, seen));
+    const render::Point close{buttons[0].field.x + 3, buttons[0].field.y + 3}, other{100, 100};
+    stack.handle(mouse(InputEvent::Type::mouse_down, close));
+    seen.clear();
+    stack.handle(mouse(InputEvent::Type::mouse_move, other));
+    CHECK(seen.empty());
 }
