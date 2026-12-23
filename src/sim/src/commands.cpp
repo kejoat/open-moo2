@@ -17,7 +17,9 @@
 #include "command_design.hpp"
 #include "command_support.hpp"
 #include "economy_internal.hpp"
+#include "log_support.hpp"
 #include "movement_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/colonist_transport.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
@@ -38,6 +40,7 @@ constexpr int kShipDestination = 0x65;
 constexpr int kShipOfficer = 0x74;
 constexpr int kShipOwnerByte = 0x63;
 constexpr int kShipKindByte = 0x11;
+// Bytes and words of the ship, player, colony and leader records that the checks read.
 constexpr int kShipPictureByte =
     0x5C;                              // the design's picture byte; 0x2C marks the special unit that cannot be refitted
 constexpr int kShipOriginByte = 0x5D;  // the empire that built the ship (captured ships differ)
@@ -63,10 +66,15 @@ constexpr int kLeaderPoolFlag = 0x37;
 constexpr int kLeaderStatus = 0x39;    // 5 = not available
 constexpr int kDesignSlotLargest = 5;  // the sixth design slot: the scratch of the automatic designs and code -16
 
+// A refused order: nothing was changed.
 CommandResult refuse(CommandRefusal why, std::string message, std::int32_t bc = 0) {
+    // (A refused star name is text the player typed: its message is not logged.)
+    OPENMOO2_LOG_DEBUG("sim", "order refused ({}): {}", to_string(why),
+                       why == CommandRefusal::bad_name ? std::string_view{} : std::string_view{message});
     return {.refusal = why, .message = std::move(message), .bc = bc, .production = 0};
 }
 
+// Kinds of queue codes (commands.hpp has the fixed ones).
 bool is_building(int q) {
     return q >= 1 && q <= 0x30;
 }
@@ -108,6 +116,7 @@ CommandResult check_colony(const EconomyState& st, PlayerId player, int c) {
     return {};
 }
 
+// The seven queue words of a colony.
 std::array<std::int16_t, kQueueSlots> current_queue(const EconomyState& st, int c) {
     std::array<std::int16_t, kQueueSlots> q{};
     for (int k = 0; k < kQueueSlots; ++k) {
@@ -309,6 +318,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     Ai ai(st, rules.economy, rules.ai);
     // A refit whose item is not in the new queue was ordered and taken out again (or left with CANCEL): the original
     // had changed the ship at the choice already and loses it then (docs/re/build-screen.md "REFIT").
+    // Every refit is checked; the ones kept in the queue and the lost ones are done differently below.
     std::vector<RefitOrder> refits;
     std::vector<RefitOrder> lost_refits;
     std::vector<std::int16_t> refit_codes;
@@ -364,7 +374,10 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         texts.current_player = ts.current_player;
         texts.stardate = static_cast<int>(ts.stardate);
         ai.set_design_env(&texts);
+        // The refitted ship takes the new design (its officer leaves it if the player chose so).
         const auto apply_refit = [&](const RefitOrder& r) {
+            OPENMOO2_LOG_DEBUG("sim", "colony {}: ship {} is refitted to design slot {} (own design={})", c, r.ship,
+                               r.design_slot, r.design.has_value());
             if (r.officer_to_pool && st.ships.i16(r.ship, kShipOfficer) != -1) {
                 officer_to_pool(st, st.ships.i16(r.ship, kShipOfficer));
                 st.ships.w16(r.ship, kShipOfficer, 0xFFFF);
@@ -375,9 +388,11 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
             ai.refit_target_ship(player, r.ship, r.design ? kDesignSlotLargest : r.design_slot);
         };
         for (const RefitOrder& r : lost_refits) {
+            OPENMOO2_LOG_DEBUG("sim", "colony {}: ship {} is lost with its cancelled refit", c, r.ship);
             apply_refit(r);
             release(r.ship);
         }
+        // Every new ship item becomes a ship record "under construction" and the code of that record.
         for (std::int16_t& q : items) {
             if (!is_new_ship(q)) {
                 continue;
@@ -391,6 +406,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
             }
             const int ship = ai.create_ship(player, slot, c);  // the check above guarantees a record
             st.ships.w8(ship, kShipMode, kShipModeQueued);
+            OPENMOO2_LOG_DEBUG("sim", "colony {}: item {} is ship {} of design slot {}", c, q, ship, slot);
             q = static_cast<std::int16_t>(-(ship + 100));
         }
         // Inside the block: the design routines keep a pointer to `texts`.
@@ -403,6 +419,8 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     st.colonies.w8(c, cAutobuild, order.autobuild ? 1 : 0);
     ai.colony_calculation(c);
     ts.num_ships = st.num_ships;  // new ship records may have raised the count
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: queue [{}] automatic={}, released ships [{}]", c, joined(items),
+                       order.autobuild, joined(released));
     return {.refusal = CommandRefusal::none,
             .message = std::format("colony {}: queue set ({} items, {} new ships, automatic build {})", c, items.size(),
                                    new_ships, order.autobuild ? "on" : "off"),
@@ -410,6 +428,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
             .production = 0};
 }
 
+// BUY: the treasury pays the rest of the first item at once; its production waits in the colony's carry word.
 CommandResult buy_production(EconomyState& st, const TurnRules& rules, PlayerId player, const BuyProduction& order) {
     const int c = order.colony;
     if (CommandResult r = check_colony(st, player, c); !r.ok()) {
@@ -441,6 +460,8 @@ CommandResult buy_production(EconomyState& st, const TurnRules& rules, PlayerId 
     st.players.w32(player, pTreasury, static_cast<std::int64_t>(treasury) - to_buy);
     st.colonies.w16(c, cCarry, bought);
     Ai(st, rules.economy, rules.ai).colony_calculation(c);
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: bought {} production of item {} for {} of {} BC", c, player,
+                       bought, q, to_buy, treasury);
     return {.refusal = CommandRefusal::none,
             .message = std::format("colony {}: bought {} production of item {} for {} BC", c, bought, q, to_buy),
             .bc = to_buy,
@@ -449,6 +470,7 @@ CommandResult buy_production(EconomyState& st, const TurnRules& rules, PlayerId 
 
 // ---- colony jobs (docs/re/colony-jobs.md) ----
 
+// A colonist is picked up with all identical ones behind it and dropped on a job; what cannot work there stays.
 CommandResult move_colonists(EconomyState& st, const TurnRules& rules, PlayerId player, const MoveColonists& o) {
     if (CommandResult r = check_colony(st, player, o.colony); !r.ok()) {
         return r;
@@ -502,6 +524,8 @@ CommandResult move_colonists(EconomyState& st, const TurnRules& rules, PlayerId 
         return stopped;
     }
     Ai(st, rules.economy, rules.ai).colony_calculation(c);
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: {} colonists from colonist {} on to job {} (stopped: {})", c, taken, o.pop,
+                       o.job, to_string(stopped.refusal));
     return {.refusal = CommandRefusal::none,
             .message = std::format("colony {}: {} colonist(s) now work as job {}{}{}", c, taken, o.job,
                                    stopped.ok() ? "" : "; ", stopped.message),
@@ -514,11 +538,13 @@ constexpr int kPlayerResearchField = 0x321;
 constexpr int kPlayerResearchApp = 0x322;
 constexpr int kPlayerResearchPending = 0x30;
 
+// The research box's choice: the field and application must be among the ones offered now.
 CommandResult choose_research(TurnState& ts, const TurnRules& rules, PlayerId player, const ChooseResearch& o) {
     if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
         return refuse(CommandRefusal::unknown_player,
                       std::format("empire {} is not in the game ({} empires)", player, ts.num_players));
     }
+    // The research routines work on their own shell, which borrows the player records.
     ResearchState& rs = ts.research_shell;
     std::swap(rs.players, ts.players);
     rs.num_players = ts.num_players;
@@ -545,6 +571,8 @@ CommandResult choose_research(TurnState& ts, const TurnRules& rules, PlayerId pl
             rs.players.w8(player, kPlayerResearchApp, o.app);
             // The original clears the breakthrough flag when it shows the choice; here the choice itself answers it.
             rs.players.w8(player, kPlayerResearchPending, 0);
+            OPENMOO2_LOG_DEBUG("sim", "empire {}: research target field {} application {} (before: field {})", player,
+                               o.field, o.app, old_field);
             result = {.refusal = CommandRefusal::none,
                       .message = std::format("empire {}: research target is field {}, application {}", player, o.field,
                                              o.app)};
@@ -561,6 +589,7 @@ constexpr int kShipColoniseFlag = 0x24;  // 1 = the ship has a colonise order
 constexpr int kShipKindColony = 1;
 constexpr int kShipKindOutpost = 4;
 
+// Why the trip planner refused, from its result bytes.
 std::string trip_reason(const std::array<std::uint8_t, kTripSize>& trip) {
     if (trip[mov::kTrRefused] != 0) {
         return "the hyperspace flux forbids moves to stars";
@@ -577,6 +606,7 @@ std::string trip_reason(const std::array<std::uint8_t, kTripSize>& trip) {
     return "the trip planner finds no trip";
 }
 
+// The move order of a fleet, optionally with the planet a colony or outpost ship is to settle there.
 CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player, const MoveShips& o) {
     if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
         return refuse(CommandRefusal::unknown_player,
@@ -588,6 +618,7 @@ CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player,
     if (o.star >= ts.num_stars) {
         return refuse(CommandRefusal::bad_star, std::format("star {} does not exist ({} stars)", o.star, ts.num_stars));
     }
+    // Every ship must be the empire's, take orders, and be at the same place as the others.
     std::vector<int> ships;
     for (const std::uint16_t slot : o.ships) {
         if (slot >= ts.num_ships || ts.ships.u8(slot, mov::kShMode) == mov::kModeFree) {
@@ -662,6 +693,8 @@ CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player,
             } else {
                 cmd::clear_colonise_orders(m, ships);
             }
+            OPENMOO2_LOG_DEBUG("sim", "empire {}: {} ships from {} ordered to star {}, {} turns, colonise planet {}",
+                               player, ships.size(), ships.front(), o.star, (*trip)[mov::kTrEta], o.colonise_planet);
             result = {.refusal = CommandRefusal::none,
                       .message = std::format("{} ship(s) ordered to star {}, {} turn(s)", ships.size(), o.star,
                                              (*trip)[mov::kTrEta]),
@@ -683,6 +716,7 @@ CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player,
 constexpr int kStarName = 0x00;   // 15 bytes, NUL terminated
 constexpr int kStarOrbit = 0x4A;  // five s16 planet numbers, -1 = empty orbit
 
+// The name prompt of a star with the empire's only colony.
 CommandResult name_star(TurnState& ts, PlayerId player, const NameStar& o) {
     if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
         return refuse(CommandRefusal::unknown_player,
@@ -710,6 +744,7 @@ CommandResult name_star(TurnState& ts, PlayerId player, const NameStar& o) {
                       std::format("star {} has {} colonised bodies, {} of the empire {}: it may not be named", o.star,
                                   colonised, own ? "one" : "none", player));
     }
+    // Spaces at both ends go; only printable ASCII up to the field's length is stored.
     const std::size_t first = o.name.find_first_not_of(' ');
     const std::size_t last = o.name.find_last_not_of(' ');
     const std::string name = first == std::string::npos ? std::string{} : o.name.substr(first, last - first + 1);
@@ -725,6 +760,7 @@ CommandResult name_star(TurnState& ts, PlayerId player, const NameStar& o) {
             o.star, kStarName + k,
             k < static_cast<int>(name.size()) ? static_cast<unsigned char>(name[static_cast<std::size_t>(k)]) : 0);
     }
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: star {} got a name of {} characters", player, o.star, name.size());
     return {.refusal = CommandRefusal::none,
             .message = std::format("star {} is named \"{}\"", o.star, name),
             .bc = 0,
@@ -758,6 +794,7 @@ bool ship_takes_orders(const TurnState& ts, int ship) {
         return false;
     }
     const int mask = 1 << owner;
+    // A ship in flight: only near a star whose base can reach it (5 or 2 parsecs).
     for (int star = 0; star < ts.num_stars; ++star) {
         const int away = Movement::parsecs_between(ts.stars.i16(star, mov::kStX), ts.stars.i16(star, mov::kStY),
                                                    ts.ships.i16(ship, mov::kShX), ts.ships.i16(ship, mov::kShY));
@@ -820,6 +857,19 @@ std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerI
 }
 
 CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command) {
+    // Orders with text the player typed (star and design names) are logged without it.
+    OPENMOO2_LOG_DEBUG("sim", "turn {}: order [{}]", turn_text(state.stardate),
+                       std::holds_alternative<NameStar>(command.order)
+                           ? std::format("name-star by {}", command.player)
+                       : std::holds_alternative<StoreDesign>(command.order)
+                           ? std::format("design by {}, slot {}", command.player,
+                                         std::get<StoreDesign>(command.order).slot)
+                       : std::holds_alternative<SetBuildQueue>(command.order) &&
+                               !std::get<SetBuildQueue>(command.order).refits.empty()
+                           ? std::format("build-queue with refits by {}, colony {}", command.player,
+                                         std::get<SetBuildQueue>(command.order).colony)
+                           : to_text(command));
+    // Orders with their own file or their own tables first; the rest work on the economy shell.
     if (const auto* research = std::get_if<ChooseResearch>(&command.order)) {
         return choose_research(state, rules, command.player, *research);
     }
@@ -894,6 +944,7 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
         command.order);
 }
 
+// Short name of a refusal, for messages and logs.
 std::string_view to_string(CommandRefusal refusal) noexcept {
     switch (refusal) {
         case CommandRefusal::none:
@@ -984,6 +1035,7 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
     return "?";
 }
 
+// The text form of an order (save journal, tests); parse_command reads it back.
 std::string to_text(const Command& command) {
     if (command.consent) {
         Command plain = command;
@@ -1085,6 +1137,7 @@ std::string to_text(const Command& command) {
 
 namespace {
 
+// The words of a command line.
 std::vector<std::string_view> words_of(std::string_view text) {
     std::vector<std::string_view> words;
     std::size_t i = 0;
@@ -1103,6 +1156,7 @@ std::vector<std::string_view> words_of(std::string_view text) {
     return words;
 }
 
+// A word as a number in lo..hi, or an error that names `what`.
 Expected<std::int64_t, std::string> number(std::string_view text, std::string_view what, std::int64_t lo,
                                            std::int64_t hi) {
     std::int64_t v = 0;
@@ -1146,6 +1200,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             std::format("command \"{}\" needs {} words after the name, found {}", kind, want, words.size() - 1)};
     };
     Command out;
+    // First the number of words of each kind, then the values.
     if (kind == "build-queue") {
         if (words.size() < 4 + kQueueSlots || (words.size() - (4 + kQueueSlots)) % 4 != 0) {
             return bad_count(3 + kQueueSlots);
@@ -1461,6 +1516,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
                                   .count = static_cast<std::uint8_t>(*count)};
         return out;
     }
+    // What is left is build-queue: the flag, seven codes and groups of four words for the refits.
     auto autobuild = number(words[3], "automatic build flag", 0, 1);
     if (!autobuild) {
         return Unexpected<std::string>{autobuild.error()};
