@@ -943,9 +943,13 @@ void ShipDesign::auto_strategic_design(int p, int slot, const std::vector<std::s
     d.w8(0, kDOwner, p);
     d.w8(0, kDFtl, ftl_speed(p, d.u8(0, kDDrive)) & 0xFF);
     d.w16(0, kDStardate, s_.stardate & 0xFFFF);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: strategic design {} (drive {}, shield {}, computer {}, armour {}, cost {})",
+                       p, slot, d.u8(0, kDDrive), d.u8(0, kDShield), d.u8(0, kDComputer), d.u8(0, kDArmour),
+                       d.u16(0, kDCost));
     slot_store(p, slot, d);
 }
 
+// All six rebuilt; the picture moves to the next of the class's eight.
 void ShipDesign::update_strategic_designs(int p, const std::vector<std::string>& hull_names) {
     for (int slot = 0; slot < 6; ++slot) {
         const int old = s8(s_.players.u8(0, slot_off(p, slot) + kDPicture));
