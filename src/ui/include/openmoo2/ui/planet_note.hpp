@@ -20,7 +20,9 @@ namespace openmoo2::ui {
 
 inline constexpr render::Point kPlanetNoteAt{229, 135};
 
+// Frame and planet pictures of the planet note.
 struct PlanetNoteArt {
+    // One planet's picture with its palette.
     struct Planet {
         std::optional<formats::PalettePart> palette{};
         std::shared_ptr<const render::Sprite> picture{};

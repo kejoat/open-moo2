@@ -91,6 +91,7 @@ struct FreighterBoxArt {
 class FreighterBoxScreen final : public Screen {
 public:
     using Done = std::function<Transition(int count)>;
+    // What the box is opened with.
     struct Options {
         std::string text{};              // above the slider
         render::TextStyle text_style{};  // the original prints it in the style the panel was last written in

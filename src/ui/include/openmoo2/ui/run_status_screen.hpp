@@ -14,6 +14,7 @@
 
 namespace openmoo2::ui {
 
+// A box shown while a longer run works step by step.
 class RunStatusScreen final : public Screen {
 public:
     // `step` runs on the tick after the box was drawn and gives what happens next (the app presses TURN there);

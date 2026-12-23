@@ -81,6 +81,7 @@ public:
     [[nodiscard]] std::size_t app() const noexcept { return app_; }
 
 private:
+    // The steps of the research scene.
     enum class Stage : std::uint8_t { room, show, close, done };
     void pass();
     void advance();

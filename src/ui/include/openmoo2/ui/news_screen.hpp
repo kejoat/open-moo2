@@ -21,6 +21,7 @@
 
 namespace openmoo2::ui {
 
+// One story of the news: what happened and its texts.
 struct NewsStory {
     int kind = 0;         // event kind: which picture is on the monitor
     std::string intro{};  // the opening line
@@ -28,6 +29,7 @@ struct NewsStory {
     friend bool operator==(const NewsStory&, const NewsStory&) = default;
 };
 
+// Pictures and stories of one broadcast.
 struct NewsArt {
     std::optional<formats::PalettePart> palette{};                // EVENTS.LBX 0
     std::vector<std::shared_ptr<const render::Sprite>> frames{};  // 1: the studio
@@ -40,12 +42,14 @@ struct NewsArt {
 [[nodiscard]] Expected<std::shared_ptr<const NewsArt>, std::string> load_news_art(Assets& assets,
                                                                                   std::vector<NewsStory> stories);
 
+// Page and frame of the broadcast.
 struct NewsState {
     std::size_t page = 0;  // 2 n = the opening line of story n, 2 n + 1 = the story
     std::size_t frame = 0;
     bool bare = false;  // the first picture of every page but the first: the studio without text and monitor picture
 };
 
+// The news broadcast about an event.
 class NewsScreen final : public Screen {
 public:
     // `animated` = the settings' animations are on; otherwise the studio stays on its first picture.

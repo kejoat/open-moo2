@@ -9,6 +9,7 @@
 
 namespace openmoo2::ui {
 
+// Turns screen ticks into passes of the original's timer.
 class PassClock {
 public:
     // Loops that wait for the next tick of the PC's timer: 18.2 passes a second.

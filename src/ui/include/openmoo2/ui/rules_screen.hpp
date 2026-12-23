@@ -23,6 +23,7 @@
 
 namespace openmoo2::ui {
 
+// The two pages of the rules window.
 enum class RulesPage : std::uint8_t { fixes, changes };
 
 // Mode, page, chosen options and what the pointer is on.
@@ -87,6 +88,7 @@ private:
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
     [[nodiscard]] std::optional<sim::RulePreset> preset_at(render::Point p) const noexcept;
     [[nodiscard]] std::optional<RulesPage> page_at(render::Point p) const noexcept;
+    // A line with the text that explains it.
     struct Explained {
         std::string_view title{};
         std::string_view text{};

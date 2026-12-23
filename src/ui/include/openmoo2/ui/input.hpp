@@ -33,6 +33,7 @@ enum class Key : std::uint8_t {
     character,
 };
 
+// The mouse buttons told apart.
 enum class MouseButton : std::uint8_t { left, right, middle };
 
 // One key press or mouse event.

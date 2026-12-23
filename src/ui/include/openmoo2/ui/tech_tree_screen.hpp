@@ -18,6 +18,7 @@
 
 namespace openmoo2::ui {
 
+// What a line of the tree stands for.
 enum class TreeLineKind : std::uint8_t { field, cost, open, known, researching, passed_over, gap };
 
 // One line of a branch.

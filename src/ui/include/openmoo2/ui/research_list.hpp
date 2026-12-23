@@ -31,6 +31,7 @@ using ResearchColours = std::array<std::uint8_t, 8>;
 inline constexpr ResearchColours kResearchNormal{0xE1, 0xE4, 0xE4, 0xE4, 0xE3, 0xE3, 0xE4, 0xE5};
 inline constexpr ResearchColours kResearchHover{0xE1, 0xE7, 0xE7, 0xE7, 0xE5, 0xE6, 0xE7, 0xE8};
 inline constexpr ResearchColours kResearchTarget{0xE1, 0xE8, 0xE8, 0xE8, 0xE7, 0xE8, 0xE8, 0xE8};
+// Text colours by entry state.
 struct ResearchColourSets {
     ResearchColours normal{};
     ResearchColours hover{};
@@ -50,6 +51,7 @@ inline constexpr std::uint8_t kResearchHighlightColour = 0xEF;
     return mode == ResearchMode::box ? kResearchHighlightColour : std::uint8_t{0xFF};
 }
 
+// Box, return button and scroll arrows of the list.
 struct ResearchListPictures {
     std::shared_ptr<const render::Sprite> box{};
     std::shared_ptr<const render::Sprite> back_pressed{};
@@ -59,11 +61,13 @@ struct ResearchListPictures {
 [[nodiscard]] Expected<ResearchListPictures, std::string> load_research_list_pictures(Assets& assets,
                                                                                       ResearchMode mode);
 
+// One technology line of the list.
 struct ResearchListEntryArt {
     std::string text{};  // with the bullet character of the original's font in front
     std::uint16_t app = 0;
     sim::ResearchListState state = sim::ResearchListState::closed;
 };
+// One field with its technologies and its place.
 struct ResearchListGroupArt {
     std::string title{};
     sim::ResearchListState state = sim::ResearchListState::closed;
@@ -72,6 +76,7 @@ struct ResearchListGroupArt {
     std::size_t page = 0;
     std::int32_t y = 0;  // of the title
 };
+// The groups of one open list.
 struct ResearchListArt {
     std::string title{};
     std::vector<ResearchListGroupArt> groups{};
@@ -80,6 +85,7 @@ struct ResearchListArt {
 // Puts the groups on pages from the top downwards; a group never breaks over two pages.
 void lay_out_research_list(ResearchListArt& list);
 
+// Which list is open and what is hovered or held.
 struct ResearchListState {
     enum class Part : std::uint8_t { none, up, down, back };
     std::size_t slot = 0;  // the branch's screen position

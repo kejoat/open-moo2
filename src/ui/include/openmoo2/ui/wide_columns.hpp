@@ -41,6 +41,7 @@ struct ColumnHeading {
     Bilingual words{};
     Bilingual brief{};
 };
+// The two colours of a column heading.
 struct HeadingColours {
     formats::Vga6 shade{};  // 6 bit VGA values, as TextLook has them
     formats::Vga6 body{};

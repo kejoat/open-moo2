@@ -9,6 +9,7 @@
 
 namespace openmoo2::ui {
 
+// Turns elapsed time into screen ticks.
 class TickPacer {
 public:
     using Clock = std::chrono::steady_clock;

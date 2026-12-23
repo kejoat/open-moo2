@@ -15,8 +15,10 @@
 
 namespace openmoo2::ui {
 
+// How the lines of a text are aligned.
 enum class TextAlign : std::uint8_t { justified, centred };
 
+// One line's words and width.
 struct WrappedLine {
     std::vector<std::string> words{};
     std::int32_t width = 0;  // natural width (words and plain spaces)

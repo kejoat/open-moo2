@@ -19,6 +19,7 @@
 
 namespace openmoo2::ui {
 
+// Texts and pictures of the turn note.
 struct TurnNoteArt {
     std::shared_ptr<const render::FontSet> fonts{};
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};

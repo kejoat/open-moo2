@@ -24,6 +24,7 @@ struct ResearchBoxArt;
 inline constexpr std::int32_t kResearchAdvisorDx = 81;         // the box stands further right ...
 inline constexpr std::uint8_t kResearchAdvisorColours = 0x10;  // ... and its colours are 16 entries higher
 
+// The scientist's picture and palettes.
 struct ResearchAdvisorArt {
     render::Framebuffer8 scientist{kScreenSize};   // the whole screen behind the box
     std::vector<formats::PalettePart> palettes{};  // in the order they are applied, before the box's own part

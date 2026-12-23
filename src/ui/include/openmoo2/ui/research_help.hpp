@@ -19,6 +19,7 @@
 
 namespace openmoo2::ui {
 
+// Box, texts and words of the technology help.
 struct ResearchHelpArt {
     std::shared_ptr<const NoticeBoxArt> box{};
     std::shared_ptr<const render::FontSet> fonts{};

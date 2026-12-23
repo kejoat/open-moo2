@@ -10,6 +10,7 @@
 
 namespace openmoo2::ui {
 
+// Animation frames that live on between windows.
 struct RunningFrames {
     static constexpr std::uint32_t kSystemPeriod = 32000;
 

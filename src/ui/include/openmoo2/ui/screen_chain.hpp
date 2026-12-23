@@ -14,6 +14,7 @@
 
 namespace openmoo2::ui {
 
+// Several screens in a row as one.
 class ScreenChain final : public Screen {
 public:
     using Stage = std::function<std::unique_ptr<Screen>()>;

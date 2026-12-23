@@ -53,6 +53,7 @@ enum class ColonyColumn : std::uint8_t { population, morale, food, industry, pol
 
 // Columns of the colonies list on a canvas of any width.
 struct ColoniesListLayout {
+    // One column and its place.
     struct Column {
         ColonyColumn what = ColonyColumn::population;
         std::int32_t x = 0;  // from the line at its left to the one at its right
