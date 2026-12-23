@@ -71,7 +71,8 @@ Headless 1.31 English, instance 47, X screen grabs with times; all 49 pictures e
   C, L, M, H and Q skip it and do what their button does (M *verified*, the others *static*). **N and X do nothing** (*verified*); in N's place the code asks for S, which only
   skips (*static*).
 - **Sound** (*static*, the runs were silent): `SOUND.LBX` 53 starts with picture 5; with picture 46, or when the opening is skipped, it stops and 54 plays.
-- **Remake:** `MainMenuScreen::start_opening`; Classic and Remake the same, in the Remake also on a wide canvas and not with "calm pictures".
+- **Remake:** `MainMenuScreen::start_opening`; Classic and Remake the same but for N, which in the Remake skips the opening and starts a new game
+  (#491; Classic stays as the original in every preset, as the bug-fix menu is chosen per game, after this menu). In the Remake also on a wide canvas and not with "calm pictures".
   Scripted runs with `--skip-intro` begin with the finished menu, so their ticks count from there.
 
 ## New game options (`NEWGAME.LBX` and `RACEOPT.LBX`, base palette 9)

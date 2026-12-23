@@ -447,7 +447,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
     menu->set_enabled(ui::MenuButton::continue_game, saves.can_continue);
     menu->set_enabled(ui::MenuButton::load_game, saves.can_load);
     if (std::exchange(session.menu_opening, false)) {
-        menu->start_opening([&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); });
+        menu->start_opening([&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); },
+                            session.game_mode == save::SidecarMode::modern);
     }
     return std::unique_ptr<ui::Screen>{std::move(menu)};
 }

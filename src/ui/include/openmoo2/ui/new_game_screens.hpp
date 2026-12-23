@@ -111,7 +111,8 @@ public:
     [[nodiscard]] const MainMenuState& state() const noexcept { return state_; }
     using Sound = std::function<void(const audio::EffectOrder&)>;
     // The menu begins with its opening: the first menu of a run (#473). With "calm pictures" it does not.
-    void start_opening(Sound sound);
+    // `n_starts_new_game`: in the Remake N does during the opening what it does after it (#491); Classic leaves it out.
+    void start_opening(Sound sound, bool n_starts_new_game = false);
     // A button without use is grey and cannot be pressed: Continue and Load without saves.
     void set_enabled(MenuButton button, bool enabled) { state_.enabled[static_cast<std::size_t>(button)] = enabled; }
 
@@ -137,6 +138,7 @@ private:
     render::Framebuffer8 painting_{};             // the same with the monitor
     std::optional<std::size_t> shown_opening_{};  // the picture of the opening in it
     bool held_ = false;                           // the left mouse button went down on this screen
+    bool opening_takes_n_ = false;                // Remake: N skips the opening and starts a new game
     std::int32_t ticks_ = 0;
     Sound sound_{};
     PassClock opening_clock_{};

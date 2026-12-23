@@ -239,12 +239,13 @@ std::optional<MenuButton> MainMenuScreen::button_at(render::Point p) const {
 }
 
 // The first menu of a run: the monitor moves in.
-void MainMenuScreen::start_opening(Sound sound) {
+void MainMenuScreen::start_opening(Sound sound, bool n_starts_new_game) {
     if (access_look().calm) {
         OPENMOO2_LOG_DEBUG("ui", "main menu: no opening with calm pictures");
         return;
     }
     sound_ = std::move(sound);
+    opening_takes_n_ = n_starts_new_game;
     state_.opening = 0;
 }
 
@@ -272,8 +273,8 @@ void MainMenuScreen::shown_again() {
 }
 
 // Input during the opening: a click, the space bar, Escape and the letters of the buttons end it; C, L,
-// M, H and Q also do what their buttons do. The original waits for S instead of N: S only ends the opening, N does
-// nothing yet.
+// M, H and Q also do what their buttons do. The original waits for S instead of N: S only ends the opening, and N does
+// nothing in Classic. In the Remake N is a button's letter like the others (#491).
 Transition MainMenuScreen::opening_input(const InputEvent& e) {
     if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left && std::exchange(held_, false)) {
         end_opening(true);
@@ -284,7 +285,7 @@ Transition MainMenuScreen::opening_input(const InputEvent& e) {
         const char c = e.key == Key::character ? e.character : '\0';
         if (e.key == Key::escape || e.key == Key::space || c == 's') {
             end_opening(true);
-        } else if (c == 'c' || c == 'l' || c == 'm' || c == 'h' || c == 'q') {
+        } else if (c == 'c' || c == 'l' || c == 'm' || c == 'h' || c == 'q' || (c == 'n' && opening_takes_n_)) {
             end_opening(true);
             return handle(e);
         }
