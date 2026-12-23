@@ -909,9 +909,10 @@ BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildS
       buy_(std::move(buy)),
       other_colony_(std::move(other_colony)),
       open_design_(std::move(open_design)),
-      editor_(view_) {}
-OPENMOO2_LOG_DEBUG("ui", "build screen opens: colony {}, {} ship entries, design buttons {}", view_.colony,
-                   view_.ships.size(), view_.design_buttons);
+      editor_(view_) {
+    OPENMOO2_LOG_DEBUG("ui", "build screen opens: colony {}, {} ship entries, design buttons {}", view_.colony,
+                       view_.ships.size(), view_.design_buttons);
+}
 
 // The layout and the widened frame follow the canvas width.
 void BuildScreen::canvas_changed() {
