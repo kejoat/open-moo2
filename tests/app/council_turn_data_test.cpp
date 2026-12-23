@@ -84,7 +84,7 @@ struct Game {
             stack.tick();
         }
     }
-    [[nodiscard]] std::string shown() const { return std::string{stack.top()->name()}; }
+    [[nodiscard]] std::string shown() { return std::string{stack.top()->name()}; }
 };
 
 // Opens a save on the galaxy map.
@@ -107,14 +107,18 @@ void open(Game& g, const fs::path& save, const std::string& data, save::SidecarM
 // Ends the turn and plays its battles, up to the council. Returns whether a tactical battle was fought.
 bool to_council(Game& g, const std::vector<render::Point>& clicks) {
     bool battle = false;
+    int fought = 0;  // looks at the battle, 60 ticks apart
     g.click({578, 453});
     std::size_t next = 0;
-    for (int n = 0; n < 200 && g.shown() != "council"; ++n) {
+    for (int n = 0; n < 400 && g.shown() != "council"; ++n) {
         g.run(60);
         if (g.shown() == "tactical") {
-            if (!std::exchange(battle, true)) {
-                g.click({300, 373});  // AUTO, once
+            battle = true;
+            if (fought++ % 60 == 2) {
+                g.click({300, 373});  // AUTO; again only when the battle has not ended for long
             }
+        } else if (g.shown() == "ground-combat") {
+            g.click({320, 240});
         } else if (g.shown() != "council" && g.shown() != "turn-battles" && next < clicks.size()) {
             g.click(clicks[next++]);
         }
@@ -130,10 +134,10 @@ ui::CouncilState vote(Game& g, int row) {
     for (int n = 0; n < 40 && g.shown() == "council"; ++n) {
         const auto& state = dynamic_cast<const ui::CouncilScreen&>(*g.stack.top()).state();
         if (state.stage == ui::CouncilStage::vote_menu) {
-            g.click({253, 428 + 21 * row});
+            g.click({253, 420 + 21 * row});  // in the zones of both modes
             seen = state;
         } else if (state.stage == ui::CouncilStage::answer_menu) {
-            g.click({253, 449});
+            g.click({253, 441});
         } else {
             g.click({320, 300});
         }
