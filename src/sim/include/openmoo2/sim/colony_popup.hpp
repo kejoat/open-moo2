@@ -22,6 +22,7 @@ struct PopupTroops {
     bool better_infantry = false;
 };
 
+// The data of the colony box of an attack.
 struct ColonyPopupView {
     int colony = -1;
     int planet = -1;

@@ -31,8 +31,10 @@ struct Draw {
     friend bool operator==(const Draw&, const Draw&) = default;
 };
 
+// The original's random generator; one state per game.
 class Rng {
 public:
+    // Seeded with 0 or a given state.
     constexpr Rng() noexcept = default;
     explicit constexpr Rng(std::uint32_t seed) noexcept : state_(seed) {}
 

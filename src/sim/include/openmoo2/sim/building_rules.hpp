@@ -14,6 +14,7 @@ inline constexpr std::size_t kBuildingIds = 50;
 inline constexpr std::size_t kBuildingFlagCount = 49;  // a colony keeps one flag byte per id 0..48
 inline constexpr std::uint8_t kSatelliteKind = 7;      // catalogue kind of the buildings drawn above the colony
 
+// One building's rule row.
 struct BuildingRule {
     std::uint32_t cost = 0;  // BC; the colony screen's replacement slot picks the cheapest building
     std::uint8_t kind = 0;   // catalogue kind: the grid sort orders by it, 7 = satellite

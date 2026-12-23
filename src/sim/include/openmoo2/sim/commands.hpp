@@ -313,6 +313,7 @@ struct TreatConquered {
     friend bool operator==(const TreatConquered&, const TreatConquered&) = default;
 };
 
+// One order of one player.
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
@@ -375,6 +376,7 @@ enum class CommandRefusal : std::uint8_t {
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 
+// The answer to an order: refusal and message, with the money or production it moved.
 struct CommandResult {
     CommandRefusal refusal = CommandRefusal::none;
     std::string message{};  // one sentence with the values involved (own words, never game texts)

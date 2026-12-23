@@ -74,6 +74,7 @@ struct ColonyBombing {
 // (two draws below twice the distance between half the picture and the 32 pixels of an explosion).
 inline constexpr std::array<int, 5> kColonyPictureWidth{56, 80, 108, 134, 150};
 
+// What the loss of a colony needs from the caller: recalculation and travel times.
 struct ColonyAttackEnv {
     // ---- other areas ----
     std::function<void(int colony)> colony_calculation = [](int) {};  // 0xE2A70
@@ -116,6 +117,7 @@ struct ColonyAttackEnv {
     std::function<void(const BombRecord&)> bomb_replay{};
 };
 
+// The rule tables of an attack.
 struct ColonyAttackRules {
     const EconomyRules* economy = nullptr;
     const CombatRules* combat = nullptr;
@@ -131,6 +133,7 @@ struct ColonyAttackRules {
 // The colony routines a battle calls (see the file comment).
 class ColonyLoss {
 public:
+    // The state, rules and callbacks must outlive the object.
     ColonyLoss(EconomyState& state, const ColonyAttackRules& rules, const ColonyAttackEnv& env);
 
     // 0x145EA: building `kind` of the colony is gone; queued items it allowed are removed and the colony is
@@ -165,6 +168,7 @@ public:
     // 0x4B11E: the other computer empires dislike the use of biological weapons (relations, draws).
     void biological_penalty(int attacker, int star, int amount);
 
+    // Helpers: a human player, a draw of 1..n and the colony's planet.
     [[nodiscard]] bool human(int p) const { return p >= 0 && p < 8 && s_.players.u8(p, 0x28) == 0x64; }
     [[nodiscard]] int rnd(int n) { return static_cast<int>(s_.rng.rnd(static_cast<std::uint32_t>(n))); }
 
@@ -190,6 +194,7 @@ protected:
 // the battle search and the star of the battle (the colony count bytes and the Antaran presence bit are kept there).
 class ColonyAttack : public ColonyLoss {
 public:
+    // The state, rules and callbacks must outlive the object.
     ColonyAttack(EconomyState& state, const ColonyAttackRules& rules, const ColonyAttackEnv& env,
                  const CampaignCombatEnv& combat_env, int num_stars, int tactical_off);
 
@@ -216,6 +221,7 @@ private:
     [[nodiscard]] bool owns_transports(int player) const;                               // 0xE8776
     [[nodiscard]] bool leader_with_skill_at(int player, int skill, int star) const;     // 0xC6052
     void landing(const ground::Block& a, const std::vector<int>& fleet);                // 0xECE05
+    // The two kinds of attacker decide differently what happens to the colony.
     void human_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row);
     void computer_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row);
 

@@ -34,6 +34,7 @@ struct StoryArgs {
     friend bool operator==(const StoryArgs&, const StoryArgs&) = default;
 };
 
+// One news story: event, variant and the values its text shows.
 struct NewsItem {
     int slot = 0;  // event slot = kind number
     int kind = 0;
@@ -53,6 +54,7 @@ struct NewsItem {
 [[nodiscard]] StoryArgs story_args(int kind, int state, int subject, int timer, int target, int a, int b,
                                    const RecordTable& planets);
 
+// Number of the story's text entry by event kind and variant.
 [[nodiscard]] constexpr int news_story_entry(int kind, int variant) noexcept {
     return 4 * (kind + 2) + variant;
 }
@@ -127,6 +129,7 @@ template <typename Draw>
 
 // ---- the announcement of an invader wave (docs/re/turn-reports.md section 3) ----
 
+// The warning of an invader wave.
 struct InvaderNotice {
     bool room = false;  // their room with a line of text; otherwise the clip
     int line = 0;       // number of the line in a language's block

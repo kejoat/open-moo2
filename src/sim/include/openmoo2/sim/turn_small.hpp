@@ -23,6 +23,7 @@ struct LeaderRules;
 class Movement;
 struct MovementState;
 
+// The rule values of the small turn steps.
 struct TurnSmallRules {
     // Crew experience needed for crew level 0..4 (level k >= 1 is reached at column k), and the cap of the daily gain.
     std::array<std::int32_t, 5> crew_level_start{};
@@ -60,6 +61,7 @@ struct TurnSmallRules {
     // calculated (original-bugs Q12); every calculation starts from the current values.
     bool fix_job_memory = false;
 
+    // Reads them from the rule file.
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);
 };
 

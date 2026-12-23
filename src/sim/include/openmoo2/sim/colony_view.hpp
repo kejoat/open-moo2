@@ -46,6 +46,7 @@ struct ProductionRow {
     std::int16_t net = 0;     // signed: <= 0 = left over after the upkeep (minus its size), > 0 = food shipped in
 };
 
+// The data of the colony screen.
 struct ColonyView {
     PlayerId viewer = 0;
     std::uint16_t colony = 0;  // colony index: also the seed of the screen's decoration
@@ -108,6 +109,7 @@ struct SystemFleet {
     std::string head_name{};   // first ship's name: the tooltip of a monster fleet (owner 8 and up)
 };
 
+// The data of the star system popup.
 struct StarSystemView {
     std::uint16_t star = 0;
     std::string name{};

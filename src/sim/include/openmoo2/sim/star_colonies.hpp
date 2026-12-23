@@ -17,6 +17,7 @@ namespace openmoo2::sim {
 // `full` when all have reached their limit; `none` = no colony, or nothing of that.
 enum class GrowthMark : std::uint8_t { none, growing, full, shrinking };
 
+// Summary of the own colonies at one star.
 struct StarColonies {
     std::uint8_t colonies = 0;  // of the viewer, without outposts
     std::uint8_t idle = 0;      // how many of them build nothing
@@ -28,6 +29,7 @@ struct StarColonies {
 // One entry per star of the galaxy (`stars` of them).
 [[nodiscard]] std::vector<StarColonies> star_colonies(const ColoniesListView& view, std::size_t stars);
 
+// A star's map position.
 struct MapPoint {
     std::uint16_t x = 0;
     std::uint16_t y = 0;

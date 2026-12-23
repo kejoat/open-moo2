@@ -29,6 +29,7 @@ struct MoraleBreakdown {
     }
 };
 
+// The parts of a colony's BC.
 struct MoneyBreakdown {
     int tax = 0;
     int morale = 0;
@@ -40,6 +41,7 @@ struct MoneyBreakdown {
     int government = 0;
     int trade = 0;
     int industry_tax = 0;
+    // BC of the colony: all parts together.
     [[nodiscard]] int total() const noexcept {
         return tax + morale + special + leader + tech + building29 + building39 + government + trade + industry_tax;
     }

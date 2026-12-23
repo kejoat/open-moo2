@@ -12,6 +12,7 @@
 
 namespace openmoo2::sim {
 
+// The new queue of a colony, how many items it took and which have to wait.
 struct BuildPlan {
     std::array<std::int16_t, kQueueSlots> queue{};
     int added = 0;                        // items that found a place

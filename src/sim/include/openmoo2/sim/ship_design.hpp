@@ -30,6 +30,7 @@ inline constexpr int kDesignShipRecord = 0x81;
 // `no_design_global` of the AI's design routine that asks for the scout of a new game.
 inline constexpr int kScoutDesign = -1000;
 
+// The player and ship records the design routines work on.
 struct DesignState {
     RecordTable players{};  // one record of kDesignPlayerRecord bytes per empire
     RecordTable ships{};    // ship records of kDesignShipRecord bytes
@@ -70,6 +71,7 @@ struct BeamChoice {
 // The design routines on one DesignState. `p` = player, `hull` = hull class 0..5, `t` = a design template.
 class ShipDesign {
 public:
+    // Both references must outlive the object.
     ShipDesign(const DesignRules& rules, DesignState& state);
 
     // Reads that left the tables (a rule index outside its table, a division by zero, an unterminated name): the result

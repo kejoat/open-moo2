@@ -45,6 +45,7 @@ struct QueueHead {
     std::uint8_t ship_colour = 0;   // ship items: colour byte (+0x5D)
 };
 
+// The data of the colony panel.
 struct ColonyPanelView {
     std::uint16_t colony = 0;
     std::string star_name{};

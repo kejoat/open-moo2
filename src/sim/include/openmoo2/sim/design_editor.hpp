@@ -68,8 +68,10 @@ struct DesignWeaponChoice {
     int mods = 0;
 };
 
+// Answer of a click in the special systems box.
 enum class DesignPick : std::uint8_t { done, refused, taken, excluded };
 
+// The working copy and every operation of the screen on it.
 class DesignEditor {
 public:
     // The rules must outlive the editor. `state` holds the player and ship records; its current player is set here.
@@ -79,6 +81,7 @@ public:
     [[nodiscard]] static DesignEditor refit(const DesignRules& design, const CombatRules& combat, DesignState state,
                                             int player, int ship);
 
+    // What the screen shows, and the design as the order's spec.
     [[nodiscard]] ShipDesignView view() const;
     [[nodiscard]] DesignSpec spec() const;
     // The whole template in the original's layout (for comparisons with it).
@@ -136,6 +139,7 @@ public:
     void store_weapon(int slot, const DesignWeaponChoice& choice);  // weapon 0 empties the slot
 
 private:
+    // Helpers: the routines, the plain space and rack of a weapon, recalculation, the name and known technology.
     [[nodiscard]] ShipDesign routines() const;
     [[nodiscard]] std::int64_t plain_space(const ShipDesign& sd, int weapon) const;
     [[nodiscard]] int ammo_of(const DesignWeaponChoice& choice) const;

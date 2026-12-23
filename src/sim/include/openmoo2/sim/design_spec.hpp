@@ -16,6 +16,7 @@ namespace openmoo2::sim {
 inline constexpr int kDesignPartSlots = 8;  // weapon slots and special system slots of a design
 inline constexpr int kDesignNameMax = 15;   // characters of a design name
 
+// One weapon slot of a design; all zero = empty.
 struct DesignWeaponSpec {
     std::uint8_t weapon = 0;  // weapon id, 0 = the slot is empty
     std::uint8_t count = 0;
@@ -25,6 +26,7 @@ struct DesignWeaponSpec {
     friend bool operator==(const DesignWeaponSpec&, const DesignWeaponSpec&) = default;
 };
 
+// The player's decisions of a design.
 struct DesignSpec {
     std::string name{};
     std::uint8_t hull = 0;
