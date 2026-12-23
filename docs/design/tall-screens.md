@@ -142,6 +142,10 @@ than seven plates without scrolling (#163), a longer build queue, texts of the f
 - The rules' own view in a battle (32 x 18 cells) stays; only `TacticalCamera` gets rows, as it has columns.
 - New tests per screen: at 0, 45, 53, 60, 120, 240 rows each new row equals its source row; every button is hit in its middle and at its corners.
 
+**Main menu, decided 2026-12-23 (S67):** not the taller wide menu of step 8, but the original picture in the middle, enlarged to the full height of the
+window; the frame goes round the window; stars, nebula, a planet and a moon by our own generator, in the colours measured at the edge of the player's
+picture, fill the sides; the menu comes in from the right edge with its original arm. Remake only.
+
 ## Steps
 
 Each step can be merged alone. Until step 9 the height is used only with `--canvas-height`; a screen without its own cuts reports 480 rows as its

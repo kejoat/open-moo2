@@ -17,44 +17,6 @@
 			"why": "It uses the hours in which nobody is at the PC without a word from you, and never takes anything from a game."
 		},
 		{
-			"id": "Q31",
-			"when": "now",
-			"issue": 438,
-			"title": "Main menu: the original picture in the middle, with new space at both sides?",
-			"asked": "2026-12-23",
-			"about": "The original picture stands in the middle, enlarged with its own proportions to the full height of the window. The space beside it is new: stars and nebula, calculated by the game itself in the colours of the picture, always the same, on every width. No online service sees the picture. Nothing is stretched out of proportion, but the picture gets no more detail by being larger: on a large display one sees the pixels of 1996 from near. All pictures but the first are test pictures, not made by the game yet.",
-			"pictures": [
-				{ "title": "Today", "note": "Black strips above and below, and much empty space in the middle.", "images": [
-					{ "file": "q31-today-fullhd.webp", "label": "Full HD (1920 x 1080)", "alt": "Today, Full HD", "width": 1920, "height": 1080 },
-					{ "file": "q31-today-ultrawide.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Today, ultrawide", "width": 2560, "height": 1080 }
-				] },
-				{ "title": "a. The frame goes round the whole window", "note": "The space goes on behind the frame. The arm that holds the menu gets longer: two plain beams.", "images": [
-					{ "file": "q31-edge-fullhd.webp", "label": "Full HD (1920 x 1080)", "alt": "a. The frame goes round the whole window, Full HD", "width": 1920, "height": 1080 },
-					{ "file": "q31-edge-ultrawide.webp", "label": "Ultrawide (5120 x 2160)", "alt": "a. The frame goes round the whole window, ultrawide", "width": 2560, "height": 1080 }
-				] },
-				{ "title": "b. As a, with a planet and a small moon", "note": "Both are new, made for this game.", "images": [
-					{ "file": "q31-planet-fullhd.webp", "label": "Full HD (1920 x 1080)", "alt": "b. As a, with a planet and a small moon, Full HD", "width": 1920, "height": 1080 },
-					{ "file": "q31-planet-ultrawide.webp", "label": "Ultrawide (5120 x 2160)", "alt": "b. As a, with a planet and a small moon, ultrawide", "width": 2560, "height": 1080 }
-				] },
-				{ "title": "c. The frame stays round the original picture", "note": "The original is complete and unchanged; the ends of the hoses at the left and of the arm at the right are new.", "images": [
-					{ "file": "q31-middle-fullhd.webp", "label": "Full HD (1920 x 1080)", "alt": "c. The frame stays round the original picture, Full HD", "width": 1920, "height": 1080 },
-					{ "file": "q31-middle-ultrawide.webp", "label": "Ultrawide (5120 x 2160)", "alt": "c. The frame stays round the original picture, ultrawide", "width": 2560, "height": 1080 }
-				] },
-				{ "title": "d. The wide menu of today, only taller", "note": "Title, ships and station stay in their present size and places; stars fill the new rows at the top.", "images": [
-					{ "file": "q31-wide-fullhd.webp", "label": "Full HD (1920 x 1080)", "alt": "d. The wide menu of today, only taller, Full HD", "width": 1920, "height": 1080 },
-					{ "file": "q31-wide-ultrawide.webp", "label": "Ultrawide (5120 x 2160)", "alt": "d. The wide menu of today, only taller, ultrawide", "width": 2560, "height": 1080 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Frame round the whole window", "means": "Looks like one large picture, no strips and no empty middle. Medium effort: the menu gets a size of its own, so the mouse and its windows must follow." },
-				{ "key": "b", "name": "The same, with planet and moon", "means": "As a. The planet and the moon show only where there is enough room at the left, so mostly on very wide windows. A little more effort than a." },
-				{ "key": "c", "name": "Frame round the original picture", "means": "Closest to the original, but the frame looks like a window that hangs in space. A little less effort than a." },
-				{ "key": "d", "name": "Only make today's wide menu taller", "means": "The sharpest one, because every pixel is enlarged by a whole number, but the middle stays empty. Medium effort." }
-			],
-			"recommend": "b",
-			"why": "The original stays together as it was painted, every window is filled, and the planet gives the large left side of an ultrawide display something to look at."
-		},
-		{
 			"id": "Q33",
 			"when": "now",
 			"issue": 468,
@@ -122,6 +84,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S67", "issue": 438, "date": "2026-12-23", "title": "Main menu: the original picture in the middle, with new space, a planet and a moon", "decision": "The original picture stands in the middle in the full height of the window. The metal frame goes round the whole window, and stars, nebula, a planet and a small moon drawn by the game itself fill the sides. The menu comes in from the right edge as in the original, without longer beams.", "effect": "No strips and no empty middle, on Full HD as on ultrawide. New test pictures with the menu at the right edge come first, then it is built (#438). Classic keeps the original menu." },
 		{ "id": "S66", "issue": 23, "date": "2026-12-23", "title": "Network play uses GameNetworkingSockets by Valve", "decision": "The connection between players is made with Valve's open library GameNetworkingSockets (licence BSD-3). It finds the way through home routers, encrypts, and sends lost data again; Steam is not needed.", "effect": "Before it becomes part of the game it is tried out with a fixed version, gets a security check, and you get a report on it and on the two libraries it needs. It stands behind an interface of our own, so it can be replaced." },
 		{ "id": "S65", "issue": 164, "date": "2026-12-23", "title": "Wide screens: keep them, use the empty places of two", "decision": "The colonies list, the planets list, ship design, the building screen and ground combat stay as they are on a wide window. The leaders screen and the bottom panel of the space battle shall use their empty places better, also with additional information.", "effect": "For these two you first get test pictures with several choices as a new question (#468, #469). With widescreen switched off, and in Classic, nothing changes." },
 		{ "id": "S64", "issue": 436, "date": "2026-12-23", "title": "Colonies list: also sort by the people who live there", "decision": "The list gets one more way to sort: colonies with the same people stand together, your own people first.", "effect": "Useful after conquests; a mixed colony counts for its largest group. Classic keeps the original's list (#466)." },
