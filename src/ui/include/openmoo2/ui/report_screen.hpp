@@ -56,7 +56,8 @@ struct ReportPaging {
     std::vector<ReportGroupPlace> groups{};
     int pages = 1;
 };
-[[nodiscard]] ReportPaging page_report_groups(const std::vector<std::size_t>& entry_counts);
+// `down`: rows a page has more than the original's.
+[[nodiscard]] ReportPaging page_report_groups(const std::vector<std::size_t>& entry_counts, std::int32_t down = 0);
 
 // Pictures, texts and lists of the race report screen.
 struct ReportArt {
@@ -89,8 +90,8 @@ struct ReportState {
     std::array<int, kReportTabs> chosen{-1, -1, -1,
                                         -1};        // per tab: the chosen entry counted over all groups; -1 = the first
     std::array<int, kReportTabs> page{1, 1, 1, 1};  // per tab: the shown page of the list
-    TechnologyPlaces places{};                      // on a canvas wider than 640 columns
-    std::shared_ptr<const render::Sprite> wide_background{};  // the race report's frame in that width
+    TechnologyPlaces places{};                      // on a canvas larger than 640x480
+    std::shared_ptr<const render::Sprite> wide_background{};  // the race report's frame in that size
 };
 
 // The chosen entry of tab `tab` as (group, entry), or nullopt when the tab lists nothing.
@@ -108,15 +109,16 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
 [[nodiscard]] std::string load_technology_lists(Assets& assets,
                                                 const std::array<std::vector<sim::ReportGroup>, kReportTabs>& tabs,
                                                 const std::array<bool, 256>& viewer_knows, ReportArt& art);
-// The lists on a canvas of another width: the chosen entries stay, each tab shows the page with its own.
-void place_technology_lists(const ReportArt& art, ReportState& state, std::int32_t canvas_width);
+// The lists on a canvas of another size: the chosen entries stay, each tab shows the page with its own.
+void place_technology_lists(const ReportArt& art, ReportState& state, render::Size canvas);
 void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportState& state);
 // A left click on a tab, an arrow or an entry; true when a tab was clicked.
 // One page forwards or back (`step` 1 or -1) when there is one; the new page starts with its first entry chosen.
 void turn_technology_page(const ReportArt& art, ReportState& state, int step);
 // The normal tabs with the background under them: a tab that is held shows the chosen one released, and a tab's picture
-// alone (letters with holes between them) would leave the chosen look around its own.
-void set_released_tabs(ReportArt& art, const render::Sprite& background);
+// alone (letters with holes between them) would leave the chosen look around its own. `down`: they stand so many rows
+// lower, on other lines of the field.
+void set_released_tabs(ReportArt& art, const render::Sprite& background, std::int32_t down = 0);
 // The four tabs of the lists as buttons (HeldButton), added to `out`.
 void add_technology_buttons(const ReportArt& art, const ReportState& state, std::vector<HeldButton>& out);
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at);
@@ -138,6 +140,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "report"; }
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kInfoLargest; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;

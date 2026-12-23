@@ -115,7 +115,7 @@ struct ShipDesignLook {
     std::shared_ptr<const render::Sprite> pressed{};  // a button held down
     render::Point pressed_at{};
     int held_size = -1;  // the hull size chosen while the button is held; the design changes when it is let go
-    // A canvas wider than 640 columns: where the parts stand, and the background in that width.
+    // A canvas larger than 640x480: where the parts stand, and the background in that size.
     DesignPlaces places{};
     const render::Sprite* wide_background = nullptr;
 };
@@ -159,6 +159,7 @@ public:
         return places_.help(v.weapons.size(), v.specials.size());
     }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kDesignLargest; }
     [[nodiscard]] const DesignPlaces& places() const noexcept { return places_; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;

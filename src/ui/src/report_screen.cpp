@@ -137,7 +137,7 @@ void draw_tree_mark(Surface& surface, std::int32_t left, std::int32_t group_y, s
 // corners.
 void draw_panel_fill(Surface& surface, const TechnologyPlaces& places) {
     auto& fb = surface.pixels();
-    for (std::int32_t y = 23; y < 463; ++y) {
+    for (std::int32_t y = 23; y < 463 + places.down; ++y) {
         const std::uint8_t row = (y - 23) % 3 == 0 ? 178 : 179;
         for (std::int32_t x = 212; x < surface.width(); ++x) {
             fb.put({x, y}, row);
@@ -158,10 +158,10 @@ void draw_panel_fill(Surface& surface, const TechnologyPlaces& places) {
     };
     const std::int32_t left = 434 + places.list;
     const std::int32_t right = 611 + places.extra;
-    box(219, 424 + places.list, 61, 413);  // the list
-    box(left, right, 61, 104);             // the name of the technology
-    box(left, right, 115, 254);            // its picture (black over it while one is shown)
-    box(left, right, 265, 413);            // its description
+    box(219, 424 + places.list, 61, 413 + places.down);  // the list
+    box(left, right, 61, 104);                           // the name of the technology
+    box(left, right, 115, 254);                          // its picture (black over it while one is shown)
+    box(left, right, 265, 413 + places.down);            // its description
 }
 
 // The two-line frame in the race's colour round the portrait.
@@ -183,12 +183,12 @@ void draw_frame(Surface& surface, std::int32_t x, std::int32_t y, std::size_t co
 
 }  // namespace
 
-ReportPaging page_report_groups(const std::vector<std::size_t>& entry_counts) {
+ReportPaging page_report_groups(const std::vector<std::size_t>& entry_counts, std::int32_t down) {
     ReportPaging out;
     std::int32_t y = kListTop;
     for (const std::size_t n : entry_counts) {
         const std::int32_t height = kHeadingHeight + kEntryPitch * static_cast<std::int32_t>(n) + kGroupGap;
-        if (y + height > kListBottom && !out.groups.empty()) {
+        if (y + height > kListBottom + down && !out.groups.empty()) {
             ++out.pages;
             y = kListTop;
         }
@@ -231,7 +231,7 @@ std::optional<std::pair<std::size_t, std::size_t>> chosen_entry(const ReportArt&
 
 int entry_at(const ReportArt& art, const ReportState& state, render::Point pos) {
     const auto& groups = art.lists[state.tab];
-    const ReportPaging paging = page_report_groups(counts_of(groups));
+    const ReportPaging paging = page_report_groups(counts_of(groups), state.places.down);
     int counted = 0;
     for (std::size_t g = 0; g < groups.size(); ++g) {
         const ReportGroupPlace& place = paging.groups[g];
@@ -425,7 +425,7 @@ void draw_report_list(Surface& surface, const ReportArt& art, const ReportState&
     const render::FontSet& fonts = *art.fonts;
     const auto& groups = art.lists[state.tab];
     const auto chosen = chosen_entry(art, state, state.tab);
-    const ReportPaging paging = page_report_groups(counts_of(groups));
+    const ReportPaging paging = page_report_groups(counts_of(groups), state.places.down);
     auto& fb = surface.pixels();
     for (std::size_t g = 0; g < groups.size(); ++g) {
         const ReportGroupPlace& place = paging.groups[g];
@@ -500,40 +500,44 @@ void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportS
         }
     };
     const render::Point up{kArrowUp.x + state.places.list, kArrowUp.y};
-    const render::Point down{kArrowDown.x + state.places.list, kArrowDown.y};
+    const render::Point down{kArrowDown.x + state.places.list, kArrowDown.y + state.places.down};
     draw(art.arrow_up, up);
     draw(art.arrow_down, down);
     if (state.page[state.tab] > 1) {
         draw(art.arrow_buttons[0], up);
     }
-    if (state.page[state.tab] < state.places.shown_page(page_report_groups(counts_of(art.lists[state.tab])).pages)) {
+    if (state.page[state.tab] <
+        state.places.shown_page(page_report_groups(counts_of(art.lists[state.tab]), state.places.down).pages)) {
         draw(art.arrow_buttons[1], down);
     }
     for (std::size_t t = 0; t < kReportTabs; ++t) {
-        draw(art.tabs[t][t == state.tab ? 1 : 0], {kTabX[t], kTabY});
+        draw(art.tabs[t][t == state.tab ? 1 : 0], {kTabX[t], kTabY + state.places.down});
     }
     draw_report_list(surface, art, state);
 }
 
-void place_technology_lists(const ReportArt& art, ReportState& state, std::int32_t canvas_width) {
+void place_technology_lists(const ReportArt& art, ReportState& state, render::Size canvas) {
+    const std::int32_t down = std::max(canvas.h, kScreenSize.h) - kScreenSize.h;
     int pages = 1;
     for (const auto& groups : art.lists) {
-        pages = std::max(pages, page_report_groups(counts_of(groups)).pages);
+        pages = std::max(pages, page_report_groups(counts_of(groups), down).pages);
     }
     const TechnologyPlaces before = state.places;
-    state.places = TechnologyPlaces::for_width(canvas_width, pages);
-    for (std::size_t t = 0; t < kReportTabs && before.columns != state.places.columns; ++t) {
+    state.places = TechnologyPlaces::for_canvas(canvas, pages);
+    const bool other_pages = before.columns != state.places.columns || before.down != down;
+    for (std::size_t t = 0; t < kReportTabs && other_pages; ++t) {
         const auto chosen = chosen_entry(art, state, t);
         state.page[t] =
-            chosen ? state.places.shown_page(page_report_groups(counts_of(art.lists[t])).groups[chosen->first].page)
-                   : 1;
+            chosen
+                ? state.places.shown_page(page_report_groups(counts_of(art.lists[t]), down).groups[chosen->first].page)
+                : 1;
     }
 }
 
 void turn_technology_page(const ReportArt& art, ReportState& state, int step) {
     int& page = state.page[state.tab];
     const std::vector<std::size_t> counts = counts_of(art.lists[state.tab]);
-    const ReportPaging paging = page_report_groups(counts);
+    const ReportPaging paging = page_report_groups(counts, state.places.down);
     if (page + step < 1 || page + step > state.places.shown_page(paging.pages)) {
         OPENMOO2_LOG_DEBUG("ui", "technology list: tab {} has no further page", state.tab);
         return;
@@ -547,11 +551,12 @@ void turn_technology_page(const ReportArt& art, ReportState& state, int step) {
     OPENMOO2_LOG_DEBUG("ui", "technology list: tab {} turned to page {}, entry {}", state.tab, page, first);
 }
 
-void set_released_tabs(ReportArt& art, const render::Sprite& background) {
+void set_released_tabs(ReportArt& art, const render::Sprite& background, std::int32_t down) {
     Surface page;
-    draw_panel_fill(
-        page, TechnologyPlaces{});  // seen through the holes of the background (the information screen's is equal)
-    page.draw(background, {0, 0});
+    page.set_size({kScreenSize.w, kScreenSize.h + down});
+    draw_panel_fill(page,
+                    {.down = down});  // seen through the holes of the background (the information screen's is equal)
+    page.draw(background, {0, down});
     // The tab on the background. One run a row: every pixel covers, also colour 0 (a raw picture would let the tab
     // below show through there).
     const auto covering = [&page](const render::Sprite& tab, render::Point at) {
@@ -570,25 +575,27 @@ void set_released_tabs(ReportArt& art, const render::Sprite& background) {
     };
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         if (art.tabs[t][0]) {
-            art.tabs_released[t] = covering(*art.tabs[t][0], {kTabX[t], kTabY});
+            art.tabs_released[t] = covering(*art.tabs[t][0], {kTabX[t], kTabY + down});
         }
         if (art.tabs[t][1]) {
-            art.tabs_held[t] = covering(*art.tabs[t][1], {kTabX[t], kTabY});
+            art.tabs_held[t] = covering(*art.tabs[t][1], {kTabX[t], kTabY + down});
         }
     }
 }
 
 void add_technology_buttons(const ReportArt& art, const ReportState& state, std::vector<HeldButton>& out) {
+    const std::int32_t y = kTabY + state.places.down;
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         out.push_back(
-            held_choice(art.tabs_held[t], {kTabX[t], kTabY}, art.tabs_released[state.tab], {kTabX[state.tab], kTabY}));
+            held_choice(art.tabs_held[t], {kTabX[t], y}, art.tabs_released[state.tab], {kTabX[state.tab], y}));
     }
 }
 
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at) {
     const render::Point arrows{at.x - state.places.list, at.y};
-    if (kArrowDown.contains(arrows) || kArrowUp.contains(arrows)) {
-        turn_technology_page(art, state, kArrowDown.contains(arrows) ? 1 : -1);
+    const bool down = kArrowDown.contains({arrows.x, arrows.y - state.places.down});
+    if (down || kArrowUp.contains(arrows)) {
+        turn_technology_page(art, state, down ? 1 : -1);
     }
     if (const int hit = entry_at(art, state, at); hit >= 0) {
         state.chosen[state.tab] = hit;
@@ -596,7 +603,7 @@ bool click_technology_lists(const ReportArt& art, ReportState& state, render::Po
     }
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         const auto size = art.tabs[t][0] ? art.tabs[t][0]->size : render::Size{0, 0};
-        if (render::Rect{kTabX[t], kTabY, size.w, size.h}.contains(at)) {
+        if (render::Rect{kTabX[t], kTabY + state.places.down, size.w, size.h}.contains(at)) {
             state.tab = t;
             OPENMOO2_LOG_DEBUG("ui", "technology list: tab {} chosen", t);
             return true;
@@ -650,7 +657,7 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     const render::TextStyle spies = render::squeezed_style(fonts, style_of(3), art.spies, kPlateWidth);
     render::draw_squeezed_text(surface.pixels(), fonts, style_of(3),
                                {106 - render::text_width(fonts, spies, art.spies) / 2, 222}, art.spies, kPlateWidth);
-    print_block(surface, fonts, 4, 107, 376, kPlateWidth, 170, art.allies);
+    print_block(surface, fonts, 4, 107, 376 + state.places.down / 2, kPlateWidth, 170 + state.places.down, art.allies);
     draw_technology_lists(surface, art, state);
 }
 
@@ -665,13 +672,19 @@ ReportScreen::ReportScreen(sim::ReportView view, std::shared_ptr<const ReportArt
                        state_.tab);
 }
 
-// A wide canvas moves the list's columns and stretches the background.
+// A larger canvas moves the list's columns, makes its pages longer and continues the background.
 void ReportScreen::canvas_changed() {
-    place_technology_lists(*art_, state_, canvas_width());
-    state_.wide_background =
-        state_.places.extra > 0 && art_->background
-            ? std::make_shared<const render::Sprite>(make_wide_info_background(*art_->background, canvas_width()))
-            : nullptr;
+    const bool moved = canvas_height() - kScreenSize.h != state_.places.down;
+    place_technology_lists(*art_, state_, frame_size());
+    if (moved && art_->background) {
+        auto placed = std::make_shared<ReportArt>(*art_);
+        set_released_tabs(*placed, *art_->background, state_.places.down);
+        art_ = std::move(placed);
+    }
+    state_.wide_background = frame_size() != kScreenSize && art_->background
+                                 ? std::make_shared<const render::Sprite>(
+                                       make_wide_info_background(*art_->background, frame_size(), InfoFrame::report))
+                                 : nullptr;
 }
 
 // The screen's one help area.
@@ -679,15 +692,16 @@ ScreenHelp ReportScreen::help() const {
     ScreenHelp out = help::whole_screen(help::kRaceReport);
     for (HelpArea& a : out.areas) {
         a.x2 = static_cast<std::int16_t>(a.x2 + state_.places.extra);
+        a.y2 = static_cast<std::int16_t>(a.y2 + state_.places.down);
     }
     return out;
 }
 
 std::vector<HeldButton> ReportScreen::held_buttons() const {
     std::vector<HeldButton> out;
-    out.push_back({.field = {kReturnField.x + state_.places.extra, kReturnField.y, kReturnField.w, kReturnField.h},
-                   .picture = art_->return_pressed.get(),
-                   .at = {kReturnField.x + state_.places.extra, kReturnField.y}});
+    const render::Point at{kReturnField.x + state_.places.extra, kReturnField.y + state_.places.down};
+    out.push_back(
+        {.field = {at.x, at.y, kReturnField.w, kReturnField.h}, .picture = art_->return_pressed.get(), .at = at});
     add_technology_buttons(*art_, state_, out);
     return out;
 }
@@ -704,7 +718,7 @@ Transition ReportScreen::handle(const InputEvent& event) {
         }
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
-        if (kReturnField.contains({event.pos.x - state_.places.extra, event.pos.y})) {
+        if (kReturnField.contains({event.pos.x - state_.places.extra, event.pos.y - state_.places.down})) {
             OPENMOO2_LOG_DEBUG("ui", "report screen: closed by the return field");
             return Transition::pop();
         }

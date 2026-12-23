@@ -49,7 +49,8 @@ struct TreeLayout {
     std::int32_t column_width = 0;
     std::size_t rows = 0;
 };
-[[nodiscard]] TreeLayout tree_layout(std::int32_t width, std::size_t branches) noexcept;
+[[nodiscard]] TreeLayout tree_layout(render::Size canvas, std::size_t branches) noexcept;
+inline constexpr render::Size kTreeLargest{1280, 720};
 inline constexpr std::int32_t kTreeLine = 13;
 
 // The research tree of all branches side by side.
@@ -63,6 +64,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "tech-tree"; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kTreeLargest; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition tick() override;

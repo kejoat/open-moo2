@@ -44,13 +44,8 @@ std::string text_of(const LeadersTexts& texts, std::size_t number, std::initiali
 }
 
 // The fields of panel `s`: the name and skills, and the portrait.
-bool on_panel(std::size_t s, render::Point at, std::int32_t growth) {
-    const std::int32_t y = kLeaderPanelTop + kLeaderPanelPitch * static_cast<std::int32_t>(s);
-    return render::Rect{92, y, 205 + growth, 109}.contains(at) || render::Rect{8, y, 84, 97}.contains(at);
-}
-// The portrait alone.
-bool on_portrait(std::size_t s, render::Point at) {
-    return render::Rect{8, kLeaderPanelTop + kLeaderPanelPitch * static_cast<std::int32_t>(s), 84, 97}.contains(at);
+bool on_panel(std::size_t s, render::Point at, const LeadersLayout& layout) {
+    return layout.leader_field(s).contains(at) || layout.portrait_field(s).contains(at);
 }
 
 // The fleet icon of the small map under the pointer (the first of the list lies on top), -1 none.
@@ -93,6 +88,7 @@ const std::vector<sim::FleetsShip>* LeadersScreen::shown_ships() const noexcept 
 // Opens the colony page at a star, to send a leader there.
 void LeadersScreen::open_at_star(std::int16_t star) {
     state_.page = 1;
+    lay_out_page();
     state_.star = star;
     const auto i = static_cast<std::size_t>(star);
     // Without a colony of the viewer the system is only looked at: nobody is sent there.
@@ -136,7 +132,7 @@ bool LeadersScreen::toggle_extra(char letter) {
     LeadersExtras next = extras_;
     if (letter == 'n' && state_.page == 1 && layout_.panel() > 0) {
         next.names = !next.names;
-    } else if (letter == 'k' && LeadersLayout::for_width(canvas_width(), true).card > 0) {
+    } else if (letter == 'k' && LeadersLayout::for_canvas(frame_size(), true, 1).card > 0) {
         next.card = !next.card;
     } else {
         return false;
@@ -489,6 +485,17 @@ Transition LeadersScreen::press_pool() {
 
 // ---- the display
 
+// The pages share new rows of a tall canvas in different ways: their scroll bars have different lengths.
+void LeadersScreen::lay_out_page() {
+    layout_.page = page();
+    ScrollBar& bar = page() == 0 ? state_.bar : state_.post_bar;
+    bar.track = kLeaderScrollBar.h + layout_.upper();
+    state_.bar.visible = page() == 0 ? layout_.grid_rows() : state_.bar.visible;
+    if (layout_.down() > 0) {
+        place_names();  // the map stands at another place
+    }
+}
+
 // 0 = ship officers, 1 = colony leaders.
 void LeadersScreen::show_page(std::size_t page) {
     if (state_.page == page) {
@@ -496,6 +503,7 @@ void LeadersScreen::show_page(std::size_t page) {
     }
     OPENMOO2_LOG_DEBUG("ui", "leaders screen: page {} shown", page);
     state_.page = page;
+    lay_out_page();
     state_.selected = -1;
     state_.selected_ship = -1;
     state_.hover_ship = -1;
@@ -540,16 +548,18 @@ void LeadersScreen::cycle(std::int32_t direction) {
 void LeadersScreen::scroll(std::int32_t rows) noexcept {
     const auto* ships = shown_ships();
     const std::int32_t count = layout_.rows_of(ships ? ships->size() : 0);
-    state_.bar.follow(count, std::clamp(state_.first_row, 0, std::max(0, count - kLeaderGridRows)));
+    state_.bar.follow(count, std::clamp(state_.first_row, 0, std::max(0, count - layout_.grid_rows())));
     state_.bar.scroll(rows);
     state_.first_row = state_.bar.first;
 }
 
 // Dragging the bar of the ship grid or of the posts; true when the event was taken.
 bool LeadersScreen::hold_bar(const InputEvent& event) {
+    render::Rect field = kLeaderBarField;
+    field.h += layout_.upper();
     if (state_.page == 1) {
         const std::vector<std::int16_t> posts = leader_posts(view_);
-        const bool on_posts = bar_hold_.takes(event, kLeaderBarField, layout_.right());
+        const bool on_posts = bar_hold_.takes(event, field, layout_.right());
         if (state_.mode != LeadersMode::none || !posts_places(layout_, posts.size()).bar) {
             return false;
         }
@@ -563,8 +573,8 @@ bool LeadersScreen::hold_bar(const InputEvent& event) {
     }
     const auto* ships = shown_ships();
     const std::int32_t count = layout_.rows_of(ships ? ships->size() : 0);
-    const bool on_bar = bar_hold_.takes(event, kLeaderBarField, layout_.right());
-    if (state_.page != 0 || state_.mode != LeadersMode::none || count <= kLeaderGridRows) {
+    const bool on_bar = bar_hold_.takes(event, field, layout_.right());
+    if (state_.page != 0 || state_.mode != LeadersMode::none || count <= layout_.grid_rows()) {
         return false;
     }
     if (!on_bar) {
@@ -579,7 +589,8 @@ bool LeadersScreen::hold_bar(const InputEvent& event) {
 
 void LeadersScreen::canvas_changed() {
     const std::int32_t top_ship = state_.first_row * layout_.columns;
-    layout_ = LeadersLayout::for_width(canvas_width(), extras_.card);
+    layout_ = LeadersLayout::for_canvas(frame_size(), extras_.card, page());
+    lay_out_page();
     wide_backgrounds_ = {};
     state_.first_row = top_ship / layout_.columns;
     scroll(0);
@@ -592,7 +603,7 @@ void LeadersScreen::track_pointer(render::Point at) {
     // The panel fields exist for the listed leaders only; the pointer on one scans it.
     state_.hover = -1;
     for (std::size_t s = 0; s < view_.rows[page()].size(); ++s) {
-        if (on_panel(s, at, layout_.rows_growth)) {
+        if (on_panel(s, at, layout_)) {
             state_.hover = static_cast<std::int32_t>(s);
             state_.last_leader = view_.rows[page()][s].record;
         }
@@ -603,8 +614,9 @@ void LeadersScreen::track_pointer(render::Point at) {
     if (state_.page == 1) {
         if (const auto found = art_->systems.find(static_cast<std::uint16_t>(state_.star));
             found != art_->systems.end()) {
-            state_.system_hover = popup_hover_at(*found->second, kLeadersSystemOrigin, {at.x - layout_.system(), at.y},
-                                                 state_.system_hover);
+            state_.system_hover =
+                popup_hover_at(*found->second, kLeadersSystemOrigin,
+                               {at.x - layout_.system(), at.y - layout_.system_down()}, state_.system_hover);
         }
     } else if (const auto* ships = shown_ships()) {
         state_.hover_ship = -1;
@@ -650,33 +662,34 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
     const std::int32_t left = layout_.rows_growth;
     const std::int32_t right = layout_.right();
     std::vector<HeldButton> out;
-    const auto add = [&](Picture picture, render::Point at, std::int32_t dx) {
-        out.push_back(held_button(art_->pressed.at(picture), {at.x + dx, at.y}));
+    const std::int32_t down_rows = layout_.down();
+    const std::int32_t upper = layout_.upper();
+    const auto add = [&](Picture picture, render::Point at, std::int32_t dx, std::int32_t dy) {
+        out.push_back(held_button(art_->pressed.at(picture), {at.x + dx, at.y + dy}));
     };
-    add(back, kLeaderReturnAt, layout_.extra());
+    add(back, kLeaderReturnAt, layout_.extra(), down_rows);
     // The arrows look pressed in every mode, although they do nothing while one is on (verified 2026-12-23).
-    add(prev, kLeaderPrevAt, left);
-    add(next, kLeaderNextAt, right);
+    add(prev, kLeaderPrevAt, left, upper);
+    add(next, kLeaderNextAt, right, upper);
     const bool acts = host_.assets != nullptr && host_.preview;
     if (state_.mode == LeadersMode::hire) {
         if (acts) {
-            add(cancel, kLeaderCancelAt, left);
+            add(cancel, kLeaderCancelAt, left, down_rows);
         }
         return out;
     }
     if (acts && !view_.rows[page()].empty()) {
         // POOL and DISMISS never look pressed (fields without a picture in the original, verified 2026-12-23).
-        out.push_back({.field = {kLeaderPoolAt.x + left, kLeaderPoolAt.y, 75, 28}});
-        out.push_back({.field = {kLeaderDismissAt.x + left, kLeaderDismissAt.y, 75, 28}});
+        out.push_back({.field = {kLeaderPoolAt.x + left, kLeaderPoolAt.y + down_rows, 75, 28}});
+        out.push_back({.field = {kLeaderDismissAt.x + left, kLeaderDismissAt.y + down_rows, 75, 28}});
         if (view_.offer_waiting[page()]) {
-            add(hire_offer, kLeaderHireAt, left);
+            add(hire_offer, kLeaderHireAt, left, down_rows);
         }
     }
     // A leader's panel and the small map count where the button is let go, as the fields of the original.
     for (std::size_t s = 0; acts && s < view_.rows[page()].size(); ++s) {
-        const std::int32_t y = kLeaderPanelTop + kLeaderPanelPitch * static_cast<std::int32_t>(s);
-        out.push_back({.field = {92, y, 205 + layout_.rows_growth, 109}});
-        out.push_back({.field = {8, y, 84, 97}});
+        out.push_back({.field = layout_.leader_field(s)});
+        out.push_back({.field = layout_.portrait_field(s)});
     }
     if (state_.mode != LeadersMode::none) {
         return out;
@@ -690,8 +703,8 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
         out.push_back({.field = posts.rows});
     }
     if (state_.page == 0 || posts.bar) {
-        add(up, kLeaderScrollUpAt, right);
-        add(down, kLeaderScrollDownAt, right);
+        add(up, kLeaderScrollUpAt, right, 0);
+        add(down, kLeaderScrollDownAt, right, upper);
     }
     return out;
 }
@@ -716,33 +729,38 @@ void LeadersScreen::choose_star(std::size_t star) {
 Transition LeadersScreen::click(render::Point at) {
     const std::int32_t left = layout_.rows_growth;
     const std::int32_t right = layout_.right();
-    const auto moved = [](render::Point p, std::int32_t dx) { return render::Point{p.x + dx, p.y}; };
-    if (rect_of(art_->return_button, moved(kLeaderReturnAt, layout_.extra())).contains(at)) {
+    const std::int32_t upper = layout_.upper();
+    const auto moved = [](render::Point p, std::int32_t dx, std::int32_t dy) {
+        return render::Point{p.x + dx, p.y + dy};
+    };
+    // The buttons at the bottom.
+    const auto low = [&](render::Point p, std::int32_t dx) { return moved(p, dx, layout_.down()); };
+    if (rect_of(art_->return_button, low(kLeaderReturnAt, layout_.extra())).contains(at)) {
         OPENMOO2_LOG_DEBUG("ui", "leaders screen: RETURN");
         return leave();
     }
     const auto& rows = view_.rows[page()];
     const bool acts = host_.assets != nullptr && host_.preview;
-    if (acts && state_.mode == LeadersMode::hire && rect_of(art_->cancel, moved(kLeaderCancelAt, left)).contains(at)) {
+    if (acts && state_.mode == LeadersMode::hire && rect_of(art_->cancel, low(kLeaderCancelAt, left)).contains(at)) {
         state_.mode = LeadersMode::none;
         state_.selected = -1;
         state_.selected_ship = -1;
         return Transition::stay();
     }
     if (acts && state_.mode != LeadersMode::hire && !rows.empty()) {
-        if (rect_of(art_->dull_pool, moved(kLeaderPoolAt, left)).contains(at)) {
+        if (rect_of(art_->dull_pool, low(kLeaderPoolAt, left)).contains(at)) {
             return press_pool();
         }
-        if (rect_of(art_->dull_dismiss, moved(kLeaderDismissAt, left)).contains(at)) {
+        if (rect_of(art_->dull_dismiss, low(kLeaderDismissAt, left)).contains(at)) {
             toggle(LeadersMode::dismiss);
             return Transition::stay();
         }
-        if (view_.offer_waiting[page()] && rect_of(art_->dull_hire, moved(kLeaderHireAt, left)).contains(at)) {
+        if (view_.offer_waiting[page()] && rect_of(art_->dull_hire, low(kLeaderHireAt, left)).contains(at)) {
             return press_hire();
         }
     }
     for (std::size_t s = 0; acts && s < rows.size(); ++s) {
-        if (on_panel(s, at, layout_.rows_growth)) {
+        if (on_panel(s, at, layout_)) {
             return click_panel(rows[s].record);
         }
     }
@@ -753,9 +771,9 @@ Transition LeadersScreen::click(render::Point at) {
         show_page(0);
     } else if (kLeaderColonyTabField.contains(at)) {
         show_page(1);
-    } else if (rect_of(art_->prev, moved(kLeaderPrevAt, left)).contains(at)) {
+    } else if (rect_of(art_->prev, moved(kLeaderPrevAt, left, upper)).contains(at)) {
         cycle(-1);
-    } else if (rect_of(art_->next, moved(kLeaderNextAt, right)).contains(at)) {
+    } else if (rect_of(art_->next, moved(kLeaderNextAt, right, upper)).contains(at)) {
         cycle(1);
     } else if (layout_.map().box.contains(at)) {
         if (const std::int32_t icon = fleet_icon_at(view_, *art_, layout_.map(), at); icon >= 0 && state_.page == 0) {
@@ -776,15 +794,15 @@ Transition LeadersScreen::click(render::Point at) {
     } else if (state_.page == 1) {
         const bool bar =
             posts_places(layout_, static_cast<std::size_t>(std::ranges::count(view_.has_colony, true))).bar;
-        if (bar && rect_of(art_->scroll_up, moved(kLeaderScrollUpAt, right)).contains(at)) {
+        if (bar && rect_of(art_->scroll_up, moved(kLeaderScrollUpAt, right, 0)).contains(at)) {
             scroll_posts(-1);
-        } else if (bar && rect_of(art_->scroll_down, moved(kLeaderScrollDownAt, right)).contains(at)) {
+        } else if (bar && rect_of(art_->scroll_down, moved(kLeaderScrollDownAt, right, upper)).contains(at)) {
             scroll_posts(1);
         }
     } else if (state_.page == 0) {
-        if (rect_of(art_->scroll_up, moved(kLeaderScrollUpAt, right)).contains(at)) {
+        if (rect_of(art_->scroll_up, moved(kLeaderScrollUpAt, right, 0)).contains(at)) {
             scroll(-1);
-        } else if (rect_of(art_->scroll_down, moved(kLeaderScrollDownAt, right)).contains(at)) {
+        } else if (rect_of(art_->scroll_down, moved(kLeaderScrollDownAt, right, upper)).contains(at)) {
             scroll(1);
         } else if (const auto* ships = shown_ships(); acts && ships && state_.hover_ship >= 0) {
             const std::int32_t cell = state_.hover_ship - state_.first_row * layout_.columns;
@@ -933,7 +951,7 @@ Transition LeadersScreen::handle(const InputEvent& event) {
     if (event.button == MouseButton::right && host_.assets != nullptr && state_.mode == LeadersMode::none) {
         const auto& rows = view_.rows[page()];
         for (std::size_t s = 0; s < rows.size(); ++s) {
-            if (on_portrait(s, event.pos)) {
+            if (layout_.portrait_field(s).contains(event.pos)) {
                 return locate(rows[s]);
             }
         }

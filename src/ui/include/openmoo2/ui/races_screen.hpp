@@ -78,7 +78,7 @@ enum class RacesMode : std::uint8_t { none, audience, report, declare_war, ignor
 struct RacesState {
     std::int32_t hover = -1;  // the panel under the pointer, -1 none
     RacesMode mode = RacesMode::none;
-    // A canvas wider than 640 columns: where the parts stand, and the background in that width.
+    // A canvas larger than 640x480: where the parts stand, and the background in that size.
     RacesPlaces places{};
     std::shared_ptr<const render::Sprite> wide_background{};
 };
@@ -103,6 +103,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "races"; }
     [[nodiscard]] ScreenHelp help() const override { return state_.places.help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kRacesLargest; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;

@@ -202,12 +202,13 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
         keep.box.push_back({at.x + 553 + colony.places.right_x(), at.y + 425 + colony.places.bottom_y(), 87,
                             55});  // LEADERS and RETURN
     } else if (screen == "races") {
-        const RacesPlaces places = RacesPlaces::for_width(width);
+        const RacesPlaces places = RacesPlaces::for_canvas(picture);
         for (std::size_t panel = 0; panel < std::min(live.rows, sim::kRacePanels); ++panel) {
             keep.box.push_back(races_field_rect(panel, places));
         }
         const std::int32_t left = kRacesButtons.front().x + places.buttons_x() - 3;
-        keep.box.push_back({left, kRacesButtons.front().y, width - left, 43});  // the four buttons and RETURN
+        keep.box.push_back(
+            {left, kRacesButtons.front().y + places.down(), width - left, 43});  // the four buttons and RETURN
     }
     return keep;
 }
