@@ -895,6 +895,7 @@ private:
         }
         run->scan = battle_scan(session_);
         run->comforts = &session_.comforts;
+        run->box_lights_weapons = !rule_option_on(session_, "fix.ui.refused_boarding_list");
         run->language = session_.language;
         run->in_turn = true;
         run->sound = [&s = session_](const audio::EffectOrder& order) { s.pending_effects.push_back(order); };

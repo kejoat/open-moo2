@@ -48,6 +48,7 @@ struct Options {
     bool vsync_given = false;             // --vsync or --no-vsync, as above
     std::string log_levels{};             // e.g. "info,platform=debug"
     std::string log_file{};               // empty = none
+    bool at_one_computer = false;         // not a switch: `load` comes from the list for several people (#605)
     std::string load{};                   // save to show (SAVEn.GAM); empty = the test picture (no main menu yet)
     std::string data_dir{};               // imported data; empty = the importer's default folder
     bool data_dir_from_config = false;    // data_dir comes from the configuration file, not from --data

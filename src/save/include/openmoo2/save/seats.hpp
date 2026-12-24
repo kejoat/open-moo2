@@ -13,6 +13,8 @@ namespace openmoo2::save {
 inline constexpr std::size_t kSeatEliminatedOffset = 0x24;  // u8: 1 = the empire is gone
 inline constexpr std::size_t kSeatControlOffset = 0x28;     // u8: 100 = a human
 inline constexpr std::size_t kSeatDoneOffset = 0x2D;        // u8: 1 = his turn is over, cleared by the turn's end
+inline constexpr std::size_t kSeatLineOffset =
+    0x2B;  // s16: the number of the human's computer in the network, -1 = none
 inline constexpr std::uint8_t kHumanControl = 100;
 
 // Game mode as the save stores it.
@@ -20,6 +22,9 @@ enum class GameMode : std::uint8_t { single = 0, hotseat = 1, network = 2, modem
 
 [[nodiscard]] GameMode game_mode(const SaveFile& save);
 void set_game_mode(SaveFile& save, GameMode mode);
+// What the original's list of saves for several people does to every game it opens, whatever way it was played (#605):
+// from here on all humans sit at one computer. Who left a network game belongs to the computer already.
+void to_one_computer(SaveFile& save);
 
 // The humans whose empire still exists, in the order of the player list.
 struct Seat {

@@ -164,6 +164,31 @@ TEST_CASE("seats: a new game takes several humans, the computer gets the races a
     CHECK(save::game_mode(new_game(1, 5)) == save::GameMode::single);
 }
 
+TEST_CASE("seats: a network game goes on with all its people at one computer (#605)", "[hotseat][save]") {
+    save::SaveFile save = new_game(3, 6);
+    save::set_game_mode(save, save::GameMode::network);
+    for (std::size_t p = 0; p < 6; ++p) {  // the numbers of the computers in the network
+        save.players[p].raw[save::kSeatLineOffset] = static_cast<std::uint8_t>(p < 3 ? p : 0);
+    }
+    save.players[1].raw[save::kSeatControlOffset] = 0;  // has left: the computer plays his empire since then
+    const auto before = save.players;
+    save::to_one_computer(save);
+    CHECK(save::game_mode(save) == save::GameMode::hotseat);
+    const auto seats = save::living_seats(save);
+    REQUIRE(seats.size() == 2);
+    CHECK(seats[0].empire == 0);
+    CHECK(seats[1].empire == 2);
+    for (std::size_t p = 0; p < 6; ++p) {
+        CAPTURE(p);
+        auto raw = save.players[p].raw;
+        CHECK(raw[save::kSeatLineOffset] == 0xFF);
+        CHECK(raw[save::kSeatLineOffset + 1] == 0xFF);
+        raw[save::kSeatLineOffset] = before[p].raw[save::kSeatLineOffset];
+        raw[save::kSeatLineOffset + 1] = before[p].raw[save::kSeatLineOffset + 1];
+        CHECK(raw == before[p].raw);  // nothing else of an empire changes
+    }
+}
+
 TEST_CASE("seats: games of two and of four humans go on the same after saving and loading", "[hotseat][save]") {
     const sim::TurnRules rules = test::turn_rules();
     for (const std::size_t humans : {std::size_t{2}, std::size_t{4}}) {
