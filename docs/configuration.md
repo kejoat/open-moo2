@@ -359,6 +359,7 @@ voice_volume = 100
 #  * fix.ui.unseen_guard: Guards in the planets list
 #    opt.combat.auto_may_retreat: Ships on AUTO may retreat
 #    opt.combat.one_shot_each: One shot for each special weapon
+#    opt.combat.ship_initiative: Ship initiative
 #  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative
 #    opt.galaxy.closer_homes: Closer home systems
 #    opt.galaxy.double_stars: Twice the stars
@@ -407,7 +408,8 @@ voice_volume = 100
 
 # --- Battles ---
 
-# Tactical battles: the ships of both sides act in falling initiative. This one changes battles.
+# Classic, tactical battles: the ships of both sides act in falling initiative. In the Remake this is a rule
+# of each game, chosen with the others before it.
 # Values: true or false. Default: false. Example: ship_initiative = true
 ship_initiative = false
 
@@ -415,7 +417,7 @@ ship_initiative = false
 # Values: true or false. Default: false. Example: battle_fast = true
 battle_fast = false
 
-# Ships stop before a missile hits them. This also counts in battles fought with AUTO.
+# Your ships stop before a missile hits them. In Classic this also counts in battles fought with AUTO.
 # Values: true or false. Default: true. Example: battle_missile_warning = false
 battle_missile_warning = true
 
@@ -1109,6 +1111,12 @@ new_game_random_events = true
 # The last new game: the invaders may come.
 # Values: true or false. Default: true. Example: new_game_invaders = false
 new_game_invaders = true
+
+# How many of the settings that became rules of a Remake game (1 = ship_initiative) the line last_rules_remake
+# speaks for; the others are offered once with the rules of a new game.
+# Values: a whole number 0 to 1. Default: 0. Example: moved_settings = 1
+# Only in the Remake.
+moved_settings = 0
 
 # Whether the tutorial was offered at the first start.
 # Values: true or false. Default: false. Example: tutorial_offered = true

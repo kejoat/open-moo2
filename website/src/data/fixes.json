@@ -94,6 +94,7 @@
 	],
 	"no_repair": [
 		"opt.combat.auto_may_retreat",
+		"opt.combat.ship_initiative",
 		"opt.galaxy.*",
 		"opt.newgame.post_warp_start",
 		"opt.research.keep_surplus"

@@ -595,7 +595,8 @@ private:
             return e;
         }
         RemakeMeta& m = out_.meta;
-        bool remake = false, ruleset = false, hash = false, own = false, origin = false, origin_hash = false;
+        bool remake = false, ruleset = false, hash = false, own = false, origin = false, origin_hash = false,
+             moved = false;
         for (const auto& [key, value] : pairs) {
             std::optional<RemakeError> e;
             if (key == "remake") {
@@ -646,6 +647,11 @@ private:
                     e = bad_key(s, key, value, "invalid name");
                 }
                 m.origin = value;
+            } else if (key == "moved-settings") {
+                e = twice(s, key, moved);
+                if (!e && (!parse_number(value, m.moved_settings) || m.moved_settings <= 0)) {
+                    e = bad_key(s, key, value, "no number of settings");
+                }
             } else {
                 m.unknown.emplace_back(key, value);
             }
@@ -1268,6 +1274,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     for (const RemakeMod& mod : m.mods) {
         (void)w.text_line(meta, "META", "mod", std::format("{} {} {}", mod.id, mod.version, mod.sha256));
     }
+    if (m.moved_settings != 0) {
+        (void)w.text_line(meta, "META", "moved-settings", std::to_string(m.moved_settings));
+    }
     if (!m.rules_hash.empty()) {
         (void)w.text_line(meta, "META", "rules-hash", m.rules_hash);
     }
@@ -1278,9 +1287,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (!m.origin_sha256.empty()) {
         (void)w.text_line(meta, "META", "origin-sha256", m.origin_sha256);
     }
-    if (auto pe = pairs(
-            meta, "META", m.unknown,
-            {"remake", "ruleset", "overlay", "option", "mod", "rules-hash", "own-rules", "origin", "origin-sha256"})) {
+    if (auto pe = pairs(meta, "META", m.unknown,
+                        {"remake", "ruleset", "overlay", "option", "mod", "moved-settings", "rules-hash", "own-rules",
+                         "origin", "origin-sha256"})) {
         return Unexpected{*pe};
     }
     // GAME
@@ -1538,6 +1547,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.meta.options = settings->mode == SidecarMode::modern
                                ? sim::saved_options(sim::rule_option_registry(), settings->options)
                                : settings->options;
+        out.meta.moved_settings = settings->moved_settings;
         out.meta.rules_hash = settings->rules_hash;
         out.journal = newest_orders(settings->journal);
         out.message_log = settings->message_log;
@@ -1753,6 +1763,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.ruleset = save.meta.ruleset;
     sc.overlays = save.meta.overlays;
     sc.options = sim::read_saved_options(sim::rule_option_registry(), save.meta.options);
+    sc.moved_settings = save.meta.moved_settings;
     sc.rules_hash = save.meta.rules_hash;
     sc.journal = save.journal;
     sc.message_log = save.message_log;

@@ -9,6 +9,7 @@
 #include "game_inputs.hpp"
 #include "job_memory.hpp"
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -193,6 +194,8 @@ bool ReplayPlayer::step() {
         case ReplayEntry::Kind::turn: {
             unpack_game_options(entry.options, shadow_.options);
             shadow_.news_drawn_as_shown = ((entry.options >> kPackedNewsDrawn) & 1U) == 0;
+            // The entry says what the turn ran with, also in a game that took the setting over on the way (#940).
+            set_ship_initiative(*shadow_.sidecar, shadow_.options.ship_initiative);
             shadow_.council_winner = entry.council_winner;
             if (const std::string error = end_turn(shadow_); !error.empty()) {
                 OPENMOO2_LOG_WARN("app", "replay: {}", error);

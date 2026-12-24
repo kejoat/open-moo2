@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 170 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 171 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): eleven entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. The one that
@@ -374,7 +374,7 @@ stealth value 500 for each; a destroyed device hides nothing (#1153), as `fix.co
 (off) counts only the damaged bits, so there it is the other way round. Every screen that shows foreign ships takes the
 view with the options of the game (map, star box, fleets, lists, forecast). `opt.tech.cloak_expires_for_all_players` (item 2, off by
 default and in no preset) and `opt.combat.special_destroys_with_initiative` (item 3, in "Recommended") act only in tactical
-battles with the ship initiative setting on (`sim::TacticalOptions`, [`../re/tactical-ai.md`](../re/tactical-ai.md)
+battles with ship initiative on (`sim::TacticalOptions`, [`../re/tactical-ai.md`](../re/tactical-ai.md)
 section 19): the first updates cloaks, fired weapons and the point-defence range of every player's ships after the round's turn, the second runs
 the vortex step of both sides, so a held ship is destroyed two turns later as without ship initiative. Neither is
 offered in Classic.
@@ -407,6 +407,10 @@ the cost of a field stay after a breakthrough and count for the next field. 1.31
 - **Not part of it:** a target that arrives by trade, spying or conquest. Its collected points are lost as before; that is no breakthrough.
 - The event that steals research points can take from what is kept, as from all collected points.
 - Off, nothing changes; on, no draw is added. Tests: `tests/sim/research_surplus_test.cpp`.
+
+`opt.combat.ship_initiative` (#940) is the original's setting of the same name as a rule of the game: both sides of a tactical battle act
+in one turn, in falling initiative. Off by default as in the original, in no preset, Remake only; Classic reads the player's setting. How
+older games and players take it over: [`settings.md`](settings.md) "A setting becomes a rule of the game".
 
 Every fix of this section is `recommended` (no gameplay change in a game played without the bug) except
 `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8): those change the

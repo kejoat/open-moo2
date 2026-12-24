@@ -402,7 +402,8 @@ the battle cannot be left before its end, and the screen closes two seconds afte
 state back; the turn writes it into the campaign tables (end of combat) and goes on. A battle the port stops
 (`unsupported()`) is fought by the auto-resolve instead (logged). The view is the state's view (the set-up leaves it at (0, 0), so the first
 picture may show no ship until the first round snaps the view). Of the game settings that are not in a save, ship initiative comes
-from the player's settings file ([`../design/settings.md`](../design/settings.md)); flight speed and missile warning keep their default 0.
+in Classic from the player's settings file, in the Remake from the game's rules (#940, [`../design/settings.md`](../design/settings.md)). The original's impact test also
+works for ships the computer steers; with `fix.combat.screen_independent_rules` those always test, and the switch counts for a human's ships only.
 
 ## 13. The set-up of a battle and its end (verified, 2026-12-17, #187 part 5)
 

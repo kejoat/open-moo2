@@ -55,6 +55,7 @@ openmoo2_add_module(app
         src/forecast.cpp
         src/reimport.cpp
         src/replay_player.cpp
+        src/moved_settings.cpp
         src/replay_record.cpp
         src/replay_screen.cpp
         src/save_slots.cpp

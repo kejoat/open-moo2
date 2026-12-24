@@ -523,7 +523,9 @@ constexpr std::array<std::string_view, kGameOptionCount> kGameOptionMeanings{
     "asked.",
     "Save the game to slot 10 before the end of every 4th turn.",
     "The turn summary opens for serious messages only.",
-    "Tactical battles: the ships of both sides act in falling initiative. This one changes battles.",
+    "Classic, tactical battles: the ships of both sides act in falling initiative. In the Remake this is a rule of "
+    "each "
+    "game, chosen with the others before it.",
 };
 
 // The table's rows, added by group.
@@ -821,7 +823,7 @@ void add_other_keys(std::vector<Key>& t) {
     // The options panel of a tactical battle, in the order of kBattleSwitchFields.
     constexpr std::array<std::string_view, kBattleSwitchFields.size()> kSwitchMeanings{
         "Fast animations in tactical battles, as the last battle left them.", "Show where a ship can move.",
-        "Ships stop before a missile hits them. This also counts in battles fought with AUTO.",
+        "Your ships stop before a missile hits them. In Classic this also counts in battles fought with AUTO.",
         "Show the shield sides of the ships.", "Show the grid."};
     for (std::size_t i = 0; i < kBattleSwitchFields.size(); ++i) {
         t.push_back(
@@ -830,6 +832,11 @@ void add_other_keys(std::vector<Key>& t) {
     }
     t.push_back(rules_key("last_rules_classic", "Classic", &ComfortSettings::last_rules_classic));
     t.push_back(rules_key("last_rules_remake", "Remake", &ComfortSettings::last_rules_remake));
+    t.push_back(number_key("moved_settings",
+                           "How many of the settings that became rules of a Remake game (1 = ship_initiative) the line "
+                           "last_rules_remake speaks for; the others are offered once with the rules of a new game.",
+                           0, kMovedSettings, kMovedSettings,
+                           [](auto& c) -> auto& { return c.comfort.moved_settings; }));
     t.push_back(flag_key("tutorial_offered", "Whether the tutorial was offered at the first start.",
                          [](auto& c) -> auto& { return c.comfort.tutorial_offered; }));
     t.push_back(number_key("tutorial_step", "The step the tutorial stands at.", 0, static_cast<int>(kTutorialSteps) - 1,

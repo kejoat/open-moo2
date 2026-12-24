@@ -21,6 +21,7 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/error.hpp"
@@ -863,12 +864,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
 sim::RememberedRules remembered_choice(const Session& session, sim::RuleMode mode) {
     const auto registry = sim::rule_option_registry();
     const auto& remembered = mode == sim::RuleMode::classic ? session.last_rules_classic : session.last_rules_remake;
-    if (!remembered) {
-        return {.enabled = sim::preset_options(registry, mode, sim::default_preset(mode))};
-    }
-    sim::RememberedRules out = sim::read_remembered(registry, mode, *remembered);
+    sim::RememberedRules out =
+        remembered ? sim::read_remembered(registry, mode, *remembered)
+                   : sim::RememberedRules{.enabled = sim::preset_options(registry, mode, sim::default_preset(mode))};
     if (out.dropped > 0) {
         OPENMOO2_LOG_DEBUG("app", "remembered rule choice: {} option(s) no longer available were dropped", out.dropped);
+    }
+    if (mode == sim::RuleMode::remake) {
+        out.enabled = with_moved_settings(session, std::move(out.enabled));
     }
     return out;
 }
@@ -939,8 +942,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Sess
         return Unexpected<std::string>{rules_art.error()};
     }
     const auto registry = sim::rule_option_registry();
-    // An existing game keeps the rules it was played with; only what the Remake always did is on (#203, #1030). The
-    // player may add fixes, and "None" takes these away too.
+    // An existing game keeps the rules it was played with; only what the Remake always did is on (#203, #1030), and
+    // ship initiative when the player has it switched on (take_over_settings). The player may add fixes, and "None"
+    // takes these away too.
     const std::span<const std::string> active = active_rule_options(session);
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::RulesScreen>(
         std::move(*rules_art), registry, sim::RuleMode::remake, std::vector<std::string>{active.begin(), active.end()},
