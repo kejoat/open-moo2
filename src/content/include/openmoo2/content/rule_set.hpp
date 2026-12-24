@@ -57,6 +57,7 @@ struct GameRules {
     sim::EndgameRules endgame{};
     std::string ruleset{};     // base set id ("classic-1.31")
     std::string rules_hash{};  // rule_set_hash of the resolved set, for the save sidecar
+    bool own = false;          // the player's own tables, not those this program was built with (#936)
     sim::DiplomacyRules diplomacy{};
     sim::EspionageRules espionage{};
     sim::MovementRules movement{};
@@ -67,6 +68,9 @@ struct GameRules {
     sim::RaceRules race{};
     sim::PicksAgainRules picks_again{};  // the race picks chosen again after technology #62
 };
+// Whether the files of <root>/<base> are those this program was built with (names and text; line ends do not count).
+[[nodiscard]] bool shipped_rule_set(const std::filesystem::path& root, std::string_view base = kClassicRuleSet);
+
 // All rules of a set with its overlays; the error names the file or value.
 [[nodiscard]] Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root,
                                                                std::string_view base = kClassicRuleSet,

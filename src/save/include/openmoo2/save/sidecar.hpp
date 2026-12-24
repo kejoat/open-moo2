@@ -4,8 +4,10 @@
 // The save sidecar of ADR 0007: what the original's save layout cannot hold (mode, rule set and its hash, options,
 // program version), in a text file next to the save. Format and rules: docs/design/save-sidecar.md. No I/O in the
 // parser; read/write helpers at the end. Errors are values naming file, line and value.
+#include <array>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -53,6 +55,31 @@ struct SidecarError {
     std::string message{};   // complete text: file, line and the values involved
 };
 
+// One mod a Remake save names (META `mod`).
+struct RemakeMod {
+    std::string id{};
+    std::string version{};
+    std::string sha256{};
+    friend bool operator==(const RemakeMod&, const RemakeMod&) = default;
+};
+// A section of a newer minor version this reader does not know (ancillary: kept and written back unchanged).
+struct RemakeSection {
+    std::array<char, 4> tag{};
+    std::vector<std::uint8_t> payload{};
+    friend bool operator==(const RemakeSection&, const RemakeSection&) = default;
+};
+// What a Remake save holds that this program does not use: mods, keys of the sections META, GAME and RAND, and whole
+// sections of a newer program. A game that is loaded and saved again gives it back unchanged (#936).
+struct KeptParts {
+    using Keys = std::vector<std::pair<std::string, std::string>>;
+    std::vector<RemakeMod> mods{};
+    Keys meta{}, game{}, rand{};
+    std::vector<RemakeSection> sections{};
+    [[nodiscard]] bool empty() const noexcept {
+        return mods.empty() && meta.empty() && game.empty() && rand.empty() && sections.empty();
+    }
+};
+
 // The small file beside an original save.
 struct Sidecar {
     std::uint32_t format_version = kSidecarFormatVersion;
@@ -91,6 +118,10 @@ struct Sidecar {
     // The invaders' tables (`invader-prices`, is_invader_prices); empty = the rule values (also every game without the
     // fix option, whose tables the original does not save).
     std::string invader_prices{};
+    // Remake save only, as above: the game was saved with rule tables that are not the program's own (META
+    // `own-rules`), and what this program does not know of the file (null = nothing).
+    bool own_rules = false;
+    std::shared_ptr<const KeptParts> kept{};
     // Keys of a newer format version that this reader does not know, kept in file order and written back unchanged.
     std::vector<std::pair<std::string, std::string>> unknown{};
     bool from_newer = false;  // format_version above kSidecarFormatVersion: the caller warns

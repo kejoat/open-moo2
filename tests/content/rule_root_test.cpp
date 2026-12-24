@@ -92,3 +92,49 @@ TEST_CASE("rule options: none on gives the vanilla rule-set hash", "[content][ru
         CHECK(vanilla->rules_hash.size() == 64);
     }
 }
+
+TEST_CASE("rules: the program knows its own tables from the player's (#936)", "[rules]") {
+    CHECK(content::shipped_rule_set(repo_rules()));
+    const auto own = [](const fs::path& root) {
+        const auto rules = content::load_game_rules(root);
+        INFO((rules ? std::string{} : rules.error()));
+        REQUIRE(rules.has_value());
+        return rules->own;
+    };
+    CHECK_FALSE(own(repo_rules()));
+
+    const fs::path tmp = test::unique_root("openmoo2-own-rules");
+    fs::create_directories(tmp);
+    fs::copy(repo_rules() / "classic-1.31", tmp / "classic-1.31", fs::copy_options::recursive);
+    CHECK_FALSE(own(tmp));  // a copy
+    const fs::path council = tmp / "classic-1.31" / "council.rules";
+    const auto text_of = [](const fs::path& p) {
+        std::ifstream in(p, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    };
+    const std::string text = text_of(council);
+    const auto put = [&council](const std::string& t) { std::ofstream(council, std::ios::binary) << t; };
+    // The other line ends, as another system or a packer writes them.
+    std::string plain = text, windows;
+    std::erase(plain, '\r');
+    for (const char c : plain) {
+        windows += c == '\n' ? "\r\n" : std::string(1, c);
+    }
+    put(windows);
+    CHECK_FALSE(own(tmp));
+    put(plain);
+    CHECK_FALSE(own(tmp));
+    // One number changed.
+    const std::string line = "value council.interval ";
+    const std::size_t at = plain.find(line);
+    REQUIRE(at != std::string::npos);
+    std::string changed = plain;
+    changed.insert(at + line.size(), "1");
+    put(changed);
+    CHECK(own(tmp));
+    // A further file with a table of its own is no copy either.
+    put(plain);
+    std::ofstream(tmp / "classic-1.31" / "zz.rules") << "openmoo2-rules 1\nruleset classic-1.31\nvalue zz.more 1\n";
+    CHECK(own(tmp));
+    fs::remove_all(tmp);
+}
