@@ -3,6 +3,7 @@
 - Date: 2026-12-13
 - Status: proposed (partly decided 2026-12-13: Lua scripting is in 1.0; reusing a4's Lua port depends on ADR 0003)
 - Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 6
+- Plan of the work, with what the code still lacks: [`../design/mods.md`](../design/mods.md) (a proposal, 2026-12-24)
 
 ## Context
 
@@ -28,7 +29,7 @@ Modern/Remake mode; Classic (1.31 only) loads none (ADR 0006).
 2. **Data mods:** a `.zip` (players) or folder (authors) with `mod.json` (id, semver version, author, licence,
    dependencies, conflicts, contents); rule patches in JSON validated against a published schema; replaced or added
    pictures, sounds and texts; map generator settings. Mods never contain original game files (validator checks known
-   hashes). Mod browser in the original's style; changes apply at the next new game or load.
+   hashes). Mod browser in the original's style; changed rules count from the next new game, looks at once.
 3. **Sandboxed Lua 5.5** (a4's port: fixed hash seed, no `io`/`os`/`debug`/`load`, instruction budget per call,
    memory cap) at fixed hook points (candidates: before race selection, after galaxy generation, turn start/end,
    colony production, research completed, combat start/round, reports and UI panels in a separate UI context that may

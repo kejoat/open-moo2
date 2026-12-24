@@ -81,6 +81,7 @@ the folder is and what to do. How the window looks is question 1; proposed: one 
 | copies a file into the folder `mods` or drops it on the window | read, checked, shown; **off** until he switches it on |
 | switches on a mod that changes the game | counts from the next new game; the running game says "this game goes on with its own rules" |
 | switches on a mod of looks | the screens are built anew when the window closes, also in a running game |
+| switches on a mod that does both | it stands under *Changes the game*; its numbers wait for the next new game, its names, sounds and pictures count at once |
 | moves a mod up or down | the lower one wins; a line says which mods want the same number or picture |
 | looks at the details | what it really changes, counted by the program ("12 numbers in 3 tables, 4 names, 2 pictures"), author, version, licence, check number with COPY |
 | starts a new game | the window with the rules shows "Mods: Busy Yards 1.0.0" and leads to the list |
@@ -123,7 +124,7 @@ busy-yards.ommod
 }
 ```
 
-`after` is a hint for the order, `not_with` names mods that cannot run beside it, with a reason as a text key. **What a mod changes is not written in `mod.json`**: the program
+`after` is a hint for the order, `not_with` names mods that cannot run beside it, with a reason as a text key; both may be left out. **What a mod changes is not written in `mod.json`**: the program
 finds it in the fixed folders and says it, so a file cannot claim to be harmless.
 
 **Numbers.** One flat list, name of the table and the place in it, as the comment above each table counts them (from 0; row, then column; one-row tables need
@@ -167,7 +168,7 @@ The rest of B1 stays: order by dependencies, then hints, then the player's order
 2. What a mod needs must be there and on, in at least the version it names (same first number); with `sha256` exactly that file. Otherwise it is left out, and what needs it too.
 3. `not_with`: the mod that says so is left out, the other one stays.
 4. Order: first what others need, then `after`, then the player's order, then the id. The same files and the same order always give the same result.
-5. Two files with one id: one is used, the newer version; the list shows both.
+5. Two files with one id: the list shows both, and only the one that the player has switched on is used, known by its number. A newer version never takes its place by itself.
 
 The choice stands in `openmoo2.ini` under `[remembered]`: ids in order, each with the first eight digits of its number, so the program can say "this file has changed".
 
@@ -180,14 +181,14 @@ The choice stands in `openmoo2.ini` under `[remembered]`: ids in order, each wit
 |---|---|
 | the mod is deleted, changed or a newer version | the game goes on with exactly its rules; the details of the save name the mod. Only names, pictures and sounds of the mod are missing |
 | a program without mods, or an older one | refuses the save, because it does not know the section. That is right |
-| a newer program with a corrected base table | the changed numbers are laid over the new table; the log says so. For a replay and a network game this counts as other rules |
+| a newer program with a corrected base table | the changed numbers are laid over the new table. For a replay and a network game this counts as other rules |
 | a save from a stranger | its numbers go through the same limits as a file; it never loads, looks for or fetches a mod |
 | export for the original game | as today for changed rules: the original plays by its own rules; our settings file beside it takes the lines along |
 | a mod of looks | is not in the save |
 | Classic | writes and reads none of it |
 
-This follows the campaigns, whose saves carry their own files, and ADR 0007 ("old saves never break"). Loading compares the number of the resulting rules with `rules-hash`; if they
-differ, the player is told in one sentence.
+This follows the campaigns, whose saves carry their own files, and ADR 0007 ("old saves never break"). Loading compares the number of the resulting rules with `rules-hash`. A
+difference after an update of the program (a corrected base table) goes into the log; with the same version of the program the player is told in one sentence, because then somebody has changed the tables.
 
 ## 8. Strangers' files
 
@@ -213,7 +214,8 @@ A mod never ships files of the original. Four checks, the first three also in th
 1. **Form:** only JSON, PNG, WAV, plain text and a licence file; the first bytes must fit the ending. Archives, films, saves and programs of the game cannot be inside.
 2. **Known numbers:** each file is compared with the numbers of all data files of the known editions.
 3. **Against the player's own copy:** a sound or picture that is the same as what it replaces is refused; how near it may come is question 2. No list taken from the game has to be published
-   for that, because every player has the original.
+   for that, because every player has the original. A repainted copy is found as well: the pictures have the same size and a fixed palette, so the program can measure how much of the one can be told
+   from the other (each colour of the original became one other colour, the drawing stayed). Where the limit lies is measured first, with the original's own pictures and with own drawings.
 4. **The checking tool** compares with **all** pictures, sounds and texts of the author's own copy, also when a picture was moved to another place.
 
 What no program can see: a copy that was enlarged, redrawn or recorded. The pages for authors say plainly that this is not allowed, and the project neither lists nor hosts mods of others (S63).
@@ -243,7 +245,7 @@ Looked up on 2026-12-24 in public pages; no account, nothing loaded.
 | | What it is | Terms and cost | What it needs from us |
 |---|---|---|---|
 | **Nexus Mods** | site where authors put up mods | the page names no fee for adding a game; a game is added only with a mod that is ready to use ([page](https://help.nexusmods.com/article/104-how-can-i-add-a-new-game-to-nexus-mods), changed 2026-12-22). Files of the game are forbidden without permission; uploads are scanned for viruses; content made with AI must be marked, new rules from 2027-01-02 ([rules](https://help.nexusmods.com/article/28-file-submission-guidelines), changed 2026-11-22) | an account of a person and a first mod |
-| **Vortex** | their mod manager, GPL-3.0 ([source](https://github.com/nexus-mods/vortex)) | free; for each game an extension of three files: description, picture, a small script that names the folder ([page](https://github.com/Nexus-Mods/Vortex/wiki/LEGACY-General-Creating-a-game-extension/Home), changed 2025-05-19). It **unpacks** a downloaded archive into the folder of the mods | that extension; and mods are put up as an archive **with the `.ommod` in it**, so the file arrives whole |
+| **Vortex** | their mod manager, GPL-3.0 ([source](https://github.com/nexus-mods/vortex)) | open source, no price named; for each game an extension of three files: description, picture, a small script that names the folder ([page](https://github.com/Nexus-Mods/Vortex/wiki/LEGACY-General-Creating-a-game-extension/Home), changed 2025-05-19). It **unpacks** a downloaded archive into the folder of the mods | that extension; and mods are put up as an archive **with the `.ommod` in it**, so the file arrives whole |
 | **mod.io** | store and interface for mods inside games | decided against (S63). For the record: free for permitted users, its brand must be shown, key needed also for reading, may be ended at any time without notice ([terms](https://mod.io/legal/apiterms), no date on the page) | nothing |
 
 The folder is plain and always at one place (`mods` beside the folder of the saves), unknown files in it do no harm, a mod is one file: any manager that can copy files works. When a player drops an archive on the
