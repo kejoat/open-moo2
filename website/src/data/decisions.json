@@ -47,38 +47,6 @@
 			"why": "Closer than twice the nebulae turn into squares; without the fade the names jump; and only a nebula that grows keeps the stars inside that are slowed down by it."
 		},
 		{
-			"id": "Q51",
-			"when": "now",
-			"issue": 538,
-			"title": "Main menu and game menu of the Remake, as they are built: is there still a detail to change?",
-			"asked": "2026-12-24",
-			"about": "You chose a, Options and Mods in a row each, and the menus are built that way now. The pictures show the running program beside a real screenshot of the original, enlarged. The three details that stood out before are worked in: Campaign is as wide as the original's words, the new letters have the same slightly uneven paint as the painted ones, and the Y in Gameplay and Accessibility stands closer. If everything fits, click a. If you see something else, write it in the note; words and letters can be changed at any time.",
-			"pictures": [
-				{ "title": "Main menu as it is built, four times enlarged", "note": "Left a real screenshot of the original, right our program. New are the words Campaign, Options and Mods. Continue and Load Game are dimmed at the right only because this test had no saved game.", "images": [
-					{ "file": "q51-26.webp", "label": "Original at the left, built at the right", "alt": "Main menu as it is built, four times enlarged. Original at the left, built at the right", "width": 2216, "height": 1328 }
-				] },
-				{ "title": "Game menu as it is built, four times enlarged", "note": "Left a real screenshot of the original, right our program.", "images": [
-					{ "file": "q51-27.webp", "label": "Original at the left, built at the right", "alt": "Game menu as it is built, four times enlarged. Original at the left, built at the right", "width": 2664, "height": 1568 }
-				] },
-				{ "title": "Both menus in a German game, whole 4:3 screen", "note": "Three times enlarged, both from our program.", "images": [
-					{ "file": "q51-28.webp", "label": "Main menu at the left, game menu at the right, in German", "alt": "Both menus in a German game, whole 4:3 screen. Main menu at the left, game menu at the right, in German", "width": 3864, "height": 1440 }
-				] },
-				{ "title": "Main menu, whole 4:3 screen", "note": "Three times enlarged.", "images": [
-					{ "file": "q51-29.webp", "label": "Original at the left, built at the right", "alt": "Main menu, whole 4:3 screen. Original at the left, built at the right", "width": 3864, "height": 1440 }
-				] },
-				{ "title": "Game menu, whole 4:3 screen", "note": "Three times enlarged. The two games are different ones, so the stars differ.", "images": [
-					{ "file": "q51-30.webp", "label": "Original at the left, built at the right", "alt": "Game menu, whole 4:3 screen. Original at the left, built at the right", "width": 3864, "height": 1440 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Everything fits", "means": "The menus stay as they are built, with Options and Mods in a row each." },
-				{ "key": "b", "name": "Yes, but Options and Mods share a row", "means": "Both menus are built as in the pictures. The monitor has eight rows and covers less of the picture behind it, but these two buttons are shorter than the others and their letters narrower." },
-				{ "key": "c", "name": "Not yet, change something", "means": "Write in the note which menu and what, for example a letter or a word. It is changed in one of the next versions." }
-			],
-			"recommend": "a",
-			"why": "All buttons of the main menu stay alike, as in the original. In one row there is so little room that Optionen and Mods need narrower letters than any word of the original has."
-		},
-		{
 			"id": "Q50",
 			"when": "now",
 			"issue": 618,
@@ -137,6 +105,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S93", "issue": 538, "date": "2026-12-24", "title": "Main menu and game menu of the Remake: they fit as they are built", "decision": "The main menu with Campaign, Options and Mods in a row each and the wider game menu stay as they are built, compared enlarged with the original.", "effect": "The menus come with batch 135. Words and letters can still be changed at any time." },
 		{ "id": "S92", "issue": 632, "date": "2026-12-24", "title": "13 empires, score page: one row, side by side where there is room, else like cards", "decision": "Up to twelve beaten empires stand in one row. On a wide window the page is longer and the pictures stand side by side; only where the room does not suffice, as on a 4:3 screen, they overlap like cards.", "effect": "Built that way already: from Full HD on nothing overlaps." },
 		{ "id": "S91", "issue": 540, "date": "2026-12-24", "title": "Settings pages: as high as needed, with Accept, Default and Cancel", "decision": "Each page is only as high as its lines need. At the bottom stand three buttons: Accept, Default and Cancel (German: Abbrechen). Cancel leaves the page and keeps nothing that was changed on it. The pages become a little wider if the buttons need it, which also gives the descriptions more room.", "effect": "One can try settings without fear: Cancel brings everything back." },
 		{ "id": "S90", "issue": 701, "date": "2026-12-24", "title": "Three new figures: right as built, the chance of a breakthrough moves to the left", "decision": "The tax rate and the sentence about the settlers stay as they are built. In the research box the chance of a breakthrough stands left-aligned at the left edge of the dark area; the research points stay right-aligned at the right edge, as in the original.", "effect": "Chance and points can be told apart at once." },
