@@ -371,7 +371,24 @@ std::string no_multiplayer_save(const Session& session) {
     return std::ranges::any_of(lists.front().slots, for_several) ? std::string{} : h_text(session, kHNoneForSeveral);
 }
 
-// The original's list of the set-up, with its faults: no month in the dates, and a refused slot is named one too low.
+MultiplayerListFixes multiplayer_list_fixes(const std::optional<std::vector<std::string>>& chosen) {
+    const auto has = [&](std::string_view id) { return chosen && std::ranges::find(*chosen, id) != chosen->end(); };
+    return {.month = has("fix.ui.load_list_month"), .slot_number = has("fix.ui.load_slot_number")};
+}
+
+int refused_slot_number(const MultiplayerListFixes& fixes, std::size_t row) noexcept {
+    return static_cast<int>(row) + (fixes.slot_number ? 1 : 0);
+}
+
+std::string multiplayer_list_date(const MultiplayerListFixes& fixes, std::string_view month, int day, int year,
+                                  int hour, int minute) {
+    // The original leaves the month's place empty; with the fix the line is that of the main menu's list.
+    return std::format("{:>3} {:2}, {:<4}  {:02}:{:02}", fixes.month ? month : std::string_view{}, day, year, hour,
+                       minute);
+}
+
+// The original's list of the set-up, with its faults (no month in the dates, a refused slot named one too low) unless
+// the bug-fix menu mends them.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(const Options& options,
                                                                               Session& session) {
     if (!session.assets) {
@@ -387,6 +404,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
         return Unexpected<std::string>{warning.error()};
     }
     const auto slots = std::make_shared<std::array<SaveSlot, kSaveSlots>>(list_saves(session).front().slots);
+    const MultiplayerListFixes fixes = multiplayer_list_fixes(session.last_rules_classic);
+    OPENMOO2_LOG_DEBUG("app", "saves for several: fixes month={} slot number={}", fixes.month, fixes.slot_number);
     ui::MultiplayerLoadScreen::Rows rows;
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const SaveSlot& slot = (*slots)[i];
@@ -397,18 +416,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
                    .name = empty ? h_text(session, kHEmptySlot) : line.name,
                    .stardate = empty ? std::string{kDamagedMark} : line.stardate};
         if (!empty && slot.time) {
-            rows[i].date = std::format("    {:2}, {:<4}  {:02}:{:02}", slot.time->day, slot.time->year, slot.time->hour,
-                                       slot.time->minute);
+            const int month = slot.time->month;
+            const std::string name = month >= 1 && month <= 12
+                                         ? h_text(session, kHFirstMonth + static_cast<std::size_t>(month) - 1)
+                                         : std::string{};
+            rows[i].date =
+                multiplayer_list_date(fixes, name, slot.time->day, slot.time->year, slot.time->hour, slot.time->minute);
         }
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::MultiplayerLoadScreen>(
         std::move(*art), std::move(rows),
-        [&options, &session, slots, fonts = (*art)->base.fonts, warning = *warning,
+        [&options, &session, slots, fixes, fonts = (*art)->base.fonts, warning = *warning,
          boxes = *boxes](std::size_t row) -> ui::Transition {
             const SaveSlot& slot = (*slots)[row];
             if (!for_several(slot)) {
                 return ui::Transition::push(std::make_unique<ui::WarningBoxScreen>(
-                    warning, fonts, h_text(session, kHNotForSeveral, static_cast<int>(row)), std::nullopt));
+                    warning, fonts, h_text(session, kHNotForSeveral, refused_slot_number(fixes, row)), std::nullopt));
             }
             if (slot.state == SlotState::network) {
                 return not_loadable(session, boxes, slot);

@@ -46,7 +46,8 @@ and 38 right of the left edge: name (font 2, 9 further right, centred in 22 rows
 0x90 on (4, 8, 1) .. (5, 50, 4). Text: slot 0 = 0x90, the others 0x93 for a row that cannot be loaded, 0x97 for one that can, 0x99 under the pointer,
 where the name alone pulses (-2 .. 4). A game of any kind for several humans is bright, a game of one and an empty slot (E "empty slot", date "invalid")
 are dark. **One click on a bright row loads it** and leads to the choice of the next player; there is no LOAD button. A dark row opens a notice (H 0xFD)
-whose number is one too low, and the dates have no month: two faults of the original, kept in Classic. No save for several at all: notice H 0xF4 instead of the list (*static*). Escape or cancel (`MULTIGM.LBX` 257 at (191, 344)) goes back to the kind of game.
+whose number is one too low, and the dates have no month: two faults of the original, kept in Classic unless the bug-fix menu mends them (`fix.ui.load_list_month`,
+`fix.ui.load_slot_number`, #604). No save for several at all: notice H 0xF4 instead of the list (*static*). Escape or cancel (`MULTIGM.LBX` 257 at (191, 344)) goes back to the kind of game.
 
 **The galaxy.** The humans are the first players of the list, in the order in which they chose. The computer players draw their races and colours after
 them as in a game of one; a taken one is drawn again. *Verified*: from the same seed the remake makes the same map for both humans.

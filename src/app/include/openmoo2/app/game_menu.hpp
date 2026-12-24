@@ -3,10 +3,14 @@
 #pragma once
 // The game menu behind the GAME button, and Continue / Load of the main menu (#236, docs/re/game-menu.md): connects
 // the screens of ui/game_menu.hpp with the save games of save_slots.hpp.
+#include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -31,6 +35,19 @@ struct GameMenuHost {
 // `several`: opened by LOAD in the multi-player set-up, a game of one player is refused with a word where to load it.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options& options,
                                                                                 Session& session, bool several = false);
+// The two faults of the original's list for several (#604): a refused slot is named one too low, the dates have no
+// month. Each is mended only by its entry of the bug-fix menu.
+struct MultiplayerListFixes {
+    bool month = false;        // fix.ui.load_list_month
+    bool slot_number = false;  // fix.ui.load_slot_number
+};
+// The list stands before a game, so the choice of the last new Classic game counts; none yet = the original.
+[[nodiscard]] MultiplayerListFixes multiplayer_list_fixes(const std::optional<std::vector<std::string>>& chosen);
+// The number the notice names for the refused row `row` (0 = the first slot).
+[[nodiscard]] int refused_slot_number(const MultiplayerListFixes& fixes, std::size_t row) noexcept;
+// The date line of a slot; `month` is the data's short name of it.
+[[nodiscard]] std::string multiplayer_list_date(const MultiplayerListFixes& fixes, std::string_view month, int day,
+                                                int year, int hour, int minute);
 // Classic: the original's own list behind that button (docs/re/hotseat.md, #586).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(const Options& options,
                                                                                             Session& session);
