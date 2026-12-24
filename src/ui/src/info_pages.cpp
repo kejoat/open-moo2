@@ -6,6 +6,7 @@
 
 #include "info_draw.hpp"
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 
@@ -41,8 +42,11 @@ constexpr std::int32_t kGraphTop = 140;
 constexpr std::int32_t kGraphHeight = kAxisY - kGraphTop;  // of the highest value
 constexpr std::int32_t kGraphRows = 25;                    // tick marks above the crossing
 
-// The race cards: a plate and the corner of its text. There are never more than eight.
-constexpr std::size_t kMostCards = 8;
+// The race cards: a plate and the corner of its text. There are eight, in a larger game as many as empires.
+constexpr std::size_t kEight = 8;
+std::size_t most_cards(const sim::InfoView& view) {
+    return view.stat_empires.size() > kEight ? static_cast<std::size_t>(sim::kMostEmpires) : kEight;
+}
 constexpr std::int32_t kCardHeight = 164;
 // One race card of the races page.
 struct RaceCard {
@@ -94,20 +98,62 @@ void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     }
 }
 
+// The names over the graph stand three to a column. The original has three columns; more than nine empires get up to
+// five narrower ones in a smaller font.
+constexpr std::size_t kNameRows = 3;
+constexpr std::int32_t kNameTop = 64;
+constexpr std::int32_t kNamePitch = 19;
+struct NamePlaces {
+    std::int32_t left = 0;
+    std::int32_t step = 0;
+    std::size_t font = 4;
+    std::int32_t down = 0;   // of the smaller letters in their line
+    std::int32_t width = 0;  // of a name, 0 = as long as it is
+};
+NamePlaces name_places(std::size_t count, const InfoPlaces& places) {
+    if (count > 3 * kNameRows) {
+        const std::int32_t sign = access_signs() ? kSignBox + 1 : 0;
+        const auto columns = static_cast<std::int32_t>((count + kNameRows - 1) / kNameRows);
+        const std::int32_t step = (386 + places.extra()) / columns;
+        return {224 + sign, step, 2, 3, step - 4 - sign};
+    }
+    return {places.middle() + (count <= 3 ? 351 : (count <= 6 ? 295 : 233)), count <= 6 ? 150 : 122};
+}
+render::Point name_place(const NamePlaces& p, std::size_t k) {
+    return {p.left + p.step * static_cast<std::int32_t>(k / kNameRows),
+            kNameTop + kNamePitch * static_cast<std::int32_t>(k % kNameRows)};
+}
+
 // The empires' names over the graph.
 void draw_names(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
-    const std::size_t count = view.graph_empires.size();
-    const std::int32_t left = state.places.middle() + (count <= 3 ? 351 : (count <= 6 ? 295 : 233));
-    const std::int32_t step = count <= 6 ? 150 : 122;
-    for (std::size_t k = 0; k < count; ++k) {
-        const auto column = static_cast<std::int32_t>(std::min<std::size_t>(k / 3, 2));
-        const std::int32_t row = static_cast<std::int32_t>(k) - 3 * column;
+    const NamePlaces places = name_places(view.graph_empires.size(), state.places);
+    for (std::size_t k = 0; k < view.graph_empires.size(); ++k) {
+        const render::Point at = name_place(places, k);
         const sim::InfoEmpire& e = view.graph_empires[k];
-        print(surface, *art.fonts, style(4, empire_text(surface, e.colour)), {left + column * step, 64 + 19 * row},
-              e.race);
-        draw_empire_sign(surface, {left + column * step - kSignBox / 2 - 1, 71 + 19 * row}, e.colour);
+        render::TextStyle text = style(places.font, empire_text(surface, e.colour));
+        std::string name = e.race;
+        if (places.width > 0 && render::text_width(*art.fonts, text, name) > places.width) {
+            text.font = 1;  // a long name of a custom race; then it is cut
+            while (render::text_width(*art.fonts, text, name) > places.width) {
+                name.pop_back();
+            }
+        }
+        print(surface, *art.fonts, text, {at.x, at.y + places.down}, name);
+        if (state.lit == static_cast<int>(k)) {  // a frame around the name of the lit curve
+            const std::int32_t right = at.x + render::text_width(*art.fonts, text, name) + 2;
+            const std::uint8_t frame = text.colours[7];
+            const std::int32_t top = at.y - 1;
+            const std::int32_t bottom = at.y + kNamePitch - 4;
+            line(surface, {at.x - 4, top}, {right, top}, frame);
+            line(surface, {at.x - 4, bottom}, {right, bottom}, frame);
+            line(surface, {at.x - 4, top}, {at.x - 4, bottom}, frame);
+            line(surface, {right, top}, {right, bottom}, frame);
+        }
+        draw_empire_sign(surface, {at.x - kSignBox / 2 - 1, at.y + 7}, e.colour);
     }
 }
+
+constexpr std::uint8_t kFaintCurve = 183;  // between the lines of the page and its axes
 
 // The chosen curves, one per empire, with its sign at the end.
 void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
@@ -122,19 +168,27 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
                static_cast<std::int32_t>(height) * state.places.graph_height() / kGraphHeight;
     };
     print(surface, *art.fonts, style(1, kNormal), {246, 138}, std::format("{}", curves.limit));
-    for (std::size_t k = view.graph_empires.size(); k-- > 0;) {  // the viewer's curve is on top
-        const std::uint8_t colour = empire_text(surface, view.graph_empires[k].colour)[7];
+    // The viewer's curve is on top, a lit one over it; the others have the green of the page then.
+    std::vector<std::size_t> order;
+    for (std::size_t k = view.graph_empires.size(); k-- > 0;) {
+        order.push_back(k);
+    }
+    const auto lit = state.lit < 0 ? view.graph_empires.size() : static_cast<std::size_t>(state.lit);
+    std::ranges::stable_partition(order, [lit](std::size_t k) { return k != lit; });
+    for (const std::size_t k : order) {
+        const bool faint = lit < view.graph_empires.size() && k != lit;
+        const std::uint8_t colour = faint ? kFaintCurve : empire_text(surface, view.graph_empires[k].colour)[7];
         for (std::size_t i = 0; i + 1 < curves.heights[k].size(); ++i) {
             const auto turn = static_cast<std::int32_t>(i);
             const std::int32_t x = kAxisX + turn * step * state.places.graph() / kGraphWidth;
             const std::int32_t next_x = kAxisX + (turn + 1) * step * state.places.graph() / kGraphWidth;
             const std::int32_t y = row_of(curves.heights[k][i]);
             const std::int32_t next = row_of(curves.heights[k][i + 1]);
-            line(surface, {x + 1, y + 1}, {next_x + 1, next + 1}, kDarkLine);
+            line(surface, {x + 1, y + 1}, {next_x + 1, next + 1}, k == lit ? colour : kDarkLine);
             line(surface, {x, y}, {next_x, next}, colour);
         }
         // The sign at the end of the curve; the curves' ends stand apart so that equal values stay readable.
-        if (curves.heights[k].size() > 1) {
+        if (curves.heights[k].size() > 1 && !faint) {
             const auto last = static_cast<std::int32_t>(curves.heights[k].size() - 1);
             draw_empire_sign(surface,
                              {kAxisX + last * step * state.places.graph() / kGraphWidth + 1 +
@@ -226,7 +280,7 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
     const std::size_t cards = state.places.cards();
     for (std::size_t slot = 0; slot < cards; ++slot) {
         const std::size_t k = state.race_page * cards + slot;
-        if (k >= kMostCards) {
+        if (k >= most_cards(view)) {
             break;
         }
         const RaceCard card = race_card(state.places, slot);
@@ -263,6 +317,25 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
             print_centred(surface, fonts, red, centre, at.y + 13, art.eliminated);
         }
     }
+}
+
+std::size_t race_pages(const sim::InfoView& view, const InfoPlaces& places) noexcept {
+    return std::max<std::size_t>((view.stat_empires.size() + places.cards() - 1) / places.cards(), 1);
+}
+
+bool lights_curves(const sim::InfoView& view) noexcept {
+    return view.graph_empires.size() > kEight;
+}
+
+int name_at(const sim::InfoView& view, const InfoPlaces& places, render::Point at) {
+    const NamePlaces names = name_places(view.graph_empires.size(), places);
+    for (std::size_t k = 0; k < view.graph_empires.size(); ++k) {
+        const render::Point corner = name_place(names, k);
+        if (render::Rect{corner.x - 3, corner.y - 1, names.step - 3, kNamePitch}.contains(at)) {
+            return static_cast<int>(k);
+        }
+    }
+    return -1;
 }
 
 // Help places of the race cards.

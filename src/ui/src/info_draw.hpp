@@ -79,6 +79,12 @@ void print_justified(Surface& surface, const render::FontSet& fonts, const rende
 void draw_history_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state);
 void draw_technology_page(Surface& surface, const InfoArt& art, const InfoState& state);
 void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state);
+// The pages of the race statistics (at least one).
+[[nodiscard]] std::size_t race_pages(const sim::InfoView& view, const InfoPlaces& places) noexcept;
+// A game with more than 8 empires in the graph: a click on a name lights its curve. The empire whose name is at the
+// point, or -1.
+[[nodiscard]] bool lights_curves(const sim::InfoView& view) noexcept;
+[[nodiscard]] int name_at(const sim::InfoView& view, const InfoPlaces& places, render::Point at);
 // The help areas of the lines of the statistics page (none on the other pages).
 [[nodiscard]] std::vector<help::StatisticsHelp> statistics_help(const sim::InfoView& view, const InfoState& state);
 
