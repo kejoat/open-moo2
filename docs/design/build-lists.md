@@ -26,6 +26,8 @@ random draw. The original's queue keeps its seven places.
 - **The list's trade goods or housing** takes the place of the other one at the end of the queue (every new colony
   starts with trade goods), and the window's note says so. Only when the list is put on or the colony is new, never when
   waiting items come in later: an order given by hand since then stays. A repeated item is never replaced.
+- **A repeated item bought this turn** stays first and keeps its mark, whatever the rule options say: the whole list waits
+  and goes before it at the next turn (#932).
 - **What does not fit waits:** a building not yet known, one that needs another first, everything beyond the seven places.
   At the start of every turn the program orders what has become possible, in the order of the list.
 - A new list replaces what waited at the colony. The line "Nothing shall wait any more" in the window forgets it. What

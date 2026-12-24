@@ -26,14 +26,16 @@ BuildPlan plan_build_list(const BuildScreenView& view, const std::vector<std::in
     std::vector<std::int16_t> queue;
     std::ranges::copy_if(view.queue, std::back_inserter(queue), [](std::int16_t q) { return q != kQueueEmpty; });
     BuildPlan plan;
-    // The place before the first item that never ends; a bought item keeps the first place.
+    // The place before the first item that never ends (what never ends cannot be bought, so a bought one stays first).
     const auto place = [&] {
         std::size_t at = 0;
         while (at < queue.size() && !endless(queue[at]) && (at + 1 >= queue.size() || queue[at + 1] != kQueueRepeat)) {
             ++at;
         }
-        return at == 0 && view.bought != 0 && !queue.empty() ? std::size_t{1} : at;
+        return at;
     };
+    // The repeated item was bought this turn: it stays first and its mark behind it, so nothing has a place (#932).
+    const bool closed = view.bought != 0 && queue.size() > 1 && queue[1] == kQueueRepeat;
     for (const std::int16_t code : items) {
         const bool never_ends = endless(code);
         if (std::ranges::find(queue, code) != queue.end() || (!never_ends && built(code))) {
@@ -52,7 +54,7 @@ BuildPlan plan_build_list(const BuildScreenView& view, const std::vector<std::in
             continue;  // the colony has something endless, and a second one would never have its turn
         }
         const bool possible = never_ends || std::ranges::find(view.building_ids, code) != view.building_ids.end();
-        if (!possible || queue.size() >= static_cast<std::size_t>(kQueueSlots)) {
+        if (!possible || closed || queue.size() >= static_cast<std::size_t>(kQueueSlots)) {
             plan.waiting.push_back(code);
             continue;
         }

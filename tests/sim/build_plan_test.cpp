@@ -67,6 +67,25 @@ TEST_CASE("build plan: new items go before what never ends", "[sim][build-lists]
     sim::BuildScreenView bought = view_of({-50, sim::kQueueRepeat}, some);
     bought.bought = 20;
     CHECK(sim::plan_build_list(bought, {1}, nothing).queue[0] == -50);
+    // An item bought this turn without a mark keeps the first place, the new one comes behind it.
+    sim::BuildScreenView single = view_of({30, -50, sim::kQueueRepeat}, some);
+    single.bought = 20;
+    CHECK(queue_of(sim::plan_build_list(single, {1}, nothing)) == Items{30, 1, -50, sim::kQueueRepeat});
+}
+
+TEST_CASE("build plan: a repeated item bought this turn keeps its mark, the list waits a turn (#932)",
+          "[sim][build-lists]") {
+    sim::BuildScreenView view = view_of({-50, sim::kQueueRepeat}, {5, 6});
+    view.bought = 100;
+    const auto closed = sim::plan_build_list(view, {5, 40, 6, sim::kQueueHousing}, nothing, true);
+    CHECK(queue_of(closed) == Items{-50, sim::kQueueRepeat});
+    CHECK(closed.added == 0);
+    CHECK(closed.waiting == Items{5, 40, 6});
+    // The next turn nothing is bought any more: the waiting items go before the repeated one.
+    view.bought = 0;
+    const auto later = sim::plan_build_list(view, closed.waiting, nothing);
+    CHECK(queue_of(later) == Items{5, 6, -50, sim::kQueueRepeat});
+    CHECK(later.waiting == Items{40});
 }
 
 TEST_CASE("build plan: the list's closing item replaces the other endless one at the end", "[sim][build-lists]") {
