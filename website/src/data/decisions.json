@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q77",
+			"when": "later",
+			"issue": 996,
+			"title": "Refit ordered and then CANCEL: should the ship be lost?",
+			"asked": "2026-12-24",
+			"about": "You order a refit of a warship on the build screen, change your mind and leave the screen with CANCEL. In the original the ship is gone then, although nothing was built and nothing refitted; our program does the same in both modes. Classic stays as the original in any case. The question is only about the Remake.",
+			"options": [
+				{ "key": "a", "name": "The Remake keeps the ship", "means": "CANCEL really takes everything back. A repair with a switch of its own, on in the Remake; in Classic it can be switched on in the bug-fix menu." },
+				{ "key": "b", "name": "As in the original", "means": "The ship is lost. We would only add a warning before it happens." }
+			],
+			"recommend": "a",
+			"why": "Nobody expects to lose a ship by CANCEL; it looks like a slip of the original, and it fits your wish to repair such faults in the Remake."
+		},
+		{
 			"id": "Q76",
 			"when": "later",
 			"issue": 891,
