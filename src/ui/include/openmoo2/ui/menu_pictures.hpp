@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -34,6 +35,9 @@ using MenuFaces = std::array<Picture, kMenuLooks>;  // by MenuLook
 
 // The six painted buttons of the player's data, in the original's order.
 using PaintedMenu = std::array<MenuFaces<PixelImage>, 6>;
+// Loads them; none when a picture has another size than the one the rows were measured on (a mod): then the original's
+// menu is kept.
+[[nodiscard]] std::optional<PaintedMenu> load_painted_menu(Assets& assets);
 using MonitorButtons = std::array<MenuFaces<PixelImage>, kMainMenuRows.size()>;  // as kMainMenuRows
 // The nine buttons. English keeps the painted words, German has all words in our letters.
 [[nodiscard]] MonitorButtons make_monitor_buttons(const PaintedMenu& painted, const formats::Vga6Palette& palette,

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/menu_space.hpp"
 
 namespace openmoo2::ui {
@@ -232,6 +233,7 @@ std::shared_ptr<const render::Sprite> to_sprite(const PixelImage& image) {
 
 namespace {
 
+constexpr std::int32_t kBlockLeft = 415, kBlockWidth = 153;  // the buttons on the monitor
 constexpr std::size_t kPlainModel = 3;  // the painted button that new ones are made of: MULTI PLAYER
 // The part of a button's face that the words may take.
 constexpr std::int32_t kFaceLeft = 9, kFaceRight = 145, kFaceTop = 4, kFaceBottom = 19;
@@ -371,6 +373,25 @@ constexpr std::int32_t monitor_row(std::int32_t y) noexcept {
 
 }  // namespace
 
+std::optional<PaintedMenu> load_painted_menu(Assets& assets) {
+    constexpr std::size_t kFirstEntry = 3;
+    constexpr std::array<std::int32_t, 6> kHeights{23, 22, 23, 22, 23, 22};
+    PaintedMenu out;
+    for (std::size_t b = 0; b < out.size(); ++b) {
+        for (std::size_t k = 0; k < kMenuLooks; ++k) {
+            const auto sprite = assets.sprite("MAINMENU.LBX", kFirstEntry + kMenuLooks * b + k);
+            const render::Size size = sprite ? (*sprite)->size : render::Size{};
+            if (size.w != kBlockWidth || size.h != kHeights.at(b)) {
+                OPENMOO2_LOG_INFO("ui", "main menu: button {} is {}x{}, not {}x{}: the original's menu is kept", b,
+                                  size.w, size.h, kBlockWidth, kHeights.at(b));
+                return std::nullopt;
+            }
+            out.at(b).at(k) = to_pixels(**sprite);
+        }
+    }
+    return out;
+}
+
 MonitorButtons make_monitor_buttons(const PaintedMenu& painted, const formats::Vga6Palette& palette,
                                     Language language) {
     Paints paints(palette);
@@ -449,7 +470,6 @@ constexpr std::array<OpeningBlock, 29> kTurning{{
     {421, 573, 1728, 1729, 3064, 3061}, {420, 572, 1729, 1729, 3062, 3060},
 }};
 constexpr std::array<std::int32_t, 7> kSliding{419, 417, 416, 415, 414, 414, 414};  // from picture 37 on: flat
-constexpr std::int32_t kBlockLeft = 415, kBlockWidth = 153;
 
 OpeningBlock opening_block(std::size_t picture) noexcept {
     const std::size_t n = picture - kFirstBlock;

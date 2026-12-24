@@ -47,7 +47,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 35> kHelp{{
+constexpr std::array<KeyHelp, 37> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -66,7 +66,7 @@ constexpr std::array<KeyHelp, 35> kHelp{{
     {"U", "U", "Take back the last order", "Letzten Befehl zurücknehmen", &ComfortFeatures::undo_orders},
     {"V", "V", "Watch the game again", "Spiel noch einmal ansehen", &ComfortFeatures::replays},
     {"H", "H", "Encyclopedia", "Enzyklopädie", &ComfortFeatures::encyclopedia},
-    {"G", "G", "Save, load, quit", "Speichern, laden, beenden", nullptr},
+    {"G", "G", "Save, load, settings, quit", "Speichern, laden, Einstellungen, beenden", nullptr},
     {"Tab", "Tab", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys},
     {"Shift + Tab", "Umschalt + Tab", "Next fleet without orders", "Nächste Flotte ohne Befehl",
      &ComfortFeatures::idle_keys},
@@ -88,6 +88,8 @@ constexpr std::array<KeyHelp, 35> kHelp{{
     {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},
     {"Arrow keys", "Pfeiltasten", "Scroll the zoomed map", "Vergrößerte Karte verschieben", nullptr},
     {"F5 / F9", "F5 / F9", "Quick save / quick load", "Sofort speichern / laden", &ComfortFeatures::quick_save},
+    {"G U P C I A", "G U P C I A", "Menus: pages of the settings", "Menüs: Seiten der Einstellungen", nullptr},
+    {"O / A", "O / A", "Main menu: options / campaign", "Hauptmenü: Optionen / Kampagne", nullptr},
     {"F10 / F11", "F10 / F11", "Settings / full screen (Alt + Enter)", "Einstellungen / Vollbild (Alt + Enter)",
      nullptr},
     {"Esc", "Esc", "Back, game menu", "Zurück, Spielmenü", nullptr},

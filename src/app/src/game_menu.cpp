@@ -356,7 +356,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options&
     if (!session.assets) {
         return Unexpected<std::string>{"load list: the data is not open"};
     }
-    auto art = ui::load_game_menu_art(*session.assets, true);
+    auto art =
+        ui::load_game_menu_art(*session.assets, true, menu_language(session), main_menu_saves(session).can_continue);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }

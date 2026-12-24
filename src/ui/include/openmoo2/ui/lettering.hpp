@@ -5,7 +5,8 @@
 // "Lettering"): wide capitals with thick stems and thin bars, and the small letters of the list tabs. The original's
 // buttons are pictures, in English in every edition, so there is no font to take. The letters here are our own
 // drawings, made from rules (stems, bars, slants, rounded corners) on a grid of quarter pixels; a long word gets
-// narrower letters by the same rules. Nothing of the game's pictures is in it.
+// narrower letters by the same rules. Nothing of the game's pictures is in it. The menus have letters of their own
+// (menu_letters.hpp).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -67,24 +68,6 @@ inline constexpr LetterStyle kHeadingLetters{.height = 8,
                                              .gap = {2, 1, 1, 1, 1},
                                              .bar = 5,
                                              .special = 50};
-// The narrow upright capitals of the game menu (#538) and the heavy ones of the main menu's monitor (#539).
-inline constexpr LetterStyle kMenuLetters{.height = 10,
-                                          .width = 7,
-                                          .stem = {10, 9, 9, 8, 7},
-                                          .shrink = {0, 1, 1, 2, 2},
-                                          .gap = {1, 1, 1, 1, 1},
-                                          .bar = 6,
-                                          .space = 4,
-                                          .special = 50};
-inline constexpr LetterStyle kMonitorLetters{.height = 10,
-                                             .width = 13,
-                                             .stem = {20, 18, 16, 14, 12},
-                                             .shrink = {0, 2, 4, 5, 6},
-                                             .gap = {3, 2, 2, 1, 1},
-                                             .bar = 7,
-                                             .thin = 11,
-                                             .round = 6,
-                                             .space = 8};
 
 // Colours of a word. Edges are mixed with what is already on the screen, then matched to the screen's palette.
 struct LetterLook {
@@ -94,7 +77,6 @@ struct LetterLook {
     std::optional<formats::Vga6> shadow{};  // darkens the pixels right of and below the strokes
     formats::Vga6 glow{63, 63, 63};         // brightens the pixels next to the strokes ...
     std::int32_t glow_percent = 0;          // ... by this much
-    std::int32_t opaque_percent = 100;      // less: the ground's pattern (a monitor's lines) shows through the letters
 };
 
 // A word as cover values 0 .. kLetterFull, row by row; the capitals start `kLetterRowsAbove` rows below the top.
@@ -111,14 +93,10 @@ struct LetterWord {
 
 // Whether every character of the text has a drawing: a word is never written in two styles.
 [[nodiscard]] bool can_letter(std::string_view utf8);
-// The word in one tier (0 = the widest); `widen` = pixels to share out among its letters.
-[[nodiscard]] LetterWord letter_word(std::string_view utf8, const LetterStyle& style, std::size_t tier,
-                                     std::int32_t widen = 0);
+// The word in one tier (0 = the widest).
+[[nodiscard]] LetterWord letter_word(std::string_view utf8, const LetterStyle& style, std::size_t tier);
 // The word in the widest tier that is not wider than `room` (the narrowest when none is).
 [[nodiscard]] LetterWord fitted_word(std::string_view utf8, const LetterStyle& style, std::int32_t room);
-// The word exactly `width` pixels wide where it can be: the tier that fits, its letters widened evenly (the main menu's
-// words all have one width).
-[[nodiscard]] LetterWord filled_word(std::string_view utf8, const LetterStyle& style, std::int32_t width);
 // Draws a word; `at` is the upper left corner of its capitals.
 void draw_word(NativePainter& painter, const LetterWord& word, const LetterLook& look, render::Point at);
 
