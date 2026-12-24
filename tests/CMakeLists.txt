@@ -17,6 +17,18 @@ target_link_libraries(openmoo2_tests PRIVATE ${OPENMOO2_MODULES} Catch2::Catch2W
 find_package(openmoo2-lua CONFIG REQUIRED)
 target_link_libraries(openmoo2_tests PRIVATE openmoo2-lua::lua)
 openmoo2_configure_target(openmoo2_tests)
+# The room for scripts with a realloc that can refuse: only a program of its own can replace it.
+set(OPENMOO2_ROOM_DIR "${PROJECT_SOURCE_DIR}/src/scripting")
+add_executable(openmoo2_script_refusal_tests scripting/refusal/refused_requests.cpp quiet_crt_dialogs.cpp
+               "${OPENMOO2_ROOM_DIR}/src/campaign_api.cpp" "${OPENMOO2_ROOM_DIR}/src/lua_engine.cpp"
+               "${OPENMOO2_ROOM_DIR}/src/room.cpp" "${OPENMOO2_ROOM_DIR}/src/room_library.cpp"
+               "${OPENMOO2_ROOM_DIR}/src/script_host.cpp")
+set_source_files_properties("${OPENMOO2_ROOM_DIR}/src/room.cpp" PROPERTIES COMPILE_OPTIONS
+    "$<IF:$<CXX_COMPILER_ID:MSVC>,/FI,-include>;${CMAKE_CURRENT_SOURCE_DIR}/scripting/review/refuse_memory.hpp")
+target_include_directories(openmoo2_script_refusal_tests PRIVATE "${OPENMOO2_ROOM_DIR}/include")
+target_link_libraries(openmoo2_script_refusal_tests PRIVATE openmoo2::core openmoo2-lua::lua Catch2::Catch2WithMain)
+openmoo2_configure_target(openmoo2_script_refusal_tests)
+catch_discover_tests(openmoo2_script_refusal_tests)
 # The data-gated viewer test reads the reference compositions from docs/.
 target_compile_definitions(openmoo2_tests PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 # Catch2 cases are registered at test time, so the silent environment (no sound, no window) is given here.
