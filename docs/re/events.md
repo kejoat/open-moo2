@@ -109,13 +109,32 @@ kinds only announce.
 | 27 | running: end as for kind 17 |
 | 28 .. 35 | state 5 |
 
+**Faults found 2026-12-24 (#652), all *verified* with the original's routines in the oracle; numbers and switch proposals:
+[`original-bugs.md`](original-bugs.md) 2.5.**
+
+* Kinds 4 and 5: the "other" empire is always empire 0, whoever knows whom (the contact test reads a bit of the first contact byte). In a game
+  with one human that is the human, and the relation routine ignores a human subject: the news comes, no relation changes (2,478 events on 131
+  saves of recorded games).
+* Kind 2 needs a running hyperspace flux (slot 9) besides turn 200; kinds 19 .. 23 may come before their turn only while it runs. The test is the
+  wrong way round.
+* The 1-in-20 "announce again" roll of kinds 2 and 16 comes after the end was decided and overwrites state 5 with 4: the event runs one more turn,
+  and a comet that was shot at strikes again.
+* Kind 15 keeps its amount in a signed word: above 32,767 BC the raid adds money.
+* Kind 24 with `a` = 0 (no research at the star) ends as averted in the next turn.
+* Kind 13 is thrown away after the draw; kind 27 is born finished and never announced.
+* Kinds 19 .. 23, news: slot 19 goes from state 4 to 3 in the per-turn routine, so its attack, defeat and departure are never told; slot 23 tells
+  nothing at its end; the attack stories name the slot's subject, which is -1 there.
+* A monster that attacks and falls together with the last defender (result 0 of the automatic battle) never closes its slot: that kind does not
+  come again.
+
 ## Other writers and readers
 
 * `0x2332C`: a monster of type 10 .. 14 appears or is lost: slot `19 + type - 10` gets subject, target = star (or a =
   empire and timer 0x14 when the star is -1) and state 4. Reached through the wrapper 0xF9711 from step 25: the monster is
   about to **bomb a colony** (type, planet, -1), was **beaten** in an automatic or tactical battle (type, -1, the winner), or
   **went away by itself** after the battles (type, -1, -1; retreat pass 0xE71C9: type 10 always, 11, 12 and 14 with
-  `rnd(2) == 1`, 13 never). With this the next step 28 ends the event; without it the slot would run for ever and the kind could
+  `rnd(2) == 1`, 13 never; the pass runs once after the battles and again for **every** empire in step 29, so with five empires a monster in
+  orbit stays with 1 in 64, *verified* oracle 2026-12-24, #652). With this the next step 28 ends the event; without it the slot would run for ever and the kind could
   not happen again. *Verified* 2026-12-23 in the running original: five prepared saves of a real game (one per kind, 15 turns
   each), every turn equal to the program's.
 * `0x2401F`: a colony disappears: its kind 2, 16, 17 events end (state 3, subject cleared); kind 25, 14, 24 events at its star
