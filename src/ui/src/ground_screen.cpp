@@ -78,6 +78,7 @@ constexpr std::size_t kERebels = 0x1BC;
 constexpr std::size_t kERaceBonus = 0x1B5;
 constexpr std::size_t kELowGravity = 0x16C;
 constexpr std::size_t kESubterranean = 0x1F1;
+constexpr std::size_t kEComputerBonus = 0x7B;
 constexpr std::size_t kEShipRank = 776;    // six rank words of the ship officers
 constexpr std::size_t kEColonyRank = 782;  // and of the colony leaders
 
@@ -179,6 +180,7 @@ std::int32_t centred_text(Surface& surface, const render::FontSet& fonts, const 
 // The texts of the ground combat screen with the names filled in.
 GroundTexts ground_texts(const formats::StringTable& e, const GroundFacts& facts) {
     GroundTexts out;
+    out.whole_strength = facts.whole_strength;
     const std::array<FormatArg, 2> args{std::string_view{facts.planet_name}, std::string_view{facts.race}};
     out.title_fight = format_game_text(estring(e, kETitleFight), args);
     out.title_attacker_lost = format_game_text(estring(e, kETitleHeld), args);
@@ -325,9 +327,17 @@ std::string ground_officer_name(const formats::StringTable& e_strings, bool ship
     return estring(e_strings, (ship_officer ? kEShipRank : kEColonyRank) + rank) + " " + name;
 }
 
+int ground_officer(const sim::ground::Block& block, bool whole_strength) noexcept {
+    const int record = s8(block[0x36]);
+    const bool helps = static_cast<std::int16_t>(sim::ground::word(block, 0x34)) > 0;
+    // The original takes officer 0 for none.
+    return record > 0 || (whole_strength && record == 0 && helps) ? record : -1;
+}
+
 // The bonus lines of one side's summary box, from its troop block.
 std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block, const std::vector<std::string>& tech_names,
-                                          const formats::StringTable& e_strings, const std::string& officer) {
+                                          const formats::StringTable& e_strings, const std::string& officer,
+                                          bool whole_strength) {
     std::vector<GroundLine> lines;
     const auto tech = [&](std::size_t number) {
         const std::size_t at = kTechNameBase + number;
@@ -354,7 +364,10 @@ std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block, const
     if (block[0x32] != 0) {
         lines.push_back({estring(e_strings, kESubterranean), block[0x32]});
     }
-    if (s8(block[0x36]) > 0) {
+    if (const int bonus = s8(block[0x33]); bonus > 0 || (whole_strength && bonus != 0)) {
+        lines.push_back({estring(e_strings, kEComputerBonus), bonus});
+    }
+    if (ground_officer(block, whole_strength) >= 0) {
         lines.push_back({officer, static_cast<std::int16_t>(sim::ground::word(block, 0x34))});
     }
     return lines;
@@ -374,8 +387,8 @@ void draw_troop_column(Surface& surface, const render::FontSet& fonts, std::uint
     const int slot = 2 * static_cast<int>(cls);
     const int count = sim::ground::word(block, 0xA + slot);
     const int hits = block[0x12 + cls];
-    const int strength =
-        static_cast<int>(static_cast<std::int16_t>(sim::ground::word(block, 2 + slot))) - s8(block[0x33]);
+    const int strength = static_cast<int>(static_cast<std::int16_t>(sim::ground::word(block, 2 + slot))) -
+                         (texts.whole_strength ? 0 : s8(block[0x33]));
     centred_text(surface, fonts, style, at.x, at.y + 2 * kTroopLinePitch,
                  format_game_text(texts.combat_format, std::array<FormatArg, 1>{strength}));
     centred_text(

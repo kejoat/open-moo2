@@ -5060,6 +5060,86 @@
 			]
 		},
 		{
+			"id": "fix.ui.troop_numbers",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Numbers of the ground troops",
+				"de": "Zahlen der Bodentruppen"
+			},
+			"sees": {
+				"en": "The strength below the troops is not the sum of the lines above it.",
+				"de": "Die Stärke unter den Truppen ist nicht die Summe der Zeilen darüber."
+			},
+			"when": {
+				"en": "When a computer empire of the two highest levels of difficulty fights on the ground, and when a governor with a skill for ground troops is on the planet.",
+				"de": "Wenn ein Computerreich der zwei höchsten Schwierigkeitsgrade am Boden kämpft, und wenn ein Gouverneur mit einer Fähigkeit für Bodentruppen auf dem Planeten ist."
+			},
+			"right": {
+				"en": "The box shows the strength the fight uses.",
+				"de": "Der Kasten zeigt die Stärke, mit der gekämpft wird."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Shows the whole strength, names the governor and counts him in the garrison box too.",
+				"de": "Zeigt die ganze Stärke, nennt den Gouverneur und zählt ihn auch im Kasten der Garnison mit."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V180",
+				"note": {
+					"en": "The second fault, the governor, is line V181 of the same list.",
+					"de": "Der zweite Fehler, der Gouverneur, ist Zeile V181 derselben Liste."
+				}
+			},
+			"issue": 855,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 843
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 856
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 855
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 843
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 856
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 855
+				}
+			]
+		},
+		{
 			"id": "opt.view.cloaked_ships_stay_hidden",
 			"state": "switch",
 			"group": "screens",

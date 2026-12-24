@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 105> kRegistry{{
+constexpr std::array<RuleOptionDef, 106> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -539,6 +539,13 @@ constexpr std::array<RuleOptionDef, 105> kRegistry{{
      "than 16 captured colonists show a wrong race. Fix: both rows show only the right ones.",
      "1.31: Ein Reich mit weniger als 16 Einwohnern zeigt im Rest der Reihe einen aus einer fremden Kolonie, und "
      "weniger als 16 gefangene Kolonisten zeigen ein falsches Volk. Fix: Beide Reihen zeigen nur die richtigen."},
+    {"fix.ui.troop_numbers", F, true, true, "Numbers of the ground troops", "Zahlen der Bodentruppen",
+     "1.31: in the box of an invasion the strength of a computer empire leaves out a bonus that is listed above "
+     "it, and the governor who helps the troops is not named; the garrison box leaves his points out. Fix: every "
+     "bonus that counts is listed and counted.",
+     "1.31: Im Kasten einer Invasion fehlt der Stärke eines Computerreichs ein Bonus, der darüber steht, und der "
+     "Gouverneur, der den Truppen hilft, wird nicht genannt; der Kasten der Garnison lässt seine Punkte weg. Fix: "
+     "Jeder Bonus, der zählt, steht da und ist mitgezählt."},
     {"opt.combat.auto_may_retreat", O, false, true, "Ships on AUTO may retreat", "Schiffe auf AUTO dürfen fliehen",
      "1.31: when AUTO plays your ships, they fight a hopeless battle to the end; those of the computer players "
      "retreat. "

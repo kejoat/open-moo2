@@ -7,9 +7,12 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
+#include "openmoo2/formats/text.hpp"
 #include "openmoo2/sim/ground.hpp"
 #include "speed_fixture.hpp"
 
@@ -58,6 +61,40 @@ TEST_CASE("ground screen model: the replay equals the sim's fight, round for rou
         CHECK(model.block(1)[0x16] == b[0x16]);
         CHECK(sim::ground::word(model.block(0), 0xC) == sim::ground::word(a, 0xC));
     }
+}
+
+TEST_CASE("ground screen: the box lists the computer's bonus of the level and names officer 0 (#805, #855, #856)",
+          "[ui][ground]") {
+    // The text list: every entry is its number.
+    formats::StringTable e;
+    for (int k = 0; k < 600; ++k) {
+        e.strings.push_back(std::to_string(k));
+    }
+    const std::vector<std::string> names(300, "tech");
+    sim::ground::Block block{};
+    const auto lines = [&](bool whole) { return ground_item_lines(block, names, e, "officer", whole); };
+    CHECK(lines(false).empty());
+    block[0x33] = 10;
+    for (const bool whole : {false, true}) {
+        REQUIRE(lines(whole).size() == 1);
+        CHECK(lines(whole)[0].name == "123");
+        CHECK(lines(whole)[0].value == 10);
+    }
+    block[0x33] = static_cast<std::uint8_t>(-10);  // the easiest level
+    CHECK(lines(false).empty());
+    REQUIRE(lines(true).size() == 1);
+    CHECK(lines(true)[0].value == -10);
+    block[0x33] = 0;
+    block[0x34] = 6;  // points of an officer; the original's byte is 255 for a governor
+    block[0x36] = 0xFF;
+    CHECK(lines(false).empty());
+    CHECK(lines(true).empty());
+    block[0x36] = 0;
+    CHECK(ground_officer(block, false) == -1);
+    CHECK(ground_officer(block, true) == 0);
+    REQUIRE(lines(true).size() == 1);
+    CHECK(lines(true)[0].name == "officer");
+    CHECK(lines(true)[0].value == 6);
 }
 
 TEST_CASE("ground screen model: a round every sixth pass", "[ui][ground]") {

@@ -61,7 +61,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.redraw_bounds_checks",
                                                      "fix.ui.repeat_cost_shown",
                                                      "fix.ui.research_turns",
-                                                     "fix.ui.score_icons"};
+                                                     "fix.ui.score_icons",
+                                                     "fix.ui.troop_numbers"};
     // Remake "Recommended" = every fix; those that change the results of play are not
     // Classic "Recommended" (they change the results of every game) but are in "All".
     const std::vector<std::string> implemented_fixes{"fix.ai.colony_worth_flags",
@@ -135,7 +136,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.redraw_bounds_checks",
                                                      "fix.ui.repeat_cost_shown",
                                                      "fix.ui.research_turns",
-                                                     "fix.ui.score_icons"};
+                                                     "fix.ui.score_icons",
+                                                     "fix.ui.troop_numbers"};
     // ... and the one rule change the owner wants on (open-decisions 0.1 item 3), and a line in a window (#776).
     std::vector<std::string> remake_recommended = implemented_fixes;
     // Held back: with this fix the computer players ended with fewer colonies (#773). In no "Recommended", but
