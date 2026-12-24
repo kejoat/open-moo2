@@ -36,6 +36,7 @@
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/research_help.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/tooltips.hpp"
@@ -217,6 +218,9 @@ std::string Comforts::tooltip(render::Point at) {
     }
     if (const auto* log = dynamic_cast<const ui::MessageLogScreen*>(top)) {
         return log->tooltip(at);
+    }
+    if (const auto* start = dynamic_cast<const ui::NewGameOptionsScreen*>(top)) {
+        return start->tooltip(at);
     }
     if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top)) {
         return ui::colony_tooltip(at, colony->view(), session_.language, colony->places());

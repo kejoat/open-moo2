@@ -12,9 +12,11 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/menu_space.hpp"
 #include "openmoo2/ui/more_empires_art.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -492,6 +494,9 @@ constexpr std::size_t kPlayersString = 421;
 constexpr std::array<std::int32_t, sim::kOptionKinds> kOptionTextY{214, 214, 214, 359, 359};
 // Centre of each value plate (the plates are 101 pixels wide, x 119..219 / 275..375 / 431..531).
 constexpr std::array<std::int32_t, sim::kOptionKinds> kOptionTextCentre{169, 325, 481, 169, 325};
+// Remake: the sentence about the number of empires stands on the free plate between the two buttons.
+constexpr render::Rect kNoteBox{216, 380, 210, 36};
+constexpr std::int32_t kNotePitch = 12;
 
 }  // namespace
 
@@ -556,6 +561,11 @@ Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_op
         art->texts.e = *e;
     } else {
         l.note(e.error());
+    }
+    if (auto box = load_notice_box_art(assets)) {
+        art->help = std::make_shared<const HelpBoxArt>(HelpBoxArt{*box, art->fonts});
+    } else {
+        l.note(box.error());
     }
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
@@ -622,6 +632,10 @@ void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const
         render::draw_text(surface.pixels(), *art.fonts, style, {kOptionTextCentre[k] - width / 2, kOptionTextY[k]},
                           text, nullptr);
     }
+    if (!state.note.empty()) {
+        draw_wrapped_text(surface, *art.fonts, style, {kNoteBox.x, kNoteBox.y}, kNoteBox.w, kNotePitch,
+                          render::utf8_to_font_text(state.note), TextAlign::centred);
+    }
 }
 
 NewGameOptionsScreen::NewGameOptionsScreen(std::shared_ptr<const NewGameOptionsArt> art, Accept accept)
@@ -637,8 +651,41 @@ constexpr std::array<render::Rect, sim::kOptionKinds> kOptionPlateField{
 constexpr std::array<render::Rect, 3> kOptionSwitchField{
     {{395, 264, 144, 32}, {395, 300, 144, 30}, {395, 335, 144, 31}}};
 constexpr std::array<render::Rect, 2> kOptionButtonField{{{115, 391, 95, 22}, {433, 392, 95, 23}}};
+// The number of players with its title: the area of the original's help table.
+constexpr render::Rect kPlayersArea{99, 228, 114, 144};
 
 }  // namespace
+
+void NewGameOptionsScreen::offer_more_empires(std::shared_ptr<sim::EmpireRoom> room, const sim::GalaxyOptions& galaxy,
+                                              Language language) {
+    room_ = std::move(room);
+    galaxy_ = galaxy;
+    language_ = language;
+    room_->wanted = state_.settings.players;
+    settle_empires();
+}
+
+void NewGameOptionsScreen::settle_empires() {
+    if (!room_) {
+        return;
+    }
+    room_->fit(state_.settings.galaxy_size, galaxy_);
+    state_.settings.players = room_->players();
+    state_.note = empire_note(*room_, language_);
+}
+
+std::string NewGameOptionsScreen::tooltip(render::Point at) const {
+    return room_ && kPlayersArea.contains(at) ? empire_tooltip(*room_, language_) : std::string{};
+}
+
+// The original's areas; the Remake explains the number of empires itself.
+ScreenHelp NewGameOptionsScreen::help() const {
+    ScreenHelp out = help::new_game(static_cast<int>(state_.settings.tech_level));
+    if (room_ && art_->help) {
+        out.own.push_back(kPlayersArea);
+    }
+    return out;
+}
 
 std::vector<HeldButton> NewGameOptionsScreen::held_buttons() const {
     std::vector<HeldButton> out;
@@ -660,6 +707,18 @@ std::vector<HeldButton> NewGameOptionsScreen::held_buttons() const {
 }
 
 Transition NewGameOptionsScreen::handle(const InputEvent& e) {
+    if (room_ && kPlayersArea.contains(e.pos)) {
+        if (e.type == InputEvent::Type::mouse_wheel) {
+            room_->step(e.wheel > 0 ? 1 : -1);
+            settle_empires();
+            OPENMOO2_LOG_DEBUG("ui", "new game options: {} players by the wheel", state_.settings.players);
+            return Transition::stay();
+        }
+        if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right && art_->help) {
+            return Transition::push(std::make_unique<HelpBoxScreen>(art_->help, std::string{kEmpireTitle.in(language_)},
+                                                                    std::string{kEmpireHelp.in(language_)}));
+        }
+    }
     if (e.button != MouseButton::left || e.type != InputEvent::Type::mouse_down) {
         return Transition::stay();
     }
@@ -678,7 +737,12 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
     }
     for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
         if (kOptionPictureField[k].contains(e.pos) || kOptionPlateField[k].contains(e.pos)) {
-            sim::cycle_option(state_.settings, static_cast<sim::OptionKind>(k));
+            const auto kind = static_cast<sim::OptionKind>(k);
+            sim::cycle_option(state_.settings, kind, room_ ? room_->most : sim::kMaxPlayersChoice);
+            if (room_ && kind == sim::OptionKind::players) {
+                room_->wanted = state_.settings.players;
+            }
+            settle_empires();
             OPENMOO2_LOG_DEBUG("ui", "new game options: option {} cycled to {}", k,
                                sim::option_index(state_.settings, static_cast<sim::OptionKind>(k)));
             return Transition::stay();

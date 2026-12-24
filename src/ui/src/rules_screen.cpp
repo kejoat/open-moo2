@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 
 namespace openmoo2::ui {
@@ -357,6 +358,7 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
     }
     state_.enabled = sim::preset_options(registry_, state_.mode, preset);
     state_.note.clear();
+    fit_empires();
     OPENMOO2_LOG_DEBUG("ui", "rules screen: preset {} applied, {} options on", static_cast<int>(preset),
                        state_.enabled.size());
 }
@@ -382,6 +384,7 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
         state_.enabled.emplace_back(def.id);
         std::sort(state_.enabled.begin(), state_.enabled.end());
     }
+    fit_empires();
     OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} clicked, {} options on", def.id, state_.enabled.size());
 }
 
@@ -398,20 +401,41 @@ void RulesScreen::offer_galaxy_settings() {
     }
 }
 
+void RulesScreen::offer_galaxy_settings(std::shared_ptr<sim::EmpireRoom> room, std::uint8_t size) {
+    offer_galaxy_settings();
+    if (galaxy_offered_) {
+        room_ = std::move(room);
+        size_ = size;
+        fit_empires();
+    }
+}
+
+// The galaxy's settings may have changed: how many empires it holds now.
+void RulesScreen::fit_empires() {
+    if (room_) {
+        room_->fit(size_, sim::galaxy_options_from(state_.enabled));
+    }
+}
+
 Transition RulesScreen::open_galaxy_settings() {
     if (!galaxy_offered_) {
         OPENMOO2_LOG_DEBUG("ui", "rules screen: no galaxy settings offered");
         return Transition::stay();
     }
     OPENMOO2_LOG_DEBUG("ui", "rules screen: galaxy settings opened");
-    return Transition::push(std::make_unique<GalaxySettingsScreen>(
+    auto window = std::make_unique<GalaxySettingsScreen>(
         art_, state_.enabled,
         [this](const std::vector<std::string>& chosen) {
             OPENMOO2_LOG_DEBUG("ui", "rules screen: galaxy settings taken over, {} options on", chosen.size());
             state_.enabled = chosen;
+            fit_empires();
             return Transition::pop();
         },
-        language_));
+        language_);
+    if (room_) {
+        window->offer_empires(*room_, size_, [this](const sim::EmpireRoom& chosen) { *room_ = chosen; });
+    }
+    return Transition::push(std::move(window));
 }
 
 // A click on a preset, page or option.
@@ -676,9 +700,16 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
     painter.text(text, {x + w + 12, y + 2}, remark);
     y += e.title.empty() ? 0 : kHelpPitch + 3;
     const auto lines = painter.wrap(text, e.text, kHelpWidth);
-    for (std::size_t i = 0; i < lines.size() && i < kHelpLines; ++i) {
+    // The lowest line belongs to the sentence about the number of empires, when they had to become fewer.
+    const std::string empires = room_ && room_->lowered() ? empire_note(*room_, language_) : std::string{};
+    const std::size_t room = kHelpLines - (empires.empty() ? 0U : 1U);
+    for (std::size_t i = 0; i < lines.size() && i < room; ++i) {
         painter.line(text, {x, y + static_cast<std::int32_t>(i) * kHelpPitch}, lines[i]);
     }
+    painter.text(option_look(art.palette, Look::taken, false),
+                 {x, kHelpTop + canvas_height() - kScreenSize.h + kHelpPitch + 3 +
+                         static_cast<std::int32_t>(kHelpLines - 1) * kHelpPitch},
+                 empires);
 }
 
 // The whole screen in the look of the custom race screen.

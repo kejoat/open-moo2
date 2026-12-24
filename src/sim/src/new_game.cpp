@@ -3,12 +3,14 @@
 // The option cycles of the new game screen, the race's traits and the galaxy shown from a generated one.
 #include "openmoo2/sim/new_game.hpp"
 
+#include <algorithm>
+
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 
 // How many values an option has, which one is set, and the step to the next.
-std::uint8_t option_value_count(OptionKind kind) noexcept {
+std::uint8_t option_value_count(OptionKind kind, std::uint8_t most_players) noexcept {
     switch (kind) {
         case OptionKind::difficulty:
             return kDifficultyCount;
@@ -17,7 +19,7 @@ std::uint8_t option_value_count(OptionKind kind) noexcept {
         case OptionKind::galaxy_age:
             return kGalaxyAgeCount;
         case OptionKind::players:
-            return static_cast<std::uint8_t>(kMaxPlayersChoice - kMinPlayers + 1);
+            return static_cast<std::uint8_t>(most_players - kMinPlayers + 1);
         case OptionKind::tech_level:
             return kTechLevelCount;
     }
@@ -40,8 +42,8 @@ std::uint8_t option_index(const NewGameSettings& s, OptionKind kind) noexcept {
     return 0;
 }
 
-void cycle_option(NewGameSettings& s, OptionKind kind) noexcept {
-    const auto next = static_cast<std::uint8_t>((option_index(s, kind) + 1U) % option_value_count(kind));
+void cycle_option(NewGameSettings& s, OptionKind kind, std::uint8_t most_players) noexcept {
+    const auto next = static_cast<std::uint8_t>((option_index(s, kind) + 1U) % option_value_count(kind, most_players));
     switch (kind) {
         case OptionKind::difficulty:
             s.difficulty = next;
@@ -59,6 +61,17 @@ void cycle_option(NewGameSettings& s, OptionKind kind) noexcept {
             s.tech_level = next;
             break;
     }
+}
+
+// The number of empires against the room of a galaxy.
+void EmpireRoom::fit(std::uint8_t galaxy_size, const GalaxyOptions& options) noexcept {
+    most = static_cast<std::uint8_t>(most_empires(galaxy_size, options));
+    OPENMOO2_LOG_DEBUG("sim", "new game: galaxy size {}, star step {}, cluster {}: {} empires wanted, room for {}",
+                       galaxy_size, options.star_step, options.star_cluster, wanted, most);
+}
+
+void EmpireRoom::step(int by) noexcept {
+    wanted = static_cast<std::uint8_t>(std::clamp(players() + by, int{kMinPlayers}, int{most}));
 }
 
 // The picks the galaxy generator and the advanced start read.

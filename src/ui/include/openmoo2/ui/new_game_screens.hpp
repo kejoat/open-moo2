@@ -191,6 +191,7 @@ struct NewGameOptionsArt {
         buttons{};  // NEWGAME.LBX 26 cancel, 27 accept: normal / pressed
     std::shared_ptr<const render::FontSet> fonts{};
     OptionTexts texts{};
+    std::shared_ptr<const HelpBoxArt> help{};  // Remake: the box that explains the number of empires (#647)
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_options_art(Assets& assets);
@@ -199,6 +200,7 @@ struct NewGameOptionsArt {
 struct NewGameOptionsState {
     sim::NewGameSettings settings{};
     std::optional<std::size_t> pressed_button{};  // 0 cancel, 1 accept while the left button is held on it
+    std::string note{};                           // Remake: why there are no more empires (UTF-8), between the buttons
 };
 
 // Here and below: `sides` draws the frame of pipes, larger on a larger canvas; without it the original's picture.
@@ -211,9 +213,7 @@ public:
     using Accept = std::function<Transition(const sim::NewGameSettings&)>;
     NewGameOptionsScreen(std::shared_ptr<const NewGameOptionsArt> art, Accept accept);
     [[nodiscard]] std::string_view name() const noexcept override { return "new-game-options"; }
-    [[nodiscard]] ScreenHelp help() const override {
-        return help::new_game(static_cast<int>(state_.settings.tech_level));
-    }
+    [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -223,12 +223,23 @@ public:
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     [[nodiscard]] const NewGameOptionsState& state() const noexcept { return state_; }
+    // Remake (#647): up to 13 empires, as many as the galaxy of the chosen size with these generator settings holds.
+    // `room` is kept up to date for the windows that follow. Without this call the window is the original's.
+    void offer_more_empires(std::shared_ptr<sim::EmpireRoom> room, const sim::GalaxyOptions& galaxy, Language language);
+    // The tooltip (comfort `tooltips`) at a screen point; "" = none.
+    [[nodiscard]] std::string tooltip(render::Point at) const;
 
 private:
+    // After another size or number: what fits, and the sentence about it.
+    void settle_empires();
+
     std::shared_ptr<const NewGameOptionsArt> art_;
     Accept accept_;
     NewGameOptionsState state_{};
     FrameSides sides_;
+    std::shared_ptr<sim::EmpireRoom> room_{};  // null: the original's 2 to 8
+    sim::GalaxyOptions galaxy_{};
+    Language language_ = Language::english;
 };
 
 // ---- race selection --------------------------------------------------------------------------------------------
