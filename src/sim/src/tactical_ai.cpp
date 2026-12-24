@@ -809,12 +809,25 @@ int TacticalBattle::avg_kills(int e, int c, int n, int w, int& left, int k) {
     return kills;
 }
 
+// A computer player with another colony (word 0x1918c8). The original never asks for a person's side; the Remake's rule
+// does while that side is on AUTO and has another colony, too (#707).
+bool TacticalBattle::may_give_up(int side) const {
+    if (layout_of(s_.combat.players).special(side)) {
+        return false;
+    }
+    if (s_.combat.players.u8(side, pf::control) != 0x64) {
+        return s_.ai_retreat == 1;
+    }
+    const bool attacker = side == s_.combat.attacker_player;
+    return options_.auto_may_retreat && (attacker ? s_.auto_attacker : s_.auto_defender) == 1 &&
+           s_.refuge[attacker ? 0 : 1];
+}
+
 // 1 = the computer gives up: it would lose more than five times what it can destroy, comparing one volley of all.
 int TacticalBattle::retreat_check(int side) {
     const RecordTable& S = ships();
     side = s16(side);
-    if (layout_of(s_.combat.players).special(side) || s_.combat.players.u8(side, pf::control) == 0x64 ||
-        s_.ai_retreat != 1) {
+    if (!may_give_up(side)) {
         return 0;
     }
     if (dissipator_present(side) != 0) {
@@ -1388,7 +1401,8 @@ void TacticalBattle::ai_ship_turn() {
     const int mode = mode_of(owner);
     OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} of side {}, mode {}", cur, owner, mode);
     if ((out_of_ammo(cur) != 0 || mode == 0xFF) && S.u8(cur, sf::drive) != 0 && dissipator_present(owner) == 0 &&
-        !layout_of(s_.combat.players).special(owner) && s_.ai_retreat == 1 && !held(cur)) {
+        !layout_of(s_.combat.players).special(owner) && (s_.ai_retreat == 1 || (mode == 0xFF && may_give_up(owner))) &&
+        !held(cur)) {
         S.w8(cur, sf::retreating, 1);
         S.w8(cur, 0x47, 0xFF);
         OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} will retreat (mode {}, out of ammunition {})", cur, mode,

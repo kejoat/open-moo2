@@ -45,7 +45,7 @@ A renamed id goes into `former`. A switch that is taken out of the program gets 
 | `history` | lines with `date`, `event`, `issue`, and if needed `decision`, `commit`, `note` |
 | `gaps` | what is not known: `basis`, `reason`, `evidence`, `evidence.date`, `history` |
 
-`no_repair` at the top names the `opt.*` switches that repair nothing (choices for a new galaxy); every other `opt.*` needs an entry.
+`no_repair` at the top names the `opt.*` switches that repair nothing (choices for a new galaxy, a wish such as ships on AUTO that retreat); every other `opt.*` needs an entry.
 
 ## The check
 

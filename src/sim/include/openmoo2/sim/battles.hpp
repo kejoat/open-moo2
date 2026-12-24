@@ -51,6 +51,8 @@ struct BattleFight {
     std::vector<int> fd{};  // and of the defender
     int sneak = 0;          // the attack ends a pending treaty of the target (flag of the AI's choice)
     int ai_retreat = 1;     // tactical battle: a computer side may retreat (it owns another colony)
+    // Attacker, defender: an empire that owns another colony to go to (opt.combat.auto_may_retreat, #707).
+    std::array<bool, 2> refuge{};
 };
 
 // Functions of other areas the battle search calls (the defaults do nothing or return "none").

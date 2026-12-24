@@ -196,6 +196,8 @@ retreat option on and no enemy special 37. Hit points per record (`tactical_tota
 ship's best expected damage against one enemy (capped by that enemy's remaining points, which are then lowered) is summed
 per side: `ours` = the share (percent) of the enemy's hit points the side destroys in one turn, `theirs` = the share of
 its own the enemy destroys. Retreat when `ours x 5 < theirs` (no enemy hit points: ours is a huge number).
+A person's side on AUTO never decides to; the Remake has a rule option for it (`opt.combat.auto_may_retreat`,
+[`../design/rule-options.md`](../design/rule-options.md)).
 
 ## 7. Model, per-routine check and port status
 

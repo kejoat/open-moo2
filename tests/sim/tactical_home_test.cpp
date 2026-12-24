@@ -73,6 +73,7 @@ BattleFight fight_there() {
     f.star = kStars;
     f.colony = -1;
     f.fa = {0};
+    f.refuge = {true, false};
     return f;
 }
 
@@ -120,6 +121,7 @@ TEST_CASE("extra star: the counted ships, one of the largest class and the fortr
     CHECK(t.screen);
     const CombatState& c = t.state.combat;
     CHECK(c.defender_player == 8);
+    CHECK(t.state.refuge == std::array<bool, 2>{true, false});  // what the battle search knows (#707)
     REQUIRE(c.count == 7);       // the planet slot, the attacker, 2 + 1 counted ships, the added one, the fortress
     std::array<int, 5> hulls{};  // the deployment orders the records: count them
     for (int i = 1; i < c.count; ++i) {

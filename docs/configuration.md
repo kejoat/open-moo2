@@ -243,6 +243,7 @@ voice_volume = 100
 #  * fix.ui.race_selection_custom_button: Custom race button and picture
 #  * fix.ui.redraw_bounds_checks: Redraw bounds checks
 #  * fix.ui.score_icons: Icon rows of the score screen
+#    opt.combat.auto_may_retreat: Ships on AUTO may retreat
 #  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative
 #    opt.galaxy.closer_homes: Closer home systems
 #    opt.galaxy.double_stars: Twice the stars

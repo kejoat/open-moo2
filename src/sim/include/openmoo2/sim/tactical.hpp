@@ -93,6 +93,8 @@ struct TacticalState {
     int bio_flag = 0;
     int bio_count = 0;
     int bomb_flag = 0;
+    // BattleFight::refuge, for opt.combat.auto_may_retreat (no word of the original, in no file).
+    std::array<bool, 2> refuge{};
 };
 
 // A named number of the state.
@@ -276,6 +278,8 @@ public:
     [[nodiscard]] int side_mode(int side);
     [[nodiscard]] int retreat_check(int side);
     [[nodiscard]] bool held(int i) const;
+    // Whether the computer may give the battle up for this side at all: its own empire, or a person's side on AUTO.
+    [[nodiscard]] bool may_give_up(int side) const;
     [[nodiscard]] int role(int a, int t);
     [[nodiscard]] int fire_target(int a, int prev);
     // Fills the move grid for a ship; reads a cell.
