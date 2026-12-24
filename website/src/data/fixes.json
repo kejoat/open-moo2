@@ -2897,6 +2897,15 @@
 						"en": "Beams at missiles and fighters were found to depend on the effects as well; the switch covers them since.",
 						"de": "Auch Strahlen gegen Raketen und Jäger hängen von den Effekten ab; seitdem gilt der Schalter auch dafür."
 					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 744,
+					"note": {
+						"en": "The speed of the animations still changed the steps of ships, missiles and fighters, and so the battle; the switch covers it since (#745, #748).",
+						"de": "Die Geschwindigkeit der Animationen änderte weiter die Schritte von Schiffen, Raketen und Jägern und damit den Kampf; seitdem gilt der Schalter auch dafür (#745, #748)."
+					}
 				}
 			]
 		},
