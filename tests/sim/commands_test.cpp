@@ -425,6 +425,16 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
             CHECK(lost.ships.u8(4, 0x00) == 'R');
             CHECK(lost.players.u8(kPlayer, 0x515) == 'R');
         }
+        {
+            // The same ship twice in one order would count as two free records.
+            const TurnState was = s;
+            Command c = refit_queue(4, 0);
+            auto& order = std::get<SetBuildQueue>(c.order);
+            order.refits.push_back(order.refits[0]);
+            order.items = {-50, -50, -1, -1, -1, -1, -1};
+            CHECK(apply_command(s, rules, c).refusal == CommandRefusal::bad_refit);
+            CHECK(same_tables(s, was));
+        }
         REQUIRE(apply_command(s, rules, refit_queue(4, 0)).ok());
         CHECK(queue_of(s)[0] == -104);
         CHECK(s.ships.u8(4, 0x64) == 4);  // being refitted

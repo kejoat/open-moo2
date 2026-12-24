@@ -102,9 +102,15 @@ TEST_CASE("player view: a lore officer shows the names of unexplored stars like 
     CHECK(v.stars[0].name_tone == sim::NameTone::owner);
     CHECK(v.stars[1].name_tone == sim::NameTone::plain);
     CHECK(v.stars[1].foreign_unexplored);
-    CHECK(v.stars[2].name_tone == sim::NameTone::plain);
+    // The owners show as well, met or not (seen in the original, 2026-12-24).
+    CHECK(v.stars[2].name_tone == sim::NameTone::owner);
+    CHECK(v.stars[2].owner_colour == 6);
     CHECK(v.stars[2].foreign_unexplored);
     CHECK_FALSE(v.stars[0].foreign_unexplored);
+    g.galaxy.stars[2].explored_by = 0b001;
+    const sim::GalaxyView known = sim::galaxy_view(g, 0);
+    CHECK(known.stars[2].name_tone == sim::NameTone::owner);
+    CHECK_FALSE(known.stars[2].foreign_unexplored);
 }
 
 // ---- Fleets (#108; docs/re/galaxy-map.md "Fleets") ----
