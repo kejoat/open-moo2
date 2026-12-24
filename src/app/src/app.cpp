@@ -755,19 +755,33 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
                           log::path_str(path));
     }
     // The Remake format never replaces an original save file of the player (#203): the first save of an imported game
-    // goes to its own file; a target that holds an original save is refused.
+    // goes to its own file; a target that holds an original save is refused. Anything else that is no Remake save is a
+    // damaged file (#574): it is kept as the backup and written over.
     {
         std::ifstream existing(path, std::ios::binary);
         if (existing) {
-            std::array<std::uint8_t, 32> head{};
+            std::array<std::uint8_t, save::kOriginalHeadSize> head{};
             existing.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()));
-            const auto got = static_cast<std::size_t>(existing.gcount());
-            if (got > 0 && !save::is_remake_save(std::span<const std::uint8_t>{head.data(), got})) {
+            const std::span<const std::uint8_t> begin{head.data(), static_cast<std::size_t>(existing.gcount())};
+            existing.close();
+            if (save::is_original_save(begin)) {
                 OPENMOO2_LOG_DEBUG("app", "save refused, {} holds an original save", log::path_str(path));
-                return std::format(
-                    "{}: refusing to overwrite an original save with a Remake save (the original cannot load it); "
-                    "choose a '{}' file name",
-                    path.string(), std::string{save::kRemakeSuffix});
+                const std::string file = content::to_utf8(path);
+                return session.language == Language::german
+                           ? std::format(
+                                 "{}: Das ist ein Spielstand des Originals. Er wird nicht überschrieben, denn "
+                                 "das Original könnte ihn danach nicht mehr laden. Verschiebe die Datei oder "
+                                 "speichere auf einem anderen Platz.",
+                                 file)
+                           : std::format(
+                                 "{}: This is a save of the original game. It is not written over, because the "
+                                 "original could not load it any more. Move the file elsewhere or save to "
+                                 "another place.",
+                                 file);
+            }
+            if (!begin.empty() && !save::is_remake_save(begin)) {
+                OPENMOO2_LOG_INFO("app", "{} holds no save: it is written over", log::path_str(path));
+                keep_unknown_file(session, path);
             }
         }
     }

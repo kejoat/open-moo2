@@ -106,6 +106,8 @@ inline constexpr std::string_view kBackupSuffix = ".backup";
 // copied with its sidecar to its backup, one per file. A file of the running game leaves the backup alone. A copy that
 // fails is logged; the save goes on.
 void keep_other_game(const Session& session, const std::filesystem::path& file);
+// The same for a file that is no save at all (#574), whoever writes over it: does nothing when it was kept just before.
+void keep_unknown_file(const Session& session, const std::filesystem::path& file);
 
 // Makes room for the next AUTOSAVE (comfort setting `autosave_slots`): with `slots` > 1 AUTOSAVE becomes AUTOSAVE2,
 // AUTOSAVE2 becomes AUTOSAVE3 and so on up to `slots`; the file beyond that is replaced (keep_other_game first).

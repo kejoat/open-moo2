@@ -609,6 +609,85 @@ TEST_CASE("saves: an unreadable file is kept too, and no foreign sidecar stays b
     CHECK(kept.at("SAVE2.GAM.backup") == "no save");
 }
 
+TEST_CASE("saves: a damaged file is written over and kept, a save of the original never in the Remake (#574)",
+          "[app][saves]") {
+    const auto mode = GENERATE(save::SidecarMode::modern, save::SidecarMode::classic);
+    const bool classic = mode == save::SidecarMode::classic;
+    Game g = running_game(classic ? "openmoo2-damaged-c" : "openmoo2-damaged", mode);
+    const std::string suffix = classic ? ".GAM" : ".omsave";
+    REQUIRE(app::write_auto_save(g.session).empty());
+    const std::string good = bytes_of(g.root / ("SAVE10" + suffix));
+    const auto original = save::serialize_original_save(synthetic_game(9, 35123));
+    REQUIRE(original.has_value());
+    const std::string old{original->begin(), original->end()};
+    fs::remove_all(g.root);
+    fs::create_directories(g.root);
+    const auto put = [&](const std::string& name, const std::string& content) {
+        std::ofstream(g.root / (name + suffix), std::ios::binary) << content;
+    };
+    // Writes over the file on every way the program has; what stood there is kept, and the new save loads.
+    // `kept` = false: the file still reads as this game's save, so there is no backup, as before.
+    const auto written_over = [&](const std::string& content, bool kept = true) {
+        const auto check = [&](const std::string& name, const std::string& error) {
+            INFO(name << ": " << error);
+            CHECK(error.empty());
+            CHECK(app::read_save_slot(g.root / (name + suffix), 1).state == app::SlotState::ready);
+            CHECK(bytes_of(g.root / (name + suffix + ".backup")) == (kept ? content : ""));
+        };
+        for (const char* name : {"SAVE1", "SAVE10", "QUICKSAVE", "AUTOSAVE", "TARGET"}) {
+            put(name, content);
+        }
+        check("SAVE1", app::save_to_slot(g.session, 1, "mine"));
+        check("SAVE10", app::write_auto_save(g.session));
+        check("QUICKSAVE", app::write_quick_save(g.session, g.root / ("QUICKSAVE" + suffix)));
+        app::shift_auto_saves(g.session, g.root, 1);
+        check("AUTOSAVE", app::write_game_save(g.session, *g.session.save, g.root / ("AUTOSAVE" + suffix)));
+        const fs::path target = g.root / ("TARGET" + suffix);  // --save-to: no other function looks at it before
+        const std::string error = app::write_game_save(g.session, *g.session.save, target);
+        if (classic || save::is_remake_save(save::Bytes(content.begin(), content.end()))) {
+            CHECK(error.empty());  // as before: a save written there by name replaces a save without a backup
+        } else {
+            check("TARGET", error);
+        }
+    };
+    SECTION("zeros") {
+        written_over(std::string(210'000, '\0'));
+    }
+    SECTION("rubbish") {
+        written_over("no save at all, only words that are longer than the head of a save of the original game");
+    }
+    SECTION("a few bytes") {
+        written_over("\xE0");
+    }
+    SECTION("the first eight bytes wrong") {
+        written_over(std::string(8, '\xFF') + good.substr(8), !classic);  // in Classic only version and name
+    }
+    SECTION("cut") {
+        written_over(good.substr(0, good.size() / 3));
+    }
+    SECTION("empty") {
+        written_over("");
+    }
+    SECTION("a save of the original") {
+        for (const char* name : {"SAVE1", "SAVE10", "QUICKSAVE"}) {
+            put(name, old);
+        }
+        const std::vector<std::string> errors = {app::save_to_slot(g.session, 1, "mine"),
+                                                 app::write_auto_save(g.session),
+                                                 app::write_quick_save(g.session, g.root / ("QUICKSAVE" + suffix))};
+        for (const std::string& error : errors) {
+            CHECK(error.empty() == classic);  // the original's own format: written over with a backup, as before
+        }
+        if (!classic) {
+            for (const char* name : {"SAVE1", "SAVE10", "QUICKSAVE"}) {
+                CHECK(bytes_of(g.root / (name + suffix)) == old);
+            }
+        } else {
+            CHECK(bytes_of(g.root / "SAVE1.GAM.backup") == old);
+        }
+    }
+}
+
 TEST_CASE("saves: quick saves and the auto-saves of every turn keep another game too", "[app][saves]") {
     Game g = running_game("openmoo2-keep-more", save::SidecarMode::modern);
     const fs::path quick = app::quick_save_path(g.options, g.session);
