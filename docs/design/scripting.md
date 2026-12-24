@@ -176,6 +176,8 @@ byte of a save can change.
 - **Faults in the game's commands.** The list checks the kind and the range of a value; whether an order is sensible now
   is the job of the command. A command that trusts its caller is a hole.
 - **The rest of the package:** pictures, texts, the archive. Their readers have their own limits (campaign.md, 13).
+- **What the tests cannot see:** the run with sanitizers (clang, Linux) watches our own code around Lua; Lua itself is
+  built without them. The same script gave the same result and the same number of instructions with MSVC, gcc and clang.
 - **Unknown hidden work.** The count is only as good as the list of places above, found by reading the source and by
   trying. A place that was missed makes a slow script, not an open door: the player would have to end the program.
 - **A changed program or changed files** on the player's PC.
@@ -187,4 +189,5 @@ byte of a save can change.
 1. An independent security review by another agent, before any player can start a foreign script.
 2. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
    and German, a fuzz test of the room.
-3. macOS: the reference script has not been compared there (no build for it yet).
+3. A build of Lua with sanitizers, together with the fuzz test.
+4. macOS: the reference script has not been compared there (no build for it yet).
