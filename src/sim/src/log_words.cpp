@@ -110,6 +110,8 @@ std::string_view order_words(const Command& command) noexcept {
                 return "ignore an empire";
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return "spy mission";
+            } else if constexpr (std::is_same_v<T, SendSpies>) {
+                return "spies sent";
             } else if constexpr (std::is_same_v<T, Demand>) {
                 return "demand";
             } else if constexpr (std::is_same_v<T, OfferGift>) {

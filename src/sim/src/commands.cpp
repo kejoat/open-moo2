@@ -1045,6 +1045,8 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
             return "bad-design";
         case CommandRefusal::bad_picks:
             return "bad-picks";
+        case CommandRefusal::bad_spies:
+            return "bad-spies";
     }
     return "?";
 }
@@ -1127,6 +1129,8 @@ std::string to_text(const Command& command) {
                                    order.take);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return std::format("spy-mode {} {} {}", command.player, order.other, order.mode);
+            } else if constexpr (std::is_same_v<T, SendSpies>) {
+                return std::format("spies {} {} {} {}", command.player, order.from, order.to, order.count);
             } else if constexpr (std::is_same_v<T, Demand>) {
                 return std::format("demand {} {} {} {}", command.player, order.other, order.kind, order.target);
             } else if constexpr (std::is_same_v<T, OfferGift>) {
@@ -1258,7 +1262,8 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() < 4) {
             return bad_count(3);
         }
-    } else if (kind == "propose" || kind == "demand" || kind == "gift" || kind == "exchange" || kind == "answer") {
+    } else if (kind == "propose" || kind == "demand" || kind == "gift" || kind == "exchange" || kind == "answer" ||
+               kind == "spies") {
         if (words.size() != 5 && !(kind == "propose" && words.size() == 7)) {  // (a human's better offer: kind, value)
             return bad_count(4);
         }
@@ -1275,7 +1280,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             "unknown command \"{}\" (known: build-queue, buy, jobs, send, sell, research, move, colonise, settle, "
             "found, name-star, design, read, answer, talk, race-picks, "
             "propose, break, "
-            "war, surrender, ignore, spy-mode, demand, gift, exchange, tax, scrap-freighters"
+            "war, surrender, ignore, spy-mode, spies, demand, gift, exchange, tax, scrap-freighters"
             ", leaders, leader-offer, scrap, relocate, engage, unload, portal-attack)",
             kind)};
     }
@@ -1316,6 +1321,19 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             out.order = ExchangeTech{
                 .other = who, .give = static_cast<std::uint16_t>(*second), .take = static_cast<std::uint16_t>(*third)};
         }
+        return out;
+    }
+    if (kind == "spies") {
+        auto from = number(words[2], "empire the spies leave", 0, kMostEmpires - 1);
+        auto to = number(words[3], "empire the spies go to", 0, kMostEmpires - 1);
+        auto count = number(words[4], "spies", 1, kMostSpies);
+        if (!from || !to || !count) {
+            return Unexpected<std::string>{!from ? from.error() : !to ? to.error() : count.error()};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order = SendSpies{.from = static_cast<std::uint8_t>(*from),
+                              .to = static_cast<std::uint8_t>(*to),
+                              .count = static_cast<std::uint8_t>(*count)};
         return out;
     }
     if (kind == "propose" || kind == "break" || kind == "war" || kind == "surrender" || kind == "ignore" ||

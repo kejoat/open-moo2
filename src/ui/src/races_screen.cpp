@@ -11,9 +11,11 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/units.hpp"
 
 namespace openmoo2::ui {
@@ -23,6 +25,7 @@ constexpr std::string_view kRaces = "RACES.LBX";
 // Text numbers of the messages and treaty words.
 // Entries of RACES.LBX (docs/re/diplomacy-screen.md "Pictures").
 constexpr std::size_t kEntryBackground = 0;
+constexpr std::size_t kEntryCarryMark = 1;
 constexpr std::size_t kEntryKnob = 2;
 constexpr std::size_t kEntryMoodBar = 3;
 constexpr std::size_t kEntryReturn = 9;
@@ -76,10 +79,16 @@ constexpr render::Rect kReportWordHeld{20, 7, 57, 10};  // ... and pressed
 constexpr std::int32_t kArrowSize = 8;                  // as high as the word
 constexpr std::uint8_t kArrowInk = 122, kArrowLit = 135, kArrowLitEdge = 93, kArrowOff = 22;  // the words' colours
 constexpr render::Size kPageButton{44, 20};
-constexpr std::int32_t kPageMiddle = 476, kPageTop = 393, kPageWords = 104;  // "page 1 of 2" between the buttons
+constexpr std::int32_t kPageMiddle = 557, kPageTop = 393, kPageWords = 24;  // "1/2" between the buttons
 
 constexpr std::int32_t kBoxWidth = 187;  // the spy icon box and the treaty text box
 constexpr std::int32_t kIconWidth = 28;
+constexpr std::int32_t kSpyRowHeight = 25;             // of a frame round icons
+constexpr render::Rect kHomeSpies{332, 392, 282, 24};  // the icons of the spies at home
+constexpr std::int32_t kHomeSpiesWithPages = 160;      // their width beside the page buttons
+constexpr render::Point kCarriedAt{3, 2};              // of the picture with the carried icons, from the pointer
+constexpr render::Point kCarryMarkAt{1, 1}, kCarryNumberAt{8, 4};  // in it
+constexpr std::uint8_t kPulse = 255;                               // the entry of the frames that follow the pointer
 constexpr std::int32_t kTextBoxHeight = 43;  // the treaty text box: centred vertically, squeezed to this height
 
 // The mood slider: y of the knob above the bottom of the bar by (attitude + 100) / 8.
@@ -193,6 +202,126 @@ void make_page_buttons(RacesArt& art, const render::Sprite& pressed_report) {
     }
 }
 
+// A frame one pixel wide.
+void draw_box(Surface& surface, const render::Rect& r, std::uint8_t colour) {
+    auto& fb = surface.pixels();
+    for (std::int32_t x = r.x; x < r.x + r.w; ++x) {
+        fb.put({x, r.y}, colour);
+        fb.put({x, r.y + r.h - 1}, colour);
+    }
+    for (std::int32_t y = r.y; y < r.y + r.h; ++y) {
+        fb.put({r.x, y}, colour);
+        fb.put({r.x + r.w - 1, y}, colour);
+    }
+}
+
+// The viewer's spies in the row of `empire` (his own number = at home), without the carried ones.
+std::int32_t spies_at(const sim::RacesView& view, const RacesState& state, std::uint8_t empire) {
+    std::int32_t count = empire == view.viewer ? view.spies_home : 0;
+    for (const sim::RaceRow& row : view.rows) {
+        count = row.empire == empire && empire != view.viewer ? row.spies : count;
+    }
+    return state.carried && state.carried->from == empire ? std::max(count - state.carried->count, 0) : count;
+}
+
+bool is_known(const sim::RaceRow& row) {
+    return row.contact && !row.eliminated;
+}
+
+// Whose row a line of icons is; nothing for an empty panel and for an empire that is gone or not met.
+std::optional<std::uint8_t> owner_of_row(const sim::RacesView& view, const RacesState& state, std::size_t row) {
+    if (row == kHomeRow) {
+        return static_cast<std::uint8_t>(view.viewer);
+    }
+    const std::size_t k = state.page * sim::kRacePanels + row;
+    return k < view.rows.size() && is_known(view.rows[k]) ? std::optional{view.rows[k].empire} : std::nullopt;
+}
+
+void draw_spy_row(Surface& surface, const RacesArt& art, const sim::RacesView& view, const render::Rect& row,
+                  std::int32_t count) {
+    const std::int32_t step = spy_icon_step(row.w, count);
+    for (std::int32_t i = 0; i < count; ++i) {
+        draw_sprite(surface, art.spy_icons[std::min<std::size_t>(view.viewer_race, 13)], {row.x + i * step, row.y});
+    }
+}
+
+// The icons of every row: as many as spies, closer together when they do not fit side by side.
+void draw_spy_rows(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state) {
+    const bool pages = races_pages(view.rows.size()) > 1;
+    for (std::size_t r = 0; r <= kHomeRow; ++r) {
+        if (const auto owner = owner_of_row(view, state, r)) {
+            draw_spy_row(surface, art, view, races_spy_row(r, state.places, pages), spies_at(view, state, *owner));
+        }
+    }
+}
+
+// What follows the pointer: the icons a click would take are framed, with their number (or the place of the first one
+// when carried spies would be put down there).
+void draw_pointed(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state) {
+    for (std::size_t r = 0; r <= kHomeRow; ++r) {
+        const auto owner = owner_of_row(view, state, r);
+        if (!owner) {
+            continue;
+        }
+        if (state.mode != RacesMode::none) {
+            continue;
+        }
+        const bool pages = races_pages(view.rows.size()) > 1;
+        if (!races_spy_field(r, state.places, pages).contains(state.pointer)) {
+            continue;
+        }
+        const render::Rect row = races_spy_row(r, state.places, pages);
+        const std::int32_t count = spies_at(view, state, *owner);
+        if (count == 0) {
+            if (state.carried) {
+                draw_box(surface, {row.x, row.y, kIconWidth, row.h}, kPulse);
+            }
+            continue;
+        }
+        const std::int32_t step = spy_icon_step(row.w, count);
+        const std::int32_t taken = spies_from(row, count, state.pointer.x);
+        const std::int32_t left = row.x + (count - taken) * step;
+        draw_box(surface, {left, row.y, (taken - 1) * step + kIconWidth, row.h}, kPulse);
+        if (taken > 1 && art.fonts) {
+            render::draw_text(surface.pixels(), *art.fonts, make_style(2, kNameColours, 4, 177), {left + 3, row.y + 3},
+                              std::to_string(taken), nullptr);
+        }
+    }
+}
+
+// The pictures at the pointer: the carried spies with their mark and number.
+void draw_at_pointer(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state) {
+    const render::Point at = state.pointer;
+    if (at.x < 0) {
+        return;  // the pointer has not been seen yet
+    }
+    if (!state.carried) {
+        return;
+    }
+    // Put together in a picture of its own, which is cut at the screen's edges, as in the original.
+    render::Framebuffer8 picture({kBoxWidth, kSpyRowHeight}, 0);
+    const std::int32_t count = state.carried->count;
+    const std::int32_t step = spy_icon_step(kBoxWidth, count);
+    const auto& icon = art.spy_icons[std::min<std::size_t>(view.viewer_race, 13)];
+    for (std::int32_t i = 0; icon && i < count; ++i) {
+        render::draw_sprite(picture, *icon, {i * step, 0}, nullptr);
+    }
+    if (art.carry_mark) {
+        render::draw_sprite(picture, *art.carry_mark, kCarryMarkAt, nullptr);
+    }
+    if (count > 1 && art.fonts) {
+        render::draw_text(picture, *art.fonts, make_style(2, kNameColours, 4, 177), kCarryNumberAt,
+                          std::to_string(count), nullptr);
+    }
+    for (std::int32_t y = 0; y < kSpyRowHeight; ++y) {
+        for (std::int32_t x = 0; x < kBoxWidth; ++x) {
+            if (const std::uint8_t ink = picture.at({x, y}); ink != 0) {
+                surface.pixels().put({at.x + kCarriedAt.x + x, at.y + kCarriedAt.y + y}, ink);
+            }
+        }
+    }
+}
+
 // Capitals for the treaty word.
 std::string upper(std::string text) {
     for (char& c : text) {
@@ -288,6 +417,7 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
         art->chosen_buttons[b] = load(kEntryChosenButton[b], 1);
     }
     art->return_pressed = pressed_picture(assets, kRaces, kEntryReturn);
+    art->carry_mark = load(kEntryCarryMark);
     if (const auto report = assets.sprite(kRaces, kEntryReport, 1); report && art->background && art->palette) {
         make_page_buttons(*art, **report);
     }
@@ -367,6 +497,9 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
     if (std::ranges::any_of(view.rows, [](const sim::RaceRow& row) { return is_new_colour(row.colour); })) {
         add_empire_colours(surface, kRacesEmpires);
     }
+    formats::Vga6Palette palette = surface.palette();
+    palette[kPulse] = races_pulse(state.pulse);
+    surface.set_palette(palette);
     draw_sprite(surface, state.wide_background ? state.wide_background : art.background, {0, 0});
     // The empires of the page.
     const std::size_t pages = races_pages(view.rows.size());
@@ -408,14 +541,15 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
         draw_sprite(surface, art.page_buttons[on][static_cast<std::size_t>(look)], {at.x, at.y});
     }
     if (!art.fonts) {
+        draw_spy_rows(surface, art, view, state);
+        draw_pointed(surface, art, view, state);
+        draw_at_pointer(surface, art, view, state);
         return;
     }
     const render::FontSet& fonts = *art.fonts;
     if (pages > 1) {
-        const std::string text = art.language == 1 ? std::format("Seite {} von {}", state.page + 1, pages)
-                                                   : std::format("Page {} of {}", state.page + 1, pages);
         print_centered(surface, fonts, make_style(3, kTextColours), kPageMiddle + places.page_x(),
-                       kPageTop + 4 + places.down(), text);
+                       kPageTop + 4 + places.down(), std::format("{}/{}", state.page + 1, pages));
     }
     // Per empire: names, ignored mark, spy strip, spy icons and treaties.
     for (std::size_t k = 0; k < count; ++k) {
@@ -437,18 +571,6 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
         // The spy mode strip: the chosen mode in its second frame.
         for (std::size_t m = 0; m < 3; ++m) {
             draw_sprite(surface, art.mode_buttons[k][m][row.spy_mode == m ? 1 : 0], mode_button_at(k, m, places));
-        }
-        // The spy icons: as many as spies, squeezed to the box.
-        if (row.spies > 0) {
-            const std::int32_t n = row.spies;
-            std::int32_t step = kIconWidth;
-            if (n > 1) {
-                step = std::clamp((box_width - kIconWidth) / (n - 1), 0, kIconWidth);
-            }
-            for (std::int32_t i = 0; i < n; ++i) {
-                draw_sprite(surface, art.spy_icons[std::min<std::size_t>(view.viewer_race, 13)],
-                            {place.box_x + i * step, place.box_y});
-            }
         }
         // The treaty lines, centred in their box.
         render::ParagraphStyle ps;
@@ -472,8 +594,9 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
                                    {origin.x - w / 2, origin.y + static_cast<std::int32_t>(i) * layout.pitch}, nullptr);
         }
     }
-    // The pointer on the mood slider: the mood word over the knob, over all texts (a long one reaches the treaty
-    // lines).
+    draw_spy_rows(surface, art, view, state);
+    // The pointer on the mood slider: the mood word over the knob, over all texts and icons (a long one reaches the
+    // treaty lines).
     if (state.hover >= 0 && static_cast<std::size_t>(state.hover) < count) {
         const auto k = static_cast<std::size_t>(state.hover);
         const sim::RaceRow& row = view.rows[first + k];
@@ -499,6 +622,47 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
     const std::string agent = std::format("{}{}%", art.texts.agent, view.spy_defence);
     print_centered(surface, fonts, make_style(3, kTextColours), 466 + places.spy_x(), 372 + places.down(), spy);
     print_centered(surface, fonts, make_style(3, kTextColours), 567 + places.agent_x(), 372 + places.down(), agent);
+    draw_pointed(surface, art, view, state);
+    draw_at_pointer(surface, art, view, state);
+}
+
+render::Rect races_spy_row(std::size_t row, const RacesPlaces& places, bool pages) noexcept {
+    if (row >= kHomeRow) {
+        return {kHomeSpies.x + places.buttons_x(), kHomeSpies.y + places.down(),
+                (pages ? kHomeSpiesWithPages : kHomeSpies.w) + places.half(), kHomeSpies.h};
+    }
+    const PanelPlace p = panel_place(row, places);
+    return {p.box_x, p.box_y, kBoxWidth + places.half(), kSpyRowHeight};
+}
+
+// Six rows above the icons; one row and one column more at the end, at home four columns more at the left.
+render::Rect races_spy_field(std::size_t row, const RacesPlaces& places, bool pages) noexcept {
+    const render::Rect icons = races_spy_row(row, places, pages);
+    return row >= kHomeRow ? render::Rect{icons.x - 4, icons.y - 6, icons.w + 4, icons.h + 6}
+                           : render::Rect{icons.x, icons.y - 6, icons.w + 1, icons.h + 7};
+}
+
+std::int32_t spy_icon_step(std::int32_t width, std::int32_t count) noexcept {
+    return count > 1 ? std::clamp((width - kIconWidth) / (count - 1), 0, kIconWidth) : kIconWidth;
+}
+
+std::int32_t spies_from(const render::Rect& row, std::int32_t count, std::int32_t x) noexcept {
+    if (count <= 0) {
+        return 0;
+    }
+    const std::int32_t step = std::max(spy_icon_step(row.w, count), 1);
+    const std::int32_t used = step * (count - 1) + kIconWidth;
+    return count - std::min(std::clamp(x - row.x, 0, used - 1) / step, count - 1);
+}
+
+formats::Vga6 races_pulse(int step) noexcept {
+    // The green part as the original's routine steps it (calculated with the routine itself); red and blue follow it
+    // from (10, 20, 5) to (40, 60, 10). It stands still for a player who wants no movement.
+    constexpr std::array<int, kRacesPulseSteps> kGreen{28, 35, 42, 49, 56, 59, 52, 45, 38, 31, 24, 21};
+    const int shown = access_look().calm ? 5 : (step % kRacesPulseSteps + kRacesPulseSteps) % kRacesPulseSteps;
+    const int above = kGreen.at(static_cast<std::size_t>(shown)) - 20;
+    return {static_cast<std::uint8_t>(10 + above * 30 / 40), static_cast<std::uint8_t>(20 + above),
+            static_cast<std::uint8_t>(5 + above * 5 / 40)};
 }
 
 std::size_t races_pages(std::size_t rows) noexcept {
@@ -599,7 +763,7 @@ std::vector<HeldButton> RacesScreen::held_buttons() const {
     // The spy modes follow the button themselves; named so a press beside them that ends on one chooses it.
     for (std::size_t k = 0; shown(k) != nullptr; ++k) {
         const sim::RaceRow& row = *shown(k);
-        for (std::uint8_t m = 0; m < 3 && row.contact && !row.eliminated; ++m) {
+        for (std::uint8_t m = 0; m < 3 && is_known(row); ++m) {
             const auto& sprite = art_->mode_buttons[k][m][0];
             const render::Point corner = mode_button_at(k, m, state_.places);
             if (sprite) {
@@ -636,8 +800,73 @@ bool RacesScreen::choose_spy_mode(render::Point at) {
     return false;
 }
 
+// Carried spies go back to where they were taken: they never left, so there is nothing to order.
+void RacesScreen::put_spies_back() {
+    if (state_.carried) {
+        OPENMOO2_LOG_DEBUG("ui", "races screen: {} spies go back to place {}", state_.carried->count,
+                           state_.carried->from);
+        state_.carried.reset();
+    }
+}
+
+// Puts the carried spies down in the row of `to`: as many as fit, the others stay on the pointer.
+void RacesScreen::drop_spies(std::uint8_t to) {
+    CarriedSpies& hand = *state_.carried;
+    if (to == hand.from) {
+        put_spies_back();
+        return;
+    }
+    const std::int32_t room = sim::kMostSpies - spies_at(view_, state_, to);
+    const auto count = static_cast<std::uint8_t>(std::clamp<std::int32_t>(hand.count, 0, std::max(room, 0)));
+    OPENMOO2_LOG_DEBUG("ui", "races screen: {} of {} spies put down, from place {} to {}", count, hand.count, hand.from,
+                       to);
+    if (count == 0) {
+        return;
+    }
+    if (!spies_handler_(hand.from, to, count)) {
+        put_spies_back();
+        return;
+    }
+    const auto change = [this](std::uint8_t place, int by) {  // until the next view
+        std::uint8_t* number = place == view_.viewer ? &view_.spies_home : nullptr;
+        for (sim::RaceRow& row : view_.rows) {
+            number = place != view_.viewer && row.empire == place ? &row.spies : number;
+        }
+        if (number != nullptr) {
+            *number = static_cast<std::uint8_t>(*number + by);
+        }
+    };
+    change(hand.from, -int{count});
+    change(to, count);
+    hand.count = static_cast<std::uint8_t>(hand.count - count);
+    if (hand.count == 0) {
+        state_.carried.reset();
+    }
+}
+
+// A click on a row of icons takes spies or puts the carried ones down; false beside the rows.
+bool RacesScreen::click_spies(render::Point at) {
+    const bool pages = races_pages(view_.rows.size()) > 1;
+    for (std::size_t r = 0; spies_handler_ && state_.mode == RacesMode::none && r <= kHomeRow; ++r) {
+        const auto owner = owner_of_row(view_, state_, r);
+        if (!owner || !races_spy_field(r, state_.places, pages).contains(at)) {
+            continue;
+        }
+        if (state_.carried) {
+            drop_spies(*owner);
+        } else if (const std::int32_t count = spies_at(view_, state_, *owner); count > 0) {
+            const std::int32_t taken = spies_from(races_spy_row(r, state_.places, pages), count, at.x);
+            state_.carried = CarriedSpies{.from = *owner, .count = static_cast<std::uint8_t>(taken)};
+            OPENMOO2_LOG_DEBUG("ui", "races screen: {} of {} spies taken from place {}", taken, count, *owner);
+        }
+        return true;
+    }
+    return false;
+}
+
 // A button switches its mode on; with one on, any button only leaves it.
 void RacesScreen::press_button(std::size_t b) {
+    put_spies_back();
     state_.mode = state_.mode == RacesMode::none ? static_cast<RacesMode>(b + 1) : RacesMode::none;
     OPENMOO2_LOG_DEBUG("ui", "races screen: mode now {}", static_cast<int>(state_.mode));
 }
@@ -646,6 +875,7 @@ void RacesScreen::press_button(std::size_t b) {
 Transition RacesScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
         // The mood slider fields exist for the met, living empires.
+        state_.pointer = event.pos;
         state_.hover = -1;
         for (std::size_t k = 0; shown(k) != nullptr; ++k) {
             const sim::RaceRow& row = *shown(k);
@@ -698,6 +928,11 @@ Transition RacesScreen::handle(const InputEvent& event) {
                 return Transition::stay();
             }
         }
+        // A click beside the rows of icons puts carried spies back before it does its own work.
+        if (click_spies(event.pos)) {
+            return Transition::stay();
+        }
+        put_spies_back();
         mode_held_ = false;
         mode_held_ = choose_spy_mode(event.pos);
         if (mode_held_) {
@@ -719,7 +954,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
         if (state_.mode != RacesMode::none) {
             for (std::size_t k = 0; handler && shown(k) != nullptr; ++k) {
                 const sim::RaceRow& row = *shown(k);
-                if (row.contact && !row.eliminated && races_portrait_rect(k, state_.places).contains(event.pos)) {
+                if (is_known(row) && races_portrait_rect(k, state_.places).contains(event.pos)) {
                     OPENMOO2_LOG_DEBUG("ui", "races screen: empire {} picked in mode {}", static_cast<int>(row.empire),
                                        static_cast<int>(state_.mode));
                     state_.mode = RacesMode::none;  // the original starts the screen again after every action
@@ -733,10 +968,20 @@ Transition RacesScreen::handle(const InputEvent& event) {
 
 // Takes over a newer view when the caller has one.
 Transition RacesScreen::tick() {
+    if (pulse_clock_.tick()) {
+        state_.pulse = (state_.pulse + 1) % kRacesPulseSteps;
+    }
     if (refresh_) {
         if (auto view = refresh_()) {
             view_ = std::move(*view);
             state_.page = std::min(state_.page, races_pages(view_.rows.size()) - 1);
+            // The game changed under the carried spies (an order taken back): they stay only when they are still there.
+            if (state_.carried) {
+                const CarriedSpies hand = *std::exchange(state_.carried, std::nullopt);
+                if (spies_at(view_, state_, hand.from) >= hand.count) {
+                    state_.carried = hand;
+                }
+            }
         }
     }
     return Transition::stay();
@@ -744,6 +989,15 @@ Transition RacesScreen::tick() {
 
 void RacesScreen::draw(Surface& surface) {
     draw_races(surface, *art_, view_, state_);
+}
+
+// What hangs at the pointer lies over a pressed button's picture, too.
+void RacesScreen::draw_over_held(Surface& surface) {
+    draw_at_pointer(surface, *art_, view_, state_);
+}
+
+int RacesScreen::pointer_cursor(render::Point /*at*/) const noexcept {
+    return state_.carried && state_.pointer.x >= 0 ? kPointerNone : kPointerNormal;
 }
 
 }  // namespace openmoo2::ui

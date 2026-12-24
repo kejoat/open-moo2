@@ -21,6 +21,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/races_screen_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/wide_races.hpp"
 
@@ -57,6 +58,7 @@ struct RacesArt {
     // IGNORE); the normal frames are part of the background.
     std::array<std::shared_ptr<const render::Sprite>, 4> chosen_buttons{};
     std::shared_ptr<const render::Sprite> return_pressed{};  // 9, second frame
+    std::shared_ptr<const render::Sprite> carry_mark{};      // 1: takes the pointer's place while spies are carried
     // More than seven listed empires: the buttons that turn the page, put together from the REPORT button and its place
     // in the background. [back, on][RacesPageLook]; null when the pictures are not there.
     std::array<std::array<std::shared_ptr<const render::Sprite>, 3>, 2> page_buttons{};
@@ -80,8 +82,18 @@ enum class RacesPageLook : std::uint8_t { ready, held, end };
 // The button chosen at the bottom right: a click on a portrait then acts on that empire (docs/re/diplomacy-screen.md).
 enum class RacesMode : std::uint8_t { none, audience, report, declare_war, ignore };
 
+// Spies on the pointer: taken from an empire's row or from those at home (the viewer's own number), where they still
+// belong until they are put down somewhere else.
+struct CarriedSpies {
+    std::uint8_t from = 0;
+    std::uint8_t count = 0;
+};
+
 // What the screen shows besides the view: mode, pointed panel, places.
 struct RacesState {
+    std::optional<CarriedSpies> carried{};
+    render::Point pointer{-1, -1};
+    int pulse = 0;            // step of the colour of the frames that follow the pointer
     std::int32_t hover = -1;  // the panel under the pointer, -1 none
     std::size_t page = 0;     // of the listed empires, seven on each
     RacesMode mode = RacesMode::none;
@@ -99,6 +111,21 @@ inline constexpr std::array<render::Rect, 4> kRacesButtons{
 [[nodiscard]] render::Rect races_portrait_rect(std::size_t panel, const RacesPlaces& places = {}) noexcept;
 // The whole field of panel k: portrait, mood bar, treaty text and spy strip.
 [[nodiscard]] render::Rect races_field_rect(std::size_t panel, const RacesPlaces& places = {}) noexcept;
+
+// The rows of spy icons: the panels' and the one of the spies at home. `places`: where the icons stand; `fields`: what
+// takes a click, a little larger (the original's mouse fields). With more than one page the page buttons take the right
+// end of the row at home.
+inline constexpr std::size_t kHomeRow = sim::kRacePanels;
+[[nodiscard]] render::Rect races_spy_row(std::size_t row, const RacesPlaces& places = {}, bool pages = false) noexcept;
+[[nodiscard]] render::Rect races_spy_field(std::size_t row, const RacesPlaces& places = {},
+                                           bool pages = false) noexcept;
+// The distance of two icons when `count` stand in `width` pixels, and how many a click at column `x` takes: the icon
+// there and all to its right.
+[[nodiscard]] std::int32_t spy_icon_step(std::int32_t width, std::int32_t count) noexcept;
+[[nodiscard]] std::int32_t spies_from(const render::Rect& row, std::int32_t count, std::int32_t x) noexcept;
+// The frames' colour: twelve steps, one a pass of the original's loop.
+inline constexpr int kRacesPulseSteps = 12;
+[[nodiscard]] formats::Vga6 races_pulse(int step) noexcept;
 
 // The pages of a list of empires (one also when it is empty) and the places of the two buttons that turn them (0 back,
 // 1 on). A list with one page has no buttons, so up to 8 empires the screen is the original's.
@@ -121,7 +148,10 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return state_.carried.has_value(); }
     void draw(Surface& surface) override;
+    void draw_over_held(Surface& surface) override;
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
 
     [[nodiscard]] const RacesState& state() const noexcept { return state_; }
     [[nodiscard]] const sim::RacesView& view() const noexcept { return view_; }
@@ -141,6 +171,10 @@ public:
     // a spy mode button of a listed empire goes to this handler (empire, mode 0..2).
     using SpyModeHandler = std::function<void(std::uint8_t empire, std::uint8_t mode)>;
     void set_spy_mode_handler(SpyModeHandler handler) { spy_handler_ = std::move(handler); }
+    // Spies put down in another row go there: from, to (empires, the viewer's own number = at home) and how many; false
+    // when the game refuses. No handler: the icons only show how many there are.
+    using SpiesHandler = std::function<bool(std::uint8_t from, std::uint8_t to, std::uint8_t count)>;
+    void set_spies_handler(SpiesHandler handler) { spies_handler_ = std::move(handler); }
     Transition tick() override;
 
 protected:
@@ -152,6 +186,9 @@ private:
     [[nodiscard]] const sim::RaceRow* shown(std::size_t panel) const;
     void turn_page(bool on);
     bool choose_spy_mode(render::Point at);
+    bool click_spies(render::Point at);
+    void drop_spies(std::uint8_t to);
+    void put_spies_back();
     void press_button(std::size_t b);  // of kRacesButtons
     bool mode_held_ = false;           // the left button went down on a spy mode button
     sim::RacesView view_;
@@ -163,6 +200,8 @@ private:
     EmpireHandler ignore_handler_{};
     Refresh refresh_{};
     SpyModeHandler spy_handler_{};
+    SpiesHandler spies_handler_{};
+    PassClock pulse_clock_{PassClock::kHalfTimerPasses};
 };
 
 }  // namespace openmoo2::ui

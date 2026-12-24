@@ -4,15 +4,18 @@
 // saves, owner's PC only; docs/re/diplomacy-screen.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_RACES_SCREEN_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> [key=<c>] [click=x,y] [hover=x,y] [ignore=x,y,w,h]...
+//   <save.GAM> <capture.png> [key=<c>] [click=x,y] [hover=x,y] [pal255=r,g,b] [ignore=x,y,w,h]...
 //
 // The steps replay in order on a fresh screen: `key=` sends a key (`x` escape), `click=` a left click, `hover=` moves
 // the pointer. Every pixel of the 640x480 screen is compared with the capture except the `ignore` rectangles (the
-// mouse pointer of the capture, for instance).
+// mouse pointer of the capture, for instance). Spies that are put down go there (#935); `pal255` is the colour that the
+// frames which follow the pointer had in the capture (it swings).
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -87,6 +90,7 @@ TEST_CASE("diplomacy screen: the screen equals DOSBox captures of the original (
         std::string capture_path;
         words >> save_path >> capture_path;
         std::vector<render::Rect> ignore;
+        std::optional<formats::Rgb> swing;
         std::vector<ui::InputEvent> steps;
         std::string word;
         while (words >> word) {
@@ -113,6 +117,14 @@ TEST_CASE("diplomacy screen: the screen equals DOSBox captures of the original (
                 e.type = ui::InputEvent::Type::mouse_move;
                 e.pos = parse_point(word.substr(6));
                 steps.push_back(e);
+            } else if (word.rfind("pal255=", 0) == 0) {
+                std::stringstream numbers(word.substr(7));
+                std::array<int, 3> v{};
+                char comma = ',';
+                numbers >> v[0] >> comma >> v[1] >> comma >> v[2];
+                REQUIRE(numbers);
+                swing = formats::Rgb{static_cast<std::uint8_t>(v[0]), static_cast<std::uint8_t>(v[1]),
+                                     static_cast<std::uint8_t>(v[2])};
             } else {
                 REQUIRE(word.rfind("ignore=", 0) == 0);
                 std::stringstream numbers(word.substr(7));
@@ -135,6 +147,7 @@ TEST_CASE("diplomacy screen: the screen equals DOSBox captures of the original (
         auto art = ui::load_races_art(assets);
         REQUIRE(art);
         ui::RacesScreen screen(*view, *art);
+        screen.set_spies_handler([](std::uint8_t, std::uint8_t, std::uint8_t) { return true; });
         openmoo2::test::walk_held(screen);
         for (const ui::InputEvent& e : steps) {
             screen.handle(e);
@@ -142,7 +155,20 @@ TEST_CASE("diplomacy screen: the screen equals DOSBox captures of the original (
         ui::Surface surface;
         screen.draw(surface);
         speed_test::expect_draw_is_still(screen, surface);
-        const formats::Palette pal = surface.rgb_palette();
+        formats::Palette pal = surface.rgb_palette();
+        if (swing) {
+            // The capture's colour is one of the twelve steps.
+            bool known = false;
+            for (int k = 0; k < ui::kRacesPulseSteps; ++k) {
+                ui::Surface step;
+                formats::Vga6Palette six = step.palette();
+                six[255] = ui::races_pulse(k);
+                step.set_palette(six);
+                known = known || step.rgb_palette().colors[255] == *swing;
+            }
+            CHECK(known);
+            pal.colors[255] = *swing;
+        }
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
         auto png = formats::decode_png(bytes);

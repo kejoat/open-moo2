@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The player's own spies on the race relations screen without game data (#935, docs/re/diplomacy-screen.md "Spies on
+// the way"): taking, carrying and putting down. The numbers are those seen in the original. Pictures:
+// races_screen_data_test.cpp.
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "held_walk.hpp"
+#include "openmoo2/ui/pointer.hpp"
+#include "openmoo2/ui/races_screen.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// What the screen asked for, in words: "send FROM TO COUNT", "task EMPIRE MODE", "report EMPIRE".
+struct Asked {
+    std::vector<std::string> all{};
+    bool refuse = false;
+    std::vector<std::string> take() { return std::exchange(all, {}); }
+};
+using Words = std::vector<std::string>;
+
+// Five at empire 1, none at 2, seven at 3, nine at 4, 21 at home: the save the original was tried with.
+sim::RacesView with_spies() {
+    sim::RacesView view;
+    view.spies_home = 21;
+    constexpr std::array<std::uint8_t, 4> kSpies{5, 0, 7, 9};
+    for (std::uint8_t k = 0; k < 4; ++k) {
+        sim::RaceRow row;
+        row.empire = static_cast<std::uint8_t>(k + 1);
+        row.contact = true;
+        row.spies = kSpies.at(k);
+        view.rows.push_back(row);
+    }
+    return view;
+}
+
+std::shared_ptr<const render::Sprite> picture(std::int32_t w, std::int32_t h) {
+    return std::make_shared<const render::Sprite>(render::Sprite{.size = {w, h}});
+}
+
+// The screen with every handler noting what it was asked.
+std::unique_ptr<ui::RacesScreen> open(sim::RacesView view, Asked& asked) {
+    auto art = std::make_shared<ui::RacesArt>();
+    for (auto& panel : art->mode_buttons) {
+        panel = {{{picture(75, 13), nullptr}, {picture(72, 14), nullptr}, {picture(40, 13), nullptr}}};
+    }
+    auto screen = std::make_unique<ui::RacesScreen>(std::move(view), art);
+    screen->set_spies_handler([&asked](std::uint8_t from, std::uint8_t to, std::uint8_t count) {
+        asked.all.push_back("send " + std::to_string(from) + " " + std::to_string(to) + " " + std::to_string(count));
+        return !asked.refuse;
+    });
+    screen->set_spy_mode_handler([&asked](std::uint8_t empire, std::uint8_t mode) {
+        asked.all.push_back("task " + std::to_string(empire) + " " + std::to_string(mode));
+    });
+    screen->set_report_handler([&asked](const sim::RaceRow& row) {
+        asked.all.push_back("report " + std::to_string(row.empire));
+        return ui::Transition::stay();
+    });
+    return screen;
+}
+
+ui::InputEvent mouse(ui::InputEvent::Type type, std::int32_t x, std::int32_t y,
+                     ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = {x, y};
+    e.button = button;
+    return e;
+}
+
+// A click as the original sees it: the pointer is there, the button goes down and up.
+ui::Transition click(ui::RacesScreen& screen, std::int32_t x, std::int32_t y) {
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, x, y));
+    ui::Transition out = screen.handle(mouse(ui::InputEvent::Type::mouse_down, x, y));
+    screen.handle(mouse(ui::InputEvent::Type::mouse_up, x, y));
+    return out;
+}
+
+// The numbers: at home, then the rows; and how many are carried.
+std::array<int, 6> numbers(const ui::RacesScreen& screen) {
+    const sim::RacesView& v = screen.view();
+    return {int{v.spies_home},    int{v.rows[0].spies}, int{v.rows[1].spies},
+            int{v.rows[2].spies}, int{v.rows[3].spies}, screen.state().carried ? screen.state().carried->count : 0};
+}
+
+constexpr render::Rect kReport = ui::kRacesButtons[1];
+
+}  // namespace
+
+TEST_CASE("races screen: the rows of spies and what a click on them takes (#935)", "[ui][races]") {
+    // The original's tables: icons from x 121 (left) and 333 (right), at home from 332, and its mouse fields.
+    CHECK(ui::races_spy_row(0) == render::Rect{121, 98, 187, 25});
+    CHECK(ui::races_spy_row(3) == render::Rect{121, 417, 187, 25});
+    CHECK(ui::races_spy_row(6) == render::Rect{333, 311, 187, 25});
+    CHECK(ui::races_spy_row(ui::kHomeRow) == render::Rect{332, 392, 282, 24});
+    CHECK(ui::races_spy_field(0) == render::Rect{121, 92, 188, 32});
+    CHECK(ui::races_spy_field(ui::kHomeRow) == render::Rect{328, 386, 286, 30});
+    CHECK(ui::spy_icon_step(187, 5) == 28);
+    CHECK(ui::spy_icon_step(187, 7) == 26);
+    CHECK(ui::spy_icon_step(187, 63) == 2);
+    CHECK(ui::spy_icon_step(282, 21) == 12);
+    // The icon under the pointer and all to its right.
+    const render::Rect row = ui::races_spy_row(0);
+    for (const auto& [x, taken] : {std::pair{121, 5}, {148, 5}, {149, 4}, {177, 3}, {233, 1}, {260, 1}, {307, 1}}) {
+        CAPTURE(x);
+        CHECK(ui::spies_from(row, 5, x) == taken);
+    }
+    const render::Rect home = ui::races_spy_row(ui::kHomeRow);
+    CHECK(ui::spies_from(home, 21, 328) == 21);  // left of the first icon, still in the field
+    CHECK(ui::spies_from(home, 21, 350) == 20);
+    CHECK(ui::spies_from(home, 21, 492) == 8);
+    CHECK(ui::spies_from(home, 30, 492) == 10);
+    CHECK(ui::spies_from(home, 0, 400) == 0);
+}
+
+TEST_CASE("races screen: spies are taken, carried and put down as in the original (#935)", "[ui][races]") {
+    Asked asked;
+    const auto screen = open(with_spies(), asked);
+    openmoo2::test::walk_held(*screen);
+    CHECK(asked.take().empty());
+    CHECK(screen->pointer_cursor({0, 0}) == ui::kPointerNormal);
+    // Three of the five at empire 1: they are on the pointer, but no order is given yet.
+    click(*screen, 177, 108);
+    CHECK(numbers(*screen) == std::array{21, 5, 0, 7, 9, 3});
+    CHECK(screen->pointer_cursor({0, 0}) == ui::kPointerNone);
+    CHECK(screen->drag_from({0, 0}));
+    CHECK(asked.take().empty());
+    click(*screen, 246, 321);
+    CHECK(asked.take() == Words{"send 1 3 3"});
+    CHECK(numbers(*screen) == std::array{21, 2, 0, 10, 9, 0});
+    // To an empire without any, and home again.
+    click(*screen, 350, 405);
+    click(*screen, 226, 215);
+    CHECK(asked.take() == Words{"send 0 2 20"});
+    click(*screen, 124, 432);
+    click(*screen, 400, 405);
+    CHECK(asked.take() == Words{"send 4 0 9"});
+    CHECK(numbers(*screen) == std::array{10, 2, 20, 10, 0, 0});
+    // Put down where they were taken: nothing happened. A row without spies gives none.
+    click(*screen, 121, 100);
+    click(*screen, 300, 100);
+    click(*screen, 150, 430);
+    CHECK(asked.take().empty());
+    CHECK(numbers(*screen) == std::array{10, 2, 20, 10, 0, 0});
+}
+
+TEST_CASE("races screen: 63 spies fit in a row, the rest stays on the pointer (#935)", "[ui][races]") {
+    Asked asked;
+    sim::RacesView view = with_spies();
+    view.rows[2].spies = 50;
+    view.rows[3].spies = 63;
+    const auto screen = open(view, asked);
+    click(*screen, 350, 405);
+    click(*screen, 250, 325);
+    CHECK(asked.take() == Words{"send 0 3 13"});
+    CHECK(numbers(*screen) == std::array{8, 5, 0, 63, 63, 7});
+    click(*screen, 250, 432);  // a full row takes none
+    CHECK(asked.take().empty());
+    CHECK(numbers(*screen) == std::array{8, 5, 0, 63, 63, 7});
+    click(*screen, 230, 219);
+    CHECK(asked.take() == Words{"send 0 2 7"});
+    CHECK(numbers(*screen) == std::array{1, 5, 7, 63, 63, 0});
+    // An order the game refuses: they are back where they were.
+    asked.refuse = true;
+    click(*screen, 121, 100);
+    click(*screen, 230, 219);
+    CHECK(asked.take() == Words{"send 1 2 5"});
+    CHECK(numbers(*screen) == std::array{1, 5, 7, 63, 63, 0});
+}
+
+TEST_CASE("races screen: carried spies go back at every click beside the rows, which does its own work (#935)",
+          "[ui][races]") {
+    Asked asked;
+    const auto screen = open(with_spies(), asked);
+    const std::array all{21, 5, 0, 7, 9, 0};
+    const auto take = [&] {
+        click(*screen, 492, 399);
+        REQUIRE(screen->state().carried);
+        REQUIRE(screen->state().carried->count == 8);
+    };
+    for (const render::Point beside : {render::Point{420, 180}, {60, 200}, {200, 60}, {620, 470}}) {
+        CAPTURE(beside.x, beside.y);
+        take();
+        CHECK(click(*screen, beside.x, beside.y).kind == ui::Transition::Kind::stay);
+        CHECK(numbers(*screen) == all);
+        CHECK(asked.take().empty());
+    }
+    take();  // a task button: back, and the task is set
+    click(*screen, 200, 130);
+    CHECK(numbers(*screen) == all);
+    CHECK(asked.take() == Words{"task 1 1"});
+    take();  // a button at the bottom right: back, and it is lit
+    click(*screen, kReport.x + 5, kReport.y + 5);
+    CHECK(numbers(*screen) == all);
+    CHECK(screen->state().mode == ui::RacesMode::report);
+    click(*screen, kReport.x + 5, kReport.y + 5);
+    take();  // its key does the same
+    ui::InputEvent key;
+    key.type = ui::InputEvent::Type::key_down;
+    key.key = ui::Key::character;
+    key.character = 'r';
+    screen->handle(key);
+    CHECK(numbers(*screen) == all);
+    CHECK(screen->state().mode == ui::RacesMode::report);
+    screen->handle(key);
+    take();  // the right button leaves them on the pointer
+    screen->handle(mouse(ui::InputEvent::Type::mouse_down, 246, 321, ui::MouseButton::right));
+    CHECK(screen->state().carried);
+    // RETURN and Escape leave; nothing was ordered, so they are where they were.
+    CHECK(click(*screen, 560, 440).kind == ui::Transition::Kind::pop);
+    key.key = ui::Key::escape;
+    CHECK(screen->handle(key).kind == ui::Transition::Kind::pop);
+    CHECK(asked.take().empty());
+}
+
+TEST_CASE("races screen: no two fields overlap while no button is lit (#935)", "[ui][races]") {
+    Asked asked;
+    for (const render::Size canvas : {render::Size{640, 480}, {854, 480}, {1280, 600}}) {
+        sim::RacesView view = with_spies();
+        for (std::uint8_t k = 5; k < 13; ++k) {
+            view.rows.push_back(view.rows[0]);
+            view.rows.back().empire = k;
+        }
+        const auto screen = open(view, asked);
+        screen->set_canvas(canvas);
+        const ui::RacesPlaces& places = screen->state().places;
+        std::vector<render::Rect> fields;
+        for (const ui::HeldButton& b : screen->held_buttons()) {
+            fields.push_back(b.field);
+        }
+        for (std::size_t r = 0; r <= ui::kHomeRow; ++r) {
+            fields.push_back(ui::races_spy_field(r, places, true));
+        }
+        fields.push_back(ui::races_page_button(0, places));  // it leads nowhere on the first page: not held
+        for (std::size_t a = 0; a < fields.size(); ++a) {
+            for (std::size_t b = a + 1; b < fields.size(); ++b) {
+                const render::Rect& p = fields[a];
+                const render::Rect& q = fields[b];
+                CAPTURE(canvas.w, a, b, p.x, p.y, p.w, p.h, q.x, q.y, q.w, q.h);
+                CHECK((p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y));
+            }
+        }
+    }
+}
+
+TEST_CASE("races screen: carried spies cross to the next page and survive a new view (#935)", "[ui][races][empires]") {
+    Asked asked;
+    sim::RacesView view = with_spies();
+    for (std::uint8_t k = 5; k < 13; ++k) {
+        view.rows.push_back(view.rows[1]);
+        view.rows.back().empire = k;
+    }
+    const auto screen = open(view, asked);
+    std::optional<sim::RacesView> next;
+    screen->set_refresh([&next] { return std::exchange(next, std::nullopt); });
+    click(*screen, 121, 100);  // all five at empire 1
+    REQUIRE(screen->state().carried->count == 5);
+    const render::Rect on = ui::races_page_button(1);
+    click(*screen, on.x + 2, on.y + 2);
+    CHECK(screen->state().page == 1);
+    REQUIRE(screen->state().carried);
+    click(*screen, 230, 219);  // the ninth empire of the list
+    CHECK(asked.take() == Words{"send 1 9 5"});
+    // A new view: they stay while they are still there, else the pointer is empty.
+    click(*screen, 230, 219);
+    REQUIRE(screen->state().carried->from == 9);
+    next = screen->view();
+    screen->tick();
+    CHECK(screen->state().carried);
+    next = view;  // the order was taken back
+    screen->tick();
+    CHECK_FALSE(screen->state().carried);
+    CHECK(screen->view().rows[0].spies == 5);
+}
+
+TEST_CASE("races screen: without a handler the spies are shown and stay (#935)", "[ui][races]") {
+    ui::RacesScreen screen(with_spies(), std::make_shared<ui::RacesArt>());
+    click(screen, 177, 108);
+    CHECK_FALSE(screen.state().carried);
+    ui::Surface surface;
+    screen.draw(surface);
+    // The frame round the third icon to the last one, in the colour that swings.
+    CHECK(surface.pixels().at({177, 98}) == 255);
+    CHECK(surface.pixels().at({260, 122}) == 255);
+    CHECK(surface.pixels().at({261, 122}) != 255);
+    CHECK(surface.palette()[255] == ui::races_pulse(0));
+    // The steps the original's routine makes; the colours seen in its pictures are among them.
+    CHECK(ui::races_pulse(9) == formats::Vga6{18, 31, 6});
+    CHECK(ui::races_pulse(2) == formats::Vga6{26, 42, 7});
+    CHECK(ui::races_pulse(6) == formats::Vga6{34, 52, 9});
+    CHECK(ui::races_pulse(12) == ui::races_pulse(0));
+}

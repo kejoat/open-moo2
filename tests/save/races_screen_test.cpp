@@ -264,6 +264,18 @@ TEST_CASE("race report view: title bytes, allies and wars come from the empire's
     CHECK(save::to_report_view(*file, 9, "crafted")->leader.empty());  // an empire outside the game: an empty view
 }
 
+TEST_CASE("races view: the spies at home are the viewer's own (#935)", "[save][races]") {
+    save::Bytes b = crafted_save();
+    meet(b, 1);
+    b[player_at(0) + save::kPlayerSpiesOffset] = 21 | 1 << 6;  // the task bits of this byte mean nothing
+    b[player_at(1) + save::kPlayerSpiesOffset + 1] = 63;       // another empire's stay unseen
+    b[player_at(1) + save::kPlayerSpiesOffset] = 8;            // and so do those it has at him
+    CHECK(view_of(b).spies_home == 21);
+    CHECK(view_of(b).rows.at(0).spies == 0);
+    CHECK(view_of(b, 1).spies_home == 63);
+    CHECK(view_of(b, 1).rows.at(0).spies == 8);
+}
+
 TEST_CASE("race report view: the spies are the empire's at the one who looks, never his own at it (#903)",
           "[save][report]") {
     save::Bytes b = crafted_save();
