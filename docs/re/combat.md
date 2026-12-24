@@ -803,6 +803,8 @@ never counts a vortex victim down there; both are Remake options, [`tactical-ai.
   of the damage stored back (the upper half of the roll stays).
 - The ship fire loop returns an unset local variable when no weapon slot held a weapon (the value is whatever the stack
   held); a fighter stack aimed at a ship index far outside the missile table is not reachable.
+- Faults that players reported (repairs, hidden and frozen ships, fighters, the field against missiles, super-fast mode) with
+  measurements: [`original-bugs.md`](original-bugs.md) 2.6.
 - A defensive-fire chance divides by 9 - (range byte + 2) / 3, which is zero for range bytes 25..27 (a divide fault;
   unreachable, the range byte is at most 24).
 
