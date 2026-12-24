@@ -178,7 +178,7 @@ TEST_CASE("app: the log's line about a leader needs the texts only, no pictures 
     Game g;
     setup(g, "openmoo2-leader-line");
     std::vector<std::string> strings(800, "RANK");  // the ranks stand from 776 on
-    strings[1] = "%s is better.";  // the sentence of the window
+    strings[1] = "%s is better.";                   // the sentence of the window
     test::write_galaxy_file(g.data / "ESTRINGS.LBX", test::make_lbx({test::string_table(strings)}));
     load(g);
     REQUIRE_FALSE(fs::exists(g.data / "OFFICER.LBX"));   // the portraits and signs
