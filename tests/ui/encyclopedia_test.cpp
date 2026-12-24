@@ -54,6 +54,45 @@ TEST_CASE("encyclopedia: areas are sorted by name where the data has no order of
     CHECK_FALSE(b->page_of_record(100));
 }
 
+TEST_CASE("encyclopedia: a divided word has one hyphen, at the end of its line (#877)", "[ui][book]") {
+    auto fonts = std::make_shared<render::FontSet>();
+    for (render::FontFace& face : fonts->faces) {  // every letter 6 pixels wide
+        face.height = 7;
+        face.advance.fill(6);
+    }
+    auto art = std::make_shared<ui::MetalArt>();
+    art->fonts = std::move(fonts);
+    std::string marked;  // as the data has it: code 8 where the word may be divided
+    std::string whole;
+    for (int n = 0; n < 60; ++n) {
+        marked += "AB\bCDEFG\bHI\bJKLMN\bOP ";
+        whole += "ABCDEFGHIJKLMNOP ";
+    }
+    auto b = std::make_shared<ui::Book>();
+    b->pages = {{.area = Area::rules, .name = "A", .key = "A", .text = marked}};
+    ui::EncyclopediaScreen s(art, b, Language::german, 0);
+    for (const std::int32_t width : {640, 960, 1280}) {
+        s.set_canvas_width(width);
+        ui::Surface surface;
+        surface.set_width(width);
+        s.draw(surface);
+        INFO("canvas " << width);
+        std::string read;  // the lines put together again
+        std::size_t divided = 0;
+        for (const std::string& line : s.text_lines()) {
+            REQUIRE_FALSE(line.empty());
+            if (line.back() == '-') {
+                read += line.substr(0, line.size() - 1);
+                ++divided;
+            } else {
+                read += line + (line.back() == ' ' ? "" : " ");
+            }
+        }
+        CHECK(divided > 0);
+        CHECK(read == whole);
+    }
+}
+
 TEST_CASE("encyclopedia: links, back and search", "[ui][book]") {
     ui::EncyclopediaScreen s(nullptr, book(), Language::english);
     CHECK(s.page() == 1);  // the first of the list

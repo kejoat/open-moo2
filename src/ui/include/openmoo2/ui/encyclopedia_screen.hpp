@@ -77,6 +77,8 @@ public:
     [[nodiscard]] std::size_t page_scroll() const noexcept { return page_scroll_.first(); }
     // The place of the link `n` of the shown page, when its row is in sight (known after a draw).
     [[nodiscard]] std::optional<render::Rect> link_rect(std::size_t n) const;
+    // The lines of the shown page's text as they are drawn (known after a draw).
+    [[nodiscard]] std::vector<std::string> text_lines() const;
     void open(std::size_t page);  // as a link does: the shown page goes into the history
 
 protected:
