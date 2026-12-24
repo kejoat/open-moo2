@@ -134,14 +134,14 @@ box + 219 to 225: the formula there).
   colour 63; inner: left and bottom 64, top and right 65 (colour numbers of the 59..69 blue ramp).
 - **Lines** (the text routine measures first, then prints; strings are the player's own data, E = string archive of the
   data's language, H = help-string archive, numbers only): (1) planet name = star name + roman rank among the system's
-  planets (orbit order, verified for ranks 1..3; hypothesis that capital planets differ), then for a colony
+  planets (orbit order; always the numeral, also for a capital: the word that other screens write instead of "I" does not stand here, *verified* 2026-12-24), then for a colony
   `" (" + owner's race name` and `")"` or H 353 for an outpost; (2) size and climate `"size, climate"` (E 683/480/371/360/323
   for tiny..huge; E 539, 719..723 etc. for climates, see code); (3) no colony: H 354 `"%d max pop"` with the viewer's maximum
   population; colony: H 385 `"%d / %d pop"` (colony byte +10, maximum); (4) richness E (684, 423, 685, 450, 686), followed by a
   comma and the gravity word (E 687..689) unless the gravity is normal (*verified* 2026-12-19, #255); (5) planet special byte +0xF other than 0 and 11: E 697
   + value; special buildings of the colony (building ids 41, 40, 8, 26, 27, 42, 47 in this order, one line each, +5 px gap before
   the first) print the building's name (see "Details, part 3"; the planet special then comes after them). Gas giants (H 351) and
-  asteroid fields (H 352) show one line only (static).
+  asteroid fields (H 352) show one line only (*verified* 2026-12-24).
 - **Maximum population:** the planet-maximum routine for the viewer, with traits and technologies
   (`save::fill_viewer_populations`, #250).
 - **CLOSE button (verified, #250):** the hover state does not change the picture. While the left button is held on it,
@@ -253,8 +253,11 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   Space and a click on empty space of the map do nothing (verified, #117); a right click on a planet opens its facts (below), elsewhere inside nothing. **The map stays usable (verified 2026-12-19, #242):** other stars, fleets,
   the bottom bar, the pictures of the right panel and the zoom answer while the box is open, see `galaxy-map.md` "With a box open" (the earlier note that the box is modal was wrong).
   A click on a ship icon in the strip at the bottom opens the fleet panel of that empire's ships at the star (verified with an own fleet). Clicks on
-  planets of other empires, outposts and uncolonised planets do nothing visible (static: the click handler only treats
+  planets of other empires, outposts and uncolonised planets do nothing visible (*verified* 2026-12-24: a foreign capital, a free planet, a gas giant and a belt clicked; the click handler only treats
   planets whose colony is the viewer's).
+- **The box can be dragged by its title** (*verified* 2026-12-24, places read from memory; 0x91349), and so can the fleet panel. While the button is held the box follows the pointer. With the **left** button it stays
+  whole inside the map window: x 22 to 527 - width, y 22 to 421 - height. With the **right** button the star box may go down until only its title is left: y up to 421 - 43 (28 rows for the fleet panel's *static*); it
+  stays there, cut off by the window, so the map below is free. The box of the next star opens at its usual place again.
 - **Stars under a fleet or monster icon (verified by the independent test, #117):** a click on a star whose icon covers the
   star centre does not open the popup; the icon wins. The remake's galaxy map has `GalaxyMapScreen::set_icon_hit`; the map's
   fleet icons (#108) must install their rectangles there.

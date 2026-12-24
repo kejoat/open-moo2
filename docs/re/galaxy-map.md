@@ -355,8 +355,8 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
   a space); command points, freighters and turns are not.
 - Only this panel and the leaders screen ask for the money unit of the language (the two callers of 0x7ABA6), the races screen has its own pair of words. The
   offers of an audience (`%d BC`) and the race traits (`0.5 BC`) have one fixed text for every language (*static*, #873).
-- Units are in the program, not in the text files: money `BC`, German `MC`; research `RP`, German `FP` (*verified*), French and Italian `PR`,
-  Spanish `PI` (*static*). The remake names them in one place, `ui/units.hpp`, by the language of the data (#885).
+- Units are in the program, not in the text files: money `BC`, German `MC`; research `RP`, German `FP`, French and Italian `PR`,
+  Spanish `PI` (*verified*, all five programs 2026-12-24). The remake names them in one place, `ui/units.hpp`, by the language of the data (#885).
 - **Font fit** (`font_fit_style`): font 2 with spacing 2; while the text is not narrower than 67 pixels: spacing 1, then the next smaller font with
   spacing 2, and so on down to font 1 (command points: font 0). If nothing fits, the last try stays and the text sticks out of the box.
 - **Colours**: slot 0 = 14, slot 2 = 15, the others 23; outline style 4 in colour 2 (1 for slot 0 pixels). In the fonts 0 and 1 slot 2 is 23 too. The total
@@ -407,7 +407,7 @@ question is like the other windows (*verified* 2026-12-24 on two captures: the f
 **Checks** (2026-12-19, `tests/ui/galaxy_map_data_test.cpp`, no panel or button rectangle is ignored any more): all captures of the reference suite,
 11 new English captures and 9 German ones of edited saves: every pixel of the panel equal. The new cases cover negative values in all boxes, eight-digit
 money, five-digit income and research, a breakthrough, no target, no points, and the chance line. The red values match at one step of the pulse per
-capture. Not seen in a capture: one turn left (H string 225), a field known already, the French, Spanish and Italian units.
+capture. Not seen in a capture: PANEL_MARK
 
 ## The boxes behind the panel values (verified 2026-12-19, #243)
 
