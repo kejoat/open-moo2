@@ -292,6 +292,11 @@ bool event_place_known(const Session& session, const sim::GalaxyView& view, cons
 }
 
 // Every event of the turn just ended: the program's own, the summary records, then the windows that would open.
+std::size_t message_limit(const Session& session, std::size_t has) noexcept {
+    const auto chosen = static_cast<std::size_t>(session.comforts.log_keep);
+    return session.comforts.message_log ? chosen : std::max(chosen, has);
+}
+
 CollectedTurn collect_turn_events(Session& session) {
     Sink sink{session};
     if (!session.save || session.viewer >= session.save->players.size()) {
@@ -589,7 +594,7 @@ void record_collected(Session& session) {
     session.log.seen_fleets = std::move(turn.fleets_now);
     OPENMOO2_LOG_DEBUG("app", "events of the turn: {} collected, {} fleets at own colonies", turn.events.size(),
                        session.log.seen_fleets.size());
-    session.log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
+    session.log.set_limit(message_limit(session, session.log.size()));
     // Who sat down, saved and sits down again after loading has the lines of this turn already.
     std::vector<std::string> known;
     for (TurnEvent e : session.log.events()) {

@@ -86,7 +86,8 @@ struct ReadReplay {
 [[nodiscard]] std::string format_invader_prices(const sim::InvaderPrices& prices);
 [[nodiscard]] std::optional<sim::InvaderPrices> parse_invader_prices(const std::string& text);
 
-// The recorder of the running game (Session::replay). Off (comfort `replays`), it keeps nothing.
+// The recorder of the running game (Session::replay). Off (comfort `replays`, always in Classic), it begins no
+// recording; one that the save brought goes on unseen, because with a gap nobody could ever watch it again (#989).
 class ReplayRecorder {
 public:
     // Where the recording stands, for taking an order back (#302).
@@ -96,9 +97,10 @@ public:
     };
 
     void reset() noexcept;
-    // Continues the recording of a loaded save, when it belongs to it; otherwise a new one starts from this game.
+    // Continues the recording of a loaded save, when it belongs to it; otherwise, switched on, a new one starts from
+    // this game.
     void load(const Session& session, std::span<const std::uint8_t> bytes);
-    // Before an order or a turn: the recording catches up with the game (starting one when there is none).
+    // Before an order or a turn: the recording catches up with the game (switched on, starting one when there is none).
     void catch_up(const Session& session);
     // Before ordered() and turned(), only without fix.economy.job_memory: the job values the step began with and those
     // it left (sim::JobMemory, #718). `fresh`: the session had none of its own, they are those of a load.

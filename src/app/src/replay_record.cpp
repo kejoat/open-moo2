@@ -120,9 +120,9 @@ std::string current_version() {
     return std::format("{}.{}.{}", v.major, v.minor, v.patch);
 }
 
-// Only a Remake game with the replay setting is recorded.
-bool records(const Session& session) {
-    return session.comforts.replays && session.game_mode == save::SidecarMode::modern && session.save && session.rules;
+// Only a Remake game can be recorded.
+bool can_record(const Session& session) {
+    return session.game_mode == save::SidecarMode::modern && session.save && session.rules;
 }
 
 }  // namespace
@@ -323,15 +323,15 @@ void ReplayRecorder::start(const Session& session) {
 // Goes on with the recording a save brought, when it ends with that very game.
 void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> bytes) {
     reset();
-    if (!records(session)) {
+    if (!can_record(session)) {
         return;
     }
     if (!bytes.empty()) {
         auto read = parse_replay(bytes);
         if (!read) {
-            OPENMOO2_LOG_WARN("app", "replay: {}; a new recording starts", read.error());
+            OPENMOO2_LOG_WARN("app", "replay: {}; the recording is given up", read.error());
         } else if (const ReplayBytes image = replay_image(*session.save); replay_digest(image) != read->end) {
-            OPENMOO2_LOG_WARN("app", "replay: the recording ends with another game; a new one starts");
+            OPENMOO2_LOG_WARN("app", "replay: the recording ends with another game; it is given up");
         } else {
             OPENMOO2_LOG_DEBUG("app", "replay: the save's recording goes on, {} entries", read->record.entries.size());
             record_ = std::move(read->record);
@@ -339,17 +339,21 @@ void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> 
             return;
         }
     }
-    start(session);
+    if (session.comforts.replays) {
+        start(session);
+    }
 }
 
 // Records changes made outside of orders and turns since the last entry.
 void ReplayRecorder::catch_up(const Session& session) {
-    if (!records(session)) {
+    if (!can_record(session)) {
         reset();
         return;
     }
     if (!record_) {
-        start(session);
+        if (session.comforts.replays) {
+            start(session);
+        }
         return;
     }
     if (anchor_ == session.save) {
@@ -375,7 +379,7 @@ void ReplayRecorder::catch_up(const Session& session) {
 // Writes the job values down when a player of the recording would have others here.
 void ReplayRecorder::jobs(const Session& session, const sim::JobMemory& before, bool fresh,
                           const sim::JobMemory& after) {
-    if (!records(session) || !record_) {
+    if (!can_record(session) || !record_) {
         return;
     }
     const bool same = player_fresh_ ? fresh : player_jobs_ == before;
@@ -393,7 +397,7 @@ void ReplayRecorder::jobs(const Session& session, const sim::JobMemory& before, 
 
 // Records one order.
 void ReplayRecorder::ordered(const Session& session, const sim::Command& command) {
-    if (!records(session) || !record_) {
+    if (!can_record(session) || !record_) {
         return;
     }
     const std::string text = sim::to_text(command);
@@ -407,7 +411,7 @@ void ReplayRecorder::ordered(const Session& session, const sim::Command& command
 
 // Records a turn: its entry from the turn run plus the digest of the state after.
 void ReplayRecorder::turned(const Session& session, ReplayEntry entry, const save::SaveFile& before) {
-    if (!records(session) || !record_) {
+    if (!can_record(session) || !record_) {
         return;
     }
     const ReplayBytes to = replay_image(*session.save);
@@ -426,7 +430,7 @@ void ReplayRecorder::turned(const Session& session, ReplayEntry entry, const sav
 
 // The recording to write into a save, brought up to the written state.
 ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile& written) const {
-    if (!records(session) || !record_) {
+    if (!can_record(session) || !record_) {
         return {};
     }
     const ReplayBytes to = replay_image(written);
