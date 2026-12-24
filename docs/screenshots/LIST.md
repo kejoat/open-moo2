@@ -74,11 +74,3 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q51-28.webp | Both menus in a German game, whole 4:3 screen, for question Q51 | OpenMOO2 (English and German 1.31 data) and a screenshot of the original, 2026-12-24 |
 | decisions/q51-29.webp | Main menu, whole 4:3 screen, for question Q51 | OpenMOO2 (English and German 1.31 data) and a screenshot of the original, 2026-12-24 |
 | decisions/q51-30.webp | Game menu, whole 4:3 screen, for question Q51 | OpenMOO2 (English and German 1.31 data) and a screenshot of the original, 2026-12-24 |
-| decisions/q59-1.webp | 1. The tax rate on the map (top right, in the money box): Tax 50%, above the coins (built), for question Q59 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q59-2.webp | 1. The tax rate on the map (top right, in the money box): only 50%, on the coins, for question Q59 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q59-3.webp | 1. The tax rate on the map (top right, in the money box): Tax 50%, directly above the money, for question Q59 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q59-4.webp | 2. The chance of a breakthrough in the research box: before the points, only where there is a chance (built), for question Q59 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q59-5.webp | 2. The chance of a breakthrough in the research box: in words, at the bottom of the project, for question Q59 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q59-6.webp | 2. The chance of a breakthrough in the research box: also 0% where there is none, for question Q59 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q59-7.webp | 3. Settlers on their way, in the turn summary: a whole sentence (built), for question Q59 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q59-8.webp | 3. Settlers on their way, in the turn summary: short, with the date only, for question Q59 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
