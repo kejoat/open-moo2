@@ -2969,7 +2969,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         return prepared.error();  // nothing has changed yet, the orders can still be taken back
     }
     session.open_window.reset();
-    session.loaded_windows.reset();
+    session.loaded_windows.clear();
     session.new_ships_unread = {};
     session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
     auto state = std::move(prepared->state);

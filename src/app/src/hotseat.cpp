@@ -395,17 +395,14 @@ std::unique_ptr<ui::Screen> tell_fallen(Session& session, const std::string& nam
 
 // Those a loaded save says were not told yet.
 void take_loaded_fallen(Session& session) {
-    if (!session.loaded_windows) {
-        return;
-    }
-    for (const std::uint16_t empire : std::exchange(session.loaded_windows->fallen, {})) {
-        if (empire < session.save->players.size()) {
-            seats_of(session).fallen.push_back(empire);
+    for (WaitingWindows& waiting : session.loaded_windows) {
+        for (const std::uint16_t empire : std::exchange(waiting.fallen, {})) {
+            if (empire < session.save->players.size()) {
+                seats_of(session).fallen.push_back(empire);
+            }
         }
     }
-    if (session.loaded_windows->empty()) {
-        session.loaded_windows.reset();
-    }
+    std::erase_if(session.loaded_windows, [](const WaitingWindows& w) { return w.empty(); });
 }
 
 }  // namespace

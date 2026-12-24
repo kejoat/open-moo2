@@ -181,9 +181,9 @@ TEST_CASE("own scenes: the answer of a second human, the news and the invaders a
             t->end_turn();
         }
         REQUIRE(t->shown() == "next-player");
-        t->session.loaded_windows = app::WaitingWindows{.empire = 0,
-                                                        .invaders = sim::InvaderNotice{.room = true, .line = 0},
-                                                        .news = {{.kind = 1, .intro = "a", .text = "b"}}};
+        t->session.loaded_windows = {app::WaitingWindows{.empire = 0,
+                                                         .invaders = sim::InvaderNotice{.room = true, .line = 0},
+                                                         .news = {{.kind = 1, .intro = "a", .text = "b"}}}};
         t->sit(0);
         std::map<std::string, bool> seen;
         std::string windows;
