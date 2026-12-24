@@ -95,6 +95,14 @@ if(OPENMOO2_BUILD_FUZZERS)
         target_compile_options(openmoo2_formats PRIVATE -fsanitize=fuzzer-no-link)
         target_compile_options(openmoo2_save PRIVATE -fsanitize=fuzzer-no-link)
         target_compile_options(openmoo2_campaign PRIVATE -fsanitize=fuzzer-no-link)
+        # Only the readers of these two large layers.
+        foreach(reader commands commands_design commands_diplomacy commands_empire commands_fleet commands_leaders
+                       design_order)
+            set_property(SOURCE "${PROJECT_SOURCE_DIR}/src/sim/src/${reader}.cpp" TARGET_DIRECTORY openmoo2_sim
+                         APPEND PROPERTY COMPILE_OPTIONS -fsanitize=fuzzer-no-link)
+        endforeach()
+        set_property(SOURCE "${PROJECT_SOURCE_DIR}/src/app/src/replay_record.cpp" TARGET_DIRECTORY openmoo2_app
+                     APPEND PROPERTY COMPILE_OPTIONS -fsanitize=fuzzer-no-link)
         function(openmoo2_add_fuzzer name source)
             cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "LIBS;SEEDS")
             add_executable(${name} ${source})
@@ -123,6 +131,7 @@ if(OPENMOO2_BUILD_FUZZERS)
         openmoo2_add_fuzzer(fuzz_save fuzz/save_fuzz.cpp LIBS openmoo2::save SEEDS tests/fuzz/save-seeds)
         openmoo2_add_fuzzer(fuzz_remake_save fuzz/remake_save_fuzz.cpp LIBS openmoo2::save SEEDS tests/fuzz/remake_save-seeds)
         openmoo2_add_fuzzer(fuzz_replay fuzz/replay_fuzz.cpp LIBS openmoo2::app SEEDS tests/fuzz/replay-seeds)
+        openmoo2_add_fuzzer(fuzz_order fuzz/order_fuzz.cpp LIBS openmoo2::sim SEEDS tests/fuzz/order-seeds)
         openmoo2_add_fuzzer(fuzz_campaign fuzz/campaign_fuzz.cpp LIBS openmoo2::campaign SEEDS tests/fuzz/campaign-seeds)
         openmoo2_add_fuzzer(fuzz_text fuzz/text_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/text-seeds)
     else()
