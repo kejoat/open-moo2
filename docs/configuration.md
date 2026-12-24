@@ -221,6 +221,7 @@ voice_volume = 100
 #    fix.combat.damage_quirks: Combat damage slips
 #    fix.combat.explosion_draws: Explosions without random draws
 #    fix.combat.fast_ships_without_drive: Fast ships fight without a drive
+#    fix.combat.frozen_ship_out: Frozen ships are out of the battle
 #    fix.combat.hidden_ship_untouchable: Fully hidden ships are out of reach
 #  * fix.combat.immobile_ship_end: Battle end with a ship that cannot move
 #    fix.combat.jump_breaks_beam: A jump ends a holding beam

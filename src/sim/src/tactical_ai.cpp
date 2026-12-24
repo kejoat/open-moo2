@@ -593,8 +593,8 @@ int TacticalBattle::dissipator_present(int side) const {
     const RecordTable& S = ships();
     int r = 0;
     for (int j = 0; j < count(); ++j) {
-        if (c_.has_special(j, sp::no_retreat) != 0 && S.u8(j, sf::departed) == 0 && S.u8(j, sf::removed) == 0 &&
-            S.u8(j, sf::owner) != (side & 0xFFFF)) {
+        if (c_.has_special(j, sp::no_retreat) != 0 && !c_.devices_rest(j) && S.u8(j, sf::departed) == 0 &&
+            S.u8(j, sf::removed) == 0 && S.u8(j, sf::owner) != (side & 0xFFFF)) {
             r = 1;
         }
     }

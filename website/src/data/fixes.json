@@ -2672,6 +2672,67 @@
 			]
 		},
 		{
+			"id": "fix.combat.frozen_ship_out",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Frozen ships are out of the battle",
+				"de": "Eingefrorene Schiffe sind aus dem Kampf"
+			},
+			"sees": {
+				"en": "A ship that is frozen can be taken without a fight on equal terms, and some of its devices still help its fleet.",
+				"de": "Ein eingefrorenes Schiff lässt sich gefahrlos entern, und einige seiner Geräte helfen seiner Flotte weiter."
+			},
+			"when": {
+				"en": "Boarding: only by the player, not by the computer. The devices: jammer for the fleet, block against retreats, and the scanner bonus against monsters.",
+				"de": "Entern: nur durch den Spieler, nicht durch den Computer. Die Geräte: Störsender für die Flotte, Rückzugssperre und der Bonus gegen Monster."
+			},
+			"right": {
+				"en": "The manual says that such a ship is removed from the battle entirely; the computer player never boards it.",
+				"de": "Das Handbuch sagt, dass ein solches Schiff ganz aus dem Kampf ist; der Computergegner entert es nie."
+			},
+			"basis": "manual",
+			"repair": {
+				"en": "Boarding is refused with a message. The devices rest. A ship with the freezing or the trap weapon in two slots lets a victim go only when it has fewer of them left than victims. A frozen ship still holds its own victims, as the manual says.",
+				"de": "Entern wird mit einer Meldung abgelehnt. Die Geräte ruhen. Ein Schiff mit der Einfrier- oder Fallenwaffe in zwei Plätzen lässt ein Opfer erst los, wenn es weniger Waffen als Opfer hat. Ein eingefrorenes Schiff hält seine eigenen Opfer weiter, wie es im Handbuch steht."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D40, D41, D42"
+			},
+			"issue": 754,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 754
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 755
+				}
+			]
+		},
+		{
 			"id": "fix.combat.hidden_ship_untouchable",
 			"state": "switch",
 			"group": "combat",

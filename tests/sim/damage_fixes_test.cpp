@@ -296,6 +296,28 @@ TEST_CASE("damage repairs: nobody boards or blasts a fully hidden ship (#753)", 
     });
 }
 
+TEST_CASE("damage repairs: a frozen ship is out of the battle (#754)", "[tactical]") {
+    both("fix.combat.frozen_ship_out", [](const std::string& id, bool repaired) {
+        Arena a(id);
+        const int me = a.ships().u8(kMe, sf::owner);
+        const int foe = a.ships().u8(kFoe, sf::owner);
+        a.device(kFoe, 37);
+        a.device(kFoe, 38, 10, 1);
+        a.weapon(kMe, 0, kFreeze, 1);
+        CHECK(Access::retreat_blocked(a.battle(), me) == 1);
+        CHECK(a.combat().fleet_defence_bonus(foe, 1).second == 70);
+        a.ships().w8(kFoe, sf::stasis_by, kMe);
+        CHECK(Access::retreat_blocked(a.battle(), me) == (repaired ? 0 : 1));
+        CHECK(a.combat().fleet_defence_bonus(foe, 1).second == (repaired ? 0 : 70));
+
+        a.put(kFoe, 34, 30);
+        a.speed(kFoe, 0);
+        a.my_turn();
+        REQUIRE(give_order(a.battle(), {Order::board_mode}) == Refusal::none);
+        CHECK(a.battle().order_check({Order::capture, kFoe, 5}) == (repaired ? Refusal::board_frozen : Refusal::none));
+    });
+}
+
 TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
     both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
         Arena a(id);

@@ -267,7 +267,7 @@ int Combat::fleet_attack_bonus(int owner) const {
                 }
             }
         }
-        if (nonplayer && has_special(j, sp::nonplayer_bonus) != 0) {
+        if (nonplayer && has_special(j, sp::nonplayer_bonus) != 0 && !devices_rest(j)) {
             extra = 20;
         }
     }
@@ -281,7 +281,7 @@ std::pair<int, int> Combat::fleet_defence_bonus(int owner, int missile) const {
         if (!on_side(j, owner)) {
             continue;
         }
-        if (missile == 1 && has_special(j, sp::jammer_c) != 0) {
+        if (missile == 1 && has_special(j, sp::jammer_c) != 0 && !devices_rest(j)) {
             jam = 70;
         }
         const int leader = s_.ships.i16(j, sf::leader);
