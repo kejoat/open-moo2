@@ -282,11 +282,14 @@ Expected<SaveFile, SaveError> lifted_game(const SaveFile& save, const sim::TurnR
 }  // namespace
 
 Expected<SaveFile, SaveError> with_colony_calculated(const SaveFile& save, const sim::TurnRules& rules,
-                                                     sim::PlayerId viewer, std::uint16_t colony,
-                                                     std::string_view name) {
+                                                     sim::PlayerId viewer, std::uint16_t colony, std::string_view name,
+                                                     sim::JobMemory* memory) {
     auto state = to_turn_state(save, name);
     if (!state) {
         return Unexpected{state.error()};
+    }
+    if (memory != nullptr) {
+        state->economy_shell.job_memory = *memory;
     }
     if (const sim::CommandResult r = sim::calculate_colony(*state, rules, viewer, colony); !r.ok()) {
         return Unexpected{
@@ -295,6 +298,9 @@ Expected<SaveFile, SaveError> with_colony_calculated(const SaveFile& save, const
     SaveFile calculated = save;
     if (auto error = apply_turn_state(calculated, *state, name)) {
         return Unexpected{std::move(*error)};
+    }
+    if (memory != nullptr) {
+        *memory = state->economy_shell.job_memory;
     }
     return calculated;
 }

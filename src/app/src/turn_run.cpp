@@ -25,6 +25,7 @@
 #include "battle_questions.hpp"
 #include "fleet_handlers.hpp"
 #include "game_inputs.hpp"
+#include "job_memory.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
@@ -588,7 +589,9 @@ void take_back(Session& session, const std::string& err, const BeforeTurn& befor
         // The last human goes on with his turn and can end it again.
         auto same = std::make_shared<save::SaveFile>(*session.save);
         save::set_turn_done(*same, session.viewer, false);
+        const auto before_mark = session.save;
         session.save = std::move(same);
+        keep_jobs(session, before_mark);
     }
 }
 

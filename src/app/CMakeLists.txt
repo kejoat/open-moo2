@@ -54,6 +54,7 @@ openmoo2_add_module(app
         src/replay_record.cpp
         src/replay_screen.cpp
         src/save_slots.cpp
+        src/job_memory.cpp
         src/settings_effects.cpp
         src/settings_store.cpp
         src/leader_offers.cpp

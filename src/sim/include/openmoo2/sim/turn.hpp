@@ -217,6 +217,8 @@ struct TurnState {
     EventWorld event_world{};
     CouncilState council{};
     EconomyState economy_shell{};
+    // The job memory a turn started with (set by the caller, else empty) and left behind (fix.economy.job_memory off).
+    JobMemory job_memory{};
     ResearchState research_shell{};
     MovementState movement_shell{};  // nebula pictures (not in a save) go into movement_shell.nebulae
     // AI data of the turn: the data pass (step 5) fills `ai_data`, the needs pass (step 12) `ai_needs`; both are

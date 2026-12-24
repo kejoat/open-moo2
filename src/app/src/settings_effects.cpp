@@ -10,10 +10,12 @@
 #include <utility>
 
 #include "battle_questions.hpp"
+#include "job_memory.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/player_marks.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/growing_box.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -38,14 +40,17 @@ UndoHistory::Again mark_again(Change change) {
 template <typename Change>
 auto mark(Session& session, Change change) {
     session.undo.observe(session);
+    const std::shared_ptr<const save::SaveFile> before = session.save;
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if constexpr (std::is_void_v<decltype(change(*next))>) {
         change(*next);
         session.save = std::move(next);
+        keep_jobs(session, before);
         session.undo.absorb(session, mark_again(change));
     } else {
         auto result = change(*next);
         session.save = std::move(next);
+        keep_jobs(session, before);
         session.undo.absorb(session, mark_again(change));
         return result;
     }
@@ -142,13 +147,20 @@ void calculate_colony(Session& session, std::uint16_t colony) {
         return;
     }
     OPENMOO2_LOG_TRACE("app", "colony {} calculated again", colony);
-    mark(session, [rules, colony, viewer = session.viewer](save::SaveFile& game) {
-        if (auto done = save::with_colony_calculated(game, *rules, viewer, colony)) {
+    auto memory = std::make_shared<sim::JobMemory>();
+    if (!rules->small.fix_job_memory) {
+        if (const auto state = save::to_turn_state(*session.save, session.save_name)) {
+            *memory = jobs_remembered(session, *state, *rules);
+        }
+    }
+    mark(session, [rules, colony, memory, viewer = session.viewer](save::SaveFile& game) {
+        if (auto done = save::with_colony_calculated(game, *rules, viewer, colony, "<save>", memory.get())) {
             game = std::move(*done);
         } else {
             OPENMOO2_LOG_WARN("app", "colony {} calculated: {}", colony, done.error().message);
         }
     });
+    remember_jobs(session, session.save, *memory);
 }
 
 // The colony's notice has been seen.

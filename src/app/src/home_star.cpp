@@ -7,6 +7,7 @@
 #include <span>
 #include <utility>
 
+#include "job_memory.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/save.hpp"
@@ -24,7 +25,9 @@ void rename_star(Session& session, std::size_t star, const std::string& name) {
     }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     next->stars[star].name = name.substr(0, kStarNameMax);
+    const auto before_mark = session.save;
     session.save = std::move(next);
+    keep_jobs(session, before_mark);
 }
 
 // A 16-bit number in a save record.

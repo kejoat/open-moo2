@@ -11,6 +11,7 @@
 
 #include "battle_questions.hpp"
 #include "event_films.hpp"
+#include "job_memory.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/log.hpp"
@@ -439,7 +440,9 @@ ui::Transition next_turn_summary(Session& session) {
     session.undo.observe(session);
     auto shown = std::make_shared<save::SaveFile>(*session.save);
     save::set_messages_shown(*shown, session.viewer);
+    const auto before_mark = session.save;
     session.save = std::move(shown);
+    keep_jobs(session, before_mark);
     session.undo.absorb(session, [](Session& s) {
         auto again = std::make_shared<save::SaveFile>(*s.save);
         save::set_messages_shown(*again, s.viewer);

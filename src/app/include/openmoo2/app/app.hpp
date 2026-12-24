@@ -190,6 +190,13 @@ struct Session {
         std::int16_t used = 0;
     };
     CommandCount command_count{};
+    // The job values of the colony calculated last (sim::JobMemory, #718), for the save it belongs to: another save (a
+    // load, an order taken back) starts as after a load.
+    struct RememberedJobs {
+        std::shared_ptr<const save::SaveFile> of{};
+        sim::JobMemory memory{};
+    };
+    RememberedJobs remembered_jobs{};
     // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};
@@ -303,6 +310,7 @@ struct Session {
         run = {};
         news_events.clear();
         command_count = {};
+        remembered_jobs = {};
         if (program_mode.value_or(game_mode) == save::SidecarMode::modern) {
             shown_star = -1;  // a star of another game
         }

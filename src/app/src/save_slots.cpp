@@ -165,6 +165,7 @@ struct RunningGame {
           run(s.run),
           turn_box(s.turn_box),
           command_count(s.command_count),
+          remembered_jobs(s.remembered_jobs),
           windows_held(s.windows_held),
           shown_star(s.shown_star) {}
     void restore(Session& s) && {
@@ -209,6 +210,7 @@ struct RunningGame {
         s.run = std::move(run);
         s.turn_box = turn_box;
         s.command_count = command_count;
+        s.remembered_jobs = remembered_jobs;
         s.windows_held = windows_held;
         s.shown_star = shown_star;
     }
@@ -254,6 +256,7 @@ struct RunningGame {
     decltype(Session::run) run;
     decltype(Session::turn_box) turn_box;
     decltype(Session::command_count) command_count;
+    decltype(Session::remembered_jobs) remembered_jobs;
     bool windows_held;
     decltype(Session::shown_star) shown_star;
 };

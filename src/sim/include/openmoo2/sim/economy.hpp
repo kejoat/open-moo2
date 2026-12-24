@@ -62,7 +62,8 @@ struct Effect {
 // 0x17B572: colony and empire, 0x1A2358.. the values), and only drops a set when another colony or empire comes. So a
 // colony that is calculated again right after one of its job values changed (a research building sold in the deficit
 // sale, richer minerals by an event) still works with the old values, while its per-job bytes already show the new
-// ones. The turn loop keeps that memory during a turn; everything else calculates without it.
+// ones. The turn loop keeps that memory during a turn, the program between the orders (#718); screens calculate without
+// it.
 struct JobMemory {
     struct Set {
         int colony = -1;
@@ -101,6 +102,9 @@ struct EconomyState {
     // Sum of the out-of-range accesses of all tables (0 for every valid save).
     [[nodiscard]] std::uint32_t faults() const noexcept;
 };
+
+// The memory a calculation of all colonies leaves behind: that of the last one, the lowest live slot (after a load).
+[[nodiscard]] JobMemory memory_after_all_colonies(const EconomyState& state, const EconomyRules& rules);
 
 struct CommandSummary;
 struct JobBreakdown;

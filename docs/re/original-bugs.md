@@ -193,7 +193,7 @@ played in DOSBox. Weapons and specials by number. **Classic** has the same behav
 
 Reports of players and fan patches (the numbers R... are the lines of the website's comparison), each measured with the original's own 1.31
 routines in the routine oracle on one save; *live* = also seen in the running game. No switch is built yet unless one is named; Classic "None" does
-the same as the original except R105 and R114. Corrected 2026-12-24 after a second look: a state set by hand counts only when a played turn can reach
+the same as the original. Corrected 2026-12-24 after a second look: a state set by hand counts only when a played turn can reach
 it. *Played* = the state stands in a save of a whole game recorded in the original (DOSBox, one save a turn), or follows from one by ordinary orders
 (R111 to R113: item 11 built; R115: colonists sent). R116 and R131 have no such way yet and are hypotheses.
 
