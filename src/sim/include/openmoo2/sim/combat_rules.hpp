@@ -10,6 +10,7 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/damage_fixes.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
 
 namespace openmoo2::sim {
@@ -29,6 +30,7 @@ struct CombatWeapon {
 
 // The combat values of one rule set.
 struct CombatRules {
+    friend bool operator==(const CombatRules&, const CombatRules&) = default;
     std::array<std::int32_t, 9> range_to_hit{};   // by range band
     std::array<std::int32_t, 9> range_damage{};   // by range band
     RuleMatrix<5, 4> crew{};                      // by crew level: experience, attack, defence, boarding column
@@ -46,6 +48,7 @@ struct CombatRules {
     // Fixes of the game's rule options, not read from files (false = the original 1.31 behaviour)
     bool fix_damage_quirks = false;                  // fix.combat.damage_quirks
     bool fix_out_of_range_shot = false;              // fix.combat.out_of_range_reads
+    DamageFixes fixes{};                             // faults of damage and special weapons
     bool fix_system_exact_damage = false;            // fix.combat.system_exact_damage
     bool fix_raid_last_system = false;               // fix.combat.raid_last_system
     bool fix_capture_crew = false;                   // fix.combat.capture_crew

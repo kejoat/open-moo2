@@ -32,6 +32,29 @@ public:
         tb.combat().resolve_capture(i, t, marines, tb.ships().u8(t, sf::grid_x) * 20,
                                     tb.ships().u8(t, sf::grid_y) * 20);
     }
+    // Parts of a battle the repairs of damage and special weapons change (damage_fixes_test.cpp).
+    static void blast(TacticalBattle& tb, int i, int kind, int units) {
+        tb.sphere_fx(i, tb.ships().u8(i, sf::grid_x) * 20, tb.ships().u8(i, sf::grid_y) * 20, kind, units);
+    }
+    static int retreat_blocked(TacticalBattle& tb, int side) { return tb.dissipator_present(side); }
+    static void bombard(TacticalBattle& tb) { tb.bombard_planet(); }
+    // The stack the computer would shoot at with ship i, -1 none.
+    static int stack_aimed_at(TacticalBattle& tb, int i) { return tb.stack_fire_target(i).first; }
+    static void new_target(TacticalBattle& tb, int m) { tb.retarget_missile(m); }
+    static void turn_begins(TacticalBattle& tb, int i) { tb.turn_start(i); }
+    // Steps until stack m, dx pixels beside the middle of ship t, has arrived there (at most 100).
+    static int steps_to_hit(TacticalBattle& tb, int m, int t, int dx, int step) {
+        const auto [ox, oy] = tb.center_offsets(t);
+        const int cx = tb.ships().u8(t, sf::grid_x) * 20 + ox;
+        const int cy = tb.ships().u8(t, sf::grid_y) * 20 + oy;
+        tb.stacks().w16(m, mf::x, cx + dx);
+        tb.stacks().w16(m, mf::y, cy);
+        int n = 1;
+        while (n < 100 && (tb.move_missile(m, cx, cy, step) & 0xFF) == 0) {
+            ++n;
+        }
+        return n;
+    }
     static void turn_start(TacticalBattle& tb, int i) { tb.turn_start(i); }
     static int turn_direction(int from, int to) { return TacticalBattle::turn_direction(from, to); }
     static int fire_ship(TacticalBattle& tb, int i, int t) {
