@@ -21,7 +21,6 @@
 namespace openmoo2::save {
 namespace {
 
-constexpr std::size_t kMaxEmpires = 8;
 constexpr std::size_t kStarKindOffset = 0x16;  // star kind (spectral class)
 constexpr std::uint8_t kStarKindBrown = 5;
 constexpr std::uint8_t kStarKindBlackHole = 6;
@@ -42,7 +41,7 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
     if (!turn) {
         return Unexpected<SaveError>{turn.error()};
     }
-    const std::size_t count = std::min<std::size_t>(save.player_count, std::min(save.players.size(), kMaxEmpires));
+    const std::size_t count = std::min<std::size_t>(save.player_count, save.players.size());
     sim::RacesView view;
     view.viewer = viewer;
     if (viewer >= count) {
@@ -119,7 +118,7 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     if (!turn) {
         return Unexpected<SaveError>{turn.error()};
     }
-    const std::size_t count = std::min<std::size_t>(save.player_count, std::min(save.players.size(), kMaxEmpires));
+    const std::size_t count = std::min<std::size_t>(save.player_count, save.players.size());
     sim::AudienceView view;
     {
         // The scene draws its music, picks the greeting's wording, builds the exchange lists (one draw, only with the
@@ -210,7 +209,7 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
 }
 
 Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::size_t empire, std::string_view name) {
-    const std::size_t count = std::min<std::size_t>(save.player_count, std::min(save.players.size(), kMaxEmpires));
+    const std::size_t count = std::min<std::size_t>(save.player_count, save.players.size());
     sim::ReportView view;
     if (empire >= count) {
         return view;

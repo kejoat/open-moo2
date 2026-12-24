@@ -6,11 +6,12 @@
 #include <tuple>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 // Stars with a known enemy fleet, colony or share.
-std::vector<bool> known_danger(const GalaxyView& view, const std::array<bool, 8>& war_owner,
-                               const std::array<bool, 8>& war_colour) {
+std::vector<bool> known_danger(const GalaxyView& view, const PerEmpire<bool>& war_owner,
+                               const PerEmpire<bool>& war_colour) {
     std::vector<bool> out(view.stars.size(), false);
     for (const FleetSight& fleet : view.fleets) {
         // The invaders and the monsters are enemies of everybody.

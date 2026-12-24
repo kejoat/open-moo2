@@ -70,7 +70,7 @@ sim::ColonyPanelView panel() {
     v.marines = 2;
     v.armour = 1;
     v.morale = 5;
-    v.races[0] = "R0";
+    v.races = {"R0"};
     v.head = {.item = -3, .cost = 100, .progress = 50, .turns = 4};
     v.planets[0] = {.present = true, .planet = 1, .planet_type = 3, .size = 4, .gravity = 2, .richness = 0};
     v.planets[2] = {.present = true, .planet = 2, .kind = 1};

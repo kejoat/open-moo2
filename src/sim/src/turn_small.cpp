@@ -67,9 +67,7 @@ constexpr int kPlTreasury = 0x32, kPlPickFamous = 0x8BD, kPlTreaty = 0x627;
 
 constexpr int kColonyBaseId = 11;    // the id-11 building (building 11)
 constexpr int kNoController = 0xFF;  // controller byte: contested or none
-constexpr int kFreeController = 8;   // controller byte while no empire claimed the star in the pass
 constexpr int kSettlePlanetKind = 3;
-constexpr int kEmpireLimit = 8;
 constexpr int kSpecialArtifactsKind = 10;
 constexpr int kSpecialJoinKind = 7;
 
@@ -111,19 +109,22 @@ int settleable_planets(const TurnState& ts, int star, int empire) {
 // outposts and bases there; an enemy warship or a star without settleable planets takes it away.
 void controller_pass(TurnState& ts, int base_refund) {
     const int stars = ts.num_stars;
-    std::vector<std::uint8_t> by_kind4(static_cast<std::size_t>(std::max(stars, 0)), 0);
-    std::vector<std::uint8_t> by_kind1(static_cast<std::size_t>(std::max(stars, 0)), 0);
+    const EmpireLayout& lay = layout_of(ts.players);
+    // The controller byte while no empire claimed the star in the pass: the first code that is no empire.
+    const int free = lay.special_base;
+    std::vector<EmpireMask> by_kind4(static_cast<std::size_t>(std::max(stars, 0)), 0);
+    std::vector<EmpireMask> by_kind1(static_cast<std::size_t>(std::max(stars, 0)), 0);
     for (int s = 0; s < stars; ++s) {
-        ts.stars.w8(s, kStController, kFreeController);
+        ts.stars.w8(s, kStController, free);
     }
     // The first claimant holds the star; a second empire makes it contested.
-    auto claim = [&ts](int star, int owner, std::vector<std::uint8_t>* mask) {
+    auto claim = [&ts, &lay, free](int star, int owner, std::vector<EmpireMask>* mask) {
         const int cur = ts.stars.i8(star, kStController);
-        if (cur == kFreeController) {
+        if (cur == free) {
             ts.stars.w8(star, kStController, owner);
             if (mask != nullptr) {
-                (*mask)[static_cast<std::size_t>(star)] =
-                    static_cast<std::uint8_t>((*mask)[static_cast<std::size_t>(star)] | ((1U << (owner & 31)) & 0xFF));
+                (*mask)[static_cast<std::size_t>(star)] = static_cast<EmpireMask>(
+                    (*mask)[static_cast<std::size_t>(star)] | ((1U << (owner & 31)) & lay.all_empires()));
             }
         } else if (cur != static_cast<std::int8_t>(owner)) {
             ts.stars.w8(star, kStController, kNoController);
@@ -148,7 +149,7 @@ void controller_pass(TurnState& ts, int base_refund) {
     for (int s = stars - 1; s >= 0; --s) {
         const int ctl = ts.stars.u8(s, kStController);
         bool keep = false;
-        if (ctl != kFreeController) {
+        if (ctl != free) {
             const int bit = ctl & 31;
             if ((by_kind1[static_cast<std::size_t>(s)] >> bit & 1) != 0 &&
                 settleable_planets(ts, s, ts.stars.i8(s, kStController)) >= 1) {
@@ -170,8 +171,8 @@ void controller_pass(TurnState& ts, int base_refund) {
         }
         const int ctl = ts.stars.i8(star, kStController);
         const int owner = ts.ships.i8(i, kShOwner);
-        if (layout_of(ts.players).empire(ctl) && ctl != owner) {
-            bool hostile = layout_of(ts.players).special(owner);
+        if (lay.empire(ctl) && ctl != owner) {
+            bool hostile = lay.special(owner);
             if (!hostile && owner >= 0) {
                 const int treaty = ts.players.u8_of(ctl, kPlTreaty, owner);
                 hostile = treaty > 3 && treaty < 7;
@@ -210,6 +211,7 @@ void controller_pass(TurnState& ts, int base_refund) {
 
 // Per star: which empires have a ship in orbit, which monster sides are there.
 StarPresence star_presence(const TurnState& ts) {
+    const EmpireLayout& lay = layout_of(ts.players);
     StarPresence p;
     const auto n = static_cast<std::size_t>(std::max(ts.num_stars, 0));
     p.ship.assign(n, {});
@@ -221,11 +223,10 @@ StarPresence star_presence(const TurnState& ts) {
             continue;
         }
         const auto s = static_cast<std::size_t>(star);
-        if (!layout_of(ts.players).special(owner)) {
+        if (lay.empire(owner)) {
             p.ship[s][static_cast<std::size_t>(owner)] = 1;
-        } else {
-            p.monsters[s] = static_cast<std::uint8_t>(
-                p.monsters[s] | ((1U << (layout_of(ts.players).special_index(owner) & 31)) & 0xFF));
+        } else if (lay.special(owner)) {
+            p.monsters[s] = static_cast<std::uint8_t>(p.monsters[s] | ((1U << (lay.special_index(owner) & 31)) & 0xFF));
         }
     }
     return p;
@@ -233,9 +234,10 @@ StarPresence star_presence(const TurnState& ts) {
 
 void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence& presence,
                       const DiscoveryEffects& effects) {
+    const EmpireLayout& lay = layout_of(ts.players);
     for (int s = ts.num_stars - 1; s >= 0; --s) {
         // A claimed marker of an earlier turn goes away together with the planet specials of the star.
-        if (ts.stars.u8(s, kStSpecial) >= 50) {
+        if (EmpireLayout::is_find(ts.stars.u8(s, kStSpecial))) {
             OPENMOO2_LOG_DEBUG("sim", "turn {}: star {}: the claimed special {} is removed", turn_text(ts.stardate), s,
                                ts.stars.u8(s, kStSpecial));
             // 1.31 wipes the planet specials of the star here too (fix.specials.claimed_system_keeps_planets keeps
@@ -253,9 +255,9 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
             presence.monsters[static_cast<std::size_t>(s)] != 0) {
             continue;
         }
-        std::array<int, 8> weight{};
+        PerEmpire<int> weight{};
         int total = 0;
-        for (int e = 0; e < std::min(ts.num_players, kEmpireLimit); ++e) {
+        for (int e = 0; e < std::min(ts.num_players, lay.slots); ++e) {
             weight[static_cast<std::size_t>(e)] =
                 presence.ship[static_cast<std::size_t>(s)][static_cast<std::size_t>(e)];
             total += weight[static_cast<std::size_t>(e)];
@@ -266,8 +268,7 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
         // The weighted pick: the first empire whose weight reaches the rest of the draw.
         auto roll = static_cast<std::uint32_t>(ts.rng.rnd(static_cast<std::uint32_t>(total)));
         int e = 0;
-        while (e < kEmpireLimit - 1 &&
-               static_cast<std::uint32_t>(weight[static_cast<std::size_t>(e)]) < (roll & 0xFFFF)) {
+        while (e < lay.slots - 1 && static_cast<std::uint32_t>(weight[static_cast<std::size_t>(e)]) < (roll & 0xFFFF)) {
             roll -= static_cast<std::uint32_t>(weight[static_cast<std::size_t>(e)]);
             ++e;
         }
@@ -278,20 +279,20 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
             const int cash = r.discovery_cash[special == 2 ? 0 : 1];
             ts.players.w32(e, kPlTreasury,
                            static_cast<std::int64_t>(static_cast<std::int32_t>(ts.players.u32(e, kPlTreasury))) + cash);
-            ts.stars.w8(s, kStSpecial, r.discovery_marker[special == 2 ? 0 : 1] + e);
+            ts.stars.w8(s, kStSpecial, lay.find_mark(r.discovery_marker[special == 2 ? 0 : 1], e));
             ts.effects.push_back({ts.step, "turn", {2, s, e, cash}});
         } else if (special == kSpecialJoinKind) {
-            ts.stars.w8(s, kStSpecial, r.discovery_marker[2] + e);
+            ts.stars.w8(s, kStSpecial, lay.find_mark(r.discovery_marker[2], e));
             if (!effects.join) {
                 ts.notes.emplace_back("star " + std::to_string(s) + ": the joining colony of the special is off");
             } else if (!effects.join(s, e)) {
                 ts.notes.emplace_back("star " + std::to_string(s) + ": no planet of the joining colony");
             }
         } else if (special == 8) {
-            ts.stars.w8(s, kStSpecial, r.discovery_marker[3] + e);
+            ts.stars.w8(s, kStSpecial, lay.find_mark(r.discovery_marker[3], e));
         } else if (special == kSpecialArtifactsKind) {
             if (ts.stars.u8(s, kStArtifactDone) == 0) {
-                ts.stars.w8(s, kStSpecial, r.discovery_marker[4] + e);
+                ts.stars.w8(s, kStSpecial, lay.find_mark(r.discovery_marker[4], e));
                 ts.stars.w8(s, kStArtifactDone, 1);
                 if (effects.artifacts) {
                     effects.artifacts(s, e);
@@ -306,7 +307,7 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
 void crew_training(TurnState& ts, const TurnSmallRules& r, const LeaderRules& lr) {
     OPENMOO2_LOG_TRACE("sim", "turn {}: crew training of {} ship slots", turn_text(ts.stardate), kShipSlotCount);
     // Best skill value of the colony leaders of each empire.
-    std::array<int, 8> best{};
+    PerEmpire<int> best{};
     for (int lid = 0; lid < kLeaderSlotCount; ++lid) {
         const int emp = ts.leaders.i8(lid, kLdEmployer);
         if (ts.leaders.u8(lid, kLdKind) != 1 || ts.leaders.i8(lid, kLdStatus) < 0 ||
@@ -480,7 +481,7 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
     constexpr int kQueueWords = 7, kQueueFirst = 0x115, kQueueFree = -100, kPlControl = 0x24;
     // Free ship slots are stamped with the empire that may use them this turn: first the invaders' share, then the
     // local player's queued ships, then everybody's in turn.
-    std::array<int, 8> queued{};
+    PerEmpire<int> queued{};
     for (int c = 0; c < ts.num_colonies; ++c) {
         const int owner = ts.colonies.i8(c, kCoOwner);
         if (!lay.empire(owner) || ts.colonies.u8(c, kCoState) != 0) {
@@ -502,6 +503,11 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
     if (ts.game_mode == 0 && viewer_ok) {
         viewer_cap = std::min(queued[static_cast<std::size_t>(viewer)], rules.ship_slot_cap);
     }
+    // The rule table names the owner by the original's code: 8 = the invaders, which is an empire with 13 of them.
+    int reserved_owner = rules.ship_slot_reserved_owner;
+    if (kLayout8.special(reserved_owner)) {                                // not an empire's
+        reserved_owner = lay.code(kLayout8.special_kind(reserved_owner));  // not an empire's
+    }
     int reserved = 0, viewer_got = 0;
     std::vector<int> rest;
     for (int i = 0; i < kShipSlotCount; ++i) {
@@ -510,7 +516,7 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
         }
         if (reserved < reserve) {
             ++reserved;
-            ts.ships.w8(i, kShOwner, rules.ship_slot_reserved_owner);
+            ts.ships.w8(i, kShOwner, reserved_owner);
         } else if (viewer_got < viewer_cap) {
             ++viewer_got;
             ts.ships.w8(i, kShOwner, viewer);
@@ -524,7 +530,7 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
     if (empires <= 0) {
         return;
     }
-    std::array<int, 8> given{};
+    PerEmpire<int> given{};
     if (viewer_ok) {
         given[static_cast<std::size_t>(viewer)] = viewer_got;
     }
@@ -561,7 +567,7 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
 void star_controller_pass(TurnState& ts, int base_refund) {
     controller_pass(ts, base_refund);
     // Per empire the number of free planets at the stars it controls.
-    std::array<int, 8> quota{};
+    PerEmpire<int> quota{};
     for (int s = ts.num_stars - 1; s >= 0; --s) {
         const int ctl = ts.stars.i8(s, kStController);
         if (layout_of(ts.players).empire(ctl)) {
@@ -580,7 +586,7 @@ void star_controller_pass(TurnState& ts, int base_refund) {
                        free_slots.size(), joined(quota));
     // Hand them out round robin from empire (stardate mod empires) while an empire still has less than its quota.
     const int n = std::max(ts.num_players, 1);
-    std::array<int, 8> given{};
+    PerEmpire<int> given{};
     std::size_t next = 0;
     int e = static_cast<int>(ts.stardate % n);
     int idle = 0;
@@ -602,10 +608,11 @@ void star_controller_pass(TurnState& ts, int base_refund) {
 void contact_recalc(MovementState& m, const Movement& mv) {
     auto& pl = m.players;
     constexpr int kContactRow = 0x584, kRangeRow = 0x595, kNewMask = 0x58C, kNewCount = 0x58D, kRange = 0x324;
-    const int n = std::min(m.num_players, kEmpireLimit);
-    std::array<std::array<std::uint8_t, 8>, 8> old{};
+    const int slots = layout_of(pl).slots;
+    const int n = std::min(m.num_players, slots);
+    PerEmpire<PerEmpire<std::uint8_t>> old{};
     for (int p = n - 1; p >= 0; --p) {
-        for (int k = 0; k < 8; ++k) {
+        for (int k = 0; k < slots; ++k) {
             old[static_cast<std::size_t>(p)][static_cast<std::size_t>(k)] =
                 static_cast<std::uint8_t>(pl.u8_of(p, kContactRow, k));
             pl.w8_of(p, kContactRow, k, 0);
@@ -840,7 +847,7 @@ void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race
 }
 
 // Ships in orbit at an own colony (monsters anywhere) get the newest drive and are repaired.
-void ships_refresh(TurnState& ts, const std::array<int, 8>& drive, const std::function<int(int, int)>& speed) {
+void ships_refresh(TurnState& ts, const PerEmpire<int>& drive, const std::function<int(int, int)>& speed) {
     const EmpireLayout& lay = layout_of(ts.players);
     auto& sh = ts.ships;
     for (int s = 0; s < ts.num_ships; ++s) {
@@ -849,7 +856,7 @@ void ships_refresh(TurnState& ts, const std::array<int, 8>& drive, const std::fu
         if (owner < 0 || (!roaming && sh.u8(s, kShipMode) != 0)) {
             continue;
         }
-        if (!lay.special(owner)) {
+        if (lay.empire(owner)) {
             const int best = drive[static_cast<std::size_t>(owner)];
             const int old = sh.u8(s, kShipDrive);
             if (old != best) {
@@ -910,27 +917,28 @@ void ai_changes_picks(RecordTable& players, int p) {
 }
 
 void star_hold_marks(TurnState& ts) {
-    std::vector<int> here(static_cast<std::size_t>(ts.stars.count()),
-                          0);  // bit per owner with a ship in orbit or a colony
+    const EmpireLayout& lay = layout_of(ts.players);
+    // Per star a bit per side with a ship in orbit or a colony.
+    std::vector<std::uint32_t> here(static_cast<std::size_t>(ts.stars.count()), 0);
     for (int s = ts.num_ships - 1; s >= 0; --s) {
         const int star = ts.ships.i16(s, kShipStar);
         if (ts.ships.i8(s, kShipOwner) != -1 && ts.ships.u8(s, kShipMode) == 0 && star >= 0 &&
             star < ts.stars.count()) {
-            here[static_cast<std::size_t>(star)] |= 1 << (ts.ships.u8(s, kShipOwner) & 0xF);
+            here[static_cast<std::size_t>(star)] |= 1U << lay.side_slot(ts.ships.u8(s, kShipOwner));
         }
     }
     for (int c = ts.num_colonies - 1; c >= 0; --c) {
         if (ts.colonies.u8(c, 0) != 0xFF) {
             const int star = ts.planets.u8(ts.colonies.i16(c, 2), 2);
             if (star < ts.stars.count()) {
-                here[static_cast<std::size_t>(star)] |= 1 << (ts.colonies.u8(c, 0) & 0xF);
+                here[static_cast<std::size_t>(star)] |= 1U << lay.side_slot(ts.colonies.u8(c, 0));
             }
         }
     }
     for (int star = std::min(ts.num_stars, ts.stars.count()) - 1; star >= 0; --star) {
         for (int p = ts.num_players - 1; p >= 0; --p) {
             const int hold = ts.stars.mask(star, kStarHold);
-            if (bit(hold, p) && (here[static_cast<std::size_t>(star)] & ~(1 << p)) == 0) {
+            if (bit(hold, p) && (here[static_cast<std::size_t>(star)] & ~(1U << p)) == 0) {
                 OPENMOO2_LOG_TRACE("sim", "star {}: the hold mark of empire {} is cleared", star, p);
                 ts.stars.set_mask(star, kStarHold, hold & ~(1 << p));
             }

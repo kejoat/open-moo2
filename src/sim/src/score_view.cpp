@@ -13,8 +13,7 @@
 namespace openmoo2::sim {
 namespace {
 
-constexpr int pLeaderName = 0x01, pRaceName = 0x15, kNameBytes = 20, pRaceId = 0x25, pCheat = 0xE69, pConquered = 0x1F2,
-              kEmpires = 8;
+constexpr int pLeaderName = 0x01, pRaceName = 0x15, kNameBytes = 20, pRaceId = 0x25, pCheat = 0xE69, pConquered = 0x1F2;
 constexpr int colOwner = 0, colPop = 0x0A, colJobs = 0x0C, colJobStride = 4;
 constexpr int pWarDeclared = 0x60F, pCaptured = 0x202;
 constexpr std::uint32_t kEliminatedWeight = 5, kWarWeight = 2;
@@ -65,7 +64,7 @@ std::vector<PopSight> people_row(const EndgameState& es, int empire, int people,
         }
         for (int k = 0; k < es.colonies.u8(c, colPop); ++k) {
             const int from = es.colonies.u8(c, colJobs + colJobStride * k) & 0xF;
-            const int race = from < kEmpires ? es.players.u8(from, pRaceId) : kScoreRaces;
+            const int race = layout_of(es.players).people_of_empire(from) ? es.players.u8(from, pRaceId) : kScoreRaces;
             if (race < kScoreRaces) {
                 ++by_race[static_cast<std::size_t>(race)];
                 list.push_back({c, k, race});
@@ -110,9 +109,9 @@ std::vector<PopSight> people_row(const EndgameState& es, int empire, int people,
 // The colonists row: each icon's race drawn by lot among the other empires, 5 parts for an eliminated one, 2 for one
 // this empire declared war on.
 std::vector<std::uint8_t> captured_row(const EndgameState& es, int empire, Rng rng, bool fixed) {
-    std::array<std::uint32_t, kEmpires> weights{};
+    PerEmpire<std::uint32_t> weights{};
     std::uint32_t sum = 0;
-    for (int k = 0; k < kEmpires; ++k) {
+    for (int k = 0; k < layout_of(es.players).slots; ++k) {
         std::uint32_t& w = weights[static_cast<std::size_t>(k)];
         if (k != empire && es.players.u8_of(empire, pWarDeclared, k) == 1) {
             w = kWarWeight;
@@ -206,7 +205,7 @@ ScoreView make_score_view(const TurnState& state, const EndgameRules& rules,
     v.race_name = text_at(es.players, empire, pRaceName);
     v.people_icons = people_row(es, empire, v.people, state.rng, fix_icon_rows);
     v.captured_icons = captured_row(es, empire, state.rng, fix_icon_rows);
-    for (int k = 0; k < kEmpires && k < state.num_players; ++k) {
+    for (int k = 0; k < std::min(state.num_players, layout_of(es.players).slots); ++k) {
         if (k != empire && es.players.u16_of(empire, pConquered, k) != 0) {
             v.eliminated.push_back({k, es.players.u8(k, pRaceId), es.players.u16_of(empire, pConquered, k),
                                     text_at(es.players, k, pLeaderName)});

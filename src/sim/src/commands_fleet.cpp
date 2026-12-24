@@ -608,14 +608,14 @@ Expected<Command, std::string> parse_rename(const std::vector<std::string_view>&
         const auto [end, ec] = std::from_chars(w.data(), w.data() + w.size(), v);
         return ec == std::errc{} && end == w.data() + w.size() && v >= 0 && v <= high ? std::optional{v} : std::nullopt;
     };
-    const auto player = words.size() == 4 ? number(words[1], kPlayerSlotCount - 1) : std::nullopt;
+    const auto player = words.size() == 4 ? number(words[1], kMostEmpires - 1) : std::nullopt;
     const auto ship = words.size() == 4 ? number(words[2], kShipSlotCount - 1) : std::nullopt;
     auto name = words.size() == 4 ? name_from_text(words[3]) : std::nullopt;
     if (!player || !ship || !name) {
         return Unexpected<std::string>{std::format(
             "command \"rename-ship\" needs a player 0..{}, a ship 0..{} and a name (other characters than letters "
             "and digits as %XX)",
-            kPlayerSlotCount - 1, kShipSlotCount - 1)};
+            kMostEmpires - 1, kShipSlotCount - 1)};
     }
     Command out;
     out.player = static_cast<PlayerId>(*player);
@@ -710,7 +710,7 @@ std::optional<Expected<Command, std::string>> parse_fleet_order(const std::vecto
         int value = 0;
         const auto [end, ec] = std::from_chars(w.data(), w.data() + w.size(), value);
         const int low = form->name == "relocate" && k > 1 ? -1 : 0;
-        const int high = k == 1 ? kPlayerSlotCount - 1 : (k < fixed ? 254 : kShipSlotCount - 1);
+        const int high = k == 1 ? kMostEmpires - 1 : (k < fixed ? 254 : kShipSlotCount - 1);
         if (ec != std::errc{} || end != w.data() + w.size() || value < low || value > high) {
             return Result{Unexpected<std::string>{
                 std::format("{}: word {} \"{}\" is not a number in {}..{}", form->name, k, w, low, high)}};

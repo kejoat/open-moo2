@@ -4,6 +4,7 @@
 #include "openmoo2/app/hotseat.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <format>
 #include <utility>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -369,24 +371,26 @@ void restore_seat_logs(Session& session) {
     if (!session.sidecar || !session.save) {
         return;
     }
-    // The groups: index 8 = lines before any marker.
-    std::array<std::vector<std::string>, 9> groups;
-    std::size_t current = 8;
+    sim::PerEmpire<std::vector<std::string>> groups;
+    std::vector<std::string> unmarked;  // the lines before any marker
+    std::vector<std::string>* current = &unmarked;
     bool marked = false;
     for (const std::string& line : session.sidecar->message_log) {
         if (line.size() >= 2 && line[0] == '@') {
-            const char digit = line[1];
-            current = line.size() == 2 && digit >= '0' && digit <= '7' ? static_cast<std::size_t>(digit - '0') : 9;
+            std::size_t empire = groups.size();
+            const char* const last = line.data() + line.size();
+            const auto [end, ec] = std::from_chars(line.data() + 1, last, empire);
+            current = ec == std::errc{} && end == last && empire < groups.size() ? &groups[empire] : nullptr;
             marked = true;
             continue;
         }
-        if (current < groups.size()) {
-            groups[current].push_back(line);
+        if (current != nullptr) {
+            current->push_back(line);
         }
     }
     const auto limit = static_cast<std::size_t>(session.comforts.log_keep);
     if (!hotseat_game(session)) {
-        if (marked && session.viewer < 8) {  // the log of the human that is left
+        if (marked && session.viewer < groups.size()) {  // the log of the human that is left
             session.log = MessageLog::from_lines(groups[session.viewer], limit);
         }
         return;
@@ -395,7 +399,7 @@ void restore_seat_logs(Session& session) {
     for (std::size_t e = 0; e < seats.views.size(); ++e) {
         // A save with one log gives it to the human of the game.
         const bool legacy = !marked && e == session.viewer;
-        seats.views[e].log = MessageLog::from_lines(legacy ? groups[8] : groups[e], limit);
+        seats.views[e].log = MessageLog::from_lines(legacy ? unmarked : groups[e], limit);
         seats.views[e].fleets_noted = false;
     }
 }

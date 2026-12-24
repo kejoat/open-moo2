@@ -17,7 +17,6 @@ namespace openmoo2 {
 enum class NoteSign : std::uint8_t { attack, defend, settle, avoid, own };
 inline constexpr std::size_t kNoteSignCount = 5;
 inline constexpr std::size_t kNoteTextMax = 60;     // bytes of UTF-8
-inline constexpr std::size_t kNoteEmpires = 8;      // one set of notes per empire (hot seat)
 inline constexpr std::uint16_t kNoteStarMax = 999;  // more than any galaxy of the Remake has
 
 struct MapNote {

@@ -862,6 +862,10 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
     // Orders with text the player typed (star and design names) are logged without it.
     OPENMOO2_LOG_DEBUG("sim", "turn {}: order {}: [{}]", turn_text(state.stardate), order_words(command),
                        command_log_text(command));
+    if (!layout_of(state.players).empire(command.player)) {  // the text form takes the most empires a game can have
+        return refuse(CommandRefusal::unknown_player, std::format("empire {} is not one of the {} of this game",
+                                                                  command.player, layout_of(state.players).slots));
+    }
     // Orders with their own file or their own tables first; the rest work on the economy shell.
     if (const auto* research = std::get_if<ChooseResearch>(&command.order)) {
         return choose_research(state, rules, command.player, *research);
@@ -1257,7 +1261,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             ", leaders, leader-offer, scrap, relocate, engage, unload, portal-attack)",
             kind)};
     }
-    auto player = number(words[1], "player", 0, 7);
+    auto player = number(words[1], "player", 0, kMostEmpires - 1);
     if (!player) {
         return Unexpected<std::string>{player.error()};
     }
@@ -1275,7 +1279,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return out;
     }
     if (kind == "demand" || kind == "gift" || kind == "exchange") {
-        auto other = number(words[2], "other empire", 0, 7);
+        auto other = number(words[2], "other empire", 0, kMostEmpires - 1);
         auto second = number(words[3], kind == "exchange" ? "technology to give" : "kind", 0, 65535);
         auto third = number(words[4], kind == "demand" ? "target" : (kind == "gift" ? "amount" : "technology to take"),
                             0, 65535);
@@ -1298,7 +1302,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     }
     if (kind == "propose" || kind == "break" || kind == "war" || kind == "surrender" || kind == "ignore" ||
         kind == "spy-mode") {
-        auto other = number(words[2], "other empire", 0, 7);
+        auto other = number(words[2], "other empire", 0, kMostEmpires - 1);
         if (!other) {
             return Unexpected<std::string>{other.error()};
         }
@@ -1398,7 +1402,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return out;
     }
     if (kind == "talk") {
-        auto other = number(words[2], "other empire", 0, 7);
+        auto other = number(words[2], "other empire", 0, kMostEmpires - 1);
         auto opens = number(words[3], "opening", 0, 1);
         if (!other || !opens) {
             return Unexpected<std::string>{!other ? other.error() : opens.error()};
@@ -1408,7 +1412,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return out;
     }
     if (kind == "answer") {
-        auto empire = number(words[2], "empire", 0, 7);
+        auto empire = number(words[2], "empire", 0, kMostEmpires - 1);
         auto accept = number(words[3], "answer", 0, 1);
         auto take = number(words[4], "technology", 0, 255);
         if (!empire || !accept || !take) {

@@ -32,7 +32,7 @@ inline constexpr int kBattlePresenceBytes = 11;                          // per 
 struct BattlePresence {
     // [star][empire * 11 + k]: k 0..4 = ships of kind k in orbit, 5 = a transport (kind 2) in orbit, 6 = ships in
     // orbit, 7 = colonies, 8..9 (u16) = transports arriving next turn, 10 = transports on the way.
-    std::vector<std::array<std::uint8_t, 8 * kBattlePresenceBytes>> player{};
+    std::vector<std::array<std::uint8_t, kMostEmpires * kBattlePresenceBytes>> player{};
     std::vector<std::uint8_t> nonplayer{};  // [star] bit EmpireLayout::special_index: ships of this side in orbit
     std::vector<std::uint32_t> needs{};     // [star] bit EmpireLayout::side_index: this side has to attack there
     [[nodiscard]] std::uint8_t& at(int star, int empire, int k) {
@@ -116,7 +116,7 @@ public:
     int battles = 0;  // battles fought (for reports)
     // Globals the step writes besides the tables: the "something happened to empire k" flags (both sides of a
     // battle, an attacking human) and the current player (the human whose select-combat dialog is shown).
-    std::array<std::uint8_t, 8>* interesting = nullptr;
+    PerEmpire<std::uint8_t>* interesting = nullptr;
     int* current_player = nullptr;
 
     // ---- the parts, public for tests ----

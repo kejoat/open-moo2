@@ -20,7 +20,7 @@ namespace {
 constexpr int kQueue = 0x115;
 constexpr int kQNothingYet = 0xFFDA, kQTradePending = 0xFFDB, kQFreighter = 0xFFF1, kQSpy = 0xFFF9;
 // Buildings built at once against enemy fleets, in this order.
-constexpr std::array<int, 8> kForceItems{0x1A, 0x1B, 0x28, 8, 0x29, 0x1C, 0x18, 0x17};
+constexpr std::array kForceItems{0x1A, 0x1B, 0x28, 8, 0x29, 0x1C, 0x18, 0x17};
 constexpr int kOutpostItem = 0x0B, kTransportBuilding = 0x16;
 // Player fields: range, ship yard technology, design slots, money.
 constexpr int kPRange = 0x324, kPShipYardTech = 0x5A0, kPDesign0 = 0x326, kDesignSize = 99, kPDesign5 = 0x515,

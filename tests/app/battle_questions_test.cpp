@@ -28,13 +28,18 @@ TEST_CASE("battle questions: an attack on a treaty partner asks first", "[app][b
 
 TEST_CASE("battle questions: the report names the sides that are no empires from the player's texts", "[app][battle]") {
     const auto text = [](std::size_t n) { return n == 0x1FF ? std::string{"Ze Foo fleet"} : "e" + std::to_string(n); };
-    CHECK(app::report_side_name(8, true, text) == "Foo");
-    CHECK(app::report_side_name(8, false, text) == "e658");
-    CHECK(app::report_side_name(8, true, [](std::size_t n) { return n == 0x1FF ? "One two" : "race"; }) == "race");
-    CHECK(app::report_side_name(9, true, text) == "e659");
-    CHECK(app::report_side_name(14, true, text) == "e324");
-    CHECK(app::report_side_name(7, true, text).empty());
-    CHECK(app::report_side_name(15, true, text).empty());
+    CHECK(app::report_side_name(sim::kLayout8, 8, true, text) == "Foo");
+    CHECK(app::report_side_name(sim::kLayout8, 8, false, text) == "e658");
+    CHECK(app::report_side_name(sim::kLayout8, 8, true,
+                                [](std::size_t n) { return n == 0x1FF ? "One two" : "race"; }) == "race");
+    CHECK(app::report_side_name(sim::kLayout8, 9, true, text) == "e659");
+    CHECK(app::report_side_name(sim::kLayout8, 14, true, text) == "e324");
+    CHECK(app::report_side_name(sim::kLayout8, 7, true, text).empty());
+    CHECK(app::report_side_name(sim::kLayout8, 15, true, text).empty());
+    // With 13 empires the side 8 is an empire, and the others stand behind number 23.
+    CHECK(app::report_side_name(sim::kLayout13, 8, true, text).empty());
+    CHECK(app::report_side_name(sim::kLayout13, 24, true, text) == "Foo");
+    CHECK(app::report_side_name(sim::kLayout13, 30, true, text) == "e324");
     CHECK(app::extra_star_name("Where to: Place") == "Place");
     CHECK(app::extra_star_name("Place").empty() == false);
     CHECK(app::extra_star_name("").empty());

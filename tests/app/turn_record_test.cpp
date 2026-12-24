@@ -96,7 +96,7 @@ TEST_CASE("turn record: result boxes that still wait in the last battle (#548)",
 }
 
 TEST_CASE("turn record: damaged lines are refused, never a crash (#439)", "[app][battle-save]") {
-    for (const std::string line : {"options x", "options 70000", "switches 1 0", "council-winner 8", "answer 1 2",
+    for (const std::string line : {"options x", "options 70000", "switches 1 0", "council-winner 13", "answer 1 2",
                                    "check abc", "given-up", "camera 1", "step 4", "invader-prices 1 2", "nonsense"}) {
         INFO(line);
         CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{line}).has_value());

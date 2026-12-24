@@ -14,6 +14,7 @@
 
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/economy_rules.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/espionage_rules.hpp"
 
 namespace openmoo2::sim {
@@ -36,9 +37,10 @@ struct EspionageState {
     RecordTable leaders{kLeaderRecord, kLeaderSlotCount};
     RecordTable colonies{kColonyRecord, 0};
     int colony_count = 0;
-    std::array<std::int64_t, 16> skills{};    // [2p] attack value, [2p + 1] defence value (s16)
-    std::array<std::int64_t, 8> star_stat{};  // the AI starts spying only if > 0
-    std::function<bool(int)> blackout;        // leader on a mission at a blacked-out star (injected)
+    std::array<std::int64_t, std::size_t{2} * kMostEmpires>
+        skills{};                         // [2p] attack value, [2p + 1] defence value (s16)
+    PerEmpire<std::int64_t> star_stat{};  // the AI starts spying only if > 0
+    std::function<bool(int)> blackout;    // leader on a mission at a blacked-out star (injected)
     // The deeds take effect at once (0xE4204, 0x145EA); unset: they are only listed in the effects.
     std::function<void(int empire, int tech)> gain_tech;
     std::function<void(int colony, int building)> destroy_building;

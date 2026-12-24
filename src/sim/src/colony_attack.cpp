@@ -49,7 +49,7 @@ void block_set16(ground::Block& b, int off, int v) {
 
 // the per-star presence bytes: +7 = colonies of the empire at the star
 void colony_count_add(std::uint8_t* row, int empire, int d) {
-    if (kLayout8.empire(empire)) {
+    if (empire >= 0 && empire < kMostEmpires) {  // the row has a place for the most empires; no special owner is below
         auto& b = row[static_cast<std::size_t>(empire * kBattlePresenceBytes + 7)];
         b = static_cast<std::uint8_t>(b + d);
     }

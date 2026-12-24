@@ -24,7 +24,6 @@ inline constexpr std::uint8_t kStarClasses = 7;
 inline constexpr std::uint8_t kStarSizes = 3;  // star +0x13: 0 large, 1 medium, 2 small
 
 inline constexpr std::uint8_t kNoOwner = 0xFF;
-inline constexpr std::size_t kMaxPlayers = 8;
 
 // One star of the map.
 struct Star {
@@ -34,17 +33,17 @@ struct Star {
     std::uint8_t size = 0;
     StarClass spectral = StarClass::blue;
     std::uint8_t owner = kNoOwner;  // star +0x14 as saved; the original recomputes it for the viewer (sim/player_view)
-    std::uint8_t explored_by = 0;   // star +0x33: bit n set = empire n has explored the star
+    EmpireMask explored_by = 0;     // star +0x33: bit n set = empire n has explored the star
     std::uint8_t wormhole = 0xFF;   // star +0x29: the star at the other end of a wormhole, 0xFF = none
-    std::array<std::uint8_t, kMaxPlayers> colonies{};  // colonies of empire n at the star (from the colony table)
+    PerEmpire<std::uint8_t> colonies{};  // colonies of empire n at the star (from the colony table)
     // Star +0x54: the star where empire n's new ships of this star go, 0xFFFF (or no star's number) = they stay.
-    std::array<std::uint16_t, kMaxPlayers> relocation{};
+    PerEmpire<std::uint16_t> relocation{};
     bool outposts_only = false;  // every colony at the star is an outpost (and there is one)
-    // Star +0x67 + n: the empire to which empire n has promised the star (docs/re/diplomacy-actions.md), none = 8 up.
-    std::array<std::uint8_t, kMaxPlayers> promised_to{kNoOwner, kNoOwner, kNoOwner, kNoOwner,
-                                                      kNoOwner, kNoOwner, kNoOwner, kNoOwner};
-    std::uint8_t gate_first_empires = 0;   // star +0x3F: bit n = empire n has the first kind of gate there
-    std::uint8_t gate_second_empires = 0;  // star +0x40: the same for the second kind
+    // Star +0x67 + n: the empire to which empire n has promised the star (docs/re/diplomacy-actions.md), none = no
+    // empire.
+    PerEmpire<std::uint8_t> promised_to = for_each_empire(kNoOwner);
+    EmpireMask gate_first_empires = 0;   // star +0x3F: bit n = empire n has the first kind of gate there
+    EmpireMask gate_second_empires = 0;  // star +0x40: the same for the second kind
 };
 
 // A nebula: picture kind 0..11, placed with its top-left corner at (x, y) in galaxy coordinates.
@@ -75,7 +74,7 @@ using PlayerId = std::uint16_t;
 // (docs/re/galaxy-map.md "Fleets").
 struct Empire {
     std::uint8_t colour = 0;
-    std::uint8_t known = 0;  // bit n set = knows empire n
+    EmpireMask known = 0;  // bit n set = knows empire n
     // The three scanner state bytes (player +0x1CC, +0x18B, +0x1B7): the value 3 raises the base scan range of
     // 2 parsecs to 4, 6 and 9 (the last one that is 3 wins).
     std::array<std::uint8_t, 3> scanner_state{};
@@ -84,7 +83,7 @@ struct Empire {
     bool galactic_lore =
         false;  // player +0xE75 != 0: set by hiring an officer with one of the two skills of leaders.md
     std::uint16_t fuel_range = 0;  // player +0x324: how far its ships can go from a colony, in parsecs
-    std::uint8_t allies = 0;       // bit n set = allied with empire n (player +0x627 + n is 2)
+    EmpireMask allies = 0;         // bit n set = allied with empire n (player +0x627 + n is 2)
 };
 
 inline constexpr std::size_t kSpecialBytes = 5;  // ship special bit fields (installed, damaged): bit n = special n

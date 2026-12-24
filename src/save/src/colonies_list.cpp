@@ -160,8 +160,8 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
                   .research = s16_at(player.raw, kPlayerResearchOffset)};
 
     out.race_name = player.race;
-    for (std::size_t p = 0; p < std::min(out.races.size(), save.players.size()); ++p) {
-        out.races[p] = save.players[p].race;
+    for (const Player& p : save.players) {
+        out.races.push_back(p.race);
     }
     out.government = player.raw[kPlayerGovernmentOffset];
     if (auto game = to_game_state(save, name)) {

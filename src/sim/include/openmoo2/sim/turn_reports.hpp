@@ -10,6 +10,7 @@
 #include <optional>
 #include <vector>
 
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/record_table.hpp"
 #include "openmoo2/sim/rng.hpp"
@@ -136,9 +137,10 @@ struct InvaderNotice {
 };
 // What the viewer is shown after the turn in which a wave was sent (nothing in any other turn). The room may appear
 // only when the wave heads for a star with a colony of the viewer; draws from `rng` like the original's check.
-[[nodiscard]] std::optional<InvaderNotice> invader_notice(const RecordTable& ships, int num_ships,
-                                                          const RecordTable& stars, std::int64_t stardate,
-                                                          std::int64_t last_wave, int viewer, Rng& rng);
+[[nodiscard]] std::optional<InvaderNotice> invader_notice(const EmpireLayout& layout, const RecordTable& ships,
+                                                          int num_ships, const RecordTable& stars,
+                                                          std::int64_t stardate, std::int64_t last_wave, int viewer,
+                                                          Rng& rng);
 
 // ---- the messages of the turn summary (docs/re/turn-reports.md section 4; texts: summary_messages.hpp) ----
 

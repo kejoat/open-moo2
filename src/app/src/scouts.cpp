@@ -16,6 +16,7 @@
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/explore.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
@@ -48,14 +49,14 @@ void forget_lost(Session& session) {
 }
 
 // The empires at war with the viewer, by number and by colour.
-void wars_of(const Session& session, std::array<bool, 8>& owners, std::array<bool, 8>& colours) {
+void wars_of(const Session& session, sim::PerEmpire<bool>& owners, sim::PerEmpire<bool>& colours) {
     const save::SaveFile& game = *session.save;
     if (session.viewer >= game.players.size()) {
         return;
     }
     const auto& me = game.players[session.viewer].raw;
     for (std::size_t p = 0; p < std::min<std::size_t>(game.players.size(), owners.size()); ++p) {
-        if (p == session.viewer || me[save::kPlayerTreatyOffset + p] < kFirstWarTreaty) {
+        if (p == session.viewer || sim::empire_u8(me, save::kPlayerTreatyOffset, p) < kFirstWarTreaty) {
             continue;
         }
         owners[p] = true;
@@ -94,8 +95,8 @@ void send(Session& session, ScoutReport& report) {
         return;
     }
     const auto rules = session_turn_rules(session);
-    std::array<bool, 8> war_owner{};
-    std::array<bool, 8> war_colour{};
+    sim::PerEmpire<bool> war_owner{};
+    sim::PerEmpire<bool> war_colour{};
     wars_of(session, war_owner, war_colour);
     const std::vector<bool> dangerous = sim::known_danger(*view, war_owner, war_colour);
     // Where own fleets are on their way already: no second ship goes there.

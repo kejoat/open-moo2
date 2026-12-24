@@ -28,7 +28,6 @@ constexpr int kSeesAll = 0x8BA;
 constexpr int kIgnored = 0xE60;
 constexpr int kStarSpecial = 0x28;
 constexpr int kStarArrived = 0x34;
-constexpr int kFirstMarker = 50;  // star special 10 x find + empire: the empire that came first took something
 constexpr int kFoundLeader = 8;
 constexpr int kLeaderStatus = 0x39, kLeaderPlace = 0x35, kMarooned = 5;
 constexpr int kLeaderLevel = 0x38, kLeaderEmployer = 0x3A, kOnDuty = 0, kTravels = 1;
@@ -46,10 +45,10 @@ bool plays(const TurnState& ts, int player) {
     return player < ts.num_players && ts.players.u8(player, kEliminated) == 0;
 }
 
-// A find the empire has not read yet (star special 10 x find + empire), and a fleet's arrival mark.
+// A find the empire has not read yet (star special: a mark per kind of find and empire), and a fleet's arrival mark.
 bool marked_for(const TurnState& ts, int star, int player) {
     const int special = ts.stars.i8(star, kStarSpecial);
-    return special >= kFirstMarker && special % 10 == player;
+    return EmpireLayout::is_find(special) && layout_of(ts.players).finder(special) == player;
 }
 
 bool arrived(const TurnState& ts, int star, int player) {
@@ -57,18 +56,17 @@ bool arrived(const TurnState& ts, int star, int player) {
 }
 
 // The picture of the find (0xFD875).
-std::uint8_t found_special(int special, int player) {
-    if (special < kFirstMarker) {
+std::uint8_t found_special(const EmpireLayout& lay, int special, int player) {
+    if (!EmpireLayout::is_find(special)) {
         const bool shown = (special >= 4 && special <= 6) || special == 10 || special == 11;
         return static_cast<std::uint8_t>(shown ? special : 0);
     }
-    if (special >= 90) {
+    constexpr std::array<std::uint8_t, 4> kSpecials{2, 3, 7, 8};  // by kind of find; the fifth is told to everybody
+    const auto kind = static_cast<std::size_t>(lay.find_kind(special));
+    if (kind >= kSpecials.size()) {
         return 10;
     }
-    if (special % 10 != player) {
-        return 0;
-    }
-    return static_cast<std::uint8_t>(special < 60 ? 2 : special < 70 ? 3 : special < 80 ? 7 : 8);
+    return lay.finder(special) != player ? std::uint8_t{0} : kSpecials[kind];
 }
 
 // Clears the marks of one star's report.
@@ -118,7 +116,7 @@ std::optional<ArrivalReport> next_arrival_report(const TurnState& ts, PlayerId p
     for (int s = ts.num_stars - 1; s >= 0; --s) {
         if (marked_for(ts, s, player) || (!sees_all && arrived(ts, s, player))) {
             ArrivalReport out{.star = static_cast<std::uint8_t>(s),
-                              .special = found_special(ts.stars.i8(s, kStarSpecial), player)};
+                              .special = found_special(layout_of(ts.players), ts.stars.i8(s, kStarSpecial), player)};
             for (int l = 0; l < ts.leaders.count() && out.special == kFoundLeader && out.leader < 0; ++l) {
                 if (ts.leaders.u8(l, kLeaderStatus) == kMarooned && ts.leaders.i16(l, kLeaderPlace) == s) {
                     out.leader = static_cast<std::int16_t>(l);
@@ -240,7 +238,7 @@ CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId 
                               std::format("star {} has no arrival report for empire {}", o.number, player));
             }
             if (marked_for(ts, o.number, player) &&
-                found_special(ts.stars.i8(o.number, kStarSpecial), player) == kFoundLeader) {
+                found_special(layout_of(ts.players), ts.stars.i8(o.number, kStarSpecial), player) == kFoundLeader) {
                 const std::string error = run_leader_routine(
                     ts, rules, [&](Leaders& leaders) { (void)leaders.rescue_marooned(o.number, player); });
                 if (!error.empty()) {

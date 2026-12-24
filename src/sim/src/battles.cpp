@@ -64,14 +64,21 @@ void BattleSearch::build_presence() {
     presence.player.assign(static_cast<std::size_t>(rows), {});
     presence.nonplayer.assign(static_cast<std::size_t>(rows), 0);
     presence.needs.assign(static_cast<std::size_t>(rows), 0);
-    // The original indexes one flat array (star x 0x58 + empire x 11 + k); an index outside it is dropped here.
-    const auto flat = [this, rows](int star, int e, int k) -> std::uint8_t* {
-        const long idx = static_cast<long>(star) * (8 * kBattlePresenceBytes) + e * kBattlePresenceBytes + k;
-        if (idx < 0 || idx >= static_cast<long>(rows) * 8 * kBattlePresenceBytes) {
+    // The original indexes one flat array (star x 0x58 + empire x 11 + k with 8 empires); an index outside it is
+    // dropped here.
+    // With more empires a number that is no empire has no entry: it would fall into that of a real one.
+    const EmpireLayout& lay = layout_of(s_.players);
+    const long row = static_cast<long>(lay.slots) * kBattlePresenceBytes;
+    const bool original = lay.slots == kLayout8.slots;  // not an empire's
+    const auto flat = [this, rows, row, &lay, original](int star, int e, int k) -> std::uint8_t* {
+        if (!original && !lay.empire(e)) {
             return nullptr;
         }
-        return &presence.player[static_cast<std::size_t>(idx / (8 * kBattlePresenceBytes))]
-                               [static_cast<std::size_t>(idx % (8 * kBattlePresenceBytes))];
+        const long idx = star * row + e * kBattlePresenceBytes + k;
+        if (idx < 0 || idx >= rows * row) {
+            return nullptr;
+        }
+        return &presence.player[static_cast<std::size_t>(idx / row)][static_cast<std::size_t>(idx % row)];
     };
     // Colonies per empire and star.
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
@@ -847,7 +854,7 @@ void BattleSearch::run() {
 
 // Empires without a colony (outposts do not count) are eliminated.
 void BattleSearch::eliminated_players() {
-    std::array<bool, 8> alive{};
+    PerEmpire<bool> alive{};
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
         const int o = s_.colonies.i8(c, kCoOwner);
         if (layout_of(s_.players).empire(o) && s_.colonies.u8(c, kCoOutpost) == 0) {

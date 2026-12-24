@@ -46,7 +46,15 @@ int TacticalBattle::table_word(const std::int32_t* table, std::size_t n, int ind
 
 // The ordnance percentage of a side.
 int TacticalBattle::ordnance(int owner) const {
-    return s16(table_word(s_.combat.ordnance.data(), s_.combat.ordnance.size(), owner & 0xFF));
+    const EmpireLayout& lay = layout_of(s_.combat.players);
+    return s16(table_word(s_.combat.ordnance.data(), static_cast<std::size_t>(lay.side_slots()),
+                          lay.side_place(owner & 0xFF)));
+}
+
+// The plan a side had last (`side_mode` of the state); `other` for a number that is no side.
+int TacticalBattle::mode_of(int side, int other) const {
+    const int at = layout_of(s_.combat.players).side_index(side);
+    return at < 0 ? other : s_.side_mode[static_cast<std::size_t>(at)];
 }
 
 // The turn order list; -1 = done, -10 = the end.
@@ -100,8 +108,8 @@ int TacticalBattle::next_ship() {
         if (entry == -1) {
             continue;
         }
-        const int side = S.u8(entry, sf::owner);
-        if (side >= kTacticalSides || s_.end_flags[static_cast<std::size_t>(side)] != 0) {
+        const int side = layout_of(s_.combat.players).side_index(S.u8(entry, sf::owner));
+        if (side < 0 || s_.end_flags[static_cast<std::size_t>(side)] != 0) {
             continue;
         }
         if (c_.functional(entry) != 0) {
@@ -148,8 +156,8 @@ bool TacticalBattle::side_begin(int side, int phase) {
     const int att = s_.combat.attacker_player;
     const int dfd = s_.combat.defender_player;
     const auto set_mode = [this](int s, int mode) {
-        if (s >= 0 && s < kTacticalSides) {
-            s_.side_mode[static_cast<std::size_t>(s)] = static_cast<std::uint8_t>(mode);
+        if (const int at = layout_of(s_.combat.players).side_index(s); at >= 0) {
+            s_.side_mode[static_cast<std::size_t>(at)] = static_cast<std::uint8_t>(mode);
         } else {
             ++faults_;
         }
@@ -159,11 +167,8 @@ bool TacticalBattle::side_begin(int side, int phase) {
     if (stopped()) {
         return false;
     }
-    const auto mode_of = [this](int s) {
-        return s >= 0 && s < kTacticalSides ? static_cast<int>(s_.side_mode[static_cast<std::size_t>(s)]) : -1;
-    };
     OPENMOO2_LOG_DEBUG("sim", "battle round {}: turn of side {}, phase {} (modes: attacker {}, defender {})", s_.round,
-                       side, phase, mode_of(att), mode_of(dfd));
+                       side, phase, mode_of(att, -1), mode_of(dfd, -1));
     s_.end_flags.fill(0);
     // Phase 1 is only for the ships with the time special; with initiative the ships of both sides take part.
     const auto takes_part = [&](int i) {

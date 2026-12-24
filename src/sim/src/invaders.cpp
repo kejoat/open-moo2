@@ -307,8 +307,8 @@ bool invader_turn(TurnState& ts, const InvaderRules& r, const InvaderPlace& plac
 }
 
 // The design of an invader ship: fixed weapons per size, fixed systems and one device by difficulty.
-std::array<std::uint8_t, 0x63> invader_design(int size, int difficulty, const std::string& name,
-                                              const DesignRules* design) {
+std::array<std::uint8_t, 0x63> invader_design(const EmpireLayout& layout, int size, int difficulty,
+                                              const std::string& name, const DesignRules* design) {
     struct Weapon {
         std::uint8_t id = 0;
         std::uint8_t count = 0;
@@ -377,8 +377,8 @@ std::array<std::uint8_t, 0x63> invader_design(int size, int difficulty, const st
         at += 8;
     }
     d[0x5C] = static_cast<std::uint8_t>(size);
-    d[0x5D] = static_cast<std::uint8_t>(kLayout8.code(SpecialOwner::invaders));  // creating the ship sets the game's
-    d[0x5E] = 0xF4;                                                              // cost field: 500
+    d[0x5D] = static_cast<std::uint8_t>(layout.code(SpecialOwner::invaders));  // creating the ship sets the game's
+    d[0x5E] = 0xF4;                                                            // cost field: 500
     d[0x5F] = 0x01;
     d[0x60] = design != nullptr ? static_cast<std::uint8_t>(design->drive[kDrive][ix(kFullHullSpeed + size)]) : 0;
     OPENMOO2_LOG_TRACE("sim", "invaders: design of size {} at difficulty {}", size, difficulty);

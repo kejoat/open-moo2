@@ -329,6 +329,7 @@ private:
     // and armour values, planet, technologies, ship flags and positions.
     [[nodiscard]] bool special_turned_on(int i, int special) const;
     [[nodiscard]] int ordnance(int owner) const;
+    [[nodiscard]] int mode_of(int side, int other = 0) const;
     [[nodiscard]] int turn_entry(int k) const;
     void set_turn_entry(int k, int v);
     [[nodiscard]] int w_kind(int w) const;

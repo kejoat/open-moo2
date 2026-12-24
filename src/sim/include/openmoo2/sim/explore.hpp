@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::sim {
@@ -18,8 +19,8 @@ namespace openmoo2::sim {
 // The stars the viewer knows to be dangerous: a monster or a guardian he sees there, ships or colonies of an empire he
 // is at war with. `war_colour[c]` = the empire with colour c is at war with the viewer, `war_owner[p]` the same by
 // empire number.
-[[nodiscard]] std::vector<bool> known_danger(const GalaxyView& view, const std::array<bool, 8>& war_owner,
-                                             const std::array<bool, 8>& war_colour);
+[[nodiscard]] std::vector<bool> known_danger(const GalaxyView& view, const PerEmpire<bool>& war_owner,
+                                             const PerEmpire<bool>& war_colour);
 
 // The star chosen and how many were left out as dangerous.
 struct ExploreChoice {

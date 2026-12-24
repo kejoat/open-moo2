@@ -61,7 +61,7 @@ TEST_CASE("build lists: the lines of what waits", "[core][build-lists]") {
     const BuildWait wait{3, 41, {9, 4, kListTradeGoods}};
     CHECK(format_build_wait(wait) == "3 41 9 4 trade");
     CHECK(parse_build_wait("3 41 9 4 trade") == wait);
-    for (const std::string_view bad : {"", "3 41", "8 41 9", "-1 2 9", "3 70000 9", "3 41 60", "3 41 9 x"}) {
+    for (const std::string_view bad : {"", "3 41", "13 41 9", "-1 2 9", "3 70000 9", "3 41 60", "3 41 9 x"}) {
         CHECK_FALSE(parse_build_wait(bad).has_value());
     }
 }

@@ -7,6 +7,7 @@
 #include <array>
 #include <vector>
 
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -15,8 +16,8 @@ namespace openmoo2::sim {
 // answer routine, docs/re/leaders.md skills 4 and 5) and the treaty factor (skills 50 and 51, 0x101BA4). They only
 // depend on the leader table, which no diplomacy command changes.
 struct OfficerBonuses {
-    std::array<int, 8> diplomacy{};
-    std::array<int, 8> treaty{};
+    PerEmpire<int> diplomacy{};
+    PerEmpire<int> treaty{};
 };
 
 [[nodiscard]] OfficerBonuses officer_bonuses(TurnState& ts, RecordTable& players, const TurnRules& rules);

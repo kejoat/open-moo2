@@ -37,11 +37,13 @@ struct ShipWindowView {
     int drive_parsecs = 0;
     int computer_attack = 0;
     int full_armour = 0;
-    int best_armour_structure = 0;       // planet: hit points of 100 units with the owner's best armour
-    PlanetGarrison garrison{};           // planet
-    int best_shield = 0;                 // planet: what the owner's best shield adds to the shield value
-    std::array<int, 8> weapon_kind{};    // per slot: 0 beam, 1 missile, 2 torpedo, 3 bomb, 4 fighter, 5 special
-    std::array<int, 8> weapon_reload{};  // rounds between two shots of a torpedo
+    int best_armour_structure = 0;  // planet: hit points of 100 units with the owner's best armour
+    PlanetGarrison garrison{};      // planet
+    int best_shield = 0;            // planet: what the owner's best shield adds to the shield value
+    // Per weapon slot: 0 beam, 1 missile, 2 torpedo, 3 bomb, 4 fighter, 5 special; the rounds between two shots of a
+    // torpedo.
+    std::array<int, 8> weapon_kind{};    // not an empire's number
+    std::array<int, 8> weapon_reload{};  // not an empire's number
 };
 
 // An empire's ship of the campaign (slot of the ship table). `state` is borrowed: it is the same afterwards. With

@@ -177,12 +177,12 @@ TEST_CASE("battle forecast: monsters are not said to have their best equipment (
     CHECK(effective_comfort_settings(chosen, false).comforts.battle_forecast);
     CHECK_FALSE(effective_comfort_settings(chosen, true).comforts.battle_forecast);
     for (const Language language : {Language::english, Language::german}) {
-        const std::string empire = app::forecast_assumption(language, {1});
+        const std::string empire = app::forecast_assumption(sim::kLayout8, language, {1});
         for (const std::set<int>& others : {std::set<int>{8}, std::set<int>{12, 14}}) {
-            const std::string line = app::forecast_assumption(language, others);
+            const std::string line = app::forecast_assumption(sim::kLayout8, language, others);
             CHECK(line != empire);
             CHECK(line.find("best") == std::string::npos);
         }
-        CHECK(app::forecast_assumption(language, {1, 8}) != empire);
+        CHECK(app::forecast_assumption(sim::kLayout8, language, {1, 8}) != empire);
     }
 }

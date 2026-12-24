@@ -30,8 +30,9 @@ void put_tail(SaveFile& save, std::size_t offset, std::uint8_t value) {
     }
 }
 
+// The marks behind the ship table have a bit for each of the original's empires (kTailEmpires).
 bool bit_of(std::uint8_t mask, std::uint16_t empire) {
-    return sim::kLayout8.empire(empire) && ((mask >> empire) & 1) != 0;
+    return empire < kTailEmpires && ((mask >> empire) & 1) != 0;
 }
 
 }  // namespace
@@ -82,7 +83,7 @@ bool news_shown(const SaveFile& save, std::uint16_t empire) {
 
 void set_news_shown(SaveFile& save, std::uint16_t empire) {
     OPENMOO2_LOG_TRACE("save", "empire {}: news shown", empire);
-    if (sim::kLayout8.empire(empire)) {
+    if (empire < kTailEmpires) {
         put_tail(save, kNewsShownOffset, static_cast<std::uint8_t>(tail_at(save, kNewsShownOffset) | (1U << empire)));
     }
 }

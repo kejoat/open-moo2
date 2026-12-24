@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "openmoo2/sim/diplomacy_rules.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/turn_message.hpp"
 
@@ -307,7 +308,7 @@ private:
     void notify_allies(I other, I subj, I x1);
     void broken_pact_penalty(int a, int b, I old, I small, I big, I code);
     [[nodiscard]] I bond_unit(int a, int b) const;
-    void mark_strong_neighbours(int i, std::array<int, 8>& kind, std::array<int, 8>& why);
+    void mark_strong_neighbours(int i, PerEmpire<int>& kind, PerEmpire<int>& why);
     void peace_all(int a);
     void queue_offer(int a, int b) {
         s_.effects.push_back({DipEffectKind::queue_offer, a, b});

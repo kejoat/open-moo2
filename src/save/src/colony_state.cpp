@@ -154,8 +154,8 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     v.stardate_x10 = save.header.stardate_x10;
     v.gate_first = sim::empire_mask(star_record.raw, kStarGateFirstOffset) != 0;
     v.gate_second = sim::empire_mask(star_record.raw, kStarGateSecondOffset) != 0;
-    v.gate_first_empires = static_cast<std::uint8_t>(sim::empire_mask(star_record.raw, kStarGateFirstOffset));
-    v.gate_second_empires = static_cast<std::uint8_t>(sim::empire_mask(star_record.raw, kStarGateSecondOffset));
+    v.gate_first_empires = static_cast<sim::EmpireMask>(sim::empire_mask(star_record.raw, kStarGateFirstOffset));
+    v.gate_second_empires = static_cast<sim::EmpireMask>(sim::empire_mask(star_record.raw, kStarGateSecondOffset));
     for (std::size_t k = 0; k < save.player_count && k < save.players.size(); ++k) {
         v.leaders.push_back(save.players[k].leader);
         v.races.push_back(save.players[k].race);

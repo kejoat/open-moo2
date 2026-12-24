@@ -20,6 +20,7 @@
 #include "openmoo2/sim/battle_film.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/combat_summary.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
@@ -105,11 +106,12 @@ struct TreatyTexts {
 [[nodiscard]] std::string treaty_warning(const sim::EconomyState& tables, int attacker, int defender,
                                          const TreatyTexts& texts);
 
-// The name of a non-player side (8..14) in the report after an auto-resolve battle. The original prints words of its
-// program; the same words stand among the player's E strings (`text` reads one by number). The race name of side 8 has
-// one letter more than the original's word there, which is the middle one of the three words of the attack notice in
-// English. Empty for another side.
-[[nodiscard]] std::string report_side_name(int side, bool english, const std::function<std::string(std::size_t)>& text);
+// The name of a non-player side in the report after an auto-resolve battle. The original prints words of its
+// program; the same words stand among the player's E strings (`text` reads one by number). The race name of the
+// invaders has one letter more than the original's word there, which is the middle one of the three words of the attack
+// notice in English. Empty for another side.
+[[nodiscard]] std::string report_side_name(const sim::EmpireLayout& layout, int side, bool english,
+                                           const std::function<std::string(std::size_t)>& text);
 // The name of the invaders' star: the last word of `destination`, the line of a fleet under way to it.
 [[nodiscard]] std::string extra_star_name(std::string_view destination);
 

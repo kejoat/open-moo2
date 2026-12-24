@@ -116,7 +116,7 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
             t.spy_reports[k][b] = tail_u8(save, kSpyReportsOffset + k * sim::kSpyReportBytes + b);
         }
     }
-    for (std::size_t k = 0; k < t.interesting.size(); ++k) {
+    for (std::size_t k = 0; k < kTailEmpires; ++k) {
         t.interesting[k] = tail_u8(save, kInterestingOffset + k);
     }
     for (std::size_t k = 0; k < kColoniseDoneBytes; ++k) {
@@ -248,7 +248,7 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
             }
         }
     }
-    for (std::size_t k = 0; k < after.interesting.size(); ++k) {
+    for (std::size_t k = 0; k < kTailEmpires; ++k) {
         if (after.interesting[k] != before->interesting[k]) {
             put(kInterestingOffset + k, after.interesting[k], 1);
         }

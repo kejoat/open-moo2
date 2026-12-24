@@ -103,7 +103,7 @@ void Movement::lose_leader(int ship, std::array<int, 3>& stat, bool release_firs
 bool Movement::retreat_pass() {
     const EmpireLayout& lay = layout_of(s_.players);
     auto& sh = s_.ships;
-    std::array<int, 8> target{};
+    PerEmpire<int> target{};
     target.fill(-1);
     std::map<std::pair<int, int>, std::array<int, 3>> stats;  // (owner, star) -> reason, ships lost, leaders lost
     const int star_count = s_.num_stars;

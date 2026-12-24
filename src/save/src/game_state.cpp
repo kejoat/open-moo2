@@ -154,6 +154,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     }
     sim::GameState g;
     g.layout = sim::layout_for_slots(save.players.size());
+    const auto slots = static_cast<std::size_t>(g.layout.slots);
     g.stardate_x10 = save.header.stardate_x10;
     // Event slot 9 is the hyperspace flux; states 2, 4 and 6 mean it is running.
     g.current_player = block->current_player;
@@ -181,7 +182,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                       std::format("star {}: spectral class {}", i, outside(s.color, 0, sim::kStarClasses - 1)))};
         }
         // Colonies per empire on the star's orbits, and whether all of them are outposts.
-        std::array<std::uint8_t, sim::kMaxPlayers> colonies{};
+        sim::PerEmpire<std::uint8_t> colonies{};
         std::size_t outposts = 0;
         std::size_t others = 0;
         for (const std::uint16_t planet : s.orbit) {
@@ -189,13 +190,13 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                 continue;
             }
             const Colony& colony = save.colonies[save.planets[planet].colony];
-            if (colony.used() && colony.owner < sim::kMaxPlayers) {
+            if (colony.used() && g.layout.empire(colony.owner)) {
                 ++colonies[colony.owner];
                 ++(colony.raw[kColonyOutpostOffset] != 0 ? outposts : others);
             }
         }
-        std::array<std::uint16_t, sim::kMaxPlayers> relocation{};
-        for (std::size_t e = 0; e < relocation.size(); ++e) {
+        sim::PerEmpire<std::uint16_t> relocation{};
+        for (std::size_t e = 0; e < slots; ++e) {
             relocation[e] = sim::empire_u16(s.raw, kStarRelocationOffset, e);
         }
         sim::Star star{
@@ -205,26 +206,26 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
             .size = s.size,
             .spectral = static_cast<sim::StarClass>(s.color),
             .owner = s.unk20,
-            .explored_by = static_cast<std::uint8_t>(sim::empire_mask(s.raw, kStarExploredOffset)),
+            .explored_by = static_cast<sim::EmpireMask>(sim::empire_mask(s.raw, kStarExploredOffset)),
             .wormhole = s.raw[kStarWormholePartnerOffset],
             .colonies = colonies,
             .relocation = relocation,
             .outposts_only = outposts != 0 && others == 0,
-            .gate_first_empires = static_cast<std::uint8_t>(sim::empire_mask(s.raw, kStarGateFirstOffset)),
-            .gate_second_empires = static_cast<std::uint8_t>(sim::empire_mask(s.raw, kStarGateSecondOffset))};
-        for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
+            .gate_first_empires = static_cast<sim::EmpireMask>(sim::empire_mask(s.raw, kStarGateFirstOffset)),
+            .gate_second_empires = static_cast<sim::EmpireMask>(sim::empire_mask(s.raw, kStarGateSecondOffset))};
+        for (std::size_t n = 0; n < slots; ++n) {
             star.promised_to[n] = sim::empire_u8(s.raw, kStarPromisedToOffset, n);
         }
         g.galaxy.stars.push_back(std::move(star));
     }
     // The empires: what each has met, its scanners, fuel range and allies.
-    const std::size_t empires = std::min<std::size_t>(save.players.size(), sim::kMaxPlayers);
+    const std::size_t empires = std::min(save.players.size(), slots);
     for (std::size_t i = 0; i < empires; ++i) {
         const auto& raw = save.players[i].raw;
-        std::uint8_t known = 0;
-        for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
+        sim::EmpireMask known = 0;
+        for (std::size_t n = 0; n < slots; ++n) {
             if (sim::empire_u8(raw, kPlayerKnownOffset, n) != 0) {
-                known = static_cast<std::uint8_t>(known | (1U << n));
+                known = static_cast<sim::EmpireMask>(known | (1U << n));
             }
         }
         sim::Empire empire{.colour = raw[kPlayerColourOffset], .known = known};
@@ -236,9 +237,9 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         empire.galactic_lore = raw[kPlayerGalacticLoreOffset] != 0;
         empire.fuel_range =
             static_cast<std::uint16_t>(raw[kPlayerShipRangeOffset] | (raw[kPlayerShipRangeOffset + 1] << 8));
-        for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
+        for (std::size_t n = 0; n < slots; ++n) {
             if (n != i && sim::empire_u8(raw, kPlayerTreatyOffset, n) == kTreatyAlliance) {
-                empire.allies = static_cast<std::uint8_t>(empire.allies | (1U << n));
+                empire.allies = static_cast<sim::EmpireMask>(empire.allies | (1U << n));
             }
         }
         g.empires.push_back(empire);
@@ -368,10 +369,11 @@ std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& 
     }
     out.star_count = static_cast<std::uint16_t>(g.stars.size());
     out.header.stardate_x10 = state.stardate_x10;
+    const auto slots = static_cast<std::size_t>(sim::layout_for_slots(save.players.size()).slots);
     for (std::size_t i = 0; i < state.empires.size(); ++i) {
         auto& raw = out.players[i].raw;
         raw[kPlayerColourOffset] = state.empires[i].colour;
-        for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
+        for (std::size_t n = 0; n < slots; ++n) {
             const bool known = (state.empires[i].known >> n) & 1U;
             if ((sim::empire_u8(raw, kPlayerKnownOffset, n) != 0) != known) {
                 sim::set_empire_u8(raw, kPlayerKnownOffset, n, known ? 1 : 0);

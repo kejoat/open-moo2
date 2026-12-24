@@ -13,6 +13,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -139,7 +140,7 @@ Expected<TurnRecord, std::string> parse_turn_record(std::span<const std::string>
             }
         } else if (word == "council-winner") {
             const auto v = numbers<1>(rest);
-            if (!v || (*v)[0] < -1 || (*v)[0] > 7) {
+            if (!v || (*v)[0] < -1 || (*v)[0] >= sim::kMostEmpires) {
                 return bad("no empire");
             }
             r.council_winner = (*v)[0];

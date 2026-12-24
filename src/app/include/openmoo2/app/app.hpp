@@ -34,6 +34,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/council_view.hpp"
 #include "openmoo2/sim/design_editor.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/new_game.hpp"
@@ -161,7 +162,7 @@ struct Session {
     MessageLog log{};
     RunState run{};
     // The players' own notes on the map (#304, Remake only), one set per empire; saved with the Remake save only.
-    std::array<MapNotes, kNoteEmpires> notes{};
+    sim::PerEmpire<MapNotes> notes{};
     std::uint8_t log_filter = kAllEventKinds;  // the kinds the log window shows; kept while the program runs
     std::vector<TurnEvent> news_events{};      // the events of the turn's news (the places the stories name), #293
     // What the ship design screen keeps between its openings while the program runs, as in the original.

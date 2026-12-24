@@ -504,10 +504,12 @@ void Leaders::ai_offers() {
         }
         s_.players.w8(p, oPendingOffer, 0xFF);
     }
+    constexpr int kMaroonedLeader = 3;  // the kind of find (star special 80 + empire with 8 empires)
+    const EmpireLayout& lay = layout_of(s_.players);
     for (int i = s_.num_stars - 1; i >= 0; --i) {
         const int sp = s_.stars.i8(i, sSpecial);
-        if (sp >= 0x50 && sp < 0x5A) {
-            const int p = sp - 0x50;
+        if (EmpireLayout::is_find(sp) && lay.find_kind(sp) == kMaroonedLeader) {
+            const int p = lay.finder(sp);
             if (s_.players.u8(p, oControl) != 100) {
                 rescue_marooned(i, p);
             }

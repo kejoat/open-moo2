@@ -65,8 +65,8 @@ TEST_CASE("explore: danger is what the view shows: monsters and empires at war",
     view.fleets[2] = {.owner = 3, .spot = sim::FleetSpot::star_primary, .star = 3};  // at peace
     view.fleets[3] = {.owner = 9, .spot = sim::FleetSpot::in_transit, .star = 4};
     view.stars[5].shares = {{.colour = 6}};
-    std::array<bool, 8> owners{};
-    std::array<bool, 8> colours{};
+    sim::PerEmpire<bool> owners{};
+    sim::PerEmpire<bool> colours{};
     owners[2] = true;
     colours[6] = true;
     const std::vector<bool> danger = sim::known_danger(view, owners, colours);

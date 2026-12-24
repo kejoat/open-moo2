@@ -37,6 +37,7 @@
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/espionage.hpp"
 #include "openmoo2/sim/event_rules.hpp"
 #include "openmoo2/sim/events.hpp"
@@ -258,8 +259,8 @@ struct TurnState {
     std::array<std::uint8_t, kTacticalSides> tactical_side_modes{};
     // The fighters' weapons per empire the last battles wrote: kept for the same reason. A monster's fire decision
     // reads the entries of other empires (docs/re/original-bugs.md).
-    std::array<std::int32_t, 9> tactical_fighter_beam{};
-    std::array<std::int32_t, 9> tactical_fighter_bomb{};
+    FighterWeapons tactical_fighter_beam{};
+    FighterWeapons tactical_fighter_bomb{};
     // The invaders (step 3): their resource pools and ship counters. Free ship slots are reserved for the built ones at
     // step 35. `invader_names`: the texts their five designs copy (player's data).
     InvaderState invaders{};
@@ -268,10 +269,10 @@ struct TurnState {
     int step = 0;                   // the step that runs (set by run_turn; hooks may read it)
     // "Something happened to empire k this turn" flags (save 0x31FC9..0x31FD0; step 18 clears them, the arrival of a
     // ship and a shortfall of an empire at step 31 set them).
-    std::array<std::uint8_t, 8> interesting{};
+    PerEmpire<std::uint8_t> interesting{};
     // Save 0x31FC8: bit k set once the report probe of the human empire k found nothing to show (after the first
     // turn; see `update_reports_done`); step 18 clears it.
-    std::uint8_t reports_done = 0;
+    EmpireMask reports_done = 0;
     // Save 0x31C10: what the spies of all empires did in this turn (step 21 appends a record for both sides of a deed,
     // step 18 empties the list); see `next_spy_deed`. The bytes behind +7 hold nothing.
     std::vector<std::array<std::uint8_t, kSpyReportBytes>> spy_reports{};

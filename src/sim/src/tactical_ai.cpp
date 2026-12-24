@@ -652,7 +652,7 @@ namespace {
 // and 20, and weapon 38, which is never counted)
 constexpr std::array<int, 10> kStackOrder = {0xE, 0xF, 0x10, 0x11, 0x1D, 0x1E, 0x1F, 0x12, 0x14, 0x26};
 int stack_order_index(int w) {
-    for (int o = 0; o < 7; ++o) {
+    for (int o = 0; o < 7; ++o) {  // not an empire's number
         if (kStackOrder[static_cast<std::size_t>(o)] == w) {
             return o;
         }
@@ -890,7 +890,7 @@ int TacticalBattle::side_mode(int side) {
     const int beam_own = beam_strength(side);
     const int beam_enemy = beam_strength(enemy);
     const int lr_enemy = long_beam_strength(enemy);
-    const int prev = side >= 0 && side < kTacticalSides ? s_.side_mode[static_cast<std::size_t>(side)] : 0;
+    const int prev = mode_of(side);
     OPENMOO2_LOG_DEBUG("sim", "side mode: side {}: stacks {}/{}, long beams {}/{}, beams {}/{}, mode before {}", side,
                        ms_own, ms_enemy, lr_own, lr_enemy, beam_own, beam_enemy, prev);
     if (s16(lr_enemy) + s16(ms_enemy) < s16(ms_own) + s16(lr_own) && prev != 0 && prev != 1) {
@@ -963,7 +963,7 @@ int TacticalBattle::role(int a, int t) {
         }
     }
     const int cur_owner = S.u8(s_.current, sf::owner);
-    const int mode = cur_owner < kTacticalSides ? s_.side_mode[static_cast<std::size_t>(cur_owner)] : 0;
+    const int mode = mode_of(cur_owner);
     if (mode == 0 || mode == 1) {
         close = close << 1;
     }
@@ -1161,7 +1161,7 @@ std::pair<int, int> TacticalBattle::stack_fire_target(int a) {
 // What ship a fires at next, a ship or a stack; field 0x3F of its record says which (1 = stack).
 int TacticalBattle::fire_target(int a, int prev) {
     const int owner = ships().u8(a, sf::owner);
-    const int mode = owner < kTacticalSides ? s_.side_mode[static_cast<std::size_t>(owner)] : 0;
+    const int mode = mode_of(owner);
     if (mode == 1 || mode == 3) {
         const auto [st, vs] = ship_fire_target(a, prev);
         const auto [mt, vm] = stack_fire_target(a);
@@ -1294,7 +1294,7 @@ int TacticalBattle::ai_move(int ship, int target) {
     const int cur = s_.current;
     int moved = 0;
     const int owner = S.u8(cur, sf::owner);
-    const int mode = owner < kTacticalSides ? s_.side_mode[static_cast<std::size_t>(owner)] : 0;
+    const int mode = mode_of(owner);
     if (mode == 0xFF) {
         S.w8(cur, sf::defence_range, 2);
     }
@@ -1378,7 +1378,7 @@ void TacticalBattle::ai_ship_turn() {
         tell_drawn();
     }
     const int owner = S.u8(cur, sf::owner);
-    const int mode = owner < kTacticalSides ? s_.side_mode[static_cast<std::size_t>(owner)] : 0;
+    const int mode = mode_of(owner);
     OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} of side {}, mode {}", cur, owner, mode);
     if ((out_of_ammo(cur) != 0 || mode == 0xFF) && S.u8(cur, sf::drive) != 0 && dissipator_present(owner) == 0 &&
         !layout_of(s_.combat.players).special(owner) && s_.ai_retreat == 1) {

@@ -19,6 +19,7 @@
 
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/combat_summary.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/record_table.hpp"
 #include "openmoo2/sim/rng.hpp"
 
@@ -114,15 +115,16 @@ struct CombatState {
           colony_tab(0x169, 4),
           count(n_ships) {}
 
-    RecordTable ships;                        // combat ship records, slot 0 = the planet slot
-    RecordTable stacks;                       // missile / fighter stacks
-    RecordTable players;                      // player records (0xEA9 bytes)
-    RecordTable leaders;                      // leader records (0x3B bytes)
-    RecordTable q;                            // auto-resolve records (0x21 bytes), slot 0 = the colony
-    RecordTable ship_tab;                     // campaign ship records (0x81 bytes) read by the auto-resolve loader
-    RecordTable colony_tab;                   // colony records (0x169 bytes)
-    int count;                                // combat ship count (s16 global)
-    std::array<std::int32_t, 16> ordnance{};  // damage percent of the best ordnance technology per player
+    RecordTable ships;       // combat ship records, slot 0 = the planet slot
+    RecordTable stacks;      // missile / fighter stacks
+    RecordTable players;     // player records (0xEA9 bytes)
+    RecordTable leaders;     // leader records (0x3B bytes)
+    RecordTable q;           // auto-resolve records (0x21 bytes), slot 0 = the colony
+    RecordTable ship_tab;    // campaign ship records (0x81 bytes) read by the auto-resolve loader
+    RecordTable colony_tab;  // colony records (0x169 bytes)
+    int count;               // combat ship count (s16 global)
+    // Damage percent of the best ordnance technology per side (EmpireLayout::side_slot); read it with `ordnance_of`.
+    std::array<std::int32_t, kMostSideSlots> ordnance{};
     int nebula = 0;
     int attacker_player = 0;  // the two sides (values above 8 are non-player sides)
     int defender_player = 1;
@@ -134,13 +136,19 @@ struct CombatState {
     int attacker_count = 0;
     int defender_count = 0;
     int colony_flags = 0;  // colony defence bits still standing
-    std::array<std::int32_t, 9> fighter_bomb_weapon{};
-    std::array<std::int32_t, 9> fighter_beam_weapon{};
+    FighterWeapons fighter_bomb_weapon{};
+    FighterWeapons fighter_beam_weapon{};
     std::map<std::uint32_t, std::pair<int, std::int32_t>> extra{};  // linear address -> (size, value): globals touched
     Rng rng{};
 
     CombatState() : CombatState(1, 1, 1, 1) {}
     void reset_ordnance() { ordnance.fill(100); }
+    [[nodiscard]] std::int32_t ordnance_of(int side) const {
+        return ordnance[static_cast<std::size_t>(layout_of(players).side_slot(side))];
+    }
+    void set_ordnance(int side, std::int32_t percent) {
+        ordnance[static_cast<std::size_t>(layout_of(players).side_slot(side))] = percent;
+    }
 };
 
 // Result of one beam weapon firing.

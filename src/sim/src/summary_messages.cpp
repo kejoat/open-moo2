@@ -118,6 +118,8 @@ public:
     }
     static SummaryValue name(std::string text) { return {.kind = Kind::name, .name = std::move(text)}; }
 
+    // Whether a kind of people is an empire's race.
+    [[nodiscard]] bool of_an_empire(int kind) const { return layout_of(state_->players).people_of_empire(kind); }
     [[nodiscard]] SummaryValue race(int empire) const {
         return name(text_at(state_->players, empire, kEmpireRace, kEmpireNameLength));
     }
@@ -270,8 +272,7 @@ void colony_message(const Reader& r, int viewer, std::vector<SummaryPart>& out) 
             break;
         case 11: {
             const int race = r.u8(4);
-            out.push_back(
-                {kAndroidReplaced, {place, kLayout8.people_of_empire(race) ? r.race(race) : r.word(kNatives)}});
+            out.push_back({kAndroidReplaced, {place, r.of_an_empire(race) ? r.race(race) : r.word(kNatives)}});
             break;
         }
         default:

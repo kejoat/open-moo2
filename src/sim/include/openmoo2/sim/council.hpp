@@ -16,6 +16,7 @@
 
 #include "openmoo2/sim/council_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/record_table.hpp"
 #include "openmoo2/sim/rng.hpp"
 
@@ -91,7 +92,7 @@ struct CouncilState {
     int marked_stars = 0;
     int orion_owner = 0xFF;
     std::int64_t stardate = 35000;
-    std::vector<std::array<std::uint8_t, 8>> star_marks{};  // per star: hand-over marks by empire
+    std::vector<PerEmpire<std::uint8_t>> star_marks{};  // per star: hand-over marks by empire
     std::vector<CouncilEffect> effects{};
 };
 

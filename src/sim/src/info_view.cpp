@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -83,7 +84,7 @@ std::uint32_t graph_limit(std::uint32_t highest) noexcept {
 InfoView make_info_view(const TurnState& state, int viewer, std::span<const MessageRecord> messages,
                         bool spy_word_first) {
     InfoView view;
-    const int count = std::clamp(state.num_players, 0, 8);
+    const int count = std::clamp(state.num_players, 0, layout_of(state.players).slots);
     view.stardate = static_cast<std::int32_t>(state.stardate);
     view.history_index = state.history_index % kHistoryTurns;
     for (std::size_t g = 0; g < kHistoryGraphs; ++g) {

@@ -10,10 +10,12 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
-inline constexpr int kTacticalSides = 15;  // side numbers 0..14 (players 0..7, 8 the extra opponent, monsters)
+inline constexpr int kTacticalSides =
+    kMostSides;  // places per side (EmpireLayout::side_index): empires, then the others
 
 // Rule values of the tactical battle beyond CombatRules, from the same rule files (combat.* and leaders.* entries).
 struct TacticalRules {

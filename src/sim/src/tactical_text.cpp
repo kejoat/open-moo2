@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/tactical.hpp"
 
 namespace openmoo2::sim {
@@ -24,20 +25,23 @@ struct ArrayRef {
     std::span<std::int16_t> s16;
     std::span<std::uint8_t> u8;
     std::span<std::int32_t> s32;
+    std::size_t old = 0;  // places with 8 empires of an array per side; 0 = the array has no place per side
     // A named array of the state; only one of the three element types is set.
 };
 
 std::vector<ArrayRef> arrays(TacticalState& s) {
+    constexpr auto kOldSides = static_cast<std::size_t>(kLayout8.sides());
+    constexpr auto kOldFighters = static_cast<std::size_t>(kLayout8.slots) + 1;
     return {
-        {"grid", s.grid, {}, {}},
-        {"turn_list", s.turn_list, {}, {}},
-        {"side_mode", {}, s.side_mode, {}},
+        {"grid", s.grid, {}, {}, 0},
+        {"turn_list", s.turn_list, {}, {}, 0},
+        {"side_mode", {}, s.side_mode, {}, kOldSides},
         // The fixed arrays written to the text form.
-        {"end_flags", s.end_flags, {}, {}},
-        {"ordnance", {}, {}, s.combat.ordnance},
-        {"fighter_bomb", {}, {}, s.combat.fighter_bomb_weapon},
-        {"fighter_beam", {}, {}, s.combat.fighter_beam_weapon},
-        {"layer", {}, {}, std::span<std::int32_t>(s.layer.data(), s.layer.size())},
+        {"end_flags", s.end_flags, {}, {}, kOldSides},
+        {"ordnance", {}, {}, s.combat.ordnance, static_cast<std::size_t>(kLayout8.side_slots())},
+        {"fighter_bomb", {}, {}, s.combat.fighter_bomb_weapon, kOldFighters},
+        {"fighter_beam", {}, {}, s.combat.fighter_beam_weapon, kOldFighters},
+        {"layer", {}, {}, std::span<std::int32_t>(s.layer.data(), s.layer.size()), 0},
     };
 }
 
@@ -56,6 +60,11 @@ std::vector<TableRef> tables(TacticalState& s) {
 std::size_t array_size(const ArrayRef& a) {
     // The tables of the state, in the order they are written.
     return !a.s16.empty() ? a.s16.size() : !a.u8.empty() ? a.u8.size() : a.s32.size();
+}
+
+// The values of an array in the text of a battle: an array per side has more places in a game with 13 empires.
+std::size_t text_size(const ArrayRef& a, bool wide) {
+    return a.old != 0 && !wide ? a.old : array_size(a);
 }
 
 std::int64_t array_at(const ArrayRef& a, std::size_t k) {
@@ -176,11 +185,12 @@ Expected<TacticalFile, std::string> parse_tactical_state(std::string_view text) 
             if (ar == nullptr) {
                 return err("unknown array '" + std::string(w[1]) + "'");
             }
-            if (w.size() - 2 != array_size(*ar)) {
-                return err("array '" + std::string(w[1]) + "' needs " + std::to_string(array_size(*ar)) +
+            const std::size_t given = w.size() - 2;
+            if (given != text_size(*ar, false) && given != text_size(*ar, true)) {
+                return err("array '" + std::string(w[1]) + "' needs " + std::to_string(text_size(*ar, false)) +
                            " values, has " + std::to_string(w.size() - 2));
             }
-            for (std::size_t k = 0; k < array_size(*ar); ++k) {
+            for (std::size_t k = 0; k < given; ++k) {
                 if (!to_int(w[k + 2], a)) {
                     return err("'" + std::string(w[k + 2]) + "' is not a number");
                 }
@@ -255,9 +265,10 @@ std::string format_tactical_state(const TacticalState& state, const EffectPictur
                std::to_string(v.field != nullptr ? s.*(v.field) : s.combat.*(v.combat)) + "\n";
     }
     out += "value rng " + std::to_string(s.combat.rng.seed()) + "\n";
+    const bool wide = layout_of(s.combat.players).slots != kLayout8.slots;
     for (const ArrayRef& a : arrays(s)) {
         out += "array " + std::string(a.name);
-        for (std::size_t k = 0; k < array_size(a); ++k) {
+        for (std::size_t k = 0; k < text_size(a, wide); ++k) {
             out += " " + std::to_string(array_at(a, k));
         }
         out += "\n";

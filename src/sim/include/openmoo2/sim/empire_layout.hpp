@@ -4,7 +4,8 @@
 // The number of empires of a game and every code that depends on it (docs/design/more-empires.md, #434): owner codes
 // of ships and battle sides, the kinds of people, the bit of an empire in a mask. Layout 1 is the original's: eight
 // empires, 8 = the invaders, 9 = the guardian, 10..14 = the monsters. Layout 2 (13 empires) is defined and tested
-// here, but no game uses it yet. scripts/ci/check_empire_codes.py keeps raw numbers out of src/sim.
+// here, but no game uses it yet. scripts/ci/check_empire_codes.py keeps raw numbers out of src/sim, src/save, src/app.
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -28,6 +29,7 @@ struct EmpireLayout {
     int special_base = 8;       // owner code of the invaders; the other special owners follow
     int promise_base = 8;       // star +0x67: from here on "handed over to empire v - promise_base"
     std::uint32_t home = 0x70;  // the bits of a people word with the home empire
+    int find_step = 10;         // star +0x28: how far the marks of two kinds of finds lie apart
 
     // ---- owners of ships, sides of battles ----
     [[nodiscard]] constexpr bool empire(int owner) const noexcept { return owner >= 0 && owner < slots; }
@@ -75,6 +77,15 @@ struct EmpireLayout {
     }
     [[nodiscard]] constexpr bool any_special(std::uint32_t mask) const noexcept { return (mask >> slots) != 0; }
 
+    // The place of a side in a table per side, also for a code that is no side: with 8 empires this is the owner code
+    // itself, so what the original reads behind such a table stays the same.
+    [[nodiscard]] constexpr int side_place(int owner) const noexcept {
+        return special(owner) ? slots + special_index(owner) : owner;
+    }
+    // Some tables take only the low bits of the place: four in the original, five with 13 empires.
+    [[nodiscard]] constexpr int side_slots() const noexcept { return sides() <= 16 ? 16 : 32; }
+    [[nodiscard]] constexpr int side_slot(int owner) const noexcept { return side_place(owner) & (side_slots() - 1); }
+
     // ---- people words: bits 0..3 the kind, then the home empire ----
     [[nodiscard]] constexpr int android() const noexcept { return slots; }
     [[nodiscard]] constexpr int native() const noexcept { return slots + 1; }
@@ -106,15 +117,46 @@ struct EmpireLayout {
         }
         return 1 << owner;
     }
+    // The mask with the bits of all empires.
+    [[nodiscard]] constexpr unsigned all_empires() const noexcept { return (1U << slots) - 1U; }
 
     // ---- star +0x67: the empire a star is promised to, or was handed over to ----
     [[nodiscard]] constexpr int handed_over(int owner) const noexcept { return owner + promise_base; }
     [[nodiscard]] constexpr bool is_handed_over(int mark) const noexcept { return mark >= promise_base; }
+
+    // ---- star +0x28 from kFirstFind on: what an empire found there and has not read yet ----
+    static constexpr int kFirstFind = 50;
+    // `mark` is the rule table's mark of the kind of find for empire 0 (50, 60 ... with 8 empires).
+    [[nodiscard]] constexpr int find_mark(int mark, int owner) const noexcept {
+        return mark + (mark - kFirstFind) / 10 * (find_step - 10) + owner;
+    }
+    [[nodiscard]] static constexpr bool is_find(int special) noexcept { return special >= kFirstFind; }
+    // Only for a special with `is_find`: the empire, and the kind (0 = the first of the rule table).
+    [[nodiscard]] constexpr int finder(int special) const noexcept { return (special - kFirstFind) % find_step; }
+    [[nodiscard]] constexpr int find_kind(int special) const noexcept { return (special - kFirstFind) / find_step; }
 };
 
 inline constexpr EmpireLayout kLayout8{};
-inline constexpr EmpireLayout kLayout13{.slots = 13, .special_base = 24, .promise_base = 16, .home = 0x870};
+inline constexpr EmpireLayout kLayout13{
+    .slots = 13, .special_base = 24, .promise_base = 16, .home = 0x870, .find_step = 15};
 inline constexpr int kMostSides = kLayout13.sides();  // places in an array per side
+inline constexpr int kMostSideSlots = kLayout13.side_slots();
+inline constexpr int kMostEmpires = kLayout13.slots;  // places in an array per empire
+
+// What the program keeps per empire while it runs has room for the most empires; the loops over it go to the game's
+// own number (`slots`, or the number of players).
+using EmpireMask = std::uint16_t;  // one bit per empire
+static_assert(kMostEmpires <= 16);
+template <class T>
+using PerEmpire = std::array<T, static_cast<std::size_t>(kMostEmpires)>;
+template <class T>
+[[nodiscard]] constexpr PerEmpire<T> for_each_empire(T value) {
+    PerEmpire<T> out{};
+    out.fill(value);
+    return out;
+}
+// The weapon of each empire's fighters, then the invaders' (EmpireLayout::side_place).
+using FighterWeapons = std::array<std::int32_t, static_cast<std::size_t>(kMostEmpires) + 1>;
 
 // The colour number of an empire (player +0x26), for the tables of eight colours. A larger one is reported and wraps.
 inline constexpr int kEmpireColours = 8;

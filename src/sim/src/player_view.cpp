@@ -28,12 +28,12 @@ std::uint8_t visible_owner(const Star& star, const Empire& viewer_empire, Player
     const auto counted = [&](std::size_t empire) {
         return empire == viewer || viewer_empire.all_seeing || ((viewer_empire.known >> empire) & 1U) != 0;
     };
-    if (viewer < kMaxPlayers && star.colonies[viewer] > 0) {
+    if (viewer < star.colonies.size() && star.colonies[viewer] > 0) {
         return static_cast<std::uint8_t>(viewer);
     }
     std::uint8_t best = kNoOwner;
     std::uint8_t best_count = 0;
-    for (std::size_t empire = 0; empire < kMaxPlayers; ++empire) {
+    for (std::size_t empire = 0; empire < star.colonies.size(); ++empire) {
         if (counted(empire) && star.colonies[empire] > best_count) {
             best = static_cast<std::uint8_t>(empire);
             best_count = star.colonies[empire];
@@ -52,8 +52,8 @@ void add_star_marks(StarSight& sight, const Star& star, const GameState& state, 
         }
     }
     sight.outposts_only = star.outposts_only;
-    const unsigned known = all_seeing ? 0xFFU : state.empires[viewer].known | (1U << viewer);
-    for (std::size_t n = 0; n < kMaxPlayers && n < state.empires.size(); ++n) {
+    const unsigned known = all_seeing ? state.layout.all_empires() : state.empires[viewer].known | (1U << viewer);
+    for (std::size_t n = 0; n < star.colonies.size() && n < state.empires.size(); ++n) {
         if (star.colonies[n] != 0 && ((known >> n) & 1U) != 0) {
             sight.shares.push_back({.colour = state.empires[n].colour, .colonies = star.colonies[n]});
         }
@@ -167,7 +167,7 @@ bool ship_seen(const GameState& state, PlayerId viewer, const Ship& ship, int be
     }
     // The original reads the explored bits at the star number stored in the ship, whatever its state; a moving
     // monster (number 500 or more) is therefore never seen this way.
-    return ship.star_or_trip < state.galaxy.stars.size() && viewer < kMaxPlayers &&
+    return ship.star_or_trip < state.galaxy.stars.size() && state.layout.empire(viewer) &&
            ((state.galaxy.stars[ship.star_or_trip].explored_by >> viewer) & 1U) != 0;
 }
 
@@ -545,25 +545,26 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
     v.stars.reserve(state.galaxy.stars.size());
     const Empire none{};
     const Empire& me = viewer < state.empires.size() ? state.empires[viewer] : none;
+    const bool is_empire = state.layout.empire(viewer);
     for (const Star& s : state.galaxy.stars) {
         StarSight sight{.x = s.x, .y = s.y, .size = s.size, .spectral = s.spectral, .name = s.name};
         // An owner's colour needs a colony of the viewer or of an empire it has met; otherwise an explored star shows
         // its name in the plain colour (verified with save variants 2026-12-15, issues #74 and #91).
-        sight.explored = viewer < kMaxPlayers && ((s.explored_by >> viewer) & 1U) != 0;
+        sight.explored = is_empire && ((s.explored_by >> viewer) & 1U) != 0;
         if (s.wormhole < state.galaxy.stars.size() && (sight.explored || me.all_seeing || me.galactic_lore)) {
             sight.wormhole_to = s.wormhole;
         }
-        if (viewer < kMaxPlayers && s.relocation[viewer] < state.galaxy.stars.size()) {
+        if (is_empire && s.relocation[viewer] < state.galaxy.stars.size()) {
             sight.relocation_to = s.relocation[viewer];
         }
         const std::uint8_t owner = visible_owner(s, me, viewer);
         if (owner < state.empires.size()) {
             sight.name_tone = NameTone::owner;
             sight.owner_colour = state.empires[owner].colour;
-        } else if (viewer < kMaxPlayers && ((s.explored_by >> viewer) & 1U) != 0) {
+        } else if (is_empire && ((s.explored_by >> viewer) & 1U) != 0) {
             sight.name_tone = NameTone::plain;
         }
-        if (viewer < kMaxPlayers && viewer < state.empires.size()) {
+        if (is_empire && viewer < state.empires.size()) {
             // A hired officer with the lore skill (+0xE75) sees as much as the all-seeing byte (+0x8BA), #286.
             add_star_marks(sight, s, state, viewer, me.all_seeing || me.galactic_lore);
         }

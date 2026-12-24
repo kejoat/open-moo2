@@ -177,7 +177,7 @@ std::string format_build_wait(const BuildWait& wait) {
 }
 
 std::optional<BuildWait> parse_build_wait(std::string_view line) {
-    constexpr int kEmpires = 8, kColonies = 0x10000;
+    constexpr int kEmpires = 13, kColonies = 0x10000;  // the most empires a game can have
     const std::vector<std::string_view> parts = words(line);
     if (parts.size() < 3) {
         return std::nullopt;

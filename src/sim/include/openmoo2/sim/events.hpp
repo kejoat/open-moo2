@@ -134,7 +134,7 @@ public:
     [[nodiscard]] int ships_in_orbit(int star) const;
     [[nodiscard]] int pirate_strength(int star) const;
     // Weighted pick of an index; the weights are halved while their running sum reaches 0x200 (they are changed).
-    [[nodiscard]] int victim_weights_pick(std::array<int, 8>& weights, int n);
+    [[nodiscard]] int victim_weights_pick(PerEmpire<int>& weights, int n);
     [[nodiscard]] int pick_victim(int good);
 
     // ---- creation ----

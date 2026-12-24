@@ -31,7 +31,7 @@ TEST_CASE("player view: a star name needs an explored star or a colony of a know
     g.empires = {{.colour = 4, .known = 0b001}, {.colour = 6, .known = 0b010}, {.colour = 2, .known = 0b100}};
     // Colonies per empire; the owner byte of the save is given too (the original ignores it).
     const auto star = [&](std::string name, std::uint8_t owner, std::uint8_t explored,
-                          std::array<std::uint8_t, sim::kMaxPlayers> colonies) {
+                          sim::PerEmpire<std::uint8_t> colonies) {
         g.galaxy.stars.push_back(
             {.name = std::move(name), .owner = owner, .explored_by = explored, .colonies = colonies});
     };
@@ -61,7 +61,7 @@ TEST_CASE("player view: a star name needs an explored star or a colony of a know
 TEST_CASE("player view: the star owner is derived from the colonies, not read from the owner byte", "[sim][view]") {
     sim::GameState g;
     g.empires = {{.colour = 4, .known = 0b0111}, {.colour = 6, .known = 0b0010}, {.colour = 2, .known = 0b0100}};
-    const auto star = [&](std::uint8_t owner, std::array<std::uint8_t, sim::kMaxPlayers> colonies) {
+    const auto star = [&](std::uint8_t owner, sim::PerEmpire<std::uint8_t> colonies) {
         g.galaxy.stars.push_back({.name = "s", .owner = owner, .colonies = colonies});
     };
     star(sim::kNoOwner, {0, 1});        // 0: unset byte, colony of a met empire: its colour

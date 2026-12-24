@@ -90,8 +90,7 @@ BeamAim Combat::beam_aim(int a, int t, int weapon, int mods, int at_missile) con
     if ((aim.mods & 0x10) != 0) {
         aim.diff = s16(aim.diff + 25);
     }
-    const std::int64_t factor =
-        static_cast<std::int64_t>(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15]) - 100 + pct;
+    const std::int64_t factor = static_cast<std::int64_t>(s_.ordnance_of(S.u8(a, sf::owner))) - 100 + pct;
     const std::int64_t lo = std::max<std::int64_t>(tdiv(factor * w.dmin + 50, 100), 1);
     std::int64_t hi = tdiv(factor * w.dmax + 50, 100);
     if (hi < s16(lo)) {

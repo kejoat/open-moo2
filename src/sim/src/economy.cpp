@@ -18,7 +18,7 @@ using namespace econ;
 // ---- state ------------------------------------------------------------------------------------------------------
 void EconomyState::apply_load_fixups() {
     OPENMOO2_LOG_TRACE("sim", "load fix-ups for {} empires", num_players);
-    for (int i = 0; i < kPlayerSlotCount; ++i) {
+    for (int i = 0; i < players.count(); ++i) {
         const int old = players.u16(i, 0x2E);
         if (old != 0) {
             players.w16(i, 0x2E, 0);

@@ -868,10 +868,11 @@ void council_effects(Ctx& c) {
 void absorb_pass(Ctx& c) {
     TurnState& ts = c.ts;
     CouncilState& st = ts.council;
+    const int slots = layout_of(ts.players).slots;
     // The hand-over marks of the stars live in the star records (+0x67 + empire).
     st.star_marks.assign(static_cast<std::size_t>(std::max(ts.num_stars, 0)), {});
     for (int s = 0; s < ts.num_stars; ++s) {
-        for (int p = 0; p < 8; ++p) {
+        for (int p = 0; p < slots; ++p) {
             st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)] =
                 static_cast<std::uint8_t>(ts.stars.u8_of(s, kStarHandover, p));
         }
@@ -883,7 +884,7 @@ void absorb_pass(Ctx& c) {
         Council(st, c.r.council).absorb_vassals();
     }
     for (int s = 0; s < ts.num_stars; ++s) {
-        for (int p = 0; p < 8; ++p) {
+        for (int p = 0; p < slots; ++p) {
             ts.stars.w8_of(s, kStarHandover, p,
                            st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)]);
         }
@@ -934,10 +935,11 @@ void council_session(Ctx& c) {
     TurnState& ts = c.ts;
     CouncilState& st = ts.council;
     constexpr int kStarOrbits = 0x4A, kPlanetKind = 4;
+    const int slots = layout_of(ts.players).slots;
     // The hand-over marks of the stars the answer may move.
     st.star_marks.assign(static_cast<std::size_t>(std::max(ts.num_stars, 0)), {});
     for (int s = 0; s < ts.num_stars; ++s) {
-        for (int p = 0; p < 8; ++p) {
+        for (int p = 0; p < slots; ++p) {
             st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)] =
                 static_cast<std::uint8_t>(ts.stars.u8_of(s, kStarHandover, p));
         }
@@ -1963,8 +1965,8 @@ void with_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn) 
 int place_invader(Ctx& c, int size, int leader, int star) {
     const int level = c.r.small.invaders.crew_level;
     const int experience = c.r.small.crew_level_start[static_cast<std::size_t>(level)] + 1;
-    const auto design =
-        invader_design(size, c.ts.difficulty, c.ts.invader_names.at(static_cast<std::size_t>(size)), &c.r.design);
+    const auto design = invader_design(layout_of(c.ts.players), size, c.ts.difficulty,
+                                       c.ts.invader_names.at(static_cast<std::size_t>(size)), &c.r.design);
     int slot = -1;
     with_fleets(c,
                 [&](AiFleets& fl, ColonyLoss&) { slot = fl.invader_arrives(design, leader, star, level, experience); });
@@ -2275,8 +2277,9 @@ void battle_step(Ctx& c) {
         const auto n = static_cast<std::size_t>(std::max(ts.num_stars, 0));
         presence.ship.assign(n, {});
         presence.monsters.assign(n, 0);
+        const auto empires = static_cast<std::size_t>(layout_of(st.players).slots);
         for (std::size_t s = 0; s < n && s < bs.presence.player.size(); ++s) {
-            for (std::size_t e = 0; e < 8; ++e) {
+            for (std::size_t e = 0; e < empires; ++e) {
                 presence.ship[s][e] = bs.presence.player[s][e * kBattlePresenceBytes + 6];
             }
             presence.monsters[s] = bs.presence.nonplayer[s];
@@ -2505,7 +2508,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     // +10, labels.csv empire_stat_ptr); the AI spy plan only starts when it is positive. Computed here from the contact
     // table, which is what the pass reads (hypothesis, checked against the recorded spy draws).
     ts.espionage.star_stat.fill(0);
-    for (int p = 0; p < ts.num_players && p < 8; ++p) {
+    for (int p = 0; p < std::min(ts.num_players, layout_of(ts.players).slots); ++p) {
         int in_contact = 0;
         for (int o = 0; o < ts.num_players; ++o) {
             if (o != p && ts.players.u8_of(p, dip::kContact, o) != 0 && !eliminated(ts, o)) {
@@ -2787,9 +2790,9 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     });
                     break;
                 case kStepShipsDriveUpgrade: {
-                    std::array<int, 8> drive{};
-                    with_movement(c, [&drive](Movement& m) {
-                        for (int p = 0; p < 8; ++p) {
+                    PerEmpire<int> drive{};
+                    with_movement(c, [&drive, slots = layout_of(ts.players).slots](Movement& m) {
+                        for (int p = 0; p < slots; ++p) {
                             drive[static_cast<std::size_t>(p)] = m.best_drive(p);
                         }
                         return true;
@@ -2903,8 +2906,8 @@ void update_reports_done(TurnState& ts) {
     if (ts.stardate == 35000) {
         return;  // the probe does nothing at the start of the game
     }
-    for (int p = 0; p < ts.num_players && p < 8; ++p) {
-        const std::uint8_t bit = static_cast<std::uint8_t>(1U << p);
+    for (int p = 0; p < std::min(ts.num_players, layout_of(ts.players).slots); ++p) {
+        const auto bit = static_cast<EmpireMask>(1U << p);
         if ((ts.reports_done & bit) != 0 || !reports_turn(ts, p)) {
             continue;
         }
@@ -2916,7 +2919,7 @@ void update_reports_done(TurnState& ts) {
         OPENMOO2_LOG_TRACE("sim", "turn {}: empire {} has something to look at: {}", turn_text(ts.stardate), p,
                            pending);
         if (!pending) {
-            ts.reports_done = static_cast<std::uint8_t>(ts.reports_done | bit);
+            ts.reports_done = static_cast<EmpireMask>(ts.reports_done | bit);
         }
     }
 }
@@ -2926,7 +2929,7 @@ void finish_turn_reports(TurnState& ts, const TurnRules& rules) {
     if (ts.stardate == 35000) {
         return;
     }
-    for (int p = 0; p < ts.num_players && p < 8; ++p) {
+    for (int p = 0; p < std::min(ts.num_players, layout_of(ts.players).slots); ++p) {
         // The audiences come first too: a tribute agreed there counts in the calculation (#235).
         if (reports_turn(ts, p) && !mark_settled_stars(ts, p) &&
             !next_empire_message(ts, static_cast<PlayerId>(p)).has_value()) {

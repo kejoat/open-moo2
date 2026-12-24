@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -26,14 +27,14 @@ constexpr std::uint32_t kScaleLimit = 250;  // a value / scale must fit this
 
 // One entry per empire in each of the four graphs (population, buildings, ships, technology), scaled to a byte.
 void record_history(TurnState& ts, const EconomyRules& eco) {
-    constexpr int kMax = 8;
-    std::uint32_t val[4][kMax] = {};
-    const int np = std::min(ts.num_players, kMax);
+    const EmpireLayout& lay = layout_of(ts.players);
+    std::uint32_t val[4][kMostEmpires] = {};
+    const int np = std::min(ts.num_players, lay.slots);
 
     // Building cost per empire (colonies of an empire with the state byte 0).
     for (int c = ts.num_colonies - 1; c >= 0; --c) {
         const int owner = ts.colonies.i8(c, kColonyOwner);
-        if (owner == -1 || ts.colonies.u8(c, kColonyState) != 0 || owner < 0 || owner >= kMax) {
+        if (!lay.empire(owner) || ts.colonies.u8(c, kColonyState) != 0) {
             continue;
         }
         for (int b = 0; b < static_cast<int>(kEconomyBuildingIds); ++b) {
@@ -45,7 +46,7 @@ void record_history(TurnState& ts, const EconomyRules& eco) {
     // Ship strength: 10 << (size class + 1) per ship in mode 0 or 1, summed by owner.
     for (int s = 0; s < ts.num_ships; ++s) {
         const int owner = ts.ships.i8(s, kShipOwner);
-        if (ts.ships.i8(s, kShipMode) <= 1 && owner >= 0 && owner < kMax) {
+        if (ts.ships.i8(s, kShipMode) <= 1 && lay.empire(owner)) {
             const auto shift = static_cast<unsigned>(ts.ships.u8(s, kShipSize) + 1) & 31U;
             val[2][owner] += (1U << shift) * 10U;
         }

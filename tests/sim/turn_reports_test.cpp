@@ -222,18 +222,18 @@ TEST_CASE("messages: the wave notice comes the turn after the launch, the room o
     invader(2, 3, 9);  // the longest way decides
     stars.w8(3, 0x38, 1 << 2);
     Rng rng{1};
-    CHECK_FALSE(invader_notice(ships, 3, stars, 35010, 35010, 2, rng).has_value());
-    CHECK_FALSE(invader_notice(ships, 3, stars, 35012, 35010, 2, rng).has_value());
-    const auto other = invader_notice(ships, 3, stars, 35011, 35010, 0, rng);
+    CHECK_FALSE(invader_notice(kLayout8, ships, 3, stars, 35010, 35010, 2, rng).has_value());
+    CHECK_FALSE(invader_notice(kLayout8, ships, 3, stars, 35012, 35010, 2, rng).has_value());
+    const auto other = invader_notice(kLayout8, ships, 3, stars, 35011, 35010, 0, rng);
     REQUIRE(other.has_value());
     CHECK_FALSE(other->room);
     CHECK(rng.seed() == 1);  // no draw for an empire the wave does not head for
     int rooms = 0;
     for (std::uint32_t seed = 1; seed <= 400; ++seed) {
         Rng r{seed * 7919};
-        const auto late = invader_notice(ships, 3, stars, 35011, 35010, 2, r);
+        const auto late = invader_notice(kLayout8, ships, 3, stars, 35011, 35010, 2, r);
         Rng r2{seed * 7919};
-        const auto early = invader_notice(ships, 3, stars, 34001, 34000, 2, r2);
+        const auto early = invader_notice(kLayout8, ships, 3, stars, 34001, 34000, 2, r2);
         REQUIRE(late.has_value());
         REQUIRE(early.has_value());
         REQUIRE(late->room == early->room);
