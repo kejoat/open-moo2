@@ -2,6 +2,26 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q55",
+			"when": "now",
+			"issue": 632,
+			"title": "13 empires, new game: which picture stands for 9 to 13 players?",
+			"asked": "2026-12-24",
+			"about": "The original has a stone number for 2 to 8 players. For 9 to 13 the plan was to leave the picture of the 8 and write the number below it. While building it turned out that new stone numbers can be put together from the game's own ones.",
+			"pictures": [
+				{ "title": "The window of a new game with 13 players", "note": "a is built already.", "images": [
+					{ "file": "q55-1.webp", "label": "a: a stone 13", "alt": "New game window with a stone number 13", "width": 640, "height": 480 },
+					{ "file": "q55-2.webp", "label": "b: the 8 stays", "alt": "New game window with a stone number 8 and the text 13 Players", "width": 640, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "A stone number of its own", "means": "13 players show a stone 13. It is made while the program runs, from the pictures of your copy." },
+				{ "key": "b", "name": "The picture of the 8 stays", "means": "Only the text below says 13 Players; picture and text do not agree." }
+			],
+			"recommend": "a",
+			"why": "Picture and text say the same, and it looks as if the original had it."
+		},
+		{
 			"id": "Q54",
 			"when": "now",
 			"issue": 631,
