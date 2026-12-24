@@ -1829,10 +1829,11 @@ ScreenHelp TacticalScreen::help() const {
         tactical_panel(r.state, battle_.get(), *r.combat, r.design, r.panel->texts, shown, listed, target());
     std::vector<std::int16_t> lines;
     for (const TacticalPanelLine& line : panel.lines) {
+        // Out of the tables: a damaged save can hold any number.
         const auto row = static_cast<std::size_t>(
             listed ? line.slot : r.state.combat.ships.i16(shown, sim::sf::weapon(line.slot, sim::sf::w_id)));
-        const int tech =
-            r.design == nullptr ? 0 : (listed ? r.design->special.at(row)[0] : r.design->weapon.at(row)[0]);
+        const bool known = r.design != nullptr && row < (listed ? r.design->special.size() : r.design->weapon.size());
+        const int tech = !known ? 0 : listed ? r.design->special.at(row)[0] : r.design->weapon.at(row)[0];
         lines.resize(static_cast<std::size_t>(line.row), -1);  // an empty slot has no help
         lines.push_back(static_cast<std::int16_t>(tech == 0 ? -1 : tech));
     }

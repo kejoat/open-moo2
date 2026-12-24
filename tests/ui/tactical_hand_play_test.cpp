@@ -18,6 +18,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
@@ -708,4 +709,28 @@ TEST_CASE("tactical screen: with two people a click takes back the AUTO of the s
     CHECK(other_on == 0);
     ticks_to_wait(*screen);
     CHECK(owner() == first);  // his ships wait for his orders again
+}
+
+TEST_CASE("tactical screen: help in a battle with a weapon no rule knows (a damaged or strange save)",
+          "[ui][tactical]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto design = sim::DesignRules::from_rule_file(*file);
+    REQUIRE(design.has_value());
+    for (const int weapon : {3, 300, -3}) {
+        INFO("weapon " << weapon);
+        auto run = human_run();
+        run->panel = std::make_shared<ui::TacticalPanelArt>();
+        run->design = &*design;
+        for (int i = 1; i < run->state.combat.count; ++i) {
+            run->state.combat.ships.w16(i, sf::weapon(0, sf::w_id), weapon);
+        }
+        auto screen = open_screen(std::move(run));
+        ticks_to_wait(*screen);
+        REQUIRE(screen->waiting());
+        ui::ScreenHelp help;
+        CHECK_NOTHROW(help = screen->help());  // asked for at every click of the right button
+        CHECK_FALSE(help.areas.empty());
+    }
 }
