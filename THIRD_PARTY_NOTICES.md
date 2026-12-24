@@ -17,7 +17,7 @@ before every release they are checked for new ones, [`docs/release.md`](docs/rel
 | [liburing](https://github.com/axboe/liburing) | Linux: file access (brought by SDL3) | MIT or LGPL-2.1 |
 | [Wuffs](https://github.com/google/wuffs) 0.4.0-alpha.13 | the player's own pictures that are no PNG: JPEG, WebP, BMP, TGA, GIF (formats, private); the project's release file, unchanged, with a recipe of our own (`cmake/vcpkg-ports/openmoo2-wuffs`) | MIT (or Apache-2.0), Copyright 2023 The Wuffs Authors |
 | [Catch2](https://github.com/catchorg/Catch2) | unit tests only | BSL-1.0 |
-| [Lua](https://www.lua.org/) 5.5.1 | scripts of campaigns (scripting layer, private); compiled with twelve small changes (`cmake/vcpkg-ports/openmoo2-lua`) | MIT, Copyright (C) 1994-2026 Lua.org, PUC-Rio |
+| [Lua](https://www.lua.org/) 5.5.1 | scripts of campaigns (scripting layer, private); compiled with small changes (`cmake/vcpkg-ports/openmoo2-lua`) | MIT, Copyright (C) 1994-2026 Lua.org, PUC-Rio |
 
 Release packages ship the licence text of every library that is part of the programs, as vcpkg recorded it for that
 build (folder `licenses`, `<library>.txt`). The folder lists every library that was built for the package, on Linux also
