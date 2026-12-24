@@ -82,3 +82,5 @@ infanterie
 panzer
 transporter
 zweig
+wächter
+waechter
