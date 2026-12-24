@@ -233,6 +233,8 @@ struct CombatHooks {
     std::function<void(int, int)> destroy_ship = [](int, int) {};                   // (ship, how)
     std::function<void(int, int, int, int)> take_ship = [](int, int, int, int) {};  // (ship, x, y, text flag)
     std::function<void(int, int, int, int, int)> capture;  // (ship, target, boarders, x, y); default: resolve_capture
+    // AUTO of the attacker, of the defender and of the current ship's side; default: the globals in `extra`
+    std::function<std::array<int, 3>()> auto_words;
     std::function<void(const BoardingReport&)> boarding_report = [](const BoardingReport&) {};  // the box after it
     std::function<void(int, int)> raid_begins = [](int, int) {};                                // (ship, target)
     std::function<void(const RaidReport&)> raid_report = [](const RaidReport&) {};              // the box after a raid

@@ -136,3 +136,63 @@ TEST_CASE("tactical boarding: a raid tells what it broke", "[tactical]") {
     CHECK(told == 19);
     CHECK(with_hits > 0);
 }
+
+TEST_CASE("tactical boarding: with AUTO the box closes by itself, as in the original", "[tactical]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto combat = CombatRules::from_rule_file(*file);
+    const auto tactical = TacticalRules::from_rule_file(*file);
+    REQUIRE(combat.has_value());
+    REQUIRE(tactical.has_value());
+    // Does the box after a boarding wait? A ship of the attacker boards one of the defender in the attacker's turn.
+    const auto waits = [&](bool raid, bool human_a, bool human_d, int auto_a, int auto_d) {
+        auto parsed = parse_tactical_state(tactical_cases::kBattles[0].state);
+        REQUIRE(parsed.has_value());
+        TacticalState& s = parsed->state;
+        CombatState& c = s.combat;
+        for (int p = 0; p < c.players.count(); ++p) {
+            const bool human = (p == c.attacker_player && human_a) || (p == c.defender_player && human_d);
+            c.players.w8(p, pf::control, human ? 0x64 : 1);
+        }
+        s.auto_attacker = auto_a;
+        s.auto_defender = auto_d;
+        s.side_auto = auto_a;  // the attacker's ship is the current one
+        int a = 0;
+        int t = 0;
+        for (int i = 1; i < c.count; ++i) {
+            if (c.ships.u8(i, sf::removed) == 0) {
+                (c.ships.u8(i, sf::owner) == c.attacker_player ? a : t) = i;
+            }
+        }
+        REQUIRE(a > 0);
+        REQUIRE(t > 0);
+        c.ships.w8(t, sf::marines, 12);
+        s.current = a;
+        TacticalBattle b(s, *combat, *tactical, parsed->pictures);
+        std::optional<bool> seen;
+        b.on_event([&seen](const TacticalEvent& e, const TacticalState&) {
+            if (e.kind == TacticalEvent::Kind::raid) {
+                seen = e.raid.wait;
+            } else if (e.kind == TacticalEvent::Kind::boarding) {
+                seen = e.boarding.wait;
+            }
+        });
+        if (raid) {
+            b.combat().resolve_raid(a, t, 4);
+        } else {
+            b.combat().resolve_capture(a, t, 4, 0, 0);
+        }
+        REQUIRE(seen.has_value());
+        return *seen;
+    };
+    for (const bool raid : {false, true}) {
+        INFO("raid " << raid);
+        CHECK(waits(raid, true, false, 0, 0));        // the player boards by hand
+        CHECK_FALSE(waits(raid, true, false, 1, 0));  // his side is on AUTO
+        CHECK(waits(raid, false, true, 0, 0));        // the computer boards the player's ship
+        CHECK_FALSE(waits(raid, false, true, 0, 1));
+        CHECK(waits(raid, true, true, 1, 0));  // two players: the other one plays by hand
+        CHECK_FALSE(waits(raid, false, false, 0, 0));
+    }
+}

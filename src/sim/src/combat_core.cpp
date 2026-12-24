@@ -12,11 +12,18 @@
 namespace openmoo2::sim {
 
 Combat::Combat(CombatState& state, const CombatRules& rules) : s_(state), r_(rules) {
-    // The defaults of the two hooks that are rules of this file (the tests replace them with stand-ins).
+    // The defaults of the hooks that are rules of this file (the tests replace them with stand-ins).
     hooks.missile_defence = [this](int weapon, int owner, int mods) { return missile_dcv(weapon, owner, mods); };
     hooks.missile_damage = [this](int m, int dmg, int, int) { return missile_hit(m, dmg); };
     hooks.capture = [this](int ship, int target, int boarders, int x, int y) {
         resolve_capture(ship, target, boarders, x, y);
+    };
+    hooks.auto_words = [this]() {
+        const auto global = [this](std::uint32_t addr) {
+            const auto it = s_.extra.find(addr);
+            return it == s_.extra.end() ? 0 : it->second.second;
+        };
+        return std::array<int, 3>{global(0x18AB10), global(0x18AB12), global(0x191900)};
     };
 }
 

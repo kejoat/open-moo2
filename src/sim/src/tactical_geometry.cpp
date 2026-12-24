@@ -192,11 +192,12 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
             tell_device(use);
         }
     };
+    h.auto_words = [this]() { return std::array<int, 3>{s_.auto_attacker, s_.auto_defender, s_.side_auto}; };
     // A box that was closed asks for the whole screen again (0xa613f). The original's word for it stays out of the
     // state: a battle that nobody watches has no box and must end in the same one.
     h.boarding_report = [this](const BoardingReport& r) {
-        if (listener_) {  // the box does not depend on the effects switch
-            box_closed_ = box_closed_ || r.wait;
+        if (listener_) {         // the box does not depend on the effects switch
+            box_closed_ = true;  // clicked away or not
             tell({.kind = TacticalEvent::Kind::boarding, .ship = r.ship, .target = r.target, .boarding = r});
         }
     };
@@ -207,7 +208,7 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
     };
     h.raid_report = [this](const RaidReport& r) {
         if (listener_) {
-            box_closed_ = box_closed_ || r.wait;
+            box_closed_ = true;  // clicked away or not
             tell({.kind = TacticalEvent::Kind::raid, .ship = r.ship, .target = r.target, .raid = r});
         }
     };
