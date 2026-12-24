@@ -31,14 +31,14 @@ One music routine takes a track number and a follow-up code. Tracks 1-100 are en
 | Situation | Track | Loop | After | Mark |
 |---|---|---|---|---|
 | Start of the program, main menu, new-game screens, galaxy map, colony, lists: the everyday screens | random 1-3 | yes | - | *static*, main menu **verified** |
-| After every video clip (intro, ending) | background (random 1-3) | yes | - | *static* 2026-12-17: the video player stops the music first and, as its last step, resets the track variable and starts the random background track (its last calls are the background routine); so the score screen and hall of fame after the ending clips play background music; the remake follows (the chain of the end screens reports the running stage's name, `score` and `hall-of-fame` ask for background) |
+| After every video clip (intro, ending, the small films of events) | background (random 1-3) | yes | - | **verified** 2026-12-24 with the original's own routine in the emulator (0x14DF7: music faded at 0x14E14, stopped at 0x14E8F, background at 0x1505D; 0xC65E3 plays its film through it); before, *static* 2026-12-17: the video player stops the music first and, as its last step, resets the track variable and starts the random background track (its last calls are the background routine); so the score screen and hall of fame after the ending clips play background music; the remake follows (the chain of the end screens reports the running stage's name, `score` and `hall-of-fame` ask for background) |
 | Tactical combat | random 4-6 | yes | background again on leaving | *static* |
 | Ship design screen | 8 | yes | background | *static* |
 | Ground combat (an invasion) | 10 | yes | background | *static*; `cue_for_screen("ground-combat")` (#229) |
 | Technology / science screen (tech chosen, tech stolen or captured); the advisor dialog that asks for new research, not the research box over the map (#253) | HD 17 (117) | no | random background | *static* |
 | Random event screen | HD 18 (118) | yes | background after | *static* |
 | Galactic council screen | HD 19 (119) | yes | background after | *static* |
-| Antaran room screen | HD 20 (120) | yes | background after | *static* |
+| Antaran room screen | HD 20 (120) | yes | background after | **verified** 2026-12-24 with the original's own routine in the emulator (0x14AAC: track 120, looped, at 0x14AE9; background at 0x14BC9) |
 | Diplomacy screen | HD 1-16: theme of the other empire | yes | background after | *static* |
 
 Diplomacy theme (*static*): when a diplomacy session is prepared the game stores `race index + 1` of the other empire
@@ -47,9 +47,8 @@ random value is 1..3). Which of the two plays is chosen by a flag of the contact
 empire without a standard race). The theme starts when the diplomacy screen draws its first frame and is the same for
 the whole conversation; leaving the screen starts background music again.
 
-The council screen asks for its cue (`council`, HD 19) and the everyday screens bring the background music back after it.
-Where the remake has no screen yet (events, Antaran room) the cues exist in
-`audio::MusicCue` and are tested, but nothing asks for them.
+The council screen asks for its cue (`council`, HD 19), the room of the invaders for `antaran_room` (HD 20); the everyday
+screens bring the background music back after them. (#793)
 
 ## Sound effects
 
