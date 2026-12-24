@@ -7,7 +7,9 @@
 #include <openmoo2_lua.h>
 
 #include <algorithm>
+#include <array>
 #include <clocale>
+#include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <format>
@@ -41,6 +43,37 @@ std::string error_text(lua_State* lua, int index) {
         return std::format("{}", lua_tointeger(lua, index));
     }
     return std::format("(the error is a {})", lua_typename(lua, lua_type(lua, index)));
+}
+
+// Why fractions would be written, read or calculated differently here than on other PCs, null if they would not. An old
+// C library rounds a middle up instead of to the even digit; any library or driver can change the decimal point or the
+// way the processor rounds. Lua's own formats have signs that std::to_chars does not know, so the C library stays.
+const char* number_fault() {
+    const std::lconv* conventions = std::localeconv();
+    if (conventions == nullptr || std::string_view(conventions->decimal_point) != ".") {
+        return "the C library does not use '.' as decimal point";
+    }
+    // volatile: calculated now, not by the compiler
+    const volatile double one = 1.0;
+    const volatile double half_step = 0x1p-53;
+    const volatile double smallest_normal = std::numeric_limits<double>::min();
+    if (one + half_step > one || one + half_step * 1.5 <= one) {
+        return "the processor does not round to the nearest fraction";
+    }
+    if (smallest_normal * 0.5 <= 0.0) {
+        return "the processor drops very small fractions";
+    }
+    std::array<char, 64> text{};
+    std::snprintf(text.data(), text.size(), "%.0f %.0f %.1f %.17g", one * 0.5, one * 1.5, one * 0.25, one + 0x1p-17);
+    if (std::string_view(text.data()) != "0 2 0.2 1.0000076293945312") {
+        return "the C library rounds fractions differently when it writes them";
+    }
+    // Exactly between two fractions, and a little more.
+    if (std::strtod("1.00000000000000011102230246251565404236316680908203125", nullptr) > one ||
+        std::strtod("1.00000000000000011102230246251565404236316680908203126", nullptr) <= one) {
+        return "the C library rounds fractions differently when it reads them";
+    }
+    return nullptr;
 }
 
 int on_panic(lua_State* lua) {
@@ -254,12 +287,9 @@ int Room::run_block(lua_State* lua) {
 }
 
 Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std::move(print)) {
-    // Numbers are read and written by the C library: with a comma as decimal point the same script would give other
-    // results. Checked for every room, because a library may change it at any time.
-    const std::lconv* conventions = std::localeconv();
-    if (conventions == nullptr || std::string_view(conventions->decimal_point) != ".") {
-        throw std::runtime_error(
-            "the C library does not use '.' as decimal point, scripts would calculate differently");
+    // Checked for every room, because a library may change these things at any time.
+    if (const char* fault = number_fault(); fault != nullptr) {
+        throw std::runtime_error(std::format("{}, scripts would calculate differently", fault));
     }
     // The library is not the script's work: it is put in with a count of its own, and the first blocks of the state
     // belong to it.
