@@ -12,6 +12,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/ui/menu_letters.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::app {
 
@@ -29,6 +30,10 @@ namespace openmoo2::app {
 
 // Whether the screen is one of the menus with the buttons of the settings, which take F10 themselves.
 [[nodiscard]] bool is_menu_of_settings(const ui::Screen& screen) noexcept;
+// Whether F10 opens a menu of the settings now. Not during a fade, a film or over a help box, not on such a menu or
+// over a question it asks, and not over a page that is open further down (its rules, its keys): that one still holds
+// the older values.
+[[nodiscard]] bool settings_may_open(ui::ScreenStack& stack);
 // What F10 opens over `top`: in a game the game menu (away from the map without saving, loading, a new game and
 // quitting), else the options screen. It stays when they cannot be made: Classic, or pictures of another size (a mod).
 [[nodiscard]] ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top);

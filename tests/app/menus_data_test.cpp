@@ -151,6 +151,16 @@ TEST_CASE("menus: F10 in a game (needs MOO2_LBX_DIR)", "[app][menus][data]") {
     const auto* over = dynamic_cast<const ui::GameMenuScreen*>(away.next.get());
     REQUIRE(over != nullptr);
     CHECK(over->state().only_pages);
+    // A question of the menu waits for its answer: no second menu over it (#909).
+    CHECK(app::settings_may_open(p.stack));
+    p.stack.request(app::open_menu_of_settings(p.session, *p.stack.top()));
+    REQUIRE(p.top() == "game-menu");
+    CHECK_FALSE(app::settings_may_open(p.stack));
+    p.key('q');
+    REQUIRE(p.top() != "game-menu");
+    CHECK_FALSE(app::settings_may_open(p.stack));
+}
+
 TEST_CASE("menus: Classic offers no more than eight empires after a game of the Remake (needs MOO2_LBX_DIR, #906)",
           "[app][menus][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
