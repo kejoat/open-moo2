@@ -2,13 +2,15 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What the comforts draw over the finished picture of the screens (#234, docs/design/comfort-features.md): a short
-// message near the bottom ("Game saved") and the tooltip of the thing the pointer rests on. Both use the player's
+// message at the upper edge ("Game saved") and the tooltip of the thing the pointer rests on. Both use the player's
 // fonts and the closest colours of the palette the screen below has set, so they fit every screen. No input goes here.
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/text.hpp"
@@ -24,10 +26,29 @@ inline constexpr std::int32_t kHintTextWidth = 230;     // longer lines are wrap
 // picture and never lies under the pointer.
 [[nodiscard]] render::Rect hint_rect(render::Size text, render::Point at, render::Size screen) noexcept;
 
+// With "Larger boxes" (#893): how many times larger messages and tooltips are, as the question boxes in a picture of
+// this size (box_zoom.hpp).
+[[nodiscard]] std::int32_t larger_hint(render::Size screen) noexcept;
+// Where a hint box stands and how many times its size it is shown.
+struct HintPlace {
+    render::Rect box{};
+    std::int32_t factor = 1;
+    friend bool operator==(const HintPlace&, const HintPlace&) = default;
+};
+// A tooltip about the thing `about` with the pointer at `at`, up to `factor` times as large: a larger one stands beside
+// the thing and never on it; where that has no room, it is the small one as ever.
+[[nodiscard]] HintPlace tooltip_place(render::Size text, render::Point at, render::Rect about, render::Size screen,
+                                      std::int32_t factor) noexcept;
+// A message at the upper edge; a larger one that would cover something of `about` stands elsewhere, or stays small.
+[[nodiscard]] HintPlace message_place(render::Size text, render::Size screen, std::span<const render::Rect> about,
+                                      std::int32_t factor) noexcept;
+
 // Draws a small box with `text` (UTF-8, '\n' = a new line) for the pointer position `at`.
-void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Point at);
-// The same box, centred near the lower edge of the picture.
-void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text);
+void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Point at,
+               render::Rect about = {}, std::int32_t factor = 1);
+// The same box at the upper edge of the picture.
+void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text,
+                  std::span<const render::Rect> about = {}, std::int32_t factor = 1);
 
 // Tooltips and short messages drawn over every screen.
 class ComfortLayer {
@@ -40,7 +61,8 @@ public:
     [[nodiscard]] bool has_fonts() const noexcept { return fonts_ != nullptr; }
     void set_source(Source source) { source_ = std::move(source); }
 
-    void message(std::string text);
+    // `about`: the places of the picture the message speaks of, which a larger box leaves free.
+    void message(std::string text, std::vector<render::Rect> about = {});
     [[nodiscard]] const std::string& shown_message() const noexcept { return message_; }
     [[nodiscard]] const std::string& shown_tooltip() const noexcept { return tooltip_; }
 
@@ -54,12 +76,16 @@ public:
     void draw(Surface& surface) const;
 
 private:
+    [[nodiscard]] render::Rect thing_at(render::Point at) const;
+
     std::shared_ptr<const render::FontSet> fonts_{};
     Source source_{};
     std::string message_{};
     std::int32_t message_ticks_ = 0;
+    std::vector<render::Rect> message_about_{};
     std::string tooltip_{};
-    render::Point at_{};  // where the tooltip was opened
+    render::Point at_{};            // where the tooltip was opened
+    render::Rect tooltip_about_{};  // the thing it explains, as far as the source gives the same text
     render::Point pointer_{-1, -1};
     std::int32_t rest_ = -1;  // ticks since the last move, -1 = not waiting
 };

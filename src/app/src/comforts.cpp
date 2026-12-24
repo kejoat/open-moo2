@@ -35,6 +35,7 @@
 #include "openmoo2/ui/battle_windows.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
@@ -251,12 +252,29 @@ std::shared_ptr<const render::FontSet> Comforts::fonts() {
     return fonts_;
 }
 
-void Comforts::message(std::string_view what, std::string_view english, std::string_view german) {
+std::vector<render::Rect> Comforts::message_places(std::optional<std::size_t> star) const {
+    std::vector<render::Rect> out;
+    if (const auto* panel = dynamic_cast<const ui::FleetPanel*>(stack_.find("fleet-panel"))) {
+        const render::Rect box = panel->layout().box;
+        out.push_back({box.x + panel->frame_x(), box.y + panel->frame_y(), box.w, box.h});
+    }
+    const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(stack_.find(kMapScreen));
+    if (star && map != nullptr && map->art() != nullptr && *star < map->view().stars.size()) {
+        const sim::StarSight& s = map->view().stars[*star];
+        const render::Point c = map->viewport().to_screen(s.x, s.y);
+        constexpr std::int32_t kWide = 40, kAbove = 14, kBelow = 28;  // the star and its name
+        out.push_back({c.x - kWide, c.y - kAbove, 2 * kWide, kAbove + kBelow});
+    }
+    return out;
+}
+
+void Comforts::message(std::string_view what, std::string_view english, std::string_view german,
+                       std::optional<std::size_t> star) {
     const std::string_view text = session_.language == Language::german ? german : english;
     // The text may name a star or a leader: the log gets the kind and the length only (#517).
     OPENMOO2_LOG_INFO("app", "comforts: message shown: {} ({} bytes)", what, text.size());
     layer_.set_fonts(fonts());
-    layer_.message(std::string{text});
+    layer_.message(std::string{text}, message_places(star));
 }
 
 // A key or click during a run of turns stops it.
