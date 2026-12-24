@@ -14,6 +14,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,6 +28,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -35,6 +38,8 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/save/wide_save.hpp"
+#include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "save_differences.hpp"
 
 using namespace openmoo2;
@@ -280,7 +285,124 @@ void classic_refuses(const fs::path& classic_game, const std::string& data, cons
     CHECK_FALSE(fs::exists(folder / "NEVER.GAM"));
 }
 
+// The number of empires with a colony.
+int living(const save::SaveFile& s) {
+    std::set<int> owners;
+    for (const save::Colony& c : s.colonies) {
+        if (c.used()) {
+            owners.insert(c.owner);
+        }
+    }
+    return static_cast<int>(owners.size());
+}
+
+// A session of the Remake at its main menu, with the fixes and the map a player chose.
+std::unique_ptr<Game> at_menu(const std::string& data, const Rules& rules, const fs::path& folder,
+                              save::SidecarMode mode) {
+    auto g = std::make_unique<Game>();
+    g->options.data_dir = data;
+    g->session.rules = rules;
+    g->session.game_mode = mode;
+    g->session.program_mode = mode;
+    g->session.comforts = mode == save::SidecarMode::classic ? ComfortFeatures::none() : ComfortFeatures{};
+    g->session.comforts.turn_warning = false;
+    g->session.save_dir = folder;
+    g->session.files = std::make_unique<content::DataFiles>(content::from_utf8(data));
+    app::open_assets(g->session);
+    return g;
+}
+
 }  // namespace
+
+TEST_CASE("wide game: 13 empires play a new game from its first turn (#585)", "[app][wide-game][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const Rules rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    const fs::path folder = test::unique_root("openmoo2-new-wide-game");
+    fs::create_directories(folder);
+    const auto registry = sim::rule_option_registry();
+    const auto remake =
+        sim::preset_options(registry, sim::RuleMode::remake, sim::default_preset(sim::RuleMode::remake));
+    // Every number of empires, all start levels, difficulties and both kinds of battles.
+    for (int n = 0; n < 6; ++n) {
+        sim::NewGameSettings s;
+        s.players = static_cast<std::uint8_t>(n == 5 ? 13 : 9 + n);
+        s.galaxy_size = static_cast<std::uint8_t>(3 - n % 2);
+        s.galaxy_age = static_cast<std::uint8_t>(n % 3);
+        s.tech_level = static_cast<std::uint8_t>((n + 1) % 3);
+        s.difficulty = static_cast<std::uint8_t>(n % 5);
+        s.tactical_combat = n % 2 == 1;
+        INFO("game " << n << ", empires " << int{s.players} << ", start level " << int{s.tech_level});
+        auto g = at_menu(data, rules, folder, kModern);
+        g->options.seed = 585U + static_cast<std::uint32_t>(n);
+        g->session.new_game_rule_options = remake;
+        const auto map = app::start_new_game(
+            g->options, g->session, s,
+            app::NewGameChoices{static_cast<std::uint8_t>(n), "RULER", static_cast<std::uint8_t>(n), std::nullopt});
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        REQUIRE(save::is_wide(*g->session.save));
+        CHECK(living(*g->session.save) == s.players);
+        const fs::path start = folder / ("NEW" + std::to_string(n) + ".omsave");
+        const std::string error = app::write_game_save(g->session, *g->session.save, start);
+        INFO(error);
+        REQUIRE(error.empty());
+        auto through = open(start, data, kModern, rules, folder);
+        CHECK((app::replay_image(*through->session.save) == app::replay_image(*g->session.save)));
+        auto left = open(start, data, kModern, rules, folder);
+        for (int turn = 1; turn <= kTurns; ++turn) {
+            INFO("turn " << turn);
+            end_turn(*through);
+            end_turn(*left);
+            if (turn % 5 == 0) {
+                const fs::path held = folder / "HELD.omsave";
+                REQUIRE(app::write_game_save(left->session, *left->session.save, held).empty());
+                left = open(held, data, kModern, rules, folder);
+            }
+            INFO("first difference: " << first_difference(*left->session.save, *through->session.save));
+            REQUIRE((app::replay_image(*left->session.save) == app::replay_image(*through->session.save)));
+        }
+        CHECK(living(*through->session.save) > 8);
+    }
+    fs::remove_all(folder);
+}
+
+TEST_CASE("wide game: 13 empires play only in the Remake, and only where they have room (#585)",
+          "[app][wide-game][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const Rules rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    const fs::path folder = test::unique_root("openmoo2-new-wide-refused");
+    fs::create_directories(folder);
+    sim::NewGameSettings s;
+    s.players = 13;
+    s.galaxy_size = 0;
+    for (const auto mode : {kModern, save::SidecarMode::classic}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        for (const auto& [language, words] :
+             {std::pair<Language, std::string>{Language::english, classic ? "Classic has 8" : "room for 13 empires"},
+              {Language::german, classic ? "Classic hat h" : "in der 13 Reiche Platz haben"}}) {
+            auto g = at_menu(data, rules, folder, mode);
+            g->session.language = language;
+            g->options.seed = 585;
+            const auto map =
+                app::start_new_game(g->options, g->session, s, app::NewGameChoices{0, "RULER", 0, std::nullopt});
+            REQUIRE_FALSE(map);
+            CHECK(map.error().find(words) != std::string::npos);
+            CHECK(g->session.data_notice.find(words) != std::string::npos);  // the window that says it
+            CHECK_FALSE(g->session.save);
+        }
+    }
+    fs::remove_all(folder);
+}
 
 TEST_CASE("wide game: 13 empires play, save, fight and load (#573)", "[app][wide-game][data]") {
     const std::string data = content::environment_variable("MOO2_LBX_DIR");
