@@ -36,3 +36,12 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q85-4.webp | Some of the steps: the second colony, for question Q85 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
 | decisions/q85-5.webp | Some of the steps: the battle, for question Q85 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
 | decisions/q85-6.webp | Some of the steps: the end, for question Q85 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q86-1.webp | The panel in all four ways, 1920x1080, real size: A, B, C and D side by side, for question Q86 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q86-2.webp | How sharp the letters are, 1920x1080, real size: Names and buttons: Crisp and Fill, for question Q86 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q86-3.webp | The whole screen, 1920x1080: A: Crisp as today, for question Q86 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q86-4.webp | The whole screen, 1920x1080: B: boxes spread, for question Q86 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q86-5.webp | The whole screen, 1920x1080: C: metal plates, for question Q86 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q86-6.webp | The whole screen, 1920x1080: D: Fill, for question Q86 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q86-7.webp | Zoomed in: how much of the map you see, 1920x1080: A, B and C, for question Q86 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q86-8.webp | Zoomed in: how much of the map you see, 1920x1080: D, for question Q86 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q86-9.webp | A wide screen, 3440x1440: All four ways, for question Q86 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |

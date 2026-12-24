@@ -2,6 +2,43 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q86",
+			"when": "later",
+			"issue": 1055,
+			"title": "Galaxy map: the dark strips in the panel at the right",
+			"asked": "2026-12-25",
+			"about": "On a screen of 1920x1080 or 3840x2160 the setting \"Crisp\" gives the map 60 more rows of the game's picture. The five boxes at the right do not grow with it, so a dark strip stands above the money and one below the research. There are four ways. A, B and C are Crisp: every dot of the game is an exact square, and the map is the same in all three. D is Fill: the whole picture is an eighth larger and a little softer. When you zoom in, A, B and C show about a third more of the map than D. In the view of the whole galaxy all four show everything. On 2560x1440 and 3440x1440 there are no strips, and all four look exactly the same. Whatever you choose, Crisp and Fill both stay in the settings, and Classic does not change.",
+			"pictures": [
+				{ "title": "The panel in all four ways, 1920x1080, real size", "note": "A is a real picture of the game. B and C are drawn from pieces of it; the game cannot do them yet. D is a real picture, enlarged by the same rule as in the game.", "images": [
+					{ "file": "q86-1.webp", "label": "A, B, C and D side by side", "alt": "The right panel of the galaxy map four times: with dark strips, with thicker metal bars, with ribbed metal plates, and larger without strips", "width": 956, "height": 1116 }
+				] },
+				{ "title": "How sharp the letters are, 1920x1080, real size", "note": "Left: A, B and C. Right: D, an eighth larger, with slightly soft edges.", "images": [
+					{ "file": "q86-2.webp", "label": "Names and buttons: Crisp and Fill", "alt": "The same star names and buttons, left in Crisp and right in Fill", "width": 952, "height": 356 }
+				] },
+				{ "title": "The whole screen, 1920x1080", "note": "The same map at the same moment. A is real, B and C are drawn, D is real and enlarged by the game's rule.", "images": [
+					{ "file": "q86-3.webp", "label": "A: Crisp as today", "alt": "Galaxy map with dark strips in the right panel", "width": 1920, "height": 1080 },
+					{ "file": "q86-4.webp", "label": "B: boxes spread", "alt": "Galaxy map with thicker metal bars between the boxes", "width": 1920, "height": 1080 },
+					{ "file": "q86-5.webp", "label": "C: metal plates", "alt": "Galaxy map with ribbed metal plates above and below the boxes", "width": 1920, "height": 1080 },
+					{ "file": "q86-6.webp", "label": "D: Fill", "alt": "Galaxy map enlarged to the full height, without strips", "width": 1920, "height": 1080 }
+				] },
+				{ "title": "Zoomed in: how much of the map you see, 1920x1080", "note": "Both are real, two steps nearer. Crisp shows about a third more. The strips in the first picture are those of A.", "images": [
+					{ "file": "q86-7.webp", "label": "A, B and C", "alt": "Zoomed galaxy map in Crisp", "width": 1920, "height": 1080 },
+					{ "file": "q86-8.webp", "label": "D", "alt": "Zoomed galaxy map in Fill", "width": 1920, "height": 1080 }
+				] },
+				{ "title": "A wide screen, 3440x1440", "note": "A real picture. There are no strips here, and A, B, C and D are the same.", "images": [
+					{ "file": "q86-9.webp", "label": "All four ways", "alt": "Galaxy map on a wide screen without strips", "width": 3440, "height": 1440 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Crisp as today", "means": "Nothing changes; the two dark strips stay." },
+				{ "key": "b", "name": "Crisp, boxes spread over the height", "means": "The metal bars between the boxes become thicker, so the boxes fill the whole height. No dark strip is left." },
+				{ "key": "c", "name": "Crisp, metal plates in the strips", "means": "The boxes stay together as in the original. The strips are closed with the ribbed metal of the buttons at the bottom." },
+				{ "key": "d", "name": "Fill for new players", "means": "The picture is an eighth larger and has no strips, but it is a little softer and shows less of the map when zoomed in. Players who already chose a setting keep it." }
+			],
+			"recommend": "c",
+			"why": "C looks finished, keeps the boxes together as in the original, and keeps the sharp picture and the larger map. B is a good second choice. D only makes sense if larger letters matter more to you than sharp dots."
+		},
+		{
 			"id": "Q85",
 			"when": "later",
 			"issue": 532,
