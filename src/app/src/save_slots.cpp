@@ -449,6 +449,24 @@ std::string newer_save_text(const Session& session, const fs::path& file) {
                : std::format("{} was saved by a newer version of OpenMOO2. Update OpenMOO2 to load it.", name);
 }
 
+std::string broken_link_text(const Session& session, const fs::path& file, const save::BrokenLink& link) {
+    const bool de = session.language == Language::german;
+    constexpr std::array<std::string_view, 5> kEnglish{"star", "planet", "colony", "ship", "empire"};
+    constexpr std::array<std::string_view, 5> kGerman{"Stern", "Planet", "Kolonie", "Schiff", "Reich"};
+    const auto word = [&](save::RecordKind kind) {
+        return (de ? kGerman : kEnglish).at(static_cast<std::size_t>(kind));
+    };
+    const std::string name = content::to_utf8(file.filename());
+    return de ? std::format(
+                    "{} ist beschädigt und lässt sich nicht laden: {} {} verweist auf {} {}, und das gibt es in diesem "
+                    "Spiel nicht. Nimm einen anderen Spielstand.",
+                    name, word(link.kind), link.record, word(link.names), link.number)
+              : std::format(
+                    "{} is damaged and cannot be loaded: {} {} refers to {} {}, which does not exist in this game. "
+                    "Use another save.",
+                    name, word(link.kind), link.record, word(link.names), link.number);
+}
+
 SaveSlot read_save_slot(const fs::path& file, int number) {
     SaveSlot slot;
     slot.number = number;
