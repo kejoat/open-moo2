@@ -13,6 +13,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -60,7 +61,7 @@ constexpr int kSpecialArtifacts = 10, kSpecialGuarded = 11;
 constexpr int kStNameBytes = 15;
 
 // Ship record offsets.
-constexpr int kShMode = 0x64, kShStar = 0x65, kShX = 0x67, kShY = 0x69;
+constexpr int kShBuilder = 0x5D, kShOwner = 0x63, kShMode = 0x64, kShStar = 0x65, kShX = 0x67, kShY = 0x69;
 
 // Leader record offsets (docs/re/formats/save.md "Leaders").
 constexpr int kLKind = 0x23, kLCommon = 0x26, kLSpecial = 0x2A, kLTrait = 0x2E, kLRating = 0x32, kLAssigned = 0x35,
@@ -112,7 +113,7 @@ void rename_star(sim::RecordTable& stars, int star, std::string_view name) {
 // into the layout of its larger star and planet tables (SaveLayout).
 class Flat {
 public:
-    explicit Flat(SaveLayout layout) : l_(layout), b_(layout.at(kStandardSize), 0) {}
+    explicit Flat(SaveLayout layout) : l_(layout), b_(layout.at(kStandardSize) + layout.wide_tail_size(), 0) {}
     void w8(std::size_t off, std::uint32_t v) { b_[l_.at(off)] = static_cast<std::uint8_t>(v); }
     void w16(std::size_t off, std::uint32_t v) {
         w8(off, v);
@@ -152,10 +153,16 @@ public:
         if (d.planet_slots > static_cast<int>(kPlanetSlots)) {
             layout_.planet_slots = static_cast<std::size_t>(d.planet_slots);
         }
+        layout_.wide = in_.settings.players > kPlayerSlots;  // more than 8 empires: record layout 2
         if (auto err = check()) {
             return Unexpected{*err};
         }
-        es_.stars = sim::RecordTable(sim::kStarRecord, static_cast<int>(layout_.star_slots));
+        es_.stars = sim::RecordTable(static_cast<int>(layout_.star_size()), static_cast<int>(layout_.star_slots));
+        if (layout_.wide) {
+            es_.players =
+                sim::RecordTable(static_cast<int>(layout_.player_size()), static_cast<int>(layout_.player_slots()));
+            es_.colonies = sim::RecordTable(static_cast<int>(layout_.colony_size()), static_cast<int>(kColonySlots));
+        }
         es_.planets = sim::RecordTable(sim::kPlanetRecord, static_cast<int>(layout_.planet_slots));
         es_.num_players = in_.settings.players;
         es_.difficulty = in_.settings.difficulty;
@@ -336,7 +343,7 @@ private:
             return fail(SaveErrorCode::value_out_of_range, name_, 0, "a rule table pointer is not set");
         }
         const std::size_t players = in_.settings.players;
-        if (players < 1 || players > kPlayerSlots || in_.start.players.size() != players) {
+        if (players < 1 || players > kWidePlayerSlots || in_.start.players.size() != players) {
             return fail(SaveErrorCode::count_out_of_range, name_, kPlayerCountOffset,
                         std::format("{} players in the settings, {} in the set-up", players, in_.start.players.size()));
         }
@@ -389,7 +396,8 @@ private:
                 pl.w8(p, kPPicks + static_cast<int>(k), static_cast<std::uint8_t>(s.picks[k]));
                 pl.w8(p, kPPicksCopy + static_cast<int>(k), static_cast<std::uint8_t>(s.picks_copy[k]));
             }
-            for (int k = 0; k < players(); ++k) {  // one date per empire
+            // One date per empire; nothing reads them, so the wide record has no more places than the original's.
+            for (int k = 0; k < std::min(players(), static_cast<int>(kPlayerSlots)); ++k) {
                 pl.w32(p, kPStamp + 4 * k, static_cast<std::uint32_t>(in_.new_game->start_stardate_x10));
             }
             pl.w8(p, kPNoPending, 0xFF);
@@ -462,17 +470,20 @@ private:
             }
             st.w8(s, kStSpecial, gs.special);
             st.w8(s, kStWormhole, static_cast<std::uint8_t>(gs.wormhole));
-            st.set_mask(s, kStVisited, gs.visited);
+            // 0xFF = a black hole, which every empire counts as visited.
+            const sim::EmpireLayout& lay = sim::layout_of(es_.players);
+            st.set_mask(s, kStVisited, gs.visited == 0xFF ? static_cast<int>(lay.all_empires()) : gs.visited);
             st.w8(s, kStController, 0xFF);
-            for (int k = 0; k < sim::layout_of(es_.players).slots; ++k) {
+            for (int k = 0; k < lay.slots; ++k) {
                 st.w8_of(s, kStLeaders, k, 0xFF);
                 st.w16_of(s, kStWords, k, 0xFFFF);
             }
             for (int o = 0; o < 5; ++o) {
                 st.w16(s, kStOrbit + 2 * o, static_cast<std::uint16_t>(gs.orbits[static_cast<std::size_t>(o)]));
             }
-            for (int e = 0; e < players(); ++e) {
-                st.w8_of(s, kStPromised, e, 0xFF);  // one mark per empire, -1 at the start
+            // One mark per empire, -1 at the start; the original leaves the places without an empire at 0.
+            for (int e = 0; e < (layout_.wide ? lay.slots : players()); ++e) {
+                st.w8_of(s, kStPromised, e, 0xFF);
             }
             st.w8(s, kStNebula, gs.in_nebula);
         }
@@ -804,13 +815,15 @@ private:
 
     void write_monster(int slot, int star, int owner) {
         auto& sh = es_.ships;
-        const auto& tail = kMonsterTail[static_cast<std::size_t>(owner - 9)];
+        const auto which =
+            static_cast<std::size_t>(owner - sim::layout_of(es_.players).code(sim::SpecialOwner::guardian));
+        const auto& tail = kMonsterTail.at(which);
         for (std::size_t b = 0; b < tail.size(); ++b) {
             sh.w8(slot, 0x10 + static_cast<int>(b), tail[b]);
         }
-        if (static_cast<std::size_t>(owner - 9) < in_.monster_names.size()) {
-            put_text(sh, slot, 0, in_.monster_names[static_cast<std::size_t>(owner - 9)], 16);
-        }
+        sh.w8(slot, kShBuilder, owner);  // the table has the original's codes
+        sh.w8(slot, kShOwner, owner);
+        put_text(sh, slot, 0, in_.monster_names.at(which), 16);
         sh.w16(slot, kShStar, star);
         sh.w16(slot, kShX, static_cast<std::uint16_t>(in_.galaxy.stars[static_cast<std::size_t>(star)].x));
         sh.w16(slot, kShY, static_cast<std::uint16_t>(in_.galaxy.stars[static_cast<std::size_t>(star)].y));
@@ -871,6 +884,9 @@ private:
         auto parsed = parse_save(f.data(), name_, layout_);
         if (!parsed) {
             return Unexpected{parsed.error()};
+        }
+        if (layout_.wide) {
+            share_message_queue(*parsed, *parsed);  // the longer list; the original's: tail()
         }
         return std::move(*parsed);
     }
@@ -942,7 +958,7 @@ private:
             }
         }
         // The message queue of the empires: 100 records shared (first record, capacity, count).
-        const int n = players();
+        const int n = layout_.wide ? 0 : players();  // more than 8 empires: flatten()
         for (int e = 0; e < n; ++e) {
             f.w8(0x32826 + static_cast<std::size_t>(e), static_cast<std::uint32_t>(100 * e / n));
             f.w8(0x3282E + static_cast<std::size_t>(e), static_cast<std::uint32_t>(100 * (e + 1) / n - 100 * e / n));
