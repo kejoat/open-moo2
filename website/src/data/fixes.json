@@ -7720,6 +7720,15 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 726
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 988,
+					"note": {
+						"en": "A ship that nobody took also stayed when it was shot to a standstill while it turned to leave. It leaves again. With ship initiative a taken ship now starts its turn properly.",
+						"de": "Auch ein Schiff, das niemand erobert hat, blieb, wenn es beim Drehen zum Rückzug bewegungsunfähig geschossen wurde. Es entkommt wieder. Mit Schiffsinitiative beginnt ein erobertes Schiff seinen Zug jetzt richtig."
+					}
 				}
 			]
 		},
