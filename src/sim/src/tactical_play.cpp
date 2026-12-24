@@ -380,7 +380,9 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                             const int frames = fast_steps() ? 2 : 1;
                             const int before = S.u8(i, slot_off(k, sf::w_shots));
                             c_.special_weapon(i, dx, dy, t, k, flag, fx ? frames : 0);
-                            if (S.i16(i, slot_off(k, sf::w_id)) == kWeaponFreeze) {
+                            if (wid == kWeaponFreeze ||
+                                (r_.fixes.one_shot_each && (wid == kWeaponVortex || wid == 0x26) &&
+                                 S.u8(i, slot_off(k, sf::w_shots)) != before)) {
                                 more = 0;
                             } else if (S.u8(i, slot_off(k, sf::w_shots)) == before) {
                                 // The weapon did nothing and kept its shots: the original tries again for ever (L11).
@@ -1598,6 +1600,10 @@ void TacticalBattle::bombard_planet() {
         }
         for (int i = 1; i < count() && !stopped(); ++i) {
             (void)fire_ship(i, 0, 0, 0, 0, 0, 0);
+            for (int left = single_shots(i), was = left + 1; left > 0 && left < was && !stopped();) {
+                (void)fire_ship(i, 0, 0, 0, 0, 0, 0);
+                was = std::exchange(left, single_shots(i));
+            }
         }
     }
 }

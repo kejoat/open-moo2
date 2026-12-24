@@ -344,6 +344,30 @@ TEST_CASE("damage repairs: one of two holding weapons still holds one ship (#755
     });
 }
 
+TEST_CASE("damage repairs: a shot uses one trap or one strongest weapon (#757)", "[tactical]") {
+    both("opt.combat.one_shot_each", [](const std::string& id, bool repaired) {
+        for (const int weapon : {kTrap, kStrongest}) {
+            CAPTURE(weapon);
+            Arena a(id);
+            a.ships().w16(kFoe, sf::structure_max, 30000);
+            a.put(kFoe, 34, 30);
+            a.weapon(kMe, 0, weapon, 3);
+            Access::fire_ship(a.battle(), kMe, kFoe);
+            CHECK(a.ships().u8(kMe, sf::weapon(0, sf::w_shots)) == (repaired ? 2 : 0));
+        }
+        // The two left over take another ship.
+        Arena a(id);
+        a.put(kFoe, 34, 30);
+        a.put(kOther, 30, 34);
+        a.ships().w8(kOther, sf::owner, a.ships().u8(kFoe, sf::owner));
+        a.weapon(kMe, 0, kTrap, 2);
+        Access::fire_ship(a.battle(), kMe, kFoe);
+        Access::fire_ship(a.battle(), kMe, kOther);
+        CHECK(a.ships().u8(kFoe, sf::black_hole_by) == kMe);
+        CHECK((a.ships().u8(kOther, sf::black_hole_by) == kMe) == repaired);
+    });
+}
+
 TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
     both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
         Arena a(id);
@@ -381,6 +405,17 @@ TEST_CASE("damage repairs: a device that was broken before the battle stays so (
             CHECK(c.has_special(kFoe, 8) != 0);
             CHECK(c.has_special(kFoe, 5) == 0);
         }
+    });
+}
+
+TEST_CASE("damage repairs: a bombardment uses every planet breaker, also with one shot each (#757)", "[tactical]") {
+    both("opt.combat.one_shot_each", [](const std::string& id, bool) {
+        Arena a(id);
+        a.weapon(kMe, 0, kStrongest, 3);
+        a.ships().w8(kFoe, sf::removed, 5);
+        a.ships().w8(kOther, sf::removed, 5);
+        Access::bombard(a.battle());
+        CHECK(a.ships().u8(kMe, sf::weapon(0, sf::w_shots)) == 0);
     });
 }
 
