@@ -12,6 +12,7 @@
 
 #include "held_walk.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
@@ -183,7 +184,6 @@ TEST_CASE("options screen: without the Remake's offer the players end at 8 in ev
         }
         CHECK(seen == std::set<int>{2, 3, 4, 5, 6, 7, 8});
         screen.handle(click_down(size));
-        CHECK(screen.state().note.empty());
     }
     auto wheel = mouse(ui::InputEvent::Type::mouse_wheel, players, ui::MouseButton::middle);
     wheel.wheel = 1;
@@ -206,12 +206,13 @@ TEST_CASE("options screen: the Remake offers as many empires as the galaxy holds
     screen.offer_more_empires(room, sim::GalaxyOptions{}, Language::english);
     const render::Point players{168, 300}, size{325, 155};
     CHECK(screen.state().settings == sim::NewGameSettings{});  // without a change the original's choice
-    CHECK(screen.state().note.empty());
+    CHECK(screen.tooltip(players) ==
+          "5 empires, you included. This galaxy has room for 13.\nClick: one more. Mouse wheel: more or fewer.");
     for (int i = 0; i < 8; ++i) {
         screen.handle(click_down(players));
     }
     CHECK(screen.state().settings.players == 13);
-    CHECK(screen.state().note.empty());
+    CHECK(screen.tooltip(size).empty());
     // medium, large, huge, small: the smallest galaxy has room for eight, and the window says so
     for (int i = 0; i < 3; ++i) {
         CHECK(screen.state().settings.players == 13);
@@ -219,16 +220,17 @@ TEST_CASE("options screen: the Remake offers as many empires as the galaxy holds
     }
     CHECK(screen.state().settings.galaxy_size == 0);
     CHECK(screen.state().settings.players == 8);
-    CHECK(screen.state().note == "Only 8 empires have room here, so there are now 8 instead of 13.");
+    // Told at the number and where the click was that lowered it; the window itself has no line for it (S95).
+    const std::string lowered = "Only 8 empires have room here, so there are now 8 instead of 13.";
+    CHECK(screen.tooltip(size) == lowered);
+    CHECK(screen.tooltip(players) == lowered + " You are included.\nClick: a random number. Mouse wheel: fewer.");
     CHECK(room->wanted == 13);
-    CHECK(screen.tooltip(players).starts_with("8 empires, you included. This galaxy has room for 8."));
-    CHECK(screen.tooltip(size).empty());
     screen.handle(click_down({480, 403}));
     REQUIRE(accepted);
     CHECK(accepted->players == 8);
     screen.handle(click_down(size));  // a galaxy with room again: the wish comes back
     CHECK(screen.state().settings.players == 13);
-    CHECK(screen.state().note.empty());
+    CHECK(screen.tooltip(size).empty());
     screen.handle(click_down(players));  // after the last number the random one (#705), then round
     CHECK(screen.state().settings.random_players);
     screen.handle(click_down(players));
@@ -253,15 +255,18 @@ TEST_CASE("options screen: the Remake offers as many empires as the galaxy holds
     wheel.wheel = -1;
     screen.handle(wheel);
     CHECK(screen.state().settings.players == 7);
-    CHECK(screen.state().note.empty());
+    CHECK(screen.tooltip(players).starts_with("7 empires, you included."));
     screen.handle(click_down(players));
-    CHECK(screen.state().note == "8 empires have room here. More stars or a larger galaxy hold more.");
+    const std::string end = "8 empires have room here. More stars or a larger galaxy hold more.";
+    CHECK(screen.tooltip(players).starts_with(end));
+    CHECK(screen.tooltip(size).empty());  // the player chose it himself
     // The right click explains it; the other areas keep the original's help.
     CHECK_FALSE(screen.help().record_at(players).has_value());
     CHECK(screen.help().record_at(size) == 547);
     const auto box = screen.handle(mouse(ui::InputEvent::Type::mouse_down, players, ui::MouseButton::right));
     REQUIRE(box.kind == ui::Transition::Kind::push);
     CHECK(box.next->name() == "help-box");
+    CHECK(dynamic_cast<const ui::HelpBoxScreen&>(*box.next).text().starts_with(end));
 }
 
 TEST_CASE("options screen: a random number of empires tells the limits, not the number (#705)", "[ui][newgame]") {
@@ -279,12 +284,15 @@ TEST_CASE("options screen: a random number of empires tells the limits, not the 
     }
     CHECK(screen.state().settings.random_players);
     CHECK(room->random);
-    CHECK(screen.state().note == "From 2 to 13 empires. The number stays secret.");
-    CHECK(screen.tooltip(players).starts_with("A random number: 2 to 13 empires, you included."));
+    CHECK(screen.tooltip(players) ==
+          "A random number: 2 to 13 empires, you included. It stays secret.\n"
+          "Click or mouse wheel up: a fixed number again.");
     for (int i = 0; i < 3; ++i) {
         screen.handle(click_down(size));
     }
-    CHECK(screen.state().note == "From 2 to 8 empires. The number stays secret.");  // the smallest galaxy
+    CHECK(screen.tooltip(players).starts_with("A random number: 2 to 8 empires"));  // the smallest galaxy
+    CHECK(screen.tooltip(size).empty());
+    CHECK(ui::empire_help(*room, Language::english).starts_with("From 2 to 8 empires. The number stays secret. "));
     CHECK(ui::OptionTexts{}.value_text(screen.state().settings, sim::OptionKind::players).empty());
     screen.handle(click_down({480, 403}));
     REQUIRE(accepted);
@@ -318,7 +326,6 @@ TEST_CASE("options screen: the last choice of stars counts for the room (#647)",
     }
     CHECK(screen.state().settings.galaxy_size == 0);
     CHECK(screen.state().settings.players == 13);
-    CHECK(screen.state().note.empty());
 }
 
 TEST_CASE("options screen: accept hands over the settings, cancel closes the screen", "[ui][newgame]") {
@@ -975,13 +982,14 @@ TEST_CASE("options screen: another language and other stars, chosen with F10, co
     for (int i = 0; i < 3; ++i) {
         screen.handle(click_down({325, 155}));  // the smallest galaxy
     }
-    CHECK(screen.state().note == "Only 8 empires have room here, so there are now 8 instead of 13.");
+    const render::Point size{325, 155};  // the tooltip there tells why the number went down
+    CHECK(screen.tooltip(size) == "Only 8 empires have room here, so there are now 8 instead of 13.");
     now.first = Language::german;
     ui::Surface surface;
     screen.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
-    CHECK(screen.state().note == "Hier haben nur 8 Reiche Platz, darum sind es jetzt 8 statt 13.");
+    CHECK(screen.tooltip(size) == "Hier haben nur 8 Reiche Platz, darum sind es jetzt 8 statt 13.");
     now.second.star_step = 1;
     screen.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
     CHECK(screen.state().settings.players == 13);
-    CHECK(screen.state().note.empty());
+    CHECK(screen.tooltip(size).empty());
 }

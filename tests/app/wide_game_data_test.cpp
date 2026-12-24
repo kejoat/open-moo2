@@ -422,7 +422,7 @@ TEST_CASE("wide game: 13 empires play from the windows of a new game, Classic en
         int size_clicks;  // from medium: large, huge, small
         std::vector<std::string> remembered;
         int shown;    // after the clicks up to the end
-        bool notice;  // the sentence about the room
+        bool notice;  // the sentence about the room, in the tooltip of the number
     };
     const std::vector<Way> ways{{kModern, 0, {}, 13, false},
                                 {kModern, 3, {}, 8, true},
@@ -460,7 +460,8 @@ TEST_CASE("wide game: 13 empires play from the windows of a new game, Classic en
         while (options->state().settings.random_players || options->state().settings.players != most) {
             g->click({168, 300});
         }
-        CHECK(options->state().note.empty() == !way.notice);
+        const std::string told = options->tooltip({168, 300});  // in the language of the player's data
+        CHECK((told.find("have room here") != std::string::npos || told.starts_with("Hier haben")) == way.notice);
         g->click({480, 403});
         wait();
         REQUIRE(g->shown() == "rules");

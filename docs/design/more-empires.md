@@ -549,7 +549,7 @@ while a galaxy is too small and comes back with a larger one, because the size g
 
 | Window | What |
 |---|---|
-| Options (players, size) | a click goes round from 2 to what the size holds with the galaxy settings of the last game, which the Rules window offers again. The mouse wheel goes both ways and stops at the ends. When the number had to go down, or is the last one that fits, one sentence between the two buttons says so. Right click: a help box of our own in the place of the original's record, which says nothing about room. Tooltip: number and room |
+| Options (players, size) | a click goes round from 2 to what the size holds with the galaxy settings of the last game, which the Rules window offers again. The mouse wheel goes both ways and stops at the ends. When the number had to go down, or is the last one that fits, one sentence says so at the head of the tooltip and of the help box; when it went down by itself, the tooltip of the size, where the click was, says it too (S95: until 2026-12-24 a dark field between the two buttons did, which the original's window does not have). Right click: a help box of our own in the place of the original's record, which says nothing about room. Tooltip: number and room, and what a click does |
 | Galaxy | one more row "Number of empires": two arrows (also left / right, wheel), the number and "room for 13". It follows every step of the settings above at once. BACK leaves the number as it was. The rows stand 26 instead of 28 pixels apart |
 | Rules | presets and the single switches (stars, dense cluster) move the number too; the last line of the explanation says when it went down |
 
@@ -578,7 +578,7 @@ only matter with more than eight empires.
 Decision S87 (2026-12-24): wanted; a choice in the window, not the default. Remake only.
 
 - **Where:** in the ring of the numbers, between the last one that fits and 2: a click after the last number, or one step below 2 with the wheel or the
-  arrow of the Galaxy window. The picture is a question mark of the same stone, made from the player's own pictures; the plate says "? Players".
+  arrow of the Galaxy window. The picture is a question mark of the same stone, made from the player's own pictures; the plate below it shows the limits, "2-13 Players" (S95, choice of 2026-12-24).
 - **How many:** 2 up to what the galaxy holds (`EmpireRoom::most`, as the Rules window leaves it), each as likely; with several people at one computer at
   least as many as people.
 - **When:** `sim::draw_players`, first thing in `start_new_game`, from the game's seed but in a stream of its own. So the game is byte for byte the one of that
@@ -589,7 +589,7 @@ Decision S87 (2026-12-24): wanted; a choice in the window, not the default. Rema
 
 | Place | What |
 |---|---|
-| options, Galaxy and Rules window | say only the limits ("From 2 to 8 empires. The number stays secret.") |
+| options, Galaxy and Rules window | say only the limits: on the plate ("2-8 Players"), in tooltip and help, and as a line of the Galaxy window ("From 2 to 8 empires. The number stays secret.") |
 | choice of the banner | 13 banners would mean more than eight empires: always the eight that every game has |
 | box of the people at one computer, its question before the start | a "?" instead of the numbers of the computer players; the question says "a random number". People: up to eight, because of the banners |
 | message that no galaxy has room | names no number |

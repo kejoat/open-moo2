@@ -224,7 +224,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
 | Rules | 1 | rules: none, recommended, own | `last_rules_remake` | R |
-|  | 2 | bug fixes: opens the list, 72 today | (opens a window) | R |
+|  | 2 | bug fixes: opens the list, 81 today | (opens a window) | R |
 |  | 3 | rule changes: opens the list, 34 today, with the galaxy window | (opens a window) | R |
 | Battles | 4 | ships of both sides act by initiative | `ship_initiative` | O |
 |  | 5 | fast animations; like the lines above and below it, it can change a battle | `battle_fast` | B |
@@ -350,7 +350,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `build_list` | the player's lists, changed with their own window |
 | `game_last_slot`, `last_rules_classic`, `tutorial_offered`, `tutorial_step` | the program's memory |
 
-The rule options themselves (72 fixes, 34 changes, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
+The rule options themselves (81 fixes, 34 changes, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.
 
 ## Open

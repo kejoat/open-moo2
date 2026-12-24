@@ -6,7 +6,9 @@
 #include "openmoo2/ui/native_look.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -18,6 +20,7 @@
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/note_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
@@ -324,18 +327,50 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             CHECK(22 + painter.width(body, german ? def.name_de : def.name_en) <= ui::rules_line_rect(0).w);
             CHECK(painter.wrap(body, german ? def.help_de : def.help_en, 528).size() <= 6);
         }
-        // The number of empires (#647): the sentence between the buttons of the options window (two lines) and as one
-        // line of the rules and the galaxy window, the words beside the arrows, the help.
+        // The number of empires (#647): the sentence as one line of the rules and the galaxy window, the words beside
+        // the arrows, the help, and the limits of a random number on the plate of the options window (#705).
         for (const auto& [wanted, most] : {std::pair{13, 8}, {13, 11}, {8, 8}, {11, 11}}) {
             const sim::EmpireRoom room{.wanted = static_cast<std::uint8_t>(wanted),
                                        .most = static_cast<std::uint8_t>(most)};
             const std::string note = ui::empire_note(room, lang);
             INFO(note);
-            CHECK(painter.wrap(body, note, 201).size() <= 2);
             CHECK(painter.width(body, note) <= 528);
             CHECK(ui::galaxy_arrow_rect(1).x + 25 + 12 + painter.width(body, ui::empire_room_words(room, lang)) <= 596);
         }
         CHECK(painter.width(body, ui::kEmpireTitle.in(lang)) <= ui::galaxy_arrow_rect(0).x - 58 - 8);
+        {
+            const auto options = ui::load_new_game_options_art(assets);
+            REQUIRE(options);
+            sim::NewGameSettings random;
+            random.players = 13;
+            random.random_players = true;
+            CHECK(painter.width(body, (*options)->texts.value_text(random, sim::OptionKind::players)) <= 95);
+            // Between the two buttons the window shows the original's bare metal, also when the number went down (S95).
+            const auto shown = [&](std::uint8_t size, std::uint8_t wanted) {
+                ui::NewGameOptionsScreen screen(*options, nullptr);
+                const auto room = std::make_shared<sim::EmpireRoom>();
+                screen.offer_more_empires(room, sim::GalaxyOptions{}, lang);
+                room->wanted = wanted;
+                ui::InputEvent click;
+                click.type = ui::InputEvent::Type::mouse_down;
+                click.button = ui::MouseButton::left;
+                click.pos = {325, 155};
+                for (int k = 0; k < size; ++k) {
+                    screen.handle(click);
+                }
+                CHECK(room->lowered() == (wanted == 13));
+                ui::Surface picture;
+                screen.draw(picture);
+                std::vector<std::uint8_t> metal_there;
+                for (std::int32_t y = 383; y < 415; ++y) {
+                    for (std::int32_t x = 216; x < 427; ++x) {
+                        metal_there.push_back(picture.pixels().at({x, y}));
+                    }
+                }
+                return metal_there;
+            };
+            CHECK(shown(3, 13) == shown(3, 5));  // three clicks: the smallest galaxy
+        }
         CHECK(painter.wrap(body, ui::kEmpireHelp.in(lang), 528).size() <= 5);
         // The titles of the help boxes (#514): at most two lines, each inside the box.
         const bool german = lang == Language::german;

@@ -25,8 +25,10 @@ inline constexpr Bilingual kEmpireHelp{
 
 // One sentence: the number is random, had to go down, or is the last one that fits; "" when none of these is so.
 [[nodiscard]] std::string empire_note(const sim::EmpireRoom& room, Language language);
-// Two lines for the pointer on the number.
+// For the pointer on the number: that sentence, or the number and the room, and what a click does.
 [[nodiscard]] std::string empire_tooltip(const sim::EmpireRoom& room, Language language);
+// The help box: that sentence, then kEmpireHelp.
+[[nodiscard]] std::string empire_help(const sim::EmpireRoom& room, Language language);
 // The number itself, "?" for a random one.
 [[nodiscard]] std::string empire_number(const sim::EmpireRoom& room);
 // The few words behind the number.

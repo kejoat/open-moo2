@@ -26,28 +26,38 @@ std::string empire_note(const sim::EmpireRoom& room, Language language) {
     return {};
 }
 
-// The number, the most, and how to change it.
+// What there is to say about the number, and how to change it.
 std::string empire_tooltip(const sim::EmpireRoom& room, Language language) {
+    const bool de = language == Language::german;
     if (room.random) {
-        return language == Language::german
-                   ? std::format(
-                         "Eine zufällige Anzahl: 2 bis {} Reiche, deines mitgezählt.\nKlick oder Mausrad nach oben: "
-                         "wieder eine feste Zahl.",
-                         room.most)
-                   : std::format(
-                         "A random number: 2 to {} empires, you included.\nClick or mouse wheel up: a fixed number "
-                         "again.",
-                         room.most);
+        return de ? std::format(
+                        "Eine zufällige Anzahl: 2 bis {} Reiche, deines mitgezählt. Sie bleibt geheim.\n"
+                        "Klick oder Mausrad nach oben: wieder eine feste Zahl.",
+                        room.most)
+                  : std::format(
+                        "A random number: 2 to {} empires, you included. It stays secret.\n"
+                        "Click or mouse wheel up: a fixed number again.",
+                        room.most);
     }
-    return language == Language::german
-               ? std::format(
-                     "{} Reiche, deines mitgezählt. In dieser Galaxie haben {} Platz.\nKlick: eines mehr. "
-                     "Mausrad: mehr oder weniger.",
-                     room.players(), room.most)
-               : std::format(
-                     "{} empires, you included. This galaxy has room for {}.\nClick: one more. Mouse wheel: "
-                     "more or fewer.",
-                     room.players(), room.most);
+    std::string out;
+    if (const std::string note = empire_note(room, language); !note.empty()) {
+        out = note + (de ? " Deines ist mitgezählt." : " You are included.");
+    } else {
+        out = de ? std::format("{} Reiche, deines mitgezählt. In dieser Galaxie haben {} Platz.", room.players(),
+                               room.most)
+                 : std::format("{} empires, you included. This galaxy has room for {}.", room.players(), room.most);
+    }
+    if (room.players() == room.most) {
+        return out + (de ? "\nKlick: eine zufällige Anzahl. Mausrad: weniger."
+                         : "\nClick: a random number. Mouse wheel: fewer.");
+    }
+    return out +
+           (de ? "\nKlick: eines mehr. Mausrad: mehr oder weniger." : "\nClick: one more. Mouse wheel: more or fewer.");
+}
+
+std::string empire_help(const sim::EmpireRoom& room, Language language) {
+    const std::string note = empire_note(room, language);
+    return (note.empty() ? note : note + " ") + std::string{kEmpireHelp.in(language)};
 }
 
 std::string empire_number(const sim::EmpireRoom& room) {
