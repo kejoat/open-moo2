@@ -482,7 +482,7 @@ loss and the result (winner = the defender for a negative result, nobody for 666
    stays with the empire when it knows the technology of player byte +0x1CA (kept for re-housing, the ship's officer
    word cleared) or leaves the game. Else (a surviving ship) it is fully repaired (but the units of its weapon slots, original-bugs.md D35) when it has special 3, an officer with
    an engineering bonus, or its empire has the repair technology (+0x11B) or trait (+0x8B0); then it is written back
-   (`tactical_unload_ship` 0x4B9E1: drive points raised until the speed is positive - for ever when no drive gives the ship a speed, original-bugs.md L10 -, owner, weapon counts, damaged
+   (`tactical_unload_ship` 0x4B9E1: drive points raised until the speed is positive - for ever when no drive gives the ship a speed, original-bugs.md L10; each question for the speed also clears the mark of a ship that got away, M77 -, owner, weapon counts, damaged
    specials, structure and armour damage, computer damage 0, shield and drive damage percents).
 2. When the attacker is an empire: the biological weapon penalty (not ported: a note), and between two empires each
    side's loss counter of the other (+0x6EF + 2 x side) grows by its losses; with the real-attack byte the relations

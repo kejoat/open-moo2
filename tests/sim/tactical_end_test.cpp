@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
@@ -84,7 +85,13 @@ struct Ended {
         setup.defenders = fight.fd;
     }
 
-    int end() { return tactical_end_of_combat(tables, setup, fight, -1, campaign, TacticalCampaignEnv{}); }
+    std::vector<int> gone;  // the campaign ships the end took for destroyed
+
+    int end() {
+        TacticalCampaignEnv env;
+        env.remove_ship = [this](int ship) { gone.push_back(ship); };
+        return tactical_end_of_combat(tables, setup, fight, -1, campaign, env);
+    }
 };
 
 }  // namespace
@@ -130,6 +137,32 @@ TEST_CASE("tactical end: a damaged drive is raised until the ship moves", "[sim]
     (void)e.end();
     CHECK(e.setup.fault.empty());
     CHECK(e.tables.ships.u8(1, kDriveDamage) == 100 - 22 * 100 / 40);  // (22 - 20) x 10 / 20 = the first speed > 0
+}
+
+// A ship that has left (removed 5, order byte 2) with a drive below half: 1.31 clears the byte while it raises the
+// drive for the campaign, and so takes the ship for a destroyed one (docs/re/original-bugs.md M77).
+TEST_CASE("tactical end: a ship that got away with a broken drive is not lost (#1033)", "[sim][tactical]") {
+    for (const bool immobile_ship_end : {false, true}) {
+        for (const bool fixed : {false, true}) {
+            for (const int drive : {15, 30}) {  // of 40
+                CAPTURE(immobile_ship_end, fixed, drive);
+                Ended e;
+                CombatRules rules = classic().combat;
+                rules.fix_fled_ship_saved = fixed;
+                e.campaign.combat = &rules;
+                e.campaign.options.immobile_ship_end = immobile_ship_end;
+                RecordTable& S = e.setup.state.combat.ships;
+                S.w8(1, sf::removed, 5);
+                S.w8(1, sf::retreating, 2);
+                S.w8(1, sf::base_speed, 10);
+                S.w16(1, sf::drive_hp, drive);
+                S.w16(1, sf::speed, drive > 20 ? 5 : 0);
+                (void)e.end();
+                CHECK(e.setup.fault.empty());
+                CHECK(e.gone == (drive < 20 && !fixed ? std::vector<int>{1} : std::vector<int>{}));
+            }
+        }
+    }
 }
 
 // The launcher of a missile changed sides while the missile flies: the missile still belongs to the first owner, but

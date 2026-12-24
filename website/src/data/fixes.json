@@ -7723,6 +7723,61 @@
 			]
 		},
 		{
+			"id": "fix.combat.fled_ship_saved",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "A ship that got away is not lost",
+				"de": "Ein entkommenes Schiff ist nicht verloren"
+			},
+			"sees": {
+				"en": "A damaged ship leaves the battle, but after the battle it is gone, and its officer no longer serves on it.",
+				"de": "Ein beschädigtes Schiff verlässt den Kampf, aber danach ist es weg, und sein Offizier dient nicht mehr darauf."
+			},
+			"when": {
+				"en": "When enemy fire breaks half of its drive while it turns to leave.",
+				"de": "Wenn feindliches Feuer die Hälfte seines Antriebs zerstört, während es sich zum Rückzug dreht."
+			},
+			"right": {
+				"en": "It comes home with its damage. The game notes that it got away, and then deletes the note by mistake when it works out the speed again.",
+				"de": "Es kommt beschädigt davon. Das Spiel vermerkt, dass es entkommen ist, und löscht den Vermerk dann versehentlich, wenn es die Geschwindigkeit neu berechnet."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The note stays until the battle is over.",
+				"de": "Der Vermerk bleibt, bis der Kampf vorbei ist."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M77"
+			},
+			"issue": 1033,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 1033
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 1033
+				}
+			]
+		},
+		{
 			"id": "fix.combat.system_exact_damage",
 			"state": "switch",
 			"group": "combat",

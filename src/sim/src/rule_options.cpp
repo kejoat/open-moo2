@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 125> kRegistry{{
+constexpr std::array<RuleOptionDef, 126> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -177,6 +177,13 @@ constexpr std::array<RuleOptionDef, 125> kRegistry{{
      "1.31: Vier Jäger füllen einen Hangar, der Rest geht verloren: Kehren 11 von 12 heim, fehlt einer von "
      "drei Hangars, auch nach dem Kampf. Fix: Die Hangars bleiben, und die heimgekehrten Jäger starten wieder. "
      "Ändert Kämpfe."},
+    {"fix.combat.fled_ship_saved", F, false, true, "A ship that got away is not lost",
+     "Ein entkommenes Schiff ist nicht verloren",
+     "1.31: when enemy fire breaks half of a ship's drive while it leaves a battle, the ship gets away, but it counts "
+     "as destroyed when the battle is over. Fix: it comes home with its damage and its officer. Changes such battles.",
+     "1.31: Zerstört feindliches Feuer die Hälfte des Antriebs eines Schiffs, während es einen Kampf verlässt, "
+     "entkommt das Schiff, zählt nach dem Kampf aber als zerstört. Fix: Es kommt beschädigt und mit seinem Offizier "
+     "davon. Ändert solche Kämpfe."},
     {"fix.combat.frozen_ship_out", F, false, true, "Frozen ships are out of the battle",
      "Eingefrorene Schiffe sind aus dem Kampf",
      "1.31: a ship in suspended time can be boarded, and its jammer and its block against retreats go on "

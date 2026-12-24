@@ -153,6 +153,18 @@ struct Battle {
         K.w8(0, mf::shots, 0);
         K.w8(0, mf::state, 1);
     }
+    // Ship 1 has the order to leave and faces the wrong way; missiles of ship 2 reach it on the turn and break half of
+    // its drive (modification 0x2000: the drive first).
+    void leaves_under_fire() {
+        RecordTable& S = file.state.combat.ships;
+        place(1, 30, 30, S.u8(1, sf::owner) == file.state.combat.attacker_player ? 0 : 8);
+        S.w16(1, sf::drive_max, 1000);
+        S.w16(1, sf::drive_hp, 505);
+        S.w16(1, sf::missile_defence, 0);
+        S.w8(1, sf::retreating, 1);
+        missiles(2, 1, 36);
+        stacks().w16(0, mf::mods, 0x2000);
+    }
     // Player 0 gives the orders: plays on until his ship waits.
     void wait() {
         TacticalState& s = file.state;
@@ -324,6 +336,29 @@ TEST_CASE("battle repairs: a ship taken while it turns to leave stays (#726)", "
         REQUIRE(S.u8(1, sf::owner) != before);
         CHECK((S.u8(1, sf::removed) == 0) == !id.empty());
         CHECK(S.u8(1, sf::retreating) == (id.empty() ? 2 : 0));
+    }
+}
+
+// The mark of a ship that has left is all that tells it from a destroyed one at the end of the battle.
+TEST_CASE("battle repairs: a ship that got away stays away with a broken drive (#1033)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.fled_ship_saved")) {
+        CAPTURE(id);
+        Battle t(id);
+        RecordTable& S = t.ships();
+        t.leaves_under_fire();
+        Access::turn_start(*t.b, 1);
+        REQUIRE(S.u8(1, sf::removed) == 5);
+        REQUIRE(S.u8(1, sf::retreating) == 2);
+        t.file.state.auto_attacker = t.file.state.auto_defender = 1;
+        (void)t.b->play_round();  // begins with the new speeds of all ships
+        REQUIRE(t.b->unsupported().empty());
+        CHECK(S.u8(1, sf::removed) == 5);
+        CHECK(S.u8(1, sf::retreating) == (id.empty() ? 0 : 2));
+        // The order of a ship that is still there goes as before.
+        S.w8(3, sf::retreating, 1);
+        S.w16(3, sf::drive_hp, S.i16(3, sf::drive_max) / 2);
+        CHECK(t.b->combat().current_speed(3) == 0);
+        CHECK(S.u8(3, sf::retreating) == 0);
     }
 }
 

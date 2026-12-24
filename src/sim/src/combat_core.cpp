@@ -218,7 +218,9 @@ int Combat::speed_now(int i) const {
 // Speed now; a ship that cannot move stops retreating.
 int Combat::current_speed(int i) {
     const int v = speed_now(i);
-    if (v < 1) {  // a ship that cannot move does not retreat any more
+    // 1.31 also takes the mark "got away" (2) from a ship that has left, and the end of the battle then loses it.
+    const bool away = s_.ships.u8(i, sf::removed) != 0 && s_.ships.u8(i, sf::retreating) == 2;
+    if (v < 1 && !(away && r_.fix_fled_ship_saved)) {  // a ship that cannot move does not retreat any more
         s_.ships.w8(i, sf::retreating, 0);
     }
     OPENMOO2_LOG_TRACE("sim", "ship {}: speed {}", i, v);
