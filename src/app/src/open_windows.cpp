@@ -3,6 +3,7 @@
 // Windows after a turn in a save (open_windows.hpp): the state before an open one, the lines of section `wind`.
 #include "openmoo2/app/open_windows.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <format>
 #include <string_view>
@@ -71,14 +72,18 @@ std::optional<int> number(std::string_view text, int most) {
     return good ? std::optional{value} : std::nullopt;
 }
 
+// The empire whose block begins with this line; nullopt for another line.
+std::optional<std::uint16_t> block_of(std::string_view line) {
+    if (take(line, ' ') != "empire") {
+        return std::nullopt;
+    }
+    const auto n = number(line, sim::kMostEmpires - 1);
+    return n ? std::optional{static_cast<std::uint16_t>(*n)} : std::nullopt;
+}
+
 // One line into `out`; false when it is none.
 bool parse_line(std::string_view line, WaitingWindows& out) {
     const std::string_view word = take(line, ' ');
-    if (word == "empire") {
-        const auto n = number(line, sim::kMostEmpires - 1);
-        out.empire = static_cast<std::uint16_t>(n.value_or(0));
-        return n.has_value();
-    }
     if (word == "invaders") {
         const auto room = number(take(line, ' '), 1);
         const auto text = number(line, kMostLine);
@@ -127,10 +132,12 @@ WaitingWindows waiting_now(const Session& session) {
 
 }  // namespace
 
-std::vector<std::string> format_waiting_windows(const WaitingWindows& w) {
-    std::vector<std::string> lines;
+namespace {
+
+// The block of one empire.
+void format_block(const WaitingWindows& w, std::vector<std::string>& lines) {
     if (w.empty()) {
-        return lines;
+        return;
     }
     lines.push_back(std::format("empire {}", w.empire));
     if (w.invaders) {
@@ -148,17 +155,38 @@ std::vector<std::string> format_waiting_windows(const WaitingWindows& w) {
     for (const std::uint16_t empire : w.fallen) {
         lines.push_back(std::format("fallen {}", empire));
     }
+}
+
+}  // namespace
+
+std::vector<std::string> format_waiting_windows(std::span<const WaitingWindows> windows) {
+    std::vector<std::string> lines;
+    for (const WaitingWindows& w : windows) {
+        format_block(w, lines);
+    }
     return lines;
 }
 
-WaitingWindows parse_waiting_windows(std::span<const std::string> lines) {
-    WaitingWindows out;
+std::vector<WaitingWindows> parse_waiting_windows(std::span<const std::string> lines) {
+    std::vector<WaitingWindows> out;
+    std::size_t at = 0;  // the block the lines go to
     for (const std::string& line : lines) {
-        if (!parse_line(line, out)) {
+        const auto empire = block_of(line);
+        if (empire || out.empty()) {
+            // A second block of an empire goes on with its first one.
+            const std::uint16_t whose = empire.value_or(std::uint16_t{0});
+            const auto known = std::ranges::find(out, whose, &WaitingWindows::empire);
+            at = static_cast<std::size_t>(known - out.begin());
+            if (known == out.end()) {
+                out.push_back({.empire = whose});
+            }
+        }
+        if (!empire && !parse_line(line, out[at])) {
             OPENMOO2_LOG_WARN("app", "a waiting window of the save is not understood and left out ({} characters)",
                               line.size());
         }
     }
+    std::erase_if(out, [](const WaitingWindows& w) { return w.empty(); });
     return out;
 }
 
@@ -195,23 +223,29 @@ std::vector<std::string> waiting_window_lines(const Session& session) {
     if (session.game_mode != save::SidecarMode::modern) {
         return {};
     }
+    // What the load brought for those who have not sat down since, then what waits for the one at the screen (#1008).
+    std::vector<WaitingWindows> all = session.loaded_windows;
     const OpenWindow* window = unread_window(session);
-    WaitingWindows waiting = session.loaded_windows ? *session.loaded_windows  // not sat down since the load
-                             : window != nullptr    ? window->waiting
-                                                    : waiting_now(session);
+    WaitingWindows now = window != nullptr ? window->waiting : waiting_now(session);
+    auto own = std::ranges::find(all, now.empire, &WaitingWindows::empire);
+    if (own == all.end()) {
+        all.push_back(std::move(now));
+        own = all.end() - 1;
+    }
     if (session.seats) {
         const std::vector<std::uint16_t>& fallen = session.seats->fallen;
-        waiting.fallen.insert(waiting.fallen.end(), fallen.begin(), fallen.end());
+        own->fallen.insert(own->fallen.end(), fallen.begin(), fallen.end());
     }
-    return format_waiting_windows(waiting);
+    return format_waiting_windows(all);
 }
 
 void restore_waiting_windows(Session& session) {
-    if (!session.loaded_windows || session.loaded_windows->empire != session.viewer) {
+    const auto own = std::ranges::find(session.loaded_windows, session.viewer, &WaitingWindows::empire);
+    if (own == session.loaded_windows.end()) {
         return;
     }
-    WaitingWindows w = std::move(*session.loaded_windows);
-    session.loaded_windows.reset();
+    WaitingWindows w = std::move(*own);
+    session.loaded_windows.erase(own);
     OPENMOO2_LOG_INFO("app", "windows that waited in the save: invaders {}, {} news, {} reports, summary {}",
                       w.invaders.has_value(), w.news.size(), w.reports.size(), w.summary);
     session.pending_invaders = w.invaders;

@@ -619,11 +619,11 @@ TEST_CASE("hotseat: the Remake shows each human the windows after a turn over hi
         std::set<std::string> over_map;
         std::set<std::string> seen;
         for (const std::uint16_t human : order) {
-            t->session.loaded_windows = app::WaitingWindows{.empire = human,
-                                                            .invaders = sim::InvaderNotice{.room = false, .line = 0},
-                                                            .news = {{.kind = 1, .intro = "a", .text = "b"}},
-                                                            .reports = {"a report"},
-                                                            .summary = true};
+            t->session.loaded_windows = {app::WaitingWindows{.empire = human,
+                                                             .invaders = sim::InvaderNotice{.room = false, .line = 0},
+                                                             .news = {{.kind = 1, .intro = "a", .text = "b"}},
+                                                             .reports = {"a report"},
+                                                             .summary = true}};
             t->sit(human);
             // His panel, from his map without a window.
             auto bare = app::build_galaxy_map(t->session, "bare");

@@ -312,9 +312,9 @@ struct Session {
     // The announcement of an invader wave, shown before the news: their room or the clip.
     std::optional<sim::InvaderNotice> pending_invaders{};
     // The window after the turn that is open and only tells something: a save goes back behind it (#554). And what a
-    // loaded save says still waits, until its empire's human is at the screen.
+    // loaded save says still waits, one entry per empire, until its human is at the screen (#1008).
     std::optional<OpenWindow> open_window{};
-    std::optional<WaitingWindows> loaded_windows{};
+    std::vector<WaitingWindows> loaded_windows{};
     // Several humans at one computer (docs/re/hotseat.md): per empire what the screens keep from turn to turn.
     std::shared_ptr<SeatMemory> seats{};
     // The campaign the running game belongs to (#620, Remake only); null = none, as in every ordinary game.
@@ -349,7 +349,7 @@ struct Session {
         pending_summary = false;
         pending_invaders.reset();
         open_window.reset();
-        loaded_windows.reset();
+        loaded_windows.clear();
         data_notice.clear();
         data_missing.clear();
         rules_notice = {};
