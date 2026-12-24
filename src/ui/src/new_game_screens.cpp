@@ -11,7 +11,9 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/menu_space.hpp"
+#include "openmoo2/ui/more_empires_art.hpp"
 #include "openmoo2/ui/native_look.hpp"
 
 namespace openmoo2::ui {
@@ -558,6 +560,18 @@ Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_op
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
     }
+    formats::Vga6Palette colours = art->base_palette;
+    for (const auto& part : {art->frame_palette, art->age_palettes[0]}) {  // the numbers look the same with every age
+        for (std::size_t i = 0; part && i < part->colours.size() && part->start + i < colours.size(); ++i) {
+            colours[part->start + i] = part->colours[i];
+        }
+    }
+    constexpr std::size_t kFirstNumber = 12;  // NEWGAME.LBX 13: two players
+    for (std::size_t i = 0; i < art->more_players.size(); ++i) {
+        art->more_players[i] = std::make_shared<const render::Sprite>(
+            make_player_number(std::span{art->pictures}.subspan<kFirstNumber, kNumberPictures>(),
+                               static_cast<int>(sim::kMaxPlayersChoice + 1 + i), colours));
+    }
     return std::shared_ptr<const NewGameOptionsArt>{std::move(art)};
 }
 
@@ -576,6 +590,11 @@ void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const
     surface.draw(*art.backdrop, kOptionsBackdropAt);
     for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
         const auto kind = static_cast<sim::OptionKind>(k);
+        if (kind == sim::OptionKind::players && s.players > sim::kMaxPlayersChoice) {
+            const std::size_t more = std::min<std::size_t>(s.players, sim::kMostPlayers) - sim::kMaxPlayersChoice - 1U;
+            surface.draw(*art.more_players[more], kOptionPictureAt[k]);
+            continue;
+        }
         const std::size_t entry = kPictureBase[k] + sim::option_index(s, kind);
         surface.draw(*art.pictures[entry - 1], kOptionPictureAt[k]);
     }
@@ -1234,8 +1253,16 @@ void HomeStarPromptScreen::draw(Surface& surface) {
 
 // ---- banner colour ---------------------------------------------------------------------------------------------
 
+render::Point banner_at_place(std::size_t banner, std::size_t count) noexcept {
+    if (count <= sim::kBannerCount) {
+        return kBannerAt[banner % kBannerAt.size()];
+    }
+    const render::Point opening = many_banners_opening(banner);
+    return {kManyBannersPanelAt.x + opening.x, kManyBannersPanelAt.y + opening.y + 1};
+}
+
 Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& assets, std::uint8_t race,
-                                                                        bool after_custom_race) {
+                                                                        bool after_custom_race, std::size_t count) {
     auto art = std::make_shared<BannerArt>();
     Loader l(assets, "banner colour");
     if (auto pal = palette_entry(l, assets, kNewGamePalette)) {
@@ -1249,8 +1276,24 @@ Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& 
         art->frame_cover = l.sprite(kRaceOpt, kRaceOptCover);
     }
     art->panel = l.sprite(kRaceSel, kRaceSelPanel);
-    for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
-        art->banners[c] = l.sprite(kRaceSel, kBannerFirstEntry + sim::kBannerCount * (race % sim::kRaceCount) + c);
+    const bool many = count > sim::kBannerCount;
+    formats::Vga6Palette colours = art->base_palette;
+    if (many && art->panel) {
+        for (const auto& part : {art->frame_palette, art->panel_palette}) {
+            for (std::size_t i = 0; part && i < part->colours.size() && part->start + i < colours.size(); ++i) {
+                colours[part->start + i] = part->colours[i];
+            }
+        }
+        add_empire_colours(colours, kBannerEmpires);
+        art->panel = std::make_shared<const render::Sprite>(make_many_banners_panel(*art->panel));
+    }
+    for (std::size_t c = 0; c < std::min(count, kAllColours); ++c) {
+        auto banner = empire_sprite(assets, kRaceSel, kBannerFirstEntry + sim::kBannerCount * (race % sim::kRaceCount),
+                                    1, c, 0, colours, kBannerEmpires);
+        if (!banner) {
+            l.note(banner.error());
+        }
+        art->banners.push_back(banner ? *banner : nullptr);
     }
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
@@ -1266,35 +1309,42 @@ Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& 
 namespace {
 
 // The colours' names in the order of the banners, English and German (our own words, shown with `access_signs` only).
-constexpr std::array<Bilingual, sim::kBannerCount> kBannerNames{{{"Red", "Rot"},
-                                                                 {"Yellow", "Gelb"},
-                                                                 {"Green", "Grün"},
-                                                                 {"White", "Weiß"},
-                                                                 {"Blue", "Blau"},
-                                                                 {"Brown", "Braun"},
-                                                                 {"Purple", "Violett"},
-                                                                 {"Orange", "Orange"}}};
+constexpr std::array<Bilingual, kAllColours> kBannerNames{{{"Red", "Rot"},
+                                                           {"Yellow", "Gelb"},
+                                                           {"Green", "Grün"},
+                                                           {"White", "Weiß"},
+                                                           {"Blue", "Blau"},
+                                                           {"Brown", "Braun"},
+                                                           {"Purple", "Violett"},
+                                                           {"Orange", "Orange"},
+                                                           {"Cyan", "Türkis"},
+                                                           {"Lime", "Hellgrün"},
+                                                           {"Lilac", "Flieder"},
+                                                           {"Salmon", "Lachs"},
+                                                           {"Cream", "Creme"}}};
 constexpr std::size_t kBannerNameFont = 2;
+constexpr std::int32_t kNameInBanner = 9;  // three rows of banners leave no room below them: the notch at their foot
 
 // With `access_signs`: the shape on the banner and the colour's name under it.
 void draw_banner_help(Surface& surface, const BannerArt& art, std::size_t banner) {
     if (!access_signs() || !art.fonts) {
         return;
     }
-    const render::Point at = kBannerAt[banner];
+    const bool many = art.banners.size() > sim::kBannerCount;
+    const render::Point at = banner_at_place(banner, art.banners.size());
     const render::Size size = art.banners[banner]->size;
     draw_empire_sign(surface, {at.x + size.w / 2, at.y + 9}, banner);
     const render::TextStyle style = access_label(surface, kBannerNameFont);
     const std::string name = render::utf8_to_font_text(kBannerNames[banner].in(access_language()));
     render::draw_text(surface.pixels(), *art.fonts, style,
-                      {at.x + (size.w - render::text_width(*art.fonts, style, name)) / 2, at.y + size.h + 1}, name,
-                      nullptr);
+                      {at.x + (size.w - render::text_width(*art.fonts, style, name)) / 2,
+                       at.y + size.h + (many ? -kNameInBanner : 1)},
+                      name, nullptr);
 }
 
 }  // namespace
 
-void draw_banner_select(Surface& surface, const BannerArt& art, const std::array<bool, sim::kBannerCount>& taken,
-                        const FrameSides* sides) {
+void draw_banner_select(Surface& surface, const BannerArt& art, const BannersTaken& taken, const FrameSides* sides) {
     start_screen(surface, art.base_palette, art.pointer_images);
     if (art.frame_palette) {
         surface.apply(*art.frame_palette);
@@ -1303,10 +1353,14 @@ void draw_banner_select(Surface& surface, const BannerArt& art, const std::array
         surface.apply(*art.panel_palette);
     }
     draw_background(surface, sides, *art.frame, art.frame_cover.get());
-    surface.draw(*art.panel, kBannerPanelAt);
-    for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
-        if (!taken[c]) {
-            surface.draw(*art.banners[c], kBannerAt[c]);
+    const std::size_t count = art.banners.size();
+    if (count > sim::kBannerCount) {
+        add_empire_colours(surface, kBannerEmpires);
+    }
+    surface.draw(*art.panel, count > sim::kBannerCount ? kManyBannersPanelAt : kBannerPanelAt);
+    for (std::size_t c = 0; c < count; ++c) {
+        if (!taken.at(c)) {
+            surface.draw(*art.banners[c], banner_at_place(c, count));
             draw_banner_help(surface, art, c);
         }
     }
@@ -1318,9 +1372,10 @@ BannerScreen::BannerScreen(std::shared_ptr<const BannerArt> art, Choose choose)
       sides_(pipe_frame_sides(art_->frame, PipeDevice::plain, art_->frame_cover, kCoverAt)) {}
 
 std::optional<std::size_t> BannerScreen::banner_at(render::Point p) const {
-    for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
-        const auto& s = *art_->banners[c];
-        if (!taken_[c] && render::Rect{kBannerAt[c].x, kBannerAt[c].y, s.size.w, s.size.h}.contains(p)) {
+    for (std::size_t c = 0; c < art_->banners.size(); ++c) {
+        const render::Size size = art_->banners[c]->size;
+        const render::Point at = banner_at_place(c, art_->banners.size());
+        if (!taken_.at(c) && render::Rect{at.x, at.y, size.w, size.h}.contains(p)) {
             return c;
         }
     }

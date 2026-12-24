@@ -202,7 +202,8 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
     return ui::Transition::replace(std::make_unique<ui::RulerNameScreen>(
         std::move(*art), std::move(name),
         [&options, &session, settings, humans, race, custom_picks](const std::string& ruler) -> ui::Transition {
-            auto banners = ui::load_banner_art(*session.assets, race, custom_picks.has_value());
+            const std::size_t banner_count = sim::banner_count(settings.players);
+            auto banners = ui::load_banner_art(*session.assets, race, custom_picks.has_value(), banner_count);
             if (!banners) {
                 OPENMOO2_LOG_WARN("app", "{}", banners.error());
                 return ui::Transition::stay();
@@ -226,9 +227,9 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
                     return ui::Transition::replace(std::move(*map)).fading(true, false);
                 });
             if (humans) {
-                std::array<bool, sim::kBannerCount> taken{};
+                ui::BannersTaken taken{};
                 for (const NewGameChoices& human : humans->chosen) {
-                    taken[human.banner % sim::kBannerCount] = true;
+                    taken.at(human.banner % banner_count) = true;
                 }
                 screen->set_seat(taken, [&options, &session, settings, humans, race, custom_picks] {
                     return choose_ruler(options, session, settings, humans, race, custom_picks);
@@ -513,7 +514,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
         return Unexpected<std::string>{options_art.error()};
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::NewGameOptionsScreen>(
-        std::move(*options_art), [&options, &session, humans](const sim::NewGameSettings& settings) -> ui::Transition {
+        std::move(*options_art), [&options, &session, humans](const sim::NewGameSettings& accepted) -> ui::Transition {
+            // --empires counts from here on, so that the windows behind this one show as many.
+            sim::NewGameSettings settings = accepted;
+            if (options.empires > 0 && session.game_mode != save::SidecarMode::classic) {
+                settings.players = static_cast<std::uint8_t>(options.empires);
+            }
             if (!session.rules) {
                 OPENMOO2_LOG_WARN("app", "new game: the rule tables are not open");
                 return ui::Transition::stay();
