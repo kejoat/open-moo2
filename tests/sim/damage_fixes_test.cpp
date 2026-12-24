@@ -368,6 +368,23 @@ TEST_CASE("damage repairs: a shot uses one trap or one strongest weapon (#757)",
     });
 }
 
+TEST_CASE("damage repairs: the missile field takes half of a salvo (#758)", "[tactical]") {
+    both("fix.combat.missile_field_share", [](const std::string& id, bool repaired) {
+        Arena a(id);
+        int left = 0;
+        constexpr int kSalvos = 1000;
+        for (int k = 0; k < kSalvos; ++k) {
+            a.stack(14, kMe, kFoe, 10);
+            a.combat().thin_out_stack(0);
+            left += a.stacks().i16(0, mf::count);
+        }
+        const int stopped = 100 - left * 100 / (kSalvos * 10);  // percent
+        CAPTURE(stopped);
+        CHECK(stopped >= (repaired ? 47 : 30));
+        CHECK(stopped <= (repaired ? 53 : 38));
+    });
+}
+
 TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
     both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
         Arena a(id);
