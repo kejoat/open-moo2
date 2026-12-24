@@ -28,4 +28,4 @@ error: bad argument #1 to 'string.rep' (string expected, got no value)
 error: bad argument #1 to 'math.floor' (number expected, got string)
 economy: 60890682 0 integer integer
 accumulate: 150566.10791768966 150566.1079
-instructions: 100514
+instructions: 100555
