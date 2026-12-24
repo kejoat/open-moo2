@@ -11,7 +11,7 @@ const when = updated(lang);
 ---
 
 <p class="mo-updated">
-	{de ? 'Zuletzt aktualisiert:' : 'Last updated:'} <time datetime={DATA.fetched}>{when}</time> {de ? '(Wiener Zeit).' : '(Vienna time).'}
+	{de ? 'Zuletzt aktualisiert:' : 'Last updated:'} <time datetime={DATA.fetched}>{when}</time> {de ? '(Wiener Zeit).' : '(Vienna time).'}{' '}
 	{!DATA.live && (de ? 'Neuere Daten waren beim Erstellen dieser Seite nicht erreichbar.' : 'Newer data could not be reached when this page was built.')}
 </p>
 

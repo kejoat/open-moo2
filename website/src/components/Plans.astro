@@ -19,10 +19,13 @@ const lines = (table.plans as Plan[])
 	.sort((a, b) => b.view.closed.localeCompare(a.view.closed));
 const themes = table.themes.map((t) => ({ name: t[lang], lines: lines.filter((p) => p.theme === t.id) })).filter((t) => t.lines.length);
 const bugs = faults(DATA.issues, DATA.fetched);
-/** Small remark behind a line: the day, "after version 1.0", or the parts finished. */
+// all of them, once the project is older than the 14 days
+const total = bugs.all === bugs.lately ? '' : de ? `, ${bugs.all} seit Beginn` : `, ${bugs.all} since the start`;
+/** Small remark behind a line: the day, "after version 1.0", "put off", or the parts finished. */
 const remark = (v: PlanView): string => {
 	if (state === 'done') return day(v.closed, lang);
-	if (v.later) return de ? 'erst nach Version 1.0' : 'after version 1.0';
+	if (v.later === 'after') return de ? 'erst nach Version 1.0' : 'after version 1.0';
+	if (v.later === 'putoff') return de ? 'vorerst zurückgestellt' : 'put off for now';
 	if (v.done && v.total > 2) return de ? `${v.done} von ${v.total} Schritten fertig` : `${v.done} of ${v.total} steps finished`;
 	return '';
 };
@@ -34,8 +37,8 @@ const remark = (v: PlanView): string => {
 			<p class="plans-bugs">
 				<strong>{bugs.lately}</strong>{' '}
 				{de
-					? `Fehler in den letzten 14 Tagen behoben, ${bugs.all} seit Beginn. Noch offen: ${bugs.open} bekannte.`
-					: `faults repaired in the last 14 days, ${bugs.all} since the start. Known and still open: ${bugs.open}.`}
+					? `Fehler in den letzten 14 Tagen behoben${total}. Noch offen: ${bugs.open} bekannte.`
+					: `faults repaired in the last 14 days${total}. Known and still open: ${bugs.open}.`}
 			</p>
 		)
 	}
@@ -67,7 +70,7 @@ const remark = (v: PlanView): string => {
 	.plans h3 { font-size: 0.95rem; font-weight: 600; color: var(--mo-text); margin: 0; }
 	.plans ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
 	.plans li { display: flex; justify-content: space-between; gap: 1rem; }
-	.plans small { color: var(--mo-muted); white-space: nowrap; margin-left: 0.3rem; }
+	.plans small { color: var(--mo-muted); white-space: nowrap; }
 	.plans a { color: var(--mo-a1); font-size: 0.85rem; flex: none; }
 	.plans-bugs { margin: 0 0 1rem; }
 	.plans-bugs strong { color: var(--mo-ok); font-size: 1.3rem; }

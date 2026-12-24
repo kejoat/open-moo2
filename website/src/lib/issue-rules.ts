@@ -32,8 +32,8 @@ export interface PlanView {
 	total: number;
 	/** Day on which the last part was finished; only for the state done. */
 	closed: string;
-	/** Not before version 1.0, or put off. */
-	later: boolean;
+	/** Every open part comes after version 1.0, or is put off; else empty. */
+	later: '' | 'after' | 'putoff';
 }
 
 export const LATELY_DAYS = 14;
@@ -60,14 +60,15 @@ export function planState(plan: Plan, issues: Map<number, Issue>): PlanView | un
 	const parts = known.filter((i) => i.state !== 'dropped');
 	const open = parts.filter((i) => i.state === 'open');
 	const done = parts.length - open.length;
-	const view = { done, total: parts.length, closed: '', later: false };
+	const view = { done, total: parts.length, closed: '', later: '' as PlanView['later'] };
 	if (!parts.length) return { ...view, state: 'dropped' };
 	if (!open.length) return { ...view, state: 'done', closed: parts.map((i) => i.closed).sort().at(-1) ?? '' };
 	const states = open.map(openState);
 	if (states.includes('works')) return { ...view, state: 'works' };
 	if (states.includes('waiting')) return { ...view, state: 'waiting' };
 	if (done && open.some((i) => has(i, 'ready') && !has(i, 'deferred'))) return { ...view, state: 'works' };
-	return { ...view, state: 'planned', later: open.every((i) => i.milestone === 'X.X' || has(i, 'deferred')) };
+	const later = open.every((i) => has(i, 'deferred')) ? 'putoff' : open.every((i) => i.milestone === 'X.X' || has(i, 'deferred')) ? 'after' : '';
+	return { ...view, state: 'planned', later };
 }
 
 /** Faults repaired: in the last days and in all; and how many known ones are open. Faults of our tools do not count. */

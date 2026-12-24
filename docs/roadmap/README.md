@@ -2,7 +2,7 @@
 
 Phases of a classic DOS reverse-engineering project, and the remake milestones that run alongside them (ADR 0013,
 [`../design/remake-planning.md`](../design/remake-planning.md) section 8.3). Everything is tracked as GitHub issues
-(milestone `1.0`). State of 2026-12-16 (reverse-engineering phases) and 2026-12-23 (remake milestones); the live state is in `STATUS.md` and the issue list.
+(milestone `1.0`). State of 2026-12-16 (reverse-engineering phases) and 2026-12-24 (remake milestones); the live state is in `STATUS.md` and the issue list.
 
 ## Reverse-engineering phases
 
@@ -28,9 +28,9 @@ Phases of a classic DOS reverse-engineering project, and the remake milestones t
 | M4 Economy slice | colony and empire economy in C++ with rule tables | **done** (#96); research rules too (#121) |
 | M5 Saves | named save layer, writer, sidecar | **done**: original saves (#50, #103, #118, #124), the Remake's own format that also loads original and community saves (#157), game menu (#236) |
 | M6 New game and galaxy generator | rule tables, generator, new-game screens | **done**: generator and screens (#85, #135, #142 to #145, #171), advanced start (#149, #283), map generator options (#169) |
-| M7 Ships and combat | ship design, fleet movement, strategic combat | **mostly done**: ship design (#148, #175, #246), movement (#139), computed and hand-played battles (#120, #185, #187, #228), ground combat (#229); open: rest of the battle screen (#252), independent test (#227) |
+| M7 Ships and combat | ship design, fleet movement, strategic combat | **mostly done**: ship design (#148, #175, #246), movement (#139), computed and hand-played battles (#120, #185, #187, #228), ground combat (#229); battle screen (#252); open: independent test (#227) |
 | M8 Remaining rules | diplomacy, espionage, leaders, events, council, end of game | **done**: rules in C++ (#128, #129), audience, report and proposals (#186, #188 to #190, #249, #270), council and end of game (#207), events and turn reports (#225, #257) |
-| M9 Classic AI | AI colony planner and building choice, other AI parts | **mostly done**: colonies (#140), ship building and fleets (#192), officers and leaders (#211); open: some turns that differ from the original without a proven cause (#410) |
+| M9 Classic AI | AI colony planner and building choice, other AI parts | **done**: colonies (#140), ship building and fleets (#192), officers and leaders (#211); the turns that differed from the original are explained (#410) |
 | M10 Release work, 1.0 | playable loop, options, website, release criteria | **partly done**: whole games are playable (#141, #174, #178, #182, #184), rules window and bug-fix menu (#156, #165), settings, overlays and comforts (#161, #170, #234), parity list (#162), first start and packages (#292, partly); open: larger galaxies and up to 13 empires (#163, #434), full height (#438), logging (#317), rest of the website (#64), fan tools (#31), network play (#23), mods and Lua (#158 to #160), campaign (#287, #288) |
 
 ADR 0013 (accepted 2026-12-15) puts map generator options, quality-of-life overlays and larger galaxies into 1.0.
