@@ -465,7 +465,7 @@ int Combat::internal_part(int i, int dmg, int kind, int slot) {
             S.w16(i, off, 0);
             int n = 0;
             for (int b = 0; b < 0x27; ++b) {
-                if (bit(S, i, sf::specials, b)) {
+                if (bit(S, i, sf::specials, b) && !without_points(i, b)) {  // 1.31 counts broken ones as well
                     if (n == slot) {
                         OPENMOO2_LOG_DEBUG("sim", "ship {}: special {} is destroyed", i, b);
                         set_bit(S, i, sf::damaged_specials, b);

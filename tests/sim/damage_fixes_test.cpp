@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The repairs of faults of damage and special weapons (#744 to #765, docs/re/original-bugs.md 2.6) on invented battles.
+// Every test shows what the original does without the switch and the repaired rule with it.
+#include "openmoo2/sim/damage_fixes.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/sim/tactical_moves.hpp"
+#include "tactical_cases.inc"
+#include "tactical_test_access.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+using Order = TacticalOrder::Kind;
+using Refusal = TacticalRefusal;
+using Access = TacticalTestAccess;
+
+namespace {
+
+constexpr int kMe = 1, kFoe = 2, kOther = 3;  // records: kFoe is on the other side
+constexpr int kBeam = 3, kStrongBeam = 9, kFighters = 0x1F, kFreeze = 0x20, kTrap = 0x25, kStrongest = 0x26;
+
+template <class T>
+T classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = T::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+// Three ships without weapons and devices in open space; `id` is the switch in use (empty: the original's rules).
+class Arena {
+public:
+    explicit Arena(const std::string& id) : combat_(classic_rules<CombatRules>()) {
+        static const auto tactical = classic_rules<TacticalRules>();
+        auto parsed = parse_tactical_state(tactical_cases::kBattles[0].state);
+        REQUIRE(parsed.has_value());
+        file_ = std::move(*parsed);
+        file_.pictures = {{{240, 8}, {240, 8}, {160, 10}, {240, 12}, {240, 20}}};
+        TacticalState& s = file_.state;
+        REQUIRE(s.combat.count == 4);
+        s.initiative = s.fast_forward = s.super_fast = s.impact_test = s.ai_retreat = 0;
+        s.effects = 1;
+        for (int i = 1; i < s.combat.count; ++i) {
+            strip(i);
+        }
+        for (int m = 0; m < kTacticalStacks; ++m) {
+            stacks().w16(m, mf::weapon, 0);
+        }
+        const std::vector<std::string> on{id};
+        combat_.fixes = damage_fixes_from(on);
+        battle_ = std::make_unique<TacticalBattle>(s, combat_, tactical, file_.pictures, tactical_options_from(on));
+        put(kMe, 30, 30);
+        put(kFoe, 60, 30);
+        put(kOther, 5, 60);
+    }
+    TacticalBattle& battle() { return *battle_; }
+    Combat& combat() { return battle_->combat(); }
+    TacticalState& state() { return file_.state; }
+    RecordTable& ships() { return file_.state.combat.ships; }
+    RecordTable& stacks() { return file_.state.combat.stacks; }
+    void put(int i, int x, int y) {
+        ships().w8(i, sf::grid_x, x);
+        ships().w8(i, sf::grid_y, y);
+    }
+    void speed(int i, int v) {
+        ships().w8(i, sf::base_speed, v);
+        for (const int field : {sf::speed, sf::moves_left}) {
+            ships().w16(i, field, v);
+        }
+    }
+    void weapon(int i, int slot, int id, int units) {
+        RecordTable& S = ships();
+        S.w16(i, sf::weapon(slot, sf::w_id), id);
+        S.w16(i, sf::weapon(slot, sf::w_mods), 0);
+        S.w16(i, sf::weapon(slot, sf::w_ammo), id == kFighters ? 1 : 100);
+        S.w8(i, sf::weapon(slot, sf::w_arc), 15);
+        S.w8(i, sf::weapon(slot, sf::w_state), 1);
+        S.w8(i, sf::weapon(slot, sf::w_fired), 0);
+        for (const int field : {sf::w_count, sf::w_shots}) {
+            S.w8(i, sf::weapon(slot, field), units);
+        }
+        S.w16(i, sf::weapon_unit_hp + 2 * slot, 10);
+        S.w16(i, sf::weapon_hp + 2 * slot, 10 * units);
+        S.w16(i, 0xCE + 2 * slot, 10 * units);  // full points
+    }
+    // Device number `bit`, the only one of the ship unless `slot` counts on.
+    void device(int i, int bit, int points = 10, int slot = 0) {
+        RecordTable& S = ships();
+        S.w8(i, sf::specials + bit / 8, S.u8(i, sf::specials + bit / 8) | 1 << (bit % 8));
+        S.w16(i, sf::special_hp + 2 * slot, points);
+        S.w16(i, 0xEE + 2 * slot, points);
+    }
+    // A stack of `units` from ship `from` to ship `to`.
+    void stack(int id, int from, int to, int units) {
+        RecordTable& K = stacks();
+        K.w16(0, mf::weapon, id);
+        K.w16(0, mf::owner, ships().u8(from, sf::owner));
+        K.w16(0, mf::ship, from);
+        K.w16(0, mf::target, to);
+        K.w16(0, mf::count, units);
+        K.w16(0, mf::x, ships().u8(to, sf::grid_x) * 20);
+        K.w16(0, mf::y, ships().u8(to, sf::grid_y) * 20);
+        for (const int field : {mf::partial, mf::mods}) {
+            K.w16(0, field, 0);
+        }
+        K.w16(0, mf::flight, 2000);
+        K.w8(0, mf::target_is_stack, 0);
+        K.w8(0, mf::speed, 12);
+        K.w8(0, mf::shots, 4);
+        K.w8(0, mf::state, 1);
+    }
+    // A person plays the side of kMe; goes on until kMe waits for its orders.
+    void my_turn() {
+        TacticalState& s = state();
+        s.combat.players.w8(ships().u8(kMe, sf::owner), pf::control, 0x64);
+        s.auto_attacker = s.auto_defender = 0;
+        for (int k = 0; k < 500; ++k) {
+            const auto step = battle_->step();
+            REQUIRE(battle_->unsupported().empty());
+            if (step == TacticalBattle::Step::waiting) {
+                if (s.current == kMe) {
+                    return;
+                }
+                REQUIRE(give_order(*battle_, {Order::done}) == Refusal::none);
+            }
+        }
+        FAIL("the ship never waits");
+    }
+    // Hits ship i until `done`; hull and drive hold.
+    template <class F>
+    void hit_until(int i, F done) {
+        for (int k = 0; k < 5000 && !done(); ++k) {
+            (void)combat().ship_damage(i, 6, 0, 0, 0, 0, 0, 0);
+            ships().w16(i, sf::structure_damage, 0);
+            ships().w16(i, sf::drive_hp, 100);
+        }
+        REQUIRE(done());
+    }
+
+private:
+    void strip(int i) {
+        RecordTable& S = ships();
+        for (int k = 0; k < 8; ++k) {
+            weapon(i, k, 0, 0);
+            S.w16(i, sf::special_hp + 2 * k, 0);
+            S.w16(i, 0xEE + 2 * k, 0);
+            S.w8(i, 0xB8 + k, 1);
+        }
+        for (int k = 0; k < 5; ++k) {
+            S.w8(i, sf::specials + k, 0);
+            S.w8(i, sf::damaged_specials + k, 0);
+        }
+        for (const int field : {sf::cloak_state, sf::cloak_state + 1, sf::removed, sf::departed, sf::flag_48,
+                                sf::flag_49, sf::retreating, sf::vortex_turns, sf::shield_type, 0x23}) {
+            S.w8(i, field, 0);
+        }
+        for (const int field : {sf::stasis_by, sf::black_hole_by, sf::tractor_target}) {
+            S.w8(i, field, 0xFF);
+        }
+        for (const int field :
+             {sf::structure_damage, sf::armour, sf::shield_hp, sf::shield_hp_max, sf::shield_max, sf::shield_facing,
+              sf::shield_facing + 2, sf::shield_facing + 4, sf::shield_facing + 6, sf::computer_hp, sf::computer_max}) {
+            S.w16(i, field, 0);
+        }
+        S.w16(i, sf::leader, -1);
+        S.w16(i, sf::structure_max, 500);
+        S.w8(i, sf::hull_class, 3);
+        S.w8(i, sf::drive, 2);
+        S.w16(i, sf::drive_max, 100);
+        S.w16(i, sf::drive_hp, 100);
+        S.w8(i, sf::marines, 20);
+        speed(i, 12);
+    }
+
+    TacticalFile file_;
+    CombatRules combat_;
+    std::unique_ptr<TacticalBattle> battle_;
+};
+
+// Runs `check(arena id, repaired)` with the original's rules and with the switch.
+template <class F>
+void both(const std::string& id, F check) {
+    for (const bool repaired : {false, true}) {
+        CAPTURE(id, repaired);
+        check(repaired ? id : std::string{}, repaired);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
+    both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
+        Arena a(id);
+        RecordTable& S = a.ships();
+        // Devices 5, 8 and 29; 5 was broken in an earlier battle, so the set-up gave points to 8 and 29 only.
+        a.device(kFoe, 5, 0, 7);
+        a.device(kFoe, 8, 4, 0);
+        a.device(kFoe, 29, 4, 1);
+        S.w8(kFoe, sf::damaged_specials, 1 << 5);
+        CombatRules rules = classic_rules<CombatRules>();
+        rules.fixes = damage_fixes_from(std::vector<std::string>{id});
+        Combat c(a.state().combat, rules);
+        // A repair of anything else does not bring it back.
+        c.parts_repaired(kFoe, c.weapon_points(kFoe));
+        CHECK(c.has_special(kFoe, 5) == 0);
+        // The device that loses its points is the one that breaks. 1.31 takes the one before it.
+        for (int k = 0; k < 5000 && S.i16(kFoe, sf::special_hp) > 0; ++k) {
+            (void)c.ship_damage(kFoe, 6, 0, 0, 0, 0, 0, 0);
+            S.w16(kFoe, sf::structure_damage, 0);
+            S.w16(kFoe, sf::drive_hp, 100);
+            S.w16(kFoe, sf::special_hp + 2, 100);  // the other one holds
+        }
+        for (int k = 0; k < 5000 && (S.u8(kFoe, sf::damaged_specials + 1) & 1) == 0; ++k) {  // breaks below 0
+            (void)c.ship_damage(kFoe, 6, 0, 0, 0, 0, 0, 0);
+            S.w16(kFoe, sf::structure_damage, 0);
+            S.w16(kFoe, sf::drive_hp, 100);
+            S.w16(kFoe, sf::special_hp, 1);
+            S.w16(kFoe, sf::special_hp + 2, 100);
+        }
+        CHECK((c.has_special(kFoe, 8) == 0) == repaired);
+        CHECK(c.has_special(kFoe, 29) != 0);
+        if (repaired) {
+            S.w16(kFoe, sf::special_hp, 4);
+            c.parts_repaired(kFoe, c.weapon_points(kFoe));
+            CHECK(c.has_special(kFoe, 8) != 0);
+            CHECK(c.has_special(kFoe, 5) == 0);
+        }
+    });
+}
+
+TEST_CASE("damage repairs: the speed of the animations does not change a battle (#744, #745, #748)", "[tactical]") {
+    both("fix.combat.screen_independent_rules", [](const std::string& id, bool repaired) {
+        int different = 0;
+        for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+            std::vector<std::uint8_t> ends[2];
+            std::uint32_t numbers[2] = {0, 0};
+            for (const int fast : {0, 1}) {
+                Arena a(id);
+                TacticalState& s = a.state();
+                s.super_fast = fast;
+                s.combat.rng.set_seed(seed * 6101);
+                s.auto_attacker = s.auto_defender = 1;
+                for (int i = 1; i < s.combat.count; ++i) {
+                    a.weapon(i, 0, kBeam, 6);
+                    a.weapon(i, 1, 14, 2);
+                    a.weapon(i, 2, 0x22, 1);  // turns its target
+                    a.device(i, 0x21);        // jumps
+                    a.ships().w16(i, sf::structure_max, 300);
+                }
+                (void)a.battle().play(12);
+                REQUIRE(a.battle().unsupported().empty());
+                const auto bytes = a.ships().bytes();
+                ends[fast].assign(bytes.begin(), bytes.end());
+                numbers[fast] = s.combat.rng.seed();
+            }
+            different += ends[0] != ends[1] || numbers[0] != numbers[1] ? 1 : 0;
+        }
+        CAPTURE(different);
+        CHECK((different == 0) == repaired);
+    });
+}
+
+TEST_CASE("tactical: area weapons work in the super-fast mode as well (#743)", "[tactical]") {
+    Arena a("");
+    a.state().fast_forward = 1;
+    a.put(kFoe, 34, 30);
+    a.weapon(kMe, 0, 0x2C, 10);
+    Access::fire_ship(a.battle(), kMe, kFoe);
+    CHECK(a.ships().i16(kFoe, sf::structure_damage) > 0);
+}
