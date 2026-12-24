@@ -21,6 +21,7 @@ constexpr ImportLabels kEnglish{
     .add_folder = "Folder...",
     .add_image = "Disc image...",
     .add_drive = "Disc drive",
+    .add_patch = "Patch 1.31...",
     .remove = "Remove",
     .import_now = "Import",
     .quit = "Quit",
@@ -37,6 +38,7 @@ constexpr ImportLabels kEnglish{
     .folder_key = 'f',
     .image_key = 'i',
     .drive_key = 'd',
+    .patch_key = 'p',
     .empty_searching = "Looking for installed copies...",
     .empty_none = "No installed copy was found. Add the folder of your installed game, a disc image or the disc.",
     .hint_keys = "Up/Down: choose   Enter: import   Delete: remove   Esc: stop / quit",
@@ -57,6 +59,7 @@ constexpr ImportLabels kGerman{
     .add_folder = "Ordner...",
     .add_image = "Abbild...",
     .add_drive = "Laufwerk",
+    .add_patch = "Patch 1.31...",
     .remove = "Entfernen",
     .import_now = "Importieren",
     .quit = "Beenden",
@@ -73,6 +76,7 @@ constexpr ImportLabels kGerman{
     .folder_key = 'o',
     .image_key = 'a',
     .drive_key = 'l',
+    .patch_key = 'p',
     .empty_searching = "Suche nach installierten Kopien...",
     .empty_none =
         "Es wurde keine installierte Kopie gefunden. Füge den Ordner deines installierten Spiels, ein "
@@ -144,6 +148,9 @@ std::string language_names(const std::vector<std::string>& codes, Language langu
     for (const std::string& c : codes) {
         out += (out.empty() ? "" : ", ") + name_of(c, language);
     }
+    if (out.empty()) {  // versions before 1.30 have no language files: their only texts are English
+        out = name_of("en", language);
+    }
     return out;
 }
 
@@ -154,13 +161,90 @@ std::string say(const content::Message& message, Language language) {
 namespace {
 // A patch is recognised by its files; an archive the table does not know is taken for one too.
 bool is_patch_entry(const content::SourceCheck& check) noexcept {
-    return check.readable && (check.detection.is_patch() || (check.source.kind == content::SourceKind::patch_archive &&
-                                                             check.detection.match == content::Match::unknown));
+    return check.readable && (check.detection.is_patch() || !check.patches.empty() ||
+                              (check.source.kind == content::SourceKind::patch_archive &&
+                               check.detection.match == content::Match::unknown));
+}
+
+// "English and German" for {"en", "de"}.
+std::string patch_languages(const std::vector<std::string>& codes, Language l) {
+    std::string out;
+    for (std::size_t i = 0; i < codes.size(); ++i) {
+        out += (i == 0 ? "" : i + 1 == codes.size() ? (de(l) ? " und " : " and ") : ", ") + name_of(codes[i], l);
+    }
+    return out;
+}
+
+// About a copy older than 1.31, or one that only a part of the official patches was laid over (issue #584).
+std::string describe_upgrade(const content::Detection& d, const EntryUpgrade& up, bool imported, Language l) {
+    const std::string open = up.open.empty() ? std::string{} : " (" + patch_languages(up.open, l) + ")";
+    if (!up.given.empty()) {
+        std::string out = de(l) ? " Der offizielle Patch 1.31 (" + patch_languages(up.given, l) +
+                                      ") ist in der Liste: Der Import legt ihn über diese Kopie, und dein Spiel wird "
+                                      "Version 1.31."
+                                : " The official 1.31 patch (" + patch_languages(up.given, l) +
+                                      ") is in the list: the import lays it over this copy, and your game becomes "
+                                      "version 1.31.";
+        if (!up.open.empty()) {
+            out += de(l)
+                       ? std::format(
+                             " Für die übrigen Texte{} gibt es einen eigenen Patch; hast du ihn, füge ihn auch "
+                             "hinzu.",
+                             open)
+                       : std::format(" The other texts{} have a patch of their own; if you have it, add it too.", open);
+        }
+        return out;
+    }
+    if (d.pre_131) {
+        const std::string version = d.english_texts.empty() ? std::string{} : " (" + d.english_texts + ")";
+        std::string out =
+            de(l) ? std::format(
+                        " Diese Kopie ist älter{} als Version 1.31, für die dieses Programm gemacht ist. Hast "
+                        "du den offiziellen Patch 1.31{}, füge ihn hier hinzu: mit \"Patch 1.31...\" als "
+                        "Archiv, mit \"Ordner...\" entpackt.",
+                        version, open)
+                  : std::format(
+                        " This copy is older{} than version 1.31, the one this program is made for. If you "
+                        "have the official 1.31 patch{}, add it here: with \"Patch 1.31...\" as an archive, "
+                        "with \"Folder...\" when it is unpacked.",
+                        version, open);
+        if (imported) {
+            out += de(l) ? " Dann wird dein Spiel Version 1.31; die Disc oder das Abbild brauchst du dafür nicht mehr."
+                         : " Your game then becomes version 1.31; the disc or image is not needed again.";
+        } else {
+            out += de(l) ? " Ohne ihn geht der Import auch, und du kannst ihn später nachholen."
+                         : " The import works without it too, and you can add it later.";
+        }
+        return out;
+    }
+    if (!up.open.empty()) {
+        return de(l) ? std::format(
+                           " Für weitere Texte{} gibt es einen eigenen offiziellen Patch 1.31; hast du ihn, füge "
+                           "ihn hinzu.",
+                           open)
+                     : std::format(" More texts{} have an official 1.31 patch of their own; if you have it, add it.",
+                                   open);
+    }
+    return {};
+}
+
+// What the list says about an entry that a patch is wanted for ("" = nothing special).
+std::string upgrade_status(const content::SourceCheck& check, const EntryUpgrade& up, Language l) {
+    if (!up.given.empty()) {
+        return de(l) ? "bereit, wird Version 1.31" : "ready, becomes version 1.31";
+    }
+    if (check.source.kind == content::SourceKind::imported) {
+        return de(l) ? "schon importiert, Patch 1.31 fehlt" : "imported already, 1.31 patch not added";
+    }
+    if (check.detection.pre_131) {
+        return de(l) ? "bereit, älter als 1.31" : "ready, older than 1.31";
+    }
+    return {};
 }
 }  // namespace
 
 // The colour class of a list entry.
-Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair) noexcept {
+Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair, const EntryUpgrade& upgrade) noexcept {
     if (!check.readable) {
         return Tone::bad;
     }
@@ -171,13 +255,17 @@ Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair) no
         return repair.complete ? Tone::caution : Tone::bad;
     }
     if (check.importable()) {
+        if (check.detection.pre_131 || !upgrade.given.empty()) {
+            return upgrade.given.empty() ? Tone::caution : Tone::good;
+        }
         return check.detection.match == content::Match::exact ? Tone::good : Tone::caution;
     }
     return check.detection.match == content::Match::incomplete ? Tone::caution : Tone::bad;
 }
 
 // The short state shown beside an entry.
-std::string entry_status(const content::SourceCheck& check, Language l, const EntryRepair& repair) {
+std::string entry_status(const content::SourceCheck& check, Language l, const EntryRepair& repair,
+                         const EntryUpgrade& upgrade) {
     if (!check.readable) {
         return de(l) ? "nicht lesbar" : "cannot be read";
     }
@@ -189,6 +277,11 @@ std::string entry_status(const content::SourceCheck& check, Language l, const En
     }
     if (is_patch_entry(check)) {
         return de(l) ? "Patch" : "patch";
+    }
+    if (check.importable()) {
+        if (std::string status = upgrade_status(check, upgrade, l); !status.empty()) {
+            return status;
+        }
     }
     switch (check.detection.match) {
         case content::Match::exact:
@@ -204,7 +297,8 @@ std::string entry_status(const content::SourceCheck& check, Language l, const En
 }
 
 // The explanation of the chosen entry: what was found and what to do.
-std::string describe_entry(const content::SourceCheck& check, Language l, const EntryRepair& repair) {
+std::string describe_entry(const content::SourceCheck& check, Language l, const EntryRepair& repair,
+                           const EntryUpgrade& upgrade) {
     const std::string where = check.label;
     if (check.damaged()) {
         const content::Detection& d = check.detection;
@@ -264,10 +358,31 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
     const std::string size = size_text(d.total_bytes);
     std::string out;
     if (is_patch_entry(check)) {
-        out = de(l) ? "Ein offizieller Patch. Er ist kein Spiel, liefert aber die genauen Texte der Version "
-                      "1.31. Wähle zusätzlich eine Kopie des Spiels."
-                    : "An official patch. It is not a game, but it supplies the exact texts of version 1.31. "
-                      "Also choose a copy of the game.";
+        if (std::ranges::any_of(check.patches, [](const content::PatchCheck& p) { return p.complete(); })) {
+            out = de(l) ? "Der offizielle Patch 1.31, vollständig und unverändert. Er ist kein Spiel, macht aber aus "
+                          "einer älteren Kopie die Version 1.31. Wähle dazu eine Kopie des Spiels; der Import benutzt "
+                          "den Patch von selbst."
+                        : "The official 1.31 patch, complete and unchanged. It is not a game, but it turns an older "
+                          "copy into version 1.31. Also choose a copy of the game; the import uses the patch by "
+                          "itself.";
+        } else if (!check.patches.empty()) {
+            const std::vector<std::string>& wrong = check.patches.front().wrong;
+            out = de(l) ? std::format(
+                              "Das sieht aus wie ein offizieller Patch 1.31, aber {} Datei(en) fehlen oder sind "
+                              "nicht die offiziellen: {}. Er ist kein Spiel, und der Import legt ihn nicht über "
+                              "deine Kopie. Nimm einen unveränderten Patch.",
+                              wrong.size(), file_list(wrong, 6, l))
+                        : std::format(
+                              "This looks like an official 1.31 patch, but {} file(s) are missing or are not the "
+                              "official ones: {}. It is not a game, and the import does not lay it over your "
+                              "copy. Use an unchanged patch.",
+                              wrong.size(), file_list(wrong, 6, l));
+        } else {
+            out = de(l) ? "Dieses Archiv ist kein Spiel und keiner der offiziellen Patches 1.31, die das Programm an "
+                          "ihren Dateien erkennt. Der Import legt es nicht über deine Kopie."
+                        : "This archive is not a game and none of the official 1.31 patches that the program knows by "
+                          "their files. The import does not lay it over your copy.";
+        }
         return out + "\n" + where;
     }
     switch (d.match) {
@@ -320,12 +435,12 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
                               files);
             break;
     }
-    if (d.pre_131 && d.match != content::Match::unknown) {
-        out += de(l) ? " Diese Kopie ist älter als Version 1.31. Der Remake-Modus läuft damit; der Classic-Modus ist "
-                       "auf 1.31 ausgelegt. Für die genauen 1.31-Texte füge den offiziellen Patch 1.31 als weitere "
-                       "Quelle hinzu."
-                     : " This copy is older than version 1.31. Remake mode runs with it; Classic mode is built for "
-                       "1.31. For the exact 1.31 texts, add the official 1.31 patch as another source.";
+    if (check.source.kind == content::SourceKind::imported) {
+        out = de(l) ? std::format("Dieses Spiel hast du früher importiert: {}.", d.edition_label)
+                    : std::format("This is the game you imported earlier: {}.", d.edition_label);
+    }
+    if (d.match != content::Match::unknown) {
+        out += describe_upgrade(d, upgrade, check.source.kind == content::SourceKind::imported, l);
     }
     if (!d.community_patch.empty()) {
         out += de(l) ? std::format(" Daneben liegt der Community-Patch {}; er wird für den Import nicht gebraucht.",
@@ -338,7 +453,7 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
 }
 
 // The line after an action that did not go through.
-std::string describe_notice(FlowNotice notice, Language l) {
+std::string describe_notice(FlowNotice notice, Language l, bool earlier_whole) {
     switch (notice) {
         case FlowNotice::none:
             return {};
@@ -355,6 +470,10 @@ std::string describe_notice(FlowNotice notice, Language l) {
             return de(l) ? "Die Prüfung wurde angehalten; diese Kopie steht nicht in der Liste."
                          : "The check was stopped; that copy is not in the list.";
         case FlowNotice::cancelled:
+            if (earlier_whole) {
+                return de(l) ? "Der Import wurde angehalten. Das früher importierte Spiel ist unverändert."
+                             : "The import was stopped. The game imported earlier is unchanged.";
+            }
             return de(l) ? "Der Import wurde angehalten. Was schon kopiert ist, bleibt; ein neuer Import macht dort "
                            "weiter."
                          : "The import was stopped. What was copied stays; a new import carries on from there.";
@@ -421,7 +540,12 @@ std::string describe_result(const FlowSnapshot& s, Language l) {
     for (const content::Message& note : r.note_messages) {
         out += "\n" + say(note, l);
     }
-    if (!s.classic_warning.empty()) {
+    if (r.detection.pre_131) {
+        out += de(l) ? "\nSpäter geht das im Remake so: Einstellungen (F10), \"Andere Kopie des Spiels...\"."
+                     : "\nTo do that later, in the Remake: settings (F10), \"Other copy of the game...\".";
+    }
+    // About an older copy the notes say it all, and the first start has room for 13 lines only.
+    if (!s.classic_warning.empty() && !r.detection.pre_131) {
         out += "\n" + s.classic_warning;
     }
     out += de(l) ? "\nDeine Kopie wurde nur gelesen. Die Daten liegen hier:\n"
@@ -434,6 +558,10 @@ std::string describe_result(const FlowSnapshot& s, Language l) {
 std::string describe_failure(const FlowSnapshot& s, Language l) {
     std::string out = de(l) ? "Der Import konnte nicht abgeschlossen werden:\n" : "The import could not be finished:\n";
     out += s.error_message.text.empty() ? s.error : say(s.error_message, l);
+    if (s.earlier_whole) {
+        out += de(l) ? "\nDas früher importierte Spiel ist unverändert und läuft weiter."
+                     : "\nThe game imported earlier is unchanged and still works.";
+    }
     out += de(l) ? "\nDeine Kopie wurde nicht verändert. Was schon kopiert ist, bleibt; ein neuer Import macht dort "
                    "weiter. Prüfe den freien Platz und ob die Kopie vollständig ist, oder wähle eine andere."
                  : "\nYour copy was not changed. What was copied stays; a new import carries on from there. Check the "

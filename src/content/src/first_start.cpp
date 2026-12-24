@@ -131,6 +131,23 @@ std::vector<std::string> missing_files(const EditionTable& table, const Detectio
     return out;
 }
 
+std::optional<Candidate> earlier_import(const fs::path& data_dir, const EditionTable& table) {
+    std::error_code ec;
+    if (!fs::is_regular_file(data_dir / std::string(kManifestName), ec)) {
+        return std::nullopt;
+    }
+    try {
+        Detection d;
+        d.edition_id = read_manifest(data_dir).edition_id;
+        if (older_origin(table, d)) {
+            return Candidate{SourceKind::imported, data_dir, "imported earlier"};
+        }
+    } catch (const ImportError& e) {
+        OPENMOO2_LOG_DEBUG("content", "no earlier import to offer: {}", log::untrusted(e.what()));
+    }
+    return std::nullopt;
+}
+
 SourceCheck check_source(const Candidate& source, const EditionTable& table, const PrepareOptions& options) {
     SourceCheck out;
     out.source = source;
@@ -142,6 +159,8 @@ SourceCheck check_source(const Candidate& source, const EditionTable& table, con
         out.prepared = std::make_shared<PreparedSource>(std::move(prepared));
         out.readable = true;
         out.missing = missing_files(table, out.detection);
+        out.patches = check_patches(table, out.detection);
+        out.wanted_patches = wanted_patches(table, out.detection);
     } catch (const ImportError& e) {
         out.error_code = e.code();
         out.error = e.what();

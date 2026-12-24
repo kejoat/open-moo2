@@ -1444,6 +1444,7 @@
   "OPENMOO2_DIGEST_FILE": "output of the hidden comparison of the new games of two programs (tests/content/new_game_digest_test.cpp)",
   "OPENMOO2_TURN_PERF_SAVE": "the game of the hidden measurement of the turn time (tests/save/large_galaxy_test.cpp)",
   "OPENMOO2_FILM_LOOK": "look of an old monitor for the hidden measurement of a film's cost per picture (tests/platform/film_window_test.cpp)",
+  "MOO2_PATCH_CASES": "older copies with the official patch (tests/content/older_copy_test.cpp): the owner's unpacked older editions, run by hand when the importer changes",
   "OPENMOO2_PICTURES_DIR": "writes pictures of the import screen states (synthetic copies, no game data) for looking at them",
   "OPENMOO2_STACK_REPORT": "prints the stack depth after test cases that pushed it deeper (Windows); for looking at a stack overflow",
   "OPENMOO2_TACTICAL_DRAWS": "writes the random draws of the last battle played; for finding the first draw that differs",

@@ -314,6 +314,8 @@ std::string_view to_string(SourceKind kind) noexcept {
             return "folder";
         case SourceKind::disc_image:
             return "disc-image";
+        case SourceKind::imported:
+            return "imported";
         case SourceKind::patch_archive:
             return "patch-archive";
     }

@@ -68,6 +68,17 @@ EntryRepair repair_for(const std::vector<content::SourceCheck>& entries, std::si
     return out;
 }
 
+// Which official patches the list has for entry `index`, and which would still help.
+EntryUpgrade upgrade_for(const std::vector<content::SourceCheck>& entries, std::size_t index) {
+    EntryUpgrade out;
+    for (const std::string& language : entries[index].wanted_patches) {
+        const bool given =
+            std::ranges::any_of(entries, [&](const content::SourceCheck& c) { return c.has_patch(language); });
+        (given ? out.given : out.open).push_back(language);
+    }
+    return out;
+}
+
 // What kind of source a path the player chose is.
 content::Candidate given_candidate(const fs::path& p) {
     const content::SourceKind kind = content::is_disc_image_path(p)      ? content::SourceKind::disc_image
@@ -186,6 +197,9 @@ bool ImportFlow::ready_locked(std::size_t index) const {
         return false;
     }
     const content::SourceCheck& c = state_.entries[index];
+    if (c.source.kind == content::SourceKind::imported) {
+        return c.importable() && !upgrade_for(state_.entries, index).given.empty();
+    }
     return c.importable() || (c.damaged() && repair_for(state_.entries, index).complete);
 }
 
@@ -204,7 +218,8 @@ void ImportFlow::add_checked(content::SourceCheck check) {
             return;
         }
     }
-    const bool usable = check.importable();
+    const bool usable = check.importable() && check.source.kind != content::SourceKind::imported;
+    const bool patch = !check.patches.empty();
     OPENMOO2_LOG_INFO("app", "import: checked {}, edition '{}', importable={}, damaged={}",
                       log::path_str(check.source.root), check.detection.edition_id, usable, check.damaged());
     state_.entries.push_back(std::move(check));
@@ -212,6 +227,38 @@ void ImportFlow::add_checked(content::SourceCheck check) {
     if (usable && !selected_usable) {
         state_.selected = state_.entries.size() - 1;
     }
+    if (patch) {
+        select_for_patch(state_.entries.back());
+    }
+}
+
+// The patch brings the selected copy nothing: another one in the list that wants it is selected.
+void ImportFlow::select_for_patch(const content::SourceCheck& patch) {
+    const auto wants = [&patch](const content::SourceCheck& c) {
+        return std::ranges::any_of(c.wanted_patches, [&](const std::string& l) { return patch.has_patch(l); });
+    };
+    const auto has_all = [&patch](const content::SourceCheck& c) {
+        return std::ranges::all_of(patch.detection.files, [&](const content::SourceFile& f) {
+            return std::ranges::any_of(c.detection.files, [&](const content::SourceFile& g) {
+                return f.name == g.name && f.sha256 == g.sha256;
+            });
+        });
+    };
+    const content::SourceCheck& now = state_.entries[state_.selected];
+    if (wants(now) || (ready_locked(state_.selected) && !has_all(now))) {
+        return;
+    }
+    const auto better = std::ranges::find_if(state_.entries, wants);
+    if (better != state_.entries.end()) {
+        state_.selected = static_cast<std::size_t>(better - state_.entries.begin());
+        OPENMOO2_LOG_DEBUG("app", "import: the patch is for entry {}", state_.selected);
+    }
+}
+
+// The data folder holds a whole import (a stopped or failed one leaves the earlier data as it was).
+bool ImportFlow::earlier_import_whole() const {
+    std::error_code ec;
+    return fs::is_regular_file(config_.data_dir / std::string(content::kManifestName), ec);
 }
 
 // Checks every copy found on the computer.
@@ -223,6 +270,9 @@ void ImportFlow::search() {
     post([this] {
         cancel_ = false;
         std::vector<content::Candidate> found = config_.finder();
+        if (std::optional<content::Candidate> earlier = content::earlier_import(config_.data_dir, *config_.table)) {
+            found.insert(found.begin(), std::move(*earlier));
+        }
         OPENMOO2_LOG_DEBUG("app", "import: the search found {} places", found.size());
         for (const content::Candidate& c : found) {
             if (cancel_) {
@@ -377,6 +427,7 @@ void ImportFlow::run_import() {
         }
     } catch (const content::ImportError& e) {
         const std::scoped_lock lock(mutex_);
+        state_.earlier_whole = earlier_import_whole();
         if (e.code() == "cancelled") {
             state_.phase = FlowPhase::choose;
             OPENMOO2_LOG_INFO("app", "import cancelled");
@@ -392,6 +443,7 @@ void ImportFlow::run_import() {
         OPENMOO2_LOG_ERROR("app", "import failed: {}", e.what());
         const std::scoped_lock lock(mutex_);
         state_.phase = FlowPhase::failed;
+        state_.earlier_whole = earlier_import_whole();
         state_.error_code = "io-error";
         state_.error = e.what();
         state_.error_message = {"", {}, e.what()};
@@ -424,13 +476,15 @@ void ImportFlow::set_state_for_test(FlowSnapshot state) {
     state_ = std::move(state);
 }
 
-// A copy of the state for the screen, with the repair advice worked out.
+// A copy of the state for the screen, with the advice on repairs and patches worked out.
 FlowSnapshot ImportFlow::snapshot() const {
     const std::scoped_lock lock(mutex_);
     FlowSnapshot out = state_;
     out.repair.clear();
+    out.upgrade.clear();
     for (std::size_t i = 0; i < out.entries.size(); ++i) {
         out.repair.push_back(repair_for(out.entries, i));
+        out.upgrade.push_back(upgrade_for(out.entries, i));
     }
     return out;
 }

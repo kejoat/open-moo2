@@ -25,6 +25,7 @@ namespace {
 struct ProfileRow {
     std::string_view id, label, language, english_texts;
     bool pre_131;
+    std::string_view patched_from;
 };
 struct FileRow {
     std::string_view name;
@@ -105,7 +106,7 @@ const EditionTable& builtin_edition_table() {
         EditionTable t;
         for (const ProfileRow& p : kProfileRows) {
             t.profiles.push_back({std::string(p.id), std::string(p.label), std::string(p.language),
-                                  std::string(p.english_texts), p.pre_131});
+                                  std::string(p.english_texts), p.pre_131, std::string(p.patched_from)});
         }
         for (const FileRow& f : kFileRows) {
             t.files.push_back({std::string(f.name), f.size, std::string(f.sha256), f.mask});
@@ -125,7 +126,9 @@ bool is_english_131_text(const EditionTable& table, std::string_view name, std::
             continue;
         }
         for (std::size_t p = 0; p < table.profiles.size() && p < 32; ++p) {
-            if (((f.mask >> p) & 1U) != 0 && table.profiles[p].english_texts == "1.31") {
+            // A patched older copy keeps some of its own text files: those are not official 1.31 ones by themselves.
+            if (((f.mask >> p) & 1U) != 0 && table.profiles[p].english_texts == "1.31" &&
+                table.profiles[p].patched_from.empty()) {
                 return true;
             }
         }
@@ -286,7 +289,6 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
                                           to_utf8(pos->second.path), to_utf8(entry.path())),
                               "case-clash", {to_utf8(pos->second.path), to_utf8(entry.path())});
         }
-        d.total_bytes += size;
     }
     check_listing();
     if (by_name.empty()) {
@@ -298,18 +300,15 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
         detect_community_patch(d, *patch_exe);
     }
 
-    // name -> indices of the table rows, and the union of the profile masks per name.
+    // name -> indices of the table rows
     std::unordered_map<std::string, std::vector<std::size_t>> rows_by_name;
-    std::unordered_map<std::string, std::uint32_t> name_mask;
     for (std::size_t i = 0; i < table.files.size(); ++i) {
         rows_by_name[table.files[i].name].push_back(i);
-        name_mask[table.files[i].name] |= table.files[i].mask;
     }
 
     std::size_t done = 0;
-    std::vector<std::uint32_t> hash_mask;  // per source file: profiles whose entry equals the file
+    std::vector<SourceFile> files;
     for (auto& [name, file] : by_name) {
-        std::uint32_t mask = 0;
         if (on_file) {
             on_file(name);
         }
@@ -325,19 +324,43 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
             if (size_known &&
                 file.damage.empty()) {  // hash only files whose size can match: cheap rejection of modded files
                 file.sha256 = hash_file(file.path);
-                for (const std::size_t r : rows->second) {
-                    if (table.files[r].sha256 == file.sha256) {
-                        mask |= table.files[r].mask;
-                        file.known = true;
-                    }
-                }
             }
         }
-        hash_mask.push_back(mask);
-        d.files.push_back(file);
+        files.push_back(file);
         if (progress) {
             progress("hash", ++done, by_name.size());
         }
+    }
+
+    Detection found = identify(data_root, std::move(files), table);
+    found.community_patch = d.community_patch;
+    found.community_patch_build = d.community_patch_build;
+    found.community_patch_folder = d.community_patch_folder;
+    found.community_patch_lbx = d.community_patch_lbx;
+    OPENMOO2_LOG_INFO("content", "detected '{}' ({}) in {}: {} files", found.edition_id, to_string(found.match),
+                      to_utf8(data_root), found.files.size());
+    return found;
+}
+
+// The edition the files belong to: their names and hashes against every profile of the table.
+Detection identify(const std::filesystem::path& data_root, std::vector<SourceFile> files, const EditionTable& table) {
+    Detection d;
+    d.data_root = data_root;
+    d.files = std::move(files);
+    std::ranges::sort(d.files, [](const SourceFile& a, const SourceFile& b) { return a.name < b.name; });
+    // Per name the union of the profile masks, per name and hash the profiles that hold exactly this file.
+    std::unordered_map<std::string, std::uint32_t> name_mask;
+    std::unordered_map<std::string, std::uint32_t> file_mask;
+    for (const KnownFile& k : table.files) {
+        name_mask[k.name] |= k.mask;
+        file_mask[k.name + '|' + k.sha256] |= k.mask;
+    }
+    std::vector<std::uint32_t> hash_mask;  // per source file: profiles whose entry equals the file
+    for (SourceFile& f : d.files) {
+        const auto same = f.sha256.empty() ? file_mask.end() : file_mask.find(f.name + '|' + f.sha256);
+        f.known = same != file_mask.end();
+        hash_mask.push_back(f.known ? same->second : 0U);
+        d.total_bytes += f.size;
     }
 
     OPENMOO2_LOG_DEBUG("content", "{} LBX files, {} bytes, {} equal to a known one", d.files.size(), d.total_bytes,
@@ -417,13 +440,97 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
     }
 
     for (const auto& [table_name, lang] : kLanguageTables) {
-        if (by_name.contains(std::string(table_name))) {
+        if (std::ranges::any_of(d.files, [&](const SourceFile& f) { return f.name == table_name; })) {
             d.languages.emplace_back(lang);
         }
     }
-    OPENMOO2_LOG_INFO("content", "detected '{}' ({}) in {}: {} files", d.edition_id, to_string(d.match),
-                      to_utf8(data_root), d.files.size());
     return d;
+}
+
+bool edition_has(const EditionTable& table, std::string_view id, std::string_view name) {
+    const auto p = profile_index(table, id);
+    return p && std::ranges::any_of(table.files,
+                                    [&](const KnownFile& k) { return k.name == name && ((k.mask >> *p) & 1U) != 0; });
+}
+
+namespace {
+
+// The files of a patch that the source lacks or holds in another version.
+std::vector<std::string> wrong_files(const EditionTable& table, std::size_t patch, const Detection& source,
+                                     std::size_t& of) {
+    std::vector<std::string> wrong;
+    of = 0;
+    for (const KnownFile& k : table.files) {
+        if (((k.mask >> patch) & 1U) == 0) {
+            continue;
+        }
+        ++of;
+        if (!std::ranges::any_of(source.files,
+                                 [&](const SourceFile& f) { return f.name == k.name && f.sha256 == k.sha256; })) {
+            wrong.push_back(k.name);
+        }
+    }
+    std::ranges::sort(wrong);
+    return wrong;
+}
+
+constexpr std::string_view kPatchPrefix = "patch-";
+
+}  // namespace
+
+std::vector<PatchCheck> check_patches(const EditionTable& table, const Detection& source) {
+    std::vector<PatchCheck> complete;
+    std::optional<PatchCheck> nearest;
+    std::size_t nearest_equal = 0;
+    for (std::size_t p = 0; p < table.profiles.size(); ++p) {
+        const EditionProfile& profile = table.profiles[p];
+        if (!profile.id.starts_with(kPatchPrefix)) {
+            continue;
+        }
+        std::size_t of = 0;
+        PatchCheck check{profile.id, profile.label, profile.language_hint, wrong_files(table, p, source, of)};
+        const std::size_t equal = of - check.wrong.size();
+        // A whole game holds the patch's files too, among many others: that is no patch.
+        if (source.files.size() > 2 * of || 2 * equal < of || equal == 0) {
+            continue;
+        }
+        if (check.complete()) {
+            complete.push_back(std::move(check));
+        } else if (equal > nearest_equal) {
+            nearest = std::move(check);
+            nearest_equal = equal;
+        }
+    }
+    if (complete.empty() && nearest) {
+        complete.push_back(std::move(*nearest));
+    }
+    OPENMOO2_LOG_TRACE("content", "{} official patches in {}", complete.size(), log::path_str(source.data_root));
+    return complete;
+}
+
+bool older_origin(const EditionTable& table, const Detection& game) {
+    const auto p = profile_index(table, game.edition_id);
+    return p && (table.profiles[*p].pre_131 || !table.profiles[*p].patched_from.empty());
+}
+
+std::vector<std::string> wanted_patches(const EditionTable& table, const Detection& game) {
+    std::vector<std::string> out;
+    if (!game.importable() || !older_origin(table, game)) {
+        return out;
+    }
+    for (std::size_t p = 0; p < table.profiles.size(); ++p) {
+        const EditionProfile& profile = table.profiles[p];
+        if (!profile.id.starts_with(kPatchPrefix) ||
+            (profile.language_hint != "en" &&
+             std::ranges::find(game.languages, profile.language_hint) == game.languages.end())) {
+            continue;
+        }
+        std::size_t of = 0;
+        if (!wrong_files(table, p, game, of).empty()) {
+            out.push_back(profile.language_hint);
+        }
+    }
+    return out;
 }
 
 }  // namespace openmoo2::content

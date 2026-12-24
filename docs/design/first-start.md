@@ -46,6 +46,14 @@ picture and rules, and before the import there is none; the Classic flag only de
   `progress(stage, done, total)` and the `FileFn` hook (the name of the file in work) feed the bar and the line under
   it; both may throw `ImportError("cancelled")`, which is how the Stop button ends a check or an import at the next
   file.
+- **Older copy + official patch = 1.31** (#584, decided as S83): `content::check_patches` recognises a patch by the
+  hashes of all its files, `wanted_patches` says which languages an older copy can use (both in `SourceCheck`), and
+  `import_data` lays the patch over the copy (`docs/tools/import.md`). `EntryUpgrade` (per entry, in the snapshot) holds
+  what is given in the list and what is still open: it decides the button *Patch 1.31...*, the state word and the
+  sentence. The game imported earlier is put into the list (`SourceKind::imported`) while a patch could still help; it
+  can be imported only together with one. No text names an address of the patch; a test looks for one.
+- **All or nothing over an earlier import** (#584): new files wait in `import-new`; `exchange_data` moves them when all
+  are checked, `finish_staged_import` (called at the start of the program) ends an exchange that was broken off.
 - **Damaged is not different** (#292): `formats::check_lbx_layout` reads the header and the offset table of every
   archive (a few KB per file) and compares the table's last offset with the real size: cut off, truncated table, not an
   archive, unreadable = *damaged*; a file with an unknown hash and a sound structure stays *different*. `Detection::damaged`
@@ -71,7 +79,7 @@ picture and rules, and before the import there is none; the Classic flag only de
 ## Tests
 
 `tests/render/plain_font_test.cpp`, `tests/content/first_start_test.cpp`, `tests/app/import_flow_test.cpp`,
-`tests/app/import_screen_test.cpp` (states, clicks and keys, that the German texts fit their boxes, that scripted starts do
+`tests/app/import_patch_test.cpp` (older copies and patches), `tests/app/import_screen_test.cpp` (states, clicks and keys, that the German texts fit their boxes, that scripted starts do
 not open the screen; `OPENMOO2_PICTURES_DIR=<folder>` writes a picture of every state at 640x480 and 1280x720). All
 fixtures are synthetic folders and disc images with a made-up edition table; no test opens a system dialog.
 

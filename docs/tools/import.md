@@ -36,6 +36,13 @@ An import never writes into a folder that is not its own (#319), so it cannot ch
 
 Anything else is refused with `target-not-ours`, also in a dry run, and nothing is written. Use an empty or a new folder.
 
+**Over an earlier import: everything or nothing (#584).** When the folder holds an import already, new files are first
+written to `import-new` below it and checked there; what is right already is not written again. Only when every file is
+there do they take the places of the old ones, the manifest last. A stop, a full disk or a fault before that leaves the
+old import as it was (the next run goes on with the files that wait there); a fault during the exchange puts the old
+files back; and if the program is killed in the middle of the exchange, the next start of the game or the next import
+ends it. For that time the folder needs room for the changed files twice.
+
 ## Finding the game (`detect`, `run` without `--source`)
 
 | Source | How |
@@ -44,7 +51,7 @@ Anything else is refused with `target-not-ours`, also in a dry run, and nothing 
 | GOG, Linux and macOS (#33) | **Heroic**: `gog_store/installed.json` (entry with `appName` 1207661633, `install_path`) in `$XDG_CONFIG_HOME/heroic` (default `~/.config/heroic`), the Flatpak config `~/.var/app/com.heroicgameslauncher.hgl/config/heroic`, on macOS `~/Library/Application Support/heroic`. **Lutris**: game configs `*.yml` in `~/.config/lutris/games` (and the Flatpak `~/.var/app/net.lutris.Lutris/config/lutris/games`) whose slug or name is Master of Orion II or whose `service_id` is 1207661633; the folder of `exe`, `main_file`, `working_dir` or `prefix` or up to three levels above it that holds the LBX files. **Wine prefixes**: `$WINEPREFIX`, `~/.wine`, and the sub folders (two levels) of `~/Games`, `~/.local/share/wineprefixes`, Bottles, and on macOS CrossOver and Whisky bottles; in each `drive_c/GOG Games/*` and `drive_c/Program Files (x86)/GOG Galaxy/Games/*` (only folders named like Master of Orion II or with `goggame-1207661633.info`; Master of Orion 1 is skipped). **Unpack folders**: `~/GOG Games/*`, `~/Games/*`, `~/Games/Heroic/*` (same name test) |
 | Steam | Windows: `HKCU\Software\Valve\Steam` `SteamPath` (also the machine-wide key); Linux: `~/.steam/steam`, `$XDG_DATA_HOME/Steam` (`~/.local/share/Steam`), the Flatpak Steam folder; macOS: `~/Library/Application Support/Steam`. In each: `steamapps/libraryfolders.vdf` (all libraries, new and old format) and `steamapps/appmanifest_410980.acf` (`installdir`) |
 | a folder | `--source`: the retail CD content copied to a folder, an installed retail game, an install with the 1.50 patch. The data folder is searched up to 3 levels below the given one (e.g. `MPS/ORION2`) |
-| an official 1.31 patch archive (#63) | `--source` with a `.zip` (English or German patch). Never the main source: it holds only the changed files, not a whole game (error `patch-only-source` when given alone). Only `*.LBX` members are extracted (to the scratch folder, removed afterwards); executables and readmes are never extracted or run. Own zip reader with its own deflate decoder (stored and deflate only; other methods: `archive-unsupported`; damaged archive: `archive-invalid`) |
+| an official 1.31 patch archive (#63) | `--source` with a `.zip` (English or German patch). Never the main source, wherever it is named: it holds only the changed files, not a whole game. Given alone it is laid over the game imported earlier (#584); without one: error `patch-only-source`. Only `*.LBX` members are extracted (to the scratch folder, removed afterwards); executables and readmes are never extracted or run. Own zip reader with its own deflate decoder (stored and deflate only; other methods: `archive-unsupported`; damaged archive: `archive-invalid`) |
 | a disc image (#32) | `--source` with `.iso`, `.cue` or `.bin` (raw MODE1/2352 or MODE2/2352, with or without cue sheet), `.img` or `.ccd` (CloneCD), `.mds`/`.mdf` (Alcohol 120 %: the `.mdf` data file with or without its `.mds` descriptor next to it). ISO 9660 only (no Joliet or Rock Ridge; the game disc's plain names hold everything), first data track, audio tracks are ignored. The `*.LBX` files are extracted to a scratch folder first (`--scratch-dir`, else `$OPENMOO2_SCRATCH_DIR`, else the temp folder; about 330 MB for the retail CD) and removed when the command ends. NRG, CHD and the like: error `disc-image-unsupported`, convert to ISO or BIN/CUE |
 
 The Linux and macOS locations are only read (never written); the paths are tested with synthetic folder trees
@@ -55,7 +62,7 @@ been checked on a Mac (ADR 0010: macOS is only built in CI).
 
 A French or German box CD of version 1.31 still carries the **1.30** English texts; the official English 1.31 texts
 exist on English installs and in the GOG and Steam data. `import run` therefore takes several `--source` (or, without
-`--source`, all installs it finds): **the first is the main source**, all files come from it. Only if some of the six
+`--source`, all installs it finds): **the first game is the main source** (an official patch is never one), all files come from it. Only if some of the six
 English text files that exist under one name only (`HESTRNGS`, `HELP`, `IFONTS`, `WARNING`, `INSTALL`, `FILEDATA`,
 all `.LBX`) are not the official 1.31 ones, the other sources are searched for them; a file is taken **only if its
 SHA-256 is that of an official 1.31 English text file in the edition table** (profiles whose `english_texts` is 1.31).
@@ -67,6 +74,37 @@ The result says what the data holds: `english_texts` (`1.31`, or the older level
 `text_source`. Without an English 1.31 source the CD's files are imported and the note says that the English texts are
 the 1.30 ones and how to get the exact ones; when a patch archive was already given, the note instead names the files that are in none of the given sources and does not suggest the patch again (#95). An unusable extra source is a note (`notes`), not an error. Order matters:
 give the English install first if you want it to be the main source.
+
+### An older copy and the official patch become version 1.31 (#584)
+
+Give an older copy (1.1, 1.2, 1.30: a disc, an image, a folder) and the official 1.31 patch (its `.zip` or the unpacked
+folder) as two `--source`, in any order: the whole patch is laid over the copy, file by file, as the patch does in an
+installed game. Only the imported data changes, never the player's copy.
+
+| Older copy | Patch | Result (`edition`) | From the patch | Texts |
+|---|---|---|---|---|
+| 1.1 | English | `cd-1.1-patched-en` | 27 files | English 1.31 |
+| 1.2 | English | `installed-1.2-patched-en` | 26 files | English 1.31 |
+| 1.30 | English | `cd-1.30-patched-en` | 17 files | English 1.31, German 1.30 (a note says so) |
+| 1.30 | German | `cd-1.30-patched-de` | 15 files | German 1.31, English 1.30 (a note says so) |
+| 1.30 | English and German | `cd-1.30-patched-en-de` | 20 files | English and German 1.31 |
+
+The French, Italian and Spanish texts of a 1.30 disc stay as they are: the official patch exists in English and German
+only (a note says so). Rules:
+
+- A patch is used only when every one of its files is there and has the known hash. Otherwise the note
+  `note-patch-changed` names the wrong files; an archive that is none of the known patches gets `note-patch-unknown`.
+- It must fit: the German patch is for a copy with German texts, so it is not laid over 1.1 or 1.2 (`note-patch-unfit`).
+  The outcome is worked out before anything is written; if it is not a 1.31 edition of the table, the patch is not used.
+- In all these cases the import does what it does without a patch (the older data with its warning; single official
+  texts as in the next section), and says it. There is never a mixture without a word.
+- Later: `import run --source <patch>` alone lays the patch over the game imported earlier; the copy is not needed
+  again. First one language and later the other gives the same data as both at once.
+- A copy that is 1.31 of itself is not changed by this: there the patch supplies its texts only, as before.
+
+The result fields `patched_from` (label of the older edition), `patch_source` and `patch_files` say what was done; the
+manifest keeps `patched_from` (edition id) and `patch_source`. OpenMOO2 neither contains the patch nor says where to get
+it: its files belong to the publisher.
 
 ### Official 1.31 patch archives (#63)
 
@@ -81,8 +119,8 @@ contents, edition ids `patch-1.31-en` and `patch-1.31-de`). Facts measured 2026-
 The English patch replaces two of the six English text files (`HESTRNGS.LBX`, `HELP.LBX`, taken by SHA-256 as above);
 `IFONTS`, `WARNING`, `INSTALL` and `FILEDATA` are not in it, so a French or German box CD plus the patch still reports
 English texts 1.30 (verified 2026-12-14) and the Classic warning stays until an English 1.31 install is added as a
-source. A source with none of the still missing files (e.g. the English patch next to a German 1.30 box CD, whose
-`HESTRNGS` and `HELP` already are the 1.31 ones) is no error: it adds a note, no text file is replaced (#83). The German patch likewise replaces `HGSTRNGS.LBX` and `GER_HELP.LBX` (result fields
+source. That is about copies that are 1.31 themselves; an older copy gets the whole patch (above). A source with none of
+the still missing files is no error: it adds a note, no text file is replaced (#83). The German patch likewise replaces `HGSTRNGS.LBX` and `GER_HELP.LBX` (result fields
 `german_texts`, `german_texts_source`). A patch that matches nothing new is only ignored (a note).
 
 **Classic text warning:** Classic mode is the official 1.31, so an import that leaves English texts at 1.30 (or
@@ -118,7 +156,8 @@ All official versions are recognised (ADR 0001). Data older than 1.31 (`cd-1.1`,
 **imported, with a warning**: `detect` shows `pre_1_31: yes`, `differs_from_1_31` (files whose hash differs from the
 official 1.31 CD data) and `missing_for_1_31` (files an English 1.31 game has that the source lacks); `run` repeats it
 in `notes` (with the first differing names). The remake's Classic mode is built for 1.31 data, so such an import is a
-fallback until the player has a newer source; nothing is blocked (it is the player's own data).
+fallback until the player adds the official patch (#584, above) or has a newer source; nothing is blocked (it is the
+player's own data).
 Measured on the owner's copies (2026-12-13): 1.2 (352 LBX, English only, no multilingual string tables): 284 files
 differ, 21 missing; 1.30 CD: 54 differ, none missing; 1.1 CD content: 32 differ, 8 missing.
 
@@ -144,6 +183,8 @@ generated by `scripts/gen_edition_table.py` from the owner's copies). The editio
 | `installed-1.31-en` | English 1.31 install, also with the community 1.50 patch (same LBX data) |
 | `digital-1.40b-en` | GOG and Steam, English (1.31 data with seven 1.40b-era LBX revisions) |
 | `digital-1.31-de` | GOG and Steam, German (official 1.31) |
+| `patch-1.31-en`, `patch-1.31-de` | the official 1.31 patch, English and German (no game of its own) |
+| `cd-1.1-patched-en`, `installed-1.2-patched-en`, `cd-1.30-patched-en`, `cd-1.30-patched-de`, `cd-1.30-patched-en-de` | an older copy with the official patch over it, by the import or in the installed game (#584) |
 
 `languages` lists the text sets present (a string table `H?STRNGS.LBX` per language: en, de, fr, it, es);
 `language_hint` is what the box or store sets by default (the game chooses the text language in its executable, not in
@@ -160,6 +201,8 @@ docstring) and to `original/README.md`.
 openmoo2-tool import detect
 openmoo2-tool import run --dry-run
 openmoo2-tool import run --source "D:\Games\Master of Orion 2"
+openmoo2-tool import run --source D:\ --source "C:\Downloads\patch.zip"
+openmoo2-tool import run --source "C:\Downloads\patch.zip"
 openmoo2-tool --json import detect --source ~/moo2
 openmoo2-tool import verify
 ```
@@ -172,11 +215,11 @@ Success: `{"ok": true, "data": {...}}`, all values strings. Failure: `{"ok": fal
 `detect`: `sources` (count) and per source `N` (from 1): `source.N.kind` (`gog`, `steam`, `folder`, `disc-image`, `patch-archive`), `.path`, `.origin`,
 `.data_root`, `.edition` (id or `unknown`), `.edition_label`, `.match`, `.languages` (comma separated),
 `.language_hint`, `.community_patch`, `.community_patch_build`, `.community_patch_folder` (`yes` when `150/ENABLE.CFG` exists), `.community_patch_overlay_lbx`, `.files`, `.known_files`, `.bytes`, `.closest` (best edition with counts),
-`.importable` (`yes`/`no`: can be imported on its own; `no` also for a copy with damaged files and for a patch), `.damaged_files`, `.damaged` (see above), `.edition_english_texts`, `.pre_1_31` (`yes`/`no`), and for older data `.differs_from_1_31` and `.missing_for_1_31` (counts); `.error` instead when an automatically found source cannot be read.
+`.importable` (`yes`/`no`: can be imported on its own; `no` also for a copy with damaged files and for a patch), `.damaged_files`, `.damaged` (see above), `.patch` (the official patches in this source, by id), `.patch_wrong_files` (their files that are missing or changed), `.wanted_patches` (languages of the official patches that would bring this copy to 1.31), `.edition_english_texts`, `.pre_1_31` (`yes`/`no`), and for older data `.differs_from_1_31` and `.missing_for_1_31` (counts); `.error` instead when an automatically found source cannot be read.
 
-`run`: `source` (folder, or the image with its volume name), `source_kind` (`folder`, `disc-image`, `patch-archive` for an extra source, `gog`, `steam`), the edition fields as above (no prefix; the edition's English text level is `edition_english_texts`), `data_dir`, `dry_run`, `copied` (with
+`run`: `source` (folder, or the image with its volume name), `source_kind` (`folder`, `disc-image`, `gog`, `steam`, `imported` when a patch was laid over the game imported earlier), the edition fields as above (no prefix; the edition's English text level is `edition_english_texts`), `data_dir`, `dry_run`, `copied` (with
 `--dry-run`: would be copied), `skipped` (already correct), `removed` (files of an earlier import the source no longer
-has), `bytes_copied`, `manifest` (path, empty for a dry run), `english_texts`, `english_texts_note`, `text_files_replaced`, `damaged_replaced`, `text_source`, `english_texts_source`, `german_texts` (`1.31`/`1.30`, empty without German files), `german_texts_source`, `classic_texts_warning`, `classic_warning`, `notes` (` | ` separated). Without `--source` the discovered installations are tried
+has), `bytes_copied`, `manifest` (path, empty for a dry run), `patched_from`, `patch_source`, `patch_files` (empty when no patch was laid over an older copy), `english_texts`, `english_texts_note`, `text_files_replaced`, `damaged_replaced`, `text_source`, `english_texts_source`, `german_texts` (`1.31`/`1.30`, empty without German files), `german_texts_source`, `classic_texts_warning`, `classic_warning`, `notes` (` | ` separated). Without `--source` the discovered installations are tried
 in order (GOG, Steam) until one imports.
 
 `verify`: `data_dir`, `edition`, `edition_label`, `languages`, `files`, `ok`, `missing`, `different`. Fails with
@@ -185,7 +228,8 @@ in order (GOG, Steam) until one imports.
 ### Import manifest
 
 `<data folder>/import-manifest.json`, written after a successful import, identical for an identical re-import (no
-time stamps): `format` (1), `tool`, `source`, `edition`, `edition_label`, `match`, `community_patch`, `languages`, and
+time stamps): `format` (1), `tool`, `source`, `edition`, `edition_label`, `match`, `community_patch`, `english_texts`,
+`text_source`, `patched_from`, `patch_source`, `languages`, and
 `files`: one line per file `{"name", "size", "sha256", "known"}` (`known` = the hash occurs in the edition table).
 It is written one file per line; `verify` reads that layout.
 
@@ -203,4 +247,6 @@ while it is copied and read back from the target afterwards; copies are written 
 interrupted run leaves only `.part` files. Tests: `tests/content/importer_test.cpp` (synthetic folders and a fake edition
 table); the disc readers live in `src/formats` (`disc.hpp`: ISO 9660, cue sheets, MDS descriptors, raw sectors; `zip.hpp`: zip reader and deflate decoder, fuzz target `fuzz_zip`; errors are values, bounded reads; tests `tests/formats/disc_test.cpp` build synthetic images, libFuzzer target `fuzz_disc` with seeds from `tests/fuzz/make_disc_seeds.py`); disc, text and location tests: `tests/content/sources_test.cpp`. With `MOO2_IMPORT_SOURCES` set (entries `folder|edition-id|languages` separated by `;`, optional
 `MOO2_IMPORT_WORK` for the scratch folder) the test also imports your real folders and checks edition, language,
-verified copy and idempotence.
+verified copy and idempotence. Older copies and patches: `tests/content/older_copy_test.cpp` (made-up files, and the
+built-in table by its hashes); with `MOO2_PATCH_CASES` (`game|patch[+patch]|edition-id`, separated by `;`) it also
+imports your real ones and compares the result with the patch copied over the game by hand.
