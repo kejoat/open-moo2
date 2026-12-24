@@ -1,0 +1,92 @@
+---
+title: Werkzeuge für Fans und Modder
+description: Was das Kommandozeilen-Programm openmoo2-tool mit deiner eigenen Kopie von Master of Orion II kann, drei Beispiele zum Abschreiben und was du nicht veröffentlichen darfst.
+sidebar:
+  order: 1
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+
+`openmoo2-tool` ist ein kleines Programm für die Kommandozeile. Es gehört zu OpenMOO2 und sieht in **deine eigene** Kopie
+von Master of Orion II: Es findet das Spiel, nennt seine Version und macht aus Bildern, Klängen, Texten und Spielständen
+Dateien, die du mit gewöhnlichen Programmen öffnen kannst.
+
+:::note[Noch keine Veröffentlichung]
+Es gibt noch keine Version von OpenMOO2 zum Herunterladen. Vorerst bekommst du das Werkzeug, indem du
+[OpenMOO2 aus dem Quelltext baust](https://github.com/kejoat/open-moo2/blob/main/docs/building.md). Das ist für
+Entwickler gedacht.
+:::
+
+## Was es kann
+
+| Du möchtest | Befehle |
+| --- | --- |
+| dein Spiel finden, seine Version sehen und seine Daten für OpenMOO2 kopieren | `import detect`, `import run`, `import verify` |
+| in ein Archiv sehen (die `.LBX`-Dateien enthalten fast alle Spieldaten) | `lbx list`, `lbx info`, `lbx extract` |
+| Bilder und Animationen als PNG speichern | `image info`, `image export`, `palette export` |
+| die Schriften ansehen oder eigene Wörter damit schreiben | `font info`, `font render` |
+| die Texte lesen | `text list`, `text dump` |
+| Klänge und Musik als WAV speichern | `sound list`, `sound export`, `sound track` |
+| Einzelbilder und Ton der Filme speichern | `video info`, `video frame`, `video export` |
+| in einen Spielstand sehen oder ihn zwischen Original und OpenMOO2 umwandeln | `save info`, `save dump`, `save sidecar`, `save convert` |
+
+Dein Spiel wird nie geändert: Das Werkzeug liest es nur. Was es schreibt, landet in dem Ordner, den du nennst (und bei
+`import run` im Datenordner von OpenMOO2). Vorhandene Dateien überschreibt es nur, wenn du das verlangst.
+
+Ein zweites Programm, `openmoo2-viewer`, zeigt Archive, Bilder, Animationen und Schriften in einem Fenster
+([zur Seite](https://github.com/kejoat/open-moo2/blob/main/docs/tools/viewer.md)). Die verlinkten Seiten im Quelltext
+sind auf Englisch.
+
+## Drei Beispiele zum Anfangen
+
+Öffne ein Terminal in dem Ordner, in dem das Programm liegt. In PowerShell schreibst du `.\openmoo2-tool` statt
+`openmoo2-tool`. Ersetze `C:\Games\Master of Orion 2` durch den Ordner deines Spiels und behalte die
+Anführungszeichen.
+
+**1. Welche Version habe ich?** Ohne weitere Angaben sucht das Werkzeug Installationen von GOG und Steam. Einen anderen
+Ordner oder ein CD-Abbild nennst du selbst:
+
+```
+openmoo2-tool import detect
+openmoo2-tool import detect --source "C:\Games\Master of Orion 2"
+```
+
+**2. Ein Bild als PNG-Datei speichern**, in einen neuen Ordner `my-pictures`. Der erste Befehl zeigt die
+Bilder eines Archivs, der zweite speichert den Eintrag 21:
+
+```
+openmoo2-tool image info "C:\Games\Master of Orion 2\MAINMENU.LBX"
+openmoo2-tool image export "C:\Games\Master of Orion 2\MAINMENU.LBX" 21 --out my-pictures
+```
+
+**3. Was steht in meinem Spielstand?** Sternzeit, Zahl der Sterne und Kolonien und die Reiche eines Spielstands des
+Originals (hier der erste Speicherplatz):
+
+```
+openmoo2-tool save info "C:\Games\Master of Orion 2\SAVE1.GAM"
+```
+
+Jeder Befehl erklärt sich mit `--help`, zum Beispiel `openmoo2-tool image export --help`. Die Ausgaben des Werkzeugs
+sind auf Englisch.
+
+## Mehr lesen
+
+- [Alle Befehle, Seite für Seite](https://github.com/kejoat/open-moo2/blob/main/docs/tools/README.md)
+- [Für Programme und KI-Agenten](https://github.com/kejoat/open-moo2/blob/main/docs/tools/for-ai-agents.md): Antworten
+  mit `--json`, Exit-Codes und Fehlercodes
+- [Regeltabellen für Modder](https://github.com/kejoat/open-moo2/blob/main/docs/tools/rule-tables.md): die Zahlen der
+  Regeln als einfache Textdateien
+
+## Was du nicht veröffentlichen darfst
+
+Das Programm enthält keine Spieldaten. Aber fast alles, was es aus deinen Dateien liest, **ist** Spieldaten, und das
+Spiel wird noch verkauft. Lade das Folgende nicht hoch, poste es nicht und lege es nicht in ein eigenes Projekt:
+
+- Bilder, Paletten, Schriften, Klänge, Musik, Einzelbilder und Ton der Filme;
+- Texte und Namen aus dem Spiel;
+- Spielstände und ihre Auszüge (sie enthalten Namen).
+
+Behalte das für dich. Dateinamen, Nummern von Einträgen, Größen, Anzahlen und Prüfsummen darfst du weitergeben. Die
+Antworten der `import`-Befehle zeigen Ordnerpfade deines Rechners: Entferne sie, bevor du eine Antwort veröffentlichst.
+
+<PageNotes checked="die Befehle mit der Entwicklungsversion von openmoo2-tool und eigenen Kopien des Spiels (2026-12-24)." words="Werkzeug, Tool, Kommandozeile, Modding, auspacken, LBX, Bilder, Sprites, Klänge, Musik, Schriften, Texte, Spielstand, Export, PNG, WAV, KI" />
