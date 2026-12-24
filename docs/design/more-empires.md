@@ -1,6 +1,6 @@
 # Up to 13 empires (issue #434)
 
-Status 2026-12-24: the steps 1 to 6 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3; what lives only while the program runs and what a player may see, section 2.4); no game uses more than 8 empires. Decided by the owner: the Remake allows as many empires as there are races, **up
+Status 2026-12-24: the steps 1 to 7 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3; what lives only while the program runs and what a player may see, section 2.4; the records and the Remake's save, section 2.5); no menu starts a game with more than 8 empires yet. Decided by the owner: the Remake allows as many empires as there are races, **up
 to 13, each race once**; a custom race takes the place of the race whose picture it uses; **Classic stays at eight**.
 This is step 4 of [`large-galaxies.md`](large-galaxies.md) (#163). Offsets are those of
 [`../re/formats/save.md`](../re/formats/save.md). *Estimate* marks what was not measured.
@@ -98,8 +98,8 @@ empire_bits(record, field)  -> 16 bits: the old byte, plus the extension byte in
 | new typed records for both modes | cleanest, but rewrites the simulation at once; no small steps |
 | layout 2 for every Remake game | two layouts for the same rules; loses the export to the original |
 
-**Speed in Classic:** one comparison per access; the table strides become variables. Each step measures the turn benchmark
-and may cost at most 1 %.
+**Speed in Classic:** one comparison per access; the table strides become variables. **Limit (owner, 2026-12-24): all steps together may
+cost at most 2 % of the turn time of batch 112**, the last program before step 1; measured directly against it (section 2.5).
 
 **Codes** go through one small per-game description (`EmpireLayout`: slots, first special code, android code, native code):
 
@@ -120,7 +120,7 @@ the empire, because there the old result would have no meaning.
 
 **Save:**
 - Layout 1 writes exactly today's bytes, in the original's format and in the Remake's.
-- Layout 2 exists only in the Remake format: record layout version 2 for star, player, colony and ship (the ship for its codes), 13 player slots, and one new critical section for the values per empire from the end of the original file. Older programs refuse such a file with a clear message, as the format already demands.
+- Layout 2 exists only in the Remake format: record layout version 2 for star, player, colony and ship (the ship for its codes), 13 player slots, and one new critical section (`EMPS`) for the values per empire from the end of the original file. Older programs refuse such a file with a clear message, as the format already demands.
 - `SaveLayout` (`save.hpp:183`) gets the player slots and record sizes. Export to the original, and the original's own format, are refused with more than 8 empires, with the reason.
 - **Migration:** old files load as layout 1 and stay so; nothing is converted on disk. A function 1 -> 2 (append zeros or "none", translate the codes) exists for the generator and tests: *1 -> 2 -> 1 gives the same bytes*.
 
@@ -263,6 +263,50 @@ code did not change: probably the place of the code in the program (*hypothesis*
 the ranges of the sections come with the save (7). The generator (8), the colours and picture numbers (9), the
 comparisons of owners in the drawing code of `src/ui` and the command line's `--report` and `--audience` (10).
 
+### 2.5 What step 7 built
+
+A game for more than 8 empires can be kept in memory, saved, loaded and played; only tests make one so far.
+
+| Part | What |
+|---|---|
+| `save::RecordBytes` (`raw` of a star, player or colony) | the original's bytes, or those and the extension; `size()` tells which |
+| `SaveLayout::wide` | 13 player slots, the wide record sizes, and at the very end of the image `SaveFile::wide_tail` |
+| `wide_tail` (`src/save/src/tail_values.hpp`) | what the end of the original's file has no place for: the bits and entries of the empires 8 to 12 for "reports read", "messages read", "news read", "something happened" and the message shares; 63 more messages and 32 more spy reports |
+| `widen_save`, `narrow_save` (`openmoo2/save/wide_save.hpp`) | layout 1 -> 2 -> 1, the same bytes. New places are empty (0; "none" for the leader, the target of new ships and the promise at a star). The generator (step 8) can start from it |
+| Remake format | [`remake-save.md`](remake-save.md): record layout 2, section `EMPS` |
+| recording of a game | begins with `RPL2` instead of `RPL1`; otherwise the same |
+
+- **The lists shared by the empires grow in proportion** (section 3): 163 messages instead of 100, 82 spy reports instead of 50.
+- **Who refuses such a game**, always before anything of the running game changes: Classic, in English and German (loading; it also
+  never writes one); the export (`openmoo2-tool save convert`) and the original's format, with the reason; an older
+  program: the ones of steps 5 and 6 were tried and say that the record layout is newer and that OpenMOO2 has to be updated. From now on a file of a later
+  program is named as such in the lists too, in both languages, and no longer as damaged.
+- **A quirk stays behind:** attacks of the invaders and monsters write "points taken" of the owners 8 to 14 behind the array
+  +0x6FF of the original's player record (into +0x70F to +0x71C, so also into the turns of a war against the empires 0 to 5). In a
+  wide record these owners have no place, and nothing is written.
+- **Found by playing:** the computer players' spies had a list of eight weights. With more empires it wrote behind the list, and the same
+  game came out differently from run to run. Repaired; the check script refuses such lists now. And a battle against monsters or invaders could not open, because
+  its pictures were found by the numbers 8 to 14: the battle screen, its panel, windows and explosions ask the layout now (from step 10).
+
+**Checked (2026-12-24):** four saves of battles, played further with the player's data (group `wide-game`): the same game in both
+records is equal byte for byte after each of 40 turns (but for the quirk above and the message list, which is longer); filled up to 13 empires, 40 turns played through
+equal the same turns with saving and loading after every fifth; the battle or question of each with the second empire as
+number 12, saved and left at every question, ends like the one played through; two humans, one of them empire 12, change places, and the save
+keeps the log of each. Without the player's data: 40 turns in both records, 60 turns of war of 13 empires with saving and loading in between, 660 damaged
+files, also under the sanitizers. 136 real saves go into the wide records and back with the same bytes. Games for 8 empires: 136 saves
+played 40 turns are equal in both modes to the program before this step (272 of 272); the 128 touched comparison groups with the original are equal.
+
+**Turn time in Classic against batch 112:** the limit is 2 % for all steps together. Measured (release builds, CPU
+cycles, 300 turns a run, five saves, 40 rounds each, the programs one right after the other in every round): **+1.1 %**, the median of the
+200 ratios (95 % range +0.3 to +1.6 %); the old program against itself gives +0.8 % (+0.1 to +1.4 %), so most of it is not told
+from noise, because other work ran on the PC. Per save -0.9 to +1.8 %.
+This is without the automatic save, which was measured apart: since #556 it reads the old file of its place first, to see
+whether it belongs to another game. With it, the time per turn is 15 % above batch 112, in the main without this step too (+14.7 %). That time comes from
+#556 and not from these steps; before #556 the total with the automatic save was +1.1 to +1.3 % (25 runs on each of the five saves).
+
+**Left for later steps on purpose:** the generator (8), the colours and picture numbers (9), the comparisons of owners in the
+other drawing code (map, fleet panel, lists, star box, ship window) and `--report` / `--audience` (10).
+
 ## 3. Rules to choose (all decided on 2026-12-23: S59, S60, S62)
 
 | Rule | Facts | Recommendation |
@@ -360,7 +404,7 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | 4 (built) | people words and growth; check of bit 11 | M | economy comparisons; every kind of people with home empire 12 |
 | 5 (built) | AI table strides from the slot count | L | AI comparisons; tables of 8 used slots in 13 equal those in 8; **turn time** |
 | 6 (built) | run-time arrays and masks to 13; what a player may see | M | comparisons; empire 12 sees and hides like empire 3 |
-| 7 | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |
+| 7 (built) | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |
 | 8 | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
 | 9 | five colours, chosen by measurement; optional shapes for them (#463) | M | each picture kind in all 13 colours; Classic pixel-equal |
 | 10 | the screens of 4.2, one merge each | L | pictures with 8 (equal) and 13; English and German; 640 and wide |
