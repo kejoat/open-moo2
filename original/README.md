@@ -788,6 +788,24 @@ For a player:
 - Leaders and fleets screens show the courses of your fleets as moving dashes, green for your own, red for others that fly to a system of yours.
 - After the end of a game: a score that is the best so far gets a long message, one that enters the table a short one, a lower one none.
 
+### The last open points of the screens (#235, #252, 2026-12-24, 1.31 EN, *verified* unless marked)
+- **Leaders screen, first pass:** the first picture after a system was loaded leaves out orbits and planets (0xA3643); under the notice of a right click (0x97D62) it stays, with the fleet
+  strip or the grid of what was shown before (#607). HIRE is lit for every offer of the kind (0x9427B); a list shows four (0x92E72), a fifth exists in edited saves only.
+- **Offer of a leader** (0xC760E): record 0x2F brings the second stage of the empire's government while it has the first (even number; 0xC768B). A text that is too high gets a narrower blank
+  (down to the table 0x399684), then less line spacing, then a smaller font (0x102FD8). Without a capitol the popup draws rnd(1) .. rnd(n) over the own colonies (0xC5FB0, #591).
+- **Fleet box:** one black rectangle behind the first button (0x70602, 0x704A6), so the map shows round every further one. The outpost and colony buttons (0x71DD8, 0x71F35) take the goal of
+  an ordered fleet for its star; pressing them then only takes the marks away.
+- **Refused boarding** (0x459E7) in order: kind of target, own ship, range, speed, marines; with special 0x23 the facing shield and then a hard shield, both boxes. *Open:* in two of three
+  battles the weapon list was bright under the box (#615).
+- **Pictures that run on:** the field that catches missiles goes on with its picture number in the next battle of a run, because the pictures stay in the cache (0x127C27).
+- **Title after a bombing:** true black only after a film; else the nearest dark colour of the screen (0x1338C9 leaves out colour 0).
+
+### Several people at one computer (#291, 2026-12-24, 1.31 EN; everything: [`docs/re/hotseat.md`](../docs/re/hotseat.md))
+- Shared by all: filters of the fleets screen, order and scroll place of the colonies list, order and restrictions of the planets list, page of the leaders screen, tab of the race report,
+  weapon-box filters. Per person: map scale and the page of the information screen (player +0xE5F).
+- News go to every person (mask 0x1A350E, save 0x3283F); an attack of a monster only to the first who sits down. A beaten person is told nothing. With two the other one's map opens at once.
+- Retreat: the ships leave at the start of the own next turn. The set-up has a list of saves of its own (modes 1 to 3 can be opened; the notice names the slot one too low, the dates have no month).
+
 ## Diplomacy (#90, [`docs/re/diplomacy.md`](../docs/re/diplomacy.md))
 
 *Verified 2026-12-15:* the record-level diplomacy routines are modelled in `tools/diplomacy.py` (relation events,
