@@ -56,7 +56,47 @@ the campaign; `who` and `whom` are empires. A question about something that does
 order gives `true`, or `false` and the reason when the game would refuse it now. Orders take effect after the function
 has ended, so a question after an order still gives the old value.
 
-@@TABLE@@
+| Question | Arguments | Answer |
+|---|---|---|
+| `game.turn()` |  | number of the turn, from 1: a whole number from 0 to 1000000000 |
+| `game.difficulty()` |  | difficulty of the run: one of easy, normal, hard |
+| `game.flag(variable)` |  | a flag of the campaign: true or false |
+| `game.counter(variable)` |  | a counter of the campaign: a whole number from -1000000000 to 1000000000 |
+| `game.goal_state(goal)` |  | state of a goal: one of open, reached, failed |
+| `game.eliminated(who)` |  | the empire is out of the game: true or false |
+| `game.treasury(who)` |  | BC in store: a whole number from -1000000000 to 1000000000 |
+| `game.income(who)` |  | BC per turn: a whole number from -1000000000 to 1000000000 |
+| `game.colonies(who)` |  | number of colonies: a whole number from 0 to 1000000000 |
+| `game.population(who)` |  | population of all colonies: a whole number from 0 to 1000000000 |
+| `game.systems(who)` |  | systems under control: a whole number from 0 to 1000000000 |
+| `game.fleet_strength(who)` |  | sum of the ship strengths: a whole number from 0 to 1000000000 |
+| `game.owns_star(who, place)` |  | the place is under the empire's control: true or false |
+| `game.explored(who, place)` |  | the empire has seen the place: true or false |
+| `game.ships_at(who, place)` |  | ships in orbit of the place: a whole number from 0 to 1000000000 |
+| `game.buildings(who, number)` | number: a whole number from 0 to 999 | colonies with this building: a whole number from 0 to 1000000000 |
+| `game.has_technology(who, number)` | number: a whole number from 0 to 999 | the technology is known: true or false |
+| `game.has_leader(who, number)` | number: a whole number from 0 to 999 | the leader serves the empire: true or false |
+| `game.in_contact(who, whom)` |  | the two empires know each other: true or false |
+| `game.at_war(who, whom)` |  | the two empires are at war: true or false |
+| `game.treaty(who, whom)` |  | treaty between the two empires: one of none, non_aggression, alliance, trade, research |
+
+| Command | Arguments | What it does |
+|---|---|---|
+| `act.message(text)` | text: a key of a text (at most 80 characters) | shows a text of the campaign |
+| `act.show_goal(goal)` |  | reveals a hidden goal |
+| `act.end_goal(goal, state)` | state: one of reached, failed | ends a goal |
+| `act.set_flag(variable, value)` | value: true or false | sets a flag |
+| `act.add(variable, amount)` | amount: a whole number from -1000000 to 1000000 | adds to a counter |
+| `act.end_map(outcome)` |  | ends the map |
+| `act.give_money(who, amount)` | amount: a whole number from -1000000 to 1000000 | gives BC, or takes them |
+| `act.give_technology(who, number)` | number: a whole number from 0 to 999 | gives a technology |
+| `act.give_leader(who, number)` | number: a whole number from 0 to 999 | gives a leader |
+| `act.give_building(who, place, number)` | number: a whole number from 0 to 999 | gives a building |
+| `act.reveal_star(who, place)` |  | marks a place as explored |
+| `act.set_treaty(who, whom, treaty)` | treaty: one of none, non_aggression, alliance, trade, research | sets the treaty of two empires |
+| `act.lock_treaty(who, whom, turns)` | turns: a whole number from 1 to 1000 | nobody can end treaty or war for some turns |
+| `act.declare_war(who, whom)` |  | starts a war |
+| `act.change_relation(who, whom, amount)` | amount: a whole number from -100 to 100 | changes what `who` thinks of `whom` |
 
 This table comes from the program (`functions_markdown()`); a test compares the two.
 
