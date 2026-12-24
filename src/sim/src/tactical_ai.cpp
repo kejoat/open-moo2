@@ -262,8 +262,7 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
         const int att = S.i16(a, sf::beam_attack);
         if (is_stack != 0) {
             const RecordTable& K = stacks();
-            diff = att -
-                   s16(c_.missile_dcv(K.i16(t, mf::weapon), S.u8(K.i16(t, mf::ship), sf::owner), K.u16(t, mf::mods)));
+            diff = att - s16(c_.missile_dcv(K.i16(t, mf::weapon), c_.stack_side(t), K.u16(t, mf::mods)));
         } else {
             diff = att - S.i16(t, sf::beam_defence);
         }
@@ -375,7 +374,7 @@ int TacticalBattle::expected_special(int, int t, int w, int units, int r, int is
             return 0;
         }
         const std::int64_t pct = tdiv64((70 - (static_cast<std::int64_t>(r) - 1) * 10) * units + 50, 100);
-        const auto hits = c_.stack_hits(t, S.u8(stacks().i16(t, mf::ship), sf::owner));
+        const auto hits = c_.stack_hits(t, c_.stack_side(t));
         if (!hits) {
             unsupported("the hit points of a stack the original leaves undefined");
             return 0;
@@ -469,7 +468,7 @@ int TacticalBattle::overkill(int t) {
     for (int k = 0; k < kTacticalStacks; ++k) {
         const RecordTable& K = stacks();
         if (K.i16(k, mf::target) == t && K.i16(k, mf::ship) != t && K.i16(k, mf::weapon) > 0) {
-            const int owner = ships().u8(K.i16(k, mf::ship), sf::owner);
+            const int owner = c_.stack_side(k);
             total += expected_stack_damage(t, K.i16(k, mf::weapon), K.i16(k, mf::count), K.i16(k, mf::mods), owner);
         }
     }
@@ -710,8 +709,7 @@ std::pair<int, int> TacticalBattle::stack_strength(int side) {
     }
     for (int k = 0; k < kTacticalStacks; ++k) {
         const int w = stacks().i16(k, mf::weapon);
-        if (w > 0 && w_kind(w) == 4 && S.u8(stacks().i16(k, mf::ship), sf::owner) == (side & 0xFFFF) && w >= 0x1D &&
-            w <= 0x1F) {
+        if (w > 0 && w_kind(w) == 4 && c_.stack_side(k) == (side & 0xFFFF) && w >= 0x1D && w <= 0x1F) {
             const auto o = static_cast<std::size_t>(stack_order_index(w));
             units[o] = s16(units[o] + stacks().i16(k, mf::count));
             n = s16(n + stacks().i16(k, mf::count));
@@ -1070,7 +1068,7 @@ int TacticalBattle::stack_damage_value(int w, int owner) const {
 int TacticalBattle::will_damage(int i, int k) const {
     const RecordTable& S = ships();
     const RecordTable& K = stacks();
-    const int d = s16(stack_damage_value(K.i16(k, mf::weapon), S.u8(K.i16(k, mf::ship), sf::owner)));
+    const int d = s16(stack_damage_value(K.i16(k, mf::weapon), c_.stack_side(k)));
     const int sh = S.i16(i, sf::shield_hp) > 0 ? s16(shield_level(S.u8(i, sf::shield_type))) : 0;
     return d > sh ? 1 : 0;
 }
@@ -1135,7 +1133,7 @@ int TacticalBattle::stack_target_value(int a, int k, int with_range) {
     for (int j = 0; j < 8; ++j) {
         total = s32(total + expected_slot_damage(a, j, k, 1, rng));
     }
-    const auto hits = c_.stack_hits(k, S.u8(K.i16(k, mf::ship), sf::owner));
+    const auto hits = c_.stack_hits(k, c_.stack_side(k));
     if (!hits) {
         unsupported("the hit points of a stack the original leaves undefined");
         return -10000;
@@ -1170,8 +1168,8 @@ std::pair<int, int> TacticalBattle::stack_fire_target(int a) {
     const int own = ships().u8(a, sf::owner);
     for (int k = 0; k < kTacticalStacks && !stopped(); ++k) {
         const int w = stacks().i16(k, mf::weapon);
-        if (w > 0 && stacks().i16(k, mf::count) > 0 && ships().u8(stacks().i16(k, mf::ship), sf::owner) != own &&
-            will_damage(a, k) != 0 && (w_kind(w) == 1 || w_kind(w) == 4)) {
+        if (w > 0 && stacks().i16(k, mf::count) > 0 && c_.stack_side(k) != own && will_damage(a, k) != 0 &&
+            (w_kind(w) == 1 || w_kind(w) == 4)) {
             const int v = stack_target_value(a, k, 1);
             if (v > best_v) {
                 best = k;

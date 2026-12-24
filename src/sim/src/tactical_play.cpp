@@ -499,7 +499,7 @@ void TacticalBattle::retarget_missile(int m) {
     RecordTable& K = stacks();
     const RecordTable& S = ships();
     const int weapon = K.i16(m, mf::weapon);
-    const int owner = S.u8(K.i16(m, mf::ship), sf::owner);
+    const int owner = c_.stack_side(m);
     int best = -1;
     if (w_kind(weapon) == 4 ||
         (!layout_of(s_.combat.players).special(owner) && s_.combat.players.u8(owner, pf::mode_145) == 3)) {
@@ -508,7 +508,8 @@ void TacticalBattle::retarget_missile(int m) {
         for (int j = 0; j < count(); ++j) {
             if (s16(target_legal(weapon, 0, j, 0)) != 0 && (j != 0 || colony_defences() != 0)) {
                 if (S.u8(j, sf::owner) == other && S.u8(j, sf::departed) == 0 && S.u8(j, sf::cloak_state) != 4 &&
-                    S.u8(j, sf::stasis_by) == 0xFF && S.u8(j, sf::removed) == 0 && j != K.i16(m, mf::target)) {
+                    S.u8(j, sf::stasis_by) == 0xFF && S.u8(j, sf::removed) == 0 && j != K.i16(m, mf::target) &&
+                    (j != K.i16(m, mf::ship) || !r_.fixes.captured_carrier_fighters)) {  // the launcher means "home"
                     const int d = s16(range_to_stack(j, m));
                     if (d < bestd) {
                         bestd = d;
@@ -519,7 +520,8 @@ void TacticalBattle::retarget_missile(int m) {
         }
     }
     if (best == -1) {
-        if (w_kind(weapon) != 4 || S.u8(K.i16(m, mf::ship), sf::removed) != 0) {
+        if (w_kind(weapon) != 4 || S.u8(K.i16(m, mf::ship), sf::removed) != 0 ||
+            S.u8(K.i16(m, mf::ship), sf::owner) != owner) {  // the last only with fix.combat.captured_carrier_fighters
             kill_missile(m);
             return;
         }
@@ -2169,7 +2171,8 @@ int TacticalBattle::target_alive(int m) const {
 // 1 = fighters of ship i are out.
 int TacticalBattle::launched_fighters(int i) const {
     for (int k = 0; k < kTacticalStacks; ++k) {
-        if (stacks().i16(k, mf::ship) == s16(i) && w_kind(stacks().i16(k, mf::weapon)) == 4) {
+        if (stacks().i16(k, mf::ship) == s16(i) && w_kind(stacks().i16(k, mf::weapon)) == 4 &&
+            c_.stack_side(k) == ships().u8(i, sf::owner)) {
             return 1;
         }
     }
