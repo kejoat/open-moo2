@@ -195,14 +195,14 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
 - **Volley at a ship** (`combat_resolve_missile`, missiles and torpedoes):
   1. Target special 19: every unit is removed with rnd(100) < 50 (49 %) while the stack is counted, so the stack shrinks
      during the count and fewer than half go.
-  2. The target's point-defence fire (0x36c9c, static, not modelled).
+  2. The target's point-defence fire (0x36c9c, below).
   3. Modifier 0x200: units x 4 (after step 1).
   4. **Evasion** = target missile defence - scanner of the launcher (player sides: 70, 40 or 20 by the three scanner
      techs at player +0x1b7, +0x18b, +0x1cc, else 0; non-player sides 40), at least 0, halved with modifier 0x400;
      weapon 40 is never evaded.
   5. **Damage per warhead** = ordnance percent (+50 with modifier 0x4000) x weapon maximum / 100 (truncated); weapon 20
      loses (max(0, speed x 20 - 20 - f) / 20) x 5 and weapon 40 (max(0, 9980 - f) / 20) x 15, f = stack field
-     +0x13 (its meaning is open), both not with modifier 0x20; a result <= 0 empties the stack; the planet slot takes half from kind 2.
+     +0x13, the flight points left (section 7e): they grow weaker with the way flown; both not with modifier 0x20; a result <= 0 empties the stack; the planet slot takes half from kind 2.
   6. Per warhead: roll 1..100; target special 8: rnd(100) < 30 (29 %) misses; cloaked target (state 1): rnd(100) < 50
      (49 %) misses; **hit when roll > evasion**, applied like a beam hit with no weapon flags (all four facings with
      modifier 0x100; modifier 0x2000 sends it to the drive first).
@@ -227,7 +227,7 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
   50) / 100; against a target with special 8 the hit does nothing with 69 % (rnd(100) > 30); halved on the planet
   slot. The hit is a normal ship damage with the **attacker's** specials 1 (armour bypass) and 32 passed on; a dead
   target is removed; E is cleared.
-- Static, not modelled: the fire routine's animation and effects, fighter launch and movement (section 14).
+- The animation of a shot has no rules of its own but the ones of [`tactical-ai.md`](tactical-ai.md) 9, 10 and 14; fighter launch and movement: section 7e.
 
 ## 7a. Damage to the planet slot (oracle-verified 2026-12-15)
 
@@ -294,7 +294,7 @@ battle: [`tactical-ai.md`](tactical-ai.md) sections 10 and 17.
      ammunition field 0 gets ammunition 1 and shots 0, and its count becomes the units left when that is smaller than the slot's
      count (units are then 0), else the units left drop by the slot's count. The stack is then removed.
   2. **Fighter volley at a ship or at a stack** (weapon kind 4; the same field special 19, point defence and x 4 split as
-     for missiles first; no evasion roll): the facing is the **weakest shield facing** (static helper 0x3db8f: the first facing
+     for missiles first; no evasion roll): the facing is the **weakest shield facing** (helper 0x3db8f, oracle-verified with this check: the first facing
      with the lowest value below 200, 0 when none is below 200); at a stack the facing is 0. The stack state becomes 0 (it no
      longer flies). Weapon 28 hands over to the capture routine 0x37da8 (ship, target, unit count, x, y) and uses one shot;
      otherwise: unless the weapon is 30 the fighter beam routine fires (at a stack with the at-missile flag) and uses a
@@ -523,7 +523,7 @@ Not part of the check (stand-ins, arguments compared): everything in the list ab
 
 ## 7g. How a colony enters a fight, the ported callees, played battles with defences and bombs (verified 2026-12-15, #119)
 
-**Colony entry (static reading plus two played battles).** The fight of one side against another at a star is made by
+**Colony entry (two played battles, 2026-12-15; the whole battle step in the routine oracle since 2026-12-17, [`turn-sequence.md`](turn-sequence.md) 9).** The fight of one side against another at a star is made by
 `combat_at_star` (0xe938c), called per picked attacker by the campaign's battle loop (0xeaaa1). Its inputs are the star, the attacker
 side, the defender side (-1 = the colony's owner) and the **target planet** (-1 = none). A planet is turned into its colony slot
 (planet record +0 colony index) and that slot is what reaches the strategic routine (section 7f) as "colony slot"; the colony
@@ -618,8 +618,9 @@ result too; with `--bombard real` the original's own routine runs (2026-12-18, s
   Quirk of the original: the damage total is a 16-bit word, so the strongest weapon can wrap it to a negative number, which
   then counts as no bomb hits. **Verified** (routine oracle, 2026-12-18, `battle_search_ref.py --bombard real --arm`: all
   weapon kinds, planetary shields, biological weapons): 251 cases of step 25 with 403 bombardments equal in hits, draws,
-  random state and every table byte. Hypothesis: the nebula flag and the fighters' weapons are leftovers of the last
-  tactical battle in the original; the port computes them for the star, which is the same when that battle was there.
+  random state and every table byte. The nebula flag and the fighters' weapons are leftovers of
+  the last tactical battle in the original (only 0x47939 writes them), but nothing depends on them here: with either flag the hits and the random state are the same
+  (four weapons, no shield and all three planetary shields, 48 pairs), and fighters of all kinds do no hit at all, whatever weapon the table holds (*verified* oracle 2026-12-24).
 - **Hits during a battle** (combat effects on, section 7a): the bomb and biological hits strike the colony at once through
   the same routine as after a battle (0xdd2f2); a planetary shield building that falls (asked in the order 28, 23, 24) also
   takes its points off the planet slot. **Verified** (routine oracle, 2026-12-18, `tactical_setup_ref.py --bombs
@@ -693,7 +694,7 @@ Not ported: network games (they send messages instead of the screens).
   A speed of 0 clears the order whenever the speed is worked out, so an immobile ship cannot leave. A black hole does not work it out: rare exception M59 in
   [`original-bugs.md`](original-bugs.md) (*verified* 2026-12-24, oracle).
 - Any present enemy ship with special 37 blocks retreat for the other sides (0x42a61).
-- Static: the computer player's retreat decision (0x2bba1) compares total hit points with expected damage; it needs the
+- The computer player's retreat decision (0x2bba1; *verified*, per-routine check of [`tactical-ai.md`](tactical-ai.md) 7, 2026-12-17) compares total hit points with expected damage; it needs the
   retreat option on and no blocker. Before a battle (0xe6caa) a side with ships at a star may withdraw them (mode 9); a
   space-flux event kills withdrawing ships of a side without the fast-ship trait. A computer player may only retreat when
   it owns another colony (0xe7303).
@@ -778,17 +779,17 @@ Modifier bits (bit n = record n of the modifier table): 0x2 long-range mount, 0x
 | H18 | **Confirmed** (rolls above 95 hit for the maximum; diff >= 99 always maximum; threshold min(40 + penalty - 25 defence mount, 95); weapon flag 0x400 always hits; special 8 still makes it miss). The 1.50 variant does not apply to 1.31. |
 | H19 | **Confirmed**: table 0, 0, 10, 20, 30, 40, 55, 70, 85 by band (distance + 2) / 3; defence mount doubles the band (max 8); long mount halves it; weapon flag 2 doubles the penalty; new: special 25 divides the band by 3. |
 | H20 | **Confirmed** with the band numbering of H19 (bands 0 and 1 both 100 %): 100, 100, 90, 80, 70, 60, 50, 40, 35 %; rounded to nearest, minimum 1; flag 4 weapons unaffected. |
-| H21 | **Confirmed** exactly for ship beams (formula of section 4 step 8; percents additive, ordnance included, round to nearest). Missiles truncate. Fighter beams not modelled. |
-| H22 | **Confirmed** (attack and defence parts, +25/+25/-20 modifiers, -20 immobile, +50/+100 specials, +80 while cloaked) with one correction: the base bonus +10/+20 goes to the **attack** of the base's side only (the defence part is coded as 0). Cloak duration not checked. |
+| H21 | **Confirmed** exactly for ship beams (formula of section 4 step 8; percents additive, ordnance included, round to nearest). Missiles and fighter beams truncate (`fighter_beam`, section 7b, oracle 2026-12-15). |
+| H22 | **Confirmed** (attack and defence parts, +25/+25/-20 modifiers, -20 immobile, +50/+100 specials, +80 while cloaked) with one correction: the base bonus +10/+20 goes to the **attack** of the base's side only (the defence part is coded as 0). **Phasing lasts ten own turns** (*verified* oracle 2026-12-24, a battle of 14 rounds): state 4 from the start, the counter +0x41 goes from 10 down by one at the end of each own turn, then the ship is only cloaked (state 1) for the rest of the battle. A shot shows it for that turn and the next one (states 6 and 7); the counter stands still meanwhile. A ship with special 6 as well never phases: the plain cloak goes first. |
 | H23 | **Confirmed** (5 x speed + -10/+15/+40/+70, speed 12 + 2 per drive level, fighter speeds 6/8/8/10, + racial + pilot) except: the +4 of modifier 0x1000 is **not** in the defence (only in the movement speed). |
 | H24 | **Confirmed**: evasion - scanner (0/20/40/70), clamped at 0, then halved by modifier 0x400; jammers 70/100/130 not cumulative; specials 25/50; crew 7/15/25/37; half the helm skill; new: a side-wide 70 from special 38 that does not stack with the ship's own jammer; non-player scanner 40 (tactical) / 70 (auto-resolve). |
-| H25 | **Confirmed** exactly (64, 60, 57, 54, 50, 47, 44 %; one unit per hit). Maximum range not checked. |
-| H26 | Read from the code (section 7d, hypothesis, not oracle-checked): the effect routine 0xade18 decides radius (half the width of the effect picture, squared pixel distance; matches 6 / 6 / 4 / 6 squares), the `hull class + 1` extra rolls with 1s rerolled, structure-only damage of weapon 0xd (no shield or armour) and the stack kill chance. The 50 % fighter evasion and the immunity of kind 2 stacks are in the code too; the explosion damage and detonation chance of the engine variants (kinds 3 and 4) are not read yet. |
-| H27 | Field special: **confirmed** mechanism (49 % per unit while the stack shrinks, before the x 4 split). Quartering special **confirmed** (D / 4). Special 8: **confirmed** 30 % vs beams, 29 % vs missiles. Cloak vs missiles **confirmed** 49 %. Energy store **confirmed** max(1, D / 4) before shields and quartering, s16 store. Hard-shield -3 **confirmed**. Recharge 30 % / 100 %, x 1.5 strength **confirmed**. Transport survivors, system repair: open. |
-| H28 | **Confirmed** for armour piercing (not vs special 14 / armour type 6), shield piercing (not vs special 13), weapon flag 8 (internal systems only, quarter vs monsters, whose internal chance is capped at 25 %), drive first (modifier 0x2000), armour bypass special 1. **Refined:** reflection is a chance of 15 / (damage + 15). Other special weapons open. |
+| H25 | **Confirmed** exactly (64, 60, 57, 54, 50, 47, 44 %; one unit per hit). Reach: range band 5, so 15 squares (0x39f1d, oracle 2026-12-15); the 44 % of band 6 never comes up. |
+| H26 | **Confirmed** (section 7d, oracle 2026-12-15, `check_sphere.py`): the effect routine 0xade18 decides radius (half the width of the effect picture, squared pixel distance; matches 6 / 6 / 4 / 6 squares), the `hull class + 1` extra rolls with 1s rerolled, structure-only damage of weapon 0xd (no shield or armour) and the stack kill chance. The 50 % fighter evasion and the immunity of kind 2 stacks hold as well. Explosions (kinds 3 and 4): section 7d and [`tactical-ai.md`](tactical-ai.md) 9 (whole battles, 2026-12-17). |
+| H27 | Field special: **confirmed** mechanism (49 % per unit while the stack shrinks, before the x 4 split). Quartering special **confirmed** (D / 4). Special 8: **confirmed** 30 % vs beams, 29 % vs missiles. Cloak vs missiles **confirmed** 49 %. Energy store **confirmed** max(1, D / 4) before shields and quartering, s16 store. Hard-shield -3 **confirmed**. Recharge 30 % / 100 %, x 1.5 strength **confirmed**. Raiders sent over with special 0x23: a third arrives at a ship with special 7; systems are repaired at half the rate of the structure (both [`tactical-ai.md`](tactical-ai.md) 11 and 15, per-routine check 2026-12-17). |
+| H28 | **Confirmed** for armour piercing (not vs special 14 / armour type 6), shield piercing (not vs special 13), weapon flag 8 (internal systems only, quarter vs monsters, whose internal chance is capped at 25 %), drive first (modifier 0x2000), armour bypass special 1. **Refined:** reflection is a chance of 15 / (damage + 15). The other special weapons: section 7b (`special_weapons`, oracle 2026-12-15). |
 | H29 | Formula **confirmed** (speed + attack / 10); tie-breaks **refuted** for the comparator (it returns "equal"). |
-| H30 | **Confirmed**: hull class + 1 slowing beams stop a ship (fewer slow it proportionally); vortex destroys two turns after the hit. Net weapon not modelled. |
-| H31-H34 | Outside this issue (satellites, system points per space, command points, raids); H32 partly: weapon system points are pooled per slot and lost in whole units. |
+| H30 | **Confirmed**: hull class + 1 slowing beams stop a ship (fewer slow it proportionally); vortex destroys two turns after the hit. The web (weapon 0x26): section 7b, on all four facings, then again every turn with 5 points less each time (0x4a5ce, oracle 2026-12-15). |
+| H31-H34 | H32 partly: weapon system points are pooled per slot and lost in whole units. H34: raids, section 7c (oracle 2026-12-15). Satellites: [`tactical-ai.md`](tactical-ai.md) 13; command points: [`economy.md`](economy.md). |
 
 ## 12. 1.40b23 and 1.31 differences
 

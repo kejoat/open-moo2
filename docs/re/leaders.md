@@ -149,7 +149,7 @@ pairs (plain / improved). **Role** is what the consumers do (section number of t
 |---|---|---|---|---|
 | 0 | common 0x01 | 20 | 2 | asked by the AI wish list and by the mind control rule: a leader with it at the star keeps its colonies from being taken over (0xC6052). It hunts no spies: that pass asks for 0x02 twice (*verified* oracle, 2026-12-24, #652: 0 of 6,000 turns), so the plain skill has no use of its own |
 | 1 | common 0x02 | 30 | 4 | spy hunting: 3 x (level + 1) percent per turn to uncover an enemy spy ([`espionage.md`](espionage.md)) |
-| 2, 3 | common 0x04, 0x08 | 20, 30 | - | commando: ground combat attack (level + 1) x 2 / x 3 ([`combat.md`](combat.md) 7c) |
+| 2, 3 | common 0x04, 0x08 | 20, 30 | - | commando: ground fights. Boarding and raids, and as the governor of a colony that is invaded: (level + 1) x 2 / x 3 ([`combat.md`](combat.md) 7c). **On a ship of the invading fleet two and a half times as much:** (level + 1) x 5 / x 7.5 rounded up (*verified* oracle 2026-12-24, 0xEC2FD against 0xEC2AF, five levels) |
 | 4, 5 | common 0x10, 0x20 | 100, 150 | 1, 2 | diplomatic bonus: 10 x (level + 1) or 15 x (level + 1) added to the answer score of an AI that deals with the empire ([`diplomacy.md`](diplomacy.md), callee 0xE5E09) |
 | 10, 11 | common 0x40, 0x80 | 600, 900 | 2, 4 | famous hero: hire discount (level + 1) x 60 / x 90 and +chance of an offer (section 3) |
 | 28, 29 | common 0x100, 0x200 | 100 | 1, 2 | wealth: +10 / +15 BC gross each turn; 0x100 doubles the hire cost, 0x200 has no upkeep ([`economy.md`](economy.md)) |

@@ -67,7 +67,7 @@ the defender has nothing, else -1. 0 = go on.
 The ship initiative option (word 0x175853, set from the option byte 0x191be9 of the game settings) runs another branch:
 both sides' turns in one pass with the ships sorted by initiative, section 19.
 
-## 3. A side's turn (static, behaviour verified through section 1)
+## 3. A side's turn (verified: per-routine check and whole battles, section 7, 2026-12-17)
 
 `combat_turn_update(side, phase)`:
 
@@ -102,7 +102,7 @@ both sides' turns in one pass with the ships sorted by initiative, section 19.
    state 4 counts +0x41 down and becomes 1 at 0, state 7 -> 4 (stacks aimed at it pick new targets), and the
    point-defence range byte +0xb1 = `combat_defence_range`.
 
-## 4. The computer player's ship turn (static unless marked)
+## 4. The computer player's ship turn (verified: per-routine check and whole battles, section 7, 2026-12-17)
 
 `tactical_ai_ship_turn` (0x29837), for the current ship, nothing when it is in stasis:
 
@@ -169,7 +169,7 @@ expected damage routines `combat_expected_slot_damage`, `tactical_expected_beam_
 below it: the same to-hit rule as a beam shot, the shield of the facing, the planet slot's shield and the defender's
 best shield type).
 
-## 5. Movement (static unless marked)
+## 5. Movement (verified: per-routine check and whole battles, section 7, 2026-12-17)
 
 - **Legal moves** (`tactical_legal_moves` 0x4752f, from `tactical_fill_grid`): the grid (word array 0x1849a8, 81 columns
   of 68 words; x 0..80, y 0..67) holds -1 for free cells, the slot number of the ship on a cell (big ships cover 2 x 2
@@ -179,7 +179,8 @@ best shield type).
 - **Move cost** (`combat_chase_time`, own name kept; it is the move cost): 0 for the own cell, else the smallest k
   (1..80) with k x k + 1 > dx^2 + dy^2 (the rounded-up straight distance), plus the turn to the new facing: facing steps
   between the ship's facing and the direction of the move (`combat_facing16`, at most 8) x 2, x 1 with special 18, x 0
-  with special 17 (*static*, read in the disassembly).
+  with special 17 (*verified* oracle 2026-12-24: 3 cells ahead with the ship facing away cost 19, 11 and 3 points). With both, special 18 is asked first and a step costs 1:
+  the better one is lost.
 - **Moving** (`tactical_move_ship` 0x3ee0f): the ship flies along the line in pixel steps; the move cost is paid; every
   enemy with point-defence range fires at it as it passes (`combat_overwatch_fire`, [`combat.md`](combat.md) 7 — the 13
   and 3 point-defence rolls of the recorded battle come from the two moves of the AI frigate, *verified* by their
@@ -189,7 +190,7 @@ best shield type).
   routine that draws it (0x32d94), with point-defence fire from the enemies on the way (*verified*: the last 16 draws
   of the recorded battle; replacing that routine by a no-op loses them).
 
-## 6. Retreat decision (static)
+## 6. Retreat decision (verified: 0x2bba1 in the per-routine check, section 7, 2026-12-17)
 
 `tactical_ai_retreat_check` (0x2bba1), part of the side mode: only for a player side (0..7) that is not human, with the AI
 retreat option on and no enemy special 37. Hit points per record (`tactical_total_hits`, the planet slot x 3); every
