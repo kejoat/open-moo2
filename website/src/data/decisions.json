@@ -2,6 +2,36 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q81",
+			"when": "later",
+			"issue": 1015,
+			"title": "Battle panel: which look shall it have?",
+			"asked": "2026-12-24",
+			"about": "You wanted to see all windows first and then decide on a nice look (Q76 shows each window enlarged). Three proposals, each as the whole panel in the same battle, today's look above them. Only the first picture is a real one of the program; the proposals are drawn, nothing is built. The panel ends at 1280 columns today, so the wider pictures are drawn, too, and a wider panel would be work of its own. What proposals 2 and 3 change besides: the values of the ship and of its crew stand together in one list \"Condition\", and at 1280 columns there is no room for special systems and \"still to move\" (Q76 asks how one reaches such windows). The original's small figures for drive, computer and shield generator would then only appear when something is damaged. In all proposals an empty weapon is wholly yellow; today its name is bright green, as if it could fire. Remake only; Classic keeps the original's panel.",
+			"pictures": [
+				{ "title": "1280 columns wide", "note": "From above: today, 1, 2, 3. A click enlarges a picture.", "images": [
+					{ "file": "q81-1.webp", "label": "Today", "alt": "The panel of a battle as it is today", "width": 1280, "height": 130 },
+					{ "file": "q81-2.webp", "label": "1: everything stays in its place, but one kind of heading, line and margin", "alt": "The panel with even headings", "width": 1280, "height": 130 },
+					{ "file": "q81-3.webp", "label": "2: own ship from the left, target from the right in the same order", "alt": "The panel as a mirror of both ships", "width": 1280, "height": 130 },
+					{ "file": "q81-4.webp", "label": "3: one frame for each ship, with a line in the colour of its empire", "alt": "The panel with two large frames", "width": 1280, "height": 130 }
+				] },
+				{ "title": "1720 columns wide, for very wide windows", "note": "From above: today, 1, 2, 3. A click enlarges a picture.", "images": [
+					{ "file": "q81-5.webp", "label": "Today (drawn)", "alt": "The panel of a battle as it is today", "width": 1720, "height": 130 },
+					{ "file": "q81-6.webp", "label": "1: everything stays in its place, but one kind of heading, line and margin", "alt": "The panel with even headings", "width": 1720, "height": 130 },
+					{ "file": "q81-7.webp", "label": "2: own ship from the left, target from the right in the same order", "alt": "The panel as a mirror of both ships", "width": 1720, "height": 130 },
+					{ "file": "q81-8.webp", "label": "3: one frame for each ship, with a line in the colour of its empire", "alt": "The panel with two large frames", "width": 1720, "height": 130 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Proposal 3: one frame for each ship", "means": "Two calm blocks instead of seven to ten boxes: your ship on the left, the target on the right, buttons and small map between them. You see at once what belongs to whom." },
+				{ "key": "b", "name": "Proposal 2: a mirror, but every window keeps its own frame", "means": "Your ship from the left, the target from the right, in the same order. Good for comparing, closer to the original's boxes, but busier." },
+				{ "key": "c", "name": "Proposal 1: only make everything even", "means": "The smallest change. Every window stays where it is; headings, lines and margins become alike." },
+				{ "key": "d", "name": "As today", "means": "Nothing changes." }
+			],
+			"recommend": "a",
+			"why": "It is the calmest one and shows most clearly which values belong to your ship and which to the target; the parts of the original (pictures of the ships, buttons, metal) stay."
+		},
+		{
 			"id": "Q80",
 			"when": "later",
 			"issue": 454,
@@ -35,7 +65,7 @@
 			"issue": 891,
 			"title": "Battle panel: how do you reach a window that has no room?",
 			"asked": "2026-12-24",
-			"about": "On a wide window the Remake can show more small windows in the panel of a battle than the original: four for your own ship and four for the target. You find all eight below, filled with typical content. Most screens have room for two to four of them, so one has to know how to reach the others; that is the question here. You also want to decide on the look as a whole. What does not fit together yet: only the special systems have the bright blue plate of the original as their heading, all others a thin blue one; headings of different sizes stand side by side; many windows are half empty; and \"Crew\" is called the same on both sides. Two or three proposals for a calm, even look are being drawn and will be added here, so you can wait with your answer until then.",
+			"about": "On a wide window the Remake can show more small windows in the panel of a battle than the original: four for your own ship and four for the target. You find all eight below, filled with typical content. Most screens have room for two to four of them, so one has to know how to reach the others; that is the question here. The look as a whole has its own question now, Q81, with three proposals. If you choose one of them there, the way to the other windows (here) is built into it.",
 			"pictures": [
 				{ "title": "The whole battle, 1280 columns wide", "note": "A battle in the middle of a game. Left of the buttons stands the own ship, right of them the target under the pointer.", "images": [
 					{ "file": "q76-7.webp", "label": "All in one picture, as it is today", "alt": "A battle with the panel at the lower edge", "width": 1280, "height": 720 }
