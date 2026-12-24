@@ -4423,6 +4423,55 @@
 			]
 		},
 		{
+			"id": "none.combat.taken_on_turn",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "A ship that is captured while it turns",
+				"de": "Ein Schiff, das beim Drehen erobert wird"
+			},
+			"sees": {
+				"en": "The battle stands still for ever; no button works any more.",
+				"de": "Der Kampf steht für immer still; kein Knopf wirkt mehr."
+			},
+			"when": {
+				"en": "When two people play at one computer, one turns a ship on the spot, and boarding shuttles of the other one take it on the way. Not with ship initiative.",
+				"de": "Wenn zwei Personen an einem Computer spielen, eine davon ein Schiff auf der Stelle dreht und Enter-Shuttles der anderen es dabei erobern. Nicht mit Schiffsinitiative."
+			},
+			"right": {
+				"en": "The ship has finished its turn, as when it is captured during a flight.",
+				"de": "Das Schiff hat seinen Zug beendet, wie wenn es während eines Flugs erobert wird."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Repaired in both modes, without a switch, because nobody wants a hang back: the next ship follows.",
+				"de": "In beiden Modi behoben, ohne Schalter, denn einen Stillstand will niemand zurück: Das nächste Schiff ist an der Reihe."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L14"
+			},
+			"issue": 949,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 949
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 949
+				}
+			]
+		},
+		{
 			"id": "none.combat.edge_retreat",
 			"state": "kept",
 			"group": "combat",

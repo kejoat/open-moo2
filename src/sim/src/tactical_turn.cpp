@@ -259,7 +259,13 @@ bool TacticalBattle::waiting() const {
     if (stopped() || stage_ != Stage::ships || !side_has_ship() || computer_ship()) {
         return false;
     }
-    return !c_.in_stasis(s_.current) && c_.is_dead(s_.current) == 0;
+    return !c_.in_stasis(s_.current) && c_.is_dead(s_.current) == 0 && !changed_side();
+}
+
+// The current ship was taken while it turned on the spot. Without ship initiative 1.31 asks for no order for a ship of
+// the other side and keeps its entry: with two people at one computer it hangs (docs/re/original-bugs.md L14).
+bool TacticalBattle::changed_side() const {
+    return s_.initiative == 0 && ships().u8(s_.current, sf::owner) != (side_ & 0xFFFF);
 }
 
 // One pass of the ship loop: a computer ship plays its turn, a human ship that cannot act loses its entry.
@@ -271,7 +277,10 @@ void TacticalBattle::ship_turn() {
     s_.refresh = 0;
     box_closed_ = false;
     if (!computer_ship()) {
-        if (!c_.in_stasis(s_.current)) {  // a destroyed ship is done
+        if (changed_side()) {  // the guard of L14: done, as a ship that is taken during a flight
+            OPENMOO2_LOG_DEBUG("sim", "turn order: ship {} belongs to side {} now, its turn is over", s_.current,
+                               ships().u8(s_.current, sf::owner));
+        } else if (!c_.in_stasis(s_.current)) {  // a destroyed ship is done
             set_flag48(s_.current, 2);
         }
         ship_done();

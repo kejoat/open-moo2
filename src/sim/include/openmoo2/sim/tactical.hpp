@@ -334,6 +334,7 @@ private:
     void side_finish();
     [[nodiscard]] bool side_has_ship() const;
     [[nodiscard]] bool computer_ship() const;
+    [[nodiscard]] bool changed_side() const;
     void after_part();
     [[nodiscard]] int first_side() const;
     [[nodiscard]] int second_side() const;
