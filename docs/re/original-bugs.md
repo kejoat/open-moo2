@@ -260,6 +260,39 @@ battle code; of these rows only D31, D32 and the super-fast part of D33 are repa
 | D52 | fighters started close by wait a turn on one side | the aim point is moved right by half the hit radius (0x3ceb7): strike at the launch from the right with 0 or 1 free squares, from the left not even adjacent for hull class 3 | confirmed, verified (oracle) and verified (DOSBox) | played | same, replayed (52a, live-left left; 52b, live-right right) | `fix.combat.fighter_aim_point` |
 | D53 | defensive fire misjudges the distance to a moving ship | 0x36ed1 decides with the position in flight, the shot reads the cell of the record, which is written at the end of the move | confirmed, verified (oracle) | design | same, replayed (53: a move of 9 squares under fire) | `fix.combat.defence_range_at_moment` |
 
+### 2.7 Reported faults: screens and controls (#653)
+
+Reports of players (the numbers V... are the lines of the website's comparison), checked 2026-12-24 in the running English 1.31 (headless DOSBox, edited copies of one save) and
+in our program with the same saves. *verified* = seen in the running original; *read* = only in the code. The Remake has the fault too, unless the row says otherwise. All options are
+proposals and touch the display only, unless the row says "changes play".
+
+| ID | Where | Original does | Mark | Classic | Fix option (proposal) |
+|---|---|---|---|---|---|
+| V169 | star box, line and filters of the fleets screen | the number of ships of a foreign fleet comes from all ships of that empire at the place (0xA432F), also those the viewer does not see; a filter can leave a fleet with an empty grid | verified | same | `fix.ui.hidden_ship_counts` |
+| V171 | planets list with an officer who knows the galaxy (+0xE75) | a guarded star that was not visited is listed without the guard: a monster is only named when its ship is seen (0x7A47A) | verified | same | `fix.ui.unseen_guard` |
+| V172 | facts box of a planet | food per farmer is halved and cut: 1.5 reads 1 | verified | same | `fix.popup.half_food` |
+| V174 | facts box of a planet, tolerant race | says "no extra maintenance" on the three bad climates; the economy step takes the 25 or 50 percent from this race, too (one colony, same turn with and without the trait: the same maintenance) | verified | same | `fix.ui.climate_upkeep` |
+| V175 | planets list, heavy gravity race | shows 50 percent on a world with little gravity (0x9AF07); the economy and the facts box take 25 | verified | same | `fix.ui.gravity_penalty` |
+| V176 | ship design | beam defence counts the engine upgrade twice, beam attack leaves special 5 out ([`ship-design-screen.md`](ship-design-screen.md) "Numbers") | verified | same | `fix.ui.design_bonuses` |
+| V177 | ship window opened on the map | missile evasion takes half of the race's defence trait, the battle all of it (0x54E5B against 0x42DE8) | verified, battle: oracle | same | `fix.ui.missile_evasion` |
+| V179 | ship window, Tactical Combat off | the damage of hull and armour is one number and is taken from the structure alone: "-8 of 4", armour whole | verified | same | `fix.ui.strategic_damage` |
+| V180 | invasion, computer empire at the two highest levels | lists the bonus of the level (text E 0x7B) and leaves it out of the strength shown (0xB896D); the fight uses it | verified (played invasion) | **differs**: the line is missing (Remake too) | `fix.ui.troop_bonus_sum` |
+| V181 | invasion and garrison box, governor with the troop skill | his points count in the fight, but no line names him: 0xEC2AF stores colony byte +4 (always 255) as the officer. The garrison box of the own colony shows the strength without his points | verified (played invasion; own colony) | invasion the same; garrison box **differs**: with his points (Remake too) | `fix.ui.ground_governor` |
+| V182 | box after a raid | the line of the attackers' bonus is written over ([`tactical-boarding.md`](tactical-boarding.md)) | verified (oracle) | same | `fix.ui.raid_attack_bonus` |
+| V183 | race statistics | a card has room for the government and ten traits, more are cut off | verified | same | `fix.ui.race_traits_all` |
+| V184 | race picks chosen again | the price of the owned step is taken with the choice of the trait before it (0x5B229), so steps that fit stay closed | verified | **differs**: opens them; the Remake is right | `fix.newgame.mutation_choices`, changes play |
+| V186 | small maps | a brown star always has the grey marker, also with a colony (0x90C4F) | verified | same | `fix.ui.brown_star_owner` |
+| V188 | fleets screen and ship officers page | another fleet: the bar is placed with the height of the fleet before (fleets), or goes to the top while the list stays scrolled (officers) | verified (memory and pictures) | **differs**: right; the Remake too | `fix.ui.fleet_scroll_bar` |
+| V189 | system list of the colony screen | the smallest pictures of the first three climates are swapped in the file (entries 11, 16, 21 of `COLSYSDI.LBX`: should be 21, 11, 16) | verified | same | `fix.ui.tiny_planet_icons` |
+| V190 | scrapping a ship another empire built | an empty computer slot is technology 0 and can be drawn: a message without a name; one weapon in two slots can be named twice (0x72B33) | verified | **differs**: no empty message, and the names are wrong (Remake too) | `fix.ui.scrap_message` |
+| V192 | ship window opened on the map | "captured" stays in the shared record (+0xB0) after a captured ship was looked at in a battle; the loader for the map (0x4CB1E) does not clear it | label verified with the byte set in memory; that a battle leaves it: read | **differs**: never (Remake too) | `fix.ui.captured_label` |
+| V197 | races screen, one leader skill | a percent sign behind points that are added to a roll of 1 to 100 | verified | same | `fix.ui.spy_points` |
+| V198 | turn summary with "only serious reports" | a ship or building sold for money does not open it; the refund also hides the warning of an empty treasury | verified (played turn) | same | `fix.ui.serious_reports` |
+| V199 | fleets screen, F5 | takes an unexplored star as the goal of all relocations and names it; the normal way refuses it | verified | same | `fix.ui.relocate_unexplored`, changes play a little |
+
+**Not reproduced:** an empty box in the research choice after a finished research and a lucky event in one turn (V191): four combinations gave a proper list (the event that completes the
+research; a technology gift of the field in work, of another field, of the target).
+
 ## 3. The plural colony ship line (issue #167)
 
 **Mechanism (verified).** The tooltip routine formats every line into one 200-byte buffer that sits at the lowest

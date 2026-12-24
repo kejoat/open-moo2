@@ -263,7 +263,8 @@ change. **The next turn** (step 4) copies the 30 picks into the first block and 
 - The clear button is only a picture. There is **no way back**: no cancel, no key; ACCEPT without a change is a choice, too.
 - **Open options.** With S = the picks left when the screen opened (it does not follow later clicks):
   a stat option is open when it is a bonus at or above the owned option, or the owned penalty itself, and its price less the owned
-  option's is at most S; an ability when its price is at most S and it is a bonus the empire does not have or a penalty it has.
+  option's is at most S (the original looks the owned price up with the choice of the trait **before** it in the list, the government for the first one: *verified* 2026-12-24, #653,
+  [`original-bugs.md`](original-bugs.md) V184); an ability when its price is at most S and it is a bonus the empire does not have or a penalty it has.
   Never: the government, the four home world abilities, an owned bonus ability. Everything else looks closed and takes no click.
   A lower bonus than the owned one opens while a higher one is taken.
 - **Looks** as on the custom race screen with the picks left here; a closed option always looks closed. All four boxes of the governments
