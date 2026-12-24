@@ -7,6 +7,7 @@
 // changed; after a successful import the only way on is a restart (the data changed under the running game).
 #include <functional>
 #include <memory>
+#include <string>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/import_flow.hpp"
@@ -24,6 +25,8 @@ namespace openmoo2::app {
 [[nodiscard]] std::unique_ptr<ui::Screen> make_reimport_screen(FlowConfig config, platform::Window* window,
                                                                std::function<void()> restart);
 
+// The words of the question (UTF-8): what becomes of the running game.
+[[nodiscard]] std::string reimport_question(const Session& session);
 // The question, the save and then the screen above. `restart` as above.
 [[nodiscard]] ui::Transition ask_reimport(Session& session, const Options& options, platform::Window& window,
                                           std::function<void()> restart);
