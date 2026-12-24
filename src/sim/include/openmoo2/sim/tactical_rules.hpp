@@ -83,6 +83,8 @@ struct TacticalOptions {
     bool black_hole_retreat = false;
     // fix.combat.captured_retreat: a ship that is taken while it turns to leave stays.
     bool captured_retreat = false;
+    // fix.combat.ship_without_shots: a ship that can never fire again, or that can still board, waits for an order.
+    bool stay_without_shots = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 

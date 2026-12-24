@@ -398,3 +398,44 @@ TEST_CASE("battle repairs: weapons broken in this turn do not fire (#729)", "[ta
         CHECK((t.ships().i16(2, sf::armour) == 5000) == !id.empty());
     }
 }
+
+TEST_CASE("battle repairs: a ship without weapons waits after its last step (#732)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.ship_without_shots")) {
+        CAPTURE(id);
+        enum class What { unarmed, fired, boards };
+        for (const What what : {What::unarmed, What::fired, What::boards}) {
+            CAPTURE(static_cast<int>(what));
+            Battle t(id);
+            t.arm(2, 0, 3, 1);  // the enemy stays
+            if (what != What::unarmed) {
+                t.arm(1, 0, 3, 1);
+                t.arm(3, 0, 3, 1);
+            }
+            t.place(1, 30, 30);
+            t.place(3, 30, 10);
+            if (what == What::boards) {
+                t.place(2, 46, 30);
+                t.ships().w16(2, sf::drive_hp, 11);  // hardly any drive: it cannot move
+                t.speed(2, 1);
+            }
+            t.wait();
+            const int cur = t.file.state.current;
+            if (what != What::unarmed) {
+                t.ships().w8(cur, sf::weapon(0, sf::w_shots), 0);  // it has fired
+            }
+            if (what == What::boards && cur != 1) {
+                t.place(1, 30, 10);
+                t.place(cur, 30, 30);
+            }
+            t.b->fill_grid(cur);
+            const int y = t.ships().u8(cur, sf::grid_y);
+            REQUIRE(t.b->order({Kind::move, 42, y}) == TacticalRefusal::none);
+            REQUIRE(t.ships().i16(cur, sf::moves_left) == 0);
+            const bool waits = t.file.state.current == cur && t.b->waiting();
+            CHECK(waits == (!id.empty() && what != What::fired));
+            if (waits) {
+                CHECK(t.b->order({Kind::retreat, 0, 0}) == TacticalRefusal::none);
+            }
+        }
+    }
+}

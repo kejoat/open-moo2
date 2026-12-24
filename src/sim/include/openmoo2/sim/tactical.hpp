@@ -361,6 +361,7 @@ private:
     [[nodiscard]] int planet_cells() const;
     [[nodiscard]] bool jump_reaches(int i, int x, int y) const;
     void release_far_beams(int i);
+    [[nodiscard]] bool still_of_use(int i);
     // rule switches: the effects as the rules see them (Q9) and as the screen sees them
     [[nodiscard]] bool effects_on() const;
     [[nodiscard]] bool rules_effects() const;
