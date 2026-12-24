@@ -140,6 +140,24 @@ TEST_CASE("remembered window: written at the end and read by the next start", "[
     CHECK(read(start.file).find("state = window") != std::string::npos);
 }
 
+TEST_CASE("remembered window: a damaged file of one pixel gives a window that can be seen (#555)", "[app][display]") {
+    const fs::path root = test::unique_root("display-one-pixel");
+    fs::create_directories(root);
+    std::ofstream(root / "window.ini") << "state = window\nwindow = 0 0 1 1\n";
+    app::Options options;
+    options.keep_dir = content::to_utf8(root);
+    const app::DisplayStart start = app::start_display(options);
+    REQUIRE(start.memory);
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    REQUIRE(platform.info().video_driver == "dummy");
+    {
+        platform::Window window({.title = "test", .fullscreen = start.fullscreen, .memory = start.memory});
+        CHECK(window.display().window_size() == platform::kSmallestWindow);
+        const app::DisplayKeeper keeper(window, start);
+    }
+    CHECK(read(root / "window.ini").find(" 320 240\n") != std::string::npos);  // and the file is right again
+}
+
 TEST_CASE("a smaller resolution changes the Remake's picture, never Classic's", "[app][display]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     REQUIRE(platform.info().video_driver == "dummy");

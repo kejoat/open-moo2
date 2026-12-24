@@ -14,6 +14,9 @@ with bars.
 - **F10, part "Display"** (Remake): *Shown as*, *Monitor*, *Resolution* (in a window: its size). They act at once.
 - The picture takes the shape of the screen by itself ([`widescreen.md`](widescreen.md)), also when that changes.
 
+- **The window is never smaller than 320x240** (#555), whatever a damaged `window.ini`, `--window` or a drag of its edge says; only a
+  monitor with less room gets less.
+
 ## Who decides at a start
 
 1. The command line: `--fullscreen`, `--windowed`, `--window WxH` (alone: a window).
@@ -23,7 +26,8 @@ with bars.
 4. Full screen; a window when `window_size` is set.
 
 What 1 and 2 ask for is not remembered unless the player changes it in the game. Headless and scripted runs and runs with
-`--frames` start in a window and remember nothing.
+`--frames` start in a window and remember nothing. A run with an invisible video driver remembers only beside a configuration file named for it
+([`../configuration.md`](../configuration.md) "Test runs").
 
 **Files from before `start_as`** contain `fullscreen = false`, written by the program itself. That line cannot be told from a
 wish, and obeying it would lock those players in a window for ever. So the old line counts only when it says `true` (nobody but

@@ -245,6 +245,11 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
         detail::throw_sdl_error("SDL_CreateWindow", std::format("title={} size={}x{} flags={:#x}", options.title,
                                                                 size.w, size.h, static_cast<std::uint64_t>(flags)));
     }
+    // The system then stops a drag of the edge there (#555).
+    if (!SDL_SetWindowMinimumSize(impl_->window.get(), std::min(kSmallestWindow.w, size.w),
+                                  std::min(kSmallestWindow.h, size.h))) {
+        detail::warn_sdl_error("SDL_SetWindowMinimumSize", std::format("{}x{}", kSmallestWindow.w, kSmallestWindow.h));
+    }
     impl_->device = std::make_unique<SdlDisplay>(impl_->window.get());
     impl_->display = std::make_unique<DisplayControl>(
         *impl_->device, plan, options.memory ? options.memory->resolution : render::Size{}, options.base_size);
