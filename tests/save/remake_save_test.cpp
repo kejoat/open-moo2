@@ -316,7 +316,7 @@ TEST_CASE("remake save: damaged and foreign files are refused with a reason", "[
     SECTION("a newer record layout and a wrong record size") {
         Bytes b = good;
         const std::size_t at = find_section(b, "TABL") + 8 + 1 + 6;  // the layout of the first table (colony)
-        b[at] = 2;
+        b[at] = 3;
         fix_sums(b);
         CHECK(error_of(b) == RemakeErrorCode::newer_layout);
         b[at] = 1;

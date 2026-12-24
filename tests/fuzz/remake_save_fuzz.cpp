@@ -40,5 +40,6 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         __builtin_trap();
     }
     (void)to_original_save(*save, "fuzz.omsave");
+    (void)to_game_save(*save, "fuzz.omsave");
     return 0;
 }

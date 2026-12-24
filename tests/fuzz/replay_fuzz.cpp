@@ -28,8 +28,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (!app::apply_replay_patch(image, record.start)) {
         return 0;
     }
-    (void)save::parse_save(image, "fuzz",
-                           save::SaveLayout{.planet_slots = record.planet_slots, .star_slots = record.star_slots});
+    (void)save::parse_save(
+        image, "fuzz",
+        save::SaveLayout{.planet_slots = record.planet_slots, .star_slots = record.star_slots, .wide = record.wide});
     for (const app::ReplayEntry& entry : record.entries) {
         if (entry.kind == app::ReplayEntry::Kind::taken || entry.kind == app::ReplayEntry::Kind::change) {
             (void)app::apply_replay_patch(image, entry.data);
