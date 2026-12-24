@@ -1347,6 +1347,25 @@ Transition TacticalScreen::press_auto() {
     return Transition::stay();
 }
 
+// The key Z: AUTO without pictures. In Classic also with the rules of the original's super-fast mode, which ends when
+// AUTO is switched off. The original takes the key only while a ship waits for its orders.
+Transition TacticalScreen::press_fast() {
+    using Kind = sim::TacticalMove::Kind;
+    if (run_->super_fast_rules) {
+        if (battle_ ? !waiting() : !run_->wait_for_auto) {
+            return Transition::stay();
+        }
+        note_move({.kind = Kind::super_fast, .value = 1});
+        sim::set_battle_switch(run_->state, Kind::super_fast, true);
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: super-fast mode with the original's rules");
+    }
+    if (!auto_on()) {
+        press_auto();
+    }
+    fast_ = auto_on();
+    return Transition::stay();
+}
+
 // A button of the bottom panel.
 Transition TacticalScreen::press(TacticalButton button) {
     using Kind = sim::TacticalOrder::Kind;
@@ -1775,11 +1794,7 @@ Transition TacticalScreen::handle(const InputEvent& event) {
             case 't':
                 return order({Kind::end_turn});
             case 'z':  // AUTO without pauses
-                if (!auto_on()) {
-                    press_auto();
-                }
-                fast_ = auto_on();
-                return Transition::stay();
+                return press_fast();
             default:
                 return Transition::stay();
         }

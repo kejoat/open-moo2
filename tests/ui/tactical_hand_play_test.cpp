@@ -801,3 +801,36 @@ TEST_CASE("tactical screen: help in a battle with a weapon no rule knows (a dama
         CHECK_FALSE(help.areas.empty());
     }
 }
+
+// Classic's key Z plays by the rules of the original's super-fast mode (docs/re/tactical-ai.md 10); the Remake's only
+// leaves the pictures out.
+TEST_CASE("tactical screen: the key Z starts the super-fast rules in Classic only (#743)", "[ui][tactical]") {
+    for (const bool classic_mode : {false, true}) {
+        CAPTURE(classic_mode);
+        auto run = human_run();
+        run->super_fast_rules = classic_mode;
+        run->moves = std::make_shared<sim::TacticalMoves>();
+        auto screen = open_screen(std::move(run));
+        key(*screen, 'a');
+        ticks_to_wait(*screen);
+        if (!screen->waiting()) {
+            key(*screen, 'a');  // AUTO off again: a ship waits
+            ticks_to_wait(*screen);
+        }
+        REQUIRE(screen->waiting());
+        CHECK(screen->run()->state.fast_forward == 0);
+        key(*screen, 'z');
+        CHECK(screen->auto_on());
+        CHECK(screen->run()->state.fast_forward == (classic_mode ? 1 : 0));
+        // A saved battle knows it.
+        const auto lines = screen->run()->moves->lines();
+        CHECK((std::ranges::find(lines, "super-fast 1") != lines.end()) == classic_mode);
+        sim::TacticalMoves again;
+        CHECK(again.read("super-fast 1"));
+        if (!screen->ended()) {  // AUTO off ends the mode
+            key(*screen, 'a');
+            CHECK_FALSE(screen->auto_on());
+            CHECK(screen->run()->state.fast_forward == 0);
+        }
+    }
+}
