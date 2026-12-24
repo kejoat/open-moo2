@@ -448,3 +448,16 @@ TEST_CASE("campaign: a file of texts in a language the campaign does not name is
     CHECK((*package)->texts.find("gate.name", "de") == "Gate");
     CHECK(contains(sentences_of((*package)->warnings), "text/de.json"));
 }
+
+TEST_CASE("campaign: a placeholder with a wrong id is told", "[campaign]") {
+    PackageFiles files = small_files(with(small_campaign(), "[\"en\", \"de\"]", "[\"en\"]"));
+    CHECK((*open_package(files))->warnings.empty());
+    files.files[1].second = with(files.files[1].second, "{empire:rival}", "{empire:rivall} {place:gat} {counter:trus}");
+    const auto package = open_package(files);
+    REQUIRE(package.has_value());
+    const std::string text = sentences_of((*package)->warnings);
+    INFO(text);
+    CHECK(contains(text, "{empire:rivall}"));
+    CHECK(contains(text, "{place:gat}"));
+    CHECK(contains(text, "{counter:trus}"));
+}
