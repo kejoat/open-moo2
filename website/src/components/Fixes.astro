@@ -18,13 +18,15 @@ interface Entry {
 const lang = langOf(Astro.locals.starlightRoute.lang);
 const de = lang === 'de';
 const fixes = data.fixes as unknown as Entry[];
-const groups = data.groups.map((g) => ({ ...g, items: fixes.filter((f) => f.group === g.id) })).filter((g) => g.items.length);
 const count = (s: string) => fixes.filter((f) => f.state === s).length;
 
 // state, its name on the page, its meaning in the summary
 const STATES: [string, string, string][] = de
 	? [['switch', 'Schalter', 'im Fenster der Regeln wählbar'], ['open', 'offen', 'bekannter Fehler, noch keine Korrektur'], ['kept', 'bleibt', 'bekannter Fehler, bei uns wie im Original oder ohne Wirkung'], ['removed', 'entfernt', 'früherer Schalter, den es nicht mehr gibt'], ['refuted', 'widerlegt', 'geprüft: kein Fehler in einer Partie']]
 	: [['switch', 'switch', 'can be chosen in the rules window'], ['open', 'open', 'a known fault, no repair yet'], ['kept', 'kept', 'a known fault, here as in the original or without effect'], ['removed', 'removed', 'a former switch that is gone'], ['refuted', 'refuted', 'checked: no fault in a game']];
+// inside a group: the switches first, then the others in the order of the summary
+const order = (f: Entry) => STATES.findIndex((x) => x[0] === f.state);
+const groups = data.groups.map((g) => ({ ...g, items: fixes.filter((f) => f.group === g.id).sort((a, b) => order(a) - order(b)) })).filter((g) => g.items.length);
 const stateName = (s: string) => STATES.find((x) => x[0] === s)?.[1] ?? s;
 const t = de
 	? {
@@ -141,13 +143,13 @@ function evidence(f: Entry): string {
 	.fx h2 { font-size: 1.4rem; margin: 2.2rem 0 0.8rem; color: var(--mo-text); scroll-margin-top: 5rem; }
 	.fx details { border-top: 1px solid var(--mo-line); scroll-margin-top: 5rem; }
 	.fx details[open] { background: var(--mo-surface); }
-	.fx summary { cursor: pointer; display: block; padding: 0.7rem 0.6rem; }
+	.fx summary { cursor: pointer; display: block; position: relative; padding: 0.7rem 0.6rem 0.7rem 1.7rem; }
 	.fx summary::-webkit-details-marker { display: none; }
 	.fx-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
 	.fx-head strong { font-weight: 600; color: var(--mo-text); }
-	.fx-head strong::before { content: '+'; display: inline-block; width: 1.1rem; color: var(--mo-a1); }
-	.fx details[open] .fx-head strong::before { content: '\2212'; }
-	.fx-sees { display: block; padding-left: 1.1rem; color: var(--mo-muted); }
+	.fx summary::before { content: '+'; position: absolute; left: 0.6rem; font-weight: 600; color: var(--mo-a1); }
+	.fx details[open] summary::before { content: '\2212'; }
+	.fx-sees { display: block; color: var(--mo-muted); }
 	.fx-s { font-weight: 600; font-size: 0.9rem; color: var(--mo-muted); }
 	.fx-switch { color: var(--mo-ok); }
 	.fx-open { color: var(--mo-a2); }
