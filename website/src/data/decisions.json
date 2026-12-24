@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q46",
+			"when": "later",
+			"issue": 584,
+			"title": "Older copy of the game plus the official patch: make it 1.31 at the import?",
+			"asked": "2026-12-24",
+			"about": "Some players own an older version of the game (1.1 or 1.30). They can give our import the official 1.31 patch as a second source. Today only the texts of the patch are used then, and the rest stays old. The import could use the whole patch, so that the player gets version 1.31 without installing anything in the original game. The player's own files are never changed, only our imported copy.",
+			"options": [
+				{ "key": "a", "name": "Use the whole patch", "means": "An older copy plus the patch becomes 1.31. The player sees a note that says so." },
+				{ "key": "b", "name": "Texts only, as today", "means": "The player has to install the patch in the original game first, and import then." }
+			],
+			"recommend": "a",
+			"why": "It is what a player expects who gives both, and our game is checked against 1.31 only. A first try by hand worked."
+		},
+		{
 			"id": "Q45",
 			"when": "now",
 			"issue": 544,
