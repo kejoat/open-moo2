@@ -17,7 +17,7 @@ using namespace openmoo2;
 TEST_CASE("open windows: what waits comes back from its lines", "[app][reports][open-windows]") {
     CHECK(app::format_waiting_windows({}).empty());
     app::WaitingWindows w;
-    w.empire = 3;
+    w.empire = 12;
     w.invaders = sim::InvaderNotice{.room = true, .line = 2};
     w.news = {{.kind = 7, .intro = "One | two", .text = "100 % of\nit \x81\xFC"},
               {.kind = 0, .intro = {}, .text = "x"}};
@@ -30,7 +30,7 @@ TEST_CASE("open windows: what waits comes back from its lines", "[app][reports][
         }
     }
     const app::WaitingWindows back = app::parse_waiting_windows(lines);
-    CHECK(back.empire == 3);
+    CHECK(back.empire == 12);
     REQUIRE(back.invaders);
     CHECK((back.invaders->room && back.invaders->line == 2));
     CHECK(back.news == w.news);

@@ -97,8 +97,10 @@
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/ship_design_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
@@ -790,7 +792,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     OPENMOO2_LOG_SCOPE("app::open_galaxy_map", "save={} data={}", options.load, options.data_dir);
     auto save_read = save::load_save_with_sidecar(content::from_utf8(options.load));
     if (!save_read) {
+        if (save_read.error().code == save::SaveErrorCode::newer_program) {
+            OPENMOO2_LOG_WARN("app", "{}", save_read.error().message);
+            return Unexpected<std::string>{newer_save_text(session, content::from_utf8(options.load))};
+        }
         return Unexpected<std::string>{save_read.error().message};
+    }
+    // Classic stays at the original's eight empires (docs/design/more-empires.md).
+    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic &&
+        save::is_wide(save_read->save)) {
+        OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no game for more than 8 empires", options.load);
+        return Unexpected<std::string>{
+            session.language == Language::german
+                ? "Dieses Spiel ist für mehr als 8 Reiche gemacht. Classic hat höchstens 8: Es lässt sich nur im "
+                  "Remake laden."
+                : "This game is made for more than 8 empires. Classic has 8 at most: it can only be loaded in the "
+                  "Remake."};
     }
     for (const std::string& warning : save_read->warnings) {
         OPENMOO2_LOG_WARN("app", "{}", warning);
@@ -2461,7 +2478,7 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
         return;
     }
     // One bit per player in the save: reports read.
-    const bool through = ((session.save->tail[kReportsAt] >> session.viewer) & 1) != 0;
+    const bool through = save::reports_done(*session.save, session.viewer);
     // The bit knows only what stands in the game: news, reports and the summary may still wait (#554).
     if (!through || waiting_windows(session)) {
         arm_research_prompt(session, map);

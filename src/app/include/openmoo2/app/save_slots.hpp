@@ -52,7 +52,11 @@ struct SaveSlot {
     std::uint8_t game_mode = 0;  // 0 one player, 1 at one computer, 2 and 3 network and modem
     bool remake = false;         // the Remake's own format (else an original save)
     std::string problem{};
+    bool newer = false;  // damaged only for this program: a newer one wrote it
 };
+
+// The sentence for a file of a newer OpenMOO2, in the player's language (UTF-8).
+[[nodiscard]] std::string newer_save_text(const Session& session, const std::filesystem::path& file);
 
 // Which list of the load dialog.
 enum class SaveListKind : std::uint8_t {

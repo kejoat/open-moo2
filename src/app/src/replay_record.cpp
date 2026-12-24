@@ -21,6 +21,7 @@ namespace {
 
 // The record's magic and the limits a damaged or hostile record is held to.
 constexpr std::string_view kMagic = "RPL1";
+constexpr std::string_view kWideMagic = "RPL2";  // of a game for 13 empires; the rest is the same
 constexpr std::size_t kMaxImage = std::size_t{4} << 20U;
 constexpr std::size_t kMaxEntries = 1'000'000;
 constexpr std::size_t kMaxRecord = std::size_t{128} << 20U;  // half of the largest Remake save
@@ -183,7 +184,8 @@ Sha256Digest replay_digest(std::span<const std::uint8_t> image) {
 
 // The record as bytes, with the digest of the last state.
 ReplayBytes encode_replay(const ReplayRecord& r, const Sha256Digest& end) {
-    ReplayBytes out(kMagic.begin(), kMagic.end());
+    const std::string_view magic = r.wide ? kWideMagic : kMagic;
+    ReplayBytes out(magic.begin(), magic.end());
     put_text(out, r.version);
     put_text(out, r.rules_hash);
     put_number(out, r.language);
@@ -223,10 +225,12 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     }
     Reader in(bytes);
     const auto magic = in.take(kMagic.size());
-    if (!in.ok() || !std::ranges::equal(magic, kMagic)) {
+    const bool wide = in.ok() && std::ranges::equal(magic, kWideMagic);
+    if (!in.ok() || (!wide && !std::ranges::equal(magic, kMagic))) {
         return damaged("start");
     }
     ReadReplay out;
+    out.record.wide = wide;
     ReplayRecord& r = out.record;
     r.version = in.text();
     r.rules_hash = in.text();
@@ -297,6 +301,7 @@ void ReplayRecorder::start(const Session& session) {
     }
     r.planet_slots = static_cast<std::uint32_t>(layout.planet_slots);
     r.star_slots = static_cast<std::uint32_t>(layout.star_slots);
+    r.wide = layout.wide;
     r.image_size = static_cast<std::uint32_t>(image.size());
     r.start = replay_patch(ReplayBytes(image.size(), 0), image);
     if (session.invader_prices) {

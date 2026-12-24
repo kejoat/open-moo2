@@ -339,6 +339,16 @@ std::string save_folder_problem(const fs::path& dir) {
     return {};
 }
 
+std::string newer_save_text(const Session& session, const fs::path& file) {
+    const std::string name = content::to_utf8(file.filename());
+    return session.language == Language::german
+               ? std::format(
+                     "{} wurde mit einer neueren Version von OpenMOO2 gespeichert. Zum Laden OpenMOO2 "
+                     "aktualisieren.",
+                     name)
+               : std::format("{} was saved by a newer version of OpenMOO2. Update OpenMOO2 to load it.", name);
+}
+
 SaveSlot read_save_slot(const fs::path& file, int number) {
     SaveSlot slot;
     slot.number = number;
@@ -354,6 +364,7 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
     }();
     if (!loaded) {
         slot.state = SlotState::damaged;
+        slot.newer = loaded.error().code == save::SaveErrorCode::newer_program;
         OPENMOO2_LOG_WARN("app", "save {} is not readable: {}", log::path_str(file), loaded.error().message);
         slot.problem = short_message(loaded.error().message, file);
         return slot;

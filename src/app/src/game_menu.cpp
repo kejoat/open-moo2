@@ -118,6 +118,10 @@ std::string list_label(const Session& session, SaveListKind kind) {
 
 // The message for a slot that cannot be loaded.
 ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::GameMenuArt>& art, const SaveSlot& slot) {
+    if (slot.newer) {  // only a Remake save, so the original has no words for it
+        OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, slot.problem);
+        return notice(session, render::utf8_to_font_text(newer_save_text(session, slot.file)));
+    }
     const std::size_t number = slot.state == SlotState::empty     ? kHNoFile
                                : slot.state == SlotState::network ? kHNetworkGame
                                                                   : kHDamaged;
