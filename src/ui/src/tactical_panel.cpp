@@ -88,17 +88,6 @@ render::Point radar_at(int cell_x, int cell_y) {
     return {kTacticalRadarAt.x + cell_x * 3 / 2, kTacticalRadarAt.y + cell_y * 3 / 2};
 }
 
-// With `signs`: what the colours of a line say, as a mark left of it.
-BattleMark mark_of(const TacticalPanelLine& l) {
-    if (l.look == Look::off || l.count_look == Look::off) {
-        return BattleMark::out;
-    }
-    if (l.look == Look::used || l.count_look == Look::used) {
-        return BattleMark::used;
-    }
-    return l.look == Look::lit ? BattleMark::reaches : BattleMark::none;
-}
-
 // With `signs`: the shape of its empire at a stack of fighters, whose pictures differ in colour only.
 void fighter_sign(Surface& surface, const sim::TacticalState& state, const sim::RecordTable& K, int stack,
                   render::Point at) {
@@ -1023,19 +1012,28 @@ void draw_tactical_target(Surface& surface, const TacticalPanelArt& art, const T
     draw_panel_ship(surface, art, ship, kRightX, kTitleX, state, portrait);
 }
 
+// The window of a stack in the same place.
+void draw_tactical_stack(Surface& surface, const TacticalPanelArt& art, const TacticalPanelStack& stack,
+                         const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick) {
+    draw_panel_stack(surface, art, stack, state, rules, tick);
+}
+
+BattleMark tactical_line_mark(const TacticalPanelLine& l) noexcept {
+    if (l.look == Look::off || l.count_look == Look::off) {
+        return BattleMark::out;
+    }
+    if (l.look == Look::used || l.count_look == Look::used) {
+        return BattleMark::used;
+    }
+    return l.look == Look::lit ? BattleMark::reaches : BattleMark::none;
+}
+
 // Draws the bottom panel: tabs, pressed buttons, radar or warning, ship windows, list and systems.
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
                          const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick,
                          const TacticalPortrait& portrait, const TacticalRadarNow& radar_now) {
     const auto& fonts = *art.fonts;
-    if (panel.specials_apart) {  // the picture of the panel has the SPECIALS tab in it: the plain strip goes over it
-        for (std::int32_t y = kTacticalTabFields[1].y1; y <= kTacticalTabFields[1].y2; ++y) {
-            const auto row = surface.pixels().row(y);
-            std::fill(row.begin() + kTacticalTabFields[1].x1, row.begin() + kTacticalTabFields[1].x2,
-                      row[static_cast<std::size_t>(kTacticalTabFields[1].x2)]);
-        }
-    }
-    for (std::size_t k = 0; panel.tabs && k < (panel.specials_apart ? 1 : art.tabs.size()); ++k) {
+    for (std::size_t k = 0; panel.tabs && k < art.tabs.size(); ++k) {
         put(surface, art.tabs[k][(k == 1) == panel.tab_specials ? 1 : 0], kTacticalTabs[k]);
     }
     for (std::size_t k = 0; k < kTacticalButtonCount; ++k) {
@@ -1063,7 +1061,8 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
         }
         print(surface, fonts, s, panel.specials ? kSpecialX : kWeaponX, y, l.text);
         const Look told = l.count_look == Look::off ? Look::off : l.look;
-        draw_battle_mark(surface, {kTacticalList.x1 + 1, y + 1}, mark_of(l), shown_style(surface, told).colours[1]);
+        draw_battle_mark(surface, {kTacticalList.x1 + 1, y + 1}, tactical_line_mark(l),
+                         shown_style(surface, told).colours[1]);
     }
     if (panel.specials && panel.lines.empty()) {
         print_centred(surface, fonts, title_style(kTitleFont), 0xBB, 0x1A2, art.texts.message(tm::no_specials));

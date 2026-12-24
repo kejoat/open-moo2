@@ -15,6 +15,7 @@
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/battle_windows.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -48,6 +49,7 @@ constexpr std::size_t kFontPalette = 3;
 constexpr std::uint8_t kLegalBoxColour = 0x81;
 constexpr std::uint8_t kClearColour = 1;  // black in the combat palette
 constexpr std::uint8_t kScanLineColour = 199;
+constexpr std::uint8_t kFieldEdgeColour = 0x8A;  // that of the frame on the radar
 constexpr std::uint8_t kCellBoxColour = 177;
 constexpr std::string_view kMonsterArchive = "MONSTER.LBX";
 constexpr std::int32_t kMonsterPalettes =
@@ -519,6 +521,11 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     const render::ClipRect map = tactical_map_clip(surface);
     surface.set_clip(map);
 
+    // A canvas wider than the field has it in its middle (#1015).
+    const bool narrow_field = setup.view_x < 0;
+    const std::int32_t field_from = narrow_field ? -setup.view_x * kTacticalCell : map.x1;
+    const std::int32_t field_to = narrow_field ? field_from + sim::kTacticalGridW * kTacticalCell - 1 : map.x2;
+
     // Three layers, each at its offset and the three wrapped copies (-640, -480): the nebula or space, the stars and
     // the small stars move at different speeds when the view scrolls. A larger canvas needs more copies to the right
     // and below.
@@ -541,15 +548,26 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
         }
         const std::int32_t x = setup.layers[2 * k];
         const std::int32_t y = setup.layers[2 * k + 1];
+        if (k == 0) {  // beside a field narrower than the canvas there are only stars
+            surface.set_clip({field_from, map.y1, field_to, map.y2});
+        }
         for (std::int32_t top = y - kPictureH; top <= map.y2; top += kPictureH) {
             for (std::int32_t left = x - kPictureW; left <= map.x2; left += kPictureW) {
                 surface.draw(*art.layers[k], {left, top});
             }
         }
+        surface.set_clip(map);
+    }
+    // Where such a field ends.
+    for (const std::int32_t x : {field_from - 1, field_to + 1}) {
+        constexpr std::int32_t kDots = 4;
+        for (std::int32_t y = map.y1; narrow_field && y <= map.y2; y += kDots) {
+            surface.pixels().put({x, y}, kFieldEdgeColour);
+        }
     }
 
     if (setup.grid_lines) {
-        draw_tactical_grid(surface);
+        draw_tactical_grid(surface, field_from, field_to + 1);
     }
     draw_tactical_effects(surface, art, setup, setup.tick, setup.below);
     draw_tactical_tractors(surface, art, setup);
@@ -888,10 +906,13 @@ TacticalPick TacticalScreen::pick(render::Point at) const {
     return p;
 }
 
-// The windows of the panel at this width with the switches as they are now.
-BattleWindowPlaces TacticalScreen::windows() const {
-    return run_ && run_->comforts != nullptr ? BattleWindowPlaces::for_width(canvas_width(), *run_->comforts)
-                                             : BattleWindowPlaces{};
+// The tiles of the panel at this width with the settings as they are now.
+BattleTilePlan TacticalScreen::tiles() const {
+    return run_ && run_->comforts != nullptr ? battle_tiles_for(canvas_width(), *run_->comforts) : BattleTilePlan{};
+}
+
+void TacticalScreen::open_next_tab(bool own) {
+    open_tabs_.next(tiles(), own);
 }
 
 bool TacticalScreen::playable() const noexcept {
@@ -1568,7 +1589,7 @@ Transition TacticalScreen::click_panel(render::Point at, bool off_group) {
     if (!waiting()) {
         return Transition::stay();
     }
-    if (!options_.shown() && !windows().has(BattleWindow::specials)) {
+    if (!options_.shown()) {
         for (std::size_t k = 0; k < kTacticalTabFields.size(); ++k) {
             if (in(kTacticalTabFields[k])) {
                 click_tab(k == 1, off_group);
@@ -1577,7 +1598,7 @@ Transition TacticalScreen::click_panel(render::Point at, bool off_group) {
         }
     }
     const sim::TacticalState& s = run_->state;
-    const bool listed = specials_ && !windows().has(BattleWindow::specials);
+    const bool listed = specials_ && tiles().tiles.empty();
     if (!listed && at.x >= kTacticalRowX1 && at.x <= kTacticalRowX2 && at.y >= kTacticalRowY) {
         const int row = (at.y - kTacticalRowY) / kTacticalRowH;  // an empty slot leaves its line free
         if (row < 8 && s.combat.ships.i16(s.current, sim::sf::weapon(row, sim::sf::w_id)) != 0) {
@@ -1599,19 +1620,28 @@ Transition TacticalScreen::click_panel(render::Point at, bool off_group) {
     return Transition::stay();
 }
 
-// A click in a window of a wide panel: a weapon's switch beside its line, or a ship that still has its turn.
-Transition TacticalScreen::click_window(render::Point at) {
-    const BattleWindowPlaces places = windows();
-    at = in_panel_rows(at);
-    const BattleWindowPlaces::Place* p = places.at(at);
-    if (p == nullptr) {
+// A click on a tile of a wide panel: a tab, a weapon's switch, a ship that still has its turn, the own ship's picture.
+// The open options panel leaves what it leaves of the original's panel: the weapons and the picture.
+Transition TacticalScreen::click_tile(const BattleTileHit& hit, render::Point at) {
+    const BattleTilePlace& tile = *hit.tile;
+    if (hit.tab) {
+        if (!options_.shown()) {
+            open_tabs_.click(tile.own, *hit.tab);
+        }
         return Transition::stay();
     }
-    if (p->what == BattleWindow::numbers) {
-        return click_panel({std::min(at.x, kTacticalRowX2), std::max(at.y, kTacticalRowY - 1)}, false);
+    const BattleContent open = open_tabs_.open(tile);
+    if (!tile.own || !waiting()) {
+        return Transition::stay();
+    }
+    if (open == BattleContent::ship) {
+        return show_current();
+    }
+    if (open == BattleContent::weapons) {
+        return click_panel({kTacticalRowX1, std::max(at.y, kTacticalRowY - 1)}, false);
     }
     const auto row = battle_window_row(at);
-    if (p->what != BattleWindow::ships_to_move || !row || !waiting() || options_.shown()) {
+    if (open != BattleContent::initiative || !row || options_.shown()) {
         return Transition::stay();
     }
     const std::vector<int> ships = battle_ships_to_move(run_->state, setup_.viewer);
@@ -1639,8 +1669,8 @@ void TacticalScreen::click_tab(bool specials, bool off_group) {
 // Which list is on the screen. Seen in the original (#347): while the pointer is over the map, a chosen SPECIALS tab
 // draws its list even where the panel still holds the old one; the WEAPONS tab does not.
 bool TacticalScreen::listed_specials() const {
-    if (windows().has(BattleWindow::specials)) {
-        return false;  // they have a window of their own
+    if (!tiles().tiles.empty()) {
+        return false;  // they have a tab or a tile of their own
     }
     if (!old_list_ || !run_ || old_list_->first != run_->state.current) {
         return specials_;
@@ -1652,8 +1682,8 @@ bool TacticalScreen::listed_specials() const {
 Transition TacticalScreen::turn_towards(render::Point at) {
     const sim::TacticalState& s = run_->state;
     render::Point cell = tactical_cell(s, at, camera_->corner(s));
-    if (camera_->larger()) {  // right of or below the map's last cell
-        cell = {std::min(cell.x, sim::kTacticalGridW - 1), std::min(cell.y, sim::kTacticalGridH - 1)};
+    if (camera_->larger()) {  // beside or below the field
+        cell = {std::clamp(cell.x, 0, sim::kTacticalGridW - 1), std::min(cell.y, sim::kTacticalGridH - 1)};
     }
     OPENMOO2_LOG_DEBUG("ui", "battle screen: turn towards cell {},{}", cell.x, cell.y);
     return order({sim::TacticalOrder::Kind::turn, cell.x, cell.y});
@@ -1671,7 +1701,8 @@ std::vector<HeldButton> TacticalScreen::held_buttons() const {
     }
     if (run_->panel && waiting()) {
         const TacticalPanelArt& art = *run_->panel;
-        const TacticalPanelPlaces places = TacticalPanelPlaces::for_canvas({canvas_width(), canvas_height()});
+        const BattleTilePlan plan = tiles();
+        const TacticalPanelPlaces places = TacticalPanelPlaces::for_tiles({canvas_width(), canvas_height()}, plan);
         if (!options_.shown()) {
             const sim::TacticalState& s = run_->state;
             for (std::size_t k = 0; k < kTacticalButtonCount; ++k) {
@@ -1682,8 +1713,7 @@ std::vector<HeldButton> TacticalScreen::held_buttons() const {
                 out.push_back(held_button(art.buttons[k][on ? 0 : 1], places.on_canvas(kTacticalButtons[k].at)));
             }
             const std::size_t lit = specials_ ? 1 : 0;
-            const bool one_list = windows().has(BattleWindow::specials);  // nothing to choose between
-            for (std::size_t k = 0; !one_list && k < kTacticalTabs.size(); ++k) {
+            for (std::size_t k = 0; plan.tiles.empty() && k < kTacticalTabs.size(); ++k) {
                 const render::Point at = places.on_canvas(kTacticalTabs[k]);
                 const render::Point other = places.on_canvas(kTacticalTabs[lit]);
                 HeldButton tab = held_choice(art.tabs[k][1], at, art.tabs[lit][0], other);
@@ -1744,6 +1774,10 @@ Transition TacticalScreen::handle(const InputEvent& event) {
             setup_.hover_y = over_map ? event.pos.y / kTacticalCell : -1;
         } else if (battle_) {
             update();
+            // On the way to the panel the pointer crosses empty cells: the last ship counts, not the last place.
+            if (const int ship = target().ship; ship >= 0) {
+                pointed_at_ = std::pair{ship, run_->state.current};
+            }
         }
         return Transition::stay();
     }
@@ -1767,9 +1801,9 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == Type::mouse_wheel) {  // the list of ships still to move
-        const BattleWindowPlaces places = windows();
-        if (const auto* p = places.at(in_panel_rows(event.pos));
-            p != nullptr && p->what == BattleWindow::ships_to_move) {
+        const BattleTilePlan plan = tiles();
+        const BattleTilePlace* tile = battle_tile_at(plan, open_tabs_, run_->language, in_panel_rows(event.pos)).tile;
+        if (tile != nullptr && open_tabs_.open(*tile) == BattleContent::initiative) {
             first_waiting_ = battle_waiting_scrolled(battle_ships_to_move(run_->state, setup_.viewer).size(),
                                                      first_waiting_, -event.wheel);
         }
@@ -1839,10 +1873,12 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     if (on_map) {
         return waiting() && !options_.shown() ? click_map(event.pos) : Transition::stay();
     }
-    if (windows().at(in_panel_rows(event.pos)) != nullptr) {
-        return click_window(event.pos);
+    const BattleTilePlan plan = tiles();
+    const render::Point in_rows = in_panel_rows(event.pos);
+    if (const BattleTileHit hit = battle_tile_at(plan, open_tabs_, run_->language, in_rows); hit.tile != nullptr) {
+        return click_tile(hit, in_rows);
     }
-    const auto at = TacticalPanelPlaces::for_canvas({canvas_width(), canvas_height()}).on_panel(event.pos);
+    const auto at = TacticalPanelPlaces::for_tiles({canvas_width(), canvas_height()}, plan).on_panel(event.pos);
     return at ? click_panel(*at, event.off_group) : Transition::stay();
 }
 
@@ -1893,14 +1929,31 @@ TacticalTarget TacticalScreen::target() const {
     }
     // While SCAN or BOARD is lit the panel shows nothing under the pointer: the target window and the lit weapon lines
     // stay as they are (recording 2026-12-20, #252).
-    if (!mouse_ || !run_ || scan_open_ || !waiting() || mouse_->y >= tactical_map_height(canvas_height()) ||
-        run_->state.scan + run_->state.boarding != 0) {
+    if (!mouse_ || !run_ || scan_open_ || !waiting() || run_->state.scan + run_->state.boarding != 0) {
         return t;
+    }
+    if (mouse_->y >= tactical_map_height(canvas_height())) {
+        return last_target();
     }
     const TacticalPick p = pick(*mouse_);
     t.ship = p.what == TacticalPick::What::ship ? p.index : -1;
     t.stack = p.what == TacticalPick::What::stack ? p.index : -1;
     return t;
+}
+
+// Over the tiles the ship under the pointer stays the one it was on before, as long as it is there and the same ship
+// has its turn; the original's panel shows none.
+TacticalTarget TacticalScreen::last_target() const {
+    const sim::RecordTable& S = run_->state.combat.ships;
+    if (!pointed_at_ || pointed_at_->second != run_->state.current || pointed_at_->first >= run_->state.combat.count ||
+        S.u8(pointed_at_->first, sim::sf::removed) != 0 || tiles().tiles.empty()) {
+        return {};
+    }
+    // It may have hidden since then: as under the pointer itself, nothing may tell of it (#470).
+    if (run_->comforts->battle_hide_cloaked && battle_ship_cloaked(run_->state, pointed_at_->first, setup_.viewer)) {
+        return {};
+    }
+    return {.ship = pointed_at_->first};
 }
 
 // Help fields, with the technology of each weapon line.
@@ -1923,15 +1976,16 @@ ScreenHelp TacticalScreen::help() const {
         lines.resize(static_cast<std::size_t>(line.row), -1);  // an empty slot has no help
         lines.push_back(static_cast<std::int16_t>(tech == 0 ? -1 : tech));
     }
-    const TacticalPanelPlaces parts = TacticalPanelPlaces::for_canvas({canvas_width(), canvas_height()});
+    const BattleTilePlan plan = tiles();
+    const TacticalPanelPlaces parts = TacticalPanelPlaces::for_tiles({canvas_width(), canvas_height()}, plan);
     ScreenHelp out = parts.on_canvas(help::battle(lines, r.state.step_word == 1));
-    if (const BattleWindowPlaces places = windows(); !places.windows.empty()) {
+    if (!plan.tiles.empty()) {
         std::vector<std::int16_t> systems;
         for (const TacticalPanelLine& line : tactical_special_lines(r.state, r.panel->texts, shown)) {
             const int tech = r.design == nullptr ? 0 : r.design->special.at(static_cast<std::size_t>(line.slot))[0];
             systems.push_back(static_cast<std::int16_t>(tech == 0 ? -1 : tech));
         }
-        add_battle_window_help(out, places, listed ? std::vector<std::int16_t>{} : lines, systems, parts.down);
+        add_battle_tiles_help(out, plan, open_tabs_, lines, systems, parts.down);
     }
     return out;
 }
@@ -1946,8 +2000,8 @@ void TacticalScreen::draw(Surface& surface) {
     TacticalFrameArt art{art_.get(), r.panel.get(), r.combat, r.design, listed_specials()};
     art.tab = specials_;
     art.clock = r.time_of_day.value_or(static_cast<std::int32_t>(ticks_));
-    const BattleWindowPlaces places = windows();
-    art.windows = {places.windows.empty() ? nullptr : &places, battle_.get(), r.language, first_waiting_};
+    const BattleTilePlan plan = tiles();
+    art.windows = {plan.tiles.empty() ? nullptr : &plan, &open_tabs_, battle_.get(), r.language, first_waiting_};
     if (animating()) {
         draw_tactical_frame(surface, art, player_->front());
     } else {

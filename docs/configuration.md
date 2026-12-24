@@ -693,6 +693,12 @@ game_auto_select_colony = false
 # Battle: all ships wait
 #key_battle_wait_all = Shift+W, none
 
+# Battle: next tab, own ship
+#key_battle_tab_own = Tab, none
+
+# Battle: next tab, target
+#key_battle_tab_target = Shift+Tab, none
+
 [interface]
 # Language, help, and what the map, the lists, the messages and the battles show. No rule changes.
 
@@ -864,8 +870,9 @@ leaders_map_names = true
 leaders_card = true
 
 # --- Battle ---
-# The windows of a battle's panel need a wide picture, and seldom all of them have room at once: those that
-# battle_window_order names first are shown, the others wait until there is room.
+# The tiles of a battle's panel need a wide window. Where they have no room, the innermost tile becomes a tab
+# first; then the weapons lose their numbers. battle_panel_own is your ship's side, battle_panel_target the
+# other.
 
 # Show where a ship can move.
 # Values: true or false. Default: false. Example: battle_moves = true
@@ -879,48 +886,32 @@ battle_shields = false
 # Values: true or false. Default: false. Example: battle_grid = true
 battle_grid = false
 
-# Wide window: damage of all shots and the chance to hit beside the weapons; with more room also of one shot.
+# Wide window: your ship at the left, the target at the right, in tiles with tabs. Off = the parts of the
+# original.
+# Values: true or false. Default: true. Example: battle_tiles = false
+# Only in the Remake.
+battle_tiles = true
+
+# Tiles of a battle, with enough room: damage of a shot and of all shots and the chance to hit beside the
+# weapons.
 # Values: true or false. Default: true. Example: battle_numbers = false
 # Only in the Remake.
 battle_numbers = true
 
-# Wide window: the special systems of your ship stand beside its weapons.
-# Values: true or false. Default: true. Example: battle_specials = false
+# Your ship's side of a battle's panel. From left to right. A word alone = a tile of its own, with "tab" = a
+# tab of the next tile towards the edge, with "hidden" or left out = not shown.
+# Values: ship, weapons, crew, systems tab, specials, initiative; in any order, with commas between them.
+# Default: ship, weapons, crew, systems tab, specials, initiative. Example: battle_panel_own = ship, weapons,
+# specials tab, systems, crew hidden
 # Only in the Remake.
-battle_specials = true
+battle_panel_own = ship, weapons, crew, systems tab, specials, initiative
 
-# Wide window: attack, defense, evasion and marines of your ship.
-# Values: true or false. Default: true. Example: battle_crew = false
+# The side of the ship under the pointer. From left to right. A word alone = a tile of its own, with "tab" = a
+# tab of the next tile towards the edge, with "hidden" or left out = not shown.
+# Values: crew, weapons, systems, ship; in any order, with commas between them. Default: crew, weapons,
+# systems, ship. Example: battle_panel_target = weapons, systems, crew tab, ship
 # Only in the Remake.
-battle_crew = true
-
-# Wide window: your ships that still have their turn; a click chooses one.
-# Values: true or false. Default: true. Example: battle_ships_to_move = false
-# Only in the Remake.
-battle_ships_to_move = true
-
-# Wide window: shields, armor, structure and distance of the ship under the pointer.
-# Values: true or false. Default: true. Example: battle_target_systems = false
-# Only in the Remake.
-battle_target_systems = true
-
-# Wide window: the weapons of the ship under the pointer.
-# Values: true or false. Default: true. Example: battle_target_weapons = false
-# Only in the Remake.
-battle_target_weapons = true
-
-# Wide window: attack, defense, evasion and marines of the ship under the pointer.
-# Values: true or false. Default: true. Example: battle_target_crew = false
-# Only in the Remake.
-battle_target_crew = true
-
-# Which window of a battle's panel gets room first. The game writes the one you switch on last to the
-# beginning; windows not named here follow.
-# Values: numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew, with commas
-# between them. Default: numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew.
-# Example: battle_window_order = crew, target_crew
-# Only in the Remake.
-battle_window_order = numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew
+battle_panel_target = crew, weapons, systems, ship
 
 [accessibility]
 # Easier to see.

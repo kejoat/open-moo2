@@ -208,10 +208,12 @@ struct TacticalAutoLook {
 [[nodiscard]] TacticalAutoLook tactical_auto_look(const sim::TacticalState& now, const sim::TacticalState& known,
                                                   bool as_made, int shown, int viewer);
 
-struct BattleWindowPlaces;
-// What the windows of a wide panel are drawn with (ui/battle_windows.hpp).
+struct BattleTilePlan;
+class BattleOpenTabs;
+// What the tiles of a wide panel are drawn with (ui/battle_tiles_view.hpp).
 struct TacticalFrameWindows {
-    const BattleWindowPlaces* places = nullptr;   // null: none
+    const BattleTilePlan* plan = nullptr;  // null: the original's panel
+    const BattleOpenTabs* tabs = nullptr;
     const sim::TacticalBattle* battle = nullptr;  // for distances and numbers, also while something moves
     Language language = Language::english;
     std::size_t first_waiting = 0;  // the first line of the list of ships

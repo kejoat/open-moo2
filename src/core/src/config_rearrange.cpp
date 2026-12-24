@@ -84,6 +84,11 @@ std::vector<bool> written_by_program(const std::vector<Line>& lines, RuleNames r
             out[i++] = true;  // `#key = example`
             continue;
         }
+        const Key* key = lines[i].key;
+        if (key != nullptr && key->replaced && text == assignment(*key, key->write({}).front())) {
+            out[i++] = true;  // a setting that is gone, untouched
+            continue;
+        }
         const auto group = std::ranges::find_if(groups, [&](const Lines& g) {
             return g.front() == text && i + g.size() <= lines.size() &&
                    std::ranges::equal(g, std::span{lines}.subspan(i, g.size()), {}, {},

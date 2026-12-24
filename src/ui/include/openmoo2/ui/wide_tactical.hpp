@@ -14,15 +14,18 @@
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/tactical_events.hpp"
+#include "openmoo2/ui/battle_tiles.hpp"
 #include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
 namespace openmoo2::ui {
 
-// The largest canvas the battle fills: with more rows than this the field would end above the panel.
+// The largest canvas the battle fills: with more rows than this the field would end above the panel. With more columns
+// than the field has (1620) it stands in the middle, and the panel goes on to both edges (#1015).
+inline constexpr std::int32_t kTacticalFieldWide = sim::kTacticalGridW * kTacticalCell;
 inline constexpr render::Size kTacticalLargestCanvas{
-    render::kMaxWideWidth, kScreenSize.h + (sim::kTacticalGridH - kTacticalViewRows) * kTacticalCell};
+    2560, kScreenSize.h + (sim::kTacticalGridH - kTacticalViewRows) * kTacticalCell};
 
 // The view of the battlefield. Where the canvas has more columns or rows than the original's, it decides which cells
 // stand there; in the other direction it is the battle's own view.
@@ -91,6 +94,8 @@ private:
     [[nodiscard]] bool own(std::size_t axis) const noexcept { return axis == 0 ? wide() : tall(); }
     [[nodiscard]] std::int32_t whole(std::size_t axis) const noexcept { return axis == 0 ? cells() : rows(); }
     [[nodiscard]] std::int32_t last(std::size_t axis) const noexcept { return axis == 0 ? max_left() : max_top(); }
+    // The nearest first cell that keeps the view on the field; a view larger than the field has it in its middle.
+    [[nodiscard]] std::int32_t kept(std::size_t axis, std::int32_t at) const noexcept;
     [[nodiscard]] std::int32_t first(std::size_t axis, const sim::TacticalState& state) const noexcept;
     [[nodiscard]] bool started() const noexcept;
     [[nodiscard]] static Span ship_at(const sim::TacticalState& state, int ship);
@@ -119,22 +124,40 @@ private:
 // The panel is drawn as the original's 640 columns and cut into parts that move apart; the metal between them goes on.
 // On a taller canvas all of it stands at the bottom.
 struct TacticalPanelPlaces {
+    // Between the tiles (#1015) only the buttons and the small map are left of the original's panel, with its two ends.
+    struct Middle {
+        std::int32_t buttons = 0;  // first column of the place of each
+        std::int32_t map = 0;
+    };
     std::int32_t width = kScreenSize.w;
     std::int32_t down = 0;  // rows the panel stands lower than in the original
+    std::optional<Middle> tiles{};
 
     [[nodiscard]] static TacticalPanelPlaces for_width(std::int32_t canvas_width);
     [[nodiscard]] static TacticalPanelPlaces for_canvas(render::Size canvas);
+    // With the tiles of `plan` where it has some.
+    [[nodiscard]] static TacticalPanelPlaces for_tiles(render::Size canvas, const BattleTilePlan& plan);
     // The place on the panel under a pixel of the canvas; none where there is only metal.
     [[nodiscard]] std::optional<render::Point> on_panel(render::Point canvas) const;
-    // The other way: the column of the canvas on which a column of the panel stands, and a whole point.
+    // The other way: the column of the canvas on which a column of the panel stands, and a whole point. With tiles only
+    // for the buttons, the small map and the ends.
     [[nodiscard]] std::int32_t on_canvas(std::int32_t panel_x) const;
     [[nodiscard]] render::Point on_canvas(render::Point panel) const { return {on_canvas(panel.x), panel.y + down}; }
-    // The panel's help areas where its parts stand.
+    // The panel's help areas where its parts stand; with tiles without those of the parts that are gone.
     [[nodiscard]] ScreenHelp on_canvas(ScreenHelp help) const;
     // Cuts the panel out of a 640 column picture / puts its parts together again; without `plates` what stands between
     // the parts is left as it is. The canvas is the one of 480 rows (draw_in_panel_rows).
     void spread(Surface& canvas, const Surface& panel, bool plates = true) const;
     void gather(Surface& panel, const Surface& canvas) const;
+
+private:
+    // Columns from .. to - 1 of the panel, moved by `way`.
+    struct Part {
+        std::int32_t from = 0;
+        std::int32_t to = 0;
+        std::int32_t way = 0;
+    };
+    [[nodiscard]] std::vector<Part> parts() const;
 };
 
 // Calls `draw` with the lowest 480 rows of a taller canvas: in them the panel has the original's rows.
@@ -143,5 +166,7 @@ void draw_in_panel_rows(Surface& surface, const std::function<void(Surface& rows
 // Calls `draw` with a surface on which the panel has its original place, and shows the result where its parts stand.
 // `plates`: the metal between them is drawn, too (the bare panel); else what is there stays.
 void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& panel)>& draw, bool plates = false);
+// The same with the panel in its tiles: the metal is drawn, the tiles themselves are left to draw_battle_tiles.
+void draw_between_tiles(Surface& surface, const BattleTilePlan& plan, const std::function<void(Surface& panel)>& draw);
 
 }  // namespace openmoo2::ui

@@ -56,7 +56,7 @@ struct KeyAction {
     std::array<KeyScope, 2> scope;
 };
 
-inline constexpr std::array<KeyAction, 33> kKeyActions{{
+inline constexpr std::array<KeyAction, 35> kKeyActions{{
     {"help", "List of keys", "Liste der Tasten", {key_f(1), {}}, {KeyScope::help, KeyScope::help}},
     {"colonies", "Colonies", "Kolonien", {key_of('c'), key_f(2)}, {KeyScope::map, KeyScope::main}},
     {"planets", "Planets", "Planeten", {key_of('p'), key_f(3)}, {KeyScope::map, KeyScope::main}},
@@ -121,6 +121,16 @@ inline constexpr std::array<KeyAction, 33> kKeyActions{{
      "Battle: all ships wait",
      "Kampf: alle warten",
      {key_of('w', true), {}},
+     {KeyScope::battle, KeyScope::battle}},
+    {"battle_tab_own",
+     "Battle: next tab, own ship",
+     "Kampf: Reiter, eigenes Schiff",
+     {kTabKey, {}},
+     {KeyScope::battle, KeyScope::battle}},
+    {"battle_tab_target",
+     "Battle: next tab, target",
+     "Kampf: Reiter, Ziel",
+     {kShiftTabKey, {}},
      {KeyScope::battle, KeyScope::battle}},
 }};
 

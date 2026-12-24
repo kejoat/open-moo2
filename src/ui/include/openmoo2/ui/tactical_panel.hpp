@@ -25,6 +25,7 @@
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -155,12 +156,11 @@ struct TacticalPanelStack {
 // Everything the panel shows at one moment.
 struct TacticalPanel {
     TacticalPanelShip left{};
-    TacticalPanelShip right{};    // ship >= 0: drawn in place of the systems
-    TacticalPanelStack stack{};   // stack >= 0: the same
-    bool tabs = true;             // not drawn over the panel picture while the computer plays a ship of its own
-    bool specials = false;        // the list is the specials one
-    bool specials_apart = false;  // the specials have a window of their own (battle_windows.hpp): no tab for them
-    bool tab_specials = false;    // the SPECIALS tab is lit (the list may be older than the tab)
+    TacticalPanelShip right{};   // ship >= 0: drawn in place of the systems
+    TacticalPanelStack stack{};  // stack >= 0: the same
+    bool tabs = true;            // not drawn over the panel picture while the computer plays a ship of its own
+    bool specials = false;       // the list is the specials one
+    bool tab_specials = false;   // the SPECIALS tab is lit (the list may be older than the tab)
     std::vector<TacticalPanelLine> lines{};
     // Systems list: label, value (empty = label only), y offset from the first line.
     struct System {
@@ -242,6 +242,11 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
 // The window of the ship under the pointer (portrait, name, bars) where the panel has it: over the systems.
 void draw_tactical_target(Surface& surface, const TacticalPanelArt& art, const TacticalPanelShip& ship,
                           const sim::TacticalState& state, const TacticalPortrait& portrait);
+// The window of a stack in the same place.
+void draw_tactical_stack(Surface& surface, const TacticalPanelArt& art, const TacticalPanelStack& stack,
+                         const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick);
+// What the colours of a line say, as the mark left of it (with `signs`).
+[[nodiscard]] BattleMark tactical_line_mark(const TacticalPanelLine& line) noexcept;
 
 // The boarding popup (0x34fc3): a slider for the number of marines (0..max, max at first), RAID and CAPTURE; Escape
 // leaves without an answer.

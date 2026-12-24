@@ -291,17 +291,6 @@ std::vector<SettingRow> make_rows() {
     for (const ComfortFlag& f : kComfortFlags) {
         rows.push_back(switch_row(f.key, {f.english, f.german}, {f.help_english, f.help_german},
                                   &ComfortSettings::comforts, f.member));
-        // The windows of a battle's panel: the one that comes on last gets room first (#891).
-        const auto window = std::ranges::find(kBattleWindows, f.member, &BattleWindowSwitch::on);
-        if (window != kBattleWindows.end()) {
-            const auto number = static_cast<std::size_t>(window - kBattleWindows.begin());
-            rows.back().set = [number](ComfortSettings& v, int on) { switch_battle_window(v.comforts, number, on != 0); };
-            rows.back().reset = [m = f.member](ComfortSettings& v) {
-                const ComfortFeatures fresh;
-                v.comforts.*m = fresh.*m;
-                v.comforts.battle_window_order = fresh.battle_window_order;
-            };
-        }
     }
 
     rows.push_back({"log_keep", SettingKind::choice, {"Messages kept in the log", "Meldungen im Protokoll"},
@@ -316,6 +305,9 @@ std::vector<SettingRow> make_rows() {
         [](const ComfortSettings& v) { return v.comforts.run_limit; },
         [](ComfortSettings& v, int turns) { v.comforts.run_limit = std::clamp(turns, kRunLimitMin, kRunLimitMax); },
         kRunLimitChoices});
+    rows.push_back(action_row("open:battle_panel", {"Tiles of the battle panel...", "Felder der Kampfleiste..."},
+        {"Which tiles a battle shows for your ship and the target, in which order, as a tile or as a tab.",
+         "Welche Felder ein Kampf für dein Schiff und das Ziel zeigt, in welcher Reihenfolge, als Feld oder Reiter."}));
     rows.push_back(action_row("open:keys", {"Change the keys...", "Tasten ändern..."},
         {"Every action and its keys; click a key and press the new one.",
          "Jede Aktion mit ihren Tasten: eine Taste anklicken und die neue drücken."}));
