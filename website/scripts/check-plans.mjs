@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Checks the hand-written tables behind the status pages (#635): src/data/plans.json, and the rows with an issue in
-// src/data/comparison.json. Faults of the tables end with exit code 1. Wishes for players that have no text yet are
+// Checks the hand-written tables behind the status pages (#635): src/data/plans.json and src/data/comparison.json (states,
+// issues, and that every text for players is there in German too, #713). Faults of the tables end with exit code 1. Wishes for players that have no text yet are
 // only named: a new issue must not stop the website. --live asks GitHub instead of the file and writes nothing;
 // --ci marks the names as warnings of a server run.
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,24 @@ const FAULT = ['menu', 'part', 'known', 'safe', 'open'];
 const IDEA = ['have', 'partly', 'asked', 'open'];
 const number = (n) => Number.isInteger(n) && n > 0;
 const rowsOf = (comparison) => [...comparison.groups.flatMap((g) => g.rows), ...comparison.ideas];
+
+// texts of the comparison page that need a German one in `de`; 'note' and 'reason' only where there is an English one
+const TEXTS = { row: ['see', 'when', 'want', 'note', 'reason'], idea: ['what', 'gain', 'reason'] };
+
+/** Texts of a row or an idea that are missing, still English, or left over in German. */
+function untranslated(name, r, fields) {
+	const out = [];
+	for (const f of fields) {
+		const en = r[f]?.trim();
+		const de = r.de?.[f]?.trim();
+		if (!en && !['note', 'reason'].includes(f)) out.push(`${name}: the text '${f}' is missing`);
+		else if (en && !de) out.push(`${name}: the German text 'de.${f}' is missing`);
+		else if (en && en === de) out.push(`${name}: the German text 'de.${f}' is the English one`);
+		else if (!en && de) out.push(`${name}: 'de.${f}' has no English text '${f}'`);
+	}
+	for (const f of Object.keys(r.de ?? {})) if (!fields.includes(f)) out.push(`${name}: 'de.${f}' is not a text of the page`);
+	return out;
+}
 
 /** Every fault of the two tables, as sentences. */
 export function problems(plans, comparison) {
@@ -30,10 +48,12 @@ export function problems(plans, comparison) {
 		}
 	}
 	for (const n of plans.left_out) if (seen.has(n)) out.push(`plans.json: #${n} has a text and stands in 'left_out' too`);
+	for (const g of comparison.groups) if (!g.title?.trim() || !g.de?.trim() || g.title === g.de) out.push(`comparison.json, group '${g.title}': needs a title and a German one in 'de'`);
 	for (const r of rowsOf(comparison)) {
 		const states = comparison.ideas.includes(r) ? IDEA : FAULT;
 		const name = `comparison.json, ${states === IDEA ? 'idea' : 'row'} ${r.n}`;
 		if (!states.includes(r.state)) out.push(`${name}: the state '${r.state}' does not exist`);
+		out.push(...untranslated(name, r, states === IDEA ? TEXTS.idea : TEXTS.row));
 		if (r.issue === undefined) continue;
 		if (!number(r.issue)) out.push(`${name}: 'issue' must be a number`);
 		if (!states.includes(r.done)) out.push(`${name}: has issue #${r.issue}, so 'done' must name its state after the work (${states.join(', ')})`);
@@ -53,7 +73,8 @@ if (import.meta.main) {
 		console.log(`${mark}plans: #${n} has no text for players yet (website/src/data/plans.json, or its 'left_out')`);
 	const dropped = new Set(file.issues.filter((i) => i.state === 'dropped').map((i) => i.n));
 	for (const r of rowsOf(comparison))
-		if (dropped.has(r.issue) && !r.reason) console.log(`${mark}comparison: #${r.issue} was closed as not planned; number ${r.n} needs a short 'reason'`);
+		if (dropped.has(r.issue) && !r.reason) console.log(`${mark}comparison: #${r.issue} was closed as not planned; number ${r.n} needs a short 'reason' and 'de.reason'`);
 	if (bad.length) process.exit(1);
-	console.log(`plans ok: ${plans.plans.length} lines for players, state of the issues ${file.fetched}`);
+	const texts = comparison.groups.length + rowsOf(comparison).reduce((n, r) => n + Object.keys(r.de).length, 0);
+	console.log(`plans ok: ${plans.plans.length} lines for players, ${texts} texts of the comparison page in German too, state of the issues ${file.fetched}`);
 }

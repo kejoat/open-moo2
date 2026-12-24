@@ -82,7 +82,8 @@ Deployment is automatic: `.github/workflows/pages.yml` builds on pull requests a
 - **Comparison:** a row or idea of `src/data/comparison.json` with `issue` follows that issue; it also needs `done`, its state after
   the work (rows `menu`, `part`, `known`, `safe`; ideas `have`, `partly`). Closed as not planned = "not a fault" (ideas "not
   planned"), with a short `reason`. Rows without an issue keep their written `state`. `fixes` = ids of the bug-fix
-  register the line links to.
+  register the line links to. Every English text of a row, an idea or a group (also `note` and `reason`) needs its German one in `de`;
+  `check-plans.mjs` stops when one is missing (#713).
 
 ## Rules
 

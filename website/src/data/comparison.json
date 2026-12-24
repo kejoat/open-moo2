@@ -4,12 +4,19 @@
 	"groups": [
 		{
 			"title": "Crashes and freezes",
+			"de": "Abstürze und Hänger",
 			"rows": [
 				{
 					"n": 1,
 					"see": "Crash with the message that the memory is exceeded",
 					"when": "Open and close the Race Report in the Races screen many times, best in a long game",
 					"want": "No crash",
+					"de": {
+						"see": "Absturz mit der Meldung, dass der Speicher nicht reicht",
+						"when": "Du öffnest und schließt den Bericht über ein Volk im Bildschirm der Völker sehr oft, am ehesten in einer langen Partie",
+						"want": "Kein Absturz",
+						"note": "eine Grenze des alten Programms beim Speicher"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "safe",
@@ -20,6 +27,11 @@
 					"see": "The game freezes while a star system window opens",
 					"when": "Sometimes, while the turning planet is prepared",
 					"want": "Window opens",
+					"de": {
+						"see": "Das Spiel hängt, während sich ein Sternfenster öffnet",
+						"when": "Manchmal, während der drehende Planet vorbereitet wird",
+						"want": "Das Fenster öffnet sich"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.5",
 					"state": "open"
@@ -29,6 +41,11 @@
 					"see": "The game freezes in turn processing",
 					"when": "An AI without a certain farming technology holds a liberated, blockaded world without food, whose former owner had that technology",
 					"want": "Turn ends",
+					"de": {
+						"see": "Das Spiel hängt am Ende eines Zuges",
+						"when": "Ein Computergegner ohne eine bestimmte Farmtechnologie besitzt eine befreite, blockierte Welt ohne Nahrung, deren früherer Besitzer diese Technologie hatte",
+						"want": "Der Zug geht zu Ende"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.10",
 					"state": "open"
@@ -38,6 +55,11 @@
 					"see": "The game freezes on a lucky research event",
 					"when": "The event comes while no research field is chosen",
 					"want": "Turn goes on",
+					"de": {
+						"see": "Das Spiel hängt bei einem glücklichen Forschungsereignis",
+						"when": "Das Ereignis kommt, während kein Forschungsprojekt gewählt ist",
+						"want": "Der Zug geht weiter"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.15",
 					"state": "menu",
@@ -50,6 +72,11 @@
 					"see": "Crash after the council election",
 					"when": "Win the election, then reject the ruling",
 					"want": "Game goes on",
+					"de": {
+						"see": "Absturz nach der Wahl im Rat",
+						"when": "Du gewinnst die Wahl und nimmst sie dann nicht an",
+						"want": "Das Spiel geht weiter"
+					},
 					"kind": "original",
 					"source": "fan patch 1.51",
 					"state": "open"
@@ -59,6 +86,11 @@
 					"see": "Crash in the leader screen",
 					"when": "View ship leaders while owning no ships",
 					"want": "Empty screen",
+					"de": {
+						"see": "Absturz im Bildschirm der Anführer",
+						"when": "Du siehst dir die Schiffsoffiziere an, ohne ein Schiff zu besitzen",
+						"want": "Ein leerer Bildschirm"
+					},
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "open"
@@ -68,6 +100,11 @@
 					"see": "Crash when scrolling the fleet pane of the ship officers screen",
 					"when": "Many ships, scroll",
 					"want": "Scrolls",
+					"de": {
+						"see": "Absturz beim Blättern in der Flottenliste der Schiffsoffiziere",
+						"when": "Du hast viele Schiffe und blätterst",
+						"want": "Die Liste lässt sich blättern"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -77,6 +114,11 @@
 					"see": "Crash with a long message or a long raid report",
 					"when": "A battle event with much text, for example a raid that damages many systems",
 					"want": "Text shown",
+					"de": {
+						"see": "Absturz bei einer langen Meldung oder einem langen Bericht über einen Überfall",
+						"when": "Ein Ereignis im Kampf mit viel Text, etwa ein Überfall, der viele Systeme beschädigt",
+						"want": "Der Text erscheint"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -86,6 +128,11 @@
 					"see": "Random crash with sounds in a system window or colony view",
 					"when": "Not reliably repeatable",
 					"want": "No crash",
+					"de": {
+						"see": "Zufälliger Absturz bei Klängen im Sternfenster oder in einer Kolonie",
+						"when": "Lässt sich nicht verlässlich wiederholen",
+						"want": "Kein Absturz"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -95,6 +142,11 @@
 					"see": "The game freezes after changing the build queue",
 					"when": "Repeat-build an android on a full planet, answer \"no\" to the warning. A lone \"Repeat\" stays. Add another product",
 					"want": "No lone Repeat, no freeze",
+					"de": {
+						"see": "Das Spiel hängt nach einer Änderung an der Bauliste",
+						"when": "Du baust auf einem vollen Planeten einen Androiden mit Wiederholung und antwortest auf die Warnung mit Nein. Eine Wiederholung ohne Auftrag bleibt stehen. Dann fügst du einen anderen Auftrag hinzu",
+						"want": "Keine Wiederholung ohne Auftrag, kein Hänger"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.10",
 					"state": "open"
@@ -104,6 +156,11 @@
 					"see": "Crash in the German version",
 					"when": "Ask another empire to break its treaties with a third one",
 					"want": "Answer shown",
+					"de": {
+						"see": "Absturz in der deutschen Fassung",
+						"when": "Du bittest ein Reich, seine Verträge mit einem dritten zu brechen",
+						"want": "Die Antwort erscheint"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.13",
 					"state": "open"
@@ -113,6 +170,11 @@
 					"see": "Crash in the Italian version",
 					"when": "When certain interface texts are loaded",
 					"want": "No crash",
+					"de": {
+						"see": "Absturz in der italienischen Fassung",
+						"when": "Wenn bestimmte Texte der Oberfläche geladen werden",
+						"want": "Kein Absturz"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.8",
 					"state": "open"
@@ -122,6 +184,11 @@
 					"see": "Crash when scrapping a ship with French texts; Spanish and Italian texts may be affected too",
 					"when": "Fleets screen, select a ship at an own colony, Scrap",
 					"want": "Question with the refund",
+					"de": {
+						"see": "Absturz beim Verschrotten eines Schiffs mit französischen Texten; spanische und italienische sind vielleicht auch betroffen",
+						"when": "Du markierst im Flottenbildschirm ein Schiff bei einer eigenen Kolonie und willst es verschrotten",
+						"want": "Eine Frage, die nennt, wie viel Geld du zurückbekommst"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -131,6 +198,12 @@
 					"see": "Random crashes, or parts of a save damaged",
 					"when": "During screen redraws in the DOS version",
 					"want": "No damage",
+					"de": {
+						"see": "Zufällige Abstürze oder teilweise beschädigte Spielstände",
+						"when": "Während die DOS-Version den Bildschirm neu zeichnet",
+						"want": "Nichts wird beschädigt",
+						"note": "ein Fehler beim alten Zeichnen des Bildschirms"
+					},
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "safe",
@@ -143,12 +216,18 @@
 		},
 		{
 			"title": "Tactical combat: crashes and endless battles",
+			"de": "Taktischer Kampf: Abstürze und endlose Kämpfe",
 			"rows": [
 				{
 					"n": 15,
 					"see": "Crash when a frigate retreats at the left map edge",
 					"when": "As the attacker, retreat a frigate there",
 					"want": "Ship leaves",
+					"de": {
+						"see": "Absturz, wenn sich ein kleines Schiff am linken Kartenrand zurückzieht",
+						"when": "Du greifst an und ziehst dort ein Schiff der kleinsten Klasse zurück",
+						"want": "Das Schiff verlässt den Kampf"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.1",
 					"state": "open"
@@ -158,6 +237,11 @@
 					"see": "Crash while fighters strike",
 					"when": "Fighters attack near the top left corner of the target",
 					"want": "Attack resolves",
+					"de": {
+						"see": "Absturz, während Jäger angreifen",
+						"when": "Jäger greifen nahe der linken oberen Ecke des Ziels an",
+						"want": "Der Angriff läuft zu Ende"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "open"
@@ -167,6 +251,11 @@
 					"see": "Crash after a monster captured a ship",
 					"when": "The ship's missiles or fighters are still flying",
 					"want": "Battle goes on",
+					"de": {
+						"see": "Absturz, nachdem ein Monster ein Schiff erobert hat",
+						"when": "Raketen oder Jäger dieses Schiffs sind noch unterwegs",
+						"want": "Der Kampf geht weiter"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.21",
 					"state": "open"
@@ -176,6 +265,11 @@
 					"see": "Crash with holding beams",
 					"when": "A ship moves while such beams hold, most often when one of them is off screen",
 					"want": "No crash",
+					"de": {
+						"see": "Absturz bei Haltestrahlen",
+						"when": "Ein Schiff bewegt sich, während solche Strahlen halten, meist wenn eines der Schiffe außerhalb des Bildes ist",
+						"want": "Kein Absturz"
+					},
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "open"
@@ -185,6 +279,11 @@
 					"see": "Crash when a ship without a drive self-destructs",
 					"when": "Extra-dimensional race, design without a drive, self-destruct it. Same with an orbital base",
 					"want": "Explosion, battle goes on",
+					"de": {
+						"see": "Absturz, wenn sich ein Schiff ohne Antrieb selbst zerstört",
+						"when": "Ein Volk aus einer anderen Dimension, ein Entwurf ohne Antrieb, dann die Selbstzerstörung. Ebenso bei einer Station im Orbit",
+						"want": "Es explodiert, und der Kampf geht weiter"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -194,6 +293,11 @@
 					"see": "Extra-dimensional ships without a drive cannot move, or crash the game",
 					"when": "Design and use such a ship",
 					"want": "They move with the racial bonus",
+					"de": {
+						"see": "Schiffe eines Volkes aus einer anderen Dimension können sich ohne Antrieb nicht bewegen oder lassen das Spiel abstürzen",
+						"when": "Du entwirfst so ein Schiff und setzt es ein",
+						"want": "Sie bewegen sich mit dem Bonus des Volkes"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -203,6 +307,11 @@
 					"see": "Crash when damage hits a nearly destroyed drive",
 					"when": "All other systems of the ship are gone",
 					"want": "Ship is damaged or explodes",
+					"de": {
+						"see": "Absturz, wenn Schaden einen fast zerstörten Antrieb trifft",
+						"when": "Alle anderen Systeme des Schiffs sind schon zerstört",
+						"want": "Das Schiff wird beschädigt oder explodiert"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -212,6 +321,11 @@
 					"see": "Crash when a ship becomes slower while it moves",
 					"when": "Ship initiative on, ship loses speed in mid-move",
 					"want": "Ship stops",
+					"de": {
+						"see": "Absturz, wenn ein Schiff langsamer wird, während es sich bewegt",
+						"when": "Mit Schiffsinitiative; das Schiff verliert mitten in der Bewegung Tempo",
+						"want": "Das Schiff hält an"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -221,6 +335,11 @@
 					"see": "Crash when a black hole weapon destroys a ship",
 					"when": "Ship initiative off",
 					"want": "Ship vanishes",
+					"de": {
+						"see": "Absturz, wenn eine Schwarzloch-Waffe ein Schiff zerstört",
+						"when": "Ohne Schiffsinitiative",
+						"want": "Das Schiff verschwindet"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -230,6 +349,11 @@
 					"see": "Two exploding ships destroy each other again and again, then the memory crash",
 					"when": "Two ships with overloaded drives or a self-destruct device die beside each other",
 					"want": "Each ship explodes once",
+					"de": {
+						"see": "Zwei explodierende Schiffe zerstören sich immer wieder gegenseitig, dann kommt der Absturz wegen Speichermangels",
+						"when": "Zwei Schiffe mit überlastetem Antrieb oder einer Vorrichtung zur Selbstzerstörung gehen nebeneinander unter",
+						"want": "Jedes Schiff explodiert einmal"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -239,6 +363,11 @@
 					"see": "Battle never goes on; a ship on Auto does nothing and Auto cannot be switched off",
 					"when": "Auto ship picks a target that none of its ready weapons may hit. Hard to repeat. Similar old reports exist for the original",
 					"want": "Ship ends its turn",
+					"de": {
+						"see": "Der Kampf geht nie weiter; ein Schiff auf AUTO tut nichts, und AUTO lässt sich nicht ausschalten",
+						"when": "Das Schiff wählt ein Ziel, das keine seiner bereiten Waffen treffen darf. Schwer zu wiederholen. Ähnliche alte Meldungen gibt es zum Original",
+						"want": "Das Schiff beendet seinen Zug"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -248,6 +377,11 @@
 					"see": "AI stalls in battle",
 					"when": "It targets a missile fired by a ship that was captured since",
 					"want": "Turn goes on",
+					"de": {
+						"see": "Der Computergegner bleibt im Kampf stehen",
+						"when": "Er zielt auf eine Rakete, deren Schiff inzwischen erobert wurde",
+						"want": "Der Zug geht weiter"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -257,6 +391,11 @@
 					"see": "Crash when a beam hits the undefended home of the invaders",
 					"when": "Attack the invaders' home, destroy fleet and fortress, fire a beam at the planet",
 					"want": "Shield effect, no crash",
+					"de": {
+						"see": "Absturz, wenn ein Strahl die schutzlose Heimat der Invasoren trifft",
+						"when": "Du greifst die Heimat der Invasoren an, zerstörst Flotte und Festung und schießt mit einem Strahl auf den Planeten",
+						"want": "Der Schild leuchtet auf, kein Absturz"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -265,12 +404,19 @@
 		},
 		{
 			"title": "Tactical combat: wrong results",
+			"de": "Taktischer Kampf: falsche Ergebnisse",
 			"rows": [
 				{
 					"n": 29,
 					"see": "The same battle ends differently at another animation speed",
 					"when": "Same save, same orders: normal, fast animations, super-fast mode, or network game",
 					"want": "Speed changes only the picture",
+					"de": {
+						"see": "Derselbe Kampf endet bei einem anderen Tempo der Animationen anders",
+						"when": "Gleicher Spielstand, gleiche Befehle: normal, mit schnellen Animationen, im Superschnell-Modus oder im Netzwerk",
+						"want": "Das Tempo ändert nur das Bild",
+						"note": "für die Regeln gibt es einen Schalter"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "part",
@@ -284,6 +430,11 @@
 					"see": "Beams and point defence destroy no missiles",
 					"when": "Super-fast mode only",
 					"want": "Same as at normal speed",
+					"de": {
+						"see": "Strahlen und Abwehrwaffen zerstören keine Raketen",
+						"when": "Nur im Superschnell-Modus",
+						"want": "Wie bei normalem Tempo"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "menu",
@@ -296,6 +447,11 @@
 					"see": "The weapon that spins a ship turns the target differently",
 					"when": "Compare normal, fast and super-fast",
 					"want": "Same at every speed",
+					"de": {
+						"see": "Die Waffe, die ein Schiff herumwirbelt, dreht das Ziel anders",
+						"when": "Vergleiche normal, schnell und superschnell",
+						"want": "Bei jedem Tempo gleich"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -305,6 +461,11 @@
 					"see": "Ship explosions do no harm to neighbours",
 					"when": "Super-fast mode",
 					"want": "Same blast as at normal speed",
+					"de": {
+						"see": "Explodierende Schiffe schaden ihren Nachbarn nicht",
+						"when": "Im Superschnell-Modus",
+						"want": "Dieselbe Druckwelle wie bei normalem Tempo"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "open"
@@ -314,6 +475,11 @@
 					"see": "A flying-weapon type hits at once instead of flying",
 					"when": "Two kinds of flying weapons in super-fast mode",
 					"want": "Same as at normal speed",
+					"de": {
+						"see": "Eine fliegende Waffe trifft sofort, statt zu fliegen",
+						"when": "Zwei Arten fliegender Waffen im Superschnell-Modus",
+						"want": "Wie bei normalem Tempo"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -323,6 +489,11 @@
 					"see": "Repaired special systems stay without effect",
 					"when": "A special is destroyed, then repaired in the same battle",
 					"want": "It works again",
+					"de": {
+						"see": "Reparierte Spezialsysteme bleiben ohne Wirkung",
+						"when": "Ein Spezialsystem wird zerstört und im selben Kampf repariert",
+						"want": "Es wirkt wieder"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.3",
 					"state": "open"
@@ -332,6 +503,11 @@
 					"see": "Weapons are not repaired in battle",
 					"when": "Ship with a repair ability and damaged weapons",
 					"want": "Weapons come back too",
+					"de": {
+						"see": "Waffen werden im Kampf nicht repariert",
+						"when": "Ein Schiff, das sich reparieren kann, mit beschädigten Waffen",
+						"want": "Auch die Waffen kommen zurück"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -341,6 +517,11 @@
 					"see": "Repaired shield generator gives no shield",
 					"when": "Generator destroyed, then repaired",
 					"want": "Shield recharges",
+					"de": {
+						"see": "Ein reparierter Schildgenerator gibt keinen Schild",
+						"when": "Der Generator wird zerstört, dann repariert",
+						"want": "Der Schild lädt sich wieder auf"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -350,6 +531,11 @@
 					"see": "A ship with a cloak stays cloaked after the device is destroyed",
 					"when": "Destroy the device while cloaked",
 					"want": "Ship appears",
+					"de": {
+						"see": "Ein getarntes Schiff bleibt getarnt, obwohl sein Tarngerät zerstört ist",
+						"when": "Du zerstörst das Gerät, solange das Schiff getarnt ist",
+						"want": "Das Schiff wird sichtbar"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.3",
 					"state": "open"
@@ -359,6 +545,11 @@
 					"see": "Fully cloaked ships of all but the first player stay hidden",
 					"when": "Long battle; other players' ships",
 					"want": "Same rule for all",
+					"de": {
+						"see": "Voll getarnte Schiffe bleiben verborgen, außer die des ersten Spielers",
+						"when": "In einem langen Kampf, bei den Schiffen der anderen Spieler",
+						"want": "Dieselbe Regel für alle"
+					},
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "menu",
@@ -371,6 +562,11 @@
 					"see": "A fully cloaked ship can be boarded or takes area damage",
 					"when": "Board it, or fire an area weapon beside it",
 					"want": "Not possible",
+					"de": {
+						"see": "Ein voll getarntes Schiff lässt sich entern oder nimmt Flächenschaden",
+						"when": "Du enterst es oder schießt mit einer Flächenwaffe daneben",
+						"want": "Beides ist nicht möglich"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -380,6 +576,11 @@
 					"see": "A ship in stasis can be boarded",
 					"when": "Stasis weapon, then board",
 					"want": "Not possible",
+					"de": {
+						"see": "Ein Schiff in Stasis lässt sich entern",
+						"when": "Erst die Stasiswaffe, dann entern",
+						"want": "Nicht möglich"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -389,6 +590,11 @@
 					"see": "A ship in stasis still jams missiles, blocks retreat and keeps its own beams on others",
 					"when": "Put a ship with such devices into stasis",
 					"want": "Its devices rest",
+					"de": {
+						"see": "Ein Schiff in Stasis stört weiter Raketen, verhindert den Rückzug und hält andere mit seinen Strahlen fest",
+						"when": "Du versetzt ein Schiff mit solchen Geräten in Stasis",
+						"want": "Seine Geräte ruhen"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "open"
@@ -398,6 +604,11 @@
 					"see": "Ships stay held after the holding weapon is gone",
 					"when": "Destroy the stasis weapon or black hole weapon itself",
 					"want": "They are freed",
+					"de": {
+						"see": "Schiffe bleiben festgehalten, obwohl die Waffe dafür zerstört ist",
+						"when": "Du zerstörst die Stasis- oder Schwarzloch-Waffe selbst",
+						"want": "Sie kommen frei"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "open"
@@ -407,6 +618,11 @@
 					"see": "Black hole weapon only holds the ship and never destroys it",
 					"when": "Ship initiative on",
 					"want": "Ship is destroyed after a while",
+					"de": {
+						"see": "Die Schwarzloch-Waffe hält das Schiff nur fest und zerstört es nie",
+						"when": "Mit Schiffsinitiative",
+						"want": "Das Schiff wird nach einer Weile zerstört"
+					},
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "menu",
@@ -419,6 +635,11 @@
 					"see": "Two ships cannot destroy each other with black hole weapons",
 					"when": "Both fire at each other in one round",
 					"want": "Both are lost",
+					"de": {
+						"see": "Zwei Schiffe können sich mit Schwarzloch-Waffen nicht gegenseitig zerstören",
+						"when": "Beide schießen in derselben Runde aufeinander",
+						"want": "Beide sind verloren"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.3",
 					"state": "open"
@@ -428,6 +649,11 @@
 					"see": "Several black hole weapons or planet-breaking weapons in one slot are all used in a single shot",
 					"when": "Two or more in one slot",
 					"want": "One shot each.",
+					"de": {
+						"see": "Mehrere Schwarzloch-Waffen oder planetenzerstörende Waffen auf einem Platz werden mit einem einzigen Schuss verbraucht",
+						"when": "Zwei oder mehr auf einem Platz",
+						"want": "Ein Schuss für jede"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2, 1.50.4",
 					"state": "open"
@@ -437,6 +663,11 @@
 					"see": "The field against missiles stops clearly fewer missiles than the help says",
 					"when": "Count hits over many missiles",
 					"want": "The stated share",
+					"de": {
+						"see": "Das Störfeld gegen Raketen hält deutlich weniger Raketen auf, als die Hilfe sagt",
+						"when": "Zähle die Treffer bei vielen Raketen",
+						"want": "Der genannte Anteil"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -446,6 +677,11 @@
 					"see": "Minefield of a system does not give the damage range the help states",
 					"when": "Fly past it often and note the damage",
 					"want": "As described. To be measured in the original",
+					"de": {
+						"see": "Das Minenfeld eines Systems macht nicht den Schaden, den die Hilfe nennt",
+						"when": "Flieg oft hindurch und notiere den Schaden",
+						"want": "Wie beschrieben. Im Original noch zu messen"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -455,6 +691,11 @@
 					"see": "Fighters get no bonus from weapon and pilot leaders",
 					"when": "Same fighters with and without the leader",
 					"want": "Bonus applies",
+					"de": {
+						"see": "Jäger bekommen keinen Bonus von Offizieren für Waffen und Steuerkunst",
+						"when": "Dieselben Jäger mit und ohne den Offizier",
+						"want": "Der Bonus zählt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4, 1.50.6",
 					"state": "open"
@@ -464,6 +705,11 @@
 					"see": "Fighter beams sometimes do a little more damage than the stated maximum",
 					"when": "Fighters with energy beams, many hits",
 					"want": "Stated maximum",
+					"de": {
+						"see": "Strahlen von Jägern richten manchmal etwas mehr Schaden an als den genannten Höchstwert",
+						"when": "Jäger mit Energiestrahlen, viele Treffer",
+						"want": "Höchstens der genannte Wert"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -473,6 +719,11 @@
 					"see": "Wrong number of fighters after they return; bays are lost after the battle",
 					"when": "Launch, lose some, let the rest land",
 					"want": "Bays fill up again",
+					"de": {
+						"see": "Falsche Zahl von Jägern nach ihrer Rückkehr; nach dem Kampf fehlen Hangars",
+						"when": "Du startest sie, verlierst einige und lässt den Rest landen",
+						"want": "Die Hangars füllen sich wieder"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "open"
@@ -482,6 +733,11 @@
 					"see": "Fighters follow unrelated friendly ships",
 					"when": "Fighter target is lost",
 					"want": "They choose an enemy or return",
+					"de": {
+						"see": "Jäger folgen eigenen Schiffen, die nichts damit zu tun haben",
+						"when": "Das Ziel der Jäger gibt es nicht mehr",
+						"want": "Sie wählen einen Gegner oder kehren zurück"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.3",
 					"state": "open"
@@ -491,6 +747,11 @@
 					"see": "Fighters launched at point-blank wait a turn, depending on the side",
 					"when": "Launch right beside the target",
 					"want": "Immediate strike from every side",
+					"de": {
+						"see": "Aus nächster Nähe gestartete Jäger warten eine Runde, je nach Seite",
+						"when": "Du startest sie direkt neben dem Ziel",
+						"want": "Sie greifen von jeder Seite sofort an"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -500,6 +761,11 @@
 					"see": "Point defence misjudges the distance to a ship in motion",
 					"when": "Move past the enemy, watch when it fires",
 					"want": "Real distance at that moment",
+					"de": {
+						"see": "Abwehrwaffen schätzen die Entfernung zu einem fahrenden Schiff falsch ein",
+						"when": "Du ziehst am Gegner vorbei und achtest darauf, wann er schießt",
+						"want": "Die wirkliche Entfernung in diesem Moment"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "open"
@@ -509,6 +775,11 @@
 					"see": "Area weapons hit other targets than those they can aim at",
 					"when": "Targets at the edge of the range",
 					"want": "Same limit for both",
+					"de": {
+						"see": "Flächenwaffen treffen andere Ziele als die, auf die sie zielen können",
+						"when": "Ziele am Rand der Reichweite",
+						"want": "Dieselbe Grenze für beides"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "open"
@@ -518,6 +789,11 @@
 					"see": "A planet can be bombed from farther away on some sides than on others",
 					"when": "Fly round the planet",
 					"want": "Same on all sides",
+					"de": {
+						"see": "Ein Planet lässt sich von manchen Seiten aus größerer Entfernung bombardieren als von anderen",
+						"when": "Du fliegst um den Planeten herum",
+						"want": "Auf allen Seiten gleich"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -527,6 +803,11 @@
 					"see": "The short-range jump reaches farther on faster ships",
 					"when": "Compare a slow and a fast ship",
 					"want": "Fixed reach as described",
+					"de": {
+						"see": "Der Kurzstreckensprung reicht bei schnelleren Schiffen weiter",
+						"when": "Vergleiche ein langsames und ein schnelles Schiff",
+						"want": "Feste Reichweite, wie beschrieben"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -536,6 +817,11 @@
 					"see": "Teleporting far away does not break a holding beam",
 					"when": "Held ship teleports out of reach",
 					"want": "Beam breaks",
+					"de": {
+						"see": "Ein Sprung weit weg löst einen Haltestrahl nicht",
+						"when": "Ein festgehaltenes Schiff springt außer Reichweite",
+						"want": "Der Strahl reißt ab"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -545,6 +831,11 @@
 					"see": "Label \"immobile\" does not match reality",
 					"when": "After holding beam or black hole effects end",
 					"want": "Label is true",
+					"de": {
+						"see": "Die Anzeige \"bewegungsunfähig\" stimmt nicht",
+						"when": "Nachdem ein Haltestrahl oder die Wirkung einer Schwarzloch-Waffe endet",
+						"want": "Die Anzeige stimmt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -554,6 +845,11 @@
 					"see": "An immobilized ship vanishes or escapes by retreat",
 					"when": "Order a retreat, then the ship is held",
 					"want": "It stays",
+					"de": {
+						"see": "Ein bewegungsunfähiges Schiff verschwindet oder entkommt durch Rückzug",
+						"when": "Du befiehlst den Rückzug, dann wird das Schiff festgehalten",
+						"want": "Es bleibt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.3",
 					"state": "open"
@@ -563,6 +859,11 @@
 					"see": "A retreating ship captured by shuttles still leaves",
 					"when": "Capture it during its last turn",
 					"want": "It stays with the new owner",
+					"de": {
+						"see": "Ein Schiff auf dem Rückzug, das von Enterfähren erobert wurde, verschwindet trotzdem",
+						"when": "Du eroberst es in seiner letzten Runde",
+						"want": "Es bleibt beim neuen Besitzer"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -572,6 +873,12 @@
 					"see": "A ship remains unable to move after the battle",
 					"when": "Drive destroyed, no repair ability",
 					"want": "It can always travel afterwards",
+					"de": {
+						"see": "Ein Schiff kann sich nach dem Kampf nicht mehr bewegen",
+						"when": "Antrieb zerstört, keine Fähigkeit zur Reparatur",
+						"want": "Danach kann es immer reisen",
+						"note": "ein Schalter beendet den endlosen Kampf in diesem Fall"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.3",
 					"state": "part",
@@ -585,6 +892,11 @@
 					"see": "A special system can no longer be destroyed",
 					"when": "Damage exactly equal to its strength",
 					"want": "It is destroyed",
+					"de": {
+						"see": "Ein Spezialsystem lässt sich nicht mehr zerstören",
+						"when": "Der Schaden ist genau so groß wie seine Stärke",
+						"want": "Es wird zerstört"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "open"
@@ -594,6 +906,11 @@
 					"see": "Raids never destroy the last ship system; crew experience has no effect on captures",
 					"when": "Raid or capture with elite crews",
 					"want": "Both count",
+					"de": {
+						"see": "Überfälle zerstören nie das letzte System eines Schiffs; die Erfahrung der Mannschaft wirkt beim Erobern nicht",
+						"when": "Überfall oder Eroberung mit den besten Mannschaften",
+						"want": "Beides zählt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -603,6 +920,11 @@
 					"see": "Weapons can still fire although destroyed this turn",
 					"when": "Damage a loaded slot, then let it fire",
 					"want": "Only working weapons fire",
+					"de": {
+						"see": "Waffen schießen noch, obwohl sie in dieser Runde zerstört wurden",
+						"when": "Du beschädigst einen geladenen Waffenplatz und lässt ihn dann schießen",
+						"want": "Nur heile Waffen schießen"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -612,6 +934,11 @@
 					"see": "Ship initiative ignores small differences in beam attack",
 					"when": "Two ships with nearly equal attack",
 					"want": "The better one goes first",
+					"de": {
+						"see": "Die Schiffsinitiative übergeht kleine Unterschiede im Angriff mit Strahlen",
+						"when": "Zwei Schiffe mit fast gleichem Angriff",
+						"want": "Das bessere ist zuerst dran"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "open"
@@ -621,6 +948,11 @@
 					"see": "Range hardly matters for strong attackers",
 					"when": "Very high beam attack against low defence at long distance",
 					"want": "Distance reduces the chance noticeably",
+					"de": {
+						"see": "Für starke Angreifer spielt die Entfernung kaum eine Rolle",
+						"when": "Sehr hoher Angriff mit Strahlen gegen schwache Abwehr auf große Entfernung",
+						"want": "Die Entfernung senkt die Chance spürbar"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -630,6 +962,11 @@
 					"see": "A ship without shots is skipped",
 					"when": "All ammunition used",
 					"want": "It may still retreat, board or self-destruct",
+					"de": {
+						"see": "Ein Schiff ohne Schüsse wird übersprungen",
+						"when": "Die ganze Munition ist verbraucht",
+						"want": "Es kann sich noch zurückziehen, entern oder selbst zerstören"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -639,6 +976,11 @@
 					"see": "Missile alerts stay on the screen",
 					"when": "After the enemy's turn",
 					"want": "Alert goes away",
+					"de": {
+						"see": "Raketenwarnungen bleiben auf dem Bildschirm",
+						"when": "Nach dem Zug des Gegners",
+						"want": "Die Warnung verschwindet"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.5",
 					"state": "open"
@@ -648,6 +990,11 @@
 					"see": "No missile alert when a ship only turns",
 					"when": "Turn in place with missiles near",
 					"want": "Alert comes",
+					"de": {
+						"see": "Keine Raketenwarnung, wenn sich ein Schiff nur dreht",
+						"when": "Du drehst auf der Stelle, während Raketen in der Nähe sind",
+						"want": "Die Warnung kommt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "open"
@@ -657,6 +1004,11 @@
 					"see": "Missiles sometimes face away from the target",
 					"when": "Watch flying missiles",
 					"want": "They face it",
+					"de": {
+						"see": "Raketen zeigen manchmal vom Ziel weg",
+						"when": "Achte auf fliegende Raketen",
+						"want": "Sie zeigen zum Ziel"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -666,6 +1018,11 @@
 					"see": "Switched-off empty weapon is yellow, not red",
 					"when": "Turn off a weapon without shots",
 					"want": "Red",
+					"de": {
+						"see": "Eine ausgeschaltete leere Waffe ist gelb statt rot",
+						"when": "Du schaltest eine Waffe ohne Schüsse aus",
+						"want": "Rot"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -675,6 +1032,11 @@
 					"see": "A switched-off point defence weapon fires anyway",
 					"when": "Turn it off, wait for missiles",
 					"want": "It stays silent.",
+					"de": {
+						"see": "Eine ausgeschaltete Abwehrwaffe schießt trotzdem",
+						"when": "Du schaltest sie aus und wartest auf Raketen",
+						"want": "Sie schweigt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6, 1.50.8",
 					"state": "open"
@@ -684,6 +1046,11 @@
 					"see": "Leader's cry comes without a leader on board",
 					"when": "Watch exploding ships",
 					"want": "Only with a leader",
+					"de": {
+						"see": "Der Schrei des Offiziers ertönt, obwohl keiner an Bord ist",
+						"when": "Achte auf explodierende Schiffe",
+						"want": "Nur mit einem Offizier an Bord"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.19",
 					"state": "open"
@@ -693,6 +1060,11 @@
 					"see": "Defenders of the invaders' home do not use their fighters",
 					"when": "Attack the invaders' home; cruiser and titan classes",
 					"want": "They launch",
+					"de": {
+						"see": "Die Verteidiger der Heimat der Invasoren setzen ihre Jäger nicht ein",
+						"when": "Du greifst die Heimat der Invasoren an; mittlere und sehr große Schiffe",
+						"want": "Sie starten"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -702,6 +1074,11 @@
 					"see": "Bombs of the invaders work only straight ahead",
 					"when": "Watch them attack a planet",
 					"want": "All directions",
+					"de": {
+						"see": "Bomben der Invasoren wirken nur geradeaus",
+						"when": "Sieh ihnen beim Angriff auf einen Planeten zu",
+						"want": "In alle Richtungen"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.8",
 					"state": "open"
@@ -710,12 +1087,18 @@
 		},
 		{
 			"title": "Multiplayer",
+			"de": "Mehrere Spieler",
 			"rows": [
 				{
 					"n": 79,
 					"see": "Players see different battles after new technology",
 					"when": "A combat technology is gained by research, theft or capture on the turn of the battle",
 					"want": "Same battle for all",
+					"de": {
+						"see": "Die Spieler sehen nach einer neuen Technologie verschiedene Kämpfe",
+						"when": "Eine Kampftechnologie kommt im Zug des Kampfes durch Forschung, Diebstahl oder Eroberung dazu",
+						"want": "Derselbe Kampf für alle"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -725,6 +1108,11 @@
 					"see": "Players see different battles after the late race mutation",
 					"when": "Mutation taken on the turn of the battle",
 					"want": "Same battle",
+					"de": {
+						"see": "Die Spieler sehen nach der späten Mutation eines Volkes verschiedene Kämpfe",
+						"when": "Die Mutation wird im Zug des Kampfes gewählt",
+						"want": "Derselbe Kampf"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -734,6 +1122,11 @@
 					"see": "A won battle is undone; the monster or lost ships come back",
 					"when": "Two players fight the same kind of monster on the same turn",
 					"want": "Independent battles",
+					"de": {
+						"see": "Ein gewonnener Kampf zählt nicht mehr; das Monster oder verlorene Schiffe sind wieder da",
+						"when": "Zwei Spieler kämpfen im selben Zug gegen die gleiche Art von Monster",
+						"want": "Jeder Kampf steht für sich"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "open"
@@ -743,6 +1136,11 @@
 					"see": "Games drift apart when shuttles of mind readers capture a turning ship",
 					"when": "Network battle",
 					"want": "Same result",
+					"de": {
+						"see": "Die Spiele laufen auseinander, wenn Enterfähren von Gedankenlesern ein drehendes Schiff erobern",
+						"when": "Kampf im Netzwerk",
+						"want": "Dasselbe Ergebnis"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -752,6 +1150,11 @@
 					"see": "Games drift apart at an minefield of a system",
 					"when": "Ships pass it in a network battle",
 					"want": "Same damage for all",
+					"de": {
+						"see": "Die Spiele laufen am Minenfeld eines Systems auseinander",
+						"when": "Schiffe fliegen in einem Netzwerkkampf hindurch",
+						"want": "Derselbe Schaden für alle"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.19",
 					"state": "open"
@@ -761,6 +1164,11 @@
 					"see": "Leaders have different levels on different computers",
 					"when": "A leader was dismissed",
 					"want": "Same level",
+					"de": {
+						"see": "Anführer haben auf verschiedenen Computern verschiedene Ränge",
+						"when": "Ein Anführer wurde entlassen",
+						"want": "Derselbe Rang"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "open"
@@ -770,6 +1178,11 @@
 					"see": "Battle never starts with very large fleets",
 					"when": "Network game, one side with an extremely large fleet",
 					"want": "Battle starts",
+					"de": {
+						"see": "Der Kampf beginnt bei sehr großen Flotten nie",
+						"when": "Netzwerkspiel, eine Seite mit einer riesigen Flotte",
+						"want": "Der Kampf beginnt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.22",
 					"state": "open"
@@ -779,6 +1192,11 @@
 					"see": "Network battle hangs when boarding with no marines",
 					"when": "Order such a boarding",
 					"want": "Refused or harmless",
+					"de": {
+						"see": "Der Netzwerkkampf hängt, wenn du ohne Soldaten enterst",
+						"when": "Du gibst so einen Befehl",
+						"want": "Er wird abgelehnt oder schadet nicht"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -788,6 +1206,11 @@
 					"see": "Network battle hangs after shuttles capture the last ship",
 					"when": "Capture the last enemy ship that way",
 					"want": "Battle ends",
+					"de": {
+						"see": "Der Netzwerkkampf hängt, nachdem Enterfähren das letzte Schiff erobert haben",
+						"when": "Du eroberst so das letzte Schiff des Gegners",
+						"want": "Der Kampf endet"
+					},
 					"kind": "unclear",
 					"source": "fan patch 1.50.11",
 					"state": "open"
@@ -797,6 +1220,11 @@
 					"see": "Artifact research bonus disappears",
 					"when": "LAN game, an opponent ends the turn first",
 					"want": "Bonus stays",
+					"de": {
+						"see": "Der Forschungsbonus durch alte Funde verschwindet",
+						"when": "Spiel im lokalen Netz, ein Gegner beendet seinen Zug zuerst",
+						"want": "Der Bonus bleibt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "open"
@@ -806,6 +1234,11 @@
 					"see": "Network game locks up when an AI fights an AI during a human battle",
 					"when": "Mixed game",
 					"want": "No effect on the human battle",
+					"de": {
+						"see": "Das Netzwerkspiel hängt, wenn zwei Computergegner gegeneinander kämpfen, während ein Spieler einen Kampf führt",
+						"when": "Spieler und Computergegner in einer Partie",
+						"want": "Keine Wirkung auf den Kampf des Spielers"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.18",
 					"state": "open"
@@ -815,6 +1248,11 @@
 					"see": "Hotseat: right mouse button does nothing, ships cannot be turned",
 					"when": "Load an autosave made just before a battle",
 					"want": "Works",
+					"de": {
+						"see": "Mehrere Personen an einem Computer: Die rechte Maustaste tut nichts, Schiffe lassen sich nicht drehen",
+						"when": "Du lädst einen automatischen Spielstand von kurz vor einem Kampf",
+						"want": "Sie wirkt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "open"
@@ -824,6 +1262,11 @@
 					"see": "Both players wait for ever after a boarding on Auto",
 					"when": "Two humans, a ship on Auto boards",
 					"want": "Battle goes on",
+					"de": {
+						"see": "Beide Spieler warten nach einem Entern auf AUTO für immer",
+						"when": "Zwei Mitspieler, ein Schiff auf AUTO entert",
+						"want": "Der Kampf geht weiter"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -833,6 +1276,11 @@
 					"see": "The other player is stuck in the talk",
 					"when": "Two humans at war, one says Good Bye",
 					"want": "Talk ends for both",
+					"de": {
+						"see": "Der andere Spieler sitzt im Gespräch fest",
+						"when": "Zwei Mitspieler im Krieg, einer verabschiedet sich",
+						"want": "Das Gespräch endet für beide"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -842,6 +1290,11 @@
 					"see": "A surrender to another human has no effect",
 					"when": "Surrender in diplomacy, end the turn",
 					"want": "Empire is handed over",
+					"de": {
+						"see": "Sich einem Mitspieler zu ergeben hat keine Wirkung",
+						"when": "Du ergibst dich in der Diplomatie und beendest den Zug",
+						"want": "Das Reich wird übergeben"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -851,6 +1304,11 @@
 					"see": "Humans cannot trade some technologies with each other",
 					"when": "Exchange screen between two humans",
 					"want": "Every technology may be offered",
+					"de": {
+						"see": "Mitspieler können manche Technologien nicht miteinander tauschen",
+						"when": "Tauschfenster zwischen zwei Mitspielern",
+						"want": "Jede Technologie lässt sich anbieten"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.8",
 					"state": "open"
@@ -860,6 +1318,11 @@
 					"see": "The leader screen opens on the page the former player left",
 					"when": "Hotseat, next player's turn",
 					"want": "Own start page",
+					"de": {
+						"see": "Der Bildschirm der Anführer öffnet sich auf der Seite, auf der der vorige Spieler aufgehört hat",
+						"when": "Mehrere Personen an einem Computer, der nächste ist am Zug",
+						"want": "Eine eigene Startseite"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.10",
 					"state": "open"
@@ -868,12 +1331,18 @@
 		},
 		{
 			"title": "Galaxy creation",
+			"de": "Erzeugen der Galaxie",
 			"rows": [
 				{
 					"n": 96,
 					"see": "Home system with only the home planet",
 					"when": "Start several games",
 					"want": "At least a few planets, as intended",
+					"de": {
+						"see": "Ein Heimatsystem hat nur den Heimatplaneten",
+						"when": "Starte mehrere Spiele",
+						"want": "Wenigstens ein paar Planeten, wie es gedacht war"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.9",
 					"state": "menu",
@@ -886,6 +1355,11 @@
 					"see": "No food world near a home system although the game tries to give one",
 					"when": "Start many games, check the neighbourhood",
 					"want": "Food world in reach",
+					"de": {
+						"see": "Keine Welt mit Nahrung nahe einem Heimatsystem, obwohl das Spiel für eine sorgen will",
+						"when": "Starte viele Spiele und sieh dir die Umgebung an",
+						"want": "Eine Welt mit Nahrung in Reichweite"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.23",
 					"state": "menu",
@@ -898,6 +1372,11 @@
 					"see": "Home worlds moved or missing on very full maps",
 					"when": "Large map with very many planets",
 					"want": "Home worlds stay",
+					"de": {
+						"see": "Heimatwelten sind verschoben oder fehlen auf sehr vollen Karten",
+						"when": "Große Karte mit sehr vielen Planeten",
+						"want": "Die Heimatwelten bleiben"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.9, 1.50.22",
 					"state": "open"
@@ -907,6 +1386,11 @@
 					"see": "A wormhole leads to the guarded star",
 					"when": "Look for it over several maps",
 					"want": "No wormhole there",
+					"de": {
+						"see": "Ein Wurmloch führt zum bewachten Stern",
+						"when": "Such auf mehreren Karten danach",
+						"want": "Dort gibt es kein Wurmloch"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.9",
 					"state": "open"
@@ -916,6 +1400,11 @@
 					"see": "A star seems to be outside a nebula but counts as inside, or the reverse",
 					"when": "Star at the edge or in a dark pocket",
 					"want": "As seen on the map",
+					"de": {
+						"see": "Ein Stern scheint außerhalb eines Nebels zu liegen, zählt aber als innerhalb, oder umgekehrt",
+						"when": "Ein Stern am Rand oder in einer dunklen Lücke",
+						"want": "So, wie es auf der Karte aussieht"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.18",
 					"state": "open"
@@ -925,6 +1414,11 @@
 					"see": "Black hole or brown dwarf where the promised nearby planets should be",
 					"when": "New game",
 					"want": "Nearby system has a planet",
+					"de": {
+						"see": "Ein Schwarzes Loch oder ein Brauner Zwerg, wo die versprochenen nahen Planeten sein sollten",
+						"when": "Neues Spiel",
+						"want": "Das nahe System hat einen Planeten"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -933,12 +1427,18 @@
 		},
 		{
 			"title": "Colonies, production, research",
+			"de": "Kolonien, Produktion, Forschung",
 			"rows": [
 				{
 					"n": 103,
 					"see": "Extra research from clicking",
 					"when": "Click the science icons of a colony on a world with ancient finds. The total really rises, though the main screen does not show it",
 					"want": "Only a display",
+					"de": {
+						"see": "Mehr Forschung durch Klicken",
+						"when": "Du klickst bei einer Kolonie auf einer Welt mit alten Funden die Forschungssymbole an. Die Summe steigt wirklich, auch wenn die Sternenkarte es nicht zeigt",
+						"want": "Nur eine Anzeige"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "known"
@@ -948,6 +1448,11 @@
 					"see": "Money turned into production by cancelling",
 					"when": "Buy a repeated product, cancel it",
 					"want": "Purchase stays bound to the product",
+					"de": {
+						"see": "Aus Geld wird durch Abbrechen Produktion",
+						"when": "Du kaufst einen Auftrag mit Wiederholung und brichst ihn ab",
+						"want": "Der Kauf bleibt an den Auftrag gebunden"
+					},
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "menu",
@@ -960,6 +1465,11 @@
 					"see": "Bought product can be swapped for another",
 					"when": "Select the top item, buy by key, then click another item",
 					"want": "Not possible",
+					"de": {
+						"see": "Ein gekaufter Auftrag lässt sich gegen einen anderen tauschen",
+						"when": "Du markierst den ersten Auftrag, kaufst mit der Taste und klickst dann einen anderen an",
+						"want": "Nicht möglich"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -969,6 +1479,11 @@
 					"see": "Products vanish or \"Repeat\" doubles in the queue",
 					"when": "Swap two repeated products",
 					"want": "Both keep their Repeat",
+					"de": {
+						"see": "Aufträge verschwinden, oder die Wiederholung verdoppelt sich in der Bauliste",
+						"when": "Du vertauschst zwei Aufträge mit Wiederholung",
+						"want": "Beide behalten ihre Wiederholung"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "menu",
@@ -981,6 +1496,12 @@
 					"see": "Production counted twice",
 					"when": "Finish a product with nothing after it in the queue",
 					"want": "Either money or stored production",
+					"de": {
+						"see": "Industrie zählt doppelt",
+						"when": "Ein Auftrag wird fertig, und in der Bauliste folgt nichts",
+						"want": "Entweder Geld oder gespeicherte Industrie",
+						"note": "für die Reihenfolge am Ende des Zuges gibt es einen Schalter"
+					},
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "part",
@@ -994,6 +1515,11 @@
 					"see": "Colony ship or outpost ship remains after the colony was founded",
 					"when": "Not always",
 					"want": "Ship is used up",
+					"de": {
+						"see": "Das Kolonie- oder Außenpostenschiff bleibt übrig, nachdem die Kolonie gegründet ist",
+						"when": "Nicht immer",
+						"want": "Das Schiff ist verbraucht"
+					},
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "menu",
@@ -1006,6 +1532,11 @@
 					"see": "Colony or outpost cannot be founded, because the other ship type is there too",
 					"when": "Both types arrive together",
 					"want": "Both can act",
+					"de": {
+						"see": "Eine Kolonie oder ein Außenposten lässt sich nicht gründen, weil auch die andere Art von Schiff da ist",
+						"when": "Beide Arten kommen gemeinsam an",
+						"want": "Beide können handeln"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -1015,6 +1546,11 @@
 					"see": "Colony-founding base button missing or wrong; the click adds a different product",
 					"when": "Build screen, after queueing bases in the system",
 					"want": "Button is right",
+					"de": {
+						"see": "Der Knopf für die Koloniebasis (sie besiedelt einen Planeten im selben System) fehlt oder ist falsch; der Klick fügt einen anderen Auftrag hinzu",
+						"when": "In der Bauliste, nachdem in dem System schon Koloniebasen bestellt sind",
+						"want": "Der Knopf stimmt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "open"
@@ -1024,6 +1560,11 @@
 					"see": "Colony-founding base is scrapped although a planet seemed free",
 					"when": "The remaining bodies hold foreign outposts",
 					"want": "Not offered",
+					"de": {
+						"see": "Eine Koloniebasis wird verschrottet, obwohl ein Planet frei schien",
+						"when": "Auf den übrigen Himmelskörpern stehen fremde Außenposten",
+						"want": "Sie wird nicht angeboten"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1033,6 +1574,11 @@
 					"see": "A finished colony-founding base disappears without a word",
 					"when": "Two bases finish at one star with one free planet, or the planet choice is cancelled",
 					"want": "Message about it",
+					"de": {
+						"see": "Eine fertige Koloniebasis verschwindet ohne ein Wort",
+						"when": "Zwei Basen werden an einem Stern mit nur einem freien Planeten fertig, oder du brichst die Wahl des Planeten ab",
+						"want": "Eine Meldung darüber"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1042,6 +1588,11 @@
 					"see": "Giving up one colony-founding base loses all finished bases of that star, though the question names one",
 					"when": "Two bases waiting, cancel the first choice",
 					"want": "One is given up",
+					"de": {
+						"see": "Gibst du eine Koloniebasis auf, sind alle fertigen Basen an diesem Stern weg, obwohl die Frage nur eine nennt",
+						"when": "Zwei Basen warten, du brichst die erste Wahl ab",
+						"want": "Nur eine wird aufgegeben"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1051,6 +1602,11 @@
 					"see": "Food production does not follow at once after selling a building",
 					"when": "Sell a farm-type building",
 					"want": "New output at once",
+					"de": {
+						"see": "Die Nahrung ändert sich nicht sofort, wenn du ein Gebäude verkaufst",
+						"when": "Du verkaufst ein Gebäude, das Nahrung bringt",
+						"want": "Der neue Ertrag gilt sofort"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.1",
 					"state": "open"
@@ -1060,6 +1616,11 @@
 					"see": "Population cannot move from a world without farming to a farming job",
 					"when": "Colonies screen, drag to a food world",
 					"want": "Allowed",
+					"de": {
+						"see": "Leute von einer Welt ohne Ackerbau lassen sich nicht als Farmer auf eine andere bringen",
+						"when": "Du ziehst sie in der Kolonieliste zu einer Welt mit Nahrung",
+						"want": "Erlaubt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -1069,6 +1630,11 @@
 					"see": "One android too many, or settlers beyond the limit",
 					"when": "Colony at its highest population",
 					"want": "Refused",
+					"de": {
+						"see": "Ein Androide zu viel oder Siedler über der Grenze",
+						"when": "Eine Kolonie mit voller Bevölkerung",
+						"want": "Wird abgelehnt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.1",
 					"state": "open"
@@ -1078,6 +1644,11 @@
 					"see": "Last marines and tanks of a full colony of an underground race die at the end of turn",
 					"when": "Troop maximum reached",
 					"want": "They stay",
+					"de": {
+						"see": "Bei einem Volk, das unter der Erde lebt, sterben am Zugende die letzten Infanteristen und Panzer einer vollen Kolonie",
+						"when": "Die Höchstzahl der Truppen ist erreicht",
+						"want": "Sie bleiben"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "open"
@@ -1087,6 +1658,11 @@
 					"see": "Command points are wrong after landing a colony or outpost ship",
 					"when": "Look before and after landing",
 					"want": "Updated at once",
+					"de": {
+						"see": "Die Kommandopunkte stimmen nach der Landung eines Kolonie- oder Außenpostenschiffs nicht",
+						"when": "Sieh vor und nach der Landung nach",
+						"want": "Sofort richtig"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.1",
 					"state": "open"
@@ -1096,6 +1672,11 @@
 					"see": "Negative production",
 					"when": "Colony with the building that turns industry into food and little industry",
 					"want": "Never below zero",
+					"de": {
+						"see": "Industrie unter null",
+						"when": "Eine Kolonie mit wenig Industrie und dem Gebäude, das Industrie in Nahrung verwandelt",
+						"want": "Nie unter null"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.16",
 					"state": "open"
@@ -1105,6 +1686,11 @@
 					"see": "Refit costs another sum than shown",
 					"when": "Refit, above all with one form of government",
 					"want": "Shown sum",
+					"de": {
+						"see": "Nachrüsten kostet etwas anderes als angezeigt",
+						"when": "Beim Nachrüsten, vor allem unter einer bestimmten Regierung",
+						"want": "Der angezeigte Preis"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.1",
 					"state": "open"
@@ -1114,6 +1700,11 @@
 					"see": "The discount of one government can be turned into profit",
 					"when": "Exchange between products and refits",
 					"want": "No profit",
+					"de": {
+						"see": "Aus dem Rabatt einer Regierung lässt sich Gewinn machen",
+						"when": "Du wechselst zwischen Aufträgen und Nachrüstungen hin und her",
+						"want": "Kein Gewinn"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -1123,6 +1714,11 @@
 					"see": "Unlimited refund for spies",
 					"when": "Train a spy with no room left",
 					"want": "No full refund",
+					"de": {
+						"see": "Unbegrenzt Geld zurück für Spione",
+						"when": "Du bildest einen Spion aus, obwohl kein Platz mehr ist",
+						"want": "Nicht der volle Preis zurück"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -1132,6 +1728,11 @@
 					"see": "Research of the first turn is lost",
 					"when": "End the first turn without choosing a field",
 					"want": "It is kept",
+					"de": {
+						"see": "Die Forschung des ersten Zuges geht verloren",
+						"when": "Du beendest den ersten Zug, ohne ein Projekt zu wählen",
+						"want": "Sie bleibt erhalten"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.3",
 					"state": "open"
@@ -1141,6 +1742,11 @@
 					"see": "The first repeatable late technology costs less than intended",
 					"when": "Reach the end of a research branch",
 					"want": "To be measured in the original",
+					"de": {
+						"see": "Das erste wiederholbare Projekt kostet weniger als gedacht",
+						"when": "Du erreichst das Ende eines Forschungszweigs",
+						"want": "Im Original noch zu messen"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.9",
 					"state": "open"
@@ -1150,6 +1756,11 @@
 					"see": "Breakthrough counter shows one turn too many",
 					"when": "Chance is already certain",
 					"want": "One turn",
+					"de": {
+						"see": "Bei der Forschung wird ein Zug zu viel angezeigt",
+						"when": "Die Chance liegt schon bei 100 %",
+						"want": "Ein Zug"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1159,6 +1770,11 @@
 					"see": "Races of half-machines can research a repair technology without use for them",
 					"when": "Technology tree",
 					"want": "Not offered",
+					"de": {
+						"see": "Völker, die halb Maschine sind, können eine Reparaturtechnologie erforschen, die ihnen nichts nützt",
+						"when": "Im Forschungsbaum",
+						"want": "Wird nicht angeboten"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.4",
 					"state": "open"
@@ -1168,6 +1784,11 @@
 					"see": "Ships cannot be refitted",
 					"when": "Pre-warp game without the first drive",
 					"want": "Refit possible",
+					"de": {
+						"see": "Schiffe lassen sich nicht nachrüsten",
+						"when": "In einem Spiel, das noch ohne den ersten Antrieb beginnt",
+						"want": "Nachrüsten geht"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -1177,6 +1798,11 @@
 					"see": "Technology of a surrendered empire is incomplete",
 					"when": "Accept a surrender, compare lists",
 					"want": "All technologies",
+					"de": {
+						"see": "Von einem Reich, das sich ergibt, bekommst du nicht alle Technologien",
+						"when": "Nimm die Kapitulation an und vergleiche die Listen",
+						"want": "Alle Technologien"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "open"
@@ -1186,6 +1812,11 @@
 					"see": "More ships are scrapped than needed",
 					"when": "Deep in debt",
 					"want": "Only as many as needed",
+					"de": {
+						"see": "Es werden mehr Schiffe verschrottet als nötig",
+						"when": "Bei hohen Schulden",
+						"want": "Nur so viele wie nötig"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -1195,6 +1826,11 @@
 					"see": "Refund for scrapping becomes negative or tiny",
 					"when": "Scrap ships of very high total value at once",
 					"want": "Full refund",
+					"de": {
+						"see": "Der Erlös beim Verschrotten ist winzig oder unter null",
+						"when": "Du verschrottest auf einmal Schiffe von sehr hohem Gesamtwert",
+						"want": "Der volle Erlös"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -1204,6 +1840,11 @@
 					"see": "Seat of government cannot be rebuilt",
 					"when": "Home world was bombed or destroyed",
 					"want": "Possible at once",
+					"de": {
+						"see": "Das Gebäude der Hauptstadt lässt sich nicht neu bauen",
+						"when": "Die Heimatwelt wurde bombardiert oder zerstört",
+						"want": "Sofort möglich"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.18",
 					"state": "open"
@@ -1212,12 +1853,18 @@
 		},
 		{
 			"title": "Leaders, spies, diplomacy, events",
+			"de": "Anführer, Spione, Diplomatie, Ereignisse",
 			"rows": [
 				{
 					"n": 133,
 					"see": "The ordinary leader against spies does nothing",
 					"when": "Hire one, watch enemy spies",
 					"want": "Sometimes kills a spy",
+					"de": {
+						"see": "Der einfache Spionenjäger tut nichts",
+						"when": "Wirb einen an und beobachte die fremden Spione",
+						"want": "Er tötet manchmal einen Spion"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -1227,6 +1874,11 @@
 					"see": "The leader against spies, not the mind reader, protects colonies from being taken over",
 					"when": "Colony with such a leader is attacked by mind readers",
 					"want": "The mind reader protects",
+					"de": {
+						"see": "Der Spionenjäger statt des Gedankenlesers schützt Kolonien davor, dass Gedanken übernommen werden",
+						"when": "Gedankenleser greifen eine Kolonie mit so einem Anführer an",
+						"want": "Der Gedankenleser schützt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -1236,6 +1888,11 @@
 					"see": "Mind-reading leader's bonus does not fit the level",
 					"when": "Compare levels",
 					"want": "As described",
+					"de": {
+						"see": "Der Bonus eines Anführers, der Gedanken liest, passt nicht zu seinem Rang",
+						"when": "Vergleiche die Ränge",
+						"want": "Wie beschrieben"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -1245,6 +1902,11 @@
 					"see": "Pilot leader: shown speed bonus is wrong",
 					"when": "Read the skill text at higher levels",
 					"want": "True bonus",
+					"de": {
+						"see": "Bei Offizieren mit Steuerkunst ist der angezeigte Tempobonus falsch",
+						"when": "Lies den Text der Fähigkeit bei höheren Rängen",
+						"want": "Der wirkliche Bonus"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1254,6 +1916,11 @@
 					"see": "Pilot leader's bonus stays or is missing after they change ship",
 					"when": "Join, leave or level up",
 					"want": "Changes at once",
+					"de": {
+						"see": "Der Bonus eines Offiziers mit Steuerkunst bleibt oder fehlt, wenn er das Schiff wechselt",
+						"when": "Er kommt an Bord, geht von Bord oder steigt im Rang",
+						"want": "Ändert sich sofort"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -1263,6 +1930,11 @@
 					"see": "A leader travelling to a ship is captured with it",
 					"when": "Ship is taken before the leader arrives",
 					"want": "Leader returns to the pool",
+					"de": {
+						"see": "Ein Offizier auf dem Weg zu einem Schiff wird mit ihm gefangen",
+						"when": "Das Schiff wird erobert, bevor er ankommt",
+						"want": "Er kehrt in die Reserve zurück"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.5",
 					"state": "open"
@@ -1272,6 +1944,11 @@
 					"see": "A marooned hero is lost",
 					"when": "Fourth leader hired in the same turn before the discovery",
 					"want": "Discovery first",
+					"de": {
+						"see": "Ein gestrandeter Held geht verloren",
+						"when": "Du wirbst im selben Zug den vierten Anführer an, bevor der Held entdeckt wird",
+						"want": "Die Entdeckung kommt zuerst"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1281,6 +1958,11 @@
 					"see": "The first player always has first choice of leaders",
 					"when": "Several players",
 					"want": "Random order",
+					"de": {
+						"see": "Der erste Spieler hat immer die erste Wahl bei den Anführern",
+						"when": "Mehrere Spieler",
+						"want": "Zufällige Reihenfolge"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.12",
 					"state": "open"
@@ -1290,6 +1972,11 @@
 					"see": "The galaxy map jumps and stays elsewhere",
 					"when": "Zoom in on a corner of a large map, wait until a leader offers to join",
 					"want": "Map stays",
+					"de": {
+						"see": "Die Sternenkarte springt und bleibt an einer anderen Stelle",
+						"when": "Vergrößere eine Ecke einer großen Karte und warte, bis sich ein Anführer anbietet",
+						"want": "Die Karte bleibt, wo sie ist"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1299,6 +1986,11 @@
 					"see": "Relations unchanged after a diplomatic event",
 					"when": "\"Blunder\" or \"Marriage\" event",
 					"want": "Relations change",
+					"de": {
+						"see": "Das Verhältnis bleibt nach einem diplomatischen Ereignis gleich",
+						"when": "Bei den Ereignissen mit dem Fehltritt und der Hochzeit",
+						"want": "Das Verhältnis ändert sich"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.1",
 					"state": "open"
@@ -1308,6 +2000,11 @@
 					"see": "Relations suddenly jump to the opposite",
 					"when": "Very good or very bad relations change further",
 					"want": "Stop at the limit",
+					"de": {
+						"see": "Das Verhältnis springt plötzlich ins Gegenteil",
+						"when": "Ein sehr gutes oder sehr schlechtes Verhältnis ändert sich weiter",
+						"want": "An der Grenze ist Schluss"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.1",
 					"state": "known",
@@ -1320,6 +2017,11 @@
 					"see": "Pirates bring a rich empire money",
 					"when": "Very large treasury, Pirate event",
 					"want": "Money is lost",
+					"de": {
+						"see": "Piraten bringen einem reichen Reich Geld",
+						"when": "Sehr volle Kasse, Ereignis mit Piraten",
+						"want": "Geld geht verloren"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.5",
 					"state": "open"
@@ -1329,6 +2031,11 @@
 					"see": "The supernova is stopped although nobody does research there",
 					"when": "System with no research at all",
 					"want": "Danger remains",
+					"de": {
+						"see": "Die Supernova wird aufgehalten, obwohl dort niemand forscht",
+						"when": "Ein System ganz ohne Forschung",
+						"want": "Die Gefahr bleibt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.12",
 					"state": "open"
@@ -1338,6 +2045,11 @@
 					"see": "A comet counts as destroyed one turn late",
 					"when": "Destroy it completely",
 					"want": "At once",
+					"de": {
+						"see": "Ein Komet gilt erst einen Zug später als zerstört",
+						"when": "Du zerstörst ihn ganz",
+						"want": "Sofort"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -1347,6 +2059,11 @@
 					"see": "Monsters or comets appear during a hyperspace flux",
 					"when": "During the flux event",
 					"want": "Not then",
+					"de": {
+						"see": "Monster oder Kometen tauchen auf, während der Hyperraum gestört ist",
+						"when": "Während dieses Ereignisses",
+						"want": "Dann nicht"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "open"
@@ -1356,6 +2073,11 @@
 					"see": "Monster news missing, or with a wrong name",
 					"when": "Wandering monsters attack",
 					"want": "Right news",
+					"de": {
+						"see": "Nachrichten über Monster fehlen oder nennen einen falschen Namen",
+						"when": "Wandernde Monster greifen an",
+						"want": "Die richtige Nachricht"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6, 1.50.7",
 					"state": "open"
@@ -1365,6 +2087,11 @@
 					"see": "A wandering monster vanishes when its target is gone; it spares AI colonies",
 					"when": "Destroy the target before it arrives; watch AI worlds",
 					"want": "It goes on, and treats all alike",
+					"de": {
+						"see": "Ein wanderndes Monster verschwindet, wenn es sein Ziel nicht mehr gibt; Kolonien der Computergegner verschont es",
+						"when": "Zerstöre das Ziel, bevor es ankommt; beobachte die Welten der Computergegner",
+						"want": "Es zieht weiter und behandelt alle gleich"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "open"
@@ -1374,6 +2101,11 @@
 					"see": "The plague lasts although the news says no more research is needed",
 					"when": "Research on the plague",
 					"want": "It ends",
+					"de": {
+						"see": "Die Seuche dauert an, obwohl laut Nachricht keine Forschung mehr nötig ist",
+						"when": "Du forschst gegen die Seuche",
+						"want": "Sie endet"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.7",
 					"state": "open"
@@ -1383,6 +2115,11 @@
 					"see": "Two events known from the game's texts never seem to happen (a mutiny and a warp funnel)",
 					"when": "Many long games",
 					"want": "They happen, or are not mentioned",
+					"de": {
+						"see": "Zwei Ereignisse aus den Texten des Spiels scheinen nie vorzukommen (eine Meuterei und ein Trichter im Raum)",
+						"when": "Viele lange Partien",
+						"want": "Sie kommen vor oder werden nicht erwähnt"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1392,6 +2129,11 @@
 					"see": "Technology found at the guarded star is not shown, or may be \"nothing\"",
 					"when": "Win there, compare the lists",
 					"want": "All shown",
+					"de": {
+						"see": "Die Technologie, die du am bewachten Stern findest, wird nicht gezeigt, oder es ist \"nichts\"",
+						"when": "Gewinne dort und vergleiche die Listen",
+						"want": "Alle werden gezeigt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.24",
 					"state": "open"
@@ -1401,6 +2143,11 @@
 					"see": "AI races have odd characters for their traits; AI fighters are smaller than allowed",
 					"when": "Compare over many games",
 					"want": "As for humans",
+					"de": {
+						"see": "Die Völker der Computergegner haben Charaktere, die nicht zu ihren Eigenschaften passen; ihre Jäger sind kleiner als erlaubt",
+						"when": "Vergleiche über viele Partien",
+						"want": "Wie bei den Spielern"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -1410,6 +2157,11 @@
 					"see": "Some AI ships have a double speed bonus",
 					"when": "AI ships with the engine upgrade",
 					"want": "Single bonus",
+					"de": {
+						"see": "Manche Schiffe der Computergegner haben den Tempobonus doppelt",
+						"when": "Ihre Schiffe mit der Verbesserung für den Antrieb",
+						"want": "Einfacher Bonus"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.10",
 					"state": "open"
@@ -1419,6 +2171,12 @@
 					"see": "Fleets of the invaders start again from small",
 					"when": "Save and load in a long game",
 					"want": "Strength is kept",
+					"de": {
+						"see": "Die Flotten der Invasoren fangen wieder klein an",
+						"when": "Du speicherst und lädst in einer langen Partie",
+						"want": "Ihre Stärke bleibt",
+						"note": "für Kosten und Schiffsgrenzen gibt es einen Schalter"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.10",
 					"state": "part",
@@ -1432,6 +2190,11 @@
 					"see": "Where invaders and monsters appear, and later luck, depends on the map zoom",
 					"when": "Same save, end the turn once zoomed in, once zoomed out",
 					"want": "No influence",
+					"de": {
+						"see": "Der Zoom der Karte beeinflusst, wo Invasoren und Monster auftauchen, und später auch den Zufall",
+						"when": "Gleicher Spielstand: Beende den Zug einmal mit großer, einmal mit kleiner Karte",
+						"want": "Kein Einfluss"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -1441,6 +2204,11 @@
 					"see": "An AI thanks again and again for one old gift",
 					"when": "Give a gift, then propose treaties, also later",
 					"want": "Thanks once",
+					"de": {
+						"see": "Ein Computergegner bedankt sich immer wieder für ein altes Geschenk",
+						"when": "Mach ein Geschenk und schlage dann Verträge vor, auch später noch",
+						"want": "Er dankt einmal"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -1450,6 +2218,11 @@
 					"see": "Accepted \"stop spying\" protects the wrong pair of players",
 					"when": "Three or more empires",
 					"want": "The two who agreed",
+					"de": {
+						"see": "Die Zusage, nicht mehr zu spionieren, schützt die falschen zwei Spieler",
+						"when": "Drei oder mehr Reiche",
+						"want": "Die zwei, die es vereinbart haben"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -1459,6 +2232,11 @@
 					"see": "Race score bonus is lost",
 					"when": "Research the advanced government, compare the score",
 					"want": "Bonus stays",
+					"de": {
+						"see": "Der Punktebonus des Volkes geht verloren",
+						"when": "Erforsche die bessere Regierung und vergleiche die Punktzahl",
+						"want": "Der Bonus bleibt"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -1468,6 +2246,11 @@
 					"see": "Defender counts as winner although nothing of theirs is left",
 					"when": "Strategic combat with an minefield of a system that kills one attacker",
 					"want": "The real winner",
+					"de": {
+						"see": "Der Verteidiger gilt als Sieger, obwohl er nichts mehr hat",
+						"when": "Berechneter Kampf, bei dem das Minenfeld eines Systems einen Angreifer zerstört",
+						"want": "Der wirkliche Sieger"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -1477,6 +2260,11 @@
 					"see": "Largest ship class in simple battles has wrong weapons and price",
 					"when": "Strategic combat game, look at the design",
 					"want": "Strategic values",
+					"de": {
+						"see": "Die größte Schiffsklasse hat in einfachen Kämpfen falsche Waffen und einen falschen Preis",
+						"when": "Spiel ohne taktischen Kampf, sieh dir den Entwurf an",
+						"want": "Die Werte für berechnete Kämpfe"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.2",
 					"state": "open"
@@ -1486,6 +2274,11 @@
 					"see": "Wrong estimate of bombs in the bombardment window",
 					"when": "Fleet with bombs or fighters over a colony",
 					"want": "Counts them fully",
+					"de": {
+						"see": "Falsche Schätzung der Bomben im Fenster für das Bombardieren",
+						"when": "Eine Flotte mit Bomben oder Jägern über einer Kolonie",
+						"want": "Sie zählen voll mit"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.9",
 					"state": "open"
@@ -1494,12 +2287,18 @@
 		},
 		{
 			"title": "Display and controls",
+			"de": "Anzeige und Bedienung",
 			"rows": [
 				{
 					"n": 168,
 					"see": "Colony ship count shows an absurdly high number",
 					"when": "Star system window with two or more colony ships",
 					"want": "Right count",
+					"de": {
+						"see": "Die Zahl der Kolonieschiffe ist absurd hoch",
+						"when": "Sternfenster mit zwei oder mehr Kolonieschiffen",
+						"want": "Die richtige Zahl"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "menu",
@@ -1512,6 +2311,11 @@
 					"see": "Hidden ships betray themselves",
 					"when": "Star system window; Fleets screen summary; empty fleets while paging with a filter",
 					"want": "No sign of them",
+					"de": {
+						"see": "Verborgene Schiffe verraten sich",
+						"when": "Im Sternfenster; in der Übersicht des Flottenbildschirms; als leere Flotten beim Blättern mit einem Filter",
+						"want": "Kein Hinweis auf sie"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1521,6 +2325,11 @@
 					"see": "Ships with stealth devices are visible to long-range scanners",
 					"when": "Galaxy map",
 					"want": "Harder to see",
+					"de": {
+						"see": "Schiffe mit Tarnung sind für weit entfernte Scanner sichtbar",
+						"when": "Auf der Sternenkarte",
+						"want": "Schwerer zu sehen"
+					},
 					"kind": "original",
 					"source": "fan patch 1.40, 1.50.1",
 					"state": "menu",
@@ -1533,6 +2342,11 @@
 					"see": "Monster-guarded worlds listed as free of enemies",
 					"when": "Leader with knowledge of the galaxy, Planets screen. A ship sent there is lost",
 					"want": "Only visited worlds",
+					"de": {
+						"see": "Von Monstern bewachte Welten stehen als feindfrei in der Liste",
+						"when": "Mit einem Anführer, der die Galaxie kennt, in der Planetenliste. Ein Schiff, das du hinschickst, ist verloren",
+						"want": "Nur besuchte Welten"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1542,6 +2356,11 @@
 					"see": "Half food points shown wrongly",
 					"when": "Race with a half-point food bonus, planet window",
 					"want": "Half shown",
+					"de": {
+						"see": "Halbe Nahrungspunkte werden falsch angezeigt",
+						"when": "Volk mit einem Nahrungsbonus von einem halben Punkt, Planetenfenster",
+						"want": "Die Hälfte wird angezeigt"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "known",
@@ -1554,6 +2373,11 @@
 					"see": "Half-point food and money traits wrong in the race summary",
 					"when": "Race selection and race statistics",
 					"want": "Right value",
+					"de": {
+						"see": "Eigenschaften mit halben Punkten bei Nahrung und Geld stehen falsch in der Übersicht des Volkes",
+						"when": "Bei der Wahl des Volkes und in den Daten der Völker",
+						"want": "Der richtige Wert"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1563,6 +2387,11 @@
 					"see": "Missing maintenance penalty for races that live everywhere",
 					"when": "Build and info windows on hostile climates",
 					"want": "Shown",
+					"de": {
+						"see": "Der höhere Unterhalt fehlt bei Völkern, die überall leben können",
+						"when": "In der Bauliste und in den Infofenstern bei feindlichem Klima",
+						"want": "Wird angezeigt"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1572,6 +2401,11 @@
 					"see": "World with little gravity shows too high a penalty",
 					"when": "Planets screen as a race used to strong gravity",
 					"want": "Real penalty",
+					"de": {
+						"see": "Bei einer Welt mit geringer Schwerkraft wird ein zu hoher Abzug angezeigt",
+						"when": "In der Planetenliste, mit einem Volk, das hohe Schwerkraft gewohnt ist",
+						"want": "Der wirkliche Abzug"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1581,6 +2415,11 @@
 					"see": "The engine upgrade counted twice in shown Beam Defense; targeting device missing in shown Beam Attack",
 					"when": "Ship Design screen",
 					"want": "Real values",
+					"de": {
+						"see": "Die Verbesserung für den Antrieb zählt in der angezeigten Abwehr doppelt; im angezeigten Angriff fehlt das Zielgerät",
+						"when": "Im Schiffsentwurf",
+						"want": "Die wirklichen Werte"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1590,6 +2429,11 @@
 					"see": "Missile defence in the ship window is too low",
 					"when": "Race with a defence trait, window on the galaxy map",
 					"want": "Real value",
+					"de": {
+						"see": "Die Raketenabwehr im Schiffsfenster ist zu niedrig",
+						"when": "Volk mit einem Bonus für die Abwehr, Fenster auf der Sternenkarte",
+						"want": "Der wirkliche Wert"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1599,6 +2443,11 @@
 					"see": "Planet shows more blocked damage than it blocks",
 					"when": "Planet shield but no ground defences",
 					"want": "Real value",
+					"de": {
+						"see": "Der Planet zeigt mehr abgewehrten Schaden an, als er abwehrt",
+						"when": "Planetenschild, aber keine Verteidigung am Boden",
+						"want": "Der wirkliche Wert"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1608,6 +2457,11 @@
 					"see": "Strategic ships show negative structure",
 					"when": "Damaged ship with better armour",
 					"want": "One sensible value",
+					"de": {
+						"see": "Schiffe aus Spielen ohne taktischen Kampf zeigen einen Rumpf unter null",
+						"when": "Beschädigtes Schiff mit besserer Panzerung",
+						"want": "Ein sinnvoller Wert"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1617,6 +2471,11 @@
 					"see": "AI troop bonus listed but missing in the sum",
 					"when": "Ground invasion",
 					"want": "Sum is right. The fight itself was right",
+					"de": {
+						"see": "Der Truppenbonus der Computergegner steht in der Liste, fehlt aber in der Summe",
+						"when": "Beim Einmarsch",
+						"want": "Die Summe stimmt. Der Kampf selbst war richtig"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1626,6 +2485,11 @@
 					"see": "Ground battle leader missing in the invasion screen",
 					"when": "Colony or invasion with such a leader",
 					"want": "Shown",
+					"de": {
+						"see": "Der Anführer für Bodenkämpfe fehlt im Bild des Einmarschs",
+						"when": "Kolonie oder Einmarsch mit so einem Anführer",
+						"want": "Wird angezeigt"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1635,6 +2499,11 @@
 					"see": "Attackers' bonus missing in the raid window",
 					"when": "Raid (since 1.3)",
 					"want": "Shown",
+					"de": {
+						"see": "Der Bonus der Angreifer fehlt im Fenster des Überfalls",
+						"when": "Beim Überfall (seit 1.3)",
+						"want": "Wird angezeigt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "open"
@@ -1644,6 +2513,11 @@
 					"see": "Race with many traits shows only some",
 					"when": "Info screen",
 					"want": "All traits",
+					"de": {
+						"see": "Bei einem Volk mit vielen Eigenschaften werden nur einige gezeigt",
+						"when": "Im Bildschirm der Informationen",
+						"want": "Alle Eigenschaften"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1653,6 +2527,11 @@
 					"see": "Some mutation choices cannot be clicked",
 					"when": "The late race mutation with a negative trait chosen before",
 					"want": "All affordable choices",
+					"de": {
+						"see": "Manches lässt sich bei der Mutation nicht anklicken",
+						"when": "Bei der späten Mutation des Volkes, wenn vorher eine schlechte Eigenschaft gewählt wurde",
+						"want": "Alles, wofür die Punkte reichen"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1662,6 +2541,11 @@
 					"see": "Option \"Enemy Moves\" does nothing",
 					"when": "Switch it on in the settings",
 					"want": "Lines of enemy fleets in scanner range",
+					"de": {
+						"see": "Die Option für gegnerische Züge bewirkt nichts",
+						"when": "Schalte sie in den Einstellungen ein",
+						"want": "Linien der gegnerischen Flotten in Reichweite der Scanner"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.14",
 					"state": "known",
@@ -1674,6 +2558,11 @@
 					"see": "Colonized brown stars look empty",
 					"when": "Small maps",
 					"want": "Owner's colour",
+					"de": {
+						"see": "Besiedelte Braune Zwerge sehen leer aus",
+						"when": "Auf kleinen Karten",
+						"want": "Die Farbe des Besitzers"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1683,6 +2572,11 @@
 					"see": "Part of a star system window turns bright green",
 					"when": "Sometimes",
 					"want": "Right colours",
+					"de": {
+						"see": "Ein Teil des Sternfensters wird hellgrün",
+						"when": "Manchmal",
+						"want": "Die richtigen Farben"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1692,6 +2586,11 @@
 					"see": "Scroll bar at the wrong place or missing",
 					"when": "Fleets screen when changing fleets; ship officers",
 					"want": "Right place",
+					"de": {
+						"see": "Der Rollbalken steht an der falschen Stelle oder fehlt",
+						"when": "Beim Wechsel der Flotte im Flottenbildschirm; bei den Schiffsoffizieren",
+						"want": "An der richtigen Stelle"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1701,6 +2600,11 @@
 					"see": "Icons of tiny hostile planets are mixed up",
 					"when": "System overview in the colony screen",
 					"want": "Right icon",
+					"de": {
+						"see": "Die Symbole winziger feindlicher Planeten sind vertauscht",
+						"when": "In der Übersicht des Systems im Kolonieschirm",
+						"want": "Das richtige Symbol"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.8",
 					"state": "open"
@@ -1710,6 +2614,11 @@
 					"see": "Empty message about gained technologies; or one technology listed twice",
 					"when": "Scrap a support ship or a captured ship",
 					"want": "Right list or none",
+					"de": {
+						"see": "Eine leere Meldung über gewonnene Technologien, oder eine Technologie steht zweimal da",
+						"when": "Du verschrottest ein Hilfsschiff oder ein erbeutetes Schiff",
+						"want": "Die richtige Liste oder keine"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.6, 1.50.7",
 					"state": "open"
@@ -1719,6 +2628,11 @@
 					"see": "Empty box in the technology choice",
 					"when": "Breakthrough and lucky event in one turn",
 					"want": "Proper list",
+					"de": {
+						"see": "Ein leeres Feld bei der Wahl der Technologie",
+						"when": "Ein fertiges Projekt und ein glückliches Ereignis in einem Zug",
+						"want": "Eine richtige Liste"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.5",
 					"state": "open"
@@ -1728,6 +2642,11 @@
 					"see": "\"Captured\" label on the galaxy map without reason",
 					"when": "After battles",
 					"want": "Only when true",
+					"de": {
+						"see": "Auf der Sternenkarte steht ohne Grund \"erobert\"",
+						"when": "Nach Kämpfen",
+						"want": "Nur, wenn es stimmt"
+					},
 					"kind": "original",
 					"source": "fan patch 1.50.5",
 					"state": "open"
@@ -1737,6 +2656,11 @@
 					"see": "\"%\" behind spy and agent bonuses, which are plain points",
 					"when": "Races screen, leader skills",
 					"want": "No percent sign",
+					"de": {
+						"see": "Hinter dem Bonus von Spionen steht \"%\", obwohl es einfache Punkte sind",
+						"when": "Im Bildschirm der Völker und bei den Fähigkeiten der Anführer",
+						"want": "Kein Prozentzeichen"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1746,6 +2670,11 @@
 					"see": "Turn Summary does not open although buildings or ships were scrapped",
 					"when": "Only serious reports wanted, refund hides the money trouble",
 					"want": "Opens",
+					"de": {
+						"see": "Die Zugübersicht öffnet sich nicht, obwohl Gebäude oder Schiffe verschrottet wurden",
+						"when": "Du willst nur ernste Meldungen sehen, und der Erlös verdeckt den Geldmangel",
+						"want": "Sie öffnet sich"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "open"
@@ -1755,6 +2684,11 @@
 					"see": "Names of unexplored stars appear",
 					"when": "Relocate all ships to an unvisited star, read the question",
 					"want": "Name hidden",
+					"de": {
+						"see": "Die Namen unerforschter Sterne werden sichtbar",
+						"when": "Schick alle neuen Schiffe zu einem Stern, den du noch nicht besucht hast, und lies die Frage",
+						"want": "Der Name bleibt verborgen"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -1764,6 +2698,11 @@
 					"see": "Final score turns negative",
 					"when": "Extremely high score",
 					"want": "Stays high",
+					"de": {
+						"see": "Die Punktzahl am Ende fällt unter null",
+						"when": "Bei einer extrem hohen Punktzahl",
+						"want": "Sie bleibt hoch"
+					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "known",
@@ -1775,12 +2714,18 @@
 		},
 		{
 			"title": "Faults that any remake can easily have",
+			"de": "Fehler, die jedem Remake leicht passieren",
 			"rows": [
 				{
 					"n": 201,
 					"see": "New game crashes after a certain old save",
 					"when": "Load a save with an invalid number of players, go back, start a new game",
 					"want": "Sensible default",
+					"de": {
+						"see": "Ein neues Spiel stürzt nach einem bestimmten alten Spielstand ab",
+						"when": "Du lädst einen Spielstand mit einer unmöglichen Zahl von Spielern, gehst zurück und fängst ein neues Spiel an",
+						"want": "Ein sinnvoller Ersatzwert"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1790,6 +2735,12 @@
 					"see": "Game closes on a shortened or damaged save",
 					"when": "Load such a file",
 					"want": "Message, game stays usable, settings unchanged",
+					"de": {
+						"see": "Das Spiel schließt sich bei einem gekürzten oder beschädigten Spielstand",
+						"when": "Du lädst so eine Datei",
+						"want": "Eine Meldung, das Spiel läuft weiter, die Einstellungen bleiben",
+						"note": "mit 14 Arten beschädigter Dateien getestet"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "safe",
@@ -1800,6 +2751,11 @@
 					"see": "Save with impossible references or events crashes later, not on loading",
 					"when": "Damaged save",
 					"want": "Refused on loading",
+					"de": {
+						"see": "Ein Spielstand mit unmöglichen Verweisen oder Ereignissen stürzt erst später ab, nicht beim Laden",
+						"when": "Beschädigter Spielstand",
+						"want": "Er wird beim Laden abgelehnt"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1809,6 +2765,12 @@
 					"see": "Warning about a damaged save itself crashes",
 					"when": "Load it from the main menu",
 					"want": "Warning appears, game goes on",
+					"de": {
+						"see": "Die Warnung vor einem beschädigten Spielstand stürzt selbst ab",
+						"when": "Du lädst ihn aus dem Hauptmenü",
+						"want": "Die Warnung erscheint, das Spiel läuft weiter",
+						"note": "mit 14 Arten beschädigter Dateien getestet"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "safe",
@@ -1819,6 +2781,11 @@
 					"see": "Rebels with negative numbers; the fight never ends",
 					"when": "Invasion of an undefended planet",
 					"want": "Fight ends when one side has nobody",
+					"de": {
+						"see": "Rebellen mit Zahlen unter null; der Kampf endet nie",
+						"when": "Einmarsch auf einem Planeten ohne Verteidigung",
+						"want": "Der Kampf endet, wenn eine Seite niemanden mehr hat"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -1828,6 +2795,11 @@
 					"see": "Colonies screen freezes on a click on a star in its map",
 					"when": "Few colonies",
 					"want": "Selects the colony",
+					"de": {
+						"see": "Die Kolonieliste hängt, wenn du auf ihrer Karte einen Stern anklickst",
+						"when": "Bei wenigen Kolonien",
+						"want": "Die Kolonie wird gewählt"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -1837,6 +2809,11 @@
 					"see": "Build queue stands still with a hole at the front",
 					"when": "Finished androids with Repeat",
 					"want": "Next product moves up",
+					"de": {
+						"see": "Die Bauliste steht still und hat vorn eine Lücke",
+						"when": "Fertige Androiden mit Wiederholung",
+						"want": "Der nächste Auftrag rückt nach"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -1846,6 +2823,11 @@
 					"see": "Wrong ship is recalled; buttons react beside their picture; a ship is sent unasked",
 					"when": "Planets screen, send and recall",
 					"want": "Button and picture match",
+					"de": {
+						"see": "Das falsche Schiff wird zurückgerufen; Knöpfe reagieren neben ihrem Bild; ein Schiff bricht ungefragt auf",
+						"when": "In der Planetenliste, beim Schicken und Zurückrufen",
+						"want": "Knopf und Bild passen zusammen"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1855,6 +2837,11 @@
 					"see": "Different battle results on 32 and 64 bit computers",
 					"when": "Mixed network game",
 					"want": "Same result",
+					"de": {
+						"see": "Verschiedene Kampfergebnisse auf Computern mit 32 und 64 Bit",
+						"when": "Gemischtes Netzwerkspiel",
+						"want": "Dasselbe Ergebnis"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1864,6 +2851,11 @@
 					"see": "A game with a purely local extra setting is refused as different",
 					"when": "Network, versions differ only in display options",
 					"want": "Allowed",
+					"de": {
+						"see": "Ein Spiel wird als verschieden abgelehnt, obwohl nur eine örtliche Einstellung anders ist",
+						"when": "Netzwerk, die Versionen unterscheiden sich nur in der Anzeige",
+						"want": "Erlaubt"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1873,6 +2865,11 @@
 					"see": "Two players' ships overwrite each other",
 					"when": "Network, both build ships near the ship limit or after loading",
 					"want": "Each keeps their own",
+					"de": {
+						"see": "Die Schiffe zweier Spieler überschreiben sich gegenseitig",
+						"when": "Netzwerk, beide bauen Schiffe nahe der Höchstzahl oder nach dem Laden",
+						"want": "Jeder behält seine"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1882,6 +2879,11 @@
 					"see": "Game waits for data of a player who has left",
 					"when": "Disconnect while orders are collected",
 					"want": "Goes on",
+					"de": {
+						"see": "Das Spiel wartet auf Daten eines Spielers, der gegangen ist",
+						"when": "Die Verbindung bricht ab, während die Befehle eingesammelt werden",
+						"want": "Es geht weiter"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1891,6 +2893,11 @@
 					"see": "Host role jumps to another player",
 					"when": "Loaded game, host is not in the first place",
 					"want": "Host stays",
+					"de": {
+						"see": "Ein anderer Spieler wird plötzlich zum Gastgeber",
+						"when": "Geladenes Spiel, der Gastgeber steht nicht an erster Stelle",
+						"want": "Der Gastgeber bleibt"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1900,6 +2907,11 @@
 					"see": "Battle becomes very slow on a slow disk or network drive",
 					"when": "Watch an idle battle",
 					"want": "Smooth battle",
+					"de": {
+						"see": "Der Kampf wird bei einer langsamen Festplatte oder einem Netzlaufwerk sehr langsam",
+						"when": "Sieh einem Kampf zu, in dem nichts geschieht",
+						"want": "Ein flüssiger Kampf"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1909,6 +2921,11 @@
 					"see": "Screens change slowly when the game is in a large system folder",
 					"when": "Installed system-wide on Linux",
 					"want": "As fast as elsewhere",
+					"de": {
+						"see": "Die Bildschirme wechseln langsam, wenn das Spiel in einem großen Systemordner liegt",
+						"when": "Unter Linux für alle Benutzer installiert",
+						"want": "So schnell wie sonst"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1918,6 +2935,11 @@
 					"see": "Picture shows wrong colours or a leftover frame after a film",
 					"when": "Skip a film shown in a window",
 					"want": "Clean map",
+					"de": {
+						"see": "Falsche Farben oder ein Rest des Films im Bild",
+						"when": "Du überspringst einen Film, der in einem Fenster läuft",
+						"want": "Eine saubere Karte"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1927,6 +2949,11 @@
 					"see": "Stars or statistics missing behind windows",
 					"when": "News shown as text only, then a scout or leader window",
 					"want": "Complete picture",
+					"de": {
+						"see": "Sterne oder Werte fehlen hinter Fenstern",
+						"when": "Nachrichten nur als Text, dann ein Fenster über Kundschafter oder Anführer",
+						"want": "Ein vollständiges Bild"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1936,6 +2963,11 @@
 					"see": "Films with slightly damaged pictures in the original data",
 					"when": "Some ending films, near the end",
 					"want": "Play to the end",
+					"de": {
+						"see": "Filme mit leicht beschädigten Bildern in den Originaldaten",
+						"when": "Manche Filme am Spielende, kurz vor Schluss",
+						"want": "Sie laufen bis zum Ende"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1945,6 +2977,11 @@
 					"see": "Selected ship is missing and the battle screen crashes",
 					"when": "End of turn, last ship destroyed",
 					"want": "Empty status",
+					"de": {
+						"see": "Das gewählte Schiff fehlt, und der Kampfbildschirm stürzt ab",
+						"when": "Am Ende des Zuges, wenn das letzte Schiff zerstört ist",
+						"want": "Eine leere Anzeige"
+					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "open"
@@ -1954,6 +2991,11 @@
 					"see": "Number pad dead with Num Lock on",
 					"when": "Type numbers",
 					"want": "Works",
+					"de": {
+						"see": "Der Ziffernblock reagiert nicht, wenn Num Lock an ist",
+						"when": "Du tippst Zahlen",
+						"want": "Er funktioniert"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1963,6 +3005,11 @@
 					"see": "Wheel moves a population slider instead of the list",
 					"when": "Colonies screen, pointer over a slider",
 					"want": "List scrolls",
+					"de": {
+						"see": "Das Mausrad verschiebt einen Regler für die Bevölkerung statt der Liste",
+						"when": "In der Kolonieliste, mit dem Zeiger über einem Regler",
+						"want": "Die Liste blättert"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1972,6 +3019,11 @@
 					"see": "New game with a map-changing mod quits",
 					"when": "Other home stars not yet seen by the player",
 					"want": "Starts",
+					"de": {
+						"see": "Ein neues Spiel mit einer Mod, die die Karte ändert, beendet sich",
+						"when": "Die Heimatsterne der anderen hat der Spieler noch nicht gesehen",
+						"want": "Es startet"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1981,6 +3033,11 @@
 					"see": "A hero removed by map changes is offered for hire twice",
 					"when": "Mirrored maps",
 					"want": "Once",
+					"de": {
+						"see": "Ein Held, den eine Änderung der Karte entfernt hat, bietet sich zweimal an",
+						"when": "Gespiegelte Karten",
+						"want": "Einmal"
+					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "open"
@@ -1993,6 +3050,10 @@
 			"n": 1,
 			"what": "Undo a purchase in the same turn",
 			"gain": "A mis-click costs nothing",
+			"de": {
+				"what": "Einen Kauf im selben Zug zurücknehmen",
+				"gain": "Ein falscher Klick kostet nichts"
+			},
 			"kind": "comfort",
 			"state": "partly"
 		},
@@ -2000,6 +3061,10 @@
 			"n": 2,
 			"what": "Build list presets on keys, for one colony or all",
 			"gain": "Much less clicking in large empires",
+			"de": {
+				"what": "Fertige Baulisten auf Tasten, für eine Kolonie oder für alle",
+				"gain": "Viel weniger Klicks in großen Reichen"
+			},
 			"kind": "comfort",
 			"state": "have"
 		},
@@ -2007,6 +3072,10 @@
 			"n": 3,
 			"what": "A preset that runs by itself each turn on chosen colonies",
 			"gain": "New colonies look after themselves",
+			"de": {
+				"what": "Eine Bauliste, die in jedem Zug von selbst für gewählte Kolonien gilt",
+				"gain": "Neue Kolonien kommen allein zurecht"
+			},
 			"kind": "comfort",
 			"state": "have"
 		},
@@ -2014,6 +3083,10 @@
 			"n": 4,
 			"what": "Several products finished in one turn",
 			"gain": "Rich colonies waste no production",
+			"de": {
+				"what": "Mehrere Aufträge in einem Zug fertig bauen",
+				"gain": "Reiche Kolonien vergeuden keine Industrie"
+			},
 			"kind": "rules",
 			"state": "open"
 		},
@@ -2021,6 +3094,10 @@
 			"n": 5,
 			"what": "A sixth ship design slot",
 			"gain": "One more design at hand",
+			"de": {
+				"what": "Ein sechster Platz für Schiffsentwürfe",
+				"gain": "Ein Entwurf mehr zur Hand"
+			},
 			"kind": "rules",
 			"state": "open"
 		},
@@ -2028,20 +3105,36 @@
 			"n": 6,
 			"what": "Fill all design slots automatically by key",
 			"gain": "Quick start for players who dislike designing",
+			"de": {
+				"what": "Alle Entwurfsplätze mit einer Taste automatisch füllen",
+				"gain": "Schneller Start für alle, die nicht gern entwerfen"
+			},
 			"kind": "comfort",
-			"state": "asked"
+			"state": "open",
+			"issue": 700,
+			"done": "have"
 		},
 		{
 			"n": 7,
 			"what": "Random number of opponents",
 			"gain": "Surprise at the start",
+			"de": {
+				"what": "Zufällige Zahl von Gegnern",
+				"gain": "Eine Überraschung am Anfang"
+			},
 			"kind": "comfort",
-			"state": "asked"
+			"state": "open",
+			"issue": 705,
+			"done": "have"
 		},
 		{
 			"n": 8,
 			"what": "Autosave every turn, before battles",
 			"gain": "A lost battle can be replayed",
+			"de": {
+				"what": "Automatisch speichern, in jedem Zug vor den Kämpfen",
+				"gain": "Einen verlorenen Kampf kannst du noch einmal spielen"
+			},
 			"kind": "comfort",
 			"state": "have"
 		},
@@ -2049,6 +3142,10 @@
 			"n": 9,
 			"what": "Kept, compressed backup of every autosaved turn, one folder per game",
 			"gain": "Go back to any turn; helps bug reports",
+			"de": {
+				"what": "Von jedem automatisch gespeicherten Zug bleibt eine gepackte Kopie, ein Ordner je Partie",
+				"gain": "Zurück zu jedem Zug; hilft auch bei Fehlermeldungen"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2056,13 +3153,23 @@
 			"n": 10,
 			"what": "Influence view on the galaxy map: areas, borders, or off",
 			"gain": "Borders and reach at a glance",
+			"de": {
+				"what": "Einflussgebiete auf der Sternenkarte: Flächen, Grenzen oder aus",
+				"gain": "Grenzen und Reichweite auf einen Blick"
+			},
 			"kind": "comfort",
-			"state": "asked"
+			"state": "open",
+			"issue": 698,
+			"done": "have"
 		},
 		{
 			"n": 11,
 			"what": "Much larger galaxies, with a finer zoom",
 			"gain": "Very long games",
+			"de": {
+				"what": "Viel größere Galaxien, mit feinerem Zoom",
+				"gain": "Sehr lange Partien"
+			},
 			"kind": "rules",
 			"state": "have"
 		},
@@ -2070,6 +3177,10 @@
 			"n": 12,
 			"what": "Markers in owner colours when zoomed far out",
 			"gain": "Large maps stay readable",
+			"de": {
+				"what": "Zeichen in den Farben der Besitzer, wenn die Karte weit herausgezoomt ist",
+				"gain": "Große Karten bleiben lesbar"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2077,6 +3188,10 @@
 			"n": 13,
 			"what": "Much larger battles than the original allows",
 			"gain": "Late fleets fight completely",
+			"de": {
+				"what": "Viel größere Kämpfe, als das Original erlaubt",
+				"gain": "Späte Flotten kämpfen vollständig"
+			},
 			"kind": "rules",
 			"state": "open"
 		},
@@ -2084,6 +3199,10 @@
 			"n": 14,
 			"what": "Serious reports first in the Turn Summary",
 			"gain": "Starvation is not overlooked",
+			"de": {
+				"what": "Ernste Meldungen stehen in der Zugübersicht zuerst",
+				"gain": "Hunger wird nicht übersehen"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2091,13 +3210,23 @@
 			"n": 15,
 			"what": "Turn Summary lists settlers on the way, with arrival time",
 			"gain": "Overview of transports",
+			"de": {
+				"what": "Die Zugübersicht nennt Siedler auf dem Weg und ihre Ankunft",
+				"gain": "Du siehst, wer unterwegs ist"
+			},
 			"kind": "comfort",
-			"state": "asked"
+			"state": "open",
+			"issue": 702,
+			"done": "have"
 		},
 		{
 			"n": 16,
 			"what": "Colonies screen: arriving settlers, growth, stored and needed production",
 			"gain": "Fewer visits to each colony",
+			"de": {
+				"what": "Kolonieliste: ankommende Siedler, Wachstum, gespeicherte und nötige Industrie",
+				"gain": "Du musst seltener jede Kolonie öffnen"
+			},
 			"kind": "comfort",
 			"state": "have"
 		},
@@ -2105,27 +3234,49 @@
 			"n": 17,
 			"what": "Chance of a breakthrough instead of plain research points",
 			"gain": "Better planning",
+			"de": {
+				"what": "Chance, dass ein Projekt fertig wird, statt nur der Forschungspunkte",
+				"gain": "Besser planen"
+			},
 			"kind": "comfort",
-			"state": "asked"
+			"state": "open",
+			"issue": 703,
+			"done": "have"
 		},
 		{
 			"n": 18,
 			"what": "Tax rate shown on the main screen",
 			"gain": "No forgotten tax",
+			"de": {
+				"what": "Der Steuersatz steht auf der Sternenkarte",
+				"gain": "Keine vergessene Steuer"
+			},
 			"kind": "comfort",
-			"state": "asked"
+			"state": "open",
+			"issue": 701,
+			"done": "have"
 		},
 		{
 			"n": 19,
 			"what": "Leader experience shown; a leader's technology shown before hiring",
 			"gain": "Informed hiring",
+			"de": {
+				"what": "Erfahrung der Anführer und ihre Technologie schon vor dem Anwerben sehen",
+				"gain": "Du weißt, wen du anwirbst"
+			},
 			"kind": "comfort",
-			"state": "asked"
+			"state": "open",
+			"issue": 704,
+			"done": "have"
 		},
 		{
 			"n": 20,
 			"what": "Eliminated empires stay in the history graph",
 			"gain": "Complete story of the game",
+			"de": {
+				"what": "Besiegte Reiche bleiben in den Verlaufskurven",
+				"gain": "Die ganze Geschichte der Partie"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2133,6 +3284,10 @@
 			"n": 21,
 			"what": "History graph without smoothing",
 			"gain": "True picture of sudden losses",
+			"de": {
+				"what": "Verlaufskurven ohne Glättung",
+				"gain": "Plötzliche Verluste sind richtig zu sehen"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2140,6 +3295,10 @@
 			"n": 22,
 			"what": "Start-of-turn reports in a more logical order",
 			"gain": "Explore first, then colonize, then hire",
+			"de": {
+				"what": "Berichte am Anfang des Zuges in einer sinnvolleren Reihenfolge",
+				"gain": "Erst erkunden, dann siedeln, dann anwerben"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2147,6 +3306,10 @@
 			"n": 23,
 			"what": "Mouse wheel in lists; Home and End; number pad",
 			"gain": "Works as expected today",
+			"de": {
+				"what": "Mausrad in Listen; Pos1 und Ende; Ziffernblock",
+				"gain": "Alles geht so, wie man es heute gewohnt ist"
+			},
 			"kind": "comfort",
 			"state": "have"
 		},
@@ -2154,6 +3317,10 @@
 			"n": 24,
 			"what": "Keys to choose the banner colour",
 			"gain": "Start without a mouse",
+			"de": {
+				"what": "Tasten für die Wahl der Bannerfarbe",
+				"gain": "Start ohne Maus"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2161,13 +3328,23 @@
 			"n": 25,
 			"what": "\"All ships wait\" key in battle",
 			"gain": "Faster large battles",
+			"de": {
+				"what": "Taste \"Alle Schiffe warten\" im Kampf",
+				"gain": "Große Kämpfe gehen schneller"
+			},
 			"kind": "comfort",
-			"state": "asked"
+			"state": "open",
+			"issue": 699,
+			"done": "have"
 		},
 		{
 			"n": 26,
 			"what": "Speed of screen fades and animations adjustable",
 			"gain": "Quicker screens",
+			"de": {
+				"what": "Einstellbares Tempo für Überblendungen und Animationen",
+				"gain": "Bildschirme wechseln schneller"
+			},
 			"kind": "comfort",
 			"state": "have"
 		},
@@ -2175,6 +3352,10 @@
 			"n": 27,
 			"what": "Start options: skip intro, load a save at once, choose a settings file",
 			"gain": "Quick start",
+			"de": {
+				"what": "Startoptionen: Intro überspringen, gleich einen Spielstand laden, eine Einstellungsdatei wählen",
+				"gain": "Schneller Start"
+			},
 			"kind": "comfort",
 			"state": "partly"
 		},
@@ -2182,6 +3363,10 @@
 			"n": 28,
 			"what": "Start a new game from a given seed",
 			"gain": "Share a galaxy, repeat a bug",
+			"de": {
+				"what": "Ein neues Spiel mit einer selbst gewählten Startzahl",
+				"gain": "Eine Galaxie weitergeben, einen Fehler wiederholen"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2189,6 +3374,10 @@
 			"n": 29,
 			"what": "Finds Steam, GOG and Heroic installations, else asks once",
 			"gain": "No copying of files",
+			"de": {
+				"what": "Findet Installationen von Steam, GOG und Heroic, sonst fragt es einmal",
+				"gain": "Kein Kopieren von Dateien"
+			},
 			"kind": "comfort",
 			"state": "have"
 		},
@@ -2196,6 +3385,10 @@
 			"n": 30,
 			"what": "A message naming the missing original file and the searched folders",
 			"gain": "Self-help",
+			"de": {
+				"what": "Eine Meldung, die die fehlende Originaldatei und die durchsuchten Ordner nennt",
+				"gain": "Du kannst dir selbst helfen"
+			},
 			"kind": "comfort",
 			"state": "have"
 		},
@@ -2203,6 +3396,10 @@
 			"n": 31,
 			"what": "Personal settings kept apart from delivered ones",
 			"gain": "Updates do not overwrite them",
+			"de": {
+				"what": "Eigene Einstellungen liegen getrennt von den mitgelieferten",
+				"gain": "Updates überschreiben sie nicht"
+			},
 			"kind": "comfort",
 			"state": "have"
 		},
@@ -2210,6 +3407,10 @@
 			"n": 32,
 			"what": "Resizable window, chosen size and position, choice of picture filters",
 			"gain": "Fits any screen",
+			"de": {
+				"what": "Fenster mit frei wählbarer Größe und Position, Auswahl an Bildfiltern",
+				"gain": "Passt auf jeden Bildschirm"
+			},
 			"kind": "comfort",
 			"state": "have"
 		},
@@ -2217,6 +3418,10 @@
 			"n": 33,
 			"what": "When a network player drops: AI takes over, or save and stop",
 			"gain": "No ruined evening",
+			"de": {
+				"what": "Wenn ein Spieler im Netzwerk ausfällt: Der Computer übernimmt, oder speichern und aufhören",
+				"gain": "Kein verdorbener Abend"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2224,6 +3429,10 @@
 			"n": 34,
 			"what": "Network check that names the differing version, mod or setting",
 			"gain": "Clear reason instead of a silent failure",
+			"de": {
+				"what": "Netzwerkprüfung, die nennt, welche Version, Mod oder Einstellung abweicht",
+				"gain": "Ein klarer Grund statt eines stummen Fehlers"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2231,6 +3440,10 @@
 			"n": 35,
 			"what": "Only the host needs the save file",
 			"gain": "Easier resuming",
+			"de": {
+				"what": "Nur der Gastgeber braucht den Spielstand",
+				"gain": "Leichter weiterspielen"
+			},
 			"kind": "comfort",
 			"state": "open"
 		},
@@ -2238,6 +3451,10 @@
 			"n": 36,
 			"what": "Mirrored galaxies or mirrored home systems",
 			"gain": "Fair multiplayer",
+			"de": {
+				"what": "Gespiegelte Galaxien oder gespiegelte Heimatsysteme",
+				"gain": "Gerechte Partien mit mehreren Spielern"
+			},
 			"kind": "rules",
 			"state": "open"
 		},
@@ -2245,6 +3462,10 @@
 			"n": 37,
 			"what": "Tournament mode for two players with a small map",
 			"gain": "Short tactical duels",
+			"de": {
+				"what": "Turniermodus für zwei Spieler mit kleiner Karte",
+				"gain": "Kurze taktische Duelle"
+			},
 			"kind": "rules",
 			"state": "open"
 		},
@@ -2252,6 +3473,10 @@
 			"n": 38,
 			"what": "Random technology tree; hidden technology tree",
 			"gain": "Fresh games for experts",
+			"de": {
+				"what": "Zufälliger Forschungsbaum; verborgener Forschungsbaum",
+				"gain": "Neue Partien für erfahrene Spieler"
+			},
 			"kind": "rules",
 			"state": "open"
 		},
@@ -2259,6 +3484,10 @@
 			"n": 39,
 			"what": "A profile imitating the older version 1.2",
 			"gain": "Nostalgia, comparison",
+			"de": {
+				"what": "Ein Profil, das die ältere Version 1.2 nachahmt",
+				"gain": "Nostalgie, Vergleich"
+			},
 			"kind": "rules",
 			"state": "open"
 		},
@@ -2266,6 +3495,10 @@
 			"n": 40,
 			"what": "Stricter ship initiative, where each ship may wait once",
 			"gain": "Clear turn order",
+			"de": {
+				"what": "Strengere Schiffsinitiative, bei der jedes Schiff einmal warten darf",
+				"gain": "Eine klare Reihenfolge"
+			},
 			"kind": "rules",
 			"state": "open"
 		},
@@ -2273,13 +3506,23 @@
 			"n": 41,
 			"what": "Research beyond a breakthrough is kept",
 			"gain": "Late research is not wasted",
+			"de": {
+				"what": "Forschungspunkte über den Kosten bleiben erhalten",
+				"gain": "Späte Forschung wird nicht vergeudet"
+			},
 			"kind": "rules",
-			"state": "asked"
+			"state": "open",
+			"issue": 706,
+			"done": "have"
 		},
 		{
 			"n": 42,
 			"what": "Fighters that choose sensible targets",
 			"gain": "Less useless chasing",
+			"de": {
+				"what": "Jäger, die sinnvolle Ziele wählen",
+				"gain": "Weniger nutzloses Hinterherfliegen"
+			},
 			"kind": "rules",
 			"state": "open"
 		},
@@ -2287,13 +3530,23 @@
 			"n": 43,
 			"what": "Human fleets on Auto may retreat like AI fleets",
 			"gain": "Auto loses fewer ships",
+			"de": {
+				"what": "Deine Flotten dürfen sich auf AUTO zurückziehen wie die der Computergegner",
+				"gain": "AUTO verliert weniger Schiffe"
+			},
 			"kind": "rules",
-			"state": "asked"
+			"state": "open",
+			"issue": 707,
+			"done": "have"
 		},
 		{
 			"n": 44,
 			"what": "Loading message names the mods of a save",
 			"gain": "No confusion between games",
+			"de": {
+				"what": "Die Meldung beim Laden nennt die Mods eines Spielstands",
+				"gain": "Keine Verwechslung zwischen Partien"
+			},
 			"kind": "comfort",
 			"state": "open"
 		}

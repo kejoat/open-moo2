@@ -1,7 +1,8 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-/* Lists of the page "OpenMOO2 and orion2re" (src/data/comparison.json): reported faults and ideas, each with our state.
+/* Lists of the page "OpenMOO2 and orion2re" (src/data/comparison.json): reported faults and ideas, each with our state,
+   in the language of the page: the German texts stand in the field `de` beside the English ones (#713).
    Where a table has less room than it needs, each row becomes a block with our state right under the text (#656); the roles keep it a
    table for screen readers there. */
 import data from '../data/comparison.json';
@@ -10,15 +11,15 @@ import { ISSUES } from '../data/status';
 import { rowState } from '../lib/issue-rules';
 import { page } from '../lib/paths';
 
-interface Row { n: number; see: string; when: string; want: string; kind: string; source: string; state: string; note?: string; issue?: number; done?: string; reason?: string; fixes?: string[] }
-interface Idea { n: number; what: string; gain: string; kind: string; state: string; issue?: number; done?: string; reason?: string }
+interface Row { n: number; see: string; when: string; want: string; de: { see: string; when: string; want: string; note?: string; reason?: string }; kind: string; source: string; state: string; note?: string; issue?: number; done?: string; reason?: string; fixes?: string[] }
+interface Idea { n: number; what: string; gain: string; de: { what: string; gain: string; reason?: string }; kind: string; state: string; issue?: number; done?: string; reason?: string }
 interface Props { part: 'faults' | 'ideas' }
 const { part } = Astro.props;
 const de = langOf(Astro.locals.starlightRoute.lang) === 'de';
 const REPO = 'https://github.com/kejoat/open-moo2/issues/';
-// a row with an issue takes its state from it (#635), the others keep the written one
-const now = <T extends Row | Idea>(r: T): T => ({ ...r, state: rowState(r, ISSUES) });
-const groups = (data.groups as { title: string; rows: Row[] }[]).map((g) => ({ ...g, rows: g.rows.map(now) }));
+// a row with an issue takes its state from it (#635), the others keep the written one; German texts take the place of the English ones
+const now = <T extends Row | Idea>(r: T): T => ({ ...r, ...(de ? r.de : {}), state: rowState(r, ISSUES) });
+const groups = (data.groups as { title: string; de: string; rows: Row[] }[]).map((g) => ({ title: de ? g.de : g.title, rows: g.rows.map(now) }));
 const ideas = (data.ideas as Idea[]).map(now);
 const rows = groups.flatMap((g) => g.rows);
 const count = (s: string) => rows.filter((r) => r.state === s).length;
@@ -33,6 +34,11 @@ const KIND: Record<string, string> = de
 const IDEA: Record<string, string> = de
 	? { have: 'vorhanden', partly: 'teilweise', asked: 'wird entschieden', open: 'offen', works: 'in Arbeit', planned: 'geplant', waiting: 'wird entschieden', dropped: 'nicht geplant' }
 	: { have: 'we have it', partly: 'partly', asked: 'being decided', open: 'open', works: 'in the works', planned: 'planned', waiting: 'being decided', dropped: 'not planned' };
+// headings of the tables and the words before the parts of a row
+const T = de
+	? { row: 'Was der Spieler sieht, wann, und was zu erwarten wäre', from: 'Fehler von, Quelle', when: 'Wann:', want: 'Erwartet:', of: 'Fehler von:', idea: 'Idee', gain: 'Was der Spieler davon hat', kind: 'Art' }
+	: { row: 'What the player sees, when, and what would be expected', from: 'Fault of, source', when: 'When:', want: 'Expected:', of: 'Fault of:', idea: 'Idea', gain: 'What the player gains', kind: 'Kind' };
+const source = (s: string) => (de ? s.replace('fan patch', 'Fan-Patch') : s);
 ---
 
 <div class="cmp not-content">
@@ -51,15 +57,15 @@ const IDEA: Record<string, string> = de
 						<summary>
 							{g.title} <span class="cmp-n">{g.rows.length}</span>
 						</summary>
-						<div class="cmp-t" lang="en">
+						<div class="cmp-t">
 							<table role="table">
 								<thead role="rowgroup">
-									<tr role="row"><th role="columnheader">#</th><th role="columnheader">What the player sees, when, and what would be expected</th><th role="columnheader">Fault of, source</th><th role="columnheader">OpenMOO2</th></tr>
+									<tr role="row"><th role="columnheader">#</th><th role="columnheader">{T.row}</th><th role="columnheader">{T.from}</th><th role="columnheader">OpenMOO2</th></tr>
 								</thead>
 								<tbody role="rowgroup">
 									{g.rows.map((r) => (
 										<tr role="row" id={`f${r.n}`}>
-											<td role="cell">{r.n}</td><td role="cell"><strong>{r.see}</strong><small>When: {r.when}</small><small>Expected: {r.want}</small></td><td role="cell" class="cmp-k" data-label="Fault of:">{KIND[r.kind]}<small>{r.source}</small></td>
+											<td role="cell">{r.n}</td><td role="cell"><strong>{r.see}</strong><small>{T.when} {r.when}</small><small>{T.want} {r.want}</small></td><td role="cell" class="cmp-k" data-label={T.of}>{KIND[r.kind]}<small>{source(r.source)}</small></td>
 											<td role="cell" class="cmp-us">
 												<span class={`cmp-s cmp-${r.state}`}>{name(r.state)}</span>
 												{(r.state === 'dropped' ? r.reason : r.note) && <small>{r.state === 'dropped' ? r.reason : r.note}</small>}
@@ -79,15 +85,15 @@ const IDEA: Record<string, string> = de
 	}
 	{
 		part === 'ideas' && (
-			<div class="cmp-t" lang="en">
+			<div class="cmp-t">
 				<table role="table">
 					<thead role="rowgroup">
-						<tr role="row"><th role="columnheader">#</th><th role="columnheader">Idea</th><th role="columnheader">What the player gains</th><th role="columnheader">Kind</th><th role="columnheader">OpenMOO2</th></tr>
+						<tr role="row"><th role="columnheader">#</th><th role="columnheader">{T.idea}</th><th role="columnheader">{T.gain}</th><th role="columnheader">{T.kind}</th><th role="columnheader">OpenMOO2</th></tr>
 					</thead>
 					<tbody role="rowgroup">
 						{ideas.map((i) => (
 							<tr role="row" id={`i${i.n}`}>
-								<td role="cell">{i.n}</td><td role="cell">{i.what}</td><td role="cell">{i.gain}</td><td role="cell" class="cmp-k" data-label="Kind:">{KIND[i.kind]}</td>
+								<td role="cell">{i.n}</td><td role="cell">{i.what}</td><td role="cell">{i.gain}</td><td role="cell" class="cmp-k" data-label={`${T.kind}:`}>{KIND[i.kind]}</td>
 								<td role="cell" class="cmp-us">
 									<span class={`cmp-s cmp-${i.state}`}>{IDEA[i.state]}</span>
 									{i.state === 'dropped' && i.reason && <small>{i.reason}</small>}
