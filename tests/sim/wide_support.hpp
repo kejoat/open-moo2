@@ -95,12 +95,36 @@ inline EconomyState wide_state(const EconomyState& s, const Places& to, int play
             }
         }
     }
+    for (int star = 0; star < s.stars.count(); ++star) {  // +0x28: what an empire found there; +0x37: who holds it
+        if (const int special = s.stars.u8(star, 0x28); EmpireLayout::is_find(special)) {
+            const int who = kLayout8.finder(special);
+            if (who < 8) {
+                w.stars.w8(star, 0x28, kLayout13.find_mark(special - who, to[static_cast<std::size_t>(who)]));
+            }
+        }
+        for (int e = 0; e < 13; ++e) {  // +0x2B: whose ships lock the colonies of empire e in
+            w.stars.set_star_mask_of(star, e, 0);
+        }
+        for (int e = 0; e < 8; ++e) {
+            int bits = 0;
+            for (int q = 0; q < 8; ++q) {
+                bits |= ((s.stars.star_mask_of(star, e) >> q) & 1) != 0 ? 1 << to[static_cast<std::size_t>(q)] : 0;
+            }
+            w.stars.set_star_mask_of(star, to[static_cast<std::size_t>(e)], bits);
+        }
+        if (const int holder = s.stars.u8(star, 0x37); holder < 8) {
+            w.stars.w8(star, 0x37, to[static_cast<std::size_t>(holder)]);
+        }
+    }
     const RecordTable players_there =
         widened(s.players, wide::kPlayer, s.players.count(), wide::kPlayerArrays, wide::kPlayerMasks, to);
     w.players = RecordTable(wide::kPlayer, wide::kSlots);
     for (int p = 0; p < s.players.count(); ++p) {
         for (int b = 0; b < wide::kPlayer; ++b) {
             w.players.w8(to[static_cast<std::size_t>(p)], b, players_there.u8(p, b));
+        }
+        if (const int who = s.players.u8(p, 0x204); who < 8) {  // who attacked the empire last
+            w.players.w8(to[static_cast<std::size_t>(p)], 0x204, to[static_cast<std::size_t>(who)]);
         }
     }
     for (int l = 0; l < s.leaders.count(); ++l) {
