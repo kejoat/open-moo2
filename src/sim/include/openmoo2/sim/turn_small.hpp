@@ -105,11 +105,16 @@ void crew_training(TurnState& state, const TurnSmallRules& rules, const LeaderRu
 // turn order of `state.stardate` modulo the number of empires. `base_refund` = half the cost of building 11.
 void star_controller_pass(TurnState& state, int base_refund);
 
+// Half the smaller of two empires' citizens (counter +0x5A2): what a trade treaty between them is worth before the
+// percentages (0x101B3C). Half of that again while pirates (event slot 14, state 2, 4 or 6) are at a star where one of
+// the two has a colony (0x2346E, #944). For the growth of the treaties and for a treaty that is signed.
+[[nodiscard]] int trade_treaty_base(const TurnState& state, int a, int b);
+
 // Step 19: the treaty values grow toward their targets (trade BC +0x5A4, research RP +0x5C6, targets +0x5B4 and
 // +0x5D6; empires and partners descending, one draw rnd(5) when the value is below the target and the target is not a
 // multiple of 5), then the per-empire counters +0x5A2 (own citizens) and +0x5C4 (those plus the captured ones) are
-// recounted from the colonies. `officer_level(leader)` = the leader's level, at most 5. Hypothesis for the treaty
-// part (no recorded turn has a treaty); the recount is verified on the turn pairs.
+// recounted from the colonies. `officer_level(leader)` = the leader's level, at most 5. *Verified* on turns of the
+// original with treaties and pirates (#271, #944); the recount on the turn pairs.
 void treaty_values_step(TurnState& state, const TurnSmallRules& rules, const std::function<int(int)>& officer_level);
 
 // Step 32: the blockade marks of every star, from the warships in orbit: star +0x2A = the empires whose colonies there

@@ -35,7 +35,6 @@ constexpr int kSpies = 0xE57;       // u8 per empire: low 6 bits the spy count, 
 constexpr int kFirstContact = dip::kContact;
 constexpr int kGovernment = 0x89F;
 constexpr int kTradePick = 0x8B7;
-constexpr int kColonyCount = 0x5A2;     // s16: counter the treaty values scale with (trade)
 constexpr int kTradeValue = 0x5A4;      // s16 per empire: the trade treaty's value
 constexpr int kTradeValueNow = 0x5B4;   // s16 per empire
 constexpr int kResearchCount = 0x5C4;   // s16: counter the research values scale with
@@ -180,7 +179,7 @@ CommandResult check_audience(const TurnState& ts, PlayerId player, int other, Co
     return {};
 }
 
-// The treaty values a new trade or research treaty gets (0x101EE3 and 0x101F82 with their callees).
+// The base of a new research treaty (0x101F82 with its callees).
 int treaty_halves(int a_count, int b_count) {
     return (std::min(a_count, b_count)) / 2;
 }
@@ -201,9 +200,11 @@ int research_value(int count, int government) {
     }
 }
 
-// A new trade treaty: both start at minus half of the smaller colony count and grow to the value with bonuses.
-void sign_trade(RecordTable& pl, const OfficerBonuses& officers, int a, int b) {
-    const int x = static_cast<int>(dipmath::s16(treaty_halves(pl.i16(a, kColonyCount), pl.i16(b, kColonyCount))));
+// A new trade treaty: both start at minus its base (half the smaller count of citizens, less with pirates) and grow to
+// the value with bonuses.
+void sign_trade(TurnState& ts, const OfficerBonuses& officers, int a, int b) {
+    RecordTable& pl = ts.players;
+    const int x = static_cast<int>(dipmath::s16(trade_treaty_base(ts, a, b)));
     for (const auto& [p, q] : {std::pair{a, b}, std::pair{b, a}}) {
         const int gov = pl.u8(p, kGovernment);
         int factor = 100;
@@ -421,7 +422,7 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
     }
     if (bond_pair) {
         if (o.kind == 7) {
-            sign_trade(ts.players, officers, a, other);
+            sign_trade(ts, officers, a, other);
         } else {
             sign_research(ts.players, a, other);
         }
@@ -1086,7 +1087,7 @@ void sign_agreement(TurnState& ts, const TurnRules& rules, int a, int b, bool re
     if (research) {
         sign_research(ts.players, a, b);
     } else {
-        sign_trade(ts.players, officer_bonuses(ts, ts.players, rules), a, b);
+        sign_trade(ts, officer_bonuses(ts, ts.players, rules), a, b);
     }
     recalc_empires(ts, rules, a, b);
 }
@@ -1163,7 +1164,7 @@ int agree_with_empire(TurnState& ts, const TurnRules& rules, int player, int emp
             const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
             with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.add_treaty_bond(player, empire); });
             if (message == 0x63) {
-                sign_trade(ts.players, officers, player, empire);
+                sign_trade(ts, officers, player, empire);
             } else {
                 sign_research(ts.players, player, empire);
             }

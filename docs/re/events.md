@@ -12,7 +12,7 @@ mismatches; the control (two rule values changed) fails 387 of 1,500 cases.
 ## Order in a turn
 
 `turn_end_sequence` calls the creation routine `0x2230A` and right after it the per-turn routine `0x206A2`; the
-announcement screen routine `0x2027E` (UI only: `0x21371` builds the message of each slot that is in state 4, 5 or 6,
+announcement screen routine `0x2027E` (it draws numbers and edits the monster slots, see below: `0x21371` builds the message of each slot that is in state 4, 5 or 6,
 `0x21B6D` shows it) runs later, then `0x201F9` empties all slots every 20 stardates when none is free.
 
 ## Kinds 30 and 31 are not events
@@ -141,8 +141,8 @@ kinds only announce.
   end when fewer than two empires see the star.
 * `0x23E60` / `0x242FC`: which event is active on a colony / a star (used by the economy: blackout, disease, boom, research
   stop, [`economy.md`](economy.md)).
-* The announcement builder `0x21371` also edits slots of the monster kinds 20 .. 22 and 23 while building the message
-  (target set to -1 in state 6/4): not modelled (UI).
+* The announcement builder `0x21371` is no pure screen routine: it edits the slots of the monster kinds 19 .. 23 while it tells the story (the target
+  becomes -1). `sim::collect_news` does the same when the news of a turn are gathered.
 
 ## Stand-ins in the check
 

@@ -142,6 +142,32 @@ TEST_CASE("diplomacy commands: a trade treaty is accepted and signed", "[command
     CHECK(again.refusal == CommandRefusal::not_possible);
 }
 
+TEST_CASE("diplomacy commands: a trade treaty signed while pirates disturb a partner starts at half (#944)",
+          "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    for (const int home : {kHuman, kAi, kThird}) {  // whose colony stands at the pirates' star
+        TurnState s = diplomacy_state();
+        s.num_stars = 1;
+        s.stars.set_mask(0, 0x38, 1 << home);
+        s.events.w8(14, 1, 2);
+        s.events.w16(14, 3, 0);
+        for (int p = 0; p < 3; ++p) {
+            s.players.w16(p, 0x5A2, 24);
+            s.players.w16(p, 0x5C4, 24);
+        }
+        TurnState research = s;
+        REQUIRE(apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 7})).answer == 1);
+        const int base = home == kThird ? 12 : 6;
+        for (const auto& [p, q] : {std::pair{kHuman, kAi}, std::pair{kAi, kHuman}}) {
+            CHECK(s.players.i16(p, 0x5A4 + 2 * q) == -base);
+            CHECK(s.players.i16(p, 0x5B4 + 2 * q) == base);
+        }
+        // A research treaty does not mind them.
+        REQUIRE(apply_command(research, rules, cmd(ProposeTreaty{.other = kAi, .kind = 8})).answer == 1);
+        CHECK(research.players.i16(kHuman, 0x5C6 + 2 * kAi) == -12);
+    }
+}
+
 TEST_CASE("diplomacy commands: research treaty, peace, pact and alliance change the records", "[commands][diplomacy]") {
     const TurnRules rules = classic_rules();
     {
