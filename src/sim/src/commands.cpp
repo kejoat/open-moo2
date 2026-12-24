@@ -327,6 +327,9 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     std::vector<std::int16_t> refit_codes;
     for (const RefitOrder& r : order.refits) {
         const auto code = static_cast<std::int16_t>(-(static_cast<int>(r.ship) + 100));
+        if (std::ranges::count(order.refits, r.ship, &RefitOrder::ship) > 1) {  // its record would count twice
+            return refuse(CommandRefusal::bad_refit, std::format("colony {}: ship {} is refitted twice", c, r.ship));
+        }
         if (CommandResult bad = check_refit(ts, st, rules.design, ai, player, c, r); !bad.ok()) {
             return bad;
         }
