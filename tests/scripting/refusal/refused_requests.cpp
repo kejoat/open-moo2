@@ -94,3 +94,16 @@ TEST_CASE("script room without memory: no other orders", "[scripting][room][revi
         CHECK(others == 0);
     }
 }
+
+// Going on with the same orders is not enough: the count of instructions would be another one, and it is in the save.
+TEST_CASE("script room without memory: the script ends", "[scripting][room][review]") {
+    const auto engine = make_lua_engine();
+    REQUIRE_FALSE(play(*engine, script(), 0, 0).ended);
+    const std::uint64_t total = requests;
+    std::size_t went_on = 0;
+    for (std::uint64_t first = 1; first <= total; ++first) {
+        went_on += play(*engine, script(), first, 1).ended ? 0U : 1U;
+    }
+    INFO("one request refused at each of " << total << " places");
+    CHECK(went_on == 0);
+}
