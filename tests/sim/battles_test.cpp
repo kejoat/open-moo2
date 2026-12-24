@@ -98,6 +98,45 @@ TEST_CASE("battles: a computer empire attacks a colony it can beat; the defender
     CHECK(bs.battles == 1);
 }
 
+// What opt.combat.auto_may_retreat asks for: another colony than the one that is attacked (#707).
+TEST_CASE("battles: a tactical battle knows which empire has another colony", "[sim][battles]") {
+    for (const bool attacker_has : {false, true}) {
+        for (const bool defender_has : {false, true}) {
+            CAPTURE(attacker_has, defender_has);
+            EconomyState s = two_empires(false);
+            s.players.w8(1, 0x28, 100);  // a person's colony is attacked
+            warship(s, 0, 0, kStar);
+            warship(s, 1, 1, kStar);
+            const auto colony = [&s](int owner) {
+                s.colonies.w8(s.num_colonies, 0, owner);
+                s.colonies.w16(s.num_colonies++, 2, 20 + owner);
+            };
+            if (attacker_has) {
+                colony(0);
+            }
+            if (defender_has) {
+                colony(1);
+            }
+            std::vector<BattleFight> fights;
+            BattleEnv env;
+            env.strength = [](int ship, int) { return ship == 0 ? 100 : 30; };
+            env.bomb_strengths = [](int) { return std::array<int, 4>{50, 50, 50, 50}; };
+            env.colony_value = [](int, int) { return 10; };
+            env.tactical = [&fights](BattleFight& f) {
+                fights.push_back(f);
+                return 1;
+            };
+            BattleSearch bs(s, 8, 0, 0, env);
+            bs.run();
+            REQUIRE_FALSE(fights.empty());
+            const BattleFight& f = fights.front();
+            REQUIRE(f.colony == 0);
+            REQUIRE(f.attacker == 0);
+            CHECK(f.refuge == std::array<bool, 2>{attacker_has, defender_has});
+        }
+    }
+}
+
 TEST_CASE("battles: a beaten side without a colony at the star withdraws, transports are lost", "[sim][battles]") {
     EconomyState s = two_empires(false);
     s.players.w8(1, 0x627 + 0, 0);  // empire 1 has no treaty and a peaceful personality: it does not attack

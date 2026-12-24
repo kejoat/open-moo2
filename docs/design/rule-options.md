@@ -33,7 +33,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 70 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 71 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -203,6 +203,22 @@ battles with the ship initiative setting on (`sim::TacticalOptions`, [`../re/tac
 section 19): the first updates cloaks, fired weapons and the point-defence range of every player's ships after the round's turn, the second runs
 the vortex step of both sides, so a held ship is destroyed two turns later as without ship initiative. Neither is
 offered in Classic.
+
+**`opt.combat.auto_may_retreat`** (#707; decision S87 of 2026-12-24: wanted, off at first; Remake only, in no preset): in a tactical battle
+the ships a person leaves to AUTO give a hopeless battle up, as those of a computer player do. It is off because it takes the decision about
+a lost battle out of the player's hands.
+
+- **The rule is the computer players' own** ([`../re/tactical-ai.md`](../re/tactical-ai.md) section 6): at the start of every side's turn one volley
+  of all ships is compared; when the enemy would destroy more than five times the share of hit points that the own side would, every ship of the side with a drive
+  gets the order to retreat and leaves at the start of its next turn. A device of the other side that forbids a retreat
+  forbids this one too, and a ship that a campaign holds fights to the end. Afterwards the ships fly home as after the RETREAT button.
+- **When:** only while the side is on AUTO at the start of the turn, and only for an empire with another colony (`BattleFight::refuge`,
+  the condition of 0xe7303, asked for the person's own empire). Also against monsters and invaders: the RETREAT button
+  works there too, though the computer players never fight such a battle on the battle screen. Taking AUTO back does not cancel a retreat that was already ordered.
+- **Not part of it:** a battle the game decides without the battle screen, and ships on AUTO without ammunition, which leave in 1.31 already when
+  the computer player they fight has another colony (section 4 there, *static*); this stays as it is.
+- Code: `TacticalBattle::may_give_up`, `TacticalOptions::auto_may_retreat`. Off, nothing is calculated and no random number is
+  drawn. Tests: `tests/sim/tactical_auto_retreat_test.cpp`, `tests/sim/battles_test.cpp`.
 
 Every fix of this section is `recommended` (no gameplay change in a game played without the bug) except
 `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8): those change the

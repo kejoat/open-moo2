@@ -1140,6 +1140,7 @@ void Setup::run() {
     s_.step_word = 0;
     s_.layer.fill(0);
     s_.ai_retreat = s16(f_.ai_retreat);
+    s_.refuge = f_.refuge;
     s_.saved_cc = c_.settings.shields;
     s_.super_fast = c_.settings.speed;
     s_.impact_test = c_.settings.impact_warning;

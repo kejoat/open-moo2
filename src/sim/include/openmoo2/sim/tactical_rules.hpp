@@ -66,6 +66,8 @@ struct TacticalOptions {
     // opt.combat.special_destroys_with_initiative: with the ship initiative option the ships held by the weapon of
     // Combat::vortex_turn count their turns and are destroyed, as without the option.
     bool initiative_vortex_counts = false;
+    // opt.combat.auto_may_retreat: a person's side on AUTO gives a hopeless battle up by the computer players' rule.
+    bool auto_may_retreat = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 

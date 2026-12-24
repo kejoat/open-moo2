@@ -585,6 +585,8 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
         } else {
             f.ai_retreat = ai_can_retreat(attacker, -1) ? 1 : 0;
         }
+        f.refuge = {lay.empire(attacker) && ai_can_retreat(attacker, -1),
+                    lay.empire(defender) && ai_can_retreat(defender, colony)};
         res = s16v(env_.tactical(f));
         fa = f.fa;
         fd = f.fd;
