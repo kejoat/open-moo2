@@ -156,6 +156,37 @@ The community catalogue lists roughly 100 more rule bugs (combat specials, board
 by that team in 1.31; they are listed there with the ids B1-B55, C1-C14 and are **not re-verified here**. When the
 remake ports such an area, its row moves into this table with a mark; until then Classic None is 1.31 as RE'd.
 
+### 2.5 Reported faults of battles: movement, boarding, display (#649)
+
+Reports of players, checked 2026-12-24 with the original's own code in the routine oracle on captured battles (scripted human orders, or single routines called directly); none was
+played in DOSBox. Weapons and specials by number. **Classic** has the same behaviour unless the row says otherwise: *replayed* = the same battle in the C++ port, equal before every order;
+*code* = read in our source. The Remake uses the same battle code. No switch exists yet; the ids are proposals. "Display" = no result of play changes.
+
+| ID | Reported | Original does | Mark | Classic | Fix option |
+|---|---|---|---|---|---|
+| M54 | area weapons hit others than they can aim at | aiming asks for range band 1 (up to 2 free squares), the hit is a circle round the firing ship's middle: weapons 36 and 44 hit a ship with 3 free squares between; weapon 13 may be fired at a hull class 3 ship with 2 free squares between and misses it | verified (oracle) | replayed | `fix.combat.sphere_reach` |
+| M55 | a planet is bombed from farther away on some sides | the range is measured to the squares at the planet's upper left corner: with 6 x 6 squares bombs reach it from the left and above with 2 free squares, from the right and below never; with special 0x23 11 against 8 | verified (oracle; other sizes not run) | replayed | `fix.combat.planet_range` |
+| M56 | the jump goes farther on fast ships | special 0x21 reaches the larger of 20 and the movement points on each axis | verified (oracle) | replayed | `fix.combat.jump_reach` |
+| M57 | a jump does not break a holding beam | the test "farther than band 4" stands only in the flight, not in the jump, for the held ship and for the holder | verified (oracle) | replayed | `fix.combat.jump_breaks_beam` |
+| M58 | label "immobile" is wrong | the label shows the stored speed: 0 until the next round after a beam let go, unchanged in a black hole; a boarding works the speed out afresh and decides otherwise | verified (oracle; the label's drawing static) | replayed, label: code | `fix.ui.immobile_label` (display) |
+| M59 | an immobilised ship escapes by retreat | a ship of the defender in a black hole leaves when no ship of the catching side has an ordinary beam (no modifier 2 or 4) with shots left at the end of its turn; else the speed worked out there (0x37173) cancels the order. Beams cancel it at once | verified (oracle, played battles) | replayed | `fix.combat.black_hole_retreat` |
+| M60 | a leaving ship taken by shuttles still leaves | only when they arrive while it turns towards its edge: the retreat is finished for the new owner; earlier the order is cancelled | verified (oracle) | replayed | `fix.combat.captured_retreat` |
+| M61 | a ship cannot move after the battle | **refuted** for a destroyed drive: it is raised until the speed is 1. A ship still held: L10 | verified (oracle) | code (guard) | `fix.combat.immobile_ship_end` (exists) |
+| M62 | a special cannot be destroyed any more | a special breaks below 0 points only; damage of exactly its points leaves 0 and it works on | verified (oracle) | code | `fix.combat.system_exact_damage` |
+| M63 | raids spare the last system; crews do not count in captures | the weight of a part is 100 - its share of all points, 0 for the only one; the crew's boarding column is added in raids and in the computer's estimate, not in the capture | verified (oracle) | code | `fix.combat.raid_last_system`, `fix.combat.capture_crew` |
+| M64 | destroyed weapons fire | damage lowers the units of a slot, not the shots loaded this turn: a slot with 0 units fires them and does damage | verified (oracle, state set by hand) | code | `fix.combat.broken_weapon_fires` |
+| M65 | initiative ignores small differences | attack / 10, truncated (section 3 of `combat.md`) | verified (oracle) | code | `fix.combat.initiative_fraction` |
+| M66 | range hardly matters for strong attackers | the threshold ends at 95: from an attack 94 above the defence every shot hits at every range; the damage does fall with the range | verified (oracle) | code | a rule, none proposed |
+| M67 | a ship without shots is skipped | only after its last movement point: then the next ship comes, or the side's turn ends; a click brings it back while other ships wait | verified (oracle) | replayed | `fix.combat.keep_ship_without_shots` |
+| M68 | missile alerts stay | the picture made while the map scrolls (0x33543) shows the alert for enemy ships too, the normal one does not; it stays in the radar's place until the next own ship comes up | verified (oracle, pictures; alert set by hand) | **differs**: never shows it (code) | `fix.ui.missile_alert_stays` (display) |
+| M69 | no alert when a ship only turns | the impact test (0x3eaa5) stands only in the flight; a turn on the spot (0x3fa61) lets the stacks fly on and hit | verified (oracle) | replayed | `fix.combat.turn_missile_warning` |
+| M70 | missiles face away | the facing is worked out when a stack flies, not when its target changes: after the target jumped, and for fighters that turn home | verified (oracle) | replayed (jump) | `fix.ui.missile_facing` (display) |
+| M71 | a switched-off empty weapon is yellow | "empty" is asked before "off"; number and name are yellow | verified (oracle, picture) | code | `fix.ui.empty_weapon_off` (display) |
+| M72 | point defence fires although switched off | 0x36c9c switches every slot on by itself and puts the switches back | verified (oracle) | replayed | `fix.combat.point_defence_off` (the game's help can be read as intent) |
+| M73 | the cry of a leader without a leader | sound entry 33 comes when a drive explodes and `rnd(10)` gives 1; nobody asks for a leader | verified (oracle) | code | `fix.ui.leader_cry` (sound; the draw must stay) |
+| M75 | the home defenders do not use fighters | their fixed equipment has none (0x4d10e), the attacking class 2 has three units of weapon 31 | verified (oracle) | code | none proposed |
+| M76 | bombs of the invaders only straight ahead | the attack designs of classes 3 and 4 have weapon 24 in arc 1, the smaller ones in every arc | verified (oracle: designs 2026-12-18, effect of the arc) | code | `fix.invaders.bomb_arc` |
+
 ## 3. The plural colony ship line (issue #167)
 
 **Mechanism (verified).** The tooltip routine formats every line into one 200-byte buffer that sits at the lowest

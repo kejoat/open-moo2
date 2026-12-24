@@ -660,7 +660,8 @@ the marines and RAID (destroys systems) or CAPTURE (section 11). Special 7 on th
 transport; when nobody arrives they are lost, but the ship may board again this turn. One boarding a turn (+0x48 bit 1).
 
 **Teleport** (specials 0x21, 0x16; once a turn, +0x48 bit 0): cells up to 20 away; costs no move points. The special's slot
-must work (+0xb8 + slot). Only special 0x21 makes the far cells legal for the pointer.
+must work (+0xb8 + slot). Only special 0x21 makes the far cells legal for the pointer. The reach is the larger of 20 and the ship's
+movement points on each axis, and holding beams stay on after a jump (*verified* 2026-12-24, oracle; M56, M57 in [`original-bugs.md`](original-bugs.md)).
 
 **Differences kept out of the port:** selecting a ship that is not in the turn order while no entry is free makes the original
 read the word before the list; the port refuses.
