@@ -331,6 +331,102 @@ TEST_CASE("saves: the backup of another game gets the companion file that belong
     CHECK(back->sidecar->options.size() == 1);
 }
 
+TEST_CASE("saves: Classic writes the automatic save of a new game as the original does (#990)", "[app][saves]") {
+    Game g = running_game("openmoo2-slots-first", save::SidecarMode::classic, 35000);
+    const fs::path file = g.root / "SAVE10.GAM";
+    fs::create_directories(g.root);
+    REQUIRE(save::write_original_save_file(file, synthetic_game(21, 35040)).has_value());  // the game of before
+    const auto running = g.session.save;
+    REQUIRE(app::write_new_game_save(g.session, 0x1234ABCD).empty());
+    const auto written = save::read_save_file(file);
+    REQUIRE(written.has_value());
+    CHECK(written->header.description.empty());
+    CHECK(written->header.rng_seed == 0x1234ABCD);
+    CHECK(written->header.stardate_x10 == 35000);
+    CHECK(g.session.save == running);  // the running game goes on from its own state
+    CHECK(fs::exists(g.root / "SAVE10.GAM.backup"));
+}
+
+namespace {
+
+// Slot 10 of `root` and its backup, each a save with its sidecar.
+std::array<std::string, 2> slot_ten(const fs::path& root) {
+    return {bytes_of(root / "SAVE10.GAM"), bytes_of(root / "SAVE10.GAM.openmoo2")};
+}
+std::array<std::string, 2> backup_of_ten(const fs::path& root) {
+    return {bytes_of(root / "SAVE10.GAM.backup"), bytes_of(root / "SAVE10.GAM.openmoo2.backup")};
+}
+
+// A game somebody has played, in slot 10 of `root`, with one bug fix.
+void put_played_game(const fs::path& root) {
+    fs::create_directories(root);
+    save::Sidecar settings;
+    settings.mode = save::SidecarMode::classic;
+    settings.remake_version = "0.1.0";
+    settings.rules_hash = std::string(64, 'a');
+    settings.options = {"fix.popup.colony_ship_count"};
+    REQUIRE(save::write_save_with_sidecar(root / "SAVE10.GAM", synthetic_game(21, 35040), settings).empty());
+}
+
+// The player makes a new game in Classic.
+void new_game(app::Session& session, std::uint32_t seed) {
+    session.save = std::make_shared<const save::SaveFile>(synthetic_game(seed, 35000));
+}
+
+}  // namespace
+
+TEST_CASE("saves: several new games in a row leave the backup of the game that was played alone (#990)",
+          "[app][saves]") {
+    Game g = running_game("openmoo2-slots-row", save::SidecarMode::classic, 35000);
+    put_played_game(g.root);
+    const auto played = slot_ten(g.root);
+    for (const std::uint32_t seed : {31U, 32U, 33U}) {
+        INFO("new game " << seed);
+        new_game(g.session, seed);
+        REQUIRE(app::write_new_game_save(g.session, seed).empty());
+        CHECK(save::read_save_file(g.root / "SAVE10.GAM")->header.rng_seed == seed);
+        CHECK(backup_of_ten(g.root) == played);
+    }
+    // The third one is played: now it is the game to keep.
+    save::SaveFile later = *g.session.save;
+    later.header.stardate_x10 = 35004;
+    g.session.save = std::make_shared<const save::SaveFile>(std::move(later));
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(backup_of_ten(g.root) == played);
+    const auto third = slot_ten(g.root);
+    for (const std::uint32_t seed : {34U, 35U}) {
+        new_game(g.session, seed);
+        REQUIRE(app::write_new_game_save(g.session, seed).empty());
+        CHECK(backup_of_ten(g.root) == third);
+    }
+    // Left in its first turn, a game has a name in slot 10: somebody may have given orders in it.
+    REQUIRE(app::write_auto_save(g.session).empty());
+    const auto left = slot_ten(g.root);
+    new_game(g.session, 36);
+    REQUIRE(app::write_new_game_save(g.session, 36).empty());
+    CHECK(backup_of_ten(g.root) == left);
+}
+
+TEST_CASE("saves: a new game does not take the place of a game that cannot be kept (#990)", "[app][saves]") {
+    Game g = running_game("openmoo2-slots-unkept", save::SidecarMode::classic, 35000);
+    // Nothing can be written there (as on a full disk), or the old backup cannot be replaced (another program has it).
+    for (const char* blocked : {"SAVE10.GAM.backup.tmp", "SAVE10.GAM.openmoo2.backup.tmp", "SAVE10.GAM.backup"}) {
+        INFO("in the way: " << blocked);
+        fs::remove_all(g.root);
+        put_played_game(g.root);
+        fs::create_directories(g.root / blocked / "x");
+        const auto played = slot_ten(g.root);
+        new_game(g.session, 41);
+        CHECK_FALSE(app::write_new_game_save(g.session, 41).empty());
+        CHECK(slot_ten(g.root) == played);
+        // Free again. A backup of two different games, as an end in the middle leaves it, becomes whole, too.
+        fs::remove_all(g.root / blocked);
+        std::ofstream(g.root / "SAVE10.GAM.openmoo2.backup", std::ios::binary) << "of an older game";
+        REQUIRE(app::write_new_game_save(g.session, 41).empty());
+        CHECK(backup_of_ten(g.root) == played);
+    }
+}
+
 TEST_CASE("saves: a folder that cannot be created is an error and the turn goes on", "[app][saves][turn]") {
     Game g = running_game("openmoo2-slots-nofolder", save::SidecarMode::modern, 35004);
     std::ofstream(g.root, std::ios::binary) << "a file where the folder should be";

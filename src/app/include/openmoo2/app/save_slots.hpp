@@ -114,6 +114,9 @@ struct SaveList {
 // = none. Writing is save_to_slot's.
 [[nodiscard]] std::filesystem::path auto_save_folder(const Session& session);
 [[nodiscard]] std::string write_auto_save(const Session& session);
+// The first one, as soon as a new game is made (#990, Classic): without a name and with the generator as the set-up
+// left it (`setup_end`), before it goes back to the galaxy seed. The slot's game of before is kept as its backup.
+[[nodiscard]] std::string write_new_game_save(const Session& session, std::uint32_t setup_end);
 
 // The window is closed (#603): the game goes to slot 10, and when that cannot be written to a second place beside it,
 // the file kClosedSaveName. The lists show it, and "Continue" of the Remake takes it while it is newer than slot 10
@@ -137,9 +140,10 @@ void remember_own_file(const Session& session, const std::filesystem::path& file
 
 // Before `file` is written over (#556): when it holds another game than the running one, or nothing readable, it is
 // copied with its sidecar to its backup, one per file. A file of the running game leaves the backup alone. A copy that
-// fails is logged; the save goes on. A file whose content is the one remembered (remember_own_file) is not taken apart
-// (#580).
-void keep_other_game(const Session& session, const std::filesystem::path& file);
+// fails is logged and the result is false; only the save of a new game stops then, every other goes on. A file whose
+// content is the one remembered (remember_own_file) is not taken apart (#580). A first save of a new game (#990) never
+// replaces a backup: nobody has played it.
+bool keep_other_game(const Session& session, const std::filesystem::path& file);
 // The same for a file that is no save at all (#574), whoever writes over it: does nothing when it was kept just before.
 void keep_unknown_file(const Session& session, const std::filesystem::path& file);
 
