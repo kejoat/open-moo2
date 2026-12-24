@@ -506,7 +506,11 @@ std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState
     sim::UsualEnd usual = sim::UsualEnd::none;
     if (found.over) {
         // The council's choice stays noted for ever: without this every later turn would end the game again.
-        state.council.winner = -1;
+        // And nobody talks to anybody after a ruling: it goes on as after a meeting that elected no one.
+        if (state.council.winner != -1) {
+            state.council.winner = -1;
+            state.council.session = state.diplomacy.mode = sim::council_in_session;
+        }
         constexpr int kBeatInvaders = 0x1F0;
         const bool lost = !found.ending || *found.ending == ui::EndingCase::no_human_left ||
                           *found.ending == ui::EndingCase::council_won_by_other ||
