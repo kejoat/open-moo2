@@ -282,7 +282,14 @@ TEST_CASE("script host: what is not a text of a script is refused before anythin
          {"x\xE2\x80\xAE", "x\xE2\x81\xA6", "x\xE2\x81\xA9", "x\xE2\x80\xAA", "x\xE2\x80\x8F", "x\xD8\x9C"}) {
         CHECK_THAT(why(turning), ContainsSubstring("turns the writing at byte 1 (U+"));
     }
+    // Control characters: a line end that only some programs know, moves of the cursor, the others in both ranges.
+    for (const char* control : {"x\r", "x\ry", "x\r\r\n", "x\b", "x\x1B[2K", "x\v", "x\f", "x\x01", "x\x7F",
+                                "x\xC2\x80", "x\xC2\x85", "x\xC2\x9B", "x\xE2\x80\xA8", "x\xE2\x80\xA9"}) {
+        CHECK_THAT(why(control), ContainsSubstring("control character at byte 1 (U+"));
+    }
+    CHECK_THAT(why("x\n\ry"), ContainsSubstring("control character at byte 2 (U+000D)"));
     CHECK(engine.loads == 0);
+    CHECK(check_script_text("local x = 1\t-- one\n\r\nlocal y = 2\r\n\tlocal z = 3\n").empty());
     CHECK(why("-- \xC3\xA4 \xE2\x82\xAC \xF0\x9F\x98\x80").empty());
     CHECK(why(std::string(kMaxScriptBytes, ' ')).empty());
     CHECK(engine.loads == 2);
@@ -324,6 +331,7 @@ TEST_CASE("script host: words of a script are cleaned", "[scripting][security]")
           "\\u{3164}\\u{115f}\\u{2800}\\u{180e}");
     CHECK(clean_text("\xCD\x8F\xEF\xB8\x8F\xF3\xA0\x84\x81\xEF\xBE\xA0", 100) ==
           "\\u{34f}\\u{fe0f}\\u{e0101}\\u{ffa0}");
+    CHECK(clean_text("\xF0\x93\x90\xB0", 100) == "\\u{13430}");
     // Two accents on a letter are writing, a pile of them is not.
     CHECK(clean_text("a\xCC\x81\xCC\x82 b\xCC\x81\xCC\x82\xCC\x83\xCC\x84", 100) ==
           "a\xCC\x81\xCC\x82 b\xCC\x81\xCC\x82\\u{303}\\u{304}");

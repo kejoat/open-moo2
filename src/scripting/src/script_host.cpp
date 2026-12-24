@@ -69,12 +69,21 @@ constexpr bool within(std::span<const Group> groups, std::uint32_t code) {
 constexpr std::array<Group, 4> kTurning{{{0x061C, 0x061C}, {0x200E, 0x200F}, {0x202A, 0x202E}, {0x2066, 0x2069}}};
 
 // Characters that end a line or cannot be seen: control characters, spaces without width, fillers of Hangul, empty
-// Braille, choices of variants, signs for notes and labels, and numbers that are no characters.
-constexpr std::array<Group, 22> kInvisible{
-    {{0x00, 0x1F},     {0x7F, 0x9F},       {0xAD, 0xAD},       {0x034F, 0x034F},  {0x115F, 0x1160}, {0x17B4, 0x17B5},
-     {0x180B, 0x180F}, {0x200B, 0x200D},   {0x2028, 0x2029},   {0x2060, 0x2065},  {0x206A, 0x206F}, {0x2800, 0x2800},
-     {0x3164, 0x3164}, {0xFDD0, 0xFDEF},   {0xFE00, 0xFE0F},   {0xFEFF, 0xFEFF},  {0xFFA0, 0xFFA0}, {0xFFF0, 0xFFFB},
-     {0xFFFE, 0xFFFF}, {0x1BCA0, 0x1BCA3}, {0x1D173, 0x1D17A}, {0xE0000, 0xE0FFF}}};
+// Braille, choices of variants, joiners of hieroglyphs, signs for notes and labels, and numbers that are no characters.
+constexpr std::array<Group, 23> kInvisible{
+    {{0x00, 0x1F},     {0x7F, 0x9F},       {0xAD, 0xAD},       {0x034F, 0x034F},   {0x115F, 0x1160},  {0x17B4, 0x17B5},
+     {0x180B, 0x180F}, {0x200B, 0x200D},   {0x2028, 0x2029},   {0x2060, 0x2065},   {0x206A, 0x206F},  {0x2800, 0x2800},
+     {0x3164, 0x3164}, {0xFDD0, 0xFDEF},   {0xFE00, 0xFE0F},   {0xFEFF, 0xFEFF},   {0xFFA0, 0xFFA0},  {0xFFF0, 0xFFFB},
+     {0xFFFE, 0xFFFF}, {0x13430, 0x1343F}, {0x1BCA0, 0x1BCA3}, {0x1D173, 0x1D17A}, {0xE0000, 0xE0FFF}}};
+
+// Control characters and the two signs of Unicode that end a line or a paragraph: programs show them in different ways.
+constexpr std::array<Group, 3> kControls{{{0x00, 0x1F}, {0x7F, 0x9F}, {0x2028, 0x2029}}};
+
+// What a script text may hold of them, because Lua and every other program read it alike: tab, the line end 0x0A, and
+// 0x0D directly in front of 0x0A.
+bool plain_space(std::string_view text, std::size_t at) {
+    return text[at] == '\t' || text[at] == '\n' || text.substr(at, 2) == "\r\n";
+}
 
 // Accents that are drawn over the letter before them; piles of them cover other lines.
 constexpr std::array<Group, 5> kAccents{
@@ -112,8 +121,12 @@ std::string check_script_text(std::string_view text) {
         if (length == 0) {
             return std::format("the script is not valid UTF-8 at byte {}", at);
         }
-        if (const std::uint32_t code = code_point(text.substr(at, length)); within(kTurning, code)) {
+        const std::uint32_t code = code_point(text.substr(at, length));
+        if (within(kTurning, code)) {
             return std::format("the script has a character that turns the writing at byte {} (U+{:04X})", at, code);
+        }
+        if (within(kControls, code) && !plain_space(text, at)) {
+            return std::format("the script has a control character at byte {} (U+{:04X})", at, code);
         }
         at += length;
     }
