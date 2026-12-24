@@ -26,6 +26,8 @@ constexpr std::size_t kShipsPerColour = 50;
 constexpr std::size_t kTechHullName = 542;
 
 constexpr std::size_t kEOfficerQuestion = 0x212;
+constexpr std::size_t kEShipRank = 776;  // + level 0..5: the ship officer's rank word
+constexpr std::size_t kMaxRank = 5;
 constexpr std::size_t kECapturedShip = 0x23D;
 constexpr std::size_t kENoYard = 0x23E;
 constexpr std::uint8_t kPulseColour = 0xFF;
