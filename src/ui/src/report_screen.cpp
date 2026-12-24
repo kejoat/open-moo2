@@ -408,6 +408,10 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     art->allies = message(kMsgAlliances) + "\r" + races(view.allies, message(kMsgNoAllies)) + "\r\r" +
                   message(kMsgWars) + "\r" + races(view.wars, message(kMsgNoWars));
     if (view.allies.size() + view.wars.size() > kReportNames) {
+        constexpr std::size_t kLitArrow = 4;
+        for (std::size_t a = 0; a < art->relation_arrows.size(); ++a) {
+            keep(set(art->relation_arrows.at(a), kReportArchive, kLitArrow + a));
+        }
         const auto add = [&](std::size_t label, const std::vector<std::string>& names, std::size_t none) {
             art->relations.push_back(message(label));
             art->relations.insert(art->relations.end(), names.begin(), names.end());
@@ -689,11 +693,11 @@ void draw_relations(Surface& surface, const ReportArt& art, const ReportState& s
         return;
     }
     const std::array<render::Rect, 2> arrows = relation_arrows(state.places.down);
-    if (first > 0 && art.arrow_up) {  // an arrow stands only where more lines are
-        surface.draw(*art.arrow_up, {arrows[0].x, arrows[0].y});
-    }
-    if (first + shown < count && art.arrow_down) {
-        surface.draw(*art.arrow_down, {arrows[1].x, arrows[1].y});
+    const std::array<bool, 2> further{first > 0, first + shown < count};
+    for (std::size_t a = 0; a < arrows.size(); ++a) {  // an arrow stands only where more lines are
+        if (further.at(a) && art.relation_arrows.at(a)) {
+            surface.draw(*art.relation_arrows.at(a), {arrows.at(a).x, arrows.at(a).y});
+        }
     }
 }
 }  // namespace

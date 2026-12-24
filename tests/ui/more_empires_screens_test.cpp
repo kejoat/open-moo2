@@ -10,6 +10,7 @@
 #include <format>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,7 +20,9 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/more_empires_art.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/report_screen.hpp"
 #include "openmoo2/ui/score_screen.hpp"
@@ -50,7 +53,287 @@ void write_look(const std::string& to, const std::string& name, const ui::Surfac
     CHECK(out.good());
 }
 
+std::shared_ptr<const render::Sprite> plain(render::Size size, std::uint8_t value) {
+    auto s = std::make_shared<render::Sprite>();
+    s->size = size;
+    s->coding = render::Sprite::Coding::raw;
+    s->bytes.assign(static_cast<std::size_t>(size.w * size.h), value);
+    return s;
+}
+
+ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
+    ui::InputEvent e;
+    e.type = type;
+    e.button = ui::MouseButton::left;
+    e.pos = at;
+    return e;
+}
+// Presses and releases the left button.
+void click(ui::ScreenStack& stack, render::Point at) {
+    stack.handle(mouse(ui::InputEvent::Type::mouse_down, at));
+    stack.handle(mouse(ui::InputEvent::Type::mouse_up, at));
+}
+
+// The next-player box with made-up pictures of the original's sizes.
+std::shared_ptr<const ui::NextPlayerArt> seat_art(std::size_t humans) {
+    auto art = std::make_shared<ui::NextPlayerArt>();
+    art->base.console = plain({640, 480}, 1);
+    art->base.fonts = std::make_shared<render::FontSet>();
+    art->top = plain({479, 81}, 2);
+    art->row = plain({479, 36}, 3);
+    art->bottom = plain({479, 38}, 4);
+    art->banners.assign(humans, plain({25, 28}, 5));
+    return art;
+}
+std::vector<ui::SeatRow> seats(std::size_t humans) {
+    std::vector<ui::SeatRow> rows(humans);
+    for (std::size_t r = 0; r < humans; ++r) {
+        rows[r].empire = static_cast<std::uint16_t>(r);
+    }
+    return rows;
+}
+
 }  // namespace
+
+TEST_CASE("more empires: every human has a line in the next-player box, on every height", "[ui][more-empires]") {
+    struct Expected {
+        std::size_t humans;
+        std::int32_t height, top, pitch;
+    };
+    // Up to ten humans the original's lines of 36 rows; the others stay inside the picture.
+    for (const Expected& e : {Expected{2, 480, 144, 36}, Expected{8, 480, 36, 36}, Expected{10, 480, 0, 36},
+                              Expected{11, 480, 0, 33}, Expected{12, 480, 0, 30}, Expected{13, 480, 5, 27},
+                              Expected{13, 540, 15, 30}, Expected{13, 600, 6, 36}, Expected{13, 720, 66, 36}}) {
+        CAPTURE(e.humans, e.height);
+        std::optional<std::uint16_t> chosen;
+        ui::ScreenStack stack;
+        stack.set_canvas({640, e.height});
+        stack.push(std::make_unique<ui::NextPlayerScreen>(seat_art(e.humans), seats(e.humans), [&](std::uint16_t who) {
+            chosen = who;
+            return ui::Transition::stay();
+        }));
+        std::int32_t first = -1;
+        for (std::int32_t y = 0; y < e.height && first < 0; ++y) {  // the first row that chooses somebody
+            click(stack, {300, y});
+            first = chosen ? y : -1;
+        }
+        CHECK(first == e.top + 64);
+        for (std::size_t r = 0; r < e.humans; ++r) {
+            for (const std::int32_t x : {125, 300}) {  // the banner and the name
+                chosen.reset();
+                click(stack, {x, e.top + 78 + e.pitch * static_cast<std::int32_t>(r)});
+                CHECK(chosen == static_cast<std::uint16_t>(r));
+            }
+        }
+        const std::int32_t end = e.top + 81 + e.pitch * static_cast<std::int32_t>(e.humans - 1) + 38;
+        CHECK(end <= e.height);
+        ui::Surface s;
+        stack.draw(s);
+        CHECK(int{s.pixels().at({300, end - 1})} == 4);  // the lower end follows the last line without a gap
+        CHECK(int{s.pixels().at({300, end - 39})} == (e.humans > 1 ? 3 : 2));
+    }
+}
+
+TEST_CASE("more empires: thirteen banners have an opening each, up to eight their old places", "[ui][more-empires]") {
+    for (std::size_t c = 0; c < ui::kBannerAt.size(); ++c) {
+        CHECK(ui::banner_at_place(c, 8) == ui::kBannerAt[c]);
+    }
+    constexpr render::Size kBanner{86, 95};  // the largest one
+    std::vector<render::Rect> places;
+    for (std::size_t c = 0; c < 13; ++c) {
+        const render::Point at = ui::banner_at_place(c, 13);
+        const render::Rect place{at.x, at.y, kBanner.w, kBanner.h};
+        CHECK(place.x > ui::kManyBannersPanelAt.x + 13);
+        CHECK(place.x + place.w < ui::kManyBannersPanelAt.x + ui::kManyBannersPanel.w - 13);
+        CHECK(place.y > ui::kManyBannersPanelAt.y + 53);
+        CHECK(place.y + place.h < ui::kManyBannersPanelAt.y + ui::kManyBannersPanel.h - 12);
+        for (const render::Rect& other : places) {
+            CHECK((other.x + other.w <= place.x || place.x + place.w <= other.x || other.y + other.h <= place.y ||
+                   place.y + place.h <= other.y));
+        }
+        places.push_back(place);
+    }
+    auto art = std::make_shared<ui::BannerArt>();
+    art->frame = plain({640, 480}, 1);
+    art->panel = std::make_shared<const render::Sprite>(ui::make_many_banners_panel(*plain({534, 341}, 7)));
+    art->banners.assign(13, plain({84, 94}, 9));
+    int chosen = -1;
+    ui::ScreenStack stack;
+    auto screen = std::make_unique<ui::BannerScreen>(art, [&](std::uint8_t c) {
+        chosen = c;
+        return ui::Transition::stay();
+    });
+    ui::BannersTaken taken{};
+    taken[3] = taken[12] = true;
+    screen->set_seat(taken, nullptr);
+    stack.push(std::move(screen));
+    for (std::size_t c = 0; c < places.size(); ++c) {
+        for (const render::Point at : {render::Point{places[c].x, places[c].y}, {places[c].x + 83, places[c].y + 93}}) {
+            chosen = -1;
+            click(stack, at);
+            CHECK(chosen == (taken.at(c) ? -1 : static_cast<int>(c)));
+        }
+    }
+}
+
+TEST_CASE("more empires: the window for thirteen banners is made of the parts of the old one", "[ui][more-empires]") {
+    // A window whose openings, frame and corners have values of their own.
+    auto old = std::make_shared<render::Sprite>(*plain({534, 341}, 20));
+    const auto fill = [&](render::Rect part, std::uint8_t value) {
+        for (std::int32_t y = part.y; y < part.y + part.h; ++y) {
+            for (std::int32_t x = part.x; x < part.x + part.w; ++x) {
+                old->bytes[static_cast<std::size_t>(y * 534 + x)] = value;
+            }
+        }
+    };
+    for (const std::int32_t y : {76, 212}) {
+        for (const std::int32_t x : {41, 165, 289, 412}) {
+            fill({x, y, 85, 98}, 30);
+        }
+    }
+    fill({0, 0, 3, 3}, 0);  // nothing is drawn at the round corners
+    fill({531, 338, 3, 3}, 0);
+    const render::Sprite made = ui::make_many_banners_panel(*old);
+    CHECK(made.size.w == ui::kManyBannersPanel.w);
+    CHECK(made.size.h == ui::kManyBannersPanel.h);
+    render::Framebuffer8 fb(made.size, 99);
+    render::draw_sprite(fb, made, {0, 0}, nullptr);
+    CHECK(int{fb.at({0, 0})} == 99);
+    CHECK(int{fb.at({made.size.w - 1, made.size.h - 1})} == 99);
+    int openings = 0;
+    int holes = 0;
+    for (std::int32_t y = 0; y < made.size.h; ++y) {
+        for (std::int32_t x = 0; x < made.size.w; ++x) {
+            openings += fb.at({x, y}) == 30 ? 1 : 0;
+            holes += fb.at({x, y}) == 99 ? 1 : 0;
+        }
+    }
+    CHECK(openings == 13 * 85 * 96);
+    CHECK(holes == 18);
+}
+
+TEST_CASE("more empires: the stone numbers 9 to 13 are whole and differ", "[ui][more-empires]") {
+    // Made-up numbers: grey bars of another width on a coloured ground, with the bar of the "4" where the one is cut.
+    formats::Vga6Palette palette{};
+    palette[1] = {40, 5, 5};
+    palette[2] = {40, 40, 40};
+    std::array<std::shared_ptr<const render::Sprite>, ui::kNumberPictures> pictures;
+    for (std::size_t k = 0; k < pictures.size(); ++k) {
+        auto s = std::make_shared<render::Sprite>(*plain({65, 65}, 1));
+        for (std::int32_t y = 3; y < 55; ++y) {
+            for (std::int32_t x = 20; x < 40 + static_cast<std::int32_t>(k); ++x) {
+                s->bytes[static_cast<std::size_t>(y * 65 + x)] = 2;
+            }
+        }
+        pictures[k] = s;
+    }
+    std::vector<std::vector<std::uint8_t>> made;
+    for (int players = 9; players <= 13; ++players) {
+        const render::Sprite s = ui::make_player_number(pictures, players, palette);
+        CAPTURE(players);
+        CHECK(s.size.w == 65);
+        CHECK(s.size.h == 65);
+        CHECK(s.bytes.size() == 65U * 65U);  // no holes
+        const auto stone = std::ranges::count(s.bytes, std::uint8_t{2});
+        CHECK(stone > 500);
+        CHECK(std::ranges::find(made, s.bytes) == made.end());
+        made.push_back(s.bytes);
+    }
+}
+
+TEST_CASE("more empires: a long list of allies and enemies scrolls in the race report", "[ui][more-empires][report]") {
+    auto art = std::make_shared<ui::ReportArt>();
+    art->relations.assign(15, "a name");
+    const auto wheel = [](std::int32_t rows, std::int32_t x) {
+        ui::InputEvent e = mouse(ui::InputEvent::Type::mouse_wheel, {x, 350});
+        e.wheel = rows;
+        return e;
+    };
+    const auto key = [](ui::Key k) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = k;
+        return e;
+    };
+    CHECK(ui::shown_relations(0) == 12);
+    ui::ReportScreen screen(sim::ReportView{}, art);
+    screen.handle(wheel(-1, 100));
+    CHECK(screen.state().relation == 1);
+    screen.handle(wheel(-1, 300));  // over the technologies: nothing
+    CHECK(screen.state().relation == 1);
+    screen.handle(wheel(-9, 100));
+    CHECK(screen.state().relation == 3);  // the last line is in sight
+    screen.handle(key(ui::Key::up));
+    CHECK(screen.state().relation == 2);
+    screen.handle(key(ui::Key::down));
+    CHECK(screen.state().relation == 3);
+    const auto arrows = ui::relation_arrows(0);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, {arrows[0].x, arrows[0].y}));
+    CHECK(screen.state().relation == 0);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, {arrows[1].x + 12, arrows[1].y + 14}));
+    CHECK(screen.state().relation == 3);
+    screen.set_canvas({640, 540});  // 60 more rows: all lines are in sight again
+    CHECK(ui::shown_relations(60) >= 15);
+    CHECK(screen.state().relation == 0);
+    screen.handle(wheel(-1, 100));
+    CHECK(screen.state().relation == 0);
+
+    ui::ReportScreen few(sim::ReportView{}, std::make_shared<ui::ReportArt>());  // up to eight names: no list
+    few.handle(wheel(-3, 100));
+    few.handle(key(ui::Key::down));
+    CHECK(few.state().relation == 0);
+}
+
+TEST_CASE("more empires: the eliminated empires stay in the line of the score", "[ui][more-empires][score]") {
+    for (const std::int32_t width : {640, 854, 960, 1280}) {
+        const auto places = ui::ScorePlaces::for_width(width);
+        CAPTURE(width);
+        for (std::int32_t count = 1; count <= 12; ++count) {
+            CAPTURE(count);
+            for (std::int32_t n = 0; n < count; ++n) {
+                if (count <= 8) {
+                    CHECK(places.eliminated_x(n, count) == places.left() - 4 + 44 * n);
+                }
+                CHECK(places.eliminated_x(n, count) + 43 <= places.right());
+                if (n > 0) {  // enough of every card is free for the date on it
+                    CHECK(places.eliminated_x(n, count) - places.eliminated_x(n - 1, count) >= 28);
+                }
+            }
+        }
+        if (width >= 854) {
+            CHECK(places.eliminated_x(1, 12) - places.eliminated_x(0, 12) == 44);
+        }
+    }
+}
+
+TEST_CASE("more empires: the fleets in the star box end before the gates, each with a place to point at",
+          "[ui][more-empires][popup]") {
+    const auto strip = [](std::size_t count) {
+        std::vector<ui::PopupIcon> icons(count);
+        for (std::size_t k = 0; k < count; ++k) {
+            icons[k].sprite = plain({18, 15}, 1);
+            icons[k].corner = {18 + 21 * static_cast<std::int32_t>(k), 240};
+            icons[k].field = {icons[k].corner.x, 240, 19, 16};
+        }
+        return icons;
+    };
+    auto few = strip(8);
+    ui::fit_ship_strip(few, 205);
+    for (std::size_t k = 0; k < few.size(); ++k) {
+        CHECK(few[k].corner.x == 18 + 21 * static_cast<std::int32_t>(k));  // room enough: nothing moves
+        CHECK(few[k].field.w == 19);
+    }
+    for (const std::int32_t end : {205, 217, 246}) {
+        auto all = strip(14);  // 13 empires and a monster
+        ui::fit_ship_strip(all, end);
+        CHECK(all.front().corner.x == 18);
+        CHECK(all.back().corner.x + 18 == end);
+        for (std::size_t k = 0; k + 1 < all.size(); ++k) {
+            CHECK(all[k].field.w >= 12);
+            CHECK(all[k].field.x + all[k].field.w <= all[k + 1].field.x);
+        }
+    }
+}
 
 TEST_CASE("more empires: pictures of the small screens for the eye (OPENMOO2_LOOK_DIR)", "[.][empire-screens]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
@@ -152,7 +435,49 @@ TEST_CASE("more empires: pictures of the small screens for the eye (OPENMOO2_LOO
             const auto art = ui::load_report_art(assets, view);
             REQUIRE(art);
             look(std::format("report-{}", names), [&] { return std::make_unique<ui::ReportScreen>(view, *art); });
+            look(std::format("report-{}-end", names), [&] {
+                auto screen = std::make_unique<ui::ReportScreen>(view, *art);
+                ui::InputEvent e;
+                e.type = ui::InputEvent::Type::mouse_wheel;
+                e.pos = {100, 380};
+                e.wheel = -20;
+                screen->handle(e);
+                return screen;
+            });
         }
+    }
+    SECTION("audience") {
+        sim::AudienceView view;
+        view.empire = 3;
+        view.race = 4;
+        view.colour = 9;
+        view.leader = ruler(3);
+        view.race_name = race_name(3);
+        view.viewer_leader = ruler(0);
+        view.viewer_race_name = race_name(0);
+        view.enabled.fill(true);
+        view.offers.demand.fill(true);
+        for (std::uint8_t e = 0; e < sim::kMostPlayers; ++e) {
+            view.empire_names.push_back(ruler(e));
+            if (e != view.viewer && e != view.empire) {
+                view.offers.demand_empires.at(2).push_back(e);
+            }
+        }
+        const auto art = ui::load_audience_art(assets, view);
+        REQUIRE(art);
+        look("audience-list", [&] {
+            auto screen = std::make_unique<ui::AudienceScreen>(view, *art);
+            screen->set_handlers({.send = [](const sim::Command&, bool) { return sim::CommandResult{}; }});
+            screen->stand_still();
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::mouse_down;
+            e.button = ui::MouseButton::left;
+            e.pos = {60, 190};  // the third entry of the menu, then of the demands
+            screen->handle(e);
+            screen->handle(e);
+            CHECK(screen->state().pick.entries.size() == 12);  // one page: eleven empires and the way back
+            return screen;
+        });
     }
     SECTION("score") {
         const auto art = ui::load_score_art(assets);
@@ -212,6 +537,15 @@ TEST_CASE("more empires: pictures of the small screens for the eye (OPENMOO2_LOO
             }
             const auto art = ui::load_star_system_popup_art(assets, view);
             REQUIRE(art);
+            {  // without gates the strip is longer
+                view.gate_first = view.gate_second = false;
+                const auto plain = ui::load_star_system_popup_art(assets, view);
+                REQUIRE(plain);
+                ui::Surface s;
+                s.set_palette((*assets.font_palette(0))->colours);
+                ui::draw_star_system_popup(s, **plain, {147, 104}, 0, {});
+                write_look(to, std::format("star-{}-plain", empires), s);
+            }
             for (int gate = -1; gate < 2; ++gate) {
                 ui::Surface s;
                 s.set_palette((*assets.font_palette(0))->colours);
