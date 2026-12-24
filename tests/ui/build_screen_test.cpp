@@ -350,6 +350,17 @@ TEST_CASE("refit popup 2: the design screen line is hovered and clicked where it
     CHECK(design_screen_opened);
 }
 
+TEST_CASE("refit popup 2: the price of the refit is named only with the option (#776)", "[ui][build][refit]") {
+    sim::BuildScreenView v;
+    v.refit_ships.resize(1);
+    v.refit_ships[0].price = {748, -1, -1, -1, -1};
+    CHECK(ui::refit_price_line(v, 0, 0).empty());  // as the original
+    v.refit_price_words = "costs {} production";
+    CHECK(ui::refit_price_line(v, 0, 0) == "costs 748 production");
+    CHECK(ui::refit_price_line(v, 0, 1).empty());  // another hull class
+    CHECK(ui::refit_price_line(v, 3, 0).empty());
+}
+
 TEST_CASE("refit popup 1: no outline of the pointed cell while a box lies over the popup", "[ui][build][refit]") {
     auto shared_view = std::make_shared<sim::BuildScreenView>();
     shared_view->refit_ships.push_back({.ship = 1, .name = "One"});

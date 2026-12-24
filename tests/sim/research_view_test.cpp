@@ -9,6 +9,7 @@
 #include <filesystem>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/research.hpp"
 
 using namespace openmoo2;
 
@@ -172,6 +173,19 @@ TEST_CASE("research box list: a repeatable field counts one completion more whil
     REQUIRE(advisor->slots[5].present);
     CHECK(advisor->slots[5].repeat_number == 3);
     CHECK_FALSE(advisor->slots[5].target);
+    w.app_state(75 + 0x81, 1);  // the list shows a field with its line only
+    // fix.ui.repeat_cost_shown: the points it takes, the numeral stays (#779).
+    CHECK(slot.cost == 45000);
+    const auto list = [&] { return sim::research_field_list(w.s, 0, w.t, 1, 75)->back(); };
+    CHECK(list().cost == 45000);
+    w.t.fix_repeat_cost_shown = true;
+    v = w.view();
+    REQUIRE(v);
+    CHECK(v->slots[5].cost == 35000);
+    CHECK(v->slots[5].cost == sim::Research(w.s, w.t).field_cost(0, 75));
+    CHECK(v->slots[5].repeat_number == 3);
+    CHECK(list().cost == 35000);
+    CHECK(list().repeat_number == 3);
 }
 
 TEST_CASE("research field list: what a branch's list shows and how", "[sim][research]") {
