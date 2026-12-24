@@ -70,8 +70,8 @@ public:
     // wide, else 640x480. The mouse positions given to handle(), pointer_cursor() and click_sound() are its pixels.
     [[nodiscard]] render::Size picture_size() const noexcept;
     [[nodiscard]] std::int32_t picture_width() const noexcept { return picture_size().w; }
-    // The bare painting of the screen that fills the picture (Screen::side_picture), null = it has none.
-    [[nodiscard]] const render::Framebuffer8* side_picture() const;
+    // Whether the screen that fills the picture stands in a frame (Screen::framed).
+    [[nodiscard]] bool framed() const noexcept;
     // The film that fills the window now (Screen::film): that of the top screen, none when it is no full screen.
     [[nodiscard]] std::optional<FilmFrame> film() const;
     // The scene in true colours of the screen that fills the picture (Screen::true_scene), and the colour draw() leaves

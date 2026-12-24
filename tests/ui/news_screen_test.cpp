@@ -44,26 +44,6 @@ std::shared_ptr<ui::NewsArt> two_stories() {
 
 }  // namespace
 
-TEST_CASE("news: the mirror image ends the screen that the studio's edge cuts off", "[ui][news][wide]") {
-    render::Framebuffer8 studio(ui::kScreenSize, 1);  // 1 = the wall, 20 .. 71 = the columns of the screen
-    for (std::int32_t y = 209; y < 258; ++y) {
-        for (std::int32_t x = 588; x < 640; ++x) {
-            studio.put({x, y}, static_cast<std::uint8_t>(20 + x - 588));
-        }
-    }
-    render::Framebuffer8 side = studio;
-    ui::prepare_news_side(side);
-    for (std::int32_t y = 0; y < 480; ++y) {
-        const bool on_screen = y >= 209 && y < 258;
-        for (std::int32_t x = 0; x < 640; ++x) {
-            // The screen's left end stands at the edge, so its mirror image is the right end; the rest is wall.
-            const int expected = !on_screen || x < 632 ? 1 : 20 + x - 632;
-            REQUIRE(side.at({x, y}) == expected);
-        }
-    }
-    CHECK(studio.at({639, 230}) == 71);
-}
-
 TEST_CASE("news: a click goes through an opening line and a story per event", "[ui][news][settings-switches]") {
     ui::NewsScreen screen(two_stories(), true);
     CHECK_FALSE(screen.state().bare);

@@ -61,8 +61,8 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
 - Between the two: a screen with `Screen::sides()` draws at 640x480 in the middle, but its background goes on to the edges of
-  the canvas ("The screens of a new game"); a scene with `Screen::side_picture()` has its own mirror image at both sides
-  instead of the star field ("The painted scenes").
+  the canvas ("The screens of a new game"); a scene with `Screen::framed()` has a frame
+  beside it, before the star field ("The painted scenes").
 - A **popup over a wide screen** is not changed: the screen stack gives it a 640x480 frame of the surface (copied out, drawn
   by the popup, copied back), so its coordinates, clip rectangles and blending stay the original's. The stack
   subtracts the frame's position from the mouse position. Frames are centred, unless the popup belongs to a point of
@@ -579,12 +579,11 @@ original; what follows stands there at once (the map after the news fades in). C
 the scale differs, and only there, the Remake lets the old picture fade out first (0.3 s, `ScreenStack::set_scene_fades`). With fades switched off
 the jump is seen together with the change of the picture. Boxes over a scene change no scale.
 
-**Sides:** at the left and right stands the painting's
-**mirror image, which gets dark**: full light beside the painting, black after 240 pixels (`app::mirror_brightness`). The axis is hardly seen,
-because both sides are equal there: in the council it becomes the corner of a pillar, in the audience the slanting beams meet like a vault.
-It is made from the bare painting of the moment (`Screen::side_picture`), without texts, heads and banners, in RGB with the screen's palette; so
-flickering light and fades go on at the sides. The news studio's wall screen is cut off by the painting's edge; its mirror image would be a
-second half screen, so the side picture first closes the screen with its own left end and carries the wall on (`ui::prepare_news_side`). It is dark before the figures in the painting's middle would come back.
+**Sides (#618, decision S115):** the painting stands in a frame before the calm, darkened star field that surrounds the other screens: at both sides, from the top
+to the bottom of the window, the left rail of the galaxy map's frame, at the right mirrored (`Screen::framed`, `ui::Backdrop`). All scenes have the same frame. The rail
+has its ornament once, in the middle; above and below it plain rows of the rail go to and fro, so there is no step (`ui::rail_row`). Frame and stars have the
+colours of the map, so flickering light and colour changes of a painting leave them calm; they fade in and out together with the scene, as nothing bright may stay beside a
+black picture. Where less room than a rail is left (22 columns), it is cut at the outside. Until then the painting's mirror image stood there.
 
 **A picture of the player's own** (#904, a trial): the council can stand in a painting the player puts into a folder, in true colours over the whole window, 32:9 included.
 It needs no wider canvas: [`own-pictures.md`](own-pictures.md).
@@ -595,6 +594,9 @@ Looked at in full size at 854 and 1280 columns and not taken:
 |---|---|
 | council, audience, news: the landscapes' way (the same picture moved, joined by the cut of least difference) | a second throne, ambassador or news desk in full light |
 | council, audience, news: mirror image in full light | the same on a very wide canvas |
+| all scenes: mirror image that gets dark after 240 pixels (built until #618) | pillars, screens and claws are seen twice; it looks like a fault |
+| all scenes: the room goes on, computed from pieces of the painting (#618, only tried) | good for council, audience and news, but much code for rooms that look invented at the joints; the owner chose the frame |
+| dark metal instead of the star field at the sides (#618, only tried) | looks like a wall of boxes and is less calm than the stars |
 | council, audience, news: the last column carried on into darkness | stripes |
 | main menu: mirror image | a second title in mirror writing |
 | main menu: the painting in a second, wider frame | the arm of the monitor ends in nothing |
