@@ -470,6 +470,16 @@
    }
   },
   {
+   "id": "turn-steps-builds",
+   "why": "step 22 with a building finished in every colony, each of the 48 kinds (#920)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/builds-920"
+   }
+  },
+  {
    "id": "turn-steps-human-parity-c",
    "why": "single turns of recorded games with a human who plays: orders of every kind, repeated buildings, AUTO BUILD, spies without room",
    "tests": [
