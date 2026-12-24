@@ -37,6 +37,9 @@ struct EconomyRules {
     // fix.colony.garrison_limit (set per game, not read from files): ground units within the limit by population stay
     // (#773).
     bool fix_garrison_limit = false;
+    // fix.economy.food_from_production (set per game, not read from files): building 16 stops when the production is
+    // used up (#775).
+    bool fix_food_from_production = false;
 
     // Reads and validates every economy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<EconomyRules, std::string> from_rule_file(const RuleFile& file);

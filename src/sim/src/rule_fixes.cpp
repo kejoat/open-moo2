@@ -40,6 +40,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_settler_job_check = on("fix.colony.settler_job_check");
     rules.economy.fix_garrison_limit = on("fix.colony.garrison_limit");
     rules.small.fix_points_after_landing = on("fix.ui.points_after_landing");
+    rules.economy.fix_food_from_production = on("fix.economy.food_from_production");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

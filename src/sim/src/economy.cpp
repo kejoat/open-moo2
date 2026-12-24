@@ -472,7 +472,8 @@ void Economy::replicators(int c) {
     int moved = 0;
     // Four steps feed the groups in order: owner race, + other races, + flagged, + special race; each step may only
     // use industry above the industry upkeep of the groups fed so far. ind2 shrinks by t / 2 per step, the original's
-    // own bookkeeping (the final industry loss is the full `moved`); the last step does not update ind2 and food2.
+    // own bookkeeping (the final industry loss is the full `moved`); the last step does not update ind2 and food2. So
+    // the steps can spend more than there is; fix.economy.food_from_production takes off what a step costs.
     constexpr std::array<int, 4> ind_count{1, 3, 4, 4};  // industry groups from +0x100: owner, special, other, flagged
     for (int k = 0; k < 4; ++k) {
         const int avail = td(s16(ind2 - sum(0x100, ind_count[static_cast<std::size_t>(k)])), 2);
@@ -485,7 +486,7 @@ void Economy::replicators(int c) {
             moved += t;
             if (k < 3) {
                 food2 = s16(food2 + t);
-                ind2 = s16(ind2 - td(t, 2));
+                ind2 = s16(ind2 - (r_.fix_food_from_production ? 2 * t : td(t, 2)));
             }
         }
     }
