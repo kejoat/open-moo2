@@ -322,6 +322,7 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
         },
         session.language);
     window->offer_galaxy_settings(empires, accepted.galaxy_size);  // Remake only (#169)
+    window->follow_language([&session] { return session.language; });
     return ui::Transition::push(std::move(window));
 }
 
@@ -635,6 +636,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
     if (room) {
         screen->offer_more_empires(room, sim::galaxy_options_from(remembered_rules(session, sim::RuleMode::remake)),
                                    session.language);
+        screen->follow([&session] {
+            return std::pair{session.language,
+                             sim::galaxy_options_from(remembered_rules(session, sim::RuleMode::remake))};
+        });
     }
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }

@@ -891,3 +891,25 @@ TEST_CASE("main menu: a draw never moves anything, the picture follows the scree
     speed_test::check_screen_speed(
         [] { return std::make_unique<ui::NewGameOptionsScreen>(drawable_options_art(), nullptr); });
 }
+
+TEST_CASE("options screen: another language and other stars, chosen with F10, count at once (#912)", "[ui][newgame]") {
+    ui::NewGameOptionsScreen screen(options_art(), nullptr);
+    std::pair<Language, sim::GalaxyOptions> now{Language::english, {}};
+    screen.offer_more_empires(std::make_shared<sim::EmpireRoom>(), now.second, now.first);
+    screen.follow([&now] { return now; });
+    for (int i = 0; i < 8; ++i) {
+        screen.handle(click_down({168, 300}));
+    }
+    for (int i = 0; i < 3; ++i) {
+        screen.handle(click_down({325, 155}));  // the smallest galaxy
+    }
+    CHECK(screen.state().note == "Only 8 empires have room here, so there are now 8 instead of 13.");
+    now.first = Language::german;
+    ui::Surface surface;
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
+    CHECK(screen.state().note == "Hier haben nur 8 Reiche Platz, darum sind es jetzt 8 statt 13.");
+    now.second.star_step = 1;
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
+    CHECK(screen.state().settings.players == 13);
+    CHECK(screen.state().note.empty());
+}

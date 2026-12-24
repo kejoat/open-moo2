@@ -89,6 +89,8 @@ public:
     // chosen size.
     void offer_galaxy_settings(std::shared_ptr<sim::EmpireRoom> room, std::uint8_t size);
     [[nodiscard]] Language language() const noexcept { return language_; }
+    // The language of our windows as it is now: F10 leads to the page that changes it while this window is open.
+    void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
 
 protected:
     void canvas_changed() override;
@@ -102,6 +104,7 @@ private:
     void point_at(render::Point p);
     void move_cursor(std::int32_t step);
     void fit_empires();
+    void look_at_language() { language_ = language_now_ ? language_now_() : language_; }
     // What is under a screen pixel.
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
     [[nodiscard]] std::optional<sim::RulePreset> preset_at(render::Point p) const noexcept;
@@ -122,6 +125,7 @@ private:
     std::span<const sim::RuleOptionDef> registry_;
     Accept accept_;
     Language language_ = Language::english;
+    std::function<Language()> language_now_{};
     RulesState state_{};
     std::vector<const sim::RuleOptionDef*> rows_{};
     std::vector<RulesLine> lines_{};

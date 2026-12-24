@@ -871,6 +871,18 @@ void NewGameOptionsScreen::settle_empires() {
     state_.note = empire_note(*room_, language_);
 }
 
+void NewGameOptionsScreen::look_again() {
+    if (!now_ || !room_) {
+        return;
+    }
+    const auto [language, galaxy] = now_();
+    if (language != language_ || sim::most_empires(state_.settings.galaxy_size, galaxy) != room_->most) {
+        language_ = language;
+        galaxy_ = galaxy;
+        settle_empires();
+    }
+}
+
 std::string NewGameOptionsScreen::tooltip(render::Point at) const {
     return room_ && kPlayersArea.contains(at) ? empire_tooltip(*room_, language_) : std::string{};
 }
@@ -904,6 +916,7 @@ std::vector<HeldButton> NewGameOptionsScreen::held_buttons() const {
 }
 
 Transition NewGameOptionsScreen::handle(const InputEvent& e) {
+    look_again();
     if (room_ && kPlayersArea.contains(e.pos)) {
         if (e.type == InputEvent::Type::mouse_wheel) {
             room_->step(e.wheel > 0 ? 1 : -1);
@@ -957,6 +970,7 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
 }
 
 void NewGameOptionsScreen::draw(Surface& surface) {
+    look_again();
     draw_new_game_options(surface, *art_, state_, &sides_);
 }
 

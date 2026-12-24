@@ -273,12 +273,17 @@ public:
     // Remake (#647): up to 13 empires, as many as the galaxy of the chosen size with these generator settings holds.
     // `room` is kept up to date for the windows that follow. Without this call the window is the original's.
     void offer_more_empires(std::shared_ptr<sim::EmpireRoom> room, const sim::GalaxyOptions& galaxy, Language language);
+    // The language of our windows and the generator's settings may change while this one is open: F10 leads to the
+    // pages of the settings.
+    using Now = std::function<std::pair<Language, sim::GalaxyOptions>()>;
+    void follow(Now now) { now_ = std::move(now); }
     // The tooltip (comfort `tooltips`) at a screen point; "" = none.
     [[nodiscard]] std::string tooltip(render::Point at) const;
 
 private:
     // After another size or number: what fits, and the sentence about it.
     void settle_empires();
+    void look_again();  // asks `now_`
 
     std::shared_ptr<const NewGameOptionsArt> art_;
     Accept accept_;
@@ -287,6 +292,7 @@ private:
     std::shared_ptr<sim::EmpireRoom> room_{};  // null: the original's 2 to 8
     sim::GalaxyOptions galaxy_{};
     Language language_ = Language::english;
+    Now now_{};
 };
 
 // ---- race selection --------------------------------------------------------------------------------------------
