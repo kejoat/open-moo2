@@ -54,6 +54,27 @@ struct EmpireLayout {
     [[nodiscard]] constexpr int special_index(int owner) const noexcept { return owner - special_base; }
     [[nodiscard]] constexpr int monster_kind(int owner) const noexcept { return owner - code(SpecialOwner::monster_1); }
 
+    // ---- all sides in one row: the empires, then the others ----
+    // The bit of a side in a mask of all sides and its place in a table per side; -1 for a number that is no side. With
+    // 8 empires this is the owner code itself.
+    [[nodiscard]] constexpr int sides() const noexcept { return slots + kSpecialOwners; }
+    [[nodiscard]] constexpr int side_index(int owner) const noexcept {
+        const int n = empire(owner) ? owner : special(owner) ? slots + special_index(owner) : -1;
+        return n < sides() ? n : -1;
+    }
+    [[nodiscard]] constexpr int side_at(int index) const noexcept {
+        return index < slots ? index : special_base + index - slots;
+    }
+    [[nodiscard]] constexpr std::uint32_t side_bit(int owner) const noexcept {
+        const int n = side_index(owner);
+        return n < 0 ? 0U : 1U << n;
+    }
+    // Whether a mask of all sides has the bit of an empire / of another side.
+    [[nodiscard]] constexpr bool any_empire(std::uint32_t mask) const noexcept {
+        return (mask & ((1U << slots) - 1U)) != 0;
+    }
+    [[nodiscard]] constexpr bool any_special(std::uint32_t mask) const noexcept { return (mask >> slots) != 0; }
+
     // ---- people words: bits 0..3 the kind, then the home empire ----
     [[nodiscard]] constexpr int android() const noexcept { return slots; }
     [[nodiscard]] constexpr int native() const noexcept { return slots + 1; }
@@ -93,6 +114,7 @@ struct EmpireLayout {
 
 inline constexpr EmpireLayout kLayout8{};
 inline constexpr EmpireLayout kLayout13{.slots = 13, .special_base = 24, .promise_base = 16, .home = 0x870};
+inline constexpr int kMostSides = kLayout13.sides();  // places in an array per side
 
 // The colour number of an empire (player +0x26), for the tables of eight colours. A larger one is reported and wraps.
 inline constexpr int kEmpireColours = 8;
