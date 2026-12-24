@@ -29,7 +29,7 @@ enum class UiLanguage { en, de };
 [[nodiscard]] bool classic_texts_warning_pending(const std::filesystem::path& data_dir);
 
 // The message if it is pending (and marks it as shown); nullopt if the texts are 1.31, the warning was shown before,
-// or the folder has no import manifest.
+// the folder has no import manifest, or `language` is German and the data has German texts (no English is played).
 [[nodiscard]] std::optional<std::string> take_classic_texts_warning(const std::filesystem::path& data_dir,
                                                                     UiLanguage language);
 

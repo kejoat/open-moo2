@@ -53,7 +53,7 @@ texts from the player's data files only.
 - **English texts:** a box CD of 1.31 carries the 1.30 English string tables. The importer takes all files from the
   *main* source (the first) and replaces only the six English-only text files (`HESTRNGS`, `HELP`, `IFONTS`,
   `WARNING`, `INSTALL`, `FILEDATA`) by files of another source whose SHA-256 is an official 1.31 English text file
-  (English install, GOG, Steam). The six files that share their name with the French, German and Spanish texts
+  (English install, English GOG or Steam; the German ones supply only their two German text files, #628). The six files that share their name with the French, German and Spanish texts
   (`DIPLOMSF/G/S`, `EVENTMSF/G/S`) are never replaced, so a box language is never overwritten. Without an English
   1.31 source the CD's files are imported and the result says so (`english_texts` = `1.30`). Classic mode needs the
   exact 1.31 texts; whether the remake then refuses, warns or falls back is decided with the Classic mode work.
