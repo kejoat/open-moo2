@@ -499,7 +499,11 @@ can.
   again" would not hold.
 - **`fleet_strength`** waits (section 4); **`owns_star`** has a rule of its own that does not depend on who looks.
 - **The game's own victories** are asked and taken back every turn. An accepted ruling of the council is forgotten then,
-  or it would end every later turn again.
+  or it would end every later turn again; the empires talk to each other as after a meeting that elected nobody (#963).
+- **A goal ended by an event** (`end_goal` with `reached`) has its effects like any other, right after the event's own order.
+- **What the checks tell:** at most 50 mistakes and 50 warnings, each counted for itself. A file in `text/` whose language is not in
+  `languages` is not used (warning). A placeholder that names a place or an empire of no map, or no variable, is a warning, also
+  `{place:first/gate}`, which the game cannot fill yet.
 - **A map with a fixed seed is the same on every level** (#958): the game draws stronger races and more monsters on its two highest
   levels, which makes another galaxy from the same seed. So races and galaxy are drawn for the level `normal` stands for, and the
   chosen level decides the rest (production, money and temper of the computer players). A map with `"seed": "random"` keeps the
@@ -536,7 +540,7 @@ player's own race, banner and ruler stand in `player`.
 | `remove_group` | `group` | the ships that are left leave the game; officers stay employed |
 | `order` | `group`, `order`: `stay` or `free` | see below |
 | `create_colony` | `who`, `place`, `orbit`, `count` | a colony with so many people, at most as many as the planet takes. Without `orbit` the free planet with the most room |
-| `give_building` | `who`, `place`, `orbit`, `number` | a building that stays; without `orbit` in the largest colony there |
+| `give_building` | `who`, `place`, `orbit`, `number` | a building that stays (not 11, 17, 37, 44, 48, which are used up); without `orbit` in the largest colony there |
 | `give_technology` | `who`, `number` | with everything that hangs on it: designs, range, marks |
 | `set_treaty` | `who`, `whom`, `treaty`: `none`, `non_aggression`, `alliance`, `trade`, `research` | the two know each other from then on; a war between them ends |
 | `declare_war` | `who`, `whom` | `who` is the one who declares it |
@@ -548,7 +552,13 @@ player's own race, banner and ruler stand in `player`.
 **Designs** (`designs` of a map): `hull` 0 to 5, `picture` 0 to 7, `drive` 0 to 6 (0 = none), `armour` 1 to 6, `shield` and `computer`
 0 to 5, up to eight `weapons` (`number`, `count`, `arc`, `mods`, `ammo`) and eight `specials`. A part that is left out is the best one the
 empire knows. Nothing asks whether the empire knows a part or whether the hull has room for it: the ship is a present. The kinds
-`colony_ship`, `outpost_ship` and `transport` are designed by the game itself. `name` is a text key, at most 15 letters.
+`colony_ship`, `outpost_ship` and `transport` are designed by the game itself. `name` is a text key, at most 15 letters (a ruler's
+name at most 14); a longer one is cut, and the checks say so.
+
+New drives come to every ship in orbit by themselves, as in every game. A ship **of a group** keeps what its author gave it when that
+is no drive at all or a better one than its empire has; a ship without a group gets the drive of its empire at the end of the turn.
+On a map with `"tactical_combat": false` the game gives every warship the parts of its class each turn, as the original does without
+battles by hand: of an author's design only the hull, the picture and the name stay.
 
 ### A held ship
 
