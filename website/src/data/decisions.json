@@ -28,28 +28,6 @@
 			"why": "You feel that you come closer, and the map stays clear in every size of galaxy."
 		},
 		{
-			"id": "Q72",
-			"when": "later",
-			"issue": 23,
-			"title": "Network play: what happens when somebody is slow or gone?",
-			"asked": "2026-12-24",
-			"about": "In a game over the network one person can hold up all others: he thinks for a long time, his computer goes to sleep, the connection breaks, or he does not feel like playing any more. For battles you decided already that the group agrees on a time limit before the game. This question is about the rest of the turn. In every choice he can come back to the same place, and the game can be saved and go on another day. While the computer plays for somebody it gives only everyday orders: no war, no treaty, no surrender in his name.",
-			"pictures": [
-				{ "title": "What the others see while Ben is missing", "note": "Drawn sketches, not from the program.", "images": [
-					{ "file": "q72-1.webp", "label": "A: a time that was agreed", "alt": "Sketch: waiting for Ben, 2:41 left, then the turn runs; buttons save and stop, give him more time", "width": 640, "height": 340 },
-					{ "file": "q72-2.webp", "label": "B: always wait", "alt": "Sketch: waiting for Ben for 47 minutes; button save and stop", "width": 640, "height": 340 },
-					{ "file": "q72-3.webp", "label": "C: the computer at once", "alt": "Sketch: Ben has lost the connection, the computer plays for him; button go on", "width": 640, "height": 340 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "The group sets a time before the game, or none", "means": "When the time is over the turn runs with the orders he has given so far. After three such turns in a row the computer plays for him until he is back. The host can give more time with one click." },
-				{ "key": "b", "name": "Always wait", "means": "Nobody loses anything because of a bad connection. One person who does not come back ends the game for all, unless they load the save without him." },
-				{ "key": "c", "name": "The computer takes over at once when the connection breaks", "means": "Nobody waits. But a short break of the line already gives the empire into other hands, and somebody who only thinks for a long time still holds up the others." }
-			],
-			"recommend": "a",
-			"why": "It fits quick games among strangers and slow ones among friends, and it is the same idea as for battles. Without a time set it is the same as B."
-		},
-		{
 			"id": "Q71",
 			"when": "later",
 			"issue": 23,
@@ -344,6 +322,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S97", "issue": 23, "date": "2026-12-24", "title": "Network play: a time for each turn that the group sets, or none", "decision": "The group sets a time before the game, or none. When it is over, the turn runs with the orders given so far. After three such turns in a row the computer plays for that person until they are back; the host can give more time with one click.", "effect": "Nobody can hold up the others for good, and a short break of the connection costs nothing. The computer gives only everyday orders in that time." },
 		{ "id": "S96", "issue": 23, "date": "2026-12-24", "title": "Network play: people negotiate by letter", "decision": "Two people in a network game talk about peace, trade and exchange with a letter. The other one answers it when they have time.", "effect": "Nobody has to wait for an answer, and it also works when both do not play at the same time." },
 		{ "id": "S95", "issue": 705, "date": "2026-12-24", "title": "New game: a random number shows its limits, and the field between the buttons goes", "decision": "The question mark of stone with the limits below it, for example 2-13 Players. The dark field with a sentence between Cancel and Accept is taken out of this window; the original has none.", "effect": "The window looks like the original again. What the sentence said (how many empires have room, why the number went down) stands in the explanation under the mouse pointer." },
 		{ "id": "S94", "issue": 600, "date": "2026-12-24", "title": "Seamless zoom: stars, nebulae and icons grow with the map", "decision": "Tried by the owner: the zoom shall not only widen the space between the stars. Stars, nebulae and everything else on the map grow and shrink evenly with it, names stay readable.", "effect": "It feels like coming closer. Pictures of how strongly things grow come as a new question; the zoom stays a setting that is off at first." },
