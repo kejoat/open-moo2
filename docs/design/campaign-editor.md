@@ -1,6 +1,7 @@
 # Campaign editor (issue #288)
 
-Status 2026-12-19: **design, nothing is implemented**. The campaign system it edits: [`campaign.md`](campaign.md)
+Status 2026-12-24: **design, nothing is implemented**. The first ten minutes, what is missing in the program and the steps to the first
+line of code: [`campaign-editor-steps.md`](campaign-editor-steps.md) (font, order and frame decided 2026-12-24). The campaign system it edits: [`campaign.md`](campaign.md)
 (#287); decisions: ADR [0014](../decisions/0014-campaigns.md). The owner chose the look from three local
 mock-ups (section 9).
 
@@ -15,7 +16,7 @@ of options. In the style of the original, made for high resolutions and wide scr
 | **The storyteller** (most people): knows the game, never made a mission | a story with three to five maps in one evening | guided start, templates, generated maps, sentences, play from here |
 | **The map maker**: likes to balance and to surprise | exact starts, reinforcements, branches, values per difficulty | the extended view, the map page, events |
 | **The translator** | all texts of one language beside another | the text page, nothing else is needed |
-| **Our own story** (#289) | everything, in two languages | the first real test of the editor |
+| **Our own first campaign** | maps to build and try, its finished files to look at and to test | its texts stay in files of their own ([steps](campaign-editor-steps.md), section 6) |
 
 **Five rules for every page**
 
@@ -151,11 +152,11 @@ playing; after a test the editor shows the result ("won on turn 63; gold is set 
 ## 6. Undo, saving, play from here, sharing
 
 - **Undo and redo** for everything, at least 500 steps, with words ("Undo: goal *Hold 3 systems* deleted"). Every change
-  is a command on the document (as in a4's editor), so undo, the journal and the checks share one path. Typing in one
+  is a command on the document (as in a4's editor), so undo and the checks share one path. Typing in one
   field is one step; moving a station is one step.
-- **Saving**: there is no unsaved state. The journal is written at once, the file every minute and when leaving a page.
-  **Backups**: one per day and one before each pack, ten of them, with a list and a preview of what differs. After a
-  crash the journal is played again.
+- **Saving**: there is no unsaved state. The file is written one second after the last change. **Backups**: one per day and one
+  before each pack, ten of them, with a list of what differs. (Simpler than first written here, where a journal was played again after
+  a crash: [steps](campaign-editor-steps.md), section 3.4.)
 - **Versions**: SAVE AS A VERSION with a name, the author's own milestones.
 - **Files**: one folder per campaign in the player's user folder (`campaigns/work/<id>/`), the same layout as inside the
   package. Text files in a fixed order, so friends of Git are happy.
@@ -220,8 +221,8 @@ resolution**; this is the first screen of the project that does so (decision 2 i
 - **Without** (for example a missing archive): plain frames drawn by code, everything works. Automatic tests run this
   way.
 - **Letters**: headings and buttons in the game's fonts; texts that are read and written for a long time, the table of
-  texts and foreign characters in **a free vector-made font that ships with us** (open font licence, for example with
-  Latin, Greek and Cyrillic), as ready pictures in six sizes made by a tool of ours at build time. So no font library is
+  texts and foreign characters in **Inter** (decided, S101; SIL Open Font License, Latin, Greek and Cyrillic; with its
+  second forms of capital I and small l), as ready pictures in six sizes made by a tool of ours at build time. So no font library is
   needed at run time.
 - **Motion**: a pulse runs along the lines from the selected station to show what comes next; lamps fade instead of
   blinking; it can be switched off with the game's animations setting.
@@ -239,12 +240,14 @@ resolution**; this is the first screen of the project that does so (decision 2 i
 the stars on the goals page: the galaxy of the map stands in the middle, goals with a place hang at their star, goals
 without one stand in the list beside it. From C it takes only the idea of the helper that names the next step, drawn as
 a panel of the bridge console; nothing of C's visual style (gold frames, serif letters, columns of acts) is used.
+**Decided (owner, 2026-12-24, S99):** the frame round it is that of the game's main screen, with one row of large keys at
+the bottom whose words are brighter than in the drafts and can be read at every size.
 
 ## 10. How it is built
 
 - **Part of the game**, opened from the campaign screen or with `openmoo2 --editor [folder]`; no program of its own:
   "play from here" and the previews need the whole game, and players find it.
-- `editor` (no pictures, no SDL): document, commands with undo, journal, checks, templates, sentence patterns, import of
+- `editor` (no pictures, no SDL): document, commands with undo, checks, templates, sentence patterns, import of
   `.srt` and saved games, pack. Testable without a window. `editor_ui`: pages and widgets. The structure is that of a4's
   editor; its code can be copied where it is independent of the game.
 - Own widgets, no ready-made interface library: Dear ImGui stays a tool for developers (ADR 0004), because its look is
@@ -258,9 +261,9 @@ a panel of the bridge console; nothing of C's visual style (gold frames, serif l
 
 ## 11. Order
 
-Steps 9, 10, 11 and 13 of the plan in [`campaign.md`](campaign.md) section 15. The first part already contains the
-guided start, the chart, play from here and the checks, because those make the difference between a tool and a pleasure;
-the table of all conditions may come later.
+Steps 9, 10, 11 and 13 of the plan in [`campaign.md`](campaign.md) section 15, cut into twelve smaller ones (E1 to E12) in
+[`campaign-editor-steps.md`](campaign-editor-steps.md) section 5: typing and the document first, then the guided start as the first version,
+then the large console with the chart.
 
 Later, not planned now: working together on one campaign over a network, a gallery inside the game, drawing pictures,
 recording voice.
