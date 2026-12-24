@@ -117,7 +117,7 @@ void BattleSearch::build_presence() {
                 presence.nonplayer[t] = static_cast<std::uint8_t>(
                     presence.nonplayer[t] | ((1U << (layout_of(s_.players).special_index(owner) & 31)) & 0xFF));
             }
-            presence.needs[t] = static_cast<std::uint16_t>(presence.needs[t] | ((1U << (owner & 31)) & 0xFFFF));
+            presence.needs[t] |= layout_of(s_.players).side_bit(owner);
         } else if (kind == 2 && s_.ships.u8(i, kShMode) == 1) {
             const int star = trip - 500;
             if (s_.ships.u8(i, kShLeft) == 1) {
@@ -200,22 +200,23 @@ void BattleSearch::collect_targets(int star, int attacker) {
 
 // A random one of the sides that still have to decide at the star, empires before the others.
 int BattleSearch::pick_attacker(int star) {
-    const int mask = presence.needs.at(static_cast<std::size_t>(star));
+    const EmpireLayout& lay = layout_of(s_.players);
+    const std::uint32_t mask = presence.needs.at(static_cast<std::size_t>(star));
     int pick = -1;
     if (mask == 0) {
         return -1;
     }
     int k = 0;
-    if (mask < 0x100) {
+    if (!lay.any_special(mask)) {
         for (int i = 0; i < s_.num_players; ++i) {
             if (((mask >> i) & 1) != 0 && rnd(++k) == 1) {
                 pick = i;
             }
         }
     } else {
-        for (int i = 8; i < kBattleSides; ++i) {
+        for (int i = lay.slots; i < lay.sides(); ++i) {
             if (((mask >> i) & 1) != 0 && rnd(++k) == 1) {
-                pick = i;
+                pick = lay.side_at(i);
             }
         }
     }
@@ -238,7 +239,7 @@ std::pair<int, int> BattleSearch::pick_star_and_attacker() {
                 --k;
             } else {
                 auto& needs = presence.needs.at(static_cast<std::size_t>(star));
-                needs = static_cast<std::uint16_t>(needs & ~(1U << attacker));
+                needs &= ~layout_of(s_.players).side_bit(attacker);
                 collect_targets(star, attacker);
                 if (target_sides_.empty() && target_colonies_.empty()) {
                     attacker = -1;
@@ -253,10 +254,11 @@ std::pair<int, int> BattleSearch::pick_star_and_attacker() {
 
 // The attacker's and the enemies' strengths at the star per opponent, and the attacker's bombs per planetary shield.
 BattleSearch::Strengths BattleSearch::strength_info(int star, int player) {
+    const EmpireLayout& lay = layout_of(s_.players);
     Strengths s;
     std::uint32_t hulls = 0;
     const int np = presence.nonplayer.at(static_cast<std::size_t>(star));
-    const int needs = presence.needs.at(static_cast<std::size_t>(star));
+    const std::uint32_t needs = presence.needs.at(static_cast<std::size_t>(star));
     for (int i = s_.num_ships - 1; i >= 0; --i) {
         if (s_.ships.u16(i, kShTrip) != (star & 0xFFFF) || s_.ships.u8(i, kShMode) != 0) {
             continue;
@@ -269,18 +271,19 @@ BattleSearch::Strengths BattleSearch::strength_info(int star, int player) {
                     s.own[static_cast<std::size_t>(c)] += static_cast<std::uint32_t>(env_.strength(i, c) & 0xFFFF);
                 }
             }
-            for (int side = 8; side < kBattleSides; ++side) {
-                if (((np >> layout_of(s_.players).special_index(side)) & 1) != 0 && ((needs >> side) & 1) == 0) {
-                    s.own[static_cast<std::size_t>(side)] +=
-                        static_cast<std::uint32_t>(env_.strength(i, side) & 0xFFFF);
+            for (int k = 0; k < kSpecialOwners; ++k) {
+                const int place = lay.slots + k;
+                if (((np >> k) & 1) != 0 && ((needs >> place) & 1) == 0) {
+                    s.own[static_cast<std::size_t>(place)] +=
+                        static_cast<std::uint32_t>(env_.strength(i, lay.side_at(place)) & 0xFFFF);
                 }
             }
             const std::array<int, 4> b = env_.bomb_strengths(i);
             for (std::size_t k = 0; k < 4; ++k) {
                 s.bombs[k] += static_cast<std::uint32_t>(b[k] & 0xFFFF);
             }
-        } else if (owner >= 0 && owner < kBattleSides) {
-            s.enemy[static_cast<std::size_t>(owner)] += static_cast<std::uint32_t>(env_.strength(i, player) & 0xFFFF);
+        } else if (const int place = lay.side_index(owner); place >= 0) {
+            s.enemy[static_cast<std::size_t>(place)] += static_cast<std::uint32_t>(env_.strength(i, player) & 0xFFFF);
         }
     }
     // Large fleets count more.
@@ -307,7 +310,7 @@ std::pair<std::uint32_t, int> BattleSearch::best_colony_target(const Strengths& 
                            : s_.colonies.u8(c, 0x152) != 0 ? 1
                                                            : 0;
         const int o = s_.colonies.i8(c, kCoOwner);
-        if (o < 0 || o >= kBattleSides) {
+        if (!layout_of(s_.players).empire(o)) {
             continue;  // (an owner outside the side arrays: not reachable from the target list)
         }
         std::uint32_t own = s.own[static_cast<std::size_t>(o)];
@@ -383,7 +386,7 @@ std::pair<std::uint32_t, int> BattleSearch::best_colony_target(const Strengths& 
 std::array<int, 3> BattleSearch::ai_target(int star, int player) {
     std::array<int, 3> out{-1, -1, 0};  // side, colony, flag
     if (star == num_stars_) {
-        out[0] = 8;
+        out[0] = layout_of(s_.players).code(SpecialOwner::invaders);
         return out;
     }
     if (target_colonies_.empty() && target_sides_.empty()) {
@@ -404,8 +407,9 @@ std::array<int, 3> BattleSearch::ai_target(int star, int player) {
     if (prev == -1 || colony == -1) {
         for (int k = static_cast<int>(target_sides_.size()) - 1; k >= 0; --k) {
             const int d = target_sides_[static_cast<std::size_t>(k)];
-            std::uint32_t own = s.own[static_cast<std::size_t>(d)];
-            std::uint32_t enemy = s.enemy[static_cast<std::size_t>(d)];
+            const auto place = static_cast<std::size_t>(layout_of(s_.players).side_index(d));
+            std::uint32_t own = s.own[place];
+            std::uint32_t enemy = s.enemy[place];
             if (enemy > own) {
                 continue;
             }
@@ -463,7 +467,7 @@ std::pair<int, int> BattleSearch::npc_target(int star, int side) {
         return {-1, -1};
     }
     if (star == num_stars_) {
-        return {8, -1};
+        return {lay.code(SpecialOwner::invaders), -1};
     }
     if (!target_colonies_.empty()) {
         int shy = -1, free = -1;
@@ -665,7 +669,7 @@ void BattleSearch::update_needs(int star, int a, int b) {
         const bool stays =
             layout_of(s_.players).special(x) ? ((np >> (x & 31)) & 1) != 0 : presence.at(star, x, 6) != 0;
         if (!stays) {
-            needs = static_cast<std::uint16_t>(needs & ~(1U << (x & 31)));
+            needs &= ~layout_of(s_.players).side_bit(x);
         }
     }
 }
@@ -730,7 +734,7 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
         }
         if (star == num_stars_) {
             s_.players.w8(attacker, kPlAntares, 1);
-            std::fill(presence.needs.begin(), presence.needs.begin() + s_.stars.count(), std::uint16_t{0});
+            std::fill(presence.needs.begin(), presence.needs.begin() + s_.stars.count(), std::uint32_t{0});
         } else {
             collect_ships(star, attacker, defender, fa, fd);
             if (fa.empty()) {
