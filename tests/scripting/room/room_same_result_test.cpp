@@ -3,9 +3,11 @@
 // The same script gives the same lines and the same number of instructions on every system: compared with a recorded
 // file. What came out is in determinism.actual beside the test program.
 #include <catch2/catch_test_macros.hpp>
+#include <cfenv>
 #include <clocale>
 #include <fstream>
 #include <iterator>
+#include <stdexcept>
 #include <string>
 
 #include "../../../src/scripting/src/room.hpp"
@@ -58,6 +60,21 @@ TEST_CASE("script room: the same result as recorded", "[scripting][room][determi
     const std::string expected = read_text(OPENMOO2_SOURCE_DIR "/tests/scripting/data/determinism.expected");
     CHECK(actual == expected);
     CHECK(run_reference() == actual);
+}
+
+TEST_CASE("script room: no room when fractions would be calculated differently", "[scripting][room][determinism]") {
+    for (const int mode : {FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO}) {
+        REQUIRE(std::fesetround(mode) == 0);
+        bool made = true;
+        try {
+            const Room room(Limits{});
+        } catch (const std::runtime_error&) {
+            made = false;
+        }
+        std::fesetround(FE_TONEAREST);
+        CHECK_FALSE(made);
+    }
+    const Room room(Limits{});  // and now again
 }
 
 TEST_CASE("script room: another language of the system changes nothing", "[scripting][room][determinism]") {
