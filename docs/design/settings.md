@@ -112,21 +112,23 @@ also from an input script), `--settings-screen` or `--settings-page NAME` at the
 | `ui/settings_rows.*` | the rows: key, kind (volume, choice, switch, window), label and explanation in both languages, how to read and write the value |
 | `ui/settings_pages.*` | the six pages: `page_rows()` takes the rows of a page in the order of `core/setting_places.hpp` and gives them their headings |
 | `ui/settings_screen.*` | the dialog: lines, height, mouse, keys, dimmed rows, Defaults |
+| `ui/page_buttons.*` | frame, words, letters and places of Accept, Default and Cancel, shared with the page of the keys |
+| `app/settings_keeper.*` | what a change does until the player decides: values, session, program and window act at once; the lines of the file wait for Accept (or the end of the program); `remember()` as the page opens gives what Cancel does |
 | `app/settings_host.*` | what only the program knows: rows of the window, of the program (waiting for the screen, pointer) and of the rules, notes, locks, opening |
 
 The explanation of the row under the pointer stands below the list; the right button opens it as a help box.
 
 Mouse: a click switches a switch, takes the next value of a choice, or sets a volume (drag; left of the bar = silent); wheel and
-scroll bar move the list; a click or right click beside the dialog leaves it. Keys: Up/Down choose a row, Left/Right step its value,
-Space does what a click does, Page Up/Down, Home and End scroll, F1 lists the keys, Escape, Enter or F10 leave. Volumes step by 10, speeds choose from
+scroll bar move the list; a right click beside the lines cancels, a left click beside the dialog closes it while nothing is changed. Keys: Up/Down choose a row, Left/Right step its value,
+Space does what a click does, Page Up/Down, Home and End scroll, F1 lists the keys, Enter accepts, Escape and F10 cancel. Volumes step by 10, speeds choose from
 Off/Slow/Normal/Fast (a hand-edited value in between steps to the next listed one). Changes apply live, also the original's own switches; skipping
-the intro applies at the next start. A row that cannot be changed now is dimmed and says why. **Defaults** restores the values of the shown page,
-except the language, the rules and the window, and is dimmed when there is nothing to restore. Leaving the
-dialog, in whatever way, writes the file. More languages follow with the translation files (C5).
+the intro applies at the next start. A row that cannot be changed now is dimmed and says why. **Default** restores the values of the shown page,
+except the language, the rules and the window, and is dimmed when there is nothing to restore. **Accept** keeps,
+**Cancel** takes everything back ([`menus.md`](menus.md) "Pages"). More languages follow with the translation files (C5).
 
 ## Tests
 
-`tests/core/comfort_settings_test.cpp`, `tests/audio/volume_sink_test.cpp`, `tests/ui/settings_screen_test.cpp`, `tests/app/settings_host_test.cpp`,
+`tests/core/comfort_settings_test.cpp`, `tests/audio/volume_sink_test.cpp`, `tests/ui/settings_screen_test.cpp`, `tests/app/settings_host_test.cpp`, `tests/app/settings_keeper_test.cpp` (every row changed and cancelled, the file byte for byte),
 `tests/ui/screen_stack_test.cpp` (animation and fade speed), `tests/app/settings_store_test.cpp`,
 `tests/app/options_test.cpp`. Screenshots: `openmoo2 --headless --data DIR --save-dir DIR --settings FILE --settings-page NAME
 --snap-at N out.png`.

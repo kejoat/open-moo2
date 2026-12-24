@@ -13,7 +13,7 @@ This page is the rule book for them; the code is `ui/native_look.hpp` (shared pa
    Do not mix them and do not invent a third one: no flat boxes, no thin one-colour frames, no own palettes.
 3. **Reuse the parts** below. A part that is missing goes into `native_look`, not into a screen.
 4. **Behave like the original**: a button shows its pressed picture while it is held and acts on the release; Escape
-   leaves; a click beside a dialog leaves it; the right button on an option opens its help box and elsewhere leaves;
+   leaves; a click beside a dialog leaves it (a page of the settings only while nothing is changed on it); the right button on an option opens its help box and elsewhere leaves;
    the wheel scrolls lists (an addition). What can be clicked sounds (`Screen::click_sound`: field or button), what
    cannot stays silent.
 5. **Readable**: group long lists under headings; labels are short because the heading names the group; one
@@ -29,7 +29,7 @@ The original's settings dialog ([`../re/game-menu.md`](../re/game-menu.md)), pal
 
 | Part | How |
 |---|---|
-| Frame | the dialog's picture with its title, switch column and button wiped (`fill_with_tile`: plain rows or columns next to them are repeated over them), made larger by `stretched`, which repeats a range whose ends fit together without a seam: rows 173..230 (the notches of the side pipes repeat every 58 rows; a lower dialog leaves out whole pieces of 58), columns 74..179 |
+| Frame | the dialog's picture with its title, switch column and button wiped (`fill_with_tile`: plain rows or columns next to them are repeated over them), made larger by `stretched`, which repeats a range whose ends fit together without a seam: rows 173..230 (the notches of the side pipes repeat every 58 rows; a lower dialog leaves out whole pieces of 58), columns 74..179, or 99..177 for a dialog wider by whole pieces of 79 |
 | Title | our lettering (`draw_metal_title`), capitals 9 high, light grey with a shadow, centred, 17 below the top |
 | List field | 22 from the left, 32 below the top; rows 17 apart, the first at 38; labels 52 from the left |
 | Labels | font 2, spacing 1, orange (63,34,0); outline black, at the shade pixels (15,5,0) |
