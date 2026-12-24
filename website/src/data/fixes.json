@@ -4732,7 +4732,7 @@
 				"ref": "M54"
 			},
 			"issue": 720,
-			"commit": null,
+			"commit": "09b78623a",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -4788,7 +4788,7 @@
 				"ref": "M55"
 			},
 			"issue": 721,
-			"commit": null,
+			"commit": "70479ed91",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -4844,7 +4844,7 @@
 				"ref": "M56"
 			},
 			"issue": 722,
-			"commit": null,
+			"commit": "5618aba18",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -4900,7 +4900,7 @@
 				"ref": "M57"
 			},
 			"issue": 723,
-			"commit": null,
+			"commit": "364c64b00",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -4956,7 +4956,7 @@
 				"ref": "M58, M70, M71, M73"
 			},
 			"issue": 724,
-			"commit": null,
+			"commit": "5fe222aec",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5027,7 +5027,7 @@
 				"ref": "M59"
 			},
 			"issue": 725,
-			"commit": null,
+			"commit": "6f0061b63",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5083,7 +5083,7 @@
 				"ref": "M60"
 			},
 			"issue": 726,
-			"commit": null,
+			"commit": "9cf3c325b",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5138,7 +5138,7 @@
 				"ref": "M62"
 			},
 			"issue": 727,
-			"commit": null,
+			"commit": "d16122759",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5193,7 +5193,7 @@
 				"ref": "M63"
 			},
 			"issue": 728,
-			"commit": null,
+			"commit": "932bdaae0",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5248,7 +5248,7 @@
 				"ref": "M63"
 			},
 			"issue": 728,
-			"commit": null,
+			"commit": "bfc734041",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5303,7 +5303,7 @@
 				"ref": "M64"
 			},
 			"issue": 729,
-			"commit": null,
+			"commit": "36db7ce92",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5359,7 +5359,7 @@
 				"ref": "M67"
 			},
 			"issue": 732,
-			"commit": null,
+			"commit": "f2ea18e9f",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5415,7 +5415,7 @@
 				"ref": "M69"
 			},
 			"issue": 734,
-			"commit": null,
+			"commit": "4f2126a62",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5470,7 +5470,7 @@
 				"ref": "M76"
 			},
 			"issue": 740,
-			"commit": null,
+			"commit": "f967d61a9",
 			"built": "2026-12-24",
 			"history": [
 				{
