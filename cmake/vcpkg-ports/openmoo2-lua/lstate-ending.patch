@@ -4,8 +4,8 @@
    while (L->tbclist.p >= level) {  /* traverse tbc's down to that level */
      StkId tbc = L->tbclist.p;  /* get variable index */
      poptbclist(L);  /* remove it from list */
++    openmoo2_lua_work(1);  /* OpenMOO2: only counted, the stack is not in order after an error */
 +    if (G(L)->ending) continue;  /* OpenMOO2: nothing of the script runs after its end */
-+    openmoo2_lua_match_steps(L, 1);  /* OpenMOO2: thousands of C functions have no hook that ends them */
      prepcallclosemth(L, tbc, status, yy);  /* close variable */
      level = restorestack(L, levelrel);
    }

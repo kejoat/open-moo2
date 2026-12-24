@@ -25,8 +25,6 @@ namespace {
 
 // Room above the limit once the end because of memory is certain, so that the error can travel up.
 constexpr std::size_t kUnwindReserve = std::size_t{1024} * 1024;
-// What Lua code sees of an end by a limit; the result names the real reason.
-constexpr const char* kAbortMessage = "script ended by the game";
 constexpr std::size_t kMaxErrorText = 500;
 
 // The room whose call runs on this thread (compare_bytes gets no lua_State to find it).
@@ -151,20 +149,26 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
 void Room::refuse(void* ptr, std::size_t old_size, std::size_t new_size) noexcept {
     if (refusal_pending_) {
         end(Fault::memory);  // collecting garbage did not help, or Lua has given up on the first one
-    } else if (abort_ == Fault::none) {
+        return;
+    }
+    // A script that keeps its memory just below the limit would force a collection for every small object, so it costs
+    // what it looks through. That alone can end the script.
+    if (abort_ == Fault::none) {
+        add_silently(used_ / kBytesPerInstruction);
+    }
+    if (abort_ == Fault::none) {
         abort_ = Fault::memory;
         refusal_pending_ = true;
         refused_ptr_ = ptr;
         refused_old_ = old_size;
         refused_new_ = new_size;
-        // A script that keeps its memory just below the limit would force a collection for every small object, so it
-        // costs what it looks through.
-        add_silently(used_ / kBytesPerInstruction);
     }
 }
 
 // The script is over for this reason, whatever it catches. The hook comes after every instruction from now on, and Lua
-// does no more work for the script: it must not cost anything after its end (#947).
+// does no more work for the script: it must not cost anything after its end (#947). Only marks the state and never
+// leaves the running code, so it may be called at any place; the next instruction or step leaves (#1058). There is one
+// thread per room, because coroutines are missing.
 void Room::end(Fault fault) noexcept {
     abort_ = fault;
     refusal_pending_ = false;
@@ -179,12 +183,12 @@ std::size_t Room::full_collections() const noexcept {
 }
 
 void Room::add_silently(std::uint64_t amount) noexcept {
+    if (tracing_) {
+        return;  // the program's own work
+    }
     executed_ += std::min(amount, std::numeric_limits<std::uint64_t>::max() - executed_);
-    if (executed_ > limits_.instructions && abort_ == Fault::none && !hurried_ && lua_ != nullptr) {
-        // Look at the count after the next instruction, not only after the next thousand. Setting a hook is allowed
-        // at any time, it only marks the state; there is one thread per room, because coroutines are missing.
-        hurried_ = true;
-        lua_sethook(lua_, count_hook, LUA_MASKCOUNT, 1);
+    if (executed_ > limits_.instructions && abort_ == Fault::none && lua_ != nullptr) {
+        end(Fault::instructions);
     }
 }
 
@@ -195,44 +199,41 @@ void Room::add_bytes_silently(std::uint64_t bytes) noexcept {
     spare_bytes_ %= kBytesPerInstruction;
 }
 
-void Room::raise_abort(lua_State* lua) {
-    // A pcall of the script that catches the end runs one more instruction at most before the next one. Hooks stay on,
-    // else a message handler would run uncounted.
+// Leaves the code of a script that is over. A pcall that catches this runs one more instruction at most.
+void Room::leave(lua_State* lua) {
     end(abort_);
-    openmoo2_lua_allow_hooks(lua);
-    lua_checkstack(lua, 1);  // one more value fits in any case, this only tells Lua so
-    lua_rawgeti(lua, LUA_REGISTRYINDEX, abort_message_ref_);
-    lua_error(lua);
-    std::abort();  // not reached: lua_error does not return
+    // No handler sees this error, so the place is noted here. Only when there is room on the stack: Lua has to be in
+    // order wherever a step is charged, but its stack may be full.
+    if (lua_checkstack(lua, LUA_MINSTACK) != 0) {
+        note_place(lua, 0);
+    }
+    openmoo2_lua_leave(lua);
+    std::abort();  // not reached
 }
 
 void Room::raise_out_of_memory(lua_State* lua) {
     Room& room = of(lua);
     room.end(Fault::memory);
-    room.raise_abort(lua);
+    room.leave(lua);
 }
 
 void Room::count_hook(lua_State* lua, lua_Debug* /*debug*/) {
     Room& room = of(lua);
     if (room.abort_ == Fault::none) {
         room.add_silently(static_cast<std::uint64_t>(kHookInterval));
-        if (room.executed_ <= room.limits_.instructions) {
-            return;
-        }
-        room.abort_ = Fault::instructions;
     }
-    room.raise_abort(lua);
+    if (room.abort_ != Fault::none) {
+        room.leave(lua);
+    }
 }
 
 void Room::charge(lua_State* lua, std::uint64_t amount) {
     if (abort_ == Fault::none) {
         add_silently(amount);
-        if (executed_ <= limits_.instructions) {
-            return;
-        }
-        abort_ = Fault::instructions;
     }
-    raise_abort(lua);
+    if (abort_ != Fault::none) {
+        leave(lua);
+    }
 }
 
 // Steps of the pattern matcher and of loops over tables (port patches): without them one line with "a*a*a*..." would
@@ -273,23 +274,27 @@ int Room::message_handler(lua_State* lua) {
     if (room.refusal_pending_) {
         room.end(Fault::memory);  // an error travels: a refusal that is still open is final
     }
-    // Only for the first error: thousands of variables that are closed after it can make one each.
-    if (std::exchange(room.traced_, true)) {
-        return 1;
+    room.note_place(lua, 1);  // 0 is this function
+    return 1;
+}
+
+// Only for the first error: thousands of variables that are closed after it can make one each.
+void Room::note_place(lua_State* lua, int level) {
+    if (std::exchange(traced_, true)) {
+        return;
     }
     {
-        const Tracing tracing(room);
-        luaL_traceback(lua, lua, nullptr, 1);
+        const Tracing tracing(*this);
+        luaL_traceback(lua, lua, nullptr, level);
     }
     std::size_t length = 0;
     const char* text = lua_tolstring(lua, -1, &length);
     try {
-        room.traceback_.assign(text != nullptr ? text : "", length);
+        traceback_.assign(text != nullptr ? text : "", length);
     } catch (const std::exception&) {
-        room.traceback_.clear();
+        traceback_.clear();
     }
     lua_pop(lua, 1);
-    return 1;
 }
 
 int Room::run_block(lua_State* lua) {
@@ -327,8 +332,6 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
         lua_pushlstring(lua, probe.data(), probe.size());
         string_header_ = last_string_bytes_ - probe.size() - 1;
         lua_pop(lua, 1);
-        lua_pushstring(lua, kAbortMessage);
-        abort_message_ref_ = luaL_ref(lua, LUA_REGISTRYINDEX);
         open_room_library(lua);
     });
     if (setup.fault != Fault::none) {
@@ -357,7 +360,6 @@ EngineResult Room::protect(const Block& block) {
     }
     traceback_.clear();
     traced_ = false;
-    hurried_ = false;
     lua_sethook(lua_, count_hook, LUA_MASKCOUNT, kHookInterval);
     lua_pushcfunction(lua_, message_handler);
     lua_pushcfunction(lua_, guarded<run_block>);

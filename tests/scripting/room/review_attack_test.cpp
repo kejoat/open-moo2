@@ -311,6 +311,39 @@ TEST_CASE("script room review: a script that is over costs nothing more", "[scri
     }
 }
 
+// #1058: a limit that was reached while variables were being closed put a message on a stack that was not in order yet.
+// Lua's own checks, which the debug builds have, ended the program there.
+TEST_CASE("script room review: a limit can be reached at every step of an error", "[scripting][room][review]") {
+    std::string variables;
+    for (int i = 0; i < 20; ++i) {
+        variables += "local a <close> = c ";
+    }
+    // Errors out of calls inside each other; the same out of a stack that is full, with a handler that fails, too.
+    const std::string errors = "local c = setmetatable({}, {__close = next}) local function deep(n) " + variables +
+                               "if n > 0 then deep(n - 1) end error('x') end for i = 1, 20 do pcall(deep, 3) end";
+    const std::string full =
+        "local c = setmetatable({}, {__close = error}) local function deep(...) " + variables +
+        "return deep(...) + 1 end for i = 1, 3 do xpcall(deep, function(e) return deep(e) end, 1, 2) end";
+    const auto engine = make_lua_engine();
+    const auto sweep = [&engine](const std::string& script, std::uint64_t first, std::uint64_t last,
+                                 std::uint64_t step) {
+        std::size_t stopped = 0;
+        for (std::uint64_t limit = first; limit < last; limit += step) {
+            Limits limits;
+            limits.instructions = limit;
+            stopped += engine->load(script, limits).fault == Fault::instructions ? 1U : 0U;
+        }
+        return stopped;
+    };
+    CHECK(sweep(errors, 3'000, 30'000, 29) > 300);
+    CHECK(sweep(full, 20'000, 400'000, 6'007) > 30);
+    // The place where the script was is still noted.
+    const EngineResult result =
+        engine->load("local function endless() while true do end end pcall(function() endless() end)", Limits{});
+    CHECK(result.fault == Fault::instructions);
+    CHECK_THAT(result.traceback, ContainsSubstring("endless"));
+}
+
 // Nothing of the script runs after its end, also not what it wanted to run at the end (this one held before, too).
 TEST_CASE("script room review: variables are not closed after the end", "[scripting][room][review]") {
     std::vector<std::string> lines;
