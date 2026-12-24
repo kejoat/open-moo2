@@ -106,6 +106,10 @@ render::Point FleetPanelLayout::cell(std::int32_t index) const noexcept {
             box.y + kPanelCellAt.y + (index / kPanelColumns) * kPanelCellPitchY};
 }
 
+render::Rect FleetPanelLayout::title() const noexcept {
+    return {box.x, box.y, box.w + 1, kPanelNameHeight + 1};
+}
+
 render::Rect FleetPanelLayout::button(std::size_t k) const noexcept {
     const std::int32_t top = box.y + kPanelNameHeight + grid_h + kPanelBottomHeight;
     return {box.x + 2, top + static_cast<std::int32_t>(k) * kPanelButtonHeight, large ? kLargeWidth : kSmallWidth,
@@ -638,6 +642,33 @@ void FleetPanel::scroll(std::int32_t rows) {
     state_.first_row = state_.bar.first;
 }
 
+// Dragging the box by its title; true when it took the event.
+bool FleetPanel::pull_aside(const InputEvent& event) {
+    if (!hooks_.movable) {
+        return false;
+    }
+    const bool held = drag_.held();
+    render::Point corner = place();
+    if (!drag_.takes(event,
+                     {.title = layout_.title(),
+                      .box = {layout_.box.w, layout_.box.h},
+                      .window = {kMapLeft, kMapTop, kMapRight, kMapBottom},
+                      .title_rows = 0},
+                     corner)) {
+        return false;
+    }
+    if (!held) {
+        hover(std::nullopt);
+    }
+    if (corner != place()) {
+        set_place(corner);
+    }
+    if (held && !drag_.held()) {
+        OPENMOO2_LOG_DEBUG("ui", "fleet box: dragged to {},{}", corner.x, corner.y);
+    }
+    return true;
+}
+
 // Dragging the scroll bar; true when it took the event.
 bool FleetPanel::hold_bar(const InputEvent& event) {
     const render::Rect field = layout_.scroll_field();
@@ -734,6 +765,9 @@ std::optional<std::pair<PanelFooter, render::Rect>> FleetPanel::footer() const {
 // The buttons react on release.
 std::vector<HeldButton> FleetPanel::held_buttons() const {
     std::vector<HeldButton> out;
+    if (hooks_.movable) {
+        out.push_back({.field = layout_.title(), .own = true});
+    }
     const auto add = [&out](const render::Rect& field, const std::shared_ptr<const render::Sprite>& picture) {
         out.push_back({.field = field, .picture = picture.get(), .at = {field.x, field.y}});
     };
@@ -756,6 +790,9 @@ Transition FleetPanel::handle(const InputEvent& event) {
         OPENMOO2_LOG_DEBUG("ui", "fleet box: key escape");
         hover(std::nullopt);
         return close();
+    }
+    if (pull_aside(event)) {
+        return Transition::stay();
     }
     const bool pointer = event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down ||
                          event.type == InputEvent::Type::mouse_wheel;

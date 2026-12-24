@@ -219,6 +219,9 @@ public:
     // A message box: the map below stands still in the one pass that draws its background anew, with its lines under
     // the nebulae (docs/re/galaxy-map.md "Wormhole lines").
     [[nodiscard]] virtual bool renews_map() const noexcept { return false; }
+    // A box that is being dragged over the map: the map's background stands still below it, without the picture of the
+    // TURN button and with every fleet icon at its first picture (0x84DB2, docs/re/star-system-popup.md "Interaction").
+    [[nodiscard]] virtual bool holds_map() const noexcept { return false; }
     // A page that stands in the place of the menu it was opened from, as the original's settings page does (#540): a
     // menu right below that gives its place is not drawn while the page is open. A menu over the whole screen (opaque)
     // is drawn, and leaves its panel out while place_taken().
@@ -230,7 +233,8 @@ public:
         covered_ = above != nullptr;
         place_taken_ = above != nullptr && gives_place() && above->takes_menu_place();
         box_above_ = above != nullptr ? above->live_box() : std::nullopt;
-        disabled_ = above != nullptr && (above->disables_map() || above->after_disabling_);
+        held_map_ = above != nullptr && above->holds_map();
+        disabled_ = above != nullptr && (above->disables_map() || above->after_disabling_ || held_map_);
         renewed_ = above != nullptr && above->renews_map();
     }
     // By the screen stack: this screen takes the place of `closed`. A message that answers a box with its own fields
@@ -324,6 +328,7 @@ protected:
     [[nodiscard]] bool covered() const noexcept { return covered_; }
     [[nodiscard]] bool disabled_by_box() const noexcept { return disabled_; }
     [[nodiscard]] bool renewed_by_box() const noexcept { return renewed_; }
+    [[nodiscard]] bool held_by_box() const noexcept { return held_map_; }
 
 private:
     std::optional<LiveBox> box_above_{};
@@ -331,6 +336,7 @@ private:
     bool place_taken_ = false;
     bool disabled_ = false;
     bool renewed_ = false;
+    bool held_map_ = false;
     bool after_disabling_ = false;
     render::Size picture_ = kScreenSize;  // the whole picture
     render::Size canvas_ = kScreenSize;   // what canvas_width() and canvas_height() say

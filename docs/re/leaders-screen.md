@@ -157,7 +157,7 @@ free input).
   the planets, only for a star with a wormhole (star byte +0x29 below 128; the code's other branch, the star special's own text, is
   unreachable). The text is H 364 with the other end's star name when the viewer explored that star (star byte +0x33 bit), else H 365.
   Font 1, colour slot 0 = 0x6E and slots 1..7 = 0x73 (no outline), right edge x 624 (`left = x + 1 - width`), top y 187 on this screen
-  (the popup: x = box + 329, bottom = box + 230 - (font height + 1) - 2, static). *Verified*: every pixel of the line equal in the
+  (the popup: right edge box + 328, rows box + 219 to 225, *verified* 2026-12-24 with the box at three places). *Verified*: every pixel of the line equal in the
   capture of a wormhole star.
 - **The first pass** (*verified* 2026-12-24, the picture read before it was shown: opening the screen, arrows, tab and notice): loading a system (0xA3FE6) sets a mark,
   and the first picture drawn after it has the sun, the marks of the colonies and the star line, but **neither orbits nor planets** (0xA3643). So every

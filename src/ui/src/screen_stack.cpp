@@ -148,6 +148,15 @@ void ScreenStack::handle(const InputEvent& event) {
             return;
         }
     }
+    // A box that is pulled aside has the mouse for itself until its button is let go: no help opens, and no button is
+    // clicked where the pointer is then, in Classic either (#986, docs/re/star-system-popup.md "Interaction").
+    if (e.type != InputEvent::Type::key_down && screens_.back()->holds_map()) {
+        if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
+            slide_.reset();
+        }
+        apply(screens_.back()->handle(e));
+        return;
+    }
     // The help areas come before everything else a right click does (docs/re/help-areas.md).
     // Not during a drag: the box would get the release of the left button, and the screen would go on dragging.
     const bool dragging = slide_ && screens_.back()->drag_from(*slide_);
@@ -438,8 +447,8 @@ void ScreenStack::draw(Surface& surface) {
 void ScreenStack::draw_one(Screen& s, Surface& surface) {
     const auto draw_screen = [&](Surface& target) {
         s.draw(target);
-        const bool pressing =
-            holding_ || (slide_ && !screens_.empty() && (original() || !screens_.back()->drag_from(*slide_)));
+        const bool pressing = holding_ || (slide_ && !screens_.empty() && !screens_.back()->holds_map() &&
+                                           (original() || !screens_.back()->drag_from(*slide_)));
         const auto held = pressing ? button_at(pointer_) : std::nullopt;  // after draw(): it may colour the pictures
         const auto kept = holding_ && kept_ && !(held && held->button.stays) ? button_at(*kept_) : std::nullopt;
         for (const auto& shown : {kept, held}) {

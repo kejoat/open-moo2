@@ -6,15 +6,16 @@
 //
 //   case <save.GAM> <capture.png> [step]...
 //
-// Steps: `click:x,y`, `rclick:x,y`, `down:x,y` (the button stays down), `move:x,y`, `k:X` a key (a character, esc or
-// f1..f10, alt+f1..), `tick:N`, `ignore:x,y,w,h` (the capture's mouse pointer), `until:N` after the last step (the
-// capture shows an unknown phase of the animations: up to N ticks until the screen is equal), and first of all
-// `lines:N` (0..7), `pulse:N` (0..8), `hole:N`, `before:N` (0..15, F9 shows the frame before under the current one):
-// the values of the original's counters for the movement lines, the glow of the negative values and the black holes in
-// the capture (they run from the program's start). `planets:N` (0..1599): the counter of the turning planets in a star
-// system box at the capture, `planets:any` tries them all after the steps and the ticks of `until` without the planets'
-// rectangle `box:x,y,w,h`, and prints the one that fits best. The whole screen is compared; the game runs in Classic
-// without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
+// Steps: `click:x,y`, `rclick:x,y`, `down:x,y` (the button stays down), `up:x,y`, `rdown:x,y`, `rup:x,y` the same with
+// the right button, `move:x,y`, `pointer` (the picture has the mouse pointer, where the last step left it), `k:X` a key
+// (a character, esc or f1..f10, alt+f1..), `tick:N`, `ignore:x,y,w,h` (the capture's mouse pointer), `until:N` after
+// the last step (the capture shows an unknown phase of the animations: up to N ticks until the screen is equal), and
+// first of all `lines:N` (0..7), `pulse:N` (0..8), `hole:N`, `before:N` (0..15, F9 shows the frame before under the
+// current one): the values of the original's counters for the movement lines, the glow of the negative values and the
+// black holes in the capture (they run from the program's start). `planets:N` (0..1599): the counter of the turning
+// planets in a star system box at the capture, `planets:any` tries them all after the steps and the ticks of `until`
+// without the planets' rectangle `box:x,y,w,h`, and prints the one that fits best. The whole screen is compared; the
+// game runs in Classic without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -35,6 +36,7 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -77,16 +79,21 @@ void run_step(ui::ScreenStack& stack, const std::string& step) {
     }
     const auto at = numbers(value, 2);
     e.pos = {at[0], at[1]};
-    e.button = name == "rclick" ? ui::MouseButton::right : ui::MouseButton::left;
+    e.button = name[0] == 'r' ? ui::MouseButton::right : ui::MouseButton::left;
     if (name == "move") {
         e.type = ui::InputEvent::Type::mouse_move;
         stack.handle(e);
         return;
     }
-    REQUIRE((name == "click" || name == "rclick" || name == "down"));
+    if (name == "up" || name == "rup") {
+        e.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(e);
+        return;
+    }
+    REQUIRE((name == "click" || name == "rclick" || name == "down" || name == "rdown"));
     e.type = ui::InputEvent::Type::mouse_down;
     stack.handle(e);
-    if (name != "down") {
+    if (name != "down" && name != "rdown") {
         e.type = ui::InputEvent::Type::mouse_up;
         stack.handle(e);
     }
@@ -145,7 +152,13 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
         int until = 0;
         std::optional<std::uint32_t> planets;
         std::optional<render::Rect> any_planets;
+        bool with_pointer = false;
+        render::Point mouse{};
         while (words >> word) {
+            if (word == "pointer") {
+                with_pointer = true;
+                continue;
+            }
             if (word.starts_with("ignore:")) {
                 const auto r = numbers(word.substr(7), 4);
                 ignore.push_back({r[0], r[1], r[2], r[3]});
@@ -178,6 +191,10 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
                 continue;
             }
             run_step(stack, word);
+            if (word.find(',') != std::string::npos) {
+                const auto at = numbers(word.substr(word.find(':') + 1), 2);
+                mouse = {at[0], at[1]};
+            }
             stack.draw(surface);
             speed_test::expect_stack_is_still(stack, surface);
         }
@@ -194,9 +211,15 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
         const auto compare = [&] {  // gives up where an earlier phase was already better
             differ = 0;
             const formats::Palette pal = surface.rgb_palette();
+            render::Framebuffer8 shown = surface.pixels();
+            if (with_pointer) {
+                REQUIRE(surface.pointer_images());
+                ui::draw_pointer(shown, *surface.pointer_images(), stack.pointer_cursor(mouse),
+                                 ui::original_pointer_place(mouse));
+            }
             for (std::int32_t y = 0; y < 480; ++y) {
                 for (std::int32_t x = 0; x < 640; ++x) {
-                    const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                    const formats::Rgb c = pal.colors[shown.at({x, y})];
                     const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
                     const bool same = png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b;
                     const bool skip =

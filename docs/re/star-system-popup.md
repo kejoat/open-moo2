@@ -256,8 +256,11 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   planets of other empires, outposts and uncolonised planets do nothing visible (*verified* 2026-12-24: a foreign capital, a free planet, a gas giant and a belt clicked; the click handler only treats
   planets whose colony is the viewer's).
 - **The box can be dragged by its title** (*verified* 2026-12-24, places read from memory; 0x91349), and so can the fleet panel. While the button is held the box follows the pointer. With the **left** button it stays
-  whole inside the map window: x 22 to 527 - width, y 22 to 421 - height. With the **right** button the star box may go down until only its title is left: y up to 421 - 43 (28 rows for the fleet panel's *static*); it
-  stays there, cut off by the window, so the map below is free. The box of the next star opens at its usual place again.
+  whole inside the map window: x 22 to 527 - width, y 22 to 421 - height. With the **right** button the star box may go down until only its title is left: y up to 421 - 43; it
+  stays there, cut off by the window, so the map below is free. The fleet panel stays whole with both buttons (*verified*). The next star's box, and the same one after
+  another screen, open at the usual place again; the panel stays where it was put (*verified*). A press counts on the title: the rectangle from the box's corner to
+  + (347, 47), + (198, 35) for the small panel (*verified*, field table). While a box is held the map's background stands still (0x84DB2): no glowing name, every fleet icon at its first picture, only the frame's picture of the TURN button (*verified* with two pictures). Letting the box go over a button clicks nothing (*verified* 2026-12-25 over TURN and COLONIES), unlike every other press that ends on a button. Classic does all this (`ui::BoxDrag`, #986);
+  the Remake's boxes stay where they open.
 - **Stars under a fleet or monster icon (verified by the independent test, #117):** a click on a star whose icon covers the
   star centre does not open the popup; the icon wins. The remake's galaxy map has `GalaxyMapScreen::set_icon_hit`; the map's
   fleet icons (#108) must install their rectangles there.

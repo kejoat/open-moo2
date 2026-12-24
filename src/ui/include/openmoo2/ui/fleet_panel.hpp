@@ -27,6 +27,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/fleet_panel_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/box_drag.hpp"
 #include "openmoo2/ui/fleet_marks.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
@@ -51,10 +52,11 @@ enum class PanelButton : std::uint8_t { close, outpost, colonize, engage, transp
 // Where the box and its parts stand.
 struct FleetPanelLayout {
     bool large = false;
-    std::int32_t rows = 1;               // grid rows shown (large box: 3)
-    std::int32_t grid_h = 56;            // height of the grid piece
-    render::Rect box{};                  // the whole panel including the buttons
-    std::vector<PanelButton> buttons{};  // close first, then the lit extra buttons in drawing order
+    std::int32_t rows = 1;                              // grid rows shown (large box: 3)
+    std::int32_t grid_h = 56;                           // height of the grid piece
+    render::Rect box{};                                 // the whole panel including the buttons
+    std::vector<PanelButton> buttons{};                 // close first, then the lit extra buttons in drawing order
+    [[nodiscard]] render::Rect title() const noexcept;  // where a press begins to drag the box
     [[nodiscard]] render::Point cell(std::int32_t index) const noexcept;
     [[nodiscard]] render::Rect button(std::size_t k) const noexcept;
     [[nodiscard]] render::Rect all_button() const noexcept;
@@ -190,6 +192,7 @@ struct FleetPanelHooks {
     // The width of the last panel, shared by the panels of a session (`kPanelFirstWidth` at first); set = the
     // original's place on the right side, none = the fixed place (fix.ui.panel_place).
     std::shared_ptr<std::int32_t> last_width{};
+    bool movable = false;  // Classic: the box can be dragged by its title (#986, box_drag.hpp)
 };
 
 // The fleet box over the galaxy map: mark ships and send them to a star.
@@ -209,7 +212,11 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition uncovered() override;
-    [[nodiscard]] std::optional<LiveBox> live_box() const override { return LiveBox{.box = layout_.box}; }
+    // While the box is dragged the map's background stands still below it (0x84DB2).
+    [[nodiscard]] std::optional<LiveBox> live_box() const override {
+        return drag_.held() ? std::nullopt : std::optional{LiveBox{.box = layout_.box}};
+    }
+    [[nodiscard]] bool holds_map() const noexcept override { return drag_.held(); }
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;
 
@@ -246,6 +253,7 @@ private:
     bool move_map(const InputEvent& event);
     void scroll(std::int32_t rows);
     bool hold_bar(const InputEvent& event);
+    bool pull_aside(const InputEvent& event);
     sim::FleetPanelView view_;
     std::shared_ptr<const FleetPanelArt> art_;
     render::Point anchor_{};
@@ -253,6 +261,7 @@ private:
     FleetPanelLayout layout_{};
     PanelState state_{};
     BarHold bar_hold_{};
+    BoxDrag drag_{};
     std::optional<render::Point> place_{};
     bool all_marked_ = false;  // what ALL did last: it marks and unmarks in turn
     std::optional<std::size_t> hover_star_{};
