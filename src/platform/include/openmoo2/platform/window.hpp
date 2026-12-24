@@ -36,6 +36,7 @@ struct WindowOptions {
     bool vsync = true;
     bool key_repeat = false;  // true: held keys produce repeated key_down events (menus, the asset viewer)
     bool hidden = false;      // never shown (test pictures of the look of an old monitor)
+    bool unseen = false;      // a test run: the window has the size asked for, also when its screen is smaller (#625)
     MonitorValues monitor{};  // the look of an old monitor (#307): asks for the graphics card's renderer
 };
 // NOLINTEND(readability-redundant-member-init)
@@ -114,6 +115,9 @@ public:
     // All events queued since the last call: quit, key presses, resizes, mouse motion and buttons (window pixels). F11
     // and Alt+Enter switch full screen here and are not reported, so no screen sees them.
     [[nodiscard]] std::vector<Event> poll_events();
+
+    // Another size for a window nobody sees (WindowOptions::unseen), as if the player had dragged its edge.
+    void resize_unseen(render::Size size);
 
     // Size of the window's drawing area in pixels (high-DPI aware).
     [[nodiscard]] render::Size output_size() const;

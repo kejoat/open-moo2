@@ -24,7 +24,8 @@ openmoo2 --headless --mute --skip-intro --load SAVE1.GAM --data DIR \
   shows (the wide map, or a 640x480 screen with the star field beside it), and **script positions are pixels of that
   picture**: on a 640x480 screen add (N - 640) / 2 to its own x. With `--canvas-height M` (#438; 480 or more) the picture has M
   rows; a screen that cannot use them stands in the middle: add (M - 480) / 2 to its y. `--canvas-width window` takes the size from
-  `--window WxH` and the widescreen setting (e.g. 960x540 for 1920x1080) instead. Without the option everything stays at
+  `--window WxH` and the widescreen setting (e.g. 960x540 for 1920x1080) instead; a run without a visible window takes any size, however
+  small its (invisible) screen is (#625). Without the option everything stays at
   640x480, whatever the setting says.
 - A tick is the number of the main-loop frame (0 = the first). A headless run takes exactly one screen-clock tick per
   frame, so a run is reproducible (no real time involved). Within a tick the events run in file order, before the
@@ -46,6 +47,7 @@ One command per line, `#` starts a comment, blank lines are ignored.
 | `at <tick> move <x> <y>` | move the mouse only (hover) |
 | `at <tick> wheel <x> <y> <rows>` | mouse wheel at the pixel (#197): positive rows scroll up, negative down, 1..100 rows |
 | `at <tick> close` | close the program's window as the player does (#576), see below |
+| `at <tick> window <w> <h>` | another size of the window (320x240 or more), as if the player dragged its edge (#625). Only in runs without a visible window; the picture follows with `--canvas-width window`, and later positions are pixels of the new picture |
 
 **`close`** runs the same code as a click on the window's X: the running game is saved in slot 10 (`SAVE10.omsave`, Classic `SAVE10.GAM`; with
 `--auto-save-dir` there) and the program ends with exit code 0; what stands behind it in the script and later screenshots are left out. From the

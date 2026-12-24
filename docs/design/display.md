@@ -26,7 +26,8 @@ with bars.
 4. Full screen; a window when `window_size` is set.
 
 What 1 and 2 ask for is not remembered unless the player changes it in the game. Headless and scripted runs and runs with
-`--frames` start in a window and remember nothing. A run with an invisible video driver remembers only beside a configuration file named for it
+`--frames` start in a window and remember nothing. A window nobody sees (`--headless`, `--window-shot`) has exactly the size of `--window`; it is
+not made to fit its screen (`WindowOptions::unseen`, #625). A run with an invisible video driver remembers only beside a configuration file named for it
 ([`../configuration.md`](../configuration.md) "Test runs").
 
 **Files from before `start_as`** contain `fullscreen = false`, written by the program itself. That line cannot be told from a

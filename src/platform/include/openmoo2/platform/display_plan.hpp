@@ -52,6 +52,7 @@ struct StartWish {
     render::Size size{};               // of the window; empty = as remembered, else automatic
     render::Size base_size{640, 480};  // what the automatic size is a multiple of
     std::optional<DisplayMemory> memory{};
+    bool unseen = false;  // a test run without a visible window: `size` counts, however small the monitor is (#625)
 };
 
 // How the window is made.
