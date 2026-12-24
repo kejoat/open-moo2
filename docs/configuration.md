@@ -231,6 +231,8 @@ voice_volume = 100
 #    fix.turn.economy_step_first: Empire economy before colonies
 #  * fix.ui.battle_report_names: Monster names in the battle report
 #  * fix.ui.list_put_back: Colonists put back in the colonies list
+#  * fix.ui.load_list_month: Month in the list of saves for several
+#  * fix.ui.load_slot_number: Slot number in the refusal for several
 #  * fix.ui.modem_info_button_disabled: Modem info button disabled
 #  * fix.ui.no_false_vesa_message: No false graphics-mode message
 #  * fix.ui.no_last_race_button_multiplayer: No last-race button in multiplayer

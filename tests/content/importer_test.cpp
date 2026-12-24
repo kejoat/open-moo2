@@ -451,9 +451,13 @@ TEST_CASE("import: only into a folder of its own, never into an installed game (
             }
         };
         CHECK_THROWS_AS(c::import_data(opt, table), c::ImportError);
-        CHECK(c::data_state(data) == c::DataState::unfinished);  // files of two editions
+        // The new files wait in a folder of their own (#584), so the first edition stays whole and can be played
+        // (#674).
+        CHECK(c::data_state(data) == c::DataState::usable);
+        CHECK(c::verify_data(data).passed());
         opt.progress = {};
-        check_imported(0);
+        CHECK_NOTHROW(c::import_data(opt, table));
+        CHECK(c::verify_data(data).passed());
         CHECK(c::data_state(data) == c::DataState::usable);
     }
     SECTION("half finished by an older version: no mark") {
