@@ -35,6 +35,24 @@ double map_growth(const MapViewport& viewport) noexcept {
     return (std::pow(most, std::clamp(part, 0.0, 1.0)) - 1.0) / (most - 1.0);
 }
 
+FinePoint growing_place(const MapViewport& viewport, std::int32_t gx, std::int32_t gy) noexcept {
+    constexpr double kFreeAt = 0.15;  // of the growth: from here on every place is exact
+    constexpr double kMiddle = 0.5;   // of a pixel
+    const FinePoint exact = viewport.to_screen_exactly(gx, gy);
+    const double held = 1.0 - map_growth(viewport) / kFreeAt;
+    if (!viewport.fine || !viewport.fine->whole_corner || held <= 0.0) {
+        return exact;
+    }
+    MapViewport whole = viewport;
+    whole.fine.reset();
+    whole.scale = viewport.whole_scale;
+    whole.x = static_cast<std::int16_t>(viewport.fine->whole_corner->x);
+    whole.y = static_cast<std::int16_t>(viewport.fine->whole_corner->y);
+    const render::Point pixel = whole.to_screen(gx, gy);
+    const FinePoint there = whole.to_screen_exactly(gx, gy);
+    return {exact.x + (pixel.x + kMiddle - there.x) * held, exact.y + (pixel.y + kMiddle - there.y) * held};
+}
+
 double detail_share(double growth) noexcept {
     constexpr double kAllAt = 0.6;
     const double t = std::clamp(growth / kAllAt, 0.0, 1.0);
