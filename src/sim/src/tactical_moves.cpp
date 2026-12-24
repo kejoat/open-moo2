@@ -19,14 +19,15 @@ struct Word {
     Kind kind;
     std::string_view word;
 };
-constexpr std::array<Word, 8> kWords{{{Kind::step, "step"},
+constexpr std::array<Word, 9> kWords{{{Kind::step, "step"},
                                       {Kind::order, "order"},
                                       {Kind::stop_auto, "stop-auto"},
                                       {Kind::missile_warning, "missile-warning"},
                                       {Kind::speed, "speed"},
                                       {Kind::shields, "shields"},
                                       {Kind::legal_boxes, "legal-boxes"},
-                                      {Kind::grid, "grid"}}};
+                                      {Kind::grid, "grid"},
+                                      {Kind::super_fast, "super-fast"}}};
 
 // A whole text as a number.
 template <class T>
@@ -121,6 +122,8 @@ void set_battle_switch(TacticalState& state, TacticalMove::Kind which, bool on) 
         state.super_fast = on ? 1 : 0;
     } else if (which == Kind::shields) {
         state.saved_cc = on ? 1 : 0;
+    } else if (which == Kind::super_fast) {
+        state.fast_forward = on ? 1 : 0;
     }
 }
 
@@ -150,6 +153,7 @@ PlayedMoves play_moves(TacticalBattle& battle, const TacticalMoves& moves, int m
             case Kind::missile_warning:
             case Kind::speed:
             case Kind::shields:
+            case Kind::super_fast:
                 set_battle_switch(battle.state(), m.kind, m.value != 0);
                 return true;
         }

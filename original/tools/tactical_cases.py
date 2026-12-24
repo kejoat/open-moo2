@@ -6,10 +6,12 @@ captured battle (`tactical_capture.py` dump) in the text form of `openmoo2::sim:
 the rounds and the end state of the same battle played by the original's own code (`oracle/tactical_ref.py`).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\tactical_cases.py DUMPDIR OUTDIR
-        [--variants N --seed S] [--mutate] [--rounds R]
+        [--variants N --seed S] [--mutate] [--rounds R] [--super-fast] [--setup CASE ...]
 
 `--variants N` also writes N variants (the ships moved to random cells and facings with seeds S*1000 .. S*1000+N-1, as
 `oracle/tactical_check.py --battle --variants N --seed S`); `--mutate` gives them specials, marines, damage and traits.
+`--super-fast` plays in the mode of the original's key Z (word 0x1918E0), whose rules differ (tactical-ai.md 10); `--setup`
+plays the battles set up in cases of oracle/tactical_setup_ref.py in the memory of DUMPDIR instead of its own.
 A case file is the start state, `expect result R`, `expect rounds N`, a line `=== end` and the end state. The cases
 hold the player's game data (records, the effect picture sizes of the installed game): keep them under local/, never
 commit them. Set MOO2_REPO_ROOT in a worktree so the installed game is found.
@@ -148,14 +150,18 @@ def load_state(o, text: str) -> None:
             o.write(o.r32(TABLES[table][0] + DD) + int(w[1]) * size, bytes.fromhex(w[2]))
 
 
-def write_case(dump: Path, out: Path, rounds: int, seed: int | None, mutate: bool) -> str:
+def write_case(dump: Path, out: Path, rounds: int, seed: int | None, mutate: bool, super_fast: bool = False,
+               setup: Path | None = None) -> str:
     """One battle case: the captured start state and what the model does with it."""
     import tactical_data
     from oracle.tactical_check import vary
     from oracle.tactical_ref import TacticalRef
     ref = TacticalRef(dump)
+    if setup is not None:
+        load_state(ref.o, setup.read_text(encoding='utf-8').split('=== setup\n')[1].split('=== end\n')[0])
     if seed is not None:
         vary(ref, random.Random(seed), mutate)
+    ref.s16(VALUES['fast_forward'][0], int(super_fast))
     read = ref.o.read
     pictures = {k: tactical_data.effect_picture(*v) for k, v in EFFECTS.items()}
     start, keep = state_text(read, pictures)
@@ -176,14 +182,23 @@ def main() -> int:
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--mutate', action='store_true')
     ap.add_argument('--rounds', type=int, default=100)
+    ap.add_argument('--super-fast', action='store_true', help="the mode of the original's key Z")
+    ap.add_argument('--setup', type=Path, nargs='+', default=[], help='play the set-ups of these *.case files')
     ap.add_argument('--no-base', action='store_true', help='only the variants, not the captured battle itself')
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    jobs = [] if a.no_base else [(None, a.out / f'{a.dump.name}.case')]
-    tag = 'm' if a.mutate else 'v'
+    fast = 'z' if a.super_fast else ''
+    if a.setup:
+        for case in a.setup:
+            if '=== setup' in case.read_text(encoding='utf-8'):      # else decided without the screen
+                path = a.out / f'{case.stem}{"-z" if fast else ""}.case'
+                print(f'{path.name}: {write_case(a.dump, path, a.rounds, None, False, a.super_fast, case)}', flush=True)
+        return 0
+    jobs = [] if a.no_base else [(None, a.out / f'{a.dump.name}{"-z" if fast else ""}.case')]
+    tag = fast + ('m' if a.mutate else 'v')
     jobs += [(a.seed * 1000 + v, a.out / f'{a.dump.name}-{tag}{a.seed * 1000 + v}.case') for v in range(a.variants)]
     for seed, path in jobs:
-        print(f'{path.name}: {write_case(a.dump, path, a.rounds, seed, a.mutate)}')
+        print(f'{path.name}: {write_case(a.dump, path, a.rounds, seed, a.mutate, a.super_fast)}', flush=True)
     return 0
 
 

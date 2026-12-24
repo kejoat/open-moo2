@@ -241,6 +241,7 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
     flag = s16(flag);
     const bool screen = effects_on();
     const bool fx = rules_effects();
+    const bool blasts = options_.screen_independent_rules || s_.effects == 1;  // in the super-fast mode, too
     int arc = flag != 0 ? arc_of_bearing(bearing_xy(i, stacks().i16(t, mf::x), stacks().i16(t, mf::y)))
                         : arc_of_bearing(bearing(i, t));
     if (arc_mask_effects() == 0) {
@@ -365,7 +366,7 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                             S.w8(i, slot_off(k, sf::w_shots), 0);
                             S.w16(i, slot_off(k, sf::w_ammo), S.i16(i, slot_off(k, sf::w_ammo)) - 1);
                         } else if (kind == 5) {
-                            if (fx && (wid == 0xD || wid == 0x24 || wid == 0x2C)) {
+                            if (blasts && (wid == 0xD || wid == 0x24 || wid == 0x2C)) {
                                 sphere_fx(i, dx, dy,
                                           wid == 0x2C   ? 0
                                           : wid == 0x24 ? 1
