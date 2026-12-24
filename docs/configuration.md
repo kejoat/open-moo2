@@ -222,6 +222,7 @@ voice_volume = 100
 #    fix.combat.damage_quirks: Combat damage slips
 #    fix.combat.explosion_draws: Explosions without random draws
 #    fix.combat.fast_ships_without_drive: Fast ships fight without a drive
+#    fix.combat.fighter_aim_point: Fighters strike alike from every side
 #    fix.combat.fighter_beam_maximum: Fighter beams keep their maximum
 #    fix.combat.fighters_reload: Every fighter that comes home counts
 #    fix.combat.frozen_ship_out: Frozen ships are out of the battle

@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 123> kRegistry{{
+constexpr std::array<RuleOptionDef, 124> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -152,6 +152,12 @@ constexpr std::array<RuleOptionDef, 123> kRegistry{{
      "ein solches Schiff still und zählt als Orbitalbasis: Es steht neben dem Planeten und dreht sich auf der Stelle, "
      "und geht es verloren oder greift es an, kann die Kolonie ihre Orbitalbasis verlieren. Fix: Es ist ein Schiff und "
      "bewegt sich mit dem Bonus seiner Rasse. Ändert solche Kämpfe."},
+    {"fix.combat.fighter_aim_point", F, false, true, "Fighters strike alike from every side",
+     "Jäger treffen von jeder Seite gleich",
+     "1.31: fighters aim to the right of the target, so from the right they strike at once and from the left "
+     "often a turn later. Fix: they aim at its middle. Changes battles.",
+     "1.31: Jäger zielen rechts neben das Ziel. Von rechts treffen sie sofort, von links oft erst eine Runde "
+     "später. Fix: Sie zielen auf seine Mitte. Ändert Kämpfe."},
     {"fix.combat.fighter_beam_maximum", F, false, true, "Fighter beams keep their maximum",
      "Jägerstrahlen halten ihr Maximum ein",
      "1.31: a fighter beam that hits fully does one point more than the maximum of its weapon. Fix: the "
