@@ -358,8 +358,8 @@ player trait bytes, so that the rare paths run).
   screen (0x33b19) and it flies off the map (0x32d94): the view snaps to it again and it turns towards its side's edge
   (facing 8 for the attacker, 0 for the defender) one step at a time with the enemies' point defence firing at every step
   (0x3f628, the last 16 draws of the recorded battle); the departure animation ([`tactical-animations.md`](tactical-animations.md), "Retreat") has no rules. Then the state part
-  ([`combat.md`](combat.md) 8). A ship whose drive that fire shoots below half still leaves (removed 5, order byte +0x4B = 2), but the end of
-  the round works out the speed of every record again, those that have left too (0x48b2b, 0x4528f), and without speed the byte
+  ([`combat.md`](combat.md) 8). A ship whose drive that fire shoots below half still leaves (removed 5, order byte +0x4B = 2), but the
+  start of the next round (section 2, step 1) works out the speed of every record again, those that have left too, and without speed the byte
   becomes 0: the end of the battle (section 13, step 1) then takes the ship for a destroyed one. The byte: verified (oracle, played
   rounds: 3 of 3 under fire, without fire it stays 2) 2026-12-24; the loss itself is read in the code, not played.
 - **Stack flight** (`tactical_move_stacks` 0x44ea4): without a stack in flight only the turn counters +0x17 change (a live
