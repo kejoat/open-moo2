@@ -51,6 +51,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "encyclopedia"; }
     [[nodiscard]] bool takes_text() const noexcept override { return true; }
+    [[nodiscard]] bool takes_umlauts() const noexcept override { return true; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kBookLargest; }
     Transition handle(const InputEvent& event) override;

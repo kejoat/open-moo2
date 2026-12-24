@@ -43,6 +43,7 @@ One command per line, `#` starts a comment, blank lines are ignored.
 |---|---|
 | `at <tick> key <name>` | key press; `<name>`: `escape enter backspace tab space left right up down page_up page_down home end delete`, `f1`..`f12`, a lower-case letter, a digit, `+`, `-`, `ä` `ö` `ü` `ß` (the German keys, in UTF-8); prefix `shift+` `ctrl+` `alt+` allowed |
 | `at <tick> key <pad key>` | a key of the number pad (#810): `pad_0` .. `pad_9`, `pad_point`, `pad_enter`, `pad_plus`, `pad_minus`, `pad_divide`, `pad_multiply`; the same prefixes. It goes in as an event of SDL, through the code a real press takes, and so counts one tick later |
+| `at <tick> text <characters>` | characters for the open text field, as the system's keyboard makes them in any language (#874): UTF-8 without blanks, or one by its number, `U+0023` (`#` starts a comment, `U+0020` is the blank). An event of SDL too, so one tick later; without an open field nothing happens. `key` lines go to a field as before |
 | `at <tick> numlock on`, `at <tick> numlock off` | Num Lock for the pad keys on the lines below (at the start: on) |
 | `at <tick> click <x> <y> [button]` | mouse move, press and release at the pixel; `x` 0..639 (up to N - 1 with `--canvas-width N`), `y` 0..479 (up to M - 1 with `--canvas-height M`); button `left` (default), `right`, `middle` |
 | `at <tick> press <x> <y> [button]`, `at <tick> release <x> <y> [button]` | mouse move and press / move and release: a button held for some ticks (drawn pressed), a drag (with `move` in between) |

@@ -58,6 +58,7 @@ enum class MonitorState : std::uint8_t {
 enum class EventType : std::uint8_t {
     quit,
     key_down,
+    text,  // a character for the open text field (Window::take_text), as the system's keyboard makes it
     resized,
     mouse_move,
     mouse_down,
@@ -74,7 +75,7 @@ inline constexpr std::uint8_t kModAlt = 4;
 struct Event {
     EventType type = EventType::quit;
     // key_down: SDL keycode (keys:: constants; letters and digits are their ASCII code). A key of the number pad comes
-    // with the code of the key it stands for (pad_key).
+    // with the code of the key it stands for (pad_key). text: the character, a Unicode code point.
     std::uint32_t key = 0;
     std::uint8_t modifiers = 0;   // key_down: kMod* bits
     bool pad_extra = false;       // key_down: a key of the number pad the original gets nothing from (PadKey::extra)
@@ -137,6 +138,10 @@ public:
     Window& operator=(Window&&) = delete;
     ~Window();
 
+    // While a text field is open: characters come as EventType::text, in the system's keyboard language, and the keys
+    // that write them no longer as key_down, so no press counts twice (#874). Everything else stays a key.
+    void take_text(bool on);
+
     // All events queued since the last call: quit, key presses, resizes, mouse motion and buttons (window pixels). F11
     // and Alt+Enter switch full screen here and are not reported, so no screen sees them.
     [[nodiscard]] std::vector<Event> poll_events();
@@ -145,7 +150,10 @@ public:
     void resize_unseen(render::Size size);
 
     // A press of a key for test runs, as SDL reports one: the next poll_events() has it. `key` is an SDL keycode.
+    // A key of the number pad also writes its character into an open text field, as the system does.
     void press_unseen(std::uint32_t key, std::uint8_t modifiers, bool num_lock);
+    // A character for test runs, as the system hands it to an open text field; without one nothing happens.
+    void type_unseen(std::uint32_t character);
 
     // Size of the window's drawing area in pixels (high-DPI aware).
     [[nodiscard]] render::Size output_size() const;

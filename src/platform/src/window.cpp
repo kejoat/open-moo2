@@ -8,9 +8,11 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <format>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "monitor_gpu.hpp"
 #include "openmoo2/core/log.hpp"
@@ -144,6 +146,50 @@ std::int64_t now_ms() {
 
 }  // namespace
 
+// The keys that write a character by themselves: the system sends it as text while a field is open.
+constexpr bool writes_text(std::uint32_t key) noexcept {
+    return (key >= 0x20 && key < keys::del) || key == keys::keypad_plus || key == keys::keypad_minus ||
+           (key >= 0xA0 && key < 0x20000000);  // letters of other languages; above it SDL's keys without a character
+}
+
+// The keys that may repeat while they are held in a text field.
+constexpr bool edits_text(std::uint32_t key) noexcept {
+    return key == keys::backspace || key == keys::del || key == keys::left || key == keys::right;
+}
+
+// What stands between a pressed key and the character the system makes of it.
+struct TextKeys {
+    bool on = false;     // a text field is open
+    bool fresh = false;  // a key went down since it was opened
+    bool mute = false;   // the last key counted as a key, or was held when the field opened: its character does not
+    bool extra = false;  // PadKey::extra of the last key
+    std::deque<std::string> unseen;  // the characters of test runs: SDL keeps only a pointer
+
+    // A key goes down; true when the system's character counts and not the key.
+    bool press(const PadKey& pad, std::uint8_t mods, bool repeat) {
+        const bool ctrl = (mods & kModCtrl) != 0;
+        const bool alt = (mods & kModAlt) != 0;
+        fresh = fresh || !repeat;
+        const bool text = on && writes_text(pad.key) && ctrl == alt;  // both together are AltGr
+        mute = !text || !fresh;
+        extra = pad.extra;
+        return text;
+    }
+};
+
+// The code points of a UTF-8 text; a broken one ends it.
+std::vector<std::uint32_t> code_points(const char* text) {
+    std::vector<std::uint32_t> out;
+    for (const char* p = text; p != nullptr && *p != '\0';) {
+        const std::uint32_t c = SDL_StepUTF8(&p, nullptr);
+        if (c == 0 || c == SDL_INVALID_UNICODE_CODEPOINT) {
+            break;
+        }
+        out.push_back(c);
+    }
+    return out;
+}
+
 // The window's SDL objects and what was asked of it.
 struct Window::Impl {
     std::unique_ptr<SDL_Window, WindowDeleter> window;
@@ -163,6 +209,7 @@ struct Window::Impl {
     std::unique_ptr<SdlDisplay> device;
     std::unique_ptr<DisplayControl> display;
     bool key_repeat = false;
+    TextKeys text;
     bool pointer_visible = true;
     bool vsync = true;
     // The look of an old monitor (#307). Declared after the renderer: its parts go first.
@@ -390,18 +437,30 @@ std::vector<Event> Window::poll_events() {
                 mods |= (e.key.mod & SDL_KMOD_SHIFT) != 0 ? kModShift : 0;
                 mods |= (e.key.mod & SDL_KMOD_CTRL) != 0 ? kModCtrl : 0;
                 mods |= (e.key.mod & SDL_KMOD_ALT) != 0 ? kModAlt : 0;
+                const PadKey pad =
+                    pad_key(e.key.key, (e.key.mod & SDL_KMOD_NUM) != 0, (e.key.mod & SDL_KMOD_SHIFT) != 0);
                 if (is_fullscreen_key(e.key.key, mods)) {
                     if (!e.key.repeat) {  // held down it switches once
                         impl_->display->toggle();
                     }
-                } else if (!e.key.repeat || impl_->key_repeat) {
-                    const PadKey pad =
-                        pad_key(e.key.key, (e.key.mod & SDL_KMOD_NUM) != 0, (e.key.mod & SDL_KMOD_SHIFT) != 0);
+                } else if (impl_->text.press(pad, mods, e.key.repeat)) {
+                    break;  // its character follows
+                } else if (!e.key.repeat || impl_->key_repeat || (impl_->text.on && edits_text(pad.key))) {
                     events.push_back(
                         {.type = EventType::key_down, .key = pad.key, .modifiers = mods, .pad_extra = pad.extra});
                 }
                 break;
             }
+            case SDL_EVENT_KEY_UP:
+                impl_->text.mute = false;
+                break;
+            case SDL_EVENT_TEXT_INPUT:
+                if (impl_->text.on && !impl_->text.mute) {
+                    for (const std::uint32_t c : code_points(e.text.text)) {
+                        events.push_back({.type = EventType::text, .key = c, .pad_extra = impl_->text.extra});
+                    }
+                }
+                break;
             case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
             case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
                 impl_->display->system_switched((SDL_GetWindowFlags(impl_->window.get()) & SDL_WINDOW_FULLSCREEN) != 0);
@@ -472,6 +531,36 @@ void Window::resize_unseen(render::Size size) {
     impl_->device->place({0, 0, std::max(size.w, kSmallestWindow.w), std::max(size.h, kSmallestWindow.h)}, false);
 }
 
+// Asked before every round of events; only a change does something.
+void Window::take_text(bool on) {
+    if (on == impl_->text.on) {
+        return;
+    }
+    if (!(on ? SDL_StartTextInput(impl_->window.get()) : SDL_StopTextInput(impl_->window.get()))) {
+        detail::warn_sdl_error(on ? "SDL_StartTextInput" : "SDL_StopTextInput", "");
+    }
+    impl_->text.on = on;
+    impl_->text.fresh = impl_->text.mute = impl_->text.extra = false;
+    OPENMOO2_LOG_DEBUG("platform", "text input {}", on ? "on" : "off");
+}
+
+// The next poll_events() reports it.
+void Window::type_unseen(std::uint32_t character) {
+    if (!impl_->text.on) {
+        OPENMOO2_LOG_DEBUG("platform", "a character of a test run without an open text field: ignored");
+        return;
+    }
+    char utf8[8] = {};
+    SDL_UCS4ToUTF8(character, utf8);
+    SDL_Event e{};
+    e.type = SDL_EVENT_TEXT_INPUT;
+    e.text.windowID = SDL_GetWindowID(impl_->window.get());
+    e.text.text = impl_->text.unseen.emplace_back(utf8).c_str();
+    if (!SDL_PushEvent(&e)) {
+        detail::warn_sdl_error("SDL_PushEvent", std::format("character {:#x}", character));
+    }
+}
+
 // The next poll_events() reports it, as after a press on the keyboard.
 void Window::press_unseen(std::uint32_t key, std::uint8_t modifiers, bool num_lock) {
     SDL_Event e{};
@@ -486,6 +575,13 @@ void Window::press_unseen(std::uint32_t key, std::uint8_t modifiers, bool num_lo
     if (!SDL_PushEvent(&e)) {
         detail::warn_sdl_error("SDL_PushEvent", std::format("key {:#x}", key));
     }
+    const std::uint32_t meant = pad_key(key, num_lock, (modifiers & kModShift) != 0).key;
+    if (impl_->text.on && writes_text(meant) && (modifiers & (kModCtrl | kModAlt)) == 0) {
+        type_unseen(meant == keys::keypad_plus ? '+' : meant == keys::keypad_minus ? '-' : meant);
+    }
+    e.type = SDL_EVENT_KEY_UP;
+    e.key.down = false;
+    SDL_PushEvent(&e);
 }
 
 // The drawing area in pixels.

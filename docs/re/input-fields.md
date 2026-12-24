@@ -160,6 +160,22 @@ Shift turns Num Lock round (Shift + 4: 0x4B00; without Num Lock Shift + 3: `3`).
 The cursor keys of their own do nothing on the map and in these lists either. Some text fields (ruler, save, ship name) know Left, Right and Delete of the cursor
 block (0x4BE0, 0x4DE0, 0x53E0; *static*, 0x1162CC), never those of the pad.
 
+## What the text fields take
+
+*Verified* 2026-12-24 (English 1.31, headless DOSBox with a US keyboard, #874). The same row of characters, `*(}~_+@/:`, was typed into five fields:
+
+| Field | Taken |
+|---|---|
+| home star's name | all but `_`; the save holds them in this order |
+| name of a save | all but `_`; the save holds them too |
+| name of an own race | all but `_` |
+| ruler's name | the same, until the width is used up |
+| ship's name in the ship window | `(`, `)`, `*` seen; at most 14 characters ([`ship-window.md`](ship-window.md)) |
+
+The ship design's field takes 0x20 to 0x7E except `_` (verified before, [`ship-design-screen.md`](ship-design-screen.md) "Names"). `~` is stored, but the fonts have no
+picture for it: a gap. Codes above 0x7E are never taken (0x11A1AD, *static*); the German edition draws its umlauts in the place of `[ ] { } # $ |`
+([`formats/lbx-text.md`](formats/lbx-text.md)). **Not looked at:** the fields of the diplomacy chat between people, the net and modem screens.
+
 ## In the remake
 
 Colonists in hand hang over a lit button (*verified* on the colony screen, the colonies list and the box that sends them; `Screen::draw_over_held`).

@@ -286,6 +286,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                     break;
                 }
                 case platform::EventType::mouse_leave:
+                case platform::EventType::text:  // never asked for here
                 case platform::EventType::resized:
                     break;
             }

@@ -94,6 +94,19 @@ void draw_scene(render::Framebuffer8& canvas);
 // Platform key (SDL keycode + kMod* bits) to a screen key; unnamed keys give Key::other.
 [[nodiscard]] ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept;
 
+// What a text field takes (#874).
+enum class FieldText : std::uint8_t {
+    original,  // Classic: 0x20 to 0x7E without the underscore, as the original's fields
+    game,      // a name of the game in the Remake: 0x20 to 0x7D without the underscore
+    german,    // the same with German data: its fonts draw the umlauts in the place of seven of these characters
+    own,       // a text of the Remake's own windows: all of 0x20 to 0x7D and the umlauts
+};
+// A character of the system's keyboard as the key press the fields know (the character as it is, never with `shift` for
+// a letter of the game's fonts); none for a character the field does not take.
+[[nodiscard]] std::optional<ui::InputEvent> typed_event(std::uint32_t character, FieldText field) noexcept;
+// The same press for a screen that has no text field any more: the key with this character.
+[[nodiscard]] ui::InputEvent as_key(ui::InputEvent typed) noexcept;
+
 // What differs between the data folder's edition and the one a 1.31 save expects (official 1.31 data): one sentence per
 // difference, empty when the data fits. Only notes, never a refusal.
 [[nodiscard]] std::vector<std::string> edition_notes(const content::Detection& detection);
