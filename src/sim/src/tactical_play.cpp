@@ -539,7 +539,8 @@ int TacticalBattle::move_missile(int m, int x, int y, int step) {
     y = s16(y);
     step = s16(step);
     const int weapon = K.i16(m, mf::weapon);
-    if (w_kind(weapon) == 4 && K.u8(m, mf::target_is_stack) == 0) {
+    // 1.31 lets fighters aim to the right of the target's middle (fix.combat.fighter_aim_point: at the middle).
+    if (w_kind(weapon) == 4 && K.u8(m, mf::target_is_stack) == 0 && !r_.fixes.fighter_aim_point) {
         const int hull = ships().u8(K.i16(m, mf::target), sf::hull_class);
         x = s16(x + t_.hit_radius[static_cast<std::size_t>(std::min(hull, 8))] / 2);
     }

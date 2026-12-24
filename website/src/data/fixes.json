@@ -2728,6 +2728,62 @@
 			]
 		},
 		{
+			"id": "fix.combat.fighter_aim_point",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Fighters strike alike from every side",
+				"de": "Jäger treffen von jeder Seite gleich"
+			},
+			"sees": {
+				"en": "Fighters started beside the target strike at once from one side and wait a turn on the other.",
+				"de": "Jäger, die neben dem Ziel starten, treffen von einer Seite sofort und warten auf der anderen eine Runde."
+			},
+			"when": {
+				"en": "When the carrier stands close to the target.",
+				"de": "Wenn das Trägerschiff nahe am Ziel steht."
+			},
+			"right": {
+				"en": "The side must not matter.",
+				"de": "Die Seite darf keine Rolle spielen."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Fighters fly to the middle of the target. Beside it they strike at once from every side.",
+				"de": "Jäger fliegen zur Mitte des Ziels. Direkt daneben treffen sie von jeder Seite sofort."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D52"
+			},
+			"issue": 764,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 764
+				}
+			]
+		},
+		{
 			"id": "fix.combat.fighter_beam_maximum",
 			"state": "switch",
 			"group": "combat",

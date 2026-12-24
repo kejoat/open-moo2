@@ -545,6 +545,18 @@ TEST_CASE("damage repairs: a bombardment uses every planet breaker, also with on
     });
 }
 
+TEST_CASE("damage repairs: fighters strike alike from the left and the right (#764)", "[tactical]") {
+    both("fix.combat.fighter_aim_point", [](const std::string& id, bool repaired) {
+        Arena a(id);
+        a.stack(kFighters, kMe, kFoe, 4);
+        const int left = Access::steps_to_hit(a.battle(), 0, kFoe, -200, 4);
+        const int right = Access::steps_to_hit(a.battle(), 0, kFoe, 200, 4);
+        CAPTURE(left, right);
+        CHECK((left == right) == repaired);
+        CHECK(right < 100);
+    });
+}
+
 TEST_CASE("damage repairs: the speed of the animations does not change a battle (#744, #745, #748)", "[tactical]") {
     both("fix.combat.screen_independent_rules", [](const std::string& id, bool repaired) {
         int different = 0;
