@@ -548,6 +548,11 @@ private:
             who_and_place({"do", "who", "place", "orbit", "number"}, CampaignOrderKind::give_building);
             out.orbit = whole_in(v, "orbit", kMaxOrbit, -1);
             out.number = need_whole(v, "number", what, 1, kMaxBuilding);
+            if (!sim::building_stays(out.number)) {
+                problem(v.line, std::format("the building {} does not stay in a colony: it changes the planet and is "
+                                            "used up",
+                                            out.number));
+            }
         } else if (name == "create_colony") {
             who_and_place({"do", "who", "place", "orbit", "count"}, CampaignOrderKind::create_colony);
             out.orbit = whole_in(v, "orbit", kMaxOrbit, -1);

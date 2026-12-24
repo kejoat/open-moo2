@@ -425,3 +425,14 @@ TEST_CASE("campaign: an event may be the only way to win a map", "[campaign]") {
     CHECK(contains(told(with(optional, event, event + ", { \"do\": \"end_map\", \"outcome\": \"lost\" }")),
                    "nothing wins this map"));
 }
+
+TEST_CASE("campaign: a building that does not stay is no present", "[campaign]") {
+    const std::string event = "{ \"do\": \"message\", \"from\": \"rival\", \"text\": \"hello\" }";
+    for (const int number : {11, 17, 37, 44, 48}) {
+        INFO("building " << number);
+        CHECK(contains(told(with(small_campaign(), event,
+                                 "{ \"do\": \"give_building\", \"who\": \"rival\", \"place\": \"gate\", \"number\": " +
+                                     std::to_string(number) + " }")),
+                       "does not stay"));
+    }
+}
