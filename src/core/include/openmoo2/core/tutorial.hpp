@@ -32,10 +32,13 @@ enum class TutorialPlace : std::uint8_t {
 enum class TutorialStep : std::uint8_t { start, look, research, build, colonists, scout, settle, turn, talk, end };
 inline constexpr std::size_t kTutorialSteps = 10;
 
-// A screen on which a step's box shows (ui::Screen::name), with the place it marks there.
+// A screen on which a step's box shows (ui::Screen::name), with the place it marks there and, where the step's own text
+// would not fit any more, the text for it.
 struct TutorialScreen {
     std::string_view screen{};
     TutorialPlace place = TutorialPlace::none;
+    std::string_view english{};
+    std::string_view german{};
 };
 inline constexpr std::size_t kTutorialScreens = 3;
 
@@ -73,6 +76,9 @@ public:
     [[nodiscard]] const TutorialEntry& entry() const noexcept { return tutorial_steps()[index_]; }
     // The place to mark on `screen`; nullopt = the box does not show there.
     [[nodiscard]] std::optional<TutorialPlace> place_on(std::string_view screen) const noexcept;
+
+    // What the box says on `screen`: the text for it, else the step's.
+    [[nodiscard]] std::string_view text_on(std::string_view screen, bool german) const noexcept;
 
     // The program shows `screen` with these facts. Moves on over every step that is done; true when the step changed.
     bool observe(std::string_view screen, const TutorialFacts& facts) noexcept;

@@ -36,6 +36,10 @@ TEST_CASE("tutorial: the table holds every step once, in order, with both texts"
         CHECK(entry.english.size() <= 190);  // six lines of the box
         CHECK(entry.german.size() <= 190);
         CHECK_FALSE(entry.screens[0].screen.empty());
+        for (const TutorialScreen& screen : entry.screens) {
+            CHECK(screen.english.empty() == screen.german.empty());
+            CHECK((screen.english.size() <= 190 && screen.german.size() <= 190));
+        }
     }
 }
 
@@ -93,6 +97,15 @@ TEST_CASE("tutorial: with an empire met the talk waits for the audience", "[core
     CHECK_FALSE(run.observe("audience", f));
     CHECK(run.observe("races", f));
     CHECK(run.index() == at(TutorialStep::end));
+}
+
+TEST_CASE("tutorial: the talk says something else once its screen is open (#557)", "[core][tutorial]") {
+    const TutorialRun run(static_cast<int>(TutorialStep::talk));
+    for (const bool german : {false, true}) {
+        CHECK(run.text_on("galaxy-map", german) == (german ? run.entry().german : run.entry().english));
+        CHECK(run.text_on("races", german) != run.text_on("galaxy-map", german));
+    }
+    CHECK(run.text_on("races", false) != run.text_on("races", true));
 }
 
 TEST_CASE("tutorial: every step can be skipped, and an older game is measured anew", "[core][tutorial]") {

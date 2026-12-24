@@ -24,7 +24,8 @@ Status 2026-12-24, proposal for a tutorial game below. Remake only. Wanted by th
   the fields of the listed empires and the buttons of the race screen, the rows of the colonies list and its sort bar,
   the colony's upper part with LEADERS and RETURN, the menu of the main menu and the button bar of the map. No button
   of the tutorial lies on a button of the game (the value boxes right of the map may lie under the box's body). Beside
-  a large fleet box at 640 columns the box is 300 wide instead of 320.
+  a large fleet box at 640 columns the box is 300 wide instead of 320; on the race relations it stays within one column of
+  plates and is 282 wide at 640 columns (#557), so that it never lies over the pipe between them.
 - **No room:** the box is left out and only the mark is drawn (the race screen with all seven empires listed, a
   colonies list with more than six colonies). Fields without an empire may be covered: nothing else is free there.
 - **Every step** has SKIP STEP; the box has END GUIDE.
@@ -64,7 +65,7 @@ size: lower left, else upper left, lower right, upper right, then the middle of 
 | galaxy map, fleet box | the map window |
 | colonies list | the table; with more than four colonies down to the sort bar |
 | colony | the edges of the landscape, the panel above, the row of the garrison below |
-| race relations | the plates |
+| race relations | the plates of one of the two columns |
 
 While a box stands over the main menu, the credits rest; afterwards they begin anew.
 
@@ -80,7 +81,7 @@ While a box stands over the main menu, the credits rest; afterwards they begin a
 | 6 | Send a ship | an own fleet | one more own fleet has a course |
 | 7 | Found a colony | a fleet with a colony ship | one more colony |
 | 8 | End the turn | TURN | the stardate moved on |
-| 9 | Talk to another empire | RACES | an audience was opened; skipped by itself while no empire is known |
+| 9 | Talk to another empire (on the race relations the box says how, `TutorialScreen::english`) | RACES | an audience was opened; skipped by itself while no empire is known |
 | 10 | The end | none | CLOSE |
 
 "Changed" is measured against the state when the step began. A loaded older game or another seat starts the

@@ -169,6 +169,26 @@ TEST_CASE("tutorial box: in its corner it has the same distance to both edges of
     CHECK(gaps.high == ui::kTutorialGap);
 }
 
+TEST_CASE("tutorial box: on the race relations it stands within one column of plates (#557)", "[ui][tutorial]") {
+    for (const render::Size picture : {render::Size{640, 480}, {700, 480}, {854, 480}, {960, 540}, {1280, 720}}) {
+        // The plates' outer edges; at 640 columns the pipe between them takes 312 to 327.
+        const std::int32_t half = (picture.w - 640) / 2;
+        for (std::size_t rows = 1; rows <= 6; ++rows) {
+            const ui::TutorialKeep keep = ui::tutorial_keep_free("races", {.rows = rows}, picture);
+            for (std::size_t turn = 0; turn < 6; ++turn) {
+                CAPTURE(picture.w, picture.h, rows, turn);
+                const auto at = ui::tutorial_layout(std::nullopt, keep, picture, 2, turn);
+                REQUIRE(at);
+                const std::int32_t end = at->box.x + at->box.w;
+                const bool left = at->box.x >= 14 + ui::kTutorialGap && end <= 312 + half - ui::kTutorialGap;
+                const bool right =
+                    at->box.x >= 328 + half + ui::kTutorialGap && end <= picture.w - 14 - ui::kTutorialGap;
+                CHECK((left || right));
+            }
+        }
+    }
+}
+
 TEST_CASE("tutorial box: in the main menu it stands above the device of the frame where it reaches it",
           "[ui][tutorial]") {
     const auto low = [](std::int32_t width) {
