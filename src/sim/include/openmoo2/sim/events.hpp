@@ -48,7 +48,7 @@ enum class EventEffectKind : std::uint8_t {
     leader_lost,        // leader
     ship_lost,          // ship
     research_complete,  // empire, field, 1
-    spawn_monster,      // type, star, 1
+    spawn_monster,      // the monster's owner code, star, 1
     colony_dies,        // colony, -1
     ship_lost_of,       // empire
 };
