@@ -865,7 +865,7 @@ std::string monster_name(Assets& assets, int owner) {
     constexpr std::array<std::size_t, 6> kNames{659, 173, 246, 272, 281, 324};  // E strings of the owners 9..14
     const auto at = static_cast<std::size_t>(owner - 9);
     auto e = assets.e_strings();
-    if (owner < 9 || at >= kNames.size() || !e) {
+    if (owner < 9 || at >= kNames.size() || !e) {  // not an empire: a guardian or monster, see above
         return {};
     }
     const auto name = (*e)->at(kNames[at]);

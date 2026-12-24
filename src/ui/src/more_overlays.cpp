@@ -23,7 +23,7 @@ constexpr Glyph kGrows{".......", "...#...", "..###..", ".#####.", "#######", ".
 constexpr Glyph kShrinks{".......", "#######", ".#####.", "..###..", "...#...", ".......", "......."};
 constexpr Glyph kFull{".......", ".......", "#######", ".......", "#######", ".......", "......."};
 constexpr Glyph kPickaxe{".####..", "....##.", "....###", "...#.##", "..#...#", ".#....#", "#......"};
-constexpr std::int32_t kGlyphSide = 7;
+constexpr std::int32_t kGlyphSide = 7;  // not an empire: pixels
 
 // A small glyph with an outline, inside the clip.
 void draw_glyph(Surface& surface, const Glyph& glyph, render::Point at, std::uint8_t colour, std::uint8_t outline) {

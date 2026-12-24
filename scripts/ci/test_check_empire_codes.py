@@ -35,6 +35,24 @@ class CheckEmpireCodesTest(unittest.TestCase):
             with self.subTest(line):
                 self.assertFalse(self.found(line))
 
+    def test_constants(self):
+        # The colonies list took the people of empires 8 and 9 for androids and natives by such constants (#788).
+        def found(text: str) -> bool:
+            return bool(check_empire_codes.check_constants(text, {"kInHeader"}))
+
+        for text in ("constexpr std::uint8_t kFarmerKind = 9, kFixedKind = 8;\nif (pop.empire == kFixedKind) {",
+                     "constexpr std::uint8_t kStays = 9;\nif (row_at(row)->view.pops[*pop].empire == kStays) {",
+                     "constexpr int kOther{0xA};\nreturn kOther <= fleet.owner;", "if (owner >= sim::kInHeader) {",
+                     "if (S.u8(i, sf::owner) == kInHeader) {"):
+            with self.subTest(text):
+                self.assertTrue(found(text))
+        for text in ("constexpr int kFew = 3;\nif (owner < kFew) {", "constexpr int kRows = 8;\nif (row < kRows) {",
+                     "constexpr int kLate = 7;\nif (race == kLate) {", "if (owner == kNobody) {",
+                     "constexpr int kLines = 8;\nfor (int p = 0; p < kLines; ++p) {", "if (lay.special_index(owner) >= kInHeader) {",
+                     "if (p < kInHeader) {  // not an empire: a pixel", "// owner < kInHeader"):
+            with self.subTest(text):
+                self.assertFalse(found(text))
+
     def test_fields_per_empire(self):
         lists = ("kStarArrays{{{0x42, 1}}};\nkStarMasks{0x2A,\n 0x33};\nint kStarMaskArray = 0x2B;\n"
                  "kPlayerArrays{{{0x627, 1}}};\nkPlayerMasks{0xE60};\nkColonyArrays{{{0xB4, 2, 10, 15}}};\n")
@@ -92,18 +110,20 @@ class CheckEmpireCodesTest(unittest.TestCase):
                      "known = static_cast<EmpireMask>(sim::empire_mask(raw, kKnown));"):
             with self.subTest(line):
                 self.assertFalse(check_empire_codes.check_run_time(line))
+        # The eight colours of a letter are no empires, the rest counts in the drawing code too.
+        self.assertFalse(check_empire_codes.check_run_time("std::array<std::uint8_t, 8> colours{};", arrays=False))
+        self.assertTrue(check_empire_codes.check_run_time("for (int e = 0; e < 8; ++e) {", arrays=False))
 
     def test_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
             lists = Path(__file__).resolve().parents[2] / check_empire_codes.FIELD_LISTS
-            for name, text in {check_empire_codes.FIELD_LISTS: lists.read_text(encoding="utf-8"), "src/sim/src/a.cpp": "int x;\nif (owner < 8) {}\n", "src/ui/src/b.cpp": "owner < 8\n",
+            for name, text in {check_empire_codes.FIELD_LISTS: lists.read_text(encoding="utf-8"), "src/sim/src/a.cpp": "int x;\nif (owner < 8) {}\n", "src/ui/src/b.cpp": "std::array<std::uint8_t, 8> c;\nowner < 8\n", "src/other/c.cpp": "owner < 8\n",
                                "src/sim/include/empire_layout.hpp": "owner < 8\n"}.items():
                 path = Path(tmp) / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8")
             problems = check_empire_codes.check(Path(tmp))
-        self.assertEqual(len(problems), 1)
-        self.assertTrue(problems[0].startswith("src/sim/src/a.cpp:2:"))
+        self.assertEqual([p.split(" ")[0] for p in problems], ["src/sim/src/a.cpp:2:", "src/ui/src/b.cpp:2:"])
 
     def test_this_repository(self):
         self.assertEqual(check_empire_codes.check(Path(__file__).resolve().parents[2]), [])

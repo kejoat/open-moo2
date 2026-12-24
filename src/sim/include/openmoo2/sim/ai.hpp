@@ -90,7 +90,8 @@ struct AiNeeds {
 private:
     // Entry p of the original's array at `first`, or the bytes from `in_block` on in the block of an empire from 8 on.
     [[nodiscard]] static constexpr int place(int first, int size, int p, int in_block) noexcept {
-        return p < wide::kOld ? first + size * p : kAiNeedsEnd + (p - wide::kOld) * kBlock + in_block;
+        const bool old = p < wide::kOld;  // not an empire code: the places of the original record
+        return old ? first + size * p : kAiNeedsEnd + (p - wide::kOld) * kBlock + in_block;
     }
 };
 

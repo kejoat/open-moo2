@@ -50,7 +50,11 @@ constexpr int kModThree = 0x80;     // three pulses one after the other
 constexpr int kModStrong = 0x10;    // heavy mount
 constexpr int kModEnvelop = 0x100;  // surrounds the target
 constexpr int kModThin = 0x20;
-constexpr int kMonsterOwner = 8;
+
+// `owner` is no owner code here: at most 7 for every empire, 8 for any other side, however many empires play.
+bool of_an_empire(const TacticalBeamShip& ship) noexcept {
+    return ship.owner < 8;  // not an empire's number, see above
+}
 
 // How a weapon's beam looks.
 struct Look {
@@ -446,8 +450,7 @@ Point Plan::fire_point(int weapon, int count, int index) const {
     if (art_ == nullptr || e_.ship <= 0 || (n % 2 == 1 && index == n - 1)) {
         return {};
     }
-    const std::size_t of =
-        v_.from.owner < kMonsterOwner ? ship_block(static_cast<std::size_t>(v_.from.colour)) & 7U : 0U;
+    const std::size_t of = of_an_empire(v_.from) ? ship_block(static_cast<std::size_t>(v_.from.colour)) & 7U : 0U;
     const auto& table = art_->fire_points.at(of);
     const int side = sim::Combat::facing_shield(e_.bearing);
     const auto at = static_cast<std::size_t>(v_.from.picture * 8 + (index + side) % 4 * 2);
@@ -507,7 +510,7 @@ void Plan::fire(std::size_t slot) {
         }
     }
     const int points =
-        e_.ship < 1 || v_.from.owner >= kMonsterOwner || field_ == Field::source ? 1 : fire_points(s.weapon, s.count);
+        e_.ship < 1 || !of_an_empire(v_.from) || field_ == Field::source ? 1 : fire_points(s.weapon, s.count);
     for (int p = 0; p < points; ++p) {
         const Point at = fire_point(s.weapon, s.count, p);
         const Point a{from_.x + at.x, from_.y + at.y};
