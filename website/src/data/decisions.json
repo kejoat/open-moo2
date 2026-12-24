@@ -2,6 +2,43 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q78",
+			"when": "now",
+			"issue": 532,
+			"title": "Tutorial: the list of its 32 steps, before the final texts are written",
+			"asked": "2026-12-24",
+			"about": "The tutorial can now be played as a small campaign, from the first screen to both endings: 32 steps, 8 turns, about 15 minutes (the minutes are estimated). It is a trial with working texts. After your yes come the final texts in both languages, then independent testers. In every step only the glowing place reacts; SKIP STEP does the step for the player; settings, help and the game menu always work; nothing is saved. New against the first list: at first there is only the scout; the colony ship comes in turn 2, the warships and transports in turn 5, when they are needed. You have two warships of your own, and each destroys one of the two weak guards, both in one round. The steps stand with the pictures below, each with its reason in brackets.",
+			"pictures": [
+				{ "title": "Steps 1 to 7, the beginning: choice a at the left, choice b at the right", "note": "1 Look at the settings of a new game and confirm (all is set to easy and small). 2 Confirm the rules (they repair faults of the original). 3 Take the marked race (good at research, no weakness). 4 Name of the ruler. 5 Colour of ships and stars. 6 Name of the home star. 7 Look at the home star (everything begins here).", "images": [
+					{ "file": "q78-1.webp", "label": "a: step 1, the screens of a new game", "alt": "New game screen with the box of the tutorial, ACCEPT glows", "width": 640, "height": 480 },
+					{ "file": "q78-2.webp", "label": "b: at once on the star map (step 7)", "alt": "Star map with the box of the tutorial, the home star is marked", "width": 640, "height": 480 }
+				] },
+				{ "title": "Steps 8 to 10: research, building, people", "note": "8 Choose the laboratory (more research for the whole game). 9 Build freighters (they carry food to hungry colonies). 10 Move one worker to research (9 becomes 14; nothing large can be built yet).", "images": [
+					{ "file": "q78-3.webp", "label": "Step 8: the marked project is brighter", "alt": "Research window, one project is brighter", "width": 640, "height": 480 },
+					{ "file": "q78-4.webp", "label": "Step 10: put the worker down in the marked row", "alt": "Colony screen, the row of research is marked", "width": 640, "height": 480 }
+				] },
+				{ "title": "Steps 11 to 22: a second colony, a neighbour, war", "note": "11 Send the scout to the next star (look before you send people). 12 End two turns (everybody moves at the same time). 13 Send the colony ship to the best planet found (food, minerals, room). 14 End two turns. 15 Found the colony (more people, more industry, longer reach). 16 Watch the landing, look at the colony. 17 End the turn (now others notice you). 18 Another empire greets you (contact comes from colonies near each other). 19 Audience, only look (each request costs goodwill). 20 Declare war (one way to a planet you cannot settle). 21 Send two warships and two transports (transports need escort; before the colony the star was out of reach). 22 End three turns.", "images": [
+					{ "file": "q78-5.webp", "label": "Step 13: the best planet", "alt": "List of planets, the first line is marked", "width": 640, "height": 480 },
+					{ "file": "q78-6.webp", "label": "Step 21: send the fleet to the marked star", "alt": "Star map with the fleet box, the target star is marked", "width": 640, "height": 480 }
+				] },
+				{ "title": "Steps 23 to 30: the battle, one round", "note": "23 Attack the planet (only then you decide about the colony). 24 Read two pages (whose turn it is; weapons, shield, hull). 25 Find the enemy on the small map, fly closer (near shots hit harder). 26 Fire: the first guard is gone. 27 End this ship's turn (one ship after the other). 28 Fly closer with the second ship. 29 Fire: the second guard is gone. 30 End the turn, the battle is over.", "images": [
+					{ "file": "q78-7.webp", "label": "Step 26: fire", "alt": "Battle, the enemy ship is marked", "width": 640, "height": 480 },
+					{ "file": "q78-8.webp", "label": "Step 30: both are gone", "alt": "Battle, no enemy ship is left, DONE glows", "width": 640, "height": 480 }
+				] },
+				{ "title": "Steps 31 and 32: the end", "note": "31 Choose: invade (eight squads against one, the planet is yours) or bombard (quick, but nothing is left). 32 Watch it. The closing box says what was learned and what to do next, then the main menu.", "images": [
+					{ "file": "q78-9.webp", "label": "Step 31: invade or bombard", "alt": "Window over the planet, INVADE and BOMBARD glow", "width": 640, "height": 480 },
+					{ "file": "q78-10.webp", "label": "The closing box", "alt": "Closing box of the tutorial over the star map", "width": 640, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Yes, this list", "means": "The final texts are written for these 32 steps. The tutorial begins with the screens of a new game, everything set, each explained in a sentence or two (your wish of 23 December)." },
+				{ "key": "b", "name": "This list, but begin on the star map", "means": "Steps 1 to 5 go: race, colour and settings are simply given. A little shorter, but the screens of a new game are never explained." },
+				{ "key": "c", "name": "Change something", "means": "Write the numbers of the steps and what should be different." }
+			],
+			"recommend": "a",
+			"why": "The closing box sends the player to New Game: whoever has seen those screens once finds the way there alone."
+		},
+		{
 			"id": "Q77",
 			"when": "later",
 			"issue": 996,
