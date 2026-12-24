@@ -35,7 +35,7 @@ enum class Fault : std::uint8_t { none, error, instructions, memory };
 
 struct EngineResult {
     Fault fault = Fault::none;
-    std::string message{};           // "main.lua:3: ...", empty if there is no fault
+    std::string message{};           // "main.lua:3: ...", empty if there is no fault; the script chooses the words
     std::string traceback{};         // where in the script, for the log
     std::uint64_t instructions = 0;  // used
     std::uint32_t events = 0;        // load(): one bit per Event the script listens to
@@ -57,14 +57,16 @@ public:
                                            const Limits& limits) = 0;
 };
 
-// Why and when a script was stopped, for the box to the player and for the save.
+// Why and when a script was stopped, for the box to the player and for the save. No words of the script: it could write
+// a false warning into the box (#710). They are in the log and in ScriptHost::detail().
 struct ScriptStop {
     Fault fault = Fault::error;
     Event event = Event::turn_start;
     std::int64_t turn = 0;
-    std::string message{};
     bool operator==(const ScriptStop&) const = default;
 };
+// The stop as one sentence with fixed words, for the log and as the model of the box.
+[[nodiscard]] std::string describe(const ScriptStop& stop);
 
 // What a save has to keep of a script (its lasting values are flags and counters of the campaign).
 struct ScriptState {
@@ -77,12 +79,17 @@ struct ScriptState {
 // Why a text cannot be a script at all: too long, compiled code, zero bytes, broken UTF-8. Empty if it can.
 [[nodiscard]] std::string check_script_text(std::string_view text);
 
+// Words of a script for the log or an author's tool: always valid UTF-8, one line, nothing invisible and nothing that
+// turns the direction of writing; everything else is shown as its number. Cut after `max_bytes`.
+[[nodiscard]] std::string clean_text(std::string_view text, std::size_t max_bytes);
+
 class ScriptHost {
 public:
-    // Loads the script. Returns "" when it runs, else a sentence why not; then there is no script. `engine` must live
-    // as long as the host. In Classic nothing is looked at, the engine is never called.
+    // Loads the script. Returns "" when it runs, else a sentence why not, in fixed words; then there is no script.
+    // `engine` must live as long as the host. In Classic nothing is looked at, the engine is never called.
     [[nodiscard]] std::string start(GameMode mode, std::string text, ScriptEngine& engine, const Limits& limits = {});
-    // Goes on from a save; call it after start(). A stopped script stays stopped.
+    // Goes on from a save; call it after start(). A stopped script stays stopped. Values that a game cannot have
+    // written are brought into their limits.
     void restore(ScriptState state);
 
     [[nodiscard]] bool wants(Event event) const noexcept {
@@ -96,10 +103,13 @@ public:
     }
 
     [[nodiscard]] const ScriptState& state() const noexcept { return state_; }
+    // What went wrong last, in the words of the script or of Lua (clean_text). For authors, never for the player's box
+    // and not in the save.
+    [[nodiscard]] const std::string& detail() const noexcept { return detail_; }
 
 private:
     void dispatch(const EventInfo& event, CampaignAccess& campaign);
-    void stop(Fault fault, const EventInfo& event, std::string message, std::string_view traceback);
+    void stop(Fault fault, const EventInfo& event, std::string_view message, std::string_view traceback);
 
     std::uint32_t events_ = 0;  // one bit per event the script listens to; 0 = no script, or stopped
     bool running_ = false;
@@ -107,6 +117,7 @@ private:
     std::string text_;
     Limits limits_;
     ScriptState state_;
+    std::string detail_;
 };
 
 }  // namespace openmoo2::scripting

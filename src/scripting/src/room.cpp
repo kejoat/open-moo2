@@ -35,7 +35,7 @@ std::string error_text(lua_State* lua, int index) {
     if (lua_type(lua, index) == LUA_TSTRING) {
         std::size_t length = 0;
         const char* text = lua_tolstring(lua, index, &length);
-        return log::untrusted(std::string_view(text, length), kMaxErrorText);
+        return clean_text(std::string_view(text, length), kMaxErrorText);
     }
     if (lua_isinteger(lua, index) != 0) {
         return std::format("{}", lua_tointeger(lua, index));
@@ -323,7 +323,7 @@ void Room::print(std::string_view line) {
     if (++printed_ > kMaxPrintLines) {
         return;
     }
-    const std::string text = log::untrusted(line, kMaxPrintBytes);
+    const std::string text = clean_text(line, kMaxPrintBytes);
     if (print_) {
         print_(text);
     } else {
