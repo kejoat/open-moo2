@@ -816,7 +816,12 @@ TEST_CASE("audience scene: another human who wants more is offered what the firs
     CHECK(screen.state().level == ui::AudienceLevel::main);
     ask_for_more();
     screen.handle(click_at(60, entry_y(0)));
-    screen.handle(click_at(60, entry_y(0)));  // the only star
+    const ui::Transition asked = screen.handle(click_at(60, entry_y(0)));  // the only star
+    CHECK(asked.kind == ui::Transition::Kind::renew);  // the scene fades out first and does not fade in (#291)
+    CHECK(asked.fade_out);
+    CHECK_FALSE(asked.fade_in);
+    CHECK(screen.state().level != ui::AudienceLevel::system_ask);
+    screen.renewed();
     CHECK(screen.state().level == ui::AudienceLevel::system_ask);
     CHECK(screen.state().message == "this?");
     screen.handle(click_at(60, 123 + 4));  // the two answers stand higher than the other menus

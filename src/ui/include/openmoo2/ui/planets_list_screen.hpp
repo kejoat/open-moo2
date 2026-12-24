@@ -137,9 +137,16 @@ struct PlanetsListState {
     std::string warning{};      // its text
 };
 
-// The state on entering: the original's defaults (sort by climate, only "in range" on), the list built and sorted,
-// scrolled to the top with the thumb at the top.
-[[nodiscard]] PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view);
+// The sort button and the restrictions: the original keeps them while the program runs, also for the next human at the
+// computer and after loading (docs/re/planets-list.md). The start values are the original's: climate, only "in range".
+struct PlanetsListChoices {
+    sim::PlanetsFilters filters{};
+    sim::PlanetsSort sort = sim::PlanetsSort::climate;
+};
+
+// The state on entering: the list built and sorted for `choices`, scrolled to the top with the thumb at the top.
+[[nodiscard]] PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view,
+                                                          const PlanetsListChoices& choices = {});
 
 // The centre of a star's marker on the small map (galaxy coordinates scaled into the map box).
 [[nodiscard]] render::Point map_star_at(const sim::PlanetsListView& view, std::size_t index,
@@ -232,6 +239,8 @@ public:
     // outpost icon's mouse field lies beside its picture, and the row's nearest ship is meant. Remake (default): every
     // icon takes a click where it is drawn and means the ship it stands for.
     void set_original_icon_fields(bool on) noexcept { original_icon_fields_ = on; }
+    // Classic: opens with the sort order and the restrictions of the last visit and writes every change back.
+    void keep_choices(std::shared_ptr<PlanetsListChoices> kept);
     // After an order the app hands over the rebuilt view and pictures (nullopt = nothing changed since).
     struct Update {
         sim::PlanetsListView view;
@@ -262,10 +271,12 @@ private:
     void scan_hovered_row();
     [[nodiscard]] std::optional<Transition> icon_clicked(render::Point at);
     void register_icon_fields();
+    void store_choices() const;  // a sort button or a restriction was used
 
     sim::PlanetsListView view_;
     std::shared_ptr<const PlanetsListArt> art_;
     PlanetsListState state_{};
+    std::shared_ptr<PlanetsListChoices> kept_{};  // null: every visit starts with the start values
     BarHold bar_hold_{};
     Send send_{};
     Undo undo_{};

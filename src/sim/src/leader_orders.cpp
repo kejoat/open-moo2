@@ -18,6 +18,7 @@ constexpr int kShipKind = 0x11, kShipOwner = 0x63, kShipMode = 0x64, kShipStar =
               kShipLeader = 0x74, kShipModeFree = 5;
 constexpr int kStarX = 0x0F, kStarY = 0x11, kStarColonies = 0x38, kStarLeader = 0x42;
 constexpr int kPlanetStar = 2;
+constexpr int kColonyOwner = 0, kColonyCapitol = 0x13F;
 constexpr int kIdle = 0, kAtWork = 1, kPooled = 2, kOffered = 4;
 constexpr int kTravelTurns = 5;
 
@@ -25,6 +26,24 @@ constexpr int kTravelTurns = 5;
 LeaderOrderResult refuse(LeaderRefusal why, std::string message, std::int32_t bc = 0) {
     OPENMOO2_LOG_DEBUG("sim", "leader order refused: {}", message);
     return {.refusal = why, .message = std::move(message), .bc = bc};
+}
+
+// What the popup of an offer draws when it opens (0xC5FB0): it stands for the colony with the capitol; an empire
+// without one gets a colony by lot, one draw for each it owns. The colony itself is never seen.
+void draw_offer_colony(TurnState& ts, int player) {
+    std::uint32_t own = 0;
+    for (int c = 0; c < ts.num_colonies; ++c) {
+        if (ts.colonies.u8(c, kColonyOwner) != player) {
+            continue;
+        }
+        if (ts.colonies.u8(c, kColonyCapitol) != 0) {
+            return;
+        }
+        ++own;
+    }
+    for (std::uint32_t n = 1; n <= own; ++n) {
+        (void)ts.rng.rnd(n);
+    }
 }
 
 // The capital's star (the leaders' pool is there), and the star at a map position.
@@ -264,6 +283,7 @@ LeaderOrderResult answer_leader_offer(TurnState& ts, const TurnRules& rules, Pla
         return refuse(LeaderRefusal::cannot_afford,
                       std::format("leader {} costs {} BC, the treasury holds {} BC", *lid, cost, have), cost - have);
     }
+    draw_offer_colony(ts, me);
     if (std::string e = run_leader_routine(ts, rules, [&](Leaders& l) { l.commit(*lid, me, accept); }); !e.empty()) {
         return refuse(LeaderRefusal::not_possible, std::move(e));
     }

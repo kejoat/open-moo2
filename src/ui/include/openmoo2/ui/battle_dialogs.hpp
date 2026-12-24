@@ -74,6 +74,9 @@ struct CombatReport {
     // The title's outline is the true black: after the target window the original's palette still holds it, after the
     // window "attacked" it does not (the nearest dark colour is used; #272).
     bool black_outline = false;
+    // Classic: the palette of the target window shown before. Its planets' colours stay in the original's palette, and
+    // the box takes its nearest colours from them too (#291). Null: no such window, or the Remake.
+    std::shared_ptr<const formats::Vga6Palette> screen_before{};
 };
 
 // The lines of the box in the original's layout: each text with its x offset (from the text area's left edge, 150) or

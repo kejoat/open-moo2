@@ -649,6 +649,12 @@ void CombatReportScreen::draw(Surface& surface) {
     for (const CombatReportText& t : texts) {
         last_line = std::max(last_line, t.line);
     }
+    if (report_.screen_before) {
+        formats::Vga6Palette palette = surface.palette();
+        std::copy(report_.screen_before->begin() + kPlanetPaletteFirst, report_.screen_before->end(),
+                  palette.begin() + kPlanetPaletteFirst);
+        surface.set_palette(palette);
+    }
     // The box holds the lines and sits like a notice of that many lines (the title is part of its top picture).
     const std::int32_t text_height = (last_line + 1) * kCombatReportLinePitch - 1;
     const NoticeLayout geo = draw_notice_frame(surface, *art_, text_height);

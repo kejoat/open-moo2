@@ -397,3 +397,59 @@ TEST_CASE(
     REQUIRE(t->shown() == "next-player");
     save_and_look(given, *t);
 }
+
+TEST_CASE("hotseat: who answers in a talk sits at the computer until the talk goes back (#596, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const Given given;
+    for (const std::uint16_t asker : {std::uint16_t{0}, std::uint16_t{1}}) {
+        const int other = asker == 0 ? 1 : 0;
+        INFO("human " << asker << " asks");
+        // At war: the asker proposes peace.
+        const auto t = given.open(given.made([](save::SaveFile& game) {
+            game.players[0].raw[0x627 + 1] = 5;
+            game.players[1].raw[0x627 + 0] = 5;
+        }));
+        t->sit(asker);
+        const auto press = [&t](ui::Key key, char c) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::key_down;
+            e.key = key;
+            e.character = c;
+            t->stack.handle(e);
+            for (int k = 0; k < kScreenTicks; ++k) {
+                t->stack.tick();
+            }
+        };
+        for (int n = 0; n < 6 && t->shown() != "galaxy-map"; ++n) {
+            press(ui::Key::escape, '\0');
+        }
+        REQUIRE(t->shown() == "galaxy-map");
+        const auto ask = [&] {
+            t->click({70, 145});  // propose a treaty
+            t->click({70, 187});  // peace
+            REQUIRE(t->shown() == "human-answer");
+            CHECK(t->here() == other);
+            CHECK(t->replay() == other);
+        };
+        const auto open_talk = [&] {
+            t->click({421, 447});  // RACES
+            CHECK(t->shown() == "races");
+            t->click({378, 432});  // AUDIENCE
+            t->click({60, 93});    // the first portrait: the other human
+            REQUIRE(t->shown() == "audience");
+            for (int k = 0; k < 400; ++k) {  // the entrance and the greeting
+                t->stack.tick();
+            }
+            CHECK(t->here() == asker);
+        };
+        open_talk();
+        ask();
+        t->click({70, 166});  // he refuses: the talk goes back
+        REQUIRE(t->shown() == "audience");
+        CHECK(t->here() == asker);
+        CHECK(t->replay() == asker);
+        ask();
+        t->stack.reset(nullptr);  // broken off: every screen closes
+        CHECK(t->here() == asker);
+    }
+}

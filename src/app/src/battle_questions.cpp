@@ -537,6 +537,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> report_screen(Session& sessio
         return Unexpected<std::string>{report.error()};
     }
     report->black_outline = !q.after_notice;
+    if (session.game_mode == save::SidecarMode::classic) {
+        report->screen_before = session.battle_choice_palette;
+    }
     reply(kNoBattleAnswer);
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::CombatReportScreen>(*notice, *fonts, std::move(*report))};
 }

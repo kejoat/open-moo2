@@ -165,7 +165,7 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     sim::take_seat(*state, *rules, static_cast<sim::PlayerId>(session.viewer));
     if (news && !session.pending_news.empty()) {
         save::set_news_shown(next, session.viewer);
-        // Telling a story clears its monster's target, so the original tells the next human another one. The Remake
+        // Telling a story clears its monster's target, so in the original the next human does not hear it. The Remake
         // keeps it until the last human has heard it.
         const auto seats = save::living_seats(next);
         const bool last = std::ranges::all_of(seats, [&](const auto& s) { return save::news_shown(next, s.empire); });
@@ -187,6 +187,21 @@ bool hotseat_game(const Session& session) {
     return session.save && save::game_mode(*session.save) == save::GameMode::hotseat;
 }
 
+// The other human answers now; the last screen that says so gives the computer back.
+AnswersInTalk::AnswersInTalk(Session& session, std::size_t empire) {
+    (void)seats_of(session);  // makes the memory of a game that has none yet
+    seats_ = session.seats;
+    seats_->answering = static_cast<std::uint16_t>(empire);
+    ++seats_->answer_screens;
+    OPENMOO2_LOG_DEBUG("app", "talk of two humans: empire {} sits at the computer to answer", empire);
+}
+
+AnswersInTalk::~AnswersInTalk() {
+    if (--seats_->answer_screens == 0) {
+        seats_->answering.reset();
+    }
+}
+
 // See hotseat.hpp.
 std::optional<std::uint16_t> human_at_computer(const Session& session) {
     if (!session.save) {
@@ -198,6 +213,9 @@ std::optional<std::uint16_t> human_at_computer(const Session& session) {
     const SeatMemory* seats = session.seats.get();
     if (seats == nullptr) {
         return std::nullopt;
+    }
+    if (seats->answering) {
+        return seats->answering;
     }
     if (seats->window_for) {
         return *seats->window_for < 0 ? std::nullopt : std::optional{static_cast<std::uint16_t>(*seats->window_for)};
@@ -441,7 +459,12 @@ bool finish_seat(Session& session) {
 ui::Transition end_seat(Session& session, const std::string& name) {
     if (finish_seat(session)) {
         store_view(session);
-        return turn_button(session, name);
+        ui::Transition turn = turn_button(session, name);
+        // Classic: the map of the one who ended the turn fades out before anything of the turn is shown.
+        if (session.game_mode == save::SidecarMode::classic && turn.kind == ui::Transition::Kind::replace) {
+            turn.fade_out = true;
+        }
+        return turn;
     }
     auto screen = open_next_player(session, name);
     if (!screen) {

@@ -31,6 +31,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/scaling.hpp"
+#include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/council_view.hpp"
@@ -49,6 +50,7 @@
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
 #include "openmoo2/ui/news_screen.hpp"
+#include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
@@ -168,6 +170,9 @@ struct Session {
     std::vector<TurnEvent> news_events{};      // the events of the turn's news (the places the stories name), #293
     // What the ship design screen keeps between its openings while the program runs, as in the original.
     std::shared_ptr<ui::DesignScreenMemory> design_memory = std::make_shared<ui::DesignScreenMemory>();
+    // The same for the planets list (sort order, restrictions) and the leaders screen (page); only Classic uses them.
+    std::shared_ptr<ui::PlanetsListChoices> planets_choices = std::make_shared<ui::PlanetsListChoices>();
+    std::shared_ptr<std::size_t> leaders_page = std::make_shared<std::size_t>(1);
     bool turn_confirmed = false;  // the question before this turn was answered with YES: do not ask again
     // Zoom and scroll of the galaxy map (Remake); kept over a turn end, reset with a loaded or new game.
     ui::MapCamera map_camera{};
@@ -529,6 +534,8 @@ struct NewGameChoices {
 // The information screen of the loaded save for its current player (the INFO button of the map); `page` 0..4 opens that
 // page, -1 the one of the last opening or of the save. Read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& session, int page = -1);
+// Whether the lists of leaders show a hero nobody has found yet: Classic does, as the original (#595).
+[[nodiscard]] save::WaitingHeroes waiting_heroes(const Session& session);
 // The leaders screen of the loaded save for its current player (colony leaders and ship officers); read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(
     Session& session, std::optional<std::int16_t> star = std::nullopt);
