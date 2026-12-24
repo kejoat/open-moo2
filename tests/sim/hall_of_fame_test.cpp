@@ -3,7 +3,10 @@
 // The hall of fame (issue #207, docs/re/hall-of-fame.md): file layout, load order, insertion rule and message choice.
 #include "openmoo2/sim/hall_of_fame.hpp"
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <string>
+#include <vector>
 
 using namespace openmoo2::sim;
 
@@ -105,4 +108,41 @@ TEST_CASE("hall of fame: a score below every entry changes nothing; a cheat flag
     CHECK(cheat.message == HallMessage::cheated);  // it would have had a place: the message says why it has none
     CHECK(h.entries == table().entries);
     CHECK(h.insert({"Cheat", 50, 0, 0, "R"}, true).message == HallMessage::none);
+}
+
+// Recorded in the original 1.31 (2026-12-24): its generator before and after it filled the table of a missing file, and
+// the scores it wrote.
+TEST_CASE("hall of fame: the default table draws and scores as the original's, its best entry drops first (#235)",
+          "[sim][hall]") {
+    std::vector<std::string> races;
+    std::vector<std::string> leaders;
+    for (int r = 0; r < 13; ++r) {
+        races.push_back("R" + std::to_string(r));
+        for (std::size_t k = 0; k < HallOfFame::kLeadersPerRace; ++k) {
+            leaders.push_back("L" + std::to_string(r) + "-" + std::to_string(k));
+        }
+    }
+    Rng rng{0xfe34a1ef};
+    HallOfFame h = HallOfFame::defaults(rng, races, leaders);
+    CHECK(rng.seed() == 0x06da46b7);
+    const std::array<std::int16_t, kHallEntries> scores{1600, 1470, 1335, 1250, 1125, 945, 805, 650, 530, 385};
+    for (std::size_t i = 0; i < kHallEntries; ++i) {
+        CHECK(h.entries[i].score == scores[i]);
+        CHECK(h.entries[i].difficulty == i % 5);
+        CHECK(h.entries[i].race == 0);
+        CHECK_FALSE(h.entries[i].leader.empty());
+    }
+    CHECK(h.entries[0].race_name == "R5");
+    CHECK(h.entries[1].race_name == "R5");
+    const auto out = h.insert({"New", 748, 3, 0, "R3"});
+    CHECK(out.inserted);
+    CHECK(out.message == HallMessage::good);
+    CHECK(out.place == 3);  // above 385, 530 and 650
+    CHECK(h.entries[3].leader == "New");
+    CHECK(h.entries[0].score == 385);
+    CHECK(h.best_score() == 1470);  // the best default score is gone, not the lowest
+    // Without names of the player's data the draws are the same.
+    Rng bare{0xfe34a1ef};
+    CHECK(HallOfFame::defaults(bare, {}, {}).entries[9].score == 385);
+    CHECK(bare.seed() == 0x06da46b7);
 }

@@ -2448,12 +2448,46 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
 
 namespace {
 
+// Classic: whether the hall of fame has no file yet, so that the original would fill its table (0x9F540). A run that
+// keeps the table in memory only has none to miss.
+bool needs_default_hall(const Session& session) {
+    std::error_code ec;
+    return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic &&
+           !session.hall_file.empty() && !session.default_hall && !std::filesystem::exists(session.hall_file, ec);
+}
+
+// That table with the races and rulers of the player's data.
+std::optional<sim::HallOfFame> make_default_hall(Session& session, sim::Rng& rng) {
+    if (!session.files || !session.assets) {
+        return std::nullopt;
+    }
+    auto data = content::load_new_game_data(*session.files);
+    auto e_strings = session.assets->e_strings();
+    if (!data || !e_strings) {
+        OPENMOO2_LOG_WARN("app", "hall of fame: no default table: {}", !data ? data.error() : e_strings.error());
+        return std::nullopt;
+    }
+    constexpr std::size_t kRaceNameString = 645;
+    std::vector<std::string> races;
+    for (std::size_t r = 0; r < sim::kRaceCount; ++r) {
+        auto name = (*e_strings)->at(kRaceNameString + r);
+        races.push_back(name ? std::string{*name} : std::string{});
+    }
+    return sim::HallOfFame::defaults(rng, races, data->ruler_names);
+}
+
 // The numbers of the score screens for the empires that ended the game (docs/re/council.md section 9a); the race-pick
 // cost record is the player's own data (RACESTUF entry 6; the turn does not start without it), zero costs without a
 // data folder.
 void prepare_end_of_game(Session& session, const sim::TurnState& state, const GameEnd& end) {
     session.game_end = end;
     session.end_scores.clear();
+    // The original makes the default table before the icon rows are drawn by lot, from the same generator.
+    std::unique_ptr<sim::TurnState> drawn;
+    if (needs_default_hall(session)) {
+        drawn = std::make_unique<sim::TurnState>(state);
+        session.default_hall = make_default_hall(session, drawn->rng);
+    }
     std::array<std::uint8_t, 64> costs{};
     if (session.files) {
         if (auto entry = session.files->entry("RACESTUF.LBX", 6)) {
@@ -2463,7 +2497,7 @@ void prepare_end_of_game(Session& session, const sim::TurnState& state, const Ga
         }
     }
     for (const int who : end.score_empires) {
-        session.end_scores.push_back(sim::make_score_view(state, session.rules->endgame, costs, who,
+        session.end_scores.push_back(sim::make_score_view(drawn ? *drawn : state, session.rules->endgame, costs, who,
                                                           rule_option_on(session, "fix.ui.score_icons")));
     }
 }
@@ -3714,7 +3748,7 @@ sim::HallOfFame load_hall(const Session& session) {
     std::ifstream in(session.hall_file, std::ios::binary);
     if (!in) {
         OPENMOO2_LOG_DEBUG("app", "no hall of fame file yet: {}", log::path_str(session.hall_file));
-        return hall;
+        return session.default_hall.value_or(hall);
     }
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
     auto parsed = sim::HallOfFame::parse(bytes);
@@ -3784,6 +3818,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
         return Unexpected<std::string>{art.error()};
     }
     const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    if (needs_default_hall(session)) {
+        // Only for the eye: the file is written with the first score.
+        const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+        sim::Rng rng{static_cast<std::uint32_t>(now)};
+        session.default_hall = make_default_hall(session, rng);
+        if (session.default_hall) {
+            session.default_hall->normalise();
+        }
+    }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::HallScreen>(
         load_hall(session), std::move(*art), [] { return ui::Transition::pop().fading(true, false); },
         classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key)};

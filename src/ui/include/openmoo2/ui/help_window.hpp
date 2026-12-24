@@ -57,6 +57,8 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "help-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // A click counts where and when the button is let go, as in the original.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     void draw(Surface& surface) override;
     [[nodiscard]] render::Rect box() const;  // where the box stands in the 640x480 frame
 

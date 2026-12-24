@@ -162,6 +162,10 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kDesignLargest; }
     [[nodiscard]] const DesignPlaces& places() const noexcept { return places_; }
     Transition handle(const InputEvent& event) override;
+    // A message over the screen goes when the button is let go; the rest follows the button itself.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
+        return warning_.empty() && notice_.empty() ? std::vector<HeldButton>{} : std::vector{held_everywhere()};
+    }
     Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {

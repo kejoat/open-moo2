@@ -89,7 +89,9 @@ void draw_find_box(Surface& surface, const FindBoxArt& art, render::Point popup_
 ArrivalReportScreen::ArrivalReportScreen(std::shared_ptr<const StarSystemPopupArt> popup,
                                          std::shared_ptr<const FindBoxArt> find,
                                          StarSystemPopup::OpenColony open_colony)
-    : popup_(std::move(popup), kArrivalReportOrigin, std::move(open_colony)), find_(std::move(find)) {}
+    : popup_(popup, kArrivalReportOrigin, std::move(open_colony)),
+      popup_art_(std::move(popup)),
+      find_(std::move(find)) {}
 
 // The first notice, then the find box, then the star's box take the input.
 Transition ArrivalReportScreen::handle(const InputEvent& event) {
@@ -100,16 +102,48 @@ Transition ArrivalReportScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
+    const bool escape = event.type == InputEvent::Type::key_down && event.key == Key::escape;
+    const bool press = event.type == InputEvent::Type::mouse_down;
     if (!find_) {
-        return popup_.handle(event);
+        if (original_ && (escape || (press && event.button == MouseButton::right))) {
+            return facts_of_last_planet();
+        }
+        if (original_ && press && event.button == MouseButton::left) {
+            return Transition::pop();
+        }
+        const Transition next = popup_.handle(event);
+        if (next.kind != Transition::Kind::stay || !press || event.button != MouseButton::left) {
+            return next;
+        }
+        // The original has no field for CLOSE here: every left click closes, on a planet and beside the box too. The
+        // Remake opens an own colony that is clicked.
+        OPENMOO2_LOG_DEBUG("ui", "arrival report: closed by a click");
+        return Transition::pop();
     }
-    if (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down) {
+    if (original_ && escape) {
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::key_down || press) {
         find_.reset();
         OPENMOO2_LOG_DEBUG("ui", "arrival report: find box closed");
     } else if (event.type == InputEvent::Type::mouse_move) {
         (void)popup_.handle(event);
     }
     return Transition::stay();
+}
+
+// The planet drawn last has the first mouse field, and the original takes "no field" for that one (asteroid fields have
+// none). Only planets have facts, not gas giants.
+Transition ArrivalReportScreen::facts_of_last_planet() const {
+    constexpr std::uint8_t kBelt = 1;
+    constexpr std::uint8_t kPlanet = 3;
+    const auto& planets = popup_art_->planets;
+    const auto last = std::find_if(planets.rbegin(), planets.rend(), [](const auto& p) { return p.kind != kBelt; });
+    if (last == planets.rend() || last->kind != kPlanet || !planet_facts_) {
+        return Transition::stay();
+    }
+    OPENMOO2_LOG_DEBUG("ui", "arrival report: facts of orbit {}", last->orbit);
+    return planet_facts_(last->orbit);
 }
 
 // Animates the notice or the star's box.

@@ -29,6 +29,8 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "human-answer"; }
     [[nodiscard]] int music_theme() const noexcept override { return view_.race < 13 ? view_.race + 1 : 0; }
     Transition handle(const InputEvent& event) override;
+    // A click counts where and when the button is let go, as in the original.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const render::Framebuffer8* side_picture() const override;

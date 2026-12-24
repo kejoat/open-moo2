@@ -322,6 +322,7 @@ Transition ShipDesignScreen::click(Point at) {
         case Part::minus:
             pressed_ = h;
             held_ = 0;
+            holding_ = true;  // let go on another button it clicks that one, as in the original
             return act(h);
         default:
             holding_ = true;
@@ -333,6 +334,9 @@ Transition ShipDesignScreen::click(Point at) {
 
 // The size of the part held under the pointer is remembered while it moves on.
 void ShipDesignScreen::hold(Point at) {
+    if ((pressed_.part == Part::plus || pressed_.part == Part::minus) && hit(at) == pressed_) {
+        return;  // it goes on counting
+    }
     pressed_ = hit(at);
     if (pressed_.part == Part::plus || pressed_.part == Part::minus) {
         pressed_ = {};
@@ -464,7 +468,9 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
     if (size >= 0 && !design_.set_hull(size, false)) {  // let go beside the list: the new size with the old name
         notice_ = art_->texts.refit_size;
     }
-    return h.part != Part::name ? act(h) : Transition::stay();
+    // The name and the count buttons have acted at the press.
+    const bool done = h.part == Part::name || h.part == Part::plus || h.part == Part::minus;
+    return done ? Transition::stay() : act(h);
 }
 
 // A pass of the screen loop: a held count button repeats.

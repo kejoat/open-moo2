@@ -37,15 +37,29 @@ public:
     // A box over the report that comes first (the leader who was found there).
     void set_first(std::unique_ptr<Screen> box) { first_ = std::move(box); }
 
+    // The original's keys (Classic): Escape and a right click anywhere show the facts of the planet drawn last, Escape
+    // leaves a find's picture box standing. Without it Escape closes and a right click asks about the planet under it.
+    void set_original(bool on) { original_ = on; }
+    void set_planet_facts(StarSystemPopup::PlanetFacts facts) {
+        planet_facts_ = facts;
+        popup_.set_planet_facts(std::move(facts));
+    }
+
     [[nodiscard]] std::string_view name() const noexcept override { return "arrival-report"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // A click counts where and when the button is let go, as in the original.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;
     void draw(Surface& surface) override;
 
 private:
+    [[nodiscard]] Transition facts_of_last_planet() const;
     StarSystemPopup popup_;
+    std::shared_ptr<const StarSystemPopupArt> popup_art_;
     std::shared_ptr<const FindBoxArt> find_;
+    StarSystemPopup::PlanetFacts planet_facts_{};
+    bool original_ = false;
     std::unique_ptr<Screen> first_{};
 };
 
