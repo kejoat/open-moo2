@@ -52,6 +52,8 @@ constexpr auto kKindOf = [](const auto& order) -> Kind {
         return back(UndoWhat::leaders);
     } else if constexpr (std::is_same_v<T, sim::SetSpyMode>) {
         return back(UndoWhat::spies);
+    } else if constexpr (std::is_same_v<T, sim::SendSpies>) {
+        return back(UndoWhat::spies_sent);
     } else if constexpr (std::is_same_v<T, sim::ToggleIgnore>) {
         return back(UndoWhat::ignore);
     } else if constexpr (std::is_same_v<T, sim::ScrapShips>) {
@@ -111,6 +113,8 @@ std::string_view undo_what_text(UndoWhat what, bool german) noexcept {
             return german ? "Anführer" : "leaders";
         case UndoWhat::spies:
             return german ? "Auftrag der Spione" : "task of the spies";
+        case UndoWhat::spies_sent:
+            return german ? "Spione geschickt" : "spies sent";
         case UndoWhat::ignore:
             return german ? "Reich ignorieren" : "ignoring an empire";
         case UndoWhat::scrapping:

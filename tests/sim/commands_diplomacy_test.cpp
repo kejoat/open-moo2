@@ -93,6 +93,7 @@ TEST_CASE("diplomacy commands: text form round trip", "[commands][diplomacy]") {
         cmd(Surrender{.other = 5}),
         cmd(ToggleIgnore{.other = 6}),
         cmd(SetSpyMode{.other = 1, .mode = 2}),
+        cmd(SendSpies{.from = 0, .to = 12, .count = 63}),
         cmd(Demand{.other = 2, .kind = 6, .target = 45}),
         cmd(OfferGift{.other = 3, .kind = 4, .amount = 800}),
         cmd(ExchangeTech{.other = 1, .give = 12, .take = 130}),
@@ -110,6 +111,55 @@ TEST_CASE("diplomacy commands: text form round trip", "[commands][diplomacy]") {
     CHECK(!parse_command("break 0 13 7").has_value());
     CHECK(!parse_command("propose 0 1 7 2").has_value());
     CHECK(!parse_command("spy-mode 0 1").has_value());
+    CHECK(to_text(cmd(SendSpies{.from = 0, .to = 2, .count = 20})) == "spies 0 0 2 20");
+    for (const std::string bad :
+         {"spies 0 0 2", "spies 0 0 2 0", "spies 0 0 2 64", "spies 0 0 13 1", "spies 0 0 2 1 1"}) {
+        INFO(bad);
+        CHECK(!parse_command(bad).has_value());
+    }
+}
+
+TEST_CASE("diplomacy commands: spies go from place to place and keep their task (#935)", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kSpyBytes = 0xE57;
+    TurnState s = diplomacy_state();
+    s.players.w8(kHuman, kSpyBytes + kHuman, 21);
+    s.players.w8(kHuman, kSpyBytes + kAi, 5 | 1 << 6);
+    s.players.w8(kHuman, kSpyBytes + kThird, 50 | 2 << 6);
+    const auto at = [&s](int place) { return static_cast<int>(s.players.u8(kHuman, kSpyBytes + place)); };
+    const auto send = [&](int from, int to, int count, int player = kHuman) {
+        const auto place = [](int k) { return static_cast<std::uint8_t>(k); };
+        return apply_command(s, rules,
+                             cmd(SendSpies{.from = place(from), .to = place(to), .count = place(count)}, player));
+    };
+    const auto rng = s.rng.seed();
+    // From home, from one empire to another, home again: only the two numbers change.
+    REQUIRE(send(kHuman, kAi, 20).ok());
+    CHECK(at(kHuman) == 1);
+    CHECK(at(kAi) == (25 | 1 << 6));
+    REQUIRE(send(kAi, kThird, 13).ok());
+    CHECK(at(kAi) == (12 | 1 << 6));
+    CHECK(at(kThird) == (63 | 2 << 6));
+    REQUIRE(send(kThird, kHuman, 62).ok());
+    CHECK(at(kThird) == (1 | 2 << 6));
+    CHECK(at(kHuman) == 63);
+    CHECK(s.rng.seed() == rng);  // nothing is drawn
+    // Never more than there are, never more than fit, never nothing, never to where they are.
+    const std::vector<std::uint8_t> before = s.players.bytes();
+    CHECK(send(kAi, kThird, 13).refusal == CommandRefusal::bad_spies);
+    CHECK(send(kAi, kHuman, 1).refusal == CommandRefusal::bad_spies);
+    CHECK(send(kAi, kThird, 0).refusal == CommandRefusal::bad_spies);
+    CHECK(send(kAi, kAi, 1).refusal == CommandRefusal::bad_spies);
+    CHECK(send(kAi, 200, 1).refusal == CommandRefusal::unknown_player);
+    CHECK(send(kHuman, kAi, 1, 9).refusal == CommandRefusal::unknown_player);
+    // Not to an empire he does not know, and not to one that is gone.
+    s.players.w8(kHuman, dip::kContact + kThird, 0);
+    CHECK(send(kAi, kThird, 1).refusal == CommandRefusal::no_contact);
+    s.players.w8(kHuman, dip::kContact + kThird, 1);
+    s.players.w8(kThird, 0x24, 1);
+    CHECK(send(kAi, kThird, 1).refusal == CommandRefusal::unknown_player);
+    s.players.w8(kThird, 0x24, 0);
+    CHECK(s.players.bytes() == before);
 }
 
 TEST_CASE("diplomacy commands: a trade treaty is accepted and signed", "[commands][diplomacy]") {

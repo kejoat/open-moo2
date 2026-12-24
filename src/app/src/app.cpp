@@ -3160,6 +3160,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         (void)issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::SetSpyMode{.other = empire, .mode = mode}});
     });
+    // Spies carried from row to row: one order for each time they are put down.
+    screen->set_spies_handler([&session](std::uint8_t from, std::uint8_t to, std::uint8_t count) {
+        return issue_command(session, sim::Command{.player = session.viewer,
+                                                   .order = sim::SendSpies{.from = from, .to = to, .count = count}})
+            .ok();
+    });
     screen->set_refresh([&session, seen = session.revision]() mutable -> std::optional<sim::RacesView> {
         if (seen == session.revision || !session.save || !session.rules) {
             return std::nullopt;

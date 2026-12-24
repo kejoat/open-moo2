@@ -45,6 +45,7 @@ struct RacesView {
     std::vector<RaceRow> rows{};  // in empire order; more than kRacePanels only in a game for more than 8
     std::int16_t spy_attack = 0;  // the viewer's spy values in percent (the bottom right line)
     std::int16_t spy_defence = 0;
+    std::uint8_t spies_home = 0;  // the viewer's spies that are at no empire (0..63)
     std::uint8_t difficulty = 0;
     bool sees_all = false;  // the viewer's lore skill: every empire is listed, met or not
     friend bool operator==(const RacesView&, const RacesView&) = default;

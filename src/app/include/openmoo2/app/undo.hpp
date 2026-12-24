@@ -48,7 +48,8 @@ enum class UndoWhat : std::uint8_t {
     sale,
     design,
     leaders,
-    spies,
+    spies,  // their task
+    spies_sent,
     ignore,
     scrapping,
     conquered,

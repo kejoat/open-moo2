@@ -50,6 +50,7 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
     }
     const Player& me = save.players[viewer];
     view.viewer_race = me.raw[kPlayerRaceOffset];
+    view.spies_home = sim::empire_u8(me.raw, kPlayerSpiesOffset, viewer) & kSpyCount;
     view.difficulty = static_cast<std::uint8_t>(turn->difficulty);
 
     // The list: the met empires in empire order (first pass), then the eliminated ones and, for a viewer that sees

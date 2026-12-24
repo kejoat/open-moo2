@@ -50,8 +50,8 @@ struct RacesPlaces {
     [[nodiscard]] std::int32_t spy_x() const noexcept { return half() + half() / 4; }
     [[nodiscard]] std::int32_t agent_x() const noexcept { return half() + half() / 2 + half() / 4; }
     [[nodiscard]] std::int32_t return_x() const noexcept { return extra(); }
-    // The line with the page, in the middle of the empty plate above the buttons.
-    [[nodiscard]] std::int32_t page_x() const noexcept { return half() + half() / 2; }
+    // The page and its two buttons, at the right end of the plate with the spies at home.
+    [[nodiscard]] std::int32_t page_x() const noexcept { return extra(); }
 
     [[nodiscard]] ScreenHelp help() const;
 
