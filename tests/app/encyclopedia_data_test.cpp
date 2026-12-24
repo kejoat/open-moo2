@@ -14,6 +14,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
+#include "openmoo2/ui/tech_tree_screen.hpp"
 #include "openmoo2/ui/text_input.hpp"
 
 using namespace openmoo2;
@@ -51,6 +52,17 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                                         "te Bev");
             }));
         }
+        std::size_t costs = 0;  // the tree writes the same unit (#876)
+        for (const ui::TreeBranch& branch : app::tree_branches(session, b)) {
+            for (const ui::TreeLine& line : branch.lines) {
+                if (line.kind == ui::TreeLineKind::cost) {
+                    INFO(line.text);
+                    CHECK(line.text.find(session.assets->language() == 1 ? " FP" : " RP") != std::string::npos);
+                    ++costs;
+                }
+            }
+        }
+        CHECK(costs > 70);
         auto art = ui::load_metal_art(*session.assets);
         REQUIRE(art.has_value());
         ui::EncyclopediaScreen screen(*art, *book, language);
@@ -72,6 +84,8 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                     CHECK_FALSE((page.area == ui::BookArea::ship_parts && fact.value.starts_with("255")));
                     INFO(fact.label << " " << fact.value);
                     CHECK(fact.value.find(other) == std::string::npos);
+                    const std::string points = session.assets->language() == 1 ? " RP" : " FP";  // the other's (#876)
+                    CHECK(fact.value.find(points) == std::string::npos);
                     const std::string tenths = session.assets->language() == 1 ? "0.5" : "0,5";  // the other's (#873)
                     CHECK((page.area != ui::BookArea::abilities || fact.label.find(tenths) == std::string::npos));
                     CHECK_FALSE((page.area == ui::BookArea::ship_parts && fact.value.starts_with("0")));  // free
