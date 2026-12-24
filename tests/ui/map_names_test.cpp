@@ -191,6 +191,15 @@ TEST_CASE("map signs: a sign takes its usual place, another side of a crowded st
     CHECK(taken_place(owner, other, {{}, {0, 0, 50, 50}}, {}) == 1);
 }
 
+TEST_CASE("map signs: a class letter leaves its own name free where it can", "[ui][access]") {
+    const std::vector<render::Rect> places{{10, 20, 9, 9}, {30, 20, 9, 9}};
+    const std::vector<ui::MapSignWish> letter{{.own = 0, .places = places}};
+    const std::vector<render::Rect> own{{0, 22, 15, 10}};
+    CHECK(taken_place(letter, own, {}, {}) == 1);
+    // Both sides on the own name: as before, the usual one.
+    CHECK(taken_place(letter, {{0, 0, 50, 50}}, {}, {}) == 0);
+}
+
 TEST_CASE("map signs: a sign stands whole inside the map's window", "[ui][access]") {
     const render::Rect window{22, 22, 100, 100};
     // The usual place reaches out of the left edge: another side is taken.

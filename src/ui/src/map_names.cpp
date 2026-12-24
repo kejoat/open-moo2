@@ -357,6 +357,41 @@ std::vector<std::size_t> signs_order(std::span<const MapSignWish> wishes, const 
     return order;
 }
 
+// A sign that need not stay and covers a part of its own name moves to a place that is free of every name (#550),
+// if there is one. Done after all signs have a place, so no sign that was to be shown gets lost by it.
+void leave_own_names(std::span<const MapSignWish> wishes, std::span<const std::vector<render::Rect>> candidates,
+                     std::span<const render::Rect> names, std::span<const render::Rect> middles,
+                     std::span<const render::Rect> rather_not, std::span<std::optional<render::Rect>> out) {
+    for (std::size_t w = 0; w < wishes.size(); ++w) {
+        const std::size_t own = wishes[w].own;
+        if (wishes[w].stays || !out[w] || own >= names.size() || names[own].w == 0 || !overlaps(*out[w], names[own])) {
+            continue;
+        }
+        const auto free = [&](const render::Rect& r, bool soft) {
+            for (std::size_t k = 0; k < middles.size(); ++k) {
+                if (k != own && overlaps(r, middles[k])) {
+                    return false;
+                }
+            }
+            for (std::size_t k = 0; k < out.size(); ++k) {
+                if (k != w && out[k] && overlaps(r, *out[k])) {
+                    return false;
+                }
+            }
+            return std::ranges::none_of(names, [&](const render::Rect& t) { return t.w > 0 && overlaps(r, t); }) &&
+                   (!soft || clear_of(r, rather_not));
+        };
+        for (const bool soft : {true, false}) {
+            const auto found =
+                std::ranges::find_if(candidates[w], [&](const render::Rect& r) { return free(r, soft); });
+            if (found != candidates[w].end()) {
+                out[w] = *found;
+                break;
+            }
+        }
+    }
+}
+
 // The smallest rectangle around all places of a wish.
 render::Rect around_of(const std::vector<render::Rect>& places) {
     std::int32_t x1 = places.front().x, y1 = places.front().y;
@@ -411,6 +446,7 @@ std::vector<std::optional<render::Rect>> place_map_signs(std::span<const MapSign
             placed.push_back(*out[w]);
         }
     }
+    leave_own_names(wishes, candidates, names, middles, rather_not, out);
     return out;
 }
 
