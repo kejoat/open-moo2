@@ -248,6 +248,13 @@ void leave_service(EconomyState& st, int ship) {
     st.ships.w8(ship, mov::kShMode, mov::kModeFree);
 }
 
+// fix.ui.points_after_landing: 1.31 makes the sums while the ship still counts (an outpost makes none).
+void sums_after_landing(EconomyState& st, const TurnRules& rules, int player) {
+    if (rules.small.fix_points_after_landing) {
+        Ai(st, rules.economy, rules.ai).player_calculations(player);
+    }
+}
+
 // The answer for the star that asks (`planet` -1: no colony).
 CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player, const Waiting& w, int planet) {
     const bool outpost = w.founds_outpost();
@@ -282,6 +289,7 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
                 st.colonies.w8(w.base, kColonyBase, 0);
             } else {
                 leave_service(st, outpost ? w.outpost : w.colony);
+                sums_after_landing(st, rules, player);
             }
             if (const int colony = st.planets.i16(planet, 0); !outpost && colony >= 0) {
                 // The colony screen opens on the new colony and is closed again: trade goods in the queue, the notice
@@ -387,6 +395,7 @@ CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, Play
     EconomyState& st = ts.economy_shell;
     found(st, rules, player, star, o.planet, outpost);
     st.ships.w8(o.ship, mov::kShMode, mov::kModeFree);
+    sums_after_landing(st, rules, player);
     OPENMOO2_LOG_DEBUG("sim", "empire {}: ship {} founds {} on planet {}", player, o.ship,
                        outpost ? "an outpost" : "a colony", o.planet);
     return {

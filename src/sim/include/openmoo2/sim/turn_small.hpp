@@ -73,6 +73,8 @@ struct TurnSmallRules {
     // fix.colony.settler_job_check: colonists sent as farmers need fields where they go, not where they
     // leave (#771).
     bool fix_settler_job_check = false;
+    // fix.ui.points_after_landing: the empire's sums are made again without the ship that founded (#774).
+    bool fix_points_after_landing = false;
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);

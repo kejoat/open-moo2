@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 75> kRegistry{{
+constexpr std::array<RuleOptionDef, 76> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -302,6 +302,12 @@ constexpr std::array<RuleOptionDef, 75> kRegistry{{
      "2 pixels further right from the second opening on. Fix: always the place of the first one.",
      "1.31: Auf der rechten Kartenseite steht das Flottenfenster dort, wo die Breite des zuvor gezeigten Fensters es "
      "hinsetzt: ab dem zweiten Öffnen 2 Pixel weiter rechts. Fix: immer der Platz des ersten."},
+    {"fix.ui.points_after_landing", F, true, true, "Command points right after a landing",
+     "Kommandopunkte nach einer Landung richtig",
+     "1.31: after a colony or outpost ship has landed the map still counts the command points of that ship until the "
+     "next calculation. Fix: right at once. Only the display.",
+     "1.31: Nach der Landung eines Kolonie- oder Außenpostenschiffs zählt die Karte dessen Kommandopunkte noch bis zur "
+     "nächsten Berechnung mit. Fix: sofort richtig. Nur die Anzeige."},
     {"fix.ui.queue_moves", F, true, true, "Moving a repeated item in the build queue",
      "Verschieben eines wiederholten Auftrags in der Bauliste",
      "1.31: moving an item that has a repeat marker deletes the item behind the pair, an item moved onto a repeated "

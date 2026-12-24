@@ -4814,6 +4814,63 @@
 			"history": []
 		},
 		{
+			"id": "fix.ui.points_after_landing",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Command points right after a landing",
+				"de": "Kommandopunkte nach einer Landung richtig"
+			},
+			"sees": {
+				"en": "A colony or outpost ship has landed and is gone, but the map still counts its command points.",
+				"de": "Ein Kolonie- oder Außenpostenschiff ist gelandet und weg, aber die Karte zählt seine Kommandopunkte noch mit."
+			},
+			"when": {
+				"en": "From the landing until something is calculated again, at the latest at the end of the turn.",
+				"de": "Von der Landung, bis wieder etwas berechnet wird, spätestens am Ende der Runde."
+			},
+			"right": {
+				"en": "The number should be right at once.",
+				"de": "Die Zahl sollte sofort stimmen."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Counts again after the ship is gone.",
+				"de": "Zählt neu, nachdem das Schiff weg ist."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R118"
+			},
+			"issue": 774,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 774
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 774,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.diplomacy.pending_lost_on_load",
 			"state": "open",
 			"group": "other",
