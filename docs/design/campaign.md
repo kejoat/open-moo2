@@ -404,9 +404,9 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 - Parsers (JSON, texts, galaxy, package, container of the video) are fuzzed with and without valid structure, as the
   save and the zip reader. The whole evaluation is fuzzed too: random valid campaigns on a synthetic game for 50 turns
   must never crash or leave the allowed ranges.
-- **Files of the original** in a package: planned was to refuse them (hash list of known files, LBX and save signatures).
-  For mods this was given up (S103); for campaigns it is open (Q79; [`campaign-next.md`](campaign-next.md) section 6.5). Archives and
-  saves of the original do not get in either way: only the format's own kinds of files are allowed.
+- **Files of the original** in a package: the program does not judge where pictures and sounds come from, as for mods (S103, S111;
+  [`campaign-next.md`](campaign-next.md) section 6.5). Archives and saves of the original do not get in all the same: only the format's
+  own kinds of files are allowed.
 - Errors are sentences with file, station and value. A campaign with an error cannot be started; one with a warning can.
 
 ## 14. What has to be built, by layer
@@ -449,7 +449,7 @@ what a long story needs from the format; the numbers below stay as names.
 | 11 | **Editor, third part**: sequence page with preview, languages side by side, own pictures and sound | finished looking campaigns | M | 4, 9 |
 | 12 | **Score card, medals, replay, best list**, picture of the card | the end of the run as a reward | M | 3, 6 |
 | 13 | **Editor, fourth part**: map page with empires and places on the generated galaxy, freeze, from a saved game | goals at stars picked on the map | L | 5, 9 |
-| 14 | **The first campaign** (#289), with all thirteen peoples at once (decided 2026-12-24, Q62); what is missing on the way is added | the story | L | 2 to 12, its script |
+| 14 | **The first campaign** (#289), with all thirteen peoples at once (decided 2026-12-24, S108); what is missing on the way is added | the story | L | 2 to 12, its script |
 | 15 | **Hand-made galaxies** drawn star by star | free maps | L | 13 |
 | 16 | **Video** (WebM) | own films | M | 4, the owner's decision |
 
