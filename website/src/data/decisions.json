@@ -42,26 +42,6 @@
 			"why": "Picture and text say the same, and it looks as if the original had it."
 		},
 		{
-			"id": "Q54",
-			"when": "now",
-			"issue": 631,
-			"title": "13 empires, history graph: what happens to the other curves when you choose one?",
-			"asked": "2026-12-24",
-			"about": "In a game with 13 empires the history graph has 13 curves. A click on a name lights that empire's curve. The other curves can step back, or keep their colours. Only in games with more than eight empires; up to eight nothing changes. You can click other names at any time.",
-			"pictures": [
-				{ "title": "The same game and moment, one curve chosen", "note": "Test game with 13 empires. a is built already.", "images": [
-					{ "file": "q54-1.webp", "label": "a: the others thin and green", "alt": "History graph, one orange curve, the others thin green lines", "width": 640, "height": 480 },
-					{ "file": "q54-2.webp", "label": "b: the others keep their colours", "alt": "History graph, one thicker orange curve among twelve coloured ones", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "The others turn thin and green", "means": "The chosen curve is found at once. A click on the same name shows all colours again." },
-				{ "key": "b", "name": "The others keep their colours", "means": "More to compare, but the chosen curve, only thicker, is lost where the curves lie close together." }
-			],
-			"recommend": "a",
-			"why": "With 13 curves the eye needs help; all colours are one click away."
-		},
-		{
 			"id": "Q51",
 			"when": "now",
 			"issue": 538,
@@ -174,6 +154,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S88", "issue": 631, "date": "2026-12-24", "title": "13 empires, history graph: the other curves turn thin and green", "decision": "When one of more than eight curves is chosen, the others turn into the thin green of the page. A second click on the name shows all colours again.", "effect": "The chosen curve is found at once. Games with up to eight empires look as before." },
 		{ "id": "S87", "issue": 234, "date": "2026-12-24", "title": "More comforts for the Remake: all ten ideas, each with a setting", "decision": "All ideas are wanted: borders on the map, all ships wait, filling the design slots, the tax rate, settlers on their way, the chance of a breakthrough, the technology of a leader, a random number of opponents, and two rules (research beyond a breakthrough is kept, ships on AUTO may retreat). Each gets a setting to switch it on and off, with a sensible default.", "effect": "What only shows or waits for a key is on at first; what changes the map's look or the rules is off at first. Changes of the look come with pictures. Classic has none of them." },
 		{ "id": "S86", "issue": 166, "date": "2026-12-24", "title": "Reported faults of the original: check all, repair what is confirmed", "decision": "Every reported fault is first checked in the running original. A confirmed one gets our own repair as a switch in the bug-fix menu, grouped so that the list stays clear.", "effect": "The Remake's recommended set has the clear faults repaired. Classic stays exactly the original unless the player switches a repair on. The most annoying faults come first." },
 		{ "id": "S85", "issue": 538, "date": "2026-12-24", "title": "New menus: the options screen fits, main menu and game menu get changes", "decision": "The options screen looks right. Main menu: Campaign stands between New Game and Multi Player, and the new words, above all Mods, look as fine as the original's, on buttons that look and feel like the original's. Game menu: about a tenth wider with wider buttons. German words: Audio, Spiel and Anzeige instead of Ton, Spielablauf and Oberfläche.", "effect": "New test pictures of the main menu and the game menu come as a new question before they are built. The place of Campaign replaces that part of S81." },
