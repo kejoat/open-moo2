@@ -142,9 +142,21 @@ Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(Pack
     problems = std::move(read.problems);
     auto out = std::make_shared<Package>();
     for (const auto& [name, text] : files.files) {
-        if (const auto language = text_language(name)) {
-            out->texts.read(*language, text, name, problems);
+        const auto language = text_language(name);
+        if (!language) {
+            continue;
         }
+        // The checks look at the languages of "languages" only, so no other one may be shown.
+        if (read.campaign && std::ranges::find(read.campaign->languages, *language) == read.campaign->languages.end()) {
+            if (room_for(problems, true)) {
+                problems.push_back(
+                    {.warning = true,
+                     .file = name,
+                     .text = std::format("the language {} is not in \"languages\": the file is not used", *language)});
+            }
+            continue;
+        }
+        out->texts.read(*language, text, name, problems);
     }
     if (read.campaign) {
         out->campaign = std::move(*read.campaign);
