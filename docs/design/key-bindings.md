@@ -6,7 +6,7 @@ In the Remake every action the program reaches with a key can get other keys: se
 ## The page
 
 One line per action with two keys. A click on a key waits for the new one (Esc cancels, Delete gives the key up); a
-right click on a line gives the action the program's own keys back; "Reset all" does so for every action. A key that two
+right click on a line gives the action the program's own keys back; Default does so for every action. Accept keeps the keys, Cancel brings the old ones back. A key that two
 actions use on the same screen is marked with "!" and another colour, and the text below the list names the other
 action. F10, F11, Alt+Enter, Esc, Enter and the arrow keys cannot be chosen.
 

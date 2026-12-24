@@ -11,7 +11,7 @@ with bars.
 - Full screen opens on the monitor that shows **most of the window**. Back again, the window has its old size and place.
 - **The next start is as the game was left:** full screen, window or maximized window, monitor, size and place. The first
   start is full screen on the main monitor, in its own resolution.
-- **F10, page Graphics** (Remake): *Shown as*, *Monitor*, *Resolution* (in a window: its size). They act at once.
+- **F10, page Graphics** (Remake): *Shown as*, *Monitor*, *Resolution* (in a window: its size). They act at once; the page's Cancel puts the window back (`DisplayControl::restore`).
 - The picture takes the shape of the screen by itself ([`widescreen.md`](widescreen.md)), also when that changes.
 
 - **The window is never smaller than 320x240** (#555), whatever a damaged `window.ini`, `--window` or a drag of its edge says; only a
@@ -89,7 +89,7 @@ the monitor's own sizes, each once whatever its refresh rates, from 640x480 up t
 | what a key, the settings, a drag or a lost monitor does | `platform/display_control.*`, through the interface `DisplayDevice` |
 | SDL behind that interface | `SdlDisplay` in `platform/src/window.cpp` |
 | `window.ini`, who decides at a start, a choice in the settings that changes `openmoo2.ini` | `app/display_store.*` |
-| the settings: rows, texts, notes and logic in one block | `app::DisplayRows` (`app/display_rows.*`), for any page; `PageWithDisplay` puts it into today's list, `SettingsScreen::set_refresh` keeps it current |
+| the settings: rows, texts, notes and logic in one block | `app::DisplayRows` (`app/display_rows.*`), for any page; the page Graphics shows it, `SettingsScreen::set_refresh` keeps it current |
 
 Tests use made-up monitors (`tests/platform/made_up_monitors.hpp`) and SDL's dummy driver; no test opens a real window for
 this. The size of the picture (#454) will be one more row in the same part.

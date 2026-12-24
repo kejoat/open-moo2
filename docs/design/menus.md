@@ -75,7 +75,7 @@ tutorial), and its eight letters fill the button like the words around it.
   ends fit best: from 103 on the left, from 152 on the right. Rows 183 to 186 of the field become plain dark. What the lower console no longer
   covers shows the green grid of the screen's own picture.
 - Buttons and lower button keep their columns. All states are the original's: normal, held (orange), dimmed.
-- Every change on a page counts at once; Cancel only leaves the screen and takes nothing back.
+- Cancel here only leaves the screen: every page has asked for itself whether its changes are kept.
 - **The look is accepted (S85)**; only the German words changed after that. Lettering: measures of their own for the buttons (10 high, stems 3) and
   for the title plate (17 high, stems 4.5).
 - A held button is filled along its rows when the painted word is taken out, a normal and a dimmed one from the rows above and below.
@@ -108,21 +108,32 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
 - In the game menu every word has the full size: the wider buttons have room for Accessibility (77 columns) and Barrierefrei (72).
 - A word of another language that is still too long gets narrower letters by itself.
 
-## Pages (#540, built)
+## Pages (#540, #902, built)
 
 - Six pages: Graphics, Sound, Gameplay, Controls, Interface, Accessibility. A page looks and works like the settings dialog before it (mouse, keys,
   explanation below, right button). It **stands in the place of the menu**, as the original's own settings page does, and closing it brings back what
   it was opened from.
 - Headings group the rows; more than 17 lines scroll. A short page is a lower dialog around the same middle, by whole pieces of 58 rows of the side
   pipes: Sound three pieces less, Accessibility two, Controls one.
-- "Defaults" sets back the shown page only. It leaves alone what is the player's work or belongs elsewhere: the language, the rules, the window
+- **Three buttons (S91): Accept, Default, Cancel**, in German Übernehmen, Standard, Abbrechen. Words, letters and places stand in one file,
+  `ui/page_buttons.*`; Cancel is the word of the options screen. For them a page is two pieces of 79 columns of the frame's rails wider than the
+  original's dialog (437 columns, at 101 to 537 of 640); at these columns the rails repeat without a visible seam.
+- **Everything can be seen at once, but only Accept keeps it.** Accept: the button, Enter or its letter. Cancel: the button, its letter, Escape, the
+  right button beside the lines, and F10. It brings back every setting as it was when the page opened, in the program and in the files, whatever way
+  it was changed: in a line, by Default, on the page of the keys, in the Rules window. A left click beside the page closes it only as long as nothing
+  was changed; after that a button has to decide, because such a click happens too easily.
+- **Not taken back:** what the player did not do on the page: values the program itself wrote down meanwhile (save slot used last, step of the
+  tutorial), and a window moved with the mouse or F11 when no line of the window was used. An import of another copy of the game restarts the
+  program; the changes made on the page before it are kept, as when the program is closed (#787).
+- The page of the keys has the same three buttons, the Rules window Cancel and Accept. What they keep still belongs to the page below them.
+- Default sets back the shown page only. It leaves alone what is the player's work or belongs elsewhere: the language, the rules, the window
   (shown as, monitor, resolution), build lists, folders.
 - **Rules.** Three lines: the preset, bug fixes and rule changes with "so many of so many". A click opens the Rules window, which keeps its look and
   all its options. Outside a game this is what the next new game starts with (`last_rules_remake`); the window is offered again there. In a running
   game the three lines are dimmed, they show the rules of that game, and the window opens only to read.
 - **Dimmed, with the reason in place of the explanation:** the rules in a running game; "Watch the game again" without a game; the five switches of a
   battle's own options while a turn runs (the battle changes them itself). A click on a dimmed line changes nothing.
-- F1 on a page says what the keys do. Everything counts at once; the file is written when the page closes.
+- F1 on a page says what the keys do. The file is written on Accept, or when the program is closed with the page open (#787).
 - **Mods** has no page until there are mods (S75).
 - When the menus cannot be made (pictures of another size, a mod), F10 and the original's settings page lead to a small dialog with the six names
   (`open_settings_menu`).
@@ -165,6 +176,7 @@ A rule option needs none of this: it appears in the Rules window by itself. The 
 | everywhere | arrows move from button to button, Enter presses, Escape goes back one step, F1 lists the keys |
 | game menu | S, L, N, Q as in the original; G Graphics, U Sound, P Gameplay, C Controls, I Interface, A Accessibility, M Mods, R or Escape back; O (the old settings page) opens Gameplay |
 | main menu | as in the original, O for the options, A for the campaigns, both also while the monitor still moves in; Mods gets its key with mod support |
+| a page of the settings | A, D, C (German U, S, A): Accept, Default, Cancel, the first letters of the words shown; Enter is Accept, Escape and F10 are Cancel; arrows, Space, Page Up and Down, Home, End as before |
 | options screen | the same letters as in the game menu, without M; Escape is Cancel |
 | F10 | main menu and the steps of a new game: options screen. In a game: the game menu, over any screen; away from the map its first four buttons are dimmed. Pressed again it closes |
 
