@@ -3,6 +3,7 @@
 - Date: 2026-12-13
 - Status: proposed (partly decided 2026-12-13: Lua scripting is in 1.0; reusing a4's Lua port depends on ADR 0003)
 - Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 6
+- Design of the scripts, first for campaigns: [`../design/scripting.md`](../design/scripting.md)
 
 ## Context
 

@@ -19,8 +19,8 @@ public:
     std::vector<Command> applied;
     std::map<std::string, std::int64_t> counters;
     mutable int questions = 0;
-    std::string refuse;            // the reason every command is refused with, "" = accepted
-    bool wrong_answers = false;    // answers of a kind the list does not allow
+    std::string refuse;          // the reason every command is refused with, "" = accepted
+    bool wrong_answers = false;  // answers of a kind the list does not allow
     bool throws = false;
 
     Expected<Value, std::string> ask(Function question, std::span<const Value> args) const override {
