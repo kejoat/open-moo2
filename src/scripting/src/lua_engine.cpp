@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Lua side of the functions for scripts: `on`, `game`, `act`, and one room per event. Every check of a value is in
+// campaign_api.cpp; this file only turns Lua values into plain ones and back.
+#include "openmoo2/scripting/lua_engine.hpp"
+
+#include <lauxlib.h>
+#include <lua.h>
+
+#include <array>
+#include <string>
+#include <vector>
+
+#include "room.hpp"
+
+namespace openmoo2::scripting {
+
+namespace {
+
+constexpr const char* kChunkName = "main.lua";
+constexpr std::uint64_t kCallCost = 200;  // a question may look through all stars or ships
+constexpr int kMaxArguments = 8;
+constexpr std::size_t kMaxArgumentBytes = 256;  // longer texts are refused before they are copied
+
+// What the functions of one room share. It outlives the room.
+struct Script {
+    ApiSession* session = nullptr;  // only while an event runs
+    bool loading = true;            // the text itself runs; only then on() is allowed
+    std::array<int, kEventCount> handlers{LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF};
+};
+
+Script& script_of(lua_State* lua) {
+    return *static_cast<Script*>(lua_touserdata(lua, lua_upvalueindex(1)));
+}
+
+// The argument as a plain value; raises an error for anything else.
+Value read_value(lua_State* lua, int index) {
+    switch (lua_type(lua, index)) {
+        case LUA_TNIL:
+            return std::monostate{};
+        case LUA_TBOOLEAN:
+            return lua_toboolean(lua, index) != 0;
+        case LUA_TNUMBER:
+            if (lua_isinteger(lua, index) == 0) {
+                luaL_error(lua, "argument %d is not a whole number (use // to divide, or math.tointeger)", index);
+            }
+            return static_cast<std::int64_t>(lua_tointeger(lua, index));
+        case LUA_TSTRING: {
+            std::size_t length = 0;
+            const char* text = lua_tolstring(lua, index, &length);
+            if (length > kMaxArgumentBytes) {
+                luaL_error(lua, "argument %d is a text of more than %d bytes", index,
+                           static_cast<int>(kMaxArgumentBytes));
+            }
+            return std::string(text, length);
+        }
+        default:
+            luaL_error(lua, "argument %d is a %s", index, luaL_typename(lua, index));
+            return std::monostate{};  // not reached
+    }
+}
+
+void push_value(lua_State* lua, const Value& value) {
+    if (const auto* flag = std::get_if<bool>(&value)) {
+        lua_pushboolean(lua, *flag ? 1 : 0);
+    } else if (const auto* number = std::get_if<std::int64_t>(&value)) {
+        lua_pushinteger(lua, *number);
+    } else if (const auto* text = std::get_if<std::string>(&value)) {
+        lua_pushlstring(lua, text->data(), text->size());
+    } else {
+        lua_pushnil(lua);
+    }
+}
+
+// Every function of `game` and `act`; upvalue 2 is its number in the list.
+int call_function(lua_State* lua) {
+    Script& script = script_of(lua);
+    const auto function = static_cast<Function>(lua_tointeger(lua, lua_upvalueindex(2)));
+    Room::of(lua).charge(lua, kCallCost);
+    if (script.session == nullptr) {
+        return luaL_error(lua, "%s can be used only while an event runs, inside a function given to on()",
+                          std::string(info(function).name).c_str());
+    }
+    const int count = lua_gettop(lua);
+    if (count > kMaxArguments) {
+        return luaL_error(lua, "too many arguments: %d", count);
+    }
+    std::vector<Value> args;
+    for (int i = 1; i <= count; ++i) {
+        args.push_back(read_value(lua, i));
+    }
+    const Expected<Value, std::string> answer = script.session->call(function, args);
+    if (!answer) {
+        return luaL_error(lua, "%s", answer.error().c_str());
+    }
+    push_value(lua, *answer);
+    if (script.session->refused().empty()) {
+        return 1;
+    }
+    lua_pushlstring(lua, script.session->refused().data(), script.session->refused().size());
+    return 2;
+}
+
+// on(event, function): only while the text itself runs, once per event.
+int call_on(lua_State* lua) {
+    Script& script = script_of(lua);
+    const std::string_view name = luaL_checkstring(lua, 1);
+    luaL_checktype(lua, 2, LUA_TFUNCTION);
+    if (!script.loading) {
+        return luaL_error(lua, "on() cannot be used while an event runs");
+    }
+    for (std::size_t i = 0; i < kEventCount; ++i) {
+        if (name == to_string(static_cast<Event>(i))) {
+            if (script.handlers.at(i) != LUA_NOREF) {
+                return luaL_error(lua, "on(): '%s' has a function already", lua_tostring(lua, 1));
+            }
+            lua_settop(lua, 2);
+            script.handlers.at(i) = luaL_ref(lua, LUA_REGISTRYINDEX);
+            return 0;
+        }
+    }
+    return luaL_error(lua, "on(): there is no event with this name");
+}
+
+int read_only(lua_State* lua) {
+    return luaL_error(lua, "game and act are read-only");
+}
+
+// Makes `game` or `act`: an empty table that shows the functions through a hidden, locked metatable.
+void push_functions(lua_State* lua, Script& script, bool commands) {
+    lua_newtable(lua);
+    lua_newtable(lua);  // the metatable
+    lua_newtable(lua);  // the functions
+    for (const FunctionInfo& row : functions()) {
+        if (row.command == commands) {
+            lua_pushlightuserdata(lua, &script);
+            lua_pushinteger(lua, static_cast<lua_Integer>(row.function));
+            lua_pushcclosure(lua, guarded<call_function>, 2);
+            lua_setfield(lua, -2, std::string(row.name).c_str());
+        }
+    }
+    lua_setfield(lua, -2, "__index");
+    lua_pushcfunction(lua, read_only);
+    lua_setfield(lua, -2, "__newindex");
+    lua_pushboolean(lua, 0);
+    lua_setfield(lua, -2, "__metatable");
+    lua_setmetatable(lua, -2);
+}
+
+void install(lua_State* lua, Script& script) {
+    push_functions(lua, script, false);
+    lua_setglobal(lua, "game");
+    push_functions(lua, script, true);
+    lua_setglobal(lua, "act");
+    lua_pushlightuserdata(lua, &script);
+    lua_pushcclosure(lua, guarded<call_on>, 1);
+    lua_setglobal(lua, "on");
+    lua_pushinteger(lua, kApiVersion);
+    lua_setglobal(lua, "API_VERSION");
+}
+
+// The table a function gets: only the fields that belong to the event.
+void push_event(lua_State* lua, const EventInfo& event) {
+    const auto text = [lua](const char* name, const std::string& value) {
+        if (!value.empty()) {
+            lua_pushlstring(lua, value.data(), value.size());
+            lua_setfield(lua, -2, name);
+        }
+    };
+    lua_newtable(lua);
+    lua_pushinteger(lua, event.turn);
+    lua_setfield(lua, -2, "turn");
+    if (event.event == Event::battle_start || event.event == Event::battle_round) {
+        text("place", event.place);
+        text("attacker", event.attacker);
+        text("defender", event.defender);
+    }
+    if (event.event == Event::battle_round) {
+        lua_pushinteger(lua, event.round);
+        lua_setfield(lua, -2, "round");
+    }
+    if (event.event == Event::goal_reached) {
+        text("goal", event.goal);
+    }
+}
+
+class LuaEngine final : public ScriptEngine {
+public:
+    EngineResult load(std::string_view text, const Limits& limits) override {
+        Script script;
+        Room room(limits);
+        EngineResult result = prepare(room, script, text);
+        for (std::size_t i = 0; i < kEventCount; ++i) {
+            result.events |= script.handlers.at(i) != LUA_NOREF ? 1U << i : 0U;
+        }
+        return result;
+    }
+
+    EngineResult run(std::string_view text, const EventInfo& event, ApiSession& session,
+                     const Limits& limits) override {
+        Script script;
+        Room room(limits);
+        EngineResult result = prepare(room, script, text);
+        const int handler = script.handlers.at(static_cast<std::size_t>(event.event));
+        if (result.fault != Fault::none || handler == LUA_NOREF) {
+            return result;
+        }
+        script.loading = false;
+        script.session = &session;
+        return room.protect([&](lua_State* lua) {
+            lua_rawgeti(lua, LUA_REGISTRYINDEX, handler);
+            push_event(lua, event);
+            lua_call(lua, 1, 0);
+        });
+    }
+
+private:
+    // Puts the functions in and runs the text, which names its functions with on().
+    static EngineResult prepare(Room& room, Script& script, std::string_view text) {
+        EngineResult result = room.protect([&script](lua_State* lua) { install(lua, script); });
+        return result.fault == Fault::none ? room.run(kChunkName, text) : result;
+    }
+};
+
+}  // namespace
+
+std::unique_ptr<ScriptEngine> make_lua_engine() {
+    return std::make_unique<LuaEngine>();
+}
+
+}  // namespace openmoo2::scripting
