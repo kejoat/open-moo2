@@ -26,8 +26,9 @@ row clicks order ships, in the remake too (see "Sending ships").
   rectangle used by the remake, x 85..158, y 428..473, is read from captures: the original's mouse field was not
   examined) *verified* (opening). The screen sets the current screen to the map again when RETURN is clicked
   (*verified*).
-- The screen's variables (sort button, restrictions) are program globals that survive leaving the screen; the remake starts
-  every opening with the start values (sort 0, only the range restriction on), which is what a fresh game shows.
+- The screen's variables (sort button, restrictions) are program globals that survive leaving the screen, the turn of another human and loading
+  (*verified* 2026-12-24, #291); the list itself opens at its top. Classic does the same (`ui::PlanetsListChoices`), the Remake starts every opening with
+  the start values (sort 0, only the range restriction on), which is what a fresh game shows.
 - The screen changes no game data except ship orders (not offered by the remake).
 
 ## Which planets, in which order
