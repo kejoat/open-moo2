@@ -130,10 +130,15 @@ count), or a council ruling is accepted (4, 5). Capturing the Orion planet only 
 
 ## 7. Consumers of `session`
 
-Static, for the other modules: the diplomacy turn steps treat 3 as total war ([`diplomacy.md`](diplomacy.md) 3.1 d, event damping); the AI message
-chooser (0x4EB06) and the AI event routine (0x50B57) skip some messages in mode 3; random events 0x2373F and 0x23563 (hyperspace flux and the
-related event slot) require `session` = 0 after turn 50; the AI's request logic (0x544A1) has a branch for `session` = 1 (the richest empire
-proposing something); the diplomacy audience screen (0x16C4E) picks its mood text by 2 or 3. All of them read the word; none writes it.
+Every place of the program that holds its address was read (2026-12-24, 24 places; marks behind each):
+
+* The diplomacy step (0x4DD6B) sets every pair to total war with attitude -100 each turn in mode 3 ([`diplomacy.md`](diplomacy.md) 3.1 d, oracle), and the worst relation of a pair (0x50FDF) is 0 then (oracle).
+* The first contact (0x50B57) and the messages to the human (0x4EB06) leave messages out in mode 3 (oracle, `check_diplomacy_ai.py`).
+* The wishes (0x544A1) have a branch for 1 (oracle, `check_diplomacy_talk.py`).
+* **The audience (0x16C4E): with 2 or 3 the empire refuses to talk** (*verified* DOSBox, [`diplomacy-audience.md`](diplomacy-audience.md) "Refusals").
+* Two news that are no events ([`events.md`](events.md), slots 30 and 31; oracle): the early mark "nearly half of the stars" (0x23563) and the news of slot 31 (0x2373F, after turn 50) need 0. (An earlier note here took them for
+  the flux event; the flux does not ask for the council.)
+* The rest is the council itself, saving, loading and the network.
 
 ## 8. Not ported / open
 
@@ -143,8 +148,7 @@ proposing something); the diplomacy audience screen (0x16C4E) picks its mood tex
   0xA163A, leader release 0x933F2 (ported in `leaders.py`), tech gain 0xE4204 (ported in `research.py`), the two fleet screen updates): recorded as
   effects in the model and replaced by stand-ins in the oracle.
 * Multiplayer modes (2 and 3) skip the end checks; the meeting itself is only started in mode 0.
-* Not checked live: a meeting with a human voter, many votes and real attitudes (only populations of 8 were available at the start); the
-  oracle covers the whole value ranges.
+* Meetings with a human voter and a human candidate were seen in the running original on 2026-12-20 and 2026-12-23 ([`council-screens.md`](council-screens.md) section 5: up to eight empires, votes 14 : 1 of 18 and 15 : 1 of 19).
 
 ## 9. The end of the game, part 2 (issue #123): score, marks, bodies
 
@@ -196,13 +200,13 @@ percent 240, total 9238. Both equal the model (11 words each).
   to the pool; the hand-over mark (+0x67 + empire) is cleared.
 * `star_mark` / `ship_icons_update`: section 2 point 4.
 
-### 9c. Hall of fame (static; the screens and the file are in [`hall-of-fame.md`](hall-of-fame.md), issue #207)
+### 9c. Hall of fame (the screens and the file are in [`hall-of-fame.md`](hall-of-fame.md), issue #207)
 
 The score screen routine keeps ten entries (name, score word, race number, difficulty byte, race name) in ascending score order in memory and in a file in
 the save folder. It sorts a copy of (score, index) pairs through the C sort, takes the last sorted entry whose score is at most the new score and, when
 there is one, shifts the entries below it down by one slot and stores the new entry there (the lowest entry drops out). When the byte +0xE69 of the
 empire is set (a cheat flag, 0 in normal games) nothing is entered; otherwise one of two messages is shown, depending on whether the score beats the best
-entry. Ties depend on the C library sort, which is why this part is not ported.
+entry. Ties depend on the C library sort (ported: `sim/src/hall_of_fame.cpp`).
 
 ## 10. C++ port (issue #129)
 
@@ -226,5 +230,6 @@ compared after every operation) and has negative controls. **Data-gated, all fou
 `original/tools/leaders_save_cases.py --save-dir DIR --out FILE` writes, for every 1.31 save, the model's result of one leader turn, of the
 event creation plus the per-turn effects, of one council meeting plus the end check, and of the star marks plus every empire's final score;
 `OPENMOO2_LEADERS_CASES=FILE MOO2_SAVE_DIR=DIR` runs the C++ ports on the same saves. The options and globals the stages read are taken at
-(address - 0x15F8A2) of the save (hypothesis for the addresses other than the session value; both sides read the same bytes). The case file
+(address - 0x15F8A2) of the save. That is right only for the session word and the next turn (0x32840, 0x32842); the settings lie at 0x2E + (address - 0x191BDC) and the event table at 0x31FDA
+(*verified* against the load routine's order, `oracle/save_state.py`). So these cases take other bytes for the options than the game does; both sides read the same ones, the comparison holds. The case file
 holds values derived from the player's saves: keep it under `local/`. Result: see the issue comment.

@@ -28,8 +28,7 @@ action (see "Behaviour of the original" and "Open").
 - From the galaxy map a left click on the RACES button of the bottom bar opens it (the remake's rectangle x 391..464, y 428..473
   is read from captures; the click at (420, 446) opened it) *verified (run)*. The map's screen id 0 is the previous screen;
   leaving writes id 0 back.
-- **RETURN** leaves to the map (the original's reaction to the Escape key was not examined; the remake also leaves on Escape like
-  its other screens). In an **audience** Escape does nothing in the original (*verified* 2026-12-19, #235); Classic does the same, the Remake leaves. Leaving writes the three spy mode buttons of every listed panel back to
+- **RETURN** and the Escape key leave to the map (*verified* DOSBox 2026-12-24). In an **audience** Escape does nothing in the original (*verified* 2026-12-19, #235); Classic does the same, the Remake leaves. Leaving writes the three spy mode buttons of every listed panel back to
   the spy bytes (`spy_mode` of the viewer, [`formats/save.md`](formats/save.md) "Spy settings per race") *verified* (earlier run,
   #67) and the ignore mask stays as toggled.
 - The remake opens the screen with the RACES button of the map and with the start option `--diplomacy` (`--races` is the same;
@@ -139,7 +138,8 @@ The pointer on a met, living empire's mood slider (x 101..115 from the left slid
 x 101 to 115, any y of the bar) prints the mood word over the knob: the first of the 17 words whose limit (9 21 33 45 57 69 81 93
 107 119 131 143 155 167 179 191 255) is not below `attitude + 100`, centred at (bar x + 4, knob y + 1) in the leader name style
 (font 2, outline 4 in colour 177). Other hovers show nothing but the pointer (portrait, text, strip: *verified*, no change).
-The original also reacts to the pointer over the portraits while a button mode is chosen (see below) *static*.
+**While a button mode is chosen** the screen has other fields (*verified* DOSBox 2026-12-24, field table and clicks): RETURN, the four buttons and one field for each listed empire (seen with met, living ones) over **its whole row**: x 0..319
+(left column), y 49..137, 156..244, 262..350, 369..457, not only the portrait. The sliders and the spy buttons do nothing then.
 
 ## Behaviour of the original (not in the remake)
 
@@ -165,8 +165,8 @@ The original also reacts to the pointer over the portraits while a button mode i
   only puts it out, the second button needs a click of its own. **An audience with an ignored empire ends the ignoring** (*verified*).
 - **IGNORE**: the mode and a portrait click toggle bit `o` of the viewer's ignore mask (+0xE60) *verified (run)* in #67; the
   AI's proposals of an ignored empire are not shown (static, the message routine tests it).
-- The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode; where the spy count of a panel is
-  edited is open (the routine once taken for a spy screen is the information screen, [`info-screen.md`](info-screen.md)).
+- The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode; the
+  spies themselves are moved with clicks on their rows (*verified* DOSBox 2026-12-24: x 121..308 in a panel, the row of the spies at home x 328..613, y 386..415; #903, #935).
 
 ## The audience flow (static, with captures; the scene itself: [`diplomacy-audience.md`](diplomacy-audience.md))
 
@@ -229,7 +229,5 @@ language's text sizes, the mood word for each of the 17 bands (one band seen), t
 ## Open
 
 - The audience scene's menu actions are commands ([`diplomacy-actions.md`](diplomacy-actions.md), #190, #249); the race report screen's lists are built since #189 (see `diplomacy-report.md`).
-- The 24 x 24 icons 4, 5 and 61..63 and the 28 x 28 icon of the viewer's race for the bonus box (field rectangle x 332..613, y 392..415
-  in the data) are loaded by the original but nothing of them showed in the captures (*hypothesis*: tooltips or an unused box).
-- The exact hot rectangles of the mood slider fields (x 101..115 seen) and of the portraits; the screen's tab order for the keys.
-- Whether the Escape key leaves in the original (the remake leaves like its other screens).
+- The 24 x 24 icons 4, 5 and 61..63 are loaded by the original but nothing of them showed in the captures. (The 28 x 28 icon of the viewer's race in the bonus box: his spies at home, *verified* 2026-12-24.)
+- The mood slider fields are x 99..113 of the pointer's corner, y 43..137, 149..243, 256..350, 364..458 (field table, 2026-12-24).
