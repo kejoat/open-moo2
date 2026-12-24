@@ -69,9 +69,11 @@ struct JobMemory {
         int colony = -1;
         int empire = 0;
         std::array<std::optional<std::int8_t>, 16> value{};  // by the kind in a people word
+        friend bool operator==(const Set&, const Set&) = default;
     };
     bool on = false;
     std::array<Set, 3> sets{};
+    friend bool operator==(const JobMemory&, const JobMemory&) = default;
 };
 
 // The tables the economy reads and writes, as found in a 1.31 save after the original's load fix-ups.

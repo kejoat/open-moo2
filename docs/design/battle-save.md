@@ -81,6 +81,7 @@ turn waits. One entry per line, in this order; the size of the whole section is 
 | `options N`, `switches a b c d e` | the original's settings the turn started with (as in a recording), the five switches of a battle |
 | `council-winner N` | the empire whose election was accepted, -1 = none |
 | `invader-prices ...` | the invaders' tables, when the program has them |
+| `jobs ...` | the remembered job values the turn began with (#1028), only without `fix.economy.job_memory` and when they are not those of a load |
 | `answer Q A B` | question of kind Q (`BattleQuestion::Kind`) and its answer |
 | `drop` | the player let the next bomb fall in a bombing that is still open |
 | `battle` | a battle; its moves follow |

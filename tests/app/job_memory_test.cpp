@@ -6,9 +6,12 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save.hpp"
@@ -154,4 +157,46 @@ TEST_CASE("job memory: a loaded game remembers the colony the load calculated la
     s.sidecar->mode = save::SidecarMode::classic;
     sell(s);
     CHECK(food(s, 0) == with_building);
+}
+
+// What stands in the recording: o = order, j = job values, c = change.
+std::string recorded(const app::Session& s) {
+    std::string out;
+    REQUIRE(s.replay.record() != nullptr);
+    for (const app::ReplayEntry& e : s.replay.record()->entries) {
+        out += e.kind == app::ReplayEntry::Kind::order    ? 'o'
+               : e.kind == app::ReplayEntry::Kind::jobs   ? 'j'
+               : e.kind == app::ReplayEntry::Kind::change ? 'c'
+                                                          : '?';
+    }
+    return out;
+}
+
+TEST_CASE("job memory: a recording has the values where whoever plays it would have others (#1028)",
+          "[app][economy][replay]") {
+    for (const bool fixed : {false, true}) {
+        INFO("fix.economy.job_memory " << fixed);
+        app::Session s =
+            session_with(fixed ? std::vector<std::string>{"fix.economy.job_memory"} : std::vector<std::string>{});
+        s.game_mode = s.sidecar->mode = save::SidecarMode::modern;
+        s.comforts.replays = true;
+        s.replay.load(s, {});
+        calculate(s, 0);  // begins with the values of a load, as whoever plays it
+        calculate(s, 0);
+        CHECK(recorded(s) == "oo");
+        // The build screen of the other colony changes the values: no order, and the game stays byte for byte.
+        s.replay.catch_up(s);
+        const std::size_t before = s.replay.record()->entries.size();
+        (void)app::open_build_screen(s, 1);
+        s.replay.catch_up(s);
+        const bool marked = s.replay.record()->entries.size() > before;
+        calculate(s, 0);
+        CHECK(recorded(s) == std::string{"oo"} + (marked ? "c" : "") + (fixed ? "o" : "jo"));
+        // After loading nobody knows what a player has: the first step says it.
+        const app::ReplayBytes bytes = s.replay.encode(s, *s.save);
+        s.replay.load(s, bytes);
+        const std::string so_far = recorded(s);
+        calculate(s, 0);
+        CHECK(recorded(s) == so_far + (fixed ? "o" : "jo"));
+    }
 }

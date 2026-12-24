@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 
+#include "job_memory.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -255,7 +256,7 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     for (std::uint64_t n = 0; n < count && in.ok(); ++n) {
         ReplayEntry e;
         const std::uint8_t kind = in.byte();
-        if (kind > static_cast<std::uint8_t>(ReplayEntry::Kind::change)) {
+        if (kind > static_cast<std::uint8_t>(ReplayEntry::Kind::jobs)) {
             return damaged("entry kind");
         }
         e.kind = static_cast<ReplayEntry::Kind>(kind);
@@ -269,6 +270,10 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
             e.invader_prices = in.text();
             e.after = in.digest();
         }
+        if (in.ok() && e.kind == ReplayEntry::Kind::jobs &&
+            !jobs_from_text(std::string{e.data.begin(), e.data.end()})) {
+            return damaged("job values");
+        }
         r.entries.push_back(std::move(e));
     }
     out.end = in.digest();
@@ -281,6 +286,8 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
 void ReplayRecorder::reset() noexcept {
     record_.reset();
     anchor_.reset();
+    player_fresh_ = false;
+    player_jobs_.reset();
 }
 
 // Begins a new recording at the current state.
@@ -308,6 +315,7 @@ void ReplayRecorder::start(const Session& session) {
         r.invader_prices = format_invader_prices(*session.invader_prices);
     }
     record_ = std::move(r);
+    player_fresh_ = true;
     OPENMOO2_LOG_DEBUG("app", "replay: a recording starts, image {} bytes", r.image_size);
     anchor_ = session.save;
 }
@@ -359,8 +367,28 @@ void ReplayRecorder::catch_up(const Session& session) {
                                     .stardate = session.save->header.stardate_x10,
                                     .rng = session.save->header.rng_seed,
                                     .data = std::move(patch)});
+        player_fresh_ = true;
     }
     anchor_ = session.save;
+}
+
+// Writes the job values down when a player of the recording would have others here.
+void ReplayRecorder::jobs(const Session& session, const sim::JobMemory& before, bool fresh,
+                          const sim::JobMemory& after) {
+    if (!records(session) || !record_) {
+        return;
+    }
+    const bool same = player_fresh_ ? fresh : player_jobs_ == before;
+    if (!same) {
+        const std::string text = jobs_text(before);
+        OPENMOO2_LOG_TRACE("app", "replay: job values recorded, entry {}: {}", record_->entries.size(), text);
+        record_->entries.push_back({.kind = ReplayEntry::Kind::jobs,
+                                    .stardate = session.save->header.stardate_x10,
+                                    .rng = session.save->header.rng_seed,
+                                    .data = {text.begin(), text.end()}});
+    }
+    player_fresh_ = false;
+    player_jobs_ = after;
 }
 
 // Records one order.
@@ -387,6 +415,7 @@ void ReplayRecorder::turned(const Session& session, ReplayEntry entry, const sav
     entry.rng = session.save->header.rng_seed;
     if (entry.kind == ReplayEntry::Kind::taken) {
         entry.data = replay_patch(replay_image(before), to);
+        player_fresh_ = true;  // it is taken as an image
     }
     entry.after = replay_digest(to);
     OPENMOO2_LOG_DEBUG("app", "replay: turn of stardate {} recorded, kind {}", entry.stardate,
@@ -428,6 +457,8 @@ void ReplayRecorder::back_to(const Mark& mark) {
     OPENMOO2_LOG_TRACE("app", "replay: back to {} entries", mark.entries);
     record_->entries.resize(mark.entries);
     anchor_ = mark.anchor;
+    player_fresh_ = false;
+    player_jobs_.reset();
 }
 
 }  // namespace openmoo2::app

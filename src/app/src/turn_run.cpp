@@ -119,6 +119,9 @@ public:
             record_->options = session.options;
             record_->council_winner = session.council_winner;
             record_->invader_prices = session.invader_prices;
+            if (own_jobs(session) && rules_ && !rules_->small.fix_job_memory) {
+                record_->jobs = session.remembered_jobs.memory;
+            }
             session.turn = record_;
         }
         again_ = record_->replaying = record_->again;

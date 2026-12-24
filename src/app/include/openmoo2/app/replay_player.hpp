@@ -49,6 +49,7 @@ private:
         std::size_t entry = 0;
         ReplayBytes image{};
         std::optional<sim::InvaderPrices> prices{};
+        std::optional<sim::JobMemory> jobs{};  // what the turn left (#1028); nothing = as after a load
     };
 
     ReplayPlayer() = default;
