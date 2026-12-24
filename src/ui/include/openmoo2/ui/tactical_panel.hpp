@@ -13,9 +13,11 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
@@ -49,6 +51,8 @@ struct TacticalTexts {
     [[nodiscard]] std::string message(int number) const;
     [[nodiscard]] std::string name(std::size_t index) const;
 };
+// The remake's own words for a reason only its bug fixes know (docs/re/original-bugs.md 2.6); empty for all others.
+[[nodiscard]] std::string_view own_refusal_text(sim::TacticalRefusal refusal, Language language) noexcept;
 // The message shown for a refused order, -1 = none (sim::tactical_refusal_shown).
 [[nodiscard]] int tactical_refusal_message(sim::TacticalRefusal refusal) noexcept;
 

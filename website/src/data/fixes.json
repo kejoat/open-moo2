@@ -2672,6 +2672,62 @@
 			]
 		},
 		{
+			"id": "fix.combat.hidden_ship_untouchable",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Fully hidden ships are out of reach",
+				"de": "Ganz verborgene Schiffe sind unerreichbar"
+			},
+			"sees": {
+				"en": "A ship that nobody can see is boarded or damaged by a blast.",
+				"de": "Ein Schiff, das niemand sehen kann, wird geentert oder von einer Druckwelle beschädigt."
+			},
+			"when": {
+				"en": "Boarding: only by the player, not by the computer. Blasts: every area weapon and every exploding ship beside it.",
+				"de": "Entern: nur durch den Spieler, nicht durch den Computer. Druckwellen: jede Flächenwaffe und jedes explodierende Schiff daneben."
+			},
+			"right": {
+				"en": "Help and manual say that such a ship cannot be attacked while it is hidden.",
+				"de": "Hilfe und Handbuch sagen, dass ein solches Schiff nicht angegriffen werden kann, solange es verborgen ist."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "Boarding is refused with a message, blasts pass the ship by.",
+				"de": "Entern wird mit einer Meldung abgelehnt, Druckwellen gehen am Schiff vorbei."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D39"
+			},
+			"issue": 753,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 753
+				}
+			]
+		},
+		{
 			"id": "fix.combat.immobile_ship_end",
 			"state": "switch",
 			"group": "combat",
