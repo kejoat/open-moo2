@@ -516,3 +516,35 @@ TEST_CASE("campaign ships: a trade or research treaty ends a war as every treaty
         CHECK(s.players.u8_of(0, kind == sim::TreatyKind::trade ? kTrade : 0x637, 1) == 1);
     }
 }
+
+TEST_CASE("campaign ships: a ship keeps the drive its author gave it (#621)", "[save][campaign]") {
+    const sim::Mission m = map_with_ships();
+    for (const bool tactical : {true, false}) {
+        INFO("battles by hand " << tactical);
+        auto game = new_game(77, 3, 1, tactical);
+        sim::TurnState& s = *game;
+        sim::MissionState state = sim::start_mission(m, {});
+        const int star = far_star(s, 1);
+        const auto order = [&](const CampaignOrder& o) {
+            must(sim::apply_campaign_order(s, m, state, o, nullptr, &all_rules()));
+        };
+        order(ships(1, star, 0, 0, true));
+        order(ships(1, star, 1, 1, true));
+        order(ships(1, star, 4, 2, true));  // with the best drive the empire knows
+        const int fast = group_of(s, 0).front(), fixed = group_of(s, 1).front(), plain = group_of(s, 2).front();
+        CHECK(s.ships.u8(fast, kDrive) == 6);
+        CHECK(s.ships.u8(fixed, kDrive) == 0);
+        const int usual = s.ships.u8(plain, kDrive);
+        REQUIRE(usual > 0);
+        REQUIRE(usual < 6);
+        for (int turn = 0; turn < 3; ++turn) {
+            REQUIRE(sim::run_turn(s, all_rules()).ok);
+        }
+        REQUIRE(group_of(s, 0).size() == 1);
+        REQUIRE(group_of(s, 1).size() == 1);
+        // Without battles by hand the game itself gives every ship the parts of its class (documented).
+        CHECK(s.ships.u8(fast, kDrive) == (tactical ? 6 : usual));
+        CHECK(s.ships.u8(fixed, kDrive) == (tactical ? 0 : usual));
+        CHECK(s.ships.u8(plain, kDrive) == usual);
+    }
+}
