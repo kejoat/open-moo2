@@ -33,13 +33,13 @@ The program starts as Remake. For Classic:
 It opens after the options of a new game. The rules are fixed when the game starts and are stored in the save. You
 cannot change them later.
 
-<Screenshot shot="rules-window" alt="Rules window with the presets None, Recommended and Custom and a list of fixes" caption="The rules window of a Remake game. Point at a line to read what it changes. The picture is older: there are more lines by now." />
+<Screenshot shot="rules-window" alt="Rules window with the presets None, Recommended and Custom and a list of fixes" caption="The rules window of a Remake game. Point at a line to read what it changes." />
 
 | Preset | Classic | Remake |
 | --- | --- | --- |
 | None | the original with all its mistakes | the same |
-| Recommended (at first) | repairs that do not change how the game plays | all repairs and the suggested rule changes |
-| All | every repair | not offered: "Recommended" has them all |
+| Recommended (at first) | repairs that do not change how the game plays | all repairs but one, and the suggested rule changes |
+| All | every repair | not offered: the one repair that "Recommended" leaves out can be switched on by itself |
 | Custom | your own choice | your own choice |
 
 Every line says first what 1.31 does and then what the repair changes. Your last choice is offered again for the next
@@ -57,7 +57,11 @@ Examples from the list, in our own words:
 | After a ship claims a special find of a system, its planets lose theirs | they keep them | yes |
 | Cancelling a repeated item you have just bought leaves you free production | no production from it | yes |
 | Battles run differently with the battle effects switched off | same rules in both cases | no, it changes battles |
+| A colony ship and an outpost ship at the same star block each other | each one lands where it can | yes |
+| The research window shows 10000 points too many for a project that can be repeated | it shows the real cost | yes |
+| The research of a turn without a project is lost, also that of the first turn | it counts for the project you choose next | no, every start gets a little faster |
 | A home system can have fewer than two planets | at least two | no, it changes galaxies |
+| Stars beside a nebula can count as inside, others in the middle of it do not | what you see on the map counts | no, it changes galaxies |
 | The money of a turn is worked out after the colonies have grown and built | before that: you get the income you saw during your turn | no, it changes every turn |
 | The computer players misjudge colonies, research and ship parts in some cases | they use the right values | no, it changes how they play |
 
@@ -67,4 +71,4 @@ Examples from the list, in our own words:
 - Everybody else: **Remake** with "Recommended".
 - The old picture and rules with fewer crashes: **Classic** with "Recommended".
 
-<PageNotes checked="the mistakes in the original 1.31 (2026-12-15 to 2026-12-23), modes and window in OpenMOO2 (2026-12-23)." words="bug fix, bugs, patch, vanilla, original, modern, 1.31, preset, rules, options, mode, start parameter, difference" />
+<PageNotes checked="the mistakes in the original 1.31 (2026-12-15 to 2026-12-23), modes and window in OpenMOO2 (2026-12-24)." words="bug fix, bugs, patch, vanilla, original, modern, 1.31, preset, rules, options, mode, start parameter, difference" />

@@ -11,8 +11,14 @@ import Screenshot from '../../../../components/Screenshot.astro';
 Keine dieser Hilfen ändert eine Regel oder ein Ergebnis. Jede lässt sich schalten. Classic hat keine davon.
 
 **So schaltest du:** Drücke **F10**. Im Spiel öffnet das ein Menü mit den Knöpfen der Einstellungen, im Hauptmenü einen
-Bildschirm mit denselben Knöpfen (dort auch: OPTIONEN). Wähle eine Seite und klicke die Zeile an. Es gilt sofort, auch im
-laufenden Spiel.
+Bildschirm mit denselben Knöpfen (dort auch: OPTIONEN). Wähle eine Seite und klicke die Zeile an. Du siehst die Änderung
+sofort, auch im laufenden Spiel. Drei Knöpfe entscheiden, was daraus wird:
+
+- **Übernehmen** (oder Enter) behält die Änderungen.
+- **Abbrechen** (oder Escape, F10, ein Rechtsklick neben die Zeilen) nimmt alles zurück, was du seit dem Öffnen der Seite
+  geändert hast.
+- **Standard** setzt die Zeilen dieser Seite auf ihre Anfangswerte. Deine eigenen Tasten, die Sprache, die Regeln und das
+  Fenster bleiben, wie sie sind. Auch das nimmt Abbrechen zurück.
 
 | Seite | Was dort steht |
 | --- | --- |
@@ -28,14 +34,14 @@ Dieselben Einstellungen stehen in der Datei `openmoo2.ini` neben dem Programm, j
 Abschnitte sind diese Seiten: graphics, sound, gameplay, controls, interface und accessibility. Eine Datei einer älteren
 Version wird einmal so geordnet; deine Werte und eigenen Kommentare bleiben, und die alte Datei liegt weiter daneben.
 
-<Screenshot shot="settings" alt="Älteres Fenster der Einstellungen mit einer langen Liste: Ton, Anzeige und alter Monitor" caption="Ein älteres Bild (auf Englisch): Heute stehen dieselben Zeilen auf sechs Seiten." />
+<Screenshot shot="settings" alt="Seite Interface der Einstellungen mit ihren Zeilen und den Knöpfen Accept, Default und Cancel" caption="Die Seite Anzeige (hier auf Englisch). Zeige auf eine Zeile, um zu lesen, was sie tut." />
 
 ## Seite "Spiel"
 
 | Hilfe | Was sie tut | Am Anfang | Name in der Datei |
 | --- | --- | --- | --- |
 | Kampfprognose | gute, ausgeglichene oder schlechte Chancen vor einem Angriff, siehe unten | aus | `battle_forecast` |
-| Getarnte Schiffe bleiben verborgen | im Kampf verrät der Zeiger keinen Gegner mit der besseren der beiden Tarnungen | an | `battle_hide_cloaked` |
+| Voll getarnte Schiffe bleiben verborgen | im Kampf verrät der Zeiger keinen Gegner mit der besseren der beiden Tarnungen | an | `battle_hide_cloaked` |
 | Jeden Spielzug speichern | [eine eigene Datei vor dem Ende jedes Zuges](/open-moo2/de/play/saving/) | aus | `auto_save_every_turn` |
 | Sofort speichern und laden | [F5 und F9](/open-moo2/de/play/saving/) | an | `quick_save` |
 | Im Kampf speichern | [Escape öffnet das Menü, F5 speichert](/open-moo2/de/play/saving/#im-kampf) | an | `save_in_battle` |
@@ -85,24 +91,28 @@ geführter Kampf kann anders ausgehen.
 | Tasten für Kolonien und Flotten ohne Auftrag | Tab und Umschalt + Tab springen zur nächsten | an | `keys_idle` |
 | Tasten für Schiffe einer Flotte | A, N, W, K, O | an | `keys_fleets` |
 | Kampf: alle Schiffe warten | Umschalt + W: deine Schiffe, die noch nicht dran waren, lassen die Gegner vor; nur mit [Schiffsinitiative](/open-moo2/de/rules/space-battle/#schiffsinitiative) | an | `battle_wait_all` |
+| Freie Schiffsentwürfe füllen | F im Entwurfsschirm setzt ein sinnvolles Schiff in jeden [freien Entwurf](/open-moo2/de/rules/ships/#entwürfe-vom-remake-füllen-lassen) | an | `design_fill` |
 | Mauszeiger | der des Systems oder der des Originals | der des Systems | `pointer` |
 | Mausrad blättert in Listen | in den Listen der Bildschirme des Originals; die Fenster des Remakes blättern immer | an | `wheel_lists` |
 | Karte am Rand verschieben | die vergrößerte Karte wandert, solange der Zeiger den Rand berührt | aus | `edge_scroll` |
-| Karte stufenlos vergrößern | das Mausrad gleitet zu jeder Größe, bis doppelt so nah | aus | `seamless_zoom` |
+| Karte stufenlos vergrößern | das Mausrad gleitet zu jeder Größe, bis doppelt so nah, und Sterne, Schiffe und Nebel wachsen mit | aus | `seamless_zoom` |
 
 ## Seite "Anzeige"
 
 | Hilfe | Was sie tut | Am Anfang | Name in der Datei |
 | --- | --- | --- | --- |
-| Kurzhilfen | erklären Bilder ohne Text | an | `tooltips` |
+| Kurzhilfen | kurze Erklärungen auf Karte, Kolonien, Kolonieliste, Meldungsprotokoll und Menüs | an | `tooltips` |
 | Enzyklopädie | H oder der Knopf unter einem Hilfefenster | an | `encyclopedia` |
 | Nach Namen suchen | J, dann einen Teil des Namens tippen | an | `find_by_name` |
 | Notizen auf der Karte | B im Sternfenster: ein Zeichen und bis zu 60 Buchstaben | an | `map_notes` |
+| Steuersatz | der Steuersatz steht auf der Sternenkarte bei deinem Geld | an | `map_tax_rate` |
+| Forschung: Chance | das Fenster der Forschungswahl zeigt die Chance jedes Projekts, das im nächsten Zug fertig werden kann, neben seinen Punkten | an | `research_chance` |
 | Meldungsprotokoll | M: Meldungen der letzten Züge, ein Klick führt zum Ort | an | `message_log` |
+| Siedler in der Übersicht | unter den Meldungen: deine Kolonisten unterwegs zwischen zwei Sternen und der Zug ihrer Ankunft; auch im Informationsschirm (I) | an | `summary_settlers` |
 | Namen auf der Anführerkarte | [breites Fenster](/open-moo2/de/rules/leaders/#im-breiten-fenster-remake): deine Kolonien und ihre Anführer mit Namen auf der Sternenkarte; Taste N im Bildschirm der Anführer | an | `leaders_map_names` |
 | Steckbrief der Anführer | [sehr breites Fenster](/open-moo2/de/rules/leaders/#im-breiten-fenster-remake): ein Anführer ausführlich, mit der Wirkung jeder Fähigkeit; Taste K im Bildschirm der Anführer | an | `leaders_card` |
 | Mitgebrachte Technologie | [Bildschirm der Anführer](/open-moo2/de/rules/leaders/#angebote) und Anwerben: die Technologien eines Anführers im Angebot und welche du schon kennst | an | `leaders_gifts` |
-| Sieben Felder im Kampf | breites Fenster: Zahlen deiner Waffen, Spezialsysteme, Besatzung, Schiffe noch am Zug sowie Systeme, Waffen und Besatzung des Ziels. Selten haben alle Platz: Schalte aus, was du nicht brauchst | an | `battle_numbers` und andere |
+| Sieben Felder im Kampf | breites Fenster: Zahlen deiner Waffen, Spezialsysteme, Besatzung, Schiffe noch am Zug sowie Systeme, Waffen und Besatzung des Ziels. Selten haben alle Platz: Was du zuletzt einschaltest, kommt zuerst dran, und seine Zeile sagt, wenn das Fenster zu schmal ist | an | `battle_numbers` und andere |
 
 ### Karte und Listen
 
@@ -136,7 +146,7 @@ passend zu deiner Art der [Farbenblindheit](/open-moo2/de/remake/colour-blindnes
 | --- | --- | --- |
 | Zeichen zu den Farben | eine Form für jedes Reich, ein Buchstabe für jede Sternklasse, gestrichelte Linien für Fremdes | `access_signs` |
 | Blaue und orange Linien | statt Grün und Rot | `access_line_colours` |
-| Größere Fenster | kleine Fenster und Hilfetexte zwei- oder dreimal so groß, wo Platz ist | `access_large_boxes` |
+| Größere Fenster | kleine Fenster, Hilfetexte, Meldungen und Kurzhilfen zwei- oder dreimal so groß, wo Platz ist | `access_large_boxes` |
 | Meldungen bleiben stehen | sie bleiben bis zu einer Taste oder einem Klick | `access_messages_stay` |
 | Ruhige Anzeige | nichts blinkt oder pulsiert | `access_calm` |
 | Keine Überblendungen | Bildschirme wechseln sofort | `access_no_fades` |
