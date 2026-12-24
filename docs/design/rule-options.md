@@ -198,6 +198,7 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.galaxy.nebula_kind_repeat` | two nebulae can have the same picture | a kind that is taken is drawn again (`GalaxyOptions`) | static (U7) |
 | `fix.galaxy.lone_wormhole` | a wormhole without a partner gets partner 0, the guarded star, one way | such a star has no wormhole; cleared after all wormholes are drawn, so nothing else changes (`GalaxyOptions`) | verified (original-bugs 2.8) |
 | `fix.galaxy.nebula_mark` | the picture of a nebula is read 4 bytes too early: marks of the stars, nebulae of battles and the slowing of ships lie 12 units left of the cloud | see "Where a star lies in a nebula" below | verified (original-bugs 2.8) |
+| `fix.galaxy.neighbour_promise` | the planet promised within 4 parsecs of each home can be guarded or gone in the finished galaxy | see "The planet near each home" below | verified (original-bugs 2.8) |
 | `fix.newgame.advanced_start_lists` | stale records in the planet lists, and a round that not every empire can finish is taken back at the wrong planets, so empires start with different numbers of colonies | lists per empire, the round is taken back completely: every empire has the same number (`GalaxyOptions`) | verified (Q4) |
 | `fix.research.ai_quirks` | the AI compares the weight of a tier with a rival's tier and guesses research time with empire 0's points | tier with tier, its own points (`ResearchRules`) | verified (oracle, Q3) |
 | `fix.ui.panel_after_order` | after a move the fleet panel often shows the ships that were just sent instead of the ones that stay (a grid place used as a rank in the ship table) | it shows the ships that stay, or the ordered ones when none stays. Recommended: display only | verified (original-bugs B10) |
@@ -221,6 +222,13 @@ clearly inside or outside, 1.31 is wrong in 9.3 to 11.9 %, the right pixel alone
 be seen (17 to 46 of 255, the sky has 0; captures of the original, 2026-12-24). Counting them, too, gives 2.4 to 3.0 % if so faint a grey is cloud for the eye, but 9.8 to 10.9 % if it is not.
 The marks are made with a new galaxy; a saved game keeps its own. Battles with the switch on go by the star's mark, so mark and battle always agree. Ships in flight are slowed down where
 the cloud is (`load_movement_nebulae(..., true_place)`). A black hole that touches a nebula is still found in 1.31's way, because another result there would change all draws after it.
+
+### The planet near each home (`fix.galaxy.neighbour_promise`, #882)
+
+**Promise: within 4 parsecs of every home stands a star that is no home, has a planet and no guard, and no black hole lies on the way.** It is checked after the guarded star
+has its place and the number of planets is limited, before the monsters are placed. If it does not hold: the nearest free star in reach that only lacks a planet gets one; else the nearest star that no other
+home needs moves next to the home, to a free place on the map. Then no monster goes to the last such star of a home. Where the promise holds already, nothing is drawn and the galaxy is the same
+in every byte. Advanced start: another empire may have a colony there already. Test over many seeds with a player's data: `tests/content/galaxy_seeds_test.cpp` (hidden).
 
 `opt.view.cloaked_ships_stay_hidden` (open-decisions 0.1 item 1) is an optional Remake rule change, off by default and in
 no preset: `sim::ViewOptions` (`view_options_from(ids)`, the third parameter of `galaxy_view`; the app reads it from the
@@ -255,7 +263,7 @@ Every fix of this section is `recommended` (no gameplay change in a game played 
 `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8): those change the
 results of every game, so in Classic they are only in "All"; in Remake "Recommended" they are on. The same holds for the
 eight fixes of #239 (`tests/sim/rule_fixes_2_test.cpp`, `tests/sim/galaxy_generator_test.cpp`) except
-`fix.combat.out_of_range_reads`, and for the galaxy fixes of #880 and #881, which change new galaxies.
+`fix.combat.out_of_range_reads`, and for the three galaxy fixes of #880 to #882, which change new galaxies.
 `opt.galaxy.no_orion` also acts through the council and score rules (#197): `CouncilRules::no_orion` makes the Orion
 bonus of the vote leaning not apply, and `EndgameRules::no_orion` (via the overload `apply_rule_fixes(EndgameRules&,
 ids)`, to be called where the score is computed once the score screen exists) removes the Orion score entry.

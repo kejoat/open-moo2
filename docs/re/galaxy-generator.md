@@ -122,7 +122,7 @@ Parsecs between two points = the smallest q with `900 q^2 >= dx^2 + dy^2` (30 un
    high); the home colony is created. Then a **neighbour planet within 4 parsecs**: if no star with a planet lies that
    close, the nearest non-home star (C library sort, equal distances in its order) gets 2 new planets if it has none
    (it becomes red, size/picture rolled, its old bodies stay orphaned in the table) and is moved in steps of 10 units
-   toward the home until it is within 4 parsecs.
+   toward the home until it is within 4 parsecs. Later steps can undo this (guarded star, monsters, later homes, planet limit; repair: `fix.galaxy.neighbour_promise`).
    The planet for an occupied orbit is made in the first free record, copied over the old body and the count lowered again
    (0x7C3C4), so **its copy stays behind the last planet** of the table and in the save until a later planet overwrites
    it (`GeneratedGalaxy::planet_leftovers`; seen in 1 of 30 recorded new games, 2026-12-23).

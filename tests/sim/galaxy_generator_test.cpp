@@ -690,6 +690,50 @@ TEST_CASE("galaxy fixes: a star lies in a nebula where the cloud is (#881)", "[g
     CHECK(wrong_before > 0);
 }
 
+TEST_CASE("galaxy fixes: every home has a planet nearby that can be settled (#882)", "[galaxy][fixes]") {
+    CHECK(sim::galaxy_options_from({"fix.galaxy.neighbour_promise"}).fix_neighbour_promise);
+    // Homes without a star in 4 parsecs that has a planet, no guard and no black hole on the way.
+    const auto broken = [](const sim::GeneratedGalaxy& g) {
+        const auto& st = g.stars;
+        const int n = static_cast<int>(st.size());
+        const auto at = [&](int i) -> const sim::GeneratedStar& { return st[static_cast<std::size_t>(i)]; };
+        std::set<int> homes;
+        for (const auto hp : g.home_planets) {
+            homes.insert(g.planets[static_cast<std::size_t>(hp)].star);
+        }
+        return std::ranges::count_if(homes, [&](int h) {
+            for (int b = 0; b < n; ++b) {
+                const bool guarded = std::ranges::any_of(g.monster_list, [&](const auto& m) { return m.first == b; });
+                if (homes.count(b) == 0 && !guarded && planets_at(g, at(b)) > 0 && parsecs_between(at(h), at(b)) <= 4 &&
+                    !sim::lane_marked(
+                        n, h, b, 45, [&](int i) { return at(i).x; }, [&](int i) { return at(i).y; },
+                        [&](int i) { return at(i).spectral == sim::StarClass::black_hole; })) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    };
+    sim::GalaxyOptions o;
+    o.fix_neighbour_promise = true;
+    CHECK(o.any());
+    long long before = 0;
+    int same = 0;
+    for (std::uint32_t seed = 1; seed <= 400; ++seed) {
+        const std::uint8_t size = static_cast<std::uint8_t>(seed % 4);
+        const auto off = make(seed, {}, size, size == 0 ? 3 : 8);
+        const auto on = make(seed, o, size, size == 0 ? 3 : 8);
+        CHECK(broken(on) == 0);
+        before += broken(off);
+        if (broken(off) == 0) {  // where 1.31 keeps the promise nothing changes
+            CHECK(same_but(off, on, [](sim::GeneratedStar&) {}));
+            ++same;
+        }
+    }
+    CHECK(before > 0);
+    CHECK(same > 200);
+}
+
 TEST_CASE("galaxy options: a star cluster puts the stars on the next smaller map", "[galaxy][options]") {
     const auto rules = classic_rules();
     const auto in = synthetic_inputs();

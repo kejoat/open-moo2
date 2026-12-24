@@ -245,6 +245,7 @@ voice_volume = 100
 #    fix.galaxy.nebula_kind_repeat: Every nebula looks different
 #    fix.invaders.bomb_arc: Bombs of the invaders in every direction
 #    fix.galaxy.nebula_mark: Nebulae where you see them
+#    fix.galaxy.neighbour_promise: A planet to settle near every home
 #    fix.invaders.tables_in_save: Invaders' tables in the save
 #    fix.newgame.advanced_start_lists: Fair colonies for an advanced start
 #  * fix.popup.colony_numbers: Numbers explained on the colony screen
