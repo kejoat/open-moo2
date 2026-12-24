@@ -41,6 +41,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.immobile_ship_end = on("fix.combat.immobile_ship_end");
     o.initiative_updates_all_sides = on("opt.tech.cloak_expires_for_all_players");
     o.initiative_vortex_counts = on("opt.combat.special_destroys_with_initiative");
+    o.sphere_reach = on("fix.combat.sphere_reach");
     return o;
 }
 

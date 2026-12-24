@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 70> kRegistry{{
+constexpr std::array<RuleOptionDef, 71> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -75,6 +75,13 @@ constexpr std::array<RuleOptionDef, 70> kRegistry{{
      "Verschieben der Ansicht gibt die Felder eines zerstörten Schiffs für den nächsten Zug des Computerspielers frei. "
      "Fix: Es gelten immer die Regeln mit Effekten, und die Felder werden nach jedem zerstörten Schiff frei. Ändert "
      "Kampfergebnisse."},
+    {"fix.combat.sphere_reach", F, false, true, "Aim and blast of sphere weapons", "Zielen und Wirkung der Kugelwaffen",
+     "1.31: a weapon that strikes all round the ship also hits ships it cannot be aimed at, and the weakest of them "
+     "can be fired at a large ship that its blast does not reach. Fix: it can be aimed at exactly the ships its blast "
+     "reaches. The blast itself stays as it is. Changes battles.",
+     "1.31: Eine Waffe, die rund um das Schiff wirkt, trifft auch Schiffe, auf die sie nicht gerichtet werden kann, "
+     "und die schwächste lässt sich auf ein großes Schiff abfeuern, das ihre Wirkung nicht erreicht. Fix: Sie lässt "
+     "sich genau auf die Schiffe richten, die ihre Wirkung erreicht. Die Wirkung selbst bleibt gleich. Ändert Kämpfe."},
     {"fix.design.miniaturization_loop", F, true, true, "Miniaturization chain loop",
      "Schleife der Miniaturisierungskette",
      "1.31: a ship design that asks for the self-linked research field never leaves the miniaturization chain. Fix: "

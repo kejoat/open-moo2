@@ -174,3 +174,22 @@ std::array<std::string, 2> off_and(const char* id) {
 }
 
 }  // namespace
+
+TEST_CASE("battle repairs: a sphere weapon is aimed at what its blast reaches (#720)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.sphere_reach")) {
+        CAPTURE(id);
+        const bool fixed = !id.empty();
+        // Free squares between two large ships; blasts of 6, 6 and 4 squares round the middle.
+        for (const auto& [weapon, gap, aimed, hit] :
+             {std::tuple{0x2C, 3, false, true}, std::tuple{0x24, 3, false, true}, std::tuple{0x2C, 4, false, false},
+              std::tuple{0x0D, 2, true, false}, std::tuple{0x0D, 1, true, true}}) {
+            CAPTURE(weapon, gap);
+            Battle t(id);
+            t.arm(1, 0, weapon, 1);
+            t.place(2, 33 + gap, 30);
+            CHECK(t.b->slot_reaches(1, 0, 2, false) == (fixed ? hit : aimed));
+            // The computer rates the shot by the same rule.
+            CHECK((t.b->expected_slot_damage(1, 0, 2, 0, t.b->range_to_ship(1, 2)) > 0) == (fixed ? hit : aimed));
+        }
+    }
+}

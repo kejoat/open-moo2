@@ -11,4 +11,23 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/tactical.hpp"
 
-namespace openmoo2::sim {}  // namespace openmoo2::sim
+namespace openmoo2::sim {  // fix.combat.sphere_reach: whether the blast of weapon w round ship i reaches the target,
+                           // measured as the blast itself
+// is; nothing for other weapons, without the option, or when the size of the blast is not known.
+std::optional<bool> TacticalBattle::blast_reaches(int w, int i, int t, bool is_stack) const {
+    const int kind = w == 0x2C ? 0 : w == 0x24 ? 1 : w == 0x0D ? 2 : -1;
+    if (!options_.sphere_reach || kind < 0 || pictures_[static_cast<std::size_t>(kind)].width <= 0) {
+        return std::nullopt;
+    }
+    const RecordTable& S = ships();
+    const auto middle = [&](int ship) {
+        const auto [ox, oy] = center_offsets(ship);
+        return std::pair<int, int>{S.u8(ship, sf::grid_x) * 20 + ox, S.u8(ship, sf::grid_y) * 20 + oy};
+    };
+    const auto [x, y] = middle(i);
+    const auto [tx, ty] = is_stack ? std::pair<int, int>{stacks().i16(t, mf::x), stacks().i16(t, mf::y)} : middle(t);
+    const std::int64_t dx = tx - x, dy = ty - y, half = pictures_[static_cast<std::size_t>(kind)].width / 2;
+    return dx * dx + dy * dy <= half * half;
+}
+
+}  // namespace openmoo2::sim

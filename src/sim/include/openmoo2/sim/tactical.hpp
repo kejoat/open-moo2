@@ -272,7 +272,8 @@ public:
     [[nodiscard]] int best_ship_shield(int owner) const;
     // The computer player's estimates: damage, target worth, retreat, role and fire target.
     [[nodiscard]] static int actual_expected_damage(int dmin, int dmax, int threshold, int diff, int shield) noexcept;
-    [[nodiscard]] int expected_slot_damage(int a, int k, int t, int is_stack, int rng);
+    // `here`: rng is how far apart the two are now, not a range the computer thinks about.
+    [[nodiscard]] int expected_slot_damage(int a, int k, int t, int is_stack, int rng, bool here = true);
     [[nodiscard]] int target_value(int a, int t, int with_range);
     [[nodiscard]] int side_mode(int side);
     [[nodiscard]] int retreat_check(int side);
@@ -346,6 +347,8 @@ private:
     [[nodiscard]] int flag48(int i, int bit) const;
     void set_flag48(int i, int bit);
     [[nodiscard]] std::array<int, 4> near_cell(int i) const;
+    // Repairs of movement and boarding (tactical_fixes.cpp), each behind its own option.
+    [[nodiscard]] std::optional<bool> blast_reaches(int w, int i, int t, bool is_stack) const;
     // rule switches: the effects as the rules see them (Q9) and as the screen sees them
     [[nodiscard]] bool effects_on() const;
     [[nodiscard]] bool rules_effects() const;
@@ -355,7 +358,7 @@ private:
     [[nodiscard]] int expected_beam_damage(int a, int k, int t, int units, int rng, int is_stack);
     [[nodiscard]] int expected_stack_damage(int t, int w, int units, int mods, int owner);
     [[nodiscard]] int expected_special(int a, int t, int w, int units, int r, int is_stack);
-    [[nodiscard]] int weapon_in_range(int k, int i, int t, int flag, int rng) const;
+    [[nodiscard]] int weapon_in_range(int k, int i, int t, int flag, int rng, bool here = true) const;
     [[nodiscard]] int target_legal(int weapon, int mods, int t, int flag) const;
     [[nodiscard]] int can_fire_at_stacks(int weapon, int mods) const;
     [[nodiscard]] int overkill(int t);
