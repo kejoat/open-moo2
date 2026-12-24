@@ -308,8 +308,11 @@ int room_table_create(lua_State* lua) {
 // --- math ---
 
 // The rest of two fractions takes one step for every bit between them in some C libraries.
+// Checks its arguments in a fixed order.
 int room_math_fmod(lua_State* lua) {
     charge(lua, kFmodCost);
+    luaL_checknumber(lua, 1);
+    luaL_checknumber(lua, 2);
     return call_original(lua);
 }
 
