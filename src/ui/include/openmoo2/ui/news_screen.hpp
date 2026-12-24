@@ -68,6 +68,7 @@ public:
     void set_original_clicks(bool on) noexcept { original_clicks_ = on; }
     void draw(Surface& surface) override;
     [[nodiscard]] const render::Framebuffer8* side_picture() const override { return &side_; }
+    [[nodiscard]] bool side_picture_at_top() const noexcept override { return true; }  // the monitor hangs there
 
     [[nodiscard]] const NewsState& state() const noexcept { return state_; }
 

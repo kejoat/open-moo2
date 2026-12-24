@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The main menu, the score screen and the hall of fame on a canvas wider than 640 columns (issue #164,
-// docs/design/widescreen.md): where their parts stand and how the player's own pictures are continued. At 640 columns
-// everything is the original's.
+// docs/design/widescreen.md), the last two also on a taller one (issue #544, docs/design/tall-screens.md): where their
+// parts stand and how the player's own pictures are continued. At 640x480 everything is the original's.
 #include <cstdint>
 
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/scaling.hpp"
 #include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -36,11 +37,17 @@ struct MainMenuPlaces {
 
 // ---- score and hall of fame -------------------------------------------------------------------------------------
 
-// Both statues stay at the edges of the canvas; the field between them becomes wider.
+// With more rows than this the spaces are larger than what they part.
+inline constexpr render::Size kScoreLargestCanvas{render::kMaxWideWidth, 600};
+
+// Both statues stay at the edges of the canvas; the field between them becomes wider and higher.
 struct ScorePlaces {
     std::int32_t width = kScreenSize.w;
+    std::int32_t height = kScreenSize.h;
     [[nodiscard]] static ScorePlaces for_width(std::int32_t canvas_width) noexcept;
+    [[nodiscard]] static ScorePlaces for_canvas(render::Size canvas) noexcept;
     [[nodiscard]] std::int32_t extra() const noexcept { return width - kScreenSize.w; }
+    [[nodiscard]] std::int32_t down() const noexcept { return height - kScreenSize.h; }
     // The lines of the score grow up to this many columns, as longer rows of dots are hard to follow, and stand in the
     // middle of the field.
     static constexpr std::int32_t kMostGrowth = 200;
@@ -57,9 +64,27 @@ struct ScorePlaces {
     [[nodiscard]] std::int32_t race_x() const noexcept { return 292 + leader_growth(); }
     [[nodiscard]] std::int32_t level_x() const noexcept { return 364 + leader_growth() + race_growth(); }
     [[nodiscard]] std::int32_t points_right() const noexcept { return 501 + extra(); }
+    // The new rows are shared out evenly: how many are used up after `n` of `parts`.
+    [[nodiscard]] std::int32_t rows_after(std::int32_t n, std::int32_t parts) const noexcept {
+        return down() * n / parts;
+    }
+    // The hall of fame: by how much line `n` (0..9) of the table is higher, and how many of these rows lie above its
+    // text, so that it stands in the middle.
+    static constexpr std::int32_t kLines = 10;
+    [[nodiscard]] std::int32_t line_growth(std::int32_t n) const noexcept {
+        return rows_after(n + 1, kLines) - rows_after(n, kLines);
+    }
+    [[nodiscard]] std::int32_t line_top_growth(std::int32_t n) const noexcept { return line_growth(n) / 2; }
+    // The row at which the text of line `n` begins.
+    [[nodiscard]] std::int32_t line_y(std::int32_t n) const noexcept {
+        return 135 + 29 * n + rows_after(n, kLines) + line_top_growth(n);
+    }
 };
 // `table`: the picture has the hall of fame's table in its field, the score's is empty.
 [[nodiscard]] render::Framebuffer8 make_wide_score_background(const render::Framebuffer8& picture,
                                                               const ScorePlaces& places, bool table);
+// The same with more columns and rows.
+[[nodiscard]] render::Framebuffer8 make_large_score_background(const render::Framebuffer8& picture,
+                                                               const ScorePlaces& places, bool table);
 
 }  // namespace openmoo2::ui

@@ -154,7 +154,8 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
-    [[nodiscard]] const render::Framebuffer8* side_picture() const override;  // the chamber without any empire
+    [[nodiscard]] const render::Framebuffer8* side_picture() const override;           // the chamber without any empire
+    [[nodiscard]] bool side_picture_at_top() const noexcept override { return true; }  // it cuts the ceiling off
     [[nodiscard]] const CouncilState& state() const noexcept { return state_; }
     void set_animations(bool on) noexcept { state_.still = !on; }
     // Remake: the menu rows answer where their text stands (the original's zones lie eight pixels lower) and to digits

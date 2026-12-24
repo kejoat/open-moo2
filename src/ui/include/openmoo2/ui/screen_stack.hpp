@@ -62,6 +62,7 @@ public:
     [[nodiscard]] const render::Framebuffer8* side_picture() const;
     // The film that fills the window now (Screen::film): that of the top screen, none when it is no full screen.
     [[nodiscard]] std::optional<FilmFrame> film() const;
+    [[nodiscard]] bool side_picture_at_top() const noexcept;  // the same screen's Screen::side_picture_at_top
     // Draws into `surface`, which gets picture_size(); with no screen open it is filled with index 0.
     void draw(Surface& surface);
     // The fade of the whole picture: 10 = normal, 9 .. 0 while the old screen fades out, 1 .. 10 while the new one

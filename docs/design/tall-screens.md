@@ -1,6 +1,6 @@
 # Filling the height (issue #438)
 
-Status 2026-12-23: **steps 1 to 7 are built** ("What step 1 built" and so on), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-23: **steps 1 to 8 are built** ("What step 1 built" and so on), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
@@ -76,8 +76,8 @@ Rows of the original's 480. "Left", "middle", "right" are the zones at 960 colum
 | Colony (built) | 200 <- 199, below the panel: the frame is empty there | sky; panel and title stay at the top, buttons, officer and troops at the bottom |
 | Battle (built) | none: more cells | the field, 3 cells for 60 rows; the panel stays at the bottom |
 | Pipe frame and grid | left pipe (columns 0-38) 250 <- 227-249; right pipe (the last 37) 236 <- 198-235; grid in its period of 42 | the grid; contents move down by half, name plate and buttons stay on the frame; the Rules window's list gets a line per 16 rows |
-| Hall of fame | table: before each of the ten lines, 1 row repeated; wall 432 <- 420-431; pipes 330 <- 306-329; corners 384 <- 360-383 | lines of the table become higher; the wall below the feet of the statues |
-| Score | frame as hall of fame; field before the sum | the space before the sum |
+| Hall of fame (built) | table: in each of the ten lines one plain row above and one below the number; outer pipes left 257 <- 221-256, right 260 <- 220-259; inner pipes left 277 <- 260-276, right 280 <- 254-279; edges left 373 <- 349-372, right 372 <- 351-371; wall below the feet at 420 laid from another piece | lines of the table become higher, their texts stay in the middle; the wall below the feet of the statues |
+| Score (built) | frame as hall of fame; field 300 <- 299 | the spaces between the lines, evenly |
 | Encyclopedia, tree (built), replay, settings, key list | none: the program builds these frames itself from parts | lines of text; the replay's map |
 
 ## Painted scenes
@@ -87,13 +87,12 @@ They have no pattern. Tried and looked at:
 | Scene | Way | Not taken |
 |---|---|---|
 | Landing, ground combat, colony, build (built) | the ground stays at the bottom, the sky gets the rows and the program draws its stars there; titles and boxes stay at the top. Two of the 30 landscapes have a painted sky, see "What step 6 built" | more ground: its pattern gets smaller with the distance |
-| Audience, invaders' room | mirror image above and below, half of the rows each, dark after 240 rows as at the sides: the ceiling closes like a vault, the floor shines | all rows at one side |
-| News, council | mirror image below only: it reads as a polished floor. The studio's screen and the ceiling of the hall end at the upper edge and must not come twice | half above |
+| Audience, answer of a second human, invaders' room (built) | mirror image above and below, half of the rows each, dark after 240 rows as at the sides: the ceiling closes like a vault, the floor shines | all rows at one side |
+| News, council (built) | mirror image below only: it reads as a polished floor. The studio's screen and the ceiling of the hall end at the upper edge and must not come twice | half above |
 | Videos | unchanged: the largest whole number that fits the window, black around | anything continued |
 
-The mirror image is taken from `Screen::side_picture()`, without texts and heads. `draw_mirror` can already do rows; only the place of the
-picture (middle or top) is new. The council was judged on older pictures of the program and the invaders' room not at all: no script reaches them yet.
-No taller pictures were made of the score screen, encyclopedia, tree, replay and popups either; their entries follow from the parts they share with others.
+The mirror image is taken from `Screen::side_picture()`, without texts and heads.
+No taller pictures were made of the encyclopedia, tree, replay and popups before they were built; their entries follow from the parts they share with others.
 
 ## Largest good size
 
@@ -295,6 +294,19 @@ The layouts have `for_canvas(size)` beside `for_width`, and `down()` beside `ext
 - The two pages of the leaders screen share the rows in different ways, so `LeadersLayout` knows its page; bars and names on the map follow when it changes.
 - The tabs of the technology lists show the lines of the field between their letters: their pictures are made again for another number of rows.
 
+## What step 8 built
+
+| Part | Now |
+|---|---|
+| Score, hall of fame | up to 1280x600 (`kScoreLargestCanvas`). `ScorePlaces::for_canvas(size)`, `down()`; the cuts are in `make_large_score_background` (`ui/wide_paintings.cpp`) |
+| table | every line gets a tenth of the rows, half above and half below its number, dividers' knob and text (`line_y`). The statues' hands reach into the first line, so its upper cut lies elsewhere in every zone of columns |
+| score | the seven or eight spaces between the lines grow evenly; pictures stay below their line. All rows before the sum, as planned, would leave a hole of 120 rows. The box with the message stands in the middle |
+| wall below the feet | repeated rows would show stripes there. The strip of the same wall below the title's plate is laid upright, in lanes of 14 columns, every second one mirrored so that they join, each begun at another place |
+| mirrored scenes | `Screen::side_picture_at_top()`: true for council and news (the mirror image only below), false for audience, the answer of a second human and the invaders' room (above and below). `app::picture_origin` places picture and pointer by it |
+| main menu | nothing: it fills the height by its scale |
+
+A scene has 480 rows and gets the rest from its mirror image, so its texts, choices and clicks need no new places.
+
 ## Steps
 
 Each step can be merged alone. Until step 9 the height is used only with `--canvas-height`; a screen without its own cuts reports 480 rows as its
@@ -309,7 +321,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 | 5 (built) | Leaders, races, report, information, ship design, encyclopedia, tree: "What step 5 built" | L |
 | 6 (built) | Landscapes: colony, build, landing, ground combat: "What step 6 built" | M |
 | 7 (built) | Battle: rows in the camera, panel at the bottom: "What step 7 built" | M |
-| 8 | Score, hall of fame, mirrored scenes | M |
+| 8 (built) | Score, hall of fame, mirrored scenes: "What step 8 built" | M |
 | 9 | Automatic rule on, 1920x1200 at a whole number; test by a separate agent at every window of the table | S |
 | 10 | Chosen step (#454): columns beyond 1280 for map, grid, battle, main menu; setting with the steps that fit | M |
 

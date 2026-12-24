@@ -64,6 +64,10 @@ std::optional<FilmFrame> ScreenStack::film() const {
     return screens_.empty() || !screens_.back()->opaque() ? std::nullopt : screens_.back()->film();
 }
 
+bool ScreenStack::side_picture_at_top() const noexcept {
+    return !screens_.empty() && screens_[visible_base()]->side_picture_at_top();
+}
+
 void ScreenStack::set_canvas(render::Size canvas) {
     canvas_ = {std::max(canvas.w / 2 * 2, kScreenSize.w), std::max(canvas.h, kScreenSize.h)};
     lay_out();

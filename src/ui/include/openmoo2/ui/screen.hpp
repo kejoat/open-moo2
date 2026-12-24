@@ -261,6 +261,9 @@ public:
     // The bare painting of a scene of 640x480 without its texts and moving figures: a widescreen window shows its
     // mirror image at both sides, darker with every column (app/wide_stage.hpp). Null = the star field.
     [[nodiscard]] virtual const render::Framebuffer8* side_picture() const { return nullptr; }
+    // Where that painting stands in a taller window: in the middle with its mirror image above and below, or (true) at
+    // the top with the mirror image only below, for a painting whose upper edge cuts something off.
+    [[nodiscard]] virtual bool side_picture_at_top() const noexcept { return false; }
     // True for a picture that stands on black (a video): no star field around it in a widescreen window.
     [[nodiscard]] virtual bool black_surround() const noexcept { return false; }
     // A film that uses the whole window (Remake): shown in place of what draw() draws, as long as nothing lies over it.
