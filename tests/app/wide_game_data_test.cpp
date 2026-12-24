@@ -556,7 +556,7 @@ TEST_CASE("long game: 13 computer players for 400 turns, saved and loaded in bet
             }
         }
         const save::SaveFile& end = *through->session.save;
-        WARN("game " << number << ", " << int{empires} << " empires, " << end.stars.size() << " stars: stardate x 10 "
+        WARN("game " << number << ", " << int{empires} << " empires, " << end.star_count << " stars: stardate x 10 "
                      << end.header.stardate_x10 << ", " << living(end) << " empires left, "
                      << std::ranges::count_if(end.colonies, [](const save::Colony& c) { return c.used(); })
                      << " colonies, "
