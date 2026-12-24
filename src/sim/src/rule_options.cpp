@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 78> kRegistry{{
+constexpr std::array<RuleOptionDef, 79> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -110,6 +110,12 @@ constexpr std::array<RuleOptionDef, 78> kRegistry{{
      "1.31: Die Entfernung zu einem Planeten wird zu seinem oberen linken Teil gemessen. Bomben erreichen einen "
      "größeren Planeten von links und von oben, aber nicht von rechts oder unten, selbst vom Nachbarfeld aus. Fix: "
      "Gemessen wird zum nächsten Feld des Planeten, für beide Seiten. Ändert Kämpfe an Kolonien."},
+    {"fix.combat.raid_last_system", F, false, true, "Raids reach the last system",
+     "Überfälle erreichen das letzte System",
+     "1.31: raiders never damage the last working system of a ship, because its chance to be picked is 0. Fix: they "
+     "do. Changes such battles.",
+     "1.31: Ein Überfall beschädigt nie das letzte arbeitende System eines Schiffs, weil seine Chance, ausgewählt zu "
+     "werden, 0 ist. Fix: Er tut es. Ändert solche Kämpfe."},
     {"fix.combat.screen_independent_rules", F, false, true, "Combat rules independent of the screen",
      "Kampfregeln unabhängig vom Bildschirm",
      "1.31: weapon arcs, explosions, the retreat flight and the losses of missiles and fighters to beams apply only "

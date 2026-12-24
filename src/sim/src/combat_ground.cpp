@@ -143,6 +143,9 @@ std::pair<int, int> Combat::select_raid_internal(int i) {
                 return {-1, 0};
             }
             v = static_cast<int>((100 - tdiv(static_cast<std::int64_t>(v) * 100, space)) & 0xFFFF);
+            if (v == 0 && r_.fix_raid_last_system) {
+                v = 1;  // the only part left can be hit as well
+            }
         }
         out[k] = v;
     }

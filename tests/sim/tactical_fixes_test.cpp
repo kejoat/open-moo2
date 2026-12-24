@@ -341,3 +341,20 @@ TEST_CASE("battle repairs: a device breaks when its last point is gone (#727)", 
         }
     }
 }
+
+TEST_CASE("battle repairs: a raid can pick the last system (#728)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.raid_last_system")) {
+        CAPTURE(id);
+        for (const bool alone : {true, false}) {
+            CAPTURE(alone);
+            Battle t(id);
+            t.ships().w16(1, sf::computer_hp, alone ? 0 : 6);
+            t.ships().w16(1, sf::shield_hp, 0);
+            int none = 0;
+            for (int k = 0; k < 50; ++k) {
+                none += t.b->combat().select_raid_internal(1).first == -1 ? 1 : 0;  // only the drive is left
+            }
+            CHECK(none == (alone && id.empty() ? 50 : 0));
+        }
+    }
+}
