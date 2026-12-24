@@ -436,6 +436,18 @@ void RefitShipScreen::draw(Surface& surface) {
     draw_refit_ship_popup(surface, *art_, *view_, shown);
 }
 
+// Which ship the pointer is on; asked again after scrolling, when another one stands there.
+void RefitShipScreen::point_at(render::Point at) noexcept {
+    pointer_ = at;
+    state_.hover = -1;
+    for (int k = 0; k < kRefitCells; ++k) {
+        const std::size_t index = state_.first + static_cast<std::size_t>(k);
+        if (index < view_->refit_ships.size() && refit_cell_rect(k).contains(at)) {
+            state_.hover = static_cast<int>(index);
+        }
+    }
+}
+
 // Scrolls by one row of five; 15 cells are shown.
 void RefitShipScreen::scroll(bool down) {
     const auto count = view_->refit_ships.size();
@@ -444,6 +456,7 @@ void RefitShipScreen::scroll(bool down) {
     } else if (state_.first + 15 < count) {
         state_.first = std::min(state_.first + kRefitStep, (count + 4) / 5 * 5 - 15);
     }
+    point_at(pointer_);
     OPENMOO2_LOG_DEBUG("ui", "refit: ship list from {}", state_.first);
 }
 
@@ -476,16 +489,11 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
         const std::int32_t row =
             row_at_height(event.pos.y - kRefitBarField.y, kRefitBarField.h - 1, (ships + 5) / 5 * 5, kRefitCells);
         state_.first = static_cast<std::size_t>(row / 5 * 5);
+        point_at(event.pos);
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_move) {
-        state_.hover = -1;
-        for (int k = 0; k < kRefitCells; ++k) {
-            const std::size_t index = state_.first + static_cast<std::size_t>(k);
-            if (index < view_->refit_ships.size() && refit_cell_rect(k).contains(event.pos)) {
-                state_.hover = static_cast<int>(index);
-            }
-        }
+        point_at(event.pos);
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down) {
