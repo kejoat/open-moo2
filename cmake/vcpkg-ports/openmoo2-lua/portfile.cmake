@@ -18,6 +18,7 @@
 #   ltable-chains, lstring-chains   keys and texts made to have the same hash: chains report every eight steps; '#' of a
 #                         table without order reports every key it asks for
 #   lstrlib-class-repl    classes "[...]" and replacements are reported every time they are read
+#   ltablib-element-steps insert, remove, move, concat and unpack report every element and can be ended there
 #   lcode-fixed-keys      the compiler uses fixed values instead of addresses as keys, else the count of instructions
 #                         differs from run to run
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
@@ -40,6 +41,7 @@ vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES
     ltable-chains.patch
     lstring-chains.patch
     lstrlib-class-repl.patch
+    ltablib-element-steps.patch
     lcode-fixed-keys.patch
 )
 
