@@ -11,8 +11,8 @@ the code; *hypothesis* = a guess. No game texts here: texts are given as numbers
 The ship pictures come from the SHIPS archive by the fleet owner's colour block (entry colour x 50 + picture), and the
 panel loads that block's palette part into the ship colours (192..239): a foreign fleet's ships are drawn in the owner's
 colours, not the viewer's (before, the remake used the viewer's palette: 144 pixels of the cell differed). A fleet of an
-owner that is no empire brings colours of its own, 64 of them (192..255; 0x585E0): owner 8 SHIPS entry 413, 9: 419, 10: 417, 11: 416, 12: 414, 13: 415, 14: 418 (*verified* 2026-12-24 for the owners 9, 13 and 14: the
-whole picture equal, 510, 240 and 192 pixels, and the palette read from memory; the others *static*). While the panel is open the map shows the
+owner that is no empire brings colours of its own, 64 of them (192..255; 0x585E0): owner 8 SHIPS entry 413, 9: 419, 10: 417, 11: 416, 12: 414, 13: 415, 14: 418 (*verified* 2026-12-24 for all seven: 9, 13 and 14 by
+the whole picture, 510, 240 and 192 pixels, 8, 10, 11 and 12 by all 64 colours read from memory; 417 and 418 hold the same colours). The remake: `kSpecialPalettes`, #997. While the panel is open the map shows the
 fleet's course, see `galaxy-map.md` "Movement lines" (selected fleet).
 
 ## Opening and closing
@@ -86,6 +86,8 @@ below row 421. It is the inside of a box with one button. So stars do not show t
 
 Title: H string 102 with the owner's race name (player record +0x15) for empires, the first ship's name for others; font 4,
 horizontal spacing 1, outline style 4 in colour 2 (around the pixels of slot 0: colour 1), colour slots {111, 115, 113}.
+A fleet of the invaders has H 102 with E 658. The titles of the guardian and the monsters are red, slots {75, 78, 77}, with the font's own spacing instead of 1 (0x70AF1; *verified*
+2026-12-24 with six owners, #997).
 Status line: font 3, centred at x + 128 (large: x + 138), top y + 35 + grid + 10; green slots {112, 115}, red {75, 80}.
 
 ## Status line (static + verified for the cases marked)

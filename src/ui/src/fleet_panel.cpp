@@ -20,6 +20,8 @@ constexpr std::string_view kBuffer0 = "BUFFER0.LBX";
 constexpr std::string_view kShips = "SHIPS.LBX";
 constexpr std::size_t kShipsPerColour = 50;
 constexpr std::size_t kShipPaletteEntry = 49;
+// The entry with the 64 colours (192 to 255) of a fleet whose owner is no empire, by sim::SpecialOwner (0x585E0, #997).
+constexpr std::array<std::size_t, sim::kSpecialOwners> kSpecialPalettes{413, 419, 417, 416, 414, 415, 418};
 constexpr std::int32_t kMapLeft = 22;
 constexpr std::int32_t kMapRight = 527;
 constexpr std::int32_t kMapTop = 22;
@@ -50,6 +52,8 @@ constexpr std::size_t kTextFont = 3;
 constexpr std::size_t kTitleFont = 4;
 // Fonts 3 and 4 use the first slots: slot 0 the dark shade, slot 1 the body, font 4 also slot 2 (an edge colour).
 constexpr std::array<std::uint8_t, 8> kGreenTitle = {111, 115, 113, 113, 113, 113, 113, 113};
+constexpr std::array<std::uint8_t, 8> kRedTitle = {75, 78, 77, 77, 77, 77, 77, 77};  // the guardian and the monsters
+constexpr std::size_t kEInvaders = 658;                                              // the name of the invaders
 constexpr std::array<std::uint8_t, 8> kGreen = {112, 115, 115, 115, 115, 115, 115, 115};
 constexpr std::array<std::uint8_t, 8> kRed = {75, 80, 80, 80, 80, 80, 80, 80};
 
@@ -214,10 +218,19 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
         }
     }
     // The panel loads the colour block of the fleet's owner into the ship colours (192..239): a foreign fleet's
-    // pictures are drawn in the owner's colours, not the viewer's (verified 2026-12-18, issue #222). Fleets of
-    // owners that are not empires keep the viewer's block.
+    // pictures are drawn in the owner's colours, not the viewer's (verified 2026-12-18, issue #222). The invaders, the
+    // guardian and the monsters have colours of their own.
+    const int special = view.layout.special(view.owner) ? view.layout.special_index(view.owner) : -1;
     const std::uint8_t palette_colour = sim::picture_colour(view.colour).value_or(viewer_colour);
-    if (auto colours = ship_colours(assets, kShips, kShipsPerColour, kShipPaletteEntry, palette_colour)) {
+    if (special >= 0 && special < sim::kSpecialOwners) {
+        auto picture = assets.picture(kShips, kSpecialPalettes[static_cast<std::size_t>(special)]);
+        if (picture) {
+            art->ship_palette = (*picture)->palette;
+        } else if (error.empty()) {
+            OPENMOO2_LOG_WARN("ui", "fleet panel: not loaded: {}", picture.error());
+            error = std::format("fleet panel: {}", picture.error());
+        }
+    } else if (auto colours = ship_colours(assets, kShips, kShipsPerColour, kShipPaletteEntry, palette_colour)) {
         art->ship_palette = std::move(*colours);
     }
     if (auto fonts = assets.fonts()) {
@@ -232,6 +245,12 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
         OPENMOO2_LOG_WARN("ui", "fleet panel: not loaded: {}", h.error());
         error = std::format("fleet panel: {}", h.error());
     }
+    if (view.layout.is(sim::SpecialOwner::invaders, view.owner)) {
+        if (const auto e = assets.e_strings()) {
+            const auto name = (*e)->at(kEInvaders);
+            art->invaders = name ? std::string{*name} : std::string{};
+        }
+    }
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
@@ -241,7 +260,8 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
 // The title: the race's fleet, or the head ship's name in capitals for owners that are not empires.
 std::string fleet_panel_title(const FleetPanelArt& art, const sim::FleetPanelView& view) {
     if (!view.layout.from_guardian(view.owner)) {
-        return format_h(art, kHFleet, std::array<FormatArg, 1>{std::string_view{view.race_name}});
+        const std::string& race = view.race_name.empty() ? art.invaders : view.race_name;
+        return format_h(art, kHFleet, std::array<FormatArg, 1>{std::string_view{race}});
     }
     std::string name = view.head_name;
     for (char& c : name) {
@@ -416,7 +436,10 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
         draw_sprite(surface, art.arrow_up, {layout.scroll_up().x, layout.scroll_up().y});
         draw_sprite(surface, art.arrow_down, {layout.scroll_down().x, layout.scroll_down().y});
     }
-    draw_centred(surface, art, title, {box.x + box.w / 2, box.y + 14}, kGreenTitle, kTitleFont, 1, 4);
+    // The guardian and the monsters have a red title with the font's own spacing (0x70AF1).
+    const bool beast = view.layout.from_guardian(view.owner);
+    draw_centred(surface, art, title, {box.x + box.w / 2, box.y + 14}, beast ? kRedTitle : kGreenTitle, kTitleFont,
+                 beast ? std::nullopt : std::optional{1}, 4);
     // Ships of the visible rows.
     const std::int32_t first = state.first_row * kPanelColumns;
     for (std::int32_t i = 0; i < kPanelColumns * 3; ++i) {

@@ -5,12 +5,13 @@
 // folder and OPENMOO2_PANEL_CASES a local text file with one case per line:
 //
 //   <save.GAM> <capture.png> [click=x,y] [hover=x,y] [plan=ok:ETA|range:GAP|hole|immobile|flux] [pulse=N]
-//                          [ignore=x,y,w,h]...
+//                          [width=N] [ignore=x,y,w,h]...
 //
 // The steps replay in order on the galaxy map of the save (a click on a fleet icon opens the panel); `plan=` is what
 // the trip planner answers for every hovered star (the planner itself is tested in commands_test.cpp). Every pixel of
 // the 640x480 screen is compared with the capture except the `ignore` rectangles (the pointer, the dashed line whose
-// pattern moves with a timer). pulse: the counter of the glow of the right panel's negative values in the capture.
+// pattern moves with a timer). width: that of the panel opened before, which decides the place. pulse: the counter of
+// the glow of the right panel's negative values in the capture.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -147,6 +148,7 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
         std::vector<render::Rect> ignore;
         std::vector<ui::InputEvent> steps;
         std::optional<sim::MovePlan> plan;
+        std::shared_ptr<std::int32_t> last_width;
         ui::GalaxyMapScreen::HeldCounters held;
         std::string word;
         while (words >> word) {
@@ -163,6 +165,8 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
                 steps.push_back(e);
             } else if (word.rfind("plan=", 0) == 0) {
                 plan = parse_plan(word.substr(5));
+            } else if (word.rfind("width=", 0) == 0) {
+                last_width = std::make_shared<std::int32_t>(std::stoi(word.substr(6)));
             } else if (word.rfind("pulse=", 0) == 0) {
                 held.pulse = static_cast<std::uint8_t>(std::stoi(word.substr(6)));
             } else {
@@ -201,6 +205,7 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
             auto art = ui::load_fleet_panel_art(assets, *pv, (*save).players[viewer].raw[save::kPlayerColourOffset]);
             REQUIRE(art);
             ui::FleetPanelHooks hooks;
+            hooks.last_width = last_width;
             for (const sim::StarSight& s : galaxy.view().stars) {
                 hooks.stars.push_back({s.name, s.explored});
             }
