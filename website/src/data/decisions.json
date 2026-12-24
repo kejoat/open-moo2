@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q52",
+			"when": "later",
+			"issue": 166,
+			"title": "Faults of the original that fans have found: check them all and offer their repair?",
+			"asked": "2026-12-24",
+			"about": "Our bug-fix menu has 37 switches today. Players and fan patches have collected many more faults of the original over the years, about 180 reports. Some of them are crashes that our program cannot have, and part of the rest is in our menu already. The others were put aside on 2026-12-13, because the game itself came first. They range from small things (a wrong number in a window) to real nuisances: worlds guarded by monsters listed as safe, relations that jump from very good to very bad, a leader skill that does nothing, a treasury that grows through a pirate raid, battles that never end. Nobody has checked these reports against our program yet. For every fault we would first look in the running original whether it is true, then find our own repair, with a test. No code of others is used, only the description of what a player sees.",
+			"options": [
+				{ "key": "a", "name": "Check all, repair what is confirmed", "means": "Each confirmed fault gets a switch in the bug-fix menu, grouped so that the list stays clear. In the Remake the recommended set has the clear faults on; Classic stays exactly the original unless the player switches a repair on. The work is done in several rounds, the most annoying faults first." },
+				{ "key": "b", "name": "Only the ones that hurt", "means": "Only crashes, endless loops, wrong results of battles and lost ships or money are checked. Wrong numbers and small slips stay as in the original." },
+				{ "key": "c", "name": "Leave it for now", "means": "The menu stays as it is; the list stays on file for later." }
+			],
+			"recommend": "a",
+			"why": "A remake that knows the faults of the original and lets the player choose is one of the best reasons to play it."
+		},
+		{
 			"id": "Q51",
 			"when": "now",
 			"issue": 538,
