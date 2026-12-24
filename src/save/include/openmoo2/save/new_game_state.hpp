@@ -58,6 +58,7 @@ struct NewGameStateInput {
     std::vector<std::array<std::uint8_t, kLeaderRecordBytes>> leader_pool{};  // the 67 records of the leader file
 
     bool post_warp_start = false;  // opt.newgame.post_warp_start: more technologies at an average start
+    bool no_repair_offer = false;  // fix.research.repair_tech_offer (sim::start_technologies)
 
     // Rule tables (run-time copies owned by the caller).
     const sim::NewGameRules* new_game = nullptr;

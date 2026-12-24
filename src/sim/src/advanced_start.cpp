@@ -38,18 +38,24 @@ constexpr int kFoodField = 23;           // a Random-research empire also keeps 
 constexpr int kGovernmentField = 6;      // its four apps are the next government forms
 constexpr int kUnreachableField = 0x4A;  // no chain leads to it
 constexpr int kInvaderApp = 0x34;        // only with the race 13 attacks option
+constexpr int kRepairApp = 4;            // repairs ships after a battle and nothing else
+constexpr int kPlSelfRepair = 0x8B0;     // the race pick that does the same
 constexpr int kStartInfantry = 3;
 constexpr int kCapital = 9;
 constexpr int kMaxPops = 42;
 
 // The technology rules of the set-up: may this empire know the app at all?
-bool start_app_legal(const ResearchState& s, const ResearchRules& r, const NewGameRules& ng, int p, int app) {
+bool start_app_legal(const ResearchState& s, const ResearchRules& r, const NewGameRules& ng, int p, int app,
+                     bool no_repair_offer) {
     const auto excluded = [&](std::size_t row) {
         const auto& ids = ng.excluded_apps[row];
         return app != 0 && std::find(ids.begin(), ids.end(), app) != ids.end();
     };
     if ((s.players.u8(p, kPlGovernment) == 6 && excluded(0)) ||
         (s.players.u8(p, kPlPollutionProof) != 0 && excluded(1)) || (s.players.u8(p, kPlNoFood) != 0 && excluded(2))) {
+        return false;
+    }
+    if (no_repair_offer && app == kRepairApp && s.players.u8(p, kPlSelfRepair) != 0) {
         return false;
     }
     if (s.options.tactical_combat_off == 1 && r.app_flag[static_cast<std::size_t>(app)] == 0) {
@@ -91,11 +97,12 @@ bool start_building_useful(const EconomyState& s, int c, int id, int limit) {
 }  // namespace
 
 // All field and app states of a new empire, then `fields` completed fields.
-bool start_technologies(ResearchState& s, const ResearchRules& r, const NewGameRules& ng, int p, int fields) {
+bool start_technologies(ResearchState& s, const ResearchRules& r, const NewGameRules& ng, int p, int fields,
+                        bool no_repair_offer) {
     auto& pl = s.players;
     // Every start field is open, apps without a field are known, the others selectable if the empire may know them.
     const auto field_of = [&](int app) { return r.app_field[static_cast<std::size_t>(app)]; };
-    const auto legal = [&](int app) { return start_app_legal(s, r, ng, p, app); };
+    const auto legal = [&](int app) { return start_app_legal(s, r, ng, p, app, no_repair_offer); };
     const auto set_field = [&](int f, int state) { pl.w8(p, kPlFields + f, static_cast<std::uint32_t>(state)); };
     const auto set_app = [&](int app, int state) { pl.w8(p, kPlApps + app, static_cast<std::uint32_t>(state)); };
     for (const std::int32_t f : r.column_chain_start) {

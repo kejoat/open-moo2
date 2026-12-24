@@ -24,8 +24,10 @@ namespace openmoo2::sim {
 // The states of all research fields and apps of a new empire and its first `fields` completed fields: the six start
 // fields with all their apps, then fields chosen like a computer player does (also for the human). Draws: one or more
 // per field without a selectable app, then one per chosen field. False = no choice was possible.
+// `no_repair_offer` = fix.research.repair_tech_offer: a race whose ships repair themselves is not offered the app that
+// does the same (#781).
 [[nodiscard]] bool start_technologies(ResearchState& state, const ResearchRules& rules, const NewGameRules& new_game,
-                                      int player, int fields);
+                                      int player, int fields, bool no_repair_offer = false);
 
 // Pops, buildings and garrison of a new colony; `start_level` 0 pre-warp, 1 average, 2 advanced. The record holds
 // owner, planet and empty queue, the planet points to the colony. No draws.

@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 82> kRegistry{{
+constexpr std::array<RuleOptionDef, 83> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -248,6 +248,14 @@ constexpr std::array<RuleOptionDef, 82> kRegistry{{
      "1.31: Ein Zug ohne gewähltes Forschungsgebiet sammelt nichts. Ein neues Spiel fragt erst nach dem ersten Zug "
      "danach, die Forschung dieses Zugs ist also verloren. Fix: Sie bleibt für das Gebiet, das du wählst. Jeder Anfang "
      "wird etwas schneller."},
+    {"fix.research.repair_tech_offer", F, false, true, "No useless repair technology",
+     "Keine nutzlose Reparaturtechnik",
+     "1.31: races never get technologies offered that they cannot use, but one was forgotten: a race whose ships "
+     "repair themselves after a battle may research the technology that does just that. Fix: it is not offered. New "
+     "games only.",
+     "1.31: Rassen bekommen nie Technologien angeboten, die sie nicht brauchen können, aber eine wurde vergessen: Eine "
+     "Rasse, deren Schiffe sich nach einem Kampf selbst reparieren, darf die Technologie erforschen, die genau das "
+     "tut. Fix: Sie wird nicht angeboten. Nur in neuen Spielen."},
     {"fix.specials.claimed_system_keeps_planets", F, true, true, "Claiming a special keeps planet specials",
      "Beanspruchte Besonderheit lässt Planetenbesonderheiten",
      "1.31: the turn after a ship claims a system special, the reset wipes the specials of that system's planets. Fix: "
