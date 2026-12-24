@@ -1,6 +1,6 @@
 # Up to 13 empires (issue #434)
 
-Status 2026-12-23: the steps 1 to 5 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3); no game uses more than 8 empires. Decided by the owner: the Remake allows as many empires as there are races, **up
+Status 2026-12-24: the steps 1 to 6 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3; what lives only while the program runs and what a player may see, section 2.4); no game uses more than 8 empires. Decided by the owner: the Remake allows as many empires as there are races, **up
 to 13, each race once**; a custom race takes the place of the race whose picture it uses; **Classic stays at eight**.
 This is step 4 of [`large-galaxies.md`](large-galaxies.md) (#163). Offsets are those of
 [`../re/formats/save.md`](../re/formats/save.md). *Estimate* marks what was not measured.
@@ -143,14 +143,14 @@ game from the number of records of its player table, so nothing is stored or pas
 A number outside the empires is written to the log as an error, with the number, the limit and the place in the code (the
 first 50 of a run). It then has no bit and an empty entry of its own, so nothing outside an array is touched;
 before, `& 7` gave it the bit and the entry of another empire. `scripts/ci/check_empire_codes.py` (CI) refuses new
-raw numbers in `src/sim` and `src/save`.
+raw numbers in `src/sim`, `src/save` and `src/app`.
 
 Measured in Classic (CPU cycles per turn, 30 runs of 300 turns on two saves, before and after): median +0.9 % and +0.4 %, with
 quartiles 2 to 5 % around the median. 136 saves played 40 turns gave the same bytes in both modes.
 
-**Left for later steps on purpose:** loops and arrays of 8 (step 6);
+**Left for later steps on purpose:**
 `1 << player` on star masks (step 2); fields read with `field + owner` (steps 2 and 3); the drawing code in `src/ui`,
-`battle_log.cpp` and `forecast.cpp`, which still compare owners with 8 to 14 (step 10), `colour & 7` in `src/ui` (step 9), and the owner codes of the guards that the generator lists (step 8).
+which still compares owners with 8 to 14 (step 10), `colour & 7` in `src/ui` (step 9), and the owner codes of the guards that the generator lists (step 8).
 
 ### 2.2 What steps 2 to 4 built
 
@@ -185,8 +185,7 @@ what those of an empire 0 give; 136 saves played 40 turns give the same bytes in
 median +1.8 %, +1.4 % and -0.8 % CPU cycles against the program before step 1 (30 runs of 300 turns on three saves;
 the quartiles lie 1 to 19 % around the median).
 
-**Left for later steps on purpose:** the views of the map with 8-bit masks (step 6: `explored_by`, the gates, `known`,
-`allies`), arrays of 8 at run time (6), the generator's own star fields (8), and a record table of the right size when a game
+**Left for later steps on purpose:** the generator's own star fields (8), and a record table of the right size when a game
 starts or is loaded (7).
 
 ### 2.3 What step 5 built
@@ -221,8 +220,48 @@ This test also found two places outside the tables that still cut a mask of empi
 and the colony mark of a star that changes hands at an empire's end in `endgame.cpp`. Both are repaired; the check script now refuses such cuts, except in the
 files whose masks steps 6 and 7 widen.
 
-**Left for later steps on purpose:** the presence table per star and empire of the battles (`presence.player`) and the
-other arrays of 8 at run time (6).
+### 2.4 What step 6 built
+
+`empire_layout.hpp` has two types for what the program keeps per empire while it runs; both have room for the most
+empires, and every loop over them ends at the game's own number.
+
+| Asked | Instead of |
+|---|---|
+| `PerEmpire<T>`, `for_each_empire(value)` | arrays of 8: colonies, relocation and promises of a map star, war targets, event weights, spies' values, presence at a star, hand-over marks, quotas, the hot seat's drawers and logs, the map notes |
+| `EmpireMask` (16 bits), `all_empires()` | bytes: who explored a star, its gates, whom an empire knows, its allies, whose reports are done |
+| `side_place(o)`, `side_slot(o)` | an owner code as the index of a battle's values per side (plans, end of turn, ordnance, fighters' weapons) |
+| `find_mark(mark, e)`, `is_find`, `finder`, `find_kind` | `50 + 10 x find + empire` at star +0x28 |
+
+- **A find would have been told to the wrong empire:** the mark of a find is ten apart per kind, so empire 12 with the
+  first kind (50 + 12) looks like empire 2 with the second (60 + 2). With 13 empires the marks lie 15 apart (50 to 122). The
+  plan did not know this field.
+- **What a player may see** goes through the same functions for every number: the map view with its fleets, gates, shares
+  and promises, the fleet panel (a foreign warship shows its class only, also one of empire 8 to 12), the star box, the
+  reports of the turn and who has read them, the warning of the invaders, the information screen, the attack forecast, the
+  scouts' idea of danger, the message log and map notes of each human of a hot seat. An empire's race names are a list as
+  long as the game's empires, because the numbers behind it are androids and natives.
+- The original reads behind the table of the fighters' bombs when the guardian or a monster shoots, and gets the beam
+  weapons of the first empires. Both layouts keep that, so a battle gives the same in both.
+- The text form of a battle writes the original's number of values unless its player table has wide records.
+- An order names an empire up to 12; a game with eight refuses 8 to 12 as "not one of this game".
+- `check_empire_codes.py` reads `src/app` too and refuses arrays of 8, loops to 8 over an empire, constants with a number of
+  empires, `kLayout8` by name and masks cut to a byte. In the code before this step it finds 83 lines.
+
+**Checked (2026-12-24):** the tests of `wide_sight_test.cpp` and `wide_turn_test.cpp`: 40 generated maps, each seen by eight
+empires in both layouts, with the last one as number 12; the small turn steps and the battle search on the 30 generated games, with
+the same numbers and with the last empire as 12 (the two steps that begin with the empire of the date only with the same
+numbers), every colony, player, star and ship and the random numbers equal. 136 saves
+played 40 turns give the same bytes in both modes. The 128 touched
+comparison groups with the original: 426 tests equal, none failed, 3 did not run. Turn time in Classic (CPU cycles, 300 turns a run): median +1.3 % and +1.4 % in a first measurement (30 runs), +0.8 %, +0.7 % and
++1.4 % in a second (40 runs, three saves); the old program against itself +0.3 % and -0.2 %. So the
+target of 1 % is missed in three of five values. A build that counts per step of the turn was 0.3 % faster in all; there the steps
+changed here cost at most 0.02 % more each, and the largest difference (+0.3 %) lies in the colony planners (step 13), whose
+code did not change: probably the place of the code in the program (*hypothesis*).
+
+**Left for later steps on purpose:** the bytes behind the ship table of a save have 8 entries and bits per empire
+(`kTailEmpires`: who has read the reports, the news and the messages, the message shares, "something happened"); they and
+the ranges of the sections come with the save (7). The generator (8), the colours and picture numbers (9), the
+comparisons of owners in the drawing code of `src/ui` and the command line's `--report` and `--audience` (10).
 
 ## 3. Rules to choose (all decided on 2026-12-23: S59, S60, S62)
 
@@ -320,7 +359,7 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | 3 (built) | player fields through helpers, one merge per file group (diplomacy; AI; rest) | L | the same; talk and AI cases |
 | 4 (built) | people words and growth; check of bit 11 | M | economy comparisons; every kind of people with home empire 12 |
 | 5 (built) | AI table strides from the slot count | L | AI comparisons; tables of 8 used slots in 13 equal those in 8; **turn time** |
-| 6 | run-time arrays and masks to 13; what a player may see | M | comparisons; empire 12 sees and hides like empire 3 |
+| 6 (built) | run-time arrays and masks to 13; what a player may see | M | comparisons; empire 12 sees and hides like empire 3 |
 | 7 | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |
 | 8 | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
 | 9 | five colours, chosen by measurement; optional shapes for them (#463) | M | each picture kind in all 13 colours; Classic pixel-equal |
