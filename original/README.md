@@ -55,6 +55,8 @@ copies (what most players own), the 1.1 EXE as the oldest baseline.
 - **Official patch levels:** 1.1 (first retail), 1.2 (crash fixes), 1.3 (Mar 1997; rule changes, e.g. the attacker
   moves first in combat, the Free-research pick costs 8, weapon and tech #128 tweaks), 1.31 (Apr 1997; optional ship
   initiative, off by default; diplomacy fix). The 1.31 patch covers DOS and Win95, released in English and German.
+- **Languages of 1.31 compared** (#920, 2026-12-24): the French, Italian and Spanish programs differ from the English one in 2 or 3 bytes. The German one was compiled again;
+  its 5,542 routines show no difference in a rule (147 of them compared by calls and numbers only; [`economy.md`](../docs/re/economy.md)).
 - **Languages:** from 1.3 on, the CD holds all text sets (English default, French, German, Italian, Spanish, Polish;
   statically confirmed in `v1.30-de` and `v1.31-fr`); speech is probably English only. Also a Brazilian Portuguese
   1.31 retail release (1998) and a Russian fan translation. No other language version is widespread.
@@ -185,8 +187,8 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   u16 at 0x25B = highest used colony slot + 1 (not a count). A fleet move changes the turn's random draws (AI
   decisions differ); population, production and research changes do not.
 - **Save fields part 2** (#44, *verified 2026-12-13*): ship designs = 6 slots of 99 bytes at player +0x326 (name,
-  hull, drive, shield, computer, armour, specials bits, 8 weapon slots with count, arc, mods and ammo, cost, combat
-  speed, build date; a ship record starts with the same 99 bytes; BUILD overwrites the opened slot). BUY writes the
+  hull, shield +0x12, drive +0x13, parsecs a turn +0x14, computer, armour, specials bits, 8 weapon slots with count, arc, mods and ammo, cost, combat
+  speed, picture +0x5C, build date; a ship record starts with the same 99 bytes; BUILD overwrites the opened slot). BUY writes the
   bought production into colony +0x12C and costs 4 BC per point from zero progress; production progress colony
   +0x125; tax rate player +0x31 (0..50 %), tax BC colony +0x127. The block 0x19A9B..0x1AA0C is the 67 leader records
   (59 bytes: name, title, kind, experience, skills, assignment, employer). Ship items in a production queue are
@@ -209,8 +211,9 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   offsets 0 after a load), frame `BUFFER0` 0 (palette part 0..191 over font palette 0), nebulae `STARBG` 6 + 4 kind +
   step, black holes `BUFFER0` 184 + step, stars `BUFFER0` 148 + 6 class + size + step centred at (w - 1) / 2; step =
   sprite size from the scale, capped by the zoom cap. Partly clipped pictures follow special blitter rules (0
-  transparent, a run starting on the right limit is dropped; `lbx-images.md` "Drawing and clipping"). Star twinkling
-  uses a random source of its own, not the game's generator (static).
+  transparent, a run starting on the right limit is dropped; `lbx-images.md` "Drawing and clipping"). The stars of
+  1.31 never twinkle: pictures and drawing exist, but nothing calls the routine that chooses a star (0x85F2F; *verified* 2026-12-24, #922).
+  Nebula pictures: the three larger sizes are packed, the smallest is raw.
 - **Star names on the galaxy map** (#74, [`galaxy-map.md`](../docs/re/galaxy-map.md) "Star names"; *verified
   2026-12-15* on 11 headless captures of edited saves): a name shows in the empire's colour when the star holds a colony
   of an empire the viewer has met (owner byte +0x14 and contact +0x584 + n), else in the plain colour when the viewer
@@ -252,10 +255,10 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   Open: ~11 residual bracket pixels per hover case (pointer and frame counter in the captures).
 - **Mouse pointer** (#84, [`docs/re/mouse-pointer.md`](../docs/re/mouse-pointer.md); *verified 2026-12-15* by pixel
   comparison with headless captures, 576/576 and 238/238 pixels): the game draws its own pointer as an overlay, image
-  n - 1 of the screen palette's 20 cursor pictures with its top-left pixel at the mouse position, index 0 transparent,
+  n - 1 of the screen palette's 20 cursor pictures (not the same shapes in every palette; palette 3 is the battle's set) with its top-left pixel at the mouse position, index 0 transparent,
   clipped at 640 x 480. The number n comes from the screen's mouse-field table (12-byte records: number and rectangle;
-  the last matching record wins; 0 = no pointer). Main menu, galaxy map, planet list and star popup use number 1; the
-  meaning of the other numbers is a *hypothesis*. The remake shows it in Classic (`--pointer original|system`).
+  the last matching record wins; 0 = no pointer). Main menu, galaxy map, planet list and star popup use number 1; number 6 is
+  empty: no pointer over the map while a zoom is chosen (*verified* 2026-12-24, #922; the other numbers are in the doc). The remake shows it in Classic (`--pointer original|system`).
 - **Save part 4** (#77, `save.md` part 4, *verified 2026-12-15* unless marked): the original's load routine reads the
   tail tables in a fixed order that fills the reserved last 1000 bytes exactly; after a load every tail table in memory
   equals the file except the nebula block. The settings block at 0x2E is the game's settings file; a load restores only
@@ -512,6 +515,7 @@ on the garrison a box opens. **Transport of colonists** (#251, verified 2026-12-
 colonist, conquered, freighters, 25 transports (the first three seen live, the rest static). Leaving the colonies list with
 colonists in hand leaves outdated production in the save (+0xE9). Star byte +0x38 (colony bits per empire) decides whether the
 star box lists buildings: edited saves must set it. Facts box of a planet and guard panel: [`docs/re/star-system-popup.md`](../docs/re/star-system-popup.md).
+**Ship in the production panel** (#931, *verified* 2026-12-24): its colours are those of the banner (player +0x26) of the empire that builds it, as on the build screen.
 **Boxes and rest (#264, verified 2026-12-19, 1.31 EN):** the boxes opened by a click on a number or the morale row, the garrison box and
 the descriptions (addresses 0xDDEFB, 0xE08C8, 0xDEB1D, 0xDF518, 0xE03C3, 0xDDA36, 0xCF1E0, 0xCF0D9, 0xCD969; layout in
 [`docs/re/colony-screen.md`](../docs/re/colony-screen.md) "Boxes"). Colony +0x12F: 4 = nobody asked about the conquered, 3 = citizens,
@@ -820,6 +824,16 @@ For a player:
 - **Pictures that run on:** the field that catches missiles goes on with its picture number in the next battle of a run, because the pictures stay in the cache (0x127C27).
 - **Title after a bombing:** true black only after a film; else the nearest dark colour of the screen (0x1338C9 leaves out colour 0).
 
+- **Map** (#922): Alt + F10 / Alt + F9 ask whether to save into / load the slot used last (0x80715, 0x807A6; byte 0x191BF1, counted from 0). Star box and fleet panel can be
+  dragged by any free place, kept inside 22..526 x 22..420; with the right button the star box goes down until only its title shows (0x91349).
+- **Information screen** (#922): a click on a message about a colony in the turn summary ends on the map, because 0x107085 writes over the wish of 0xEF6F0 (a fault of the
+  original). The history graph shows the last 350 turns.
+- **Music** (#922): track numbers come from the program's clock, never from the game's generator. An audience plays race + 1 for friendly words and 13 + rnd(3) for hostile ones
+  (byte 0 of the message). [`game-audio.md`](../docs/re/game-audio.md)
+- **Race relations with a button lit** (#921): one field per empire over the whole row (x 0..319).
+
+For a player: a ruler without a name gets the proposed one. On the fleets screen F5 (not F4, as the help says) sends all relocations to one star.
+
 ### Reported faults of screens, crashes and freezes (#652 to #655, 2026-12-24, 1.31, *verified* unless marked; all rows: [`docs/re/original-bugs.md`](../docs/re/original-bugs.md) 2.7 to 2.9)
 - **Right button:** word 0x17C4B0: 0 = it means "cancel", 1 = it goes to the field under it. 0x113E92 sets 1 (map, race screen, hall of fame, modem set-up and research choice
   opening), 0x113EBA sets 0, the program starts with 0. A battle before any of these screens (automatic save of several humans) keeps 0, so right clicks turn no ship.
@@ -864,10 +878,14 @@ both sides at the turn end as modelled; a refused pact proposal cost the AI's fo
 planner, the end of a war and the AI message chooser are modelled in `tools/diplomacy_ai.py` (3,000 cases per routine
 in two passes, also with a biased stand-in RNG whose draw arguments are compared; 0 mismatches) and three live cases
 over 3 turns behave as modelled. **Part 3 (#110, oracle-verified 2026-12-15, 0 mismatches):** the tech swap,
-the peace partner choice, offer assembly, war talk, wishes, the AI asking the human and the audience answer are in
+the choice of the empire to surrender to (0x27A3D), offer assembly, war talk, wishes, the AI asking the human and the audience answer are in
 `tools/diplomacy_talk.py` (2,000-2,500 random tables per routine, real and biased-RNG passes). The message chooser
 runs once per turn end (after the planners, before the next diplomacy step); the audience answer is called from the
 audience routine. The contact bytes are recomputed from colony range two steps before the chooser, so poked contact is wiped; with contact set after that, live wish cases equal the model (#125, `tools/turncmp/wish_live.py`).
+**Corrected and new** (#921, 2026-12-24, *verified (oracle)* unless marked): player +0x60C is the number of colonies with 5 or more people, no fleet strength; computer empires
+cool towards an empire with more than 3, 6, 9 or 12 of them (smallest to largest galaxy; 0x25C7C). +0xE72 = the empire it has surrendered to; the council vote +0xE71 plays no
+part in that choice. The pirates' event (slot 14, 0x2346E) halves a trade treaty when either partner has a colony at the star, at the signing too; research treaties are not
+touched. After a refused council ruling (0x1920E2 = 3) every empire refuses an audience (DOSBox).
 **System counter-offer (#190, *verified 2026-12-18*, 9 cases, whole tables byte-equal):** the empire offers one of its colonised
 stars within the other's supply range, sorted by its population there; a high answer level draws from the more populated half,
 else from the less populated half; an empire with one colonised star offers none (`docs/re/diplomacy-actions.md`). The
@@ -1097,6 +1115,9 @@ spies; 14 and 15 are attack and defence of the side's fighters. A colony leader 
 moment of the order only, so one navigator can send off fleet after fleet. A hero found at a star is lost when an offer of the same turn takes the last free place. **Leaving**
 (#655, *verified (oracle)*): 0x933F2 raises the experience to the start of the next level, so a dismissed leader comes back one level higher.
 
+**Skills, second look** (#921, *verified (oracle)* 2026-12-24): the colony skills 46 and 47 do nothing. Crew training counts every colony leader in service who is not on his way,
+also without a post or offered in this very turn. Commando: (level + 1) x 5 or x 7.5 on a ship of the landing fleet, only x 2 or x 3 as governor and in boardings.
+
 *Verified 2026-12-15:* `tools/leaders.py` models the offer chance, pick and roll, experience and levels, release,
 timers, death, hiring (at most four per kind, gift techs), hire cost, the AI's hire decision, rescue of marooned
 leaders, start offers and assignment; the routine oracle (26 checks, 3 seeds x 4,000 random worlds) shows 0
@@ -1187,6 +1208,9 @@ stars (+0x14) are refreshed at the start of step 20, at the end of step 25, afte
 range of allies (0xFF5F8); "systems seen" 0xDBDB8 = own warships in orbit or under way at systems with a colony of the other. The
 council speech (0x16BFC) draws rnd(14) until an unused speech. Undefined value: the defence planner 0xD9A7E uses an unset stack
 table (original-bugs.md U13).
+**Order of things** (#920, #927, *verified (oracle)* 2026-12-24): step 5 also fills the memory of the job values, which step 13 wipes only when there are computer players, else it
+lasts into step 22. A battle question seats the person it asks (0xE7CDB writes 0x19199C): the owner marks made after steps 25 and 29 follow that person, and step 26 looks for the
+star of its events by them (0x23BEC). A finished building does not calculate the colony again in step 22; AUTO BUILD with an empty queue does.
 **Turn summary and notices** (#225, *verified 2026-12-19*; [`docs/re/turn-reports.md`](../docs/re/turn-reports.md) sections 3, 4, 5, 7):
 save 0x3283E is the **shown mask** of the turn summary (a bit per empire), not the council winner (that one is not in a save; the
 loader sets "none"). Records, producers, the list window's geometry, hover and paging are in the doc. Wave notice: the room
@@ -1264,12 +1288,12 @@ generator's traits (low/heavy gravity, water-dweller, big home, minerals, relic 
 generator gives the original's start galaxy for 2 seeds (`--seed N`).
 **Part 2 (verified 2026-12-15, remake pixel equal with captures):** (#142) ruler name dialog (`INBOX.LBX`, palette colours
 **matched** to the nearest screen colour, not loaded; the screen palette includes the chosen race's portrait colours, so the
-look depends on the race; name field limit: text width before a key below 103 pixels; Enter accepts also an empty name; default
-name = one of 8 per race, drawn at random: hypothesis) and the banner colour screen (8 emblem pictures per race; a click
+look depends on the race; name field limit: text width before a key below 103 pixels; Enter accepts also an empty name, which
+means the proposed one (0x5D2BB); default name = one of 8 per race, drawn at random: hypothesis) and the banner colour screen (8 emblem pictures per race; a click
 picks the colour and starts the galaxy). (#144) the race description lines (built from the 31 pick bytes: stat picks 1..9,
 abilities, government, joined with ", " and a joining word; wrap width 292..297), the idle credit roll (starts 1.8 s after the
 menu, 2 pixels per 0.165 s, text clipped to its row) and the black hole animation (16 whole-picture frames, one step every second
-timer tick, each hole one frame ahead of the previous one). The title picture does not animate. (#143) custom race screen: the
+timer tick; every hole has a counter of its own, 0x1912F2 ff., and shows the picture after that of the hole before it). The title picture does not animate. (#143) custom race screen: the
 31 pick bytes (byte 0 government, 1..9 stat groups, 10..30 abilities); picks left = 10 minus costs, score = 100 + 10 x picks
 left, shown as 0 at the lowest; a click is accepted whatever the budget (picks went to -17); costs are in `race.rules`.
 **Part 3 (#171, verified 2026-12-16, remake pixel equal):** the custom race screen refuses three things with a message box
@@ -1279,7 +1303,11 @@ also empties the food group; accept with picks left below 0), name field limit 1
 down), out and in between options and race selection, out only for menu / options cancel / banner to map, none between the
 race, name and banner screens; the home star name prompt reuses the ruler dialog's pictures over the standing map (limit: text
 width at most 112 pixels and fewer than 14 characters; fixed palette colours). Open: what enables Continue / Load, the AI
-races' draw and the start fleets' numbers (#145), the prompt's Enter / Escape / empty name.
+races' draw and the start fleets' numbers (#145), the prompt's Enter / Escape.
+**Corrected and new** (#922, #928, *verified* 2026-12-24): the credits' window is x 66 to 354, y 179 to 422, and the rows that come in and leave are darker (0x81147). The options
+page opens with the options of the last new game, also after a new start of the program (settings block, `MOX.SET`). The first event of a name's text field ends the box
+(0x91F14): after a click beside it typing does nothing, a click on it takes the name. The automatic save of a new game is written just before the last step puts the
+generator back on the galaxy seed, so a comparison with such a save must leave out the field 0x257. The galaxy does not depend on the language of 1.31.
 **Race picks again** (#261, *verified 2026-12-19*, 1.31 EN): technology 62 opens the race pick sheet right after the turn that finishes it: ten picks to spend, the second pick block (+0x8BE, byte k at +0x8BE + k) takes the choice and is in use from the next turn (step 4, see the turn sequence); leaving the screen is not possible without choosing but accepting with picks left is (they are lost); details in [`docs/re/new-game.md`](../docs/re/new-game.md).
 
 ## Fleet movement and ship design (#132, #131)
@@ -1318,7 +1346,7 @@ hull class's current design for free, unless a human ship arrives within 3 turns
 remake (#148):** both ship design models (incl. previews, the BUILD button test, count limit and the late-game refit)
 are ported to C++ (`sim`) with `design.rules`; equal on 4,500 generated operations (100 worlds, ~19 negative
 controls) and on 124 local saves (744 stages). Research field 0x4A points to itself, so the miniaturization chain
-would loop forever if it were finished (model and original; never in real saves): the port stops after 1,000 steps
+would loop forever if that field were marked as done, which the original's own gain never does (the chain ends for all its eight technologies, *verified (oracle)* 2026-12-24): the port stops after 1,000 steps
 and reports a fault. The one refit model in Python is `ship_design_ai.py` (#150).
 
 ## Ship design screen (#175, [`docs/re/ship-design-screen.md`](../docs/re/ship-design-screen.md))
@@ -1391,6 +1419,10 @@ draw count and every field (data-gated test, case file from `tools/galaxygen_cas
 
 **New costs are free in their first turn** (#495, *verified* 2026-12-23, played turns of the English 1.31): a new spy's upkeep is charged and given back (a building's
 likewise, static), a new ship over the command points counts from the next turn on. A colony that falls back to trade goods after its build earns them in the same turn.
+
+**Old values decide** (#880, #920, *verified (oracle)* 2026-12-24): growth at the end of the turn uses the sums the colony has at that moment, so people picked up and put back without a new
+calculation can starve although there is food. The endless job loop (0xD61E7) asks for the food per farmer (+0xDD) only once, before its first pass: a value
+left by another owner leads into a loop that never ends (original-bugs.md L5). Without money ships are scrapped and buildings sold, for computer empires too.
 
 **Reported faults of colonies, production and research** (#651, 2026-12-24): all rows in [`docs/re/original-bugs.md`](../docs/re/original-bugs.md) 2.10. *Hypothesis* for play, no recorded game comes
 near: settlers beyond a planet's limit, a refund above 32767 BC. *Static:* the planet choice of a colony ship or base accepts a planet with any outpost (0xC8981 tests only the outpost byte), so
@@ -1542,6 +1574,8 @@ research booked is 152 (150 with current values). Open: the messages when attack
   by zero for the next ship on AUTO. *Hypothesis* for play: a monster only takes a ship without marines, and no battle with normal crews got there.
 - **Warships before the first drive** (DOSBox): the build list asks for supply range (+0x324) and parsecs (+0x5A0) only, and the trait for fast ships alone gives 2 parsecs. Such a ship has
   drive 0 and combat speed 0.
+- **Special 23** (#921): ten own turns; a shot shows the ship for that turn and the next and stops the counter meanwhile; with special 6 on board it never works. **Turn cost:**
+  with specials 17 and 18 both on board the worse one (18) counts. A bombardment (0x42781) takes nothing over from the last battle that matters; fighters never hit a planet.
 - **Minefield in automatic battles** (0x3868F, flag 1; #808): each attacker is hit when `rnd(100)` <= the chance of its hull class (words at 0x178EC8), with `rnd(201) + 74` points and its shield
   set to 0 for the hit; a destroyed one gets state 2 and leaves the count. No estimate of the computer empires reads the minefield.
 - **Attack without warning** (#808, *read*; the call seen in a recorded turn): when a computer empire attacks a human by its secret plan, 0x1AFA0 first opens an audience with message +0x7C9; the
@@ -1653,7 +1687,8 @@ reimplementation; the only 3 differences were the game's own reseeds.*
   then divides; `n = 0` faults in the original (divide error before the test; our ports return 1 instead, *verified in the routine oracle 2026-12-13*, #46). 528 call sites in 191 functions.
 - Seeding: at program start from the clock (unless a start option at data 0x18B27C is set); a new game stores the state
   as the galaxy seed (data 0x191CB6) and reseeds from it later. State at data 0x1B1E34 (DOSBox linear 0x3CFE34).
-  Not yet checked: load game, the start option, very large `n`.
+  A load brings the saved state back (0x257), so the same orders give the same turn. The start option makes the next new game use exactly that seed. Not yet
+  checked: very large `n`.
 - **C++ port** (#35): `src/sim/include/openmoo2/sim/rng.hpp`; recorder `tools/rng_record.py` (hooks `rnd` and
   `srand`). *Verified 2026-12-13:* a new game up to the home-star name prompt made 11,997 `rnd` calls (mostly
   `rnd(829)` for the galaxy) and 3 `srand` calls with the galaxy seed; the port reproduced 11,996 of 11,997 (the first
