@@ -87,3 +87,34 @@ TEST_CASE("colonise pass: an id-11 building founds a colony, a spent star refund
     CHECK(s.colonies.u8(0, 0x136 + 11) == 0);
     CHECK(s.players.u32(1, 0x32) == 1100);  // no free planet: half of the building's cost
 }
+
+TEST_CASE("colonise pass: without a reserved colony slot the ship and the base wait (#716)", "[ai][turn]") {
+    const EconomyRules econ = classic_economy_rules();
+    const AiRules rules = classic_ai_rules();
+    EconomyState s = world();
+    s.colonies.w8(3, 1, 0xFF);  // the colony table is full: nothing could be reserved
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        s.colonies.w8(c, 1, 0xFF);
+    }
+    s.ships.w8(0, 0x11, 1);
+    s.ships.w8(0, 0x63, 1);
+    s.ships.w8(0, 0x64, 0);
+    s.ships.w16(0, 0x65, 0);
+    {
+        Ai ai(s, econ, rules);
+        CHECK(ai.colonise_pass(1).empty());
+        CHECK(s.ships.u8(0, 0x64) == 0);
+        CHECK(s.ships.u16(0, 0x65) == 0);
+        CHECK(s.planets.u16(0, 0) == 0xFFFF);
+    }
+    s.num_ships = 0;
+    s.colonies.w8(0, 0, 1);  // the id-11 building of an own colony at the star
+    s.colonies.w16(0, 2, 1);
+    s.colonies.w8(0, 0x136 + 11, 1);
+    s.planets.w16(1, 0, 0);
+    s.planets.w8(1, 2, 0);
+    s.stars.w16(0, 0x4A + 2, 1);
+    Ai ai(s, econ, rules);
+    CHECK(ai.colonise_pass(1).empty());
+    CHECK(s.colonies.u8(0, 0x136 + 11) == 1);
+}
