@@ -9,6 +9,7 @@
 // The planet under the pointer gets corner brackets and a darkened info box (docs/re/star-system-popup.md "Hover").
 // The bottom bar shows one icon per fleet owner and the gate icons; hovering one shows its tooltip box (docs/re/
 // star-system-popup.md "Hover texts").
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -25,6 +26,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/box_drag.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/running_frames.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -36,6 +38,8 @@ inline constexpr render::Size kPopupSize{347, 273};
 inline constexpr render::ClipRect kPopupClip{22, 22, 527, 421};     // the galaxy map window
 inline constexpr render::Point kPopupRingAt{29, 59};                // ring and asteroid pictures, relative to the box
 inline constexpr render::Point kPopupPlanetBase{172, 135};          // planet sprite corner = base + (dx, dy) - dim / 2
+inline constexpr render::Rect kPopupTitle{0, 0, 348, 48};           // relative to the box: here it can be dragged
+inline constexpr std::int32_t kPopupTitleRows = 43;                 // what stays in sight at the lower edge
 inline constexpr render::Rect kPopupCloseButton{263, 236, 67, 23};  // relative to the box: the pressed picture's place
 inline constexpr render::Point kInfoBoxAt{15, 49};                  // info box top-left, relative to the box
 inline constexpr std::int32_t kInfoPitch = 13;
@@ -248,6 +252,7 @@ public:
         std::function<Transition(std::uint8_t owner)> open_fleet{};
         std::function<Transition()> reopen{};  // the box comes back after the screen that hid it
         std::optional<std::size_t> star{};     // the star of the box: the map marks its name
+        bool movable = false;                  // Classic: the title can be dragged (#986, box_drag.hpp)
     };
     void set_map_hooks(MapHooks hooks) { map_ = std::move(hooks); }
 
@@ -272,17 +277,23 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition uncovered() override { return map_.reopen ? map_.reopen() : Transition::stay(); }
+    // While the box is dragged the map's background stands still below it, without the mark of the star (0x84DB2).
     [[nodiscard]] std::optional<LiveBox> live_box() const override {
-        return map_.pass ? std::optional{LiveBox{.box = {origin_.x, origin_.y, kPopupSize.w, kPopupSize.h},
-                                                 .star = map_.star}}
-                         : std::nullopt;
+        return map_.pass && !drag_.held() ? std::optional{LiveBox{.box = shown(), .star = map_.star}} : std::nullopt;
     }
+    [[nodiscard]] bool holds_map() const noexcept override { return drag_.held(); }
     Transition tick() override;
     void draw(Surface& surface) override;
 
 private:
+    [[nodiscard]] render::Rect title() const noexcept;  // where a press begins to drag the box
+    // The part of the box inside the map window: pushed down it looks out with its title only.
+    [[nodiscard]] render::Rect shown() const noexcept {
+        return {origin_.x, origin_.y, kPopupSize.w, std::min(kPopupSize.h, kPopupClip.y2 + 1 - origin_.y)};
+    }
     std::shared_ptr<const StarSystemPopupArt> art_;
     render::Point origin_;
+    BoxDrag drag_{};
     OpenColony open_colony_;
     PlanetFacts planet_facts_{};
     bool close_held_ = false;  // the left button went down on CLOSE

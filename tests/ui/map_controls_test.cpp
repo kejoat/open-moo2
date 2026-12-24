@@ -3,6 +3,7 @@
 // The controls of the galaxy map without game data (issue #242, docs/re/galaxy-map.md "Zoom", "Keys", "With a box
 // open"): the original's zoom, its keys, which star a click picks, and what a box over the map hands down to it.
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 #include <string>
 #include <utility>
@@ -547,6 +548,155 @@ TEST_CASE("star box: other stars, buttons and its ship icons", "[ui][galaxy][pop
     CHECK(owners == std::vector<int>{3});
     CHECK(stack.size() == 2);
     CHECK(stack.top()->name() == "box");
+}
+
+TEST_CASE("star box: Classic's box is dragged by its title, with the right button down to the title (#986)",
+          "[ui][galaxy][popup]") {
+    auto map = screen();
+    ui::GalaxyMapScreen& m = *map;
+    ui::ScreenStack stack;
+    stack.push(std::move(map));
+    const render::Point origin{180, 148};
+    ui::StarSystemPopup* box = nullptr;
+    const auto open = [&](bool movable) {
+        auto made = std::make_unique<ui::StarSystemPopup>(std::make_shared<ui::StarSystemPopupArt>(), origin, nullptr);
+        made->set_map_hooks(
+            {.pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); }, .star = 1, .movable = movable});
+        box = made.get();
+        stack.push(std::move(made));
+    };
+    const auto let_go = [&stack](render::Point at, ui::MouseButton button = ui::MouseButton::left) {
+        ui::InputEvent e = press(at, button);
+        e.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(e);
+    };
+    // Four drags recorded in the original: where the button went down, where the pointer was, the box's place after.
+    open(true);
+    stack.handle(press({345, 165}));
+    CHECK_FALSE(box->live_box());  // the map below stands still
+    CHECK(box->holds_map());
+    stack.handle(move({342, 164}));
+    stack.handle(move({340, 163}));
+    CHECK(box->origin() == render::Point{175, 146});
+    let_go({340, 163});
+    CHECK(box->live_box());
+    CHECK_FALSE(box->holds_map());
+    stack.handle(move({300, 300}));  // let go: it stays
+    CHECK(box->origin() == render::Point{175, 146});
+    stack.handle(press({340, 163}));
+    stack.handle(move({30, 30}));  // far up to the left: whole inside the map window
+    let_go({30, 30});
+    CHECK(box->origin() == render::Point{22, 22});
+    stack.handle(press({200, 40}, ui::MouseButton::right));
+    stack.handle(move({500, 420}));
+    let_go({500, 420}, ui::MouseButton::right);
+    CHECK(box->origin() == render::Point{180, 378});  // only the title looks out
+    CHECK(box->live_box()->box == render::Rect{180, 378, 347, 44});
+    // Its hidden part takes no click: the buttons of the bar below work.
+    CHECK(m.pass_for(press({340, 446})) == BoxPass::hide);
+    CHECK(box->handle(press({340, 446})).kind != ui::Transition::Kind::stay);
+    stack.handle(press({310, 393}));  // the left button brings it back whole
+    stack.handle(move({315, 358}));
+    let_go({315, 358});
+    CHECK(box->origin() == render::Point{180, 148});
+    stack.request(ui::Transition::pop());
+    // The Remake's box stays where it is.
+    open(false);
+    stack.handle(press({345, 165}));
+    stack.handle(move({300, 100}));
+    let_go({300, 100});
+    CHECK(box->origin() == origin);
+}
+
+// The end of a drag is no click (#986): seen in the original over TURN and COLONIES. Both boxes, both mouse buttons.
+TEST_CASE("star box and fleet panel: letting a dragged box go over a button clicks nothing (#986)",
+          "[ui][galaxy][popup][fleet-panel]") {
+    auto map = screen();
+    ui::GalaxyMapScreen& m = *map;
+    int clicks = 0;
+    m.set_turn_handler([&clicks]() {
+        ++clicks;
+        return ui::Transition::stay();
+    });
+    m.set_colonies_handler([&clicks]() {
+        ++clicks;
+        return ui::Transition::stay();
+    });
+    ui::ScreenStack stack;
+    stack.set_original_keys([] { return true; });
+    stack.push(std::move(map));
+    const auto pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); };
+    const auto let_go = [&stack](render::Point at, ui::MouseButton button) {
+        ui::InputEvent e = press(at, button);
+        e.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(e);
+    };
+    static constexpr render::Point kColonies{60, 446};
+    static constexpr render::Point kTurn{573, 458};
+    const auto button = GENERATE(ui::MouseButton::left, ui::MouseButton::right);
+    const bool star = GENERATE(true, false);
+    const render::Point target = GENERATE(kColonies, kTurn);
+    const auto fleet_art = std::make_shared<ui::FleetPanelArt>();
+    render::Point title{345, 165};
+    if (star) {
+        auto box = std::make_unique<ui::StarSystemPopup>(std::make_shared<ui::StarSystemPopupArt>(),
+                                                         render::Point{180, 148}, nullptr);
+        box->set_map_hooks({.pass = pass, .star = 1, .movable = true});
+        stack.push(std::move(box));
+    } else {
+        sim::FleetPanelView fleet;
+        fleet.ships.resize(1);
+        ui::FleetPanelHooks hooks;
+        hooks.pass = pass;
+        hooks.movable = true;
+        auto panel = std::make_unique<ui::FleetPanel>(fleet, fleet_art, render::Point{121, 121}, hooks);
+        title = {panel->place().x + 60, panel->place().y + 14};
+        stack.push(std::move(panel));
+    }
+    CAPTURE(star, target.x, button == ui::MouseButton::left);
+    stack.handle(press(title, button));
+    REQUIRE(stack.top()->holds_map());
+    stack.handle(move(target));
+    // The other button of the mouse does nothing while the box is held.
+    const auto other = button == ui::MouseButton::left ? ui::MouseButton::right : ui::MouseButton::left;
+    stack.handle(press(target, other));
+    let_go(target, other);
+    CHECK(stack.top()->holds_map());
+    CHECK(clicks == 0);
+    let_go(target, button);
+    CHECK_FALSE(stack.top()->holds_map());
+    CHECK(clicks == 0);
+    CHECK(stack.size() == 2);  // the box is still open
+    // The rule of every other press stays: from an empty place onto a button is a click.
+    stack.handle(press({30, 30}));
+    stack.handle(move(target));
+    let_go(target, ui::MouseButton::left);
+    CHECK(clicks == 1);
+}
+
+// Pulled down to the edge the box stops while the pointer goes on, here onto its own CLOSE.
+TEST_CASE("star box: letting it go over its own CLOSE does not close it (#986)", "[ui][popup]") {
+    auto map = screen();
+    ui::GalaxyMapScreen& m = *map;
+    ui::ScreenStack stack;
+    stack.set_original_keys([] { return true; });
+    stack.push(std::move(map));
+    auto made = std::make_unique<ui::StarSystemPopup>(std::make_shared<ui::StarSystemPopupArt>(),
+                                                      render::Point{180, 148}, nullptr);
+    ui::StarSystemPopup* const box = made.get();
+    box->set_map_hooks({.pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); }, .star = 1, .movable = true});
+    stack.push(std::move(made));
+    stack.handle(press({345, 165}));
+    const render::Rect close{box->origin().x + ui::kPopupCloseButton.x, box->origin().y + ui::kPopupCloseButton.y,
+                             ui::kPopupCloseButton.w, ui::kPopupCloseButton.h};
+    const render::Point on_close{close.x + close.w / 2, close.y + close.h / 2};
+    stack.handle(move(on_close));
+    CAPTURE(box->origin().x, box->origin().y, on_close.x, on_close.y);
+    ui::InputEvent up = press(on_close);
+    up.type = ui::InputEvent::Type::mouse_up;
+    stack.handle(up);
+    REQUIRE(stack.size() == 2);
+    CHECK_FALSE(box->holds_map());
 }
 
 // A zoomed map has fleets beyond its window: under the panel and the buttons there is no icon (#697).

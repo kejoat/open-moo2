@@ -86,7 +86,7 @@ constexpr std::size_t kSpecialLineFont = 1;
 constexpr std::uint8_t kSpecialLineColour0 = 0x6E;  // the green of the line: colour slot 0, then 1..7
 constexpr std::uint8_t kSpecialLineColour = 0x73;
 constexpr std::int32_t kSpecialLineRight = 329;         // popup: right edge, relative to the box
-constexpr std::int32_t kSpecialLineBottom = 230;        // popup: the line's bottom, relative to the box
+constexpr std::int32_t kSpecialLineBottom = 231;        // popup: the line's bottom, relative to the box
 constexpr std::int32_t kSpecialLineLeadersRight = 624;  // leaders screen: right edge and top, screen coordinates
 constexpr std::int32_t kSpecialLineLeadersY = 187;
 constexpr std::size_t kHWormholeKnown = 364;    // the star special line with the other end's name
@@ -1605,16 +1605,37 @@ StarSystemPopup::StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, 
 
 std::vector<HeldButton> StarSystemPopup::held_buttons() const {
     const render::Point close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y};
+    std::vector<HeldButton> out;
+    if (map_.movable) {
+        out.push_back({.field = title(), .own = true});
+    }
     // CLOSE, and the box itself: its planets, ships and lines count where the button is let go. Beside the box the
     // buttons of the map below go on working.
-    return {HeldButton{.field = {close.x, close.y, kPopupCloseButton.w, kPopupCloseButton.h},
+    if (shown().contains(close)) {
+        out.push_back({.field = {close.x, close.y, kPopupCloseButton.w, kPopupCloseButton.h},
                        .picture = art_->close_pressed.get(),
                        .at = close,
-                       .still = true},
-            HeldButton{.field = {origin_.x, origin_.y, kPopupSize.w, kPopupSize.h}}};
+                       .still = true});
+    }
+    out.push_back({.field = shown()});
+    return out;
+}
+
+render::Rect StarSystemPopup::title() const noexcept {
+    const render::Rect box = shown();
+    return {origin_.x + kPopupTitle.x, origin_.y + kPopupTitle.y, kPopupTitle.w, std::min(kPopupTitle.h, box.h)};
 }
 
 Transition StarSystemPopup::handle(const InputEvent& event) {
+    const bool dragged = drag_.held();
+    if (map_.movable &&
+        drag_.takes(event, {.title = title(), .box = kPopupSize, .window = kPopupClip, .title_rows = kPopupTitleRows},
+                    origin_)) {
+        if (dragged && !drag_.held()) {
+            OPENMOO2_LOG_DEBUG("ui", "star system box: dragged to {},{}", origin_.x, origin_.y);
+        }
+        return Transition::stay();
+    }
     // The line under the box.
     if (footer_.open && event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
         footer_.rect.contains(event.pos)) {
@@ -1636,15 +1657,17 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_move) {
         // The last planet whose field contains the pointer (the original keeps the last matching field). The strip and
-        // gate fields win over planets, first registered first.
-        hover_ = popup_hover_at(*art_, origin_, event.pos, hover_);
+        // gate fields win over planets, first registered first. Nothing lights up in the part below the map window.
+        constexpr render::Point kAway{-1000, -1000};
+        const bool below = event.pos.y > kPopupClip.y2 && !shown().contains(event.pos);
+        hover_ = popup_hover_at(*art_, origin_, below ? kAway : event.pos, hover_);
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         OPENMOO2_LOG_DEBUG("ui", "star system box: closed with Escape");
         return Transition::pop();
     }
-    const render::Rect box{origin_.x, origin_.y, kPopupSize.w, kPopupSize.h};
+    const render::Rect box = shown();
     const bool click = event.type == InputEvent::Type::mouse_down;
     // Keys and clicks beside the box go to the map below, if it takes them.
     if (event.type == InputEvent::Type::key_down || (click && !box.contains(event.pos))) {

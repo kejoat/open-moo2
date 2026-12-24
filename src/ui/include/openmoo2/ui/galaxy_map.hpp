@@ -104,6 +104,7 @@ struct MapViewport {
     MapMarks marks{};                  // names and icons the pointer and the open boxes mark
     bool turn_button = true;           // false: only the frame's picture of it (Screen::disables_map)
     bool lines_below_nebulae = false;  // the map's first pass, frozen by a message box
+    bool first_icons = false;          // no icon plays its frames (Screen::holds_map)
     bool measuring = false;            // F9: names over the stars and marks, no movement lines
     std::optional<FineLook> fine{};    // only between and beyond the original's scales with the seamless zoom (#600)
     // The signs beside the colours, placed already (while the map glides); null = placed anew.
