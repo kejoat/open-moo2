@@ -57,6 +57,9 @@ struct RacesArt {
     // IGNORE); the normal frames are part of the background.
     std::array<std::shared_ptr<const render::Sprite>, 4> chosen_buttons{};
     std::shared_ptr<const render::Sprite> return_pressed{};  // 9, second frame
+    // More than seven listed empires: the buttons that turn the page, put together from the REPORT button and its place
+    // in the background. [back, on][RacesPageLook]; null when the pictures are not there.
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 3>, 2> page_buttons{};
     std::shared_ptr<const render::FontSet> fonts{};
     RacesTexts texts{};
     unsigned language = 0;
@@ -71,12 +74,16 @@ struct RacesArt {
 [[nodiscard]] std::string races_treaty_text(const RacesTexts& texts, const sim::RaceRow& row, unsigned language);
 
 // What changes while the screen is open (presentation state, not simulation).
+// How a page button looks: ready, held, no further page in its direction.
+enum class RacesPageLook : std::uint8_t { ready, held, end };
+
 // The button chosen at the bottom right: a click on a portrait then acts on that empire (docs/re/diplomacy-screen.md).
 enum class RacesMode : std::uint8_t { none, audience, report, declare_war, ignore };
 
 // What the screen shows besides the view: mode, pointed panel, places.
 struct RacesState {
     std::int32_t hover = -1;  // the panel under the pointer, -1 none
+    std::size_t page = 0;     // of the listed empires, seven on each
     RacesMode mode = RacesMode::none;
     // A canvas larger than 640x480: where the parts stand, and the background in that size.
     RacesPlaces places{};
@@ -93,6 +100,11 @@ inline constexpr std::array<render::Rect, 4> kRacesButtons{
 // The whole field of panel k: portrait, mood bar, treaty text and spy strip.
 [[nodiscard]] render::Rect races_field_rect(std::size_t panel, const RacesPlaces& places = {}) noexcept;
 
+// The pages of a list of empires (one also when it is empty) and the places of the two buttons that turn them (0 back,
+// 1 on). A list with one page has no buttons, so up to 8 empires the screen is the original's.
+[[nodiscard]] std::size_t races_pages(std::size_t rows) noexcept;
+[[nodiscard]] render::Rect races_page_button(std::size_t direction, const RacesPlaces& places = {}) noexcept;
+
 void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state);
 
 // The races screen: one panel per met empire, spy orders and the four actions.
@@ -101,7 +113,7 @@ public:
     RacesScreen(sim::RacesView view, std::shared_ptr<const RacesArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "races"; }
-    [[nodiscard]] ScreenHelp help() const override { return state_.places.help(); }
+    [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kRacesLargest; }
     Transition handle(const InputEvent& event) override;
@@ -135,6 +147,10 @@ protected:
     void canvas_changed() override;
 
 private:
+    // The listed empire in a panel of the page, null for an empty panel.
+    [[nodiscard]] sim::RaceRow* shown(std::size_t panel);
+    [[nodiscard]] const sim::RaceRow* shown(std::size_t panel) const;
+    void turn_page(bool on);
     bool choose_spy_mode(render::Point at);
     void press_button(std::size_t b);  // of kRacesButtons
     bool mode_held_ = false;           // the left button went down on a spy mode button

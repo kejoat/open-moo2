@@ -68,9 +68,6 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
             listed.push_back(o);
         }
     }
-    if (listed.size() > sim::kRacePanels) {
-        listed.resize(sim::kRacePanels);
-    }
     for (const std::size_t o : listed) {
         const Player& other = save.players[o];
         sim::RaceRow row;
