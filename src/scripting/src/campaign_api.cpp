@@ -255,7 +255,9 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
     }
     Command command{.function = function, .args = {args.begin(), args.end()}};
     // Not an error: a good script can meet many battles in one turn.
-    if (commands_.size() >= commands_left_) {
+    if (map_ends_) {
+        refused_ = "the map ends with this event";
+    } else if (commands_.size() >= commands_left_) {
         refused_ = "too many commands in this turn";
     } else if (function == Function::message && messages_ >= messages_left_) {
         refused_ = "too many messages in this turn";
@@ -266,6 +268,7 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
         return Value{false};
     }
     messages_ += function == Function::message ? 1 : 0;
+    map_ends_ = function == Function::end_map;
     commands_.push_back(std::move(command));
     return Value{true};
 }

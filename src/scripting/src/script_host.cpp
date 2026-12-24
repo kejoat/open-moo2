@@ -125,6 +125,10 @@ std::string describe(const ScriptStop& stop) {
 }
 
 std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& engine, const Limits& limits) {
+    if (running_) {
+        OPENMOO2_LOG_ERROR("scripting", "script not started: the last one is still busy; start it after notify()");
+        return "another script is still busy";
+    }
     *this = ScriptHost{};
     if (mode == GameMode::classic) {
         return "Classic runs no scripts";
@@ -155,6 +159,11 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
 }
 
 void ScriptHost::restore(ScriptState state) {
+    if (running_) {
+        OPENMOO2_LOG_ERROR("scripting",
+                           "state of a script not taken over: the script is busy; restore it after notify()");
+        return;
+    }
     state_ = state;
     state_.instructions = std::min(state_.instructions, limits_.instructions_per_turn);
     state_.messages = std::min(state_.messages, limits_.messages_per_turn);
