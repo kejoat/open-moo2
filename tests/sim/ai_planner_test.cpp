@@ -83,3 +83,46 @@ TEST_CASE("empire building planner: nothing to do without an idle colony", "[ai]
     CHECK(w.s.colonies.u16(0, 0x115) == 5);
     CHECK(w.s.rng.seed() == before.seed());
 }
+
+// #879: a colony on a barren world that rose for its old empire still holds the food per farmer of its conqueror
+// (docs/re/original-bugs.md L5). When it is blockaded, 1.31 looks for a farmer for ever. The jobs end at once instead,
+// and everybody works.
+TEST_CASE("ai jobs: a blockaded colony without fields does not wait for a farmer (#879)", "[ai][turn]") {
+    const EconomyRules econ = classic_economy_rules();
+    const AiRules rules = classic_ai_rules();
+    int barren = 0;
+    for (const auto& c : ai_cases::all()) {
+        EconomyState s = make_ai_state(c);
+        Ai ai(s, econ, rules);
+        ai.economy().all_colony_calculations();
+        for (int p = s.num_players - 1; p >= 0; --p) {
+            if (s.players.u8(p, 0x28) == 100) {
+                continue;
+            }
+            ai.collect(p);
+            for (const AiEntry& e : ai.entries) {
+                const int planet = s.colonies.i16(e.c, 2);
+                const int star = s.planets.u8(planet, 2);
+                s.stars.w8(star, 0x2A, s.stars.u8(star, 0x2A) | (1 << p));  // blockaded
+                s.planets.w8(planet, 8, 0);                                 // nothing grows there
+                s.colonies.w8(e.c, 0xDD, 4);                                // food per farmer of the conqueror
+            }
+            ai.collect(p);
+            REQUIRE(ai.n_block == static_cast<int>(ai.entries.size()));
+            ai.jobs(p, false);
+            for (const AiEntry& e : ai.entries) {
+                if (s.colonies.u8(e.c, 0xE0) != 0) {
+                    continue;  // this empire grows food anywhere
+                }
+                INFO(c.name << " colony " << e.c);
+                ++barren;
+                for (int k = e.fixed; k < s.colonies.u8(e.c, 0x0A); ++k) {
+                    const std::uint32_t w = ai.economy().pop_word(e.c, k);
+                    CHECK((w & 0x200) != 0);  // has a job
+                    CHECK((w & 0x180) != 0);  // and not on a field
+                }
+            }
+        }
+    }
+    CHECK(barren > 0);
+}

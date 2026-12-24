@@ -512,29 +512,30 @@
 				"de": "Begrenzung der KI-Kolonie-Schleife"
 			},
 			"sees": {
-				"en": "The game would hang.",
-				"de": "Das Spiel würde hängen."
+				"en": "The turn never ends: the game hangs while the computer players move.",
+				"de": "Die Runde endet nie: Das Spiel hängt, während die Computergegner ziehen."
 			},
 			"when": {
-				"en": "Feared where computer players share out the work of a colony.",
-				"de": "Befürchtet dort, wo Computergegner die Arbeit einer Kolonie verteilen."
+				"en": "Rarely, when a conquered colony without fields rises for its old empire and is blockaded there: the computer player looks for one more farmer for ever.",
+				"de": "Selten, wenn eine eroberte Kolonie ohne Felder sich für ihr altes Reich erhebt und dort blockiert wird: Der Computergegner sucht endlos nach einem weiteren Bauern."
 			},
 			"right": {
-				"en": "Nothing to repair in a game.",
-				"de": "In einer Partie gibt es nichts zu beheben."
+				"en": "Where no field is left, nobody can farm; the people work.",
+				"de": "Wo kein Feld mehr frei ist, kann niemand Landwirtschaft betreiben; die Leute arbeiten."
 			},
-			"basis": "program",
+			"basis": "judgement",
 			"reason": {
-				"en": "Every pass uses something up, and the one exception depends on two values that are always written together.",
-				"de": "Jeder Durchgang verbraucht etwas, und die eine Ausnahme hängt an zwei Werten, die immer gemeinsam geschrieben werden."
+				"en": "OpenMOO2 ends the search at once and lets the people work, in both modes. The original has no result there that a switch could bring back.",
+				"de": "OpenMOO2 beendet die Suche sofort und lässt die Leute arbeiten, in beiden Modi. Das Original hat dort kein Ergebnis, das ein Schalter zurückbringen könnte."
 			},
 			"play": "no",
 			"evidence": {
-				"mark": "static",
+				"mark": "verified",
 				"how": [
-					"reading"
+					"played",
+					"routine"
 				],
-				"date": "2026-12-19",
+				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
 				"ref": "L5"
 			},
@@ -558,6 +559,24 @@
 					"note": {
 						"en": "It never did anything. A switch without an effect is not offered.",
 						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 654,
+					"note": {
+						"en": "Games do reach it. The running original froze in the second of two ordinary turns after such a colony had risen, and its own turn routines did the same from 8 of 600 starting points.",
+						"de": "Partien erreichen sie doch. Das laufende Original blieb in der zweiten von zwei gewöhnlichen Runden hängen, nachdem sich eine solche Kolonie erhoben hatte, und seine eigenen Rundenroutinen taten dasselbe bei 8 von 600 Ausgangslagen."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 879,
+					"note": {
+						"en": "A game does reach this loop; our earlier reading was wrong. Repaired in both modes, without a switch.",
+						"de": "Eine Partie erreicht diese Schleife doch; unsere frühere Einschätzung war falsch. In beiden Modi behoben, ohne Schalter."
 					}
 				}
 			]
