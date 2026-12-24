@@ -39,9 +39,8 @@ spies of `a` at `b` join `a`'s pool, pool capped at 63). The variants for the cu
   the item's cost is refunded (economy.md). Upkeep: the low 6 bits of all eight slots are summed into the empire's `+0xBE` (economy.md).
 - **Human assignment** (the races screen;
   rows built by 0x10BA3D, written back by 0x10C88D with `set_mode` / `set_count`): the player moves spies between the pool and the other races
-  and picks the mode per race (*verified* for the mode bits, [`formats/save.md`](formats/save.md)). *Read* 2026-12-24: a click takes as many spies as the present transfer number, at most those of the
-  group, to the pointer; a click on another group puts them down, at most 63 there, the rest stays at the pointer. The numbers are written when the screen is left. Our
-  program does not have this order yet (#935).
+  and picks the mode per race (*verified (run)* 2026-12-24 for spies from the pool to an empire, [`diplomacy-screen.md`](diplomacy-screen.md), and for the mode bits,
+  [`formats/save.md`](formats/save.md)). The other side sees them: the report on an empire shows how many spies it has at the viewer ([`diplomacy-report.md`](diplomacy-report.md) Part 7).
 - **Lost contact** (verified (oracle), tail of the contact recalculation 0xEB192, range 0xEB3FB..0xEB4BA, after the espionage step): for every ordered
   pair (p, o) whose `contact[p][o]` is 0 after the recalculation, `trade[p][o]` and `research[p][o]` are cleared and the spies of both empires at the
   other come home (`return_spies(p, o)` and `return_spies(o, p)`). **Verified (run)**: spies sent to an empire come home at the turn end when the

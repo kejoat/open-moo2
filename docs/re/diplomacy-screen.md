@@ -165,8 +165,12 @@ x 101 to 115, any y of the bar) prints the mood word over the knob: the first of
   only puts it out, the second button needs a click of its own. **An audience with an ignored empire ends the ignoring** (*verified*).
 - **IGNORE**: the mode and a portrait click toggle bit `o` of the viewer's ignore mask (+0xE60) *verified (run)* in #67; the
   AI's proposals of an ignored empire are not shown (static, the message routine tests it).
-- The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode; the
-  spies themselves are moved with clicks on their rows (*verified* DOSBox 2026-12-24: x 121..308 in a panel, the row of the spies at home x 328..613, y 386..415; #903, #935).
+- The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode; the spy count of a panel
+  changes when spies are carried to it (next line).
+- **Spies at home** (*verified (run)*, 2026-12-24, #903): the row under the two spy values, over the AUDIENCE and REPORT buttons, shows an icon for each spy in the viewer's home
+  pool, closer together when they do not fit (21 seen). A click on an icon takes it and all to its right on the pointer, with their number; a click on an empire's row
+  drops them there. Seen: 20 of 21 went to an empire that had none. The pointer over a row frames the icons a click would take and prints how many. The bytes
+  (`spies` of the viewer) are written when the screen is left. **The remake has neither this row nor an order for it.**
 
 ## The audience flow (static, with captures; the scene itself: [`diplomacy-audience.md`](diplomacy-audience.md))
 
