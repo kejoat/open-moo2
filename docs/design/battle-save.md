@@ -16,6 +16,11 @@ A save made in a battle opens in the battle: the same ships, places, turn, order
 way, damage and random state. The rest of the turn that waits behind the battle follows when it is over. With several
 humans at one computer the console first calls the one whose battle it is; a battle of two humans opens at once.
 
+**Colours** (#546): over a battle the menu, its lists and the box of an empty slot look as on the map. Their pictures and
+texts are made for the map's colours; `ui::MenuColours` gives each the closest colour of the palette below, made again only
+when that palette changes. A new menu that may open over another screen draws through it too. The other boxes (questions,
+notices) recolour their own pictures, as before. The menu opens over the map and over a space battle only.
+
 **The other pauses of a turn** (whom to attack, what to do with a beaten colony, a bombing, the reports) are saved in
 the same way when the window is closed there: the game opens with the same question.
 
