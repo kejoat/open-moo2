@@ -296,9 +296,9 @@ public:
     [[nodiscard]] virtual const FrameSides* sides() const noexcept { return nullptr; }
     // For a screen with sides(): where its rows stand in a taller picture.
     [[nodiscard]] virtual FrameRows frame_rows() const noexcept { return {}; }
-    // The bare painting of a scene of 640x480 without its texts and moving figures: a widescreen window shows its
-    // mirror image at both sides, darker with every column (app/wide_stage.hpp). Null = the star field.
-    [[nodiscard]] virtual const render::Framebuffer8* side_picture() const { return nullptr; }
+    // A painted scene of 640x480: in a widescreen window it stands in a metal frame before the star field
+    // (ui::Backdrop, docs/design/widescreen.md "The painted scenes").
+    [[nodiscard]] virtual bool framed() const noexcept { return false; }
     // True for a picture that stands on black (a video): no star field around it in a widescreen window.
     [[nodiscard]] virtual bool black_surround() const noexcept { return false; }
     // A film that uses the whole window (Remake): shown in place of what draw() draws, as long as nothing lies over it.

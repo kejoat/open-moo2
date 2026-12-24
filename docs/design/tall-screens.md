@@ -92,7 +92,7 @@ They have no pattern. Tried and looked at:
 | Audience, answer of a second human, invaders' room, news, council (built) | by their own scale, like the main menu ("The main menu and the scenes beside the other screens"; decision S74, #617) | mirror image above and below or only below: built with step 8, taken out again, because patterns, claws and the news desk are seen twice |
 | Videos | unchanged: the largest whole number that fits the window, black around | anything continued |
 
-At the sides the scenes have their mirror image: [`widescreen.md`](widescreen.md) "The painted scenes".
+At the sides the scenes have a frame before the star field: [`widescreen.md`](widescreen.md) "The painted scenes".
 No taller pictures were made of the encyclopedia, tree, replay and popups before they were built; their entries follow from the parts they share with others.
 
 ## Largest good size
@@ -166,7 +166,7 @@ There are two ways to fill the height, and a screen has exactly one of them:
 | `Screen` | `canvas_height()`, `largest_canvas()`, `frame_y()`, `in_frame()` (a point of the picture in the screen's own pixels), `set_frame_shift(columns, rows)` |
 | `ScreenStack` | `set_canvas`, `picture_size()`. The lowest visible screen decides: the smaller of canvas and its limit |
 | boxes over a tall screen | 640x480 in the middle. A box that is `wide()` gets all columns and at most its own limit of rows, in the middle too |
-| stage, star field, mirror image, pointer, tooltips, messages, enlarged boxes | take the size of the picture |
+| stage, star field, frame of the scenes, pointer, tooltips, messages, enlarged boxes | take the size of the picture |
 | `ui/tall_picture.hpp` | `RowInsert`, `PictureZone`, `make_tall_picture`, `inserted_rows`; `row_shift` and `tall_rect` move buttons and help areas by the same cuts |
 
 A screen without cuts of its own stands in the middle with `--canvas-height 540`, pixel for pixel as at 480 rows.

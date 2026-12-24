@@ -268,7 +268,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     void draw(Surface& surface) override;
-    [[nodiscard]] const render::Framebuffer8* side_picture() const override;
+    [[nodiscard]] bool framed() const noexcept override { return true; }
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
     // While the empire's words are friendly the theme of its race (standard races 0..12 = themes 1..13; any other race
     // has none), with hostile words the dark one the scene has drawn: it changes in the middle of a talk (#1004).
@@ -343,7 +343,6 @@ private:
     sim::AudienceView view_;
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
-    mutable render::Framebuffer8 side_{kScreenSize};
     render::Point pointer_{-1, -1};  // where the mouse was last
     std::string tracked_message_{};  // the message `state_.message_frames` counts for
     std::int32_t ticks_ = 0;         // the clock fraction since the last picture, in thousandths of an 18.2 Hz tick
