@@ -960,9 +960,12 @@ Transition BuildScreen::placed(Transition t) const {
 }
 
 // The first event or tick after a window over this screen closed.
-void BuildScreen::uncover() noexcept {
+void BuildScreen::uncover() {
     state_.redrawn = state_.redrawn || covered_;
     covered_ = false;
+    if (std::exchange(refresh_due_, false) && refresh_) {
+        refresh_(*this);
+    }
 }
 
 // A YES / NO box with E string `e_string`; without its art the answer is yes.
@@ -976,16 +979,38 @@ Transition BuildScreen::ask(std::size_t e_string, std::function<void(bool)> answ
                                                         std::move(answer)));
 }
 
+// Sends an order; a refused one leaves its notice for the next tick.
+bool BuildScreen::send(const sim::SetBuildQueue& order) {
+    if (!commit_) {
+        return true;
+    }
+    if (const auto refused = commit_(order)) {
+        OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: queue refused, notice {}; the screen stays open",
+                           view_.colony, *refused);
+        pending_notice_ = *refused;
+        return false;
+    }
+    return true;
+}
+
+// BUY commits the queue and goes on with the screen: the picked line stays picked (docs/re/original-bugs.md R105,
+// #719).
+Transition BuildScreen::buy() {
+    OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: key 'b': BUY, picked slot {}", view_.colony, editor_.picked());
+    if (!send(editor_.buy_command())) {
+        return Transition::stay();
+    }
+    refresh_due_ = true;
+    Transition t = placed(buy_(view_.colony));
+    covered_ = covered_ || t.next != nullptr;
+    return t;
+}
+
 // Sends the queue (OK) or what CANCEL still has to send.
 bool BuildScreen::finish(bool commit) {
     const std::optional<sim::SetBuildQueue> order = commit ? editor_.command() : editor_.cancel_command();
-    if (order && commit_) {
-        if (const auto refused = commit_(*order)) {
-            OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: queue refused, notice {}; the screen stays open",
-                               view_.colony, *refused);
-            pending_notice_ = *refused;
-            return false;
-        }
+    if (order && !send(*order)) {
+        return false;
     }
     leaving_ = true;
     OPENMOO2_LOG_DEBUG("ui", "build screen closes: colony {}, commit {}, order sent {}", view_.colony, commit,
@@ -1144,6 +1169,13 @@ void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<con
     editor_.set_ships(view_.ships);
     art_ = std::move(art);
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: designs changed, edits stay", view_.colony);
+}
+
+void BuildScreen::bought(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art) {
+    view_ = std::move(view);
+    art_ = std::move(art);
+    editor_.after_buy(view_);
+    OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: read anew after BUY", view_.colony);
 }
 
 void BuildScreen::queue_changed(sim::BuildScreenView view) {
@@ -1460,11 +1492,7 @@ Transition BuildScreen::handle(const InputEvent& event) {
             return release_button(BuildButton::repeat);
         }
         if (event.key == Key::character && event.character == 'b' && buy_) {
-            OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: key 'b': BUY", view_.colony);
-            if (!finish(true)) {
-                return Transition::stay();
-            }
-            return placed(buy_(view_.colony));
+            return buy();
         }
         return Transition::stay();
     }

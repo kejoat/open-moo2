@@ -577,6 +577,41 @@ TEST_CASE("build screen: after a design was changed the click follows the new li
 }
 
 // The order without the marker of the item bought this turn is refused with the bug fix on, so OK keeps it (#693).
+TEST_CASE("build screen: BUY keeps the screen open and reads the colony anew when the box is gone (#719)",
+          "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.queue = {
+        5, sim::kQueueEmpty, sim::kQueueEmpty, sim::kQueueEmpty, sim::kQueueEmpty, sim::kQueueEmpty, sim::kQueueEmpty};
+    int sent = 0;
+    int bought = 0;
+    ui::BuildScreen screen(
+        v, synthetic_art(),
+        [&](const sim::SetBuildQueue&) -> std::optional<std::size_t> {
+            ++sent;
+            return std::nullopt;
+        },
+        [&](std::uint16_t colony) {
+            CHECK(colony == v.colony);
+            ++bought;
+            return ui::Transition::stay();
+        });
+    screen.set_refresh([&](ui::BuildScreen& shown) {
+        sim::BuildScreenView now = v;
+        now.bought = 40;
+        shown.bought(now, synthetic_art());
+    });
+    ui::InputEvent key;
+    key.type = ui::InputEvent::Type::key_down;
+    key.key = ui::Key::character;
+    key.character = 'b';
+    CHECK(screen.handle(key).kind == ui::Transition::Kind::stay);
+    CHECK(sent == 1);
+    CHECK(bought == 1);
+    CHECK(screen.tick().kind == ui::Transition::Kind::stay);  // the screen does not close
+    ui::BuildQueueEditor editor = screen.editor();
+    CHECK(editor.click_slot(0) == ui::BuildNotice::bought_locked);  // it knows the purchase
+}
+
 TEST_CASE("build screen: OK keeps the repeat marker of a bought item only where a rule locks it", "[ui][build]") {
     sim::BuildScreenView v = view();
     v.queue = {sim::kQueueSpy,   sim::kQueueRepeat, sim::kQueueHousing, 5,

@@ -180,8 +180,11 @@ public:
     // OK: the app sends the command and the screen closes. A refused command returns the number of the E string of
     // the notice to show; the screen then stays open with the edits (issue #198).
     using Commit = std::function<std::optional<std::size_t>(const sim::SetBuildQueue&)>;
-    // BUY (the hot key 'b'): commits the queue and runs the checked buy; returns the box to show, if any.
+    // BUY (the hot key 'b'): commits the queue and runs the checked buy; returns the box to show, if any. The screen
+    // stays, as in the original, and shows what the refresh (set_refresh) gives it when the box is gone.
     using Buy = std::function<Transition(std::uint16_t colony)>;
+    // Reads the colony anew and calls bought() with it.
+    using Refresh = std::function<void(BuildScreen&)>;
     // The hot keys '<' and '>' (docs/re/build-screen.md "Other colony"): the queue is committed like OK without the
     // question, then the screen is replaced by the one of another colony of the owner; `forward` = the next index.
     using Switch = std::function<Transition(std::uint16_t colony, bool forward)>;
@@ -216,6 +219,9 @@ public:
     // A design was stored while the screen was open: the lists, prices and pictures of `view` replace the old ones, the
     // edited queue stays.
     void designs_changed(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art);
+    void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
+    // After BUY (#719): the colony as it is now; the picked line and the modes stay.
+    void bought(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art);
     // The game has another queue for the colony now (a build list was put on it, #295): the edits start again from it.
     void queue_changed(sim::BuildScreenView view);
 
@@ -238,7 +244,7 @@ private:
     // Windows and boxes over the screen.
     Transition open_over(std::unique_ptr<Screen> window);
     [[nodiscard]] Transition placed(Transition t) const;
-    void uncover() noexcept;
+    void uncover();
     Transition ask(std::size_t e_string, std::function<void(bool)> answer);
     // REFIT: the two popups, or the design screen.
     Transition open_refit();
@@ -250,6 +256,8 @@ private:
     // The notice of a refused edit; `finish` sends the queue.
     Transition notice(BuildNotice notice);
     bool finish(bool commit);  // false: the command was refused, the screen stays open
+    Transition buy();
+    bool send(const sim::SetBuildQueue& order);  // false: refused, the notice waits
     // CANCEL, Escape and a right click: first leave a mode (design / repeat / picked slot), then the screen.
     Transition cancel();
 
@@ -258,13 +266,15 @@ private:
     std::shared_ptr<const BuildScreenArt> art_;
     Commit commit_;
     Buy buy_;
+    Refresh refresh_{};
     Switch other_colony_;
     OpenDesign open_design_;
     OpenRefitDesign open_refit_design_{};
     bool drop_endless_ = false;
     BuildQueueEditor editor_;
 
-    bool covered_ = false;  // a window opened over this screen
+    bool covered_ = false;      // a window opened over this screen
+    bool refresh_due_ = false;  // BUY was answered: the colony is read anew
     BuildScreenState state_{};
     BuildButton held_ = BuildButton::none;  // the button the mouse went down on
     bool leaving_ = false;

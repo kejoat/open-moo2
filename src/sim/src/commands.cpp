@@ -301,13 +301,17 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
             items.push_back(q);
         }
     }
-    if (st.colonies.u16(c, cCarry) != 0 && (items.empty() || items.front() != old_queue.front())) {
+    // 1.31 locks the bought item only for clicks on it: with its line picked before BUY the next item goes before it
+    // and gets the bought production (docs/re/original-bugs.md R105).
+    if (rules.small.fix_bought_item_locked && st.colonies.u16(c, cCarry) != 0 &&
+        (items.empty() || items.front() != old_queue.front())) {
         return refuse(
             CommandRefusal::bought_item_locked,
             std::format("colony {}: the first item {} was bought this turn and must stay first", c, old_queue.front()));
     }
     if (rules.small.fix_repeat_cancel_after_purchase && st.colonies.u16(c, cCarry) != 0 &&
-        old_queue[1] == kQueueRepeat && (items.size() < 2 || items[1] != kQueueRepeat)) {
+        old_queue[1] == kQueueRepeat &&
+        std::search(items.begin(), items.end(), old_queue.begin(), old_queue.begin() + 2) == items.end()) {
         return refuse(CommandRefusal::bought_item_locked,
                       std::format("colony {}: the repeat of the item {} bought this turn cannot be cancelled", c,
                                   old_queue.front()));

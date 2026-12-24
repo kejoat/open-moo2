@@ -33,6 +33,11 @@ public:
 
     explicit BuildQueueEditor(const sim::BuildScreenView& view);
 
+    // The queue was committed and BUY answered (#719): the screen goes on with the colony as it is now. The picked
+    // slot, REPEAT BUILD and the AUTO BUILD switch stay as they were; with the rule that locks the bought item it is
+    // put down.
+    void after_buy(const sim::BuildScreenView& view);
+
     [[nodiscard]] const Queue& queue() const noexcept { return queue_; }
     [[nodiscard]] bool autobuild() const noexcept { return autobuild_; }
     [[nodiscard]] int picked() const noexcept { return picked_; }  // queue slot picked up, -1 none
@@ -79,6 +84,8 @@ public:
 
     // OK: the edited queue, the AUTO BUILD switch and the ordered refits.
     [[nodiscard]] sim::SetBuildQueue command() const;
+    // BUY: the same, but the AUTO BUILD switch is kept for OK.
+    [[nodiscard]] sim::SetBuildQueue buy_command() const;
     // CANCEL: nothing to send, or (after a refit was ordered) the queue as it was and the refits, whose ships are lost.
     [[nodiscard]] std::optional<sim::SetBuildQueue> cancel_command() const;
 

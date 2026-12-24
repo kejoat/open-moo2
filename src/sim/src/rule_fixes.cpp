@@ -33,6 +33,8 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_economy_step_first = on("fix.turn.economy_step_first");
     rules.small.fix_job_memory = on("fix.economy.job_memory");
     rules.small.fix_invader_bomb_arc = on("fix.invaders.bomb_arc");
+    // The reported faults of colonies, production and research (#766).
+    rules.small.fix_bought_item_locked = on("fix.colony.bought_item_locked");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }
