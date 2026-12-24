@@ -62,21 +62,6 @@
 			"why": "With 13 curves the eye needs help; all colours are one click away."
 		},
 		{
-			"id": "Q53",
-			"when": "later",
-			"issue": 234,
-			"title": "More comforts for the Remake: which of these ideas do you want?",
-			"asked": "2026-12-24",
-			"about": "Ideas that players of other versions like and that we probably do not have yet. All of them are for the Remake only, each with its own switch where it makes sense. (1) Map: show the area each empire controls, with borders. (2) Battle: one key with which all ships wait. (3) Ship design: fill all free design slots by one key, for players who do not like designing. (4) Main screen: the tax rate is always visible. (5) Turn summary: settlers on their way, with the turn of arrival. (6) Research: the chance of a breakthrough is shown instead of plain points. (7) Leaders: see which technology a leader brings before you hire them. (8) New game: a random number of opponents. (9) Rules, off at first: research beyond a breakthrough is kept; your ships on AUTO may retreat like those of the computer. Whatever changes the look comes to you with pictures first.",
-			"options": [
-				{ "key": "a", "name": "All of them", "means": "Each idea becomes a task of its own; those that turn out to be there already are left out. The two rules are off at first." },
-				{ "key": "b", "name": "Only the comforts, 1 to 8", "means": "No changes of the rules." },
-				{ "key": "c", "name": "Only some", "means": "Write the numbers in the note." }
-			],
-			"recommend": "a",
-			"why": "They are small, they save clicks or surprises, and nobody has to use them."
-		},
-		{
 			"id": "Q51",
 			"when": "now",
 			"issue": 538,
@@ -189,6 +174,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S87", "issue": 234, "date": "2026-12-24", "title": "More comforts for the Remake: all ten ideas, each with a setting", "decision": "All ideas are wanted: borders on the map, all ships wait, filling the design slots, the tax rate, settlers on their way, the chance of a breakthrough, the technology of a leader, a random number of opponents, and two rules (research beyond a breakthrough is kept, ships on AUTO may retreat). Each gets a setting to switch it on and off, with a sensible default.", "effect": "What only shows or waits for a key is on at first; what changes the map's look or the rules is off at first. Changes of the look come with pictures. Classic has none of them." },
 		{ "id": "S86", "issue": 166, "date": "2026-12-24", "title": "Reported faults of the original: check all, repair what is confirmed", "decision": "Every reported fault is first checked in the running original. A confirmed one gets our own repair as a switch in the bug-fix menu, grouped so that the list stays clear.", "effect": "The Remake's recommended set has the clear faults repaired. Classic stays exactly the original unless the player switches a repair on. The most annoying faults come first." },
 		{ "id": "S85", "issue": 538, "date": "2026-12-24", "title": "New menus: the options screen fits, main menu and game menu get changes", "decision": "The options screen looks right. Main menu: Campaign stands between New Game and Multi Player, and the new words, above all Mods, look as fine as the original's, on buttons that look and feel like the original's. Game menu: about a tenth wider with wider buttons. German words: Audio, Spiel and Anzeige instead of Ton, Spielablauf and Oberfläche.", "effect": "New test pictures of the main menu and the game menu come as a new question before they are built. The place of Campaign replaces that part of S81." },
 		{ "id": "S84", "issue": 159, "date": "2026-12-24", "title": "Scripts: the build may fetch the source code of Lua 5.5.1", "decision": "Yes. The build fetches Lua 5.5.1 from its official site www.lua.org and checks it against a fixed checksum.", "effect": "The work on scripts goes on. In the game Lua runs only in the closed room, and a separate security check comes before players can use it." },
