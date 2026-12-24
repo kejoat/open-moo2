@@ -56,7 +56,7 @@ constexpr std::array kGerman{
              "OPENMOO2_DATA_DIR)."},
     Template{"source-is-file",
              "{0} ist eine Datei; gib den Spielordner (den mit den *.LBX-Dateien) oder ein Disc-Abbild (ISO, "
-             "BIN/CUE, IMG/CCD) an."},
+             "BIN/CUE, IMG/CCD, MDS/MDF) an."},
     Template{"folder-missing", "Der Quellordner {0} existiert nicht."},
     Template{"no-lbx-found", "In {0} und seinen Unterordnern (3 Ebenen) wurden keine *.LBX-Spieldateien gefunden."},
     Template{"disc-error", "Das Disc-Abbild lässt sich nicht lesen oder ist beschädigt ({1}): {0}"},

@@ -81,9 +81,11 @@ std::string parse_options(const CommandContext& ctx, Options& o, bool allow_sour
 
 // A source given on the command line.
 c::Candidate given_candidate(const std::filesystem::path& p) {
-    const c::SourceKind kind = c::is_disc_image_path(p)      ? c::SourceKind::disc_image
-                               : c::is_patch_archive_path(p) ? c::SourceKind::patch_archive
-                                                             : c::SourceKind::folder;
+    std::error_code ec;
+    const bool folder = std::filesystem::is_directory(p, ec);  // a folder may be named like an image
+    const c::SourceKind kind = !folder && c::is_disc_image_path(p)      ? c::SourceKind::disc_image
+                               : !folder && c::is_patch_archive_path(p) ? c::SourceKind::patch_archive
+                                                                        : c::SourceKind::folder;
     return {kind, p, "given on the command line"};
 }
 
@@ -163,7 +165,7 @@ void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, 
     }
     f.emplace_back(prefix + "damaged_files", std::to_string(d.damaged.size()));
     f.emplace_back(prefix + "damaged", damaged);
-    f.emplace_back(prefix + "importable", d.importable() && d.intact() ? "yes" : "no");
+    f.emplace_back(prefix + "importable", d.importable() && d.intact() && !d.is_patch() ? "yes" : "no");
 }
 
 // The `import detect` command.

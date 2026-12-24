@@ -136,6 +136,8 @@ struct Detection {
     [[nodiscard]] bool importable() const noexcept { return match == Match::exact || match == Match::close; }
     // No file the edition needs is damaged.
     [[nodiscard]] bool intact() const noexcept { return damaged.empty(); }
+    // An official patch holds some of the files only: recognised, but never a game of its own.
+    [[nodiscard]] bool is_patch() const noexcept { return edition_id.starts_with("patch-"); }
 };
 
 // stage ("hash"), files done, files total.
