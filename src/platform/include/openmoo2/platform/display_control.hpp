@@ -70,6 +70,8 @@ public:
     [[nodiscard]] render::Size resolution() const noexcept;
     // For the next start. While the player's monitor is missing this still names it.
     [[nodiscard]] DisplayMemory memory() const;
+    // Everything as memory() told it earlier in this run (Cancel in the settings, #902).
+    void restore(const DisplayMemory& earlier);
 
 private:
     [[nodiscard]] const Monitor* under(const Placement& now) const noexcept;

@@ -204,7 +204,7 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
                 for (std::size_t i = 0; i < page->rows().size(); ++i) {
                     const ui::SettingRow& row = page->rows()[i];
                     INFO(row.key);
-                    CHECK(painter.wrap(body, page->explanation(i).in(language), 318).size() <= 3);
+                    CHECK(painter.wrap(body, page->explanation(i).in(language), ui::kPageTextWidth).size() <= 3);
                     CHECK(painter.width(heading, row.heading.in(language)) <= room);
                     if (row.value) {
                         CHECK(painter.width(body, row.label.in(language)) + 10 +

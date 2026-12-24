@@ -10,6 +10,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
+#include "openmoo2/ui/page_buttons.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -41,7 +42,7 @@ constexpr std::int32_t kButtonY = 448;
 // The screen's fixed words in one language.
 struct Texts {
     std::string_view title_classic, title_remake, preset, rules, fixes, changes, planned, changes_gameplay, point_at,
-        not_selectable, back, accept, fixes_help, changes_help, galaxy, take, reading;
+        not_selectable, back, accept, fixes_help, changes_help, galaxy, reading;
 };
 constexpr Texts kEnglish{"Rules: Classic",
                          "Rules: Remake",
@@ -59,7 +60,6 @@ constexpr Texts kEnglish{"Rules: Classic",
                          "Changes and additions that were never part of the original. The numbers: switched on / "
                          "available.",
                          "Galaxy",
-                         "Accept",
                          "A running game keeps its rules."};
 constexpr Texts kGerman{"Regeln: Classic",
                         "Regeln: Remake",
@@ -77,7 +77,6 @@ constexpr Texts kGerman{"Regeln: Classic",
                         "Korrekturen von Fehlern in den Regeln des Originals. Die Zahlen: eingeschaltet / verfügbar.",
                         "Änderungen und Zusätze, die es im Original nie gab. Die Zahlen: eingeschaltet / verfügbar.",
                         "Galaxie",
-                        "Annehmen",
                         "Ein laufendes Spiel behält seine Regeln."};
 const Texts& texts_of(Language l) {
     return l == Language::german ? kGerman : kEnglish;
@@ -771,8 +770,12 @@ void RulesScreen::draw(Surface& s) {
         draw_console_slot(painter, canvas_height() - kScreenSize.h);
     }
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
-        const std::string_view label =
-            i == 0 ? tx.back : (i > 1 ? tx.galaxy : (use_ == RulesUse::settings ? tx.take : tx.accept));
+        // Opened from a page of the settings it has the page's words.
+        const bool page = use_ == RulesUse::settings;
+        const std::string_view label = i == 0 ? (page ? page_button_word(PageButton::cancel).in(language_) : tx.back)
+                                       : i == 1
+                                           ? (page ? page_button_word(PageButton::accept).in(language_) : tx.accept)
+                                           : tx.galaxy;
         draw_button(painter, art.button, buttons_.rect(i), label, buttons_.held() == i, true);
     }
 }

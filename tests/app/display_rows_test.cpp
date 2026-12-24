@@ -178,9 +178,9 @@ TEST_CASE("display settings: every text has room in English and German (needs MO
                     CHECK(label + 10 + painter.width(body, row.other->in(lang)) <= room);
                 }
                 INFO(row.help.in(lang));
-                CHECK(painter.wrap(body, row.help.in(lang), 318).size() <= 3);
+                CHECK(painter.wrap(body, row.help.in(lang), ui::kPageTextWidth).size() <= 3);
                 if (const auto note = page.rows.note(row)) {
-                    CHECK(painter.wrap(body, note->in(lang), 318).size() <= 3);
+                    CHECK(painter.wrap(body, note->in(lang), ui::kPageTextWidth).size() <= 3);
                 }
             }
         }

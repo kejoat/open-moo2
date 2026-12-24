@@ -283,6 +283,7 @@ struct MetalPanel {
 };
 inline constexpr render::Size kMetalPanelSize{279, 378};  // the original's
 inline constexpr std::int32_t kMetalPieceHeight = 58;  // the side pipes repeat after so many rows: a dialog grows by it
+inline constexpr std::int32_t kMetalPieceWidth = 79;   // and so many columns of its rails fit to themselves
 inline constexpr std::int32_t kMetalRowPitch = 17;
 inline constexpr std::int32_t kMetalFirstRow = 38;  // top of the first row, from the panel's top
 inline constexpr std::int32_t kMetalLabelX = 52;    // the labels' left edge, from the panel's left

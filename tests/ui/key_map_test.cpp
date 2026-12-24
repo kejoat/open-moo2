@@ -10,6 +10,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -433,4 +434,37 @@ TEST_CASE("keys: the page takes a new key, refuses the fixed ones and resets", "
     CHECK(last == KeyBindings{});
     CHECK(changes == 2);
     CHECK(page.handle(press(ui::Key::escape)).kind == ui::Transition::Kind::pop);
+    CHECK(changes == 2);  // nothing left to take back
+}
+
+TEST_CASE("keys: Accept keeps the new keys, Cancel brings the old ones back (#902)", "[ui][keys]") {
+    KeyBindings opened;
+    opened.keys[action("planets")][0] = key_of('x');
+    KeyBindings last;
+    const std::size_t row = action("colonies");
+    const render::Rect cell = ui::key_page_cell_rect(row, 0);
+    const auto changed_page = [&] {
+        auto page = std::make_unique<ui::KeyPageScreen>(nullptr, opened, Language::english,
+                                                        [&](const KeyBindings& k) { last = k; });
+        (void)page->handle(click({cell.x + 2, cell.y + 2}));
+        (void)page->handle(letter('a'));  // while a cell waits, a letter is the new key and no button
+        CHECK(last.keys[row][0] == key_of('a'));
+        return page;
+    };
+    using Kind = ui::Transition::Kind;
+    CHECK(changed_page()->handle(letter('a')).kind == Kind::pop);
+    CHECK(last.keys[row][0] == key_of('a'));
+    CHECK(changed_page()->handle(letter('c')).kind == Kind::pop);
+    CHECK(last == opened);
+    CHECK(changed_page()->handle(press(ui::Key::escape)).kind == Kind::pop);
+    CHECK(last == opened);
+    CHECK(changed_page()->handle(click({5, 5}, ui::MouseButton::right)).kind == Kind::pop);
+    CHECK(last == opened);
+    CHECK(changed_page()->handle(click({5, 5})).kind == Kind::stay);  // beside the page: a button has to decide
+    // Default sets the program's own keys, and can be cancelled as well.
+    const auto page = changed_page();
+    CHECK(page->handle(letter('d')).kind == Kind::stay);
+    CHECK(last == KeyBindings{});
+    CHECK(page->handle(letter('c')).kind == Kind::pop);
+    CHECK(last == opened);
 }

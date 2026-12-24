@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The page of the keys (#299, docs/design/key-bindings.md): every action with its two keys. A click on a key waits for
-// the new one, a right click gives the action its own keys back, a key used twice is shown with both actions.
+// the new one, a right click gives the action its own keys back, a key used twice is shown with both actions. The three
+// buttons are those of every page (page_buttons.hpp); Cancel brings back the keys the page opened with.
 #include <functional>
 #include <memory>
 #include <optional>
@@ -11,6 +12,7 @@
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/key_bindings.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/page_buttons.hpp"
 
 namespace openmoo2::ui {
 
@@ -47,11 +49,14 @@ private:
     void reset_action(std::size_t action);
     void changed();
     Transition key(const InputEvent& event);
+    Transition press(PageButton button);
+    Transition cancel();
     [[nodiscard]] std::optional<std::pair<std::size_t, std::size_t>> cell_at(render::Point at) const noexcept;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
 
     std::shared_ptr<const MetalArt> art_;
     KeyBindings bindings_;
+    KeyBindings opened_;
     Language language_;
     Handler handler_;
     ListScroller scroller_;

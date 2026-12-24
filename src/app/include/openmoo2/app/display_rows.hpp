@@ -4,7 +4,7 @@
 // The settings of the window (#536, docs/design/display.md): full screen or window, the monitor, the resolution or
 // window size. A block of its own with its rows, texts, notes and logic; the page Graphics shows it.
 // The rows act at once on platform::DisplayControl; what they set is remembered with the window, and in the
-// configuration file where that names a value (display_store.hpp, keep_display_choice).
+// configuration file where that names a value (display_store.hpp, display_change).
 #include <cstddef>
 #include <functional>
 #include <optional>

@@ -271,7 +271,8 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             }
             CHECK(label <= room);
             const auto lines = [&](const KeyBindings& keys, KeyForm form, std::string_view more = {}) {
-                return painter.wrap(body, with_keys(row.help.in(lang), keys, lang, form) + std::string{more}, 318)
+                return painter
+                    .wrap(body, with_keys(row.help.in(lang), keys, lang, form) + std::string{more}, ui::kPageTextWidth)
                     .size();
             };
             CHECK(lines(KeyBindings{}, KeyForm::full) <= 3);
@@ -287,8 +288,16 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
         for (const ui::SettingsPageInfo& page : ui::kSettingsPages) {
             INFO("page: " << page.name);
             CHECK(painter.width(body, page.title.in(lang)) <= at.line(0).x + at.line(0).w - label_left - 8);
-            CHECK(painter.wrap(body, page.about.in(lang), 318).size() <= 3);
+            CHECK(painter.wrap(body, page.about.in(lang), ui::kPageTextWidth).size() <= 3);
         }
+        // The three buttons of every page stand in the frame, and that clear of the picture's edges at 640 columns.
+        for (const ui::PageButton button : ui::kPageButtons) {
+            const render::Rect at_page = ui::page_button_rect(ui::kPagePanel, button);
+            CHECK(render::intersect(at_page, ui::kPagePanel.rect()) == at_page);
+            CHECK_FALSE(ui::page_button_word(button).in(lang).empty());
+        }
+        CHECK(ui::kPagePanel.rect().x >= 100);
+        CHECK(ui::kPagePanel.rect().x + ui::kPagePanel.rect().w <= 540);
         // The page of the keys: a name ends before its first key, a key before the next cell, also with the marks.
         const render::Rect first = ui::key_page_cell_rect(0, 0);
         CHECK(first.x + first.w <= ui::key_page_cell_rect(0, 1).x);

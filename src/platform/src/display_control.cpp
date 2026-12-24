@@ -244,6 +244,30 @@ void DisplayControl::system_switched(bool full_screen) {
     }
 }
 
+void DisplayControl::restore(const DisplayMemory& earlier) {
+    resolution_ = earlier.resolution;
+    const Monitor* home = find_monitor(monitors_, earlier.monitor);
+    if (home == nullptr) {  // pulled out meanwhile: only how the picture is shown
+        set_full_screen(earlier.fullscreen);
+        return;
+    }
+    const bool moves = home->id != on_;
+    window_ = {earlier.window.x + home->bounds.x, earlier.window.y + home->bounds.y, earlier.window.w,
+               earlier.window.h};
+    maximized_ = earlier.maximized;
+    adopt(*home);
+    if (earlier.fullscreen) {
+        if ((!full_screen_ || moves) && device_.fill_monitor(on_)) {
+            full_screen_ = true;
+        }
+    } else if (!full_screen_ || device_.leave_full_screen()) {
+        full_screen_ = false;
+        device_.place(window_, maximized_);
+    }
+    OPENMOO2_LOG_INFO("platform", "back to {} on monitor {}, window {}x{} at {},{}",
+                      full_screen_ ? "full screen" : "window", on_, window_.w, window_.h, window_.x, window_.y);
+}
+
 DisplayMemory DisplayControl::memory() const {
     return {.fullscreen = full_screen_,
             .maximized = maximized_,

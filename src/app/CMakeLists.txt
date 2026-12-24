@@ -58,6 +58,7 @@ openmoo2_add_module(app
         src/job_memory.cpp
         src/settings_effects.cpp
         src/settings_host.cpp
+        src/settings_keeper.cpp
         src/settings_store.cpp
         src/leader_offers.cpp
         src/ship_design_flow.cpp

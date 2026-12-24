@@ -148,36 +148,38 @@ platform::DisplayMemory worth_remembering(const DisplayStart& start, const platf
 }
 
 // Changes the one line of the choice, and only when it names a value.
-std::string keep_display_choice(const fs::path& config_file, const platform::DisplayControl& display,
-                                DisplayChoice choice) {
-    const auto size = [](render::Size s, int& width, int& height) {
-        if (width > 0) {
-            width = s.w;
-            height = s.h;
-        }
-    };
-    return change_program_settings(config_file, [&](ProgramSettings& p) {
-        switch (choice) {
-            case DisplayChoice::shown_as:
+std::function<void(ProgramSettings&)> display_change(const platform::DisplayControl& display, DisplayChoice choice) {
+    const bool full = display.full_screen();
+    switch (choice) {
+        case DisplayChoice::shown_as:
+            return [full](ProgramSettings& p) {
                 if (p.start_as != StartAs::automatic || p.old_fullscreen) {
-                    p.start_as = display.full_screen() ? StartAs::fullscreen : StartAs::window;
+                    p.start_as = full ? StartAs::fullscreen : StartAs::window;
                 }
-                break;
-            case DisplayChoice::monitor:
-                if (const platform::Monitor* here = display.monitor(); here != nullptr && !p.monitor.empty()) {
-                    p.monitor = platform::monitor_text(display.monitors(), *here);
+            };
+        case DisplayChoice::monitor: {
+            const platform::Monitor* here = display.monitor();
+            return [name = here != nullptr ? platform::monitor_text(display.monitors(), *here)
+                                           : std::string{}](ProgramSettings& p) {
+                if (!name.empty() && !p.monitor.empty()) {
+                    p.monitor = name;
                 }
-                break;
-            case DisplayChoice::size:
-                if (display.full_screen()) {
-                    size(display.chosen_resolution(), p.resolution_width, p.resolution_height);
-                } else {
-                    size(display.automatic_window() ? render::Size{} : display.window_size(), p.window_width,
-                         p.window_height);
-                }
-                break;
+            };
         }
-    });
+        case DisplayChoice::size: {
+            const render::Size size = full                         ? display.chosen_resolution()
+                                      : display.automatic_window() ? render::Size{}
+                                                                   : display.window_size();
+            return [full, size](ProgramSettings& p) {
+                int& width = full ? p.resolution_width : p.window_width;
+                if (width > 0) {
+                    width = size.w;
+                    (full ? p.resolution_height : p.window_height) = size.h;
+                }
+            };
+        }
+    }
+    return [](ProgramSettings&) {};
 }
 
 render::Size picture_resolution(const Options& options, const platform::Window& window) {
