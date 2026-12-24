@@ -16,8 +16,8 @@
 
 namespace openmoo2::scripting {
 
-// Version of the list of functions; a script names the version it was written for. Counts up when functions are added;
-// what exists keeps its meaning.
+// Version of the list of functions, API_VERSION in a script. Counts up when functions are added; what exists keeps its
+// meaning.
 inline constexpr int kApiVersion = 1;
 
 // A plain value on its way between script and game. There is no kind for fractions: the simulation has none.
