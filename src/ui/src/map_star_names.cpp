@@ -3,6 +3,7 @@
 #include "map_star_names.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <string>
@@ -84,8 +85,10 @@ NamePlace name_place(render::Size screen, const GalaxyMapArt& art, const sim::St
     const std::int32_t top = out.centre.y + star_sprite_width(viewport.sprite_step(), s.size) / 2 - s.size;
     std::int32_t left = out.centre.x + 1 - width / 2;
     // In the whole galaxy view a name that would leave the window sticks to its left or right border. There the
-    // original skips the spacing of zero-width glyphs (issue #92; inside it does not). A shared name does not.
-    if (s.shares.size() <= 1 && viewport.scale == viewport.whole_scale) {
+    // original skips the spacing of zero-width glyphs (issue #92; inside it does not). A shared name does not. On the
+    // way out of that view the seamless zoom lets it slide under its star.
+    if (const double inside = viewport.names_inside(); s.shares.size() <= 1 && inside > 0.0) {
+        const std::int32_t usual = left;
         const render::ClipRect area = MapLayout::for_canvas(screen).area();
         if (left < area.x1) {
             left = area.x1;
@@ -93,6 +96,9 @@ NamePlace name_place(render::Size screen, const GalaxyMapArt& art, const sim::St
         } else if (left + width > area.x2) {
             left = area.x2 + 1 - width;
             out.at_border = true;
+        }
+        if (viewport.fine) {
+            left = usual + static_cast<std::int32_t>(std::lround((left - usual) * inside));
         }
     }
     out.box = {left, top, width, art.fonts->faces[style.font].height};

@@ -95,6 +95,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"controls", "Mouse", "pointer"},
     {"controls", "Mouse", "wheel_lists"},
     {"controls", "Mouse", "edge_scroll"},
+    {"controls", "Mouse", "seamless_zoom"},
     {"controls", "Mouse", "game_auto_select_ships"},
     {"controls", "Mouse", "game_auto_select_colony"},
 

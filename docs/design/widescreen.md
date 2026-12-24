@@ -93,11 +93,37 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
   everything fits is centred. The view survives a turn end (`ui::MapCamera` in the session) and starts as the whole
   galaxy for every loaded or new game. The keys + and - do the same as the
   two buttons. Classic has the original's zoom with its frame instead ([`../re/galaxy-map.md`](../re/galaxy-map.md), "Zoom, keys and clicks").
+- **Seamless zoom** (#600, setting `seamless_zoom`, off at first): any scale instead of the steps, see "Seamless zoom" below.
 - With the fleet panel open the wheel, the arrow keys and dragging outside the box still move the map, so a
   destination outside the view can be reached.
 
 At width 640 in the whole-galaxy view every pixel is the one of before (tested against the old drawing path and by the
 comparison with the original's captures).
+
+### Seamless zoom
+
+Setting `seamless_zoom` (#600, Remake only, **off** at first). Without it nothing of this section runs. Code: `ui::MapGlide`
+(`ui/map_glide.hpp`), `MapViewport::fine`, `GalaxyMapScreen::navigate_fine`.
+
+- **Any scale.** One notch of the wheel is 1.25 times closer or further away, about the pointer. ZOOM + / - and the keys + and - go to the
+  next of the scales 5, 7, 10, 15, 20, 30 and the whole galaxy, about the middle: the original's four are among them.
+- **Glide.** The camera holds the goal (it survives a turn end as before), the glide what is shown on the way. It is a critically damped spring on the
+  logarithm of the scale, one step per screen tick: one notch takes about 13 ticks (0.2 s), several add up without a jerk. The galaxy point under the
+  pointer is worked out once per notch, so it does not drift; on a star it is the star itself, which then stays on its pixel. Wheel steps below one notch (touch pads) act at once, without a glide.
+  Dragging and scrolling move by whole pixels, also during the glide. With "Calm pictures" the map is at its goal at once.
+- **Positions** all come from `MapViewport::to_screen`: the exact value, rounded down. Two stars are never more than a pixel off their
+  exact distance. The canvas has whole pixels, so towards the end of a glide far stars still move pixel by pixel, not all in the same tick.
+- **Pictures.** Stars, icons and names are never scaled. They are those of the original's next scale further away (switch points 10, 15 and 20, exactly
+  where the original has its own pictures, so ZOOM + shows the original's look). A new size fades in during 6 ticks, with colours of the screen's palette. A
+  nebula is scaled with the distances, because it must cover the stars it slows down; its picture is the next larger one.
+- **Limits.** Out: the whole galaxy, drawn exactly as without the setting. In: scale 5, twice as close as the original's closest, in every galaxy. Closer
+  the window at 640 columns would hold two or three stars, and the nebula pictures, already doubled, become coarse. Beside the galaxy there may
+  be as much empty space as in the whole view: otherwise a wide window would push the galaxy away from the pointer until it fills the window.
+- A name moved in from the window's border slides under its star. A star slides out of the window instead of vanishing when its centre
+  leaves it. The signs beside the colours keep their places beside their stars during the glide and are placed again at its end. The far stars follow the
+  middle of the view.
+- A click hits what is seen: it uses the viewport drawn last. A box that opens at a star or a fleet stops the glide, so the star stays beside its box.
+- Switching the setting off goes to the nearest of the original's steps.
 
 ## The colonies list and the planets list
 

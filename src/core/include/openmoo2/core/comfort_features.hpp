@@ -36,10 +36,11 @@ struct ComfortFeatures {
     bool replays = true;           // the game is recorded and can be watched again (#300)
     bool encyclopedia = true;      // H opens the encyclopedia and the technology tree (#305)
     // They show something the player did not ask for, but help everybody: on by default (#433).
-    bool turn_warning = true;  // a question before ending a turn with idle colonies or without a research project
-    bool tooltips = true;      // a short explanation when the pointer rests on a picture without a text
-    bool tutorial = false;     // the guided first game (#306); off until asked for
-    bool edge_scroll = false;  // the galaxy map scrolls while the pointer touches the window's edge (#437)
+    bool turn_warning = true;    // a question before ending a turn with idle colonies or without a research project
+    bool tooltips = true;        // a short explanation when the pointer rests on a picture without a text
+    bool tutorial = false;       // the guided first game (#306); off until asked for
+    bool edge_scroll = false;    // the galaxy map scrolls while the pointer touches the window's edge (#437)
+    bool seamless_zoom = false;  // the galaxy map zooms without steps and closer than the original (#600)
     // Windows in the free metal of a battle's panel on a wide window (#468); those that fit, the most important first.
     bool battle_numbers = true;         // damage, volley and chance to hit beside the weapons
     bool battle_specials = true;        // the special systems beside the weapons
@@ -89,6 +90,7 @@ struct ComfortFeatures {
                 .tooltips = false,
                 .tutorial = false,
                 .edge_scroll = false,
+                .seamless_zoom = false,
                 .battle_numbers = false,
                 .battle_specials = false,
                 .battle_crew = false,
@@ -126,7 +128,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 38> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 39> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -180,6 +182,9 @@ inline constexpr std::array<ComfortFlag, 38> kComfortFlags{{
     {"edge_scroll", &ComfortFeatures::edge_scroll, "Scroll the map at the edge", "Karte am Rand verschieben",
      "The zoomed galaxy map scrolls while the pointer touches the edge of the window.",
      "Die vergrößerte Sternenkarte verschiebt sich, solange der Zeiger den Fensterrand berührt."},
+    {"seamless_zoom", &ComfortFeatures::seamless_zoom, "Seamless map zoom", "Karte stufenlos vergrößern",
+     "The wheel zooms the galaxy map smoothly to the pointer, without steps and closer than before.",
+     "Das Mausrad vergrößert die Sternenkarte fließend zum Zeiger, ohne Stufen und näher als bisher."},
     {"battle_numbers", &ComfortFeatures::battle_numbers, "Battle: weapons with numbers", "Kampf: Waffen mit Zahlen",
      "Wide window: damage of a shot, of all shots and the chance to hit beside the weapons.",
      "Breites Fenster: Schaden je Schuss und Salve und Trefferchance neben den Waffen."},

@@ -24,6 +24,7 @@
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/map_camera.hpp"
+#include "openmoo2/ui/map_glide.hpp"
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/map_marks.hpp"
 #include "openmoo2/ui/map_values.hpp"
@@ -72,6 +73,15 @@ inline constexpr std::uint32_t kBlackHoleFramesPer600Ticks = 91;
 // monster owners 9..14 -> 241 + 4 * (owner - 9) + step (docs/re/galaxy-map.md "Fleets"); `step` = sprite step.
 [[nodiscard]] std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept;
 
+struct StarSigns;  // map_star_names.hpp
+
+// Where the seamless zoom looks (#600). MapViewport::scale is then only the scale whose pictures are shown.
+struct FineLook {
+    double scale = 10.0;     // tenths of a galaxy unit per pixel
+    FinePoint corner{};      // galaxy point at the window's top-left corner
+    std::size_t nebula = 0;  // the nebula picture that is scaled, 0 (largest) .. 3
+};
+
 // Which part of the galaxy the map shows and how large (presentation state, not simulation).
 struct MapViewport {
     std::uint16_t scale = 10;  // tenths: screen pixels = galaxy units * 10 / scale (10, 15, 20 or 30)
@@ -89,6 +99,9 @@ struct MapViewport {
     bool turn_button = true;           // false: only the frame's picture of it (Screen::disables_map)
     bool lines_below_nebulae = false;  // the map's first pass, frozen by a message box
     bool measuring = false;            // F9: names over the stars and marks, no movement lines
+    std::optional<FineLook> fine{};    // only between and beyond the original's scales with the seamless zoom (#600)
+    // The signs beside the colours, placed already (while the map glides); null = placed anew.
+    const std::vector<StarSigns>* signs = nullptr;
 
     // The part of the galaxy `camera` shows on the map window of `layout` (the rest as in `*this`).
     [[nodiscard]] MapViewport seen_by(const MapCamera& camera, const MapExtent& extent,
@@ -99,8 +112,14 @@ struct MapViewport {
     // 0..3), at most the zoom cap.
     [[nodiscard]] std::size_t sprite_step() const noexcept;
     // Screen pixel of a galaxy coordinate: (g - view) * 10 / scale + 21 per axis, with the original's 16-bit wrap and
-    // truncation toward zero.
+    // truncation toward zero. With `fine` the exact value rounded down, so at the original's scales it is the same.
     [[nodiscard]] render::Point to_screen(std::int32_t gx, std::int32_t gy) const noexcept;
+    // The same place exactly, with its part of a pixel.
+    [[nodiscard]] FinePoint to_screen_exactly(std::int32_t gx, std::int32_t gy) const noexcept;
+    // The galaxy point of a screen pixel, rounded down.
+    [[nodiscard]] render::Point to_galaxy(render::Point screen) const noexcept;
+    // How far a name at the window's border is moved inside: 1 in the whole view, 0 zoomed in, between them on the way.
+    [[nodiscard]] double names_inside() const noexcept;
 };
 
 // The colours of a text in an empire's colour (the names of its stars): colour slot 0 and all others.
@@ -221,6 +240,12 @@ public:
     // Remake: zoom and scroll (docs/design/widescreen.md). The app owns the camera, so it outlives this screen (a turn
     // end makes a new one); it must live as long as the screen. Null = the whole galaxy, always.
     void set_camera(MapCamera* camera);
+    // Remake (#600): the setting for the seamless zoom, read all the time like the overlays. Null = off.
+    void set_seamless(const bool* on);
+    // A zoomed-in map shows this galaxy point in its middle, as far as the limits allow; at once.
+    void centre_on(render::Point galaxy);
+    // True while the seamless zoom moves the map.
+    [[nodiscard]] bool gliding() const noexcept { return seamless_shown_ && glide_.moving(); }
     // Classic: the original's own zoom (map_zoom.hpp). The app owns the view for the same reason; with it the two ZOOM
     // buttons, the keys + and - and the right button work as in the original, and there is no camera.
     void set_zoom(MapZoomView* zoom);
@@ -438,6 +463,29 @@ private:
     std::int32_t zoom_step_ = 0;
     render::Point pointer_{};
     void look();  // takes the viewport and the parallax from the camera
+    // The seamless zoom (#600). The camera holds the goal, the glide what is shown on the way there.
+    [[nodiscard]] bool seamless() const noexcept { return camera_ != nullptr && seamless_ != nullptr && *seamless_; }
+    void follow_glide();                      // the camera and the viewport after the glide changed
+    void look_fine(const MapExtent& extent);  // the viewport for what the glide shows
+    bool navigate_fine(const InputEvent& event, bool free_ground);
+    void rest_glide();                     // a box opens at a star: the map stays where it is
+    void hold_signs(render::Size canvas);  // the signs keep their places beside their stars while it glides
+    render::TextStyle draw_map(Surface& surface, const MapViewport& viewport);
+    void draw_old_pictures(Surface& surface);  // the last ones fade into the new ones
+    const bool* seamless_ = nullptr;
+    bool seamless_shown_ = false;  // the viewport comes from the glide
+    MapGlide glide_{};
+    // The pictures before the last change of their size, and the ticks since.
+    struct OldPictures {
+        std::uint16_t scale = 0;
+        std::size_t nebula = 0;
+        std::int32_t ticks = 0;
+    };
+    std::optional<OldPictures> old_pictures_{};
+    std::vector<std::int16_t> mixed_{};                     // colours between two others, found once per fade
+    std::shared_ptr<std::vector<StarSigns>> held_signs_{};  // relative to their stars
+    std::shared_ptr<std::vector<StarSigns>> placed_signs_{};
+    std::uint16_t held_scale_ = 0;
     void run_clock(std::optional<render::Point> pointer);
     void mark_pointer(std::optional<render::Point> pointer);  // which star or icon the pointer is on
     MapCamera* camera_ = nullptr;

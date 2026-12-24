@@ -472,6 +472,11 @@ wheel_lists = true
 # Only in the Remake.
 edge_scroll = false
 
+# The wheel zooms the galaxy map smoothly to the pointer, without steps and closer than before.
+# Values: true or false. Default: false. Example: seamless_zoom = true
+# Only in the Remake.
+seamless_zoom = false
+
 # A fleet box opens with all its ships chosen.
 # Values: true or false. Default: true. Example: game_auto_select_ships = false
 game_auto_select_ships = true

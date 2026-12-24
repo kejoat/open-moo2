@@ -68,6 +68,11 @@ struct Sprite {
 // `src` made `to` / `from` times as large (nearest pixel, at least 1 x 1), as a raw sprite: value 0 stays transparent.
 [[nodiscard]] Sprite make_resized_sprite(const Sprite& src, std::int32_t to, std::int32_t from);
 
+// Draws `src` made `to` / `from` times as large, the same pixels as make_resized_sprite with draw_sprite and `clip`,
+// but it works out only those inside `clip`: for pictures that change their size in every frame (#600).
+void draw_resized_sprite(Framebuffer8& fb, const Sprite& src, Point at, std::int32_t to, std::int32_t from,
+                         const ClipRect& clip, const BlendTable* blend = nullptr);
+
 // Draws the sprite with its top-left corner at `at`. `clip` = nullptr: no clipping by the original's rules (the frame
 // buffer bounds still apply). The right and bottom screen limits of the original (639, 479) are the frame buffer's
 // last column and row here.
