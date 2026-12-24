@@ -362,6 +362,51 @@ TEST_CASE("battle repairs: a ship that got away stays away with a broken drive (
     }
 }
 
+// Missiles that hit the drive first arrive during the turn to the edge: the ship is not taken, it only stands still.
+TEST_CASE("battle repairs: a ship shot to a standstill while it turns to leave gets away (#988)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.captured_retreat")) {
+        CAPTURE(id);
+        Battle t(id);
+        RecordTable& S = t.ships();
+        const int before = S.u8(1, sf::owner);
+        t.leaves_under_fire();
+        Access::turn_start(*t.b, 1);
+        REQUIRE(t.b->unsupported().empty());
+        REQUIRE(S.i16(1, sf::drive_hp) > 0);
+        REQUIRE(S.i16(1, sf::drive_hp) <= S.i16(1, sf::drive_max) / 2);
+        CHECK(S.u8(1, sf::owner) == before);
+        CHECK(S.u8(1, sf::removed) == 5);
+        CHECK(S.u8(1, sf::retreating) == 2);
+    }
+}
+
+// With ship initiative the ships of both sides are in the turn that begins, so the taken ship acts in it.
+TEST_CASE("battle repairs: a ship that stays with its new owner starts its turn (#988)", "[tactical]") {
+    Battle t("fix.combat.captured_retreat");
+    TacticalState& s = t.file.state;
+    s.turn_list.fill(-10);
+    s.initiative = 1;
+    RecordTable& S = t.ships();
+    const int before = S.u8(1, sf::owner);
+    s.combat.players.w8(S.u8(2, sf::owner), 0x8B8, 1);  // this empire keeps taken ships in the battle
+    t.place(1, 30, 30, before == s.combat.attacker_player ? 0 : 8);
+    S.w8(1, sf::marines, 0);
+    S.w8(1, sf::retreating, 1);
+    S.w16(1, sf::moves_left, 1);  // left over from its last turn
+    t.arm(1, 0, 3, 4);
+    S.w8(1, sf::weapon(0, sf::w_shots), 0);
+    t.missiles(2, 1, 36, 4);
+    t.stacks().w16(0, mf::weapon, 28);
+    t.stacks().w8(0, mf::shots, 1);
+    Access::turn_start(*t.b, 1);
+    REQUIRE(t.b->unsupported().empty());
+    REQUIRE(S.u8(1, sf::owner) != before);
+    CHECK(S.u8(1, sf::removed) == 0);
+    CHECK(S.i16(1, sf::moves_left) == S.i16(1, sf::speed));
+    CHECK(S.i16(1, sf::moves_left) > 1);
+    CHECK(S.u8(1, sf::weapon(0, sf::w_shots)) == 4);
+}
+
 TEST_CASE("battle repairs: a device breaks when its last point is gone (#727)", "[tactical]") {
     for (const std::string& id : off_and("fix.combat.system_exact_damage")) {
         CAPTURE(id);
