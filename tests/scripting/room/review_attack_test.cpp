@@ -127,3 +127,11 @@ TEST_CASE("script room review: the count of instructions is always the same", "[
         CHECK(different == 0);
     }
 }
+
+// #710: the script's own words stay harmless wherever they are shown.
+TEST_CASE("script room review: the words of an error are valid UTF-8", "[scripting][room][review]") {
+    const EngineResult result = load("error('\\xFF\\xFE \\u{202E}abc\\u{200B}\\n\\27[31m', 0)");
+    REQUIRE(result.fault == Fault::error);
+    CHECK(check_script_text(result.message).empty());
+    CHECK(result.message == "\\xff\\xfe \\u{202e}abc\\u{200b}\\x0a\\x1b[31m");
+}
