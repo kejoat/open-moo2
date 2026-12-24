@@ -197,7 +197,7 @@ effort); its import becomes an own origin value (`community-1.50.25`) and conver
   likely cause (the community line) instead of being misread as the 1.31 layout; Classic still loads it as before. Saves
   of the 1.50 line before 1.50.25 with the standard size import like 1.31 saves (hypothesis: same layout; recorded as
   `original-1.31`). A real converter and an own `origin` value follow once the layout is decoded.
-- The load screen of the remake (not written yet) calls the same function, so it gets the import for free.
+- The load lists of the program call the same function, so they import as well.
 
 ## Export to the original
 

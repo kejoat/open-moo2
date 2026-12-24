@@ -44,7 +44,7 @@ address in both). Code is described in own words; no listings. Names and address
   first 2000 draws of a new game all produced the state `step(0x191cb6)`.
 - The galaxy is built between the second and the last of these reseeds; the order of all its draws and a model that
   reproduces them: [`galaxy-generator.md`](galaxy-generator.md) (#70, verified 2026-12-15).
-- Load game: not tested (hypothesis: the saved seed is restored through `rng_srand`; 34 `srand` call sites).
+- Load game: the state of the save (0x257) comes back (verified 2026-12-13, [`formats/save.md`](formats/save.md) "Verified 2026-12-13").
 
 ## Where it lives (DOSBox Staging 0.83.1, this install, 2026-12-13)
 
