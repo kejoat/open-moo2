@@ -29,6 +29,9 @@ target_compile_definitions(lua PRIVATE "LUA_USER_H=\"openmoo2_lua_user.h\"" LUA_
     # At most 20,000 values on Lua's stack instead of 1,000,000: enough for thousands of calls inside each other, and
     # no single instruction can copy more than that.
     LUAI_MAXSTACK=20000)
+# Lua's own checks of the calls into it, in debug builds only: every test runs with them there. Not LUAI_ASSERT: its checks
+# look through tables, which would be charged to the script.
+target_compile_definitions(lua PRIVATE $<$<CONFIG:Debug>:LUA_USE_APICHECK>)
 if(MSVC)
     target_compile_definitions(lua PRIVATE _CRT_SECURE_NO_WARNINGS)
     # Explicit even though it is MSVC's default: never /fp:fast, no contraction to FMA.
