@@ -1230,6 +1230,10 @@ Expected<std::int64_t, std::string> number(std::string_view text, std::string_vi
 }  // namespace
 
 Expected<Command, std::string> parse_command(std::string_view text) {
+    if (text.size() > kMostOrderText) {
+        return Unexpected<std::string>{
+            std::format("an order has at most {} characters, this one has {}", kMostOrderText, text.size())};
+    }
     const auto words = words_of(text);
     if (words.empty()) {
         return Unexpected<std::string>{"empty command"};
@@ -1238,13 +1242,14 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return std::move(*fleet);
     }
     const std::string_view kind = words.front();
-    if (kind == "agreed" || kind == "declined") {
+    const auto is_answer = [](std::string_view word) { return word == "agreed" || word == "declined"; };
+    if (is_answer(kind)) {
+        if (words.size() > 1 && is_answer(words[1])) {
+            return Unexpected<std::string>{std::format("'{} {} ...': an order has one answer", kind, words[1])};
+        }
         auto plain = parse_command(text.substr(text.find(kind) + kind.size()));
         if (!plain) {
             return plain;
-        }
-        if (plain->consent) {
-            return Unexpected<std::string>{std::format("'{}': an order has one answer", text)};
         }
         plain->consent = kind == "agreed";
         return plain;
@@ -1411,7 +1416,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             ProposeTreaty proposal{
                 .other = who, .kind = static_cast<std::uint8_t>(*third), .accept_counter = *accept == 1};
             if (words.size() == 7) {
-                auto pay_kind = number(words[5], "kind of the better offer", 0, 4);
+                auto pay_kind = number(words[5], "kind of the better offer", 1, 4);  // none: both words are missing
                 auto pay_value = number(words[6], "value of the better offer", 0, 65535);
                 if (!pay_kind || !pay_value) {
                     return Unexpected<std::string>{!pay_kind ? pay_kind.error() : pay_value.error()};

@@ -12,15 +12,20 @@
 #include <vector>
 
 #include "../save/synthetic_save.hpp"
+#include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/links.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
+#include "openmoo2/sim/rng.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
 using namespace openmoo2;
@@ -117,6 +122,106 @@ TEST_CASE("replay: a field larger than it can be is damage (found by fuzz_replay
     r = sample_record();
     r.planet_slots = 1U << 30U;
     CHECK_FALSE(app::parse_replay(app::encode_replay(r, Sha256Digest{})).has_value());
+}
+
+TEST_CASE("replay: the fields of a recording have a largest size (#942)", "[app][replay][limits]") {
+    const auto reads = [](const app::ReplayRecord& r) {
+        return app::parse_replay(app::encode_replay(r, Sha256Digest{})).has_value();
+    };
+    app::ReplayRecord r = sample_record();
+    r.entries[0].data.assign(sim::kMostOrderText, 'a');
+    CHECK(reads(r));
+    r.entries[0].data.push_back('a');
+    CHECK_FALSE(reads(r));
+    // A patch is no order: it is as large as the game needs.
+    r.entries[0].kind = app::ReplayEntry::Kind::change;
+    CHECK(reads(r));
+    r = sample_record();
+    r.version.assign(257, '1');
+    CHECK_FALSE(reads(r));
+    r = sample_record();
+    r.options.front().assign(257, 'x');
+    CHECK_FALSE(reads(r));
+    r = sample_record();
+    r.star_slots = static_cast<std::uint32_t>(save::kMaxGameStarSlots);
+    r.planet_slots = 5 * r.star_slots;
+    CHECK(reads(r));
+    ++r.star_slots;
+    CHECK_FALSE(reads(r));
+}
+
+TEST_CASE("replay: changed recordings are read or refused (#942)", "[app][replay][limits]") {
+    app::ReplayRecord r = sample_record();
+    r.entries[0].data = {'b', 'u', 'y', ' ', '0', ' ', '2'};
+    r.entries.push_back({.kind = app::ReplayEntry::Kind::change, .stardate = 35001, .rng = 9, .data = {3, 2, 8, 8}});
+    const app::ReplayBytes good = app::encode_replay(r, Sha256Digest{});
+    sim::Rng rng(0x942);
+    const auto below = [&rng](std::size_t n) {
+        return static_cast<std::size_t>(rng.rnd0(static_cast<std::uint32_t>(n)));
+    };
+    std::size_t read = 0;
+    for (int round = 0; round < 20'000; ++round) {
+        app::ReplayBytes bytes = good;
+        for (std::size_t changes = 1 + below(3); changes > 0; --changes) {
+            const auto at = static_cast<std::ptrdiff_t>(below(bytes.size()));
+            const auto value = static_cast<std::uint8_t>(below(256));
+            switch (below(4)) {
+                case 0:
+                    bytes.insert(bytes.begin() + at, value);
+                    break;
+                case 1:
+                    bytes.erase(bytes.begin() + at);
+                    break;
+                default:
+                    bytes[static_cast<std::size_t>(at)] = value;
+                    break;
+            }
+        }
+        if (const auto back = app::parse_replay(bytes)) {
+            ++read;
+            REQUIRE(back->record.image_size <= std::uint32_t{4} << 20U);
+            for (const app::ReplayEntry& e : back->record.entries) {
+                if (e.kind == app::ReplayEntry::Kind::order) {
+                    (void)sim::parse_command(std::string(e.data.begin(), e.data.end()));
+                }
+            }
+        }
+    }
+    CHECK(read > 100);
+}
+
+// A recording is a game from a file like any other: its turns run only on records whose numbers fit (#689, #942).
+TEST_CASE("replay: a recorded game whose records name others that do not exist is not played",
+          "[app][replay][limits]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-replay-links");
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    for (save::Colony& c : parsed->colonies) {  // made-up bytes: no colony may keep one as its owner
+        c.owner = save::kColonyFreeOwner;
+        c.raw[0] = save::kColonyFreeOwner;
+    }
+    app::Session s;
+    s.rules = load_rules();
+    s.files = std::make_unique<content::DataFiles>(data);
+    app::open_assets(s);
+    s.comforts = ComfortFeatures{};
+    s.game_mode = save::SidecarMode::modern;
+    s.save = std::make_shared<const save::SaveFile>(*parsed);
+    REQUIRE_FALSE(save::broken_link(*s.save).has_value());
+    s.replay.load(s, {});
+    REQUIRE(s.replay.recording());
+    const app::ReplayRecord sound = *s.replay.record();
+    const auto plays = app::ReplayPlayer::open(s, sound);
+    INFO((plays ? std::string{} : plays.error()));
+    REQUIRE(plays.has_value());
+
+    parsed->planets[0].star = 250;
+    parsed->planets[0].raw[2] = 250;
+    REQUIRE(save::broken_link(*parsed).has_value());
+    app::ReplayRecord broken = sound;
+    const app::ReplayBytes image = app::replay_image(*parsed);
+    broken.start = app::replay_patch(app::ReplayBytes(image.size(), 0), image);
+    CHECK_FALSE(app::ReplayPlayer::open(s, broken).has_value());
 }
 
 TEST_CASE("replay: a damaged, cut or foreign recording never stops a game from loading", "[app][replay]") {

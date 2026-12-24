@@ -14,6 +14,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/links.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "shown_names.hpp"
@@ -22,6 +23,7 @@ namespace openmoo2::app {
 namespace {
 
 constexpr std::size_t kKeepEvery = 25;  // turns between two kept games, for jumping back
+constexpr std::size_t kMostKept = 200;  // a very long recording is played again from the last of them
 
 std::string program_version() {
     const Version v = version();
@@ -106,6 +108,13 @@ bool ReplayPlayer::load(const ReplayBytes& image) {
     auto parsed = save::parse_save(image, "replay", layout);
     if (!parsed) {
         OPENMOO2_LOG_WARN("app", "replay: {}", parsed.error().message);
+        return false;
+    }
+    // As when a save is loaded (#689): the turns use these numbers as places in their tables.
+    if (const auto broken = save::broken_link(*parsed)) {
+        OPENMOO2_LOG_WARN("app", "replay: record {} of kind {} names {} of kind {}, there are {}", broken->record,
+                          static_cast<int>(broken->kind), broken->number, static_cast<int>(broken->names),
+                          broken->count);
         return false;
     }
     shadow_.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
@@ -209,7 +218,7 @@ bool ReplayPlayer::step() {
     ++next_;
     if (is_turn(entry)) {
         ++turn_;
-        if (turn_ % kKeepEvery == 0 && !kept_.contains(turn_)) {
+        if (turn_ % kKeepEvery == 0 && kept_.size() < kMostKept && !kept_.contains(turn_)) {
             kept_.emplace(turn_,
                           Kept{next_, replay_image(*shadow_.save), shadow_.invader_prices,
                                own_jobs(shadow_) ? std::optional{shadow_.remembered_jobs.memory} : std::nullopt});
