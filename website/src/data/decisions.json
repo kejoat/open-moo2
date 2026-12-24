@@ -2,6 +2,26 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q70",
+			"when": "later",
+			"issue": 288,
+			"title": "Campaign editor: which of the two frames?",
+			"asked": "2026-12-24",
+			"about": "How the editor looks is decided (S30); only the frame round it is open. On 19 December you saw second drafts with two frames, and nobody noted an answer. The pictures here are drawn sketches that show the difference. The real drafts are on your PC only, because they are made from your own copy of the game: open local/campaign-mockups/v2/index.html, page 1 (first frame) and page 5 (second frame).",
+			"pictures": [
+				{ "title": "The same page in both frames", "note": "Drawn sketches, nothing of the game in them.", "images": [
+					{ "file": "q70-1.webp", "label": "a: frame of the main screen", "alt": "Sketch: editor with thick pipes, a title plate and a row of large slanted keys", "width": 960, "height": 540 },
+					{ "file": "q70-2.webp", "label": "b: flat frame", "alt": "Sketch: editor with thin straight rails and small single buttons", "width": 960, "height": 540 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "The frame of the main screen", "means": "Thick pipes, the title on a plate at the top, and one row of large keys that belongs to the frame. It looks like the screen a player knows best." },
+				{ "key": "b", "name": "A flat, straight frame", "means": "Thin rails without a plate, and small single buttons. Quieter, with a little more room for the chart, but more like a tool than like the game." }
+			],
+			"recommend": "a",
+			"why": "The editor then feels like a part of the game, and its keys are larger. The plan already counts on it."
+		},
+		{
 			"id": "Q69",
 			"when": "later",
 			"issue": 288,
