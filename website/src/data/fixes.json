@@ -791,8 +791,8 @@
 			},
 			"basis": "patch140",
 			"repair": {
-				"en": "Refuses to cancel the repeat in that turn.",
-				"de": "Lehnt es ab, die Wiederholung in dieser Runde abzubrechen."
+				"en": "Keeps the repeat of a bought item locked in that turn, like the item itself.",
+				"de": "Lässt die Wiederholung eines gekauften Auftrags in dieser Runde gesperrt, wie den Auftrag selbst."
 			},
 			"play": "only_then",
 			"default": {
@@ -847,6 +847,24 @@
 					"event": "built",
 					"issue": 15,
 					"commit": "5c9f7c01"
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 693,
+					"note": {
+						"en": "With the switch on, OK could be refused for ever in the build queue, because our screen had deleted the repeat itself. It leaves the repeat alone now.",
+						"de": "Mit dem Schalter konnte OK in der Bauliste für immer abgelehnt werden, weil unser Bildschirm die Wiederholung selbst gelöscht hatte. Jetzt lässt er sie stehen."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 694,
+					"note": {
+						"en": "A click on the repeat says at once that the item is locked, instead of the refusal at OK.",
+						"de": "Ein Klick auf die Wiederholung sagt sofort, dass der Auftrag gesperrt ist, statt erst die Absage bei OK."
+					}
 				}
 			]
 		},
@@ -1625,6 +1643,15 @@
 					"event": "built",
 					"issue": 239,
 					"commit": "fdd4a855"
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 663,
+					"note": {
+						"en": "Battles you fight yourself follow the switch too. Until then it worked only in battles the program calculates.",
+						"de": "Auch Kämpfe, die du selbst führst, folgen dem Schalter. Bis dahin wirkte er nur in Kämpfen, die das Programm berechnet."
+					}
 				}
 			]
 		},
@@ -1831,8 +1858,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Lets them hit the next attacker that is still alive.",
-				"de": "Lässt sie den nächsten Angreifer treffen, der noch lebt."
+				"en": "Lets them hit the next attacker that is still alive. In a battle by hand it also lets the computer player go on when more than 209 groups of missiles are in flight; without the switch OpenMOO2 then ends the battle and calculates it anew, because nobody knows what the original does there.",
+				"de": "Lässt sie den nächsten Angreifer treffen, der noch lebt. In einem selbst geführten Kampf kann der Computergegner damit auch weiterspielen, wenn mehr als 209 Gruppen von Raketen unterwegs sind; ohne den Schalter beendet OpenMOO2 den Kampf dann und berechnet ihn neu, weil niemand weiß, was das Original dort tut."
 			},
 			"play": "only_then",
 			"default": {
@@ -1871,6 +1898,24 @@
 					"note": {
 						"en": "Until this day our Classic ended such a battle at once, which was wrong; repaired as well.",
 						"de": "Bis dahin beendete unser Classic einen solchen Kampf sofort, das war falsch; auch das ist behoben."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 663,
+					"note": {
+						"en": "Battles you fight yourself follow the switch too.",
+						"de": "Auch Kämpfe, die du selbst führst, folgen dem Schalter."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 686,
+					"note": {
+						"en": "Covers very large battles by hand as well: they were thrown away with everything done in them.",
+						"de": "Gilt auch für sehr große, selbst geführte Kämpfe: Sie wurden samt allem, was darin geschehen war, verworfen."
 					}
 				}
 			]
@@ -3294,6 +3339,140 @@
 			]
 		},
 		{
+			"id": "fix.ui.load_list_month",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Month in the list of saves for several",
+				"de": "Monat in der Liste für mehrere Spieler"
+			},
+			"former": [
+				"none.hotseat.load_list"
+			],
+			"sees": {
+				"en": "The list of saves for several people shows dates without the month.",
+				"de": "Die Liste der Spielstände für mehrere Personen zeigt Daten ohne Monat."
+			},
+			"when": {
+				"en": "In Classic, when a game for several people is loaded.",
+				"de": "In Classic, beim Laden einer Partie für mehrere Personen."
+			},
+			"right": {
+				"en": "The whole date, as the list of the main menu shows it.",
+				"de": "Das ganze Datum, wie es die Liste des Hauptmenüs zeigt."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Shows the month too. The list comes before a game, so the choice of your last new Classic game counts; without one it stays as in the original. The Remake has a list of its own that never had this fault.",
+				"de": "Zeigt auch den Monat. Die Liste kommt vor einem Spiel, daher gilt die Wahl deines letzten neuen Classic-Spiels; ohne eines bleibt sie wie im Original. Das Remake hat eine eigene Liste, die diesen Fehler nie hatte."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/hotseat.md",
+				"ref": "B17"
+			},
+			"issue": 604,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 586
+				},
+				{
+					"date": "2026-12-24",
+					"event": "renamed",
+					"issue": 604,
+					"note": {
+						"en": "Before: none.hotseat.load_list, one entry for both faults of this list, kept as in the original. Now each has a switch of its own.",
+						"de": "Vorher: none.hotseat.load_list, ein Eintrag für beide Fehler dieser Liste, beibehalten wie im Original. Jetzt hat jeder seinen eigenen Schalter."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 604
+				}
+			]
+		},
+		{
+			"id": "fix.ui.load_slot_number",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Slot number in the refusal for several",
+				"de": "Nummer des Platzes in der Absage"
+			},
+			"former": [
+				"none.hotseat.load_list"
+			],
+			"sees": {
+				"en": "You choose a save that does not fit, and the message names a number one too low.",
+				"de": "Du wählst einen unpassenden Spielstand, und die Meldung nennt eine um eins zu niedrige Nummer."
+			},
+			"when": {
+				"en": "In Classic, in the list of saves for several people.",
+				"de": "In Classic, in der Liste der Spielstände für mehrere Personen."
+			},
+			"right": {
+				"en": "The number of the line you clicked.",
+				"de": "Die Nummer der angeklickten Zeile."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Names the right number. The list comes before a game, so the choice of your last new Classic game counts; without one it stays as in the original. The Remake has a list of its own that never had this fault.",
+				"de": "Nennt die richtige Nummer. Die Liste kommt vor einem Spiel, daher gilt die Wahl deines letzten neuen Classic-Spiels; ohne eines bleibt sie wie im Original. Das Remake hat eine eigene Liste, die diesen Fehler nie hatte."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/hotseat.md",
+				"ref": "B17"
+			},
+			"issue": 604,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 586
+				},
+				{
+					"date": "2026-12-24",
+					"event": "renamed",
+					"issue": 604,
+					"note": {
+						"en": "Before: none.hotseat.load_list, one entry for both faults of this list, kept as in the original. Now each has a switch of its own.",
+						"de": "Vorher: none.hotseat.load_list, ein Eintrag für beide Fehler dieser Liste, beibehalten wie im Original. Jetzt hat jeder seinen eigenen Schalter."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 604
+				}
+			]
+		},
+		{
 			"id": "fix.ui.modem_info_button_disabled",
 			"state": "switch",
 			"group": "screens",
@@ -3726,8 +3905,8 @@
 				"de": "Du verschiebst einen wiederholten Auftrag in der Bauliste, und der Auftrag dahinter ist weg. Oder ein verschobener Auftrag wird plötzlich wiederholt."
 			},
 			"when": {
-				"en": "When an item with the mark for repeating is moved, or another one is put onto it. The item that settles a planet of the same star also stays in the list after the last free planet is taken.",
-				"de": "Wenn ein Auftrag mit der Marke für Wiederholung verschoben oder ein anderer auf ihn gelegt wird. Der Auftrag, der einen Planeten desselben Sterns besiedelt, bleibt außerdem in der Liste, wenn kein Planet mehr frei ist."
+				"en": "When an item with the mark for repeating is moved, or another one is put onto it. The item that settles a planet of the same star also stays in the list after the last free planet is taken. And when an item is picked up and a click in the list takes out one before it, the next item is moved or thrown out instead.",
+				"de": "Wenn ein Auftrag mit der Marke für Wiederholung verschoben oder ein anderer auf ihn gelegt wird. Der Auftrag, der einen Planeten desselben Sterns besiedelt, bleibt außerdem in der Liste, wenn kein Planet mehr frei ist. Und wenn ein Auftrag aufgenommen ist und ein Klick in der Liste einen davor herausnimmt, wird stattdessen der nächste verschoben oder gelöscht."
 			},
 			"right": {
 				"en": "Item and mark belong together, and a move loses nothing.",
@@ -3735,8 +3914,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Moves both together and keeps the list up to date.",
-				"de": "Verschiebt beide gemeinsam und hält die Liste aktuell."
+				"en": "Moves both together, keeps the list up to date and stays with the item you picked up.",
+				"de": "Verschiebt beide gemeinsam, hält die Liste aktuell und bleibt bei dem Auftrag, den du aufgenommen hast."
 			},
 			"play": "only_then",
 			"default": {
@@ -3749,7 +3928,7 @@
 					"routine",
 					"played"
 				],
-				"date": "2026-12-23",
+				"date": "2026-12-24",
 				"doc": "docs/re/build-screen.md",
 				"ref": "B16"
 			},
@@ -3776,6 +3955,15 @@
 					"note": {
 						"en": "Covers the item that settles a planet as well.",
 						"de": "Gilt auch für den Auftrag, der einen Planeten besiedelt."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 695,
+					"note": {
+						"en": "Covers the picked item as well; this fault was seen in the running original on this day.",
+						"de": "Gilt auch für den aufgenommenen Auftrag; dieser Fehler wurde an diesem Tag im laufenden Original gesehen."
 					}
 				}
 			]
@@ -4093,49 +4281,6 @@
 						"en": "Switched off at first, because it was decided as an optional rule.",
 						"de": "Anfangs aus, weil es als wählbare Regel entschieden wurde."
 					}
-				}
-			]
-		},
-		{
-			"id": "none.hotseat.load_list",
-			"state": "kept",
-			"group": "screens",
-			"title": {
-				"en": "Several people: number and date in the list of saves",
-				"de": "Mehrere Personen: Nummer und Datum in der Liste der Spielstände"
-			},
-			"sees": {
-				"en": "The list of saves shows dates without the month, and the message about a save that does not fit names a number one too low.",
-				"de": "Die Liste der Spielstände zeigt Daten ohne Monat, und die Meldung über einen unpassenden Spielstand nennt eine um eins zu niedrige Nummer."
-			},
-			"when": {
-				"en": "When a game for several people is loaded.",
-				"de": "Beim Laden einer Partie für mehrere Personen."
-			},
-			"right": {
-				"en": "Full dates and the number of the line.",
-				"de": "Vollständige Daten und die Nummer der Zeile."
-			},
-			"basis": "judgement",
-			"reason": null,
-			"play": "no",
-			"evidence": {
-				"mark": "verified",
-				"how": [
-					"played"
-				],
-				"date": "2026-12-24",
-				"doc": "docs/re/hotseat.md"
-			},
-			"issue": 586,
-			"gaps": [
-				"reason"
-			],
-			"history": [
-				{
-					"date": "2026-12-24",
-					"event": "found",
-					"issue": 586
 				}
 			]
 		},
