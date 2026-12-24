@@ -74,8 +74,10 @@ constexpr std::size_t kGateFirstEntry = 33;
 constexpr std::size_t kGateSecondEntry = 21;
 constexpr render::Point kLeadersSunAt{448, 92};            // the sun's fixed top-left on the leaders screen (absolute)
 constexpr std::int32_t kLeadersShipIconX = 306 + 5 - 296;  // strip: x of the first icon (relative to the origin)
-constexpr std::int32_t kLeadersShipIconBottom = 17 + 177 + 27;  // strip: bottom edge (relative to the origin)
-constexpr render::Point kLeadersGateShift{70, -32};             // measured: the icon stands at (587, 185)
+constexpr std::int32_t kLeadersShipIconBottom = 17 + 177 + 27;      // strip: bottom edge (relative to the origin)
+constexpr render::Point kLeadersGateShift{70, -32};                 // measured: the icon stands at (587, 185)
+constexpr std::int32_t kStripEnd = 246;                             // the strip's last column for icons
+constexpr std::array<std::int32_t, 2> kStripBesideGates{217, 205};  // ... beside one gate, beside two
 constexpr render::Point kGateAt{221, 243};  // first gate icon; the second is 12 pixels further left, one lower
 // Hover texts (docs/re/star-system-popup.md "Hover texts").
 constexpr std::size_t kHFleetTitle = 355;  // "%s Fleet"
@@ -180,6 +182,34 @@ std::int32_t scaled_sine(std::int32_t angle, std::int32_t r) {
 // The original's rounding of a tenth-pixel value.
 std::int32_t round_tenths(std::int32_t v) {
     return v < 0 ? -((5 - v) / 10) : (v + 5) / 10;
+}
+
+// More than eight empires: when the fleets' icons would run into the gates or out of the strip, they stand closer, in
+// the order in which they are drawn, and each answers where it is not covered.
+void fit_ship_strip(std::vector<PopupIcon>& ships, std::int32_t end) {
+    if (ships.size() < 2) {
+        return;
+    }
+    std::int32_t first = ships.front().corner.x;
+    std::int32_t last = 0;
+    for (const PopupIcon& icon : ships) {
+        first = std::min(first, icon.corner.x);
+        last = std::max(last, icon.corner.x + icon.sprite->size.w);
+    }
+    if (last <= end) {
+        return;
+    }
+    const auto gaps = static_cast<std::int32_t>(ships.size() - 1);
+    const std::int32_t way = end - ships.back().sprite->size.w - first;
+    for (std::int32_t k = 0; k <= gaps; ++k) {
+        PopupIcon& icon = ships[static_cast<std::size_t>(k)];
+        icon.corner.x = first + way * k / gaps;
+        icon.field.x = icon.corner.x;
+        if (k < gaps) {
+            icon.field.w = std::min(icon.field.w, first + way * (k + 1) / gaps - icon.corner.x);
+        }
+    }
+    OPENMOO2_LOG_TRACE("ui", "star system box: {} fleet icons stand closer, up to column {}", ships.size(), end);
 }
 
 // The sprite's colour values row by row (0 = transparent).
@@ -1006,6 +1036,12 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             if (icon) {
                 art->ships.push_back(std::move(*icon));
             }
+        }
+        if (view.races.size() > kDataColours) {
+            fit_ship_strip(art->ships, (view.gate_second  ? kStripBesideGates.at(view.gate_first ? 1 : 0)
+                                        : view.gate_first ? kStripBesideGates[0]
+                                                          : kStripEnd) +
+                                           (embedded ? kLeadersGateShift.x : 0));
         }
         // The gates: the first kind (star byte +0x3F) names the empires of its bit field by race, the second (+0x40) by
         // leader; the mouse field of a gate sits 12 pixels further left when an earlier gate exists.
