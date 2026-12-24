@@ -199,6 +199,54 @@ void both(const std::string& id, F check) {
 
 }  // namespace
 
+TEST_CASE("damage repairs: a repaired weapon, device and shield work again in a played battle (#749, #750, #751)",
+          "[tactical]") {
+    both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
+        int weapons = 0;
+        int devices = 0;
+        int shields = 0;
+        // Both sides fight by themselves; nothing is set by hand after the start.
+        for (std::uint32_t seed = 1; seed <= 25; ++seed) {
+            Arena a(id);
+            TacticalState& s = a.state();
+            s.combat.rng.set_seed(seed * 7919);
+            s.auto_attacker = s.auto_defender = 1;
+            RecordTable& S = a.ships();
+            // Two ships with strong guns against one that repairs its hull faster than they break it, not its systems.
+            a.weapon(kMe, 0, kStrongBeam, 25);
+            a.weapon(kOther, 0, kStrongBeam, 25);
+            a.device(kFoe, 3, 4);
+            a.device(kFoe, 29, 4, 1);
+            a.weapon(kFoe, 0, kBeam, 6);
+            a.weapon(kFoe, 1, kBeam, 6);
+            S.w16(kFoe, sf::structure_max, 3000);
+            S.w8(kFoe, sf::shield_type, 1);
+            S.w16(kFoe, sf::shield_hp, 6);
+            S.w16(kFoe, sf::shield_hp_max, 6);
+            S.w16(kFoe, sf::shield_max, a.combat().shield_strength(kFoe));
+            a.put(kFoe, 38, 30);
+            a.put(kOther, 30, 36);
+            for (int k = 0; k < 400; ++k) {
+                if (a.battle().step() == TacticalBattle::Step::round_over && a.battle().round_result() != 0) {
+                    break;
+                }
+                REQUIRE(a.battle().unsupported().empty());
+                for (int slot = 0; slot < 2; ++slot) {
+                    const int points = S.i16(kFoe, sf::weapon_hp + 2 * slot);
+                    weapons += S.u8(kFoe, sf::weapon(slot, sf::w_count)) != (points + 9) / 10 ? 1 : 0;
+                }
+                const bool marked = (S.u8(kFoe, sf::damaged_specials + 3) & 0x20) != 0;  // device 29
+                devices += marked && S.i16(kFoe, sf::special_hp + 2) == 4 ? 1 : 0;
+                shields += S.i16(kFoe, sf::shield_hp) > 0 && S.i16(kFoe, sf::shield_max) == 0 ? 1 : 0;
+            }
+        }
+        CAPTURE(weapons, devices, shields);
+        CHECK((weapons == 0) == repaired);
+        CHECK((devices == 0) == repaired);
+        CHECK((shields == 0) == repaired);
+    });
+}
+
 TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
     both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
         Arena a(id);
