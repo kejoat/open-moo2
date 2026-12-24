@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated proof that a window after a turn that is open while the program is closed comes back after loading (#554,
+// docs/design/battle-save.md). Owner's PC only: MOO2_LBX_DIR names the data folder, OPENMOO2_BATTLE_SAVE_CASES the case
+// file of battle_save_data_test.cpp, whose saves of one human are taken.
+//
+// Each game gets news, reports of the program, a summary and a statement of another empire. All windows are read once
+// straight through, and once with the program left and started again at every single one: the same windows must come,
+// and the same game with the same state of the generator must be left.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../test_tmp.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+#include "save_differences.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr int kMessageToMe = 0x657, kEliminated = 0x24;
+
+struct Game {
+    app::Options options;
+    app::Session session;
+    ui::ScreenStack stack;
+
+    void run(int ticks) {
+        for (int n = 0; n < ticks && !stack.finished(); ++n) {
+            stack.tick();
+        }
+    }
+    [[nodiscard]] std::string shown() { return std::string{stack.top()->name()}; }
+    // The words an ambassador says; empty for another window.
+    [[nodiscard]] std::uint32_t wording() {
+        const auto* scene = dynamic_cast<const ui::AudienceScreen*>(stack.top());
+        return scene != nullptr ? scene->view().pick.value_or(0) : 0;
+    }
+};
+
+std::unique_ptr<Game> open(const fs::path& file, const std::string& data,
+                           const std::shared_ptr<const content::GameRules>& rules, const fs::path& folder) {
+    auto g = std::make_unique<Game>();
+    g->options.load = content::to_utf8(file);
+    g->options.data_dir = data;
+    g->session.rules = rules;
+    g->session.game_mode = save::SidecarMode::modern;
+    g->session.program_mode = save::SidecarMode::modern;
+    g->session.comforts = ComfortFeatures{};
+    g->session.save_dir = folder;
+    auto map = app::open_galaxy_map(g->options, g->session);
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map);
+    g->stack.push(std::move(*map));
+    return g;
+}
+
+// The first empire that is still in the game besides the viewer.
+int other_empire(const sim::TurnState& state, int viewer) {
+    for (int e = 0; e < state.num_players; ++e) {
+        if (e != viewer && state.players.u8(e, kEliminated) == 0) {
+            return e;
+        }
+    }
+    return -1;
+}
+
+// Puts the windows of a turn into the running game, as the turn's end does; false when the game has nobody to speak.
+bool put_windows(Game& g, int message) {
+    auto next = *g.session.save;
+    auto state = save::to_turn_state(next, "windows");
+    REQUIRE(state);
+    const int viewer = g.session.viewer;
+    const int other = other_empire(*state, viewer);
+    if (other < 0) {
+        return false;
+    }
+    state->players.w8(other, kMessageToMe + viewer, message);
+    state->reports_done = 0;
+    REQUIRE_FALSE(save::apply_turn_state(next, *state));
+    g.session.save = std::make_shared<const save::SaveFile>(std::move(next));
+    g.session.pending_news = {{.kind = 1, .intro = "Good evening", .text = "Something happened"},
+                              {.kind = 2, .intro = "And", .text = "something else"}};
+    g.session.pending_reports = {"The first report", "The second report"};
+    g.session.pending_summary = true;
+    auto map = app::build_galaxy_map(g.session, "windows");
+    REQUIRE(map);
+    app::arm_research_prompt(g.session, **map);
+    g.stack.request(ui::Transition::restart(std::move(*map)));
+    return true;
+}
+
+// Ticks until a window is open over the map and its fades are over; false when none comes.
+bool next_window(Game& g) {
+    for (int n = 0; n < 200; ++n) {
+        g.run(1);
+        if (g.shown() != "galaxy-map" && !g.stack.fading()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Closes the open window with Escape, else with a click. The next one may come in the same place of the memory, so
+// every tick is looked at: the map is on top between two of them.
+void close_window(Game& g) {
+    const auto closed = [&g, open = g.stack.top()] { return g.stack.top() != open || g.shown() == "galaxy-map"; };
+    const auto wait = [&] {
+        for (int n = 0; n < 5 && !closed(); ++n) {
+            g.run(1);
+        }
+        return closed();
+    };
+    for (int n = 0; n < 40; ++n) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = ui::Key::escape;
+        g.stack.handle(e);
+        if (wait()) {
+            return;
+        }
+        e = {};
+        e.pos = {320, 300};
+        e.button = ui::MouseButton::left;
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            e.type = type;
+            g.stack.handle(e);
+            if (wait()) {
+                return;
+            }
+        }
+    }
+    FAIL("the window " << g.shown() << " does not close");
+}
+
+struct Read {
+    std::vector<std::string> windows{};
+    save::Bytes game{};
+};
+
+// Reads the windows one after the other; `leave`: closes the program while each of them is open.
+Read read_windows(std::unique_ptr<Game> g, const std::string& data,
+                  const std::shared_ptr<const content::GameRules>& rules, const fs::path& folder, bool leave) {
+    Read out;
+    constexpr int kMost = 40;
+    while (static_cast<int>(out.windows.size()) < kMost && next_window(*g)) {
+        const std::string name = g->shown();
+        if (name == "turn-box") {
+            break;  // the last of them
+        }
+        const std::uint32_t wording = g->wording();
+        if (leave) {
+            const std::string error = app::write_auto_save(g->session);
+            INFO(error);
+            REQUIRE(error.empty());
+            g.reset();
+            g = open(folder / "SAVE10.omsave", data, rules, folder);
+            INFO("window " << out.windows.size() + 1 << " " << name);
+            REQUIRE(next_window(*g));
+            CHECK(g->shown() == name);
+            CHECK(g->wording() == wording);
+            CHECK_FALSE(fs::exists(folder / "SAVE10.omsave.backup"));
+        }
+        out.windows.push_back(name + " " + std::to_string(wording));
+        close_window(*g);
+    }
+    auto bytes = save::serialize_save(*g->session.save, "windows");
+    REQUIRE(bytes);
+    out.game = *bytes;
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("open windows: a window open while the program is closed comes back (#554)",
+          "[app][reports][open-windows][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    constexpr int kStatement = 1, kTreatyOffer = 0x1C;
+    REQUIRE_FALSE(sim::is_proposal_message(kStatement));
+    REQUIRE(sim::is_proposal_message(kTreatyOffer));
+    int games = 0;
+    std::ifstream in(content::from_utf8(file));
+    REQUIRE(in);
+    std::vector<fs::path> seen;
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream words(line);
+        std::string name;
+        if (!(words >> name) || name[0] == '#') {
+            continue;
+        }
+        const fs::path path = content::from_utf8(file).parent_path() / content::from_utf8(name);
+        if (std::ranges::find(seen, path) != seen.end()) {
+            continue;
+        }
+        seen.push_back(path);
+        for (const int message : {kStatement, kTreatyOffer}) {
+            INFO(name << " message " << message);
+            const fs::path folder = test::unique_root("openmoo2-open-windows");
+            fs::create_directories(folder);
+            auto first = open(path, data, rules, folder);
+            if (app::hotseat_game(first->session) || !put_windows(*first, message)) {
+                continue;
+            }
+            const Read through = read_windows(std::move(first), data, rules, folder, false);
+            auto second = open(path, data, rules, folder);
+            REQUIRE(put_windows(*second, message));
+            const Read left = read_windows(std::move(second), data, rules, folder, true);
+            CHECK(left.windows == through.windows);
+            CHECK(std::ranges::count(through.windows, std::string{"news 0"}) == 1);
+            CHECK(std::ranges::count(through.windows, std::string{"notice-box 0"}) >= 2);
+            CHECK(std::ranges::any_of(through.windows, [](const auto& w) { return w.starts_with("audience"); }));
+            CHECK(save_test::differences(left.game, through.game, {}) == "");
+            std::string all;
+            for (const std::string& w : through.windows) {
+                all += w + "; ";
+            }
+            WARN(name << " message " << message << ": " << all);
+            ++games;
+            fs::remove_all(folder);
+        }
+    }
+    CHECK(games > 0);
+}

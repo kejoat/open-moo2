@@ -123,6 +123,20 @@ TEST_CASE("remake save: the exploring ships come back (#301)", "[save][remake][s
     CHECK_FALSE(serialize_remake_save(r, "r.omsave").has_value());
 }
 
+TEST_CASE("remake save: the windows that wait after a turn come back (#554)", "[save][remake][open-windows]") {
+    RemakeSave r = game({});
+    const Bytes without = written(r);
+    CHECK(std::string(without.begin(), without.end()).find("wind") == std::string::npos);
+    r.windows = {"empire 0", "news 3 a|b", "summary"};
+    const auto back = parse_remake_save(written(r), "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->windows == r.windows);
+    CHECK(remake_settings_sidecar(*back).windows == r.windows);
+    CHECK(to_original_save(*back, "r.omsave").has_value());  // the original gets the game without them
+    r.windows = {"news 3 a|b\nsummary"};
+    CHECK_FALSE(serialize_remake_save(r, "r.omsave").has_value());
+}
+
 TEST_CASE("remake save: what waits outside the build queues comes back (#295)", "[save][remake][build-lists]") {
     RemakeSave r = game({});
     const Bytes without = written(r);

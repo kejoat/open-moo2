@@ -704,7 +704,12 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
         sc.overlays = session.sidecar->overlays;
         sc.options = session.sidecar->options;
     }
+    const OpenWindow* unread = unread_window(session);  // `written` is then the game before it
     sc.journal = session.journal;
+    if (unread != nullptr && unread->journal < sc.journal.size()) {
+        sc.journal.resize(unread->journal);
+    }
+    sc.windows = waiting_window_lines(session);
     sc.message_log = seat_log_lines(session);
     sc.map_notes = note_lines(session);
     sc.build_waits = build_wait_lines(session);
@@ -714,7 +719,13 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
         written = session.save.get();
     }
     if (written != nullptr) {
-        sc.replay = session.replay.encode(session, *written);
+        if (unread != nullptr) {
+            ReplayRecorder until_then = session.replay;
+            until_then.back_to(unread->replay);
+            sc.replay = until_then.encode(session, *written);
+        } else {
+            sc.replay = session.replay.encode(session, *written);
+        }
     }
     if (invader_tables_saved(session) && session.invader_prices) {
         sc.invader_prices = format_invader_prices(*session.invader_prices);
@@ -828,6 +839,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                                   : MessageLog{static_cast<std::size_t>(session.comforts.log_keep)};
     restore_build_waits(session);
     restore_scouts(session);
+    if (session.sidecar && !session.sidecar->windows.empty()) {
+        session.loaded_windows = parse_waiting_windows(session.sidecar->windows);
+    }
     restore_map_notes(session);
     // fix.invaders.tables_in_save: the game goes on with the tables it was saved with (none saved = the rule values).
     // Without the option the tables stay in the program's memory over a load, as in the original.
@@ -915,6 +929,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     if (hotseat_game(session)) {
         return open_next_player(session, options.load);
     }
+    restore_waiting_windows(session);
     auto map = build_galaxy_map(session, options.load);
     if (map) {
         arm_loaded_reports(session, **map);
@@ -1737,9 +1752,11 @@ void arm_turn_windows(Session& session, ui::GalaxyMapScreen& map) {
 
 // The next window after a turn (or a colonise answer) over the map; when none is left, the turn box.
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
+    session.open_window.reset();  // the one before is closed: read
     if (!session.save || windows_stop(session)) {
         return ui::Transition::stay();
     }
+    OpenWindow before = before_window(session);
     map.set_turn_picture(false);
     // The next window follows when this one is closed.
     const auto again = [&session, &map] {
@@ -1748,6 +1765,11 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     const auto show = [&](ui::Transition window) {
         again();
         return window;
+    };
+    // The same for a window that only tells something: a save made while it is open lets it come again (#554).
+    const auto tell = [&](ui::Transition window) {
+        window_opened(session, std::move(before));
+        return show(std::move(window));
     };
     // The landing scene of a colony just founded comes before the turn's windows.
     if (session.pending_landing) {
@@ -1759,12 +1781,12 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     // From here the original's order (docs/re/turn-reports.md section 1).
     if (session.pending_invaders) {
         OPENMOO2_LOG_DEBUG("app", "turn_prompt: invader notice");
-        return show(next_invader_notice(session));
+        return tell(next_invader_notice(session));
     }
     if (!session.pending_reports.empty() || !session.pending_news.empty()) {
         OPENMOO2_LOG_DEBUG("app", "turn_prompt: report, {} reports and {} news left", session.pending_reports.size(),
                            session.pending_news.size());
-        return show(next_turn_report(session));  // the news of the turn, one box after the other
+        return tell(next_turn_report(session));  // the news of the turn, one box after the other
     }
     if (auto window = research_window(session)) {
         return show(std::move(*window));
@@ -1801,32 +1823,32 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         }
     }
     if (auto window = arrival_window(session)) {
-        return show(std::move(*window));
+        return tell(std::move(*window));
     }
     if (windows_stop(session)) {
         return ui::Transition::stay();
     }
     if (auto window = leader_window(session)) {
-        return show(std::move(*window));
+        return tell(std::move(*window));
     }
     if (windows_stop(session)) {
         return ui::Transition::stay();
     }
     if (auto window = spy_window(session)) {
         map.set_turn_picture(true);  // the only window after a turn with it (three captures)
-        return show(std::move(*window));
+        return tell(std::move(*window));
     }
     if (windows_stop(session)) {
         return ui::Transition::stay();
     }
     if (auto window = message_window(session)) {
-        return show(std::move(*window));
+        return tell(std::move(*window));
     }
     if (windows_stop(session)) {
         return ui::Transition::stay();
     }
     if (session.pending_summary) {
-        return show(next_turn_summary(session));
+        return tell(next_turn_summary(session));
     }
     if (auto window = idle_colony_window(session)) {
         return show(std::move(*window));
@@ -2404,8 +2426,7 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     if (galaxy == nullptr || !session.save) {
         return;
     }
-    bool pending = !session.pending_reports.empty() || !session.pending_news.empty() || session.pending_summary ||
-                   session.pending_invaders.has_value();
+    bool pending = waiting_windows(session);
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
         pending = pending || sim::next_colonise_question(*state, session.viewer).has_value();
     }
@@ -2441,7 +2462,8 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
     }
     // One bit per player in the save: reports read.
     const bool through = ((session.save->tail[kReportsAt] >> session.viewer) & 1) != 0;
-    if (!through) {
+    // The bit knows only what stands in the game: news, reports and the summary may still wait (#554).
+    if (!through || waiting_windows(session)) {
         arm_research_prompt(session, map);
     }
 }
@@ -2577,6 +2599,8 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (!prepared) {
         return prepared.error();  // nothing has changed yet, the orders can still be taken back
     }
+    session.open_window.reset();
+    session.loaded_windows.reset();
     session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
     auto state = std::move(prepared->state);
     const sim::TurnRules& rules = *prepared->rules;

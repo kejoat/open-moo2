@@ -78,6 +78,8 @@ struct Sidecar {
     // The turn that waits in the middle, in a battle or at a question (#439, app/turn_record.hpp); section `TURN`, as
     // above. Not empty: the game itself is the one before the turn.
     std::vector<std::string> turn{};
+    // The windows after the turn that still wait for the player (#554, app/open_windows.hpp); section `wind`, as above.
+    std::vector<std::string> windows{};
     // What the game keeps to be watched again (#300, app/replay_record.hpp); section `rply`, as above.
     std::vector<std::uint8_t> replay{};
     // The invaders' tables (`invader-prices`, is_invader_prices); empty = the rule values (also every game without the

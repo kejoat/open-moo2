@@ -96,6 +96,23 @@ turn waits. One entry per line, in this order; the size of the whole section is 
 **Export:** a game saved in a battle does not fit the original's format. `openmoo2-tool save convert` refuses it with a
 sentence that says to finish the turn first. Older saves have no such section and load as before.
 
+## A window after the turn (#554)
+
+The windows after a turn that only tell something (a wave of the invaders, the news, reports of the program, an arrival, a leader's new level,
+the spies, a statement of another empire, the turn summary) count as read when they open: the original draws from its generator at
+that moment. A save made while one of them is open, also by closing the program's window, therefore holds **the game as it was before the
+window**, with the journal and the recording of that moment. After loading, the same window opens with the same words, because the same draws
+follow from the same state; then the others. News, reports, the invaders' message and the summary stand in no table of the game, so the save has
+the section `wind` for them ([`remake-save.md`](remake-save.md)).
+
+- **What asks something** (an offer of an empire or a leader, a field to research, a planet to settle) is not marked before the answer, so it
+  always came back; nothing changed there.
+- When an order was given over the window (a colony opened from the summary), the save holds the game with that order and the window counts as read.
+- Several humans: what waits belongs to one empire and waits until its human sits down.
+- Classic saves as before: its files have no place for this, and the original cannot be left at a window.
+
+Code: `app/open_windows.hpp`; the windows are opened in `turn_prompt` (`app.cpp`).
+
 ## Limits
 
 - `--turns` and `--order` start from before the turn.
@@ -113,6 +130,8 @@ sentence that says to finish the turn first. Older saves have no such section an
   sizes of the window) saved, left and loaded over and over equal the same battles played through, after every order; the moves give
   the battle at any moment, also while the computer plays; damaged moves.
 - `tests/app/turn_record_test.cpp`, `tests/save/remake_save_log_test.cpp`: the record and the section.
+- `tests/app/open_windows_test.cpp`, `tests/app/open_windows_data_test.cpp` (the player's data, same group): every window after a turn, left and
+  loaded while it is open, comes again and ends in the same game.
 - `tests/app/battle_save_data_test.cpp` (the player's data, group `battle-save` of the comparison suite): whole turns
   left at every question and every few orders end like the turns played through, byte for byte, with the same message
   log; loading another game, quitting, a wrong checksum, a battle that never comes (#547), Classic; a missing file in a turn
