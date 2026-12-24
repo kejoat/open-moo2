@@ -122,21 +122,11 @@ constexpr MenuButton menu_button_of(MenuWord word) noexcept {
     }
 }
 
-// The Remake's buttons from the player's; null when a picture has another size than the one the rows were measured on.
-std::shared_ptr<const RemakeMainMenu> make_remake_menu(const MainMenuArt& art, Language language) {
-    PaintedMenu painted;
-    for (std::size_t b = 0; b < kMenuButtons; ++b) {
-        for (std::size_t k = 0; k < kMenuLooks; ++k) {
-            const render::Size size = art.buttons[b][k]->size;
-            const std::int32_t height =
-                (b + 1 < kMenuButtons ? kMenuButtonY[b + 1] : kMenuButtonY[b] + 22) - kMenuButtonY[b];
-            if (size.w != 153 || size.h != height) {
-                OPENMOO2_LOG_INFO("ui", "main menu: button {} is {}x{}, not 153x{}: the original's menu is kept", b,
-                                  size.w, size.h, height);
-                return nullptr;
-            }
-            painted[b][k] = to_pixels(*art.buttons[b][k]);
-        }
+// The Remake's buttons from the player's; null when their pictures are not the known ones.
+std::shared_ptr<const RemakeMainMenu> make_remake_menu(const MainMenuArt& art, Assets& assets, Language language) {
+    const auto painted = load_painted_menu(assets);
+    if (!painted) {
+        return nullptr;
     }
     Surface colours;
     colours.set_palette(art.base_palette);
@@ -145,7 +135,7 @@ std::shared_ptr<const RemakeMainMenu> make_remake_menu(const MainMenuArt& art, L
     }
     auto out = std::make_shared<RemakeMainMenu>();
     out->language = language;
-    out->pixels = make_monitor_buttons(painted, colours.palette(), language);
+    out->pixels = make_monitor_buttons(*painted, colours.palette(), language);
     for (std::size_t row = 0; row < kMainMenuRows.size(); ++row) {
         for (std::size_t k = 0; k < kMenuLooks; ++k) {
             out->buttons[row][k] = to_sprite(out->pixels[row][k]);
@@ -211,7 +201,7 @@ Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Ass
         return Unexpected<std::string>{l.error()};
     }
     if (remake) {
-        art->remake = make_remake_menu(*art, *remake);
+        art->remake = make_remake_menu(*art, assets, *remake);
     }
     return std::shared_ptr<const MainMenuArt>{std::move(art)};
 }

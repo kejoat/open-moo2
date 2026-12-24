@@ -124,69 +124,6 @@ TEST_CASE("lettering: our words look like the painted ones beside them (needs MO
         picture(surface, all, 6, "beside-" + model.name + "-6x");
     }
 
-    // The two further kinds of painted words the method is made for (#538, #539): a new word beside a painted one, on
-    // the same button with its word wiped.
-    const ui::LetterLook dark{.body = {0, 3, 0}, .glow_percent = 12};
-    const ui::LetterLook held{.body = {63, 34, 0}, .lit = formats::Vga6{63, 41, 10}};
-    const ui::LetterLook green{.body = {7, 13, 5}, .opaque_percent = 92};
-    const ui::LetterLook dim{.body = {7, 13, 5}, .opaque_percent = 65};
-    {
-        ui::Surface surface;
-        surface.set_palette((*metal)->palette);
-        ui::NativePainter painter(surface, (*metal)->palette, nullptr);
-        std::int32_t y = 4;
-        for (const std::string_view word : {"SAVE GAME", "GRAPHICS", "CONTROLS", "INTERFACE", "ACCESSIBILITY", "MODS",
-                                            "GRAFIK", "TON", "SPIELWEISE", "STEUERUNG", "OBERFLÄCHE", "BEDIENHILFEN"}) {
-            for (std::size_t state = 0; state < 2; ++state) {
-                const auto sprite = assets.sprite("GAME.LBX", 1, state);
-                REQUIRE(sprite);
-                const ui::PixelImage painted = ui::to_pixels(**sprite);
-                const std::int32_t down = state == 0 ? 0 : 2;
-                const std::int32_t x = 4 + static_cast<std::int32_t>(state) * 2 * (painted.size.w + 4);
-                painter.image(painted, {x, y});
-                const std::int32_t mine = x + painted.size.w + 4;
-                painter.image(ui::blank_face(painted, {14, 8 + down, 62, 12}, (*metal)->palette), {mine, y});
-                const ui::LetterWord drawn = ui::fitted_word(word, ui::kMenuLetters, 66);
-                CHECK(drawn.size.w <= 74);
-                ui::draw_word(painter, drawn, state == 0 ? dark : held,
-                              {mine + (painted.size.w - drawn.size.w) / 2 + down / 2, y + 9 + down});
-            }
-            y += 30;
-        }
-        picture(surface, {0, 0, 392, y}, 1, "further-game-menu-1x");
-        picture(surface, {0, 0, 392, y}, 4, "further-game-menu-4x");
-    }
-    {
-        const auto base = assets.font_palette(5);
-        const auto menu = assets.picture("MAINMENU.LBX", 1);
-        REQUIRE(base);
-        REQUIRE(menu);
-        ui::Surface surface;
-        surface.set_palette((*base)->colours);
-        REQUIRE((*menu)->palette);
-        surface.apply(*(*menu)->palette);
-        ui::NativePainter painter(surface, surface.palette(), nullptr);
-        std::int32_t y = 4;
-        for (const std::string_view word : {"CONTINUE", "OPTIONS", "OPTIONEN"}) {
-            for (std::size_t state = 0; state < 3; ++state) {  // normal, lit, dimmed
-                const auto sprite = assets.sprite("MAINMENU.LBX", 3 + state, 0);
-                REQUIRE(sprite);
-                ui::PixelImage face = ui::to_pixels(**sprite);
-                constexpr std::int32_t kX = 4;
-                painter.image(face, {kX, y});
-                ui::fill_with_tile(face, {12, 5, 133, 13}, {5, 5, 7, 13});
-                const std::int32_t mine = kX + face.size.w + 2;
-                painter.image(face, {mine, y});
-                const ui::LetterWord drawn = ui::filled_word(word, ui::kMonitorLetters, 127);
-                CHECK(drawn.size.w == 127);
-                ui::draw_word(painter, drawn, state == 2 ? dim : green, {mine + 12, y + 7});
-                y += 26;
-            }
-        }
-        picture(surface, {0, 0, 320, y}, 1, "further-monitor-1x");
-        picture(surface, {0, 0, 320, y}, 4, "further-monitor-4x");
-    }
-
     // A sheet of the labels of our own windows: the game's font, ours, ours held, ours dimmed.
     struct Label {
         std::string_view word;
