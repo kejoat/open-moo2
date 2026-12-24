@@ -163,8 +163,8 @@ read from there.
    two blobs, the named values are read from the header (stardate as u32 at 0x29, save slot at 0x43, generator state
    at 0x257, description at 0x04 as Latin-1 converted to UTF-8).
 3. The rules: a trusted sidecar gives the rule set, overlays, options, rules hash and journal; without one the game
-   gets the base rule set `classic-1.31` and no options (that is how the original played it), the hash is filled in
-   by the program on the next save.
+   gets the base rule set `classic-1.31` and no options (that is how the original played it) except what the Remake always
+   did ([`rule-options.md`](rule-options.md) "Running games"), the hash is filled in by the program on the next save.
 4. The origin is recorded: `origin original-1.31` and `origin-sha256` of the file read. The original file is never
    changed.
 
@@ -181,8 +181,8 @@ effort); its import becomes an own origin value (`community-1.50.25`) and conver
 - **Remake run:** an original 1.31/1.40 save is **imported on load**: the game becomes a Remake game (mode Modern),
   `origin original-1.31` and the SHA-256 of the file are recorded, and the first save writes the Remake format. A
   trusted sidecar next to the original (Classic options, or an export of a Remake game) carries its rule set, options and
-  journal over. **Without a sidecar** the game keeps the 1.31 rules (no option) and the **Rules window opens once over
-  the map before play continues** (nothing selected; Accept stores the chosen options in the game, they appear in the
+  journal over. **Without a sidecar** the game keeps the 1.31 rules (only what the Remake always did is on) and the
+  **Rules window opens once over the map before play continues** (with just these selected; Accept stores the chosen options in the game, they appear in the
   next save's `META`; Back/Escape keeps the 1.31 rules). Scripted runs that give `--turns` or `--order` skip the window
   and keep the 1.31 rules.
 - **Where the first save goes:** into the player's own save folder (the auto-save folder, or the `--save-to` path),
