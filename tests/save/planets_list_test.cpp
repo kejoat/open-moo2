@@ -10,6 +10,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -247,4 +248,22 @@ TEST_CASE("planets list: a viewer outside the players is an error", "[save][plan
     const auto view = save::to_planets_list_view(*file, 9, classic_rules(), "crafted");
     REQUIRE_FALSE(view);
     CHECK(view.error().message.find("viewer 9") != std::string::npos);
+}
+
+TEST_CASE("fleets screen: a lore officer shows the owners of stars of empires not met (#675)", "[save][fleets]") {
+    save::Bytes b = crafted_save();
+    b[player_at(0) + 0x584 + 1] = 0;  // empire 1 lives at star 1 and is not met
+    b[player_at(1) + 0x26] = 6;
+    const auto colour = [&b](std::uint8_t pick, std::uint8_t lore) {
+        b[player_at(0) + 0x8BA] = pick;
+        b[player_at(0) + 0xE75] = lore;
+        const auto parsed = save::parse_save(b, "crafted");
+        REQUIRE(parsed.has_value());
+        const auto view = save::to_fleets_view(*parsed, 0, "crafted");
+        REQUIRE(view.has_value());
+        return int{view->stars.at(1).home_colour};
+    };
+    CHECK(colour(0, 0) == -1);
+    CHECK(colour(1, 0) == 6);
+    CHECK(colour(0, 1) == 6);
 }

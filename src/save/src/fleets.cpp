@@ -143,14 +143,15 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     // Stars and names first, then the ships of every icon the viewer sees.
     const sim::GalaxyView seen = sim::galaxy_view(*game, viewer);
     const Player& me = save.players[viewer];
-    const bool all_seeing = me.raw[kPlayerAllSeeingOffset] != 0;
+    // A lore officer shows the owners as the race pick does (seen in the original, #675).
+    const bool all_seeing = me.raw[kPlayerAllSeeingOffset] != 0 || me.raw[kPlayerGalacticLoreOffset] != 0;
 
     sim::FleetsView out;
     out.viewer = viewer;
     out.map_scale = block->whole_galaxy_scale;
     const MapShift shift = small_map_shift(*block);
     out.stars = map_stars(save, viewer, all_seeing, shift);
-    out.star_facts = star_facts(save, viewer, all_seeing || me.raw[kPlayerGalacticLoreOffset] != 0, out.stars);
+    out.star_facts = star_facts(save, viewer, all_seeing, out.stars);
     for (std::size_t p = 0; p < save.players.size() && p < save.player_count; ++p) {
         out.race_names.push_back(save.players[p].race);
     }
