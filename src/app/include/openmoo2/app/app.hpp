@@ -142,9 +142,10 @@ struct TurnBox {
     std::uint16_t number = 0;  // the slot of its first ship, or the star
 };
 
-struct CampaignGame;  // the campaign of the running game (app/campaign_game.hpp)
-struct TurnRecord;    // what the player did in the turn that runs, for a save in its middle (app/turn_record.hpp)
-struct SeatMemory;    // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
+struct CampaignGame;
+struct CampaignStart;  // the campaign of the running game (app/campaign_game.hpp)
+struct TurnRecord;     // what the player did in the turn that runs, for a save in its middle (app/turn_record.hpp)
+struct SeatMemory;     // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
 
 // The game's data while a save is open: the data folder, the decoded pictures and everything the screens keep, for the
 // whole session.
@@ -328,6 +329,8 @@ struct Session {
     std::shared_ptr<SeatMemory> seats{};
     // The campaign the running game belongs to (#620, Remake only); null = none, as in every ordinary game.
     std::shared_ptr<const CampaignGame> campaign{};
+    // The one that is being started on the screens of a new game; null = none.
+    std::shared_ptr<const CampaignStart> campaign_start{};
     // Goes to the station a run stands at: a new map, or the ending (install_campaigns; set by run()).
     std::function<Expected<ui::Transition, std::string>(const std::shared_ptr<const campaign::Package>&,
                                                         const campaign::Run&)>

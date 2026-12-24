@@ -220,6 +220,11 @@ std::string campaign_words(const Session& session, std::string_view english, std
     return std::string{session.language == Language::german ? german : english};
 }
 
+std::string campaign_say(const Session& session, const campaign::Package& package, const campaign::Run& run,
+                         const std::vector<std::int64_t>& variables, std::string_view key) {
+    return Words{session, package, run, variables}.say(key);
+}
+
 ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignBox>& boxes,
                                    std::function<ui::Transition()> then) {
     auto art = session.assets ? ui::load_notice_box_art(*session.assets)
@@ -256,12 +261,14 @@ std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGa
                                         const std::vector<sim::MissionNews>& news) {
     const Words words{session, *game.package, game.run, game.state.variables};
     std::vector<CampaignBox> out = briefing_pages(game, words);
-    std::string goals = goals_text(session, game, words);
-    if (goals_key_free(session.keys)) {
-        goals += "\n\n" + std::string{campaign_words(session, "The key O on the map shows this again.",
-                                                     "Die Taste O auf der Karte zeigt das wieder.")};
+    if (game.station().map.guide.empty()) {  // a guide says itself what is to be done
+        std::string goals = goals_text(session, game, words);
+        if (goals_key_free(session.keys)) {
+            goals += "\n\n" + std::string{campaign_words(session, "The key O on the map shows this again.",
+                                                         "Die Taste O auf der Karte zeigt das wieder.")};
+        }
+        out.push_back({campaign_words(session, "Goals", "Ziele"), std::move(goals)});
     }
-    out.push_back({campaign_words(session, "Goals", "Ziele"), std::move(goals)});
     for (const sim::MissionNews& n : news) {
         if (n.kind == sim::MissionNews::Kind::message) {
             out.push_back({words.say(game.station().title), message_text(words, n)});

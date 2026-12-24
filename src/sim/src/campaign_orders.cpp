@@ -52,6 +52,8 @@ public:
                 return create_ships(o);
             case CampaignOrderKind::remove_group:
                 return remove_group(o);
+            case CampaignOrderKind::remove_ships:
+                return remove_ships(o);
             case CampaignOrderKind::hold_group:
                 return hold_group(o);
             case CampaignOrderKind::give_technology:
@@ -214,6 +216,26 @@ private:
         if (ships.empty()) {
             return std::format("no ship of group {} is left", o.index);
         }
+        return remove(ships);
+    }
+
+    // The ships a new game gives, before the author's own ones: every ship of the empire without a group.
+    std::string remove_ships(const CampaignOrder& o) {
+        if (!plays(g_, o.who)) {
+            return std::format("empire {} is not in the game", o.who);
+        }
+        std::vector<int> ships;
+        for (int s = g_.num_ships - 1; s >= 0; --s) {
+            if (g_.ships.i8(s, kShipOwner) == o.who && g_.ships.u8(s, kShipMode) < kModeFree &&
+                ship_group(g_.ships, s) < 0) {
+                ships.push_back(s);
+            }
+        }
+        return ships.empty() ? std::string{} : remove(ships);
+    }
+
+    // Takes ships out of the game.
+    std::string remove(const std::vector<int>& ships) {
         std::vector<int> owners;
         for (const int slot : ships) {
             owners.push_back(g_.ships.i8(slot, kShipOwner));
@@ -503,10 +525,11 @@ std::string apply_game_order(TurnState& game, const TurnRules& rules, const Miss
 }
 
 std::string campaign_order_text(const CampaignOrder& order) {
-    static constexpr std::array<std::string_view, 18> kNames{
-        "message",       "show_goal",     "end_goal",     "set_flag",     "add",         "end_map",
-        "give_money",    "reveal_star",   "create_ships", "remove_group", "hold_group",  "give_technology",
-        "give_building", "create_colony", "set_treaty",   "declare_war",  "lock_treaty", "change_relation"};
+    static constexpr std::array<std::string_view, 19> kNames{
+        "message",     "show_goal",       "end_goal",        "set_flag",      "add",
+        "end_map",     "give_money",      "reveal_star",     "create_ships",  "remove_group",
+        "hold_group",  "give_technology", "give_building",   "create_colony", "set_treaty",
+        "declare_war", "lock_treaty",     "change_relation", "remove_ships"};
     static constexpr std::array<std::string_view, 5> kTreaties{"non_aggression", "alliance", "trade", "research",
                                                                "none"};
     std::string out = std::format("campaign {}", kNames[static_cast<std::size_t>(order.kind) % kNames.size()]);

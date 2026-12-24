@@ -67,6 +67,10 @@ struct Options {
     std::string campaign_level{};
     std::string campaign_dir{};
     bool campaigns = false;
+    // Headless tests of a guide (#532): --guide-play TICKS presses the first button of its box by itself after so many
+    // ticks, --guide-choice N takes the N-th of several ways (0 = the first).
+    int guide_play = 0;
+    int guide_choice = 0;
     bool colonies = false;        // open the colonies list over the map (needs --load)
     bool research = false;        // open the research box over the map (needs --load)
     bool planets = false;         // open the planets list over the map (needs --load)

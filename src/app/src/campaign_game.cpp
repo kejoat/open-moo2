@@ -4,6 +4,7 @@
 #include "openmoo2/app/campaign_game.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <format>
 #include <system_error>
@@ -18,20 +19,24 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
+#include "openmoo2/ui/rules_screen.hpp"
 
 namespace openmoo2::app {
 namespace {
 
 constexpr std::size_t kMostListed = 200;  // folders the list looks at
 constexpr std::int64_t kStartStardate = 35000;
+constexpr std::string_view kGuideLine = "guide ";  // of the section MISN: the step the guide is at
 
 bool is_classic(const Session& session) {
     return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
@@ -45,6 +50,7 @@ std::uint32_t clock_seed() {
 
 ui::Transition to_main_menu(Session& session) {
     session.campaign.reset();
+    session.campaign_start.reset();
     return session.main_menu ? session.main_menu() : ui::Transition::pop();
 }
 
@@ -155,7 +161,7 @@ bool name_places(const Session& session, const campaign::Package& package, const
 
 // The settings of the generator for a map.
 sim::NewGameSettings settings_of(const Session& session, const campaign::Package& package, const campaign::Map& map,
-                                 campaign::Level level) {
+                                 campaign::Level level, int banner) {
     const campaign::Campaign& c = package.campaign;
     sim::NewGameSettings out;
     out.difficulty = static_cast<std::uint8_t>(c.game_levels[static_cast<std::size_t>(level)]);
@@ -172,7 +178,7 @@ sim::NewGameSettings settings_of(const Session& session, const campaign::Package
     for (const campaign::Empire& e : map.empires) {
         if (!e.human) {
             out.given.push_back({.race = e.race,
-                                 .banner = e.banner,
+                                 .banner = e.banner == banner ? -1 : e.banner,  // the player took it
                                  .personality = e.personality,
                                  .ruler = field_text(session, package, e.ruler, campaign::kRulerLetters)});
         }
@@ -190,7 +196,7 @@ void note_orders(Session& session, std::int64_t stardate, const sim::MissionStep
 // Generates the map of the run's station and puts the briefing on it.
 Expected<ui::Transition, std::string> start_map(const Options& options, Session& session,
                                                 const std::shared_ptr<const campaign::Package>& package,
-                                                const campaign::Run& run, const std::string& ruler) {
+                                                const campaign::Run& run, const std::string& ruler, int banner) {
     const campaign::Campaign& c = package->campaign;
     const campaign::Station& station = *c.station(run.station);
     Options own = options;
@@ -201,15 +207,16 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     session.new_game_rule_options = campaign::options_for(c, station.map);
     sim::MissionStep first;
     const NewGameChoices human{
-        .race = static_cast<std::uint8_t>(c.race), .ruler_name = ruler, .banner = static_cast<std::uint8_t>(c.banner)};
-    auto map =
-        start_new_game(own, session, settings_of(session, *package, station.map, run.level), std::span{&human, 1},
-                       [&](save::SaveFile& game) { return prepare_campaign_map(session, package, run, game, first); });
+        .race = static_cast<std::uint8_t>(c.race), .ruler_name = ruler, .banner = static_cast<std::uint8_t>(banner)};
+    auto map = start_new_game(
+        own, session, settings_of(session, *package, station.map, run.level, banner), std::span{&human, 1},
+        [&](save::SaveFile& game) { return prepare_campaign_map(session, package, run, game, first); });
     if (!map) {
         return Unexpected<std::string>{map.error()};
     }
     OPENMOO2_LOG_INFO("app", "campaign {}: map {} starts, level {}, attempt {}, seed {}", c.id, run.station,
                       campaign::to_string(run.level), run.attempts, *own.seed);
+    session.campaign_start.reset();
     note_orders(session, kStartStardate, first);
     arm_briefing(session, **map, std::move(first.news));
     return ui::Transition::restart(std::move(*map)).fading(true, true);
@@ -231,20 +238,84 @@ Expected<std::string, std::string> ruler_name(const Session& session, const camp
     return at < data->ruler_names.size() ? data->ruler_names[at] : std::string{};
 }
 
-// Enters the station the run stands at. `ruler` = the name of the player's ruler.
+// Enters the station the run stands at. `ruler` = the name of the player's ruler, `banner` = the colour.
 Expected<ui::Transition, std::string> enter_station(const Options& options, Session& session,
                                                     const std::shared_ptr<const campaign::Package>& package,
-                                                    const campaign::Run& run, const std::string& ruler) {
+                                                    const campaign::Run& run, const std::string& ruler, int banner) {
     const campaign::Station* station = package->campaign.station(run.station);
     if (station == nullptr) {
         return Unexpected<std::string>{std::format("the campaign has no station {}", run.station)};
     }
     if (station->kind == campaign::StationKind::map) {
-        return start_map(options, session, package, run, ruler);
+        return start_map(options, session, package, run, ruler, banner);
     }
     OPENMOO2_LOG_INFO("app", "campaign {}: the ending {} is reached", package->campaign.id, run.station);
     return show_campaign_boxes(session, ending_boxes(session, *package, run),
                                [&session] { return to_main_menu(session); });
+}
+
+// The screens of a new game before the first map: everything is set as the campaign wants it, the player confirms and
+// takes a name and a banner. What the campaign needs for its map stays what its author wrote.
+Expected<ui::Transition, std::string> open_new_game_screens(const Options& options, Session& session,
+                                                            const std::shared_ptr<const campaign::Package>& package,
+                                                            const campaign::Run& run, const std::string& ruler) {
+    const campaign::Campaign& c = package->campaign;
+    const campaign::Station& first = *c.station(run.station);
+    auto art = ui::load_new_game_options_art(*session.assets);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    const auto stay = [](const std::string& error) {
+        OPENMOO2_LOG_WARN("app", "campaign: {}", error);
+        return ui::Transition::stay();
+    };
+    // From the last screen to the first: each opens the next one.
+    const auto start = [&options, &session, package, run](const std::string& name, std::uint8_t banner) {
+        auto entered = enter_station(options, session, package, run, name, banner);
+        return entered ? std::move(*entered) : stop_with(session, entered.error());
+    };
+    const auto race = static_cast<std::uint8_t>(c.race);
+    const auto banners = [&session, race, start, stay](const std::string& name) -> ui::Transition {
+        auto pictures = ui::load_banner_art(*session.assets, race);
+        if (!pictures) {
+            return stay(pictures.error());
+        }
+        return ui::Transition::replace(std::make_unique<ui::BannerScreen>(
+            std::move(*pictures), [start, name](std::uint8_t banner) { return start(name, banner); }));
+    };
+    const auto names = [&session, race, ruler, banners, stay](std::uint8_t) -> ui::Transition {
+        auto pictures = ui::load_ruler_name_art(*session.assets, race);
+        return pictures ? ui::Transition::replace(
+                              std::make_unique<ui::RulerNameScreen>(std::move(*pictures), ruler, banners))
+                        : stay(pictures.error());
+    };
+    const auto races = [&session, race, names, stay](const std::vector<std::string>&) -> ui::Transition {
+        auto pictures = ui::load_race_select_art(*session.assets, session.rules->race);
+        if (!pictures) {
+            return stay(pictures.error());
+        }
+        auto screen = std::make_unique<ui::RaceSelectScreen>(std::move(*pictures), names);
+        screen->set_highlight(race);
+        screen->hide_portrait_until_tick();
+        return ui::Transition::replace(std::move(screen)).fading(true, true);
+    };
+    const std::vector<std::string> chosen = campaign::options_for(c, first.map);
+    const auto rules = [&session, chosen, races, stay](const sim::NewGameSettings&) -> ui::Transition {
+        auto console = ui::load_console_art(*session.assets);
+        return console ? ui::Transition::push(
+                             std::make_unique<ui::RulesScreen>(std::move(*console), sim::rule_option_registry(),
+                                                               sim::RuleMode::remake, chosen, races, session.language))
+                       : stay(console.error());
+    };
+    auto screen = std::make_unique<ui::NewGameOptionsScreen>(std::move(*art), rules);
+    screen->set_settings(settings_of(session, *package, first.map, run.level, -1));
+    session.campaign_start = std::make_shared<const CampaignStart>(CampaignStart{.package = package, .run = run});
+    auto menu = open_main_menu(options, session);  // what CANCEL goes back to
+    if (!menu) {
+        return Unexpected<std::string>{menu.error()};
+    }
+    OPENMOO2_LOG_INFO("app", "campaign {}: begins with the screens of a new game", c.id);
+    return ui::Transition::restart(std::move(*menu), std::move(screen)).fading(true, false);
 }
 
 // The result of the map, then the next station; after a defeat without one the player may try again.
@@ -254,6 +325,10 @@ ui::Transition map_result(Session& session) {
     const campaign::MapResult result =
         campaign::judge_map(game->run, game->station(), game->mission, game->state, turns);
     const campaign::Run next = campaign::after_map(game->run, game->station(), game->state, result);
+    // With a guide the story goes on at once: it has said what was done.
+    if (!game->station().map.guide.empty() && next.station != game->run.station) {
+        return enter(session, game->package, next);
+    }
     return show_campaign_boxes(session, result_boxes(session, *game, result), [&session, game, next] {
         if (next.station != game->run.station) {
             return enter(session, game->package, next);
@@ -330,6 +405,15 @@ Listed look_at(const Session& session, const std::filesystem::path& folder) {
     return out;
 }
 
+// The folder with the program's own campaigns, beside its rule tables; with --campaign-dir only that one counts.
+std::filesystem::path shipped_campaigns(const Options& options) {
+    if (!options.campaign_dir.empty()) {
+        return {};
+    }
+    const auto rules = content::find_rule_root(content::executable_dir(), content::from_utf8(options.rules_dir));
+    return rules ? rules->parent_path() / "campaigns" : std::filesystem::path{};
+}
+
 // Opens the player's data for a start without the main menu.
 std::string open_data(const Options& options, Session& session) {
     if (session.files && session.assets) {
@@ -382,7 +466,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
         return Unexpected<std::string>{art.error()};
     }
     const std::filesystem::path folder = campaign_folder(options);
-    const std::vector<std::filesystem::path> found = campaigns_in(folder);
+    // Those that come with the program first, then the player's, each by name.
+    std::vector<std::filesystem::path> found = campaigns_in(shipped_campaigns(options));
+    const std::vector<std::filesystem::path> own = campaigns_in(folder);
+    found.insert(found.end(), own.begin(), own.end());
     std::vector<ui::CampaignRow> rows;
     auto packages = std::make_shared<std::vector<std::shared_ptr<const campaign::Package>>>();
     for (const std::filesystem::path& path : found) {
@@ -414,13 +501,20 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
     if (std::string wide = wide_names(session, *package); !wide.empty()) {
         return Unexpected<std::string>{std::format("the campaign cannot be played:\n{}", wide)};
     }
+    session.campaign_start.reset();
     const campaign::Run run = campaign::start_run(*package, level, options.seed.value_or(clock_seed()));
-    auto name = ruler_name(session, *package, run.seed);
+    const campaign::Station* first = package->campaign.station(run.station);
+    // A map with a seed of its own is the same every time, the name of its ruler too.
+    const bool map_first = first != nullptr && first->kind == campaign::StationKind::map;
+    auto name = ruler_name(session, *package, map_first ? campaign::map_seed(run, *first) : run.seed);
     if (!name) {
         return Unexpected<std::string>{name.error()};
     }
+    if (package->campaign.new_game_screens && map_first) {
+        return open_new_game_screens(options, session, package, run, *name);
+    }
     if (!package->campaign.ask_ruler) {
-        return enter_station(options, session, package, run, *name);
+        return enter_station(options, session, package, run, *name, package->campaign.banner);
     }
     auto art = ui::load_ruler_name_art(*session.assets, static_cast<std::uint8_t>(package->campaign.race));
     if (!art) {
@@ -429,7 +523,7 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
     return ui::Transition::restart(std::make_unique<ui::RulerNameScreen>(
         std::move(*art), std::move(*name),
         [&options, &session, package, run](const std::string& ruler) -> ui::Transition {
-            auto entered = enter_station(options, session, package, run, ruler);
+            auto entered = enter_station(options, session, package, run, ruler, package->campaign.banner);
             return entered ? std::move(*entered) : stop_with(session, entered.error());
         }));
 }
@@ -457,7 +551,11 @@ void install_campaigns(const Options& options, Session& session) {
                                                  const campaign::Run& run) {
         const std::string ruler =
             session.save && !session.save->players.empty() ? session.save->players.front().leader : std::string{};
-        return enter_station(options, session, package, run, ruler);
+        constexpr std::size_t kBanner = 0x26;
+        const int banner = session.save && !session.save->players.empty()
+                               ? static_cast<int>(session.save->players.front().raw[kBanner])
+                               : package->campaign.banner;
+        return enter_station(options, session, package, run, ruler, banner);
     };
 }
 
@@ -570,6 +668,17 @@ std::string campaign_saving_text(const Session& session) {
                           "Diese Kampagne wird in einem Zug gespielt, sie lässt sich nicht speichern.");
 }
 
+std::string campaign_leave_text(const Session& session, bool to_menu) {
+    if (!to_menu) {
+        return render::utf8_to_font_text(campaign_words(session, "Do you want to end this for good? Nothing is saved.",
+                                                        "Willst du das hier endgültig beenden? Es wird nichts "
+                                                        "gespeichert."));
+    }
+    return render::utf8_to_font_text(
+        campaign_words(session, "Do you want to end this and go back to the main menu? Nothing is saved.",
+                       "Willst du aufhören und zum Hauptmenü zurück? Es wird nichts gespeichert."));
+}
+
 void write_campaign(const Session& session, const save::SaveFile* game, save::Sidecar& sidecar) {
     if (!session.campaign) {
         return;
@@ -580,6 +689,9 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
         const auto marks =
             campaign::mark_lines({.ships = game->campaign_marks.ships, .players = game->campaign_marks.players});
         sidecar.campaign_map.insert(sidecar.campaign_map.end(), marks.begin(), marks.end());
+    }
+    if (session.campaign->guide_step > 0) {
+        sidecar.campaign_map.push_back(std::format("{}{}", kGuideLine, session.campaign->guide_step));
     }
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
 }
@@ -628,6 +740,13 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     }
     game.campaign_marks = {.ships = std::move(marks->ships), .players = std::move(marks->players)};
     out->state = std::move(*state);
+    for (const std::string& line : sidecar.campaign_map) {  // the guide begins anew where the line is missing
+        if (line.starts_with(kGuideLine)) {
+            int step = 0;
+            (void)std::from_chars(line.data() + kGuideLine.size(), line.data() + line.size(), step);
+            out->guide_step = std::max(step, 0);
+        }
+    }
     out->package = std::move(*package);
     out->run = std::move(*run);
     return std::shared_ptr<const CampaignGame>{std::move(out)};

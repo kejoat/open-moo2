@@ -3,6 +3,7 @@
 #include "openmoo2/ui/tutorial_layer.hpp"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -22,7 +23,10 @@ namespace {
 
 // Padding and list height of the tutorial box.
 constexpr std::int32_t kTextPad = 10;
-constexpr std::int32_t kListHeight = static_cast<std::int32_t>(kTutorialLines) * kTutorialLinePitch + 8;
+constexpr std::int32_t kListPad = 8;
+// What a guide's box may be where the usual widths find no room: a low, wide one.
+constexpr std::array<std::int32_t, 6> kFitWidths{
+    kTutorialBoxWidth, kTutorialNarrowWidth, kTutorialColumnWidth, 440, 560, 620};
 
 // The metal dialog's picture, cut to `size`: the border stays, the middle of the dialog repeats between it.
 PixelImage cut_frame(const PixelImage& frame, render::Size size) {
@@ -61,9 +65,11 @@ struct Shape {
 };
 
 // The size of a box of one width and the fields of its buttons.
-Shape shape_of(std::int32_t width, std::size_t buttons) {
+Shape shape_of(TutorialSize size, std::size_t buttons) {
+    const std::int32_t width = size.width;
+    const std::int32_t high = static_cast<std::int32_t>(size.lines) * kTutorialLinePitch + kListPad;
     Shape out;
-    out.panel.extra = {width - kMetalPanelSize.w, kListHeight - out.panel.list().h};
+    out.panel.extra = {width - kMetalPanelSize.w, high - out.panel.list().h};
     out.box = out.panel.rect();
     for (std::size_t i = 0; i < buttons; ++i) {
         const std::int32_t centre =
@@ -98,8 +104,13 @@ bool fits(const Shape& shape, render::Point at, render::Size screen, const std::
 }
 
 // The places the box likes, else every place beside something that has to stay free.
-std::vector<render::Point> open_places(const Shape& shape, render::Size screen,
-                                       const std::optional<render::Rect>& frame, const TutorialKeep& keep) {
+// With the number of the liked place, beginning at `corner`.
+struct Open {
+    render::Point at{};
+    std::size_t corner = 0;
+};
+std::vector<Open> open_places(const Shape& shape, render::Size screen, const std::optional<render::Rect>& frame,
+                              const TutorialKeep& keep, std::size_t corner) {
     const std::int32_t w = shape.box.w;
     const std::int32_t h = shape.box.h;
     // The corners of the screen's inside, then the middle of its lower and upper edge, all as far from the frame.
@@ -111,10 +122,11 @@ std::vector<render::Point> open_places(const Shape& shape, render::Size screen,
     const std::int32_t middle = in.x + (in.w - w) / 2;
     const std::array<render::Point, 6> liked{
         {{left, low}, {left, high}, {right, low}, {right, high}, {middle, low}, {middle, high}}};
-    std::vector<render::Point> open;
-    for (const render::Point at : liked) {
-        if (fits(shape, at, screen, frame, keep)) {
-            open.push_back(at);
+    std::vector<Open> open;
+    for (std::size_t i = 0; i < liked.size(); ++i) {
+        const std::size_t n = (corner + i) % liked.size();
+        if (fits(shape, liked[n], screen, frame, keep)) {
+            open.push_back({liked[n], n});
         }
     }
     if (!open.empty()) {
@@ -124,7 +136,11 @@ std::vector<render::Point> open_places(const Shape& shape, render::Size screen,
     if (!keep.columns.empty()) {
         xs = {left, right};
     }
-    std::vector<std::int32_t> ys{low, high, 2, screen.h - h - 2};
+    if (w > kTutorialBoxWidth) {
+        xs.insert(xs.begin(), middle);
+    }
+    // At last against the edge of the picture: between it and a box of the game.
+    std::vector<std::int32_t> ys{low, high, 2, screen.h - h - 2, screen.h - h, 0};
     const auto beside = [&](const render::Rect& r) {
         xs.insert(xs.end(), {r.x - 3 - w, r.x + r.w + 3});
         ys.insert(ys.end(), {r.y - 3 - h, r.y + r.h + 3});
@@ -137,7 +153,7 @@ std::vector<render::Point> open_places(const Shape& shape, render::Size screen,
     for (const std::int32_t y : ys) {
         for (const std::int32_t x : xs) {
             if (fits(shape, {x, y}, screen, frame, keep)) {
-                open.push_back({x, y});
+                open.push_back({{x, y}, corner});
             }
         }
     }
@@ -157,16 +173,20 @@ ColonyFrame colony_frame(render::Size picture) {
 }  // namespace
 
 std::optional<TutorialLayout> tutorial_layout(const std::optional<render::Rect>& frame, const TutorialKeep& keep,
-                                              render::Size screen, std::size_t buttons, std::size_t turn) {
-    for (const std::int32_t width : {kTutorialBoxWidth, kTutorialNarrowWidth, kTutorialColumnWidth}) {
-        const Shape shape = shape_of(width, buttons);
-        const std::vector<render::Point> open = open_places(shape, screen, frame, keep);
+                                              render::Size screen, std::size_t buttons, std::size_t turn,
+                                              std::span<const TutorialSize> sizes, std::size_t corner) {
+    static constexpr std::array<TutorialSize, 3> kUsual{
+        {{kTutorialBoxWidth}, {kTutorialNarrowWidth}, {kTutorialColumnWidth}}};
+    for (const TutorialSize size : sizes.empty() ? std::span<const TutorialSize>{kUsual} : sizes) {
+        const Shape shape = shape_of(size, buttons);
+        const std::vector<Open> open = open_places(shape, screen, frame, keep, corner);
         if (open.empty()) {
             continue;
         }
         TutorialLayout out;
         out.panel = shape.panel;
-        out.panel.at = open[turn % open.size()];
+        out.panel.at = open[turn % open.size()].at;
+        out.corner = open[turn % open.size()].corner;
         out.box = out.panel.rect();
         for (const render::Rect& b : shape.buttons) {
             out.buttons.push_back({b.x + out.panel.at.x, b.y + out.panel.at.y, b.w, b.h});
@@ -338,15 +358,28 @@ void TutorialLayer::show(TutorialBox box, render::Size screen, const BoxScale& b
     if (!box_ || !box_->mark || !box.mark || box_->mark->place != box.mark->place) {
         ticks_ = 0;  // a new place begins lit
     }
+    if (!box_ || box_->screen != box.screen) {
+        corner_ = 0;
+    }
+    if (!box_ || box_->text != box.text) {
+        sizes_.clear();
+        turn_ = box.close_fit ? 0 : turn_;  // moved aside for one text only
+    }
     box_ = std::move(box);
     boxes_ = boxes.factor > 1 ? boxes : BoxScale::over(screen, 1);
 }
 
-std::optional<TutorialLayout> TutorialLayer::layout() const {
-    if (!box_) {
-        return std::nullopt;
-    }
-    // What must stay free, in the dots of the box.
+// A mark's place in the dots of the box.
+render::Rect TutorialLayer::in_boxes(const TutorialMark& mark) const {
+    return mark.on_boxes ? mark.place : boxes_.to_box(mark.place);
+}
+
+std::optional<render::Rect> TutorialLayer::place_in_boxes() const {
+    return box_->mark ? std::optional{in_boxes(*box_->mark)} : std::nullopt;
+}
+
+// What must stay free, in the dots of the box.
+TutorialKeep TutorialLayer::keep_in_boxes() const {
     TutorialKeep keep = box_->keep;
     for (auto* places : {&keep.box, &keep.buttons, &keep.columns}) {
         for (render::Rect& r : *places) {
@@ -354,8 +387,34 @@ std::optional<TutorialLayout> TutorialLayer::layout() const {
         }
     }
     keep.inside = keep.inside.empty() ? keep.inside : boxes_.to_box(keep.inside);
-    return tutorial_layout(box_->mark ? std::optional{boxes_.to_box(box_->mark->place)} : std::nullopt, keep,
-                           boxes_.picture, box_->buttons.size(), turn_);
+    for (const TutorialMark& more : box_->more_marks) {
+        keep.box.push_back(in_boxes(more));
+    }
+    return keep;
+}
+
+// Where the box covers nothing it must keep free.
+std::optional<TutorialLayout> TutorialLayer::free_layout() const {
+    if (!box_) {
+        return std::nullopt;
+    }
+    const TutorialKeep keep = keep_in_boxes();
+    return tutorial_layout(place_in_boxes(), keep, boxes_.picture, box_->buttons.size(), turn_, sizes_,
+                           box_->close_fit ? corner_ : 0);
+}
+
+std::optional<TutorialLayout> TutorialLayer::layout() const {
+    const auto at = free_layout();
+    if (at || !box_ || !box_->close_fit) {
+        return at;
+    }
+    // Better over a part of the window than no words and no buttons at all: only the marked places stay free.
+    TutorialKeep marks;
+    marks.inside = {0, 0, boxes_.picture.w, boxes_.picture.h};
+    for (const TutorialMark& more : box_->more_marks) {
+        marks.box.push_back(in_boxes(more));
+    }
+    return tutorial_layout(place_in_boxes(), marks, boxes_.picture, box_->buttons.size(), turn_, sizes_, corner_);
 }
 
 // Takes the inputs that are the box's: its buttons, a click on its body, everything while modal.
@@ -404,17 +463,52 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
 }
 
 // The mark of the place pointed at, then the box with heading, text and buttons.
-void TutorialLayer::draw(Surface& surface) const {
+void TutorialLayer::draw(Surface& surface) {
     if (!box_ || !art_ || art_->frame.empty()) {
         return;
     }
     surface.clear_clip();
-    if (box_->mark) {
-        NativePainter painter(surface, art_->palette, art_->fonts.get());
-        draw_tutorial_mark(painter, marks_.get(), *box_->mark, ticks_);
+    if (box_->close_fit && sizes_.empty()) {
+        const NativePainter painter(surface, art_->palette, art_->fonts.get());
+        for (const std::int32_t width : kFitWidths) {
+            const std::int32_t room = shape_of({.width = width}, 2).panel.list().w - 2 * kTextPad;
+            const std::size_t lines = painter.wrap({.font = 2}, box_->text, room).size();
+            if (lines <= kTutorialLines) {
+                sizes_.push_back({width, std::max<std::size_t>(lines, 1)});
+            }
+        }
     }
-    if (const auto at = layout()) {
-        draw_over(surface, boxes_, [&](Surface& on) { draw_box(on, *at); });
+    const auto at = layout();
+    if (at && box_->close_fit && turn_ == 0) {
+        corner_ = at->corner;
+    }
+    draw_marks(surface, false);
+    draw_over(surface, boxes_, [&](Surface& on) {
+        draw_marks(on, true);
+        if (at) {
+            draw_box(on, *at);
+        }
+    });
+}
+
+// The marks on the picture itself, or those in a box, which has dots of its own.
+void TutorialLayer::draw_marks(Surface& surface, bool on_boxes) const {
+    std::vector<const TutorialMark*> here;
+    const auto add = [&](const TutorialMark& mark) {
+        if (mark.on_boxes == on_boxes) {
+            here.push_back(&mark);
+        }
+    };
+    if (box_->mark) {
+        add(*box_->mark);
+    }
+    std::ranges::for_each(box_->more_marks, add);
+    if (here.empty()) {
+        return;
+    }
+    NativePainter painter(surface, art_->palette, art_->fonts.get());
+    for (const TutorialMark* mark : here) {
+        draw_tutorial_mark(painter, marks_.get(), *mark, ticks_);
     }
 }
 
@@ -426,7 +520,8 @@ void TutorialLayer::draw_box(Surface& surface, const TutorialLayout& layout) con
     constexpr std::int32_t kTitleDown = 17, kTitleRoom = 20;  // as in the metal dialogs
     draw_metal_title(painter, box_->title, {at->box.x + at->box.w / 2, at->box.y + kTitleDown},
                      at->box.w - 2 * kTitleRoom);
-    const TextLook body{.font = 2, .shade = {26, 27, 31}, .body = {52, 54, 58}};
+    const TextLook body = lit_ > 0 ? TextLook{.font = 2, .shade = {34, 35, 40}, .body = {63, 63, 63}}
+                                   : TextLook{.font = 2, .shade = {26, 27, 31}, .body = {52, 54, 58}};
     const render::Rect list = at->panel.list();
     render::Point line{list.x + kTextPad, list.y + 5};
     std::size_t lines = 0;

@@ -1157,14 +1157,16 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
             if (!viewport.fine && (c.x <= area.x1 - 1 || c.x >= area.x2 || c.y <= area.y1 - 1 || c.y >= area.y2)) {
                 continue;
             }
+            const double share = viewport.blink_star == i ? viewport.blink_share : 1.0;
             if (painter != nullptr) {
                 const auto size = std::min<std::size_t>(s.size, kStarSpriteSizes - 1);
                 const auto& small = art.stars[cls][std::min(size + whole_step(viewport), kStarSpriteSizes - 1)];
                 if (small) {
-                    painter->picture(surface.pixels(), area, *small, art.stars[cls][size].get(), detail_share(growth),
-                                     square_at(growing_place(viewport, s.x, s.y), exact_star_side(viewport, view, i)));
+                    painter->picture(
+                        surface.pixels(), area, *small, art.stars[cls][size].get(), detail_share(growth),
+                        square_at(growing_place(viewport, s.x, s.y), exact_star_side(viewport, view, i) * share));
                 }
-            } else {
+            } else if (constexpr double kSeen = 0.5; share >= kSeen) {  // the whole galaxy is as close as it gets
                 const render::Sprite& sprite = *art.stars[cls][size_step];
                 surface.draw(sprite, centred(sprite, c));
             }
@@ -1316,6 +1318,8 @@ MapExtent GalaxyMapScreen::extent() const noexcept {
 
 // Takes scale, corner and starfield from the original's zoom view or from the Remake camera.
 void GalaxyMapScreen::look() {
+    visit_.reset();
+    viewport_.blink_star.reset();
     if (zoom_ != nullptr) {
         viewport_.fine.reset();
         seamless_shown_ = false;
@@ -1366,7 +1370,9 @@ void GalaxyMapScreen::look_fine(const MapExtent& whole) {
 void GalaxyMapScreen::follow_glide() {
     const MapExtent whole = extent();
     const std::uint16_t before = viewport_.scale;
-    *camera_ = fine_camera(glide_.goal(), whole);
+    if (!visit_) {
+        *camera_ = fine_camera(glide_.goal(), whole);
+    }
     look_fine(whole);
     if (name_font(before) != name_font(viewport_.scale) && !access_look().calm) {
         // A second change during a fade starts from the letters that are seen most.
@@ -1382,7 +1388,53 @@ void GalaxyMapScreen::set_seamless(const bool* on) {
     }
 }
 
+// Begins a look at a star. The map is drawn as with the seamless zoom until it ends.
+bool GalaxyMapScreen::visit(std::size_t star) {
+    if (camera_ == nullptr || star >= view_.stars.size() || access_look().calm || box_above() || disabled_by_box()) {
+        return false;
+    }
+    look();
+    const MapExtent whole = extent();
+    const render::ClipRect a = map_layout_.area();
+    const sim::StarSight& s = view_.stars[star];
+    const render::Point at = viewport_.to_screen(s.x, s.y);
+    visit_whole_ = at.x <= a.x1 || at.x >= a.x2 || at.y <= a.y1 || at.y >= a.y2;
+    const FineView from = fine_view(*camera_, whole, map_layout_);
+    visit_.emplace(star, FinePoint{static_cast<double>(s.x), static_cast<double>(s.y)}, from,
+                   visit_whole_ ? fine_view({}, whole, map_layout_) : from);
+    seamless_shown_ = true;
+    glide_.show(from);
+    look_fine(whole);
+    OPENMOO2_LOG_DEBUG("ui", "map: a look at star {}, scale {:.2f}, in the window: {}", star, from.scale,
+                       !visit_whole_);
+    return true;
+}
+
+void GalaxyMapScreen::end_visit() {
+    if (!visit_) {
+        return;
+    }
+    if (visit_whole_) {
+        *camera_ = {};
+    }
+    look();
+    OPENMOO2_LOG_DEBUG("ui", "map: the look at a star is over, scale {}", viewport_.scale);
+}
+
+void GalaxyMapScreen::tick_visit() {
+    visit_->tick();
+    if (visit_->part() == MapVisit::Part::over) {
+        end_visit();
+        return;
+    }
+    glide_.show(visit_->view());
+    follow_glide();
+    viewport_.blink_star = visit_->star();
+    viewport_.blink_share = visit_->star_share();
+}
+
 void GalaxyMapScreen::rest_glide() {
+    end_visit();
     if (gliding()) {
         glide_.rest();
         follow_glide();
@@ -1485,7 +1537,7 @@ bool GalaxyMapScreen::ends_turn_at(render::Point at) const {
 
 // The Remake camera: drag, wheel and arrow keys; true when the event was taken.
 bool GalaxyMapScreen::navigate(const InputEvent& event) {
-    if (camera_ == nullptr) {
+    if (camera_ == nullptr || visiting()) {
         return false;
     }
     const bool free_ground = event.type == InputEvent::Type::mouse_down && !star_at(event.pos) && !icon_at(event.pos);
@@ -1526,7 +1578,7 @@ bool GalaxyMapScreen::navigate_fine(const InputEvent& event, bool free_ground) {
 
 // Scrolls one step; the camera keeps itself inside the galaxy.
 bool GalaxyMapScreen::scroll_edge(render::Point direction) {
-    if (camera_ == nullptr || navigator_.dragging() || disabled_by_box() || box_above()) {
+    if (camera_ == nullptr || navigator_.dragging() || disabled_by_box() || box_above() || visiting()) {
         return false;
     }
     if (seamless()) {
@@ -1966,6 +2018,10 @@ void GalaxyMapScreen::mark_pointer(std::optional<render::Point> pointer) {
     marks.box_star = box_above() ? box_above()->star : std::nullopt;
     marks.hover_star = pointed_star_;
     marks.hover_fleet = access_look().calm ? std::nullopt : pointed_fleet_;
+    if (visit_) {
+        marks.hover_star = visit_->star();  // its name glows
+        return;
+    }
     if (!pointer || navigator_.dragging()) {
         return;
     }
@@ -1986,6 +2042,9 @@ void GalaxyMapScreen::run_clock(std::optional<render::Point> pointer) {
     }
     if (old_pictures_ && ++old_pictures_->ticks >= kFadeTicks) {
         old_pictures_.reset();
+    }
+    if (visit_) {
+        tick_visit();
     }
     if (seamless_shown_ && glide_.tick(extent(), map_layout_)) {
         follow_glide();
@@ -2031,7 +2090,7 @@ void GalaxyMapScreen::renew_overlays(sim::MapOverlayView data) {
 // While the map glides each keeps the place beside its star it had; only a new star gets its signs placed.
 void GalaxyMapScreen::hold_signs(render::Size canvas) {
     viewport_.signs = nullptr;
-    if (!access_signs() || !viewport_.fine || !gliding() || !art_) {
+    if (!access_signs() || !viewport_.fine || !(gliding() || visiting()) || !art_) {
         held_signs_.reset();
         return;
     }
