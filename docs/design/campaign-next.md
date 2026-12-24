@@ -1,8 +1,8 @@
 # The next steps of the campaign (issues #287, #464, #465)
 
 Status 2026-12-24: **a plan; nothing in this document is built** unless a line says so. Everything not marked "decided" is a proposal until the
-owner has said yes. **Decided 2026-12-24:** the entry in the list, the page of the peoples and the start (S105; step 1b, step 13); all thirteen peoples at once (Q62; step 13);
-loading from a link with what the system has (Q63; section 6.4). It goes on where [`campaign.md`](campaign.md) stops: that document stays the reference of the model, this one says in which
+owner has said yes. **Decided 2026-12-24:** the entry in the list, the page of the peoples and the start (S105; step 1b, step 13); all thirteen peoples at once (S108; step 13);
+loading from a link with what the system has (S107; section 6.4). It goes on where [`campaign.md`](campaign.md) stops: that document stays the reference of the model, this one says in which
 order the rest is built, what the format still lacks, and what can go wrong. Starting point: the code of batch 135 (#620, #621, #807), read together with
 its tests; the guide on a map (#532) was read on its branch and is not merged yet.
 
@@ -17,7 +17,7 @@ In short:
   of ours is needed.
 - **Decided (S105):** a story told from several sides is one entry in the list, then a page with its peoples. A campaign sets which races can be played, what happens may depend
   on the race, and it starts through the usual windows of a new game (#994, step 1b).
-- **Decided (Q62):** the first campaign comes with **all thirteen peoples at once**. Version 1.0 is in no hurry: it comes out in a very good state, without beta tests before. So the project tries every map itself (step 13).
+- **Decided (S108):** the first campaign comes with **all thirteen peoples at once**. Version 1.0 is in no hurry: it comes out in a very good state, without beta tests before. So the project tries every map itself (step 13).
 - One format for the editor, mods, network play, the tutorial and the story; section 7 says what each of them gets.
 
 ## 1. What is there, checked in the code
@@ -337,7 +337,7 @@ several ways through them must be possible. How it is written and shown is worke
   step 1b; here each people brings a file of its own. **Author:** `series`, and one source from which the tool makes the files.
 - **What can go wrong:** a stranger's file claims to belong to an official series: files known by their number and others are never mixed in one entry. A series with a gap: only what is there is
   shown.
-- **Decided (Q62): the first campaign comes with all thirteen peoples at once,** in both languages; none follows later. 1.0 is in no hurry and has no beta test, so the project tries everything itself.
+- **Decided (S108): the first campaign comes with all thirteen peoples at once,** in both languages; none follows later. 1.0 is in no hurry and has no beta test, so the project tries everything itself.
 - **Order of the work: galaxy after galaxy, not people after people.** A star map may serve several peoples, and a fault in it would otherwise be repaired several times.
   1. The tool that makes the files from one source, with all checks over all of them at every run.
   2. The galaxies: seed, places, guards, finds, fingerprint; each looked at once in the program.
@@ -422,7 +422,7 @@ and registers no kind of link with the system.
 GitHub, where a file may have up to 2 GiB and neither the size of a release nor the traffic is limited ([documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), read
 2026-12-24). The player gets them by the same link function, so S58 is met without a server that has to be looked after.
 
-**How it is loaded over https: decided, way A** (Q63, 2026-12-24, #464). What was compared, looked up on 2026-12-24:
+**How it is loaded over https: decided, way A** (S107, 2026-12-24, #464). What was compared, looked up on 2026-12-24:
 
 | Way | For it | Against it |
 |---|---|---|
@@ -448,7 +448,7 @@ without a byte ends it; certificate errors end it, there is no "anyway". (The li
 | a link to a page instead of a file | "this is a web page, not a campaign; use the link of the file itself" |
 | a campaign that never ends or makes the game stand still | limits per turn exist; talks go only forward; the chart has no loops |
 | a file inside that is none of the format's kinds, for example a save | refused: only the folders and endings of the format are allowed (6.1) |
-| pictures or sounds of the original game inside | **open, asked as Q79.** Planned here was a list of numbers of known files. For mods the owner has decided since (S103) that the program does not judge where pictures and sounds of others come from, as long as we host nothing. *Recommendation: the same rule for campaigns, it is the simple way.* Either way our own campaigns, examples and pages hold nothing of the original, and we neither host nor link such files |
+| pictures or sounds of the original game inside | **not looked for (decided, S111):** one rule for mods and campaigns. The program does not judge where pictures and sounds come from; there is no list of known files and no comparison with the player's own copy. The checks for safety above stay. Our own campaigns, examples and pages hold nothing of the original, and we host nothing of others |
 | **scripts** (S61) | a file with a folder for scripts is **refused** with "this campaign needs scripts, they come later", until the second security check of the closed room is done (#159). Then: the player is told before the first start |
 | a file changed on its way | the number; official ones are known by it |
 
@@ -473,7 +473,7 @@ number ...; needed is 1.2.0"). It sends no file (#465). Whoever has the wrong on
 
 ## 8. Risks, the largest first
 
-1. **The first campaign is larger than the system that plays it.** It comes with all peoples at once (Q62), so for a long time there is nothing to give away; that is wanted, 1.0 is in no hurry. The danger is another one:
+1. **The first campaign is larger than the system that plays it.** It comes with all peoples at once (S108), so for a long time there is nothing to give away; that is wanted, 1.0 is in no hurry. The danger is another one:
    a gap in the format that shows up only near the end. Answer: each step is tried at once with the maps that ask most of it, whatever people they belong to, and step 13 goes galaxy after galaxy with a table of every map.
 2. **Other galaxies with other versions of the data** (step 0). Cheap to measure, expensive to find out late.
 3. **Orders for fleets of the computer players** (step 9): the only step that reaches into rules which are proved equal to the original. Answer: only for marked ships, as held ships do it, and the same long tests.
@@ -484,10 +484,10 @@ number ...; needed is 1.2.0"). It sends no file (#465). Whoever has the wrong on
 
 ## 9. Questions to the owner, and the answers
 
-1. **Decided 2026-12-24 (Q62). The first campaign in 1.0:** all thirteen peoples at once. 1.0 is in no hurry and comes out in a very good state, without beta tests (step 13).
-2. **Decided 2026-12-24 (Q63). Loading from a link:** with what the system has, WinHTTP on Windows and the libcurl of the system on Linux (6.4).
+1. **Decided 2026-12-24 (S108). The first campaign in 1.0:** all thirteen peoples at once. 1.0 is in no hurry and comes out in a very good state, without beta tests (step 13).
+2. **Decided 2026-12-24 (S107). Loading from a link:** with what the system has, WinHTTP on Windows and the libcurl of the system on Linux (6.4).
 3. **Decided 2026-12-24 (S105, asked as Q64). The list:** one entry, then the page of the peoples. With an addition of the owner: a campaign sets which races can be played, its way may depend on the race, and it
    starts through the usual windows of a new game (#994, step 1b).
-4. **Open, Q79:** does the program look for pictures and sounds of the original in campaigns of others (6.5)? *Proposal: no, the same rule as for mods.*
+4. **Decided 2026-12-24 (S111). Pictures and sounds in campaigns of others:** the same rule as for mods, the program does not judge where they come from (6.5).
 
 Everything else follows from what is decided or can be changed later without breaking a file.
