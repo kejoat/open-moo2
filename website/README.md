@@ -81,7 +81,10 @@ Deployment is automatic: `.github/workflows/pages.yml` builds on pull requests a
   states are written by hand, in `docs/roadmap/README.md` too.
 - **Comparison:** a row or idea of `src/data/comparison.json` with `issue` follows that issue; it also needs `done`, its state after
   the work (rows `menu`, `part`, `known`, `safe`; ideas `have`, `partly`). Closed as not planned = "not a fault" (ideas "not
-  planned"), with a short `reason`. Rows without an issue keep their written `state`. `fixes` = ids of the bug-fix
+  planned"), with a short `reason`; a row with `done` = `open` stays open then (only a hypothesis). `confirmed` = the original has the
+  fault and its issue will repair it: the page adds "repair planned" or "in the works" from the issue. A confirmed fault that stays is
+  `known`. `dropped` with a `reason` = checked, no fault. A `note` must stay true when the issue is closed. The summary at the top of
+  the page counts the rows itself (#887). Rows without an issue keep their written `state`. `fixes` = ids of the bug-fix
   register the line links to. Every English text of a row, an idea or a group (also `note` and `reason`) needs its German one in `de`;
   `check-plans.mjs` stops when one is missing (#713).
 

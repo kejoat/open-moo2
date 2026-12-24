@@ -80,13 +80,19 @@ export function faults(issues: Issue[], fetched: string): { lately: number; all:
 
 /**
  * State of a row of the comparison page. Without an issue, or when the data do not know it, the written state stays.
- * `done` is the state the row gets when its issue is closed as done; "dropped" stands for closed as not planned.
+ * `done` is the state the row gets when its issue is closed as done; "dropped" stands for closed as not planned. Two exceptions (#887):
+ * a fault confirmed in the original says so while its repair is still to come, and a row with `done` "open" stays open when its issue
+ * is closed as not planned: nothing to repair as long as nobody has met the fault in a game.
  */
 export function rowState(row: { state: string; issue?: number; done?: string }, issues: Map<number, Issue>): string {
 	const i = row.issue === undefined ? undefined : issues.get(row.issue);
 	if (!i) return row.state;
-	if (i.state === 'open') return openState(i);
-	return i.state === 'dropped' ? 'dropped' : (row.done ?? row.state);
+	if (i.state === 'open') {
+		const s = openState(i);
+		return row.state === 'confirmed' && s !== 'waiting' ? `confirmed-${s}` : s;
+	}
+	if (i.state === 'dropped') return row.done === 'open' ? 'open' : 'dropped';
+	return row.done ?? row.state;
 }
 
 /** Milestone: its written state until the last of the issues named as its rest is finished. */

@@ -76,6 +76,15 @@ test('state of a row of the comparison page', () => {
 	assert.equal(rowState(row, map(issue(5))), 'planned');
 	assert.equal(rowState(row, map(issue(5, 'done'))), 'menu');
 	assert.equal(rowState(row, map(issue(5, 'dropped'))), 'dropped');
+	// confirmed in the original: the row says so until the repair is there (#887)
+	const real = { ...row, state: 'confirmed' };
+	assert.equal(rowState(real, map()), 'confirmed');
+	assert.equal(rowState(real, map(issue(5))), 'confirmed-planned');
+	assert.equal(rowState(real, map(issue(5, 'open', ['to-merge']))), 'confirmed-works');
+	assert.equal(rowState(real, map(issue(5, 'open', ['needs-owner']))), 'waiting');
+	assert.equal(rowState(real, map(issue(5, 'done'))), 'menu');
+	// only a hypothesis: closed as not planned, but not refuted
+	assert.equal(rowState({ ...row, done: 'open' }, map(issue(5, 'dropped'))), 'open');
 });
 
 test('a milestone is done with the last issue of its rest', () => {
@@ -121,4 +130,7 @@ test('every text of the comparison page needs a German one', () => {
 	assert.match(bad(row, { ...idea, de: { what: 'a', gain: ' ' } }), /'de.what' is the English one[^]*'de.gain' is missing/);
 	assert.match(bad(row, { ...idea, de: { ...idea.de, titel: 'x' } }), /'de.titel' is not a text/);
 	assert.match(bad(row, idea, { title: 'x' }), /group 'x'/);
+	assert.match(bad({ ...row, state: 'confirmed' }, idea), /'confirmed' needs the issue/);
+	assert.match(bad({ ...row, state: 'confirmed', issue: 7, done: 'confirmed' }, idea), /'done' must name/);
+	assert.match(bad({ ...row, state: 'dropped' }, idea), /'dropped' needs a 'reason'/);
 });
