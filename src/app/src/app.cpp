@@ -59,6 +59,7 @@
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/saved_rules.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/app/settings_keeper.hpp"
@@ -766,6 +767,9 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     if (session.sidecar) {
         sc.overlays = session.sidecar->overlays;
         sc.options = session.sidecar->options;
+        sc.kept = session.sidecar->kept;  // what a newer program left in the file goes back into it (#936)
+        sc.unknown = session.sidecar->unknown;
+        sc.format_version = session.sidecar->format_version;
     }
     const OpenWindow* unread = unread_window(session);  // `written` is then the game before it
     sc.journal = session.journal;
@@ -797,6 +801,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     if (session.rules) {
         sc.ruleset = session.rules->ruleset;
         sc.rules_hash = session.rules->rules_hash;
+        sc.own_rules = session.rules->own;
     }
     return sc;
 }
@@ -906,6 +911,23 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                 : "This game is made for more than 8 empires. Classic has 8 at most: it can only be loaded in the "
                   "Remake."};
     }
+    // The rules of the save (#936): what this program cannot give refuses it, before the running game is given up.
+    const auto rules_of_save = [&](Language language) {
+        return check_saved_rules(*save_read, session.rules.get(), language,
+                                 session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
+    };
+    const SavedRules saved_rules = rules_of_save(session.language);
+    if (!saved_rules.log.empty()) {
+        const auto level = saved_rules.answer == RulesAnswer::log ? log::Level::info : log::Level::warn;
+        OPENMOO2_LOG(level, "app", "{}: {}", log::path_str(load_path), saved_rules.log);
+    }
+    if (saved_rules.answer == RulesAnswer::refuse) {
+        return Unexpected<std::string>{saved_rules.text};
+    }
+    std::array<std::string, 2> rules_notice{};
+    if (saved_rules.answer == RulesAnswer::tell) {
+        rules_notice = {rules_of_save(Language::english).text, rules_of_save(Language::german).text};
+    }
     // A game of a campaign: Classic knows none, and damaged parts are told before the running game is given up (#620).
     std::shared_ptr<const CampaignGame> campaign;
     if (save_read->sidecar) {
@@ -1008,6 +1030,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
     }
     session.forget_game();
+    if (saved_rules.answer == RulesAnswer::tell && session.rules_told.insert(saved_rules.once).second) {
+        session.rules_notice = std::move(rules_notice);
+    }
     if (loaded_content) {
         remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game));
     }
@@ -4291,7 +4316,8 @@ Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(cons
     if (!rules) {
         return Unexpected{"rule tables: " + rules.error()};
     }
-    OPENMOO2_LOG_INFO("app", "rule tables '{}' from '{}'", content::kClassicRuleSet, log::path_str(*root));
+    OPENMOO2_LOG_INFO("app", "rule tables '{}' from '{}'{}", content::kClassicRuleSet, log::path_str(*root),
+                      rules->own ? ", not those of the program" : "");
     return std::make_shared<const content::GameRules>(std::move(*rules));
 }
 
@@ -5239,6 +5265,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
         if (!session.data_notice.empty() && !stack.empty() && !stack.fading()) {
             const std::string text = std::exchange(session.data_notice, {});
+            if (auto box = note_box(session, text); box.next) {
+                stack.push(std::move(box.next));
+            }
+        }
+        // The rules of a loaded game are not those it was played with (#936).
+        if (!session.rules_notice[0].empty() && !stack.empty() && !stack.fading() && stack.top()->name() != "video") {
+            const std::string text = render::utf8_to_font_text(
+                std::exchange(session.rules_notice, {}).at(static_cast<std::size_t>(session.language)));
             if (auto box = note_box(session, text); box.next) {
                 stack.push(std::move(box.next));
             }

@@ -75,8 +75,9 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `ruleset` | base rule set id (`classic-1.31`) | required |
 | `overlay` | one overlay rule set per line, in the order applied | repeatable |
 | `option` | one enabled rule option (`fix.*`, `opt.*`, ADR 0006, [`rule-options.md`](rule-options.md)); with a minus before the id one that is off although the Remake always did so (#1030, "Running games" there; older readers keep it) | repeatable |
-| `mod` | `<id> <version> <sha256>` of one active mod (ADR 0009); none exist yet, so no file has this key | repeatable |
+| `mod` | `<id> <version> <sha256>` of one active mod (ADR 0009); none exist yet, so no file has this key, and a file with it is refused ("Other rules") | repeatable |
 | `rules-hash` | SHA-256 of the resolved rule set (as the sidecar) | optional: an import without a sidecar does not know it; the program writes it with the next save |
+| `own-rules` | `yes`: the game was saved while the program ran with the player's own rule tables (#936); see "Other rules" | optional; left out with the tables of the program |
 | `origin` | where the game came from: `new-game` (started in the remake), `original-1.31` (imported from an original save of the 1.31 layout, which 1.40b23 shares) | required |
 | `origin-sha256` | SHA-256 of the imported file | only for imports |
 
@@ -154,6 +155,31 @@ read from there.
   same game is seen and must come with a format or layout version); a hand-written version 1.0 file in the test
   source must load in every later release. From the first release on, each release adds its own file to the suite.
 - **Never a crash:** every error is a value naming the file, the section (tag and offset), the field and the value.
+- **Nothing is lost by saving again** (#936): unknown keys of `META`, `GAME` and `RAND` and unknown ancillary sections go with the game in the session
+  (`save::KeptParts`) into every save it writes. Only when the game itself would not fit into the file any more are they left out, with a warning in the
+  log: a game has to stay savable, whatever a stranger's file brought. The sidecar of a Classic save keeps the lines of a newer version in the same way, and
+  its version number with them.
+
+## Other rules (#936)
+
+The program compares the rules a game was saved with with its own when it loads (`app/saved_rules.hpp`), before the running game is given up. **The shipped tables
+change from version to version**, so another number alone means nothing to a player: every save of yesterday has one. Two things tell more: the key `own-rules`, and
+whether the program itself runs with tables that are not its own (it is built with the number of the shipped files, `content::shipped_rule_set`).
+
+| The save | The program | What happens | Why |
+|---|---|---|---|
+| same `rules-hash`, or none (an import) | any | nothing | the same rules, or nothing to compare |
+| another number, no `own-rules` | its own tables | one line in the log | an update; the game goes on with the newer tables, as always. Saves of before the key land here too |
+| another number, `own-rules yes` | its own tables | a sentence over the map: goes on with the rules of OpenMOO2, and how to get the own tables back | the player would otherwise play another game without knowing. The next save has no mark, so it is said once |
+| another number | the player's own tables | a sentence: goes on with your tables | he started them himself; after the next save the numbers are equal |
+| another number and a higher `remake` version | any | a sentence with both versions | a newer program knows rules this one lacks |
+| a switch (`option`) this program does not know | any version | a sentence with the names (at most three), once per run | two builds of one version can differ; the switch stays in the save, so a program that knows it finds it again |
+| `overlay`, `mod`, or another `ruleset` than `classic-1.31` | any | **refused**, with the names (at most three of each); the lists of saves show the game's name and "needs other rules" before anybody clicks | the game would go on with other rules, and the next save would forget what it needs |
+
+**How often:** a sentence comes at most once while the program runs (for own tables of the player: one in all; else one for each set of rules), and never again for a game that was saved
+since (switches this program does not know stay in the save, so their sentence comes once in each run). Loading never writes, so a game that was refused or told about lies there as before. A run of Classic shows none of the sentences (rule 0), only the log.
+The lists of saves look only at what a save needs, not at the number. A replay is still refused with other rules. The sidecar beside an original save has no `own-rules`: its format is that of Classic
+and stays as it is.
 
 ## Import of an original or community-patch save
 
@@ -204,7 +230,7 @@ effort); its import becomes an own origin value (`community-1.50.25`) and conver
 `to_original_save` builds a `SaveFile` from a Remake save when it **fits the original's limits**: every one of the
 seven tables at layout 1 with the 1.31 record size and slot count, counts within the original's fields (u16), both
 blobs present with the header at 0x25D bytes and the tail long enough for the event table, the generator
-`lcg-1.31`, no game for more than 8 empires, no turn that waits in a battle (`TURN`) and no game of a campaign (`CAMP`). Otherwise the error names the first thing that does not fit ("table ship has 600 slots, the original holds
+`lcg-1.31`, no game for more than 8 empires, no turn that waits in a battle (`TURN`), no game of a campaign (`CAMP`) and none that needs a mod. Otherwise the error names the first thing that does not fit ("table ship has 600 slots, the original holds
 500"). The file is then the 1.31 bytes: tables at their offsets, the counts before the planet, star, player and ship
 tables, the colony count and the named values written into the header, the event table into the tail. A Remake save
 imported from an original save and exported unchanged gives the original file **byte for byte** (tested with

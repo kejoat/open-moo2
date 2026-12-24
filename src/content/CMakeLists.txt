@@ -19,6 +19,22 @@ openmoo2_add_module(content
         src/source.cpp
         src/warnings.cpp
     DEPS openmoo2::sim openmoo2::formats openmoo2::core)
+
+# The rule tables this program is built with, as one number: the program tells the player's own tables from them (#936,
+# shipped_rule_set() in rule_set.cpp makes the same number of the files it finds).
+file(GLOB rule_files CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/data/rules/classic-1.31/*.rules")
+list(SORT rule_files)
+set(rule_text "")
+foreach(rule_file IN LISTS rule_files)
+    file(READ "${rule_file}" text)
+    get_filename_component(name "${rule_file}" NAME)
+    string(APPEND rule_text "${name}\n${text}")
+endforeach()
+string(REPLACE "\r" "" rule_text "${rule_text}")
+string(SHA256 rules_number "${rule_text}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${rule_files})
+set_source_files_properties(src/rule_set.cpp PROPERTIES COMPILE_DEFINITIONS "OPENMOO2_SHIPPED_RULES=\"${rules_number}\"")
+
 if(WIN32)
     target_link_libraries(openmoo2_content PUBLIC advapi32)   # registry (GOG install path, Steam path)
 endif()

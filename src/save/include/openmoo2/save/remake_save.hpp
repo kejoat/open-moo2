@@ -84,14 +84,6 @@ struct RemakeError {
     std::string message{};     // complete text: file, section, field and the values involved
 };
 
-// Parts of a Modern save: mods, tables of records, byte blobs, sections.
-struct RemakeMod {
-    std::string id{};
-    std::string version{};
-    std::string sha256{};
-    friend bool operator==(const RemakeMod&, const RemakeMod&) = default;
-};
-
 // META: who wrote the game and with which rules.
 struct RemakeMeta {
     std::string remake_version{};  // "major.minor.patch" of the writer
@@ -100,6 +92,7 @@ struct RemakeMeta {
     std::vector<std::string> options{};
     std::vector<RemakeMod> mods{};
     std::string rules_hash{};  // 64 lower-case hex digits, empty = not recorded (an import without a sidecar)
+    bool own_rules = false;    // saved with rule tables that are not the program's own (#936)
     std::string origin{std::string{kOriginNewGame}};
     std::string origin_sha256{};  // SHA-256 of the imported file, empty for new games
     std::vector<std::pair<std::string, std::string>> unknown{};
@@ -125,13 +118,6 @@ struct RemakeBlob {
     std::string name{};
     Bytes bytes{};
     friend bool operator==(const RemakeBlob&, const RemakeBlob&) = default;
-};
-
-// A section of a newer minor version this reader does not know (ancillary: kept and written back unchanged).
-struct RemakeSection {
-    std::array<char, 4> tag{};
-    Bytes payload{};
-    friend bool operator==(const RemakeSection&, const RemakeSection&) = default;
 };
 
 // A Modern save in memory.

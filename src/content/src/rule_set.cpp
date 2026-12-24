@@ -10,16 +10,13 @@
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/sha256.hpp"
 
 namespace openmoo2::content {
 namespace {
 
-// Parses every *.rules file of a folder, in name order.
-Expected<std::vector<RuleFile>, std::string> read_folder(const std::filesystem::path& dir) {
-    std::error_code ec;
-    if (!std::filesystem::is_directory(dir, ec)) {
-        return Unexpected{"rule set folder not found: " + dir.string()};
-    }
+// The *.rules files of a folder in name order.
+std::vector<std::filesystem::path> rule_files(const std::filesystem::path& dir, std::error_code& ec) {
     std::vector<std::filesystem::path> files;
     for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
         std::error_code type_error;
@@ -27,13 +24,23 @@ Expected<std::vector<RuleFile>, std::string> read_folder(const std::filesystem::
             files.push_back(it->path());
         }
     }
+    std::sort(files.begin(), files.end());
+    return files;
+}
+
+// Parses every *.rules file of a folder, in name order.
+Expected<std::vector<RuleFile>, std::string> read_folder(const std::filesystem::path& dir) {
+    std::error_code ec;
+    if (!std::filesystem::is_directory(dir, ec)) {
+        return Unexpected{"rule set folder not found: " + dir.string()};
+    }
+    const std::vector<std::filesystem::path> files = rule_files(dir, ec);
     if (ec) {
         return Unexpected{"cannot list " + dir.string() + ": " + ec.message()};
     }
     if (files.empty()) {
         return Unexpected{"no *.rules file in " + dir.string()};
     }
-    std::sort(files.begin(), files.end());
     std::vector<RuleFile> out;
     for (const auto& f : files) {
         std::ifstream in(f, std::ios::binary);
@@ -52,6 +59,20 @@ Expected<std::vector<RuleFile>, std::string> read_folder(const std::filesystem::
 }
 
 }  // namespace
+
+bool shipped_rule_set(const std::filesystem::path& root, std::string_view base) {
+    // The same text src/content/CMakeLists.txt makes its number of: name and content of each file, no carriage returns.
+    std::error_code ec;
+    Sha256 sha;
+    for (const std::filesystem::path& file : rule_files(root / std::string(base), ec)) {
+        std::ifstream in(file, std::ios::binary);
+        std::string text = to_utf8(file.filename()) + "\n";
+        text.append(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        std::erase(text, '\r');
+        sha.update(text);
+    }
+    return !ec && base == kClassicRuleSet && to_hex(sha.finish()) == OPENMOO2_SHIPPED_RULES;
+}
 
 Expected<RuleFile, std::string> load_rule_set(const std::filesystem::path& root, std::string_view base,
                                               const std::vector<std::string>& overlays) {
@@ -105,7 +126,9 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
     GameRules out;
     out.ruleset = std::string{base};
     out.rules_hash = rule_set_hash(*set);
-    OPENMOO2_LOG_DEBUG("content", "game rules: set '{}', {} overlays", log::untrusted(base), overlays.size());
+    out.own = !overlays.empty() || !shipped_rule_set(root, base);
+    OPENMOO2_LOG_DEBUG("content", "game rules: set '{}', {} overlays, own={}", log::untrusted(base), overlays.size(),
+                       out.own);
     // One rule struct per part of the simulation; the first that fails ends the load with its message.
     auto galaxy = sim::GalaxyRules::from_rule_file(*set);
     if (!galaxy) {

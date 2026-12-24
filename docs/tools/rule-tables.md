@@ -187,6 +187,11 @@ the code. Changing a table changes the opponents a seed produces ("modified rule
 tree, or an installed package). A missing or damaged file stops the start with the folder, file, line and value in the
 message (exit code 1); the message of a missing folder lists every place that was searched.
 
+**Your own tables** (another folder, or changed files beside the program): the program sees that they are not those it was built with; line ends do not count, a
+changed comment does. A game saved with them carries a mark, and loading it with other tables tells you so ([`../design/remake-save.md`](../design/remake-save.md)
+"Other rules"). Numbers that never lead to a galaxy (stars out of each other's reach, no orbit for a body, no food anywhere) end the start of a game with a message; the log
+names the tables to look at ([`../re/galaxy-generator.md`](../re/galaxy-generator.md) "Loops and their limits"). The branches of `research.field` must come to an end.
+
 ## For programmers
 
 - `core/rule_file.hpp`: `RuleFile::parse`, `add_base`, `apply_overlay` (text in, no I/O).

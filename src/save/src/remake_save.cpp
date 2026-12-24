@@ -594,7 +594,7 @@ private:
             return e;
         }
         RemakeMeta& m = out_.meta;
-        bool remake = false, ruleset = false, hash = false, origin = false, origin_hash = false;
+        bool remake = false, ruleset = false, hash = false, own = false, origin = false, origin_hash = false;
         for (const auto& [key, value] : pairs) {
             std::optional<RemakeError> e;
             if (key == "remake") {
@@ -633,6 +633,12 @@ private:
                     e = bad_key(s, key, value, "invalid SHA-256 (64 lower-case hex digits)");
                 }
                 (key == "rules-hash" ? m.rules_hash : m.origin_sha256) = value;
+            } else if (key == "own-rules") {
+                e = twice(s, key, own);
+                if (!e && value != "yes") {
+                    e = bad_key(s, key, value, "not \"yes\"");
+                }
+                m.own_rules = true;
             } else if (key == "origin") {
                 e = twice(s, key, origin);
                 if (!e && !is_name(value)) {
@@ -1264,12 +1270,16 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (!m.rules_hash.empty()) {
         (void)w.text_line(meta, "META", "rules-hash", m.rules_hash);
     }
+    if (m.own_rules) {
+        (void)w.text_line(meta, "META", "own-rules", "yes");
+    }
     (void)w.text_line(meta, "META", "origin", m.origin);
     if (!m.origin_sha256.empty()) {
         (void)w.text_line(meta, "META", "origin-sha256", m.origin_sha256);
     }
-    if (auto pe = pairs(meta, "META", m.unknown,
-                        {"remake", "ruleset", "overlay", "option", "mod", "rules-hash", "origin", "origin-sha256"})) {
+    if (auto pe = pairs(
+            meta, "META", m.unknown,
+            {"remake", "ruleset", "overlay", "option", "mod", "rules-hash", "own-rules", "origin", "origin-sha256"})) {
         return Unexpected{*pe};
     }
     // GAME
@@ -1540,6 +1550,14 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.campaign_files = settings->campaign_files;
         out.replay = settings->replay;
         out.invader_prices = settings->invader_prices;
+        out.meta.own_rules = settings->own_rules;
+        if (settings->kept) {  // of a newer program: back into the file as it came
+            out.meta.mods = settings->kept->mods;
+            out.meta.unknown = settings->kept->meta;
+            out.game_unknown = settings->kept->game;
+            out.rand_unknown = settings->kept->rand;
+            out.unknown_sections = settings->kept->sections;
+        }
     }
     out.meta.origin = origin;
     out.meta.origin_sha256 = origin_sha256;
@@ -1709,6 +1727,13 @@ Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::st
                                      "does not fit the original's save: it is a game of a campaign, whose goals the "
                                      "original does not know")};
     }
+    if (!save.meta.mods.empty()) {
+        const RemakeMod& mod = save.meta.mods.front();
+        return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
+                                     std::format("does not fit the original's save: the game needs the mod {} {}, "
+                                                 "which the original does not have",
+                                                 mod.id, mod.version))};
+    }
     if (const RemakeTable* players = save.table("player"); players != nullptr && players->layout == kWideRecordLayout) {
         return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
                                      std::format("does not fit the original's save: {}", kTooManyEmpires))};
@@ -1740,6 +1765,15 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.campaign_files = save.campaign_files;
     sc.replay = save.replay;
     sc.invader_prices = save.invader_prices;
+    sc.own_rules = save.meta.own_rules;
+    KeptParts kept{.mods = save.meta.mods,
+                   .meta = save.meta.unknown,
+                   .game = save.game_unknown,
+                   .rand = save.rand_unknown,
+                   .sections = save.unknown_sections};
+    if (!kept.empty()) {
+        sc.kept = std::make_shared<const KeptParts>(std::move(kept));
+    }
     return sc;
 }
 

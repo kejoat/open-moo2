@@ -247,6 +247,12 @@ std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> regis
         OPENMOO2_LOG_INFO("sim", "rules of the save: {} switches it does not know are on, as the Remake always did",
                           list.on.size() - named);
     }
+    // What a newer program has off says nothing here, but it goes back into the save (#936).
+    for (const std::string& entry : saved) {
+        if (entry.starts_with(kLeftOut) && find_rule_option(registry, entry.substr(1)) == nullptr) {
+            list.on.push_back(entry);
+        }
+    }
     return std::move(list.on);
 }
 

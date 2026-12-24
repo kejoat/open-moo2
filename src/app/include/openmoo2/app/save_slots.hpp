@@ -54,6 +54,9 @@ struct SaveSlot {
     bool remake = false;         // the Remake's own format (else an original save)
     std::string problem{};
     bool newer = false;  // damaged only for this program: a newer one wrote it
+    // Not loadable here either (`damaged`, with its name and date): it needs a mod or rule set this program does not
+    // have (#936). The sentence for the player, by Language; empty = it needs none.
+    std::array<std::string, 2> needs{};
 };
 
 // The sentence for a file of a newer OpenMOO2, in the player's language (UTF-8).

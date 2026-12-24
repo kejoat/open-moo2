@@ -39,8 +39,9 @@ struct RememberedRules {
 [[nodiscard]] std::vector<std::string> saved_options(std::span<const RuleOptionDef> registry,
                                                      const std::vector<std::string>& enabled);
 
-// Reads them back, the enabled ids only. A switch of that kind that the save does not know is on: the game goes on as
-// it was begun, whatever the program learned since.
+// Reads them back: the enabled ids, and with their minus those that the registry does not know, which a newer program
+// has off (they go back into the save). A switch of that kind that the save does not know is on: the game goes on as it
+// was begun, whatever the program learned since.
 [[nodiscard]] std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> registry,
                                                           const std::vector<std::string>& saved);
 
