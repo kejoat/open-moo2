@@ -25,9 +25,11 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "synthetic_save.hpp"
 #include "wide_game.hpp"
 
 using namespace openmoo2;
@@ -564,6 +566,86 @@ TEST_CASE("large galaxy: a new game runs 20 turns and survives the Remake save r
     const sim::TurnReport report = sim::run_turn(*again, tr);
     INFO(report.error);
     CHECK(report.ok);
+}
+
+namespace {
+
+// 100 stars; a colony ship of empire 0 waits at `star`, which that empire holds alone.
+save::SaveFile game_with_colony_ship(std::size_t star) {
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(5), "s.gam");
+    REQUIRE(parsed.has_value());
+    save::SaveFile g = std::move(*parsed);
+    g.header.header_u32_0 = save::kFormatVersion;
+    g.header.colony_slot_high_water = 10;
+    g.header.description = "Synthetic, test";
+    g.header.stardate_x10 = 35100;
+    g.header.raw[0x2B] = g.header.raw[0x2C] = 0;
+    g.header.raw[0x102] = 2;  // difficulty
+    g.stars.resize(100, g.stars[0]);
+    g.planets.resize(500, g.planets[0]);
+    g.star_count = 100;
+    for (save::Star& s : g.stars) {
+        s.raw[0x37] = 0xFF;  // nobody holds it alone
+        s.raw[0x35] = 0;     // nobody has declined
+    }
+    g.stars[star].raw[0x37] = 0;
+    g.players[0].raw[0x24] = 0;
+    std::fill(g.tail.begin() + (save::kReservedOffset - save::kTailOffset), g.tail.end(), std::uint8_t{0});
+    g.tail[save::kReportsDoneOffset - save::kTailOffset] = 0;
+    for (std::size_t k = 0; k < save::kColoniseDoneBytes; ++k) {
+        g.tail[save::kColoniseDoneOffset - save::kTailOffset + k] = 0;
+    }
+    save::Ship& ship = g.ships[3];
+    ship.owner = 0;
+    ship.mode = 0;
+    ship.star_or_trip = static_cast<std::uint16_t>(star);
+    ship.raw[0x11] = 1;                   // a colony ship
+    ship.raw[0x24] = ship.raw[0x25] = 0;  // without an order
+    ship.raw[0x80] = 0;                   // not new in this turn
+    // Written and read once, so that the records and their bytes say the same.
+    const auto bytes = save::serialize_save(g, "big");
+    REQUIRE(bytes.has_value());
+    auto again = save::parse_save(*bytes, "big", save::SaveLayout::of(g));
+    REQUIRE(again.has_value());
+    return std::move(*again);
+}
+
+}  // namespace
+
+TEST_CASE("large galaxy: a star that is done asks no more, also behind star 71 and after loading (#1007)",
+          "[galaxy][large][save]") {
+    for (const std::size_t star : {std::size_t{70}, std::size_t{71}, std::size_t{72}, std::size_t{99}}) {
+        INFO("star " << star);
+        save::SaveFile g = game_with_colony_ship(star);
+        auto ts = save::to_turn_state(g, "big");
+        REQUIRE(ts.has_value());
+        REQUIRE(sim::next_colonise_question(*ts, 0).has_value());
+        ts->colonise_done[star / 8] = static_cast<std::uint8_t>(1U << (star % 8));
+        CHECK_FALSE(sim::next_colonise_question(*ts, 0).has_value());
+        REQUIRE_FALSE(save::apply_turn_state(g, *ts, "big").has_value());
+        const auto after = save::to_turn_state(g, "big");
+        REQUIRE(after.has_value());
+        CHECK(after->colonise_done == ts->colonise_done);
+        CHECK_FALSE(sim::next_colonise_question(*after, 0).has_value());
+        const auto file = save::from_original_save(g, std::nullopt, save::kOriginNewGame, "", "big.omsave");
+        REQUIRE(file.has_value());
+        const auto loaded = save::to_game_save(*file, "big.omsave");
+        REQUIRE(loaded.has_value());
+        const auto later = save::to_turn_state(*loaded, "big.omsave");
+        REQUIRE(later.has_value());
+        CHECK(later->colonise_done == ts->colonise_done);
+    }
+    // A galaxy of the original's size never writes into the reserved block.
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(5), "s.gam");
+    REQUIRE(parsed.has_value());
+    parsed->header.colony_slot_high_water = 10;
+    parsed->header.raw[0x102] = 2;  // difficulty
+    auto ts = save::to_turn_state(*parsed, "small");
+    REQUIRE(ts.has_value());
+    const auto tail = parsed->tail;
+    ts->colonise_done[12] = 0xFF;
+    REQUIRE_FALSE(save::apply_turn_state(*parsed, *ts, "small").has_value());
+    CHECK(parsed->tail == tail);
 }
 
 TEST_CASE("large galaxy: an original-size game keeps the original's layout and export", "[galaxy][large][save]") {

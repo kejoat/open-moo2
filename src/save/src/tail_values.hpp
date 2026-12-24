@@ -84,6 +84,16 @@ inline void put_tail_mask(SaveFile& save, std::size_t offset, unsigned bits) noe
     put_at(save.wide_tail, wide_mask_place(offset), static_cast<std::uint8_t>((bits >> 8U) & 0xFFU));
 }
 
+// The marks "no colonise question left", one bit per star: nine bytes in the original's file. A galaxy with more than
+// 72 stars (only in Remake saves) has the marks of the others in the reserved block at the end, which nobody reads
+// (#1007).
+[[nodiscard]] inline std::size_t colonise_done_bytes(const SaveFile& save) noexcept {
+    return save.stars.size() <= kStarSlots ? kColoniseDoneBytes : decltype(sim::TurnState::colonise_done){}.size();
+}
+[[nodiscard]] constexpr std::size_t colonise_done_place(std::size_t k) noexcept {
+    return k < kColoniseDoneBytes ? kColoniseDoneOffset + k : kReservedOffset + k - kColoniseDoneBytes;
+}
+
 // Byte `b` of record `i` of a list: the first `kept` records are the original's, at `offset`; the others lie at
 // `more_at` of wide_tail.
 struct TailList {

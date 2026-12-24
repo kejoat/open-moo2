@@ -121,8 +121,8 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     for (std::size_t k = 0; k < detail::tail_empires(save); ++k) {
         t.interesting[k] = detail::tail_entry(save, kInterestingOffset, k);
     }
-    for (std::size_t k = 0; k < kColoniseDoneBytes; ++k) {
-        t.colonise_done[k] = tail_u8(save, kColoniseDoneOffset + k);
+    for (std::size_t k = 0; k < detail::colonise_done_bytes(save); ++k) {
+        t.colonise_done[k] = tail_u8(save, detail::colonise_done_place(k));
     }
     // The meeting asks the current player; a save that names no living human there takes the first human.
     const auto human = [&t](int p) { return t.players.u8(p, 0x28) == 100; };
@@ -255,9 +255,9 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
             detail::put_tail_entry(work, kInterestingOffset, k, after.interesting[k]);
         }
     }
-    for (std::size_t k = 0; k < kColoniseDoneBytes; ++k) {
+    for (std::size_t k = 0; k < detail::colonise_done_bytes(save); ++k) {
         if (after.colonise_done[k] != before->colonise_done[k]) {
-            put(kColoniseDoneOffset + k, after.colonise_done[k], 1);
+            put(detail::colonise_done_place(k), after.colonise_done[k], 1);
         }
     }
     save = std::move(work);
