@@ -193,34 +193,36 @@ played in DOSBox. Weapons and specials by number. **Classic** has the same behav
 
 Reports of players and fan patches (the numbers R... are the lines of the website's comparison), each measured with the original's own 1.31
 routines in the routine oracle on one save; *live* = also seen in the running game. No switch is built yet unless one is named; Classic "None" does
-the same as the original except R105 and R114.
+the same as the original except R105 and R114. Corrected 2026-12-24 after a second look: a state set by hand counts only when a played turn can reach
+it. *Played* = the state stands in a save of a whole game recorded in the original (DOSBox, one save a turn), or follows from one by ordinary orders
+(R111 to R113: item 11 built; R115: colonists sent). R116 and R131 have no such way yet and are hypotheses.
 
 | ID | Where | Original does | Mark |
 |---|---|---|---|
 | R103 | research box (U9) | **refuted** as a gain: the box writes 1 or 2 too much into the colony, the whole turn gives the same points with and without looks | verified |
 | R105 | build screen, key B (0xB2542) | a line picked before the purchase stays picked, so a click in the lists puts the new item before the bought one, which gives it the bought production | verified, live |
 | R107 | last item of a list (B4) | the surplus is kept as progress and the whole production of the turn is paid as trade goods too; `fix.turn.economy_step_first` | verified |
-| R109 | who may settle (0xE6170) | only the kind of the first ship met (highest record) is noted: a colony ship hides an outpost ship when only bodies for outposts are free, an outpost ship hides a colony ship when only an own outpost is left | verified, live |
+| R109 | who may settle (0xE6170) | only the kind of the first ship met (highest record) is noted: a colony ship hides an outpost ship when only bodies for outposts are free, an outpost ship hides a colony ship when only an own outpost is left | verified, live, played |
 | R110 | building 11 in the ship list (B16) | the entry stays one click too long, does not come back, and items in other colonies of the star are not counted; `fix.ui.queue_moves` for the first two | verified |
-| R111 | building 11 | the list counts foreign outposts as free (0xAFE6E), the claim step only own ones (0xE60C8): the finished base is paid back at once, with a message | verified |
-| R112, R113 | founding question (0xFDB01) | when the star is full after a founding the other bases are paid back without a message; one YES to the give-up question, which names 100, gives back all | verified |
+| R111 | building 11 | the list counts foreign outposts as free (0xAFE6E), the claim step only own ones (0xE60C8): the finished base is paid back at once, with a message | verified, played |
+| R112, R113 | founding question (0xFDB01) | when the star is full after a founding the other bases are paid back without a message; one YES to the give-up question, which names 100, gives back all | verified, played |
 | R114 | selling a building (Q12) | the job memory keeps the old output of the people until another colony is calculated | verified, live |
-| R115 | colonists to another colony (0xBA5DA) | the farm test reads the fields of the colony they leave | verified (test), static (caller) |
-| R116 | settlers (0xFED77) | only people whose own limit is not above the settler's are counted, so a race with a lower limit gets into a full colony; built androids are right | verified |
-| R117 | garrison (0xE3616) | with more people than the planet's size value a unit is trained every five turns and one is disbanded in the next | verified |
-| R118 | founding | the sums are made before the ship is removed (an outpost makes none): the used command points stay too high until the next calculation | verified |
-| R119 | building 16 (0xDF66F) | with several groups of people it spends more production than there is: down to -10 in 3000 colonies | verified |
+| R115 | colonists to another colony (0xBA5DA) | the farm test reads the fields of the colony they leave | verified (whole routine), played |
+| R116 | settlers (0xFED77) | only people whose own limit is not above the settler's are counted, so the routine lets a race with a lower limit into a full colony; built people (kind 8) are right | routine verified, **hypothesis** for play: no recorded game has such a colony |
+| R117 | garrison (0xE3616) | with more people than the planet's size value a unit is trained every five turns and one is disbanded in the next | verified, played |
+| R118 | founding | the sums are made before the ship is removed (an outpost makes none): the used command points stay too high until the next calculation | verified, played |
+| R119 | building 16 (0xDF66F) | when the production does not cover the missing food the steps go on spending, one race is enough: -24 in a colony of 22 people with 2 workers | verified |
 | R120 | refit windows | they show the stored cost of a new ship; the refit price stands only in the list afterwards; its lowest value (a quarter of the hull) has no government discount | verified |
 | R121 | discount as a profit | not reproduced (**open**) | - |
 | R122 | spy without room | 101 BC for 100 production, all spies leave the list, the item behind is lost | verified |
-| R123 | research without a target | the points of the turn are lost | verified, live |
+| R123 | research without a target | the points of the turn are lost | verified, live, played |
 | R124 | repeatable fields | cost 15000 + 10000 per finished level; the box shows 10000 more | verified |
-| R125 | turn estimate (0xE1F24) | one turn too many while the points are not above the cost: 100 % beside 2 turns | verified, live |
-| R126 | technology rule (0x5E481) | race pick +0x8B0 excludes nothing; app 4 only gives the repair after a battle which the pick has already | verified (rule) |
-| R127 | REFIT | needs the fields 22 and 23, not a drive: refused although a new warship can be built | verified |
-| R128 | surrender (0xE4B5F) | hands over the apps 1 to 82 only (the number of fields as the limit) | verified |
-| R130 | deficit scrapping (0xEDDF7) | the sums are made while the scrapped ship still counts: always one ship more than needed | verified |
-| R131 | scrapping on the fleets screen (0x74AFE) | the sum is cut to 16 bits: 37500 gives nothing, without a question; 67500 gives 1964 | verified |
+| R125 | turn estimate (0xE1F24) | one turn too many while the points are not above the cost: 100 % beside 2 turns | verified, live, played |
+| R126 | technology rule (0x5E481) | race pick +0x8B0 excludes nothing; app 4 only gives the repair after a battle which the pick has already | verified (rule, battle end), played; no other reader: static |
+| R127 | REFIT | needs the fields 22 and 23; after an early start warships can be built with 22 alone, REFIT waits for 23 | verified, played |
+| R128 | surrender (0xE4B5F) | hands over the apps 1 to 82 only (the number of fields as the limit). It happens when the human refuses the council's ruling or gives up, so with one human the heir is a computer empire | verified |
+| R130 | deficit scrapping (0xEDDF7) | the sums are made while the scrapped ship still counts: one ship more than needed when the money for the ships does not cover the debt (1 of 14 debts in recorded games) | verified, played |
+| R131 | scrapping on the fleets screen (0x74AFE) | the sum is cut to 16 bits: 37500 gives nothing, without a question; 67500 gives 1964 | routine verified, **hypothesis** for play: the richest fleet at one star in 2412 saves would bring 3604 |
 | R132 | the capital, building 9 | **refuted**: after the home world is lost every other own colony can build it at once; only a home world without people whose building 9 still stands blocks it | verified |
 
 ## 3. The plural colony ship line (issue #167)
