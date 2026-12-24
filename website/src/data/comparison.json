@@ -860,7 +860,7 @@
 					"when": "Capture it during its last turn",
 					"want": "It stays with the new owner",
 					"de": {
-						"see": "Ein Schiff auf dem Rückzug, das von Enterfähren erobert wurde, verschwindet trotzdem",
+						"see": "Ein Schiff auf dem Rückzug, das von Shuttles mit Soldaten erobert wurde, verschwindet trotzdem",
 						"when": "Du eroberst es in seiner letzten Runde",
 						"want": "Es bleibt beim neuen Besitzer"
 					},
@@ -1137,7 +1137,7 @@
 					"when": "Network battle",
 					"want": "Same result",
 					"de": {
-						"see": "Die Spiele laufen auseinander, wenn Enterfähren von Gedankenlesern ein drehendes Schiff erobern",
+						"see": "Die Spiele laufen auseinander, wenn Shuttles von Gedankenlesern ein drehendes Schiff erobern",
 						"when": "Kampf im Netzwerk",
 						"want": "Dasselbe Ergebnis"
 					},
@@ -1207,7 +1207,7 @@
 					"when": "Capture the last enemy ship that way",
 					"want": "Battle ends",
 					"de": {
-						"see": "Der Netzwerkkampf hängt, nachdem Enterfähren das letzte Schiff erobert haben",
+						"see": "Der Netzwerkkampf hängt, nachdem Shuttles das letzte Schiff erobert haben",
 						"when": "Du eroberst so das letzte Schiff des Gegners",
 						"want": "Der Kampf endet"
 					},
@@ -1547,8 +1547,8 @@
 					"when": "Build screen, after queueing bases in the system",
 					"want": "Button is right",
 					"de": {
-						"see": "Der Knopf für die Koloniebasis (sie besiedelt einen Planeten im selben System) fehlt oder ist falsch; der Klick fügt einen anderen Auftrag hinzu",
-						"when": "In der Bauliste, nachdem in dem System schon Koloniebasen bestellt sind",
+						"see": "Der Knopf für die Siedlungsbasis (sie besiedelt einen Planeten im selben System) fehlt oder ist falsch; der Klick fügt einen anderen Auftrag hinzu",
+						"when": "In der Bauliste, nachdem in dem System schon Siedlungsbasen bestellt sind",
 						"want": "Der Knopf stimmt"
 					},
 					"kind": "original",
@@ -1561,7 +1561,7 @@
 					"when": "The remaining bodies hold foreign outposts",
 					"want": "Not offered",
 					"de": {
-						"see": "Eine Koloniebasis wird verschrottet, obwohl ein Planet frei schien",
+						"see": "Eine Siedlungsbasis wird verschrottet, obwohl ein Planet frei schien",
 						"when": "Auf den übrigen Himmelskörpern stehen fremde Außenposten",
 						"want": "Sie wird nicht angeboten"
 					},
@@ -1575,7 +1575,7 @@
 					"when": "Two bases finish at one star with one free planet, or the planet choice is cancelled",
 					"want": "Message about it",
 					"de": {
-						"see": "Eine fertige Koloniebasis verschwindet ohne ein Wort",
+						"see": "Eine fertige Siedlungsbasis verschwindet ohne ein Wort",
 						"when": "Zwei Basen werden an einem Stern mit nur einem freien Planeten fertig, oder du brichst die Wahl des Planeten ab",
 						"want": "Eine Meldung darüber"
 					},
@@ -1589,7 +1589,7 @@
 					"when": "Two bases waiting, cancel the first choice",
 					"want": "One is given up",
 					"de": {
-						"see": "Gibst du eine Koloniebasis auf, sind alle fertigen Basen an diesem Stern weg, obwohl die Frage nur eine nennt",
+						"see": "Gibst du eine Siedlungsbasis auf, sind alle fertigen Basen an diesem Stern weg, obwohl die Frage nur eine nennt",
 						"when": "Zwei Basen warten, du brichst die erste Wahl ab",
 						"want": "Nur eine wird aufgegeben"
 					},
