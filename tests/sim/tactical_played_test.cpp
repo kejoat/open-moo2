@@ -109,7 +109,7 @@ std::string replay(const Case& c, const CombatRules& rules, const TacticalRules&
 }
 
 // With both fixes (Q8, Q9) the battle must play without an unmodelled path and end the same with the effects on and
-// off; "" when it does, else the difference.
+// off and at both speeds of the animations; "" when it does, else the difference.
 std::string fixed_replay(const Case& c, const CombatRules& rules, const TacticalRules& tactical) {
     auto on = parse_tactical_state(c.start);
     auto off = parse_tactical_state(c.start);
@@ -129,6 +129,16 @@ std::string fixed_replay(const Case& c, const CombatRules& rules, const Tactical
         on->state.combat.rng.seed() != off->state.combat.rng.seed() ||
         on->state.combat.ships.bytes() != off->state.combat.ships.bytes()) {
         return "the effects setting changes the battle";
+    }
+    // Nor does the speed of the animations (#744).
+    auto speed = parse_tactical_state(c.start);
+    speed->state.super_fast = 1 - speed->state.super_fast;
+    TacticalBattle d(speed->state, rules, tactical, speed->pictures, fixes);
+    const auto rd = d.play(100);
+    if (ra.result != rd.result || ra.rounds != rd.rounds ||
+        on->state.combat.rng.seed() != speed->state.combat.rng.seed() ||
+        on->state.combat.ships.bytes() != speed->state.combat.ships.bytes()) {
+        return "the speed setting changes the battle";
     }
     return {};
 }
@@ -157,7 +167,9 @@ TEST_CASE("tactical: played battles of the original are reproduced (needs OPENMO
         const std::string err = replay(c, *rules, *tactical, 0);
         INFO(entry.path().filename().string() << err);
         CHECK(err.empty());
-        CHECK(fixed_replay(c, *rules, *tactical).empty());
+        const std::string fixed = fixed_replay(c, *rules, *tactical);
+        INFO(fixed);
+        CHECK(fixed.empty());
         // negative control: another random start state must not give the same battle
         if (!replay(c, *rules, *tactical, 1).empty()) {
             ++seed_changed_fails;

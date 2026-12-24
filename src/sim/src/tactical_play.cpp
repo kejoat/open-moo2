@@ -377,7 +377,7 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                                 snap_view(S.u8(t, sf::grid_x), S.u8(t, sf::grid_y));  // 0xad98a with the effects on
                             }
                             // 2: fewer frames at the faster flight, which turn the target of weapon 0x22 less (Q9)
-                            const int frames = s_.super_fast == 1 && !options_.screen_independent_rules ? 2 : 1;
+                            const int frames = fast_steps() ? 2 : 1;
                             const int before = S.u8(i, slot_off(k, sf::w_shots));
                             c_.special_weapon(i, dx, dy, t, k, flag, fx ? frames : 0);
                             if (S.i16(i, slot_off(k, sf::w_id)) == kWeaponFreeze) {
@@ -752,7 +752,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             }
         } else {
             s_.moving = a;
-            const int step = s_.network != 0 || s_.super_fast == 1 ? 2 : 1;
+            const int step = s_.network != 0 || fast_steps() ? 2 : 1;
             for (int f = 0; f <= s16(pic.frames); f += step) {
                 if ((kind == 3 || kind == 4) && S.u8(a, sf::removed) != 5) {
                     // the exploding ship fades out; at 1 % or less it is removed during the animation
@@ -782,7 +782,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
                         shaken.push_back({h.ship, dx, rnd(5) - 3});
                     }
                 }
-                if (shown) {
+                if (shown && step_shown(f + 1, 2)) {
                     tell({.kind = TacticalEvent::Kind::blast_step, .ship = a, .frame = f, .shaken = std::move(shaken)});
                 }
             }
@@ -1166,7 +1166,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
                       .y2 = ey});
                 // Q8: the animation (ten frames, every second one at the faster flight) dissolves the ship at both
                 // places; every partly dissolved picture takes a draw from the game's stream.
-                for (int frame = 0; frame < 10 && !options_.explosion_draws; frame += s_.super_fast == 1 ? 2 : 1) {
+                for (int frame = 0; frame < 10 && !options_.explosion_draws; frame += fast_steps() ? 2 : 1) {
                     if (frame > 0) {
                         (void)rnd(1000);
                         (void)rnd(1000);
@@ -1199,7 +1199,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
     }
     const int sx = s16(S.u8(i, sf::grid_x) * 20);
     const int sy = s16(S.u8(i, sf::grid_y) * 20);
-    const int step = s_.network != 0 ? 6 : s_.super_fast == 1 ? 12 : 2;
+    const int step = s_.network != 0 ? 6 : fast_steps() ? 12 : 2;
     s_.moving = i;
     // Flight states of the screen loop that the rules keep.
     if (s_.fast_forward == 0) {  // the screen pass before the flight leaves these two words set
@@ -1241,7 +1241,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
             }
             std::tie(cx, cy) = interpolate(cx, cy, sx, sy, ex, ey, step);
             const std::vector<int> arrived = stacks_follow(i, s16(cx + ox), s16(cy + oy), step);
-            if (listener_ && s_.fast_forward == 0) {
+            if (listener_ && s_.fast_forward == 0 && (step_shown(n, 6) || (cx == ex && cy == ey))) {
                 tell({.kind = TacticalEvent::Kind::flight_step,
                       .ship = i,
                       .x = cx,
@@ -2247,7 +2247,7 @@ void TacticalBattle::launch_missile(int a, int t, int k, int flag) {
 void TacticalBattle::launch_fx(int m, int x, int y, int flag) {
     RecordTable& K = stacks();
     const int first = K.i16(m, mf::target);
-    const int step = s_.super_fast == 1 || s_.network != 0 ? 9 : 3;
+    const int step = fast_steps() || s_.network != 0 ? 9 : 3;
     int limit = 8;
     const int w = K.i16(m, mf::weapon);
     if (w == 0x13 || w == 0x28) {
@@ -2260,7 +2260,7 @@ void TacticalBattle::launch_fx(int m, int x, int y, int flag) {
     int hit = 0;
     for (int i = 0; s16(i) < limit && hit == 0 && !stopped(); i += step) {
         hit = move_missile(m, x, y, step * 4) & 0xFF;
-        if (effects_on()) {
+        if (effects_on() && (hit != 0 || step_shown(i / step, 3))) {
             tell({.kind = TacticalEvent::Kind::stacks_step});
         }
         if (s16(flag) == 1) {
@@ -2623,7 +2623,7 @@ TacticalBattle::Impact TacticalBattle::impact_test(int i, int ex, int ey) {
     const auto [ox, oy] = center_offsets(i);
     const int sx = s16(S.u8(i, sf::grid_x) * 20);
     const int sy = s16(S.u8(i, sf::grid_y) * 20);
-    const int step = s_.super_fast == 1 || s_.network != 0 ? 12 : 2;
+    const int step = fast_steps() || s_.network != 0 ? 12 : 2;
     int cx = sx;
     int cy = sy;
     int f = facing16(sx, sy, ex, ey);
