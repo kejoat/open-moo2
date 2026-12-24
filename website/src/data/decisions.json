@@ -2,6 +2,28 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q68",
+			"when": "later",
+			"issue": 288,
+			"title": "Campaign editor: which font for reading and writing long texts?",
+			"asked": "2026-12-24",
+			"about": "You decided (S54) that the campaign editor gets a well readable free font whose name you approve first. The game's own fonts stay for headings, buttons and everything the player of a campaign sees; this font is for the fields in which authors write, for tables of texts and for letters the game's fonts do not have. It is not loaded as a font file by the game: a tool of ours makes pictures of the letters when the program is built. All three have the SIL Open Font License 1.1: free, also in a program that is sold, as long as the licence text is included. Facts, looked up on 2026-12-24. Inter (github.com/rsms/inter): made for screens; version 4.1 of 2024-11-16, no change since 2024-11-19; Latin, Greek and Cyrillic letters. Open Sans (github.com/googlefonts/opensans): widely used, last change 2026-11-10; Latin, Greek, Cyrillic and Hebrew. Titillium Web (in github.com/google/fonts, by the Accademia di Belle Arti di Urbino): last change there 2026-11-04; Latin letters only. A font has no security holes of its own here, because no strange font is ever opened.",
+			"pictures": [
+				{ "title": "The same texts in the same sizes", "note": "Real samples of the fonts, drawn with test texts. The frame is only a drawing.", "images": [
+					{ "file": "q68-1.webp", "label": "A, Inter", "alt": "Sample of the font Inter: heading, two paragraphs in English and German, small sizes, letters that are easily mixed up, Greek and Cyrillic", "width": 960, "height": 540 },
+					{ "file": "q68-2.webp", "label": "B, Open Sans", "alt": "The same sample in the font Open Sans", "width": 960, "height": 540 },
+					{ "file": "q68-3.webp", "label": "C, Titillium Web", "alt": "The same sample in the font Titillium Web; Greek and Cyrillic come from another font", "width": 960, "height": 540 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Inter", "means": "Large, clear small letters; the smallest size is the easiest to read of the three. Runs a little wider. Capital I and small l look almost alike; the font brings a second form of the letters that we can use instead." },
+				{ "key": "b", "name": "Open Sans", "means": "Soft and familiar, a little narrower than Inter, still being looked after. It looks more like a website than like a console." },
+				{ "key": "c", "name": "Titillium Web", "means": "The technical shape fits the look of the game best, and it is the narrowest, so more text fits. But Greek and Cyrillic letters are missing: for such languages a second font would be needed beside it." }
+			],
+			"recommend": "a",
+			"why": "Authors read small text here for hours, and one font is enough for many languages. The look of the game comes from the frames, headings and buttons anyway."
+		},
+		{
 			"id": "Q67",
 			"when": "later",
 			"issue": 158,

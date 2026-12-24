@@ -63,3 +63,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q66-1.webp | The same four cases under each choice: A: refuse, and offer the recipe, for question Q66 | own drawn sketch, nothing of the game in it, 2026-12-24 |
 | decisions/q66-2.webp | The same four cases under each choice: B: refuse only exact copies, for question Q66 | own drawn sketch, nothing of the game in it, 2026-12-24 |
 | decisions/q66-3.webp | The same four cases under each choice: C: refuse, without a recipe, for question Q66 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q68-1.webp | The same texts in the same sizes: A, Inter, for question Q68 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q68-2.webp | The same texts in the same sizes: B, Open Sans, for question Q68 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q68-3.webp | The same texts in the same sizes: C, Titillium Web, for question Q68 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
