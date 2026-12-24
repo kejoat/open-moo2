@@ -12,7 +12,7 @@
        int nx = gnext(n);
        if (nx == 0)
          return &absentkey;  /* not found */
-+      if (++walked % 64 == 0) openmoo2_lua_compare_bytes(1024);
++      if (++walked % 8 == 0) openmoo2_lua_work(8);
        n += nx;
      }
    }
@@ -23,7 +23,7 @@
 -      while (othern + gnext(othern) != mp)  /* find previous */
 +      size_t walked = 0;  /* OpenMOO2: as in 'getgeneric' */
 +      while (othern + gnext(othern) != mp) {  /* find previous */
-+        if (++walked % 64 == 0) openmoo2_lua_compare_bytes(1024);
++        if (++walked % 8 == 0) openmoo2_lua_work(8);
          othern += gnext(othern);
 +      }
        gnext(othern) = cast_int(f - othern);  /* rechain to point to 'f' */
@@ -40,7 +40,7 @@
      else {
        int nx = gnext(n);
        if (nx == 0) break;
-+      if (++walked % 64 == 0) openmoo2_lua_compare_bytes(1024);
++      if (++walked % 8 == 0) openmoo2_lua_work(8);
        n += nx;
      }
    }
@@ -56,7 +56,23 @@
        int nx = gnext(n);
        if (nx == 0)
          return &absentkey;  /* not found */
-+      if (++walked % 64 == 0) openmoo2_lua_compare_bytes(1024);
++      if (++walked % 8 == 0) openmoo2_lua_work(8);
        n += nx;
      }
+   }
+@@ -1251,6 +1260,7 @@
+   lua_Unsigned j = (incr <= l_castS2U(LUA_MAXINTEGER) - i) ? i + incr : i + 1;
+   rnd >>= n;  /* used 'n' bits from 'rnd' */
+   while (!hashkeyisempty(t, j)) {  /* repeat until an absent t[j] */
++    openmoo2_lua_work(1);  /* OpenMOO2: '#' of a table made for it asks for 126 keys */
+     i = j;  /* 'i' is a present index */
+     if (j <= l_castS2U(LUA_MAXINTEGER)/2 - 1) {
+       j = j*2 + (rnd & 1);  /* try again with 2j or 2j+1 */
+@@ -1267,6 +1277,7 @@
+   /* i < j  &&  t[i] present  &&  t[j] absent */
+   while (j - i > 1u) {  /* do a binary search between them */
+     lua_Unsigned m = (i + j) / 2;
++    openmoo2_lua_work(1);  /* OpenMOO2: as above */
+     if (hashkeyisempty(t, m)) j = m;
+     else i = m;
    }

@@ -12,7 +12,7 @@
          changewhite(ts);  /* resurrect it */
        return ts;
      }
-+    if (++walked % 64 == 0) openmoo2_lua_compare_bytes(1024);
++    if (++walked % 8 == 0) openmoo2_lua_work(8);
    }
    /* else must create a new string */
    if (tb->nuse >= tb->size) {  /* need to grow string table? */

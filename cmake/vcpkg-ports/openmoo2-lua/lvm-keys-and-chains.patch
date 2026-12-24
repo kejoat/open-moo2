@@ -9,7 +9,15 @@
  
  
  /*
-@@ -340,6 +340,11 @@
+@@ -312,6 +312,7 @@
+       tag = luaT_callTMres(L, tm, t, key, val);  /* call it */
+       return tag;  /* return tag of the result */
+     }
++    openmoo2_lua_work(1);  /* OpenMOO2: every step of the chain is charged */
+     t = tm;  /* else try to access 'tm[key]' */
+     luaV_fastget(t, key, s2v(val), luaH_get, tag);
+     if (!tagisempty(tag))
+@@ -340,6 +341,11 @@
        Table *h = hvalue(t);  /* save 't' table */
        tm = fasttm(L, h->metatable, TM_NEWINDEX);  /* get metamethod */
        if (tm == NULL) {  /* no metamethod? */
@@ -21,3 +29,11 @@
          sethvalue2s(L, L->top.p, h);  /* anchor 't' */
          L->top.p++;  /* assume EXTRA_STACK */
          luaH_finishset(L, h, key, val, hres);  /* set new value */
+@@ -360,6 +366,7 @@
+       luaT_callTM(L, tm, t, key, val);
+       return;
+     }
++    openmoo2_lua_work(1);  /* OpenMOO2: every step of the chain is charged */
+     t = tm;  /* else must repeat assignment over 'tm' */
+     /* do the equivalent to 'luaV_fastset', but saving 'h' */
+     if (!ttistable(t))
