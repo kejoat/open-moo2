@@ -68,5 +68,5 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q68-3.webp | The same texts in the same sizes: C, Titillium Web, for question Q68 | own drawn sketch or font sample, nothing of the game in it, 2026-12-24 |
 | decisions/q69-1.webp | What each choice gives first: A: page 4 of 5 of the guide, for question Q69 | own drawn sketch or font sample, nothing of the game in it, 2026-12-24 |
 | decisions/q69-2.webp | What each choice gives first: B: the console, only as a scheme, for question Q69 | own drawn sketch or font sample, nothing of the game in it, 2026-12-24 |
-| decisions/q70-1.webp | The same page in both frames: a: frame of the main screen, for question Q70 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q70-2.webp | The same page in both frames: b: flat frame, for question Q70 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q70-1.webp | The same page in both frames: a: frame of the main screen, for question Q70 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q70-2.webp | The same page in both frames: b: flat frame, for question Q70 | own drawn sketch, nothing of the game in it, 2026-12-24 |
