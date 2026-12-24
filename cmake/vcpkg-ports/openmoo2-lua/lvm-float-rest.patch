@@ -1,0 +1,10 @@
+--- a/src/lvm.c
++++ b/src/lvm.c
+@@ -806,6 +806,7 @@
+ */
+ lua_Number luaV_modf (lua_State *L, lua_Number m, lua_Number n) {
+   lua_Number r;
++  openmoo2_lua_work(8);  /* OpenMOO2: 'fmod' goes through up to 2000 bits */
+   luai_nummod(L, m, n, r);
+   return r;
+ }

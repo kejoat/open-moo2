@@ -12,7 +12,7 @@
          if (*(p++) == L_ESC && p < ms->p_end)
            p++;  /* skip escapes (e.g. '%]') */
        } while (*p != ']');
-+      if (p - start > 16) openmoo2_lua_match_steps(ms->L, (size_t)(p - start) / 4);
++      openmoo2_lua_match_steps(ms->L, (size_t)(p - start) / 4);
        return p+1;
      }
      default: {
@@ -22,7 +22,7 @@
        case L_ESC: return match_class(c, cast_uchar(*(p+1)));
 -      case '[': return matchbracketclass(c, p, ep-1);
 +      case '[':  /* OpenMOO2: a class can be as long as the pattern */
-+        if (ep - p > 16) openmoo2_lua_match_steps(ms->L, (size_t)(ep - p) / 8);
++        openmoo2_lua_match_steps(ms->L, (size_t)(ep - p) / 8);
 +        return matchbracketclass(c, p, ep-1);
        default:  return (cast_uchar(*p) == c);
      }

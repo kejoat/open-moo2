@@ -4,7 +4,15 @@
  size_t luaO_str2num (const char *s, TValue *o) {
    lua_Integer i; lua_Number n;
    const char *e;
-+  openmoo2_lua_compare_bytes(strlen(s) * 4);  /* OpenMOO2: reading a long text is charged */
++  openmoo2_lua_work(4 + strlen(s));  /* OpenMOO2: reading a number is charged */
    if ((e = l_str2int(s, &i)) != NULL) {  /* try as an integer */
      setivalue(o, i);
    }
+@@ -452,6 +453,7 @@
+ unsigned luaO_tostringbuff (const TValue *obj, char *buff) {
+   int len;
+   lua_assert(ttisnumber(obj));
++  openmoo2_lua_work(ttisinteger(obj) ? 4 : 100);  /* OpenMOO2: writing a number is charged */
+   if (ttisinteger(obj))
+     len = lua_integer2str(buff, LUA_N2SBUFFSZ, ivalue(obj));
+   else

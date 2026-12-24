@@ -21,6 +21,8 @@ namespace openmoo2::scripting {
 
 namespace {
 
+constexpr std::uint64_t kFmodCost = 8;  // as for '%' in the port patch lvm-float-rest
+
 // Calls the wrapped function (upvalue 1) with all arguments and returns all its results.
 int call_original(lua_State* lua) {
     const int count = lua_gettop(lua);
@@ -207,13 +209,17 @@ int room_string_values(lua_State* lua) {
     return call_original(lua);
 }
 
+// Goes over the characters to the one that is asked for and then over the rest of that character: all continuation
+// bytes after it, whichever way it went.
 int room_utf8_offset(lua_State* lua) {
     std::size_t length = 0;
     luaL_checklstring(lua, 1, &length);
     const lua_Integer n = luaL_checkinteger(lua, 2);
     const lua_Integer fallback = n >= 0 ? 1 : static_cast<lua_Integer>(length) + 1;
     const std::uint64_t start = string_position(luaL_optinteger(lua, 3, fallback), length + 1);
-    charge(lua, (n > 0 ? byte_span(start, length) : byte_span(1, start)) / 4);
+    const std::uint64_t forwards = byte_span(start, length);
+    const std::uint64_t backwards = byte_span(1, start);
+    charge(lua, (n > 0 ? forwards : n < 0 ? 2 * backwards : backwards + forwards) / 4);
     return call_original(lua);
 }
 
@@ -240,12 +246,16 @@ int room_utf8_codes(lua_State* lua) {
     return results;
 }
 
+// What writing one value costs, in instructions: fractions can have 400 digits, anything else at most 100 signs.
+constexpr std::uint64_t kFormatFloatCost = 100;
+constexpr std::uint64_t kFormatOtherCost = 8;
+
 // string.format: no addresses (%p, and %s of a table), no NaN or infinity, which every C library writes differently.
 int room_string_format(lua_State* lua) {
     std::size_t length = 0;
     const char* raw = luaL_checklstring(lua, 1, &length);
     const std::string_view format(raw, length);
-    std::uint64_t bytes = length;
+    std::uint64_t cost = length / 4;
     int argument = 1;
     for (std::size_t i = 0; i < format.size(); ++i) {
         if (format[i] != '%') {
@@ -265,19 +275,23 @@ int room_string_format(lua_State* lua) {
         if (format[i] == 'p') {
             return luaL_error(lua, "string.format: '%%p' is not allowed");
         }
-        if (std::string_view("aAeEfFgG").find(format[i]) != std::string_view::npos &&
-            lua_type(lua, argument) == LUA_TNUMBER && !std::isfinite(lua_tonumber(lua, argument))) {
+        // Also a text can be infinite: '1e999'.
+        const bool fraction = std::string_view("aAeEfFgG").find(format[i]) != std::string_view::npos;
+        if (fraction && lua_isnumber(lua, argument) != 0 && !std::isfinite(lua_tonumber(lua, argument))) {
             return luaL_error(lua, "string.format: argument %d is NaN or infinite", argument);
         }
+        cost += fraction || format[i] == 'q' ? kFormatFloatCost : kFormatOtherCost;
         if (format[i] == 's' && has_address(lua_type(lua, argument))) {
             push_text(lua, argument);
             lua_replace(lua, argument);
         }
         if (lua_type(lua, argument) == LUA_TSTRING) {
-            bytes += lua_rawlen(lua, argument);  // read as a whole, even when only a part is written
+            // Read as a whole, even when only a part is written; %q writes some bytes with several signs each.
+            const std::uint64_t size = lua_rawlen(lua, argument);
+            cost += format[i] == 'q' ? size : size / kBytesPerInstruction;
         }
     }
-    Room::of(lua).charge_bytes(lua, bytes);
+    charge(lua, cost);
     return call_original(lua);
 }
 
@@ -288,6 +302,14 @@ int room_string_format(lua_State* lua) {
 int room_table_create(lua_State* lua) {
     const auto slots = [](lua_Integer size) { return size > 0 ? static_cast<std::uint64_t>(size) : 0; };
     charge(lua, slots(luaL_checkinteger(lua, 1)) + slots(luaL_optinteger(lua, 2, 0)));
+    return call_original(lua);
+}
+
+// --- math ---
+
+// The rest of two fractions takes one step for every bit between them in some C libraries.
+int room_math_fmod(lua_State* lua) {
+    charge(lua, kFmodCost);
     return call_original(lua);
 }
 
@@ -401,6 +423,7 @@ void open_room_library(lua_State* lua) {
     lua_getfield(lua, -1, LUA_MATHLIBNAME);
     keep_only(lua, {"abs", "ceil", "floor", "fmod", "huge", "max", "maxinteger", "min", "mininteger", "pi", "sqrt",
                     "tointeger", "type", "ult"});
+    wrap(lua, "fmod", guarded<room_math_fmod>);
     lua_pop(lua, 2);
     copy_loaded_libraries(lua);
 }
