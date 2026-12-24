@@ -27,9 +27,11 @@ namespace openmoo2::app {
 // The help box of a button that the player's own help texts do not know.
 [[nodiscard]] ui::Transition explain_menu_word(Session& session, ui::MenuWord word);
 
+// Whether the screen is one of the menus with the buttons of the settings, which take F10 themselves.
+[[nodiscard]] bool is_menu_of_settings(const ui::Screen& screen) noexcept;
 // What F10 opens over `top`: in a game the game menu (away from the map without saving, loading, a new game and
-// quitting), else the options screen. Null = nothing: Classic, or one of the menus is open and takes the key itself.
-[[nodiscard]] std::unique_ptr<ui::Screen> open_menu_of_settings(Session& session, const ui::Screen& top);
+// quitting), else the options screen. It stays when they cannot be made: Classic, or pictures of another size (a mod).
+[[nodiscard]] ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top);
 
 // The tooltip of a button of these menus at a point of the screen; empty = none.
 [[nodiscard]] std::string menu_tooltip(const ui::Screen& top, render::Point at, Language language);

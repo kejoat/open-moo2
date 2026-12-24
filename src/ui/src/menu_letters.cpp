@@ -38,25 +38,12 @@ constexpr std::array<WordRow, kMenuWords> kWords{{
     {MenuWord::quit_game, {"QUIT GAME", "BEENDEN"}, {}},
     {MenuWord::save, {"SAVE GAME", "SPEICHERN"}, {}},
     {MenuWord::load, {"LOAD GAME", "LADEN"}, {}},
-    {MenuWord::graphics,
-     {"GRAPHICS", "GRAFIK"},
-     {"The window, the picture, the films and the look of an old monitor.",
-      "Das Fenster, das Bild, die Filme und das Aussehen eines alten Monitors."}},
-    {MenuWord::sound,
-     {"SOUND", "AUDIO"},
-     {"How loud the music and the effects are.", "Wie laut Musik und Effekte sind."}},
-    {MenuWord::gameplay,
-     {"GAMEPLAY", "SPIEL"},
-     {"Rules and bug fixes, battles, saving, the end of the turn and helpers.",
-      "Regeln und Fehlerbehebungen, Kämpfe, Speichern, Ende des Spielzugs und Helfer."}},
-    {MenuWord::controls, {"CONTROLS", "STEUERUNG"}, {"Your keys and the mouse.", "Deine Tasten und die Maus."}},
-    {MenuWord::interface_word,
-     {"INTERFACE", "ANZEIGE"},
-     {"Language, help, and what the map, the lists, the messages and the battles show.",
-      "Sprache, Hilfe und was Karte, Listen, Meldungen und Kämpfe zeigen."}},
-    {MenuWord::accessibility,
-     {"ACCESSIBILITY", "BARRIEREFREI"},
-     {"Colours, larger boxes and calmer pictures.", "Farben, größere Fenster und ruhigere Bilder."}},
+    {MenuWord::graphics, {"GRAPHICS", "GRAFIK"}, {}},
+    {MenuWord::sound, {"SOUND", "AUDIO"}, {}},
+    {MenuWord::gameplay, {"GAMEPLAY", "SPIEL"}, {}},
+    {MenuWord::controls, {"CONTROLS", "STEUERUNG"}, {}},
+    {MenuWord::interface_word, {"INTERFACE", "ANZEIGE"}, {}},
+    {MenuWord::accessibility, {"ACCESSIBILITY", "BARRIEREFREI"}, {}},
     {MenuWord::back, {"RETURN", "ZURÜCK"}, {}},
     {MenuWord::cancel, {"CANCEL", "ABBRECHEN"}, {}},
 }};
@@ -675,8 +662,33 @@ Bilingual menu_word(MenuWord word) noexcept {
     return kWords.at(static_cast<std::size_t>(word)).text;
 }
 
+std::optional<SettingsPage> menu_page(MenuWord word) noexcept {
+    switch (word) {
+        case MenuWord::graphics:
+            return SettingsPage::graphics;
+        case MenuWord::sound:
+            return SettingsPage::sound;
+        case MenuWord::gameplay:
+            return SettingsPage::gameplay;
+        case MenuWord::controls:
+            return SettingsPage::controls;
+        case MenuWord::interface_word:
+            return SettingsPage::interface_page;
+        case MenuWord::accessibility:
+            return SettingsPage::accessibility;
+        default:
+            return std::nullopt;
+    }
+}
+
 Bilingual menu_word_about(MenuWord word) noexcept {
-    return kWords.at(static_cast<std::size_t>(word)).about;
+    const auto page = menu_page(word);
+    return page ? settings_page_info(*page).about : kWords.at(static_cast<std::size_t>(word)).about;
+}
+
+Bilingual menu_word_title(MenuWord word) noexcept {
+    const auto page = menu_page(word);
+    return page ? settings_page_info(*page).title : menu_word(word);
 }
 
 render::Point game_menu_button_at(std::size_t index) noexcept {

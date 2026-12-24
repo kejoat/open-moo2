@@ -14,6 +14,7 @@
 
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/settings_pages.hpp"
 
 namespace openmoo2::ui {
 
@@ -43,8 +44,12 @@ enum class MenuWord : std::uint8_t {
 };
 inline constexpr std::size_t kMenuWords = 19;
 [[nodiscard]] Bilingual menu_word(MenuWord word) noexcept;
-// One or two sentences for the pointer and the right button; empty for the words that need none.
+// The page of the settings behind a word, none for the others.
+[[nodiscard]] std::optional<SettingsPage> menu_page(MenuWord word) noexcept;
+// One or two sentences for the pointer and the right button, and the heading above them; empty for the words that need
+// none. Those of the pages are the pages' own (settings_pages.hpp).
 [[nodiscard]] Bilingual menu_word_about(MenuWord word) noexcept;
+[[nodiscard]] Bilingual menu_word_title(MenuWord word) noexcept;
 
 // ---- places -----------------------------------------------------------------------------------------------------
 
