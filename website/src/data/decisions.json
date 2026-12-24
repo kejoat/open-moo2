@@ -2,6 +2,56 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q49",
+			"when": "now",
+			"issue": 538,
+			"title": "New menus of the Remake: does the look of the game menu, main menu and options screen fit?",
+			"asked": "2026-12-24",
+			"about": "These are test pictures; nothing is built yet. They are put together from pictures of the running game; only the new words are our own letters. Your earlier decisions are in them: German words everywhere in a German game, Mods dimmed until there are mods, six buttons and Cancel on the options screen, and three new buttons in the main menu: Campaign above New Game, Options and Mods. The green monitor of the main menu has room for all three at the window widths 640, 854 and 1280. One thing is still a choice: Options and Mods each get a row of their own, or they share one row. The German word for Campaign is Kampagne, which players know from other games. If something in one of the three menus does not look right to you, choose the last answer and say what in the note. The pages behind the buttons are not part of this question.",
+			"pictures": [
+				{ "title": "Main menu, English: today, and the two choices", "note": "Test pictures. Left today, in the middle choice a, right choice b. Only the monitor grows; the rest of the screen stays.", "images": [
+					{ "file": "q49-1.webp", "label": "Today", "alt": "Main menu today with six buttons on the green monitor", "width": 540, "height": 630 },
+					{ "file": "q49-2.webp", "label": "Choice a: a row each", "alt": "Main menu with nine buttons: Campaign above New Game, Options and below it Mods, dimmed", "width": 540, "height": 630 },
+					{ "file": "q49-3.webp", "label": "Choice b: one row for both", "alt": "Main menu with eight rows, Campaign above New Game, Options and dimmed Mods side by side in one row", "width": 540, "height": 630 }
+				] },
+				{ "title": "Main menu, German: the two choices", "note": "Test pictures. In a German game all words are German.", "images": [
+					{ "file": "q49-4.webp", "label": "Choice a: a row each", "alt": "German main menu with nine buttons: Kampagne above Neues Spiel, Optionen and below it Mods, dimmed", "width": 540, "height": 630 },
+					{ "file": "q49-5.webp", "label": "Choice b: one row for both", "alt": "German main menu with eight rows, Optionen and dimmed Mods side by side in one row", "width": 540, "height": 630 }
+				] },
+				{ "title": "Main menu, choice a: without a saved game, and with the pointer on Options", "note": "Test pictures. Without a saved game the first two buttons are dimmed, as today. The button under the pointer lights up, as today.", "images": [
+					{ "file": "q49-6.webp", "label": "English, no saved game", "alt": "Main menu with Continue, Load Game and Mods dimmed", "width": 540, "height": 630 },
+					{ "file": "q49-7.webp", "label": "German, no saved game", "alt": "German main menu with the first two buttons and Mods dimmed", "width": 540, "height": 630 },
+					{ "file": "q49-8.webp", "label": "German, pointer on Optionen", "alt": "German main menu with the button Optionen lit", "width": 540, "height": 630 }
+				] },
+				{ "title": "Main menu on the whole screen, choice a", "note": "Test pictures at three window widths. The larger monitor covers neither the title nor the version number.", "images": [
+					{ "file": "q49-9.webp", "label": "640 wide, English", "alt": "Whole main menu, 640 columns wide", "width": 640, "height": 480 },
+					{ "file": "q49-10.webp", "label": "854 wide, German", "alt": "Whole main menu, 854 columns wide", "width": 854, "height": 480 },
+					{ "file": "q49-11.webp", "label": "1280 wide, English", "alt": "Whole main menu, 1280 columns wide", "width": 1280, "height": 480 }
+				] },
+				{ "title": "Options screen beside the original's screen for several players", "note": "Test pictures, the left one is today's screen for several players. The new console is lower, not stretched: the space above the first row and below the last row is the same.", "images": [
+					{ "file": "q49-12.webp", "label": "Today: several players", "alt": "The original's screen for several players with nine buttons and Cancel", "width": 1000, "height": 712 },
+					{ "file": "q49-13.webp", "label": "Options, English", "alt": "Options screen with six buttons in three rows and Cancel", "width": 1000, "height": 712 },
+					{ "file": "q49-14.webp", "label": "Options, German", "alt": "German options screen with six buttons in three rows and Abbrechen", "width": 1000, "height": 712 }
+				] },
+				{ "title": "Options screen on a wide window", "note": "Test pictures, 1280 wide. The console stays in the middle.", "images": [
+					{ "file": "q49-15.webp", "label": "1280 wide, English", "alt": "Whole options screen, 1280 columns wide, English", "width": 1280, "height": 480 },
+					{ "file": "q49-16.webp", "label": "1280 wide, German", "alt": "Whole options screen, 1280 columns wide, German", "width": 1280, "height": 480 }
+				] },
+				{ "title": "Game menu: today and new", "note": "Test pictures, the left one is today's. The volumes move to the page behind Sound. The menu keeps its size and place.", "images": [
+					{ "file": "q49-17.webp", "label": "Today", "alt": "Game menu today with six buttons and the volumes", "width": 584, "height": 780 },
+					{ "file": "q49-18.webp", "label": "New, English", "alt": "New game menu with twelve buttons, Mods dimmed", "width": 584, "height": 780 },
+					{ "file": "q49-19.webp", "label": "New, German", "alt": "New German game menu with twelve buttons, Mods dimmed", "width": 584, "height": 780 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Yes, Options and Mods in a row each", "means": "All three menus are built as in the pictures. The monitor of the main menu has nine rows instead of six; every button keeps its full width." },
+				{ "key": "b", "name": "Yes, but Options and Mods share a row", "means": "All three menus are built as in the pictures. The monitor has eight rows and covers a little less of the picture, but these two buttons are half as wide and their letters narrower." },
+				{ "key": "c", "name": "Not yet, change something", "means": "Write in the note which menu and what. New pictures come before anything is built." }
+			],
+			"recommend": "a",
+			"why": "All buttons of the main menu stay alike, as in the original. Half buttons do not occur in this menu of the original, and the German word Optionen becomes small there."
+		},
+		{
 			"id": "Q48",
 			"when": "now",
 			"issue": 159,

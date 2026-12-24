@@ -30,3 +30,22 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
+| decisions/q49-1.webp | Main menu, English: today, and the two choices: Today, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-2.webp | Main menu, English: today, and the two choices: Choice a: a row each, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-3.webp | Main menu, English: today, and the two choices: Choice b: one row for both, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-4.webp | Main menu, German: the two choices: Choice a: a row each, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-5.webp | Main menu, German: the two choices: Choice b: one row for both, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-6.webp | Main menu, choice a: without a saved game, and with the pointer on Options: English, no saved game, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-7.webp | Main menu, choice a: without a saved game, and with the pointer on Options: German, no saved game, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-8.webp | Main menu, choice a: without a saved game, and with the pointer on Options: German, pointer on Optionen, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-9.webp | Main menu on the whole screen, choice a: 640 wide, English, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-10.webp | Main menu on the whole screen, choice a: 854 wide, German, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-11.webp | Main menu on the whole screen, choice a: 1280 wide, English, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-12.webp | Options screen beside the original's screen for several players: Today: several players, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-13.webp | Options screen beside the original's screen for several players: Options, English, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-14.webp | Options screen beside the original's screen for several players: Options, German, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-15.webp | Options screen on a wide window: 1280 wide, English, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-16.webp | Options screen on a wide window: 1280 wide, German, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-17.webp | Game menu: today and new: Today, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-18.webp | Game menu: today and new: New, English, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q49-19.webp | Game menu: today and new: New, German, for question Q49 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
