@@ -113,15 +113,15 @@ render::Size wide_canvas(const Options& options, Widescreen setting,
 }
 
 // Where the picture of the screens stands on the stage.
-render::Point picture_origin(render::Size stage, render::Size picture) noexcept {
-    return {(stage.w - picture.w) / 2, (stage.h - picture.h) / 2};
+render::Point picture_origin(render::Size stage, render::Size picture, bool at_top) noexcept {
+    return {(stage.w - picture.w) / 2, at_top ? 0 : (stage.h - picture.h) / 2};
 }
 
 // Builds the stage: the picture, what is around it, and the pointer on top.
 const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render::Size stage, ui::Backdrop* backdrop,
                                               std::int32_t fade_level, const std::optional<Pointer>& pointer,
-                                              const render::Framebuffer8* side) {
-    const render::Point at = picture_origin(stage, surface.pixels().size());
+                                              const render::Framebuffer8* side, bool at_top) {
+    const render::Point at = picture_origin(stage, surface.pixels().size(), at_top);
     const render::Rect hole{at.x, at.y, surface.width(), surface.height()};
     const formats::Palette palette = surface.rgb_palette(fade_level);
     if (canvas_.size() != stage) {

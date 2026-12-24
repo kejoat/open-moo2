@@ -4,6 +4,7 @@
 #include "../../src/app/src/wide_stage.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -11,7 +12,12 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/ui/council_screen.hpp"
+#include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
+#include "openmoo2/ui/news_screen.hpp"
+#include "openmoo2/ui/screen_chain.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -276,4 +282,68 @@ TEST_CASE("widescreen: a painting is surrounded by its mirror image, which gets 
     CHECK(app::mirror_brightness(1) == 100);
     CHECK(app::mirror_brightness(241) == 0);
     CHECK(app::mirror_brightness(5000) == 0);
+}
+
+TEST_CASE("height of the canvas: a painting goes on above and below, or only below", "[app][tall]") {
+    ui::Surface surface;
+    formats::Vga6Palette grey{};
+    for (std::size_t i = 0; i < 64; ++i) {
+        grey[i] = {static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i)};
+    }
+    surface.set_palette(grey);
+    render::Framebuffer8 painting({640, 480}, 63);
+    painting.fill_rect({0, 10, 640, 1}, 0);  // a dark line in row 10, and one twenty rows from the lower edge
+    painting.fill_rect({0, 459, 640, 1}, 0);
+    app::WideStage stage;
+    const auto red = [&](std::int32_t y) {
+        const render::Rgba32Image& p = stage.compose(surface, {640, 600}, nullptr, 10, std::nullopt);
+        return int{p.bytes[static_cast<std::size_t>(y) * p.pitch()]};
+    };
+    CHECK(red(0) == 0);  // no painting: black
+    const auto column = [&](bool at_top) {
+        const render::Rgba32Image& p = stage.compose(surface, {640, 600}, nullptr, 10, std::nullopt, &painting, at_top);
+        std::vector<int> out;
+        for (std::int32_t y = 0; y < 600; ++y) {
+            out.push_back(int{p.bytes[static_cast<std::size_t>(y) * p.pitch()]});
+        }
+        return out;
+    };
+    // The surface is dark, so all light comes from the mirror image.
+    const std::vector<int> middle = column(false);
+    CHECK(middle[59] == 255);
+    CHECK(middle[49] == 0);  // the mirrored line
+    CHECK(middle[60] == 0);
+    CHECK(middle[539] == 0);
+    CHECK(middle[540] == 255);
+    CHECK(middle[560] == 0);
+    CHECK(middle[0] < middle[48]);
+    const std::vector<int> top = column(true);
+    CHECK(top[0] == 0);  // the painting itself begins here
+    CHECK(top[479] == 0);
+    CHECK(top[480] == 255);
+    CHECK(top[500] == 0);
+    CHECK(top[599] < top[501]);
+    CHECK(top[599] > 0);
+    // The pointer finds the painting where it is drawn; other pictures stay in the middle.
+    CHECK(app::picture_origin({960, 600}, {640, 480}, true) == render::Point{160, 0});
+    CHECK(app::picture_origin({960, 600}, {640, 480}) == render::Point{160, 60});
+}
+
+TEST_CASE("height of the canvas: the council and the news stand at the top, the audience in the middle",
+          "[app][tall]") {
+    const auto at_top = [](std::unique_ptr<ui::Screen> screen) {
+        ui::ScreenStack stack;
+        stack.set_canvas({960, 600});
+        stack.push(std::move(screen));
+        return stack.side_picture_at_top();
+    };
+    CHECK_FALSE(ui::ScreenStack{}.side_picture_at_top());
+    CHECK(at_top(std::make_unique<ui::NewsScreen>(std::make_shared<ui::NewsArt>(), true)));
+    CHECK(at_top(std::make_unique<ui::CouncilScreen>(sim::CouncilView{}, std::make_shared<ui::CouncilArt>(),
+                                                     ui::CouncilScreen::Outcome{}, ui::CouncilScreen::Done{})));
+    CHECK_FALSE(at_top(std::make_unique<ui::InvaderRoomScreen>(std::make_shared<ui::InvaderRoomArt>())));
+    // As one of several screens in a row (the end of a turn).
+    std::vector<ui::ScreenChain::Stage> stages;
+    stages.emplace_back([] { return std::make_unique<ui::NewsScreen>(std::make_shared<ui::NewsArt>(), true); });
+    CHECK(at_top(std::make_unique<ui::ScreenChain>(std::move(stages))));
 }

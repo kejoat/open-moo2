@@ -60,6 +60,10 @@ const render::Framebuffer8* ScreenStack::side_picture() const {
     return screens_.empty() ? nullptr : screens_[visible_base()]->side_picture();
 }
 
+bool ScreenStack::side_picture_at_top() const noexcept {
+    return !screens_.empty() && screens_[visible_base()]->side_picture_at_top();
+}
+
 void ScreenStack::set_canvas(render::Size canvas) {
     canvas_ = {std::max(canvas.w / 2 * 2, kScreenSize.w), std::max(canvas.h, kScreenSize.h)};
     lay_out();

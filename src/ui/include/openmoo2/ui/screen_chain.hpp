@@ -42,6 +42,9 @@ public:
     [[nodiscard]] const render::Framebuffer8* side_picture() const override {
         return current_ ? current_->side_picture() : nullptr;
     }
+    [[nodiscard]] bool side_picture_at_top() const noexcept override {
+        return current_ && current_->side_picture_at_top();
+    }
 
     [[nodiscard]] const Screen* current() const noexcept { return current_.get(); }
     [[nodiscard]] std::size_t stages_started() const noexcept { return started_; }

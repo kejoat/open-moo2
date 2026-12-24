@@ -117,6 +117,7 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kScoreLargestCanvas; }
     [[nodiscard]] bool message_open() const noexcept { return message_open_; }
 
 protected:
@@ -126,7 +127,7 @@ private:
     sim::ScoreView view_;
     std::shared_ptr<const ScoreArt> art_;
     ScorePlaces places_{};
-    render::Framebuffer8 background_{};  // for a canvas wider than 640 columns, made when first drawn
+    render::Framebuffer8 background_{};  // for a canvas larger than 640x480, made when first drawn
     std::function<Transition()> next_;
     std::string message_;
     EndPageKeys keys_ = EndPageKeys::any_key;
@@ -147,6 +148,7 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kScoreLargestCanvas; }
 
 protected:
     void canvas_changed() override;

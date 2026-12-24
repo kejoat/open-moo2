@@ -375,3 +375,71 @@ TEST_CASE("painted screens: the original's places at 640 columns, the edges on a
         }
     }
 }
+
+TEST_CASE("score screens: more rows, the statues at the top, the corners at the bottom", "[ui][tall]") {
+    // Every pixel tells its row or its column; the table's lines are 29 rows apart as in the game's picture.
+    render::Framebuffer8 rows(ui::kScreenSize, 0);
+    render::Framebuffer8 across = columns(640 / 3);
+    for (std::int32_t y = 0; y < 480; ++y) {
+        rows.fill_rect({0, y, 640, 1}, static_cast<std::uint8_t>(y / 2));
+    }
+    for (const std::int32_t w : {640, 854, 960, 1280}) {
+        for (const std::int32_t more : {0, 1, 45, 53, 60, 119, 120}) {
+            const ui::ScorePlaces places = ui::ScorePlaces::for_canvas({w, 480 + more});
+            for (const bool table : {false, true}) {
+                CAPTURE(w, more, table);
+                const render::Framebuffer8 wide = ui::make_wide_score_background(rows, places, table);
+                const render::Framebuffer8 tall = ui::make_large_score_background(rows, places, table);
+                REQUIRE(tall.size() == render::Size{w, 480 + more});
+                if (more == 0) {
+                    CHECK(std::ranges::equal(tall.pixels(), wide.pixels()));
+                    continue;
+                }
+                std::int32_t wrong = 0;
+                for (std::int32_t x = 0; x < w; ++x) {
+                    for (std::int32_t y = 0; y < 134; ++y) {  // the title, the arms and the hands
+                        wrong += tall.at({x, y}) == wide.at({x, y}) ? 0 : 1;
+                    }
+                    for (std::int32_t y = 420; y < 480; ++y) {  // the lower frame
+                        wrong += tall.at({x, y + more}) == wide.at({x, y}) ? 0 : 1;
+                    }
+                }
+                for (std::int32_t y = 134; y < 401; ++y) {  // the statues to their feet
+                    for (std::int32_t x = 45; x < 113; ++x) {
+                        wrong += tall.at({x, y}) == wide.at({x, y}) ? 0 : 1;
+                        wrong += tall.at({w - 1 - x, y}) == wide.at({w - 1 - x, y}) ? 0 : 1;
+                    }
+                }
+                CHECK(wrong == 0);
+                // New rows keep their columns, but for the wall below the feet, which is laid from another place.
+                const render::Framebuffer8 a = ui::make_wide_score_background(across, places, table);
+                const render::Framebuffer8 b = ui::make_large_score_background(across, places, table);
+                std::int32_t moved = 0;
+                for (std::int32_t y = 134; y < 416 + more; ++y) {
+                    for (std::int32_t x = 0; x < w; ++x) {
+                        const bool wall = (x >= 40 && x < 114) || (x >= w - 113 && x < w - 45);
+                        moved += wall || b.at({x, y}) == a.at({x, 300}) ? 0 : 1;
+                    }
+                }
+                CHECK(moved == 0);
+            }
+        }
+    }
+}
+
+TEST_CASE("score screens: the text of every line stands in the middle of its line", "[ui][tall]") {
+    for (std::int32_t more = 0; more <= 120; ++more) {
+        CAPTURE(more);
+        const ui::ScorePlaces places = ui::ScorePlaces::for_canvas({960, 480 + more});
+        std::int32_t top = 131;  // the first row inside of line 0
+        for (std::int32_t n = 0; n < ui::ScorePlaces::kLines; ++n) {
+            // The original has 4 rows above the text's place and 19 from there to the end of the line.
+            const std::int32_t above = places.line_y(n) - top - 4;
+            const std::int32_t below = places.line_growth(n) - above;
+            CHECK(above >= 0);
+            CHECK((below == above || below == above + 1));
+            top += 29 + places.line_growth(n);
+        }
+        CHECK(top == 131 + 290 + more);  // all rows are used
+    }
+}

@@ -150,6 +150,32 @@ TEST_CASE("score screen: drawing without fonts or pictures does not fail", "[ui]
     SUCCEED();
 }
 
+TEST_CASE("height change: the score and the hall of fame", "[ui][tall]") {
+    auto score = std::make_shared<ui::ScoreArt>();
+    score->background = test::patterned_painting();
+    test::check_height_change([&] { return std::make_unique<ui::ScoreScreen>(sim::ScoreView{}, score); },
+                              ui::kScoreLargestCanvas);
+    auto hall = std::make_shared<ui::HallArt>();
+    hall->background = test::patterned_painting();
+    test::check_height_change([&] { return std::make_unique<ui::HallScreen>(sim::HallOfFame{}, hall); },
+                              ui::kScoreLargestCanvas);
+}
+
+TEST_CASE("score screen and table: a click in any new row goes on", "[ui][score][tall]") {
+    for (const std::int32_t y : {0, 479, 480, 599}) {
+        CAPTURE(y);
+        ui::ScreenStack stack;
+        stack.set_canvas({960, 600});
+        stack.push(std::make_unique<ui::HallScreen>(sim::HallOfFame{}, std::make_shared<ui::HallArt>()));
+        ui::InputEvent e = click(ui::MouseButton::left);
+        e.pos = {4, y};
+        stack.handle(e);
+        e.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(e);
+        CHECK(stack.finished());
+    }
+}
+
 TEST_CASE("width change: the score and the hall of fame", "[ui][wide]") {
     auto score = std::make_shared<ui::ScoreArt>();
     score->background = test::patterned_painting();

@@ -503,6 +503,8 @@ grows at both sides of the lettering; its new columns show the metal of the stri
 - **Hall of fame**: the columns of the table share the new width (leader 45 %, race 20 %, difficulty 20 %, points the rest), so in the other languages
   long words need no smaller font.
 
+More rows than 480: [`tall-screens.md`](tall-screens.md) "What step 8 built".
+
 ## The painted scenes
 
 Council, audience (also the answer of a second human), news studio and the invaders' room. The painting keeps its size. At both sides stands

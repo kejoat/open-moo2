@@ -4619,8 +4619,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         return now;
     };
     render::Presentation p = lay_out();
-    // The picture sits in the middle of the canvas; its size depends on the visible screen.
-    const auto origin = [&]() { return picture_origin(p.logical, stack.picture_size()); };
+    // The picture sits in the middle of the canvas, at its top where the mirror image goes on only below; its size
+    // depends on the visible screen.
+    const auto at_top = [&]() { return uses_wide_stage(options, comfort.widescreen) && stack.side_picture_at_top(); };
+    const auto origin = [&]() { return picture_origin(p.logical, stack.picture_size(), at_top()); };
     const auto on_picture = [&](render::Point canvas_pixel) {
         const render::Point o = origin();
         return render::Point{canvas_pixel.x - o.x, canvas_pixel.y - o.y};
@@ -4638,7 +4640,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         const bool stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
         return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer,
-                                  wide_run() ? stack.side_picture() : nullptr);
+                                  wide_run() ? stack.side_picture() : nullptr, at_top());
     };
     const auto snapshot = [&](const std::string& path) {
         if (whole_canvas) {

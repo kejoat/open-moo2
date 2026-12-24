@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "openmoo2/ui/tall_picture.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
@@ -154,7 +155,11 @@ render::Framebuffer8 make_wide_menu_painting(const render::Framebuffer8& picture
 
 // Places of the score screens on a wide canvas.
 ScorePlaces ScorePlaces::for_width(std::int32_t canvas_width) noexcept {
-    return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
+    return for_canvas({canvas_width, kScreenSize.h});
+}
+
+ScorePlaces ScorePlaces::for_canvas(render::Size canvas) noexcept {
+    return {.width = std::max(canvas.w / 2 * 2, kScreenSize.w), .height = std::max(canvas.h, kScreenSize.h)};
 }
 
 // The wide score background; a table also gets wider columns.
@@ -201,6 +206,83 @@ render::Framebuffer8 make_wide_score_background(const render::Framebuffer8& pict
             out.put({kPlateRight + half + n, y}, picture.at({kStripLeft + n % kStripColumns, row}));
         }
     }
+    return out;
+}
+
+namespace {
+
+// The wall below the statues' feet has no row that could be repeated. Its new rows show the strip of the same wall
+// below the title's plate, turned upright: lanes beside each other, every second one mirrored so that they join, each
+// begun at another place so that no repetition is seen.
+constexpr render::Rect kWallStrip{225, 80, 190, 14};
+
+// Fills `to`; the lanes are counted from column `first`.
+void draw_wall(render::Framebuffer8& out, const render::Framebuffer8& picture, render::Rect to, std::int32_t first) {
+    constexpr std::int32_t kLaneStep = 67, kStart = 20;
+    for (std::int32_t x = to.x; x < to.x + to.w; ++x) {
+        const std::int32_t lane = (x - first) / kWallStrip.h;
+        const std::int32_t in_lane = (x - first) % kWallStrip.h;
+        const std::int32_t row = kWallStrip.y + (lane % 2 == 0 ? in_lane : kWallStrip.h - 1 - in_lane);
+        for (std::int32_t y = 0; y < to.h; ++y) {
+            out.put({x, to.y + y}, picture.at({kWallStrip.x + (y + lane * kLaneStep + kStart) % kWallStrip.w, row}));
+        }
+    }
+}
+
+// The cuts of the table's lines for some columns. All lines but the first have plain rows above and below the number
+// and the knob of the dividers. The statues' hands reach into the first one, so the caller names the cut in its upper
+// part (its `count` is filled in here).
+std::vector<RowInsert> line_cuts(const ScorePlaces& places, RowInsert first) {
+    constexpr std::int32_t kFirstTop = 131, kPitch = 29;
+    std::vector<RowInsert> out;
+    for (std::int32_t n = 0; n < ScorePlaces::kLines; ++n) {
+        const std::int32_t top = kFirstTop + kPitch * n;
+        const std::int32_t above = places.line_top_growth(n);
+        out.push_back(n == 0 ? first : RowInsert{.before = top + 3, .first = top + 2, .last = top + 3});
+        out.back().count = above;
+        out.push_back(
+            {.before = top + 20, .first = top + 19, .last = top + 20, .count = places.line_growth(n) - above});
+    }
+    return out;
+}
+
+}  // namespace
+
+// Pipes, edges, table and wall have cuts of their own, where they are plain. The statues stay at the title, which their
+// hands hold; the corners go down.
+render::Framebuffer8 make_large_score_background(const render::Framebuffer8& picture, const ScorePlaces& places,
+                                                 bool table) {
+    const render::Framebuffer8 wide = make_wide_score_background(picture, places, table);
+    const std::int32_t down = places.down();
+    if (down == 0) {
+        return wide;
+    }
+    const std::int32_t w = places.width;
+    constexpr std::int32_t kFeet = 420, kShadow = 401;  // below the feet; above the shadow of the right corner
+    const auto plain = [down](std::int32_t before, std::int32_t length) {
+        return std::vector<RowInsert>{{.before = before, .first = before - length, .last = before, .count = down}};
+    };
+    std::vector<PictureZone> zones{
+        {0, 28, plain(257, 36)}, {28, 40, plain(373, 24)}, {40, 114, plain(kFeet, 1)}, {114, 135, plain(277, 17)}};
+    if (table) {
+        // The first line: the statue's arm left of its number, the number, the divider, the fields, the other hand.
+        zones.push_back({135, 145, line_cuts(places, {.before = 151, .first = 150, .last = 151})});
+        zones.push_back({145, 156, line_cuts(places, {.before = 138, .first = 151, .last = 152})});
+        zones.push_back({156, 162, line_cuts(places, {.before = 136, .first = 149, .last = 150})});
+        zones.push_back({162, w - 160, line_cuts(places, {.before = 135, .first = 134, .last = 135})});
+        zones.push_back({w - 160, w - 135, line_cuts(places, {.before = 140, .first = 139, .last = 140})});
+    } else {
+        zones.push_back({135, w - 135, plain(300, 1)});
+    }
+    zones.push_back({w - 135, w - 113, plain(280, 26)});
+    zones.push_back({w - 113, w - 53, plain(kFeet, 1)});
+    zones.push_back({w - 53, w - 45, plain(kShadow, 1)});
+    zones.push_back({w - 45, w - 28, plain(372, 21)});
+    zones.push_back({w - 28, w, plain(260, 40)});
+    render::Framebuffer8 out = make_tall_picture(wide, zones, places.height);
+    draw_wall(out, picture, {40, kFeet, 74, down}, 40);
+    draw_wall(out, picture, {w - 113, kFeet, 60, down}, w - 113);
+    draw_wall(out, picture, {w - 53, kShadow, 8, down}, w - 113);
     return out;
 }
 

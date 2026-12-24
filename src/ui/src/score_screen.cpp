@@ -317,10 +317,17 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     }
     const render::FontSet& fonts = *art.fonts;
     const auto count = [](std::size_t n) { return static_cast<int>(n); };
-    // Time and population.
+    // More rows go evenly between the lines: from one to the next `rows` as in the original and a share of them.
+    const std::int32_t steps = view.council_part > 0 ? 8 : 7;
+    std::int32_t step = 0;
     std::int32_t y = 143;
+    const auto go_on = [&](std::int32_t rows) {
+        y += rows + places.rows_after(step + 1, steps) - places.rows_after(step, steps);
+        ++step;
+    };
+    // Time and population.
     row(surface, fonts, places, y, with_number(art.time, view.turns), view.parts.time);
-    y += 22;
+    go_on(22);
     row(surface, fonts, places, y, with_number(art.people, view.people), view.parts.people);
     // Up to 16 icons under the row, 22 pixels apart; a row without them takes less room.
     const auto icon_at = [&](std::size_t slot, std::size_t entry) {
@@ -332,7 +339,7 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     for (std::size_t i = 0; i < view.people_icons.size(); ++i) {
         icon_at(i, pop_icon_entry(view.people_icons[i]));
     }
-    y += height(!view.people_icons.empty());
+    go_on(height(!view.people_icons.empty()));
     // Eliminated empires: the row and their boxes.
     const std::size_t dead = view.eliminated.size();
     const std::string& elim = dead == 0 ? art.none_eliminated : dead == 1 ? art.one_eliminated : art.many_eliminated;
@@ -341,7 +348,7 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
         draw_eliminated(surface, art, fonts, view.eliminated[i],
                         {places.left() - 4 + static_cast<std::int32_t>(i) * 44, y + 13});
     }
-    y += dead == 0 ? 17 : 67;
+    go_on(dead == 0 ? 17 : 67);
     // Captured colonists.
     const std::string& cap = view.captured_colonists == 1 ? art.one_captured : art.many_captured;
     row(surface, fonts, places, y, with_number(cap, view.captured_colonists), view.parts.captured);
@@ -349,18 +356,18 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     for (std::size_t i = 0; i < view.captured_icons.size(); ++i) {
         icon_at(i, view.captured_icons[i] * kRaceIconStride + kGoldIcon);
     }
-    y += height(!view.captured_icons.empty());
+    go_on(height(!view.captured_icons.empty()));
     // Technology, the two victories and the council.
     row(surface, fonts, places, y, art.technology, view.parts.tech);
-    y += 17;
+    go_on(17);
     row(surface, fonts, places, y, art.orion, view.parts.orion);
-    y += 17;
+    go_on(17);
     row(surface, fonts, places, y, art.antares, view.parts.antares);
     if (view.council_part > 0) {
-        y += 17;
+        go_on(17);
         row(surface, fonts, places, y, art.council, view.parts.council);
     }
-    y += 23;
+    go_on(23);
     // The total, with a rule of three rows over the number.
     const std::string total = total_text(view.parts);
     row(surface, fonts, places, y, art.total, total, true);
@@ -483,7 +490,7 @@ void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall
         race.font = level.font = font;
     }
     const std::int32_t word_y = 16 - fonts.faces[race.font].height;
-    // The highest score first; rows 29 pixels apart.
+    // The highest score first.
     for (std::size_t i = 0; i < sim::kHallEntries; ++i) {
         const std::size_t place = sim::kHallEntries - 1 - i;
         const sim::HallEntry& e = hall.entries[place];
@@ -492,7 +499,7 @@ void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall
         }
         const int phase = glow.phase_of(place);
         race.colours = level.colours = shifted(ramp(0xEF, 0xF4), phase);
-        const std::int32_t y = 135 + 29 * static_cast<std::int32_t>(i);
+        const std::int32_t y = places.line_y(static_cast<std::int32_t>(i));
         render::TextStyle plain = style(0xEF);
         plain.colours = race.colours;
         render::draw_text(surface.pixels(), fonts, plain, {164, y}, e.leader, nullptr);
@@ -505,17 +512,17 @@ void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall
     }
 }
 
-// The background for a wide surface, made once into `kept`; null at 640 columns.
+// The background for a larger surface, made once into `kept`; null at 640x480.
 static const render::Framebuffer8* wide_background(render::Framebuffer8& kept, const Surface& surface,
                                                    const std::shared_ptr<const render::Sprite>& picture,
                                                    const ScorePlaces& places, bool table) {
-    if (surface.width() == kScreenSize.w || !picture) {
+    if (surface.pixels().size() == kScreenSize || !picture) {
         return nullptr;
     }
     if (kept.width() == 0) {
         render::Framebuffer8 original(kScreenSize, 0);
         render::draw_sprite(original, *picture, {0, 0}, nullptr);
-        kept = make_wide_score_background(original, places, table);
+        kept = make_large_score_background(original, places, table);
     }
     return &kept;
 }
@@ -564,7 +571,7 @@ Transition ScoreScreen::tick() {
 }
 
 void ScoreScreen::canvas_changed() {
-    places_ = ScorePlaces::for_width(canvas_width());
+    places_ = ScorePlaces::for_canvas({canvas_width(), canvas_height()});
     background_ = {};
 }
 
@@ -575,9 +582,10 @@ void ScoreScreen::draw(Surface& surface) {
         const std::size_t phase = light_passes_ % (2 * (kWarningBoxFrames - 1));
         const std::size_t frame = phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
         Surface middle;  // the box stands in the middle in its own size
-        middle.take_frame(surface, places_.extra() / 2);
+        const render::Point corner{places_.extra() / 2, places_.down() / 2};
+        middle.take_frame(surface, corner);
         draw_warning_box(middle, *art_->warning_box, *art_->fonts, message_, frame);
-        middle.give_frame(surface, places_.extra() / 2);
+        middle.give_frame(surface, corner);
     }
 }
 
@@ -602,9 +610,9 @@ Transition HallScreen::handle(const InputEvent& event) {
     return next_ ? next_() : Transition::pop();
 }
 
-// A wide canvas needs new places and a new background.
+// A larger canvas needs new places and a new background.
 void HallScreen::canvas_changed() {
-    places_ = ScorePlaces::for_width(canvas_width());
+    places_ = ScorePlaces::for_canvas({canvas_width(), canvas_height()});
     background_ = {};
 }
 
