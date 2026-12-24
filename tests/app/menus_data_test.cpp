@@ -150,6 +150,30 @@ TEST_CASE("menus: F10 in a game (needs MOO2_LBX_DIR)", "[app][menus][data]") {
     const auto* over = dynamic_cast<const ui::GameMenuScreen*>(away.next.get());
     REQUIRE(over != nullptr);
     CHECK(over->state().only_pages);
+TEST_CASE("menus: Classic offers no more than eight empires after a game of the Remake (needs MOO2_LBX_DIR, #906)",
+          "[app][menus][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p(dir, true);
+    p.session.game_mode = save::SidecarMode::modern;  // a loaded Remake save keeps its mode
+    auto window = app::open_new_game_options(p.options, p.session);
+    REQUIRE(window);
+    auto& options = dynamic_cast<ui::NewGameOptionsScreen&>(**window);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {168, 300};
+    for (int i = 0; i < 3; ++i) {
+        options.handle(click);
+    }
+    CHECK(options.state().settings.players == 8);
+    options.handle(click);
+    CHECK(options.state().settings.players == 2);
+    CHECK(options.tooltip(click.pos).empty());
+}
+
 }
 
 TEST_CASE("menus: Classic has the original's and nothing of ours (needs MOO2_LBX_DIR)", "[app][menus][data]") {
