@@ -258,8 +258,9 @@ int run_window(const ViewerOptions& o) {
     std::unique_ptr<audio::AudioDevice> audio_device;
     if (!o.mute && !o.headless && !platform::mute_requested_by_environment()) {
         audio_device = platform::open_audio_device({});
-        model.set_audio(audio_device.get());
     }
+    // The device goes before the model: a sound that still plays at the end is stopped first.
+    const DeviceLoan loan(model, audio_device.get());
     platform::Window window({.title = "OpenMOO2 asset viewer",
                              .size = o.window_size,
                              .resizable = true,

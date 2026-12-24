@@ -101,7 +101,8 @@ public:
 
     void register_provider(EntryViewProvider provider);
     // The device sounds play through; the model starts with a silent one, so nothing is heard unless a program sets a
-    // real device. An open entry starts anew. nullptr restores the silent device. The device must outlive the model.
+    // real device. An open entry starts anew. nullptr restores the silent device. The device must outlive the model or
+    // be taken back before it goes (DeviceLoan).
     void set_audio(audio::AudioDevice* device);
     [[nodiscard]] audio::AudioDevice& audio() noexcept { return *audio_; }
 
@@ -151,6 +152,18 @@ private:
     bool hide_ui_ = false;
     bool show_help_ = false;
     std::map<std::string, std::string> archive_info_;
+};
+
+// Gives a model a sound device and takes it back at the end, for a device that goes before the model.
+class DeviceLoan {
+public:
+    DeviceLoan(ViewerModel& model, audio::AudioDevice* device) : model_(model) { model_.set_audio(device); }
+    ~DeviceLoan() { model_.set_audio(nullptr); }
+    DeviceLoan(const DeviceLoan&) = delete;
+    DeviceLoan& operator=(const DeviceLoan&) = delete;
+
+private:
+    ViewerModel& model_;
 };
 
 }  // namespace openmoo2::viewer

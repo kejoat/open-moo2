@@ -250,6 +250,31 @@ TEST_CASE("an entry that is open stays open when the program gives the model its
     model.set_audio(nullptr);
 }
 
+TEST_CASE("a borrowed device is stopped and given back before it goes", "[viewer][sound]") {
+    // Counts the stops outside of itself: the counter outlives the device.
+    struct Counting final : audio::AudioDevice {
+        explicit Counting(int& n) : stops(n) {}
+        bool play(const audio::PcmClip&, std::string&) override { return true; }
+        void stop() override { ++stops; }
+        [[nodiscard]] bool playing() const override { return true; }
+        [[nodiscard]] bool muted() const override { return false; }
+        int& stops;
+    };
+    const auto dir = make_text_sound_data("viewer-sound-loan");
+    Catalog catalog(dir);
+    ViewerModel model(catalog);
+    REQUIRE(model.open("SOUND.LBX", 1));
+    int stops = 0;
+    {
+        Counting device(stops);
+        const DeviceLoan loan(model, &device);
+        model.on_key(key(Key::space));
+        CHECK(stops == 0);
+    }
+    CHECK(stops == 1);
+    CHECK(model.audio().muted());
+}
+
 TEST_CASE("the headless window loop plays a sound silently and --mute is accepted", "[viewer][run]") {
     const auto dir = make_text_sound_data("viewer-sound-run");
     const std::string data = dir.string();
