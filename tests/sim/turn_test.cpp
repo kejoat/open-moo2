@@ -487,6 +487,17 @@ TEST_CASE("turn: fix.economy.job_memory switches the colony calculation's job me
         }
         CHECK_FALSE(t.economy_shell.job_memory.on);
     }
+    // A game of the Remake says that its rating in step 5 does without (#975): the whole turn, and the next one.
+    TurnState t = empty_state();
+    t.job_memory.in_rating = false;
+    std::set<bool> rating;
+    TurnHooks hooks;
+    hooks.after_step = [&](TurnState& state, const StepRun&) {
+        rating.insert(state.economy_shell.job_memory.in_rating);
+    };
+    REQUIRE(run_turn(t, classic_rules(), hooks).ok);
+    CHECK(rating == std::set<bool>{false});
+    CHECK_FALSE(t.job_memory.in_rating);
 }
 
 TEST_CASE("turn: the event effects reach the other subsystems in step 28 (#210)", "[sim][turn]") {

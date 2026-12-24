@@ -93,6 +93,11 @@ int Ai::colony_worth(int c, int player) const {
     if (col.u8(c, 6) != 0) {
         return proximity_worth(c, player);
     }
+    // Each of the three values goes through the memory of the colony calculation, for the empire that asks (0xDE0C6,
+    // 0xDED47, 0xDFE77): the pass leaves that of its last colony behind (#975; JobMemory::in_rating).
+    const auto job_value = [&](int job, int fresh) {
+        return s_.job_memory.in_rating ? econ_.remembered_job_value(c, job, player, race, fresh) : fresh;
+    };
     // food (half units), industry and research of a pop of `race` as `player` sees the colony
     const bool own = col.i8(c, 0) == player;
     int food = 0;
@@ -117,11 +122,13 @@ int Ai::colony_worth(int c, int player) const {
             } else if (race == lay.native()) {
                 bonus = 4;
             }
-            food = s16(base + bonus + aqua);
+            food = job_value(0, s16(base + bonus + aqua));
         }
     }
     const int ind_base = own ? col.u8(c, 0xDE) : econ_.industry_per_worker(c, player);
-    const int ind = s16(ind_base + (lay.people_of_empire(race) ? pp.i8(race, 0x8A2) : race == lay.android() ? 3 : 0));
+    const int ind = job_value(1, s16(ind_base + (lay.people_of_empire(race) ? pp.i8(race, 0x8A2)
+                                                 : race == lay.android()    ? 3
+                                                                            : 0)));
     const int res_base = own ? col.u8(c, 0xDF) : econ_.research_per_scientist(c);
     int extra = 0;
     int res_pick = 0;
@@ -133,7 +140,7 @@ int Ai::colony_worth(int c, int player) const {
     } else {
         res_pick = race == lay.android() ? 3 : 0;
     }
-    const int res = s16(res_base + res_pick + extra);
+    const int res = job_value(2, s16(res_base + res_pick + extra));
     const int half_food = static_cast<int>(tdiv(food, 2));
     int total = ind + res;
     if (pp.u8(fl, 0x8B1) == 0) {
