@@ -105,10 +105,10 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
         return nullptr;  // the system has no memory: Lua raises a memory error
     }
     room.used_ = room.used_ - old_bytes + new_size;
-    // Filling a long text, or building a table anew because it is full, is work that the count does not see. Nothing
-    // may be raised here: the next look at the count ends the script.
-    if (new_string ? length >= kChargedStringBytes : (new_size > old_bytes && new_size >= kChargedStringBytes)) {
-        room.add_silently((new_string ? length : new_size) / kBytesPerInstruction);
+    // Filling a new block, or copying a table that grows, is work that the count does not see. Nothing may be raised
+    // here: the next look at the count ends the script.
+    if (new_size > old_bytes) {
+        room.add_bytes_silently(new_size);
     }
     if (room.refusal_pending_) {
         // The second try worked: no fault. Any other success means that Lua has given up on the refused one.
@@ -129,6 +129,13 @@ void Room::add_silently(std::uint64_t amount) noexcept {
         hurried_ = true;
         lua_sethook(lua_, count_hook, LUA_MASKCOUNT, 1);
     }
+}
+
+// Keeps the rest below one instruction, so that no amount is free, however small the pieces are.
+void Room::add_bytes_silently(std::uint64_t bytes) noexcept {
+    spare_bytes_ += bytes;  // no overflow: texts and tables are limited by the memory of the room
+    add_silently(spare_bytes_ / kBytesPerInstruction);
+    spare_bytes_ %= kBytesPerInstruction;
 }
 
 void Room::raise_abort(lua_State* lua) {
@@ -173,10 +180,10 @@ void Room::match_steps(lua_State* lua, std::size_t steps) {
     }
 }
 
-// Bytes of a comparison of long texts (port patch): one instruction can compare two whole texts.
+// Work inside one instruction, as bytes (port patches): comparing, copying, searching.
 void Room::compare_bytes(std::size_t bytes) {
-    if (running_room != nullptr && bytes >= kChargedStringBytes) {
-        running_room->add_silently(bytes / kBytesPerInstruction);
+    if (running_room != nullptr) {
+        running_room->add_bytes_silently(bytes);
     }
 }
 
@@ -242,6 +249,7 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
     }
     limits_.instructions = limits.instructions;
     executed_ = 0;
+    spare_bytes_ = 0;
 }
 
 Room::~Room() {
