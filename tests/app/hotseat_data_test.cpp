@@ -412,11 +412,14 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
             return std::string{stack->top()->name()};
         };
         CHECK(after(1) == (classic ? "next-player" : "rules"));  // the Remake asks for the rules of such a game first
+        const auto line = [&session] { return session.save->players[0].raw[save::kSeatLineOffset]; };
+        CHECK(line() == (classic ? 0xFF : game->players[0].raw[save::kSeatLineOffset]));  // the original's list only
         CHECK(after(2) == (classic ? "warning-box" : "notice-box"));
         CHECK(after(3) == "warning-box");
         for (const int slot : {4, 5}) {
             CHECK(after(slot) == (classic ? "next-player" : "rules"));
             CHECK(save::game_mode(*session.save) == save::GameMode::hotseat);
+            CHECK(line() == 0xFF);
         }
         // The main menu's own list refuses them in both modes.
         auto menu = app::open_main_menu(options, session);
