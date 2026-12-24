@@ -149,7 +149,7 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
                                "This game was played over a network. All its players can go on at this computer: main "
                                "menu, MULTI PLAYER, HOTSEAT, LOAD GAME.",
                                "Dieses Spiel lief über ein Netzwerk. Alle können an diesem Computer weiterspielen: "
-                               "Hauptmenü, MULTI PLAYER, HOTSEAT, LOAD GAME."));
+                               "Hauptmenü, MEHRSPIELER, HOTSEAT, LOAD GAME."));
     }
     const std::size_t number = slot.state == SlotState::empty     ? kHNoFile
                                : slot.state == SlotState::network ? kHNetworkGame
