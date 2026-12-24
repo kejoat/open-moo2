@@ -482,10 +482,10 @@ TEST_CASE("battle repairs: missiles look at a target that jumped (#735)", "[tact
         Battle t(id);
         t.special(1, 0x21);
         t.missiles(2, 1, 270);
-        CHECK(stack_facing_shown(t.file.state, 0) == 8);
+        CHECK(stack_facing_shown(t.file.state, t.stacks(), 0) == 8);
         Access::move_ship(*t.b, 1, 48, 36);
         CHECK(t.stacks().u8(0, mf::facing) == 8);  // the record is the original's
-        CHECK(stack_facing_shown(t.file.state, 0) == (id.empty() ? 8 : 14));
+        CHECK(stack_facing_shown(t.file.state, t.stacks(), 0) == (id.empty() ? 8 : 14));
     }
 }
 

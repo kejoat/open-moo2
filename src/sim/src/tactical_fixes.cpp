@@ -122,8 +122,8 @@ void TacticalBattle::human_turn(int i, int x, int y) {
     }
 }
 
-int stack_facing_shown(const TacticalState& state, int stack) {
-    const RecordTable& K = state.combat.stacks;
+int stack_facing_shown(const TacticalState& state, const RecordTable& stacks, int stack) {
+    const RecordTable& K = stacks;
     const RecordTable& S = state.combat.ships;
     const int stored = K.u8(stack, mf::facing);
     const int target = K.i16(stack, mf::target);
