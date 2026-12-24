@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The notice about older English texts when the game starts (#633, content/warnings.hpp).
+#include <filesystem>
+#include <optional>
+#include <string>
+
+#include "openmoo2/core/comfort_settings.hpp"
+
+namespace openmoo2::app {
+
+// The notice due now for a game on `data_dir`: Classic in English only, and only while it was never shown. Nothing is
+// marked: the caller does that once the box is up.
+[[nodiscard]] std::optional<std::string> game_start_texts_notice(const std::filesystem::path& data_dir, bool classic,
+                                                                 Language played);
+
+}  // namespace openmoo2::app

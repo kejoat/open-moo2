@@ -56,6 +56,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/app/texts_notice.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/app/turn_reports.hpp"
@@ -4848,6 +4849,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     const bool saves_on_close =
         !options.headless && !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty());
     bool close_asked = false;  // the X was clicked; waits for the end of a fade
+    // Classic in English on older English texts says so once, wherever the data was imported (#633). A run by a
+    // machine neither shows it nor marks it as shown.
+    std::filesystem::path texts_notice_dir;
+    if (!run_by_machine(options) && session.assets) {
+        try {
+            const std::filesystem::path dir = data_folder(options);
+            if (game_start_texts_notice(dir, session.program_mode == save::SidecarMode::classic, session.language)) {
+                texts_notice_dir = dir;
+            }
+        } catch (const content::ImportError& e) {
+            OPENMOO2_LOG_DEBUG("app", "no notice about the texts: {}", e.what());
+        }
+    }
     window.on_session_end([&] { close_window(saves_on_close, false); });
     while (running && (frame_limit == 0 || frame < frame_limit)) {
         if (options.test_crash) {  // the hidden test option only (#451)
@@ -4967,6 +4981,16 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             const std::string text = std::exchange(session.data_notice, {});
             if (auto box = note_box(session, text); box.next) {
                 stack.push(std::move(box.next));
+            }
+        }
+        // The notice about older English texts waits for the start videos.
+        if (!texts_notice_dir.empty() && !stack.empty() && !stack.fading() && stack.top()->name() != "video") {
+            const std::filesystem::path dir = std::exchange(texts_notice_dir, {});
+            if (auto text = game_start_texts_notice(dir, true, session.language)) {
+                if (auto box = note_box(session, render::utf8_to_font_text(*text)); box.next) {
+                    stack.push(std::move(box.next));
+                    (void)content::take_classic_texts_warning(dir, content::UiLanguage::en);  // shown: never again
+                }
             }
         }
         // Sound, layout, drawing and screenshots.

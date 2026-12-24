@@ -94,7 +94,7 @@ bool classic_texts_warning_pending(const fs::path& data_dir) {
     }
 }
 
-std::optional<std::string> take_classic_texts_warning(const fs::path& data_dir, UiLanguage language) {
+std::optional<std::string> peek_classic_texts_warning(const fs::path& data_dir, UiLanguage language) {
     Manifest m;
     try {
         m = read_manifest(data_dir);
@@ -117,14 +117,22 @@ std::optional<std::string> take_classic_texts_warning(const fs::path& data_dir, 
         OPENMOO2_LOG_DEBUG("content", "no Classic text warning: the German texts are played");
         return std::nullopt;
     }
-    std::ofstream out(marker, std::ios::binary | std::ios::trunc);
-    out << "shown for English texts " << m.english_texts << '\n';
-    if (!out) {
-        OPENMOO2_LOG_WARN("content", "cannot write '{}'; the Classic text warning will be shown again",
-                          log::path_str(marker));
-    }
     OPENMOO2_LOG_DEBUG("content", "Classic text warning due: English texts '{}'", log::untrusted(m.english_texts));
     return classic_texts_warning_text(language, m.english_texts);
+}
+
+std::optional<std::string> take_classic_texts_warning(const fs::path& data_dir, UiLanguage language) {
+    std::optional<std::string> message = peek_classic_texts_warning(data_dir, language);
+    if (message) {
+        const fs::path marker = data_dir / std::string(kTextsWarningName);
+        std::ofstream out(marker, std::ios::binary | std::ios::trunc);
+        out << "shown\n";
+        if (!out) {
+            OPENMOO2_LOG_WARN("content", "cannot write '{}'; the Classic text warning will be shown again",
+                              log::path_str(marker));
+        }
+    }
+    return message;
 }
 
 }  // namespace openmoo2::content
