@@ -102,6 +102,10 @@ at 110 click 410 351     # the sixth race button of the left column
 
 (Pictures of game screens are game data: never commit them.)
 
+`--empires N` (9 to 13; Remake, only with `--headless`) gives the new game of the run that many empires, whatever the options
+screen shows; the galaxy must hold them ([`../design/more-empires.md`](../design/more-empires.md), section 2.6). Its windows
+do not offer more than 8 yet.
+
 ## Example: a new game, three turns, save, reload (#182)
 
 A new game has a full game state, so the TURN button works and `--save-to` writes it (also once when the game starts).
