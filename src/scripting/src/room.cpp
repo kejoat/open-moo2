@@ -111,31 +111,22 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
     }
     const bool too_long = new_string && length > room.limits_.string_length;
     if (too_long || new_size > old_bytes) {
-        const bool ending = room.abort_ == Fault::memory && !room.refusal_pending_;
+        const bool ending = room.abort_ != Fault::none && !room.refusal_pending_;
         const std::size_t limit = room.limits_.memory + (ending ? kUnwindReserve : 0);
         const std::size_t grow = new_size > old_bytes ? new_size - old_bytes : 0;
         if (too_long || room.used_ > limit || grow > limit - room.used_) {
             if (too_long && room.abort_ == Fault::none) {
                 room.refused_string_ = length;
             }
-            if (room.refusal_pending_) {
-                room.end(Fault::memory);  // collecting garbage did not help, or Lua has given up on the first one
-            } else if (room.abort_ == Fault::none) {
-                room.abort_ = Fault::memory;
-                room.refusal_pending_ = true;
-                room.refused_ptr_ = ptr;
-                room.refused_old_ = old_size;
-                room.refused_new_ = new_size;
-                // Lua now collects all garbage. A script that keeps its memory just below the limit would force that
-                // for every small object, so it costs what it looks through.
-                room.add_silently(room.used_ / kBytesPerInstruction);
-            }
+            room.refuse(ptr, old_size, new_size);
             return nullptr;
         }
     }
     void* block = std::realloc(ptr, new_size);  // NOLINT(*-no-malloc,*-owning-memory)
     if (block == nullptr) {
-        return nullptr;  // the system has no memory: Lua raises a memory error
+        // The PC has no memory. A script must not go on differently because of that, so it ends as at the limit.
+        room.refuse(ptr, old_size, new_size);
+        return nullptr;
     }
     room.used_ = room.used_ - old_bytes + new_size;
     // Filling a new block, or copying a table that grows, is work that the count does not see. Nothing may be raised
@@ -154,6 +145,22 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
         }
     }
     return block;
+}
+
+// Notes a request that gets nothing. After the first one Lua collects garbage and asks again.
+void Room::refuse(void* ptr, std::size_t old_size, std::size_t new_size) noexcept {
+    if (refusal_pending_) {
+        end(Fault::memory);  // collecting garbage did not help, or Lua has given up on the first one
+    } else if (abort_ == Fault::none) {
+        abort_ = Fault::memory;
+        refusal_pending_ = true;
+        refused_ptr_ = ptr;
+        refused_old_ = old_size;
+        refused_new_ = new_size;
+        // A script that keeps its memory just below the limit would force a collection for every small object, so it
+        // costs what it looks through.
+        add_silently(used_ / kBytesPerInstruction);
+    }
 }
 
 // The script is over for this reason, whatever it catches. The hook comes after every instruction from now on, and Lua
@@ -197,6 +204,12 @@ void Room::raise_abort(lua_State* lua) {
     lua_rawgeti(lua, LUA_REGISTRYINDEX, abort_message_ref_);
     lua_error(lua);
     std::abort();  // not reached: lua_error does not return
+}
+
+void Room::raise_out_of_memory(lua_State* lua) {
+    Room& room = of(lua);
+    room.end(Fault::memory);
+    room.raise_abort(lua);
 }
 
 void Room::count_hook(lua_State* lua, lua_Debug* /*debug*/) {

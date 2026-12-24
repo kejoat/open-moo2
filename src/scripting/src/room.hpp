@@ -12,6 +12,7 @@
 #include <exception>
 #include <functional>
 #include <memory>
+#include <new>
 #include <string>
 #include <string_view>
 
@@ -58,6 +59,8 @@ public:
     [[nodiscard]] const Limits& limits() const noexcept { return limits_; }
     // Whether the script is being ended because of a limit.
     [[nodiscard]] bool aborting() const noexcept { return abort_ != Fault::none; }
+    // Ends the script because the program itself got no memory (std::bad_alloc in a function of the library).
+    [[noreturn]] static void raise_out_of_memory(lua_State* lua);
     // Writes one printed line, or drops it when there were too many.
     void print(std::string_view line);
 
@@ -70,6 +73,7 @@ private:
     static void compare_bytes(std::size_t bytes);
     [[noreturn]] void raise_abort(lua_State* lua);
     void end(Fault fault) noexcept;
+    void refuse(void* ptr, std::size_t old_size, std::size_t new_size) noexcept;
     void add_silently(std::uint64_t amount) noexcept;
     void add_bytes_silently(std::uint64_t bytes) noexcept;
 
@@ -108,17 +112,24 @@ private:
 };
 
 // Turns std::exceptions of a C function into Lua errors. Lua is compiled as C++, its own errors are exceptions of
-// another type and pass through. The message is copied first, so that no C++ object is alive when Lua raises.
+// another type and pass through. The message is copied first, so that no C++ object is alive when Lua raises. No memory
+// is not an error that a script may catch: it would go on differently than on another PC.
 int raise_exception(lua_State* lua, const char* what);
 template <int (*Function)(lua_State*)>
 int guarded(lua_State* lua) {
     char message[256];  // NOLINT(*-avoid-c-arrays)
+    bool out_of_memory = false;
     try {
         return Function(lua);
+    } catch (const std::bad_alloc&) {
+        out_of_memory = true;
     } catch (const std::exception& error) {
         const std::string_view what = error.what();
         const std::size_t length = what.copy(message, sizeof(message) - 1);
         message[length] = '\0';
+    }
+    if (out_of_memory) {
+        Room::raise_out_of_memory(lua);
     }
     return raise_exception(lua, message);
 }
