@@ -287,7 +287,11 @@ TEST_CASE("app: Remake mode imports an original save without a sidecar and offer
     CHECK(session.game_mode == save::SidecarMode::modern);
     CHECK(session.rules_choice_pending);
     REQUIRE(session.sidecar.has_value());
-    CHECK(session.sidecar->options.empty());
+    // The rules of the original, and what the Remake did before there was a switch for it (#1030).
+    const auto registry = sim::rule_option_registry();
+    const std::vector<std::string> always = sim::read_saved_options(registry, {});
+    CHECK(session.sidecar->options == always);
+    CHECK(app::rule_option_on(session, "fix.ui.fleet_scroll_bar"));
     CHECK(session.origin == save::kOriginOriginal131);
     CHECK(session.origin_sha256.size() == 64);
 
@@ -300,6 +304,7 @@ TEST_CASE("app: Remake mode imports an original save without a sidecar and offer
     REQUIRE(written.has_value());
     CHECK(written->meta.origin == save::kOriginOriginal131);
     CHECK(written->meta.origin_sha256 == session.origin_sha256);
+    CHECK(written->meta.options == always);
     CHECK(save::read_save_file(f.save_path).has_value());
 
     // A Remake save over the original's file is refused.
@@ -340,7 +345,27 @@ TEST_CASE("app: Remake mode keeps the sidecar of an original save and does not a
     CHECK(session.game_mode == save::SidecarMode::modern);
     CHECK_FALSE(session.rules_choice_pending);
     REQUIRE(session.sidecar.has_value());
-    CHECK(session.sidecar->options == options.options);
+    // The fix that was chosen in Classic, and what the Remake always did (#1030).
+    CHECK(session.sidecar->options == sim::read_saved_options(sim::rule_option_registry(), options.options));
+    CHECK(app::rule_option_on(session, "fix.popup.colony_ship_count"));
+    CHECK(app::rule_option_on(session, "fix.ui.fleet_scroll_bar"));
+}
+
+TEST_CASE("app: the recording of an imported game has the rules chosen for it (#1030)",
+          "[app][sidecar][import][replay]") {
+    Fixture f = make_fixture("openmoo2-app-import-replay");
+    REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());
+    const auto registry = sim::rule_option_registry();
+    for (const std::vector<std::string>& chosen :
+         {std::vector<std::string>{}, std::vector<std::string>{"fix.popup.colony_ship_count"}}) {
+        app::Session session = session_with_rules(save::SidecarMode::modern);
+        session.comforts = ComfortFeatures{};
+        REQUIRE(app::open_galaxy_map(f.options, session));
+        REQUIRE(session.replay.record() != nullptr);
+        REQUIRE(app::store_import_rules(session, chosen));
+        REQUIRE(session.replay.record() != nullptr);
+        CHECK(session.replay.record()->options == sim::saved_options(registry, chosen));
+    }
 }
 
 TEST_CASE("app: Remake mode refuses an original-format save of another size with a clear message (#203)",

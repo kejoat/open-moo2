@@ -734,7 +734,10 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
         session.sidecar = save::Sidecar{};
         session.sidecar->mode = save::SidecarMode::modern;
     }
-    session.sidecar->options = *valid;
+    if (session.sidecar->options != *valid) {
+        session.sidecar->options = *valid;
+        session.replay.load(session, {});  // nothing was played yet: the recording starts with the chosen rules
+    }
     OPENMOO2_LOG_INFO("app", "imported save: {} rule option(s) chosen", valid->size());
     return true;
 }
@@ -750,9 +753,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Sess
         return Unexpected<std::string>{rules_art.error()};
     }
     const auto registry = sim::rule_option_registry();
-    // An existing game keeps the rules it was played with: nothing is selected, the player may add fixes (#203).
+    // An existing game keeps the rules it was played with; only what the Remake always did is on (#203, #1030). The
+    // player may add fixes, and "None" takes these away too.
+    const std::span<const std::string> active = active_rule_options(session);
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::RulesScreen>(
-        std::move(*rules_art), registry, sim::RuleMode::remake, std::vector<std::string>{},
+        std::move(*rules_art), registry, sim::RuleMode::remake, std::vector<std::string>{active.begin(), active.end()},
         [&session](const std::vector<std::string>& chosen) -> ui::Transition {
             return store_import_rules(session, chosen) ? ui::Transition::pop() : ui::Transition::stay();
         },

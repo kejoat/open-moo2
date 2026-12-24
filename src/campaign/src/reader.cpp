@@ -15,6 +15,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::campaign {
@@ -1087,7 +1088,11 @@ private:
                 }
             }
         }
-        std::vector<std::string> all = sim::preset_options(registry, sim::RuleMode::remake, preset);
+        // "none" means the rules of the original, not its slips in the windows: what the Remake always did stays
+        // (#1030).
+        std::vector<std::string> all = preset == sim::RulePreset::none
+                                           ? sim::read_saved_options(registry, {})
+                                           : sim::preset_options(registry, sim::RuleMode::remake, preset);
         all.insert(all.end(), ids.begin(), ids.end());
         std::ranges::sort(all);
         all.erase(std::ranges::unique(all).begin(), all.end());

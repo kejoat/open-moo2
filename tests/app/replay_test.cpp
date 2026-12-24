@@ -185,7 +185,8 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
             continue;  // no save, or a game that opens as Classic
         }
         INFO(options.load);
-        std::vector<std::string> states;  // the game after every turn
+        REQUIRE(app::store_import_rules(s, {}));  // the preset "None"
+        std::vector<std::string> states;          // the game after every turn
         const auto state = [&] {
             const app::ReplayBytes image = app::replay_image(*s.save);
             return to_hex(app::replay_digest(image));

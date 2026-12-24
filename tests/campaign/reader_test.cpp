@@ -11,6 +11,8 @@
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/texts.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::campaign;
@@ -42,6 +44,13 @@ TEST_CASE("campaign: a small campaign is read with all its parts", "[campaign]")
     CHECK(c.id == "test.small");
     CHECK(c.saving == Saving::any_time);
     CHECK_FALSE(c.rule_options.empty());  // the recommended rules are the default
+    // "none" takes the rules of the original, but not its slips where the Remake was always right (#1030).
+    const ReadResult none = read_campaign(
+        with(small_campaign(), "\"start\": \"first\",", "\"start\": \"first\", \"rules\": { \"preset\": \"none\" },"));
+    INFO(sentences_of(none.problems));
+    REQUIRE(none.campaign);
+    CHECK(none.campaign->rule_options == sim::read_saved_options(sim::rule_option_registry(), {}));
+    CHECK(none.campaign->rule_options.size() < c.rule_options.size());
     const Station* first = c.station("first");
     REQUIRE(first != nullptr);
     const Map& map = first->map;
