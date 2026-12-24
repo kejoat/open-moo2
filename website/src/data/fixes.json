@@ -1272,6 +1272,62 @@
 			]
 		},
 		{
+			"id": "fix.economy.food_from_production",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "No production below zero for food",
+				"de": "Keine Produktion unter null für Nahrung"
+			},
+			"sees": {
+				"en": "A colony shows a production below zero.",
+				"de": "Eine Kolonie zeigt eine Produktion unter null."
+			},
+			"when": {
+				"en": "When the building that makes food from production stands there and most people do research, so that few workers have to feed many.",
+				"de": "Wenn dort das Gebäude steht, das Nahrung aus Produktion macht, und die meisten Bewohner forschen, sodass wenige Arbeiter viele ernähren müssen."
+			},
+			"right": {
+				"en": "The building takes 2 production for 1 food, so it has to stop when nothing is left.",
+				"de": "Das Gebäude nimmt 2 Produktion für 1 Nahrung, es muss also aufhören, wenn nichts mehr da ist."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "Subtracts the whole price of each step; the rest of the food is missing and has to be brought.",
+				"de": "Zieht den ganzen Preis jedes Schritts ab; die übrige Nahrung fehlt und muss geliefert werden."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R119"
+			},
+			"issue": 775,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 775
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 775,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.research.ai_pick_nothing_finishable",
 			"state": "switch",
 			"group": "research",

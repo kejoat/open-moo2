@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 76> kRegistry{{
+constexpr std::array<RuleOptionDef, 77> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -118,6 +118,14 @@ constexpr std::array<RuleOptionDef, 76> kRegistry{{
      "own, or at its rival's where the step is about the rival. Changes AI designs.",
      "1.31: Einige Schritte des KI-Schiffsentwurfs sehen immer auf die Technologien des ersten Spielers. Fix: auf "
      "die eigenen der KI, oder auf die des Rivalen, wo es um ihn geht. Ändert KI-Entwürfe."},
+    {"fix.economy.food_from_production", F, false, true, "No production below zero for food",
+     "Keine Produktion unter null für Nahrung",
+     "1.31: the building that makes missing food from production counts only a part of what it has spent, so the "
+     "production of a colony with few workers falls below zero. Fix: it stops when the production is used up. Less "
+     "food in such colonies.",
+     "1.31: Das Gebäude, das fehlende Nahrung aus Produktion macht, zählt nur einen Teil dessen, was es ausgegeben "
+     "hat; die Produktion einer Kolonie mit wenigen Arbeitern fällt daher unter null. Fix: Es hört auf, wenn die "
+     "Produktion verbraucht ist. Weniger Nahrung in solchen Kolonien."},
     {"fix.economy.job_memory", F, false, true, "Colony output without remembered job values",
      "Kolonieertrag ohne gemerkte Arbeitswerte",
      "1.31: the job values per race of the last calculated colony are remembered until another colony comes, so a "
