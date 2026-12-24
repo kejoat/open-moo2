@@ -4256,6 +4256,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             return 1;
         }
         script = std::move(*loaded);
+        if (script.resizes_window() && !options.headless && options.window_shot.empty()) {
+            report_error(std::format("{}: 'window' works in runs without a visible window only (--headless)",
+                                     options.input_script));
+            return 1;
+        }
         if (script.closes_window()) {
             if (const std::string problem = script_close_problem(options); !problem.empty()) {
                 report_error(std::format("{}: {}", options.input_script, problem));
@@ -4578,6 +4583,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                              .resolution = display_start.resolution,
                              .vsync = options.vsync && !options.headless,
                              .hidden = shots,
+                             .unseen = options.headless || shots,
                              .monitor = comfort.monitor.values()});
     DisplayKeeper keeper(window, display_start);
     // Declared after the platform and before the stack: players close the sink when the stack goes away.
@@ -4982,6 +4988,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             const ScriptedEvent& next = script.events[next_event++];
             if (next.close_window) {  // checked at the start: the folder is the run's own (#576)
                 close_window(true, false);
+                continue;
+            }
+            if (next.window.w > 0) {
+                window.resize_unseen(next.window);
+                p = lay_out();  // the next places of the script are those of the new picture
                 continue;
             }
             ui::InputEvent scripted = next.event;

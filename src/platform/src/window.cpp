@@ -218,10 +218,12 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
                                                         .size = options.size,
                                                         .base_size = options.base_size,
                                                         .memory = options.memory,
-                                                        .monitor = options.on_monitor});
+                                                        .monitor = options.on_monitor,
+                                                        .unseen = options.unseen});
     const render::Size size{plan.window.w, plan.window.h};
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    if (options.resizable) {
+    // The system lets no window with an edge to drag be larger than its screens.
+    if (options.resizable && !options.unseen) {
         flags |= SDL_WINDOW_RESIZABLE;
     }
     if (plan.fullscreen) {
@@ -448,6 +450,12 @@ std::vector<Event> Window::poll_events() {
     }
     impl_->display->look(now_ms());
     return events;
+}
+
+// The next poll_events() reports it, as after a drag.
+void Window::resize_unseen(render::Size size) {
+    OPENMOO2_LOG_INFO("platform", "window size {}x{} set by a test run", size.w, size.h);
+    impl_->device->place({0, 0, std::max(size.w, kSmallestWindow.w), std::max(size.h, kSmallestWindow.h)}, false);
 }
 
 // The drawing area in pixels.

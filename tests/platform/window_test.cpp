@@ -78,6 +78,29 @@ TEST_CASE("present rejects a canvas of the wrong size with the sizes in the mess
     CHECK_THROWS_AS(window.present(wrong, render::test_palette(), p), platform::PlatformError);
 }
 
+TEST_CASE("a window nobody sees has the size asked for, also a new one (#625)", "[platform][display]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    for (const render::Size size : {render::Size{1920, 1080}, {5120, 2160}, {1280, 720}, {400, 300}}) {
+        CAPTURE(size.w, size.h);
+        platform::Window window({.title = "test", .size = size, .vsync = false, .unseen = true});
+        CHECK(window.output_size() == size);
+        const render::Rgba32Image picture{.size = {1, 1}, .bytes = {9, 9, 9, 255}};
+        CHECK_NOTHROW(window.present(picture, {.logical = {1, 1}, .dest = {0, 0, size.w, size.h}, .scale = 0}));
+        for (const render::Size next : {render::Size{3840, 2160}, {640, 480}, {1921, 1201}}) {
+            window.resize_unseen(next);
+            CHECK_FALSE(window.poll_events().empty());
+            CHECK(window.output_size() == next);
+            CHECK(window.display().window_size() == next);
+            CHECK_NOTHROW(window.present(picture, {.logical = {1, 1}, .dest = {0, 0, next.w, next.h}, .scale = 0}));
+        }
+        window.resize_unseen({10, 10});
+        CHECK(window.output_size() == platform::kSmallestWindow);
+    }
+    // A window for a player still fits its screen.
+    platform::Window seen({.title = "test", .size = {1920, 1080}, .vsync = false});
+    CHECK(seen.output_size().w <= 1024);
+}
+
 TEST_CASE("a second Platform at the same time is refused", "[platform]") {
     platform::Platform first({.app_name = "a", .headless = true});
     CHECK_THROWS_AS(platform::Platform({.app_name = "b", .headless = true}), platform::PlatformError);

@@ -125,6 +125,18 @@ TEST_CASE("display: a window never lies outside the visible area", "[platform][d
     CHECK_FALSE(platform::reachable({-780, 100, 800, 600}, monitors));  // 20 columns are not enough to take hold of
 }
 
+TEST_CASE("display: a window nobody sees keeps the size asked for (#625)", "[platform][display]") {
+    const auto monitors = test::two_monitors();
+    const Size large{7680, 4320};
+    const auto plan = platform::plan_start(monitors, {.fullscreen = false, .size = large, .unseen = true});
+    CHECK(Size{plan.window.w, plan.window.h} == large);
+    // Without the size, and for a window the player sees, as always.
+    CHECK(platform::plan_start(monitors, {.fullscreen = false, .unseen = true}) ==
+          platform::plan_start(monitors, {.fullscreen = false}));
+    const auto seen = platform::plan_start(monitors, {.fullscreen = false, .size = large});
+    CHECK(wholly_visible(seen.window, monitors.front()));
+}
+
 TEST_CASE("display: a window is never too small to see (#555)", "[platform][display]") {
     const auto monitors = test::two_monitors();
     const Size least = platform::kSmallestWindow;

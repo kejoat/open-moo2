@@ -87,6 +87,21 @@ TEST_CASE("input script: close is a command of its own (#576)", "[app][input-scr
     CHECK(error_of("at 1 close now\n") == "s.txt:1: 'close' takes nothing more");
 }
 
+TEST_CASE("input script: window gives the window another size (#625)", "[app][input-script]") {
+    const auto s = app::parse_input_script("at 2 key escape\nat 9 window 1920 1200\n", "s.txt");
+    REQUIRE(s);
+    REQUIRE(s->events.size() == 2);
+    CHECK(s->events[0].window == render::Size{});
+    CHECK(s->events[1].window == render::Size{1920, 1200});
+    CHECK(s->resizes_window());
+    CHECK_FALSE(app::parse_input_script("at 2 key escape\n", "s.txt")->resizes_window());
+    CHECK(error_of("at 1 window 1920\n") == "s.txt:1: 'window' takes its width and height");
+    for (const char* bad : {"319 240", "320 239", "x 480", "640 99999"}) {
+        CAPTURE(bad);
+        CHECK(error_of(std::string{"at 1 window "} + bad + "\n").starts_with("s.txt:1: the window's size must be"));
+    }
+}
+
 TEST_CASE("input script: a missing file is an error naming it", "[app][input-script]") {
     const auto r = app::load_input_script("no-such-script.txt");
     REQUIRE_FALSE(r);

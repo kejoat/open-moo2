@@ -242,6 +242,11 @@ StartPlan plan_start(std::span<const Monitor> monitors, const StartWish& wish) {
         return plan;
     }
     plan.monitor = on->id;
+    if (wish.unseen && sized) {  // nobody has to reach its edges
+        plan.window = {on->bounds.x, on->bounds.y, std::max(size.w, kSmallestWindow.w),
+                       std::max(size.h, kSmallestWindow.h)};
+        return plan;
+    }
     if (remembered == on && has_window) {
         plan.window = fit_window(
             {on->bounds.x + wish.memory->window.x, on->bounds.y + wish.memory->window.y, size.w, size.h}, *on);

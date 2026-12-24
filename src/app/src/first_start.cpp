@@ -173,7 +173,8 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                              .memory = display_start.memory,
                              .on_monitor = display_start.monitor,
                              .resolution = display_start.resolution,
-                             .vsync = options.vsync && !options.headless});
+                             .vsync = options.vsync && !options.headless,
+                             .unseen = options.headless});
     DisplayKeeper keeper(window, display_start);
     platform::FileDialog dialog;
     FlowConfig config;
@@ -290,7 +291,12 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
             }
         }
         while (next_event < script.events.size() && script.events[next_event].tick <= frame) {
-            deliver(script.events[next_event++].event);
+            const ScriptedEvent& next = script.events[next_event++];
+            if (next.window.w > 0 && options.headless) {
+                window.resize_unseen(next.window);
+            } else {
+                deliver(next.event);
+            }
         }
         if (!running) {
             break;

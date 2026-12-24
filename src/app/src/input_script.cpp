@@ -12,6 +12,7 @@
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/render/framebuffer.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -143,6 +144,10 @@ bool InputScript::closes_window() const noexcept {
     return std::ranges::any_of(events, &ScriptedEvent::close_window);
 }
 
+bool InputScript::resizes_window() const noexcept {
+    return std::ranges::any_of(events, [](const ScriptedEvent& e) { return e.window.w > 0; });
+}
+
 // Reads the lines "at <tick> <command> ..."; a click becomes move, press and release.
 Expected<InputScript, std::string> parse_input_script(std::string_view text, std::string_view source,
                                                       render::Size area) {
@@ -216,8 +221,21 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
                 err = "'close' takes nothing more";
             }
             se.close_window = true;
+        } else if (cmd == "window") {
+            if (w.size() != 5) {
+                return fail("'window' takes its width and height");
+            }
+            std::int64_t width = 0;
+            std::int64_t height = 0;
+            constexpr std::int64_t kMost = render::kMaxFramebufferSide;
+            if (!parse_int(w[3], width) || !parse_int(w[4], height) || width < 320 || height < 240 || width > kMost ||
+                height > kMost) {
+                err = std::format("the window's size must be 320x240 to {}x{}, got '{}x{}'", kMost, kMost, w[3], w[4]);
+            }
+            se.window = {static_cast<std::int32_t>(width), static_cast<std::int32_t>(height)};
         } else {
-            return fail(std::format("unknown command '{}' (key, click, press, release, move, wheel, close)", cmd));
+            return fail(
+                std::format("unknown command '{}' (key, click, press, release, move, wheel, close, window)", cmd));
         }
         if (!err.empty()) {
             return fail(err);

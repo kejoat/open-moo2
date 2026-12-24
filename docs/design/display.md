@@ -39,7 +39,8 @@ program writes the shortest of these that finds the monitor again. Not there: as
 **`resolution`** that is larger than the monitor or below 640x480 counts as the monitor's own; a `window_size` that does not fit is made smaller.
 
 Headless and scripted runs and runs with
-`--frames` start in a window and remember nothing. A run with an invisible video driver remembers only beside a configuration file named for it
+`--frames` start in a window and remember nothing. A window nobody sees (`--headless`, `--window-shot`) has exactly the size of `--window`; it is
+not made to fit its screen (`WindowOptions::unseen`, #625). A run with an invisible video driver remembers only beside a configuration file named for it
 ([`../configuration.md`](../configuration.md) "Test runs").
 
 **Files from before `start_as`** contain `fullscreen = false`, written by the program itself. That line cannot be told from a
