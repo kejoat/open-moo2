@@ -5,8 +5,12 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
+#include <limits>
+#include <span>
 #include <string>
+#include <tuple>
 
 #include "map_star_names.hpp"
 #include "openmoo2/core/log.hpp"
@@ -36,6 +40,7 @@ constexpr std::array<std::int32_t, 3> kStarPickRadius{12, 10, 8};  // by star si
 constexpr std::size_t kFluxText = 224;                             // H string shown during a hyperspace flux
 constexpr std::size_t kEtaText = 307;                              // H string with the "eta" text of a fleet in transit
 constexpr std::size_t kGalaxyPalette = 0;                          // FONTS.LBX palette of the galaxy map
+constexpr std::int32_t kFadeTicks = 6;  // pictures of another size fade in during a tenth of a second (#600)
 
 // The original computes in 16-bit words: wrap like it does.
 constexpr std::int32_t wrap16(std::int32_t v) noexcept {
@@ -76,11 +81,49 @@ Parallax parallax_at(const MapViewport& view) noexcept {
     return out;
 }
 
+// The same for the seamless zoom (#600): they follow the middle of the view, not its corner, so that a zoom hardly
+// moves the far stars and an axis has no edge where they stop.
+Parallax parallax_at(const FineView& view, const FineView& whole) noexcept {
+    const auto offset = [&](double way, std::int32_t percent, std::int32_t size) {
+        const auto moved = static_cast<std::int32_t>(std::floor(way * 10.0 / whole.scale * percent / 100.0)) % size;
+        return (size - moved) % size;
+    };
+    Parallax out{};
+    for (std::size_t k = 0; k < kStarfieldLayers; ++k) {
+        out[k] = {offset(view.x - whole.x, kParallaxPercent[k], kScreenSize.w),
+                  offset(view.y - whole.y, kParallaxPercent[k], kScreenSize.h)};
+    }
+    return out;
+}
+
+constexpr std::array<std::uint16_t, kSpriteSteps> kNebulaScales{10, 15, 20, 30};
+
+// The nebula picture for a scale: the original's own one, between them the next larger one, made smaller.
+std::size_t nebula_picture(double scale) noexcept {
+    std::size_t best = kSpriteSteps - 1;
+    while (best > 0 && kNebulaScales[best] > scale * (1.0 + 1e-9)) {
+        --best;
+    }
+    return best;
+}
+
 // A nebula's picture. There is one for each of the original's four scales; at a scale between them (a larger or a wide
 // Remake galaxy) the next larger picture is made smaller, so that the cloud covers the stars it slows down.
 void draw_nebula(Surface& surface, const std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps>& pictures,
                  std::size_t step, const MapViewport& viewport, render::Point at) {
-    constexpr std::array<std::uint16_t, kSpriteSteps> kScales{10, 15, 20, 30};
+    const auto& kScales = kNebulaScales;
+    if (viewport.fine) {  // the cloud grows with the distances between its stars
+        const std::size_t from = std::min(viewport.fine->nebula, kSpriteSteps - 1);
+        constexpr double kExact = 1000.0;
+        const auto now = static_cast<std::int32_t>(std::lround(viewport.fine->scale * kExact));
+        if (pictures[from]) {
+            const render::Sprite& picture = *pictures[from];
+            render::draw_resized_sprite(surface.pixels(), picture, at,
+                                        kScales[from] * static_cast<std::int32_t>(kExact), now, *surface.clip(),
+                                        picture.translucent ? surface.blend_table() : nullptr);
+        }
+        return;
+    }
     const std::uint16_t scale = std::max<std::uint16_t>(viewport.scale, 1);
     if (std::ranges::find(kScales, scale) != kScales.end()) {
         if (pictures[step]) {
@@ -524,6 +567,7 @@ MapViewport MapViewport::seen_by(const MapCamera& camera, const MapExtent& exten
     out.whole_scale = extent.whole_scale;
     out.x = static_cast<std::int16_t>(std::clamp(corner.x, -32768, 32767));
     out.y = static_cast<std::int16_t>(std::clamp(corner.y, -32768, 32767));
+    out.fine.reset();
     return out;
 }
 
@@ -544,11 +588,67 @@ std::size_t MapViewport::sprite_step() const noexcept {
 
 // Screen position of galaxy coordinates, with the original's 16-bit wrap.
 render::Point MapViewport::to_screen(std::int32_t gx, std::int32_t gy) const noexcept {
+    if (fine) {
+        // A star exactly on a pixel (the one under the pointer) must not fall beside it by the last binary digit.
+        constexpr double kRounding = 1e-4;
+        constexpr double kFar = 32000.0;
+        const auto pixel = [&](double exact) {
+            return static_cast<std::int32_t>(std::clamp(std::floor(exact + kRounding), -kFar, kFar));
+        };
+        const FinePoint exact = to_screen_exactly(gx, gy);
+        return {pixel(exact.x), pixel(exact.y)};
+    }
     const std::int32_t s = scale == 0 ? 1 : scale;  // a zero scale never comes from a valid save; avoid dividing by it
     const std::int32_t sx = wrap16(wrap16(gx - x) * 10 / s + kMapOrigin);
     const std::int32_t sy = wrap16(wrap16(gy - y) * 10 / s + kMapOrigin);
     return {sx, sy};
 }
+
+FinePoint MapViewport::to_screen_exactly(std::int32_t gx, std::int32_t gy) const noexcept {
+    const double s = fine ? fine->scale : static_cast<double>(std::max<std::uint16_t>(scale, 1));
+    const FinePoint corner = fine ? fine->corner : FinePoint{static_cast<double>(x), static_cast<double>(y)};
+    return {(gx - corner.x) * 10.0 / s + kMapOrigin, (gy - corner.y) * 10.0 / s + kMapOrigin};
+}
+
+render::Point MapViewport::to_galaxy(render::Point screen) const noexcept {
+    const render::Point in{screen.x - kMapOrigin, screen.y - kMapOrigin};
+    if (fine) {
+        return {static_cast<std::int32_t>(std::floor(fine->corner.x + in.x * fine->scale / 10.0)),
+                static_cast<std::int32_t>(std::floor(fine->corner.y + in.y * fine->scale / 10.0))};
+    }
+    return {x + in.x * scale / 10, y + in.y * scale / 10};
+}
+
+double MapViewport::names_inside() const noexcept {
+    if (!fine) {
+        return scale == whole_scale ? 1.0 : 0.0;
+    }
+    constexpr double kGone = 0.2;  // so much closer than the whole view every name stands under its star
+    return std::clamp(1.0 - (whole_scale / fine->scale - 1.0) / kGone, 0.0, 1.0);
+}
+
+namespace {
+
+// The palette entry nearest to a colour between two others. A wrong hue counts more than a wrong brightness: the
+// palette has few dull colours, and a dull green must not become a bright one for a moment.
+std::uint8_t nearest_between(const formats::Vga6Palette& palette, std::array<std::int32_t, 3> want) noexcept {
+    std::int32_t best = std::numeric_limits<std::int32_t>::max();
+    std::uint8_t found = 0;
+    for (std::size_t i = 0; i < palette.size(); ++i) {
+        const std::int32_t r = palette[i].r - want[0];
+        const std::int32_t g = palette[i].g - want[1];
+        const std::int32_t b = palette[i].b - want[2];
+        const std::int32_t hue = (r - g) * (r - g) + (g - b) * (g - b) + (r - b) * (r - b);
+        const std::int32_t d = r * r + g * g + b * b + 2 * hue;
+        if (d < best) {
+            best = d;
+            found = static_cast<std::uint8_t>(i);
+        }
+    }
+    return found;
+}
+
+}  // namespace
 
 // The colours on the screen while the map shows, as draw_galaxy_map sets them.
 Expected<formats::Vga6Palette, std::string> galaxy_map_palette(Assets& assets) {
@@ -793,9 +893,10 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     }
 
     MapMarks marks = viewport.marks;
-    const std::vector<StarSigns> signs = access_signs() ? layout_map_signs(surface.pixels().size(), art, view, viewport,
-                                                                           fleet_boxes(art, view, viewport))
-                                                        : std::vector<StarSigns>{};
+    const std::vector<StarSigns> signs = access_signs() && viewport.signs != nullptr ? *viewport.signs
+                                         : access_signs() ? layout_map_signs(surface.pixels().size(), art, view,
+                                                                             viewport, fleet_boxes(art, view, viewport))
+                                                          : std::vector<StarSigns>{};
     const auto marked_name = [&](std::optional<std::size_t> star) {
         if (star && has_map_name(view, *star)) {
             draw_star_name(surface, art, view, viewport, *star, signs,
@@ -814,7 +915,8 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
                 continue;
             }
             const render::Point c = viewport.to_screen(s.x, s.y);
-            if (c.x <= area.x1 - 1 || c.x >= area.x2 || c.y <= area.y1 - 1 || c.y >= area.y2) {
+            // The seamless zoom lets a star slide out of the window instead (the clip cuts it).
+            if (!viewport.fine && (c.x <= area.x1 - 1 || c.x >= area.x2 || c.y <= area.y1 - 1 || c.y >= area.y2)) {
                 continue;
             }
             const render::Sprite& sprite = *art.stars[cls][size_step];
@@ -964,6 +1066,8 @@ MapExtent GalaxyMapScreen::extent() const noexcept {
 // Takes scale, corner and starfield from the original's zoom view or from the Remake camera.
 void GalaxyMapScreen::look() {
     if (zoom_ != nullptr) {
+        viewport_.fine.reset();
+        seamless_shown_ = false;
         viewport_.scale = zoom_->scale == 0 ? viewport_.whole_scale : zoom_->scale;
         viewport_.x = static_cast<std::int16_t>(zoom_->corner.x);
         viewport_.y = static_cast<std::int16_t>(zoom_->corner.y);
@@ -972,8 +1076,84 @@ void GalaxyMapScreen::look() {
     }
     MapExtent whole = extent();
     whole.whole_scale = whole_scale_for(whole, map_layout_);  // depends on the window (#432, #503)
+    old_pictures_.reset();
+    seamless_shown_ = seamless();
+    if (seamless_shown_) {
+        glide_.show(fine_view(*camera_, whole, map_layout_));
+        look_fine(whole);
+        return;
+    }
+    if (camera_ != nullptr && camera_->fine) {  // the setting was switched off
+        *camera_ = stepped_camera(*camera_, whole, map_layout_);
+    }
     viewport_ = viewport_.seen_by(camera_ != nullptr ? *camera_ : MapCamera{}, whole, map_layout_);
     parallax_ = parallax_at(viewport_);
+}
+
+// The viewport of the seamless zoom. The whole galaxy is drawn as without it, pixel for pixel.
+void GalaxyMapScreen::look_fine(const MapExtent& whole) {
+    const FineView& view = glide_.shown();
+    if (shows_whole(view, whole)) {
+        viewport_ = viewport_.seen_by({}, whole, map_layout_);
+        parallax_ = parallax_at(viewport_);
+        return;
+    }
+    const FinePoint corner = fine_corner(view, map_layout_);
+    const auto unit = [](double v) { return static_cast<std::int16_t>(std::clamp(std::floor(v), -32768.0, 32767.0)); };
+    viewport_.whole_scale = whole.whole_scale;
+    viewport_.scale = picture_scale(view.scale, whole.whole_scale);
+    viewport_.x = unit(corner.x);
+    viewport_.y = unit(corner.y);
+    viewport_.fine = FineLook{.scale = view.scale, .corner = corner, .nebula = nebula_picture(view.scale)};
+    parallax_ = parallax_at(view, fine_view({}, whole, map_layout_));
+}
+
+// Takes over what the glide shows now. Pictures of another size do not replace the old ones at once, they fade in.
+void GalaxyMapScreen::follow_glide() {
+    const auto pictures = [this] {
+        return OldPictures{.scale = viewport_.scale,
+                           .nebula = viewport_.fine ? viewport_.fine->nebula : nebula_picture(viewport_.scale)};
+    };
+    const auto look_of = [this](const OldPictures& p) {
+        MapViewport v = viewport_;
+        v.scale = p.scale;
+        return std::tuple{v.sprite_step(), name_font(p.scale), view_.nebulae.empty() ? std::size_t{0} : p.nebula};
+    };
+    const MapExtent whole = extent();
+    const OldPictures before = pictures();
+    *camera_ = fine_camera(glide_.goal(), whole);
+    look_fine(whole);
+    if (look_of(before) != look_of(pictures()) && !access_look().calm) {
+        // A second change during a fade starts from the pictures that are seen most.
+        const bool early = old_pictures_ && old_pictures_->ticks * 2 < kFadeTicks;
+        old_pictures_ = early ? OldPictures{old_pictures_->scale, old_pictures_->nebula, 0} : before;
+    }
+}
+
+void GalaxyMapScreen::set_seamless(const bool* on) {
+    seamless_ = on;
+    if (camera_ != nullptr) {
+        look();
+    }
+}
+
+void GalaxyMapScreen::rest_glide() {
+    if (gliding()) {
+        glide_.rest();
+        follow_glide();
+    }
+}
+
+void GalaxyMapScreen::centre_on(render::Point galaxy) {
+    if (camera_ == nullptr || camera_->scale == 0) {
+        return;  // the whole galaxy is shown
+    }
+    camera_->middle = galaxy;
+    if (camera_->fine) {
+        camera_->fine->x = galaxy.x;
+        camera_->fine->y = galaxy.y;
+    }
+    look();
 }
 
 void GalaxyMapScreen::set_camera(MapCamera* camera) {
@@ -1014,6 +1194,13 @@ Transition GalaxyMapScreen::zoom(int direction) {
     if (camera_ != nullptr) {
         const render::ClipRect a = map_layout_.area();
         OPENMOO2_LOG_DEBUG("ui", "galaxy map: zoom {} with the camera", direction);
+        if (seamless()) {
+            const double from = glide_.goal().scale;
+            const FinePoint middle{(a.x1 + a.x2 - 1) / 2.0, (a.y1 + a.y2 - 1) / 2.0};
+            glide_.zoom(next_stop(from, direction, extent()) / from, middle, access_look().calm, extent(), map_layout_);
+            follow_glide();
+            return Transition::stay();
+        }
         *camera_ = zoomed(*camera_, extent(), map_layout_, direction, {(a.x1 + a.x2 + 1) / 2, (a.y1 + a.y2 + 1) / 2});
         look();
         return Transition::stay();
@@ -1057,6 +1244,9 @@ bool GalaxyMapScreen::navigate(const InputEvent& event) {
         return false;
     }
     const bool free_ground = event.type == InputEvent::Type::mouse_down && !star_at(event.pos) && !icon_at(event.pos);
+    if (seamless()) {
+        return navigate_fine(event, free_ground);
+    }
     if (!navigator_.handle(event, *camera_, extent(), map_layout_, free_ground)) {
         return false;
     }
@@ -1064,10 +1254,40 @@ bool GalaxyMapScreen::navigate(const InputEvent& event) {
     return true;
 }
 
+// The same with the seamless zoom. Whole notches glide; the small steps of a touch pad are a movement already.
+bool GalaxyMapScreen::navigate_fine(const InputEvent& event, bool free_ground) {
+    const MapNavigator::Wish wish = navigator_.read(event, map_layout_, free_ground);
+    if (!wish.taken) {
+        return false;
+    }
+    if (wish.wheel != 0) {
+        const bool at_once = std::abs(wish.wheel) < kWheelParts || access_look().calm;
+        // The star under the pointer keeps exactly its place; without one the middle of the pointer's pixel does.
+        FinePoint at{event.pos.x + 0.5, event.pos.y + 0.5};
+        if (const auto star = star_at(event.pos)) {
+            at = viewport_.to_screen_exactly(view_.stars[*star].x, view_.stars[*star].y);
+        }
+        glide_.zoom(std::pow(kWheelFactor, -static_cast<double>(wish.wheel) / kWheelParts), at, at_once, extent(),
+                    map_layout_);
+        OPENMOO2_LOG_TRACE("ui", "map: wheel {}/120, scale {:.2f} to {:.2f}", wish.wheel, glide_.shown().scale,
+                           glide_.goal().scale);
+    }
+    if (!(wish.by == render::Point{})) {
+        navigator_.note_drag(glide_.pan(wish.by, extent(), map_layout_));
+    }
+    follow_glide();
+    return true;
+}
+
 // Scrolls one step; the camera keeps itself inside the galaxy.
 bool GalaxyMapScreen::scroll_edge(render::Point direction) {
     if (camera_ == nullptr || navigator_.dragging() || disabled_by_box() || box_above()) {
         return false;
+    }
+    if (seamless()) {
+        const bool moved = glide_.pan({direction.x * kMapEdgeStep, direction.y * kMapEdgeStep}, extent(), map_layout_);
+        follow_glide();
+        return moved;
     }
     const MapCamera before = *camera_;
     *camera_ = scrolled(*camera_, extent(), map_layout_, {direction.x * kMapEdgeStep, direction.y * kMapEdgeStep});
@@ -1081,6 +1301,7 @@ Transition GalaxyMapScreen::open_star(std::size_t star) {
         return Transition::stay();
     }
     last_star_ = star;
+    rest_glide();
     OPENMOO2_LOG_DEBUG("ui", "galaxy map: star {} opens", star);
     return star_handler_(star, viewport_.to_screen(view_.stars[star].x, view_.stars[star].y));
 }
@@ -1379,16 +1600,16 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
         }
         const render::ClipRect area = map_layout_.area();
         if (p.x >= area.x1 && p.x <= area.x2 && p.y >= area.y1 && p.y <= area.y2) {
-            // Inverse of to_screen (rounded down): a debugging aid, not the original's star picking.
-            const std::int32_t gx = viewport_.x + (p.x - kMapOrigin) * viewport_.scale / 10;
-            const std::int32_t gy = viewport_.y + (p.y - kMapOrigin) * viewport_.scale / 10;
-            OPENMOO2_LOG_INFO("ui", "galaxy map: click at screen {},{} = galaxy {},{}", p.x, p.y, gx, gy);
+            // A debugging aid, not the original's star picking.
+            const render::Point g = viewport_.to_galaxy(p);
+            OPENMOO2_LOG_INFO("ui", "galaxy map: click at screen {},{} = galaxy {},{}", p.x, p.y, g.x, g.y);
             if (fleet_handler_) {
                 if (const auto icon = icon_at(p)) {
                     const sim::FleetSight& f = view_.fleets[*icon];
                     last_fleet_ship_ = f.members.empty() ? std::nullopt : std::optional{f.members.front()};
                     OPENMOO2_LOG_DEBUG("ui", "galaxy map: fleet icon {} of empire {} clicked, {} ships at star {}",
                                        *icon, f.owner, f.members.size(), f.star);
+                    rest_glide();
                     return fleet_handler_(*this, *icon, panel_anchor(*icon));
                 }
             }
@@ -1430,11 +1651,9 @@ Transition GalaxyMapScreen::open_fleet(std::size_t icon) {
     const sim::FleetSight& f = view_.fleets[icon];
     last_fleet_ship_ = f.members.empty() ? std::nullopt : std::optional{f.members.front()};
     const bool at_star = f.star < view_.stars.size() && f.spot != sim::FleetSpot::in_transit;
-    if (camera_ != nullptr && camera_->scale != 0) {  // zoomed in: the fleet may be outside the window
-        camera_->middle =
-            at_star ? render::Point{view_.stars[f.star].x, view_.stars[f.star].y} : render::Point{f.x, f.y};
-        look();
-    }
+    // Zoomed in the fleet may be outside the window.
+    centre_on(at_star ? render::Point{view_.stars[f.star].x, view_.stars[f.star].y} : render::Point{f.x, f.y});
+    rest_glide();
     return fleet_handler_(*this, icon, panel_anchor(icon));
 }
 
@@ -1507,6 +1726,15 @@ void GalaxyMapScreen::mark_pointer(std::optional<render::Point> pointer) {
 
 // One tick: the passes (lines, marks, black holes, values) advance.
 void GalaxyMapScreen::run_clock(std::optional<render::Point> pointer) {
+    if (seamless() != seamless_shown_) {
+        look();  // the setting was changed
+    }
+    if (old_pictures_ && ++old_pictures_->ticks >= kFadeTicks) {
+        old_pictures_.reset();
+    }
+    if (seamless_shown_ && glide_.tick(extent(), map_layout_)) {
+        follow_glide();
+    }
     mark_pointer(pointer);
     ++ticks_;
     if (passes_.tick()) {
@@ -1544,6 +1772,95 @@ void GalaxyMapScreen::renew_overlays(sim::MapOverlayView data) {
     overlays_.data = std::move(data);
 }
 
+// The signs of the accessibility switch are placed so that they cover no name, which changes with every step of a zoom.
+// While the map glides each keeps the place beside its star it had; only a new star gets its signs placed.
+void GalaxyMapScreen::hold_signs(render::Size canvas) {
+    viewport_.signs = nullptr;
+    if (!access_signs() || !viewport_.fine || !gliding() || !art_) {
+        held_signs_.reset();
+        return;
+    }
+    const auto at_star = [this](std::size_t i) { return viewport_.to_screen(view_.stars[i].x, view_.stars[i].y); };
+    const auto move = [](StarSigns& s, render::Point by) {
+        if (s.letter) {
+            *s.letter = {s.letter->x + by.x, s.letter->y + by.y};
+        }
+        for (auto& [centre, colour] : s.shapes) {
+            centre = {centre.x + by.x, centre.y + by.y};
+        }
+    };
+    if (!held_signs_ || held_scale_ != viewport_.scale || held_signs_->size() != view_.stars.size()) {
+        held_signs_ = std::make_shared<std::vector<StarSigns>>(view_.stars.size());
+        held_scale_ = viewport_.scale;
+    }
+    auto placed = std::make_shared<std::vector<StarSigns>>(
+        layout_map_signs(canvas, *art_, view_, viewport_, fleet_boxes(*art_, view_, viewport_)));
+    for (std::size_t i = 0; i < placed->size() && i < held_signs_->size(); ++i) {
+        StarSigns& held = (*held_signs_)[i];
+        StarSigns& now = (*placed)[i];
+        const render::Point star = at_star(i);
+        if (!held.letter && now.letter) {
+            held.letter = render::Point{now.letter->x - star.x, now.letter->y - star.y};
+        }
+        if (held.shapes.empty() && !now.shapes.empty()) {
+            held.shapes = now.shapes;
+            for (auto& [centre, colour] : held.shapes) {
+                centre = {centre.x - star.x, centre.y - star.y};
+            }
+        }
+        now = held;
+        move(now, star);
+    }
+    placed_signs_ = std::move(placed);
+    viewport_.signs = placed_signs_.get();
+}
+
+render::TextStyle GalaxyMapScreen::draw_map(Surface& surface, const MapViewport& viewport) {
+    return draw_galaxy_map(surface, *art_, view_, viewport, parallax_, overlays_.settings.any() ? &overlays_ : nullptr,
+                           trip_ ? &*trip_ : nullptr, wide_frame_ ? &*wide_frame_ : nullptr);
+}
+
+// Lays the pictures of the size before over the finished map, weaker with every tick: colours between the two, from the
+// screen's own palette. Only what differs is touched.
+void GalaxyMapScreen::draw_old_pictures(Surface& surface) {
+    MapViewport old = viewport_;
+    old.scale = old_pictures_->scale;
+    old.signs = nullptr;
+    if (!old.fine) {  // the whole galaxy is reached
+        old.fine = FineLook{.scale = static_cast<double>(viewport_.scale),
+                            .corner = {static_cast<double>(viewport_.x), static_cast<double>(viewport_.y)}};
+    }
+    old.fine->nebula = old_pictures_->nebula;
+    const render::Framebuffer8 now = surface.pixels();
+    draw_map(surface, old);
+    const std::int32_t step = std::clamp(old_pictures_->ticks + 1, 1, kFadeTicks);
+    constexpr std::size_t kPairs = std::size_t{256} * 256;
+    if (old_pictures_->ticks == 0 || mixed_.empty()) {
+        mixed_.assign(kPairs * static_cast<std::size_t>(kFadeTicks), std::int16_t{-1});
+    }
+    const formats::Vga6Palette& palette = surface.palette();
+    const auto between = [&](std::uint8_t from, std::uint8_t to) {
+        const auto part = [&](std::uint8_t a, std::uint8_t b) {
+            return (a * (kFadeTicks + 1 - step) + b * step) / (kFadeTicks + 1);
+        };
+        std::int16_t& known =
+            mixed_[static_cast<std::size_t>(step - 1) * kPairs + std::size_t{from} * 256 + std::size_t{to}];
+        if (known < 0) {
+            const formats::Vga6& a = palette[from];
+            const formats::Vga6& b = palette[to];
+            known = nearest_between(palette, {part(a.r, b.r), part(a.g, b.g), part(a.b, b.b)});
+        }
+        return static_cast<std::uint8_t>(known);
+    };
+    const std::span<std::uint8_t> out = surface.pixels().pixels();
+    const std::span<const std::uint8_t> fresh = now.pixels();
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        if (out[i] != fresh[i]) {
+            out[i] = between(out[i], fresh[i]);
+        }
+    }
+}
+
 // Sets up the viewport for this frame and draws.
 void GalaxyMapScreen::draw(Surface& surface) {
     if (values_source_) {
@@ -1565,9 +1882,11 @@ void GalaxyMapScreen::draw(Surface& surface) {
         }
         viewport_.relocation_lines = relocation_lines_ == nullptr || *relocation_lines_;
         overlays_.settings = overlay_settings_ != nullptr ? *overlay_settings_ : OverlaySettings{};
-        panel_text_style_ = draw_galaxy_map(surface, *art_, view_, viewport_, parallax_,
-                                            overlays_.settings.any() ? &overlays_ : nullptr, trip_ ? &*trip_ : nullptr,
-                                            wide_frame_ ? &*wide_frame_ : nullptr);
+        hold_signs(surface.pixels().size());
+        panel_text_style_ = draw_map(surface, viewport_);
+        if (old_pictures_ && seamless_shown_) {
+            draw_old_pictures(surface);
+        }
         screen_palette_ = surface.palette();
         constexpr render::Point kFirstBanner{73, 5};
         constexpr std::int32_t kBannerPitch = 11;

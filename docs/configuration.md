@@ -319,6 +319,10 @@ tutorial = false
 # Values: true or false. Default: false. Example: edge_scroll = true
 edge_scroll = false
 
+# The wheel zooms the galaxy map smoothly to the pointer, without steps and closer than before.
+# Values: true or false. Default: false. Example: seamless_zoom = true
+seamless_zoom = false
+
 # Wide window: damage of a shot, of all shots and the chance to hit beside the weapons.
 # Values: true or false. Default: true. Example: battle_numbers = false
 battle_numbers = true

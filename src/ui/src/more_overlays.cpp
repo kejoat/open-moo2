@@ -162,8 +162,21 @@ void draw_ship_range(Surface& surface, const sim::GalaxyView& view, const MapVie
             const render::Point p = viewport.to_screen(star.x + dx, star.y + dy);
             const bool inside = p.x >= clip.x1 && p.x <= clip.x2 && p.y >= clip.y1 && p.y <= clip.y2;
             constexpr std::int32_t kDot = 2;  // two pixels on, two off
-            if (inside && (along_x ? p.x : p.y) / kDot % 2 == 0 && !covered(k, star.x + dx, star.y + dy)) {
+            const auto dot = [](render::Point at, bool columns) { return (columns ? at.x : at.y) / kDot % 2 == 0; };
+            if (inside && dot(p, along_x) && !covered(k, star.x + dx, star.y + dy)) {
                 surface.pixels().put(p, colour);
+            }
+            if (inside && viewport.fine && viewport.fine->scale < 10.0) {
+                // Closer than a pixel per galaxy unit: the pixels up to the next point of the circle.
+                const render::Point next =
+                    viewport.to_screen(star.x + dx + (along_x ? 1 : 0), star.y + dy + (along_x ? 0 : 1));
+                for (render::Point q = along_x ? render::Point{p.x + 1, p.y} : render::Point{p.x, p.y + 1};
+                     (along_x ? q.x < next.x && q.x <= clip.x2 : q.y < next.y && q.y <= clip.y2);
+                     along_x ? ++q.x : ++q.y) {
+                    if (dot(q, along_x) && !covered(k, star.x + dx, star.y + dy)) {
+                        surface.pixels().put(q, colour);
+                    }
+                }
             }
         };
         for (std::int32_t a = 0, b = r; a <= b; ++a) {

@@ -197,30 +197,31 @@ Today: F = F10 dialog, O = the original's own settings page, B = switches of a b
 |  | 14 | arrival of fleets | `overlay_arrivals` | F |
 |  | 15 | travel time of a fleet with an order | `overlay_order_turns` | F |
 |  | 16 | lines of new ships sent elsewhere | `game_relocation_lines` | O |
-| Lists and boxes | 17 | growth in the colonies list | `overlay_list_growth` | F |
-|  | 18 | output in the colonies list | `overlay_list_net` | F |
-|  | 19 | distances in the planets list | `overlay_distances` | F |
-|  | 20 | figures of a fleet | `overlay_fleet_figures` | F |
-|  | 21 | turns per research project | `overlay_research_turns` | F |
-| Messages | 22 | message log | `message_log` | F |
-|  | 23 | how many messages it keeps | `log_keep` | F |
-|  | 24 | turn summary | `game_turn_summary` | O |
-|  | 25 | only for serious messages | `game_serious_reports` | O |
-|  | 26 | events as news | `game_event_news` | O |
-| Leaders | 27 | names on their map | `leaders_map_names` | F |
-|  | 28 | one leader in full | `leaders_card` | F |
-| Battle | 29 | where a ship can move | `battle_moves` | B |
-|  | 30 | shield sides | `battle_shields` | B |
-|  | 31 | grid | `battle_grid` | B |
-|  | 32 | weapons with numbers | `battle_numbers` | F |
-|  | 33 | special systems | `battle_specials` | F |
-|  | 34 | crew | `battle_crew` | F |
-|  | 35 | ships still to move | `battle_ships_to_move` | F |
-|  | 36 | systems of the target | `battle_target_systems` | F |
-|  | 37 | weapons of the target | `battle_target_weapons` | F |
-|  | 38 | crew of the target | `battle_target_crew` | F |
+|  | 17 | seamless zoom | `seamless_zoom` | F |
+| Lists and boxes | 18 | growth in the colonies list | `overlay_list_growth` | F |
+|  | 19 | output in the colonies list | `overlay_list_net` | F |
+|  | 20 | distances in the planets list | `overlay_distances` | F |
+|  | 21 | figures of a fleet | `overlay_fleet_figures` | F |
+|  | 22 | turns per research project | `overlay_research_turns` | F |
+| Messages | 23 | message log | `message_log` | F |
+|  | 24 | how many messages it keeps | `log_keep` | F |
+|  | 25 | turn summary | `game_turn_summary` | O |
+|  | 26 | only for serious messages | `game_serious_reports` | O |
+|  | 27 | events as news | `game_event_news` | O |
+| Leaders | 28 | names on their map | `leaders_map_names` | F |
+|  | 29 | one leader in full | `leaders_card` | F |
+| Battle | 30 | where a ship can move | `battle_moves` | B |
+|  | 31 | shield sides | `battle_shields` | B |
+|  | 32 | grid | `battle_grid` | B |
+|  | 33 | weapons with numbers | `battle_numbers` | F |
+|  | 34 | special systems | `battle_specials` | F |
+|  | 35 | crew | `battle_crew` | F |
+|  | 36 | ships still to move | `battle_ships_to_move` | F |
+|  | 37 | systems of the target | `battle_target_systems` | F |
+|  | 38 | weapons of the target | `battle_target_weapons` | F |
+|  | 39 | crew of the target | `battle_target_crew` | F |
 
-38 rows, 7 headings.
+39 rows, 7 headings.
 
 ### Accessibility
 

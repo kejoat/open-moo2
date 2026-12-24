@@ -60,8 +60,7 @@ void centre_on(Session& session, ui::GalaxyMapScreen& map, std::size_t star) {
     if (session.map_camera.scale == 0 || star >= map.view().stars.size()) {
         return;  // the whole galaxy is shown
     }
-    session.map_camera.middle = {map.view().stars[star].x, map.view().stars[star].y};
-    map.set_camera(&session.map_camera);
+    map.centre_on({map.view().stars[star].x, map.view().stars[star].y});
 }
 
 std::shared_ptr<const ui::MetalArt> metal(Session& session) {

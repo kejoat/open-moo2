@@ -51,6 +51,8 @@ struct InputEvent {
     render::Point pos{};  // mouse events: screen pixel (outside 0..639 / 0..479 on the bars of Modern presentation)
     MouseButton button = MouseButton::left;  // mouse_down / mouse_up
     std::int32_t wheel = 0;                  // mouse_wheel: rows (positive = up)
+    // mouse_wheel: the same in 120ths of a row, exact (a touch pad sends small parts); 0 = not told, `wheel` counts.
+    std::int32_t wheel_part = 0;
     // mouse_down / mouse_up: the click of the chosen button of a group that was let go beside the group (#347).
     bool off_group = false;
 };

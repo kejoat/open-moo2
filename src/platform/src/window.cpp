@@ -412,6 +412,7 @@ std::vector<Event> Window::poll_events() {
                 out.type = EventType::mouse_wheel;
                 out.pos = {static_cast<std::int32_t>(e.wheel.mouse_x), static_cast<std::int32_t>(e.wheel.mouse_y)};
                 out.wheel = n != 0 ? n : (rows > 0 ? 1 : (rows < 0 ? -1 : 0));
+                out.wheel_part = static_cast<std::int32_t>(std::lround(rows * 120.0F));
                 if (out.wheel != 0) {
                     events.push_back(out);
                 }

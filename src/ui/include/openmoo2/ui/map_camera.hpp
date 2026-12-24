@@ -14,10 +14,19 @@
 
 namespace openmoo2::ui {
 
+// An exact view of the seamless zoom (#600, map_glide.hpp).
+struct FineView {
+    double scale = 10.0;  // tenths of a galaxy unit per pixel, any value
+    double x = 0.0;       // galaxy point in the middle of the map window
+    double y = 0.0;
+    friend bool operator==(const FineView&, const FineView&) = default;
+};
+
 // Which part of the galaxy the map shows.
 struct MapCamera {
-    std::uint16_t scale = 0;  // tenths of a galaxy unit per pixel (MapViewport::scale); 0 = the whole galaxy
-    render::Point middle{};   // galaxy point in the middle of the map window (only with a scale)
+    std::uint16_t scale = 0;         // tenths of a galaxy unit per pixel (MapViewport::scale); 0 = the whole galaxy
+    render::Point middle{};          // galaxy point in the middle of the map window (only with a scale)
+    std::optional<FineView> fine{};  // the same exactly, only with the seamless zoom; `scale` and `middle` follow it
     friend bool operator==(const MapCamera&, const MapCamera&) = default;
 };
 
@@ -71,6 +80,14 @@ public:
     bool handle(const InputEvent& event, MapCamera& camera, const MapExtent& extent, const MapLayout& layout,
                 bool free_ground);
     [[nodiscard]] bool dragging() const noexcept { return drag_.has_value(); }
+    // The same input for the seamless zoom (#600): what it asks for, in pixels and 120ths of a wheel notch.
+    struct Wish {
+        bool taken = false;      // the event belongs to the navigation
+        std::int32_t wheel = 0;  // positive = closer, about the event's position
+        render::Point by{};      // scrolling, positive = right / down
+    };
+    [[nodiscard]] Wish read(const InputEvent& event, const MapLayout& layout, bool free_ground);
+    void note_drag(bool moved) noexcept { dragged_ = dragged_ || moved; }
     // The last drag moved the map.
     [[nodiscard]] bool dragged() const noexcept { return dragged_; }
 
@@ -79,6 +96,8 @@ private:
         MouseButton button = MouseButton::left;
         render::Point last{};
     };
+    bool grab(const InputEvent& event, bool inside, bool free_ground) noexcept;
+    bool let_go(const InputEvent& event) noexcept;
     std::optional<Drag> drag_;
     bool dragged_ = false;
 };

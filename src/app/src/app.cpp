@@ -1074,7 +1074,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_overlays(&session.overlays, std::move(overlay_data));
     map->set_relocation_lines(&session.options.relocation_lines);
     if (session.game_mode == save::SidecarMode::modern) {
-        map->set_camera(&session.map_camera);  // zoom and scroll (docs/design/widescreen.md)
+        map->set_seamless(&session.comforts.seamless_zoom);  // #600, off at first
+        map->set_camera(&session.map_camera);                // zoom and scroll (docs/design/widescreen.md)
     } else {
         map->set_zoom(&session.map_zoom);
         map->set_original_keys(original_map_keys(session));
@@ -4859,6 +4860,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     m.pos = on_picture(*mouse);
                     m.button = ui::MouseButton::middle;  // screens that only react to the left button ignore it
                     m.wheel = e.wheel;
+                    m.wheel_part = e.wheel_part;
                     log_input(m, stack);
                     if (!tutorial.mouse(m) && !comforts.mouse(m)) {
                         stack.handle(m);

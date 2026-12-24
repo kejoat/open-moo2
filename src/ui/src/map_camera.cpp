@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <utility>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/galaxy.hpp"
@@ -169,11 +170,78 @@ render::Point edge_direction(render::Point at, render::Size area, std::int32_t m
             at.y < margin ? -1 : (at.y >= area.h - margin ? 1 : 0)};
 }
 
+namespace {
+
+// Pixels an arrow key scrolls; nothing for every other key.
+render::Point arrow_step(Key key) noexcept {
+    switch (key) {
+        case Key::left:
+            return {-kMapScrollStep, 0};
+        case Key::right:
+            return {kMapScrollStep, 0};
+        case Key::up:
+            return {0, -kMapScrollStep};
+        case Key::down:
+            return {0, kMapScrollStep};
+        default:
+            return {};
+    }
+}
+
+bool inside_map(render::Point at, const MapLayout& layout) noexcept {
+    const render::ClipRect a = layout.area();
+    return at.x >= a.x1 && at.x <= a.x2 && at.y >= a.y1 && at.y <= a.y2;
+}
+
+}  // namespace
+
+// A press that may start a drag, and its end.
+bool MapNavigator::grab(const InputEvent& event, bool inside, bool free_ground) noexcept {
+    if (drag_ || !inside || (event.button == MouseButton::left && !free_ground)) {
+        return false;
+    }
+    drag_ = Drag{event.button, event.pos};
+    dragged_ = false;
+    return true;
+}
+
+bool MapNavigator::let_go(const InputEvent& event) noexcept {
+    if (!drag_ || drag_->button != event.button) {
+        return false;
+    }
+    drag_.reset();
+    return true;
+}
+
+MapNavigator::Wish MapNavigator::read(const InputEvent& event, const MapLayout& layout, bool free_ground) {
+    const bool inside = inside_map(event.pos, layout);
+    switch (event.type) {
+        case InputEvent::Type::mouse_wheel: {
+            constexpr std::int32_t kParts = 120;
+            return {.taken = inside, .wheel = event.wheel_part != 0 ? event.wheel_part : event.wheel * kParts};
+        }
+        case InputEvent::Type::mouse_down:
+            return {.taken = grab(event, inside, free_ground)};
+        case InputEvent::Type::mouse_move: {
+            if (!drag_) {
+                return {};
+            }
+            const render::Point last = std::exchange(drag_->last, event.pos);
+            return {.taken = true, .by = {last.x - event.pos.x, last.y - event.pos.y}};
+        }
+        case InputEvent::Type::mouse_up:
+            return {.taken = let_go(event)};
+        case InputEvent::Type::key_down:
+            break;
+    }
+    const render::Point by = arrow_step(event.key);
+    return {.taken = !(by == render::Point{}), .by = by};
+}
+
 // Wheel, drag and arrow keys; true when the event moved or started to move the map.
 bool MapNavigator::handle(const InputEvent& event, MapCamera& camera, const MapExtent& extent, const MapLayout& layout,
                           bool free_ground) {
-    const render::ClipRect a = layout.area();
-    const bool inside = event.pos.x >= a.x1 && event.pos.x <= a.x2 && event.pos.y >= a.y1 && event.pos.y <= a.y2;
+    const bool inside = inside_map(event.pos, layout);
     switch (event.type) {
         case InputEvent::Type::mouse_wheel:
             if (!inside) {
@@ -183,12 +251,7 @@ bool MapNavigator::handle(const InputEvent& event, MapCamera& camera, const MapE
             camera = zoomed(camera, extent, layout, event.wheel > 0 ? 1 : -1, event.pos);
             return true;
         case InputEvent::Type::mouse_down:
-            if (drag_ || !inside || (event.button == MouseButton::left && !free_ground)) {
-                return false;
-            }
-            drag_ = Drag{event.button, event.pos};
-            dragged_ = false;
-            return true;
+            return grab(event, inside, free_ground);
         case InputEvent::Type::mouse_move: {
             if (!drag_) {
                 return false;
@@ -205,24 +268,12 @@ bool MapNavigator::handle(const InputEvent& event, MapCamera& camera, const MapE
             return true;
         }
         case InputEvent::Type::mouse_up:
-            if (!drag_ || drag_->button != event.button) {
-                return false;
-            }
-            drag_.reset();
-            return true;
+            return let_go(event);
         case InputEvent::Type::key_down:
             break;
     }
-    render::Point by{};
-    if (event.key == Key::left) {
-        by.x = -kMapScrollStep;
-    } else if (event.key == Key::right) {
-        by.x = kMapScrollStep;
-    } else if (event.key == Key::up) {
-        by.y = -kMapScrollStep;
-    } else if (event.key == Key::down) {
-        by.y = kMapScrollStep;
-    } else {
+    const render::Point by = arrow_step(event.key);
+    if (by == render::Point{}) {
         return false;
     }
     camera = scrolled(camera, extent, layout, by);

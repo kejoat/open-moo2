@@ -70,11 +70,12 @@ inline constexpr std::uint8_t kModAlt = 4;
 
 struct Event {
     EventType type = EventType::quit;
-    std::uint32_t key = 0;       // key_down: SDL keycode (keys:: constants; letters and digits are their ASCII code)
-    std::uint8_t modifiers = 0;  // key_down: kMod* bits
-    render::Point pos{};         // mouse events: position in window pixels (the same units as output_size())
-    std::uint8_t button = 0;     // mouse_down / mouse_up: 1 left, 2 middle, 3 right
-    std::int32_t wheel = 0;      // mouse_wheel: rows scrolled, positive = up (away from the user)
+    std::uint32_t key = 0;        // key_down: SDL keycode (keys:: constants; letters and digits are their ASCII code)
+    std::uint8_t modifiers = 0;   // key_down: kMod* bits
+    render::Point pos{};          // mouse events: position in window pixels (the same units as output_size())
+    std::uint8_t button = 0;      // mouse_down / mouse_up: 1 left, 2 middle, 3 right
+    std::int32_t wheel = 0;       // mouse_wheel: rows scrolled, positive = up (away from the user)
+    std::int32_t wheel_part = 0;  // the same in 120ths of a row: a touch pad sends far less than one row at a time
 };
 
 // SDL's codes of the keys the program names.
