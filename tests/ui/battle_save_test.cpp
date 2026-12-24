@@ -108,6 +108,7 @@ std::shared_ptr<sim::TacticalMoves> through_text(const sim::TacticalMoves& moves
     }
     CHECK(out->list == moves.list);
     out->camera = moves.camera;
+    out->open_boxes = moves.open_boxes;  // the record holds it in a line of its own
     return out;
 }
 
@@ -116,10 +117,12 @@ std::unique_ptr<ui::TacticalRun> loaded(unsigned number, const sim::TacticalMove
     auto run = battle(number);
     run->moves = through_text(moves);
     run->battle = std::make_unique<sim::TacticalBattle>(run->state, *run->combat, *run->rules, run->pictures);
-    const sim::PlayedMoves played = sim::play_moves(*run->battle, *run->moves, run->max_rounds, {});
+    const sim::PlayedMoves played = sim::play_moves(*run->battle, *run->moves, run->max_rounds, {},
+                                                    ui::keep_open_boxes(*run, run->moves->open_boxes));
     INFO(played.problem);
     REQUIRE(played.problem.empty());
     run->rounds = played.rounds;
+    run->result = played.result;
     return run;
 }
 
@@ -263,6 +266,62 @@ TEST_CASE("battle save: at any moment the moves give the battle as it stands (#4
             REQUIRE(sim::compare_tactical_states(run->state, screen->run()->state).empty());
         }
     }
+}
+
+// Ticks until a result box waits or a ship waits for its order.
+void to_box(ui::TacticalScreen& screen) {
+    for (int k = 0; k < 20000 && !screen.box_waiting() && !screen.waiting() && !(screen.ended() && !screen.animating());
+         ++k) {
+        screen.tick();
+    }
+}
+
+TEST_CASE("battle save: a result box that waits shows again after loading (#548)", "[ui][tactical][battle-save]") {
+    int boxes = 0;
+    for (unsigned number = 0; number < 400; ++number) {
+        INFO("battle " << number);
+        auto screen = open_screen(battle(number), 640);
+        Random random(number + 9000);
+        for (int k = 0; k < 150; ++k) {
+            to_box(*screen);
+            if (screen->box_waiting()) {
+                INFO("order " << k);
+                const auto saved = through_text(*screen->run()->moves);
+                REQUIRE(saved->open_boxes > 0);
+                auto again = open_screen(loaded(number, *saved), 640);
+                to_box(*again);
+                REQUIRE(again->box_waiting());
+                CHECK(again->run()->moves->open_boxes == saved->open_boxes);
+                CHECK(again->ended() == screen->ended());
+                CHECK(sim::compare_tactical_states(again->run()->state, screen->run()->state).empty());
+                ++boxes;
+                // As if this box had ended the battle: it shows all the same, and the end is told once.
+                auto over = loaded(number, *saved);
+                over->result = 1;
+                int told = 0;
+                over->on_end = [&told](const ui::TacticalRun&, int, int, std::string_view) { ++told; };
+                auto last = open_screen(std::move(over), 640);
+                to_box(*last);
+                REQUIRE(last->box_waiting());
+                CHECK(last->ended());
+                CHECK(told == 1);
+                ui::InputEvent close;
+                close.type = ui::InputEvent::Type::key_down;
+                close.key = ui::Key::escape;
+                again->handle(close);
+                screen->handle(close);
+                // Once closed it is not shown after loading any more.
+                CHECK(screen->run()->moves->open_boxes == saved->open_boxes - 1);
+                continue;
+            }
+            if (screen->ended() || !screen->waiting()) {
+                break;
+            }
+            screen->order(k > 60 || pick(random, 4) == 0 ? Order{Order::Kind::auto_play}
+                                                         : any_order(screen->run()->state, random));
+        }
+    }
+    CHECK(boxes > 0);
 }
 
 TEST_CASE("battle save: the switches of the options panel belong to the moves (#439)", "[ui][tactical][battle-save]") {

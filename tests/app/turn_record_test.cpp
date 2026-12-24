@@ -3,6 +3,7 @@
 // The record of a turn that waits in a battle (#439): its lines, and when a save gets them.
 #include "openmoo2/app/turn_record.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <random>
@@ -80,6 +81,18 @@ TEST_CASE("turn record: the view of a battle with and without rows of its own (#
     CHECK(back->steps.back().moves->camera == view);
     CHECK_FALSE(
         app::parse_turn_record(std::vector<std::string>{"battle", "camera 960 4 1 2 3 5 6 7 8 540"}).has_value());
+}
+
+TEST_CASE("turn record: result boxes that still wait in the last battle (#548)", "[app][battle-save]") {
+    app::TurnRecord r = sample();
+    r.steps.back().moves->open_boxes = 2;
+    const std::vector<std::string> lines = app::format_turn_record(r);
+    CHECK(std::ranges::count(lines, std::string{"boxes 2"}) == 1);
+    const auto back = app::parse_turn_record(lines);
+    REQUIRE(back.has_value());
+    CHECK(back->steps.back().moves->open_boxes == 2);
+    CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{"battle", "boxes 0"}).has_value());
+    CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{"boxes 1"}).has_value());
 }
 
 TEST_CASE("turn record: damaged lines are refused, never a crash (#439)", "[app][battle-save]") {

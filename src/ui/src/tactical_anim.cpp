@@ -68,6 +68,17 @@ std::shared_ptr<const sim::RecordTable> TacticalPlayer::attackers(const sim::Tac
 }
 
 // Drops every queued frame and everything remembered about the running animation.
+int TacticalPlayer::open_boxes() const noexcept {
+    return static_cast<int>(std::ranges::count_if(frames_, [](const TacticalFrame& f) { return f.modal; }));
+}
+
+void TacticalPlayer::keep_boxes(int count) {
+    std::erase_if(frames_, [](const TacticalFrame& f) { return !f.modal; });
+    while (open_boxes() > std::max(count, 0)) {
+        frames_.pop_front();
+    }
+}
+
 void TacticalPlayer::clear() {
     if (!frames_.empty()) {
         frames_.clear();

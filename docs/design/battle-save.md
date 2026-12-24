@@ -88,6 +88,7 @@ turn waits. One entry per line, in this order; the size of the whole section is 
 | `order <order>`, `... xN` | an order ([`../tools/tactical-state.md`](../tools/tactical-state.md)), N times in a row |
 | `stop-auto S`, `missile-warning`, `speed`, `shields`, `legal-boxes`, `grid` `0/1` | AUTO off for side S; the switches |
 | `given-up` | the screen could not end the battle, the auto-resolve fought it |
+| `boxes N` | N result boxes of the last move (boarding, raid, a monster taking a ship) still waited for a click |
 | `camera ...` | what a window larger than 640x480 shows of the battlefield: width, first column, three layers, the battle's column, the current ship and its cell; with more than 480 rows then height, first row, three layers, the battle's row. Another size, or an older save without the rows, begins anew |
 | `told` | the open question has left its line in the message log already |
 | `check <sha256>` | the checksum |
@@ -101,6 +102,10 @@ sentence that says to finish the turn first. Older saves have no such section an
 - The shade of a ship below a shield depends on the window the battle was chosen in; after loading it is the galaxy
   map's.
 - An animation that was running is not shown again; the battle stands at its end.
+- A result box that waited for a click (after a boarding, a raid, or a monster taking a ship), or was still to come
+  behind such an animation, is shown again after loading, also when that move ended the battle. The other boxes of a
+  battle (a refusal, a question, the number of marines) answer a click that has changed nothing yet: they are not
+  saved, the player clicks again.
 
 ## Tests
 

@@ -820,6 +820,27 @@ TacticalScreen::~TacticalScreen() {
     }
 }
 
+std::function<void()> keep_open_boxes(TacticalRun& run, int open) {
+    if (open <= 0) {
+        return {};
+    }
+    return [&run] {
+        run.battle->on_event([&run](const sim::TacticalEvent& event, const sim::TacticalState& state) {
+            using Kind = sim::TacticalEvent::Kind;
+            if (event.kind == Kind::boarding || event.kind == Kind::raid || event.kind == Kind::control) {
+                run.open_boxes.emplace_back(event, state);
+            }
+        });
+    };
+}
+
+// How many boxes still wait, for a save (#548).
+void TacticalScreen::note_boxes() {
+    if (run_ && run_->moves) {
+        run_->moves->open_boxes = player_ ? player_->open_boxes() : 0;
+    }
+}
+
 // Writes down what changes the battle, for a save (#439).
 void TacticalScreen::note_move(const sim::TacticalMove& move) {
     if (run_->moves) {
@@ -909,11 +930,19 @@ void TacticalScreen::start() {
         });
         player_->set_beam_art(art_ ? art_->beams : nullptr);
         player_->set_effect_art(art_ ? art_->effects : nullptr);
+        // The boxes that waited when the game was saved show again; their animations do not.
+        for (const auto& [event, state] : r.open_boxes) {
+            player_->record(camera_->shown(event, state), state);
+        }
+        player_->keep_boxes(r.moves ? r.moves->open_boxes : 0);
         battle_->on_event([this](const sim::TacticalEvent& event, const sim::TacticalState& state) {
             camera_->follow(event, state);
             player_->record(camera_->shown(event, state), state);
         });
+    } else {
+        battle_->on_event({});
     }
+    r.open_boxes.clear();
     if (r.wait_for_auto) {
         r.state.auto_attacker = 1;
         r.state.auto_defender = 1;
@@ -921,6 +950,11 @@ void TacticalScreen::start() {
     apply_switches(setup_, r.state);
     OPENMOO2_LOG_DEBUG("ui", "battle screen: battle starts, viewer {}, animations {}, waits for AUTO {}", setup_.viewer,
                        r.animations, r.wait_for_auto);
+    if (r.result != 0 || rounds_ >= r.max_rounds) {  // over before the save: only its last box was still to be seen
+        result_ = r.result;
+        finish_if_over();
+    }
+    note_boxes();
 }
 
 TacticalSetup tactical_setup_at(const sim::TacticalState& s, std::int32_t viewer, std::optional<render::Point> mouse,
@@ -966,6 +1000,7 @@ void TacticalScreen::update() {
     }
     setup_ = tactical_setup_at(s, setup_.viewer, waiting() ? mouse_ : std::nullopt, camera_.get());
     setup_.tick = tick;
+    note_boxes();
     if (player_) {
         setup_.portrait_facing = player_->portrait_facing(s.current);
     }
@@ -1031,6 +1066,9 @@ void TacticalScreen::advance() {
         if (animating() || fast_ || battle_->waiting()) {
             return;
         }  // the computer goes on at once: no picture between the ships that the original does not have
+    }
+    if (ended_) {
+        return;
     }
     if (player_) {
         player_->enable(!fast_);
@@ -1581,6 +1619,7 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         OPENMOO2_LOG_DEBUG("ui", "battle screen: message box closed");
         player_->pop();  // the click that closes the boarding box
         frame_shown_ = false;
+        note_boxes();
         return Transition::stay();
     }
     if (event.type == Type::mouse_move) {
