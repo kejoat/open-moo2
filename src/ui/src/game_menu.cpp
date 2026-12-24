@@ -263,11 +263,42 @@ std::shared_ptr<const RemakeGameMenu> make_remake_page(const GameMenuArt& art, A
     return out;
 }
 
+// The main menu behind the load list with the Remake's nine buttons; the original's picture when they cannot be made.
+std::shared_ptr<const render::Sprite> remake_backdrop(const GameMenuArt& art, Assets& assets, Language language,
+                                                      bool can_continue) {
+    const auto painted = load_painted_menu(assets);
+    if (!painted) {
+        return art.backdrop;
+    }
+    Surface bare;
+    bare.set_palette(art.palette);
+    if (art.backdrop_palette) {
+        bare.apply(*art.backdrop_palette);
+    }
+    bare.draw(*art.bare_backdrop, {0, 0});
+    Surface menu = bare;
+    menu.draw(*art.backdrop, {0, 0});
+    render::Framebuffer8 grown = grow_monitor(bare.pixels(), menu.pixels());
+    constexpr std::size_t kFinished = 49;  // the picture of the opening that this one is like
+    std::array<MenuLook, kMainMenuRows.size()> looks{};
+    for (std::size_t row = 0; row < looks.size(); ++row) {
+        const MenuWord word = kMainMenuRows.at(row).word;
+        const bool dimmed = word == MenuWord::mods || (word == MenuWord::continue_game && !can_continue);
+        looks.at(row) = dimmed ? MenuLook::dimmed : MenuLook::plain;
+    }
+    put_monitor_buttons(grown, menu.pixels(), bare.palette(), make_monitor_buttons(*painted, bare.palette(), language),
+                        looks, kFinished);
+    PixelImage out(grown.size());
+    std::ranges::copy(grown.pixels(), out.pixels.begin());
+    return to_sprite(out);
+}
+
 }  // namespace
 
 // Loads the pictures and texts of the menu; the first failure is the error.
 Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Assets& assets, bool main_menu,
-                                                                             std::optional<Language> remake) {
+                                                                             std::optional<Language> remake,
+                                                                             bool can_continue) {
     auto art = std::make_shared<GameMenuArt>();
     art->main_menu = main_menu;
     std::string error;
@@ -356,6 +387,9 @@ Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Ass
     }
     if (remake && !main_menu) {
         art->remake = make_remake_page(*art, assets, *remake);
+    }
+    if (remake && main_menu) {
+        art->backdrop = remake_backdrop(*art, assets, *remake, can_continue);
     }
     return std::shared_ptr<const GameMenuArt>{std::move(art)};
 }

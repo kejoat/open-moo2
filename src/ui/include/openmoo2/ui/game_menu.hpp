@@ -96,9 +96,10 @@ struct GameMenuArt {
     std::shared_ptr<const RemakeGameMenu> remake{};  // null = Classic: the original's first page
 };
 // `main_menu` = the load list of the main menu, else the menu of a running game. `remake`: the language of the Remake's
-// first page; unset = the original's. Errors name the missing data.
+// first page and of the main menu behind the load list; unset = the original's. `can_continue`: how the first button of
+// that main menu stands. Errors name the missing data.
 [[nodiscard]] Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(
-    Assets& assets, bool main_menu, std::optional<Language> remake = std::nullopt);
+    Assets& assets, bool main_menu, std::optional<Language> remake = std::nullopt, bool can_continue = true);
 
 // Every button of the four pages.
 enum class GameMenuButton : std::uint8_t {
