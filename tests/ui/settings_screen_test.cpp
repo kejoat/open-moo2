@@ -704,3 +704,24 @@ TEST_CASE("settings: the old monitor rows and what the program says about them (
     CHECK(screen.explanation(monitor.back()).in(Language::german) == "keine Karte");
     CHECK(screen.explanation(0).in(Language::english) == rows[0].help.in(Language::english));
 }
+
+TEST_CASE("settings: a volume that is dragged stays where it is when a box opens over it (#911)", "[ui][settings]") {
+    const auto art = std::make_shared<ui::MetalArt>();
+    art->help = std::make_shared<const ui::HelpBoxArt>();
+    // The box that a right click or F1 opens gets the release of the left button.
+    for (const bool by_key : {false, true}) {
+        CAPTURE(by_key);
+        Fixture f({}, art, one_page(ui::SettingsPage::sound));
+        const std::size_t v = f.line_of("music_volume");
+        const render::Rect bar = f.at().volume(v);
+        f.screen.handle(mouse(kDown, {bar.x + bar.w / 2, bar.y + 3}));
+        const int chosen = f.screen.values().music_volume;
+        CHECK(chosen == 50);
+        ui::InputEvent f1 = key(ui::Key::function);
+        f1.number = 1;
+        const auto opened = f.screen.handle(by_key ? f1 : mouse(kDown, middle(f.at().line(v)), ui::MouseButton::right));
+        REQUIRE(opened.kind == Kind::push);
+        f.screen.handle(mouse(kMove, {bar.x + 2, bar.y + 90}));
+        CHECK(f.screen.values().music_volume == chosen);
+    }
+}

@@ -149,7 +149,9 @@ void ScreenStack::handle(const InputEvent& event) {
         }
     }
     // The help areas come before everything else a right click does (docs/re/help-areas.md).
-    if (help_ && e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right) {
+    // Not during a drag: the box would get the release of the left button, and the screen would go on dragging.
+    const bool dragging = slide_ && screens_.back()->drag_from(*slide_);
+    if (help_ && e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right && !dragging) {
         const ScreenHelp areas = screens_.back()->help();
         if (const auto record = areas.record_at(e.pos)) {
             if (auto box = help_(*record, areas.look)) {

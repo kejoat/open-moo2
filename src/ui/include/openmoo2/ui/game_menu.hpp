@@ -186,6 +186,7 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter && !state_.edit ? KeyUse::click : KeyUse::own;
     }
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return slider_.has_value(); }
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] const GameMenuState& state() const noexcept { return state_; }
@@ -223,6 +224,7 @@ private:
     void start_edit(std::size_t row);
     void type(char c);
     void drag(render::Point at, bool released);
+    void end_drag();  // where the slider stands: something else begins
     [[nodiscard]] std::optional<int> slider_at(render::Point at) const;
     void toggle(std::size_t option);
     void turn_list(bool forward);

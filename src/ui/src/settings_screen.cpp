@@ -341,6 +341,11 @@ Transition SettingsScreen::handle(const InputEvent& e) {
     if (refresh_) {
         refresh_(values_, list_.rows);
     }
+    // A key or the other mouse button may open a box, which then gets the release: the drag ends here.
+    if (e.type == InputEvent::Type::key_down || (e.type == InputEvent::Type::mouse_down && volume_drag_)) {
+        volume_drag_.reset();
+        scroller_.let_go();
+    }
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }

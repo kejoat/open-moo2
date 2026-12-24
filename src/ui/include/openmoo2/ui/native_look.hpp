@@ -156,6 +156,10 @@ public:
     void show(std::size_t row) noexcept;  // scrolls just so far that `row` is visible
     // True when the event belonged to the bar (or was the wheel).
     bool handle(const InputEvent& event) noexcept;
+    void let_go() noexcept {  // ends a drag whose release goes to another screen
+        drag_.reset();
+        pressed_.reset();
+    }
 
     [[nodiscard]] render::Rect bar() const noexcept { return bar_; }
     [[nodiscard]] render::Rect arrow(std::size_t index) const noexcept;
