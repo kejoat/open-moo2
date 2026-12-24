@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -37,7 +38,7 @@ public:
     explicit Room(const Limits& limits, PrintSink print = {});
     Room(const Room&) = delete;
     Room& operator=(const Room&) = delete;
-    ~Room();
+    ~Room() = default;
 
     // Compiles the text (never compiled code) and runs it. Instructions add up over all calls of a room.
     EngineResult run(std::string_view chunk_name, std::string_view text);
@@ -72,7 +73,6 @@ private:
     Limits limits_;
     PrintSink print_;
     std::uint32_t printed_ = 0;
-    lua_State* lua_ = nullptr;
 
     std::uint64_t executed_ = 0;
     std::uint64_t spare_bytes_ = 0;  // charged bytes that do not make a whole instruction yet
@@ -93,6 +93,14 @@ private:
     std::size_t refused_string_ = 0;  // length of a text refused because it is too long
     std::size_t string_header_ = 0;   // bytes of a string object besides its text, measured at the start
     std::size_t last_string_bytes_ = 0;
+
+    // Closes the state also when the constructor throws (#712). Behind the members above, because closing counts
+    // memory.
+    struct Close {
+        void operator()(lua_State* lua) const noexcept { lua_close(lua); }
+    };
+    std::unique_ptr<lua_State, Close> state_;
+    lua_State* lua_ = nullptr;  // the same without ownership
 };
 
 // Turns std::exceptions of a C function into Lua errors. Lua is compiled as C++, its own errors are exceptions of
