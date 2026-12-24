@@ -3,12 +3,19 @@
 # core: basic building blocks shared by every module (no SDL, no file-system policy, no game rules): logging, crash
 # handler, SHA-256, version. Adapted from OpenA4.
 configure_file(src/version.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/version.cpp @ONLY)
+# The number of the build (#943) follows the sources: looked at in every build, written only when it changes.
+add_custom_target(openmoo2_build_number
+    COMMAND "${CMAKE_COMMAND}" "-DROOT=${PROJECT_SOURCE_DIR}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/build_number.cpp"
+            -P "${PROJECT_SOURCE_DIR}/cmake/BuildNumber.cmake"
+    BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/build_number.cpp"
+    COMMENT "Number of the build" VERBATIM)
 
 find_package(spdlog CONFIG REQUIRED)
 find_package(cpptrace CONFIG REQUIRED)
 
 openmoo2_add_module(core SOURCES
     ${CMAKE_CURRENT_BINARY_DIR}/version.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/build_number.cpp
     src/log.cpp
     src/scopes.cpp
     src/crash.cpp
@@ -32,6 +39,8 @@ openmoo2_add_module(core SOURCES
     src/json.cpp
     src/message_log.cpp
     src/map_notes.cpp)
+
+add_dependencies(openmoo2_core openmoo2_build_number)
 
 # spdlog and cpptrace stay private: other modules log through openmoo2/core/log.hpp only (ADR 0011).
 target_link_libraries(openmoo2_core PRIVATE spdlog::spdlog cpptrace::cpptrace)
