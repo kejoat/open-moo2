@@ -167,7 +167,7 @@ The letters are the same in both languages.
 ## Every setting
 
 107 rows on six pages: 102 settings of `openmoo2.ini` and five lines that open a window. The player's own keys stand behind "change the keys",
-19 keys stay in the file. No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
+20 keys stay in the file. No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
 Before: F = F10 dialog, O = the original's own settings page, B = switches of a battle (they stay there too), K = page of the keys, R = Rules window,
@@ -215,10 +215,10 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 2 | bug fixes: opens the list, 37 today | (opens a window) | R |
 |  | 3 | rule changes: opens the list, 32 today, with the galaxy window | (opens a window) | R |
 | Battles | 4 | ships of both sides act by initiative | `ship_initiative` | O |
-|  | 5 | fast animations; like the two lines beside it, it can change a battle | `battle_fast` | B |
+|  | 5 | fast animations; like the lines above and below it, it can change a battle | `battle_fast` | B |
 |  | 6 | ships stop before a missile hits | `battle_missile_warning` | B |
 |  | 7 | rough estimate before an attack | `battle_forecast` | F |
-|  | 8 | cloaked ships stay hidden | `battle_hide_cloaked` | F |
+|  | 8 | fully cloaked ships stay hidden | `battle_hide_cloaked` | F |
 | Saving | 9 | slot 10, every fourth turn | `game_auto_save` | O |
 |  | 10 | own file before every turn end | `auto_save_every_turn` | F |
 |  | 11 | how many of these files | `autosave_slots` | F |

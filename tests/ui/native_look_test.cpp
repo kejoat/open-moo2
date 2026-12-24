@@ -10,15 +10,19 @@
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/battle_windows.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
+#include "openmoo2/ui/note_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
 
 using namespace openmoo2;
 using ui::PixelImage;
@@ -244,6 +248,10 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
     surface.set_palette((*metal)->palette);
     const ui::NativePainter painter(surface, (*metal)->palette, (*metal)->fonts.get());
     const ui::TextLook body{.font = 2};
+    KeyBindings long_keys;
+    for (auto& keys : long_keys.keys) {
+        keys = {KeyChord{KeyChord::Kind::tab, 0, true}, KeyChord{}};
+    }
     for (const Language lang : {Language::english, Language::german}) {
         const ui::SettingsLayout at;
         const std::int32_t value_left = at.volume(0).x;
@@ -262,8 +270,20 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
                 CHECK(label + 10 + painter.width(body, row.other->in(lang)) <= room);
             }
             CHECK(label <= room);
-            CHECK(painter.wrap(body, row.help.in(lang), 318).size() <= 3);
+            const auto lines = [&](const KeyBindings& keys, KeyForm form, std::string_view more = {}) {
+                return painter.wrap(body, with_keys(row.help.in(lang), keys, lang, form) + std::string{more}, 318)
+                    .size();
+            };
+            CHECK(lines(KeyBindings{}, KeyForm::full) <= 3);
+            CHECK(lines(long_keys, KeyForm::brief) <= 3);  // what a page writes when the player's keys are long (#892)
+            // With what is said about a window of a battle that has no room (#891).
+            for (const std::int32_t width : {640, 854}) {
+                if (const auto more = ui::battle_window_note(row.key, width, ComfortFeatures{})) {
+                    CHECK(lines(KeyBindings{}, KeyForm::full, " " + std::string{more->in(lang)}) <= 3);
+                }
+            }
         }
+        CHECK(painter.width(body, ui::note_strip_words(lang, long_keys)) <= ui::kPopupSize.w - 8);
         for (const ui::SettingsPageInfo& page : ui::kSettingsPages) {
             INFO("page: " << page.name);
             CHECK(painter.width(body, page.title.in(lang)) <= at.line(0).x + at.line(0).w - label_left - 8);

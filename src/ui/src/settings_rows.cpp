@@ -160,8 +160,8 @@ constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
         {"Off = turns in which nothing happens follow each other by themselves.",
          "Aus = Spielzüge, in denen nichts geschieht, folgen von selbst aufeinander."}},
     {"game_drop_endless_items", {"Endless items leave the build list", "Endlose Posten räumen die Bauliste"},
-        {"What never gets finished leaves a build list as soon as something else is added to it.",
-         "Was nie fertig wird, verschwindet aus einer Bauliste, sobald etwas anderes hinzukommt."}},
+        {"What never gets finished and stands before something else leaves a build list when you accept it. Off = you are asked.",
+         "Was nie fertig wird und vor etwas anderem steht, verschwindet beim Annehmen einer Bauliste. Aus = du wirst gefragt."}},
     {"game_auto_select_ships", {"A fleet opens with its ships chosen", "Flotte öffnet mit gewählten Schiffen"},
         {"All ships of a fleet are chosen when its box opens, so a click on a star sends them.",
          "Beim Öffnen einer Flotte sind alle Schiffe gewählt; ein Klick auf einen Stern schickt sie los."}},
@@ -187,8 +187,8 @@ constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
 constexpr std::array<OwnTexts, kBattleSwitchFields.size()> kBattleSwitchTexts{{
     // clang-format off
     {"battle_fast", {"Fast animations", "Schnelle Animationen"},
-        {"Tactical battles run faster. Like the two lines beside it, this can change how a battle goes.",
-         "Taktische Kämpfe laufen schneller. Wie die Zeilen daneben kann das den Kampf verändern."}},
+        {"Tactical battles run faster. Like the lines above and below it, this can change how a battle goes.",
+         "Taktische Kämpfe laufen schneller. Wie die Zeilen darüber und darunter kann das den Kampf verändern."}},
     {"battle_moves", {"Where a ship can move", "Wohin ein Schiff kann"},
         {"Shows the places the ship whose turn it is can reach.",
          "Zeigt die Felder, die das Schiff am Zug erreichen kann."}},
@@ -274,8 +274,8 @@ std::vector<SettingRow> make_rows() {
          "Sternenkarte: die Zahl deiner Kolonien und Außenposten neben jedem eigenen Stern."},
         kOverlays, &OverlaySettings::colony_badges));
     rows.push_back(switch_row("overlay_fleet_ships", {"Ships per fleet", "Schiffe je Flotte"},
-        {"Galaxy map: the number of ships beside every own fleet.",
-         "Sternenkarte: die Zahl der Schiffe neben jeder eigenen Flotte."},
+        {"Galaxy map: the number of ships beside every own fleet of two or more.",
+         "Sternenkarte: die Zahl der Schiffe neben jeder eigenen Flotte ab zwei Schiffen."},
         kOverlays, &OverlaySettings::fleet_ships));
     rows.push_back(switch_row("overlay_arrivals", {"Arrival of fleets", "Ankunft der Flotten"},
         {"Galaxy map: the turns until your next fleet arrives, at the star it flies to.",

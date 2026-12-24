@@ -334,12 +334,14 @@ battle_fast = false
 # Values: true or false. Default: true. Example: battle_missile_warning = false
 battle_missile_warning = true
 
-# A rough estimate of a battle from what you know, where the attack is chosen and in the fleet panel.
+# A rough estimate of a battle from what you know: where the attack is chosen, and at the fleet panel while
+# the pointer is on a star with enemies.
 # Values: true or false. Default: false. Example: battle_forecast = true
 # Only in the Remake.
 battle_forecast = false
 
-# The pointer does not find a cloaked enemy ship, so nothing tells its name.
+# The better of the two cloaks: while it hides an enemy ship, the pointer does not find it or its name. A ship
+# with the ordinary cloak is found.
 # Values: true or false. Default: true. Example: battle_hide_cloaked = false
 # Only in the Remake.
 battle_hide_cloaked = true
@@ -360,12 +362,13 @@ auto_save_every_turn = false
 # Only in the Remake.
 autosave_slots = 1
 
-# F5 saves the game at once, F9 loads that save.
+# F5 saves the game at once, F9 loads that save. Your own keys: key_quick_save, key_quick_load.
 # Values: true or false. Default: true. Example: quick_save = false
 # Only in the Remake.
 quick_save = true
 
-# Esc opens the game menu and F5 saves during a battle; the save goes on exactly there.
+# Esc opens the game menu and F5 saves during a battle; the save goes on exactly there. Your own keys:
+# key_quick_save.
 # Values: true or false. Default: true. Example: save_in_battle = false
 # Only in the Remake.
 save_in_battle = true
@@ -381,12 +384,13 @@ turn_warning = true
 # Values: true or false. Default: true. Example: game_turn_wait = false
 game_turn_wait = true
 
-# Shift + T ends turns one after the other until something wants you; any key or click stops it.
+# Shift + T ends turns one after the other until something wants you; any key or click stops it. Your own
+# keys: key_run_turns.
 # Values: true or false. Default: true. Example: run_turns = false
 # Only in the Remake.
 run_turns = true
 
-# The most turns one run of turns (Shift + T) takes.
+# The most turns one run of turns takes.
 # Values: a whole number 1 to 100. Default: 20. Example: run_limit = 50
 # Only in the Remake.
 run_limit = 20
@@ -444,7 +448,8 @@ stop_summary = true
 # Only in the Remake.
 tutorial = false
 
-# Q on a colony, its build screen or the colonies list: your own build lists, also for new colonies.
+# Q on a colony, its build screen or the colonies list: your own build lists, also for new colonies. Your own
+# keys: key_build_lists.
 # Values: true or false. Default: true. Example: build_lists = false
 # Only in the Remake.
 build_lists = true
@@ -454,23 +459,25 @@ build_lists = true
 # Values: none, every, rich or poor | building numbers, trade, housing | a name.
 #build_list = every | 1 2 housing | My list
 
-# Fleet panel and fleets screen: E sends the marked warships from star to unexplored star.
+# Fleet panel and fleets screen: E sends the marked warships from star to unexplored star. Your own keys:
+# key_explore.
 # Values: true or false. Default: true. Example: scouts = false
 # Only in the Remake.
 scouts = true
 
-# U on the map, a colony or the colonies list takes back the last order of the turn.
+# U on the map, a colony or the colonies list takes back the last order of the turn. Your own keys: key_undo.
 # Values: true or false. Default: true. Example: undo_orders = false
 # Only in the Remake.
 undo_orders = true
 
-# Trade goods and housing leave a build list that gets something else to build.
+# Trade goods and housing that stand before something else leave a build list when you accept it; false = you
+# are asked.
 # Values: true or false. Default: false. Example: game_drop_endless_items = true
 game_drop_endless_items = false
 
 # --- Recording ---
 
-# Records the game in its save; V on the map plays it again, only to watch.
+# Records the game in its save; V on the map plays it again, only to watch. Your own keys: key_replay.
 # Values: true or false. Default: true. Example: replays = false
 # Only in the Remake.
 replays = true
@@ -480,22 +487,25 @@ replays = true
 
 # --- Keys ---
 
-# A key for every main screen; F1 shows the list of keys.
+# A key for every main screen; F1 shows the list of keys. Your own keys: key_help.
 # Values: true or false. Default: true. Example: keys_screens = false
 # Only in the Remake.
 keys_screens = true
 
-# Tab: the next colony that builds nothing. Shift + Tab: the next fleet without orders.
+# Tab: the next colony that builds nothing. Shift + Tab: the next fleet without orders. Your own keys:
+# key_next_colony, key_next_fleet.
 # Values: true or false. Default: true. Example: keys_idle = false
 # Only in the Remake.
 keys_idle = true
 
-# Fleet panel and fleets screen: A all, N none, W able to fight, K one class, O to the last destination.
+# Fleet panel and fleets screen: A all, N none, W able to fight, K one class, O to the last destination. Your
+# own keys: key_fleet_all, key_fleet_none, key_fleet_armed, key_fleet_class, key_fleet_again.
 # Values: true or false. Default: true. Example: keys_fleets = false
 # Only in the Remake.
 keys_fleets = true
 
-# Shift + W: your ships that have not acted yet let the enemy's go first. Needs ship initiative.
+# Shift + W: your ships that have not acted yet let the enemy's go first. Needs ship initiative. Your own
+# keys: key_battle_wait_all.
 # Values: true or false. Default: true. Example: battle_wait_all = false
 # Only in the Remake.
 battle_wait_all = true
@@ -512,7 +522,7 @@ design_fill = true
 # Values: auto, original or system. Default: auto. Example: pointer = original
 pointer = auto
 
-# The mouse wheel scrolls every list.
+# The mouse wheel scrolls the lists of the original's screens. The windows OpenMOO2 adds always scroll.
 # Values: true or false. Default: true. Example: wheel_lists = false
 # Only in the Remake.
 wheel_lists = true
@@ -650,22 +660,24 @@ language = auto
 
 # --- Help and search ---
 
-# Explain a picture without a text when the pointer rests on it.
+# A short explanation where the pointer rests: fleets and figures of the map, a colony, the colonies list, the
+# message log and the menus.
 # Values: true or false. Default: true. Example: tooltips = false
 # Only in the Remake.
 tooltips = true
 
-# H, or a button below a help box: technologies, buildings, ship parts, races and a technology tree.
+# H, or a button below a help box: technologies, buildings, ship parts, races and a technology tree. Your own
+# keys: key_encyclopedia.
 # Values: true or false. Default: true. Example: encyclopedia = false
 # Only in the Remake.
 encyclopedia = true
 
-# J on the galaxy map: type a name of a star, colony, fleet or leader and go there.
+# J on the galaxy map: type a name of a star, colony, fleet or leader and go there. Your own keys: key_find.
 # Values: true or false. Default: true. Example: find_by_name = false
 # Only in the Remake.
 find_by_name = true
 
-# Your own sign and text at a star: B in the star's box; B on the map lists them.
+# Your own sign and text at a star: B in the star's box; B on the map lists them. Your own keys: key_notes.
 # Values: true or false. Default: true. Example: map_notes = false
 # Only in the Remake.
 map_notes = true
@@ -697,12 +709,13 @@ overlay_colony_badges = false
 # Only in the Remake.
 overlay_colony_state = false
 
-# Galaxy map: how many turns the colonies of a star still build.
+# Galaxy map: the turns until the first colony of a star finishes what it builds; a red ! = one builds
+# nothing.
 # Values: true or false. Default: false. Example: overlay_production = true
 # Only in the Remake.
 overlay_production = false
 
-# Galaxy map: number of ships beside your fleets.
+# Galaxy map: number of ships beside your fleets of two or more.
 # Values: true or false. Default: false. Example: overlay_fleet_ships = true
 # Only in the Remake.
 overlay_fleet_ships = false
@@ -733,7 +746,7 @@ map_tax_rate = true
 # Only in the Remake.
 overlay_list_growth = false
 
-# Colonies list: food, industry and research of every colony as numbers.
+# Colonies list: what every colony has left of its food, industry and research after its own upkeep.
 # Values: true or false. Default: false. Example: overlay_list_net = true
 # Only in the Remake.
 overlay_list_net = false
@@ -760,12 +773,13 @@ research_chance = true
 
 # --- Messages ---
 
-# M opens the messages of the last turns, newest first; a click goes to the place.
+# M opens the messages of the last turns, newest first; a click goes to the place. Your own keys:
+# key_messages.
 # Values: true or false. Default: true. Example: message_log = false
 # Only in the Remake.
 message_log = true
 
-# How many messages the message log (M) keeps.
+# How many messages the message log keeps.
 # Values: a whole number 50 to 2000. Default: 500. Example: log_keep = 1000
 # Only in the Remake.
 log_keep = 500
@@ -805,6 +819,8 @@ leaders_map_names = true
 leaders_card = true
 
 # --- Battle ---
+# The windows of a battle's panel need a wide picture, and seldom all of them have room at once: those that
+# battle_window_order names first are shown, the others wait until there is room.
 
 # Show where a ship can move.
 # Values: true or false. Default: false. Example: battle_moves = true
@@ -818,7 +834,7 @@ battle_shields = false
 # Values: true or false. Default: false. Example: battle_grid = true
 battle_grid = false
 
-# Wide window: damage of a shot, of all shots and the chance to hit beside the weapons.
+# Wide window: damage of all shots and the chance to hit beside the weapons; with more room also of one shot.
 # Values: true or false. Default: true. Example: battle_numbers = false
 # Only in the Remake.
 battle_numbers = true
@@ -853,6 +869,14 @@ battle_target_weapons = true
 # Only in the Remake.
 battle_target_crew = true
 
+# Which window of a battle's panel gets room first. The game writes the one you switch on last to the
+# beginning; windows not named here follow.
+# Values: numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew, with commas
+# between them. Default: numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew.
+# Example: battle_window_order = crew, target_crew
+# Only in the Remake.
+battle_window_order = numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew
+
 [accessibility]
 # Easier to see.
 
@@ -877,7 +901,7 @@ access_line_colours = false
 
 # --- Reading and rest ---
 
-# Small boxes and help texts at double size where the picture has room for them.
+# Questions, help boxes, messages and tooltips two or three times as large where the picture has room.
 # Values: true or false. Default: false. Example: access_large_boxes = true
 # Only in the Remake.
 access_large_boxes = false

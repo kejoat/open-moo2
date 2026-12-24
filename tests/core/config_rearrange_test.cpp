@@ -270,5 +270,5 @@ TEST_CASE("configuration file: a missing setting comes back under its heading", 
     CHECK(update_config(without("# Speed of blinking", "# Animated scenes"), {}) == whole);
     CHECK(update_config(without("# Speed of the fades", "# Speed of blinking"), {}) == whole);
     CHECK(update_config(without("# --- Movement ---", "# --- Films ---"), {}) == whole);
-    CHECK(update_config(without("# Colonies list: population", "# Colonies list: food"), {}) == whole);
+    CHECK(update_config(without("# Colonies list: population", "# Colonies list: what"), {}) == whole);
 }

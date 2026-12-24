@@ -199,7 +199,8 @@ inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
      "Esc opens the game menu and {quick_save} saves during a battle; the save goes on exactly there.",
      "Esc öffnet im Kampf das Spielmenü, {quick_save} speichert; der Spielstand geht genau dort weiter."},
     {"wheel_lists", &ComfortFeatures::wheel_lists, "Mouse wheel scrolls lists", "Mausrad blättert in Listen",
-     "The mouse wheel scrolls every list.", "Das Mausrad blättert in jeder Liste."},
+     "The mouse wheel scrolls the lists of the original's screens. The windows OpenMOO2 adds always scroll.",
+     "Das Mausrad blättert in den Listen der Originalschirme. Die Fenster, die OpenMOO2 hinzufügt, blättern immer."},
     {"keys_fleets", &ComfortFeatures::fleet_keys, "Keys for the ships of a fleet", "Tasten für Schiffe einer Flotte",
      "Fleet panel and fleets screen: {fleet_all} all, {fleet_none} none, {fleet_armed} able to fight, {fleet_class} "
      "one "
@@ -227,8 +228,10 @@ inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
      "Ship design screen: {design_fill} puts sensible ships into the free slots; your own designs stay as they are.",
      "Schiffsentwurf: {design_fill} füllt freie Entwürfe mit sinnvollen Schiffen; deine eigenen bleiben."},
     {"battle_forecast", &ComfortFeatures::battle_forecast, "Battle forecast", "Kampfprognose",
-     "A rough estimate of a battle from what you know, where the attack is chosen and in the fleet panel.",
-     "Grobe Schätzung eines Kampfes aus deinem Wissen, bei der Angriffswahl und im Flottenfenster."},
+     "A rough estimate of a battle from what you know: where the attack is chosen, and at the fleet panel while the "
+     "pointer is on a star with enemies.",
+     "Grobe Schätzung eines Kampfes aus deinem Wissen: bei der Angriffswahl und am Flottenfenster, solange der Zeiger "
+     "auf einem Stern mit Gegnern steht."},
     {"undo_orders", &ComfortFeatures::undo_orders, "Take back orders", "Befehle zurücknehmen",
      "{undo} on the map, a colony or the colonies list takes back the last order of the turn.",
      "{undo} auf der Karte, bei einer Kolonie oder in der Kolonieliste nimmt den letzten Befehl zurück."},
@@ -239,8 +242,10 @@ inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
      "Fragt vor dem Ende des Spielzugs nach, wenn eine Kolonie nichts baut oder nichts erforscht wird."},
     {"tooltips", &ComfortFeatures::tooltips, "Tooltips", "Kurzhilfen",
-     "Explain a picture without a text when the pointer rests on it.",
-     "Erklärt Bilder ohne Text, sobald der Mauszeiger darauf ruht."},
+     "A short explanation where the pointer rests: fleets and figures of the map, a colony, the colonies list, the "
+     "message log and the menus.",
+     "Eine kurze Erklärung, wo der Zeiger ruht: Flotten und Werte der Karte, eine Kolonie, die Kolonieliste, das "
+     "Meldungsprotokoll und die Menüs."},
     {"tutorial", &ComfortFeatures::tutorial, "Tutorial", "Einführung",
      "A short guided game, one step at a time; switching it on starts at the first step.",
      "Ein kurzes geführtes Spiel, Schritt für Schritt; beim Einschalten beginnt es von vorn."},
@@ -251,8 +256,8 @@ inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
      "The wheel zooms the galaxy map smoothly to the pointer, without steps and closer than before.",
      "Das Mausrad vergrößert die Sternenkarte fließend zum Zeiger, ohne Stufen und näher als bisher."},
     {"battle_numbers", &ComfortFeatures::battle_numbers, "Weapons with numbers", "Waffen mit Zahlen",
-     "Wide window: damage of a shot, of all shots and the chance to hit beside the weapons.",
-     "Breites Fenster: Schaden je Schuss und Salve und Trefferchance neben den Waffen."},
+     "Wide window: damage of all shots and the chance to hit beside the weapons; with more room also of one shot.",
+     "Breites Fenster: Schaden der Salve und Trefferchance neben den Waffen; bei mehr Platz auch je Schuss."},
     {"battle_specials", &ComfortFeatures::battle_specials, "Special systems", "Spezialsysteme",
      "Wide window: the special systems of your ship stand beside its weapons.",
      "Breites Fenster: die Spezialsysteme deines Schiffs stehen neben seinen Waffen."},
@@ -271,12 +276,15 @@ inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
     {"battle_target_crew", &ComfortFeatures::battle_target_crew, "Crew of the target", "Besatzung des Ziels",
      "Wide window: attack, defense, evasion and marines of the ship under the pointer.",
      "Breites Fenster: Angriff, Abwehr, Ausweichen und Soldaten des Schiffs unter dem Zeiger."},
-    {"battle_hide_cloaked", &ComfortFeatures::battle_hide_cloaked, "Cloaked ships stay hidden",
-     "Getarnte Schiffe bleiben verborgen", "The pointer does not find a cloaked enemy ship, so nothing tells its name.",
-     "Der Zeiger findet ein getarntes feindliches Schiff nicht; nichts verrät seinen Namen."},
     {"battle_wait_all", &ComfortFeatures::battle_wait_all, "Battle: all ships wait", "Kampf: alle Schiffe warten",
-     "Shift + W: your ships that have not acted yet let the enemy's go first. Needs ship initiative.",
-     "Umschalt + W: deine Schiffe, die noch nicht dran waren, lassen die Gegner vor. Nur mit Schiffsinitiative."},
+     "{battle_wait_all}: your ships that have not acted yet let the enemy's go first. Needs ship initiative.",
+     "{battle_wait_all}: deine Schiffe, die noch nicht dran waren, lassen die Gegner vor. Nur mit Schiffsinitiative."},
+    {"battle_hide_cloaked", &ComfortFeatures::battle_hide_cloaked, "Fully cloaked ships stay hidden",
+     "Voll getarnte Schiffe bleiben verborgen",
+     "The better of the two cloaks: while it hides an enemy ship, the pointer does not find it or its name. A ship "
+     "with the ordinary cloak is found.",
+     "Die bessere der beiden Tarnungen: Solange sie ein Schiff verbirgt, findet der Zeiger es und seinen Namen nicht. "
+     "Mit der einfachen findet er es."},
     {"leaders_map_names", &ComfortFeatures::leader_names, "Names on the leaders' map", "Namen auf der Anführerkarte",
      "Leaders screen, wide window: your colonies and their leaders by name on the star map. Also its key N.",
      "Anführerschirm, breites Fenster: deine Kolonien und ihre Anführer mit Namen auf der Karte. Auch Taste N."},
