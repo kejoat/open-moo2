@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// opt.research.keep_surplus (#706): the points beyond the cost of a field count for the next one. Research records of
+// an invented empire; the whole turn on an empty galaxy.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/rule_options.hpp"
+#include "research_support.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+constexpr const char* kOption = "opt.research.keep_surplus";
+constexpr int kPending = 0x30, kIncome = 0xAC, kFieldState = 0xC4, kAppState = 0x117, kCompletions = 0x1D1,
+              kPoints = 0x1EB, kTarget = 0x321, kTargetApp = 0x322;
+
+ResearchRules rules(bool keep) {
+    ResearchRules r = test::classic_research_rules();
+    r.keep_surplus = keep;
+    return r;
+}
+
+// An ordinary field (not one that gives all its technologies) with an application, and that application.
+std::pair<int, int> ordinary_field(const ResearchRules& r) {
+    for (int f = 1; f < 0x4A; ++f) {
+        const int app = r.field_apps[static_cast<std::size_t>(f)][0];
+        const bool start = f == 22 || f == 23 || f == 28 || f == 29 || f == 55 || f == 57;
+        if (app != 0 && !start && r.field_next[static_cast<std::size_t>(f)] != f) {
+            return {f, app};
+        }
+    }
+    return {0, 0};
+}
+
+// Empires that research the field with `points` collected and `income` a turn.
+ResearchState researching(const ResearchRules& r, int empires, std::int64_t points, int income) {
+    ResearchState s;
+    s.num_players = empires;
+    s.rng.set_seed(0x2468ACEU);
+    const auto [field, app] = ordinary_field(r);
+    for (int p = 0; p < empires; ++p) {
+        s.players.w8(p, kFieldState + field, 2);
+        s.players.w8(p, kAppState + app, 1);
+        s.players.w8(p, kTarget, field);
+        s.players.w8(p, kTargetApp, app);
+        s.players.w32(p, kPoints, points);
+        s.players.w16(p, kIncome, income);
+    }
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("research: points beyond a breakthrough are kept with the rule only (#706)", "[research]") {
+    for (const bool keep : {false, true}) {
+        CAPTURE(keep);
+        const ResearchRules r = rules(keep);
+        const auto [field, app] = ordinary_field(r);
+        const int cost = r.field_cost[static_cast<std::size_t>(field)];
+        ResearchState s = researching(r, 2, 2 * cost + 7, 30);  // twice the cost and more: certain
+        s.players.w8(0, 0x28, 0x64);                            // a person and a computer player: the same rule
+        for (const int p : {0, 1}) {
+            CAPTURE(p);
+            CHECK(Research(s, r).check_breakthrough(p) == true);
+            CHECK(s.players.u8(p, kFieldState + field) == 3);
+            CHECK(s.players.u8(p, kAppState + app) == 3);
+            CHECK(s.players.u8(p, kPending) == 1);
+            CHECK(s.players.u32(p, kPoints) == (keep ? static_cast<std::uint32_t>(cost + 37) : 0U));
+        }
+    }
+}
+
+TEST_CASE("research: the rule changes nothing but the points, and draws nothing (#706)", "[research]") {
+    // The same turns with and without it: a field that is not finished, and one that is.
+    const auto [field, app] = ordinary_field(rules(false));
+    const int cost = rules(false).field_cost[static_cast<std::size_t>(field)];
+    for (const int points : {0, cost - 30, 3 * cost}) {
+        CAPTURE(points);
+        const ResearchRules plain = rules(false);
+        const ResearchRules kept = rules(true);
+        ResearchState a = researching(plain, 1, points, 30);
+        ResearchState b = researching(kept, 1, points, 30);
+        CHECK(Research(a, plain).check_breakthrough(0) == Research(b, kept).check_breakthrough(0));
+        CHECK(a.rng.seed() == b.rng.seed());
+        CHECK(a.effects == b.effects);
+        b.players.w32(0, kPoints, a.players.u32(0, kPoints));
+        CHECK(std::ranges::equal(a.players.bytes(), b.players.bytes()));
+    }
+}
+
+TEST_CASE("research: what is kept brings the next breakthrough a turn later, never two at once (#706)", "[research]") {
+    const ResearchRules r = rules(true);
+    const auto [field, app] = ordinary_field(r);
+    const int cost = r.field_cost[static_cast<std::size_t>(field)];
+    ResearchState s = researching(r, 1, 0, 0);
+    // Another field of the same kind stands open with its first application.
+    int second = 0;
+    for (int f = field + 1; f < 0x4A && second == 0; ++f) {
+        const bool start = f == 22 || f == 23 || f == 28 || f == 29 || f == 55 || f == 57;
+        second = !start && f != r.field_next[static_cast<std::size_t>(field)] &&
+                         r.field_apps[static_cast<std::size_t>(f)][0] != 0
+                     ? f
+                     : 0;
+    }
+    REQUIRE(second > 0);
+    const int second_app = r.field_apps[static_cast<std::size_t>(second)][0];
+    const int second_cost = r.field_cost[static_cast<std::size_t>(second)];
+    s.players.w8(0, kFieldState + second, 2);
+    s.players.w8(0, kAppState + second_app, 1);
+    s.players.w32(0, kPoints, 2 * cost + 2 * second_cost);
+    CHECK(Research(s, r).check_breakthrough(0) == true);
+    CHECK(s.players.u8(0, kFieldState + second) == 2);  // the next one has to be chosen first
+    CHECK(s.players.u32(0, kPoints) == static_cast<std::uint32_t>(cost + 2 * second_cost));
+    s.players.w8(0, kTarget, second);
+    s.players.w8(0, kTargetApp, second_app);
+    CHECK(Research(s, r).check_breakthrough(0) == true);
+    CHECK(s.players.u8(0, kFieldState + second) == 3);
+    CHECK(s.players.u32(0, kPoints) == static_cast<std::uint32_t>(cost + second_cost));
+}
+
+TEST_CASE("research: a repeatable field goes on with what is kept (#706)", "[research]") {
+    const ResearchRules r = rules(true);
+    const int field = kFirstRepeatField;
+    ResearchState s;
+    s.num_players = 1;
+    s.rng.set_seed(1);
+    s.players.w8(0, kTarget, field);
+    s.players.w8(0, kTargetApp, field + 0x81);
+    s.players.w32(0, kPoints, 200'000);
+    // It costs 15000, then 25000, then 35000: one completion a turn, each of them certain.
+    for (const auto& [left, times] : {std::pair{185'000, 1}, std::pair{160'000, 2}, std::pair{125'000, 3}}) {
+        CHECK(Research(s, r).check_breakthrough(0) == true);
+        CHECK(s.players.u32(0, kPoints) == static_cast<std::uint32_t>(left));
+        CHECK(s.players.u8(0, kCompletions + field) == times);
+        CHECK(s.players.u8(0, kTarget) == field);
+    }
+}
+
+// Classic refuses the option, so its games never have it; in the Remake it is in no preset.
+TEST_CASE("research: Classic loses what is beyond a breakthrough (#706)", "[research][classic]") {
+    const auto registry = rule_option_registry();
+    CHECK_FALSE(validate_rule_options(registry, RuleMode::classic, {kOption}));
+    CHECK(sanitize_rule_options(registry, RuleMode::classic, {kOption}).empty());
+    TurnRules turn;
+    const std::vector<std::string> on{kOption};
+    apply_rule_fixes(turn, on);
+    CHECK(turn.research.keep_surplus);
+    for (const auto& [mode, preset] :
+         {std::pair{RuleMode::classic, RulePreset::none}, std::pair{RuleMode::classic, RulePreset::all},
+          std::pair{RuleMode::classic, RulePreset::recommended}, std::pair{RuleMode::remake, RulePreset::none},
+          std::pair{RuleMode::remake, RulePreset::recommended}}) {
+        const auto ids = preset_options(registry, mode, preset);
+        apply_rule_fixes(turn, ids);
+        CHECK_FALSE(turn.research.keep_surplus);
+    }
+}

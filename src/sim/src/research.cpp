@@ -363,16 +363,22 @@ std::optional<bool> Research::check_breakthrough(int player) {
         return false;
     }
     const std::int64_t acc_new = s32(static_cast<std::int64_t>(accumulated(player)) + research_total(player));
-    const int chance = breakthrough_chance(acc_new, field_cost(player, tgt));
+    const int cost = field_cost(player, tgt);
+    const int chance = breakthrough_chance(acc_new, cost);
     set_u8(player, kOffPending, 0);
     s_.players.w32(player, kOffAcc, acc_new);
-    OPENMOO2_LOG_DEBUG("sim", "empire {}: field {} has {} of {} points, chance {} %", player, tgt, acc_new,
-                       field_cost(player, tgt), chance);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: field {} has {} of {} points, chance {} %", player, tgt, acc_new, cost,
+                       chance);
     if (static_cast<int>(s_.rng.rnd(100)) <= chance) {
         set_u8(player, kOffPending, 1);
         s_.players.w32(player, kOffAcc, 0);
         if (!complete_field(player, tgt, 0)) {
             return std::nullopt;
+        }
+        if (r_.keep_surplus) {  // opt.research.keep_surplus: waits for the next target (at most one breakthrough a
+                                // turn)
+            s_.players.w32(player, kOffAcc, acc_new - cost);
+            OPENMOO2_LOG_DEBUG("sim", "empire {}: {} points beyond field {} are kept", player, acc_new - cost, tgt);
         }
         return true;
     }
