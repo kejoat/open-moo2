@@ -14,7 +14,7 @@ namespace openmoo2::sim {
 
 namespace {
 constexpr int kSlot = 11;
-constexpr int kControlSide = 11;  // the monster that takes over ships without marines
+constexpr SpecialOwner kControlSide = SpecialOwner::monster_2;  // takes over ships without marines
 constexpr int kSlotWorks = 0xB8;  // u8 per special the ship has, in the order of their ids
 int slot_off(int k, int field) {
     return sf::weapon_base + kSlot * s16(k) + field;
@@ -1463,7 +1463,7 @@ void TacticalBattle::ai_ship_turn() {
                 } else {
                     acted = fire_ship(cur, S.u8(cur, sf::grid_x) * 20, S.u8(cur, sf::grid_y) * 20, tgt,
                                       S.u8(tgt, sf::grid_x) * 20, S.u8(tgt, sf::grid_y) * 20, 0);
-                    if (S.u8(cur, sf::owner) == kControlSide && !stopped()) {
+                    if (layout_of(s_.combat.players).is(kControlSide, S.u8(cur, sf::owner)) && !stopped()) {
                         monster_control(tgt);
                     }
                 }

@@ -22,7 +22,7 @@ int slot_off(int k, int field) {
     return sf::weapon_base + kSlot * s16(k) + field;
 }
 constexpr int kFacing = 0x23, kSpecialSlotOk = 0xB8, kShipIndex = 0x1E, kSpTransporter = 0x23;
-constexpr int kControlSide = 11;  // the monster that takes over ships without marines
+constexpr SpecialOwner kControlSide = SpecialOwner::monster_2;  // takes over ships without marines
 constexpr int kSpRepair = 3, kSpFastMissiles = 12, kSpBeamRecharge = 16;
 }  // namespace
 
@@ -624,9 +624,10 @@ void TacticalBattle::destroy_ship(int i, int x, int y, int how) {
         S.w8(i, sf::removed, 5);
     }
     // Without the controlling monster the ships it took go back.
-    if (S.u8(i, sf::original_owner) == kControlSide) {
+    const EmpireLayout& lay = layout_of(s_.combat.players);
+    if (lay.is(kControlSide, S.u8(i, sf::original_owner))) {
         for (int j = 1; j < count(); ++j) {
-            if (S.u8(j, sf::owner) == kControlSide && j != i) {
+            if (lay.is(kControlSide, S.u8(j, sf::owner)) && j != i) {
                 S.w8(j, sf::owner, other);
             }
         }
