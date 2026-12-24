@@ -100,6 +100,59 @@ sim::Mission rules_of_map(const Session& session, const campaign::Package& packa
     return out;
 }
 
+// The names of places that are wider than the game's own prompt lets a star's name be (docs/re/new-game.md): there a
+// letter is taken while the text before it is at most 112 pixels wide. One sentence per mistake, empty = all fit.
+std::string wide_names(const Session& session, const campaign::Package& package) {
+    auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no data is open"}};
+    if (!fonts) {
+        OPENMOO2_LOG_WARN("app", "campaign: the names of places are not measured: {}", fonts.error());
+        return {};
+    }
+    constexpr std::int32_t kWidest = 112;
+    constexpr std::size_t kNameFont = 3;
+    render::TextStyle style;
+    style.font = kNameFont;
+    std::vector<campaign::Problem> out;
+    for (const campaign::Station& s : package.campaign.stations) {
+        for (const campaign::Place& p : s.map.places) {
+            for (const std::string& language : package.campaign.languages) {
+                if (p.name.empty() || !package.texts.has(p.name, language)) {
+                    continue;
+                }
+                const std::string name = render::utf8_to_font_text(package.texts.find(p.name, language));
+                const std::string_view before = std::string_view{name}.substr(0, name.empty() ? 0 : name.size() - 1);
+                if (const std::int32_t width = render::text_width(**fonts, style, before); width > kWidest) {
+                    out.push_back(
+                        {.file = std::format("text/{}.json", language),
+                         .line = package.texts.line(p.name, language),
+                         .station = s.id,
+                         .text = std::format("the name of the place {} ({}) is too wide for a star: {} pixels "
+                                             "before its last letter, {} are allowed",
+                                             p.id, p.name, width, kWidest)});
+                }
+            }
+        }
+    }
+    return campaign::sentences_of(out);
+}
+
+// Writes the author's names of the places into their stars, in the player's language; whether there was one.
+bool name_places(const Session& session, const campaign::Package& package, const campaign::Map& map,
+                 sim::TurnState& game) {
+    bool named = false;
+    for (const campaign::Place& p : map.places) {
+        if (p.name.empty()) {
+            continue;
+        }
+        const std::string name = field_text(session, package, p.name, sim::kStarNameMax);
+        for (std::size_t k = 0; k <= sim::kStarNameMax; ++k) {  // the field with its end
+            game.stars.w8(p.star, static_cast<int>(k), k < name.size() ? static_cast<unsigned char>(name[k]) : 0);
+        }
+        named = true;
+    }
+    return named;
+}
+
 // The settings of the generator for a map.
 sim::NewGameSettings settings_of(const Session& session, const campaign::Package& package, const campaign::Map& map,
                                  campaign::Level level) {
@@ -257,6 +310,12 @@ Listed look_at(const Session& session, const std::filesystem::path& folder) {
                           log::untrusted(campaign::sentences_of(package.error()), 4000));
         return out;
     }
+    if (const std::string wide = wide_names(session, **package); !wide.empty()) {
+        out.row.summary = wide;
+        OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder),
+                          log::untrusted(wide, 4000));
+        return out;
+    }
     const campaign::Campaign& c = (*package)->campaign;
     const std::string language = session.language == Language::german ? "de" : "en";
     out.row = {.title = (*package)->texts.find(c.title, language),
@@ -343,6 +402,9 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
     if (const std::string error = open_data(options, session); !error.empty()) {
         return Unexpected<std::string>{error};
     }
+    if (std::string wide = wide_names(session, *package); !wide.empty()) {
+        return Unexpected<std::string>{std::format("the campaign cannot be played:\n{}", wide)};
+    }
     const campaign::Run run = campaign::start_run(*package, level, options.seed.value_or(clock_seed()));
     auto name = ruler_name(session, *package, run.seed);
     if (!name) {
@@ -414,6 +476,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     }
     auto out = std::make_shared<CampaignGame>();
     out->mission = rules_of_map(session, *package, station.map, run.level);
+    const bool named = name_places(session, *package, station.map, *state);
     out->state = campaign::start_map(run, out->mission);
     out->package = std::move(package);
     out->run = std::move(run);
@@ -424,7 +487,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
         }
     }
     first = sim::begin_mission(*state, out->mission, out->state, new_game_turn_rules(session).get());
-    if (first.game_changed) {
+    if (first.game_changed || named) {
         if (auto error = save::apply_turn_state(game, *state, "new game")) {
             return Unexpected<std::string>{error->message};
         }

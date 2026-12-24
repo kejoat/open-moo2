@@ -218,6 +218,26 @@ TEST_CASE("campaign: the example with held ships is won twice in the same way (n
         CHECK(start->players.u8_of(0, 0x627, 2) == 1);
         CHECK(sim::owns_star(*start, 0, 6));
         CHECK(start->players.u8(1, 0x25) == 8);  // race
+        CHECK(session.save->stars[4].name == "Hearth");
+        CHECK(session.save->stars[10].name == "Needle Eye");
+        // A name that is too wide for the fonts of the data stops the campaign with file, line and station (#807).
+        campaign::PackageFiles wide = session.campaign->package->files;
+        for (auto& [name, text] : wide.files) {
+            if (const auto at = text.find("Needle Eye\","); name == "text/en.json" && at != std::string::npos) {
+                text.replace(at, 10, "WWWWWWWWWWWWWW");
+            }
+        }
+        const auto broad = campaign::open_package(std::move(wide));
+        REQUIRE(broad.has_value());
+        app::Session other;
+        other.program_mode = other.game_mode = save::SidecarMode::modern;
+        other.rules = session.rules;
+        const auto refused = app::start_campaign(options, other, *broad, campaign::Level::normal);
+        REQUIRE_FALSE(refused.has_value());
+        INFO(refused.error());
+        CHECK(refused.error().find("text/en.json, line ") != std::string::npos);
+        CHECK(refused.error().find("station watch: the name of the place gate") != std::string::npos);
+
         sim::TurnHooks hooks;
         hooks.battle_target = [](sim::TurnState&, sim::EconomyState&, int, int) { return std::pair{1, -1}; };
         for (int turn = 1; turn <= 4; ++turn) {

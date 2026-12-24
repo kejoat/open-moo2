@@ -411,7 +411,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "star": { "type": "integer", "minimum": 0, "maximum": 253 },
-        "name": { "$ref": "#/$defs/textKey" }
+        "name": { "$ref": "#/$defs/textKey", "description": "The star gets this name: at most 14 characters, no placeholders." }
       }
     },
     "design": {
