@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 111> kRegistry{{
+constexpr std::array<RuleOptionDef, 113> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -571,6 +571,13 @@ constexpr std::array<RuleOptionDef, 111> kRegistry{{
      "is counted twice. Fix: it is counted once. Only the display.",
      "1.31: Die Karte zeigt eine Chance von 100 % neben etwa 2 Runden, weil die Runde, in der die Punkte die Kosten "
      "übersteigen, doppelt zählt. Fix: Sie zählt einmal. Nur die Anzeige."},
+    {"fix.ui.right_button_after_load", F, true, true, "Right button after loading the automatic save",
+     "Rechte Maustaste nach automatischer Sicherung",
+     "1.31: with several people at one computer, a battle right after loading the automatic save ignores the right"
+     " mouse button: ships cannot be turned with it. Fix: it works in every battle.",
+     "1.31: Bei mehreren Leuten an einem Computer reagiert eine Schlacht gleich nach dem Laden der automatischen "
+     "Sicherung nicht auf die rechte Maustaste: Schiffe lassen sich nicht damit drehen. Fix: Sie wirkt in jeder "
+     "Schlacht."},
     {"fix.ui.score_icons", F, true, true, "Icon rows of the score screen", "Symbolreihen der Punktetafel",
      "1.31: an empire with fewer than 16 inhabitants shows one of another colony in the rest of its row, and fewer "
      "than 16 captured colonists show a wrong race. Fix: both rows show only the right ones.",

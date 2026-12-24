@@ -155,6 +155,10 @@ struct Session {
     // The ship looked at last with SCAN in a battle had been captured: until the program ends the original calls every
     // ship so in the window opened on the map (fix.ui.captured_label).
     bool scanned_captured = false;
+    // The right button means "cancel" from the start of the original until a map, the race selection or the hall of
+    // fame opens. A battle of the automatic save of a game with several humans can come before that: the button turns
+    // no ship then (fix.ui.right_button_after_load, docs/re/hotseat.md).
+    bool right_button = false;
     // Where the colonies list and the colony screen's box with the colonies are scrolled to.
     std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
     std::filesystem::path save_to{};  // --save-to: where every turn end writes the game (empty = no)

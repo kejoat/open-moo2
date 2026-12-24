@@ -1297,6 +1297,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     });
     // Orders given on another screen show on the map as soon as it is back.
     map->set_refresh([&session, seen = session.revision](ui::GalaxyMapScreen& self) mutable {
+        session.right_button = true;  // the map is in front; one behind a box of the turn does not come here
         if (std::exchange(seen, session.revision) != session.revision) {
             refresh_map(session, self);
         }
@@ -3014,8 +3015,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     }
     auto screen = std::make_unique<ui::LeadersScreen>(std::move(*view), std::move(*art));
     screen->set_original(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
-    if (star) {
     screen->fix_scroll_bar(rule_option_on(session, "fix.ui.fleet_scroll_bar"));
+    if (star) {
         screen->open_at_star(*star);
     }
     if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
@@ -4116,6 +4117,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
     if (!session.assets) {
         return Unexpected<std::string>{"hall of fame: no data folder is open"};
     }
+    session.right_button = true;
     auto art = ui::load_hall_art(*session.assets);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -4394,9 +4396,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         const std::filesystem::path keep =
             cli_options.keep_dir.empty() ? settings_file.parent_path() : content::from_utf8(cli_options.keep_dir);
         session.hall_file = keep / "HOF.M2";
+        session.last_race_file = keep / "last-race.txt";
         session.edition_cache = keep / "edition-check.cache";
     }
-        session.last_race_file = keep / "last-race.txt";
     session.main_menu = [&options, &session]() -> ui::Transition {
         auto menu = open_main_menu(options, session);
         if (!menu) {

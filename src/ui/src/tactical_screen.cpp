@@ -1791,6 +1791,9 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     mouse_ = event.pos;
     const bool on_map = event.pos.x >= 0 && event.pos.y >= 0 && event.pos.x < canvas_width() && drag_from(event.pos);
     if (event.button == MouseButton::right) {  // turn towards the pointer, once the button is let go
+        if (run_ && !run_->right_button) {
+            return Transition::stay();
+        }
         const bool held = std::exchange(right_held_, !released && on_map);
         return released && held && on_map && waiting() && !options_.shown() ? turn_towards(event.pos)
                                                                             : Transition::stay();

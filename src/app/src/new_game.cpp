@@ -325,6 +325,7 @@ ui::Transition choose_race(const Options& options, Session& session, const sim::
         OPENMOO2_LOG_WARN("app", "{}", race_art.error());
         return ui::Transition::stay();
     }
+    session.right_button = true;
     auto race_screen = std::make_unique<ui::RaceSelectScreen>(
         std::move(*race_art), [&options, &session, settings, humans](std::uint8_t race) -> ui::Transition {
             if (race == sim::kRaceCount) {
