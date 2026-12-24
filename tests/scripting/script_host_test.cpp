@@ -277,6 +277,11 @@ TEST_CASE("script host: what is not a text of a script is refused before anythin
                                "\xF4\x90\x80\x80", "\xF0\x9F\x98", "\xFF", "\xFE"}) {
         CHECK_THAT(why(broken), ContainsSubstring("UTF-8"));
     }
+    // Characters that show a line in another order than Lua reads it.
+    for (const char* turning :
+         {"x\xE2\x80\xAE", "x\xE2\x81\xA6", "x\xE2\x81\xA9", "x\xE2\x80\xAA", "x\xE2\x80\x8F", "x\xD8\x9C"}) {
+        CHECK_THAT(why(turning), ContainsSubstring("turns the writing at byte 1 (U+"));
+    }
     CHECK(engine.loads == 0);
     CHECK(why("-- \xC3\xA4 \xE2\x82\xAC \xF0\x9F\x98\x80").empty());
     CHECK(why(std::string(kMaxScriptBytes, ' ')).empty());
@@ -314,6 +319,14 @@ TEST_CASE("script host: words of a script are cleaned", "[scripting][security]")
     CHECK(clean_text("a\xC3\xA4\xE2\x82\xAC\xF0\x9F\x98\x80", 100) == "a\xC3\xA4\xE2\x82\xAC\xF0\x9F\x98\x80");
     CHECK(clean_text("a\tb\x7F\xC2\x85", 100) == "a\\x09b\\x7f\\u{85}");
     CHECK(clean_text("\xEF\xBB\xBFx\xE2\x80\xA8", 100) == "\\u{feff}x\\u{2028}");
+    // Fillers, variants and other signs that nobody sees.
+    CHECK(clean_text("\xE3\x85\xA4\xE1\x85\x9F\xE2\xA0\x80\xE1\xA0\x8E", 100) ==
+          "\\u{3164}\\u{115f}\\u{2800}\\u{180e}");
+    CHECK(clean_text("\xCD\x8F\xEF\xB8\x8F\xF3\xA0\x84\x81\xEF\xBE\xA0", 100) ==
+          "\\u{34f}\\u{fe0f}\\u{e0101}\\u{ffa0}");
+    // Two accents on a letter are writing, a pile of them is not.
+    CHECK(clean_text("a\xCC\x81\xCC\x82 b\xCC\x81\xCC\x82\xCC\x83\xCC\x84", 100) ==
+          "a\xCC\x81\xCC\x82 b\xCC\x81\xCC\x82\\u{303}\\u{304}");
     // Cut between two characters, never inside of one.
     CHECK(clean_text("\xC3\xA4\xC3\xB6\xC3\xBC", 3) == "\xC3\xA4\xC3\xB6...(6 bytes)");
     CHECK(clean_text("", 3).empty());
