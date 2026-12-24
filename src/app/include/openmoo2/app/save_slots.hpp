@@ -16,6 +16,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/links.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
@@ -57,6 +58,10 @@ struct SaveSlot {
 
 // The sentence for a file of a newer OpenMOO2, in the player's language (UTF-8).
 [[nodiscard]] std::string newer_save_text(const Session& session, const std::filesystem::path& file);
+
+// The sentence for a damaged file whose records name others that do not exist (#689), as above.
+[[nodiscard]] std::string broken_link_text(const Session& session, const std::filesystem::path& file,
+                                           const save::BrokenLink& link);
 
 // Which list of the load dialog.
 enum class SaveListKind : std::uint8_t {

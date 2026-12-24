@@ -89,6 +89,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/save/links.hpp"
 #include "openmoo2/save/map_values.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/planets_list.hpp"
@@ -880,6 +881,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                        log::path_str(content::from_utf8(options.load)), save_read->remake ? "Remake" : "original",
                        import_run, save_read->sidecar.has_value(), static_cast<int>(save_read->mode()));
     // Everything that can be wrong with the file is asked before the running game is given up (#578).
+    // The turn uses these numbers as places in its tables (#689, #714): none may lead out of them.
+    if (const auto broken = save::broken_link(save_read->save)) {
+        std::string text = broken_link_text(session, load_path, *broken);
+        OPENMOO2_LOG_WARN("app", "{}", text);
+        return Unexpected<std::string>{std::move(text)};
+    }
     auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
     // The recording belongs to the file as it was read, before anything below touches the copy in memory.
     const auto as_read = std::make_shared<const save::SaveFile>(*save);
