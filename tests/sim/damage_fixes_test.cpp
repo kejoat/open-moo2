@@ -557,6 +557,28 @@ TEST_CASE("damage repairs: fighters strike alike from the left and the right (#7
     });
 }
 
+TEST_CASE("damage repairs: defensive fire at the place where the ship is (#765)", "[tactical]") {
+    long done[2] = {0, 0};
+    both("fix.combat.defence_range_at_moment", [&](const std::string& id, bool repaired) {
+        for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+            Arena a(id);
+            a.state().combat.rng.set_seed(seed * 104729);
+            a.weapon(kMe, 0, kBeam, 10);
+            a.ships().w8(kMe, sf::defence_range, 1);
+            a.put(kFoe, 70, 30);  // comes from far away and flies close past the armed ship
+            a.speed(kFoe, 100);
+            a.ships().w16(kFoe, sf::structure_max, 30000);
+            a.state().current = kFoe;
+            a.battle().fill_grid(kFoe);
+            Access::move_ship(a.battle(), kFoe, 34, 30);
+            CHECK(a.ships().u8(kFoe, sf::grid_x) == 34);
+            done[repaired ? 1 : 0] += a.ships().i16(kFoe, sf::structure_damage);
+        }
+    });
+    CAPTURE(done[0], done[1]);
+    CHECK(done[1] > 2 * done[0]);
+}
+
 TEST_CASE("damage repairs: the speed of the animations does not change a battle (#744, #745, #748)", "[tactical]") {
     both("fix.combat.screen_independent_rules", [](const std::string& id, bool repaired) {
         int different = 0;
