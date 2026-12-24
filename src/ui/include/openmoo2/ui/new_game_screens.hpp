@@ -25,7 +25,9 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/custom_race.hpp"
+#include "openmoo2/sim/last_race.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/race_description.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
@@ -327,13 +329,21 @@ struct RaceSelectArt {
     std::array<render::ParagraphLayout, kRaceButtons> descriptions{};
     // Several people at one computer: the note in the portrait's window when another one has the race (#291).
     render::ParagraphLayout taken_note{};
+    // The last button of the picture choice: the custom race used last (PATCH13.LBX 1), its sentence and name (#844).
+    std::array<std::shared_ptr<const render::Sprite>, 2> last_race_button{};  // null = not offered
+    render::ParagraphLayout last_race_description{};
+    std::string last_race_name{};
 };
 
 // `rules` gives the amounts the description prints; the texts come from the data's own tables.
 [[nodiscard]] Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art(
     Assets& assets, const sim::RaceRules& rules);
+// As above for the picture choice, with the button for the custom race used last. `halves`: sim::describe_race.
+[[nodiscard]] Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art(
+    Assets& assets, const sim::RaceRules& rules, const sim::LastRace& last, sim::Halves halves);
 
 inline constexpr render::Point kRacePictureTitleAt{367, 48};
+inline constexpr render::Point kLastRaceNameAt{197, 42};  // the middle of its first line
 
 // What the race selection shows.
 struct RaceSelectState {
@@ -353,7 +363,7 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
 // Picks a premade race; with `picture_mode` only the picture for a custom one.
 class RaceSelectScreen final : public Screen {
 public:
-    // Called with the premade race number 0..12; the custom button gives 13 (no custom race screen yet).
+    // Called with the premade race number 0..12; the custom button and the one of the last custom race give 13.
     using Choose = std::function<Transition(std::uint8_t race)>;
     RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Choose choose, bool picture_mode = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "race-select"; }
@@ -382,6 +392,10 @@ public:
 
 private:
     [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
+    // The buttons shown: the picture choice has the last one only for the custom race used last.
+    [[nodiscard]] std::size_t buttons() const noexcept {
+        return kRaceButtons - (state_.picture_mode && !art_->last_race_button[0] ? 1 : 0);
+    }
     std::shared_ptr<const RaceSelectArt> art_;
     Choose choose_;
     std::function<Transition()> cancel_{};
@@ -646,8 +660,10 @@ struct CustomRaceArt {
     std::array<std::string, 3> refusals{};
 };
 
+// `last_race`: opened with the button of the last custom race, whose portrait is the custom button's.
 [[nodiscard]] Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art(
-    Assets& assets, const sim::RaceRules& rules, std::uint8_t race, bool after_picture_choice = true);
+    Assets& assets, const sim::RaceRules& rules, std::uint8_t race, bool after_picture_choice = true,
+    bool last_race = false);
 
 inline constexpr std::size_t kCustomNameMaxChars = 14;    // the name field takes at most 14 characters ...
 inline constexpr std::int32_t kCustomNameMaxWidth = 152;  // ... whose advances (with the new one) sum to 152 at most
@@ -688,7 +704,9 @@ class CustomRaceScreen final : public Screen {
 public:
     // Called with the finished race (31 pick bytes) and its name.
     using Accept = std::function<Transition(const std::array<std::int8_t, sim::kPickBytes>& picks, const std::string&)>;
-    CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start, Accept accept);
+    // `name`: the race's name at the start, unset = that of the race whose picture it has.
+    CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start, Accept accept,
+                     const std::optional<std::string>& name = std::nullopt);
     [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
     [[nodiscard]] bool takes_text() const noexcept override { return state_.editing_name; }
     [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }

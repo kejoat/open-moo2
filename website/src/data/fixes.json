@@ -4344,6 +4344,76 @@
 			]
 		},
 		{
+			"id": "fix.ui.last_race_text",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Values in the text of the last custom race",
+				"de": "Werte im Text des letzten eigenen Volkes"
+			},
+			"sees": {
+				"en": "The text of the custom race used last gives wrong numbers for food and money.",
+				"de": "Der Text des zuletzt gespielten eigenen Volkes nennt falsche Zahlen für Nahrung und Geld."
+			},
+			"when": {
+				"en": "When a picture for a custom race is chosen and the last custom race has less food or money than usual.",
+				"de": "Bei der Wahl des Bildes für ein eigenes Volk, wenn das letzte eigene Volk weniger Nahrung oder Geld als üblich hat."
+			},
+			"right": {
+				"en": "The values of the race sheet.",
+				"de": "Die Werte des Volksbogens."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Writes the half with its sign, as the sheet does.",
+				"de": "Schreibt die Hälfte mit ihrem Vorzeichen, wie der Bogen."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V173",
+				"note": {
+					"en": "Played for food and money; that the poor home is left out was only read in the program.",
+					"de": "Gespielt für Nahrung und Geld; dass die arme Heimat fehlt, wurde nur im Programm gelesen."
+				}
+			},
+			"issue": 848,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 844
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 848
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 844
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 848
+				}
+			]
+		},
+		{
 			"id": "fix.ui.list_put_back",
 			"state": "switch",
 			"group": "screens",
