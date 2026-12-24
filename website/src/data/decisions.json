@@ -55,28 +55,6 @@
 			"why": "You feel that you come closer, and the map stays clear in every size of galaxy."
 		},
 		{
-			"id": "Q65",
-			"when": "later",
-			"issue": 158,
-			"title": "The window Mods: one list, two lists, or two pages?",
-			"asked": "2026-12-24",
-			"about": "The button Mods stands in the menus already and is dimmed. When mods work, it opens a window in which the player switches them on and off. There are two kinds: mods that change the game itself (numbers of the rules) count from the next new game on, because a running game keeps the rules it began with; mods of looks and sounds count at once. The order matters when two mods want the same thing: the lower one wins. The pictures are drawn sketches with made-up mods; the real window gets the look of the game.",
-			"pictures": [
-				{ "title": "The three windows", "note": "Drawn sketches, same five mods in each. Blue switch = on.", "images": [
-					{ "file": "q65-1.webp", "label": "A: one list, two groups", "alt": "Sketch: one list with switches, headed Changes the game and Looks and sounds, details of the chosen mod below", "width": 640, "height": 480 },
-					{ "file": "q65-2.webp", "label": "B: two lists", "alt": "Sketch: left the mods in the folder, right the ones switched on with their order, arrows between them", "width": 640, "height": 480 },
-					{ "file": "q65-3.webp", "label": "C: two pages", "alt": "Sketch: two tabs, The game and Looks and sounds, with a list on the page that is open", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "One list with a switch in front of each mod, in two groups", "means": "Everything at one glance: what is there, what is on, when it counts, and below it what the chosen mod really changes. A faulty mod is dimmed and says why." },
-				{ "key": "b", "name": "Two lists side by side: in the folder, and switched on", "means": "The order is very clear. But the names have half the width, and one has to read the text below to see whether a mod counts at once or from the next game on." },
-				{ "key": "c", "name": "Two pages: the game, looks and sounds", "means": "Each page is short. But a mod can do both (new numbers and an own name), and then a part of it belongs to the other page." }
-			],
-			"recommend": "a",
-			"why": "It is the same kind of list as in the settings and in the list of campaigns, and it says in front of each mod whether it is on."
-		},
-		{
 			"id": "Q64",
 			"when": "later",
 			"issue": 287,
@@ -228,6 +206,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S104", "issue": 158, "date": "2026-12-24", "title": "The window Mods: one list without groups", "decision": "One list with a switch in front of each mod, without dividing it into groups, because a mod often changes both the game and its looks.", "effect": "Small signs on each line say what a mod changes (rules, pictures, sounds). Its text says what counts at once and what counts from the next new game on." },
 		{ "id": "S103", "issue": 158, "date": "2026-12-24", "title": "Mods with pictures: the program does not judge them", "decision": "The program does not refuse a mod because of its pictures or sounds, whatever they were made from. What people install or put up elsewhere is their own matter. The project itself hosts no mods of others.", "effect": "No comparison with the pictures of the game and no recipes are built. Safety checks of the files stay, and what the project gives away itself still contains nothing of the original game." },
 		{ "id": "S102", "issue": 158, "date": "2026-12-24", "title": "Nexus Mods and Vortex: we make the files, the owner puts them up", "decision": "The project makes the small extension for the mod manager Vortex and a first example mod. The owner puts both up at Nexus Mods when the first good mods exist.", "effect": "Players of common mod managers get mods with a click. Nothing has to be done before there are mods worth showing; both are marked as made with the help of AI." },
 		{ "id": "S101", "issue": 288, "date": "2026-12-24", "title": "Campaign editor: the font Inter for long texts", "decision": "Long texts in the campaign editor are read and written in the free font Inter.", "effect": "The font is approved by name, as S54 asks. Capital I and small l get the second form of the letters that the font brings, so that they cannot be mistaken." },
