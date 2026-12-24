@@ -436,3 +436,15 @@ TEST_CASE("campaign: a building that does not stay is no present", "[campaign]")
                        "does not stay"));
     }
 }
+
+TEST_CASE("campaign: a file of texts in a language the campaign does not name is left out", "[campaign]") {
+    PackageFiles files = small_files(with(with(small_campaign(), "[\"en\", \"de\"]", "[\"en\"]"), "\"star\": 3",
+                                          "\"star\": 3, \"name\": \"gate.name\""));
+    files.files[1].second =
+        with(files.files[1].second, "\"title\": \"Small\"", "\"title\": \"Small\", \"gate.name\": \"Gate\"");
+    files.files.emplace_back("text/de.json", "{ \"gate.name\": \"Das viel zu lange Tor\" }");
+    const auto package = open_package(files);
+    REQUIRE(package.has_value());
+    CHECK((*package)->texts.find("gate.name", "de") == "Gate");
+    CHECK(contains(sentences_of((*package)->warnings), "text/de.json"));
+}
