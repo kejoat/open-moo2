@@ -517,6 +517,11 @@ further right when not even the first character after it fitted (0x1041BB); the 
 the width of the widest line. Leaving the leaders screen recalculates the empire, also without an order. An edited save keeps stored numbers
 that do not match its edited population; the original recalculates a colony when somebody is picked up (see the skill dos-game-re).
 **Words wider than their box** (*verified* 2026-12-23, #497, 1.31 English and German): the printer 0x10370a ends the line and skips the character that did not fit; the routine that measures the height does not skip it and counts a line more, so the block stands for more lines than are printed (last letter of a refusal reason of the refit box missing in German). No cell outline is drawn while a notice or a question lies over that box.
+**Build screen, bright lines** (*static* 0xb04fd, *verified* 2026-12-24, #510): a line of the lists is bright when its code is in the screen's working queue, trade goods and housing too,
+however the screen was reached. A colony without a build list is shown after loading; leaving its screens without a choice writes trade goods (-2) into the queue, so a
+picture taken later can hold a state that the save beside it does not have.
+**Money at completion** (*static*, spy *verified* 2026-12-23, #495): the colony step pays a new building's upkeep, 5 BC for a freighter fleet and 1 BC for a spy (also without room,
+beside the 100 BC back). Ships, leaders and sales have no such payment.
 
 ## Planets list (#133, [`docs/re/planets-list.md`](../docs/re/planets-list.md))
 
