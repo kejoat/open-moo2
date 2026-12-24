@@ -9,19 +9,14 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/turn_state.hpp"
-#include "openmoo2/sim/empire_layout.hpp"
+#include "tail_values.hpp"
 
 namespace openmoo2::save {
 namespace {
 
-// Empires of the save, and one byte behind the ship table by file offset (0 past the end).
+// Empires of the save.
 std::size_t players(const SaveFile& save) {
     return std::min<std::size_t>(save.player_count, save.players.size());
-}
-
-std::uint8_t tail_at(const SaveFile& save, std::size_t offset) {
-    const std::size_t at = offset - kTailOffset;
-    return at < save.tail.size() ? save.tail[at] : std::uint8_t{0};
 }
 
 void put_tail(SaveFile& save, std::size_t offset, std::uint8_t value) {
@@ -30,9 +25,9 @@ void put_tail(SaveFile& save, std::size_t offset, std::uint8_t value) {
     }
 }
 
-// The marks behind the ship table have a bit for each of the original's empires (kTailEmpires).
-bool bit_of(std::uint8_t mask, std::uint16_t empire) {
-    return empire < kTailEmpires && ((mask >> empire) & 1) != 0;
+// Whether the empire has its bit in the mask at `offset` behind the ship table.
+bool bit_of(const SaveFile& save, std::size_t offset, std::uint16_t empire) {
+    return empire < detail::tail_empires(save) && ((detail::tail_mask(save, offset) >> empire) & 1) != 0;
 }
 
 }  // namespace
@@ -78,22 +73,22 @@ void set_current_player(SaveFile& save, std::uint16_t empire) {
 }
 
 bool news_shown(const SaveFile& save, std::uint16_t empire) {
-    return bit_of(tail_at(save, kNewsShownOffset), empire);
+    return bit_of(save, kNewsShownOffset, empire);
 }
 
 void set_news_shown(SaveFile& save, std::uint16_t empire) {
     OPENMOO2_LOG_TRACE("save", "empire {}: news shown", empire);
-    if (empire < kTailEmpires) {
-        put_tail(save, kNewsShownOffset, static_cast<std::uint8_t>(tail_at(save, kNewsShownOffset) | (1U << empire)));
+    if (empire < detail::tail_empires(save)) {
+        detail::put_tail_mask(save, kNewsShownOffset, detail::tail_mask(save, kNewsShownOffset) | (1U << empire));
     }
 }
 
 void clear_news_shown(SaveFile& save) {
-    put_tail(save, kNewsShownOffset, 0);
+    detail::put_tail_mask(save, kNewsShownOffset, 0);
 }
 
 bool reports_done(const SaveFile& save, std::uint16_t empire) {
-    return bit_of(tail_at(save, kReportsDoneOffset), empire);
+    return bit_of(save, kReportsDoneOffset, empire);
 }
 
 }  // namespace openmoo2::save

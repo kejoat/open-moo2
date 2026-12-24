@@ -91,7 +91,7 @@ Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::st
                                             save.original_end(), kGalaxyBlockEnd, kStandardSize))};
     }
     // Read the block, then refuse values the map cannot work with.
-    const bool larger = !SaveLayout::of(save).original();
+    const bool larger = !SaveLayout::of(save).original_galaxy();
     const std::uint16_t max_width = larger ? kMaxLargeGalaxyWidth : kMaxGalaxyWidth;
     const std::uint16_t max_height = larger ? kMaxLargeGalaxyHeight : kMaxGalaxyHeight;
     GalaxyBlock b;

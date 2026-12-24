@@ -26,10 +26,10 @@ SaveError error(std::string_view file, std::uint64_t offset, const std::string& 
 }
 
 // Little-endian values of a colony record.
-std::uint16_t le16(const std::array<std::uint8_t, kColonySize>& raw, std::size_t at) {
+std::uint16_t le16(std::span<const std::uint8_t> raw, std::size_t at) {
     return static_cast<std::uint16_t>(raw[at] | (raw[at + 1] << 8));
 }
-std::uint32_t le32(const std::array<std::uint8_t, kColonySize>& raw, std::size_t at) {
+std::uint32_t le32(std::span<const std::uint8_t> raw, std::size_t at) {
     return static_cast<std::uint32_t>(le16(raw, at)) | (static_cast<std::uint32_t>(le16(raw, at + 2)) << 16);
 }
 

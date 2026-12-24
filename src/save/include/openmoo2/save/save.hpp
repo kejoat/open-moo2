@@ -24,6 +24,8 @@
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/record_bytes.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 
 namespace openmoo2::save {
 
@@ -33,9 +35,11 @@ inline constexpr std::size_t kColonySlots = 250;
 inline constexpr std::size_t kPlanetSlots = 360;
 inline constexpr std::size_t kStarSlots = 72;
 inline constexpr std::size_t kPlayerSlots = 8;
-// Entries and bits per empire in what follows the ship table (marks, message shares). More empires need a section of
-// their own in the Remake's save (docs/design/more-empires.md, step 7).
+// Entries and bits per empire in what follows the ship table (marks, message shares). Those of the empires 8 to 12 are
+// in SaveFile::wide_tail (tail_values.hpp).
 inline constexpr std::size_t kTailEmpires = 8;
+// A Remake game for more than 8 empires has 13 player slots and wide records (docs/design/more-empires.md).
+inline constexpr std::size_t kWidePlayerSlots = sim::wide::kSlots;
 inline constexpr std::size_t kShipSlots = 500;
 // The most star slots a game can have: star numbers are bytes in the records (0xFF = none), so a larger Remake galaxy
 // (#163) has at most 254 stars plus the free map point record.
@@ -74,6 +78,7 @@ enum class SaveErrorCode : std::uint8_t {
     value_out_of_range,   // a value (number or text) that does not fit its field
     not_original_layout,  // writing for the original: the save is not a 1.31 file the original would load
     remake_save,          // a Remake save (remake_save.hpp) that cannot be read or does not fit the simulation
+    newer_program,        // a Remake save with parts this program does not know: written by a newer one
 };
 // Why a save is refused.
 [[nodiscard]] std::string_view to_string(SaveErrorCode code) noexcept;
@@ -111,7 +116,7 @@ struct Colony {
     std::uint16_t bc_gross = 0;
     std::int16_t bc_net_negated = 0;
     std::array<std::int16_t, 8> queue{};
-    std::array<std::uint8_t, kColonySize> raw{};
+    RecordBytes<kColonySize, sim::wide::kColony> raw{};
     [[nodiscard]] bool used() const noexcept { return owner != kColonyFreeOwner; }
 };
 
@@ -143,7 +148,7 @@ struct Star {
     std::uint8_t unk20 = 0;
     std::uint8_t color = 0;
     std::array<std::uint16_t, 5> orbit{};  // planet numbers, 0xFFFF empty
-    std::array<std::uint8_t, kStarSize> raw{};
+    RecordBytes<kStarSize, sim::wide::kStar> raw{};
 };
 
 struct Player {
@@ -161,7 +166,7 @@ struct Player {
     std::uint32_t research_accumulated = 0;
     std::uint16_t research_target = 0;
     std::uint8_t food_deficit_turns = 0;
-    std::array<std::uint8_t, kPlayerSize> raw{};
+    RecordBytes<kPlayerSize, sim::wide::kPlayer> raw{};
 };
 
 struct Ship {
@@ -182,23 +187,38 @@ struct SaveFile;
 // Where the tables sit in the flat image of a SaveFile. An original file has the 1.31 slot counts. A game of a larger
 // Remake galaxy (#163, docs/design/large-galaxies.md) has more star and planet slots: its image exists only in memory
 // (the program saves such a game in the Remake format, remake_save.hpp), and every offset from the star count on moves
-// by the extra bytes. The colony, player and ship tables keep the original's slot counts.
+// by the extra bytes. The same for a game with 13 empires (`wide`): 13 player slots, wide star, player and colony
+// records, and the values of the empires 8 to 12 at the very end. The colony and ship tables keep their slot counts.
 struct SaveLayout {
     std::size_t planet_slots = kPlanetSlots;
     std::size_t star_slots = kStarSlots;
+    bool wide = false;  // for 13 empires
 
     // The layout of a SaveFile's tables (their sizes).
     [[nodiscard]] static SaveLayout of(const SaveFile& save) noexcept;
-    [[nodiscard]] bool original() const noexcept { return planet_slots == kPlanetSlots && star_slots == kStarSlots; }
-    // A 1.31 file offset in this layout: offsets from the star count on move by the extra planet records, offsets from
-    // the end of the star table on also by the extra star records.
+    [[nodiscard]] bool original() const noexcept { return original_galaxy() && !wide; }
+    [[nodiscard]] bool original_galaxy() const noexcept {
+        return planet_slots == kPlanetSlots && star_slots == kStarSlots;
+    }
+    [[nodiscard]] std::size_t player_slots() const noexcept { return wide ? kWidePlayerSlots : kPlayerSlots; }
+    [[nodiscard]] std::size_t colony_size() const noexcept { return wide ? sim::wide::kColony : kColonySize; }
+    [[nodiscard]] std::size_t star_size() const noexcept { return wide ? sim::wide::kStar : kStarSize; }
+    [[nodiscard]] std::size_t player_size() const noexcept { return wide ? sim::wide::kPlayer : kPlayerSize; }
+    [[nodiscard]] std::size_t wide_tail_size() const noexcept;  // SaveFile::wide_tail
+    // A 1.31 file offset in this layout, moved by what the tables before it have more than the original's.
     [[nodiscard]] std::size_t at(std::size_t original_offset) const noexcept {
         std::size_t o = original_offset;
+        if (original_offset >= kPlanetCountOffset) {
+            o += kColonySlots * (colony_size() - kColonySize);
+        }
         if (original_offset >= kStarCountOffset) {
             o += (planet_slots - kPlanetSlots) * kPlanetSize;
         }
         if (original_offset >= kStarGapOffset) {
-            o += (star_slots - kStarSlots) * kStarSize;
+            o += star_slots * star_size() - kStarSlots * kStarSize;
+        }
+        if (original_offset >= kShipCountOffset) {
+            o += player_slots() * player_size() - kPlayerSlots * kPlayerSize;
         }
         return o;
     }
@@ -218,10 +238,11 @@ struct SaveFile {
     std::vector<Star> stars{};  // kStarSlots
     Bytes star_gap{};           // 0x19A9B..0x1AA0C, not described yet
     std::uint16_t player_count = 0;
-    std::vector<Player> players{};  // kPlayerSlots
+    std::vector<Player> players{};  // kPlayerSlots, kWidePlayerSlots in a game for 13 empires
     std::uint16_t ship_count = 0;
     std::vector<Ship> ships{};  // kShipSlots
     Bytes tail{};               // everything after the ship table, not described yet
+    Bytes wide_tail{};          // a game for 13 empires: what `tail` has no place for (tail_values.hpp), else empty
 
     // Bytes of the flat image (a 1.31 file's size; larger for a larger Remake galaxy, SaveLayout).
     [[nodiscard]] std::uint64_t file_size() const noexcept;
@@ -252,14 +273,15 @@ struct FieldValue {
 // Writes the file back; byte-identical for an unmodified result of parse_save(). Fails (bad_table_size,
 // count_out_of_range, value_out_of_range) with the record, field and value when something cannot be written: a text
 // longer than its field or with a NUL inside, a table with the wrong number of slots (star and planet tables may be
-// larger than the original's, SaveLayout; check_original_layout refuses those), a count above its table.
+// larger than the original's, SaveLayout; check_original_layout refuses those), wide records in a game for 8 empires or
+// the other way round, a count above its table.
 [[nodiscard]] Expected<Bytes, SaveError> serialize_save(const SaveFile& save, std::string_view name = "<memory>");
 
 // What the original 1.31 needs to load a file: exactly kStandardSize bytes, format version kFormatVersion, counts
 // within their tables, a description that fits (not_original_layout / count_out_of_range / value_out_of_range, with
 // the offset and values). parse_save() and serialize_save() accept more (any file from the end of the ship table).
 inline constexpr std::uint32_t kFormatVersion = 0xE0;
-// An error when the save has more stars or planets than the original's.
+// An error when the save has more stars, planets or empires than the original's.
 [[nodiscard]] std::optional<SaveError> check_original_layout(const SaveFile& save, std::string_view name = "<memory>");
 // check_original_layout() + serialize_save(): the bytes of a file the original loads.
 [[nodiscard]] Expected<Bytes, SaveError> serialize_original_save(const SaveFile& save,

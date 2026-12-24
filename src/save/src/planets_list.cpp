@@ -40,7 +40,7 @@ constexpr std::uint8_t kColonyShipKind = 1;
 constexpr std::uint8_t kOutpostShipKind = 4;
 
 // A signed 16-bit value of a player record.
-std::int16_t s16_at(const std::array<std::uint8_t, kPlayerSize>& raw, std::size_t at) {
+std::int16_t s16_at(std::span<const std::uint8_t> raw, std::size_t at) {
     return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
 }
 

@@ -12,6 +12,8 @@
 
 #include "codec.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/wide_save.hpp"
+#include "tail_values.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -190,6 +192,9 @@ void visit_ship(R& r, V& v) {
 template <class Rec, class VisitFn>
 Rec decode(Span bytes, VisitFn fn) {
     Rec r;
+    if constexpr (requires { r.raw.set_wide(true); }) {
+        r.raw.set_wide(bytes.size() == r.raw.kWide);  // a record of a game for 13 empires
+    }
     std::copy(bytes.begin(), bytes.end(), r.raw.begin());
     const Reader reader{bytes};
     fn(r, reader);
@@ -245,16 +250,24 @@ std::string_view to_string(SaveErrorCode code) noexcept {
             return "not-original-layout";
         case SaveErrorCode::remake_save:
             return "remake-save";
+        case SaveErrorCode::newer_program:
+            return "newer-program";
     }
     return "unknown";
 }
 
 SaveLayout SaveLayout::of(const SaveFile& save) noexcept {
-    return {.planet_slots = save.planets.size(), .star_slots = save.stars.size()};
+    return {.planet_slots = save.planets.size(),
+            .star_slots = save.stars.size(),
+            .wide = save.players.size() > kPlayerSlots};
+}
+
+std::size_t SaveLayout::wide_tail_size() const noexcept {
+    return wide ? detail::kWideTailSize : 0;
 }
 
 std::uint64_t SaveFile::file_size() const noexcept {
-    return SaveLayout::of(*this).tail_offset() + tail.size();
+    return SaveLayout::of(*this).tail_offset() + tail.size() + wide_tail.size();
 }
 
 Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveLayout layout) {
@@ -265,11 +278,12 @@ Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveL
                                                  layout.planet_slots, layout.star_slots, kPlanetSlots, kStarSlots))};
     }
     const std::size_t tail_at = layout.tail_offset();
-    if (data.size() < tail_at) {
-        return Unexpected{make_error(SaveErrorCode::too_short, name, data.size(),
-                                     std::format("{} bytes; a save needs at least {} (0x{:X}) bytes up to the end "
-                                                 "of the ship table",
-                                                 data.size(), tail_at, tail_at))};
+    if (data.size() < tail_at + layout.wide_tail_size()) {
+        return Unexpected{
+            make_error(SaveErrorCode::too_short, name, data.size(),
+                       std::format("{} bytes; a save needs at least {} (0x{:X}) bytes up to the end "
+                                   "of the ship table",
+                                   data.size(), tail_at + layout.wide_tail_size(), tail_at + layout.wide_tail_size()))};
     }
     // The header and the five record tables, every slot.
     SaveFile s;
@@ -281,30 +295,34 @@ Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveL
             out.push_back(decode<Rec>(data.subspan(base + i * stride, stride), fn));
         }
     };
-    table(s.colonies, kColonyOffset, kColonySize, kColonySlots, [](auto& r, const Reader& v) { visit_colony(r, v); });
     const SaveLayout& l = layout;
-    table(s.planets, kPlanetOffset, kPlanetSize, l.planet_slots, [](auto& r, const Reader& v) { visit_planet(r, v); });
-    table(s.stars, l.star_offset(), kStarSize, l.star_slots, [](auto& r, const Reader& v) { visit_star(r, v); });
-    table(s.players, l.at(kPlayerOffset), kPlayerSize, kPlayerSlots,
+    table(s.colonies, kColonyOffset, l.colony_size(), kColonySlots,
+          [](auto& r, const Reader& v) { visit_colony(r, v); });
+    table(s.planets, l.at(kPlanetOffset), kPlanetSize, l.planet_slots,
+          [](auto& r, const Reader& v) { visit_planet(r, v); });
+    table(s.stars, l.star_offset(), l.star_size(), l.star_slots, [](auto& r, const Reader& v) { visit_star(r, v); });
+    table(s.players, l.at(kPlayerOffset), l.player_size(), l.player_slots(),
           [](auto& r, const Reader& v) { visit_player(r, v); });
     table(s.ships, l.at(kShipOffset), kShipSize, kShipSlots, [](auto& r, const Reader& v) { visit_ship(r, v); });
     // The table counts and the two parts without a description yet (kept as bytes).
-    s.planet_count = read_u16(data, kPlanetCountOffset);
+    s.planet_count = read_u16(data, l.at(kPlanetCountOffset));
     s.star_count = read_u16(data, l.star_count_offset());
     s.player_count = read_u16(data, l.at(kPlayerCountOffset));
     s.ship_count = read_u16(data, l.at(kShipCountOffset));
     s.star_gap.assign(data.begin() + static_cast<std::ptrdiff_t>(l.star_gap_offset()),
                       data.begin() + static_cast<std::ptrdiff_t>(l.at(kPlayerCountOffset)));
-    s.tail.assign(data.begin() + static_cast<std::ptrdiff_t>(tail_at), data.end());
+    const auto tail_end = data.end() - static_cast<std::ptrdiff_t>(l.wide_tail_size());
+    s.tail.assign(data.begin() + static_cast<std::ptrdiff_t>(tail_at), tail_end);
+    s.wide_tail.assign(tail_end, data.end());
     // A count above its table means a damaged file.
     const struct {
         std::size_t offset;
         std::uint16_t value;
         std::size_t slots;
         const char* what;
-    } counts[] = {{kPlanetCountOffset, s.planet_count, l.planet_slots, "planet"},
+    } counts[] = {{l.at(kPlanetCountOffset), s.planet_count, l.planet_slots, "planet"},
                   {l.star_count_offset(), s.star_count, l.star_slots, "star"},
-                  {l.at(kPlayerCountOffset), s.player_count, kPlayerSlots, "player"},
+                  {l.at(kPlayerCountOffset), s.player_count, l.player_slots(), "player"},
                   {l.at(kShipCountOffset), s.ship_count, kShipSlots, "ship"}};
     for (const auto& c : counts) {
         if (c.value > c.slots) {
@@ -329,9 +347,10 @@ Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view na
     } sizes[] = {{s.colonies.size(), kColonySlots, false, "colony"},
                  {s.planets.size(), kPlanetSlots, true, "planet"},
                  {s.stars.size(), kStarSlots, true, "star"},
-                 {s.players.size(), kPlayerSlots, false, "player"},
+                 {s.players.size(), l.player_slots(), false, "player"},
                  {s.ships.size(), kShipSlots, false, "ship"},
-                 {s.star_gap.size(), kPlayerCountOffset - kStarGapOffset, false, "star gap"}};
+                 {s.star_gap.size(), kPlayerCountOffset - kStarGapOffset, false, "star gap"},
+                 {s.wide_tail.size(), l.wide_tail_size(), false, "values of the empires 8 to 12"}};
     for (const auto& c : sizes) {
         if (c.at_least ? c.have < c.want : c.have != c.want) {
             return Unexpected{make_error(SaveErrorCode::bad_table_size, name, 0,
@@ -344,9 +363,9 @@ Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view na
         std::uint16_t value;
         std::size_t slots;
         const char* what;
-    } counts[] = {{kPlanetCountOffset, s.planet_count, l.planet_slots, "planet"},
+    } counts[] = {{l.at(kPlanetCountOffset), s.planet_count, l.planet_slots, "planet"},
                   {l.star_count_offset(), s.star_count, l.star_slots, "star"},
-                  {l.at(kPlayerCountOffset), s.player_count, kPlayerSlots, "player"},
+                  {l.at(kPlayerCountOffset), s.player_count, l.player_slots(), "player"},
                   {l.at(kShipCountOffset), s.ship_count, kShipSlots, "ship"}};
     for (const auto& c : counts) {
         if (c.value > c.slots) {
@@ -355,8 +374,17 @@ Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view na
                            std::format("{} count is {}, the table has only {} slots", c.what, c.value, c.slots))};
         }
     }
+    // All records are of the size of the game's layout.
+    const auto of_layout = [&l](const auto& records) {
+        return std::ranges::all_of(records, [&l](const auto& r) { return r.raw.wide() == l.wide; });
+    };
+    if (!of_layout(s.colonies) || !of_layout(s.stars) || !of_layout(s.players)) {
+        return Unexpected{make_error(
+            SaveErrorCode::bad_table_size, name, 0,
+            std::format("records of another size than those of a game with {} player slots", l.player_slots()))};
+    }
     // Header and every record over their old bytes; the first value that does not fit is reported.
-    Bytes out(l.tail_offset() + s.tail.size());
+    Bytes out(l.tail_offset() + s.tail.size() + s.wide_tail.size());
     const MutSpan all{out};
     std::string problem;
     std::optional<SaveError> failure;
@@ -375,28 +403,34 @@ Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view na
             note(region, i, base + i * stride);
         }
     };
-    table("colony", s.colonies, kColonyOffset, kColonySize, [](const auto& r, const Writer& v) { visit_colony(r, v); });
-    table("planet", s.planets, kPlanetOffset, kPlanetSize, [](const auto& r, const Writer& v) { visit_planet(r, v); });
-    table("star", s.stars, l.star_offset(), kStarSize, [](const auto& r, const Writer& v) { visit_star(r, v); });
-    table("player", s.players, l.at(kPlayerOffset), kPlayerSize,
+    table("colony", s.colonies, kColonyOffset, l.colony_size(),
+          [](const auto& r, const Writer& v) { visit_colony(r, v); });
+    table("planet", s.planets, l.at(kPlanetOffset), kPlanetSize,
+          [](const auto& r, const Writer& v) { visit_planet(r, v); });
+    table("star", s.stars, l.star_offset(), l.star_size(), [](const auto& r, const Writer& v) { visit_star(r, v); });
+    table("player", s.players, l.at(kPlayerOffset), l.player_size(),
           [](const auto& r, const Writer& v) { visit_player(r, v); });
     table("ship", s.ships, l.at(kShipOffset), kShipSize, [](const auto& r, const Writer& v) { visit_ship(r, v); });
     if (failure) {
         return Unexpected{*failure};
     }
     // The counts and the parts kept as bytes.
-    write_u16(all, kPlanetCountOffset, s.planet_count);
+    write_u16(all, l.at(kPlanetCountOffset), s.planet_count);
     write_u16(all, l.star_count_offset(), s.star_count);
     write_u16(all, l.at(kPlayerCountOffset), s.player_count);
     write_u16(all, l.at(kShipCountOffset), s.ship_count);
     std::ranges::copy(s.star_gap, out.begin() + static_cast<std::ptrdiff_t>(l.star_gap_offset()));
     std::ranges::copy(s.tail, out.begin() + static_cast<std::ptrdiff_t>(l.tail_offset()));
+    std::ranges::copy(s.wide_tail, out.end() - static_cast<std::ptrdiff_t>(s.wide_tail.size()));
     OPENMOO2_LOG_TRACE("save", "{}: {} bytes built, {} stars, {} planets, {} ships", log::untrusted(name), out.size(),
                        s.star_count, s.planet_count, s.ship_count);
     return out;
 }
 
 std::optional<SaveError> check_original_layout(const SaveFile& s, std::string_view name) {
+    if (s.players.size() > kPlayerSlots) {
+        return make_error(SaveErrorCode::not_original_layout, name, 0, std::string{kTooManyEmpires});
+    }
     if (const SaveLayout l = SaveLayout::of(s); !l.original()) {
         return make_error(SaveErrorCode::not_original_layout, name, 0,
                           std::format("the game has {} star and {} planet slots (a larger Remake galaxy); the original "
@@ -442,16 +476,16 @@ Bytes encode_record(const SaveHeader& r, std::string* p) {
     return encode_with(r, kHeaderSize, [](const auto& rec, const Writer& v) { visit_header(rec, v); }, p);
 }
 Bytes encode_record(const Colony& r, std::string* p) {
-    return encode_with(r, kColonySize, [](const auto& rec, const Writer& v) { visit_colony(rec, v); }, p);
+    return encode_with(r, r.raw.size(), [](const auto& rec, const Writer& v) { visit_colony(rec, v); }, p);
 }
 Bytes encode_record(const Planet& r, std::string* p) {
     return encode_with(r, kPlanetSize, [](const auto& rec, const Writer& v) { visit_planet(rec, v); }, p);
 }
 Bytes encode_record(const Star& r, std::string* p) {
-    return encode_with(r, kStarSize, [](const auto& rec, const Writer& v) { visit_star(rec, v); }, p);
+    return encode_with(r, r.raw.size(), [](const auto& rec, const Writer& v) { visit_star(rec, v); }, p);
 }
 Bytes encode_record(const Player& r, std::string* p) {
-    return encode_with(r, kPlayerSize, [](const auto& rec, const Writer& v) { visit_player(rec, v); }, p);
+    return encode_with(r, r.raw.size(), [](const auto& rec, const Writer& v) { visit_player(rec, v); }, p);
 }
 Bytes encode_record(const Ship& r, std::string* p) {
     return encode_with(r, kShipSize, [](const auto& rec, const Writer& v) { visit_ship(rec, v); }, p);

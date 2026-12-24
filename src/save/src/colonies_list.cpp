@@ -39,18 +39,14 @@ constexpr std::size_t kShipSortByteOffset = 0x10;
 constexpr int kFirstShipCode = -100;          // codes <= -100 are ship records
 constexpr std::size_t kCapitalOffset = 0x29;  // player: planet number of the capital (s16)
 
-std::int16_t s16_at(const std::array<std::uint8_t, kColonySize>& raw, std::size_t at) {
-    return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
-}
-
 // Little-endian values of a colony or player record.
-std::int32_t s32_at(const std::array<std::uint8_t, kPlayerSize>& raw, std::size_t at) {
+std::int32_t s32_at(std::span<const std::uint8_t> raw, std::size_t at) {
     return static_cast<std::int32_t>(
         static_cast<std::uint32_t>(raw[at]) | (static_cast<std::uint32_t>(raw[at + 1]) << 8) |
         (static_cast<std::uint32_t>(raw[at + 2]) << 16) | (static_cast<std::uint32_t>(raw[at + 3]) << 24));
 }
 
-std::int16_t s16_at(const std::array<std::uint8_t, kPlayerSize>& raw, std::size_t at) {
+std::int16_t s16_at(std::span<const std::uint8_t> raw, std::size_t at) {
     return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
 }
 

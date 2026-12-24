@@ -22,6 +22,7 @@ inline constexpr std::size_t kMessageCountOffset = 0x32836;     // u8 x 8
 inline constexpr std::size_t kMessagesShownOffset = 0x3283E;    // u8: bit per empire
 inline constexpr std::size_t kNewsShownOffset = 0x3283F;        // u8
 inline constexpr int kMessageSlots = 100;
+inline constexpr int kWideMessageSlots = 163;  // of a game for 13 empires, in proportion
 
 [[nodiscard]] std::vector<sim::MessageRecord> queued_messages(const SaveFile& save, int empire);
 

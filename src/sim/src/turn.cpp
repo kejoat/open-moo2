@@ -355,7 +355,7 @@ void with_espionage(Ctx& c, Fn fn) {
         std::vector<std::int64_t> row{static_cast<std::int64_t>(fx.kind)};
         row.insert(row.end(), fx.v.begin(), fx.v.end());
         c.effect("espionage", std::move(row));
-        if (fx.kind == EspEffectKind::news && ts.spy_reports.size() < kSpyReportSlots) {  // 0xFD846
+        if (fx.kind == EspEffectKind::news && ts.spy_reports.size() < spy_report_slots(ts.players)) {  // 0xFD846
             auto& record = ts.spy_reports.emplace_back();
             for (std::size_t k = 0; k < std::min(fx.v.size(), record.size()); ++k) {
                 record[k] = static_cast<std::uint8_t>(fx.v[k]);

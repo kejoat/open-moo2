@@ -47,20 +47,26 @@ Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, st
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kDifficultyOffset,
                                 std::format("difficulty {} outside 0..4", difficulty))};
     }
-    if (save.header.colony_slot_high_water > kColonySlots || save.player_count > kPlayerSlots ||
+    if (save.header.colony_slot_high_water > kColonySlots || save.player_count > save.players.size() ||
         save.ship_count > kShipSlots) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kColonyOffset,
                                 std::format("counts colonies {}, players {}, ships {} exceed the tables {}, {}, {}",
                                             save.header.colony_slot_high_water, save.player_count, save.ship_count,
-                                            kColonySlots, kPlayerSlots, kShipSlots))};
+                                            kColonySlots, save.players.size(), kShipSlots))};
     }
     sim::EconomyState s;
     // A larger Remake galaxy (#163) has more star and planet slots: the tables take the save's slot counts.
     if (save.planets.size() != static_cast<std::size_t>(s.planets.count())) {
         s.planets = sim::RecordTable(sim::kPlanetRecord, static_cast<int>(save.planets.size()));
     }
-    if (save.stars.size() != static_cast<std::size_t>(s.stars.count())) {
-        s.stars = sim::RecordTable(sim::kStarRecord, static_cast<int>(save.stars.size()));
+    // A game for 13 empires has more player slots and wide records.
+    const SaveLayout l = SaveLayout::of(save);
+    if (save.stars.size() != static_cast<std::size_t>(s.stars.count()) || l.wide) {
+        s.stars = sim::RecordTable(static_cast<int>(l.star_size()), static_cast<int>(save.stars.size()));
+    }
+    if (l.wide) {
+        s.players = sim::RecordTable(static_cast<int>(l.player_size()), static_cast<int>(l.player_slots()));
+        s.colonies = sim::RecordTable(static_cast<int>(l.colony_size()), static_cast<int>(kColonySlots));
     }
     fill(s.colonies, save.colonies);
     fill(s.planets, save.planets);
@@ -105,12 +111,12 @@ void patch_table(Bytes& image, std::size_t offset, const sim::RecordTable& befor
 std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyState& after, std::string_view name) {
     if (after.num_colonies < 0 || after.num_players < 0 || after.num_ships < 0 ||
         static_cast<std::size_t>(after.num_colonies) > kColonySlots ||
-        static_cast<std::size_t>(after.num_players) > kPlayerSlots ||
+        static_cast<std::size_t>(after.num_players) > save.players.size() ||
         static_cast<std::size_t>(after.num_ships) > kShipSlots) {
         return error(
             SaveErrorCode::count_out_of_range, name, kColonyOffset,
             std::format("counts colonies {}, players {}, ships {} exceed the tables {}, {}, {}", after.num_colonies,
-                        after.num_players, after.num_ships, kColonySlots, kPlayerSlots, kShipSlots));
+                        after.num_players, after.num_ships, kColonySlots, save.players.size(), kShipSlots));
     }
     // Patch the changed bytes and counts into the file image, then parse it again.
     auto before = to_economy_state(save, name);
@@ -129,8 +135,15 @@ std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyS
             std::format("the turn changed the table sizes: {} planet and {} star slots, the save has {} and {}",
                         after.planets.count(), after.stars.count(), before->planets.count(), before->stars.count()));
     }
+    if (after.players.bytes().size() != before->players.bytes().size() ||
+        after.stars.record_size() != before->stars.record_size() ||
+        after.colonies.record_size() != before->colonies.record_size()) {
+        return error(SaveErrorCode::bad_table_size, name, l.at(kPlayerOffset),
+                     std::format("the turn changed the number of player slots: {}, the save has {}",
+                                 after.players.count(), before->players.count()));
+    }
     patch_table(b, kColonyOffset, before->colonies, after.colonies);
-    patch_table(b, kPlanetOffset, before->planets, after.planets);
+    patch_table(b, l.at(kPlanetOffset), before->planets, after.planets);
     patch_table(b, l.star_offset(), before->stars, after.stars);
     patch_table(b, l.at(kLeaderOffset), before->leaders, after.leaders);
     patch_table(b, l.at(kPlayerOffset), before->players, after.players);
