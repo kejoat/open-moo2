@@ -100,7 +100,9 @@ struct Sidecar {
 // A missing file is not an error: it returns nullopt, and the save is then Classic.
 [[nodiscard]] Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::filesystem::path& path);
 // Through a temporary file in the same folder that replaces `path` at the end.
-[[nodiscard]] std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path, const Sidecar& sidecar);
+// `written` (when given) gets the text of the file.
+[[nodiscard]] std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path, const Sidecar& sidecar,
+                                                             std::string* written = nullptr);
 
 // SHA-256 (hex) of the bytes of a save file, for Sidecar::save_sha256.
 [[nodiscard]] std::string save_digest(std::span<const std::uint8_t> save_bytes);

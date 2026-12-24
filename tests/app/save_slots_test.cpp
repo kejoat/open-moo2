@@ -771,3 +771,140 @@ TEST_CASE("saves: quick saves and the auto-saves of every turn keep another game
     app::shift_auto_saves(g.session, g.root, 1);
     CHECK(backups_in(g.root).contains("AUTOSAVE.omsave.backup"));
 }
+
+namespace {
+
+// The path of a slot in the format of the session's mode.
+fs::path slot_path(const Game& g, const std::string& name) {
+    return g.root / (name + (g.session.game_mode == save::SidecarMode::classic ? ".GAM" : ".omsave"));
+}
+
+std::uint32_t full_checks(const app::Session& s) {
+    return s.own_files->full_checks;
+}
+
+// Writes bytes over a file, as another program does.
+void overwrite(const fs::path& file, const std::string& content) {
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << content;
+}
+
+}  // namespace
+
+TEST_CASE("saves: the program's own file is not taken apart again (#580)", "[app][saves]") {
+    const auto mode = GENERATE(save::SidecarMode::modern, save::SidecarMode::classic);
+    const bool classic = mode == save::SidecarMode::classic;
+    Game g = running_game(classic ? "openmoo2-own-c" : "openmoo2-own", mode);
+    // Every way of writing, again and again, the game going on in between.
+    for (int round = 0; round < 3; ++round) {
+        auto later = std::make_shared<save::SaveFile>(*g.session.save);
+        later->header.stardate_x10 += 1;
+        g.session.save = later;
+        REQUIRE(app::write_auto_save(g.session).empty());
+        REQUIRE(app::save_to_slot(g.session, 1, "mine").empty());
+        REQUIRE(app::write_quick_save(g.session, slot_path(g, "QUICKSAVE")).empty());
+        REQUIRE(app::write_game_save(g.session, *g.session.save, slot_path(g, "TARGET")).empty());
+        for (const int slots : {1, 1}) {
+            app::shift_auto_saves(g.session, g.root, slots);
+            REQUIRE(app::write_game_save(g.session, *g.session.save, slot_path(g, "AUTOSAVE")).empty());
+        }
+    }
+    for (int turn = 0; turn < 6; ++turn) {  // three files: the memory moves with the renamed ones
+        app::shift_auto_saves(g.session, g.root, 3);
+        REQUIRE(app::write_game_save(g.session, *g.session.save, slot_path(g, "AUTOSAVE")).empty());
+    }
+    CHECK(full_checks(g.session) == 0);
+    CHECK(backups_in(g.root).empty());
+
+    // A loaded file is known too; another game loaded or started forgets everything.
+    REQUIRE(app::load_into_session(g.options, g.session, slot_path(g, "SAVE1")).has_value());
+    REQUIRE(app::save_to_slot(g.session, 1, "again").empty());
+    CHECK(full_checks(g.session) == 0);
+    REQUIRE(app::save_to_slot(g.session, 10, "again").empty());  // known before the load, not since
+    CHECK(full_checks(g.session) == 1);
+    CHECK(backups_in(g.root).empty());
+
+    // A load that is refused leaves what is known.
+    overwrite(slot_path(g, "SAVE2"), "no save");
+    REQUIRE_FALSE(app::load_into_session(g.options, g.session, slot_path(g, "SAVE2")).has_value());
+    REQUIRE(app::save_to_slot(g.session, 10, "again").empty());
+    CHECK(full_checks(g.session) == 1);
+
+    g.session.forget_game();
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(full_checks(g.session) == 1);  // the count starts anew with the memory
+}
+
+// #580: what another program puts into a slot is kept, whatever its size and time say.
+TEST_CASE("saves: a file another program put in between is kept (#580)", "[app][saves]") {
+    const auto mode = GENERATE(save::SidecarMode::modern, save::SidecarMode::classic);
+    const bool classic = mode == save::SidecarMode::classic;
+    Game g = running_game(classic ? "openmoo2-between-c" : "openmoo2-between", mode);
+    Game b = running_game(classic ? "openmoo2-between-b-c" : "openmoo2-between-b", mode);
+    become_another_game(b.session);
+    const fs::path slot = slot_path(g, "SAVE10");
+    REQUIRE(app::write_auto_save(g.session).empty());
+    const auto own_size = fs::file_size(slot);
+    const auto own_time = fs::last_write_time(slot);
+    REQUIRE(app::write_auto_save(b.session).empty());
+    const std::string theirs = bytes_of(slot_path(b, "SAVE10"));
+    const std::string their_sidecar = classic ? bytes_of(save::sidecar_path(slot_path(b, "SAVE10"))) : "";
+
+    // Program A saves, program B writes the same slot with its own game, A saves again.
+    SECTION("written by the other program") {
+        b.session.save_dir = g.root;
+        REQUIRE(app::write_auto_save(b.session).empty());
+    }
+    SECTION("a file of the same size copied over it") {
+        REQUIRE(theirs.size() == own_size);
+        overwrite(slot, theirs);
+        if (classic) {
+            overwrite(save::sidecar_path(slot), their_sidecar);
+        }
+    }
+    SECTION("same size and the same file time") {
+        REQUIRE(theirs.size() == own_size);
+        overwrite(slot, theirs);
+        if (classic) {
+            overwrite(save::sidecar_path(slot), their_sidecar);
+        }
+        fs::last_write_time(slot, own_time);
+        REQUIRE(fs::last_write_time(slot) == own_time);
+    }
+    const std::string put = bytes_of(slot);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(backups_in(g.root).at(slot.filename().string() + ".backup") == put);
+    CHECK(bytes_of(slot) != put);
+}
+
+TEST_CASE("saves: a changed or missing sidecar beside the own save gets the whole check (#580)", "[app][saves]") {
+    Game g = running_game("openmoo2-sidecar-check", save::SidecarMode::classic);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    const fs::path sidecar = save::sidecar_path(g.root / "SAVE10.GAM");
+    overwrite(sidecar, bytes_of(sidecar) + " ");
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(full_checks(g.session) == 1);
+    fs::remove(sidecar);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(full_checks(g.session) == 2);
+    CHECK(backups_in(g.root).empty());  // the save is this game's: no backup, as before
+}
+
+// The limit of the look before the write: what arrives after it is written over. It was so before #580 too.
+TEST_CASE("saves: a file replaced between the check and the write is lost (#580)", "[app][saves]") {
+    Game g = running_game("openmoo2-race", save::SidecarMode::modern);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    const fs::path slot = g.root / "SAVE10.omsave";
+    app::keep_other_game(g.session, slot);
+    overwrite(slot, std::string(1000, 'x'));  // not the program's: any other file
+    REQUIRE(app::write_game_save(g.session, *g.session.save, slot).empty());
+    // write_game_save looks at a file that is no save at all once more (#574): that one is still kept.
+    CHECK(backups_in(g.root).at("SAVE10.omsave.backup") == std::string(1000, 'x'));
+    Game b = running_game("openmoo2-race-b", save::SidecarMode::modern);
+    become_another_game(b.session);
+    REQUIRE(app::write_auto_save(b.session).empty());
+    fs::remove(g.root / "SAVE10.omsave.backup");
+    app::keep_other_game(g.session, slot);
+    overwrite(slot, bytes_of(b.root / "SAVE10.omsave"));
+    REQUIRE(app::write_game_save(g.session, *g.session.save, slot).empty());
+    CHECK(backups_in(g.root).empty());
+}

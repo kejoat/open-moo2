@@ -49,6 +49,9 @@ Which game a save belongs to is told by what stays the same from the first turn 
 names. Two games started with the same seed and the same names count as one. A file that cannot be read counts as another game. If the copy fails,
 the log says so and the save goes on.
 
+A file whose bytes (with the sidecar) are exactly what the program wrote or loaded for the running game is compared, not taken apart (#580); anything else gets
+the whole check. A file replaced in the few milliseconds between that look and the write is written over without a backup.
+
 ### Damaged files (#574)
 
 A file that is no save any more (zeros after a power failure, rubbish, cut, empty) is written over like any other, with its backup; a place never
