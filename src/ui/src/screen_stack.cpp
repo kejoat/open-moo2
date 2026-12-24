@@ -195,8 +195,9 @@ void ScreenStack::handle(const InputEvent& event) {
         const render::Point press = *slide_;
         slide_.reset();
         const bool dragged = !original() && slid && clicked->drag_from(press);
+        const bool on_button = button_at(pointer_).has_value();  // not one of a box this release opens
         apply(screens_.back()->handle(e));
-        if (slid && !dragged && !finished() && phase_ == Phase::none && screens_.back().get() == clicked) {
+        if (on_button && slid && !dragged && !finished() && phase_ == Phase::none && screens_.back().get() == clicked) {
             // A button the screen follows itself has had both ends of a click on it: no second one.
             const auto under = button_at(pointer_);
             if (under && !(under->button.own && under->button.field.contains(press))) {

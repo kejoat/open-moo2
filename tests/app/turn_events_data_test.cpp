@@ -96,6 +96,10 @@ std::map<std::string, int> read_windows(Game& g) {
             ui::InputEvent key;
             key.key = ui::Key::escape;
             g.stack.handle(key);
+            if (name == "arrival-report") {  // Escape closes the officer's notice, then the report; a click would, too
+                last.clear();
+                continue;
+            }
             ui::InputEvent click;
             click.type = ui::InputEvent::Type::mouse_down;
             click.pos = {320, 240};
