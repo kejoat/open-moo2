@@ -13,6 +13,7 @@
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 #include "openmoo2/ui/text_input.hpp"
@@ -66,7 +67,7 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         auto art = ui::load_metal_art(*session.assets);
         REQUIRE(art.has_value());
         ui::EncyclopediaScreen screen(*art, *book, language);
-        for (const std::int32_t width : {640, 854}) {
+        for (const std::int32_t width : {640, 960, 1280}) {
             screen.set_canvas_width(width);
             ui::Surface surface;
             surface.set_width(width);
@@ -96,6 +97,18 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 }
                 screen.open(i);
                 screen.draw(surface);
+                // A divided word has one hyphen at the end of its line and no mark is left inside (#877).
+                for (const std::string& line : screen.text_lines()) {
+                    INFO(line);
+                    CHECK(line.find('\b') == std::string::npos);
+                    CHECK((!line.ends_with("--") || page.text.find("--") != std::string::npos));
+                }
+                // The search knows the undivided word, whatever marks the data's name has.
+                CHECK(std::ranges::all_of(page.key, [](char c) { return static_cast<unsigned char>(c) >= 0x20; }));
+                std::string undivided = page.name;
+                std::erase(undivided, '\b');
+                CHECK(page.key == render::font_text_to_utf8(undivided, session.assets->language() == 1));
+                CHECK(std::ranges::count(b.matches(page.key), i) == 1);
             }
         }
     }

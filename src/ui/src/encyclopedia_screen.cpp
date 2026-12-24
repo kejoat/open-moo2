@@ -378,10 +378,7 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
         for (const render::ParagraphLine& line : render::layout_paragraph(*art_->fonts, style, p.text, width).lines) {
             std::string words;
             for (const render::ParagraphRun& run : line.runs) {
-                words += run.text;
-            }
-            if (line.hyphenated) {
-                words += '-';
+                words += run.text;  // a divided word has its hyphen already (#877)
             }
             rows_.push_back({.kind = Row::Kind::text, .first = words});
         }
@@ -397,6 +394,17 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     const std::size_t first = page_scroll_.first();
     page_scroll_.set_total(rows_.size());
     page_scroll_.scroll_to(first);
+}
+
+// The lines of the page's text.
+std::vector<std::string> EncyclopediaScreen::text_lines() const {
+    std::vector<std::string> out;
+    for (const Row& row : rows_) {
+        if (row.kind == Row::Kind::text) {
+            out.push_back(row.first);
+        }
+    }
+    return out;
 }
 
 // Draws the window.
