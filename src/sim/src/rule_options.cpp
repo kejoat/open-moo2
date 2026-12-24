@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 119> kRegistry{{
+constexpr std::array<RuleOptionDef, 120> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -181,6 +181,12 @@ constexpr std::array<RuleOptionDef, 119> kRegistry{{
      "1.31: Das Gerät, mit dem ein Schiff springt, reicht 20 Felder, bei schnelleren Schiffen aber so weit, wie das "
      "Schiff fliegen kann. Fix: 20 Felder für jedes Schiff, wie es die Hilfe des Spiels sagt; ein schnelles Schiff "
      "kann weiterhin weiter fliegen. Ändert Kämpfe."},
+    {"fix.combat.missile_field_share", F, false, true, "The missile field stops half",
+     "Das Raketenfeld hält die Hälfte auf",
+     "1.31: the field that destroys half of all missiles stops only a third of a large salvo. Fix: it asks "
+     "every missile once, half of them are destroyed. Changes battles.",
+     "1.31: Das Feld, das die Hälfte aller Raketen zerstören soll, hält von einer großen Salve nur ein Drittel "
+     "auf. Fix: Es prüft jede Rakete einmal, die Hälfte wird zerstört. Ändert Kämpfe."},
     {"fix.combat.out_of_range_reads", F, true, true, "Ground battery shots are not lost",
      "Schüsse der Bodenbatterie gehen nicht verloren",
      "1.31: in a quick battle the big ground battery finds no target when every attacker is already too badly "

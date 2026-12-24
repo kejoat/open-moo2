@@ -2329,11 +2329,7 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
     // Against a ship: the missile field, point defence, then the shield facing and the evasion.
     if (flag == 0) {
         if (c_.has_special(t, sp::missile_field) != 0) {
-            for (int i = 0; i < K.i16(m, mf::count); ++i) {
-                if (rnd(100) < 50) {
-                    K.w16(m, mf::count, K.i16(m, mf::count) - 1);
-                }
-            }
+            c_.thin_out_stack(m);
             if (effects_on()) {
                 c_.hooks.show_ship(t, false);
                 tell({.kind = TacticalEvent::Kind::stack_field,
