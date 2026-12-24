@@ -57,6 +57,8 @@ public:
     void stop_repeat() noexcept { repeat_mode_ = false; }
     void toggle_autobuild() { autobuild_ = !autobuild_; }
     void drop_pick() noexcept { picked_ = -1; }
+    // The designs changed while the queue is edited: what the ship list offers now.
+    void set_ships(const std::vector<sim::BuildListEntry>& ships) { ships_ = ships; }
     // NO at the question of a special pop: nothing is added, but what the click would have ended ends (the picked slot
     // is put down; repeat mode still adds its marker, the original's behaviour).
     void decline_add();

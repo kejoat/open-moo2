@@ -510,3 +510,27 @@ TEST_CASE("build screen: another queue replaces the edits (#295)", "[ui][build][
     CHECK(screen.editor().picked() == -1);
     CHECK(screen.editor().cancel_command() == std::nullopt);  // leaving with CANCEL takes nothing back
 }
+
+// A design stored on the design screen changes what the colony can build; the click must ask the new list
+// (#692).
+TEST_CASE("build screen: after a design was changed the click follows the new list", "[ui][build]") {
+    sim::BuildScreenView before = view();
+    before.free_ship_records = 10;
+    before.ships = {{-50, true}, {-51, false}};  // the first design is too large for the colony
+    sim::BuildScreenView after = before;
+    after.ships = {{-50, false}, {-51, true}, {-52, false}};  // ... now the second one is, and a third one is new
+    ui::BuildScreen screen(before, synthetic_art(), nullptr);
+    const auto choose = [&screen](std::size_t entry, std::size_t entries) {
+        const render::Point at = screen.layout().ships(entries).at(entry);
+        (void)screen.handle(click(at.x + 5, at.y + 5));
+    };
+    choose(0, 2);
+    CHECK_FALSE(screen.editor().in_queue(-50));
+    screen.designs_changed(after, synthetic_art());
+    choose(0, 3);
+    CHECK(screen.editor().in_queue(-50));
+    choose(1, 3);
+    CHECK_FALSE(screen.editor().in_queue(-51));
+    choose(2, 3);
+    CHECK(screen.editor().in_queue(-52));
+}
