@@ -386,8 +386,12 @@ TEST_CASE("remake save: the writer refuses what would not parse back", "[save][r
 TEST_CASE("remake save: compatibility of format 1.0", "[save][remake][compat]") {
     // Pinned: the writer's output for this fixed game. A change here means the format changed: bump the format or a
     // layout version, add a migration and a new compatibility case (docs/design/remake-save.md "Compatibility").
-    const Bytes file = serialized(imported());
-    CHECK(sha256_hex(file) == "23eeebf7a56345826d3b7e045a15fb95e121f375c299e32fa990215bb80db917");
+    // Since #1030 the list `option` also names what is off, with a minus before it: no new format, because an older
+    // program keeps such a line and reads nothing from it. Without those lines the file is the one of before.
+    RemakeSave game = imported();
+    CHECK(sha256_hex(serialized(game)) == "9370b2c3800739c43466261e0dac4a432eb280f39a086bffe5f3a983c3f8e568");
+    std::erase_if(game.meta.options, [](const std::string& option) { return option.starts_with('-'); });
+    CHECK(sha256_hex(serialized(game)) == "23eeebf7a56345826d3b7e045a15fb95e121f375c299e32fa990215bb80db917");
 
     // A version 1.0 file built here byte by byte (not by the writer) loads in every later release.
     Bytes b(kRemakeMagic.begin(), kRemakeMagic.end());
