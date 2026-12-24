@@ -51,7 +51,7 @@ const source = (s: string) => (de ? s.replace('fan patch', 'Fan-Patch') : s);
 	{
 		part === 'summary' && (
 			<>
-				<p>{de ? <>Von <strong>{rows.length}</strong> gemeldeten Fehlern</> : <>Of <strong>{rows.length}</strong> reported faults</>}</p>
+				<p>{de ? <>Von <strong>{rows.length}</strong> gemeldeten Fehlern:</> : <>Of <strong>{rows.length}</strong> reported faults:</>}</p>
 				<ul class="cmp-sum">{SHORT.filter(([n]) => n).map(([n, text]) => <li><strong>{n}</strong> {text}</li>)}</ul>
 			</>
 		)
@@ -125,7 +125,10 @@ const source = (s: string) => (de ? s.replace('fan patch', 'Fan-Patch') : s);
 <style>
 	.cmp { line-height: 1.5; margin: 1rem 0 2rem; }
 	.cmp-sum { list-style: none; padding: 0; margin: 0 0 1.2rem; display: grid; gap: 0.3rem; }
-	.cmp-sum strong { display: inline-block; min-width: 2.4rem; text-align: right; margin-right: 0.4rem; color: var(--mo-text); }
+	.cmp p { margin: 0 0 0.6rem; }
+	/* a second line of the text starts under the first one, not under the number */
+	.cmp-sum li { padding-left: 3.05rem; text-indent: -3.05rem; }
+	.cmp-sum strong { display: inline-block; text-indent: 0; min-width: 2.4rem; text-align: right; margin-right: 0.4rem; color: var(--mo-text); }
 	.cmp details { border-top: 1px solid var(--mo-line); padding: 0.6rem 0; }
 	.cmp summary { cursor: pointer; font-weight: 600; color: var(--mo-text); }
 	.cmp-n { font-weight: 400; color: var(--mo-muted); }

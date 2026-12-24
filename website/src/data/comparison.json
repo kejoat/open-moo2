@@ -3357,12 +3357,12 @@
 						"see": "Ein Spielstand mit unmöglichen Verweisen oder Ereignissen stürzt erst später ab, nicht beim Laden",
 						"when": "Beschädigter Spielstand",
 						"want": "Er wird beim Laden abgelehnt",
-						"note": "Es geht um Verweise auf Dinge, die es im Spielstand nicht gibt; das gehört schon beim Laden abgelehnt. Unmögliche Ereignisse schaden nicht"
+						"note": "Es geht um Verweise auf Dinge, die es im Spielstand nicht gibt; so ein Spielstand muss schon beim Laden abgelehnt werden. Unmögliche Ereignisse schaden nicht"
 					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "known",
-					"note": "It is about links to things that do not exist in the save; those belong refused on loading. Impossible events do no harm",
+					"note": "It is about links to things that do not exist in the save; such a save has to be refused on loading. Impossible events do no harm",
 					"issue": 689,
 					"done": "safe"
 				},
