@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/new_game_rules.hpp"
 #include "openmoo2/sim/player_view.hpp"
@@ -25,6 +26,11 @@ inline constexpr std::uint8_t kMinPlayers = 2;
 inline constexpr std::uint8_t kMaxPlayersChoice = 8;
 inline constexpr std::uint8_t kTechLevelCount = 3;  // 0 pre-warp, 1 average, 2 advanced
 inline constexpr std::uint8_t kBannerCount = 8;
+// The Remake's games with 9 to 13 empires (#585); no window offers them yet. They have a banner number per empire.
+inline constexpr std::uint8_t kMostPlayers = static_cast<std::uint8_t>(kMostEmpires);
+[[nodiscard]] constexpr std::uint8_t banner_count(std::uint8_t players) noexcept {
+    return players > kMaxPlayersChoice ? kMostPlayers : kBannerCount;
+}
 
 // The five choices of the options screen that cycle on a left click, plus the three switches.
 enum class OptionKind : std::uint8_t { difficulty, galaxy_size, galaxy_age, players, tech_level };
@@ -35,7 +41,7 @@ struct NewGameSettings {
     std::uint8_t difficulty = 0;   // settings byte +0xD4
     std::uint8_t galaxy_size = 1;  // +0xD6
     std::uint8_t galaxy_age = 1;   // +0xD7
-    std::uint8_t players = 5;      // +0xD5, 2..8
+    std::uint8_t players = 5;      // +0xD5, 2..8; up to kMostPlayers in the Remake
     std::uint8_t tech_level = 1;   // +0xD9 (civilisation level)
     bool tactical_combat = false;  // +0xD8 holds the inverse (1 = off); the original's default is off
     bool random_events = true;     // +0x02
@@ -96,6 +102,10 @@ struct PlayerSetup {
     std::uint8_t class_mix = 0;
     std::uint8_t theme = 0;
 };
+
+// Why no game can start with this number of players: more than 13, or fewer races or banners in the rule table than
+// players, which would draw for ever. Empty = it can.
+[[nodiscard]] std::string player_count_error(const NewGameRules& rules, std::uint8_t players);
 
 // Race customisation of a computer player on the hard levels (draws one variant).
 void customise_race(Rng& rng, const NewGameRules& rules, std::uint8_t race, std::uint8_t difficulty, PickBlock& picks,

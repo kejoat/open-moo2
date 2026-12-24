@@ -349,6 +349,9 @@ LeaderOfferDraws start_leader_offers(const LeaderRules& leaders, const std::vect
     return [rules = leaders, one_offer](Rng& rng) {
         LeaderState ls;
         ls.num_players = static_cast<int>(one_offer.size());
+        if (const EmpireLayout& lay = layout_for_slots(one_offer.size()); lay.slots > ls.players.count()) {
+            ls.players = RecordTable(wide::kPlayer, lay.slots);
+        }
         for (std::size_t p = 0; p < one_offer.size(); ++p) {
             ls.players.w8(static_cast<int>(p), kPlOneOffer, one_offer[p] ? 1 : 0);
         }
