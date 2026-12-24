@@ -28,16 +28,17 @@ constexpr std::array<RuleOptionDef, 87> kRegistry{{
      "1.31: Die KI bewertet eine Kolonie mit den Nahrungs-, Wasser- und Schwerkraft-Merkmalen der Kolonisten "
      "statt den eigenen und wählt Abwehranlagen mit Kosten und Gefahrenmarke einer anderen Kolonie. Fix: eigene "
      "Merkmale, richtige Kolonie. Ändert das KI-Spiel."},
-    {"fix.colony.base_needs_place", F, true, true, "Settlement base only with a free planet",
-     "Siedlungsbasis nur mit freiem Planeten",
+    {"fix.colony.base_needs_place", F, true, true, "Settling only on a free planet", "Siedeln nur auf freien Planeten",
      "1.31: the base that settles a planet of the same star is offered although only another empire's outpost is left "
      "there, and is scrapped when it is finished. When the star is full, other finished bases vanish without a word, "
      "and giving up one gives up all. Fix: it needs a free planet or an own outpost, a message tells what is scrapped, "
-     "one YES gives up one base.",
+     "one YES gives up one base, and neither a base nor a colony ship may land on another empire's outpost and take it "
+     "over.",
      "1.31: Die Basis, die einen Planeten desselben Sterns besiedelt, wird angeboten, obwohl dort nur noch ein fremder "
      "Außenposten ist, und nach dem Bau verschrottet. Ist der Stern voll, verschwinden andere fertige Basen ohne ein "
      "Wort, und wer eine aufgibt, verliert alle. Fix: Sie braucht einen freien Planeten oder eigenen Außenposten, eine "
-     "Meldung nennt das Verschrottete, ein JA gibt eine Basis auf."},
+     "Meldung nennt das Verschrottete, ein JA gibt eine Basis auf, und weder Basis noch Kolonieschiff dürfen auf einem "
+     "fremden Außenposten landen und ihn übernehmen."},
     {"fix.colony.bought_item_locked", F, true, true, "Nothing goes before a bought item",
      "Nichts kommt vor einen gekauften Auftrag",
      "1.31: a line of the build queue picked up before the purchase stays picked, so the next item goes before the "

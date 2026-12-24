@@ -2083,7 +2083,9 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
         }
         const save::Planet& p = game.planets[planet];
         constexpr std::size_t kOutpostByte = 6;
-        const bool on_outpost = p.colony < game.colonies.size() && game.colonies[p.colony].raw[kOutpostByte] != 0;
+        const bool on_outpost = p.colony < game.colonies.size() && game.colonies[p.colony].raw[kOutpostByte] != 0 &&
+                                (game.colonies[p.colony].owner == session.viewer ||
+                                 !rule_option_on(session, "fix.colony.base_needs_place"));
         const bool ok = troops    ? p.colony < game.colonies.size() && game.colonies[p.colony].owner == session.viewer
                         : outpost ? p.colony == 0xFFFFU
                                   : p.kind == 3 && (p.colony == 0xFFFFU || on_outpost);
