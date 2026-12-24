@@ -33,7 +33,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
   the same hash. The vanilla guarantee test (ADR 0006) compares it with the Classic hash.
 - **Matching the save:** `save-sha256` is the hash of the save as written. If the save was changed afterwards (the
   original saved over it, or the player copied an older sidecar) the hashes differ: that is reported as *stale* and the
-  sidecar is not trusted; the game loads the save as Classic and tells the player. Never a crash.
+  sidecar is not trusted; the game loads the save as Classic and writes a warning into the log (the player is not told yet, #928). Never a crash.
 - **Old and new files (ADR 0007):** the format version is the number on the first line. Older versions are migrated on
   read (none yet). A **newer** version is read as far as known: unknown keys are kept (and written back unchanged),
   the result is flagged `from_newer` so the caller warns; a newer file never fails because of keys it does not know.

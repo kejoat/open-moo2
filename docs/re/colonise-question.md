@@ -118,7 +118,7 @@ would get no turn at all. Checked by one more turn in both programs: equal excep
 The simulation (`src/sim/src/commands_colonise.cpp`) finds the question with `next_colonise_question` and answers it with three
 commands ([`../design/commands.md`](../design/commands.md)): `ColoniseShip{ship, accept}` for an ordered planet, `SettleStar{star,
 planet}` for the planet choice (planet -1 = close) and `FoundByShip{ship, planet}` for the fleet panel. `colony_outlook` gives the
-figures. The done bits are part of the turn state and of the save. The app opens the boxes after a turn (before the research box):
+figures. The done bits are part of the turn state; the save keeps them for the stars 0 to 71 only (#928). The app opens the boxes after a turn (before the research box):
 `colonise_question`, `star_choice` and `settle_from_panel` in `app.cpp`, `ui::PlanetChoiceScreen` for the choice. A colony opens the
 landing scene, the star name prompt and the colony screen (below); the star report of a first arrival comes last
 (`Session::pending_star_report`). Computer players do not use any of this: their ships found colonies in the turn itself
