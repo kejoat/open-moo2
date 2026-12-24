@@ -20,6 +20,10 @@
 #   lstrlib-class-repl    classes "[...]" and replacements are reported every time they are read
 #   ltablib-element-steps insert, remove, move, concat and unpack report every element and can be ended there
 #   ldebug-errors         an error has a price, and so has looking for names and lines for its message
+#   ldo-copied-values     results and arguments that are handed on report their number
+#   lfunc-upvalue-search  a new function reports how long it looked for the variables it shares
+#   lvm-float-rest        '%' of fractions has a price
+#   lparser-searches      the compiler reports searches through names, labels and jumps, and ends at the limit
 #   lcode-fixed-keys      the compiler uses fixed values instead of addresses as keys, else the count of instructions
 #                         differs from run to run
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
@@ -45,6 +49,10 @@ vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES
     ltablib-element-steps.patch
     ldebug-errors.patch
     lcode-fixed-keys.patch
+    lvm-float-rest.patch
+    ldo-copied-values.patch
+    lfunc-upvalue-search.patch
+    lparser-searches.patch
 )
 
 file(COPY

@@ -109,4 +109,57 @@ inline constexpr auto kHiddenInErrors = std::to_array<HiddenWork>({
      1500},
 });
 
+// #660: numbers, texts and values.
+inline constexpr auto kHiddenInValues = std::to_array<HiddenWork>({
+    {"a fraction as text", "local x = 1.7976931348623157e308 for i = 1, ROUNDS do tostring(x) end", 100},
+    {"fractions joined", "local x = 1.7976931348623157e308 for i = 1, ROUNDS do local s = x .. x .. x .. x end", 400},
+    {"table.concat of fractions", R"lua(
+        local t = {} for i = 1, 100 do t[i] = 1e300 + i * 1e290 end
+        for i = 1, ROUNDS do table.concat(t) end)lua",
+     10000},
+    {"whole numbers joined", "local x = math.mininteger for i = 1, ROUNDS do local s = x .. x .. x .. x end", 16},
+    {"a text as number", "local s = '2.2250738585072011e-308' for i = 1, ROUNDS do local x = s + 0 end", 25},
+    {"a text of 246 letters as number", R"lua(
+        local s = '0.' .. string.rep('1234567890', 24) .. 'e-300' for i = 1, ROUNDS do local x = s + 0 end)lua",
+     240},
+    {"format with 99 digits", "for i = 1, ROUNDS do string.format('%.99f', 1e308) end", 100},
+    {"format as code of a fraction", "for i = 1, ROUNDS do string.format('%q', 0.1) end", 100},
+    {"format as code of zero bytes", R"lua(
+        local s = string.rep('\0', 250) for i = 1, ROUNDS do string.format('%q', s) end)lua",
+     250},
+    {"format with many flags", R"lua(
+        local s = '%' .. string.rep('-', 10000) .. 'd' for i = 1, ROUNDS do pcall(string.format, s, 1) end)lua",
+     2500},
+    {"order of texts of zero bytes", R"lua(
+        local a, b = string.rep('\0', 1000), string.rep('\0', 1001) for i = 1, ROUNDS do local c = a < b end)lua",
+     62},
+    {"equality of texts below 1024 bytes", R"lua(
+        local a, b = string.rep('a', 1000), string.rep('a', 1000) for i = 1, ROUNDS do local c = a == b end)lua",
+     62},
+    {"upper case of a text below 1024 bytes", R"lua(
+        local s = string.rep('a', 1000) for i = 1, ROUNDS do s:upper() end)lua",
+     62},
+    {"utf8.offset over the rest of a character", R"lua(
+        local s = '\xC3' .. string.rep('\x80', 10000) for i = 1, ROUNDS do utf8.offset(s, 0, 1) end)lua",
+     2500},
+    {"a short class at every place", R"lua(
+        local s = string.rep('g', 100) for i = 1, ROUNDS do s:find('%f[%d%u%p%c%s%x]') end)lua",
+     300},
+    {"rest of fractions", "local a, b = 1.7976931348623157e308, 5e-324 for i = 1, ROUNDS do local x = a % b end", 9},
+    {"math.fmod", "local a, b = 1.7976931348623157e308, 5e-324 for i = 1, ROUNDS do math.fmod(a, b) end", 10},
+    {"powers", "local a, b = 1.0000000001, 2.0^62 for i = 1, ROUNDS do local x = a ^ b end", 5},
+    {"a small table", "for i = 1, ROUNDS do local t = {} end", 4},
+    {"results handed up", R"lua(
+        local list = table.create(1000)
+        local function up(n) if n == 0 then return table.unpack(list, 1, 1000) end return 1, up(n - 1) end
+        for i = 1, ROUNDS do up(100) end)lua",
+     100000},
+    {"arguments handed on", R"lua(
+        local function count(...) return 0 end
+        local function hand(...) return count(...) end
+        local function call(...) for i = 1, ROUNDS do hand(...) end end
+        call(table.unpack({}, 1, 1000)))lua",
+     3000},
+});
+
 }  // namespace openmoo2::scripting::test

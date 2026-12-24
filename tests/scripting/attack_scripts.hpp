@@ -294,6 +294,7 @@ inline constexpr auto kOtherResults = std::to_array<Attack>({
     {"roots by power", "local x = 2 print(x^0.5)", End::error, "exponent must be an integer"},
     {"NaN as text", "local z = 0 assert(tostring(z/z) == 'nan' and tostring(-1/z) == '-inf')", End::harmless},
     {"NaN in a format", "local z = 0 string.format('%f', z/z)", End::error, "NaN"},
+    {"infinity as text in a format", "string.format('%05.1f', '1e999')", End::error, "infinite"},
     {"letters are ASCII", "assert(not ('\\xE4'):find('%a') and ('\\xE4'):upper() == '\\xE4')", End::harmless},
 });
 
