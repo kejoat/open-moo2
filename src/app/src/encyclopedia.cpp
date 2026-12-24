@@ -29,6 +29,7 @@
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/planet_words.hpp"
+#include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 
 namespace openmoo2::app {
@@ -211,9 +212,10 @@ private:
             page.facts.push_back({tr("Research:", "Forschung:"), tr("known from the start", "von Beginn an bekannt")});
         } else {
             page.facts.push_back({tr("Field:", "Gebiet:"), name_at(static_cast<std::size_t>(field))});
-            std::string cost = std::format("{} RP", r.field_cost[static_cast<std::size_t>(field)]);
+            const std::string_view points = ui::research_unit_text(assets_.language());
+            std::string cost = std::format("{} {}", r.field_cost[static_cast<std::size_t>(field)], points);
             if (field >= sim::kFirstRepeatField) {
-                cost += std::format(", +{} RP", r.hyper_step) + tr(" per level", " je Stufe");
+                cost += std::format(", +{} {}", r.hyper_step, points) + tr(" per level", " je Stufe");
             }
             page.facts.push_back({tr("Research:", "Forschung:"), cost});
         }
@@ -608,7 +610,7 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
             field.unfinished = !marked && !step.finished;
             marked = marked || !step.finished;
             branch.lines.push_back(std::move(field));
-            std::string cost = std::format("{} RP", step.cost);
+            std::string cost = std::format("{} {}", step.cost, ui::research_unit_text(session.assets->language()));
             if (step.repeatable && step.completions > 0) {
                 cost += render::utf8_to_font_text(german ? std::format(", Stufe {}", step.completions + 1)
                                                          : std::format(", level {}", step.completions + 1));
