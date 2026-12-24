@@ -274,8 +274,7 @@ constexpr std::size_t kPlayerRacePicture = 0x25;   // player byte: the race whos
 constexpr std::size_t kPlayerAltArmour = 0x12F;    // player byte: 3 = the race's other armour pictures and name
 constexpr std::size_t kPlayerAltInfantry = 0x1A7;  // the same for the infantry name
 
-constexpr int kLeaderKind = 0x23;            // leader byte: 0 = ship officer, 1 = colony leader
-constexpr std::size_t kBlockOfficer = 0x36;  // side block: the officer whose skill helps the side
+constexpr int kLeaderKind = 0x23;  // leader byte: 0 = ship officer, 1 = colony leader
 
 // The ground combat screen of the invasion (#229): the fight replayed from the sim's own blocks and generator state.
 Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session& session, const BattleQuestion& q,
@@ -300,7 +299,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
         const int p = player[static_cast<std::size_t>(side)];
         return sim::layout_of(st.players).empire(p) ? st.players.u8(p, static_cast<int>(offset)) : 0;
     };
+    const bool whole = rule_option_on(session, "fix.ui.troop_numbers");
     ui::GroundFacts facts{.planet_name = planet_name_of(session, st, q.colony), .race = race_name(game, q.attacker)};
+    facts.whole_strength = whole;
     std::array<ui::GroundSideArt, 2> sides{};
     for (int side = 0; side < 2; ++side) {
         const auto s = static_cast<std::size_t>(side);
@@ -316,14 +317,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
         return Unexpected<std::string>{art.error()};
     }
     const auto lines_of = [&](const sim::ground::Block& block) {
-        const int record = static_cast<std::int8_t>(block[kBlockOfficer]);
+        const int record = ui::ground_officer(block, whole);
         std::string officer;
-        if (record > 0 && record < st.leaders.count()) {
+        if (record >= 0 && record < st.leaders.count()) {
             const int level = session.rules ? sim::Economy(*q.tables, session.rules->economy).officer_level(record) : 0;
             officer = ui::ground_officer_name(**e, st.leaders.u8(record, kLeaderKind) == 0, level,
                                               leader_name(st.leaders, record));
         }
-        return ui::ground_item_lines(block, **names, **e, officer);
+        return ui::ground_item_lines(block, **names, **e, officer, whole);
     };
     std::array<std::vector<ui::GroundLine>, 2> lines{lines_of(q.replay.attacker), lines_of(q.replay.defender)};
     OPENMOO2_LOG_DEBUG("app",

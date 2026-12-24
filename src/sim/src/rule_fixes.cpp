@@ -51,6 +51,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.economy.fix_scrap_count = on("fix.economy.scrap_count");
     rules.small.fix_lone_repeat = on("fix.ui.lone_repeat");
     rules.movement.fix_nebula_mark = on("fix.galaxy.nebula_mark");
+    rules.combat.fix_troop_numbers = on("fix.ui.troop_numbers");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

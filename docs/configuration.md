@@ -277,6 +277,7 @@ voice_volume = 100
 #  * fix.ui.repeat_cost_shown: Right cost of repeatable research
 #  * fix.ui.research_turns: Right number of turns until a breakthrough
 #  * fix.ui.score_icons: Icon rows of the score screen
+#  * fix.ui.troop_numbers: Numbers of the ground troops
 #    opt.combat.auto_may_retreat: Ships on AUTO may retreat
 #  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative
 #    opt.galaxy.closer_homes: Closer home systems

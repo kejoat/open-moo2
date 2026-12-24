@@ -57,7 +57,6 @@ constexpr int kPlayerRacePicture = 0x25;
 constexpr int kPlayerAltArmour = 0x12F;  // 3 = the better sort of tanks, of infantry
 constexpr int kPlayerAltInfantry = 0x1A7;
 constexpr int kLeaderKind = 0x23;
-constexpr std::size_t kBlockOfficer = 0x36;
 
 // A fraction with its sign. The original leaves out the zeros after the point (0.05 becomes .5) and stops after five
 // digits; `fixed` keeps the zeros.
@@ -336,17 +335,20 @@ ui::Transition garrison_box(const ColonyOnScreen& at) {
     if (!art) {
         return failed("garrison", art.error());
     }
+    const bool whole = rule_option_on(session, "fix.ui.troop_numbers");
     ui::GroundFacts facts;
+    facts.whole_strength = whole;
     facts.alt_armour_name[1] = side.alt_armour;
     facts.alt_infantry_name[1] = side.alt_infantry;
     std::string officer;
-    const int record = static_cast<std::int8_t>(block[kBlockOfficer]);
-    if (record > 0 && record < state->leaders.count()) {
+    const int record = ui::ground_officer(block, whole);
+    if (record >= 0 && record < state->leaders.count()) {
         officer = ui::ground_officer_name(**e, state->leaders.u8(record, kLeaderKind) == 0,
                                           economy.officer_level(record), leader_name(state->leaders, record));
     }
-    return ui::Transition::push(std::make_unique<ui::GarrisonBox>(
-        std::move(*art), ui::ground_texts(**e, facts), ui::ground_item_lines(block, **names, **e, officer), block));
+    return ui::Transition::push(
+        std::make_unique<ui::GarrisonBox>(std::move(*art), ui::ground_texts(**e, facts),
+                                          ui::ground_item_lines(block, **names, **e, officer, whole), block));
 }
 
 }  // namespace openmoo2::app

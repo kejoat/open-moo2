@@ -906,7 +906,8 @@ ground::Block colony_troops(const EconomyState& s, const Economy& econ, const Co
     bset16(b, 0xE, free_pops / 5);
     const ground::Troop tb = ground::troop_block(rules, s.players, s.difficulty, bget16(b, 0), 1);
     std::copy(tb.begin(), tb.end(), b.begin() + 0x24);
-    // the colony's governor (0xEC2AF); its byte takes the colony record's byte +4 (the original's quirk)
+    // the colony's governor (0xEC2AF); its byte takes the colony record's byte +4 (the original's quirk: 255, so no box
+    // names him), with fix.ui.troop_numbers the officer's own number
     if (const int lid = econ.colony_officer(c); lid != -1) {
         const auto skills = s.leaders.u32(lid, kLdSkills);
         if ((skills & 8U) != 0) {
@@ -915,7 +916,7 @@ ground::Block colony_troops(const EconomyState& s, const Economy& econ, const Co
             bset16(b, 0x34, (econ.officer_level(lid) + 1) * 2);
         }
         if (bget16(b, 0x34) > 0) {
-            b[0x36] = static_cast<std::uint8_t>(col.u8(c, kCoOfficerByte));
+            b[0x36] = static_cast<std::uint8_t>(rules.fix_troop_numbers ? lid : col.u8(c, kCoOfficerByte));
         }
     }
     return b;
@@ -932,6 +933,10 @@ ground::Troop troop_of(const ground::Block& b) {
 // 0xED713
 ground::Block garrison_block(const EconomyState& state, const Economy& economy, const CombatRules& rules, int colony) {
     ground::Block b = colony_troops(state, economy, rules, colony);
+    if (!rules.fix_troop_numbers) {  // the original adds the governor first and then clears the bytes for the items
+        bset16(b, 0x34, 0);
+        b[0x36] = 0;
+    }
     ground::side_setup(b, troop_of(b), nullptr);
     return b;
 }
