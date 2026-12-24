@@ -19,10 +19,29 @@ Programmdatei des Spiels, damit das Spiel nicht davon abhängt, welche unterstü
 | Version von GOG oder Steam, Deutsch | `digital-1.31-de` | die offizielle deutsche 1.31 |
 | CD 1.31 aus der Box (in einen Ordner kopiert oder als Abbild) | `cd-1.31` | alle Textsprachen; die englischen Texte auf dieser CD sind noch die von 1.30 (siehe unten) |
 | Englische Installation 1.31, auch mit dem Community-Patch 1.50 | `installed-1.31-en` | der Patch 1.50 bringt eigene Dateien mit und ändert keine Original-Datendatei, daher liest der Import die Originaldaten |
-| CD 1.30 oder 1.1 aus der Box, Installation 1.2 | `cd-1.30`, `cd-1.1`, `installed-1.2-en` | wird mit einer Warnung importiert: einige Datendateien weichen von 1.31 ab |
+| CD 1.30 oder 1.1 aus der Box, Installation 1.2 | `cd-1.30`, `cd-1.1`, `installed-1.2-en` | älter als 1.31: Mit dem offiziellen Patch 1.31 wird daraus 1.31 (siehe unten); es geht auch ohne |
 
 CD-Abbilder lassen sich direkt angeben: ISO, BIN/CUE, IMG/CCD und MDF/MDS. Eine Kopie, die zu keiner dieser Versionen
 gut genug passt, wird nur importiert, wenn du es mit `--allow-unknown` ausdrücklich verlangst.
+
+## Ältere Kopien und der offizielle Patch 1.31
+
+OpenMOO2 ist für Version 1.31 gemacht, die letzte offizielle. Ist deine Kopie älter, gib dem Import zwei Dinge: deine
+Kopie (die CD im Laufwerk, ein CD-Abbild oder einen Ordner) und den offiziellen Patch 1.31 (sein Archiv oder den
+entpackten Ordner). Der Import setzt die Dateien des Patches an die Stelle der älteren, und dein Spiel ist Version 1.31.
+Du musst nichts installieren, und deine Kopie selbst wird nie verändert.
+
+- **Der Importbildschirm fragt von selbst nach dem Patch**, wenn er eine ältere Kopie findet (Knopf „Patch 1.31...“).
+  Auf der Kommandozeile nennst du beide mit `--source`, in beliebiger Reihenfolge.
+- **Den Patch gibt es auf Englisch und auf Deutsch.** Der englische passt zu jeder älteren Kopie. Der deutsche ist für
+  eine Kopie mit deutschen Texten; die CD 1.30 aus der Box kann beide nehmen. Französische, italienische und spanische
+  Texte bleiben, wie sie auf deiner Kopie sind, denn der offizielle Patch enthält sie nicht.
+- **Ohne den Patch** wird deine Kopie importiert, wie sie ist. Du kannst den Patch später nachholen: Öffne in den
+  Einstellungen (F10) „Andere Kopie des Spiels...“. Die CD wird dafür nicht mehr gebraucht.
+- **Nur der unveränderte Patch wird benutzt.** Der Import prüft jede seiner Dateien. Fehlt etwas, weicht etwas ab oder
+  passt der Patch nicht zu deiner Kopie, sagt er es und lässt den Patch weg.
+
+OpenMOO2 enthält den Patch nicht, und dieses Projekt bietet ihn nicht an: Seine Dateien gehören dem Hersteller des Spiels.
 
 ## Fakten zu den Versionen von GOG und Steam
 
@@ -40,8 +59,8 @@ Geprüft durch einen Vergleich der Dateien beider Versionen (2026-12-13):
 
 Ohne angegebenen Ordner sucht der Import die GOG-Version (Windows: der Registry-Eintrag von GOG; Linux: die üblichen
 Orte von Heroic, Lutris und Wine) und die Steam-Version (Steams Liste der Bibliotheken unter Windows und Linux). Jede
-andere Kopie (ein Ordner, ein CD-Abbild) wird mit `--source` angegeben. Mehrere Quellen sind möglich; die erste ist die
-Hauptquelle.
+andere Kopie (ein Ordner, ein CD-Abbild) wird mit `--source` angegeben. Mehrere Quellen sind möglich; das erste
+Spiel darunter ist die Hauptquelle.
 
 ## Englische Texte von 1.31
 
