@@ -75,7 +75,7 @@ the fourth draw after the state the audience opens with (*verified* with one sav
 Every command hands the state in front of its message's draw to the scene (`CommandResult::reply_wording`, `offer_wording`,
 `farewell_wording`).
 
-## The menu (verified, hypothesis where marked)
+## The menu (verified)
 
 Flags per entry (the original's flag routine, static, checked against all captures):
 
@@ -85,14 +85,14 @@ Flags per entry (the original's flag routine, static, checked against all captur
 | break a treaty | the viewer has a trade treaty, a research treaty, pays tribute (`tribute > 0`) or the treaty byte is 1 or 2 |
 | demand, declare war | no war runs (treaty byte below 4) |
 | offer a gift | always |
-| exchange technology | *hypothesis, 13 of 13 captures agree*: both empires know something the other may receive (`tech_offer_list` both ways non-empty); the original builds two lists of tradable techs with a value window whose bounds were not read |
+| exchange technology | no war runs and the exchange lists built at the opening are not empty (0x17847 with 0x26D19; the lists: [`diplomacy-actions.md`](diplomacy-actions.md) "Exchange technology", *verified* with the original's memory 2026-12-17) |
 | surrender | the council-free test: the other empire does not vote for the viewer and the viewer votes for nobody (+0xE72 of both) |
 | good bye | always |
 
 Dim entries are drawn but do nothing. **The highlighted entry** is the last usable entry the pointer was over; before any move it
 is the **first usable entry** (*verified*: with "propose" dim the second entry starts highlighted; the highlight stays when the pointer
-leaves or moves over a dim entry). The hot rectangle of an entry is not known (*hypothesis*: x 10..190, 19 pixels from 2 above the
-text).
+leaves or moves over a dim entry). The field of entry i is x 10..255, y 138 + 21 i .. 159 + 21 i, whatever the length of its text, so the entries touch each other (*verified* DOSBox 2026-12-24, field table;
+the remake: x 10..189 and 19 rows).
 
 **The restricted menu** (*verified*, one save): when either empire has the race pick +0x8B2 (the pick that also drops most
 diplomatic messages, `diplomacy.md`) the menu has **four entries**: JIMTEXT message 43 (a peace treaty, usable only while a war runs),
@@ -101,7 +101,9 @@ diplomatic messages, `diplomacy.md`) the menu has **four entries**: JIMTEXT mess
 **Refusals** (*verified* with one capture 2026-12-19): when the worst relation component of the pair is below -99 (or the game's diplomacy
 mode is 2 or 3) the empire does not talk: the message is DIPLOMS entry `0x7E + (treaty byte < 4)` and the scene has no menu. The room
 stays as its entrance starts (the entrance's first picture, no hologram, no movement) with the header and the message, whose outline is
-complete; the remake's picture equals the capture. The remake draws it from `AudienceView::talks` (`AudienceState::empty_room`); the mode global is not read from the save yet. An attitude
+complete; the remake's picture equals the capture. The remake draws it from `AudienceView::talks` (`AudienceState::empty_room`). **After a council ruling the player refused** (mode 3, [`council.md`](council.md)) no
+empire talks to him any more, not even one with a peace treaty (*verified* DOSBox 2026-12-24: the word 0x1920E2 set to 3 gives message 0x7F, with 0 the same empire greets with 0x80); the remake does not ask
+for the mode there (#921, faults). An attitude
 of -100 alone did not trigger it (a capture with a war and attitude -100 shows the normal menu).
 
 ## Draws of an audience the player opens (#458)

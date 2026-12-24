@@ -33,7 +33,7 @@ with the start option `--report N` (empire number N, needs `--load`); RETURN, Es
 - `RACES.LBX` **32 + race**: the empire's portrait at **(70, 28)**, 76 x 88, in the screen's palette; the frame around it is the two rings of
   the diplomacy screen (outer ring on the picture's edge, inner ring one pixel inside) in the empire's colour with **the same palette
   indices** (67 139 147 38 61 95 106 47 and 70 138 149 35 59 96 110 49); the four corner pixels are **not** special here. `RACES.LBX`
-  **46 + race** (the spy icon) is loaded too (*static*; for the active spies line when spies exist).
+  **46 + race** (the spy icon) is loaded too, for the active spies line (*verified* 2026-12-24).
 
 ## Texts
 
@@ -45,12 +45,12 @@ of the plates), slot 1 = 185, slot 2 = 184 (the greens).
 | header | BILLTEXT 6 | 4 | centred at x 416, top 31 |
 | leader name | the player record's name | 3 | centred at x 106, top 142 |
 | title | first word: E string 616 + byte +0x27 (0..6); second word: E string 623 + byte +0x28 (0..5); the human player (byte +0x28 = 100) has the first word only | 4 | two lines (a line feed between the words), squeezed to 164 x 42 like the other texts of the plates (0x10AB39), lines centred at x 106, the block centred at y 188, pitch 17 |
-| active spies | BILLTEXT 28 when none (messages 0x4B for one and 0x4A for more with the number; *static*, the count's source was not read) | 3 | centred at x 106, top 222, squeezed to 164 (0x10ABDE): the German text is wider and gets narrower blanks (verified 2026-12-19) |
+| active spies | BILLTEXT 28 when none, messages 0x4B for one and 0x4A for more with the number, over one icon for each (`RACES.LBX` 46 + the reported empire's race). They are **the reported empire's spies at the viewer** (its byte +0xE57 + viewer, low six bits; *verified* DOSBox 2026-12-24, also #903) | 3 | centred at x 106, top 222, squeezed to 164 (0x10ABDE): the German text is wider and gets narrower blanks (verified 2026-12-19) |
 | alliances / wars block | BILLTEXT 31 and 32 (labels), 29 and 30 ("none"), the races' names (of the player records, *verified* 2026-12-23; not the string table's) one per line; labels and lists in a block of lines with an empty line between, the block centred at y 376 | 4 | centred at x 107, top 334 for five lines (pitch 17) |
 
-Which empires are listed (*hypothesis*, consistent with 8 captures): every living other empire whose treaty byte in the reported empire's
-record is 2 (alliance) for the alliances list and 4 or more (limited war, war, total war) for the wars list; the viewer is one of them (an
-alliance with the viewer showed the viewer's race). The title words, the "none" words and the names are the player's own data; the
+Which empires are listed (*verified* DOSBox 2026-12-24, 0x10A6C0): every other empire whose treaty byte in the reported empire's
+record is 2 (alliance) for the alliances list and 4 or more (limited war, war, total war) for the wars list, in the order of their numbers; the viewer is one of them. Nothing else is asked: an
+empire the viewer has **not met** is named as well (an eliminated one has no treaties left; with one set by hand it was listed, too). The title words, the "none" words and the names are the player's own data; the
 personality and objective bytes are +0x27 and +0x28 of the player record (0x25 + 2 and + 3).
 
 ## Behaviour of the original (static)
@@ -130,7 +130,7 @@ detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pa
 - **Tree mark** of the chosen entry: a vertical line at x 225 from group y + 13 down to the entry's y + 6, a horizontal stroke to x 231 and an arrow head (three
   pixels up and down, tip at x 231), all in colour 191.
 - **Choosing:** the original chooses the entry **under the pointer** (a hover callback), a click on a tab switches the list. With the pointer outside the list the
-  captures show varying entries (first entry of a group, the last of another: not the last one overall as first assumed); the rule is not understood
+  captures show varying entries (first entry of a group, the last of another; in four openings of 2026-12-24 always the first of the list); the rule is not understood
   (the routine selects by click-field ids, which collide with the previous screen's). The remake chooses by pointer and defaults to the **last** entry.
 - **Detail box** (the chosen application): a black 180 x 139 field with the grid picture (`APP_PICS.LBX` 0) at (433, 115) and the application's picture
   (`APP_PICS.LBX` entry = application number, its palette part 192..255 applied) over it; a fourth fill box (434..611, y 115..254, like the other three);
@@ -145,9 +145,7 @@ detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pa
 ## Open
 
 - The first-open choice on tab ACHIEVEMENTS with the pointer outside the list (captures show entries 0 to 9, no rule found; the remake takes the first), the pulse period of entry 191.
-- The active spies line with spies (the routine that counts them, messages 0x4A and 0x4B with the number),
-  the vertical centring of the alliances block for more than five lines, the empires counted for alliances and wars (which treaty values,
-  whether unmet empires are listed) and the German and other languages.
+- The vertical centring of the alliances block for more than five lines and the German and other languages.
 
 ## Part 6 (2026-12-17, #189): tabs, default choice, pulse
 
@@ -160,4 +158,5 @@ Captures of save d1 (empire 1), headless, English 1.31, instance 96. *Verified* 
 - **The original remembers the chosen tab** between report openings (opening the report of another empire after leaving on EQUIPMENT showed EQUIPMENT again). The remake does the same (`Session::report_tab`, shared by every opening of the report, also for another empire; unit test).
 - **Name centring:** the name is centred in 178 pixels with the left margin rounded **up** for an odd text width (`(178 - w + 1) / 2`), seen with two names (widths 79 and 111).
 - **Pulse:** palette entry 191 shows (VGA 6-bit) red 9..39, green = red + 23, blue = (red - 9) * 7 / 30 **rounded** (six of the captured colours fit only so) over seven captures (8-bit: 36,130,0 to 158,251,28); the remake runs a triangle wave
-  over this range (`ReportScreen::tick`, period 120 ticks = 2 s, *hypothesis*: the original's speed is not measured).
+  over this range in the original's steps (`list_pulse_red`, #277): red goes in steps of 8 between 8 and 40 and is set one inside the end where it would pass it, so it shows only
+  9, 17, 25, 33, 39, 31, 23, 15 and again, one step in two ticks of the 18.2 Hz clock, a round in 0.88 s (*verified* DOSBox 2026-12-24: the palette entry read against the clock, 36 changes).

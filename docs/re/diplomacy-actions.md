@@ -155,7 +155,7 @@ without an ignore list (the design names come from the player's own data: the si
 
 Five entries (JIMTEXT 64..68, heading 63): **0 / 1** a tribute of 5% / 10% (usable while no tribute runs in either direction):
 `set_tribute(human, partner, 1 or 2)`; **2** a technology (list: what the human knows and the partner may get, valued by the partner,
-best first): the partner gains it; **3** a system (marked for the hand-over, *static*); **4** money: the treasury must be above 100 BC and five amounts
+best first): the partner gains it; **3** a system (marked for the hand-over, *verified* in part 7); **4** money: the treasury must be above 100 BC and five amounts
 are offered, `s = min(treasury, 32000) / 20 x 20`: below 100 the multiples of 20 up to `s`; else `s / 100 x 20`, then `s x 2/5`, `x 3/5`,
 `x 4/5` (each cut to a multiple of 20) and `s` itself. The amount moves from the human to the partner. Then the **thanks**
 (`gift_thanks`): the pair's grudge counters (+0x817) are divided by the gift's weight, the human's reputation and attitude
@@ -168,7 +168,7 @@ The reply is 0xA3 (money), 0xA2 (tribute), 0xA1 (technology), 0xA4 (system).
 ## Screen buttons
 
 IGNORE flips bit `o` of the ignore mask (+0xE60; *verified*). The spy mode buttons set the top two bits of the spy byte
-(+0xE57 + o; the original writes them back when the screen is left, *hypothesis*: the remake writes at once). DECLARE WAR
+(+0xE57 + o; the original writes them back when the screen is left, *verified* 2026-12-17, "Verification"; the remake writes at once). DECLARE WAR
 and IGNORE need the AUDIENCE-like mode and a click on the portrait; the spy buttons are the strip's pictures.
 
 ## UI (`ui/audience_screen`, `ui/races_screen`)
@@ -178,7 +178,7 @@ The audience menu sends commands through `AudienceHandlers` (the app: `issue_com
 break submenu (47, 48..52, 46), the confirmations (JIMTEXT2 60 / 59 for war, 7 / 6 for surrender, then cancel), the counter-offer
 question (74, 69 agree, 70 forget it). The treaty submenu looks like the original's capture (same positions, dim
 entries); the submenus and dialogs were compared by eye only, not pixel for pixel. The restricted menu's peace entry (message 43) sends a
-peace proposal directly (*hypothesis*).
+peace proposal directly, without the page of treaties (*verified* DOSBox 2026-12-24: one click, message 0x8A).
 
 ## Exchange technology (*verified*, part 4)
 
@@ -205,10 +205,10 @@ interested": reply 0xAE, or 0xAF when the empire's gift memory about the player 
 improves), the player gains `take`, the empire gains `give` (each with its recalculation, see above), the rebuild draw, the refusal penalty
 of the player's view of the empire and `-20` on its component 2. Four live cases of one edited start save (the empire knows 184 techs, the player 19;
 lists of 2, 5, 6 and 8 lines) match the whole player table byte for byte including the design lists of the empire that gained a technology and the sums,
-and the lists equal the original's memory (`0x1922DC`, `0x1923B0`) for the same generator seed. Not seen live: a line with `give` 0 (it
+and the lists equal the original's memory (`0x1922DC`, `0x1923B0`) for the same generator seed. Not seen live: a line with `give` 0 (by the rule of list B it
 cannot occur), a second exchange in the same audience.
 
-## Hand-over of a system (*static*)
+## Hand-over of a system (*verified* in part 6 and 7: demand 7, gift 3, counter-offer)
 
 `0xE4A09` (`diplomacy_system_offer_ok`) and `0xE4AB3` (`ai_hand_over_star`, also used by the AI's surrender) are ported for the player's
 commands: the giver may hand a star over when it is not its home system, the star's mark `+0x67 + taker` does not name the giver, its own mark
