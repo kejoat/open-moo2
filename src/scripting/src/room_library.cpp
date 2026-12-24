@@ -21,7 +21,7 @@ namespace openmoo2::scripting {
 
 namespace {
 
-constexpr std::uint64_t kFmodCost = 8;  // as for '%' in the port patch lvm-float-rest
+constexpr std::uint64_t kFmodCost = 16;  // as for '%' in the port patch lvm-float-rest
 
 // Calls the wrapped function (upvalue 1) with all arguments and returns all its results.
 int call_original(lua_State* lua) {
