@@ -68,7 +68,8 @@ constexpr std::array<RuleOptionDef, 84> kRegistry{{
      "Ein gekapertes Schiff zieht sich nicht zurück",
      "1.31: when boarding shuttles take a ship while it is turning to leave the battle, it leaves all the same, with "
      "its new owner. Fix: it stays, as a ship does that is taken a moment earlier. Changes such battles.",
-     "1.31: Erobern Entermannschaften aus Shuttles ein Schiff, während es sich zum Verlassen des Kampfes dreht, verlässt "
+     "1.31: Erobern Entermannschaften aus Shuttles ein Schiff, während es sich zum Verlassen des Kampfes dreht, "
+     "verlässt "
      "es ihn trotzdem, mit seinem neuen Besitzer. Fix: Es bleibt, wie ein Schiff, das einen Augenblick früher erobert "
      "wird. Ändert solche Kämpfe."},
     {"fix.combat.damage_quirks", F, false, true, "Combat damage slips", "Schadensfehler im Kampf",
