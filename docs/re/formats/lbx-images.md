@@ -33,10 +33,10 @@ Flags (byte 11):
 | Bits | Meaning | Status |
 |---|---|---|
 | 0-1 | frame coding: 0 = RLE sprite, 1 = raw bitmap, 2 = screen-sized background (no entry uses it), 3 = invalid (the game stops with an error) | coding 0 verified, 1 tool + static |
-| 0x04 | complete frames: every frame is complete and is drawn alone (see "Frames") | static |
-| 0x08 | translucent: pixel values 0xF0..0xFF are blend classes, not colours (see "Translucent pixels") | static |
+| 0x04 | complete frames: every frame is complete and is drawn alone (see "Frames") | verified: the pressed buttons of all screens equal in every pixel (2026-12-22 and 23, [`../input-fields.md`](../input-fields.md)) |
+| 0x08 | translucent: pixel values 0xF0..0xFF are blend classes, not colours (see "Translucent pixels") | verified: whole screens with such pictures equal (colony, races, battle effects: reference suite) |
 | 0x10 | palette part present right after the frame offset table | verified |
-| 0x20 | other end-of-animation rule (below) | static |
+| 0x20 | other end-of-animation rule (below) | verified (oracle, 2026-12-24) |
 
 The old header guess of [`lbx.md`](lbx.md) ("u16 0, u16 frames, u16 ?, u16 flags 0x1000") is this layout read as
 words: the "flags 0x1000" word is byte 10 = 0 and byte 11 = 0x10 (palette part).
@@ -82,7 +82,7 @@ then records of two u16 (count, value), until the current row reaches the height
 `width * height` bytes, row by row, no frame header; value 0 is transparent (not drawn). 43 entries in 1.31
 (for example the smallest nebula size of `STARBG.LBX`).
 
-### Frames and animation (verified for delta frames; complete frames static)
+### Frames and animation (verified)
 
 - **Delta frames:** an RLE frame stores only the pixels that change, and the game draws it over what the previous
   frames left on screen. So frame `i` as seen = frames `j..i` drawn in order on a blank picture, where `j` is the last
@@ -93,16 +93,15 @@ then records of two u16 (count, value), until the current row reaches the height
   draws frame 1 directly when the flag is set, and draws frame 0 then frame 1 when it is not). 1,695 pictures carry
   the flag, 1,237 of them RLE with more than one frame (mostly buttons: normal and pressed); in 620 of these a frame
   drawn alone differs from the composition, so the flag matters (tool).
-- **Frame advance** (static): after drawing, the frame counter (header +4 in memory) counts up. Pictures in memory:
+- **Frame advance** (*verified* 2026-12-24: the program's own drawing routine 0x12A478 run ten times each on seven made-up headers): after drawing, the frame counter (header +4 in memory) counts up. Pictures in memory:
   without flag 0x20 the counter returns to the loop frame (byte 8) when it reaches the frame count; with flag 0x20
   frames 0..loop frame repeat, and frames after the loop frame (reached only when the code sets the counter) play
-  once and stay on the last frame. Streamed animations (next point) differ: without 0x20 they stop on the last
-  frame; with 0x20 they return to the loop frame (to 0 when the loop frame is the last frame). *Hypothesis* until
-  seen on screen.
+  once and stay on the last frame (a loop frame that is the last frame just goes round). Streamed animations (next point) differ (*static*): without 0x20 they stop on the last
+  frame; with 0x20 they return to the loop frame (to 0 when the loop frame is the last frame).
 - Large animations (640x480, for example the race intros `SR_*`) are streamed from the file frame by frame by a
   second player that uses the same header and the same draw routines (static).
 
-### Translucent pixels (flag 0x08; static)
+### Translucent pixels (flag 0x08; verified)
 
 In translucent pictures, pixel values 0xF0..0xFF are not colours but blend classes: the screen pixel under it is
 replaced by `table[v - 0xF0][old colour]`. The 16 tables are built at run time from 16 blend colours stored in the
@@ -180,14 +179,13 @@ found by searching for the exact match; helper scripts stay in `local/`.
 
 The C++ viewer (`openmoo2-viewer --compose`, [`../../tools/viewer.md`](../../tools/viewer.md), issue #55) reproduces the main menu (307,200 / 307,200) and the race selection (all pixels outside the two description text lines) from the layer files in [`../../tools/viewer-compositions/`](../../tools/viewer-compositions/), with the C++ decoders of #49.
 
-Not checked on screen: raw-bitmap frames, complete-frame animations, flag 0x20, the colour cycling of the
-galaxy map.
+Not checked on screen: raw-bitmap frames. (Complete frames, flag 0x20: see "Frames and animation"; the map has no colour cycling.)
 
 ## Open questions
 
-- Translucency: the tie rule of the palette sort (stable by index assumed); which screens use translucent pictures (2,169
-  pictures carry the flag, 2,077 of them contain values 0xF0..0xFF; tool). In pictures without the flag those values are ordinary colours.
-- Flag 0x20 end-of-animation rule in game; coding 2 (screen background) is never used by the files, its layout is
+- 2,169 pictures carry the flag of translucency, 2,077 of them contain values 0xF0..0xFF (tool); in pictures without the flag those values are ordinary colours. Equal reds are sorted by their index
+  ([`../star-system-popup.md`](../star-system-popup.md) "Palette quantiser", verified).
+- Coding 2 (screen background) is never used by the files, its layout is
   not described here.
 - The u16 at the start of RLE frames (1 in all but the raw frames): role unknown, ignored by the code.
 - Palette parts with a first byte other than 0: none seen; the run-time copy adds 1 to the colour word and then sets

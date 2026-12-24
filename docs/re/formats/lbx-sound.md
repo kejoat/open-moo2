@@ -46,9 +46,9 @@ which fits the screens where they were triggered.
   extension stripped) and an entry number and reads the WAV straight from the file (the 29 MB `STREAM.LBX` is not loaded
   as a whole) (*static*).
   - Background music: random pick of `STREAM` entries 1, 2 or 3 (verified: main menu playing entry 2).
-  - Combat music: random pick of entries 4, 5 or 6 (static).
-  - Fixed tracks used by screens (static, call sites): `STREAM` 8 and 10 and `STREAMHD` 17 to 20 (tracks 117 to 120);
-    `STREAMHD` 1 to 16 are chosen by a game value + 100 (a per-race theme for the diplomacy and race screens, hypothesis).
+  - Combat music: random pick of entries 4, 5 or 6.
+  - Fixed tracks used by screens: `STREAM` 8 and 10 and `STREAMHD` 17 to 20 (tracks 117 to 120); `STREAMHD` 1 to 13 are the themes of the 13 races in an audience, 14 to 16 the hostile ones. Which screen, when, and what
+    is *verified*: [`../game-audio.md`](../game-audio.md).
   - `STREAM` entries 7 and 9 and the entry 0 of both archives hold a 22-byte placeholder line and no audio.
 - **FM/MIDI music:** the `.MDI` files next to the EXE (`ADLIB`, `MPU401`, `SBLASTER`, ...) are Miles sound-card
   *drivers*, not music: the `DIG` files do the same for digital sound (list in `FILEDATA.LBX`, see

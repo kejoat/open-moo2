@@ -65,7 +65,7 @@ start, y + line feed); 21 and 0 end the string; 25 and 29 take the next byte as 
 below 32 are printed as glyphs. Justified printing spreads the remaining width over
 the spaces and the gaps between characters (rule and order: [`../info-screen.md`](../info-screen.md) "Drawing").
 
-## Outline styles (verified for style 1, others static)
+## Outline styles (verified for the styles 1 and 4: race sentences, names on the map; the others static)
 
 A styled string is drawn several times with all colour slots set to the outline colour (slot 0 may get a separate
 outline colour), then once normally at (x, y). Passes by style:

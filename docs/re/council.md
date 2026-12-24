@@ -143,8 +143,8 @@ proposing something); the diplomacy audience screen (0x16C4E) picks its mood tex
   0xA163A, leader release 0x933F2 (ported in `leaders.py`), tech gain 0xE4204 (ported in `research.py`), the two fleet screen updates): recorded as
   effects in the model and replaced by stand-ins in the oracle.
 * Multiplayer modes (2 and 3) skip the end checks; the meeting itself is only started in mode 0.
-* Not checked live: a meeting with a human voter, many votes and real attitudes (only populations of 8 were available at the start); the
-  oracle covers the whole value ranges.
+* A meeting with a human voter, many votes and real attitudes is checked since: three turns of recorded games with a human who voted (#481, `local/refs/council-turn`) and
+  the councils of eight real games ([`turn-sequence.md`](turn-sequence.md)); the oracle covers the whole value ranges.
 
 ## 9. The end of the game, part 2 (issue #123): score, marks, bodies
 
@@ -196,7 +196,7 @@ percent 240, total 9238. Both equal the model (11 words each).
   to the pool; the hand-over mark (+0x67 + empire) is cleared.
 * `star_mark` / `ship_icons_update`: section 2 point 4.
 
-### 9c. Hall of fame (static; the screens and the file are in [`hall-of-fame.md`](hall-of-fame.md), issue #207)
+### 9c. Hall of fame (the screens and the file, seen in the running game, are in [`hall-of-fame.md`](hall-of-fame.md), issue #207)
 
 The score screen routine keeps ten entries (name, score word, race number, difficulty byte, race name) in ascending score order in memory and in a file in
 the save folder. It sorts a copy of (score, index) pairs through the C sort, takes the last sorted entry whose score is at most the new score and, when

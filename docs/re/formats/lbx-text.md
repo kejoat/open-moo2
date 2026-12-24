@@ -94,9 +94,9 @@ screens use `KENTEXT` for numbers below 80 and `KENTEXT1` for the rest (number m
   characters that the paragraph printer wraps. 14 entries per language.
 - `EVENTMS?` entry = one event message (152 entries, 99 with text in the English file; 300 bytes max).
 - `DIPLOMS?`: **each entry is a set of alternative wordings** of one diplomacy message: header byte 1 is the number of
-  used slots (1 to 24 here), header byte 0 is a 0/1 flag (meaning unknown); the used slots are contiguous from slot 0
+  used slots (1 to 24 here), header byte 0 chooses the music of the audience while the message stands: 1 the theme of the other race, 0 a hostile one ([`../game-audio.md`](../game-audio.md)); the used slots are contiguous from slot 0
   (verified for all 180 entries by the tool). The game draws one slot at random with its random number generator
-  (static: random(n) minus 1 times 200, [`rng.md`](../rng.md)).
+  (random(n) minus 1 times 200, [`rng.md`](../rng.md); *verified* by the recorded draws of audiences, [`../diplomacy-audience.md`](../diplomacy-audience.md)).
 
 ## Named-message tables
 
@@ -146,8 +146,8 @@ Field meanings, from the code that reads the array (hire, combat bonus, officer 
 | 52 | u8 | unused | 0 |
 | 53 | s16 | assigned | ship (officer) or colony (leader) the leader serves on, -1 = none |
 | 55 | u8 | pool turns | turns a leader has waited in the hire offer pool (the offer text shows 30 minus this); 0 in the file |
-| 56 | u8 | flag | 0; cleared by the officer screen code (hypothesis: "seen" marker) |
-| 57 | u8 | status | 0xFF in the file (not yet appeared); 4 = offered for hire; 0 = employed; other values unknown (hypothesis from the screen code) |
+| 56 | u8 | flag | 0; set when the leader has reached a new level ([`save.md`](save.md) "Leaders", *verified*) |
+| 57 | u8 | status | 0xFF in the file (not yet appeared); 4 = offered for hire; 0 = employed; all values: [`save.md`](save.md) "Leaders" (*verified*) |
 | 58 | u8 | owner | employing player, 0xFF = none |
 
 **Skill table (in the EXE, own description):** 54 entries of 18 bytes, one per skill bit: index byte, `u32` bit mask,
@@ -307,5 +307,5 @@ popup of a leader uses printf formats of the E strings, not these codes.
   string; it can be derived from the binding routine).
 - Language font slots for accented letters; glyph widths per font for an exact wrap check against the screen.
 - Leader record bytes 52 and 56, status values other than 4, 0 and 0xFF; the unknown `u16`/`u8` fields of the skill table;
-  the purpose of the diplomacy header flag; the live check of the codes 0x82 and 0x84-0x95 (the diplomacy screen can be
+  the live check of the codes 0x82 and 0x84-0x95 (the diplomacy screen can be
   reached headless: force the contact bytes in memory, click AUDIENCE, then the race portrait).

@@ -44,12 +44,12 @@ opens it). `build_screen_run` (0xb4041):
 | an entry of the building list that **is** in the queue | removed (toggle: buildings, trade goods and housing are never twice in a queue) | verified (housing removed again) |
 | an entry of the ship list | appended (repeatable: several spies, freighters, ships); a ship design takes a free ship record at once (mode 6) | appended: verified (spy, freighters); ship record: static + save (formats/save.md) |
 | a queue slot, then another slot | the first item is moved **before** the second (`build_queue_move_before`, 0xb230d); a repeat marker moves with its item, with side effects ([`build-screen.md`](build-screen.md) "Editing") | verified (slot 2 moved before slot 0) |
-| a queue slot twice | the item is removed (`build_queue_delete_slot`, 0xb1e77); a following repeat marker goes with it; a ship under construction is released (mode 5, destination 0xFFFF; a confirmation when it is a refit, mode 4) | static |
-| REPEAT BUILD, then an item | the item followed by the repeat marker (-10) | static |
+| a queue slot twice | the item is removed (`build_queue_delete_slot`, 0xb1e77); a following repeat marker goes with it; a ship under construction is released (mode 5, destination 0xFFFF; a confirmation when it is a refit, mode 4) | removal verified 2026-12-24 (the working copy read after each click); the release static |
+| REPEAT BUILD, then an item | the item followed by the repeat marker (-10) | verified 2026-12-24 (a ship: its record's code, then -10) |
 | AUTO BUILD | toggles the automatic-build flag (written to +0x129 at OK); key `a` on the colony screen does the same | verified 2026-12-23 (#235: switched on for three colonies in two games, 15 turns each; 29 of 30 turns equal in the remake, the other one differs elsewhere) |
-| BUY | commits the working copy (as OK) and runs the checked buy below | static |
+| BUY | commits the working copy (as OK) and runs the checked buy below; the new queue stays also after NO | verified 2026-12-24 (colony record read before and after) |
 | OK | see below | verified |
-| CANCEL / right click | ships created in this visit and not in the colony's queue are released; the colony keeps its old queue | static |
+| CANCEL, Escape | ships created in this visit and not in the colony's queue are released; the colony keeps its old queue. With REPEAT BUILD, DESIGN or a picked slot on they only end that ([`build-screen.md`](build-screen.md) "Editing"). A right click opens the help box of the place (*verified* 2026-12-24) | the release static |
 
 After every change the copy's empty slots are closed up (`build_queue_close_gaps`, 0xb20bd) and the colony is
 recalculated (`colony_recalc_one`): the colony step, its owner's food shipping and sums. The working copy is also what
