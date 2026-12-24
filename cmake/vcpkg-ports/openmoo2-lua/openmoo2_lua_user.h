@@ -22,6 +22,9 @@ int openmoo2_lua_nonfinite2str(char *buff, size_t size, double n);
 // Hex floats: without this macro Lua uses its own exact formatter instead of sprintf.
 #undef lua_number2strx
 
+// Longest text that is read as a number (lobject-number-text.patch). The longest that Lua itself writes has 411 letters.
+#define OPENMOO2_MAX_NUMBER_TEXT 500
+
 // Work reported by the patches, see openmoo2_lua.h: the first may raise an error, the others never do.
 void openmoo2_lua_match_steps(lua_State *L, size_t steps);
 void openmoo2_lua_compare_bytes(size_t bytes);
