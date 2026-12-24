@@ -2,6 +2,63 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q50",
+			"when": "now",
+			"issue": 618,
+			"title": "Painted scenes: does the drawn continuation at the sides look right?",
+			"asked": "2026-12-24",
+			"about": "You asked for a drawn continuation at the left and right of the painted scenes instead of the mirror image (S74). These are test pictures; nothing is built into the game yet. The program computes the sides while it runs, from the player's own painting: it carries walls, pillars and floor on, darker towards the outside. Nothing of the paintings is stored in the project. The middle is the scene as the program shows it. Council, news studio and audience look as if they had been painted wider; in the audience an upright line can still be seen where the painting ends. The two pictures of the invaders are clearly weaker: the cave looks smeared at the sides, and beside the speaker the joints show. They would be worked on again, but it is not certain how good they get. Remake only; Classic keeps the original's scenes.",
+			"pictures": [
+				{ "title": "Council, Full HD, shown at half size", "note": "The hall goes on with its next pillar and doorway; the panel above is plain stone, so no further portrait.", "images": [
+					{ "file": "q50-1.webp", "label": "New: the room goes on", "alt": "Council, Full HD: the room is carried on at both sides", "width": 960, "height": 540 },
+					{ "file": "q50-2.webp", "label": "Today: mirror image", "alt": "Council, Full HD: a dark mirror image at both sides", "width": 960, "height": 540 }
+				] },
+				{ "title": "Audience, Full HD, shown at half size", "note": "The next pillar and the rest of the hanging. An upright line stays where the painting ends; it will be worked on.", "images": [
+					{ "file": "q50-3.webp", "label": "New: the room goes on", "alt": "Audience, Full HD: the room is carried on at both sides", "width": 960, "height": 540 },
+					{ "file": "q50-4.webp", "label": "Today: mirror image", "alt": "Audience, Full HD: a dark mirror image at both sides", "width": 960, "height": 540 }
+				] },
+				{ "title": "News studio, Full HD, shown at half size", "note": "The wall rails, one more pillar, the floor cables; no second desk and no further screens.", "images": [
+					{ "file": "q50-5.webp", "label": "New: the room goes on", "alt": "News studio, Full HD: the room is carried on at both sides", "width": 960, "height": 540 },
+					{ "file": "q50-6.webp", "label": "Today: mirror image", "alt": "News studio, Full HD: a dark mirror image at both sides", "width": 960, "height": 540 }
+				] },
+				{ "title": "Invaders: the cave at the beginning, Full HD, shown at half size", "note": "Rock and floor go on, but smeared, and the thick stems break off. This is the weakest of the five.", "images": [
+					{ "file": "q50-7.webp", "label": "New: the room goes on", "alt": "Invaders: the cave at the beginning, Full HD: the room is carried on at both sides", "width": 960, "height": 540 },
+					{ "file": "q50-8.webp", "label": "Today: mirror image", "alt": "Invaders: the cave at the beginning, Full HD: a dark mirror image at both sides", "width": 960, "height": 540 }
+				] },
+				{ "title": "Invaders: the speaker, Full HD, shown at half size", "note": "The grown walls close round the opening; no second pair of arms. The joints beside the arms can still be seen.", "images": [
+					{ "file": "q50-9.webp", "label": "New: the room goes on", "alt": "Invaders: the speaker, Full HD: the room is carried on at both sides", "width": 960, "height": 540 },
+					{ "file": "q50-10.webp", "label": "Today: mirror image", "alt": "Invaders: the speaker, Full HD: a dark mirror image at both sides", "width": 960, "height": 540 }
+				] },
+				{ "title": "Council, ultrawide 3440 x 1440, shown at half size", "note": "The hall goes on with its next pillar and doorway; the panel above is plain stone, so no further portrait.", "images": [
+					{ "file": "q50-11.webp", "label": "New: the room goes on", "alt": "Council, ultrawide 3440 x 1440, shown at half size: the room is carried on at both sides", "width": 1720, "height": 720 },
+					{ "file": "q50-12.webp", "label": "Today: mirror image", "alt": "Council, ultrawide 3440 x 1440, shown at half size: a dark mirror image at both sides", "width": 1720, "height": 720 }
+				] },
+				{ "title": "Audience, ultrawide 3440 x 1440, shown at half size", "note": "The next pillar and the rest of the hanging. An upright line stays where the painting ends; it will be worked on.", "images": [
+					{ "file": "q50-13.webp", "label": "New: the room goes on", "alt": "Audience, ultrawide 3440 x 1440, shown at half size: the room is carried on at both sides", "width": 1720, "height": 720 },
+					{ "file": "q50-14.webp", "label": "Today: mirror image", "alt": "Audience, ultrawide 3440 x 1440, shown at half size: a dark mirror image at both sides", "width": 1720, "height": 720 }
+				] },
+				{ "title": "News studio, ultrawide 3440 x 1440, shown at half size", "note": "The wall rails, one more pillar, the floor cables; no second desk and no further screens.", "images": [
+					{ "file": "q50-15.webp", "label": "New: the room goes on", "alt": "News studio, ultrawide 3440 x 1440, shown at half size: the room is carried on at both sides", "width": 1720, "height": 720 },
+					{ "file": "q50-16.webp", "label": "Today: mirror image", "alt": "News studio, ultrawide 3440 x 1440, shown at half size: a dark mirror image at both sides", "width": 1720, "height": 720 }
+				] },
+				{ "title": "Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size", "note": "Rock and floor go on, but smeared, and the thick stems break off. This is the weakest of the five.", "images": [
+					{ "file": "q50-17.webp", "label": "New: the room goes on", "alt": "Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: the room is carried on at both sides", "width": 1720, "height": 720 },
+					{ "file": "q50-18.webp", "label": "Today: mirror image", "alt": "Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: a dark mirror image at both sides", "width": 1720, "height": 720 }
+				] },
+				{ "title": "Invaders: the speaker, ultrawide 3440 x 1440, shown at half size", "note": "The grown walls close round the opening; no second pair of arms. The joints beside the arms can still be seen.", "images": [
+					{ "file": "q50-19.webp", "label": "New: the room goes on", "alt": "Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: the room is carried on at both sides", "width": 1720, "height": 720 },
+					{ "file": "q50-20.webp", "label": "Today: mirror image", "alt": "Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: a dark mirror image at both sides", "width": 1720, "height": 720 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "The rooms go on, in all scenes", "means": "All scenes get the new sides. The joints and the invaders are worked on once more, and you see the invaders again before they are built in." },
+				{ "key": "b", "name": "Council, audience and news go on, the invaders keep the mirror image", "means": "The three good scenes are built in. The invaders stay as they are today." },
+				{ "key": "c", "name": "Keep the mirror image everywhere", "means": "Everything stays as it is today; the test code is removed." }
+			],
+			"recommend": "a",
+			"why": "In the three good scenes no figure, desk or pillar is seen twice any more, and the rooms are believable. The invaders are worth one more try; if they do not get good, they keep the mirror image."
+		},
+		{
 			"id": "Q49",
 			"when": "now",
 			"issue": 538,
