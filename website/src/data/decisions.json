@@ -50,20 +50,6 @@
 			"why": "Cancel would promise to undo the changes, and it does not."
 		},
 		{
-			"id": "Q41",
-			"when": "now",
-			"issue": 532,
-			"title": "Tutorial: a button at the end to see the other ending too?",
-			"asked": "2026-12-24",
-			"about": "At the end the player chooses between invading and bombing the planet and sees only one of the two.",
-			"options": [
-				{ "key": "a", "name": "Yes, once", "means": "One more button leads back to the choice; it takes about a minute (an estimate) and shows both." },
-				{ "key": "b", "name": "No", "means": "The tutorial ends after the choice; the other way is learned in a real game." }
-			],
-			"recommend": "a",
-			"why": "Both ways are worth seeing, and the player may still say no."
-		},
-		{
 			"id": "Q40",
 			"when": "now",
 			"issue": 532,
@@ -107,6 +93,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S76", "issue": 532, "date": "2026-12-24", "title": "Tutorial: no button to see the other ending", "decision": "At the end of the guided game the player chooses to invade or to bomb, sees that ending, and the tutorial is over. There is no button to see the other one.", "effect": "The ending is simpler; who wants to see the other one plays the tutorial again." },
 		{ "id": "S75", "issue": 538, "date": "2026-12-24", "title": "New menus: the button Mods is dimmed until there are mods", "decision": "The button Mods is shown dimmed, the way the original dims buttons, and its help text says that mods come later.", "effect": "Counts for the new game menu and the options screen of the Remake. The button becomes active with mod support (#158)." },
 		{ "id": "S74", "issue": 544, "date": "2026-12-24", "title": "Painted scenes: enlarged to the full height, with a drawn continuation at the sides", "decision": "Council, audience, news and the room of the invaders are enlarged with their own proportions until they reach the top and the bottom, like the main menu. The rest at the sides shall not be a mirror image: the program draws a continuation of the background that makes sense.", "effect": "Nothing is seen twice any more. Enlarging is built first, because the full screen height waits for it. For the sides test pictures come first as a new question. Classic keeps the original's scenes." },
 		{ "id": "S73", "issue": 538, "date": "2026-12-24", "title": "German game: all words of the new menus are German", "decision": "In the Remake every button of the game menu, the main menu and the options screen is German when the language is German, the old buttons included. Classic keeps the painted English words.", "effect": "Lettering in the style of the original's buttons for the old words too; one language on every menu." },
