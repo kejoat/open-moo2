@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "openmoo2/platform/window.hpp"
 #include "openmoo2/viewer/animation.hpp"
 
 using namespace openmoo2::viewer;
@@ -25,6 +26,20 @@ TEST_CASE("SDL keycodes map to the viewer's keys", "[viewer][keys]") {
     CHECK(key_from_sdl('P') == KeyPress{Key::character, 'p'});
     CHECK(key_from_sdl('[') == KeyPress{Key::character, '['});
     CHECK(key_from_sdl(0x40000099).key == Key::none);
+}
+
+TEST_CASE("the viewer takes the number pad as the window reports it (#810)", "[viewer][keys]") {
+    namespace k = openmoo2::platform::keys;
+    const auto pad = [](std::uint32_t key, bool num_lock) {
+        return key_from_sdl(openmoo2::platform::pad_key(key, num_lock, false).key);
+    };
+    CHECK(pad(k::keypad_1 + 4, true) == KeyPress{Key::character, '5'});
+    CHECK(pad(k::keypad_1 + 7, false).key == Key::up);
+    CHECK(pad(k::keypad_1 + 2, false).key == Key::page_down);
+    CHECK(pad(k::keypad_1 + 4, false).key == Key::none);
+    CHECK(pad(k::keypad_enter, false).key == Key::enter);
+    CHECK(pad(k::keypad_plus, true) == KeyPress{Key::character, '='});  // as before: zooms like the key beside it
+    CHECK(pad(k::keypad_minus, true) == KeyPress{Key::character, '-'});
 }
 
 TEST_CASE("scripted key names parse", "[viewer][keys]") {

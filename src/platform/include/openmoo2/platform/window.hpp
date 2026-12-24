@@ -73,8 +73,11 @@ inline constexpr std::uint8_t kModAlt = 4;
 
 struct Event {
     EventType type = EventType::quit;
-    std::uint32_t key = 0;        // key_down: SDL keycode (keys:: constants; letters and digits are their ASCII code)
+    // key_down: SDL keycode (keys:: constants; letters and digits are their ASCII code). A key of the number pad comes
+    // with the code of the key it stands for (pad_key).
+    std::uint32_t key = 0;
     std::uint8_t modifiers = 0;   // key_down: kMod* bits
+    bool pad_extra = false;       // key_down: a key of the number pad the original gets nothing from (PadKey::extra)
     render::Point pos{};          // mouse events: position in window pixels (the same units as output_size())
     std::uint8_t button = 0;      // mouse_down / mouse_up: 1 left, 2 middle, 3 right
     std::int32_t wheel = 0;       // mouse_wheel: rows scrolled, positive = up (away from the user)
@@ -103,7 +106,25 @@ inline constexpr std::uint32_t down = 0x40000051;
 inline constexpr std::uint32_t up = 0x40000052;
 inline constexpr std::uint32_t keypad_minus = 0x40000056;
 inline constexpr std::uint32_t keypad_plus = 0x40000057;
+// The other keys of the number pad as SDL names them; pad_key() turns them into those above. 1 to 9 are consecutive.
+inline constexpr std::uint32_t keypad_divide = 0x40000054;
+inline constexpr std::uint32_t keypad_multiply = 0x40000055;
+inline constexpr std::uint32_t keypad_enter = 0x40000058;
+inline constexpr std::uint32_t keypad_1 = 0x40000059;
+inline constexpr std::uint32_t keypad_0 = 0x40000062;
+inline constexpr std::uint32_t keypad_point = 0x40000063;
 }  // namespace keys
+
+// What a key of the number pad stands for (#810).
+struct PadKey {
+    std::uint32_t key = 0;
+    // The original does nothing with it (docs/re/input-fields.md "The number pad"): /, and with Num Lock off the
+    // cursor keys as well as 5 and 0, which are no key then.
+    bool extra = false;
+};
+// Digits and the point while Num Lock is on, else the cursor keys; Shift turns Num Lock round, as the PC's BIOS does.
+// Enter, / and * do not care. Plus, minus and every key that is not on the pad stay as they are.
+[[nodiscard]] PadKey pad_key(std::uint32_t key, bool num_lock, bool shift) noexcept;
 
 // The game's window: shows the picture and reports input.
 class Window {
@@ -122,6 +143,9 @@ public:
 
     // Another size for a window nobody sees (WindowOptions::unseen), as if the player had dragged its edge.
     void resize_unseen(render::Size size);
+
+    // A press of a key for test runs, as SDL reports one: the next poll_events() has it. `key` is an SDL keycode.
+    void press_unseen(std::uint32_t key, std::uint8_t modifiers, bool num_lock);
 
     // Size of the window's drawing area in pixels (high-DPI aware).
     [[nodiscard]] render::Size output_size() const;

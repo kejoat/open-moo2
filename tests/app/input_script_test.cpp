@@ -62,6 +62,40 @@ TEST_CASE("input script: keys, clicks and moves are parsed in tick order", "[app
     CHECK(e[6].event.key == ui::Key::escape);
 }
 
+TEST_CASE("input script: the keys of the number pad and Num Lock (#810)", "[app][input-script]") {
+    namespace k = platform::keys;
+    const auto r = app::parse_input_script(
+        "at 1 key pad_7\nat 2 numlock off\nat 3 key pad_7\nat 4 key pad_0\nat 5 numlock on\nat 6 key shift+pad_point\n"
+        "at 7 key alt+pad_enter\nat 8 key ctrl+pad_plus\nat 9 key pad_divide\n",
+        "s.txt");
+    REQUIRE(r);
+    struct Want {
+        std::uint32_t key;
+        std::uint8_t mods;
+        bool num_lock;
+    };
+    const Want want[] = {{k::keypad_1 + 6, 0, true},
+                         {k::keypad_1 + 6, 0, false},
+                         {k::keypad_0, 0, false},
+                         {k::keypad_point, platform::kModShift, true},
+                         {k::keypad_enter, platform::kModAlt, true},
+                         {k::keypad_plus, platform::kModCtrl, true},
+                         {k::keypad_divide, 0, true}};
+    REQUIRE(r->events.size() == std::size(want));
+    for (std::size_t i = 0; i < std::size(want); ++i) {
+        CAPTURE(i);
+        CHECK(r->events[i].pad_key == want[i].key);
+        CHECK(r->events[i].pad_modifiers == want[i].mods);
+        CHECK(r->events[i].num_lock == want[i].num_lock);
+    }
+    // A key above the letters is no pad key; wrong names and words are errors.
+    CHECK(app::parse_input_script("at 1 key 7\n", "s.txt")->events[0].pad_key == 0);
+    for (const char* bad : {"at 1 key pad_10\n", "at 1 key pad_\n", "at 1 numlock\n", "at 1 numlock yes\n"}) {
+        CAPTURE(bad);
+        CHECK_FALSE(app::parse_input_script(bad, "s.txt"));
+    }
+}
+
 TEST_CASE("input script: errors name file, line and value", "[app][input-script]") {
     CHECK(error_of("at 1 key escape\nat x key escape\n") == "s.txt:2: tick must be a whole number >= 0, got 'x'");
     CHECK(error_of("at 1 key f13\n").starts_with("s.txt:1: unknown key 'f13'"));

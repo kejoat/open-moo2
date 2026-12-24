@@ -395,7 +395,10 @@ std::vector<Event> Window::poll_events() {
                         impl_->display->toggle();
                     }
                 } else if (!e.key.repeat || impl_->key_repeat) {
-                    events.push_back({.type = EventType::key_down, .key = e.key.key, .modifiers = mods});
+                    const PadKey pad =
+                        pad_key(e.key.key, (e.key.mod & SDL_KMOD_NUM) != 0, (e.key.mod & SDL_KMOD_SHIFT) != 0);
+                    events.push_back(
+                        {.type = EventType::key_down, .key = pad.key, .modifiers = mods, .pad_extra = pad.extra});
                 }
                 break;
             }
@@ -467,6 +470,22 @@ std::vector<Event> Window::poll_events() {
 void Window::resize_unseen(render::Size size) {
     OPENMOO2_LOG_INFO("platform", "window size {}x{} set by a test run", size.w, size.h);
     impl_->device->place({0, 0, std::max(size.w, kSmallestWindow.w), std::max(size.h, kSmallestWindow.h)}, false);
+}
+
+// The next poll_events() reports it, as after a press on the keyboard.
+void Window::press_unseen(std::uint32_t key, std::uint8_t modifiers, bool num_lock) {
+    SDL_Event e{};
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.windowID = SDL_GetWindowID(impl_->window.get());
+    e.key.key = key;
+    e.key.mod = static_cast<SDL_Keymod>(((modifiers & kModShift) != 0 ? SDL_KMOD_LSHIFT : SDL_KMOD_NONE) |
+                                        ((modifiers & kModCtrl) != 0 ? SDL_KMOD_LCTRL : SDL_KMOD_NONE) |
+                                        ((modifiers & kModAlt) != 0 ? SDL_KMOD_LALT : SDL_KMOD_NONE) |
+                                        (num_lock ? SDL_KMOD_NUM : SDL_KMOD_NONE));
+    e.key.down = true;
+    if (!SDL_PushEvent(&e)) {
+        detail::warn_sdl_error("SDL_PushEvent", std::format("key {:#x}", key));
+    }
 }
 
 // The drawing area in pixels.

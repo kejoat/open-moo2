@@ -29,7 +29,6 @@ constexpr std::array<render::Size, 14> kWindowSizes{{{3840, 2160},
                                                      {960, 720},
                                                      {800, 600},
                                                      {640, 480}}};
-constexpr std::uint32_t kKeypadEnter = 0x40000058;
 
 std::int64_t area(render::Rect r) noexcept {
     return r.empty() ? 0 : std::int64_t{r.w} * r.h;
@@ -288,7 +287,8 @@ bool is_fullscreen_key(std::uint32_t key, std::uint8_t modifiers) noexcept {
     if (key == keys::f11) {
         return true;
     }
-    return (key == keys::enter || key == kKeypadEnter) && (modifiers & kModAlt) != 0 && (modifiers & kModCtrl) == 0;
+    return (key == keys::enter || key == keys::keypad_enter) && (modifiers & kModAlt) != 0 &&
+           (modifiers & kModCtrl) == 0;
 }
 
 }  // namespace openmoo2::platform

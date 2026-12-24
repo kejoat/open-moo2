@@ -5,6 +5,10 @@
 // same InputEvent path the translated SDL events take. Format, one command per line ('#' starts a comment):
 //   at <tick> key <name>              <name>: escape enter backspace tab space left right up down page_up page_down
 //                                     home end f1..f12, a letter a-z or a digit 0-9; optional prefix shift+ ctrl+ alt+
+//   at <tick> key <pad key>           a key of the number pad: pad_0 .. pad_9 pad_point pad_enter pad_plus pad_minus
+//                                     pad_divide pad_multiply, with the same prefixes. It goes in as an event of SDL
+//                                     and takes effect one tick later
+//   at <tick> numlock on|off          Num Lock for the pad keys from this line of the file on (at the start: on)
 //   at <tick> click <x> <y> [button]  move, press and release; x 0..639, y 0..479 (pixels of a --snap picture,
 //                                     so more with --canvas-width/-height); button left (default), right or middle
 //   at <tick> press <x> <y> [button]  move and press / move and release: a held button, a drag
@@ -31,8 +35,11 @@ namespace openmoo2::app {
 struct ScriptedEvent {
     std::int64_t tick = 0;
     ui::InputEvent event{};
-    bool close_window = false;  // the command 'close'; `event` is empty then
-    render::Size window{};      // the command 'window'; empty for all others
+    bool close_window = false;       // the command 'close'; `event` is empty then
+    render::Size window{};           // the command 'window'; empty for all others
+    std::uint32_t pad_key = 0;       // a key of the number pad (platform::keys); `event` is empty then
+    std::uint8_t pad_modifiers = 0;  // its platform::kMod* bits
+    bool num_lock = true;            // and Num Lock while it is pressed
 };
 
 // A parsed --input-script file.
