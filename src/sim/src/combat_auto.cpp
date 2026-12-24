@@ -67,6 +67,34 @@ void Combat::q_damage(int t, int dmg) {
     }
 }
 
+// 0x3868F with flag 1 (the automatic battle): every loaded record is hit with the chance of its hull class and takes
+// rnd(201) + 74 points past its shields. A destroyed one is out (state 2) and no longer counted. Quirk: the defenders
+// are counted afterwards as all records less the attackers left, so each ship lost here counts as a defender (#652).
+bool Combat::q_minefield() {
+    RecordTable& Q = s_.q;
+    bool all = true;
+    for (int i = 1; i < s16(s_.count); ++i) {
+        const int chance = r_.net_chance[static_cast<std::size_t>(std::min<int>(Q.u8(i, qf::hull_class), 8))];
+        if (rnd(100) > chance) {
+            all = false;
+            continue;
+        }
+        const int points = rnd(0xC9) + 0x4A;
+        const int shield = Q.i16(i, qf::shield);
+        Q.w16(i, qf::shield, 0);
+        q_damage(i, points);
+        Q.w16(i, qf::shield, shield);
+        if (Q.u8(i, qf::state) == 1) {
+            --s_.attacker_count;
+            Q.w8(i, qf::state, 2);
+        } else {
+            all = false;
+        }
+    }
+    OPENMOO2_LOG_DEBUG("sim", "auto-resolve: minefield, {} of {} attackers left", s_.attacker_count, s_.count - 1);
+    return all;
+}
+
 // All beam shots of record a, going on to a new target when one dies; returns the last target.
 std::optional<int> Combat::q_beams(int a, int t) {
     RecordTable& Q = s_.q;

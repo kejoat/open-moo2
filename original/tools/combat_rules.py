@@ -39,6 +39,7 @@ def read_rules(path: Path = DEFAULT):
     r = C.Rules()
     r.weapons = [C.Weapon(kind=w[0], reload=w[1], flags=w[2], dmin=w[3], dmax=w[4]) for w in t["combat.weapons"]]
     r.shield_level = t["combat.shield_level"][0]
+    r.net_chance = t["combat.net_chance"][0]
     r.computer_attack = t["combat.computer_attack"][0]
     hull = t["combat.hull"]
     r.hull_beams, r.hull_missiles, r.hull_specials, r.hull_bombs, r.hull_defence, r.hull_hp = (

@@ -58,7 +58,7 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
 - `check_stacks.py` (#105 part 4b): 5 checks of the stack routines of `combat.py` (`launch`, `move`, `retarget`, `kill`, `coords`; the
   300-record stack table is mapped in full; `--only`, `-n`, `--control`); results in `docs/re/combat.md` section 7e.
 - `check_strategic.py` (#105 part 4b): the whole auto-resolve routine 0x40148 against `Battle.strategic_combat` (the round loop and the volley routines
-  run for real; every call outside them is a logged stand-in); results in `docs/re/combat.md` section 7f.
+  and the defender's minefield 0x3868f run for real, #808; every other call outside them is a logged stand-in); results in `docs/re/combat.md` section 7f.
 - `check_sphere.py` (#105 part 4b): the spherical weapon effect 0xade18 with effects off and a stand-in picture header (`Oracle.uc.mem_map` below the stack
   gives the routine its frame); results in `docs/re/combat.md` section 7d.
 - `check_diplomacy.py` (#90): 31 checks of the diplomacy model `original/tools/diplomacy.py` (relation events, treaty changes,

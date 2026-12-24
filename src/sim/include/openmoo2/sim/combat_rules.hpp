@@ -34,6 +34,8 @@ struct CombatRules {
     RuleMatrix<5, 4> crew{};                      // by crew level: experience, attack, defence, boarding column
     RuleMatrix<kCombatWeaponCount, 5> weapons{};  // by weapon id: kind, reload, flags, minimum, maximum
     std::array<std::int32_t, 6> shield_level{};
+    std::array<std::int32_t, 9>
+        net_chance{};  // by hull class: percent chance that the defender's minefield hits a ship
     std::array<std::int32_t, 6> computer_attack{};
     std::array<std::int32_t, 7> armour_bonus{};  // hit point bonus percent by armour type
     RuleMatrix<9, 6> hull{};                     // by hull class: beams, missiles, specials, bombs, defence, hit points

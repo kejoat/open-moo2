@@ -430,8 +430,8 @@ against the original's whole routine in the routine oracle (method at the end of
 - **The defender's net** (0x3868F, flag 0): when the defender (an empire) has the net at the star, every attacker record
   is hit with the chance of its hull class (`combat.net_chance`): its shields drop to 0 and it takes 20-point hits until
   `rnd(401) + 149` points are spent or it is dead (destroyed records get removed 5; survivors get their shields back);
-  the result becomes -1, and when every ship was destroyed the battle is over without the screen (*static*: no case
-  met the net yet).
+  the result becomes -1, and when every ship was destroyed the battle is over without the screen (*verified* for the
+  hits: one battle of the routine oracle, 2026-12-24, #808; the end without the screen is *static*).
 - **No battle:** when no defender ship is a warship (kind 0), the net did not end it, it is not the extra star and the
   colony (if any) has no defence building (40, 47, 8, 41, 26, 27, 42), the attacker wins (result 1) without the screen.
 - **Fighter weapons:** for each side below 9 the best point-defence beam (a known kind-0 weapon with modifier bit 4, by

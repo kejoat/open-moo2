@@ -260,6 +260,7 @@ class Rules:
     computer_attack: list = field(default_factory=lambda: [0, 25, 50, 75, 100, 125])  # computers +20
     hull_defence: list = field(default_factory=lambda: [0] * 9)      # hull table +24: beam defence of the hull
     hull_hp: list = field(default_factory=lambda: [10] * 9)          # hull table +26: hit points of the hull
+    net_chance: list = field(default_factory=lambda: [0] * 9)        # words at 0x178EC8: percent chance of a minefield hit by hull class
     # component table (39 records of 47 bytes): kind (byte +0) and value (s16 +1) of the ship components that matter
     component_kind: list = field(default_factory=lambda: [0] * 39)
     component_value: list = field(default_factory=lambda: [0] * 39)
@@ -387,7 +388,7 @@ class Battle:
         self.sc_load = lambda which, fleet, n, bon: None  # 0x416cf / 0x3fef2: appends the records of one side
         self.sc_has_artemis = lambda player, star: callees.net_present(
             self.star_tab[star * callees.STAR_REC:(star + 1) * callees.STAR_REC], player)   # 0x79cf9
-        self.sc_apply_artemis = lambda flag: 0            # 0x3868f
+        self.sc_apply_artemis = lambda flag: self.q_minefield()   # 0x3868f with flag 1
         self.sc_ship_structure = lambda ship, pct: 0      # 0x58387: structure value of a campaign ship (AX); EDX stays
         self.sc_officer_pool = lambda off: callees.officer_return_to_pool(   # 0x944a3
             self.leader_buf, self.ship_tab, self.star_tab, off, self.sc_colony_update)
@@ -1422,6 +1423,27 @@ class Battle:
             T.damage = 30000
         if T.hit_points <= T.damage:
             T.state = 1
+
+    def q_minefield(self) -> int:
+        """0x3868f with flag 1: the defender's minefield before an automatic battle. Every loaded record is hit with the
+        chance of its hull class and takes rnd(201) + 74 points without its shield; a destroyed one gets state 2 and no
+        longer counts as an attacker. 1 = every attacker was destroyed."""
+        done = 1
+        for i in range(1, s16(self.count)):
+            q = self.q[i]
+            if self.rnd(100) > s16(self.rules.net_chance[q.hull_class]):
+                done = 0
+                continue
+            points = self.rnd(0xC9) + 0x4A
+            shield, q.shield = q.shield, 0
+            self.q_damage(i, points)
+            q.shield = shield
+            if q.state == 1:
+                self.attacker_count = s16(self.attacker_count - 1)
+                q.state = 2
+            else:
+                done = 0
+        return done
 
     def q_beams(self, a: int, t: int) -> int:
         """0x4221f: the beam volley of a ship: hull-class shots; a shot hits when 1..100 >= 40 - (attack -

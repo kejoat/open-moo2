@@ -551,8 +551,15 @@ code `original/tools/combat_callees.py`):
   defaults 14 / 3 / 0x15 when nothing is known; the special weapons 0x25 and 0x26 need a hull class above 3 and 4. Sides 8 and above are
   fixed answers (e.g. beam 0xb for side 8, bomb 0x18 for every monster side, computer 5, armour 6 for sides 8 and 9). The computer attack is the table value of the
   best computer plus the race's signed attack byte (+0x8a6) for players.
-- the net presence test 0x79cf9 (bit of the player number in the star record's byte +0x3f). The second test 0x3868f is a small battle of its own
-  (per record a percent roll decides between damage to the auto-resolve record and a tactical shield reset); it stays a stand-in.
+- the net presence test 0x79cf9 (bit of the player number in the star record's byte +0x3f). **The minefield itself** (0x3868f, flag 1 here, flag 0 in a
+  tactical battle: [`tactical-ai.md`](tactical-ai.md) 13) strikes the attackers' records before the defenders are loaded: per record `rnd(100) <=
+  combat.net_chance[hull class]`, then `rnd(201) + 74` points without the shield. A destroyed record gets state 2 and the attacker count drops by
+  one; 1 = none is left. *Verified* (oracle, 2026-12-24, #808): in `check_strategic.py` (3,000 worlds, 0 mismatches) and in whole turns. Ported:
+  `Combat::q_minefield`. Until then the C++ turn had no minefield in automatic battles, and no comparison showed it, because the recorders answered
+  "no net" for this routine. Quirk: the defenders are counted as all records less the attackers **left**, so every attacker lost here counts as a
+  defender; a defender with nothing left then wins after round 50.
+- **The computer players' estimate** of an attack (the fleet step 14 and the choice of targets in step 25) does not know the minefield: with and
+  without one at every colony the original moves the same ships and picks the same fights (*verified*, oracle, 2026-12-24, #808).
 - the ship structure helper 0x58387 for monsters: owner 10 -> 400 or 750, 11 and 12 -> 500 or 2500, 13 -> 300 or 1000, 14 -> 500 or 1500 (the
   larger value when the ship's byte +0x13 is non-zero); sides below 10 call the design helper (stand-in).
 - Antaran bookkeeping 0x646f9 and 0x6474b: three arrays of nine 16-bit counters (0x19117a, 0x19118c, 0x19119e), floor 0.
@@ -564,7 +571,7 @@ code `original/tools/combat_callees.py`):
 
 **Still stand-ins:** the relations and monster wrappers 0xf975c / 0xf9711 (a game-type test, then the diplomacy change and the monster event;
 in a network game they send a message instead), the end message 0x40d40 (text), the colony destruction 0xdcdac (messages, leader handling, home
-planet and queue clearing), the building removal 0x145ea and the damage-record routine 0xdd2f2, the net apply 0x3868f, the design structure helper.
+planet and queue clearing), the building removal 0x145ea and the damage-record routine 0xdd2f2, the design structure helper.
 
 **Played battles** (headless, exact English 1.31 install, 2026-12-15; `combat_spot.py prepare colony|bombs`, picking the planet in the select-combat dialog):
 - **Colony with all four defences** (two human frigates attack the home colony of an AI empire whose frigate had left): the game's mask read 15,
@@ -849,7 +856,7 @@ Done in #119 (2026-12-15): the colony entry (section 7g), the tech lookups, offi
 
 Done in #187 part 5 (2026-12-17): the colony destruction, the building removal with the colony recalculation and the whole attack on a beaten colony (section 7h).
 
-Still open (stays in #105): the stand-ins listed in section 7g (relations / monster wrappers, end message, net apply, design structure helper), the boarding helpers 0x388ce, 0x388e7; the pre-fire specials 0x3b332; the beam routine's reflection part; the callers that use the effect kinds 3 and 4 (engine explosions; the kinds themselves are checked); the animation of the effect and the launch animation 0xaf37e (they only draw); the facing arctangent 0x1384b9; and more played battles (unequal fleets with leaders, tactical combat).
+Still open (stays in #105): the stand-ins listed in section 7g (relations / monster wrappers, end message, design structure helper), the boarding helpers 0x388ce, 0x388e7; the pre-fire specials 0x3b332; the beam routine's reflection part; the callers that use the effect kinds 3 and 4 (engine explosions; the kinds themselves are checked); the animation of the effect and the launch animation 0xaf37e (they only draw); the facing arctangent 0x1384b9; and more played battles (unequal fleets with leaders, tactical combat).
 
 ## 15. C++ port (issue #120)
 

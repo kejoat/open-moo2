@@ -207,8 +207,8 @@ struct CampaignCombatEnv {
     std::function<int(int ship)> design_structure = [](int) { return 0; };  // structure of an empire's ship
     std::function<int(int leader)> officer_level = [](int) { return 0; };
     // a lost defence building (0x145EA after the byte: ColonyLoss::remove_building) and colony destruction (0xDCDAC:
-    // ColonyLoss::destroy_colony) on the campaign tables; stand-ins: the end-of-combat message, the monster state, the
-    // Antaran counters, the defender's net
+    // ColonyLoss::destroy_colony) on the campaign tables; the end-of-combat message, the monster state, the
+    // Antaran counters
     std::function<void(int colony, int kind)> building_lost = [](int, int) {};
     std::function<void(int a, int b, int star, int flags, int result)> message = [](int, int, int, int, int) {};
     // The counts of the end-of-combat report (combat.hpp CombatSummary), from the same place as `message`.
@@ -216,7 +216,6 @@ struct CampaignCombatEnv {
     std::function<void(int colony)> destroy_colony = [](int) {};
     std::function<void(int side, int x, int other)> monster = [](int, int, int) {};
     std::function<void(int hull, bool defence)> antaran = [](int, bool) {};
-    std::function<int(int flag)> net_apply = [](int) { return 0; };
     // the extra star's ships by hull class; the loader writes the largest one it adds into the counter
     std::function<std::array<int, 9>()> home_ships = [] { return std::array<int, 9>{0, 0, 0, 0, 1}; };
 };

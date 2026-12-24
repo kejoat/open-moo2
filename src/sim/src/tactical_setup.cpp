@@ -24,7 +24,6 @@ using namespace rule_read;
 Expected<TacticalSetupRules, std::string> TacticalSetupRules::from_rule_file(const RuleFile& f) {
     TacticalSetupRules r;
     OPENMOO2_TRY(matrix(f, "combat.hull_internal", r.hull_internal, 0, 30000));
-    OPENMOO2_TRY(row(f, "combat.net_chance", r.net_chance, -32768, 32767));
     OPENMOO2_TRY(matrix(f, "combat.home_ship", r.home_ship, 0, 30000));
     OPENMOO2_TRY(matrix(f, "combat.home_special", r.home_special, 0, 39));
     OPENMOO2_TRY(matrix(f, "combat.home_jammer", r.home_jammer, 0, 39));
@@ -823,7 +822,7 @@ int Setup::apply_net() {
     Combat cmb(cs_, *c_.combat);
     int all = 1;
     for (int i = 1; i < cs_.count; ++i) {
-        const int chance = c_.setup->net_chance[static_cast<std::size_t>(std::min<int>(S.u8(i, sf::hull_class), 8))];
+        const int chance = c_.combat->net_chance[static_cast<std::size_t>(std::min<int>(S.u8(i, sf::hull_class), 8))];
         if (static_cast<int>(cs_.rng.rnd(100)) > s16(chance)) {
             all = 0;
             continue;
