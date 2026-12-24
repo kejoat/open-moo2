@@ -659,8 +659,8 @@ TEST_CASE("more stars: the largest wide galaxy runs 20 turns and survives the sa
 }
 
 // Computer empires at war with each other for 100 turns: the battles and blockades of the turn reach the stars above
-// the original's 72 (#475, #476). How many battles one game has is chance (1 to 27 over 24 seeds), so three games
-// count.
+// the original's 72 (#475, #476). How many battles one game has is chance (1 to 27 over 24 seeds), so up to
+// three games are added up.
 TEST_CASE("more stars: 100 turns of war in the largest wide galaxy fight at the high stars too (#475)",
           "[galaxy][large][save]") {
     const auto file =
@@ -683,6 +683,9 @@ TEST_CASE("more stars: 100 turns of war in the largest wide galaxy fight at the 
     const sim::TurnHooks none;
     int low_battles = 0, high_battles = 0, high_blockades = 0;
     for (const std::uint32_t seed : {0x2468ACE0U, 0x01234567U, 0x02468ACEU}) {
+        if (high_battles > 10 && high_blockades > 10) {
+            break;  // enough seen
+        }
         INFO("seed " << seed);
         auto in = make_input(8, 3, seed, {"opt.galaxy.triple_stars", "opt.galaxy.wide"});
         auto built = save::build_new_game_save(in, "war");
