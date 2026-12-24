@@ -41,7 +41,7 @@
       "slot": "ft", "ring": 2,
       "en": { "title": "Fan tools", "blurb": "The command-line tool for your own game data: import, archives, viewer." },
       "de": { "title": "Werkzeuge", "blurb": "Das Kommandozeilen-Werkzeug für deine eigenen Spieldaten: Import, Archive, Betrachter." },
-      "pages": []
+      "pages": ["tools/fan-tools"]
     },
     {
       "slot": "md", "ring": 3,

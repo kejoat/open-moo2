@@ -1,0 +1,89 @@
+---
+title: Tools for fans and modders
+description: What the command-line tool openmoo2-tool can do with your own copy of Master of Orion II, three examples to copy, and what you must not publish.
+sidebar:
+  order: 1
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+
+`openmoo2-tool` is a small program for the command line. It comes with OpenMOO2 and looks into **your own** copy of
+Master of Orion II: it finds the game, tells you its version and turns pictures, sounds, texts and saves into files that
+you can open with everyday programs.
+
+:::note[No release yet]
+There is no OpenMOO2 release to download yet. For now you get the tool by
+[building OpenMOO2 from source](https://github.com/kejoat/open-moo2/blob/main/docs/building.md), which is meant for
+developers.
+:::
+
+## What it can do
+
+| You want to | Commands |
+| --- | --- |
+| find your game, see its version and copy its data for OpenMOO2 | `import detect`, `import run`, `import verify` |
+| look into an archive (the `.LBX` files hold nearly all game data) | `lbx list`, `lbx info`, `lbx extract` |
+| save pictures and animations as PNG | `image info`, `image export`, `palette export` |
+| see the fonts, or write your own words with them | `font info`, `font render` |
+| read the texts | `text list`, `text dump` |
+| save sounds and music as WAV | `sound list`, `sound export`, `sound track` |
+| save frames and sound of the films | `video info`, `video frame`, `video export` |
+| look into a save game, or convert it between the original and OpenMOO2 | `save info`, `save dump`, `save sidecar`, `save convert` |
+
+Your game is never changed: the tool only reads it. What it writes goes into the folder you name (and `import run` into
+the data folder of OpenMOO2). It does not overwrite existing files unless you ask for it.
+
+A second program, `openmoo2-viewer`, shows archives, pictures, animations and fonts in a window
+([its page](https://github.com/kejoat/open-moo2/blob/main/docs/tools/viewer.md)).
+
+## Three examples to start with
+
+Open a terminal in the folder that holds the program. In PowerShell write `.\openmoo2-tool` instead of
+`openmoo2-tool`. Replace `C:\Games\Master of Orion 2` with the folder of your own game, and keep the quotation marks.
+
+**1. Which version do I have?** Without further words the tool searches GOG and Steam installations. For any other
+folder or a disc image, name it:
+
+```
+openmoo2-tool import detect
+openmoo2-tool import detect --source "C:\Games\Master of Orion 2"
+```
+
+**2. Save a picture as a PNG file** into a new folder `my-pictures`. The first command lists the pictures of
+an archive, the second saves entry 21:
+
+```
+openmoo2-tool image info "C:\Games\Master of Orion 2\MAINMENU.LBX"
+openmoo2-tool image export "C:\Games\Master of Orion 2\MAINMENU.LBX" 21 --out my-pictures
+```
+
+**3. What is in my save?** Stardate, number of stars and colonies, and the empires of a save of the original (here
+the first save slot):
+
+```
+openmoo2-tool save info "C:\Games\Master of Orion 2\SAVE1.GAM"
+```
+
+Every command explains itself with `--help`, for example `openmoo2-tool image export --help`.
+
+## Read more
+
+- [All commands, page by page](https://github.com/kejoat/open-moo2/blob/main/docs/tools/README.md)
+- [For programs and AI agents](https://github.com/kejoat/open-moo2/blob/main/docs/tools/for-ai-agents.md): `--json`
+  answers, exit codes and error codes
+- [Rule tables for modders](https://github.com/kejoat/open-moo2/blob/main/docs/tools/rule-tables.md): the numbers of the
+  rules as plain text files
+
+## What you must not publish
+
+The program contains no game data. But almost everything it reads out of your files **is** game data, and the game is
+still sold. Do not upload, post or add to a project of your own:
+
+- pictures, palettes, fonts, sounds, music, film frames and film sound;
+- texts and names from the game;
+- saves and their dumps (they hold names).
+
+Keep them for yourself. File names, entry numbers, sizes, counts and checksums are fine to share. The answers of the
+`import` commands show folder paths of your computer, so remove them before you post an answer.
+
+<PageNotes checked="the commands against the development build of openmoo2-tool with own copies of the game (2026-12-24)." words="tool, tools, command line, modding, extract, LBX, pictures, sprites, sounds, music, fonts, texts, save, export, PNG, WAV, AI" />
