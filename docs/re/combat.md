@@ -681,7 +681,8 @@ Not ported: network games (they send messages instead of the screens).
 
 - A retreat order sets the flag +0x4b to 1; the ship leaves at the **start of its next turn** if still alive: removed
   = 5, flag 2, missiles aimed at it pick new targets, and ships it held (stasis, vortex, slowing beams) are released.
-  A speed of 0 clears the order, so an immobile ship cannot leave.
+  A speed of 0 clears the order whenever the speed is worked out, so an immobile ship cannot leave. A black hole does not work it out: rare exception M59 in
+  [`original-bugs.md`](original-bugs.md) (*verified* 2026-12-24, oracle).
 - Any present enemy ship with special 37 blocks retreat for the other sides (0x42a61).
 - Static: the computer player's retreat decision (0x2bba1) compares total hit points with expected damage; it needs the
   retreat option on and no blocker. Before a battle (0xe6caa) a side with ships at a star may withdraw them (mode 9); a
