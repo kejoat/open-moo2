@@ -25,7 +25,10 @@ target_include_directories(lua PRIVATE "${PROJECT_SOURCE_DIR}")
 target_compile_definitions(lua PRIVATE "LUA_USER_H=\"openmoo2_lua_user.h\"" LUA_COMPAT_GLOBAL=0
     # At most 100 nested C calls instead of 200: the main thread of a Windows program has a stack of 1 MiB only, and
     # one level of pcall takes several C++ frames in a debug build.
-    LUAI_MAXCCALLS=100)
+    LUAI_MAXCCALLS=100
+    # At most 20,000 values on Lua's stack instead of 1,000,000: enough for thousands of calls inside each other, and
+    # no single instruction can copy more than that.
+    LUAI_MAXSTACK=20000)
 if(MSVC)
     target_compile_definitions(lua PRIVATE _CRT_SECURE_NO_WARNINGS)
     # Explicit even though it is MSVC's default: never /fp:fast, no contraction to FMA.

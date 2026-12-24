@@ -1,0 +1,10 @@
+--- a/src/ltablib.c
++++ b/src/ltablib.c
+@@ -272,6 +272,7 @@
+ ** index 'b' (according to the order of the sort).
+ */
+ static int sort_comp (lua_State *L, int a, int b) {
++  openmoo2_lua_match_steps(L, 1);  /* OpenMOO2: a bad order of the values makes n * n of them */
+   if (lua_isnil(L, 2))  /* no function? */
+     return lua_compare(L, a, b, LUA_OPLT);  /* a < b */
+   else {  /* function */
