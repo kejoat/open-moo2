@@ -320,7 +320,9 @@ A scene has 480 rows, so its texts, choices and clicks need no new places.
 Changing the window needs nothing new: size, full screen, monitor, the setting and the resolution all come through `lay_out()` in `app::run` once
 per picture, and every screen keeps its place in `canvas_changed()` (the map its middle and scale, lists their first line).
 
-SPEED_HERE
+**Speed,** measured 2026-12-24 on the graphics card in windows that are never shown, a release build with checks, everything from the screen's drawing to the
+finished picture (1 ms or more of it is a pause of test runs): the map of the largest galaxy takes 2.7 ms at 3840x2160 and 3.1 ms at 5120x2160, a battle 4.2 and 5.1 ms.
+A picture may take 16.7 ms at 60 a second. At 1920x1200, where the canvas grew most (768x480 to 960x600), the map went from 2.3 to 2.8 ms and the battle from 3.2 to 4.7 ms.
 
 ## Steps
 
