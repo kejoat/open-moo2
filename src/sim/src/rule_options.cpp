@@ -462,6 +462,12 @@ constexpr std::array<RuleOptionDef, 96> kRegistry{{
      "the first level, which needs 15000. Fix: the window shows what is needed. Only the display.",
      "1.31: Das Forschungsfenster zeigt für jedes wiederholbare Forschungsgebiet 10000 Punkte zu viel: 25000 für die "
      "erste Stufe, die 15000 braucht. Fix: Das Fenster zeigt, was gebraucht wird. Nur die Anzeige."},
+    {"fix.ui.research_turns", F, true, true, "Right number of turns until a breakthrough",
+     "Richtige Rundenzahl bis zum Durchbruch",
+     "1.31: the map shows a chance of 100 % beside about 2 turns, because the turn in which the points pass the cost "
+     "is counted twice. Fix: it is counted once. Only the display.",
+     "1.31: Die Karte zeigt eine Chance von 100 % neben etwa 2 Runden, weil die Runde, in der die Punkte die Kosten "
+     "übersteigen, doppelt zählt. Fix: Sie zählt einmal. Nur die Anzeige."},
     {"fix.ui.score_icons", F, true, true, "Icon rows of the score screen", "Symbolreihen der Punktetafel",
      "1.31: an empire with fewer than 16 inhabitants shows one of another colony in the rest of its row, and fewer "
      "than 16 captured colonists show a wrong race. Fix: both rows show only the right ones.",

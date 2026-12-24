@@ -54,10 +54,12 @@ std::optional<int> Research::turns_until(int player, std::int64_t limit) const {
     if (field_state(player, f) == 3) {
         return 0;
     }
-    return expected_turns(accumulated(player), field_cost(player, f), research_total(player), limit);
+    return expected_turns(accumulated(player), field_cost(player, f), research_total(player), r_.fix_turns_shown,
+                          limit);
 }
 
-std::optional<int> Research::expected_turns(std::int64_t acc, int cost, int rp, std::int64_t limit) noexcept {
+std::optional<int> Research::expected_turns(std::int64_t acc, int cost, int rp, bool exact,
+                                            std::int64_t limit) noexcept {
     if (rp == 0 && acc <= cost) {
         return -1;
     }
@@ -71,7 +73,7 @@ std::optional<int> Research::expected_turns(std::int64_t acc, int cost, int rp, 
             return std::nullopt;
         }
     }
-    std::int64_t total = 0;
+    std::int64_t total = exact && n > 0 ? breakthrough_chance(acc, cost) : 0;
     while (total < 100) {
         acc = s32(acc + rp);
         ++n;

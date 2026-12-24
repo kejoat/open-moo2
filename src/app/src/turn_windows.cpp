@@ -130,7 +130,7 @@ std::unique_ptr<ui::Screen> advisor(Session& session, bool breakthrough) {
         (void)hold_question(session, art.error());
         return none(art.error());
     }
-    const ui::ResearchTurns turns = sim::research_turns(*state, session.viewer, *view);
+    const ui::ResearchTurns turns = sim::research_turns(*state, session.viewer, *view, rules->research.fix_turns_shown);
     const ui::ResearchChances chances = sim::research_chances(*state, session.viewer, *view);
     auto screen = std::make_unique<ui::ResearchBoxScreen>(std::move(*art), std::move(*view));
     screen->set_overlays(&session.overlays, turns, session.language);

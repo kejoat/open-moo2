@@ -86,9 +86,10 @@ struct ResearchBoxView {
     const ResearchState& state, int player, const ResearchRules& rules, std::int32_t column, int target);
 
 // The expected turns of every project of the box at the player's present research, by the estimate the original shows
-// for the running one; nullopt = an empty slot, or no research.
+// for the running one (`exact`: fix.ui.research_turns); nullopt = an empty slot, or no research.
 [[nodiscard]] std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchState& state, int player,
-                                                                              const ResearchBoxView& view);
+                                                                              const ResearchBoxView& view,
+                                                                              bool exact = false);
 
 // The chance in percent that a project is finished at the end of this turn when it is the running one then: the draw of
 // `Research::check_breakthrough` at the empire's present research (#703); nullopt = an empty slot.

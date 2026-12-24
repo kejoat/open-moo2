@@ -88,7 +88,8 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
         }
         slot.remaining = std::max(cost - accumulated, 0);
         slot.cost = cost;
-        slot.next_cost = slot.repeatable ? cost - rules.hyper_step : cost;
+        // What the next breakthrough really takes, whatever is shown.
+        slot.next_cost = slot.repeatable && !rules.fix_repeat_cost_shown ? cost - rules.hyper_step : cost;
         slot.all_lines = free_research || is_special_research_field(field);
         for (ResearchLine& line : slot.lines) {
             // A repeatable field's line carries the numeral, so it never equals the target app's plain name.
@@ -101,7 +102,7 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
 
 // Turns each slot would take at the empire's research points; nothing where that cannot be told.
 std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchState& state, int player,
-                                                                const ResearchBoxView& view) {
+                                                                const ResearchBoxView& view, bool exact) {
     constexpr int kOffPoints = 0xAC;
     std::array<std::optional<int>, kResearchColumns> out{};
     if (player < 0 || player >= state.num_players) {
@@ -110,8 +111,8 @@ std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchSt
     const auto collected = static_cast<std::int32_t>(state.players.u32(player, kOffAccumulated));
     for (std::size_t i = 0; i < out.size(); ++i) {
         if (view.slots[i].present) {
-            out[i] =
-                Research::expected_turns(collected, view.slots[i].next_cost, state.players.i16(player, kOffPoints));
+            out[i] = Research::expected_turns(collected, view.slots[i].next_cost, state.players.i16(player, kOffPoints),
+                                              exact);
             if (out[i] && *out[i] < 0) {
                 out[i].reset();
             }
