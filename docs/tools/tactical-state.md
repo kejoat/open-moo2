@@ -51,7 +51,7 @@ format plus `expect result` / `expect rounds`); a test case is compared with the
 logged (`tactical AUTO battle: end state equal to the original's`, or a warning naming the first difference). Headless:
 
 ```
-openmoo2 --headless --mute --tactical case.case --input-script auto.txt --frames 1200 --tactical-dump end.txt --log info
+openmoo2 --headless --mute --data DIR --tactical case.case --input-script auto.txt --frames 1200 --tactical-dump end.txt --log info
 ```
 
 with `auto.txt` = `at 5 click 300 373` (docs/tools/input-script.md).

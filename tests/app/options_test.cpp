@@ -10,7 +10,11 @@
 
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/first_start.hpp"
+#include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/edition.hpp"
+#include "openmoo2/content/error.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
 
@@ -245,4 +249,41 @@ TEST_CASE("options: both directions of what the configuration file also sets (#3
     CHECK((on.options.fullscreen && on.options.vsync));
     CHECK(on.options.presentation == app::Presentation::classic);
     CHECK(parse({"--print-config"}).options.print_config);
+}
+
+TEST_CASE("options: one decision tells a test run from a person at the screen (#556)", "[app][options]") {
+    const auto machine = [](auto set) {
+        app::Options o;
+        set(o);
+        return app::run_by_machine(o);
+    };
+    CHECK_FALSE(machine([](app::Options&) {}));
+    CHECK_FALSE(machine([](app::Options& o) { o.load = "SAVE1.GAM"; }));
+    CHECK_FALSE(machine([](app::Options& o) { o.mute = true; }));
+    for (const char* seen : {"", "windows", "x11", "wayland,x11", "cocoa"}) {
+        CHECK_FALSE(machine([&](app::Options& o) { o.video_driver = seen; }));
+    }
+    for (const char* unseen : {"dummy", "offscreen", "Offscreen", "x11,dummy"}) {
+        CHECK(machine([&](app::Options& o) { o.video_driver = unseen; }));
+    }
+    CHECK(machine([](app::Options& o) { o.headless = true; }));
+    CHECK(machine([](app::Options& o) { o.frames = 5; }));
+    CHECK(machine([](app::Options& o) { o.input_script = "script.txt"; }));
+    CHECK(machine([](app::Options& o) { o.snap = "a.png"; }));
+    CHECK(machine([](app::Options& o) { o.snap_at.emplace_back(1, "a.png"); }));
+    CHECK(machine([](app::Options& o) { o.window_shot.emplace_back(1, "a.png"); }));
+}
+
+TEST_CASE("options: a test run never takes the player's data folder (#556)", "[app][options]") {
+    if (!content::environment_variable("OPENMOO2_DATA_DIR").empty()) {
+        SKIP("OPENMOO2_DATA_DIR names a folder for this run");
+    }
+    app::Options o;
+    o.headless = true;
+    CHECK_THROWS_AS(app::data_folder(o), content::ImportError);
+    // Asked for the import screen it stops instead of importing into the player's folder.
+    o.import_screen = true;
+    CHECK(app::run_first_start(o, Language::english) == app::FirstStart::failed);
+    o.data_dir = "named";
+    CHECK(app::data_folder(o) == std::filesystem::path("named"));
 }

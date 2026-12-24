@@ -74,9 +74,9 @@ over the game, in the same window. **Cancel** (Esc) goes back with nothing chang
 off). The same screen is `--import-screen` on the command line.
 
 The screen opens by itself only when a person starts the program without usable data. It never opens in headless,
-scripted or direct-entry runs (`--headless`, `--frames`, `--input-script`, `--snap`, `--load`, `--tactical`) or when a
+scripted or direct-entry runs (`--headless`, `--frames`, `--input-script`, `--snap`, an invisible `SDL_VIDEO_DRIVER`, `--load`, `--tactical`) or when a
 data folder is named (`--data`, `OPENMOO2_DATA_DIR`); `--import-screen` opens it on request (add `--import-source PATH`
-to list given sources instead of searching).
+to list given sources instead of searching; a headless or scripted run also needs `--data`).
 
 ## Where things are kept
 

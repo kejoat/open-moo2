@@ -17,7 +17,7 @@
 namespace openmoo2::app {
 
 // True for a start by a person that may be asked: no script, no screenshots, nothing opened directly.
-[[nodiscard]] bool tutorial_may_offer(const Options& options, bool classic) noexcept;
+[[nodiscard]] bool tutorial_may_offer(const Options& options, bool classic);
 
 // What the program knows about the running game; `in_game` false when there is none or it cannot be read.
 [[nodiscard]] TutorialFacts tutorial_facts(const Session& session);

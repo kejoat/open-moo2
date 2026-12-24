@@ -67,12 +67,11 @@ ui::TutorialMark button_mark(const ui::Screen& screen, render::Rect field) {
 }  // namespace
 
 // Whether a plain start may ask about the tutorial (Remake only).
-bool tutorial_may_offer(const Options& o, bool classic) noexcept {
+bool tutorial_may_offer(const Options& o, bool classic) {
     if (o.tutorial_offer) {
         return !classic;  // a test asks for it (--tutorial-offer)
     }
-    return !classic && !o.headless && o.frames == 0 && o.input_script.empty() && o.snap_at.empty() && o.snap.empty() &&
-           o.window_shot.empty() && o.load.empty() && o.tactical.empty() && !o.settings_screen;
+    return !classic && !run_by_machine(o) && o.load.empty() && o.tactical.empty() && !o.settings_screen;
 }
 
 // What the tutorial's steps look at, read from the game.

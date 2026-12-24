@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/config_file.hpp"
@@ -165,6 +166,16 @@ void log_start(const Options& o, std::span<const std::string_view> args, const C
     }
     OPENMOO2_LOG_INFO("start", "{} ({}) starts on {}; mode {}{}; command line:{}", version_string(), kBuildKind,
                       system_info(), mode_name(o), o.headless ? ", headless" : "", line.empty() ? " empty" : line);
+    if (run_by_machine(o)) {
+        OPENMOO2_LOG_INFO(
+            "start",
+            "a test run ({}): the player's own folders are not used, only named ones; saves {}, data {}, "
+            "configuration {}",
+            scripted_run(o) ? "by its options" : std::format("video driver '{}'", o.video_driver),
+            save_folder(o, config.comfort).empty() ? "none" : "named",
+            o.data_dir.empty() && content::environment_variable("OPENMOO2_DATA_DIR").empty() ? "none" : "named",
+            at.file.empty() ? "none" : "named");
+    }
     if (at.file.empty()) {
         OPENMOO2_LOG_INFO("config", "no configuration file: {}", at.why);
         return;
@@ -206,6 +217,11 @@ int main_entry(std::span<const std::string_view> args) {
     if (o.print_config) {
         std::cout << format_config({});
         return 0;
+    }
+
+    o.video_driver = content::environment_variable("SDL_VIDEO_DRIVER");
+    if (o.video_driver.empty()) {
+        o.video_driver = content::environment_variable("SDL_VIDEODRIVER");  // the older name, SDL still takes it
     }
 
     // The configuration file comes before the log, which it sets up; what it has to say is logged below.

@@ -221,7 +221,7 @@ ui::Transition start_again(const Options& options, Session& session) {
 // Quit: writes the auto-save first and asks when that fails.
 ui::Transition leave_program(const Options& options, Session& session) {
     OPENMOO2_LOG_DEBUG("app", "leave the program: in game={}", session.in_game);
-    if (!session.in_game || (options.headless && session.save_dir.empty() && session.auto_save_dir.empty())) {
+    if (!session.in_game || (run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
         return ui::Transition::quit();
     }
     const std::string err = write_auto_save(session);

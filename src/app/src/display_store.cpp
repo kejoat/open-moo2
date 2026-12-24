@@ -103,16 +103,14 @@ std::optional<platform::DisplayMemory> parse_display_memory(std::string_view tex
 DisplayStart start_display(const Options& o) {
     DisplayStart start;
     start.size_given = o.window_size.w > 0;
-    const bool by_machine = o.headless || o.frames > 0 || !o.input_script.empty() || !o.snap.empty() ||
-                            !o.snap_at.empty() || !o.window_shot.empty();
-    if (by_machine) {
+    if (scripted_run(o)) {
         start.fullscreen = o.fullscreen && o.window_shot.empty();
         return start;
     }
     start.fullscreen = o.fullscreen_given ? std::optional{o.fullscreen} : std::nullopt;
     const fs::path dir = !o.keep_dir.empty()        ? content::from_utf8(o.keep_dir)
                          : !o.settings_file.empty() ? content::from_utf8(o.settings_file).parent_path()
-                                                    : fs::path{};
+                                                    : fs::path{};  // a run by a machine that names none
     if (dir.empty()) {
         return start;
     }

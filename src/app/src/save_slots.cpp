@@ -8,6 +8,7 @@
 #include <chrono>
 #include <ctime>
 #include <format>
+#include <span>
 #include <system_error>
 #include <utility>
 
@@ -204,6 +205,41 @@ struct RunningGame {
     decltype(Session::build_waits) build_waits;
 };
 
+// Whether two saves belong to one game: what a game keeps from its first turn to its last is where the stars stand and
+// who its empires are. Two games of one seed with the same names count as one.
+bool same_game(const save::SaveFile& a, const save::SaveFile& b) {
+    const auto place = [](const save::Star& x, const save::Star& y) { return x.x == y.x && x.y == y.y; };
+    const auto empire = [](const save::Player& x, const save::Player& y) {
+        return x.leader == y.leader && x.race == y.race;
+    };
+    const auto used = [](const auto& table, std::size_t count) {
+        return std::span{table}.first(std::min(count, table.size()));
+    };
+    return std::ranges::equal(used(a.stars, a.star_count), used(b.stars, b.star_count), place) &&
+           std::ranges::equal(used(a.players, a.player_count), used(b.players, b.player_count), empire);
+}
+
+// Copies `from` over `to` with its time, through a temporary file; the error text, empty on success.
+std::string copy_whole(const fs::path& from, const fs::path& to) {
+    fs::path tmp = to;
+    tmp += ".tmp";
+    std::error_code ec;
+    fs::copy_file(from, tmp, fs::copy_options::overwrite_existing, ec);
+    if (!ec) {
+        std::error_code time_ec;  // the date only helps to recognise the file
+        if (const auto written = fs::last_write_time(from, time_ec); !time_ec) {
+            fs::last_write_time(tmp, written, time_ec);
+        }
+        fs::rename(tmp, to, ec);
+    }
+    if (!ec) {
+        return {};
+    }
+    std::string reason = ec.message();
+    fs::remove(tmp, ec);
+    return reason;
+}
+
 // Creates the folder of a save; an error text when the program cannot or must not write there.
 std::string prepare_folder(const fs::path& dir) {
     std::string problem = save_folder_problem(dir);
@@ -233,6 +269,7 @@ std::string write_slot(const Session& session, const fs::path& dir, int number, 
         copy.header.raw[save::kBattleSwitchOffset + i] = session.options.battle.*kBattleSwitchFields[i].field ? 1 : 0;
     }
     const fs::path file = game_save_path(session, dir, std::format("SAVE{}", number));
+    keep_other_game(session, file);
     if (std::string err = write_game_save(session, copy, file); !err.empty()) {
         OPENMOO2_LOG_ERROR("app", "slot {} not written to {}: {}", number, log::path_str(file), err);
         return short_message(std::move(err), file);
@@ -255,7 +292,7 @@ fs::path save_folder(const Options& options, const ComfortSettings& settings) {
     if (!settings.save_dir.empty()) {
         return content::from_utf8(settings.save_dir);
     }
-    return options.headless ? fs::path{} : default_saves_dir();
+    return run_by_machine(options) ? fs::path{} : default_saves_dir();
 }
 
 std::vector<fs::path> original_save_folders(const fs::path& data_dir) {
@@ -479,6 +516,36 @@ std::string write_auto_save(const Session& session) {
                       std::move(copy));
 }
 
+void keep_other_game(const Session& session, const fs::path& file) {
+    std::error_code ec;
+    if (!session.save || !fs::is_regular_file(file, ec)) {
+        return;
+    }
+    const bool own = [&] {
+        const log::Quiet quiet;  // a look at the old file is no loading
+        const auto old = save::load_save_with_sidecar(file);
+        return old && same_game(old->save, *session.save);
+    }();
+    if (own) {
+        return;
+    }
+    // The save first; a sidecar kept earlier must not stay beside a save it does not belong to.
+    for (const fs::path& from : {file, save::sidecar_path(file)}) {
+        fs::path backup = from;
+        backup += kBackupSuffix;
+        if (!fs::exists(from, ec)) {
+            fs::remove(backup, ec);
+            continue;
+        }
+        if (const std::string err = copy_whole(from, backup); !err.empty()) {
+            OPENMOO2_LOG_WARN("app", "{} holds another game and is replaced without a backup: {}", log::path_str(from),
+                              err);
+            return;
+        }
+        OPENMOO2_LOG_INFO("app", "{} holds another game: kept as {}", log::path_str(from), log::path_str(backup));
+    }
+}
+
 void shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
     const auto file = [&](int slot) {
         return game_save_path(session, dir, slot == 1 ? std::string{"AUTOSAVE"} : std::format("AUTOSAVE{}", slot));
@@ -497,6 +564,12 @@ void shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
         }
         return !ec;
     };
+    // Only the last file is lost, and only when one moves onto it.
+    const int last = std::clamp(slots, 1, kAutosaveSlotsMax);
+    std::error_code last_ec;
+    if (last == 1 || fs::exists(file(last - 1), last_ec)) {
+        keep_other_game(session, file(last));
+    }
     // From the oldest to the newest, so that no file is overwritten before it has moved.
     for (int slot = std::min(slots, kAutosaveSlotsMax); slot > 1; --slot) {
         std::error_code ec;
@@ -525,6 +598,7 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
     }
     save::SaveFile copy = *session.save;
     copy.header.description = session.language == Language::german ? "Schnellspeicherung" : "Quick save";
+    keep_other_game(session, path);
     std::string err = write_game_save(session, copy, path);
     if (err.empty()) {
         OPENMOO2_LOG_INFO("app", "quick save written: {} (stardate {})", log::path_str(path), copy.header.stardate_x10);

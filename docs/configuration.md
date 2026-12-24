@@ -13,7 +13,15 @@ with any text editor while the program is closed, or change the settings in the 
    `~/Library/Application Support/OpenMOO2` (macOS). Examples: an installation for all users, an AppImage.
 
 The small log beside it (`logs/openmoo2.log`, [`logging.md`](logging.md)) says at every start which file is in use and why.
-Headless runs (tests) have no configuration file unless one of the first two is given.
+Test runs have no configuration file unless one of the first two is given.
+
+## Test runs
+
+A run nobody sits in front of uses **none of the player's folders** (#556): no saves, no data folder, no configuration file, no `window.ini`,
+no hall of fame, no log. It is one with `--headless`, `--frames`, `--input-script`, `--snap`, `--snap-at` or `--window-shot`, or with a
+video driver that shows nothing (`SDL_VIDEO_DRIVER=dummy` or `offscreen`). Only folders you name are used: `--save-dir`, `--data` (or
+`OPENMOO2_DATA_DIR`), `--settings` (or `OPENMOO2_CONFIG_DIR`), `--log-file`. The hall of fame lies beside the named configuration file.
+`--import-screen` stops with an error when no data folder is named. A line in the log (`a test run ...`) says which folders are named.
 
 ## What wins
 

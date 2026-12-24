@@ -15,6 +15,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/galaxy_inputs.hpp"
@@ -397,7 +398,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
     if (!session.files) {
         std::filesystem::path dir;
         try {
-            dir = options.data_dir.empty() ? content::default_data_dir() : content::from_utf8(options.data_dir);
+            dir = data_folder(options);
         } catch (const content::ImportError& e) {
             return Unexpected<std::string>{std::format("no data folder: {} (give one with --data)", e.what())};
         }

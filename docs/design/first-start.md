@@ -25,7 +25,8 @@ picture and rules, and before the import there is none; the Classic flag only de
   special case. The cost: SDL starts twice on a first start.
 - **Automatic only for a person at the keyboard** (`first_start_wanted`): headless, `--frames`, scripts, snapshots,
   `--load`, `--tactical`, `--settings-screen`, a named data folder or `OPENMOO2_DATA_DIR` never open it, so no test or
-  comparison run waits for a person. `--import-screen` asks for it (also headless, for pictures).
+  comparison run waits for a person. `--import-screen` asks for it (also headless, for pictures; then `--data` or
+  `OPENMOO2_DATA_DIR` must name the folder, #556).
 - **State of the data folder:** usable = archives and an import manifest; archives without a manifest = an interrupted
   import (offered again; the importer skips what is already right). The importer refuses a folder that is not its own
   ([`../tools/import.md`](../tools/import.md), "Where the data goes", #319).

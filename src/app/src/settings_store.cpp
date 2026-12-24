@@ -135,8 +135,8 @@ ConfigLocation locate_config(const Options& options, const ConfigPlaces& places)
     if (!places.env_dir.empty()) {
         return all_in(ConfigPlace::environment, places.env_dir, "OPENMOO2_CONFIG_DIR");
     }
-    if (options.headless) {
-        return {.why = "a headless run reads and writes none without --settings or OPENMOO2_CONFIG_DIR"};
+    if (run_by_machine(options)) {
+        return {.why = "a test run reads and writes none without --settings or OPENMOO2_CONFIG_DIR"};
     }
     if (!places.portable.empty()) {
         return all_in(ConfigPlace::portable, places.portable, "portable mode");
@@ -263,6 +263,18 @@ void apply_program_settings(Options& o, const ProgramSettings& s, bool data_dir_
     if (!o.pointer && s.pointer != PointerChoice::automatic) {
         o.pointer = s.pointer == PointerChoice::original ? PointerStyle::original : PointerStyle::system;
     }
+}
+
+// The data folder of a run: the named one, else the user's, which a run by a machine never takes.
+fs::path data_folder(const Options& options) {
+    if (!options.data_dir.empty()) {
+        return content::from_utf8(options.data_dir);
+    }
+    if (run_by_machine(options) && content::environment_variable("OPENMOO2_DATA_DIR").empty()) {
+        throw content::ImportError(
+            "io-error", "a test run does not use the player's data folder (use --data or OPENMOO2_DATA_DIR)");
+    }
+    return content::default_data_dir();
 }
 
 // The saves folder beside the imported data; empty when there is none.

@@ -9,6 +9,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <map>
 #include <string>
 
 #include "../save/synthetic_save.hpp"
@@ -90,11 +92,14 @@ save::Bytes state_of(const app::Session& s) {
 
 }  // namespace
 
-TEST_CASE("save folder: option, then setting, then the user's folder; a headless run has none", "[app][saves]") {
+TEST_CASE("save folder: option, then setting, then the user's folder; a test run has none", "[app][saves]") {
     app::Options options;
     ComfortSettings settings;
     CHECK(app::save_folder(options, settings) == app::default_saves_dir());
     options.headless = true;
+    CHECK(app::save_folder(options, settings).empty());
+    options.headless = false;
+    options.video_driver = "offscreen";  // no --headless, but nobody can see it (#556)
     CHECK(app::save_folder(options, settings).empty());
     settings.save_dir = "from-settings";
     CHECK(app::save_folder(options, settings) == fs::path("from-settings"));
@@ -441,4 +446,112 @@ TEST_CASE("saves: quick saves and the auto-saves of every turn have lists of the
     REQUIRE(lists.size() == 3);
     CHECK(lists[2].slots[1].state == app::SlotState::ready);
     fs::remove_all(other);
+}
+
+namespace {
+
+// The files of a folder that are kept saves, with their contents.
+std::map<std::string, std::string> backups_in(const fs::path& dir) {
+    std::map<std::string, std::string> out;
+    for (const auto& e : fs::directory_iterator(dir)) {
+        if (e.path().extension() == app::kBackupSuffix) {
+            std::ifstream in(e.path(), std::ios::binary);
+            out[e.path().filename().string()] = {std::istreambuf_iterator<char>(in), {}};
+        }
+    }
+    return out;
+}
+
+std::string bytes_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
+
+// Makes the running game another one: its first star stands elsewhere.
+void become_another_game(app::Session& session) {
+    auto other = std::make_shared<save::SaveFile>(*session.save);
+    other->stars[0].x = static_cast<std::uint16_t>(other->stars[0].x + 1);
+    session.save = other;
+}
+
+}  // namespace
+
+TEST_CASE("saves: another game's file is kept once before a slot is written over (#556)", "[app][saves]") {
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        Game g = running_game(classic ? "openmoo2-keep-classic" : "openmoo2-keep-remake", mode);
+        const fs::path slot = g.root / (classic ? "SAVE10.GAM" : "SAVE10.omsave");
+        const std::string kept_name = slot.filename().string() + ".backup";
+        REQUIRE(app::write_auto_save(g.session).empty());
+        const std::string first = bytes_of(slot);
+        const std::string first_sidecar = bytes_of(save::sidecar_path(slot));
+
+        // The same game goes on: nothing is kept.
+        auto later = std::make_shared<save::SaveFile>(*g.session.save);
+        later->header.stardate_x10 += 10;
+        later->players[0].treasury_bc += 5;
+        g.session.save = later;
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(backups_in(g.root).empty());
+        const std::string second = bytes_of(slot);
+        const std::string second_sidecar = bytes_of(save::sidecar_path(slot));
+        REQUIRE(second != first);
+
+        // Another game: the file is kept, with its sidecar in Classic, and no list shows it.
+        become_another_game(g.session);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        auto kept = backups_in(g.root);
+        CHECK(kept.size() == (classic ? 2U : 1U));
+        CHECK(kept[kept_name] == second);
+        if (classic) {
+            CHECK(kept["SAVE10.GAM.openmoo2.backup"] == second_sidecar);
+        }
+        CHECK(bytes_of(slot) != second);
+        const auto lists = app::list_saves(g.session);
+        REQUIRE(lists.size() == 1);
+        CHECK(std::ranges::count(lists.front().slots, app::SlotState::ready, &app::SaveSlot::state) == 1);
+
+        // That game saving again does not touch it; without the end of its name it is the old save again.
+        REQUIRE(app::save_to_slot(g.session, 10, "again").empty());
+        CHECK(backups_in(g.root)[kept_name] == second);
+        fs::rename(g.root / kept_name, slot);
+        if (classic) {
+            fs::rename(g.root / "SAVE10.GAM.openmoo2.backup", save::sidecar_path(slot));
+        }
+        const auto back = save::load_save_with_sidecar(slot);
+        REQUIRE(back.has_value());
+        CHECK(back->save.header.stardate_x10 == later->header.stardate_x10);
+        CHECK(back->warnings.empty());
+    }
+}
+
+TEST_CASE("saves: an unreadable file is kept too, and no foreign sidecar stays beside a kept save", "[app][saves]") {
+    Game g = running_game("openmoo2-keep-damaged", save::SidecarMode::classic);
+    fs::create_directories(g.root);
+    std::ofstream(g.root / "SAVE2.GAM", std::ios::binary) << "no save";
+    std::ofstream(g.root / "SAVE2.GAM.openmoo2.backup", std::ios::binary) << "of an earlier file";
+    REQUIRE(app::save_to_slot(g.session, 2, "mine").empty());
+    const auto kept = backups_in(g.root);
+    REQUIRE(kept.size() == 1);
+    CHECK(kept.at("SAVE2.GAM.backup") == "no save");
+}
+
+TEST_CASE("saves: quick saves and the auto-saves of every turn keep another game too", "[app][saves]") {
+    Game g = running_game("openmoo2-keep-more", save::SidecarMode::modern);
+    const fs::path quick = app::quick_save_path(g.options, g.session);
+    REQUIRE(app::write_quick_save(g.session, quick).empty());
+    const std::string first = bytes_of(quick);
+    for (const char* name : {"AUTOSAVE.omsave", "AUTOSAVE2.omsave"}) {
+        std::ofstream(g.root / name, std::ios::binary) << first;
+    }
+    become_another_game(g.session);
+    REQUIRE(app::write_quick_save(g.session, quick).empty());
+    CHECK(backups_in(g.root).at("QUICKSAVE.omsave.backup") == first);
+    // Two files: the older one falls out and is kept. One file: AUTOSAVE itself is about to be written over.
+    app::shift_auto_saves(g.session, g.root, 2);
+    CHECK(backups_in(g.root).contains("AUTOSAVE2.omsave.backup"));
+    CHECK_FALSE(backups_in(g.root).contains("AUTOSAVE.omsave.backup"));
+    std::ofstream(g.root / "AUTOSAVE.omsave", std::ios::binary) << first;
+    app::shift_auto_saves(g.session, g.root, 1);
+    CHECK(backups_in(g.root).contains("AUTOSAVE.omsave.backup"));
 }

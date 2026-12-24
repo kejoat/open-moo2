@@ -81,7 +81,7 @@ The settings are part of the configuration file `openmoo2.ini` (#318). For playe
 - `app/settings_store.*`: the place (`locate_config`), the first start with the take-over of an older `settings.ini`
   (`create_config`), saving through a temporary file, and `apply_program_settings` (what the command line left open).
 - `app/main_entry.cpp` reads the file before the log is set up and names it in `Options::settings_file`; `run()` uses only that.
-  So tests that call `run()` never see a file of the user, and **headless runs have none** unless `--settings` or
+  So tests that call `run()` never see a file of the user, and **test runs have none** unless `--settings` or
   `OPENMOO2_CONFIG_DIR` is given. Command line flags are applied on top and never written back.
 
 ## The settings screen
