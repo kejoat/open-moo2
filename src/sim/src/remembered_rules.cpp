@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Remembered rules: writes a choice as a word or as its ids, reads it back, and knows the presets of older versions.
+#include "openmoo2/sim/remembered_rules.hpp"
+
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::sim {
+namespace {
+
+constexpr char kLeftOut = '-';  // before a recommended id that the player does not want
+
+// The switches one version brought: Classic's "Recommended" had the first ones, its "All" both. The Remake's
+// "Recommended" had both without the one held back. Ids with spaces between them.
+struct OldStep {
+    std::string_view classic{};
+    std::string_view others{};
+};
+
+// Every version that wrote a choice as a list of ids (2026-12-17 to 2026-12-24), oldest first. This table is closed:
+// a preset is kept as its word since #1027, so a new switch never needs a line here.
+constexpr std::array<OldStep, 16> kOldSteps{{
+    {"fix.design.miniaturization_loop fix.research.ai_pick_nothing_finishable fix.popup.colony_ship_count "
+     "fix.research.chain_self_loop fix.specials.claimed_system_keeps_planets",
+     ""},
+    {"", "fix.combat.explosion_draws fix.combat.screen_independent_rules"},
+    {"fix.colony.repeat_cancel_after_purchase fix.fleets.chain_bounds fix.fleets.consumed_ship_revive "
+     "fix.ui.modem_info_button_disabled fix.ui.no_false_vesa_message fix.ui.no_last_race_button_multiplayer "
+     "fix.ui.race_selection_custom_button fix.ui.redraw_bounds_checks",
+     "fix.galaxy.home_planet_minimum fix.turn.economy_step_first"},
+    {"fix.combat.immobile_ship_end", ""},
+    {"", "fix.economy.job_memory fix.invaders.tables_in_save"},
+    {"fix.combat.out_of_range_reads",
+     "fix.ai.colony_worth_flags fix.combat.damage_quirks fix.design.tech_of_player_zero fix.galaxy.generator_quirks "
+     "fix.galaxy.nebula_kind_repeat fix.newgame.advanced_start_lists fix.research.ai_quirks "
+     "opt.combat.special_destroys_with_initiative"},
+    {"fix.popup.freighter_box", ""},
+    {"fix.ui.no_transport_text fix.ui.panel_after_order", ""},
+    {"fix.popup.colony_numbers", ""},
+    {"fix.ui.battle_report_names", ""},
+    {"fix.ui.panel_place", ""},
+    {"fix.ui.score_icons", ""},
+    {"fix.ui.list_put_back fix.ui.queue_moves", ""},
+    {"fix.ui.load_list_month fix.ui.load_slot_number", ""},
+    {"fix.combat.battle_signs",
+     "fix.combat.black_hole_retreat fix.combat.broken_weapon_fires fix.combat.capture_crew fix.combat.captured_retreat "
+     "fix.combat.jump_breaks_beam fix.combat.jump_reach fix.combat.planet_range fix.combat.raid_last_system "
+     "fix.combat.ship_without_shots fix.combat.sphere_reach fix.combat.system_exact_damage "
+     "fix.combat.turn_missile_warning fix.invaders.bomb_arc"},
+    {"fix.colony.base_needs_place fix.colony.bought_item_locked fix.colony.settler_job_check "
+     "fix.design.refit_condition fix.fleets.settlers_together fix.ui.lone_repeat fix.ui.points_after_landing "
+     "fix.ui.repeat_cost_shown fix.ui.research_turns",
+     "fix.colony.garrison_limit fix.colony.spy_without_room fix.diplomacy.surrender_technologies "
+     "fix.economy.food_from_production fix.economy.scrap_count fix.galaxy.lone_wormhole fix.galaxy.nebula_mark "
+     "fix.galaxy.neighbour_promise fix.research.first_turn_points fix.research.repair_tech_offer "
+     "opt.ui.refit_price_shown"},
+}};
+constexpr std::string_view kOldHeldBack = "fix.colony.garrison_limit";  // never in the Remake's "Recommended"
+
+// Calls `use` for every id of a line of the table.
+template <class Use>
+void each_id(std::string_view line, Use use) {
+    while (!line.empty()) {
+        const std::size_t space = std::min(line.find(' '), line.size());
+        use(line.substr(0, space));
+        line.remove_prefix(std::min(space + 1, line.size()));
+    }
+}
+
+bool has(const std::vector<std::string>& ids, std::string_view id) {
+    return std::ranges::find(ids, id) != ids.end();
+}
+
+// The preset a list of ids was in the version that wrote it, if it was one.
+std::optional<RulePreset> old_preset(RuleMode mode, std::vector<std::string> ids) {
+    std::ranges::sort(ids);
+    std::vector<std::string> recommended;
+    std::vector<std::string> all;  // Classic only
+    const auto same = [&ids](std::vector<std::string> preset) {
+        std::ranges::sort(preset);
+        return preset == ids;
+    };
+    for (const OldStep& step : kOldSteps) {
+        each_id(step.classic, [&](std::string_view id) {
+            recommended.emplace_back(id);
+            all.emplace_back(id);
+        });
+        each_id(step.others, [&](std::string_view id) {
+            if (mode == RuleMode::remake && id != kOldHeldBack) {
+                recommended.emplace_back(id);
+            } else if (mode == RuleMode::classic && id.starts_with("fix.")) {
+                all.emplace_back(id);
+            }
+        });
+        if (same(recommended)) {
+            return RulePreset::recommended;
+        }
+        if (mode == RuleMode::classic && same(all)) {
+            return RulePreset::all;
+        }
+    }
+    return std::nullopt;
+}
+
+// The preset a remembered choice names: its word, nothing at all ("None"), or a list that was a preset once.
+std::optional<RulePreset> named_preset(RuleMode mode, const std::vector<std::string>& remembered) {
+    if (remembered.empty()) {
+        return RulePreset::none;
+    }
+    if (remembered.size() == 1) {
+        for (const RulePreset preset : {RulePreset::none, RulePreset::recommended, RulePreset::all}) {
+            if (remembered.front() == to_string(preset) && (preset != RulePreset::all || mode == RuleMode::classic)) {
+                return preset;
+            }
+        }
+    }
+    return old_preset(mode, remembered);
+}
+
+// The ids an own choice knew although it does not say so: those of the versions up to the newest id it has.
+std::vector<std::string> known_to_old_list(const std::vector<std::string>& ids) {
+    std::vector<std::string> known;
+    std::vector<std::string> until_now;
+    for (const OldStep& step : kOldSteps) {
+        bool newest = false;
+        for (const std::string_view line : {step.classic, step.others}) {
+            each_id(line, [&](std::string_view id) {
+                until_now.emplace_back(id);
+                newest = newest || has(ids, id);
+            });
+        }
+        if (newest) {
+            known = until_now;
+        }
+    }
+    // A list without any of them tells nothing: then only what came after the table is new.
+    return known.empty() ? until_now : known;
+}
+
+}  // namespace
+
+std::vector<std::string> remembered_form(std::span<const RuleOptionDef> registry, RuleMode mode,
+                                         const std::vector<std::string>& enabled) {
+    const RulePreset preset = detect_preset(registry, mode, enabled);
+    if (preset != RulePreset::custom) {
+        return {std::string{to_string(preset)}};
+    }
+    std::vector<std::string> out = enabled;
+    for (const std::string& id : preset_options(registry, mode, RulePreset::recommended)) {
+        if (!has(enabled, id)) {
+            out.push_back(kLeftOut + id);
+        }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+RememberedRules read_remembered(std::span<const RuleOptionDef> registry, RuleMode mode,
+                                const std::vector<std::string>& remembered) {
+    RememberedRules out;
+    if (const auto preset = named_preset(mode, remembered)) {
+        out.enabled = preset_options(registry, mode, *preset);
+        OPENMOO2_LOG_DEBUG("sim", "remembered rules: preset {}, {} options on", to_string(*preset), out.enabled.size());
+        return out;
+    }
+    // An own choice: what it switches on, and what it knows and leaves out.
+    std::vector<std::string> on;
+    std::vector<std::string> known;
+    for (const std::string& entry : remembered) {
+        if (entry.starts_with(kLeftOut)) {
+            known.push_back(entry.substr(1));
+        } else {
+            on.push_back(entry);
+        }
+    }
+    if (known.empty()) {
+        known = known_to_old_list(on);
+    }
+    out.enabled = sanitize_rule_options(registry, mode, std::move(on), &out.dropped);
+    for (std::string& id : preset_options(registry, mode, RulePreset::recommended)) {
+        if (!has(out.enabled, id) && !has(known, id)) {
+            out.newer.push_back(std::move(id));
+        }
+    }
+    OPENMOO2_LOG_DEBUG("sim", "remembered rules: own choice, {} options on, {} recommended ones are newer",
+                       out.enabled.size(), out.newer.size());
+    return out;
+}
+
+}  // namespace openmoo2::sim

@@ -122,9 +122,10 @@ struct ComfortSettings {
     AccessSettings access{};
     KeyBindings keys{};  // the player's own keys (#299)            // Modern: accessibility (#297), all off by default
     Widescreen widescreen = Widescreen::crisp;
-    // The rule options of the player's last new game, per mode (sorted ids; an empty list = "None"), offered again in
-    // the next Rules window (open-decisions A1). Unset = never chosen: the mode's default preset. This only
-    // pre-selects; the rules of a game are still chosen in the window and stored in its sidecar.
+    // The rules of the player's last new game, per mode, offered again in the next Rules window (open-decisions A1):
+    // the word of a preset, or ids, with a minus before those left out (sim/remembered_rules.hpp, #1027); an empty list
+    // = "None". Unset = never chosen: the mode's default preset. This only pre-selects; the rules of a game are still
+    // chosen in the window and stored in its sidecar.
     std::optional<std::vector<std::string>> last_rules_classic{};
     std::optional<std::vector<std::string>> last_rules_remake{};
     // The player's build lists (#295), in his order. The switch is ComfortFeatures::build_lists.

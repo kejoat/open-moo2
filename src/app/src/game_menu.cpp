@@ -430,7 +430,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
         return Unexpected<std::string>{warning.error()};
     }
     const auto slots = std::make_shared<std::array<SaveSlot, kSaveSlots>>(list_saves(session).front().slots);
-    const MultiplayerListFixes fixes = multiplayer_list_fixes(session.last_rules_classic);
+    // Before the first new Classic game nothing is chosen: the original's list.
+    const MultiplayerListFixes fixes = multiplayer_list_fixes(
+        session.last_rules_classic ? std::optional{remembered_rules(session, sim::RuleMode::classic)} : std::nullopt);
     OPENMOO2_LOG_DEBUG("app", "saves for several: fixes month={} slot number={}", fixes.month, fixes.slot_number);
     ui::MultiplayerLoadScreen::Rows rows;
     for (std::size_t i = 0; i < rows.size(); ++i) {
