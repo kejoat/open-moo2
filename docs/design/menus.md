@@ -146,7 +146,6 @@ A rule option needs none of this: it appears in the Rules window by itself. The 
 | Issue | Setting | Where |
 |---|---|---|
 | #698 | area each empire controls | Interface, Galaxy map, after the range of the ships |
-| #700 | key: fill the free design slots | an action of the keys page; a switch, if any: Controls, Keys |
 | #701 | tax rate on the main screen | Interface, Galaxy map, at the end |
 | #702 | settlers in the turn summary | Interface, Messages, after the turn summary |
 | #703 | chance of a breakthrough | Interface, Lists and boxes, after the turns per project |
@@ -257,14 +256,15 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 3 | keys for idle colonies and fleets | `keys_idle` | F |
 |  | 4 | keys for the ships of a fleet | `keys_fleets` | F |
 |  | 5 | all ships of a battle wait (Shift + W) | `battle_wait_all` | new (#699) |
-| Mouse | 6 | the game's pointer or the system's | `pointer` | - |
-|  | 7 | wheel moves lists | `wheel_lists` | F |
-|  | 8 | map moves at the edge | `edge_scroll` | F |
-|  | 9 | map zooms without steps (#600) | `seamless_zoom` | F |
-|  | 10 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
-|  | 11 | a click on a star opens the colony | `game_auto_select_colony` | O |
+|  | 6 | key that fills the free ship designs (#700) | `design_fill` | new |
+| Mouse | 7 | the game's pointer or the system's | `pointer` | - |
+|  | 8 | wheel moves lists | `wheel_lists` | F |
+|  | 9 | map moves at the edge | `edge_scroll` | F |
+|  | 10 | map zooms without steps (#600) | `seamless_zoom` | F |
+|  | 11 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
+|  | 12 | a click on a star opens the colony | `game_auto_select_colony` | O |
 
-11 rows, 2 headings.
+12 rows, 2 headings.
 
 ### Interface
 
