@@ -384,6 +384,11 @@ struct TurnHooks {
     // (-1: the star is meant) and the star. No effect on the simulation; without a hook nothing is shown.
     std::function<void(TurnState&, EconomyState& tables, int attacker, int defender, int colony, int star)>
         battle_attacked{};
+    // Step 25, before that popup: a computer empire attacks as it had planned in secret, and its leader tells the human
+    // `defender` why (diplomacy message `message`, a statement without consequences: the war was declared in step 14).
+    // Returns how many wordings the player's texts have for it: the scene draws with them (draw_message_scene). 0, or
+    // without a hook: nothing is shown and nothing drawn.
+    std::function<int(TurnState&, EconomyState& tables, int attacker, int defender, int message)> battle_speech{};
     // Step 25, after such a battle: the ships the human `defender` had there were no warships and are lost.
     std::function<void(TurnState&, EconomyState& tables, int defender)> noncombat_lost{};
     // Step 25, after an auto-resolve battle with a human side (Tactical Combat off): the box with the counts of both

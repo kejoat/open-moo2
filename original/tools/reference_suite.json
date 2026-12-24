@@ -234,6 +234,17 @@
    }
   },
   {
+   "id": "attack-speech",
+   "why": "the leader's scene before an attack planned in secret: played, saved, an older save, Classic, a missing file (#870)",
+   "tests": [
+    "attack speech: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_SPEECH_SAVE": "refs:battle-save/planned-attack.GAM"
+   }
+  },
+  {
    "id": "wide-game",
    "why": "games for 13 empires: the same game in both records, 40 turns with saving and loading, a battle with empire 12, Classic refuses (#573)",
    "tests": [
@@ -483,6 +494,16 @@
    ],
    "env": {
     "OPENMOO2_TURN_STEPS": "refs:turn-steps/bugs-652-b"
+   }
+  },
+  {
+   "id": "turn-steps-planned-attack",
+   "why": "turns with an attack planned in secret on the human: every reason, every treaty; the draws of the leader's scene (#870)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/planned-attack"
    }
   },
   {

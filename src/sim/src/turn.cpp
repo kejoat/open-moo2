@@ -2231,6 +2231,9 @@ void battle_step(Ctx& c) {
                 c.hooks.battle_attacked(ts, st, attacker, defender, colony, star);
             }
         };
+        be.speech = [&c, &ts, &st](int attacker, int defender, int message) {
+            return c.hooks.battle_speech ? c.hooks.battle_speech(ts, st, attacker, defender, message) : 0;
+        };
         be.noncombat_lost = [&c, &ts, &st](int owner) {
             if (c.hooks.noncombat_lost) {
                 c.hooks.noncombat_lost(ts, st, owner);

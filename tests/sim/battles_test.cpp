@@ -7,6 +7,7 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <string>
 #include <vector>
 
 using namespace openmoo2::sim;
@@ -293,4 +294,66 @@ TEST_CASE("battles: a paid monster leaves the human's colony; without money or a
         CHECK(sent == (t.paid ? std::vector<std::pair<int, int>>{{0, t.answer}} : std::vector<std::pair<int, int>>{}));
         CHECK(s.players.u32(1, 0x32) == static_cast<std::uint32_t>(t.paid ? t.treasury - 500 : t.treasury));
     }
+}
+
+TEST_CASE("battles: a computer empire that attacks as planned says why, before the popup (#870)", "[sim][battles]") {
+    constexpr int kPlanet = 0x7C7, kReason = 0x7C9, kAgainst = 0x7CA, kHumanControl = 100;
+    // The calls of the human's side, and the generator after the search with this answer of the scene.
+    struct Seen {
+        std::vector<std::string> calls{};
+        std::uint32_t seed = 0;
+        bool operator==(const Seen&) const = default;
+    };
+    const auto run = [](int against, int wordings, std::uint32_t* drawn) {
+        EconomyState s = two_empires(false);
+        s.players.w8(1, 0x28, kHumanControl);
+        s.players.w16(0, kPlanet, 7);
+        s.players.w8(0, kReason, 0x70);
+        s.players.w8(0, kAgainst, against);
+        warship(s, 0, 0, kStar);
+        warship(s, 1, 0, kStar);
+        Seen out;
+        BattleEnv env;
+        env.strength = [](int, int) { return 100; };
+        env.bomb_strengths = [](int) { return std::array<int, 4>{50, 50, 50, 50}; };
+        env.colony_value = [](int, int) { return 10; };
+        env.speech = [&](int attacker, int defender, int message) {
+            CHECK(attacker == 0);
+            CHECK(defender == 1);
+            CHECK(message == 0x70);
+            out.calls.emplace_back("speech");
+            if (drawn != nullptr) {
+                Rng rng = s.rng;  // the tune, the text prepared, the text shown
+                (void)rng.rnd(3);
+                (void)rng.rnd(static_cast<std::uint32_t>(wordings));
+                (void)rng.rnd(static_cast<std::uint32_t>(wordings));
+                *drawn = rng.seed();
+            }
+            return wordings;
+        };
+        env.attacked = [&](int, int, int, int) {
+            out.calls.emplace_back("popup");
+            out.seed = s.rng.seed();
+        };
+        env.strategic = [&](const BattleFight&) {
+            out.calls.emplace_back("battle");
+            return -1;
+        };
+        BattleSearch bs(s, 8, 1, 0, env);
+        bs.run();
+        CHECK(s.players.i16(0, kPlanet) == -1);  // the plan is used up
+        CHECK(s.players.i8(0, kAgainst) == -1);
+        return out;
+    };
+    std::uint32_t drawn = 0;
+    const Seen planned = run(1, 3, &drawn);
+    CHECK(planned.calls == std::vector<std::string>{"speech", "popup", "battle"});
+    CHECK(planned.seed == drawn);
+    const Seen silent = run(1, 0, nullptr);  // nobody shows the scene: nothing is drawn
+    CHECK(silent.calls == planned.calls);
+    CHECK(silent.seed != planned.seed);
+    // A second plan carries nobody's number: the original clears it with the first one and never writes it again.
+    const Seen other = run(0xFF, 3, nullptr);
+    CHECK(other.calls == std::vector<std::string>{"popup", "battle"});
+    CHECK(other.seed == silent.seed);
 }

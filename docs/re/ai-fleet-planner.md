@@ -317,7 +317,8 @@ to be there at that turn). For every empire k (last first) with the enemy byte p
 colonised by k (star +0x38 bit k) whose first mark is still 0 gets all ten marks. The planner then fills the monster
 table: per star the owner of the last monster (owner 8 and above) in orbit there.
 
-**Invasion plan** (0xDB257): the target planet (player +0x7C7, -1 none) and its owner (+0x7CA).
+**Invasion plan** (0xDB257): the target planet (player +0x7C7, -1 none) and its owner (+0x7CA; nothing writes it: 0 from the
+start of a game, -1 after the first plan was used, [`diplomacy-audience.md`](diplomacy-audience.md)).
    (When the target's owner is nobody (-1), the declaration works on the memory in front of the empire table; seen once
    in the oracle in 6000 turns, the port leaves these writes out and is otherwise equal.)
 1. While the empire's war level (0xD1006, worst treaty 4..6 towards a contacted empire) is above 0, the target is

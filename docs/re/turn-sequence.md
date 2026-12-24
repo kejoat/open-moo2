@@ -759,6 +759,8 @@ does not answer), and the tables after the turn of the three turn pairs stay byt
      without the trait byte +0x8B9 first), else among the sides.
    - The defender is the target side or the colony's owner (whose +0x204 = attacker); side 12 at a human colony asks
      the human first (hook, default: refuses).
+   - An attack a computer empire had planned in secret on a human opens with its leader's scene, which draws three numbers (hook
+     `TurnHooks::battle_speech`, [`diplomacy-audience.md`](diplomacy-audience.md) "Before an attack planned in secret"); then the popup.
 4. **One battle** (`battle_outcome`): the attacker's +0x717 + defender byte is cleared; both fleets in orbit (the
    defenders in reverse order); `combat_choose_mode` sets the empire flags of both sides and runs the **auto-resolve
    battle** (0x40148, [`combat.md`](combat.md) 7f) when Tactical Combat is off or **no side is human** (so battles
