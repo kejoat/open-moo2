@@ -4,7 +4,7 @@
 
 A game may later have 13 empires, then 8 is an empire and no longer the invaders. So the code asks
 `layout_of(players)` (openmoo2/sim/empire_layout.hpp) and never compares an owner, a side or a kind of people with a
-number from 7 to 15, nor cuts an empire's number with `& 7`. The check goes by the names of the variables. What the
+number from 7 to 15, neither keeps such a number in a constant (`kControlSide = 11`) nor writes it into a record, nor cuts an empire's number with `& 7`. The check goes by the names of the variables. What the
 program keeps per empire while it runs is a `PerEmpire<T>` or an `EmpireMask`, and a loop over it ends at the game's own
 number: arrays of eight, loops of eight over an empire, constants with the number of empires and the layout of eight
 empires by name are refused. Fields with an entry or a bit per empire (the lists in
@@ -38,6 +38,10 @@ RULES = (
     ("an owner or side set to a number", re.compile(rf"\b{NAMES} = {NUMBER}[;,)]")),
     ("the kind of a people word compared with a number",
      re.compile(rf"& (?:0xFU?|kPopRace)\) {OPERATOR} {NUMBER}")),
+    ("a side written into a record as a number",
+     re.compile(rf"\.w(?:8|16)\([^;]*\b(?:\w+::)*\w*[oO]wner, {NUMBER}\)")),
+    ("a side with a constant of its own", re.compile(
+        rf"\bconstexpr [^;(]*\bk\w*(?:Side|Owner|Monster|Guardian|Invader|Antaran)s? = {NUMBER}")),
     ("an empire's number cut to three bits", re.compile(rf"\b(?:{NAMES}|{FIELDS}) & 7U?\b")),
 )
 CUT_BIT = re.compile(r"(?:1U? << (?![^;]*special_index)[^;]*& 0xFFU?\b"
