@@ -64,6 +64,7 @@ private:
     std::size_t next_ = 0;
     std::size_t turn_ = 0;
     std::string problem_{};
+    std::string other_build_{};  // a sentence when another build of this version recorded the game
 };
 
 }  // namespace openmoo2::app

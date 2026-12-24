@@ -20,6 +20,9 @@ target_compile_definitions(openmoo2_tests PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT
 catch_discover_tests(openmoo2_tests PROPERTIES ENVIRONMENT_MODIFICATION
                      "SDL_AUDIO_DRIVER=set:dummy;SDL_AUDIODRIVER=set:dummy;OPENMOO2_MUTE=set:1;SDL_VIDEO_DRIVER=set:offscreen;LSAN_OPTIONS=set:suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp:print_suppressions=0")
 
+# The number of the build is that of its sources (#943); a hidden test, since only here both belong together.
+add_test(NAME build_number COMMAND openmoo2_tests "[.build-number]")
+
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
     # Layer order and SDL3 rule (ADR 0005); also run by CI directly.

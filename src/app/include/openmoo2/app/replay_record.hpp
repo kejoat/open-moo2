@@ -57,7 +57,7 @@ struct ReplayEntry {
 
 // A recorded game: where it starts and what happened.
 struct ReplayRecord {
-    std::string version{};  // of the program that recorded
+    std::string version{};  // of the program that recorded: full_version(); before #943 without the build
     std::string rules_hash{};
     std::uint32_t language = 0;  // of the game data: a turn takes names from them
     std::vector<std::string> options{};

@@ -132,6 +132,13 @@ Files, sizes and bug reports: [`logging.md`](logging.md); which level for what: 
 `--log info,platform=debug` or the environment variable `OPENMOO2_LOG`, breadcrumbs with `OPENMOO2_LOG_SCOPE`),
 `openmoo2/core/crash.hpp` (report with stack trace, breadcrumbs and last log lines; minidump on Windows).
 
+## The number of the build
+
+Two builds between two releases have the same version. So every build also has a number (#943): the first ten digits of a SHA-256 over the
+program's sources (`src`) and rule tables (`data/rules`), without carriage returns, so the same sources have the same number on every
+system. `cmake/BuildNumber.cmake` makes it at every build, without git, and writes its file only when the number changed. The log, the
+crash report, `openmoo2 --version` and recordings show it (`full_version()`); saves, the setup and `openmoo2-tool` show the version alone.
+
 ## Release packages
 
 The Windows setup (Inno Setup 7, per user, portable option, unattended mode, start menu entries for Remake and Classic)
