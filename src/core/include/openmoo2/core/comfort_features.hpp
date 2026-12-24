@@ -198,8 +198,11 @@ inline constexpr std::array<ComfortFlag, 44> kComfortFlags{{
      "{undo} on the map, a colony or the colonies list takes back the last order of the turn.",
      "{undo} auf der Karte, bei einer Kolonie oder in der Kolonieliste nimmt den letzten Befehl zurück."},
     {"replays", &ComfortFeatures::replays, "Record the game", "Spiel aufzeichnen",
-     "Records the game in its save; {replay} on the map plays it again, only to watch.",
-     "Zeichnet das Spiel im Spielstand auf; {replay} auf der Karte spielt es zum Zusehen noch einmal ab."},
+     "Records the game in its save; {replay} on the map plays it again, only to watch. Off: no new recording begins, "
+     "one "
+     "already begun goes on.",
+     "Zeichnet das Spiel im Spielstand auf; {replay} auf der Karte spielt es zum Zusehen noch einmal ab. Aus: Es "
+     "beginnt keine neue Aufzeichnung, eine begonnene läuft weiter."},
     {"turn_warning", &ComfortFeatures::turn_warning, "Ask before a forgotten order", "Frage bei vergessenem Auftrag",
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
      "Fragt vor dem Ende des Spielzugs nach, wenn eine Kolonie nichts baut oder nichts erforscht wird."},
