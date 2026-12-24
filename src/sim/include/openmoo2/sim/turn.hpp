@@ -291,7 +291,7 @@ struct TurnState {
     // nothing but the one of `kSpyPlanetHigh`.
     std::vector<std::array<std::uint8_t, kSpyReportBytes>> spy_reports{};
     // Save 0x31FD1..0x31FD9: one bit per star, set when the star has no colonise question left in this turn (step 18
-    // clears them). The save has room for 72 stars; the bits of higher stars live in memory only.
+    // clears them). The original's save has room for 72 stars; the bits of higher stars stand in its reserved block.
     std::array<std::uint8_t, 32> colonise_done{};
     // History block (save 0x31C06..0x31C0F): the next write position of the graph arrays (the "turn number", wraps at
     // 350) and the four graph scales (population, buildings, ships, known technology).
