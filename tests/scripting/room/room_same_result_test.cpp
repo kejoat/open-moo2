@@ -52,7 +52,7 @@ std::string run_reference() {
 
 }  // namespace
 
-TEST_CASE("closed room: the same result as recorded", "[scripting][room][determinism]") {
+TEST_CASE("script room: the same result as recorded", "[scripting][room][determinism]") {
     const std::string actual = run_reference();
     const std::string expected = read_text(OPENMOO2_SOURCE_DIR "/tests/scripting/data/determinism.expected");
     if (actual != expected) {
@@ -62,7 +62,7 @@ TEST_CASE("closed room: the same result as recorded", "[scripting][room][determi
     CHECK(run_reference() == actual);
 }
 
-TEST_CASE("closed room: another language of the system changes nothing", "[scripting][room][determinism]") {
+TEST_CASE("script room: another language of the system changes nothing", "[scripting][room][determinism]") {
     const std::string before = run_reference();
     // Whatever of these the system has; order and classes of letters must stay the same.
     for (const char* name : {"de_DE.UTF-8", "German_Germany.1252", "tr_TR.UTF-8"}) {
