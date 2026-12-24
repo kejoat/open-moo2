@@ -18,6 +18,7 @@
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/invaders.hpp"
 
 namespace openmoo2::app {
@@ -39,11 +40,12 @@ struct ReplayEntry {
         turn,    // a turn end that is computed again, with the checksum of the game after it
         taken,   // a turn in which the player decided something (battles, the council): taken as it was
         change,  // what the program changed by itself (marks of the screens)
+        jobs,    // the job values the next order or turn begins with (#1028), where a player would have others
     };
     Kind kind = Kind::order;
     std::uint32_t stardate = 0;  // x 10, before the step
     std::uint32_t rng = 0;       // the generator after the step
-    // order: the text. turn: nothing. taken, change: the patch.
+    // order: the text. turn: nothing. taken, change: the patch. jobs: the values as text (job_memory.hpp).
     ReplayBytes data{};
     // turn, taken
     std::uint16_t options = 0;  // the switches of the original's settings, one bit each
@@ -98,6 +100,9 @@ public:
     void load(const Session& session, std::span<const std::uint8_t> bytes);
     // Before an order or a turn: the recording catches up with the game (starting one when there is none).
     void catch_up(const Session& session);
+    // Before ordered() and turned(), only without fix.economy.job_memory: the job values the step began with and those
+    // it left (sim::JobMemory, #718). `fresh`: the session had none of its own, they are those of a load.
+    void jobs(const Session& session, const sim::JobMemory& before, bool fresh, const sim::JobMemory& after);
     void ordered(const Session& session, const sim::Command& command);
     // After a turn end. `entry` holds what the turn was given; `before` is the game it started from.
     void turned(const Session& session, ReplayEntry entry, const save::SaveFile& before);
@@ -120,6 +125,10 @@ private:
 
     std::optional<ReplayRecord> record_{};
     std::shared_ptr<const save::SaveFile> anchor_{};  // the game after the last entry
+    // The job values somebody has who plays the recording up to here: those of a load after an image of the game, else
+    // what the last step left. Not known (nothing) when the recording came out of a save or was taken back.
+    bool player_fresh_ = false;
+    std::optional<sim::JobMemory> player_jobs_{};
 };
 
 }  // namespace openmoo2::app

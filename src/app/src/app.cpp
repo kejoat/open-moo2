@@ -1610,7 +1610,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     // Whether the order drew random numbers matters to the undo.
     const std::uint32_t generator = state->rng.seed();
     const auto rules = make_turn_rules(*session.rules, active_rule_options(session));
-    state->economy_shell.job_memory = jobs_remembered(session, *state, *rules);
+    const sim::JobMemory jobs_before = jobs_remembered(session, *state, *rules);
+    const bool fresh_jobs = !own_jobs(session);
+    state->economy_shell.job_memory = jobs_before;
     sim::CommandResult result = sim::apply_command(*state, *rules, command);
     // The answer to a star name quotes it.
     const std::string_view answer =
@@ -1630,6 +1632,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     ++session.revision;
     session.journal.push_back(std::format("{} {}", state->stardate, text));
     session.undo.ordered(command, state->rng.seed() != generator);
+    if (!rules->small.fix_job_memory) {
+        session.replay.jobs(session, jobs_before, fresh_jobs, state->economy_shell.job_memory);
+    }
     session.replay.ordered(session, command);
     if (const auto* move = std::get_if<sim::MoveShips>(&command.order)) {
         session.last_destination = move->star;
@@ -2951,7 +2956,12 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     state->treaties_told_to_all = session.game_mode == save::SidecarMode::modern && hotseat_game(session);
     // The turn itself; afterwards the battle switches the player left are remembered.
-    state->job_memory = jobs_remembered(session, *state, rules);
+    // A turn that goes on after loading begins with the job values it was started with (#1028).
+    const bool given_jobs = again && session.turn->jobs;
+    const sim::JobMemory jobs_before =
+        given_jobs ? jobs_of_game(session, *session.turn->jobs) : jobs_remembered(session, *state, rules);
+    const bool fresh_jobs = !given_jobs && !own_jobs(session);
+    state->job_memory = jobs_before;
     const sim::TurnReport report = sim::run_turn(*state, rules, watched);
     if (session.turn && session.turn->replaying) {
         session.turn->missed = true;  // before anything of this turn reaches the session or a file
@@ -3038,6 +3048,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         if (session.invader_prices) {
             recorded.invader_prices = format_invader_prices(*session.invader_prices);
         }
+    }
+    if (!decided && !rules.small.fix_job_memory) {
+        session.replay.jobs(session, jobs_before, fresh_jobs, state->job_memory);
     }
     session.replay.turned(session, std::move(recorded), *before);
     // The original plays only the button's click here (recorded, docs/re/game-audio.md); the sound is the Remake's own.

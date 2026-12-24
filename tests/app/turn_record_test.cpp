@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <memory>
 #include <random>
 #include <string>
@@ -59,6 +60,36 @@ TEST_CASE("turn record: written and read back (#439)", "[app][battle-save]") {
     CHECK(back->steps[3].moves->camera == r.steps[3].moves->camera);
     CHECK(back->saved_check == std::string(64, 'a'));
     CHECK(app::format_turn_record(*back) == lines);  // saved again before anything was done
+}
+
+// The job values the turn began with (#1028): a line of their own, only when there are some.
+TEST_CASE("turn record: the remembered job values go along, damaged ones are refused (#1028)", "[app][battle-save]") {
+    app::TurnRecord r = sample();
+    const auto line = [](const app::TurnRecord& record) {
+        for (const std::string& l : app::format_turn_record(record)) {
+            if (l.starts_with("jobs")) {
+                return l;
+            }
+        }
+        return std::string{};
+    };
+    CHECK(line(r).empty());
+    sim::JobMemory memory{.on = true, .sets = {}};
+    memory.sets[0] = {.colony = 7, .empire = 2, .value = {}};
+    memory.sets[0].value[1] = std::int8_t{-3};
+    memory.sets[0].value[15] = std::int8_t{4};
+    r.jobs = memory;
+    CHECK(line(r) == "jobs 1 7 2 32770 -3 4 -1 0 0 -1 0 0");
+    const auto back = app::parse_turn_record(app::format_turn_record(r));
+    REQUIRE(back.has_value());
+    CHECK(back->jobs == memory);
+    CHECK(app::format_turn_record(*back) == app::format_turn_record(r));
+    for (const char* bad : {"jobs", "jobs 1", "jobs 2 7 2 0 -1 0 0 -1 0 0", "jobs 1 7 2 1 -1 0 0 -1 0 0",
+                            "jobs 1 7 2 1 200 -1 0 0 -1 0 0", "jobs 1 7 2 0 -1 0 0 -1 0 0 5",
+                            "jobs 1 7 2 0 -1 0 0 -1 0 0 ", "jobs 1 99999 2 0 -1 0 0 -1 0 0", "jobs 1 x"}) {
+        INFO(bad);
+        CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{bad}).has_value());
+    }
 }
 
 // The rows of the battle's view (#507): in the same line, and only from a window that has more than 480.

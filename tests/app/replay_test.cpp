@@ -51,6 +51,9 @@ app::ReplayRecord sample_record() {
     r.image_size = 16;
     r.start = app::replay_patch(app::ReplayBytes(16, 0), app::ReplayBytes(16, 7));
     r.entries.push_back({.kind = app::ReplayEntry::Kind::order, .stardate = 35000, .rng = 5, .data = {'a'}});
+    const std::string jobs = "1 7 2 1 3 -1 0 0 -1 0 0";
+    r.entries.push_back(
+        {.kind = app::ReplayEntry::Kind::jobs, .stardate = 35000, .rng = 5, .data = {jobs.begin(), jobs.end()}});
     r.entries.push_back({.kind = app::ReplayEntry::Kind::turn,
                          .stardate = 35000,
                          .rng = 9,
@@ -91,11 +94,13 @@ TEST_CASE("replay: a recording is read back as written, and a cut one is refused
     CHECK(read->record.options == r.options);
     CHECK(read->record.language == 1);
     CHECK(read->record.start == r.start);
-    REQUIRE(read->record.entries.size() == 2);
-    CHECK(read->record.entries[1].options == 0x1FFF);
-    CHECK(read->record.entries[1].council_winner == -1);
-    CHECK(read->record.entries[1].over);
-    CHECK(read->record.entries[1].invader_prices == "x");
+    REQUIRE(read->record.entries.size() == 3);
+    CHECK(read->record.entries[1].kind == app::ReplayEntry::Kind::jobs);
+    CHECK(read->record.entries[1].data == r.entries[1].data);
+    CHECK(read->record.entries[2].options == 0x1FFF);
+    CHECK(read->record.entries[2].council_winner == -1);
+    CHECK(read->record.entries[2].over);
+    CHECK(read->record.entries[2].invader_prices == "x");
     for (std::size_t n = 0; n < bytes.size(); ++n) {
         CHECK_FALSE(app::parse_replay(std::span(bytes).first(n)).has_value());
     }
@@ -104,6 +109,9 @@ TEST_CASE("replay: a recording is read back as written, and a cut one is refused
 TEST_CASE("replay: a field larger than it can be is damage (found by fuzz_replay)", "[app][replay]") {
     app::ReplayRecord r = sample_record();
     r.entries.back().council_winner = 100;
+    CHECK_FALSE(app::parse_replay(app::encode_replay(r, Sha256Digest{})).has_value());
+    r = sample_record();
+    r.entries[1].data = {'1', ' ', 'x'};  // no job values (#1028)
     CHECK_FALSE(app::parse_replay(app::encode_replay(r, Sha256Digest{})).has_value());
     r = sample_record();
     r.planet_slots = 1U << 30U;
@@ -196,6 +204,7 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
     const fs::path work = fs::temp_directory_path() / "openmoo2-replay-test";
     fs::create_directories(work);
     int played = 0;
+    int with_jobs = 0;
     int number = 0;
     int imported = 0;
     for (const fs::directory_entry& entry : fs::directory_iterator(content::from_utf8(saves))) {
@@ -231,7 +240,25 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
         };
         states.push_back(state());
         bool ran = true;
+        // Two own colonies: the player looks at their build screens, which changes the remembered job values without an
+        // order, and sells a building in the first one (#1028).
+        std::vector<std::uint16_t> own;
+        for (std::size_t c = 0; c < s.save->colonies.size() && own.size() < 2; ++c) {
+            if (s.save->colonies[c].owner == s.viewer && s.save->colonies[c].population > 1) {
+                own.push_back(static_cast<std::uint16_t>(c));
+            }
+        }
         for (std::uint8_t turn = 0; turn < 4 && ran; ++turn) {
+            for (const std::uint16_t colony : own) {
+                (void)app::open_build_screen(s, colony);
+            }
+            for (std::uint8_t building = 1; building < 48 && !own.empty(); ++building) {
+                if (app::issue_command(s, {.player = static_cast<sim::PlayerId>(s.viewer),
+                                           .order = sim::SellBuilding{.colony = own.front(), .building = building}})
+                        .ok()) {
+                    break;
+                }
+            }
             (void)app::issue_command(s, {.player = static_cast<sim::PlayerId>(s.viewer),
                                          .order = sim::SetTaxRate{.percent = static_cast<std::uint8_t>(10 * turn)}});
             ran = app::end_turn(s).empty();
@@ -243,6 +270,8 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
             continue;
         }
         ++played;
+        const auto& steps = s.replay.record()->entries;
+        with_jobs += std::ranges::count(steps, app::ReplayEntry::Kind::jobs, &app::ReplayEntry::kind) > 0 ? 1 : 0;
         const app::ReplayBytes final_image = app::replay_image(*s.save);
         const auto before = s.save;
         auto player = app::ReplayPlayer::open(s);
@@ -323,6 +352,7 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
     fs::remove_all(work);
     CHECK(played >= 2);
     CHECK(imported >= 2);
+    CHECK(with_jobs >= 2);
 }
 
 // Not part of a normal run (hidden tag): how large the recording of a long game gets and what it costs, for the numbers
