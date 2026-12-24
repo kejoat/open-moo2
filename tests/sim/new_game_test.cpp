@@ -124,3 +124,45 @@ TEST_CASE("new game: the map view names only the player's own home star", "[sim]
     CHECK(v.fleets[0].picture == 3);
     CHECK(v.fleets[0].owner == 0);
 }
+
+TEST_CASE("new game: the number of empires follows the room of the galaxy (#647)", "[sim][newgame]") {
+    sim::EmpireRoom room;
+    CHECK(room.players() == 5);  // the original's default
+    CHECK(room.most == 8);       // without a galaxy the original's end
+    const sim::GalaxyOptions plain;
+    room.wanted = 13;
+    for (const auto& [size, most] : {std::pair{0, 8}, {1, 13}, {2, 13}, {3, 13}}) {
+        room.fit(static_cast<std::uint8_t>(size), plain);
+        CHECK(room.players() == most);
+        CHECK(room.lowered() == (most == 8));
+        CHECK(room.full() == (most == 8));
+        CHECK(room.wanted == 13);  // the wish stays
+    }
+    sim::GalaxyOptions stars;
+    stars.star_step = 1;
+    room.fit(0, stars);
+    CHECK(room.players() == 13);
+    sim::GalaxyOptions cluster;
+    cluster.star_cluster = true;
+    room.fit(1, cluster);
+    CHECK(room.players() == 11);
+    // A step counts from the number that is shown and ends at 2 and at what fits.
+    room.step(1);
+    CHECK(room.wanted == 11);
+    CHECK_FALSE(room.lowered());
+    CHECK(room.full());
+    room.step(-1);
+    CHECK(room.players() == 10);
+    CHECK_FALSE(room.full());
+    room.step(-100);
+    CHECK(room.players() == 2);
+    // The click goes round at the end that fits.
+    sim::NewGameSettings s;
+    std::vector<int> seen;
+    for (int i = 0; i < 10; ++i) {
+        sim::cycle_option(s, OptionKind::players, 13);
+        seen.push_back(s.players);
+    }
+    CHECK(seen == std::vector<int>{6, 7, 8, 9, 10, 11, 12, 13, 2, 3});
+    CHECK(sim::option_value_count(OptionKind::players, 13) == 12);
+}

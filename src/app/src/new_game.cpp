@@ -263,6 +263,64 @@ ui::Transition choose_race(const Options& options, Session& session, const sim::
     return ui::Transition::replace(std::move(race_screen)).fading(true, true);
 }
 
+// The Rules window over the options screen; ACCEPT goes on to the race selection. `room` = the number of empires and
+// what the galaxy holds, null in Classic.
+ui::Transition open_new_game_rules(const Options& options, Session& session, const Humans& humans,
+                                   const std::shared_ptr<sim::EmpireRoom>& room, const sim::NewGameSettings& accepted) {
+    if (!session.rules) {
+        OPENMOO2_LOG_WARN("app", "new game: the rule tables are not open");
+        return ui::Transition::stay();
+    }
+    auto rules_art = ui::load_console_art(*session.assets);
+    if (!rules_art) {
+        OPENMOO2_LOG_WARN("app", "{}", rules_art.error());
+        return ui::Transition::stay();
+    }
+    const sim::RuleMode mode =
+        session.game_mode == save::SidecarMode::classic ? sim::RuleMode::classic : sim::RuleMode::remake;
+    const auto registry = sim::rule_option_registry();
+    // A copy: BACK returns to the options screen with the number chosen there.
+    const auto empires = room ? std::make_shared<sim::EmpireRoom>(*room) : nullptr;
+    auto window = std::make_unique<ui::RulesScreen>(
+        std::move(*rules_art), registry, mode, remembered_rules(session, mode),
+        [&options, &session, accepted, humans, mode, registry,
+         empires](const std::vector<std::string>& chosen) -> ui::Transition {
+            auto valid = sim::validate_rule_options(registry, mode, chosen);
+            if (!valid) {
+                OPENMOO2_LOG_WARN("app", "{}", valid.error());
+                return ui::Transition::stay();
+            }
+            session.new_game_rule_options = std::move(*valid);
+            OPENMOO2_LOG_INFO("app", "new game: rule options [{}]", [&] {
+                std::string ids;
+                for (const std::string& id : session.new_game_rule_options) {
+                    ids += ids.empty() ? id : ' ' + id;
+                }
+                return ids;
+            }());
+            if (session.remember_rules) {
+                session.remember_rules(mode == sim::RuleMode::classic, session.new_game_rule_options);
+            }
+            sim::NewGameSettings settings = accepted;
+            if (empires) {
+                settings.players = empires->players();
+                OPENMOO2_LOG_INFO("app", "new game: {} empires, {} wanted, the galaxy has room for {}",
+                                  settings.players, empires->wanted, empires->most);
+            }
+            // --empires counts from here on, so that the windows behind this one show as many.
+            if (options.empires > 0 && mode != sim::RuleMode::classic) {
+                settings.players = static_cast<std::uint8_t>(options.empires);
+            }
+            if (humans) {
+                humans->settings = settings;
+            }
+            return choose_race(options, session, settings, humans);
+        },
+        session.language);
+    window->offer_galaxy_settings(empires, accepted.galaxy_size);  // Remake only (#169)
+    return ui::Transition::push(std::move(window));
+}
+
 }  // namespace
 
 // The next human of a hot seat chooses a race.
@@ -282,7 +340,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
                                                                   const sim::NewGameSettings& chosen,
                                                                   std::span<const NewGameChoices> humans,
                                                                   const PrepareCampaign& prepare) {
-    // No window offers more than 8 empires yet: --empires does (#585).
+    // --empires (tests only) goes past what the windows allow, also into a galaxy without room (#585, #647).
     sim::NewGameSettings settings = chosen;
     if (options.empires > 0) {
         settings.players = static_cast<std::uint8_t>(options.empires);
@@ -562,56 +620,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
     if (!options_art) {
         return Unexpected<std::string>{options_art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::NewGameOptionsScreen>(
-        std::move(*options_art), [&options, &session, humans](const sim::NewGameSettings& accepted) -> ui::Transition {
-            // --empires counts from here on, so that the windows behind this one show as many.
-            sim::NewGameSettings settings = accepted;
-            if (options.empires > 0 && session.game_mode != save::SidecarMode::classic) {
-                settings.players = static_cast<std::uint8_t>(options.empires);
-            }
-            if (!session.rules) {
-                OPENMOO2_LOG_WARN("app", "new game: the rule tables are not open");
-                return ui::Transition::stay();
-            }
-            auto rules_art = ui::load_console_art(*session.assets);
-            if (!rules_art) {
-                OPENMOO2_LOG_WARN("app", "{}", rules_art.error());
-                return ui::Transition::stay();
-            }
-            const sim::RuleMode mode =
-                session.game_mode == save::SidecarMode::classic ? sim::RuleMode::classic : sim::RuleMode::remake;
-            const auto registry = sim::rule_option_registry();
-            std::vector<std::string> initial = remembered_rules(session, mode);
-            // The Rules window opens over the options screen; Accept goes on to the race selection.
-            auto window = std::make_unique<ui::RulesScreen>(
-                std::move(*rules_art), registry, mode, std::move(initial),
-                [&options, &session, settings, humans, mode,
-                 registry](const std::vector<std::string>& chosen) -> ui::Transition {
-                    auto valid = sim::validate_rule_options(registry, mode, chosen);
-                    if (!valid) {
-                        OPENMOO2_LOG_WARN("app", "{}", valid.error());
-                        return ui::Transition::stay();
-                    }
-                    session.new_game_rule_options = std::move(*valid);
-                    OPENMOO2_LOG_INFO("app", "new game: rule options [{}]", [&] {
-                        std::string ids;
-                        for (const std::string& id : session.new_game_rule_options) {
-                            ids += ids.empty() ? id : ' ' + id;
-                        }
-                        return ids;
-                    }());
-                    if (session.remember_rules) {
-                        session.remember_rules(mode == sim::RuleMode::classic, session.new_game_rule_options);
-                    }
-                    if (humans) {
-                        humans->settings = settings;
-                    }
-                    return choose_race(options, session, settings, humans);
-                },
-                session.language);
-            window->offer_galaxy_settings();  // Remake: the generator's settings have a window of their own (#169)
-            return ui::Transition::push(std::move(window));
-        })};
+    // Remake: the number of empires follows the room of the galaxy (#647). Classic has none and keeps 2 to 8.
+    const auto room = session.game_mode == save::SidecarMode::classic ? nullptr : std::make_shared<sim::EmpireRoom>();
+    auto screen = std::make_unique<ui::NewGameOptionsScreen>(
+        std::move(*options_art), [&options, &session, humans, room](const sim::NewGameSettings& accepted) {
+            return open_new_game_rules(options, session, humans, room, accepted);
+        });
+    if (room) {
+        screen->offer_more_empires(room, sim::galaxy_options_from(remembered_rules(session, sim::RuleMode::remake)),
+                                   session.language);
+    }
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 // The rules chosen for an imported original save go into its sidecar; false when the choice is not valid.

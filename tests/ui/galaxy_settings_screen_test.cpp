@@ -125,3 +125,93 @@ TEST_CASE("rules screen: the steps of one setting exclude each other", "[ui][rul
                                      {"opt.galaxy.more_planets", "opt.galaxy.fewer_planets"}) ==
           std::vector<std::string>{"opt.galaxy.fewer_planets"});
 }
+
+TEST_CASE("galaxy settings screen: the number of empires and its end (#647)", "[ui][rules]") {
+    Fixture f;
+    sim::EmpireRoom kept;
+    int asked = 0;
+    sim::EmpireRoom wish;
+    wish.wanted = 13;
+    f.screen.offer_empires(wish, 0, [&](const sim::EmpireRoom& room) {
+        kept = room;
+        ++asked;
+    });
+    const auto press = [&](std::size_t arrow) {
+        f.screen.handle(click(ui::galaxy_arrow_rect(arrow)));
+        f.screen.handle(click(ui::galaxy_arrow_rect(arrow), ui::InputEvent::Type::mouse_up));
+    };
+    REQUIRE(f.screen.empires());
+    CHECK(f.screen.empires()->players() == 8);  // the smallest galaxy
+    CHECK(f.screen.empires()->lowered());
+    f.screen.handle(click(ui::galaxy_step_rect(8, 1)));  // 1.5 times the stars: the wish has room at once
+    CHECK(f.screen.empires()->players() == 13);
+    press(1);  // no more than 13
+    CHECK(f.screen.empires()->players() == 13);
+    press(0);
+    CHECK(f.screen.empires()->players() == 12);
+    CHECK(f.screen.cursor() == sim::galaxy_settings().size());
+    f.press(1);  // Original: the stars go back, the number with them
+    CHECK(f.screen.empires()->players() == 8);
+    CHECK(f.screen.empires()->wanted == 12);
+    f.screen.handle(click(ui::galaxy_step_rect(8, 3)));
+    // Keys on the row
+    for (int i = 0; i < 20; ++i) {
+        f.screen.handle(key(ui::Key::down));
+    }
+    CHECK(f.screen.cursor() == sim::galaxy_settings().size());
+    f.screen.handle(key(ui::Key::left));
+    CHECK(f.screen.empires()->players() == 11);
+    f.screen.handle(key(ui::Key::right));
+    f.screen.handle(key(ui::Key::right));
+    f.screen.handle(key(ui::Key::right));
+    CHECK(f.screen.empires()->players() == 13);
+    CHECK(asked == 0);  // nothing is handed over before ACCEPT
+    f.press(2);
+    CHECK(asked == 1);
+    CHECK(kept.players() == 13);
+    CHECK(f.accepted == std::vector<std::string>{"opt.galaxy.triple_stars"});
+    // The row stands between the last setting and the help text.
+    const render::Rect row = ui::galaxy_row_rect(sim::galaxy_settings().size());
+    CHECK(row.y >= ui::galaxy_row_rect(sim::galaxy_settings().size() - 1).y + row.h);
+    CHECK(row.y + row.h < 343);
+    CHECK(ui::galaxy_arrow_rect(0).x + ui::galaxy_arrow_rect(0).w < ui::galaxy_arrow_rect(1).x);
+}
+
+TEST_CASE("rules screen: every change of the galaxy moves the number of empires (#647)", "[ui][rules]") {
+    const auto reg = sim::rule_option_registry();
+    const auto room = std::make_shared<sim::EmpireRoom>();
+    room->wanted = 13;
+    ui::RulesScreen screen(nullptr, reg, sim::RuleMode::remake, {"opt.galaxy.half_more_stars"},
+                           [](const std::vector<std::string>&) { return ui::Transition::stay(); });
+    screen.offer_galaxy_settings(room, 0);
+    CHECK(room->players() == 13);
+    screen.toggle(*sim::find_rule_option(reg, "opt.galaxy.half_more_stars"));
+    CHECK(room->players() == 8);
+    screen.toggle(*sim::find_rule_option(reg, "opt.galaxy.double_stars"));
+    CHECK(room->players() == 13);
+    screen.set_preset(sim::RulePreset::none);
+    CHECK(room->players() == 8);
+    CHECK(room->wanted == 13);
+    // Through the galaxy window: BACK keeps everything, ACCEPT takes the stars and the number.
+    for (const bool accept : {false, true}) {
+        auto opened = screen.handle(key(ui::Key::character, 'g'));
+        REQUIRE(opened.kind == ui::Transition::Kind::push);
+        auto& window = dynamic_cast<ui::GalaxySettingsScreen&>(*opened.next);
+        window.handle(click(ui::galaxy_step_rect(8, 1)));
+        for (int i = 0; i < 3; ++i) {
+            window.handle(click(ui::galaxy_arrow_rect(0)));
+            window.handle(click(ui::galaxy_arrow_rect(0), ui::InputEvent::Type::mouse_up));
+        }
+        window.handle(key(accept ? ui::Key::enter : ui::Key::escape));
+        CHECK(room->players() == (accept ? 10 : 8));
+        CHECK(room->wanted == (accept ? 10 : 13));
+        CHECK(screen.state().enabled.size() == (accept ? 1U : 0U));
+    }
+    // Classic never has it.
+    const auto none = std::make_shared<sim::EmpireRoom>();
+    none->wanted = 13;
+    ui::RulesScreen classic(nullptr, reg, sim::RuleMode::classic, {},
+                            [](const std::vector<std::string>&) { return ui::Transition::stay(); });
+    classic.offer_galaxy_settings(none, 3);
+    CHECK(none->most == 8);
+}

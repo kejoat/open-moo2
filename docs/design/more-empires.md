@@ -1,6 +1,6 @@
 # Up to 13 empires (issue #434)
 
-Status 2026-12-24: the steps 1 to 9 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3; what lives only while the program runs and what a player may see, section 2.4; the records and the Remake's save, section 2.5; the galaxy and the start of such a game, section 2.6; the five additional colours, section 4.3); of step 10 the race relations, the council and the information screen (section 4.4); no menu starts a game with more than 8 empires yet, only tests and `--empires` of the command line. Decided by the owner: the Remake allows as many empires as there are races, **up
+Status 2026-12-24: all steps of section 5 are built: a new game of the Remake offers up to 13 empires (section 4.6). Decided by the owner: the Remake allows as many empires as there are races, **up
 to 13, each race once**; a custom race takes the place of the race whose picture it uses; **Classic stays at eight**.
 This is step 4 of [`large-galaxies.md`](large-galaxies.md) (#163). Offsets are those of
 [`../re/formats/save.md`](../re/formats/save.md). *Estimate* marks what was not measured.
@@ -309,8 +309,8 @@ other drawing code (map, fleet panel, lists, star box, ship window) and `--repor
 
 ### 2.6 What step 8 built
 
-A new game with 9 to 13 empires starts, in the Remake only: `sim::NewGameSettings::players` goes up to `kMostPlayers`. The window's
-last number stays `kMaxPlayersChoice` (8) until step 11; a headless run gets such a game with `--empires N`.
+A new game with 9 to 13 empires starts, in the Remake only: `sim::NewGameSettings::players` goes up to `kMostPlayers`. The windows
+offer them since step 11 (section 4.6); a headless run also gets such a game with `--empires N`.
 
 | Part | What |
 |---|---|
@@ -365,9 +365,6 @@ This replaces the estimate of section 3, which looked at single maps and stopped
 - 9 to 13 empires with the player's data (group `wide-game`): six new games, all start levels and difficulties, both kinds of battles, 40 turns each played
   through and with saving and loading after every fifth: equal after every turn, no error. The same without the player's data, and the start state of 30 games field by field.
 - The program itself, headless: a new game with 13 empires from the menu, and the refusal of a small galaxy, in English and German.
-
-**Left for later steps on purpose:** the screens (10), the choice in the new-game window, which asks
-`most_empires` and says why the number ends there (11).
 
 ## 3. Rules to choose (all decided on 2026-12-23: S59, S60, S62)
 
@@ -542,9 +539,27 @@ window and the box of humans can be seen before step 11.
 **Checked (2026-12-24):** `tests/ui/more_empires_screens_test.cpp`; its hidden case `[empire-screens]` writes pictures of these screens (English and German; 640, 854 and 1280
 columns, 960x600); a headless game of 13 people at one computer from the menu until 12 had ended their turn; the comparison groups of the touched screens.
 
+### 4.6 What step 11 built: the choice in the windows of a new game (#647)
+
+Remake only. `sim::EmpireRoom` keeps the number the player asked for and the number the galaxy holds (`most_empires`). The smaller one counts. The wish stays
+while a galaxy is too small and comes back with a larger one, because the size goes round with every click and passes the smallest galaxy.
+
+| Window | What |
+|---|---|
+| Options (players, size) | a click goes round from 2 to what the size holds with the galaxy settings of the last game, which the Rules window offers again. The mouse wheel goes both ways and stops at the ends. When the number had to go down, or is the last one that fits, one sentence between the two buttons says so. Right click: a help box of our own in the place of the original's record, which knows eight. Tooltip: number and room |
+| Galaxy | one more row "Number of empires": two arrows (also left / right, wheel), the number and "room for 13". It follows every step of the settings above at once. BACK leaves the number as it was. The rows stand 26 instead of 28 pixels apart |
+| Rules | presets and the single switches (stars, dense cluster) move the number too; the last line of the explanation says when it went down |
+
+- **Without a change** the number is the original's 5 and the options window is the original's, pixel for pixel.
+- **Classic** gets no `EmpireRoom`: 2 to 8 in every galaxy, no sentence, no wheel, the original's help. `start_new_game` refuses more as before.
+- **Several people at one computer** go through the same windows; the box of humans gets the final number.
+- **Remembered:** the galaxy settings, with the rules (`last_rules_remake`). Size and number of players are not remembered, in no mode, as before.
+- **`--empires N` stays, for tests only** (needs `--headless`): it goes past the windows, also into a galaxy without room.
+- **Campaign files (#620) stay at eight empires:** their reader has its own limit, and nothing in their design asks for more.
+
 ## 5. Steps
 
-Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons with the original stay equal because no game uses layout 2 yet. The choice of more than 8 stays hidden until step 11.
+Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons with the original stay equal because no game uses layout 2 yet. The choice of more than 8 came with step 11.
 
 | # | Step | Effort | Tests |
 |---|---|---|---|
@@ -558,7 +573,7 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | 8 (built) | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
 | 9 (built) | five colours, chosen by measurement; optional shapes for them (#463) | M | each picture kind in all 13 colours; Classic pixel-equal |
 | 10 (built: 4.4, 4.5) | the screens of 4.2, one merge each | L | pictures with 8 (equal) and 13; English and German; 640 and wide |
-| 11 | the choice in the new-game window, help text, documents | S | Classic never offers it; 13 computer players for 400 turns with sanitizers; independent test |
+| 11 (built: 4.6) | the choice in the new-game window, help text, documents | S | Classic never offers it; 13 computer players for 400 turns with sanitizers; independent test |
 
 **The strongest test (from step 7 on):** play the same game with 8 empires in layout 1 and forced into layout 2 and compare every field after every turn. It proves the new layout against the original without any new reference data.
 

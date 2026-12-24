@@ -10,10 +10,14 @@
 //  - Classic refuses it.
 // OPENMOO2_WIDE_GAME_KEEP names a folder: only writes the games there, to play them in the program.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <string>
@@ -41,6 +45,7 @@
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 #include "save_differences.hpp"
 
 using namespace openmoo2;
@@ -396,6 +401,178 @@ TEST_CASE("wide game: 13 empires play a new game from its first turn (#585)", "[
             REQUIRE((app::replay_image(*left->session.save) == app::replay_image(*through->session.save)));
         }
         CHECK(living(*through->session.save) > 8);
+    }
+    fs::remove_all(folder);
+}
+
+// The way of a player: number of players and size by clicks, the rules, a race, a name, a banner, the map.
+TEST_CASE("wide game: 13 empires play from the windows of a new game, Classic ends at 8 (#647)",
+          "[app][wide-game][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const Rules rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    const fs::path folder = test::unique_root("openmoo2-new-wide-windows");
+    fs::create_directories(folder);
+    struct Way {
+        save::SidecarMode mode;
+        int size_clicks;  // from medium: large, huge, small
+        std::vector<std::string> remembered;
+        int shown;    // after the clicks up to the end
+        bool notice;  // the sentence about the room
+    };
+    const std::vector<Way> ways{{kModern, 0, {}, 13, false},
+                                {kModern, 3, {}, 8, true},
+                                {kModern, 3, {"opt.galaxy.half_more_stars"}, 13, false},
+                                {kModern, 0, {"opt.galaxy.star_cluster"}, 11, true},
+                                {save::SidecarMode::classic, 0, {}, 8, false},
+                                {save::SidecarMode::classic, 2, {}, 8, false}};
+    for (const Way& way : ways) {
+        const bool classic = way.mode == save::SidecarMode::classic;
+        INFO("classic " << classic << ", size clicks " << way.size_clicks << ", shown " << way.shown);
+        auto g = at_menu(data, rules, folder, way.mode);
+        g->options.seed = 647;
+        g->session.last_rules_remake = way.remembered;
+        auto window = app::open_new_game_options(g->options, g->session);
+        INFO((window ? std::string{} : window.error()));
+        REQUIRE(window);
+        const auto* options = dynamic_cast<const ui::NewGameOptionsScreen*>(window->get());
+        REQUIRE(options != nullptr);
+        g->stack.push(std::move(*window));
+        const auto wait = [&] {
+            for (int n = 0; n < 60; ++n) {
+                g->stack.tick();
+            }
+        };
+        CHECK(options->state().settings.players == 5);
+        for (int n = 0; n < way.size_clicks; ++n) {
+            g->click({325, 155});
+        }
+        int most = 0;
+        for (int n = 0; n < 12; ++n) {  // once round
+            most = std::max<int>(most, options->state().settings.players);
+            g->click({168, 300});
+        }
+        CHECK(most == way.shown);
+        while (options->state().settings.players != most) {
+            g->click({168, 300});
+        }
+        CHECK(options->state().note.empty() == !way.notice);
+        g->click({480, 403});
+        wait();
+        REQUIRE(g->shown() == "rules");
+        g->click({530, 451});
+        wait();
+        g->click({410, 351});
+        wait();
+        g->click({322, 238});
+        wait();
+        const render::Point banner = ui::banner_at_place(0, sim::banner_count(static_cast<std::uint8_t>(most)));
+        g->click({banner.x + 20, banner.y + 20});
+        wait();
+        INFO("at the end: " << g->shown());
+        REQUIRE(g->session.save);
+        CHECK(int{g->session.save->player_count} == most);
+        CHECK(living(*g->session.save) == most);
+        CHECK(save::is_wide(*g->session.save) == (most > 8));
+    }
+    fs::remove_all(folder);
+}
+
+// Not part of a normal run (hidden tag, #647): three games of 13 computer players over 400 turns, straight through and
+// with saving and loading after every 25th, equal after every turn; then the time of a turn against the same galaxy
+// with eight. Takes many minutes.
+TEST_CASE("long game: 13 computer players for 400 turns, saved and loaded in between (#647)", "[.long-game]") {
+    using Clock = std::chrono::steady_clock;
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const Rules rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    struct Long {
+        std::uint8_t size;
+        bool tactical;
+        std::uint8_t difficulty;
+        std::vector<std::string> galaxy;
+    };
+    const std::vector<Long> games{{0, true, 4, {"opt.galaxy.half_more_stars"}},
+                                  {1, false, 2, {}},
+                                  {3, true, 3, {"opt.galaxy.double_stars", "opt.galaxy.wide"}}};
+    constexpr int kLongTurns = 400;
+    const int number = GENERATE(0, 1, 2);
+    const Long& game = games[static_cast<std::size_t>(number)];
+    const fs::path folder = test::unique_root("openmoo2-long-" + std::to_string(number));
+    fs::create_directories(folder);
+    std::array<std::vector<double>, 2> spent;  // of a turn with 13 and with 8 empires, milliseconds
+    for (const std::uint8_t empires : {std::uint8_t{13}, std::uint8_t{8}}) {
+        INFO("game " << number << ", empires " << int{empires});
+        auto g = at_menu(data, rules, folder, kModern);
+        g->options.seed = 647U + static_cast<std::uint32_t>(number);
+        auto enabled = sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake,
+                                           sim::default_preset(sim::RuleMode::remake));
+        enabled.insert(enabled.end(), game.galaxy.begin(), game.galaxy.end());
+        g->session.new_game_rule_options = enabled;
+        sim::NewGameSettings s;
+        s.players = empires;
+        s.galaxy_size = game.size;
+        s.difficulty = game.difficulty;
+        s.tactical_combat = game.tactical;
+        const auto map = app::start_new_game(g->options, g->session, s, app::NewGameChoices{0, "RULER", 0, {}});
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        save::SaveFile first = *g->session.save;
+        first.players[0].raw[save::kSeatControlOffset] = 0;  // the computer plays the human's empire too
+        g->session.save = std::make_shared<const save::SaveFile>(std::move(first));
+        const fs::path start = folder / "START.omsave";
+        REQUIRE(app::write_game_save(g->session, *g->session.save, start).empty());
+        auto through = open(start, data, kModern, rules, folder);
+        auto left = empires == 13 ? open(start, data, kModern, rules, folder) : nullptr;
+        int loads = 0;
+        for (int turn = 1; turn <= kLongTurns; ++turn) {
+            INFO("turn " << turn);
+            const auto from = Clock::now();
+            end_turn(*through);
+            spent[empires == 13 ? 0 : 1].push_back(
+                std::chrono::duration<double, std::milli>(Clock::now() - from).count());
+            if (!left) {
+                continue;
+            }
+            end_turn(*left);
+            if (turn % 25 == 0) {
+                const fs::path held = folder / "HELD.omsave";
+                REQUIRE(app::write_game_save(left->session, *left->session.save, held).empty());
+                left = open(held, data, kModern, rules, folder);
+                ++loads;
+            }
+            const bool equal = app::replay_image(*left->session.save) == app::replay_image(*through->session.save);
+            if (!equal) {
+                INFO("first difference: " << first_difference(*left->session.save, *through->session.save));
+                REQUIRE(equal);
+            }
+        }
+        const save::SaveFile& end = *through->session.save;
+        WARN("game " << number << ", " << int{empires} << " empires, " << end.stars.size() << " stars: stardate x 10 "
+                     << end.header.stardate_x10 << ", " << living(end) << " empires left, "
+                     << std::ranges::count_if(end.colonies, [](const save::Colony& c) { return c.used(); })
+                     << " colonies, "
+                     << std::ranges::count_if(end.ships, [](const save::Ship& ship) { return ship.used(); })
+                     << " ships, " << loads << " loads");
+    }
+    // The mean and the slowest turn of every hundred.
+    for (int part = 0; part < 4; ++part) {
+        std::string line = "turns " + std::to_string(part * 100 + 1) + " to " + std::to_string(part * 100 + 100) + ":";
+        for (std::size_t k = 0; k < 2; ++k) {
+            const auto from = spent[k].begin() + part * 100;
+            const double sum = std::accumulate(from, from + 100, 0.0);
+            line += (k == 0 ? " 13 empires " : "; 8 empires ") + std::to_string(sum / 100) + " ms, slowest " +
+                    std::to_string(*std::max_element(from, from + 100));
+        }
+        WARN("game " << number << ", " << line);
     }
     fs::remove_all(folder);
 }

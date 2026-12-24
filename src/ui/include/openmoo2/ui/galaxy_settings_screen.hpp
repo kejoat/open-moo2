@@ -13,6 +13,7 @@
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -38,6 +39,11 @@ public:
     [[nodiscard]] std::size_t cursor() const noexcept { return cursor_; }
     void set_step(std::size_t setting, std::size_t step);
     void reset();  // every setting as in the original
+    // A new game (#647): one more row, the number of empires, whose end follows the settings above it. `size` = the
+    // galaxy's; ACCEPT hands the number to `keep` first.
+    void offer_empires(const sim::EmpireRoom& room, std::uint8_t size,
+                       std::function<void(const sim::EmpireRoom&)> keep);
+    [[nodiscard]] const std::optional<sim::EmpireRoom>& empires() const noexcept { return room_; }
 
 private:
     struct Place {
@@ -49,19 +55,28 @@ private:
     Transition key(const InputEvent& event);
     Transition help_at(std::size_t setting) const;
     Transition done() const;
+    void step_empires(int by);
+    void fit_empires();  // after a change of the galaxy
+    [[nodiscard]] std::size_t rows() const noexcept;
+    void draw_empires(NativePainter& painter) const;
 
     std::shared_ptr<const ConsoleArt> art_;
     std::vector<std::string> enabled_;
     Accept accept_;
     Language language_ = Language::english;
     std::size_t cursor_ = 0;  // the setting that is explained
-    ButtonRow buttons_;       // back, original, accept
+    ButtonRow buttons_;       // back, original, accept; with the number of empires its two arrows
     FrameSides sides_;
+    std::optional<sim::EmpireRoom> room_{};
+    std::uint8_t size_ = 0;
+    std::function<void(const sim::EmpireRoom&)> keep_{};
 };
 
 // Layout (screen pixels), shared by the screen and the tests.
 [[nodiscard]] render::Rect galaxy_row_rect(std::size_t setting) noexcept;
 [[nodiscard]] render::Rect galaxy_step_rect(std::size_t setting, std::size_t step) noexcept;
 [[nodiscard]] render::Rect galaxy_button_rect(std::size_t index) noexcept;  // 0 back, 1 original, 2 accept
+// The arrows of the number of empires: 0 fewer, 1 more. Its row is the one after the last setting.
+[[nodiscard]] render::Rect galaxy_arrow_rect(std::size_t index) noexcept;
 
 }  // namespace openmoo2::ui

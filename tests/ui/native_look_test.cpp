@@ -12,6 +12,8 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/empire_room.hpp"
+#include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
@@ -293,6 +295,19 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             CHECK(22 + painter.width(body, german ? def.name_de : def.name_en) <= ui::rules_line_rect(0).w);
             CHECK(painter.wrap(body, german ? def.help_de : def.help_en, 528).size() <= 6);
         }
+        // The number of empires (#647): the sentence between the buttons of the options window (three lines) and as one
+        // line of the rules and the galaxy window, the words beside the arrows, the help.
+        for (const auto& [wanted, most] : {std::pair{13, 8}, {13, 11}, {8, 8}, {11, 11}}) {
+            const sim::EmpireRoom room{.wanted = static_cast<std::uint8_t>(wanted),
+                                       .most = static_cast<std::uint8_t>(most)};
+            const std::string note = ui::empire_note(room, lang);
+            INFO(note);
+            CHECK(painter.wrap(body, note, 210).size() <= 3);
+            CHECK(painter.width(body, note) <= 528);
+            CHECK(ui::galaxy_arrow_rect(1).x + 25 + 12 + painter.width(body, ui::empire_room_words(room, lang)) <= 596);
+        }
+        CHECK(painter.width(body, ui::kEmpireTitle.in(lang)) <= ui::galaxy_arrow_rect(0).x - 58 - 8);
+        CHECK(painter.wrap(body, ui::kEmpireHelp.in(lang), 528).size() <= 5);
         // The titles of the help boxes (#514): at most two lines, each inside the box.
         const bool german = lang == Language::german;
         std::vector<std::string> titles;
@@ -305,6 +320,7 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
         for (const ui::SettingRow& row : ui::settings_rows()) {
             titles.emplace_back(row.label.in(lang));
         }
+        titles.emplace_back(ui::kEmpireTitle.in(lang));
         ui::TextLook head = ui::kHelpBoxText;
         head.font = 4;
         for (const std::string& title : titles) {
