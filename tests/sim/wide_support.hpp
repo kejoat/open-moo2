@@ -144,6 +144,17 @@ inline EconomyState wide_state(const EconomyState& s, const Places& to, int play
     return w;
 }
 
+// The state with records for 13 empires; the numbers without an empire of the case are out of the game.
+inline EconomyState moved_state(const EconomyState& s, const Places& to, int players) {
+    EconomyState w = wide_state(s, to, 13);
+    for (int p = 0; p < 13; ++p) {
+        if (std::find(to.begin(), to.begin() + players, p) == to.begin() + players) {
+            w.players.w8(p, 0x24, 1);
+        }
+    }
+    return w;
+}
+
 // Every byte of the colonies, players and stars is that of the narrow state, moved to its place. The empires from
 // `empires` on are left out: those that only the wide game has.
 inline void expect_same(const EconomyState& narrow, const EconomyState& got, const Places& to, int empires,

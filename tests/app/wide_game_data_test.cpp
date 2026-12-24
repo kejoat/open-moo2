@@ -1,0 +1,321 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Games for 13 empires played with the player's data (#573, docs/design/more-empires.md). Owner's PC only. Runs when
+// MOO2_LBX_DIR names the data folder and OPENMOO2_WIDE_GAME_CASES a local text file with turns as in
+// battle_save_data_test.cpp. Per line:
+//  - the game in the records for 13 empires against the same game in the original's, byte by byte after every turn;
+//  - the game filled up to 13 empires: 40 turns, straight through and with saving and loading in between;
+//  - two humans at one computer, one of them empire 12;
+//  - its battle with the second empire as number 12, straight through and left at every question;
+//  - Classic refuses it.
+// OPENMOO2_WIDE_GAME_KEEP names a folder: only writes the games there, to play them in the program.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../save/wide_game.hpp"
+#include "../sim/wide_support.hpp"
+#include "../test_tmp.hpp"
+#include "battle_play.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/message_queue.hpp"
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/save/wide_save.hpp"
+#include "save_differences.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::test;
+
+namespace {
+
+constexpr int kTurns = 40;
+constexpr auto kModern = save::SidecarMode::modern;
+
+save::SaveFile load(const fs::path& file) {
+    auto s = save::load_save_with_sidecar(file);
+    INFO((s ? std::string{} : s.error().message));
+    REQUIRE(s.has_value());
+    return std::move(s->save);
+}
+
+fs::path write(const fs::path& file, const save::SaveFile& s) {
+    save::Sidecar settings;
+    settings.mode = kModern;
+    const std::string error = save::write_remake_game(file, s, settings, save::kOriginNewGame, "");
+    INFO(error);
+    REQUIRE(error.empty());
+    return file;
+}
+
+void end_turn(Game& g) {
+    const std::string error = app::end_turn(g.session);
+    INFO(error);
+    REQUIRE(error.empty());
+    g.session.pending_reports.clear();
+    g.session.pending_news.clear();
+    g.session.pending_effects.clear();
+    g.session.pending_invaders.reset();
+    g.session.game_end.reset();
+}
+
+// The game's bytes in the original's records, without the name, the slot and the shares of the message queue, which is
+// longer in a game for 13 empires.
+save::Bytes comparable(const save::SaveFile& s) {
+    auto narrow = save::narrow_save(s, "n");
+    REQUIRE(narrow.has_value());
+    auto b = save::serialize_save(*narrow, "n");
+    REQUIRE(b.has_value());
+    std::fill_n(b->begin() + 0x04, 0x25, std::uint8_t{0});
+    (*b)[0x43] = 0;
+    std::fill(b->begin() + save::kMessageQueueOffset, b->begin() + save::kMessagesShownOffset, std::uint8_t{0});
+    return std::move(*b);
+}
+
+// The save with its empires at the numbers `to`; every other number is an empire that is out.
+save::SaveFile moved(const save::SaveFile& from, const sim::test::Places& to) {
+    auto wide = save::widen_save(from, "moved");
+    auto state = save::to_economy_state(from, "moved");
+    const auto map = save::to_game_state(from, "moved");
+    REQUIRE(wide.has_value());
+    REQUIRE(state.has_value());
+    REQUIRE(map.has_value());
+    const auto error =
+        save::apply_economy_state(*wide, sim::test::moved_state(*state, to, state->num_players), "moved");
+    INFO((error ? error->message : std::string{}));
+    REQUIRE_FALSE(error);
+    save::set_current_player(*wide, static_cast<std::uint16_t>(to.at(map->current_player)));
+    // What each empire has seen of the last turn.
+    auto turn = save::to_turn_state(*wide, "moved");
+    REQUIRE(turn.has_value());
+    turn->reports_done = 0;
+    save::clear_news_shown(*wide);
+    for (int e = 0; e < state->num_players; ++e) {
+        const auto old = static_cast<std::uint16_t>(e);
+        const int there_now = to.at(old);
+        if (save::reports_done(from, old)) {
+            turn->reports_done = static_cast<sim::EmpireMask>(turn->reports_done | 1U << there_now);
+        }
+        if (save::news_shown(from, old)) {
+            save::set_news_shown(*wide, static_cast<std::uint16_t>(there_now));
+        }
+        if (save::messages_shown(from, e)) {
+            save::set_messages_shown(*wide, there_now);
+        }
+    }
+    REQUIRE_FALSE(save::apply_turn_state(*wide, *turn, "moved"));
+    return std::move(*wide);
+}
+
+// Where two games for 13 empires differ first: a table, its record and the byte.
+std::string first_difference(const save::SaveFile& a, const save::SaveFile& b) {
+    const auto s = save::to_economy_state(a, "a");
+    const auto t = save::to_economy_state(b, "b");
+    REQUIRE(s.has_value());
+    REQUIRE(t.has_value());
+    std::string out;
+    const auto look = [&out](const char* name, const sim::RecordTable& x, const sim::RecordTable& y) {
+        for (std::size_t i = 0; i < x.bytes().size() && i < y.bytes().size() && out.empty(); ++i) {
+            if (x.bytes()[i] != y.bytes()[i]) {
+                const auto size = static_cast<std::size_t>(x.record_size());
+                out = std::string(name) + " " + std::to_string(i / size) + " byte " + std::to_string(i % size) + ": " +
+                      std::to_string(x.bytes()[i]) + " and " + std::to_string(y.bytes()[i]);
+            }
+        }
+    };
+    look("player", s->players, t->players);
+    look("colony", s->colonies, t->colonies);
+    look("star", s->stars, t->stars);
+    look("ship", s->ships, t->ships);
+    look("leader", s->leaders, t->leaders);
+    look("event", s->events, t->events);
+    look("planet", s->planets, t->planets);
+    for (std::size_t i = 0; i < a.tail.size() && out.empty(); ++i) {
+        out = a.tail[i] != b.tail[i] ? "tail byte " + std::to_string(i) : out;
+    }
+    for (std::size_t i = 0; i < a.wide_tail.size() && out.empty(); ++i) {
+        out = a.wide_tail[i] != b.wide_tail[i] ? "wide tail byte " + std::to_string(i) : out;
+    }
+    return out;
+}
+
+using Rules = std::shared_ptr<const content::GameRules>;
+
+// The same game in both records, byte for byte after every turn.
+void both_records(const save::SaveFile& start, const std::string& data, const Rules& rules, const fs::path& folder) {
+    auto widened = save::widen_save(start, "wide");
+    REQUIRE(widened.has_value());
+    auto narrow = open(write(folder / "EIGHT.omsave", start), data, kModern, rules, folder);
+    auto wide = open(write(folder / "WIDE.omsave", *widened), data, kModern, rules, folder);
+    REQUIRE(save::is_wide(*wide->session.save));
+    // What the attacks of invaders and monsters (8 to 14) write behind the array of grievances in the original's
+    // records (colony_loss.cpp).
+    std::vector<save_test::Range> free;
+    for (std::size_t p = 0; p < save::kPlayerSlots; ++p) {
+        const std::size_t at = save::kPlayerOffset + p * save::kPlayerSize + 0x70F;
+        free.push_back({at, at + 14, "grievance against no empire"});
+    }
+    for (int turn = 1; turn <= kTurns; ++turn) {
+        INFO("both records, turn " << turn);
+        end_turn(*narrow);
+        end_turn(*wide);
+        const auto got = comparable(*wide->session.save);
+        REQUIRE(save_test::differences(got, comparable(*narrow->session.save), free) == "");
+    }
+}
+
+// 13 empires, straight through and with loads in between. Returns how many turns ended with colonies of the empires 8
+// to 12; `last` = the game at the end.
+int thirteen(const fs::path& many, const std::string& data, const Rules& rules, const fs::path& folder,
+             save::SaveFile& last) {
+    int lived = 0;
+    auto through = open(many, data, kModern, rules, folder);
+    auto left = open(many, data, kModern, rules, folder);
+    REQUIRE(through->session.save->player_count == 13);
+    for (int turn = 1; turn <= kTurns; ++turn) {
+        INFO("13 empires, turn " << turn);
+        end_turn(*through);
+        end_turn(*left);
+        if (turn % 5 == 0) {
+            const fs::path held = folder / "HELD.omsave";
+            const std::string error = app::write_game_save(left->session, *left->session.save, held);
+            INFO(error);
+            REQUIRE(error.empty());
+            left = open(held, data, kModern, rules, folder);
+        }
+        const auto got = app::replay_image(*left->session.save);
+        const auto want = app::replay_image(*through->session.save);
+        INFO("first difference: " << first_difference(*left->session.save, *through->session.save));
+        REQUIRE((got == want));
+        lived += std::ranges::any_of(through->session.save->colonies,
+                                     [](const save::Colony& k) { return k.used() && k.owner > 7; })
+                     ? 1
+                     : 0;
+    }
+    last = *through->session.save;
+    return lived;
+}
+
+// Empire 0 and empire 12 at one computer: each one's map, his log, the hand-over, the turn, a save.
+void two_humans(save::SaveFile game, const std::string& data, const Rules& rules, const fs::path& folder) {
+    save::set_game_mode(game, save::GameMode::hotseat);
+    for (save::Player& p : game.players) {
+        p.raw[save::kSeatControlOffset] = 0;
+    }
+    for (const std::size_t e : {std::size_t{0}, std::size_t{12}}) {
+        game.players[e].raw[save::kSeatControlOffset] = save::kHumanControl;
+        game.players[e].raw[save::kSeatEliminatedOffset] = 0;
+    }
+    save::clear_turn_done(game);
+    auto g = open(write(folder / "TWO.omsave", game), data, kModern, rules, folder);
+    REQUIRE(app::hotseat_game(g->session));
+    for (const std::uint16_t e : {std::uint16_t{0}, std::uint16_t{12}}) {
+        INFO("human " << e);
+        const auto map = app::take_seat(g->session, e, "seat");
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        CHECK(g->session.viewer == e);
+        CHECK(app::hand_over_screen(g->session, e) != nullptr);
+        g->session.log.add({.turn = 1, .text = "of empire " + std::to_string(e)});
+        CHECK(app::finish_seat(g->session) == (e == 12));
+    }
+    end_turn(*g);
+    if (save::living_seats(*g->session.save).size() < 2) {
+        return;  // one of them fell in this turn: from here on it is a game of one
+    }
+    const fs::path seats = folder / "SEATS.omsave";
+    REQUIRE(app::write_game_save(g->session, *g->session.save, seats).empty());
+    const auto lines = app::seat_log_lines(g->session);
+    CHECK(std::ranges::find(lines, "@12") != lines.end());
+    auto again = open(seats, data, kModern, rules, folder);
+    CHECK((app::replay_image(*again->session.save) == app::replay_image(*g->session.save)));
+    CHECK(app::seat_log_lines(again->session) == lines);
+}
+
+// The turn of the case with its second empire as number 12: played through and left at every question. Returns the
+// number of its battles.
+int battle_with_12(Case c, const save::SaveFile& start, const std::string& data, const Rules& rules,
+                   const fs::path& folder) {
+    sim::test::Places to = sim::test::kSame;
+    to[1] = 12;
+    c.save = write(folder / "TWELVE.omsave", moved(start, to));
+    const Played through = play(c, data, rules, folder, false);
+    const Played left = play(c, data, rules, folder, true);
+    CHECK((left.game == through.game));
+    CHECK(left.log == through.log);
+    WARN("with empire 12: " << through.battles << " battles, " << left.loads << " loads, the slowest "
+                            << left.slowest_ms << " ms");
+    return through.battles;
+}
+
+// Classic never opens such a game, however many empires play it; the running game stays. And it never writes one.
+void classic_refuses(const fs::path& classic_game, const std::string& data, const Rules& rules,
+                     const fs::path& folder) {
+    auto g = open(classic_game, data, save::SidecarMode::classic, rules, folder);
+    const auto running = g->session.save;
+    for (const auto& [language, words] : {std::pair<Language, std::string>{Language::english, "Classic has 8 at most"},
+                                          {Language::german, "Classic hat höchstens 8"}}) {
+        g->session.language = language;
+        for (const char* name : {"MANY.omsave", "WIDE.omsave"}) {
+            const auto refused = app::load_into_session(g->options, g->session, folder / name);
+            REQUIRE_FALSE(refused);
+            CHECK(refused.error().find(words) != std::string::npos);
+            CHECK(g->session.save == running);
+        }
+    }
+    CHECK_FALSE(app::write_game_save(g->session, load(folder / "MANY.omsave"), folder / "NEVER.GAM").empty());
+    CHECK_FALSE(fs::exists(folder / "NEVER.GAM"));
+}
+
+}  // namespace
+
+TEST_CASE("wide game: 13 empires play, save, fight and load (#573)", "[app][wide-game][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_WIDE_GAME_CASES");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_WIDE_GAME_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const Rules rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    int battles = 0;
+    int lived = 0;
+    for (const Case& c : read_cases(content::from_utf8(file))) {
+        INFO(content::to_utf8(c.save));
+        const fs::path folder = test::unique_root("openmoo2-wide-game");
+        fs::create_directories(folder);
+        const save::SaveFile start = load(c.save);
+        both_records(start, data, rules, folder);
+        if (const std::string keep = content::environment_variable("OPENMOO2_WIDE_GAME_KEEP"); !keep.empty()) {
+            write(content::from_utf8(keep) / (content::to_utf8(c.save.stem()) + "-13.omsave"), many_empires(start));
+            write(content::from_utf8(keep) / (content::to_utf8(c.save.stem()) + "-8.omsave"), start);
+            sim::test::Places to = sim::test::kSame;
+            to[1] = 12;
+            write(content::from_utf8(keep) / (content::to_utf8(c.save.stem()) + "-12th.omsave"), moved(start, to));
+            continue;
+        }
+        save::SaveFile last;
+        lived += thirteen(write(folder / "MANY.omsave", many_empires(start)), data, rules, folder, last);
+        two_humans(std::move(last), data, rules, folder);
+        battles += battle_with_12(c, start, data, rules, folder);
+        classic_refuses(c.save, data, rules, folder);
+        fs::remove_all(folder);
+    }
+    if (content::environment_variable("OPENMOO2_WIDE_GAME_KEEP").empty()) {
+        CHECK(battles > 0);
+        CHECK(lived > 0);
+    }
+}

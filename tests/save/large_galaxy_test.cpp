@@ -28,6 +28,7 @@
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "wide_game.hpp"
 
 using namespace openmoo2;
 
@@ -153,13 +154,13 @@ sim::TurnRules turn_rules() {
     return t;
 }
 
-// Copies of a warship of `empire` appear over a colony of `victim` at a star from number 72 on. Empires of this galaxy
-// live far from each other and would hardly meet in 100 turns.
-void raid(sim::TurnState& s, int empire, int victim) {
-    constexpr int kOwner = 0x63, kMode = 0x64, kStar = 0x65, kFree = 5, kCopies = 6, kOriginalStars = 72;
+// Copies of a warship of `empire` appear over a colony of `victim` at a star from `first_star` on. Empires of this
+// galaxy live far from each other and would hardly meet in 100 turns.
+void raid(sim::TurnState& s, int empire, int victim, int first_star = 72) {
+    constexpr int kOwner = 0x63, kMode = 0x64, kStar = 0x65, kFree = 5, kCopies = 6;
     int star = -1;
     for (int c = 0; c < s.num_colonies; ++c) {
-        if (s.colonies.i8(c, 0) == victim && s.planets.u8(s.colonies.i16(c, 2), 2) >= kOriginalStars) {
+        if (s.colonies.i8(c, 0) == victim && s.planets.u8(s.colonies.i16(c, 2), 2) >= first_star) {
             star = s.planets.u8(s.colonies.i16(c, 2), 2);
         }
     }
@@ -721,6 +722,136 @@ TEST_CASE("more stars: 100 turns of war in the largest wide galaxy fight at the 
     CAPTURE(low_battles, high_battles, high_blockades);
     CHECK(high_battles > 10);
     CHECK(high_blockades > 10);
+}
+
+TEST_CASE("wide game: 13 empires at war, straight through and with saving and loading in between (#573)",
+          "[galaxy][save][wide]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto tr = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(tr.has_value());
+    constexpr int kControl = 0x28, kContact = 0x584, kTreaty = 0x627, kWar = 5, kEmpires = 13;  // not an empire's
+    constexpr int kBattle = 1;  // kind of an effect of source "battles": attacker, defender, ...
+    const auto in = make_input(8, 3, 0x2468ACE0U, {"opt.galaxy.triple_stars", "opt.galaxy.wide"});
+    auto built = save::build_new_game_save(in, "wide");
+    REQUIRE(built.has_value());
+    save::SaveFile game = test::many_empires(*built);
+    REQUIRE(game.player_count == kEmpires);
+    game.players[0].raw[kControl] = 0;  // no human
+    auto through = save::to_turn_state(game, "through");
+    auto left = save::to_turn_state(game, "left");
+    REQUIRE(through.has_value());
+    REQUIRE(left.has_value());
+    sim::TurnHooks raids;
+    raids.replace[sim::kStepTurnProgressSlices] = [](sim::TurnState& s) {
+        for (int p = 0; p < s.num_players; ++p) {
+            raid(s, p, (p + 5) % s.num_players, 0);
+        }
+    };
+    raids.replace[sim::kStepAiFleetPass] = [](sim::TurnState&) {};
+    raids.replace[sim::kStepSupplyRecallPass] = [](sim::TurnState&) {};
+    const sim::TurnHooks none;
+    int high_battles = 0;  // of the empires 8 to 12
+    for (int turn = 0; turn < 60; ++turn) {
+        INFO("turn " << turn);
+        for (sim::TurnState* s : {&*through, &*left}) {
+            for (int p = 0; p < s->num_players; ++p) {
+                for (int q = 0; q < s->num_players; ++q) {
+                    if (p != q) {
+                        s->players.w8_of(p, kContact, q, 1);
+                        s->players.w8_of(p, kTreaty, q, kWar);
+                    }
+                }
+            }
+            const sim::TurnReport report = sim::run_turn(*s, *tr, turn % 10 == 5 ? raids : none);
+            INFO(report.error);
+            REQUIRE(report.ok);
+        }
+        for (const sim::TurnEffect& e : through->effects) {
+            const auto high = [&e](std::size_t k) { return e.v.at(k) > 7 && e.v.at(k) < kEmpires; };
+            high_battles += e.source == "battles" && e.v.at(0) == kBattle && (high(1) || high(2)) ? 1 : 0;
+        }
+        through->effects.clear();
+        left->effects.clear();
+        if (turn % 7 == 6) {  // into the file and back
+            const auto error = save::apply_turn_state(game, *left, "left");
+            INFO((error ? error->message : std::string{}));
+            REQUIRE_FALSE(error);
+            const auto remake = save::from_original_save(game, std::nullopt, save::kOriginNewGame, "", "left");
+            REQUIRE(remake.has_value());
+            const auto bytes = save::serialize_remake_save(*remake, "left");
+            REQUIRE(bytes.has_value());
+            const auto read = save::parse_remake_save(*bytes, "left");
+            REQUIRE(read.has_value());
+            auto back = save::to_game_save(*read, "left");
+            REQUIRE(back.has_value());
+            game = std::move(*back);
+            const auto prices = left->invaders.prices;  // stay in the program's memory
+            left = save::to_turn_state(game, "left");
+            REQUIRE(left.has_value());
+            left->invaders.prices = prices;
+        }
+        REQUIRE((left->players.bytes() == through->players.bytes()));
+        REQUIRE((left->colonies.bytes() == through->colonies.bytes()));
+        REQUIRE((left->stars.bytes() == through->stars.bytes()));
+        REQUIRE((left->ships.bytes() == through->ships.bytes()));
+        REQUIRE((left->leaders.bytes() == through->leaders.bytes()));
+        REQUIRE(left->rng.seed() == through->rng.seed());
+    }
+    // No access outside these tables. (The player table counts reads of "nobody", as in a game with 8 empires.)
+    CHECK(through->stars.faults() == 0);
+    CHECK(through->colonies.faults() == 0);
+    CAPTURE(high_battles);
+    CHECK(high_battles > 10);
+}
+
+TEST_CASE("wide game: the same game in the original's records and in those for 13 empires (#573)",
+          "[galaxy][save][wide]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto tr = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(tr.has_value());
+    const auto in = make_input(8, 3, 0x01234567U, {"opt.galaxy.triple_stars", "opt.galaxy.wide"});
+    auto built = save::build_new_game_save(in, "both");
+    REQUIRE(built.has_value());
+    built->players[0].raw[0x28] = 0;  // no human
+    auto widened = save::widen_save(*built, "both");
+    REQUIRE(widened.has_value());
+    auto narrow = save::to_turn_state(*built, "narrow");
+    auto wide = save::to_turn_state(*widened, "wide");
+    REQUIRE(narrow.has_value());
+    REQUIRE(wide.has_value());
+    sim::TurnHooks raids;
+    raids.replace[sim::kStepTurnProgressSlices] = [](sim::TurnState& s) {
+        for (int p = 0; p < s.num_players; ++p) {
+            raid(s, p, (p + 1) % s.num_players, 0);
+        }
+    };
+    const sim::TurnHooks none;
+    for (int turn = 0; turn < 40; ++turn) {
+        INFO("turn " << turn);
+        REQUIRE(sim::run_turn(*narrow, *tr, turn % 10 == 5 ? raids : none).ok);
+        REQUIRE(sim::run_turn(*wide, *tr, turn % 10 == 5 ? raids : none).ok);
+        // Back in the original's records it is the same game, byte for byte.
+        REQUIRE_FALSE(save::apply_turn_state(*widened, *wide, "wide"));
+        const auto back = save::narrow_save(*widened, "back");
+        REQUIRE(back.has_value());
+        const auto got = save::to_turn_state(*back, "back");
+        REQUIRE(got.has_value());
+        REQUIRE((got->players.bytes() == narrow->players.bytes()));
+        REQUIRE((got->colonies.bytes() == narrow->colonies.bytes()));
+        REQUIRE((got->stars.bytes() == narrow->stars.bytes()));
+        REQUIRE((got->planets.bytes() == narrow->planets.bytes()));
+        REQUIRE((got->ships.bytes() == narrow->ships.bytes()));
+        REQUIRE((got->leaders.bytes() == narrow->leaders.bytes()));
+        REQUIRE((got->events.bytes() == narrow->events.bytes()));
+        REQUIRE(got->rng.seed() == narrow->rng.seed());
+        CHECK(wide->players.faults() == narrow->players.faults());
+        CHECK(wide->stars.faults() == narrow->stars.faults());
+        CHECK(wide->colonies.faults() == narrow->colonies.faults());
+    }
 }
 
 TEST_CASE("more stars: every size, step and shape can be opened, played and loaded again (#496)",

@@ -60,17 +60,6 @@ Places up_to_12(int players) {
     return to;
 }
 
-// The state with records for 13 empires; the numbers without an empire of the case are out of the game.
-EconomyState moved_state(const EconomyState& s, const Places& to, int players) {
-    EconomyState w = wide_state(s, to, 13);
-    for (int p = 0; p < 13; ++p) {
-        if (std::find(to.begin(), to.begin() + players, p) == to.begin() + players) {
-            w.players.w8(p, 0x24, 1);
-        }
-    }
-    return w;
-}
-
 TurnState turn_of(const EconomyState& s, int stars) {
     TurnState t;
     t.players = s.players;
