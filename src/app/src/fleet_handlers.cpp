@@ -6,6 +6,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
 #include "openmoo2/sim/ship_window.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -124,6 +125,9 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
                                  sim::Command{.player = session.viewer, .order = sim::LeaderOrders{.steps = steps}});
     }
     sim::ShipWindowView view = sim::campaign_ship_window(*state, *rules, ship);
+    if (session.scanned_captured && !rule_option_on(session, "fix.ui.captured_label")) {
+        view.record.w8(0, sim::sf::departed, 1);  // the original's loader for the map leaves this byte (0x4CB1E)
+    }
     auto art = ui::load_ship_window_art(*session.assets, view);
     if (!art) {
         return failed_box(art.error());
@@ -146,6 +150,7 @@ std::function<ui::Transition(const sim::TacticalState& state, int ship)> battle_
         if (!session.assets || !session.rules) {
             return ui::Transition::stay();
         }
+        session.scanned_captured = state.combat.ships.u8(ship, sim::sf::departed) == 1;
         auto window =
             ui::battle_ship_window(*session.assets, state, session.rules->combat, session.rules->design, ship);
         return window ? ui::Transition::push(std::move(*window)) : failed_box(window.error());

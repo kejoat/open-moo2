@@ -151,6 +151,9 @@ struct Session {
     std::string save_name{};                          // the loaded file's name, for messages
     // The race report's last tab: the original keeps it between openings (also for another empire).
     std::shared_ptr<std::size_t> report_tab = std::make_shared<std::size_t>(0);
+    // The ship looked at last with SCAN in a battle had been captured: until the program ends the original calls every
+    // ship so in the window opened on the map (fix.ui.captured_label).
+    bool scanned_captured = false;
     // Where the colonies list and the colony screen's box with the colonies are scrolled to.
     std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
     std::filesystem::path save_to{};  // --save-to: where every turn end writes the game (empty = no)
