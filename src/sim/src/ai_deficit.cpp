@@ -202,6 +202,10 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             const int refund = pays(pick) ? td(sh.i16(pick, kShCost), 4) : 0;
             treasury_add(refund);
             OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} scraps ship {} (kind {}) for {}", p, pick, pass.kind, refund);
+            // 1.31 makes the sums while the ship still counts, so its upkeep is missed until the next one is gone.
+            if (er_.fix_scrap_count) {
+                sh.w8(pick, kShMode, kShipScrapped);
+            }
             post_production(p);
             message(6, sh.i16(pick, kShStar), refund, pick);
             sh.w8(pick, kShMode, kShipScrapped);

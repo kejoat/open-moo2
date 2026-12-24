@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 85> kRegistry{{
+constexpr std::array<RuleOptionDef, 86> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -156,6 +156,13 @@ constexpr std::array<RuleOptionDef, 85> kRegistry{{
      "eine Kolonie, die gleich nach einer Änderung neu berechnet wird (Gebäudeverkauf bei Defizit, Ereignis ändert "
      "Mineralien), erzeugt daher noch mit den alten Werten. Fix: Jede Berechnung nutzt die aktuellen Werte. Ändert "
      "den Kolonieertrag in diesen Zügen."},
+    {"fix.economy.scrap_count", F, false, true, "No ship too many scrapped for a debt",
+     "Kein Schiff zu viel wegen Schulden verschrottet",
+     "1.31: when the money runs out ships are scrapped until it is enough, but the upkeep of the last one still "
+     "counts, so now and then one ship more than needed goes. Fix: only as many as needed. Also for the computer "
+     "players.",
+     "1.31: Geht das Geld aus, werden Schiffe verschrottet, bis es reicht, aber der Unterhalt des letzten zählt noch "
+     "mit; ab und zu geht daher ein Schiff mehr als nötig. Fix: nur so viele wie nötig. Auch bei den Computergegnern."},
     {"fix.fleets.chain_bounds", F, true, true, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
      "1.31: the fleet icon chain walk can run past a garbage head and crash the fleet screen. Fix: the walk is "
      "bounds-checked. Every list walk of the remake is bounds-checked anyway: no effect beyond the menu.",

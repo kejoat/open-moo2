@@ -38,6 +38,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.research.fix_turns_shown = on("fix.ui.research_turns");
     rules.small.fix_refit_condition = on("fix.design.refit_condition");
     rules.endgame.fix_surrender_technologies = on("fix.diplomacy.surrender_technologies");
+    rules.economy.fix_scrap_count = on("fix.economy.scrap_count");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }
