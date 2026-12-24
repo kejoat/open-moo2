@@ -28,6 +28,7 @@ constexpr std::size_t kMsgNoWars = 30;
 constexpr std::size_t kMsgAlliances = 31;
 constexpr std::size_t kMsgWars = 32;
 
+constexpr std::size_t kLitArrow = 4;                       // up, then down: RACERPRT.LBX, there is more that way
 constexpr std::size_t kSpyIcon = 46;                       // + race 0..12, of RACES.LBX
 constexpr render::Point kSpyIconsAt{24, 216};              // the first icon; the row is as wide as the plate
 constexpr std::int32_t kSpiesCentre = 106, kSpiesY = 222;  // of the words, which stand over the icons
@@ -384,6 +385,9 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     }
     keep(set(art->arrow_up, kReportArchive, 2));
     keep(set(art->arrow_down, kReportArchive, 3));
+    for (std::size_t a = 0; a < art->arrow_buttons.size(); ++a) {
+        keep(set(art->arrow_buttons.at(a), kReportArchive, kLitArrow + a));
+    }
     art->return_pressed = pressed_picture(assets, kReportArchive, 1);
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         for (std::size_t f = 0; f < 2; ++f) {
@@ -442,7 +446,6 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     art->allies = message(kMsgAlliances) + "\r" + races(view.allies, message(kMsgNoAllies)) + "\r\r" +
                   message(kMsgWars) + "\r" + races(view.wars, message(kMsgNoWars));
     if (view.allies.size() + view.wars.size() > kReportNames) {
-        constexpr std::size_t kLitArrow = 4;
         for (std::size_t a = 0; a < art->relation_arrows.size(); ++a) {
             keep(set(art->relation_arrows.at(a), kReportArchive, kLitArrow + a));
         }
