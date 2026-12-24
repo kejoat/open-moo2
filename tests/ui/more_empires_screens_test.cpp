@@ -239,6 +239,10 @@ TEST_CASE("more empires: the stone numbers 9 to 13 are whole and differ", "[ui][
         CHECK(std::ranges::find(made, s.bytes) == made.end());
         made.push_back(s.bytes);
     }
+    const render::Sprite random = ui::make_random_number(pictures, palette);  // the question mark (#705)
+    CHECK(random.bytes.size() == 65U * 65U);
+    CHECK(std::ranges::count(random.bytes, std::uint8_t{2}) > 300);
+    CHECK(std::ranges::find(made, random.bytes) == made.end());
 }
 
 TEST_CASE("more empires: a long list of allies and enemies scrolls in the race report", "[ui][more-empires][report]") {
@@ -410,6 +414,7 @@ TEST_CASE("more empires: pictures of the small screens for the eye (OPENMOO2_LOO
             look(std::format("humans-{}", players),
                  [&] { return std::make_unique<ui::HotseatSetupScreen>(*art, 3, players, nullptr); });
         }
+        look("humans-random", [&] { return std::make_unique<ui::HotseatSetupScreen>(*art, 3, 13, nullptr, true); });
     }
     SECTION("next player") {
         for (const std::size_t humans : {std::size_t{8}, std::size_t{10}, std::size_t{11}, std::size_t{13}}) {

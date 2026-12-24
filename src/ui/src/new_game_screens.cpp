@@ -691,7 +691,8 @@ std::string OptionTexts::value_text(const sim::NewGameSettings& s, sim::OptionKi
         case sim::OptionKind::galaxy_age:
             return text(kAgeStrings[s.galaxy_age % kAgeStrings.size()]);
         case sim::OptionKind::players:
-            return std::format("{} {}", s.players, text(kPlayersString));
+            return s.random_players ? std::format("? {}", text(kPlayersString))
+                                    : std::format("{} {}", s.players, text(kPlayersString));
         case sim::OptionKind::tech_level:
             return text(kTechStrings[s.tech_level % kTechStrings.size()]);
     }
@@ -756,6 +757,8 @@ Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_op
             make_player_number(std::span{art->pictures}.subspan<kFirstNumber, kNumberPictures>(),
                                static_cast<int>(sim::kMaxPlayersChoice + 1 + i), colours));
     }
+    art->random_players = std::make_shared<const render::Sprite>(
+        make_random_number(std::span{art->pictures}.subspan<kFirstNumber, kNumberPictures>(), colours));
     return std::shared_ptr<const NewGameOptionsArt>{std::move(art)};
 }
 
@@ -798,6 +801,10 @@ void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const
     surface.draw(*art.backdrop, kOptionsBackdropAt);
     for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
         const auto kind = static_cast<sim::OptionKind>(k);
+        if (kind == sim::OptionKind::players && s.random_players) {
+            surface.draw(*art.random_players, kOptionPictureAt[k]);
+            continue;
+        }
         if (kind == sim::OptionKind::players && s.players > sim::kMaxPlayersChoice) {
             const std::size_t more = std::min<std::size_t>(s.players, sim::kMostPlayers) - sim::kMaxPlayersChoice - 1U;
             surface.draw(*art.more_players[more], kOptionPictureAt[k]);
@@ -868,6 +875,7 @@ void NewGameOptionsScreen::settle_empires() {
     }
     room_->fit(state_.settings.galaxy_size, galaxy_);
     state_.settings.players = room_->players();
+    state_.settings.random_players = room_->random;
     state_.note = empire_note(*room_, language_);
 }
 
@@ -921,7 +929,8 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
         if (e.type == InputEvent::Type::mouse_wheel) {
             room_->step(e.wheel > 0 ? 1 : -1);
             settle_empires();
-            OPENMOO2_LOG_DEBUG("ui", "new game options: {} players by the wheel", state_.settings.players);
+            OPENMOO2_LOG_DEBUG("ui", "new game options: {} players by the wheel, random {}", state_.settings.players,
+                               state_.settings.random_players);
             return Transition::stay();
         }
         if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right && art_->help) {
@@ -948,9 +957,10 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
     for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
         if (kOptionPictureField[k].contains(e.pos) || kOptionPlateField[k].contains(e.pos)) {
             const auto kind = static_cast<sim::OptionKind>(k);
-            sim::cycle_option(state_.settings, kind, room_ ? room_->most : sim::kMaxPlayersChoice);
             if (room_ && kind == sim::OptionKind::players) {
-                room_->wanted = state_.settings.players;
+                room_->cycle();
+            } else {
+                sim::cycle_option(state_.settings, kind);
             }
             settle_empires();
             OPENMOO2_LOG_DEBUG("ui", "new game options: option {} cycled to {}", k,

@@ -56,6 +56,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K22 | **Tax rate on the galaxy map**, beside the money (#701, below) | medium: the rate decides the income, but the original hides it in a box | S | on | **built** (`map_tax_rate`) |
 | K23 | **Colonists under way in the turn summary**, with the turn they arrive (#702, below) | medium: the summary named them only on arrival | S | on | **built** (`summary_settlers`) |
 | K24 | **Chance of a breakthrough in the research box** (#703, below) | medium | S | on | **built** (`research_chance`) |
+| K25 | **A random number of empires** in the window of a new game, not told to the player (#705, [`more-empires.md`](more-empires.md) 4.7) | medium | S | not chosen | **built** (a choice of that window, no switch) |
 | K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 
 **Second list (owner, 2026-12-19),** from a comparison with the sister project and other remakes; each one has its issue:

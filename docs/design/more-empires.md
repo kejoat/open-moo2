@@ -573,6 +573,33 @@ beside it, one seed per row. The plan allowed 3 times the time of 8 empires.
 The slowest single turn took 2.0 seconds (huge, 13 empires), 1.1 with 8. The games ran with the repairs of #679, #680, #681, #687 and #688, which
 only matter with more than eight empires.
 
+### 4.7 A random number of empires (#705)
+
+Decision S87 (2026-12-24): wanted; a choice in the window, not the default. Remake only.
+
+- **Where:** in the ring of the numbers, between the last one that fits and 2: a click after the last number, or one step below 2 with the wheel or the
+  arrow of the Galaxy window. The picture is a question mark of the same stone, made from the player's own pictures; the plate says "? Players".
+- **How many:** 2 up to what the galaxy holds (`EmpireRoom::most`, as the Rules window leaves it), each as likely; with several people at one computer at
+  least as many as people.
+- **When:** `sim::draw_players`, first thing in `start_new_game`, from the game's seed but in a stream of its own. So the game is byte for byte the one of that
+  seed with this number chosen by hand (test with the player's data), and a game without the choice draws nothing. The save does not hold that the number was random.
+- **Classic** has no `EmpireRoom`, so never the choice; `start_new_game` ignores it there.
+
+**What could tell the number, and what was done:**
+
+| Place | What |
+|---|---|
+| options, Galaxy and Rules window | say only the limits ("From 2 to 8 empires. The number stays secret.") |
+| choice of the banner | 13 banners would mean more than eight empires: always the eight that every game has |
+| box of the people at one computer, its question before the start | a "?" instead of the numbers of the computer players; the question says "a random number". People: up to eight, because of the banners |
+| message that no galaxy has room | names no number |
+| races screen, information screen, race report, message log | unchanged: they list whom the player has met or heard of, and who is out of the game. Contact is no secret |
+| council | unchanged: all living empires vote in one hall, for everybody to see |
+| news of an empire that is gone, the score at the end | unchanged, as in every game |
+| save file | name, date and list say nothing about it. Its content must hold the empires; a file of a game for more than eight is larger, and Classic refuses it |
+| log | the small log that is always written holds nothing about it. The detailed log, which the player switches on for a bug report, tells every move of every empire, so the number too |
+| colours of some screens | with more than eight empires a few entries of the palette belong to the new banners (4.5); nobody sees a number in that |
+
 ## 5. Steps
 
 Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons with the original stay equal because no game uses layout 2 yet. The choice of more than 8 came with step 11.

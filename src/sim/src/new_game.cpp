@@ -71,7 +71,40 @@ void EmpireRoom::fit(std::uint8_t galaxy_size, const GalaxyOptions& options) noe
 }
 
 void EmpireRoom::step(int by) noexcept {
+    if (random) {
+        if (by > 0) {
+            random = false;
+            wanted = kMinPlayers;
+        }
+        return;
+    }
+    if (by < 0 && players() == kMinPlayers) {
+        random = true;
+        return;
+    }
     wanted = static_cast<std::uint8_t>(std::clamp(players() + by, int{kMinPlayers}, int{most}));
+}
+
+void EmpireRoom::cycle() noexcept {
+    if (!random && players() == most) {
+        random = true;
+    } else {
+        step(1);
+    }
+}
+
+std::uint8_t draw_players(std::uint32_t seed, std::uint8_t least, std::uint8_t most) noexcept {
+    if (least >= most) {
+        return most;
+    }
+    // The bits of the seed are mixed first: seeds that follow each other shall not give numbers that lie together.
+    std::uint32_t mixed = seed ^ 0x705B0D5EU;
+    for (const std::uint32_t factor : {0x85EBCA6BU, 0xC2B2AE35U}) {
+        mixed ^= mixed >> 16U;
+        mixed = wrap_mul(mixed, factor);
+    }
+    Rng rng(mixed ^ (mixed >> 16U));
+    return static_cast<std::uint8_t>(least - 1U + rng.rnd(most - least + 1U));
 }
 
 // The picks the galaxy generator and the advanced start read.
