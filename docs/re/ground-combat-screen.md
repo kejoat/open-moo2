@@ -90,7 +90,7 @@ or a troop dies): the attack box at the left, the defence box at the right.
   armour (technology number +0x29, value +0x2A), shield (+0x2B / +0x2C), rifle (+0x2D / +0x2E). The **name of
   technology number t is entry 83 + t of the language's TECHNAME list** (*verified* for the armour, the rifles and the item of byte +0x24: the
   names equal the capture, left of the values to the pixel). Then the race bonus lines (*verified* for the first three): byte +0x2F (E string
-  0x1B5), +0x31 (0x16C), +0x32 (0x1F1), +0x33 (0x7B, only in a certain release check), the officer line (+0x36).
+  0x1B5), +0x31 (0x16C), +0x32 (0x1F1), +0x33 (0x7B, when it is above 0: the computer's bonus at the two highest levels, *verified* 2026-12-24, #653; the release check asked before it is always true in 1.31), the officer line (+0x36).
   The value is the byte itself, signed for +0x2F, +0x31 and +0x33, unsigned for the others; the officer line has
   the officer's **rank word and name** (0x97588, flag 0: E string 776 + level for a ship officer, 782 + level for a colony leader,
   a space, the name; the number is the signed byte +0x36, no line for officer 0 or none) and the word +0x34. *Verified* for a
