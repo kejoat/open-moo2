@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+# Lua 5.5 for the closed room of the scripts (ADR 0009, docs/design/scripting.md), adapted from OpenA4's port: compiled
+# as C++ (Lua errors are C++ exceptions, so destructors run), fixed hash seed and sort pivot, strict floating point.
+# The overrides come in through LUA_USER_H (openmoo2_lua_user.h) and one extra source file (openmoo2_lua_det.c). Lua's
+# own sources are changed by four small patches only:
+#   lstrlib-match-steps   the pattern matcher reports its steps, so backtracking and long scans cost instructions
+#   lvm-compare-bytes     comparisons of strings report the bytes they compare, for the same reason
+#   lobject-float-text    "nan" and "inf" are written the same with every C library
+#   lauxlib-buffer-copy   long results become regular strings, so the allocator sees and limits them
+vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
+
+vcpkg_download_distfile(ARCHIVE
+    URLS "https://www.lua.org/ftp/lua-${VERSION}.tar.gz"
+    FILENAME "lua-${VERSION}.tar.gz"
+    SHA512 1c8cb3d7194732d7685f80a30e0804cb24dc6aee1f8d1383bb9fd5d0699b84c70b823e686555dfa8fd61a32f32c0c687a8419ff4aa285f39d4f3bf3d5cd635c0
+)
+vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES
+    lstrlib-match-steps.patch
+    lvm-compare-bytes.patch
+    lobject-float-text.patch
+    lauxlib-buffer-copy.patch
+)
+
+file(COPY
+    "${CMAKE_CURRENT_LIST_DIR}/CMakeLists.txt"
+    "${CMAKE_CURRENT_LIST_DIR}/openmoo2_lua_user.h"
+    "${CMAKE_CURRENT_LIST_DIR}/openmoo2_lua.h"
+    "${CMAKE_CURRENT_LIST_DIR}/openmoo2_lua_det.c"
+    DESTINATION "${SOURCE_PATH}")
+
+vcpkg_cmake_configure(SOURCE_PATH "${SOURCE_PATH}")
+vcpkg_cmake_install()
+vcpkg_copy_pdbs()
+vcpkg_cmake_config_fixup(PACKAGE_NAME openmoo2-lua CONFIG_PATH share/openmoo2-lua)
+file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/include")
+
+# The licence is the last section of doc/readme.html.
+file(READ "${SOURCE_PATH}/doc/readme.html" readme)
+string(REGEX REPLACE "^.*<H2><A NAME=\"license\">License</A></H2>" "" license "${readme}")
+string(REGEX REPLACE [[<A HREF="([^"]+)">([^<]*)</A>]] "\\2 [\\1]" license "${license}")
+string(REGEX REPLACE "<[^>]*>" "" license "${license}")
+string(REGEX REPLACE "\n\n+" "\n\n" license "${license}")
+file(WRITE "${CURRENT_PACKAGES_DIR}/share/${PORT}/copyright" "${license}")
+file(INSTALL "${CMAKE_CURRENT_LIST_DIR}/usage" DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}")
