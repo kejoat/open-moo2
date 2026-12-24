@@ -50,3 +50,7 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q50-18.webp | Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q50-19.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q50-20.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q61-1.webp | The list of leaders on offer: a: names below the skills, for question Q61 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q61-2.webp | The list of leaders on offer: b: a sign on the portrait, for question Q61 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q61-3.webp | The list of leaders on offer: c: the list as in the original, for question Q61 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q61-4.webp | The box where you hire, the same in all three: hire box, for question Q61 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
