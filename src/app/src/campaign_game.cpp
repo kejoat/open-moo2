@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "campaign_boxes.hpp"
+#include "game_inputs.hpp"
 #include "home_star.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -78,8 +79,31 @@ void arm_briefing(Session& session, ui::Screen& map, std::vector<sim::MissionNew
     });
 }
 
+// A text of the campaign for a field of the game: in its characters, cut to `longest`.
+std::string field_text(const Session& session, const campaign::Package& package, const std::string& key,
+                       std::size_t longest) {
+    if (key.empty()) {
+        return {};
+    }
+    return render::utf8_to_font_text(package.texts.find(key, session.language == Language::german ? "de" : "en"))
+        .substr(0, longest);
+}
+constexpr std::size_t kLongestRuler = 14;  // letters that fit the game's boxes
+
+// The rules of a map; the ships have their names in the player's language.
+sim::Mission rules_of_map(const Session& session, const campaign::Package& package, const campaign::Map& map,
+                          campaign::Level level) {
+    sim::Mission out = campaign::make_mission(package.campaign, map, level);
+    for (std::size_t i = 0; i < out.designs.size() && i < map.designs.size(); ++i) {
+        out.designs[i].name = field_text(session, package, map.designs[i].name, sim::kDesignNameMax);
+    }
+    return out;
+}
+
 // The settings of the generator for a map.
-sim::NewGameSettings settings_of(const campaign::Campaign& c, const campaign::Map& map, campaign::Level level) {
+sim::NewGameSettings settings_of(const Session& session, const campaign::Package& package, const campaign::Map& map,
+                                 campaign::Level level) {
+    const campaign::Campaign& c = package.campaign;
     sim::NewGameSettings out;
     out.difficulty = static_cast<std::uint8_t>(c.game_levels[static_cast<std::size_t>(level)]);
     out.galaxy_size = static_cast<std::uint8_t>(map.size);
@@ -89,7 +113,22 @@ sim::NewGameSettings settings_of(const campaign::Campaign& c, const campaign::Ma
     out.tactical_combat = map.tactical_combat;
     out.random_events = map.random_events;
     out.antarans = map.invaders;
+    for (const campaign::Empire& e : map.empires) {
+        if (!e.human) {
+            out.given.push_back({.race = e.race,
+                                 .banner = e.banner,
+                                 .personality = e.personality,
+                                 .ruler = field_text(session, package, e.ruler, kLongestRuler)});
+        }
+    }
     return out;
+}
+
+// The orders of the campaign in the journal of the game, beside the player's.
+void note_orders(Session& session, std::int64_t stardate, const sim::MissionStep& step) {
+    for (const std::string& order : step.journal) {
+        session.journal.push_back(std::format("{} {}", stardate, order));
+    }
 }
 
 // Generates the map of the run's station and puts the briefing on it.
@@ -104,18 +143,19 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
         own.save_to.clear();
     }
     session.new_game_rule_options = c.rule_options;
-    std::vector<sim::MissionNews> news;
+    sim::MissionStep first;
     const NewGameChoices human{
         .race = static_cast<std::uint8_t>(c.race), .ruler_name = ruler, .banner = static_cast<std::uint8_t>(c.banner)};
     auto map =
-        start_new_game(own, session, settings_of(c, station.map, run.level), std::span{&human, 1},
-                       [&](save::SaveFile& game) { return prepare_campaign_map(session, package, run, game, news); });
+        start_new_game(own, session, settings_of(session, *package, station.map, run.level), std::span{&human, 1},
+                       [&](save::SaveFile& game) { return prepare_campaign_map(session, package, run, game, first); });
     if (!map) {
         return Unexpected<std::string>{map.error()};
     }
     OPENMOO2_LOG_INFO("app", "campaign {}: map {} starts, level {}, attempt {}, seed {}", c.id, run.station,
                       campaign::to_string(run.level), run.attempts, *own.seed);
-    arm_briefing(session, **map, std::move(news));
+    note_orders(session, kStartStardate, first);
+    arm_briefing(session, **map, std::move(first.news));
     return ui::Transition::restart(std::move(*map)).fading(true, true);
 }
 
@@ -124,10 +164,7 @@ Expected<std::string, std::string> ruler_name(const Session& session, const camp
                                               std::uint32_t seed) {
     const campaign::Campaign& c = package.campaign;
     if (!c.ruler.empty()) {
-        constexpr std::size_t kLongest = 14;  // letters that fit the game's boxes
-        const std::string name =
-            render::utf8_to_font_text(package.texts.find(c.ruler, session.language == Language::german ? "de" : "en"));
-        return name.substr(0, kLongest);
+        return field_text(session, package, c.ruler, kLongestRuler);
     }
     auto data = content::load_new_game_data(*session.files);
     if (!data) {
@@ -355,7 +392,7 @@ void install_campaigns(const Options& options, Session& session) {
 
 Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     const Session& session, std::shared_ptr<const campaign::Package> package, campaign::Run run, save::SaveFile& game,
-    std::vector<sim::MissionNews>& news) {
+    sim::MissionStep& first) {
     auto state = save::to_turn_state(game, "new game");
     if (!state) {
         return Unexpected<std::string>{state.error().message};
@@ -376,23 +413,29 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
             "Kampagne gesehen hat. Die Karte ist nicht spielbar.")};
     }
     auto out = std::make_shared<CampaignGame>();
-    out->mission = campaign::make_mission(package->campaign, station.map, run.level);
+    out->mission = rules_of_map(session, *package, station.map, run.level);
     out->state = campaign::start_map(run, out->mission);
     out->package = std::move(package);
     out->run = std::move(run);
-    sim::MissionStep step = sim::begin_mission(*state, out->mission, out->state);
-    if (step.game_changed) {
+    // Names of ships and designs come from the player's data, as in a turn.
+    for (auto* fill : {&fill_ship_texts, &fill_ship_names}) {
+        if (const std::string error = fill(session, *state); !error.empty()) {
+            return Unexpected<std::string>{error};
+        }
+    }
+    first = sim::begin_mission(*state, out->mission, out->state, new_game_turn_rules(session).get());
+    if (first.game_changed) {
         if (auto error = save::apply_turn_state(game, *state, "new game")) {
             return Unexpected<std::string>{error->message};
         }
     }
-    news = std::move(step.news);
     return std::shared_ptr<const CampaignGame>{std::move(out)};
 }
 
 // ---- playing ----
 
-std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState& state, GameEnd& end) {
+std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState& state, GameEnd& end,
+                                          const sim::TurnRules& rules) {
     if (!session.campaign) {
         return std::nullopt;
     }
@@ -411,7 +454,7 @@ std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState
     }
     CampaignTurn out;
     auto after = std::make_shared<CampaignGame>(*session.campaign);
-    out.step = sim::evaluate_mission(state, after->mission, after->state, usual);
+    out.step = sim::evaluate_mission(state, after->mission, after->state, usual, &rules);
     out.step.game_changed = out.step.game_changed || found.over;
     out.after = std::move(after);
     return out;
@@ -419,6 +462,7 @@ std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState
 
 void store_campaign_turn(Session& session, CampaignTurn turn) {
     session.campaign = std::move(turn.after);
+    note_orders(session, session.save ? std::int64_t{session.save->header.stardate_x10} : kStartStardate, turn.step);
     for (std::string& report : news_reports(session, *session.campaign, turn.step.news)) {
         session.pending_reports.push_back(std::move(report));
     }
@@ -450,16 +494,23 @@ std::string campaign_saving_text(const Session& session) {
                           "Diese Kampagne wird in einem Zug gespielt, sie lässt sich nicht speichern.");
 }
 
-void write_campaign(const Session& session, save::Sidecar& sidecar) {
+void write_campaign(const Session& session, const save::SaveFile* game, save::Sidecar& sidecar) {
     if (!session.campaign) {
         return;
     }
     sidecar.campaign_run = campaign::run_lines(session.campaign->run);
     sidecar.campaign_map = campaign::mission_lines(session.campaign->state);
+    if (game != nullptr) {
+        const auto marks =
+            campaign::mark_lines({.ships = game->campaign_marks.ships, .players = game->campaign_marks.players});
+        sidecar.campaign_map.insert(sidecar.campaign_map.end(), marks.begin(), marks.end());
+    }
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
 }
 
-Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(const save::Sidecar& sidecar) {
+Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(const Session& session,
+                                                                              const save::Sidecar& sidecar,
+                                                                              save::SaveFile& game) {
     const bool run_there = !sidecar.campaign_run.empty(), map_there = !sidecar.campaign_map.empty(),
                files_there = !sidecar.campaign_files.empty();
     if (!run_there && !map_there && !files_there) {
@@ -491,10 +542,15 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
         return damaged("the run does not belong to the files");
     }
     auto out = std::make_shared<CampaignGame>();
-    out->mission = campaign::make_mission(c, station->map, run->level);
+    out->mission = rules_of_map(session, **package, station->map, run->level);
     if (!sim::fits_mission(out->mission, *state)) {
         return damaged("the goals do not belong to the map");
     }
+    auto marks = campaign::parse_marks(sidecar.campaign_map, out->mission.groups);
+    if (!marks) {
+        return damaged(marks.error());
+    }
+    game.campaign_marks = {.ships = std::move(marks->ships), .players = std::move(marks->players)};
     out->state = std::move(*state);
     out->package = std::move(*package);
     out->run = std::move(*run);

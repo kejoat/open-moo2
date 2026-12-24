@@ -77,5 +77,14 @@ struct Score {
 [[nodiscard]] Expected<Run, std::string> parse_run(std::span<const std::string> lines);
 [[nodiscard]] std::vector<std::string> mission_lines(const sim::MissionState& state);
 [[nodiscard]] Expected<sim::MissionState, std::string> parse_mission(std::span<const std::string> lines);
+// The marks of the ships and treaties (sim/campaign_marks.hpp), further lines of the same section: parse_mission passes
+// over them. A ship of a group the map does not have is an error.
+struct MapMarks {
+    std::vector<std::uint32_t> ships{};
+    std::vector<std::uint32_t> players{};
+    friend bool operator==(const MapMarks&, const MapMarks&) = default;
+};
+[[nodiscard]] std::vector<std::string> mark_lines(const MapMarks& marks);
+[[nodiscard]] Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, int groups);
 
 }  // namespace openmoo2::campaign

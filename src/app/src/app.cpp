@@ -32,6 +32,7 @@
 
 #include "battle_questions.hpp"
 #include "build_screen_parts.hpp"
+#include "campaign_boxes.hpp"
 #include "film_stage.hpp"
 #include "fleet_handlers.hpp"
 #include "game_inputs.hpp"
@@ -102,6 +103,7 @@
 #include "openmoo2/save/ship_design_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/save/wide_save.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
@@ -718,10 +720,10 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     sc.build_waits = build_wait_lines(session);
     sc.scouts = scout_lines(session);
     sc.turn = turn_record_lines(session);
-    write_campaign(session, sc);
     if (written == nullptr) {
         written = session.save.get();
     }
+    write_campaign(session, written, sc);
     if (written != nullptr) {
         if (unread != nullptr) {
             ReplayRecorder until_then = session.replay;
@@ -849,7 +851,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     // A game of a campaign: Classic knows none, and damaged parts are told before the running game is given up (#620).
     std::shared_ptr<const CampaignGame> campaign;
     if (save_read->sidecar) {
-        auto read = read_campaign_game(*save_read->sidecar);
+        auto read = read_campaign_game(session, *save_read->sidecar, save_read->save);
         if (!read) {
             return Unexpected<std::string>{std::format("{}: {}", options.load, read.error())};
         }
@@ -1424,6 +1426,23 @@ static std::string auto_save(const Session& session, std::int64_t stardate_x10) 
 
 // Gives one order of the player to the rules; on success the session's save, journal, undo and replay take it. The
 // result says why an order was refused.
+// The player wanted to change a treaty that the campaign keeps: he is told so, for the order itself says nothing.
+static void tell_locked_treaty(Session& session, const sim::TurnState& state, const sim::Command& command) {
+    int other = -1;
+    if (const auto* war = std::get_if<sim::DeclareWar>(&command.order)) {
+        other = war->other;
+    } else if (const auto* end = std::get_if<sim::BreakTreaty>(&command.order)) {
+        other = end->other;
+    } else if (const auto* wish = std::get_if<sim::ProposeTreaty>(&command.order)) {
+        other = wish->other;
+    }
+    if (session.campaign && sim::treaty_locked(state.players, command.player, other, state.stardate)) {
+        session.data_notice = render::utf8_to_font_text(
+            campaign_words(session, "In this story the treaty between you two cannot be changed yet.",
+                           "In dieser Geschichte lässt sich das Verhältnis zwischen euch noch nicht ändern."));
+    }
+}
+
 sim::CommandResult issue_command(Session& session, const sim::Command& command) {
     const std::string text = sim::to_text(command);             // for the journal
     const std::string logged = sim::command_log_text(command);  // the log gets no names (#517)
@@ -1482,6 +1501,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         std::holds_alternative<sim::NameStar>(command.order) ? std::string_view{} : std::string_view{result.message};
     if (!result.ok()) {
         OPENMOO2_LOG_WARN("app", "command '{}' refused ({}): {}", logged, sim::to_string(result.refusal), answer);
+        tell_locked_treaty(session, *state, command);
         return result;
     }
     auto next = std::make_shared<save::SaveFile>(*session.save);
@@ -2770,9 +2790,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     // The end-of-game checks run after the turn routine, before the next player's dialogs (turn_advance).
     GameEnd end = check_game_end(*state, rules);
     // In a campaign its goals decide instead (#620).
-    std::optional<CampaignTurn> campaign = campaign_turn(session, *state, end);
-    if (campaign && campaign->step.game_changed) {
-        decided = true;  // the replay takes this turn as it was: it does not know the campaign
+    std::optional<CampaignTurn> campaign = campaign_turn(session, *state, end, rules);
+    if (campaign && (campaign->step.game_changed || !before->campaign_marks.empty())) {
+        decided = true;  // the replay takes this turn as it was: it knows neither the campaign nor what it holds
     }
     OPENMOO2_LOG_DEBUG("app", "end check: over={} winner={} current={} players={} mode={} suppress={}", end.over,
                        state->council.winner, state->council.current, state->council.num_players, state->council.mode,
@@ -3669,6 +3689,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
 bool rule_option_on(const Session& session, std::string_view id) {
     const auto options = active_rule_options(session);
     return std::ranges::find(options, id) != options.end();
+}
+
+std::unique_ptr<sim::TurnRules> new_game_turn_rules(const Session& session) {
+    return make_turn_rules(*session.rules, session.new_game_rule_options);
 }
 
 std::unique_ptr<sim::TurnRules> session_turn_rules(const Session& session) {

@@ -1,0 +1,520 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// What a campaign can do to a game with its rules (mission.hpp, docs/design/campaign.md section 5, #621): ships that
+// come, stay or go, presents, colonies, treaties and their locks. Every order is checked before the first change.
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "mission_orders.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
+#include "ship_design_internal.hpp"
+#include "turn_campaign.hpp"
+#include "turn_leaders.hpp"
+
+namespace openmoo2::sim {
+namespace {
+
+// Offsets in the records (docs/re/formats/save.md).
+constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100, kTechState = 0x117, kKnown = 3, kTechnologies = 212;
+constexpr int kDesigns = 0x326, kScratchSlot = 5;
+constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipStar = 0x65, kShipX = 0x67, kShipY = 0x69, kShipOfficer = 0x74;
+constexpr int kModeFree = 5, kModeQueued = 6, kModeScrapped = 7, kModeLost = 8;
+constexpr int kStarX = 0x0F, kStarY = 0x11, kStarExplored = 0x33, kStarOrbits = 0x4A, kOrbits = 5;
+constexpr int kPlanetColony = 0, kPlanetKind = 4, kKindPlanet = 3;
+constexpr int kColonyOwner = 0, kColonyReserved = 1, kColonyOutpost = 6, kColonyPeople = 0x0A, kColonyPops = 0x0C,
+              kColonyQueue = 0x115, kColonyNotice = 0x123, kColonyBuildings = 0x136, kBuildings = 49;
+constexpr int kMood = 100;  // attitudes go from -100 to 100
+
+bool plays(const TurnState& game, int empire) {
+    return empire >= 0 && empire < game.num_players && game.players.u8(empire, kEliminated) == 0;
+}
+bool is_human(const TurnState& game, int empire) {
+    return game.players.u8(empire, kControl) == kHuman;
+}
+
+// Works on one game; every public function gives the reason of a refusal, or nothing.
+class Orders {
+public:
+    Orders(TurnState& game, const TurnRules& rules, const Mission& mission, MissionState& state)
+        : g_(game), r_(rules), m_(mission), s_(state) {}
+
+    std::string apply(const CampaignOrder& o) {
+        switch (o.kind) {
+            case CampaignOrderKind::create_ships:
+                return create_ships(o);
+            case CampaignOrderKind::remove_group:
+                return remove_group(o);
+            case CampaignOrderKind::hold_group:
+                return hold_group(o);
+            case CampaignOrderKind::give_technology:
+                return give_technology(o);
+            case CampaignOrderKind::give_building:
+                return give_building(o);
+            case CampaignOrderKind::create_colony:
+                return create_colony(o);
+            case CampaignOrderKind::set_treaty:
+            case CampaignOrderKind::declare_war:
+            case CampaignOrderKind::lock_treaty:
+            case CampaignOrderKind::change_relation:
+                return relations(o);
+            default:
+                return std::format("order {} is not known", static_cast<int>(o.kind));
+        }
+    }
+
+private:
+    // ---- what several orders ask ----
+    std::string empire_and_star(const CampaignOrder& o) const {
+        if (!plays(g_, o.who)) {
+            return std::format("empire {} is not in the game", o.who);
+        }
+        if (o.star < 0 || o.star >= g_.num_stars) {
+            return std::format("there is no star {}", o.star);
+        }
+        return {};
+    }
+    // The ships of a group that are left, highest slot first.
+    std::vector<int> group(int index) const {
+        std::vector<int> out;
+        for (int s = static_cast<int>(g_.ships.marks().size()) - 1; index >= 0 && s >= 0; --s) {
+            if (ship_group(g_.ships, s) == index) {
+                out.push_back(s);
+            }
+        }
+        return out;
+    }
+    void explore(int empire, int star) { g_.stars.add_to_mask(star, kStarExplored, layout_of(g_.players).bit(empire)); }
+
+    // ---- ships ----
+    // Free ship slots for the empire: its own first, then the invaders' and the others'.
+    std::vector<int> free_slots(int empire, std::size_t wanted) const {
+        const int pool = layout_of(g_.players).code(SpecialOwner::invaders);
+        std::vector<int> out;
+        const auto take = [&](auto fits) {
+            for (int s = 0; s < kShipSlotCount && out.size() < wanted; ++s) {
+                const bool free = s >= g_.num_ships || g_.ships.u8(s, kShipMode) == kModeFree;
+                if (free && fits(g_.ships.i8(s, kShipOwner)) && std::ranges::find(out, s) == out.end()) {
+                    out.push_back(s);
+                }
+            }
+        };
+        take([=](int owner) { return owner == empire; });
+        take([=](int owner) { return owner == pool; });
+        take([](int) { return true; });
+        return out;
+    }
+
+    // The 99 bytes of the design for the empire.
+    std::array<std::uint8_t, kDesignRecord> design_bytes(int empire, const CampaignDesign& design, std::string& error) {
+        std::array<std::uint8_t, kDesignRecord> out{};
+        if (design.kind == CampaignDesign::Kind::warship) {
+            CampaignDesign named = design;
+            const auto hull = static_cast<std::size_t>(std::max(design.hull, 0));
+            if (named.name.empty() && hull < g_.hull_names.size()) {
+                named.name = g_.hull_names[hull];
+            }
+            DesignState ds;
+            ds.players = g_.players;
+            ds.num_players = g_.num_players;
+            ds.stardate = static_cast<int>(g_.stardate);
+            ds.tactical_off = g_.options.tactical_combat_off;
+            return dsg::campaign_design_record(r_.design, std::move(ds), empire, named);
+        }
+        // The game's own routine writes the design into the scratch slot, which gets its old content back.
+        const int at = kDesigns + kDesignRecord * kScratchSlot;
+        error = run_ai_routine(g_, r_, [&](Ai& ai) {
+            RecordTable& players = ai.state().players;
+            std::array<std::uint8_t, kDesignRecord> old{};
+            for (std::size_t k = 0; k < old.size(); ++k) {
+                old[k] = static_cast<std::uint8_t>(players.u8(empire, at + static_cast<int>(k)));
+            }
+            ai.load_support_design(empire, static_cast<int>(design.kind));
+            for (std::size_t k = 0; k < old.size(); ++k) {
+                out[k] = static_cast<std::uint8_t>(players.u8(empire, at + static_cast<int>(k)));
+                players.w8(empire, at + static_cast<int>(k), old[k]);
+            }
+        });
+        if (!design.name.empty()) {
+            for (std::size_t k = 0; k <= static_cast<std::size_t>(kDesignNameMax); ++k) {
+                out[k] = k < design.name.size() && k < static_cast<std::size_t>(kDesignNameMax)
+                             ? static_cast<std::uint8_t>(design.name[k])
+                             : std::uint8_t{0};
+            }
+        }
+        return out;
+    }
+
+    std::string create_ships(const CampaignOrder& o) {
+        if (std::string why = empire_and_star(o); !why.empty()) {
+            return why;
+        }
+        if (o.number < 0 || static_cast<std::size_t>(o.number) >= m_.designs.size()) {
+            return std::format("there is no design {}", o.number);
+        }
+        if (o.amount < 1 || o.amount > kMissionShipsPerOrder) {
+            return std::format("{} ships at once, 1 to {} are allowed", o.amount, kMissionShipsPerOrder);
+        }
+        if (o.index >= 0 && static_cast<std::size_t>(o.index) >= s_.groups.size()) {
+            return std::format("there is no ship group {}", o.index);
+        }
+        if (o.hold && (o.index < 0 || is_human(g_, o.who))) {
+            return "only a group of ships of a computer player can be held";
+        }
+        const std::vector<int> slots = free_slots(o.who, static_cast<std::size_t>(o.amount));
+        if (slots.size() < static_cast<std::size_t>(o.amount)) {
+            return std::format("the game has room for {} more ships, not for {}", slots.size(), o.amount);
+        }
+        std::string error;
+        const auto design = design_bytes(o.who, m_.designs[static_cast<std::size_t>(o.number)], error);
+        if (!error.empty()) {
+            return error;
+        }
+        RecordTable& ships = g_.ships;
+        for (const int slot : slots) {
+            for (; g_.num_ships <= slot; ++g_.num_ships) {
+                ships.w8(g_.num_ships, kShipMode, kModeFree);
+            }
+            for (int k = 0; k < kShipRecord; ++k) {
+                ships.w8(slot, k, k < kDesignRecord ? design[static_cast<std::size_t>(k)] : 0);
+            }
+            ships.w8(slot, dsg::kDOwner, o.who);
+            ships.w8(slot, kShipOwner, o.who);
+            ships.w8(slot, kShipMode, 0);
+            ships.w16(slot, kShipStar, o.star);
+            ships.w16(slot, kShipX, g_.stars.u16(o.star, kStarX));
+            ships.w16(slot, kShipY, g_.stars.u16(o.star, kStarY));
+            ships.w16(slot, kShipOfficer, 0xFFFF);
+            ships.set_mark(slot, o.index >= 0 ? ship_mark(o.index, o.hold) : 0U);
+        }
+        // They arrive as every ship does: the star is known to the empire from now on.
+        error = run_movement_routine(g_, r_, [&](Movement& movement) {
+            for (const int slot : slots) {
+                movement.arrive(slot, o.star);
+            }
+        });
+        if (o.index >= 0) {
+            s_.groups[static_cast<std::size_t>(o.index)] += o.amount;
+        }
+        settle(o.who);
+        OPENMOO2_LOG_DEBUG("sim", "campaign: {} ships of design {} for empire {} at star {}, group {}, held {}",
+                           o.amount, o.number, o.who, o.star, o.index, o.hold);
+        return error;
+    }
+
+    std::string remove_group(const CampaignOrder& o) {
+        const std::vector<int> ships = group(o.index);
+        if (ships.empty()) {
+            return std::format("no ship of group {} is left", o.index);
+        }
+        std::vector<int> owners;
+        for (const int slot : ships) {
+            owners.push_back(g_.ships.i8(slot, kShipOwner));
+        }
+        const std::string error = run_movement_routine(g_, r_, [&](Movement& movement) {
+            for (const int slot : ships) {
+                // An officer on board is without a post again; he does not go with the ship.
+                if (const int officer = movement_officer(slot); officer >= 0) {
+                    movement.leader_release(officer);
+                }
+                movement.remove_ship(slot);
+            }
+        });
+        for (const int owner : owners) {
+            if (plays(g_, owner)) {
+                settle(owner);
+            }
+        }
+        return error;
+    }
+
+    std::string hold_group(const CampaignOrder& o) {
+        const std::vector<int> ships = group(o.index);
+        if (ships.empty()) {
+            return std::format("no ship of group {} is left", o.index);
+        }
+        for (const int slot : ships) {
+            if (o.hold && is_human(g_, g_.ships.i8(slot, kShipOwner))) {
+                return "only ships of a computer player can be held";
+            }
+            if (o.hold && g_.ships.u8(slot, kShipMode) != 0) {
+                return std::format("ship {} of group {} is not at a star", slot, o.index);
+            }
+        }
+        for (const int slot : ships) {
+            g_.ships.set_mark(slot, ship_mark(o.index, o.hold));
+        }
+        return {};
+    }
+
+    // ---- presents ----
+    std::string give_technology(const CampaignOrder& o) {
+        if (!plays(g_, o.who)) {
+            return std::format("empire {} is not in the game", o.who);
+        }
+        if (o.number < 0 || o.number >= kTechnologies) {
+            return std::format("there is no technology {}", o.number);
+        }
+        if (g_.players.u8(o.who, kTechState + o.number) == kKnown) {
+            return {};
+        }
+        return run_technology_gain(g_, r_, o.who, o.number);
+    }
+
+    // The planet at place `orbit` of the star, -1 none.
+    int planet_at(int star, int orbit) const {
+        const int planet = orbit >= 0 && orbit < kOrbits ? g_.stars.i16(star, kStarOrbits + 2 * orbit) : -1;
+        return planet < g_.num_planets ? planet : -1;
+    }
+
+    std::string give_building(const CampaignOrder& o) {
+        if (std::string why = empire_and_star(o); !why.empty()) {
+            return why;
+        }
+        // These are used up when they are finished: they change the planet instead of standing on it.
+        constexpr std::array<int, 5> kUsedUp{11, 17, 37, 44, 48};
+        if (o.number < 1 || o.number >= kBuildings || std::ranges::find(kUsedUp, o.number) != kUsedUp.end()) {
+            return std::format("building {} does not stay in a colony", o.number);
+        }
+        int colony = -1;
+        for (int k = 0; k < kOrbits; ++k) {
+            const int planet = o.orbit < 0 || o.orbit == k ? planet_at(o.star, k) : -1;
+            const int c = planet >= 0 ? g_.planets.i16(planet, kPlanetColony) : -1;
+            if (c < 0 || g_.colonies.i8(c, kColonyOwner) != o.who || g_.colonies.u8(c, kColonyOutpost) != 0) {
+                continue;
+            }
+            if (colony < 0 || g_.colonies.u8(c, kColonyPeople) > g_.colonies.u8(colony, kColonyPeople)) {
+                colony = c;
+            }
+        }
+        if (colony < 0) {
+            return std::format("empire {} has no colony at star {} (orbit {})", o.who, o.star, o.orbit);
+        }
+        if (g_.colonies.u8(colony, kColonyBuildings + o.number) != 0) {
+            return {};
+        }
+        std::string error = run_ai_routine(g_, r_, [&](Ai& ai) {
+            ai.economy().add_building(colony, o.number);
+            ai.colony_calculation(colony);
+        });
+        return error;
+    }
+
+    std::string create_colony(const CampaignOrder& o) {
+        if (std::string why = empire_and_star(o); !why.empty()) {
+            return why;
+        }
+        if (o.amount < 1 || o.amount > kMissionPeople) {
+            return std::format("a colony of {} people, 1 to {} are allowed", o.amount, kMissionPeople);
+        }
+        const auto free = [&](int planet) {
+            if (planet < 0 || g_.planets.u8(planet, kPlanetKind) != kKindPlanet) {
+                return false;
+            }
+            const int c = g_.planets.i16(planet, kPlanetColony);
+            return c < 0 || (g_.colonies.i8(c, kColonyOwner) == o.who && g_.colonies.u8(c, kColonyOutpost) != 0);
+        };
+        bool slot = false;
+        for (int c = 0; c < kColonySlotCount; ++c) {
+            slot = slot || g_.colonies.i8(c, kColonyReserved) == o.who;
+        }
+        int planet = o.orbit >= 0 ? planet_at(o.star, o.orbit) : -1;
+        int room = -1;
+        std::string error = run_ai_routine(g_, r_, [&](Ai& ai) {
+            for (int k = 0; o.orbit < 0 && k < kOrbits; ++k) {
+                const int p = planet_at_of(ai.state(), o.star, k);
+                if (p >= 0 && p < g_.num_planets && free_in(ai.state(), p, o.who)) {
+                    if (const int n = ai.economy().max_population(p, o.who); n > room) {
+                        room = n;
+                        planet = p;
+                    }
+                }
+            }
+            if (planet >= 0) {
+                room = ai.economy().max_population(planet, o.who);
+            }
+        });
+        if (!error.empty()) {
+            return error;
+        }
+        if (!free(planet)) {
+            return std::format("star {} has no free planet for a colony (orbit {})", o.star, o.orbit);
+        }
+        if (!slot) {
+            return std::format("no colony slot is reserved for empire {}", o.who);
+        }
+        const int people = static_cast<int>(std::min<std::int64_t>(o.amount, std::max(room, 1)));
+        const bool human = is_human(g_, o.who);
+        error = run_ai_routine(g_, r_, [&](Ai& ai) {
+            ai.found_colony(planet, o.who);
+            RecordTable& colonies = ai.state().colonies;
+            const int colony = ai.state().planets.i16(planet, kPlanetColony);
+            if (colony < 0) {
+                return;
+            }
+            // More people of the first one's kind; natives of the planet, when it had some, stay.
+            for (int k = colonies.u8(colony, kColonyPeople); k < people; ++k) {
+                colonies.w32(colony, kColonyPops + 4 * k, colonies.u32(colony, kColonyPops));
+                colonies.w8(colony, kColonyPeople, k + 1);
+            }
+            if (human) {  // as after a founding by the player: trade goods, the notice is read
+                colonies.w16(colony, kColonyQueue, 0xFFFE);
+                colonies.w16(colony, kColonyNotice, 0xFFFF);
+            }
+            ai.colony_calculation(colony);
+        });
+        explore(o.who, o.star);
+        refresh_owner_marks(g_, r_);
+        return error;
+    }
+    // The same questions while the tables are lent to the economy.
+    static int planet_at_of(const EconomyState& st, int star, int orbit) {
+        return st.stars.i16(star, kStarOrbits + 2 * orbit);
+    }
+    static bool free_in(const EconomyState& st, int planet, int empire) {
+        const int c = st.planets.i16(planet, kPlanetColony);
+        return st.planets.u8(planet, kPlanetKind) == kKindPlanet &&
+               (c < 0 || (st.colonies.i8(c, kColonyOwner) == empire && st.colonies.u8(c, kColonyOutpost) != 0));
+    }
+
+    // ---- treaties ----
+    std::string relations(const CampaignOrder& o) {
+        if (!plays(g_, o.who) || !plays(g_, o.whom) || o.who == o.whom) {
+            return std::format("the empires {} and {} are no two empires of the game", o.who, o.whom);
+        }
+        if (o.kind == CampaignOrderKind::lock_treaty) {
+            if (o.amount < 1) {
+                return std::format("a treaty cannot be locked for {} turns", o.amount);
+            }
+            constexpr std::int64_t kLast = 0xFFFF'FFFFLL;
+            lock_treaty(g_.players, o.who, o.whom, static_cast<std::uint32_t>(std::min(g_.stardate + o.amount, kLast)));
+            return {};
+        }
+        if (o.kind == CampaignOrderKind::change_relation) {
+            for (const auto& [a, b] : {std::pair{o.who, o.whom}, std::pair{o.whom, o.who}}) {
+                for (const int field : {dip::kAtt, dip::kAttTarget}) {
+                    const std::int64_t now = g_.players.i8_of(a, field, b);
+                    g_.players.w8_of(a, field, b, std::clamp<std::int64_t>(now + o.amount, -kMood, kMood));
+                }
+            }
+            return {};
+        }
+        // The author's word stands above his own lock, which ends with it. The two know each other from now on, else
+        // their first meeting would wipe the treaty out again.
+        lock_treaty(g_.players, o.who, o.whom, 0);
+        for (const auto& [a, b] : {std::pair{o.who, o.whom}, std::pair{o.whom, o.who}}) {
+            g_.players.w8_of(a, dip::kContact, b, 1);
+            g_.players.w8_of(a, dip::kWarFlag, b, 1);
+            g_.players.w8_of(a, dip::kPending, b, 0xFF);
+        }
+        if (o.kind == CampaignOrderKind::set_treaty &&
+            (o.treaty == TreatyKind::trade || o.treaty == TreatyKind::research)) {
+            const bool research = o.treaty == TreatyKind::research;
+            if (g_.players.u8_of(o.who, research ? dip::kResearch : dip::kTrade, o.whom) == 0) {
+                sign_agreement(g_, r_, o.who, o.whom, research);
+            }
+            return {};
+        }
+        return run_diplomacy_routine(g_, r_, [&](Diplomacy& diplomacy) {
+            constexpr int kFirstWar = 4;
+            if (o.kind == CampaignOrderKind::declare_war) {
+                diplomacy.declare_war(o.who, o.whom);
+                return;
+            }
+            RecordTable& players = g_.diplomacy.core.players;  // lent to the routine
+            if (players.u8_of(o.who, dip::kTreaty, o.whom) >= kFirstWar) {
+                diplomacy.make_peace(o.who, o.whom);
+            }
+            const int kind = o.treaty == TreatyKind::alliance ? 2 : o.treaty == TreatyKind::non_aggression ? 1 : 0;
+            diplomacy.set_treaty(o.who, o.whom, kind);
+        });
+    }
+
+    // The empire's sums and the marks of the map after its ships changed.
+    void settle(int empire) {
+        recalculate_empire(g_, r_, empire);
+        refresh_owner_marks(g_, r_);
+    }
+    // The officer of a ship while the movement holds the tables.
+    int movement_officer(int slot) const {
+        const int officer = g_.movement_shell.ships.i16(slot, kShipOfficer);
+        return officer < g_.movement_shell.leaders.count() ? officer : -1;
+    }
+
+    TurnState& g_;
+    const TurnRules& r_;
+    const Mission& m_;
+    MissionState& s_;
+};
+
+}  // namespace
+
+void tidy_ship_marks(TurnState& state) {
+    RecordTable& ships = state.ships;
+    if (ships.marks().empty()) {
+        return;
+    }
+    std::vector<std::uint32_t> marks = ships.marks();
+    for (std::size_t k = 0; k < marks.size(); ++k) {
+        if (marks[k] == 0) {
+            continue;
+        }
+        const int slot = static_cast<int>(k);
+        const int mode = ships.u8(slot, kShipMode);
+        const int owner = ships.i8(slot, kShipOwner);
+        if (slot >= state.num_ships || (mode >= kModeFree && mode <= kModeLost)) {
+            static_assert(kModeFree < kModeQueued && kModeQueued < kModeScrapped && kModeScrapped < kModeLost);
+            marks[k] = 0;
+        } else if (owner >= 0 && owner < state.num_players && is_human(state, owner)) {
+            marks[k] &= ~kShipHeldBit;
+        }
+    }
+    while (!marks.empty() && marks.back() == 0) {
+        marks.pop_back();
+    }
+    if (marks != ships.marks()) {
+        ships.set_marks(std::move(marks));
+    }
+}
+
+std::string apply_game_order(TurnState& game, const TurnRules& rules, const Mission& mission, MissionState& state,
+                             const CampaignOrder& order) {
+    return Orders{game, rules, mission, state}.apply(order);
+}
+
+std::string campaign_order_text(const CampaignOrder& order) {
+    static constexpr std::array<std::string_view, 18> kNames{
+        "message",       "show_goal",     "end_goal",     "set_flag",     "add",         "end_map",
+        "give_money",    "reveal_star",   "create_ships", "remove_group", "hold_group",  "give_technology",
+        "give_building", "create_colony", "set_treaty",   "declare_war",  "lock_treaty", "change_relation"};
+    static constexpr std::array<std::string_view, 5> kTreaties{"non_aggression", "alliance", "trade", "research",
+                                                               "none"};
+    std::string out = std::format("campaign {}", kNames[static_cast<std::size_t>(order.kind) % kNames.size()]);
+    const auto put = [&out](std::string_view name, std::int64_t value) {
+        if (value != -1) {
+            out += std::format(" {}={}", name, value);
+        }
+    };
+    put("who", order.who);
+    put("whom", order.whom);
+    put("star", order.star);
+    put("orbit", order.orbit);
+    put("index", order.index);
+    put("number", order.number);
+    out += std::format(" amount={}", order.amount);
+    if (order.kind == CampaignOrderKind::set_treaty) {
+        out += std::format(" treaty={}", kTreaties[static_cast<std::size_t>(order.treaty) % kTreaties.size()]);
+    }
+    if (order.kind == CampaignOrderKind::create_ships || order.kind == CampaignOrderKind::hold_group) {
+        out += order.hold ? " hold" : " free";
+    }
+    return out;
+}
+
+}  // namespace openmoo2::sim

@@ -80,6 +80,7 @@ int Economy::create_ship(int player, int design_slot, int colony, bool count_nam
         s_.num_ships = i + 1;
     }
     // An empty record, the design, then owner and place.
+    ships.set_mark(i, 0);
     for (int k = 0; k < kShipRecord; ++k) {
         ships.w8(i, k, 0);
     }

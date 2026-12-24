@@ -21,6 +21,7 @@
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/colonist_transport.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -859,6 +860,11 @@ std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerI
 }
 
 CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command) {
+    // A ship that an order used up leaves the group of its campaign (campaign_marks.hpp).
+    struct Tidy {
+        TurnState& state;
+        ~Tidy() { tidy_ship_marks(state); }
+    } const tidy{state};
     // Orders with text the player typed (star and design names) are logged without it.
     OPENMOO2_LOG_DEBUG("sim", "turn {}: order {}: [{}]", turn_text(state.stardate), order_words(command),
                        command_log_text(command));

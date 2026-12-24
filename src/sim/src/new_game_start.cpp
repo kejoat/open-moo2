@@ -321,8 +321,12 @@ std::string player_count_error(const NewGameRules& rules, std::uint8_t players) 
 // The players of a new game: humans as chosen, computers draw race, banner and leader name.
 std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::uint8_t players,
                                       std::span<const HumanSetup> humans, std::uint8_t difficulty,
-                                      const std::vector<PickBlock>& race_picks) {
+                                      const std::vector<PickBlock>& race_picks, std::span<const GivenEmpire> given) {
     std::vector<PlayerSetup> out;
+    // What a campaign fixed for the computer players (nothing in every other game).
+    const auto is_given = [given](auto field, int value) {
+        return std::ranges::any_of(given, [&](const GivenEmpire& g) { return g.*field == value; });
+    };
     const auto race_count = static_cast<std::uint32_t>(rules.races);
     for (std::uint8_t p = 0; p < players; ++p) {
         PlayerSetup s;
@@ -338,9 +342,15 @@ std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::
         }
         // The race: drawn again while an earlier player has it. This ends with 13 of 13 races too: before the last
         // player at most twelve are taken.
-        for (;;) {
+        const std::size_t computer = p - humans.size();
+        const GivenEmpire mine = computer < given.size() ? given[computer] : GivenEmpire{};
+        if (mine.race >= 0) {
+            s.race = static_cast<std::uint8_t>(mine.race);
+        }
+        while (mine.race < 0) {
             s.race = static_cast<std::uint8_t>(rng.rnd(race_count) - 1U);
-            if (std::none_of(out.begin(), out.end(), [&](const PlayerSetup& o) { return o.race == s.race; })) {
+            if (std::none_of(out.begin(), out.end(), [&](const PlayerSetup& o) { return o.race == s.race; }) &&
+                !is_given(&GivenEmpire::race, s.race)) {
                 break;
             }
         }
@@ -353,8 +363,14 @@ std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::
         const auto banners =
             players > kMaxPlayersChoice ? std::uint32_t{kMostPlayers} : static_cast<std::uint32_t>(rules.banners);
         auto banner = static_cast<std::uint32_t>(rng.rnd(banners) - 1U);
-        while (std::any_of(out.begin(), out.end(), [&](const PlayerSetup& o) { return o.banner == banner; })) {
+        while (mine.banner < 0 &&
+               (std::any_of(
+                    out.begin(), out.end(), [&](const PlayerSetup& o) { return o.banner == banner; }) ||
+                is_given(&GivenEmpire::banner, static_cast<int>(banner)))) {
             banner = (banner + 1U) % banners;
+        }
+        if (mine.banner >= 0) {
+            banner = static_cast<std::uint32_t>(mine.banner);
         }
         s.banner = static_cast<std::uint8_t>(banner);
         s.name_index = static_cast<std::int8_t>(rng.rnd(static_cast<std::uint32_t>(rules.names_per_race)) - 1U);
@@ -371,8 +387,13 @@ NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& se
     Rng rng(seed);
     NewGameStart start;
     start.leaders = leader_init_draws(rng, rules);
-    start.players = draw_players(rng, rules, settings.players, humans, settings.difficulty, race_picks);
+    start.players = draw_players(rng, rules, settings.players, humans, settings.difficulty, race_picks, settings.given);
     ai_init(rng, rules, settings.difficulty, start.players);
+    for (std::size_t p = humans.size(); p < start.players.size() && p - humans.size() < settings.given.size(); ++p) {
+        if (const int personality = settings.given[p - humans.size()].personality; personality >= 0) {
+            start.players[p].personality = static_cast<std::uint8_t>(personality);
+        }
+    }
     start.rng_after = rng.seed();
     for (const PlayerSetup& p : start.players) {
         start.traits.push_back(race_traits_from_picks(p.picks));

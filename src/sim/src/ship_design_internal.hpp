@@ -65,6 +65,10 @@ inline constexpr int kWeaponOncePerDesign = 0x27;  // the weapon box offers it f
                                               const RecordTable& players, int p, int slot, const RecordTable& t);
 // The player's decisions in a template.
 [[nodiscard]] DesignSpec spec_of_template(const RecordTable& t);
+// The 99 bytes of a campaign's warship for the empire; `state` is a copy (its scratch slot is written).
+[[nodiscard]] std::array<std::uint8_t, kDesignRecord> campaign_design_record(const DesignRules& rules,
+                                                                             DesignState state, int player,
+                                                                             const CampaignDesign& design);
 // The modifications the weapon box offers for a weapon (design_editor.cpp): a bit mask.
 [[nodiscard]] int offered_mods(const DesignRules& rules, const ShipDesign& sd, const RecordTable& players, int p,
                                int weapon);

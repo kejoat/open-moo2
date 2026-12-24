@@ -483,6 +483,8 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 
 // The rule tables of the session's game with its rule options, for the previews of an order; needs `session.rules`.
 [[nodiscard]] std::unique_ptr<sim::TurnRules> session_turn_rules(const Session& session);
+// The same with the rule options of a game that is just being made.
+[[nodiscard]] std::unique_ptr<sim::TurnRules> new_game_turn_rules(const Session& session);
 // Whether the running game has the option of the rule registry (docs/design/rule-options.md).
 [[nodiscard]] bool rule_option_on(const Session& session, std::string_view id);
 

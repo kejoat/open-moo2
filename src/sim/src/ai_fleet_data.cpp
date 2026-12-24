@@ -16,6 +16,7 @@
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ground.hpp"
 #include "watcom_sort.hpp"
@@ -691,6 +692,9 @@ void AiFleets::ship_list_and_refits() {
         if (sh.u8(i, kShKind) != 0 || sh.i8(i, kShOwner) >= npl || sh.i8(i, kShMode) >= 3 ||
             sh.u8(i, kShMission) == 4) {
             continue;
+        }
+        if (ship_held(sh, i)) {
+            continue;  // a campaign holds it: no mission, no refit
         }
         lst.push_back(i);
         if (sh.u8(i, kShMode) != 0) {

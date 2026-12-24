@@ -34,7 +34,7 @@ struct ConditionForm {
     std::string_view amount{};  // the field of the number that is compared
     bool amount_optional = false;
     bool number = false, hull = false, treaty = false, state = false;
-    std::string_view ref{};  // "variable" or "goal"
+    std::string_view ref{};  // "variable", "goal" or "group"
 };
 constexpr std::array kConditions{
     ConditionForm{.name = "turn_reached", .kind = ConditionKind::turn_reached, .amount = "turn"},
@@ -72,17 +72,30 @@ constexpr std::array kConditions{
     ConditionForm{.name = "counter", .kind = ConditionKind::counter, .amount = "at_least", .ref = "variable"},
     ConditionForm{.name = "goal", .kind = ConditionKind::goal, .state = true, .ref = "goal"},
     ConditionForm{.name = "difficulty", .kind = ConditionKind::difficulty},
+    ConditionForm{.name = "group_alive",
+                  .kind = ConditionKind::group_alive,
+                  .amount = "count",
+                  .amount_optional = true,
+                  .ref = "group"},
+    ConditionForm{.name = "group_lost", .kind = ConditionKind::group_lost, .ref = "group"},
+    ConditionForm{.name = "group_at",
+                  .kind = ConditionKind::group_at,
+                  .place = true,
+                  .amount = "count",
+                  .amount_optional = true,
+                  .ref = "group"},
 };
 // Known to the format, not to this version.
-constexpr std::array<std::string_view, 7> kLaterConditions{
-    "fleet_strength", "battle_won", "group_alive", "group_at", "ships_lost", "ships_destroyed", "chance"};
-constexpr std::array<std::string_view, 17> kLaterEffects{
-    "scene",         "give_technology", "give_leader", "give_building", "create_ships", "remove_group",
-    "create_colony", "hand_over_star",  "set_treaty",  "lock_treaty",   "declare_war",  "change_relation",
-    "order",         "spawn_monster",   "game_event",  "allow",         "forbid"};
+constexpr std::array<std::string_view, 5> kLaterConditions{"fleet_strength", "battle_won", "ships_lost",
+                                                           "ships_destroyed", "chance"};
+constexpr std::array<std::string_view, 7> kLaterEffects{"scene",      "give_leader", "hand_over_star", "spawn_monster",
+                                                        "game_event", "allow",       "forbid"};
 
 constexpr int kRaces = 13, kBanners = 8, kGameLevels = 5, kSizes = 4, kThree = 3, kMaxStar = 253;
 constexpr int kMaxBuilding = 48, kMaxTechnology = 211, kMaxLeader = 66, kMaxHull = 5;
+constexpr int kMaxOrbit = 4, kMaxPersonality = 5, kMaxPicture = 7, kMaxDrive = 6, kMaxArmour = 6, kMaxShield = 5,
+              kMaxComputer = 5, kMaxWeapon = 39, kMaxStack = 99, kMaxSpecial = 38;
+constexpr std::int64_t kMaxMood = 200;
 
 bool is_id(std::string_view s) noexcept {
     return !s.empty() && s.size() <= kMaxIdLength && s.front() >= 'a' && s.front() <= 'z' &&
@@ -479,6 +492,8 @@ private:
             out.kind = CampaignOrderKind::reveal_star;
             out.who = id_in(v, "who", what);
             out.place = id_in(v, "place", what);
+        } else if (game_effect(v, name, what, out)) {
+            // the effects of the game itself
         } else if (std::ranges::find(kLaterEffects, name) != kLaterEffects.end()) {
             later(does->line, what);
             return;
@@ -489,7 +504,141 @@ private:
         list_out.push_back(std::move(out));
     }
 
+    // Ships, presents and treaties; false = none of these effects.
+    bool game_effect(const JsonValue& v, std::string_view name, std::string_view what, Effect& out) {
+        const auto who_and_whom = [&](std::initializer_list<std::string_view> known, CampaignOrderKind kind) {
+            only(v, what, known);
+            out.kind = kind;
+            out.who = id_in(v, "who", what);
+            out.whom = id_in(v, "whom", what);
+        };
+        const auto who_and_place = [&](std::initializer_list<std::string_view> known, CampaignOrderKind kind) {
+            only(v, what, known);
+            out.kind = kind;
+            out.who = id_in(v, "who", what);
+            out.place = id_in(v, "place", what);
+        };
+        if (name == "create_ships") {
+            who_and_place({"do", "who", "place", "design", "count", "group", "hold"}, CampaignOrderKind::create_ships);
+            out.design = id_in(v, "design", what);
+            out.amount = number_in(v, "count", 1, sim::kMissionShipsPerOrder, same_number(1));
+            out.ref = v.find("group") != nullptr ? id_in(v, "group", what) : std::string{};
+            out.hold = truth_in(v, "hold", false);
+        } else if (name == "remove_group") {
+            only(v, what, {"do", "group"});
+            out.kind = CampaignOrderKind::remove_group;
+            out.ref = id_in(v, "group", what);
+        } else if (name == "order") {
+            only(v, what, {"do", "group", "order"});
+            out.kind = CampaignOrderKind::hold_group;
+            out.ref = id_in(v, "group", what);
+            if (const JsonValue* m = need(v, "order", what)) {
+                if (m->is_string() && (m->string == "move" || m->string == "attack_star")) {
+                    later(m->line, std::format("the order \"{}\"", m->string));
+                } else {
+                    out.hold = word<bool>(*m, "order", {{"stay", true}, {"free", false}});
+                }
+            }
+        } else if (name == "give_technology") {
+            only(v, what, {"do", "who", "number"});
+            out.kind = CampaignOrderKind::give_technology;
+            out.who = id_in(v, "who", what);
+            out.number = need_whole(v, "number", what, 0, kMaxTechnology);
+        } else if (name == "give_building") {
+            who_and_place({"do", "who", "place", "orbit", "number"}, CampaignOrderKind::give_building);
+            out.orbit = whole_in(v, "orbit", kMaxOrbit, -1);
+            out.number = need_whole(v, "number", what, 1, kMaxBuilding);
+        } else if (name == "create_colony") {
+            who_and_place({"do", "who", "place", "orbit", "count"}, CampaignOrderKind::create_colony);
+            out.orbit = whole_in(v, "orbit", kMaxOrbit, -1);
+            out.amount = number_in(v, "count", 1, sim::kMissionPeople, same_number(1));
+        } else if (name == "set_treaty") {
+            who_and_whom({"do", "who", "whom", "treaty"}, CampaignOrderKind::set_treaty);
+            if (const JsonValue* m = need(v, "treaty", what)) {
+                out.treaty = word<sim::TreatyKind>(*m, "treaty",
+                                                   {{"none", sim::TreatyKind::none},
+                                                    {"non_aggression", sim::TreatyKind::non_aggression},
+                                                    {"alliance", sim::TreatyKind::alliance},
+                                                    {"trade", sim::TreatyKind::trade},
+                                                    {"research", sim::TreatyKind::research}});
+            }
+        } else if (name == "declare_war") {
+            who_and_whom({"do", "who", "whom"}, CampaignOrderKind::declare_war);
+        } else if (name == "lock_treaty") {
+            who_and_whom({"do", "who", "whom", "turns"}, CampaignOrderKind::lock_treaty);
+            if (const JsonValue* m = need(v, "turns", what)) {
+                out.amount = number(*m, "turns", 1, kMaxNumber);
+            }
+        } else if (name == "change_relation") {
+            who_and_whom({"do", "who", "whom", "amount"}, CampaignOrderKind::change_relation);
+            if (const JsonValue* m = need(v, "amount", what)) {
+                out.amount = number(*m, "amount", -kMaxMood, kMaxMood);
+            }
+        } else {
+            return false;
+        }
+        return true;
+    }
+
     // ---- a map ----
+    // The ships the author made.
+    void designs(const JsonValue& v, Map& map) {
+        using Kind = sim::CampaignDesign::Kind;
+        for (const JsonValue& d : list(v, "designs", 0, kMaxDesigns)) {
+            if (!object(d, "a design")) {
+                continue;
+            }
+            Design out;
+            out.line = d.line;
+            out.id = id_in(d, "id", "a design");
+            out.name = key_in(d, "name");
+            out.parts.kind = word_in<Kind>(d, "kind",
+                                           {{"warship", Kind::warship},
+                                            {"colony_ship", Kind::colony_ship},
+                                            {"outpost_ship", Kind::outpost_ship},
+                                            {"transport", Kind::transport}},
+                                           Kind::warship);
+            if (out.parts.kind == Kind::warship) {
+                only(d, "a warship",
+                     {"id", "name", "kind", "hull", "picture", "drive", "armour", "shield", "computer", "weapons",
+                      "specials"});
+                warship(d, out.parts);
+            } else {
+                only(d, "a design the game makes itself", {"id", "name", "kind"});
+            }
+            map.designs.push_back(std::move(out));
+        }
+    }
+    void warship(const JsonValue& d, sim::CampaignDesign& parts) {
+        parts.hull = need_whole(d, "hull", "a warship", 0, kMaxHull);
+        parts.picture = whole_in(d, "picture", kMaxPicture, 0);
+        parts.drive = whole_in(d, "drive", kMaxDrive, -1);
+        if (const JsonValue* m = d.find("armour")) {
+            parts.armour = static_cast<int>(whole(*m, "armour", 1, kMaxArmour));
+        }
+        parts.shield = whole_in(d, "shield", kMaxShield, -1);
+        parts.computer = whole_in(d, "computer", kMaxComputer, -1);
+        std::size_t slot = 0;
+        for (const JsonValue& w : list(d, "weapons", 0, parts.weapons.size())) {
+            if (!object(w, "a weapon")) {
+                continue;
+            }
+            only(w, "a weapon", {"number", "count", "arc", "mods", "ammo"});
+            constexpr std::int64_t kAllMods = 0x7FFF, kMostAmmo = 20;
+            sim::DesignWeaponSpec& out = parts.weapons[slot++];
+            out.weapon = static_cast<std::uint8_t>(need_whole(w, "number", "a weapon", 1, kMaxWeapon));
+            out.count = static_cast<std::uint8_t>(need_whole(w, "count", "a weapon", 1, kMaxStack));
+            out.arc = static_cast<std::uint8_t>(word_in<int>(
+                w, "arc", {{"front", 1}, {"front_wide", 2}, {"back_wide", 4}, {"back", 8}, {"all", 16}}, 1));
+            out.mods = static_cast<std::uint16_t>(whole_in(w, "mods", kAllMods, 0));
+            out.ammo = static_cast<std::uint8_t>(whole_in(w, "ammo", kMostAmmo, 0));
+        }
+        slot = 0;
+        for (const JsonValue& s : list(d, "specials", 0, parts.specials.size())) {
+            parts.specials[slot++] = static_cast<std::uint8_t>(whole(s, "specials", 1, kMaxSpecial));
+        }
+    }
+
     void galaxy(const JsonValue& v, Map& map) {
         const JsonValue* g = need(v, "galaxy", "a map");
         if (g == nullptr || !object(*g, "\"galaxy\"")) {
@@ -538,13 +687,14 @@ private:
                 out.human = word<bool>(*c, "control", {{"computer", false}, {"human", true}});
             }
             for (const std::string_view key : {"race", "banner", "ruler", "personality"}) {
-                if (const JsonValue* m = e.find(key)) {
-                    later(m->line,
-                          std::format("\"{}\" of an empire (the player's are in \"player\", the others are drawn "
-                                      "from the seed)",
-                                      key));
+                if (const JsonValue* m = e.find(key); m != nullptr && out.human) {
+                    problem(m->line, std::format("\"{}\" of the human's empire: it stands in \"player\"", key));
                 }
             }
+            out.race = whole_in(e, "race", kRaces - 1, -1);
+            out.banner = whole_in(e, "banner", kBanners - 1, -1);
+            out.personality = whole_in(e, "personality", kMaxPersonality, -1);
+            out.ruler = key_in(e, "ruler");
             only(e, "an empire", {"id", "control", "race", "banner", "ruler", "personality"});
             map.empires.push_back(std::move(out));
         }
@@ -667,8 +817,8 @@ private:
             }
         }
         only(v, "a map",
-             {"id", "kind", "map_of", "title", "at", "galaxy", "game", "empires", "places", "bring", "at_start",
-              "briefing", "goals", "failures", "triggers", "usual_victory", "medals", "links"});
+             {"id", "kind", "map_of", "title", "at", "galaxy", "game", "empires", "places", "designs", "bring",
+              "at_start", "briefing", "goals", "failures", "triggers", "usual_victory", "medals", "links"});
         if (v.find("map_of") == nullptr) {
             galaxy(v, map);
             empires(v, map);
@@ -680,6 +830,7 @@ private:
             map.invaders = truth_in(*g, "invaders", map.invaders);
         }
         places(v, map);
+        designs(v, map);
         map.at_start = effects(v, "at_start");
         if (const JsonValue* b = v.find("briefing"); b != nullptr && object(*b, "\"briefing\"")) {
             only(*b, "\"briefing\"", {"pages"});

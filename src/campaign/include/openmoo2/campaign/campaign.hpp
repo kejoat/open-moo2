@@ -27,7 +27,8 @@ inline constexpr int kFormatMinor = 0;
 // Limits of design section 13.
 inline constexpr std::size_t kMaxStations = 200, kMaxVariables = 256, kMaxLinks = 16, kMaxGoals = 12, kMaxFailures = 12,
                              kMaxTriggers = 200, kMaxPlaces = 64, kMaxEffects = 64, kMaxParts = 16,
-                             kMaxConditions = 1000, kMaxPages = 10, kMaxEpilogue = 30, kMaxEmpires = 8;
+                             kMaxConditions = 1000, kMaxPages = 10, kMaxEpilogue = 30, kMaxEmpires = 8,
+                             kMaxDesigns = 40, kMaxGroups = 64;
 inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
 inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
 inline constexpr std::size_t kMaxProblems = 50;  // the reader stops telling after so many
@@ -53,7 +54,7 @@ struct Number {
 struct Condition {
     sim::ConditionKind kind = sim::ConditionKind::all;
     std::string who{}, whom{}, place{};
-    std::string ref{};  // the variable or the goal
+    std::string ref{};  // the variable, the goal or the ship group
     int number = -1;
     int hull = -1;
     Number amount = same_number(1);
@@ -65,11 +66,16 @@ struct Condition {
 // An effect with the author's ids; the kinds are the orders of the simulation.
 struct Effect {
     sim::CampaignOrderKind kind = sim::CampaignOrderKind::message;
-    std::string who{}, place{};
-    std::string ref{};   // the variable or the goal
-    std::string text{};  // the text key, or the name of the result
+    std::string who{}, whom{}, place{};
+    std::string ref{};     // the variable, the goal or the ship group
+    std::string design{};  // create_ships
+    std::string text{};    // the text key, or the name of the result
+    int number = -1;       // technology or building
+    int orbit = -1;        // place of the planet at the star, 0..4 from the inside
     Number amount{};
+    bool hold = false;
     sim::GoalState state = sim::GoalState::reached;
+    sim::TreatyKind treaty = sim::TreatyKind::none;
     std::uint32_t line = 0;
 };
 
@@ -111,9 +117,21 @@ struct Link {
     std::string to{};
     std::uint32_t line = 0;
 };
+// Race, banner and personality of a computer player: -1 = drawn from the seed. The human's are in Campaign.
 struct Empire {
     std::string id{};
     bool human = false;
+    int race = -1;
+    int banner = -1;
+    int personality = -1;
+    std::string ruler{};  // text key; empty = one of the race's names from the player's data
+    std::uint32_t line = 0;
+};
+// A ship the orders of the map may create. `parts.name` stays empty here: the name is a text of the campaign.
+struct Design {
+    std::string id{};
+    std::string name{};  // text key; empty = the game's own name of the class
+    sim::CampaignDesign parts{};
     std::uint32_t line = 0;
 };
 struct Place {
@@ -135,6 +153,7 @@ struct Map {
     bool invaders = true;
     std::vector<Empire> empires{};  // the human is one of them
     std::vector<Place> places{};
+    std::vector<Design> designs{};
     std::vector<Effect> at_start{};
     std::vector<std::string> briefing{};  // text keys, one per page
     std::vector<Goal> goals{};
@@ -220,7 +239,11 @@ struct TextUse {
 // Number of an empire in the game: the human is 0, the others follow in the order of the file; -1 = no such id.
 [[nodiscard]] int empire_number(const Map& map, std::string_view id) noexcept;
 [[nodiscard]] int place_star(const Map& map, std::string_view id) noexcept;
-// The rules of a map with all ids and levels resolved.
+// The ship groups of the map in the order in which the file creates them; a group's number is its place here.
+[[nodiscard]] std::vector<std::string> ship_groups(const Map& map);
+// The first effect that makes the group, null = none does.
+[[nodiscard]] const Effect* group_maker(const Map& map, std::string_view group) noexcept;
+// The rules of a map with all ids and levels resolved. The names of the designs are left to the caller (texts).
 [[nodiscard]] sim::Mission make_mission(const Campaign& campaign, const Map& map, Level level);
 // The places that lie outside a galaxy of so many stars, as one sentence; empty = all fit.
 [[nodiscard]] std::string check_places(const Map& map, int stars);

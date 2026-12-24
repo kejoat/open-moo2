@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "campaign_support.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::campaign;
@@ -117,10 +118,27 @@ TEST_CASE("campaign run: the lines of a save give the same run and map back", "[
     state.failures_held = {2};
     state.triggers = {{.times = 1, .last_turn = 9}};
     state.variables = {-5, 7};
+    state.groups = {3, 0};
     state.result = "peace";
     const auto map = parse_mission(mission_lines(state));
     REQUIRE(map);
     CHECK(*map == state);
+
+    // Ship groups and locked treaties are lines of the same section (#621).
+    const MapMarks marks{.ships = {0, 0, sim::ship_mark(1, true), sim::ship_mark(0, false)}, .players = {0, 35040}};
+    std::vector<std::string> section = mission_lines(state);
+    const std::vector<std::string> more = mark_lines(marks);
+    CHECK(more == std::vector<std::string>{"ship 2 1 held", "ship 3 0 free", "treaty 0 1 35040"});
+    section.insert(section.end(), more.begin(), more.end());
+    REQUIRE(parse_mission(section));
+    CHECK(*parse_mission(section) == state);
+    REQUIRE(parse_marks(section, 2));
+    CHECK(*parse_marks(section, 2) == marks);
+    CHECK_FALSE(parse_marks(section, 1));  // a group the map does not have
+    for (const std::string line : {"ship 500 0 held", "ship -1 0 held", "ship 2 0 loose", "ship 2 0", "treaty 0 16 5",
+                                   "treaty 0 1 0", "treaty 0 1 99999999999"}) {
+        CHECK_FALSE(parse_marks(std::vector<std::string>{line}, 2));
+    }
 
     for (const std::vector<std::string>& lines : {std::vector<std::string>{},
                                                   {"campaign a 1.0.0"},

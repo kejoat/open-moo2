@@ -8,6 +8,7 @@
 #include "economy_internal.hpp"
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
@@ -255,7 +256,8 @@ int Events::pick_ship(int player) {
     int res = -1;
     int cnt = 0;
     for (int i = 0; i < w_.num_ships; ++i) {
-        if (w_.ships.i8(i, shOwner) == player && (w_.ships.u8(i, shMode) == 0 || w_.ships.u8(i, shMode) == 1)) {
+        if (w_.ships.i8(i, shOwner) == player && (w_.ships.u8(i, shMode) == 0 || w_.ships.u8(i, shMode) == 1) &&
+            !ship_held(w_.ships, i)) {
             ++cnt;
             if (rnd(cnt) == 1) {
                 res = i;

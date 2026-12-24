@@ -394,6 +394,9 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
 // --------------------------------------------------------------------------------------------------
 // With enough war pressure (+0x717) the computer empire asks for a price or offers one to end the war.
 void Diplomacy::war_talk(int a, int b) {
+    if (locked(a, b)) {
+        return;  // no talk of peace while a campaign keeps the war
+    }
     const I v = u8(a, kV717, b);
     if (v < 10) {
         return;
@@ -471,7 +474,7 @@ I Diplomacy::willingness(int first, int second) {
 
 // Whether a's wishes towards b come to a head now.
 bool Diplomacy::wish_gate(int a, int b) {
-    if (s8(u8(a, kTreaty, b)) >= 4) {
+    if (s8(u8(a, kTreaty, b)) >= 4 || locked(a, b)) {
         return false;
     }
     const I lb = leader_bonus(b);
@@ -915,7 +918,7 @@ void Diplomacy::ai_ask_human() {
         for (int k = 0; k < n(); ++k) {
             if (human(k) && s8(u8(a, kTreaty, k)) < 4 && u8(a, kOwn, k) == 1 && u8(a, kContact, k) == 1 &&
                 u8(k, kElim) == 0 && u8(a, kPrevTreaty, k) != 1 && u8(a, kPrevTreaty, k) != 2 &&
-                u8(a, kPrevTreaty, k) != 3) {
+                u8(a, kPrevTreaty, k) != 3 && !locked(a, k)) {
                 const AskChoice c = ask_choice(a, k);
                 kind[static_cast<std::size_t>(k)] = c.kind;
                 if (c.has_limit) {

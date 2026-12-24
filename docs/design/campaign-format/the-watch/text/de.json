@@ -1,0 +1,16 @@
+{
+  "title": "Die Wache",
+  "summary": "Ein stiller Stern, ein Schiff, das sich nicht bewegt, und zwei Freunde im richtigen Augenblick. Das Beispiel für einen vorgegebenen Anfang, für Autoren.",
+  "player.ruler": "Ilva",
+  "rival.ruler": "Torrn",
+  "ship.escort": "Geleit",
+  "ship.picket": "Vorposten",
+  "ship.sentry": "Wachschiff",
+  "watch.title": "Das Schmale Tor",
+  "watch.briefing.1": "{ruler}, die Siedler von {place:colony} lassen grüßen. Und sie melden Schlechtes: Bei {place:gate} liegt ein Schiff, Volk {empire:rival}. Es antwortet nicht, und es fliegt nicht weg.",
+  "watch.briefing.2": "Das Volk {empire:neighbour} hält sich heraus, das ist vereinbart. Zwei Geleitschiffe sind unterwegs nach {place:gate}. Halte aus, bis sie dort sind.",
+  "goal.ready": "Auf das Geleit warten",
+  "watch.escort": "Das Geleit hat {place:gate} erreicht. Auch die Wache hat Hilfe gerufen: Ein zweites Schiff ist da. Greif an, wenn das Spiel dich fragt.",
+  "open.title": "Der Weg ist frei",
+  "open.text": "Der erste Frachter fliegt an {place:gate} vorbei, ohne langsamer zu werden. Niemand an Bord sieht aus dem Fenster."
+}

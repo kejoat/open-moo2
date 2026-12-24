@@ -103,6 +103,10 @@ public:
                              "Den Wächter des verbotenen Systems besiegen");
             case ConditionKind::beat_invaders:
                 return named(who, "Take the home of the invaders", "Die Heimat der Invasoren erobern");
+            case ConditionKind::group_alive:
+            case ConditionKind::group_lost:
+            case ConditionKind::group_at:
+                return group(c);
             case ConditionKind::flag:
             case ConditionKind::counter:
             case ConditionKind::goal:
@@ -127,6 +131,33 @@ public:
     }
 
 private:
+    // A ship group by whose it is and, when it is held, where it lies.
+    std::string group(const Condition& c) const {
+        const Effect* made = c_.map != nullptr ? group_maker(*c_.map, c.ref) : nullptr;
+        const bool own = made == nullptr || empire_number(*c_.map, made->who) == 0;
+        const std::string who = own ? std::string{} : empire(made->who);
+        const std::string at = own || !made->hold ? std::string{} : place_name(texts_, made->place, c_);
+        const std::string where_en = at.empty() ? at : std::format(" in the system {}", at);
+        const std::string where_de = at.empty() ? at : std::format(" im System {}", at);
+        const std::int64_t n = c.amount.at(c_.level);
+        if (c.kind == ConditionKind::group_lost) {
+            return own ? pick("The ships entrusted to you are lost", "Die dir anvertrauten Schiffe sind verloren")
+                       : pick(std::format("Destroy the ships of {}{}", who, where_en),
+                              std::format("Die Schiffe von {}{} zerstören", who, where_de));
+        }
+        const std::string goal_en = c.kind == ConditionKind::group_at ? std::format(" to the system {}", place(c)) : "";
+        const std::string goal_de = c.kind == ConditionKind::group_at ? std::format(" ins System {}", place(c)) : "";
+        if (c.kind == ConditionKind::group_at) {
+            return own ? pick(std::format("Bring the ships entrusted to you{} ({})", goal_en, n),
+                              std::format("Die dir anvertrauten Schiffe{} bringen ({})", goal_de, n))
+                       : pick(std::format("{}: brings ships{} ({})", who, goal_en, n),
+                              std::format("{}: bringt Schiffe{} ({})", who, goal_de, n));
+        }
+        return own ? pick(std::format("Keep the ships entrusted to you safe ({})", n),
+                          std::format("Die dir anvertrauten Schiffe erhalten ({})", n))
+                   : pick(std::format("{}: still has ships{} ({})", who, where_en, n),
+                          std::format("{}: hat noch Schiffe{} ({})", who, where_de, n));
+    }
     std::string pick(std::string en, std::string de) const { return de_ ? de : en; }
     // The sentence, with the empire in front when it is not the player's.
     std::string named(const std::string& who, std::string en, std::string de) const {
@@ -173,6 +204,8 @@ private:
                 return pick("Trade treaty", "Handelsvertrag");
             case sim::TreatyKind::research:
                 return pick("Research treaty", "Forschungsvertrag");
+            case sim::TreatyKind::none:
+                break;
         }
         return {};
     }

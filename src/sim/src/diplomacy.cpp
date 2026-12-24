@@ -9,6 +9,7 @@
 
 #include "diplomacy_math.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
@@ -158,7 +159,7 @@ I Diplomacy::worst_relation(int a, int b) const {
 
 I Diplomacy::can_change_treaty(int a, int b, I kind) const {
     const I cur = u8(a, kTreaty, b);
-    if (s8(cur) == s16(kind)) {
+    if (s8(cur) == s16(kind) || (kind <= 3 && locked(a, b))) {
         return 0;
     }
     kind &= 0xFFFF;
@@ -475,9 +476,13 @@ void Diplomacy::end_tribute(int a, int b) {
     }
 }
 
+bool Diplomacy::locked(int a, int b) const {
+    return treaty_locked(s_.core.players, a, b, s_.core.options.stardate_x10);
+}
+
 // `a` breaks the pact with `b`: everybody who knows one of them remembers it.
 void Diplomacy::break_treaty(int a, int b) {
-    if (!(b < n() && a < n())) {
+    if (!(b < n() && a < n()) || locked(a, b)) {
         return;
     }
     if (u8(a, kTreaty, b) == 0 || s8(u8(b, kTreaty, a)) >= 4) {
@@ -547,6 +552,9 @@ void Diplomacy::break_treaty(int a, int b) {
 
 // War between a and b: agreements end, attitudes and relations drop.
 void Diplomacy::declare_war(int a, int b) {
+    if (locked(a, b)) {
+        return;
+    }
     if (human(a) && u8(a, kWarFlag, b) == 0) {
         set8(a, kWarFlag, b, 1);
     }
@@ -607,6 +615,9 @@ void Diplomacy::declare_war(int a, int b) {
 
 // Peace between a and b, with a bond of 30 turns.
 void Diplomacy::make_peace(int a, int b) {
+    if (locked(a, b)) {
+        return;
+    }
     set8(a, kTreaty, b, 3);
     set8(b, kTreaty, a, 3);
     set8(a, kAtt, b, u8(a, kAtt, b) + 0x32);
@@ -639,6 +650,9 @@ void Diplomacy::set_tribute(int a, int b, I amount) {
 
 // Sets the treaty (1 pact, 2 alliance) with its bond.
 void Diplomacy::set_treaty(int a, int b, int kind) {
+    if (locked(a, b)) {
+        return;
+    }
     set8(a, kTreaty, b, kind);
     set8(b, kTreaty, a, kind);
     set8(a, kRefusals, b, 0);

@@ -36,6 +36,15 @@ inline constexpr std::uint8_t kMostPlayers = static_cast<std::uint8_t>(kMostEmpi
 enum class OptionKind : std::uint8_t { difficulty, galaxy_size, galaxy_age, players, tech_level };
 inline constexpr std::size_t kOptionKinds = 5;
 
+// What the author of a campaign says about an empire of the computer (#621); -1 = drawn by lot as in every game.
+struct GivenEmpire {
+    int race = -1;
+    int banner = -1;
+    int personality = -1;  // 0..5
+    std::string ruler{};   // in the game's characters; empty = one of the race's names
+    bool operator==(const GivenEmpire&) const = default;
+};
+
 // The choices of the new game screen.
 struct NewGameSettings {
     std::uint8_t difficulty = 0;   // settings byte +0xD4
@@ -46,6 +55,9 @@ struct NewGameSettings {
     bool tactical_combat = false;  // +0xD8 holds the inverse (1 = off); the original's default is off
     bool random_events = true;     // +0x02
     bool antarans = true;          // +0xD3
+    // Only a campaign fills it: one entry per empire of the computer, in their order. Then no drawn race or banner is a
+    // given one.
+    std::vector<GivenEmpire> given{};
 
     bool operator==(const NewGameSettings&) const = default;
 };
@@ -124,7 +136,8 @@ struct HumanSetup {
 // one upwards) and a ruler name. `race_picks` = the 13 premade records.
 [[nodiscard]] std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::uint8_t players,
                                                     std::span<const HumanSetup> humans, std::uint8_t difficulty,
-                                                    const std::vector<PickBlock>& race_picks);
+                                                    const std::vector<PickBlock>& race_picks,
+                                                    std::span<const GivenEmpire> given = {});
 
 // The AI initialisation of every player (the human included; its objective stays 100): four draws per player, in
 // player order, after the players' own draws: personality from the race row of the roll table, then the weighted picks
