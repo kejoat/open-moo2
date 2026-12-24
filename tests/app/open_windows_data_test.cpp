@@ -7,6 +7,9 @@
 // Each game gets news, reports of the program, a summary and a statement of another empire. All windows are read once
 // straight through, and once with the program left and started again at every single one: the same windows must come,
 // and the same game with the same state of the generator must be left.
+//
+// The second test does the same with the whole program and its input scripts (#576): the program is closed by the
+// command `close` at every window, once before and once after the window's answer, and started again with slot 10.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -20,6 +23,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -42,11 +46,24 @@ struct Game {
     app::Options options;
     app::Session session;
     ui::ScreenStack stack;
+    int ticks = 0;
+    std::string script{};  // the input so far, for the whole program
 
-    void run(int ticks) {
-        for (int n = 0; n < ticks && !stack.finished(); ++n) {
+    void run(int count) {
+        for (int n = 0; n < count && !stack.finished(); ++n) {
             stack.tick();
+            ++ticks;
         }
+    }
+    // One command of an input script, now.
+    void give(const std::string& command) {
+        const std::string line = "at " + std::to_string(ticks) + " " + command + "\n";
+        const auto parsed = app::parse_input_script(line, "test");
+        REQUIRE(parsed);
+        for (const app::ScriptedEvent& e : parsed->events) {
+            stack.handle(e.event);
+        }
+        script += line;
     }
     [[nodiscard]] std::string shown() { return std::string{stack.top()->name()}; }
     // The words an ambassador says; empty for another window.
@@ -130,19 +147,8 @@ void close_window(Game& g) {
         return closed();
     };
     for (int n = 0; n < 40; ++n) {
-        ui::InputEvent e;
-        e.type = ui::InputEvent::Type::key_down;
-        e.key = ui::Key::escape;
-        g.stack.handle(e);
-        if (wait()) {
-            return;
-        }
-        e = {};
-        e.pos = {320, 300};
-        e.button = ui::MouseButton::left;
-        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
-            e.type = type;
-            g.stack.handle(e);
+        for (const char* command : {"key escape", "press 320 300", "release 320 300"}) {
+            g.give(command);
             if (wait()) {
                 return;
             }
@@ -188,7 +194,152 @@ Read read_windows(std::unique_ptr<Game> g, const std::string& data,
     return out;
 }
 
+// Name and wording of the window that is open.
+std::string window_of(Game& g) {
+    return g.shown() + " " + std::to_string(g.wording());
+}
+
+// The cases of the test: the saves of one human in the case file, each once.
+std::vector<fs::path> case_saves(const std::string& file) {
+    std::vector<fs::path> seen;
+    std::ifstream in(content::from_utf8(file));
+    REQUIRE(in);
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream words(line);
+        std::string name;
+        if (!(words >> name) || name[0] == '#') {
+            continue;
+        }
+        fs::path path = content::from_utf8(file).parent_path() / content::from_utf8(name);
+        if (std::ranges::find(seen, path) == seen.end()) {
+            seen.push_back(std::move(path));
+        }
+    }
+    return seen;
+}
+
+// Runs the whole program on `from` with the script and the command `close` at its end; returns the slot it wrote.
+fs::path play_and_close(const fs::path& from, const std::string& data, const fs::path& folder, const Game& g) {
+    fs::create_directories(folder);
+    const fs::path script = folder / "script.txt";
+    std::ofstream(script, std::ios::binary) << g.script << "at " << g.ticks << " close\n";
+    app::Options o;
+    o.headless = true;
+    o.mute = true;
+    o.skip_intro = true;
+    o.window_size = {640, 480};
+    o.load = content::to_utf8(from);
+    o.data_dir = data;
+    o.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    o.save_dir = content::to_utf8(folder);
+    o.input_script = content::to_utf8(script);
+    REQUIRE(app::run(o) == 0);
+    fs::path slot = folder / "SAVE10.omsave";
+    REQUIRE(fs::exists(slot));
+    return slot;
+}
+
+save::Bytes game_bytes(const Game& g) {
+    const auto bytes = save::serialize_save(*g.session.save, "windows");
+    REQUIRE(bytes);
+    return *bytes;
+}
+
 }  // namespace
+
+TEST_CASE("open windows: the whole program closed at every window goes on with the same one (#576)",
+          "[app][reports][open-windows][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    constexpr int kStatement = 1, kTreatyOffer = 0x1C, kMostGames = 3;
+    enum class Case : std::uint8_t { statement, refuse, accept };
+    int games = 0;
+    int answered = 0;
+    for (const fs::path& path : case_saves(file)) {
+        if (games == kMostGames) {
+            break;  // every window starts the program twice
+        }
+        bool taken = false;
+        for (const Case which : {Case::statement, Case::refuse, Case::accept}) {
+            INFO(path.filename().string() << " case " << static_cast<int>(which));
+            const fs::path root = test::unique_root("openmoo2-close-windows");
+            fs::create_directories(root);
+            auto first = open(path, data, rules, root);
+            if (app::hotseat_game(first->session) ||
+                !put_windows(*first, which == Case::statement ? kStatement : kTreatyOffer)) {
+                continue;
+            }
+            taken = true;
+            REQUIRE(app::write_auto_save(first->session).empty());
+            const fs::path start = root / "start.omsave";
+            fs::rename(root / "SAVE10.omsave", start);
+            const Read through = read_windows(open(start, data, rules, root), data, rules, root, false);
+            // The windows one after the other. `at` is always a save the program itself wrote (but for the first one).
+            fs::path at = start;
+            std::size_t seen = 0;
+            bool more = true;
+            for (; more && seen <= through.windows.size(); ++seen) {
+                INFO("window " << seen + 1);
+                auto g = open(at, data, rules, root);
+                if (!next_window(*g) || g->shown() == "turn-box") {
+                    break;
+                }
+                REQUIRE(seen < through.windows.size());
+                CHECK(window_of(*g) == through.windows[seen]);
+                // Closed while it is open: the same window, the same words.
+                g->run(10);
+                at = play_and_close(at, data, root / ("open-" + std::to_string(seen)), *g);
+                g = open(at, data, rules, root);
+                REQUIRE(next_window(*g));
+                CHECK(window_of(*g) == through.windows[seen]);
+                // Answered or read, then closed at the next one, or on the map behind the last one.
+                if (which == Case::accept && g->shown() == "audience") {
+                    const auto asked = g->session.save;
+                    for (int n = 0; n < 20 && g->session.save == asked; ++n) {
+                        g->give("click 60 146");  // skips the entrance, opens the question, then the first answer
+                        g->run(5);
+                    }
+                    REQUIRE(g->session.save != asked);
+                    REQUIRE_FALSE(g->session.journal.empty());
+                    ++answered;
+                    // Closed while the empire replies: the offer is answered and does not come again.
+                    const fs::path replied = play_and_close(at, data, root / "reply", *g);
+                    auto after = open(replied, data, rules, root);
+                    CHECK(after->session.journal == g->session.journal);
+                    CHECK(save_test::differences(game_bytes(*after), game_bytes(*g), {}) == "");
+                    if (next_window(*after)) {
+                        CHECK_FALSE(after->shown() == "audience");
+                    }
+                    if (g->shown() == "audience") {
+                        close_window(*g);
+                    }
+                } else {
+                    close_window(*g);
+                }
+                more = next_window(*g) && g->shown() != "turn-box";
+                g->run(10);
+                at = play_and_close(at, data, root / ("next-" + std::to_string(seen)), *g);
+            }
+            CHECK(seen == through.windows.size());
+            const auto end = open(at, data, rules, root);
+            if (which != Case::accept) {
+                CHECK(save_test::differences(game_bytes(*end), through.game, {}) == "");
+            }
+            const bool waits = next_window(*end);
+            CHECK(waits == (end->shown() == "turn-box"));  // only the choice of a field may be left
+            fs::remove_all(root);
+        }
+        games += taken ? 1 : 0;
+    }
+    CHECK(games > 0);
+    CHECK(answered == games);
+}
 
 TEST_CASE("open windows: a window open while the program is closed comes back (#554)",
           "[app][reports][open-windows][data]") {
@@ -204,20 +355,8 @@ TEST_CASE("open windows: a window open while the program is closed comes back (#
     REQUIRE_FALSE(sim::is_proposal_message(kStatement));
     REQUIRE(sim::is_proposal_message(kTreatyOffer));
     int games = 0;
-    std::ifstream in(content::from_utf8(file));
-    REQUIRE(in);
-    std::vector<fs::path> seen;
-    for (std::string line; std::getline(in, line);) {
-        std::istringstream words(line);
-        std::string name;
-        if (!(words >> name) || name[0] == '#') {
-            continue;
-        }
-        const fs::path path = content::from_utf8(file).parent_path() / content::from_utf8(name);
-        if (std::ranges::find(seen, path) != seen.end()) {
-            continue;
-        }
-        seen.push_back(path);
+    for (const fs::path& path : case_saves(file)) {
+        const std::string name = path.filename().string();
         for (const int message : {kStatement, kTreatyOffer}) {
             INFO(name << " message " << message);
             const fs::path folder = test::unique_root("openmoo2-open-windows");
