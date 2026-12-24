@@ -4796,8 +4796,8 @@
 			},
 			"basis": "patch140",
 			"repair": {
-				"en": "Nothing had to be built: OpenMOO2 has no such button. The switch changes nothing.",
-				"de": "Hier musste nichts gebaut werden: OpenMOO2 hat keinen solchen Knopf. Der Schalter ändert nichts."
+				"en": "Does not offer the button to several people at one computer.",
+				"de": "Bietet den Knopf mehreren Leuten an einem Computer nicht an."
 			},
 			"play": "no",
 			"default": {
@@ -4852,6 +4852,15 @@
 					"event": "built",
 					"issue": 15,
 					"commit": "5c9f7c01"
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 844,
+					"note": {
+						"en": "OpenMOO2 has the button now, so the switch has an effect.",
+						"de": "OpenMOO2 hat den Knopf jetzt, damit wirkt der Schalter."
+					}
 				}
 			]
 		},

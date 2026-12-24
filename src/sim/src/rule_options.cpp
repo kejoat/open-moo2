@@ -503,10 +503,10 @@ constexpr std::array<RuleOptionDef, 112> kRegistry{{
      "nötig. Der Nachbau hat keine solche Warnung: keine Wirkung über das Menü hinaus."},
     {"fix.ui.no_last_race_button_multiplayer", F, true, true, "No last-race button in multiplayer",
      "Kein Letztes-Volk-Knopf im Mehrspieler",
-     "1.31: the last-race button is offered in multiplayer games. Fix: it is not offered there. The remake has no such "
-     "button: no effect beyond the menu.",
-     "1.31: Der Knopf für das zuletzt gespielte Volk wird im Mehrspielerspiel angeboten. Fix: nicht dort. Der Nachbau "
-     "hat keinen solchen Knopf: keine Wirkung über das Menü hinaus."},
+     "1.31: the last-race button is offered in multiplayer games. Fix: it is not offered to several "
+     "people at one computer.",
+     "1.31: Der Knopf für das zuletzt gespielte Volk wird im Mehrspielerspiel angeboten. Fix: nicht für "
+     "mehrere Leute an einem Computer."},
     {"fix.ui.no_transport_text", F, true, true, "Message without a marked transport",
      "Meldung ohne markierten Truppentransporter",
      "1.31: the transport button of the fleet panel without a marked transport prints a text about multi-player games. "

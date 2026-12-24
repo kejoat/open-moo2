@@ -61,7 +61,7 @@ What the command line says is never written into the file.
 - **`fullscreen = false`** in a file of an older version is the old default and is passed over; `fullscreen = true` still counts.
   The setting is now `start_as`.
 - **Not in this file**, because it is no setting: the place of the window and whether it is maximized (`window.ini`), the hall of fame
-  (`HOF.M2`) and the result of the check of your game data (`edition-check.cache`), all in the user's folder (place 5), so another copy of the
+  (`HOF.M2`), the custom race used last (`last-race.txt`) and the result of the check of your game data (`edition-check.cache`), all in the user's folder (place 5), so another copy of the
   program shows the same; notes on the map, the message log and the rules of a game, which are in its save.
 - Command line only: switches for tests and for a single run (`openmoo2 --help`).
 
