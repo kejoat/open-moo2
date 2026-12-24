@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -89,7 +90,8 @@ bool TacticalMoves::read(std::string_view line) {
             move.order = *order;
         } else {
             const auto value = number<int>(rest);
-            if (!value || *value < 0 || *value >= kTacticalSides || (move.kind != Kind::stop_auto && *value > 1)) {
+            if (!value || *value < 0 || *value > kLayout13.code(SpecialOwner::monster_5) ||
+                (move.kind != Kind::stop_auto && *value > 1)) {
                 return false;
             }
             move.value = *value;

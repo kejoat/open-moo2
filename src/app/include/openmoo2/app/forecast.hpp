@@ -13,6 +13,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::app {
@@ -28,7 +29,8 @@ namespace openmoo2::app {
                                                       std::size_t star);
 
 // The last line of the strip: what the estimate assumes about these enemies (owner numbers; 8 and up are no empires).
-[[nodiscard]] std::string forecast_assumption(Language language, const std::set<int>& enemies);
+[[nodiscard]] std::string forecast_assumption(const sim::EmpireLayout& layout, Language language,
+                                              const std::set<int>& enemies);
 
 // The lines as a strip under a window with its corner at `origin`; empty when there is nothing to say.
 [[nodiscard]] std::function<void(ui::Surface&)> forecast_footer(Session& session, std::vector<std::string> lines,

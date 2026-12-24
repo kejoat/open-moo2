@@ -184,7 +184,7 @@ void draw_sprite(Surface& surface, const ColonyPanelSprite& s) {
 
 // The place of a colonist in the original's drawing order; the race table lists the natives' number first.
 std::array<int, 3> order_key(const sim::PopSight& p) {
-    return {static_cast<int>(p.kind), p.conquered ? 1 : 0, p.empire == sim::kNativeEmpire ? -1 : p.empire};
+    return {static_cast<int>(p.kind), p.conquered ? 1 : 0, p.kind == sim::PopKind::native ? -1 : p.empire};
 }
 
 // True for a building that is shown in orbit.

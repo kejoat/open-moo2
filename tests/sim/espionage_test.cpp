@@ -174,9 +174,7 @@ int replay_esp_case(const dip_cases::Case& c, const EspRules& rules, bool report
         run_esp_op(e, op, out, rejected);
         bool ok = !rejected && e.failed() == op.error;
         if (ok && !op.error) {
-            for (const auto v : s.skills) {
-                out.push_back(v);
-            }
+            out.insert(out.end(), s.skills.begin(), s.skills.begin() + 2 * kLayout8.slots);
             ok = out == op.out && s.dip.core.rng.seed() == op.rng;
             std::vector<dip_cases::Diff> diffs;
             const auto& now = s.dip.core.players.bytes();

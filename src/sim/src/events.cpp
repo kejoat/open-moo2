@@ -210,7 +210,7 @@ int Events::pick_contact(int player) {
         if (w_.players.u8(p, pElim) == 0) {
             // The original reads the first contact byte as if it were a mask; with more empires than it knows that has
             // no meaning, so the entry of the empire counts.
-            const bool met = layout_of(w_.players).slots == kLayout8.slots
+            const bool met = layout_of(w_.players).slots == kLayout8.slots            // not an empire's
                                  ? ((w_.players.u8(player, pContact) >> p) & 1) != 0  // not an empire's entry
                                  : w_.players.u8_of(player, pContact, p) != 0;
             if (met && p != player) {
@@ -339,7 +339,7 @@ int Events::pirate_strength(int star) const {
 }
 
 // Draws an index by weight.
-int Events::victim_weights_pick(std::array<int, 8>& wts, int n) {
+int Events::victim_weights_pick(PerEmpire<int>& wts, int n) {
     int tot = 0;
     for (bool again = true; again;) {
         again = false;
@@ -369,8 +369,8 @@ int Events::victim_weights_pick(std::array<int, 8>& wts, int n) {
 
 // The empire an event hits: a bad one favours large empires, a good one small ones; the extreme one is left out.
 int Events::pick_victim(int good) {
-    std::array<int, 8> ids{};
-    std::array<int, 8> wts{};
+    PerEmpire<int> ids{};
+    PerEmpire<int> wts{};
     ids.fill(-1);
     int n = 0;
     int idx = 0;
@@ -464,7 +464,7 @@ int Events::trigger_chance() {
 
 // Slot 30: announces each further quarter of the galaxy that one empire holds.
 void Events::domination_tally() {
-    std::array<int, 8> cnt{};
+    PerEmpire<int> cnt{};
     const int half = td(w_.num_stars, 2);
     auto& ev = w_.events;
     // The phase is a signed word: a save whose slot was never used holds -1, which starts the tally at a quarter.

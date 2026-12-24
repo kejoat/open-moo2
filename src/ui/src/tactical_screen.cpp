@@ -11,6 +11,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/picture.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
@@ -738,7 +739,7 @@ std::int32_t tactical_human_side(const sim::TacticalState& state) {
     const sim::CombatState& c = state.combat;
     constexpr int kHuman = 0x64;
     const auto human = [&c](int side) {
-        return side >= 0 && side < sim::kTacticalPlayers && c.players.u8(side, sim::pf::control) == kHuman;
+        return sim::layout_of(c.players).empire(side) && c.players.u8(side, sim::pf::control) == kHuman;
     };
     return !human(c.attacker_player) && human(c.defender_player) ? c.defender_player : c.attacker_player;
 }

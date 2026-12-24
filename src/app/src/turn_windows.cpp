@@ -79,7 +79,7 @@ bool read(Session& session, Read kind, std::uint8_t number = 0, std::uint8_t wor
 
 // The state of the game while the reports of the viewer's turn are not through yet.
 std::optional<sim::TurnState> open_reports(const Session& session) {
-    if (!session.save || !session.assets || !session.rules || session.viewer >= 8) {
+    if (!session.save || !session.assets || !session.rules || session.viewer >= session.save->players.size()) {
         return std::nullopt;
     }
     auto state = save::to_turn_state(*session.save, session.save_name);

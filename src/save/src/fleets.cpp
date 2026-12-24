@@ -40,7 +40,7 @@ std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId v
         mark.black_hole = star.color == kBlackHole;
         const int home = star_mark(save, star, viewer, all_seeing);
         const std::uint8_t owner = static_cast<std::uint8_t>(home);
-        const bool has_home = home >= 0 && owner < kPlayerSlots && owner < save.players.size();
+        const bool has_home = home >= 0 && owner < save.players.size();
         if (has_home) {
             mark.home_colour = static_cast<std::int8_t>(save.players[owner].raw[kPlayerColourOffset]);
         }
@@ -95,7 +95,7 @@ bool has_weapon(const Ship& ship) {
 // on a planet of the star, else the visible empire with the most colonies there (lowest number on a tie), else none
 // (docs/re/labels.csv star_mark). The mark in the file is only what was stored at the last turn.
 int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool all_seeing) {
-    std::array<int, kPlayerSlots> counts{};
+    sim::PerEmpire<int> counts{};
     for (const std::uint16_t number : star.orbit) {
         if (number == 0xFFFFU || number >= save.planets.size()) {
             continue;

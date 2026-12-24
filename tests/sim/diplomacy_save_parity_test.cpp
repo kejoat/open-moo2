@@ -189,7 +189,8 @@ TEST_CASE("diplomacy and espionage: the C++ turn steps reproduce the models on t
                     effects.push_back(row);
                 }
                 CHECK(effects == c.esp.effects);
-                CHECK(std::vector<std::int64_t>(s.skills.begin(), s.skills.end()) == c.esp.skills);
+                CHECK(std::vector<std::int64_t>(s.skills.begin(), s.skills.begin() + 2 * kLayout8.slots) ==
+                      c.esp.skills);
             }
         }
         ++compared;

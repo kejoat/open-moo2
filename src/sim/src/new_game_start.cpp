@@ -410,7 +410,7 @@ std::vector<std::uint8_t> advanced_start_slots(const NewGameRules& rules, std::i
 // The ships each empire starts with: the fixed average fleet, or one bought from the smallest command point budget.
 std::vector<StartShip> start_ships(const NewGameRules& rules, const FleetInputs& in) {
     std::vector<StartShip> out;
-    std::array<std::array<std::uint16_t, 16>, 8> counters{};  // ships made per empire and hull class (the name numbers)
+    PerEmpire<std::array<std::uint16_t, 16>> counters{};  // ships made per empire and hull class (the name numbers)
     const auto add = [&](std::uint16_t slot, const HomeStar& h, std::uint8_t design_slot) {
         StartShip s;
         s.slot = slot;

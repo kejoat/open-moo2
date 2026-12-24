@@ -486,9 +486,8 @@ TacticalRefusal TacticalBattle::order(const TacticalOrder& order) {
         }
         case Kind::end_turn:
             if (s_.initiative != 0) {  // the ships of the other side still act
-                const int owner = S.u8(cur, sf::owner);
-                if (owner < kTacticalSides) {
-                    s_.end_flags[static_cast<std::size_t>(owner)] = 1;
+                if (const int side = layout_of(s_.combat.players).side_index(S.u8(cur, sf::owner)); side >= 0) {
+                    s_.end_flags[static_cast<std::size_t>(side)] = 1;
                 }
                 no_ship_ = next_ship();
             } else {

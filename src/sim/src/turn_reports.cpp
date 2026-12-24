@@ -231,9 +231,10 @@ Message message_from_bytes(const MessageRecord& b) {
 }
 
 // The turn after a wave started: a warning when it heads for a colony of the viewer (six chances in ten).
-std::optional<InvaderNotice> invader_notice(const RecordTable& ships, int num_ships, const RecordTable& stars,
-                                            std::int64_t stardate, std::int64_t last_wave, int viewer, Rng& rng) {
-    const int invaders = kLayout8.code(SpecialOwner::invaders);
+std::optional<InvaderNotice> invader_notice(const EmpireLayout& layout, const RecordTable& ships, int num_ships,
+                                            const RecordTable& stars, std::int64_t stardate, std::int64_t last_wave,
+                                            int viewer, Rng& rng) {
+    const int invaders = layout.code(SpecialOwner::invaders);
     constexpr int kTravelling = 1, kStarBase = 500;
     constexpr std::int64_t kFirstStardate = 35000;
     if (stardate - 1 != last_wave) {

@@ -12,6 +12,7 @@
 
 #include "command_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -242,9 +243,10 @@ Expected<Command, std::string> parse_picks_again(const std::vector<std::string_v
         return ec == std::errc{} && end == text.data() + text.size() && v >= lo && v <= hi ? std::optional{v}
                                                                                            : std::nullopt;
     };
-    const auto player = number(words[1], 0, 7);
+    const auto player = number(words[1], 0, kMostEmpires - 1);
     if (!player) {
-        return Unexpected<std::string>{std::format("player \"{}\" is not a number in 0..7", words[1])};
+        return Unexpected<std::string>{
+            std::format("player \"{}\" is not a number in 0..{}", words[1], kMostEmpires - 1)};
     }
     ChoosePicksAgain order;
     for (std::size_t k = 0; k < kPickBytes; ++k) {

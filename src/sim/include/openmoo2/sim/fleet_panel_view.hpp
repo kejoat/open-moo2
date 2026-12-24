@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/fleets_view.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
@@ -17,6 +18,7 @@ namespace openmoo2::sim {
 struct FleetPanelView {
     PlayerId viewer = 0;
     std::uint8_t owner = 0;        // the fleet's empire (8 and up: not an empire)
+    EmpireLayout layout{};         // the meaning of `owner`
     std::uint8_t colour = 0;       // the owner's colour number (an empire's)
     std::string race_name{};       // the owner's race name (title "%s Fleet"); empty for owners that are not empires
     std::string head_name{};       // name of the first ship (the title of a monster fleet)
@@ -35,11 +37,12 @@ struct FleetPanelView {
     bool engage = false;
     bool attack = false;
     [[nodiscard]] bool own() const noexcept { return owner == viewer; }
-    // What the status line says of the ship under the pointer: its name, of another empire's warship only the class.
+    // What the status line says of the ship under the pointer: its name, of a warship of another empire or of the
+    // invaders only the class.
     [[nodiscard]] const std::string& ship_label(std::size_t index) const {
-        constexpr std::uint8_t kEmpireLimit = 9, kWarship = 0;
+        constexpr std::uint8_t kWarship = 0;
         const FleetsShip& s = ships.at(index);
-        const bool hidden = !own() && owner < kEmpireLimit && s.kind == kWarship && s.hull < hull_names.size();
+        const bool hidden = !own() && !layout.from_guardian(owner) && s.kind == kWarship && s.hull < hull_names.size();
         return hidden ? hull_names[s.hull] : s.name;
     }
 };

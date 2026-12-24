@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/movement_rules.hpp"
 #include "openmoo2/sim/record_table.hpp"
@@ -64,9 +65,9 @@ struct MovementState {
     int num_players = 0;
     int num_colonies = 0;
     std::vector<MovementNebula> nebulae{};
-    int game_mode = 0;                    // 2 and 3 clear the "arrived" marks of the stars at the start of each pass
-    int restrict_mode = 0;                // 2, 4, 6: moves to a star need the fast-ships trait (hyperspace flux event)
-    std::array<std::uint8_t, 8> moved{};  // the empire has a ship that arrived
+    int game_mode = 0;                // 2 and 3 clear the "arrived" marks of the stars at the start of each pass
+    int restrict_mode = 0;            // 2, 4, 6: moves to a star need the fast-ships trait (hyperspace flux event)
+    PerEmpire<std::uint8_t> moved{};  // the empire has a ship that arrived
     std::vector<MovementEffect> effects{};
     Rng rng{};
 

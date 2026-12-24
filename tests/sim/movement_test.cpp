@@ -193,7 +193,7 @@ struct MovementAdapter {
                 FAIL("movement operation " << static_cast<int>(op.code) << " is not ported");
         }
         if (!out.error) {
-            out.list.insert(out.list.end(), s.moved.begin(), s.moved.end());
+            out.list.insert(out.list.end(), s.moved.begin(), s.moved.begin() + kLayout8.slots);
         }
         return out;
     }

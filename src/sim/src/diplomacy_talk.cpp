@@ -9,6 +9,7 @@
 #include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "watcom_sort.hpp"
 
 namespace openmoo2::sim {
@@ -906,9 +907,9 @@ void Diplomacy::ai_ask_human() {
             }
         }
         // The choice per human.
-        std::array<I, 8> kind{};
-        std::array<I, 8> lim{};
-        std::array<I, 8> why{};
+        PerEmpire<I> kind{};
+        PerEmpire<I> lim{};
+        PerEmpire<I> why{};
         for (int k = 0; k < n(); ++k) {
             if (human(k) && s8(u8(a, kTreaty, k)) < 4 && u8(a, kOwn, k) == 1 && u8(a, kContact, k) == 1 &&
                 u8(k, kElim) == 0 && u8(a, kPrevTreaty, k) != 1 && u8(a, kPrevTreaty, k) != 2 &&

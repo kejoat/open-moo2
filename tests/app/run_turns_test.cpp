@@ -341,6 +341,17 @@ TEST_CASE("message log: every human of a hot seat has a log of his own, saved pe
     app::restore_seat_logs(back.session);
     CHECK(has_text(back.session.seats->views[0].log, "an old line"));
     CHECK_FALSE(has_text(back.session.seats->views[1].log, "an old line"));
+    // Empire 12 has a log of its own, not that of empire 1 or 2; a marker that names nobody hides its lines (#565).
+    back.session.sidecar->message_log = {"@1",  "4 spy none 0 of one", "@12", "4 spy none 0 of twelve",
+                                         "@13", "4 spy none 0 lost",   "@1x", "4 spy none 0 lost"};
+    app::restore_seat_logs(back.session);
+    const auto& views = back.session.seats->views;
+    for (std::size_t e = 0; e < views.size(); ++e) {
+        INFO("empire " << e);
+        CHECK(has_text(views[e].log, "of twelve") == (e == 12));
+        CHECK(has_text(views[e].log, "of one") == (e == 1));
+        CHECK_FALSE(has_text(views[e].log, "lost"));
+    }
 }
 
 TEST_CASE("message log: a Remake game saves its log and loads it again, an original save starts empty", "[app][log]") {

@@ -154,7 +154,7 @@ void Movement::arrive(int ship, int dest) {
         sh.w16(ship, kShBuilt, 0);
     }
     if (!lay.special(owner)) {
-        if (owner >= 0) {
+        if (lay.empire(owner)) {
             s_.moved[static_cast<std::size_t>(owner)] = 1;
         }
         if (s_.players.u8(owner, kPlControl) == 0x64) {

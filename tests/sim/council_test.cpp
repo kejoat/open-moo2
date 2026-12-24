@@ -81,7 +81,7 @@ struct CouncilAdapter {
             s.votes.push_back(aux.i16(0, 8 + 2 * i));
         }
         for (int k = 0; k < ns; ++k) {
-            std::array<std::uint8_t, 8> row{};
+            PerEmpire<std::uint8_t> row{};
             for (int e = 0; e < 8; ++e) {
                 row[static_cast<std::size_t>(e)] = static_cast<std::uint8_t>(aux.u8(0, 24 + 8 * k + e));
             }
@@ -121,7 +121,7 @@ struct CouncilAdapter {
         o.insert(o.end(), s.voters.begin(), s.voters.end());
         o.insert(o.end(), s.votes.begin(), s.votes.end());
         for (const auto& row : s.star_marks) {
-            o.insert(o.end(), row.begin(), row.end());
+            o.insert(o.end(), row.begin(), row.begin() + kLayout8.slots);
         }
         return o;
     }
@@ -294,7 +294,7 @@ struct EndAdapter {
             }
             case 7: {
                 const auto v = g.star_colony_counts(a, b != 0);
-                out.list.assign(v.begin(), v.end());
+                out.list.assign(v.begin(), v.begin() + kLayout8.slots);
                 break;
             }
             case 8:

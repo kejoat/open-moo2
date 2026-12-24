@@ -109,7 +109,7 @@ TEST_CASE("app: the notes are kept in the Remake save, one set per empire", "[ap
     MapNotes* notes = app::own_notes(g.session);
     REQUIRE(notes != nullptr);
     notes->set({.star = 1, .sign = NoteSign::defend, .text = "Grüße"});
-    g.session.notes[(g.session.viewer + 1U) % kNoteEmpires].set({.star = 0, .text = "other"});
+    g.session.notes[(g.session.viewer + 1U) % g.session.notes.size()].set({.star = 0, .text = "other"});
     CHECK(app::own_notes(g.session)->at(0) == nullptr);  // another empire's note is not mine
 
     const fs::path path = fs::path(g.options.auto_save_dir) / "N.omsave";

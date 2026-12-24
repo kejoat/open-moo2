@@ -171,7 +171,7 @@ int Combat::missile_evasion(int t, int owner, int mods, int weapon) const {
 
 // Damage of one unit when it starts: ordnance percent, more with one modification.
 int Combat::missile_start_damage(int weapon, int mods, int owner) const {
-    int ordn = s16(s_.ordnance[static_cast<std::size_t>(owner) & 15]);
+    int ordn = s16(s_.ordnance_of(owner));
     if ((mods & 0x4000) != 0) {
         ordn += 50;
     }

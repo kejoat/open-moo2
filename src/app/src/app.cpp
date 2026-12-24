@@ -2429,7 +2429,7 @@ void open_assets(Session& session) {
 // After a load: the home star name prompt at turn 0, else the turn's reports when this player has not seen them.
 void arm_loaded_reports(Session& session, ui::Screen& map) {
     constexpr std::size_t kReportsAt = save::kReportsDoneOffset - save::kTailOffset;
-    if (!session.save || session.viewer >= 8 || session.save->tail.size() <= kReportsAt) {
+    if (!session.save || session.viewer >= session.save->players.size() || session.save->tail.size() <= kReportsAt) {
         return;
     }
     if (session.save->header.stardate_x10 == 35000) {

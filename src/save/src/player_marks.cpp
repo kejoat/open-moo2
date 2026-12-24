@@ -7,22 +7,22 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::save {
 namespace {
 
-constexpr int kEmpires = 8;
 constexpr std::uint8_t kNoOrbit = 0xFF;
 
-bool is_empire(int empire) noexcept {
-    return empire >= 0 && empire < kEmpires;
+bool is_empire(const SaveFile& save, int empire) noexcept {
+    return sim::layout_for_slots(save.players.size()).empire(empire);
 }
 
 // The empire's byte for the info screen: graphs in bits 0..3, the page in bits 4..6.
 std::uint8_t* info_byte(SaveFile& save, int empire) {
     const auto index = static_cast<std::size_t>(empire);
-    return is_empire(empire) && index < save.players.size() ? &save.players[index].raw[kPlayerInfoScreenOffset]
-                                                            : nullptr;
+    return is_empire(save, empire) && index < save.players.size() ? &save.players[index].raw[kPlayerInfoScreenOffset]
+                                                                  : nullptr;
 }
 
 // Per star and empire: the orbit of the colony last opened.
@@ -76,7 +76,7 @@ void set_info_page(SaveFile& save, int empire, std::size_t page) {
 }
 
 std::optional<std::uint16_t> colony_to_open(SaveFile& save, std::size_t star, int empire) {
-    if (star >= save.stars.size() || !is_empire(empire)) {
+    if (star >= save.stars.size() || !is_empire(save, empire)) {
         return std::nullopt;
     }
     Star& record = save.stars[star];
@@ -88,8 +88,8 @@ std::optional<std::uint16_t> colony_to_open(SaveFile& save, std::size_t star, in
 }
 
 void note_colony_opened(SaveFile& save, std::size_t colony, int empire) {
-    if (colony >= save.colonies.size() || !is_empire(empire) || save.colonies[colony].raw[kColonyOutpostOffset] != 0 ||
-        save.colonies[colony].planet >= save.planets.size()) {
+    if (colony >= save.colonies.size() || !is_empire(save, empire) ||
+        save.colonies[colony].raw[kColonyOutpostOffset] != 0 || save.colonies[colony].planet >= save.planets.size()) {
         return;
     }
     const Planet& planet = save.planets[save.colonies[colony].planet];
@@ -116,11 +116,12 @@ void clear_colony_notice(SaveFile& save, std::size_t colony) noexcept {
 
 void note_first_colonies(SaveFile& save, int empire) {
     const std::size_t stars = std::min<std::size_t>(save.star_count, save.stars.size());
+    const int slots = sim::layout_for_slots(save.players.size()).slots;
     for (std::size_t s = 0; s < stars; ++s) {
-        for (int e = 0; e < kEmpires; ++e) {
+        for (int e = 0; e < slots; ++e) {
             note_orbit(save.stars[s], e, kNoOrbit);
         }
-        if (is_empire(empire)) {
+        if (is_empire(save, empire)) {
             (void)note_first_colony(save, save.stars[s], empire);
         }
     }

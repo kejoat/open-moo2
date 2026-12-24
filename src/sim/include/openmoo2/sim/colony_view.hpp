@@ -25,9 +25,6 @@ inline constexpr std::uint8_t kRaceCount = 13;  // pictures per race are indexed
 
 // The special inhabitants: natives farm only, androids keep the job they were built for.
 enum class PopKind : std::uint8_t { ordinary, native, android };
-inline constexpr std::uint8_t kAndroidEmpire =
-    std::uint8_t{kLayout8.android()};  // the empire number of the special inhabitants
-inline constexpr std::uint8_t kNativeEmpire = std::uint8_t{kLayout8.native()};
 
 // One inhabitant. `race` is the race of the owning empire of that pop (picture choice), `job` 0 farmer, 1 worker, 2
 // scientist.
@@ -130,8 +127,8 @@ struct StarSystemView {
     bool gate_second = false;  // star byte +0x40: second gate icon (picture 21)
     // Hover texts (docs/re/star-system-popup.md "Hover texts"): the star bytes +0x3F / +0x40 hold one bit per empire
     // (the owners the gate tooltips name); the empire records give the names and the colour of the text.
-    std::uint8_t gate_first_empires = 0;
-    std::uint8_t gate_second_empires = 0;
+    EmpireMask gate_first_empires = 0;
+    EmpireMask gate_second_empires = 0;
     std::uint8_t viewer_colour = 0;      // empire colour number of the viewer (the gate tooltips' text colour)
     std::vector<std::string> leaders{};  // by empire: leader name
     std::vector<std::string> races{};    // by empire: race name

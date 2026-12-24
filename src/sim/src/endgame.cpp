@@ -169,8 +169,8 @@ FinalScore Endgame::final_score(int e) const {
 }
 
 // Colonies per empire at a star, optionally only those the current player knows.
-std::array<int, 8> Endgame::star_colony_counts(int star, bool restrict_to_visible) const {
-    std::array<int, 8> arr{};
+PerEmpire<int> Endgame::star_colony_counts(int star, bool restrict_to_visible) const {
+    PerEmpire<int> arr{};
     for (int j = 0; j < stars_orbits; ++j) {
         const int pi = s_.stars.i16(star, starOrbit + 2 * j);
         if (pi <= -1) {
@@ -192,7 +192,7 @@ std::array<int, 8> Endgame::star_colony_counts(int star, bool restrict_to_visibl
         } else {
             vis = s_.players.u8_of(s_.current, pContact, own) != 0;
         }
-        if (vis && !layout_of(s_.players).special(own)) {
+        if (vis && layout_of(s_.players).empire(own)) {
             ++arr[static_cast<std::size_t>(own)];
         }
     }

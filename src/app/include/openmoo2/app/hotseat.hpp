@@ -14,6 +14,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/message_log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -35,7 +36,7 @@ struct SeatView {
 };
 // Per empire what its screens keep, and whose view the session holds.
 struct SeatMemory {
-    std::array<SeatView, 8> views{};
+    sim::PerEmpire<SeatView> views{};
     std::optional<std::uint16_t> at_computer{};  // the human whose view is in the session now
     std::string notice{};                        // for whoever comes next (a failed automatic save)
 };

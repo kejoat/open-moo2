@@ -19,6 +19,7 @@
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
@@ -256,8 +257,9 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
     session.pending_reports.clear();
     session.pending_news.clear();
     session.news_events.clear();
-    session.pending_invaders = sim::invader_notice(state.ships, state.num_ships, state.stars, state.stardate,
-                                                   state.invaders.last_attack, session.viewer, state.rng);
+    session.pending_invaders =
+        sim::invader_notice(sim::layout_of(state.players), state.ships, state.num_ships, state.stars, state.stardate,
+                            state.invaders.last_attack, session.viewer, state.rng);
     OPENMOO2_LOG_DEBUG("app", "collect_turn_reports: player {}, invader notice={}", session.viewer,
                        session.pending_invaders.has_value());
     if (!session.files || !session.assets || !session.save) {

@@ -12,6 +12,7 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/rng.hpp"
 
 namespace openmoo2::sim {
@@ -84,8 +85,8 @@ using InvaderPlace = std::function<int(int size, int leader, int star)>;
 bool invader_turn(TurnState& state, const InvaderRules& rules, const InvaderPlace& place);
 
 // The ship record head (0x63 bytes) of an invader ship. The extra device depends on the difficulty.
-[[nodiscard]] std::array<std::uint8_t, 0x63> invader_design(int size, int difficulty, const std::string& name,
-                                                            const DesignRules* design);
+[[nodiscard]] std::array<std::uint8_t, 0x63> invader_design(const EmpireLayout& layout, int size, int difficulty,
+                                                            const std::string& name, const DesignRules* design);
 
 // Losses in battles: a ship of the home defence (0x646F9: an attack ship takes its place) or of a wave (0x6474B), and a
 // ship that went home after an attack (0x6485F: it can leave again).

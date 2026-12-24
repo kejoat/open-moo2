@@ -16,13 +16,13 @@
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/sim/battle_forecast.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 
 namespace openmoo2::app {
 namespace {
 
-constexpr int kEmpires = 8;
 constexpr std::size_t kShipKindByte = 0x11;  // 0 = a warship
 constexpr std::uint8_t kFirstWarTreaty = 4;
 constexpr std::uint8_t kLastShownMode = 2;  // ships on the map (orbit, in transit, ordered)
@@ -68,15 +68,20 @@ bool armed(const save::SaveFile& game, int slot) {
     return game.ships[static_cast<std::size_t>(slot)].raw[kShipKindByte] == 0;
 }
 
+// A monster or the invaders.
+bool is_other(const save::SaveFile& game, int owner) {
+    return sim::layout_for_slots(game.players.size()).special(owner);
+}
+
 // Whether the viewer has contact with the owner; monsters count.
 bool met(const save::SaveFile& game, int viewer, int owner) {
-    return owner >= kEmpires || (static_cast<std::size_t>(viewer) < game.players.size() &&
-                                 game.players[static_cast<std::size_t>(viewer)]
-                                         .raw[save::kPlayerContactOffset + static_cast<std::size_t>(owner)] != 0);
+    return is_other(game, owner) || (static_cast<std::size_t>(viewer) < game.players.size() &&
+                                     sim::empire_u8(game.players[static_cast<std::size_t>(viewer)].raw,
+                                                    save::kPlayerContactOffset, static_cast<std::size_t>(owner)) != 0);
 }
 
 std::string side_name(Session& session, const save::SaveFile& game, int owner) {
-    if (owner >= kEmpires) {
+    if (is_other(game, owner)) {
         return session.assets ? ui::monster_name(*session.assets, owner) : std::string{};
     }
     return static_cast<std::size_t>(owner) < game.players.size() ? game.players[static_cast<std::size_t>(owner)].race
@@ -109,10 +114,10 @@ std::string chance_words(Session& session, const save::SaveFile& game, const sim
 }  // namespace
 
 // Only an empire's ships get its best equipment; monsters and invaders are taken as they stand (#374).
-std::string forecast_assumption(Language language, const std::set<int>& enemies) {
+std::string forecast_assumption(const sim::EmpireLayout& layout, Language language, const std::set<int>& enemies) {
     const bool de = language == Language::german;
-    const bool empires = std::ranges::any_of(enemies, [](int owner) { return owner < kEmpires; });
-    const bool others = std::ranges::any_of(enemies, [](int owner) { return owner >= kEmpires; });
+    const bool empires = std::ranges::any_of(enemies, [&](int owner) { return !layout.special(owner); });
+    const bool others = std::ranges::any_of(enemies, [&](int owner) { return layout.special(owner); });
     if (empires && others) {
         return de ? "Reiche mit bester Ausrüstung gerechnet, andere wie sie sind"
                   : "Empires counted with their best equipment, others as they are";
@@ -172,7 +177,8 @@ std::vector<std::string> target_forecast(Session& session, const save::SaveFile&
     }
     if (!out.empty()) {
         out.insert(out.begin(), render::utf8_to_font_text(de ? "Grobe Schätzung" : "Rough estimate"));
-        out.push_back(render::utf8_to_font_text(forecast_assumption(session.language, sides)));
+        out.push_back(render::utf8_to_font_text(
+            forecast_assumption(sim::layout_for_slots(game.players.size()), session.language, sides)));
     }
     return out;
 }
@@ -180,8 +186,8 @@ std::vector<std::string> target_forecast(Session& session, const save::SaveFile&
 // The same for the marked ships of the fleet panel, against every enemy fleet at the star.
 std::vector<std::string> panel_forecast(Session& session, const std::vector<std::uint16_t>& marked, std::size_t star) {
     std::vector<std::string> out;
-    if (!session.comforts.battle_forecast || !session.rules || !session.save || session.viewer >= kEmpires ||
-        star >= session.save->stars.size()) {
+    if (!session.comforts.battle_forecast || !session.rules || !session.save ||
+        session.viewer >= session.save->players.size() || star >= session.save->stars.size()) {
         return out;
     }
     const save::SaveFile& game = *session.save;
@@ -197,9 +203,9 @@ std::vector<std::string> panel_forecast(Session& session, const std::vector<std:
         return out;
     }
     const auto at_war = [&game, human](int owner) {
-        return owner >= kEmpires ||
-               game.players[static_cast<std::size_t>(human)]
-                       .raw[save::kPlayerTreatyOffset + static_cast<std::size_t>(owner)] >= kFirstWarTreaty;
+        return is_other(game, owner) ||
+               sim::empire_u8(game.players[static_cast<std::size_t>(human)].raw, save::kPlayerTreatyOffset,
+                              static_cast<std::size_t>(owner)) >= kFirstWarTreaty;
     };
     const auto tables = save::to_economy_state(game, session.save_name);
     if (!tables) {
@@ -218,7 +224,8 @@ std::vector<std::string> panel_forecast(Session& session, const std::vector<std:
     if (!out.empty()) {
         out.insert(out.begin(), render::utf8_to_font_text(session.language == Language::german ? "Grobe Schätzung"
                                                                                                : "Rough estimate"));
-        out.push_back(render::utf8_to_font_text(forecast_assumption(session.language, enemies)));
+        out.push_back(render::utf8_to_font_text(
+            forecast_assumption(sim::layout_for_slots(game.players.size()), session.language, enemies)));
     }
     return out;
 }

@@ -13,6 +13,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -200,8 +201,8 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
     const int treasury = static_cast<std::int32_t>(state->players.u32(viewer, static_cast<int>(kPlayerReserveOffset)));
     v.buyable = !v.head.bought && !v.blockaded && to_buy > 0 && to_buy <= treasury;
 
-    for (std::size_t p = 0; p < std::min(v.races.size(), save.players.size()); ++p) {
-        v.races[p] = save.players[p].race;
+    for (const Player& p : save.players) {
+        v.races.push_back(p.race);
     }
     for (std::size_t s = 0; s < sim::kOrbitSlots; ++s) {
         const std::uint16_t number = star.orbit[s];

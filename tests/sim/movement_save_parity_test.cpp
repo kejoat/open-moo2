@@ -137,7 +137,7 @@ void expect_stage(const MovementState& start, const MovementState& got, const st
         effects.push_back(row);
     }
     std::vector<std::int32_t> full = list;
-    full.insert(full.end(), got.moved.begin(), got.moved.end());
+    full.insert(full.end(), got.moved.begin(), got.moved.begin() + kLayout8.slots);
     CHECK(tables_ok);
     CHECK(faults == 0);
     CHECK(got.rng.seed() == want.rng);

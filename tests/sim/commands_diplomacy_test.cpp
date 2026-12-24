@@ -107,7 +107,7 @@ TEST_CASE("diplomacy commands: text form round trip", "[commands][diplomacy]") {
     CHECK(to_text(all[0]) == "propose 0 1 7 1");
     CHECK(to_text(all[4]) == "war 0 4 0");
     CHECK(!parse_command("propose 0 1 7").has_value());
-    CHECK(!parse_command("break 0 9 7").has_value());
+    CHECK(!parse_command("break 0 13 7").has_value());
     CHECK(!parse_command("propose 0 1 7 2").has_value());
     CHECK(!parse_command("spy-mode 0 1").has_value());
 }

@@ -6,6 +6,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -14,25 +15,30 @@ constexpr int kFacing = 0x23;  // facing 0..15 of a ship record
 // The beam weapon of the owner's fighters; unwritten words behind the table read as 0.
 int Combat::fighter_beam_weapon(int owner) const {
     constexpr int kUnused = 16;  // words behind the table that nothing writes
-    const auto n = static_cast<int>(s_.fighter_beam_weapon.size());
-    if (owner < 0 || owner >= n + kUnused) {
+    const EmpireLayout& lay = layout_of(s_.players);
+    const int n = lay.slots + 1;
+    const int place = lay.side_place(owner);
+    if (place < 0 || place >= n + kUnused) {
         fault();
         return 0;
     }
-    return owner < n ? s16(s_.fighter_beam_weapon[static_cast<std::size_t>(owner)]) : 0;
+    return place < n ? s16(s_.fighter_beam_weapon[static_cast<std::size_t>(place)]) : 0;
 }
 
-// The bomb weapon of the owner's fighters.
+// The bomb weapon of the owner's fighters. The guardian and the monsters have no entry: the original reads on into the
+// beam weapons, so they get those of the first empires.
 int Combat::fighter_bomb_weapon(int owner) const {
-    const auto n = static_cast<int>(s_.fighter_bomb_weapon.size());
-    if (owner >= n) {
-        return fighter_beam_weapon(owner - n);
+    const EmpireLayout& lay = layout_of(s_.players);
+    const int n = lay.slots + 1;
+    const int place = lay.side_place(owner);
+    if (place >= n) {
+        return fighter_beam_weapon(place - n);
     }
-    if (owner < 0) {
+    if (place < 0) {
         fault();
         return 0;
     }
-    return s16(s_.fighter_bomb_weapon[static_cast<std::size_t>(owner)]);
+    return s16(s_.fighter_bomb_weapon[static_cast<std::size_t>(place)]);
 }
 
 // The bombs of a fighter stack on its target: {damage, shields took}.
@@ -140,9 +146,7 @@ int Combat::special_gyro(int a, int t, int shots) {
     for (int k = 0; k < s16(shots); ++k) {
         total = static_cast<std::int32_t>(total + static_cast<std::int32_t>((rnd(span) + w.dmin - 1) * mult));
     }
-    int dmg = s16(tdiv(
-        static_cast<std::int64_t>(s16(total)) * s16(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15]),
-        100));
+    int dmg = s16(tdiv(static_cast<std::int64_t>(s16(total)) * s16(s_.ordnance_of(S.u8(a, sf::owner))), 100));
     if (s16(S.i16(t, sf::structure_damage)) + dmg > s16(S.i16(t, sf::structure_max))) {
         dmg = s16(S.i16(t, sf::structure_max) - S.i16(t, sf::structure_damage));
     }
@@ -156,7 +160,7 @@ void Combat::special_web(int a, int t, int slot) {
     RecordTable& S = s_.ships;
     const CombatWeapon w = r_.weapon(s16(S.i16(a, sf::weapon(slot, sf::w_id))));
     const int shots = S.u8(a, sf::weapon(slot, sf::w_shots));
-    const int pct = s16(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15]);
+    const int pct = s16(s_.ordnance_of(S.u8(a, sf::owner)));
     const int lo = s16(tdiv(static_cast<std::int64_t>(w.dmin) * pct, 100));
     const int hi = s16(tdiv(static_cast<std::int64_t>(w.dmax) * pct, 100));
     const int span = s16(hi - lo);
@@ -173,7 +177,7 @@ ShipDamageResult Combat::special_all_facings(int a, int t, int shots) {
     RecordTable& S = s_.ships;
     const std::int64_t d = static_cast<std::int32_t>(
         static_cast<std::int32_t>(s16(r_.weapon(38).dmax) * static_cast<std::int64_t>(s16(shots))) *
-        static_cast<std::int64_t>(s16(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15])));
+        static_cast<std::int64_t>(s16(s_.ordnance_of(S.u8(a, sf::owner)))));
     const int dmg = static_cast<int>(tdiv(d, 100));
     ShipDamageResult all{};
     for (int f = 0; f < 4; ++f) {
@@ -302,10 +306,8 @@ void Combat::energy_discharge(int a, int t) {
     const int band = hooks.range_to_ship(a, t);
     const auto [hit, pct] = beam_modifiers(a, band, 0, 3);
     (void)hit;
-    std::int64_t dmg = tdiv(static_cast<std::int64_t>(energy) *
-                                    (s16(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15]) - 100 + pct) +
-                                50,
-                            100);
+    std::int64_t dmg =
+        tdiv(static_cast<std::int64_t>(energy) * (s16(s_.ordnance_of(S.u8(a, sf::owner))) - 100 + pct) + 50, 100);
     if (has_special(t, sp::miss_chance) != 0 && rnd(100) > 30) {
         dmg = 0;
     }

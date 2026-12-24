@@ -267,7 +267,7 @@ TEST_CASE("leaders, events, council and end of the game: the C++ ports reproduce
             start.stardate = stardate;
             for (int s = 0; s < nstars; ++s) {
                 start.marked_stars += eco.stars.u8(s, 0x14) != 0xFF ? 1 : 0;
-                std::array<std::uint8_t, 8> row{};
+                PerEmpire<std::uint8_t> row{};
                 for (int p = 0; p < 8; ++p) {
                     row[static_cast<std::size_t>(p)] = static_cast<std::uint8_t>(eco.stars.u8(s, 0x67 + p));
                 }

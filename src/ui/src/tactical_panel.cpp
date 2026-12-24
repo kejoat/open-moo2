@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ship_window.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
@@ -979,14 +980,16 @@ bool tactical_human_ship(const sim::TacticalState& state) {
         return false;
     }
     const int owner = state.combat.ships.u8(ship, sf::owner);
-    return owner < 8 && state.combat.players.u8(owner, sim::pf::control) == kHuman;
+    return sim::layout_of(state.combat.players).empire(owner) &&
+           state.combat.players.u8(owner, sim::pf::control) == kHuman;
 }
 
 // The computer moves this ship: not a human's, or the side is on AUTO.
 bool tactical_computer_plays(const sim::TacticalState& state, int ship) {
     constexpr int kHuman = 0x64;
     const int owner = state.combat.ships.u8(ship, sf::owner);
-    const bool human = owner < 8 && state.combat.players.u8(owner, sim::pf::control) == kHuman;
+    const bool human = sim::layout_of(state.combat.players).empire(owner) &&
+                       state.combat.players.u8(owner, sim::pf::control) == kHuman;
     return !human || state.side_auto == 1;
 }
 

@@ -13,6 +13,7 @@
 
 #include "openmoo2/sim/council_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/record_table.hpp"
 
 namespace openmoo2::sim {
@@ -85,7 +86,7 @@ public:
 
     // ---- star owner marks ----
     // Who owns a star on the map.
-    [[nodiscard]] std::array<int, 8> star_colony_counts(int star, bool restrict_to_visible) const;
+    [[nodiscard]] PerEmpire<int> star_colony_counts(int star, bool restrict_to_visible) const;
     [[nodiscard]] int star_mark(int star) const;
     void ship_icons_update();
     [[nodiscard]] int marked_stars() const;

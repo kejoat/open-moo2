@@ -903,9 +903,7 @@ TEST_CASE("colonies list sort: by people, own first, others by name, the largest
     };
     sim::ColoniesListView view;
     view.viewer = 1;
-    view.races[0] = "Zed";
-    view.races[1] = "Own";
-    view.races[2] = "Abc";
+    view.races = {"Zed", "Own", "Abc"};
     view.rows = {row(0, "f"), row(1, "e"), row(2, "d"), row(3, "c"), row(4, "b"), row(5, "a")};
     live(view.rows[0], 2, 0, 3);  // Zed
     live(view.rows[0], 1, 1, 5);
@@ -915,8 +913,8 @@ TEST_CASE("colonies list sort: by people, own first, others by name, the largest
     live(view.rows[2], 3, 2, 7);  // Abc
     live(view.rows[3], 2, 0, 9);  // Zed and Abc as large: the smaller race number, Abc (7)
     live(view.rows[3], 2, 2, 7);
-    live(view.rows[4], 3, sim::kNativeEmpire, 5, sim::PopKind::native);    // Local
-    live(view.rows[5], 1, sim::kAndroidEmpire, 5, sim::PopKind::android);  // Robot
+    live(view.rows[4], 3, std::uint8_t{sim::kLayout8.native()}, 5, sim::PopKind::native);    // Local
+    live(view.rows[5], 1, std::uint8_t{sim::kLayout8.android()}, 5, sim::PopKind::android);  // Robot
     CHECK(ui::colony_people(view, view.rows[1], t).own);
     CHECK(ui::colony_people(view, view.rows[3], t).name == "Abc");
     std::vector<std::size_t> order{0, 1, 2, 3, 4, 5};

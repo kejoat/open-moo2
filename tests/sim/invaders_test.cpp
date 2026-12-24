@@ -202,7 +202,7 @@ TEST_CASE("invaders: a wave sends the largest ships first, at most six", "[sim][
 }
 
 TEST_CASE("invaders: the designs carry their size, owner and the device of the difficulty", "[sim][invaders]") {
-    const auto small = invader_design(0, 2, "abc", &rules().design);
+    const auto small = invader_design(kLayout8, 0, 2, "abc", &rules().design);
     CHECK(small[0] == 'a');
     CHECK(small[0x10] == 0);
     CHECK(small[0x5D] == 8);
@@ -212,9 +212,9 @@ TEST_CASE("invaders: the designs carry their size, owner and the device of the d
     CHECK(small[0x1A] == 1);
     CHECK(small[0x1C] == 4);
     CHECK(small[0x1E] == 2);
-    const auto hard = invader_design(0, 3, "abc", &rules().design);
+    const auto hard = invader_design(kLayout8, 0, 3, "abc", &rules().design);
     CHECK(hard[0x18] == 2);  // device 9
-    const auto large = invader_design(4, 0, "", nullptr);
+    const auto large = invader_design(kLayout8, 4, 0, "", nullptr);
     CHECK(large[0x1C + 8 * 7] == 0x25);
     CHECK(large[0x1E + 8 * 7] == 12);
     CHECK(large[0x60] == 0);

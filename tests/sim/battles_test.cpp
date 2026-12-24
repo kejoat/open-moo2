@@ -170,7 +170,7 @@ TEST_CASE("battles: a human attacker chooses through the hook; declining marks t
     };
     env.strength = [](int, int) { return 0; };  // the computer empire does not attack (equal strengths, no coin)
     s.players.w8(1, 0x27, 4);
-    std::array<std::uint8_t, 8> interesting{};
+    PerEmpire<std::uint8_t> interesting{};
     BattleSearch bs(s, 8, 1, 0, env);
     bs.interesting = &interesting;
     bs.run();

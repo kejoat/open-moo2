@@ -65,7 +65,7 @@ void light_war_buttons(sim::FleetPanelView& v, const SaveFile& save, std::uint16
         return;
     }
     const Star& star = save.stars[at];
-    const auto mine = [&](std::size_t offset) { return ((star.raw[offset] >> v.viewer) & 1U) != 0; };
+    const auto mine = [&](std::size_t offset) { return sim::empire_mask_has(star.raw, offset, v.viewer); };
     constexpr std::uint8_t kWarship = 0;
     v.engage = mine(kStarHoldOffset) && has_kind(v.ships, kWarship);
     v.transport = v.star != sim::kNoStar && has_kind(v.ships, kTransport) && has_colony_of(save, star, v.viewer);
@@ -81,9 +81,10 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
     sim::FleetPanelView v;
     v.viewer = fleets.viewer;
     v.owner = sight.owner;
+    v.layout = sim::layout_for_slots(save.players.size());
     v.colour = sight.picture;
     v.ships = fleets.ships[icon];
-    if (sim::layout_for_slots(save.players.size()).empire(sight.owner) && sight.owner < save.players.size()) {
+    if (v.layout.empire(sight.owner) && sight.owner < save.players.size()) {
         v.race_name = save.players[sight.owner].race;
     }
     v.head_name = sight.head_name;

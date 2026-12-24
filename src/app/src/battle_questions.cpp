@@ -51,7 +51,6 @@ constexpr std::size_t kRTribute = 64;
 constexpr std::size_t kRRiskWar = 65;
 
 // Offsets in the player, colony and planet records.
-constexpr int kEmpires = 8;
 constexpr int kPlayerTreaty = 0x627;
 constexpr int kPlayerTrade = 0x62F;
 constexpr int kPlayerResearch = 0x637;
@@ -146,7 +145,7 @@ ui::Transition on_pick(const std::shared_ptr<const TargetSetup>& s, const ui::Ta
             s->notice, s->fonts, table_text(*s->e, p.refusal), ui::kNoticeTextBaseMap));
     }
     const std::pair<int, int> pair{s->human, p.defender};
-    if (p.defender >= 0 && p.defender < kEmpires && !s->confirmed->contains(pair)) {
+    if (sim::layout_of(s->tables->players).empire(p.defender) && !s->confirmed->contains(pair)) {
         const std::string warning = treaty_warning(*s->tables, s->human, p.defender, s->treaty);
         if (!warning.empty()) {
             auto box = std::make_unique<ui::ConfirmBoxScreen>(
@@ -299,7 +298,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
     const sim::EconomyState& st = *q.tables;
     const auto player_byte = [&](int side, std::size_t offset) -> int {
         const int p = player[static_cast<std::size_t>(side)];
-        return p >= 0 && p < kEmpires ? st.players.u8(p, static_cast<int>(offset)) : 0;
+        return sim::layout_of(st.players).empire(p) ? st.players.u8(p, static_cast<int>(offset)) : 0;
     };
     ui::GroundFacts facts{.planet_name = planet_name_of(session, st, q.colony), .race = race_name(game, q.attacker)};
     std::array<ui::GroundSideArt, 2> sides{};
@@ -391,7 +390,7 @@ constexpr std::size_t kEAttacksStar = 0x31;    // attacker, defender, star
 constexpr std::size_t kEFleetOf = 0x3A;        // the race of a player attacker
 constexpr std::size_t kERaceName = 0x46;       // the race of a player defender
 constexpr std::size_t kENonPlayerDefender = 0xA5;
-// Non-player attackers by side 8..14 (the default is the last).
+// Non-player attackers by EmpireLayout::special_index (the default is the last).
 constexpr std::array<std::size_t, 7> kENonPlayerSides{0x1FF, 0x202, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3};
 constexpr std::size_t kENonPlayerOther = 0xA4;
 
@@ -408,18 +407,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> attacked_notice(Session& sess
     if (place.empty()) {
         return Unexpected<std::string>{std::format("the popup for the attack at star {} has no place name", q.star)};
     }
+    const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
     std::string attacker;
-    if (q.attacker >= 0 && q.attacker < kEmpires) {
+    if (layout.empire(q.attacker)) {
         const std::string race = race_name(game, q.attacker);
         attacker = format_game_text(table_text(**e, kEFleetOf), std::array<FormatArg, 1>{std::string_view{race}});
     } else {
-        const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
         const auto k = static_cast<std::size_t>(layout.special_index(q.attacker));
         attacker = table_text(
             **e, layout.special(q.attacker) && k < kENonPlayerSides.size() ? kENonPlayerSides[k] : kENonPlayerOther);
     }
     std::string defender;
-    if (q.defender >= 0 && q.defender < kEmpires) {
+    if (layout.empire(q.defender)) {
         const std::string race = race_name(game, q.defender);
         defender = format_game_text(table_text(**e, kERaceName), std::array<FormatArg, 1>{std::string_view{race}});
     } else {
@@ -461,10 +460,11 @@ Expected<std::function<std::string(int)>, std::string> side_namer(Session& sessi
         }
     }
     return std::function<std::string(int)>{[&game, english, side_texts](int side) {
-        return side >= 0 && side < kEmpires
-                   ? race_name(game, side)
-                   : report_side_name(
-                         side, english, [&](std::size_t number) { return table_text(*side_texts, number); });
+        const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
+        return layout.empire(side) ? race_name(game, side)
+                                   : report_side_name(layout, side, english, [&](std::size_t number) {
+                                         return table_text(*side_texts, number);
+                                     });
     }};
 }
 
@@ -591,9 +591,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> bombed_screen(Session& sessio
     }
     // Unlike the combat report the box names a monster with the player's own words (verified with German data).
     const std::string attacker_name =
-        q.attacker >= 0 && q.attacker < kEmpires
+        sim::layout_for_slots(game.players.size()).empire(q.attacker)
             ? race_name(game, q.attacker)
-            : report_side_name(q.attacker, false, [&](std::size_t number) { return table_text(**e, number); });
+            : report_side_name(sim::layout_for_slots(game.players.size()), q.attacker, false,
+                               [&](std::size_t number) { return table_text(**e, number); });
     std::vector<std::string> lines = bombing_report_lines(q.record, planet, attacker_name, texts);
     reply(kNoBattleAnswer);  // the turn goes on when the box is closed
     return std::unique_ptr<ui::Screen>{
@@ -640,15 +641,16 @@ std::vector<std::string> bombing_report_lines(const sim::BombRecord& r, const st
     return lines;
 }
 
-// The name of a monster or invader side (8..14); "" for an empire. See the header.
-std::string report_side_name(int side, bool english, const std::function<std::string(std::size_t)>& text) {
-    constexpr int kFirst = 8;
+// The name of a monster or invader side; "" for an empire. See the header.
+std::string report_side_name(const sim::EmpireLayout& layout, int side, bool english,
+                             const std::function<std::string(std::size_t)>& text) {
     constexpr std::size_t kEInvaderFleet = 0x1FF;
     constexpr std::array<std::size_t, 7> kNames{658, 659, 173, 246, 272, 281, 324};
-    if (side < kFirst || side - kFirst >= static_cast<int>(kNames.size())) {
+    const auto k = static_cast<std::size_t>(layout.special_index(side));
+    if (!layout.special(side) || k >= kNames.size()) {
         return {};
     }
-    if (side == kFirst && english) {
+    if (k == 0 && english) {
         const std::string fleet = text(kEInvaderFleet);
         const std::size_t first = fleet.find(' ');
         const std::size_t second = first == std::string::npos ? first : fleet.find(' ', first + 1);
@@ -656,7 +658,7 @@ std::string report_side_name(int side, bool english, const std::function<std::st
             return fleet.substr(first + 1, second - first - 1);
         }
     }
-    return text(kNames[static_cast<std::size_t>(side - kFirst)]);
+    return text(kNames[k]);
 }
 
 std::string extra_star_name(std::string_view destination) {

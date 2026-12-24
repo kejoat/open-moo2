@@ -1039,11 +1039,10 @@ void Setup::ordnance_values() {
     };
     const int att = cs_.attacker_player;
     const int def = cs_.defender_player;
-    cs_.ordnance[static_cast<std::size_t>(att & 15)] = s16(ordnance(att) + 100);
-    cs_.ordnance[static_cast<std::size_t>(def & 15)] = s16(ordnance(def) + 100);
-    OPENMOO2_LOG_TRACE("sim", "setup: ordnance side {}: {} percent, side {}: {} percent", att,
-                       cs_.ordnance[static_cast<std::size_t>(att & 15)], def,
-                       cs_.ordnance[static_cast<std::size_t>(def & 15)]);
+    cs_.set_ordnance(att, s16(ordnance(att) + 100));
+    cs_.set_ordnance(def, s16(ordnance(def) + 100));
+    OPENMOO2_LOG_TRACE("sim", "setup: ordnance side {}: {} percent, side {}: {} percent", att, cs_.ordnance_of(att),
+                       def, cs_.ordnance_of(def));
 }
 
 // 0x42781: the fleet's records and the planet slot at cell (0, 0), ten volleys at the planet, the hits into the record.
@@ -1060,8 +1059,9 @@ void Setup::bombard(EconomyState& tables, BombRecord& rec) {
     cs_.nebula = env_.in_nebula(t_.stars.i16(f_.star, kStX), t_.stars.i16(f_.star, kStY)) ? 1 : 0;
     for (const int side : {cs_.attacker_player, cs_.defender_player}) {
         if (side >= 0 && !layout_of(t_.players).from_guardian(side)) {
-            empire_entry(cs_.fighter_beam_weapon, side) = best_point_defence(side);
-            empire_entry(cs_.fighter_bomb_weapon, side) = tech_.bomb(side);
+            const int place = layout_of(t_.players).side_place(side);
+            empire_entry(cs_.fighter_beam_weapon, place) = best_point_defence(side);
+            empire_entry(cs_.fighter_bomb_weapon, place) = tech_.bomb(side);
         }
     }
     out_.attackers = f_.fa;
@@ -1217,12 +1217,12 @@ void Setup::run() {
     }
     const int att = cs_.attacker_player;
     if (!lay.from_guardian(att)) {
-        empire_entry(cs_.fighter_beam_weapon, att) = best_point_defence(att);
-        empire_entry(cs_.fighter_bomb_weapon, att) = tech_.bomb(att);
+        empire_entry(cs_.fighter_beam_weapon, lay.side_place(att)) = best_point_defence(att);
+        empire_entry(cs_.fighter_bomb_weapon, lay.side_place(att)) = tech_.bomb(att);
     }
     if (!lay.from_guardian(def)) {
-        empire_entry(cs_.fighter_beam_weapon, def) = best_point_defence(def);
-        empire_entry(cs_.fighter_bomb_weapon, def) = tech_.bomb(def);
+        empire_entry(cs_.fighter_beam_weapon, lay.side_place(def)) = best_point_defence(def);
+        empire_entry(cs_.fighter_bomb_weapon, lay.side_place(def)) = tech_.bomb(def);
     }
     if (home) {
         load_home();

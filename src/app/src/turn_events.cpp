@@ -168,7 +168,7 @@ struct FleetAt {
 std::vector<FleetAt> fleets_at_colonies(Session& session) {
     std::vector<FleetAt> out;
     const auto view = session_galaxy_view(session);
-    if (!view || !session.save || session.viewer >= 8) {
+    if (!view || !session.save || session.viewer >= session.save->players.size()) {
         return out;
     }
     const auto viewer = static_cast<sim::PlayerId>(session.viewer);
@@ -284,7 +284,7 @@ bool event_place_known(const Session& session, const sim::GalaxyView& view, cons
 // Every event of the turn just ended: the program's own, the summary records, then the windows that would open.
 CollectedTurn collect_turn_events(Session& session) {
     Sink sink{session};
-    if (!session.save || session.viewer >= 8) {
+    if (!session.save || session.viewer >= session.save->players.size()) {
         return {};
     }
     const auto viewer = static_cast<sim::PlayerId>(session.viewer);

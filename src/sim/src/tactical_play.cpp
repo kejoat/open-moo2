@@ -250,7 +250,7 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
     int done = 0;
     // The beam animation (0xa8197), not the fire loop, takes the units hit off the stack, all slots together; so with
     // the effects off a beam leaves the stack as it is (Q17).
-    std::array<int, 8> beam_kills{};
+    std::array<int, 8> beam_kills{};  // not an empire's: per weapon slot
     const auto apply_beam_kills = [&] {
         for (int& kills : beam_kills) {
             if (kills > 0) {
@@ -1382,7 +1382,7 @@ void TacticalBattle::overwatch(int mover, int x1, int y1, int x2, int y2) {
                 const int chance = s16((9 - d1) * 100 / (9 - k));
                 if (rnd(100) <= chance) {
                     OPENMOO2_LOG_DEBUG("sim", "overwatch: ship {} fires at moving ship {}, distance {}", si, mover, d1);
-                    std::array<int, 8> saved{};
+                    std::array<int, 8> saved{};  // not an empire's: per weapon slot
                     for (int k2 = 0; k2 < 8; ++k2) {
                         const int st = S.u8(si, slot_off(k2, sf::w_state));
                         saved[static_cast<std::size_t>(k2)] = st;
@@ -2483,7 +2483,7 @@ void TacticalBattle::point_defence(int i, int x, int y, int m) {
         return;
     }
     OPENMOO2_LOG_DEBUG("sim", "point defence: ship {} against stack {}", i, m);
-    std::array<int, 8> saved{};
+    std::array<int, 8> saved{};  // not an empire's: per weapon slot
     for (int k = 0; k < 8; ++k) {
         saved[static_cast<std::size_t>(k)] = s8(S.u8(i, slot_off(k, sf::w_state)));
         S.w8(i, slot_off(k, sf::w_state), 0xFF);

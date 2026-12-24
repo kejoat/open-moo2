@@ -13,6 +13,7 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/research.hpp"
 
@@ -67,10 +68,10 @@ struct TurnSmallRules {
 };
 
 // Who has a ship in orbit where, as the end of step 25's search saw it (it is built before the battles and read after
-// them): per star and empire a presence flag, per star the monster bits (ships of owners 8..15).
+// them): per star and empire a presence flag, per star the bits of the other sides (EmpireLayout::special_index).
 struct StarPresence {
-    std::vector<std::array<std::uint8_t, 8>> ship{};  // [star][empire]
-    std::vector<std::uint8_t> monsters{};             // [star]
+    std::vector<PerEmpire<std::uint8_t>> ship{};  // [star][empire]
+    std::vector<std::uint8_t> monsters{};         // [star]
 };
 
 // Presence of the ships in orbit (mode 0) of every star.
@@ -136,7 +137,7 @@ void pop_transports_step(
 // Step 39: every ship in orbit of an empire takes the best drive the empire knows (`drive[empire]`, the combat speed
 // follows `speed(drive, hull class)`), and every warship at a star where its empire has a colony is repaired and
 // rearmed.
-void ships_refresh(TurnState& state, const std::array<int, 8>& drive, const std::function<int(int, int)>& speed);
+void ships_refresh(TurnState& state, const PerEmpire<int>& drive, const std::function<int(int, int)>& speed);
 
 // Technology #62 lets an empire change its race picks once (docs/re/turn-sequence.md section 8, issue #172). Player
 // record: the picks in use at +0x89F (31 bytes), the changed ones at +0x8BE, +0x8DD = changed, +0x8DE = in use.

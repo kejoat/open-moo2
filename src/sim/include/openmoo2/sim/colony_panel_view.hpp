@@ -59,15 +59,15 @@ struct ColonyPanelView {
     std::int32_t growth_store = 0;  // sum of colony +0xB4 (10 x s16)
     std::int32_t growth = 0;        // sum of colony +0xC8 (10 x s16)
     std::int32_t employed = 0;
-    std::array<std::string, 8> races{};  // the race name of each empire
-    std::int8_t morale = 0;              // colony +7, in steps of 5 %; two steps are one face
-    bool grows_food = true;              // colony +0xE0 non-zero
-    std::int16_t marines = 0;            // colony +0x130
-    std::int16_t armour = 0;             // colony +0x132
-    bool marines_improved = false;       // the viewer knows the better infantry (player +0x1A7 == 3)
-    bool armour_improved = false;        // the viewer knows the better vehicles (player +0x12F == 3)
-    std::int16_t officer = -1;           // leader record of the viewer's officer at the star, -1 none
-    std::uint8_t officer_portrait = 0;   // portrait number (leader +0x31)
+    std::vector<std::string> races{};   // the race name of each empire
+    std::int8_t morale = 0;             // colony +7, in steps of 5 %; two steps are one face
+    bool grows_food = true;             // colony +0xE0 non-zero
+    std::int16_t marines = 0;           // colony +0x130
+    std::int16_t armour = 0;            // colony +0x132
+    bool marines_improved = false;      // the viewer knows the better infantry (player +0x1A7 == 3)
+    bool armour_improved = false;       // the viewer knows the better vehicles (player +0x12F == 3)
+    std::int16_t officer = -1;          // leader record of the viewer's officer at the star, -1 none
+    std::uint8_t officer_portrait = 0;  // portrait number (leader +0x31)
     std::string officer_name{};
     std::uint8_t officer_turns = 0;  // turns until the officer arrives, 0 = at work
     bool autobuild = false;

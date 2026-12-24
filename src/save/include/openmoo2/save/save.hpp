@@ -33,6 +33,9 @@ inline constexpr std::size_t kColonySlots = 250;
 inline constexpr std::size_t kPlanetSlots = 360;
 inline constexpr std::size_t kStarSlots = 72;
 inline constexpr std::size_t kPlayerSlots = 8;
+// Entries and bits per empire in what follows the ship table (marks, message shares). More empires need a section of
+// their own in the Remake's save (docs/design/more-empires.md, step 7).
+inline constexpr std::size_t kTailEmpires = 8;
 inline constexpr std::size_t kShipSlots = 500;
 // The most star slots a game can have: star numbers are bytes in the records (0xFF = none), so a larger Remake galaxy
 // (#163) has at most 254 stars plus the free map point record.

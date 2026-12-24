@@ -8,6 +8,7 @@
 #include "diplomacy_math.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -283,7 +284,7 @@ void Diplomacy::ai_peace() {
 
 // Marks every computer neighbour that is weaker than i and has no bond with it.
 // ---- war planner --------------------------------------------------------------------------------------------------
-void Diplomacy::mark_strong_neighbours(int i, std::array<int, 8>& kind, std::array<int, 8>& why) {
+void Diplomacy::mark_strong_neighbours(int i, PerEmpire<int>& kind, PerEmpire<int>& why) {
     for (int k = 0; k < n(); ++k) {
         if (!human(k) && u8(k, kElim) == 0 && i != k) {
             if (u8(i, kContact, k) == 1 && u8(i, kOwn, k) == 1) {
@@ -306,8 +307,8 @@ void Diplomacy::war_planner() {
             continue;
         }
         // kind[k] as above (3 = at war already), why[k] = the event number of the reason.
-        std::array<int, 8> kind{};
-        std::array<int, 8> why{};
+        PerEmpire<int> kind{};
+        PerEmpire<int> why{};
         const auto K = [&kind](int k) -> int& { return kind[static_cast<std::size_t>(k)]; };
         const auto W = [&why](int k) -> int& { return why[static_cast<std::size_t>(k)]; };
         for (int k = 0; k < n(); ++k) {

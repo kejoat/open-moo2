@@ -19,6 +19,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ground.hpp"
 
 namespace openmoo2::app {
@@ -26,8 +27,6 @@ namespace {
 
 using Kind = BattleQuestion::Kind;
 
-constexpr int kEmpires = 8;
-constexpr int kInvaders = 8;  // the side of the invaders; the ones above are monsters
 constexpr int kColonyPlanet = 0x02;
 constexpr int kPlanetStar = 0x02;
 constexpr int kFirstStardate = 35000;
@@ -71,12 +70,13 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
                      const std::string& place, int reader) {
     const bool german = session.language == Language::german;
     const auto tr = [&](std::string_view en, std::string_view de) { return std::string{german ? de : en}; };
+    const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
     const auto side = [&](int p) {
-        if (p >= 0 && p < kEmpires) {
+        if (layout.empire(p)) {
             const auto k = static_cast<std::size_t>(p);
             return k < game.players.size() ? data_name(session, game.players[k].race) : std::string{};
         }
-        return p == kInvaders ? tr("invaders", "Invasoren") : tr("monsters", "Monster");
+        return layout.is(sim::SpecialOwner::invaders, p) ? tr("invaders", "Invasoren") : tr("monsters", "Monster");
     };
     const std::string attacker = side(q.kind == Kind::report ? q.summary.attacker : q.attacker);
     if (q.kind == Kind::attacked) {

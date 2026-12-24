@@ -12,6 +12,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 
@@ -995,7 +996,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         const std::uint8_t viewer_base = kColourBase[std::min<std::size_t>(view.viewer_colour, 7)];
         std::int32_t field_right = kGateFieldRight;
         const auto add_gate = [&](bool present, std::size_t entry, std::int32_t dx, std::int32_t dy, std::size_t label,
-                                  std::uint8_t bits,
+                                  sim::EmpireMask bits,
                                   const std::vector<std::string>& owners) -> Expected<bool, std::string> {
             if (!present) {
                 return true;
@@ -1025,7 +1026,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             tip.label = *fmt;
             tip.text = *fmt;
             std::string joined;
-            for (std::size_t k = 0; k < owners.size() && k < 8; ++k) {
+            for (std::size_t k = 0; k < owners.size(); ++k) {
                 if (((bits >> k) & 1U) != 0) {
                     joined += owners[k] + ", ";
                 }
