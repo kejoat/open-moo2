@@ -96,10 +96,11 @@ struct ScriptState {
 class ScriptHost {
 public:
     // Loads the script. Returns "" when it runs, else a sentence why not, in fixed words; then there is no script.
-    // `engine` must live as long as the host. In Classic nothing is looked at, the engine is never called.
+    // `engine` must live as long as the host. In Classic nothing is looked at, the engine is never called. Refused
+    // while notify() runs: a campaign that changes the map because of a command starts the next script after notify().
     [[nodiscard]] std::string start(GameMode mode, std::string text, ScriptEngine& engine, const Limits& limits = {});
     // Goes on from a save; call it after start(). A stopped script stays stopped. Values that a game cannot have
-    // written are brought into their limits.
+    // written are brought into their limits. Does nothing while notify() runs, as start().
     void restore(ScriptState state);
 
     [[nodiscard]] bool wants(Event event) const noexcept {
