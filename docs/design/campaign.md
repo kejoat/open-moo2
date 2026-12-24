@@ -365,7 +365,7 @@ losing condition, a choice, a second map that takes ships and leaders along, and
 
 | Source | Content | Remark |
 |---|---|---|
-| `generated` | size, age, technology level, options of #169, seed; changes through `at_start` | small and quick. With `seed: random` every run differs, then no goal may name a star. With a fixed seed the editor also stores a **fingerprint** (hash of star positions, classes and planets); if a later program makes another galaxy from the seed, the game says so instead of placing a goal at a wrong star, and the editor offers to freeze the map |
+| `generated` | size, age, technology level, options of #169, seed; changes through `at_start` | small and quick. With `seed: random` every run differs, then no goal may name a star. With a fixed seed the editor also stores a **fingerprint** (hash of star positions, classes, wormholes, nebulae and planets); if a later program makes another galaxy from the seed, the game says so instead of placing a goal at a wrong star, and the editor offers to freeze the map |
 | `hand_made` | a file with stars, planets, lanes, nebulae, owners, colonies, ships, leaders, technologies, all as numbers | also the result of **freeze** in the editor: the generated galaxy written down. Star names are numbers of the game's list or own texts |
 | a saved game | is **converted** into a hand-made galaxy with a start state, never packed | a save contains names and texts of the player's copy. The converter replaces what it recognises by numbers and drops what it does not; a `.omsave` inside a package is refused |
 
@@ -516,14 +516,22 @@ can.
   original's draws. The fingerprint is therefore one for all levels, taken on any of them.
 - **`"rules": { "preset": "none" }`** means the rules of the original, not its slips in the windows: what the Remake always did
   is on all the same ([`rule-options.md`](rule-options.md) "Running games", #1030).
+- **`options`** adds switches to the preset, and with a minus takes one away: `"-fix.ui.queue_moves"`.
+- **"recommended" grows with the program, a map with a fixed seed does not** (#1029). Its galaxy is made with the seven repairs of the
+  generator that format 1.0 names (`generator_repairs`, `src/campaign/src/checks.cpp`: `fix.galaxy.generator_quirks`,
+  `home_planet_minimum`, `lone_wormhole`, `nebula_kind_repeat`, `nebula_mark`, `neighbour_promise` and
+  `fix.newgame.advanced_start_lists`). A repair of the generator that comes later is not among them; an author who wants it names it
+  in `options`. `tests/campaign/options_test.cpp` turns red when a new one comes, so that somebody decides. All other repairs
+  (colonies, battles, screens) are those of today's "recommended", also in such a map. A map with `"seed": "random"` takes today's.
 - **Loss of money** stops at 0; an empire in debt loses nothing more. **An event's `end_map`** counts before goals and
   failures of the same turn.
 - **No hall of fame** for a campaign; the campaign's own best list is step 12. "Play on" after a victory and the change of the
   difficulty between two maps are not built: the level stays.
 - **Replay (#300):** a turn in which the campaign changed the game is recorded as it was, since the replay does not know the
   campaign.
-- The program writes the **fingerprint** of every map it starts to its log (`campaign map ...: fingerprint ...`), for the
-  author to copy. The generator reads the letter widths and nebulae of the player's data; measured 2026-12-24 with version 1.31
+- The program writes the **fingerprint** of every map it starts to its log (`campaign map ...: fingerprint 2-...`), for the
+  author to copy. One with `2-` before the 64 digits also covers the wormhole and the nebula of every star (since 2026-12-25). One
+  without it is of the first kind and stays valid: it is compared as before, without them. A program of the first kind refuses `2-`. The generator reads the letter widths and nebulae of the player's data; measured 2026-12-24 with version 1.31
   in English, German, French, Spanish and Italian: the same four maps (seeds 5 and 1207 at size 0, 77 at size 1, 4242 at size 3) were equal in
   all of them (1207 in English and German only). Other editions are not measured, so a campaign with places should carry the
   fingerprint.

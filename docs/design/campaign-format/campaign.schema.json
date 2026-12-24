@@ -49,7 +49,7 @@
         "options": {
           "type": "array",
           "maxItems": 200,
-          "items": { "type": "string", "pattern": "^(fix|opt)\\.[a-z0-9_-]+\\.[a-z0-9_-]+$" }
+          "items": { "type": "string", "pattern": "^-?(fix|opt)\\.[a-z0-9_-]+\\.[a-z0-9_-]+$" }
         }
       }
     },
@@ -377,7 +377,7 @@
             "size": { "type": "integer", "minimum": 0, "maximum": 3 },
             "age": { "type": "integer", "minimum": 0, "maximum": 2 },
             "tech_level": { "type": "integer", "minimum": 0, "maximum": 2 },
-            "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            "fingerprint": { "type": "string", "pattern": "^(2-)?[0-9a-f]{64}$" }
           }
         },
         {
