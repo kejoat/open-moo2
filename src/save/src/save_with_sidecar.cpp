@@ -8,6 +8,7 @@
 #include <iterator>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -95,6 +96,9 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
                 sc_path.string(), (*sidecar)->format_version));
         }
         out.sidecar = std::move(**sidecar);
+        if (out.sidecar->mode == SidecarMode::modern) {
+            out.sidecar->options = sim::read_saved_options(sim::rule_option_registry(), out.sidecar->options);
+        }
     }
     OPENMOO2_LOG_DEBUG("save", "'{}' loaded as an original save: {} bytes, {}, {} warnings", log::path_str(path),
                        bytes.size(),
@@ -111,6 +115,9 @@ std::string write_save_with_sidecar(const std::filesystem::path& path, const Sav
     const auto bytes = serialize_original_save(save, path.string());
     if (!bytes) {
         return bytes.error().message;
+    }
+    if (settings.mode == SidecarMode::modern) {
+        settings.options = sim::saved_options(sim::rule_option_registry(), settings.options);
     }
     settings.format_version = kSidecarFormatVersion;
     settings.from_newer = false;

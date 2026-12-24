@@ -14,6 +14,7 @@
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -68,7 +69,7 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     s.game_mode = save::SidecarMode::modern;
     s.sidecar = save::Sidecar{};
     s.sidecar->mode = save::SidecarMode::modern;
-    s.sidecar->options = record.options;
+    s.sidecar->options = sim::read_saved_options(sim::rule_option_registry(), record.options);
     s.sidecar->rules_hash = record.rules_hash;
     s.save_name = running.save_name;
     open_assets(s);

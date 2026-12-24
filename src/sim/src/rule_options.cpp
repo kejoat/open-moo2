@@ -44,7 +44,8 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "1.31: a line of the build queue picked up before the purchase stays picked, so the next item goes before the "
      "bought one and gets the production that was paid for. Fix: the bought item stays first.",
      "1.31: Eine vor dem Kauf aufgenommene Zeile der Bauliste bleibt aufgenommen, der nächste Auftrag kommt daher vor "
-     "den gekauften und bekommt die bezahlte Produktion. Fix: Der gekaufte Auftrag bleibt vorn."},
+     "den gekauften und bekommt die bezahlte Produktion. Fix: Der gekaufte Auftrag bleibt vorn.",
+     true},
     {"fix.colony.garrison_limit", F, false, true, "Trained troops stay in a full colony",
      "Ausgebildete Truppen bleiben in vollen Kolonien",
      "1.31: a colony with many people trains a ground unit every five turns and disbands it in the next turn, because "
@@ -372,7 +373,8 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      " this choice.",
      "1.31: Dürfen Volkseigenschaften neu gewählt werden, wird der schon bezahlte Preis einer Stufe in der Zeile "
      "einer anderen Eigenschaft nachgesehen. Stufen, die passen würden, bleiben zu. Fix: Es zählt der Preis der "
-     "eigenen Stufe. Ändert nur diese Wahl."},
+     "eigenen Stufe. Ändert nur diese Wahl.",
+     true},
     {"fix.popup.colony_numbers", F, true, true, "Numbers explained on the colony screen",
      "Erklärte Zahlen im Kolonieschirm",
      "1.31: the box that explains a colony's research can show a total that is too high on a planet with a special, "
@@ -448,13 +450,15 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "1.31: the report of an automatic battle names monsters and invaders in English in every language. Fix: the names "
      "of the game's language. No effect with English game data.",
      "1.31: Der Bericht eines automatischen Gefechts nennt Monster und Invasoren in jeder Sprache auf Englisch. Fix: "
-     "die Namen in der Sprache des Spiels. Mit englischen Spieldaten ohne Wirkung."},
+     "die Namen in der Sprache des Spiels. Mit englischen Spieldaten ohne Wirkung.",
+     true},
     {"fix.ui.captured_label", F, true, true, "The word captured in the ship window",
      "Das Wort gekapert im Schiffsfenster",
      "1.31: after a captured ship was looked at in a battle, the ship window on the map calls every ship captured."
      " Fix: the word stands only where it is true.",
      "1.31: Wurde in einer Schlacht ein gekapertes Schiff angesehen, nennt das Schiffsfenster auf der Karte danach"
-     " jedes Schiff gekapert. Fix: Das Wort steht nur da, wo es stimmt."},
+     " jedes Schiff gekapert. Fix: Das Wort steht nur da, wo es stimmt.",
+     true},
     {"fix.ui.fleet_scroll_bar", F, true, true, "Scroll bar after a change of the fleet",
      "Bildlaufleiste nach einem Wechsel der Flotte",
      "1.31: after the arrows showed another fleet, the scroll bar of the fleet and officer screens stands in a "
@@ -463,7 +467,8 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "1.31: Nach dem Wechsel der Flotte mit den Pfeilen steht die Bildlaufleiste der Flotten- und der "
      "Offizierstafel falsch, oder die Liste bleibt gerollt; nach einem Klick auf die kleine Karte der Offiziere "
      "lässt sich die Liste gar nicht mehr rollen. Fix: Eine andere Flotte beginnt mit ihrer ersten Reihe, und die "
-     "Leiste stimmt und ist gut zu sehen."},
+     "Leiste stimmt und ist gut zu sehen.",
+     true},
     {"fix.ui.last_race_text", F, true, true, "Values in the text of the last custom race",
      "Werte im Text des letzten eigenen Volkes",
      "1.31: the text beside the button for the last custom race shows half a unit less food as 0 and half a unit "
@@ -478,7 +483,8 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "then counts their work as missing.",
      "1.31: Wer die Kolonieliste mit Kolonisten in der Hand verlässt, sieht bis zur nächsten Berechnung die Zahlen der "
      "Kolonie und des Reiches ohne deren Arbeit. Fix: Die Zahlen werden sofort neu berechnet. Ohne ihn fehlt "
-     "ihre Arbeit auch der Runde, die gleich danach beendet wird."},
+     "ihre Arbeit auch der Runde, die gleich danach beendet wird.",
+     true},
     {"fix.ui.load_list_month", F, true, true, "Month in the list of saves for several",
      "Monat in der Liste für mehrere Spieler",
      "1.31: LOAD for several players lists the saves with dates that have no month. Fix: the month is shown. The list "
@@ -498,7 +504,8 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "adds nothing.",
      "1.31: Ist der Knopf zum Wiederholen an und lautet die Antwort auf die Frage nach einem besonderen Kolonisten auf "
      "einem vollen Planeten NEIN, kommt trotzdem das Wort für die Wiederholung in die Bauliste; es wiederholt dann "
-     "nichts oder den falschen Auftrag. Fix: NEIN fügt nichts hinzu."},
+     "nichts oder den falschen Auftrag. Fix: NEIN fügt nichts hinzu.",
+     true},
     {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled",
      "Modem-Info-Schaltfläche gesperrt",
      "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled. The "
@@ -532,7 +539,8 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "1.31: on the right side of the map the fleet panel stands where the width of the panel shown before puts it: "
      "2 pixels further right from the second opening on. Fix: always the place of the first one.",
      "1.31: Auf der rechten Kartenseite steht das Flottenfenster dort, wo die Breite des zuvor gezeigten Fensters es "
-     "hinsetzt: ab dem zweiten Öffnen 2 Pixel weiter rechts. Fix: immer der Platz des ersten."},
+     "hinsetzt: ab dem zweiten Öffnen 2 Pixel weiter rechts. Fix: immer der Platz des ersten.",
+     true},
     {"fix.ui.points_after_landing", F, true, true, "Command points right after a landing",
      "Kommandopunkte nach einer Landung richtig",
      "1.31: after a colony or outpost ship has landed the map still counts the command points of that ship until the "
@@ -550,7 +558,8 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "besiedelt, bleibt nach dem letzten freien Planeten in der Liste: ein Klick darauf nimmt den nächsten Eintrag. "
      "Fix: Auftrag und Wiederholung wandern "
      "gemeinsam, "
-     "nichts geht verloren."},
+     "nichts geht verloren.",
+     true},
     {"fix.ui.race_selection_custom_button", F, true, true, "Custom race button and picture",
      "Eigenes-Volk-Knopf und -Bild",
      "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the chosen picture "
@@ -568,7 +577,8 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "light up in the list, though nobody aims. It depends on a few pixels. Fix: the list stays as it was.",
      "1.31: Solange die Meldung über ein verweigertes Entern offen ist, leuchten in der Liste Waffen auf, die auf das "
      "Schiff unter dem Zeiger feuern könnten, obwohl niemand zielt. Es hängt an wenigen Pixeln. Fix: Die Liste "
-     "bleibt, wie sie war."},
+     "bleibt, wie sie war.",
+     true},
     {"fix.ui.repeat_cost_shown", F, true, true, "Right cost of repeatable research",
      "Richtige Kosten wiederholbarer Forschung",
      "1.31: the research window shows 10000 points too many for every research field that can be repeated: 25000 for "
@@ -587,25 +597,29 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      " mouse button: ships cannot be turned with it. Fix: it works in every battle.",
      "1.31: Bei mehreren Leuten an einem Computer reagiert eine Schlacht gleich nach dem Laden der automatischen "
      "Sicherung nicht auf die rechte Maustaste: Schiffe lassen sich nicht damit drehen. Fix: Sie wirkt in jeder "
-     "Schlacht."},
+     "Schlacht.",
+     true},
     {"fix.ui.score_icons", F, true, true, "Icon rows of the score screen", "Symbolreihen der Punktetafel",
      "1.31: an empire with fewer than 16 inhabitants shows one of another colony in the rest of its row, and fewer "
      "than 16 captured colonists show a wrong race. Fix: both rows show only the right ones.",
      "1.31: Ein Reich mit weniger als 16 Einwohnern zeigt im Rest der Reihe einen aus einer fremden Kolonie, und "
-     "weniger als 16 gefangene Kolonisten zeigen ein falsches Volk. Fix: Beide Reihen zeigen nur die richtigen."},
+     "weniger als 16 gefangene Kolonisten zeigen ein falsches Volk. Fix: Beide Reihen zeigen nur die richtigen.",
+     true},
     {"fix.ui.scrap_message", F, true, true, "Message after scrapping a captured ship",
      "Meldung nach dem Verschrotten eines erbeuteten Schiffs",
      "1.31: scrapping a captured ship can report a new technology without naming one, or name the same one twice. "
      "Fix: each is named once, and without a new one there is no message.",
      "1.31: Das Verschrotten eines erbeuteten Schiffs kann eine neue Technologie melden, ohne eine zu nennen, oder"
-     " dieselbe zweimal nennen. Fix: Jede wird einmal genannt, und ohne eine neue kommt keine Meldung."},
+     " dieselbe zweimal nennen. Fix: Jede wird einmal genannt, und ohne eine neue kommt keine Meldung.",
+     true},
     {"fix.ui.troop_numbers", F, true, true, "Numbers of the ground troops", "Zahlen der Bodentruppen",
      "1.31: in the box of an invasion the strength of a computer empire leaves out a bonus that is listed above "
      "it, and the governor who helps the troops is not named; the garrison box leaves his points out. Fix: every "
      "bonus that counts is listed and counted.",
      "1.31: Im Kasten einer Invasion fehlt der Stärke eines Computerreichs ein Bonus, der darüber steht, und der "
      "Gouverneur, der den Truppen hilft, wird nicht genannt; der Kasten der Garnison lässt seine Punkte weg. Fix: "
-     "Jeder Bonus, der zählt, steht da und ist mitgezählt."},
+     "Jeder Bonus, der zählt, steht da und ist mitgezählt.",
+     true},
     {"opt.combat.auto_may_retreat", O, false, true, "Ships on AUTO may retreat", "Schiffe auf AUTO dürfen fliehen",
      "1.31: when AUTO plays your ships, they fight a hopeless battle to the end; those of the computer players "
      "retreat. "

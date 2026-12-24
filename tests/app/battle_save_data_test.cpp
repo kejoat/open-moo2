@@ -141,6 +141,11 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 auto back = open(folder / name, data, save::SidecarMode::modern, rules, folder);
                 back->run(3);
                 CHECK(back->shown() == "tactical");
+                // Loaded first thing, before any map, with every switch off: the right button works all the same
+                // (#1030).
+                CHECK_FALSE(back->session.right_button);
+                CHECK_FALSE(app::rule_option_on(back->session, "fix.ui.right_button_after_load"));
+                CHECK(dynamic_cast<const ui::TacticalScreen&>(*back->stack.top()).run()->right_button);
                 auto saved = save::read_remake_save_file(folder / name);
                 REQUIRE(saved);
                 CHECK_FALSE(saved->turn.empty());

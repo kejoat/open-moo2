@@ -921,7 +921,9 @@ private:
             run->menu = session_.game_menu;
         }
         run->scan = battle_scan(session_);
-        run->right_button = session_.right_button || rule_option_on(session_, "fix.ui.right_button_after_load");
+        // The original has no save from the middle of a battle, so the Remake's never waits for a map (#1030).
+        run->right_button = session_.right_button || session_.game_mode == save::SidecarMode::modern ||
+                            rule_option_on(session_, "fix.ui.right_button_after_load");
         run->comforts = &session_.comforts;
         run->box_lights_weapons = !rule_option_on(session_, "fix.ui.refused_boarding_list");
         run->language = session_.language;

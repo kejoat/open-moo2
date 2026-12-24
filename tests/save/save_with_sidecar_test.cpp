@@ -3,6 +3,7 @@
 // Save + sidecar together (#124) and `openmoo2-tool save sidecar`. Synthetic saves only.
 #include "openmoo2/save/save_with_sidecar.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -73,6 +74,38 @@ TEST_CASE("save+sidecar: written together, loaded back as Modern", "[save][sidec
     REQUIRE(loaded->sidecar.has_value());
     CHECK(loaded->sidecar->options == std::vector<std::string>{"fix.economy.one"});
     CHECK(loaded->sidecar->overlays == std::vector<std::string>{"opt-one"});
+}
+
+TEST_CASE("save+sidecar: a Classic game keeps its fixes as they are, a Remake game says what it has off (#1030)",
+          "[save][sidecar][rules]") {
+    const fs::path dir = test::unique_root("openmoo2-sidecar-options");
+    fs::create_directories(dir);
+    const std::vector<std::string> one{"fix.ui.queue_moves"};
+    for (const SidecarMode mode : {SidecarMode::classic, SidecarMode::modern}) {
+        const bool classic = mode == SidecarMode::classic;
+        INFO("classic " << classic);
+        Sidecar sc = modern_settings();
+        sc.mode = mode;
+        sc.overlays.clear();
+        sc.options = one;
+        REQUIRE(write_save_with_sidecar(dir / "SAVE1.GAM", original_save(), sc).empty());
+        const auto file = read_sidecar_file(dir / "SAVE1.GAM.openmoo2");
+        REQUIRE(file.has_value());
+        REQUIRE(file->has_value());
+        CHECK(((*file)->options == one) == classic);
+        const auto loaded = load_save_with_sidecar(dir / "SAVE1.GAM");
+        REQUIRE(loaded.has_value());
+        REQUIRE(loaded->sidecar.has_value());
+        CHECK(loaded->sidecar->options == one);
+        // The file of an older program has the enabled ids only.
+        sc.save_sha256 = (*file)->save_sha256;
+        REQUIRE_FALSE(write_sidecar_file(dir / "SAVE1.GAM.openmoo2", sc).has_value());
+        const auto old = load_save_with_sidecar(dir / "SAVE1.GAM");
+        REQUIRE(old.has_value());
+        REQUIRE(old->sidecar.has_value());
+        CHECK((old->sidecar->options == one) == classic);
+        CHECK(std::ranges::count(old->sidecar->options, std::string{"fix.ui.fleet_scroll_bar"}) == (classic ? 0 : 1));
+    }
 }
 
 TEST_CASE("save+sidecar: no sidecar means Classic, without a warning", "[save][sidecar]") {

@@ -36,7 +36,7 @@ STRING = r'"(?:[^"\\]|\\.)*"'
 def read_registry(text: str) -> dict[str, dict]:
     """The switches of the program: id -> recommended, implemented, English and German name."""
     out = {}
-    entry = re.compile(rf'\{{"((?:fix|opt)\.[^"]+)",\s*\w,\s*(true|false),\s*(true|false),((?:\s*{STRING},?)+)\s*\}}')
+    entry = re.compile(rf'\{{"((?:fix|opt)\.[^"]+)",\s*\w,\s*(true|false),\s*(true|false),((?:\s*{STRING},?)+)(?:\s*true)?\s*\}}')
     for m in entry.finditer(text):
         texts = ["".join(s[1:-1] for s in re.findall(STRING, part)) for part in re.split(r'(?<="),', m[4])]
         out[m[1]] = {"held_back": False, "recommended": m[2] == "true", "implemented": m[3] == "true", "en": texts[0], "de": texts[1]}
