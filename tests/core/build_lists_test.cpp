@@ -40,7 +40,9 @@ TEST_CASE("build lists: a new colony gets the list for its minerals, else the on
 
 TEST_CASE("build lists: the settings file keeps them", "[core][build-lists]") {
     ComfortSettings s;
-    s.build_lists = {{"Grüne | Welten", BuildListStart::every, {5, 7, kListHousing}}, {"empty", {}, {}}, {"#1; *(a|b) = \"{%s}_", {}, {}}};
+    s.build_lists = {{"Grüne | Welten", BuildListStart::every, {5, 7, kListHousing}},
+                     {"empty", {}, {}},
+                     {"#1; *(a|b) = \"{%s}_", {}, {}}};
     const ComfortParse back = parse_comfort_settings(format_comfort_settings(s));
     CHECK(back.warnings.empty());
     CHECK(back.settings.build_lists == s.build_lists);
