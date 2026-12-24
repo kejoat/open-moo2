@@ -57,6 +57,9 @@ struct EndgameRules {
     std::int32_t antares_points = 0;
     std::int32_t orion_points = 0;
     bool no_orion = false;  // opt.galaxy.no_orion (set per game, #197): no Orion score entry
+    // fix.diplomacy.surrender_technologies (set per game): a surrendering empire hands over all its technologies
+    // (#783).
+    bool fix_surrender_technologies = false;
     std::int32_t council_points = 0;
     std::int32_t time_base = 0;
     std::int32_t time_per_size = 0;
