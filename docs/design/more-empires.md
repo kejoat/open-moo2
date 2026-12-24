@@ -1,6 +1,6 @@
 # Up to 13 empires (issue #434)
 
-Status 2026-12-24: the steps 1 to 7 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3; what lives only while the program runs and what a player may see, section 2.4; the records and the Remake's save, section 2.5); no menu starts a game with more than 8 empires yet. Decided by the owner: the Remake allows as many empires as there are races, **up
+Status 2026-12-24: the steps 1 to 8 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3; what lives only while the program runs and what a player may see, section 2.4; the records and the Remake's save, section 2.5; the galaxy and the start of such a game, section 2.6); no menu starts a game with more than 8 empires yet, only tests and `--empires` of the command line. Decided by the owner: the Remake allows as many empires as there are races, **up
 to 13, each race once**; a custom race takes the place of the race whose picture it uses; **Classic stays at eight**.
 This is step 4 of [`large-galaxies.md`](large-galaxies.md) (#163). Offsets are those of
 [`../re/formats/save.md`](../re/formats/save.md). *Estimate* marks what was not measured.
@@ -307,6 +307,68 @@ whether it belongs to another game. With it, the time per turn is 15 % above bat
 **Left for later steps on purpose:** the generator (8), the colours and picture numbers (9), the comparisons of owners in the
 other drawing code (map, fleet panel, lists, star box, ship window) and `--report` / `--audience` (10).
 
+### 2.6 What step 8 built
+
+A new game with 9 to 13 empires starts, in the Remake only: `sim::NewGameSettings::players` goes up to `kMostPlayers`. The window's
+last number stays `kMaxPlayersChoice` (8) until step 11; a headless run gets such a game with `--empires N`.
+
+| Part | What |
+|---|---|
+| Races | the original's draw: again until a free race comes. With 13 of 13 it still ends, because before the last empire at most 12 are taken. A custom race stands in the place of the race whose picture it uses, so that race is taken |
+| Banners | numbers 0 to 12 (`banner_count(players)`), drawn as in the original: the next free one upwards. Up to 8 empires the rule table's eight. The pictures and colours of the numbers 8 to 12 come with step 9; until then they show one of the eight |
+| Homes | the original's formula and its minimum: 4.1 parsecs (15,000 squared units, 4.08). After 50 maps without room the generator ends with `kNoPlaceForHomes`, and the program says so in English and German over the screen the player is on (about 10 ms for 50 small maps). A map on which a home gets no neighbour or no food world counts as one without room; with up to 8 empires that stays an error |
+| Guards | the generator lists guardian and monsters with the codes of the game's layout (25, 26 to 30); the kinds are drawn as before |
+| Advanced start | the order in which the empires pick planets has 13 places instead of 8. In a galaxy with too few stars per empire nobody gets one more planet (the original would divide by zero) |
+| Start state | built in the wide records at once, not widened afterwards: black holes count as visited by all 13, the message list is shared as at every turn, unused empires are empty |
+| Refused | Classic with more than 8 empires, in English and German, before any file is read; a rule table with fewer races (or, up to 8 empires, fewer banners) than empires, which would draw for ever |
+
+**How many empires a galaxy holds** is `sim::most_empires(size, options)`, for the window of step 11. A number counts as held when
+every one of 1000 seeds gives a map within 50 tries.
+
+| Size | Stars as in the original | 1.5 times | twice | 3 times |
+|---|---|---|---|---|
+| small | **8** (9 would fit; decided in S59: the smallest stays at eight) | 13 | 13 | 13 |
+| medium | 13 | 13 | 13 | 13 |
+| medium, stars on the small map ("cluster") | **11** | 13 | 13 | 13 |
+| large, huge (also "cluster") | 13 | 13 | 13 | 13 |
+
+The wide shape holds the same. Homes set closer together would let 13 into every galaxy, but only 2.9 parsecs apart; the number does not rise with that setting.
+
+**Measured (2026-12-24, with the player's data):** 1000 seeds for each size, number of stars, shape or mixture of settings and number of empires (640,000 new
+games; all ages, difficulties and start levels). Every race and banner at most once in all of them; no two homes nearer than 4.08 parsecs but with the
+setting "closer". Every galaxy and number not listed gave a map for all seeds, at least 95 % of them at the first try. The wide shape, and all other settings at their least or their most, give the same picture; with "closer" only the small galaxy is tight (13 empires: 257 at the first try, 26 tries at most).
+
+| Galaxy | Empires | Seeds with a map | At the first try | Tries, mean (most) | Nearest home, smallest and mean (parsecs) | Colonies per empire, advanced start included |
+|---|---|---|---|---|---|---|
+| small (20 stars) | 9 | 1000 | 323 | 3.0 (15) | 4.1 / 4.7 | 1.3 |
+| small | 10 | 906 | 50 | 16.4 (50) | 4.1 / 4.5 | 1.0 |
+| small | 11 | 106 | 1 | 24.4 (50) | 4.1 / 4.4 | 1.0 |
+| small | 12, 13 | 0 | 0 | | | |
+| small, 1.5 times the stars (30) | 11 | 1000 | 925 | 1.1 (3) | 4.1 / 4.8 | 1.3 |
+| small, 1.5 times | 12 | 1000 | 621 | 1.6 (7) | 4.1 / 4.7 | 1.3 |
+| small, 1.5 times | 13 | 1000 | 237 | 4.6 (27; 45 with every other setting at its least) | 4.1 / 4.6 | 1.3 |
+| small, twice (40) | 13 | 1000 | 998 | 1.0 (2) | 4.1 / 4.9 | 1.3 |
+| medium (36) | 13 | 1000 | 999 | 1.0 (2) | 4.1 / 5.0 | 1.3 |
+| medium on the small map | 10 | 1000 | 736 | 1.4 (7) | 4.1 / 4.5 | 1.3 |
+| medium on the small map | 11 | 1000 | 260 | 3.9 (25; wide 29) | 4.1 / 4.5 | 1.3 |
+| medium on the small map | 12 | 715 | 33 | 19.1 (50) | 4.1 / 4.4 | 1.3 |
+| medium on the small map | 13 | 35 | 1 | 23.3 (50) | 4.1 / 4.3 | 1.5 |
+| large (54) | 13 | 1000 | 1000 | 1.0 (1) | 5.7 / 6.8 | 1.3 |
+| huge (71) | 13 | 1000 | 1000 | 1.0 (1) | 9.8 / 11.8 | 1.7 |
+
+This replaces the estimate of section 3, which looked at single maps and stopped at the choice of the homes. The measurement is the hidden test
+`[.empires-held]`; it fails when a number of the table is not held any more.
+
+**Checked (2026-12-24):**
+- **Up to 8 empires nothing changed:** 4200 new games of all sizes, 2 to 8 empires, all start levels, difficulties and five sets of rule options (the original's and
+  the Remake's) have the same random draws and the same save, byte for byte, as with the program of batch 125 (hidden test `[.new-game-digest]`).
+- 9 to 13 empires with the player's data (group `wide-game`): six new games, all start levels and difficulties, both kinds of battles, 40 turns each played
+  through and with saving and loading after every fifth: equal after every turn, no error. The same without the player's data, and the start state of 30 games field by field.
+- The program itself, headless: a new game with 13 empires from the menu, and the refusal of a small galaxy, in English and German.
+
+**Left for later steps on purpose:** colours and pictures of the banners 8 to 12 (9), the screens (10), the choice in the new-game window, which asks
+`most_empires` and says why the number ends there (11).
+
 ## 3. Rules to choose (all decided on 2026-12-23: S59, S60, S62)
 
 | Rule | Facts | Recommendation |
@@ -322,7 +384,7 @@ other drawing code (map, fleet panel, lists, star box, ship window) and `--repor
 | Colonies, ships | 250 and 500 slots for all: 19 colonies per empire instead of 31 | needs step 3 of `large-galaxies.md` first, or full tables stop the growth |
 | Turn time | tables per pair of empires grow 2.6 times, work per empire 1.6 times (*calculated*) | target: at most 3 times today's turn with 8 empires on the same map; measure in step 5, not at the end |
 
-Maps on which enough homes were found with the original's distance rule (100 seeds each):
+Maps on which enough homes were found with the original's distance rule (100 seeds each, single maps, before step 8; what the program does now: section 2.6):
 
 | Size (stars) | 8 empires | 10 empires | 13 empires | mean distance reached for 8 / 13, in parsecs |
 |---|---|---|---|---|
@@ -334,7 +396,7 @@ Maps on which enough homes were found with the original's distance rule (100 see
 | small, twice the stars (40; 60 seeds) | 100 % | 100 % | 100 % | 5.2 / 4.1 |
 
 The model stops at the choice of homes; the later repair of a home's neighbourhood (a planet within 4, food within 6
-parsecs of every home) can still reject a map. A small galaxy also has fewer than two stars per empire with 13; from 1.5 times the stars on it holds 10, with twice the stars 13.
+parsecs of every home) can still reject a map. A small galaxy also has fewer than two stars per empire with 13.
 
 ## 4. Pictures
 
@@ -405,7 +467,7 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | 5 (built) | AI table strides from the slot count | L | AI comparisons; tables of 8 used slots in 13 equal those in 8; **turn time** |
 | 6 (built) | run-time arrays and masks to 13; what a player may see | M | comparisons; empire 12 sees and hides like empire 3 |
 | 7 (built) | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |
-| 8 | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
+| 8 (built) | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
 | 9 | five colours, chosen by measurement; optional shapes for them (#463) | M | each picture kind in all 13 colours; Classic pixel-equal |
 | 10 | the screens of 4.2, one merge each | L | pictures with 8 (equal) and 13; English and German; 640 and wide |
 | 11 | the choice in the new-game window, help text, documents | S | Classic never offers it; 13 computer players for 400 turns with sanitizers; independent test |
