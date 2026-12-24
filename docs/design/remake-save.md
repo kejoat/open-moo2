@@ -30,7 +30,7 @@ All numbers little-endian. A file is a fixed start, a list of sections and a che
   the game would be incomplete without it), a lower-case first letter an **ancillary** one (a reader that does not
   know it keeps it and writes it back unchanged). The idea comes from PNG's chunk naming.
 - **Order:** `META` first (exactly once), `SUMS` last (exactly once, nothing after it); the rest in any order. The
-  writer uses: `META GAME RAND TABL... BLOB... TURN jrnl ... SUMS`.
+  writer uses: `META GAME RAND TABL... BLOB... EMPS TURN jrnl ... SUMS`.
 - **Integrity:** `SUMS` holds the SHA-256 (32 bytes) of every byte before its tag. A file whose sum does not match is
   refused (`checksum`, "the file is damaged"); there is no "load anyway". SHA-256 is already in `core` (rule-set and
   sidecar hashes); the cost is irrelevant for a file of about 200 KB.
@@ -54,13 +54,14 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `TABL` | binary, critical, repeated | one record table (below) |
 | `BLOB` | binary, critical, repeated | one block of the original's file that the remake does not model as named data yet (below) |
 | `jrnl` | text, ancillary | the command journal: one `<stardate x 10> <command text>` per line, oldest first ([`commands.md`](commands.md)) |
-| `mlog` | text, ancillary | the message log (#293, [`message-log.md`](message-log.md)): one line per message, oldest first, `<turn> <kind> <place> <number> <text>`; the text is UTF-8 without control characters, a line has at most 1024 bytes. A game with several humans (hot seat) holds one log per empire: each group starts with a line `@<empire>` (0 to 7); lines before any marker are one log of a save of before, which goes to the human of the game. Written only when a log is not empty; a file without it has an empty log, and the pinned compatibility hash of a game without a log is unchanged. It is not in the sidecar of an exported game |
+| `mlog` | text, ancillary | the message log (#293, [`message-log.md`](message-log.md)): one line per message, oldest first, `<turn> <kind> <place> <number> <text>`; the text is UTF-8 without control characters, a line has at most 1024 bytes. A game with several humans (hot seat) holds one log per empire: each group starts with a line `@<empire>` (0 to 7, up to 12 in a game for 13 empires); lines before any marker are one log of a save of before, which goes to the human of the game. Written only when a log is not empty; a file without it has an empty log, and the pinned compatibility hash of a game without a log is unchanged. It is not in the sidecar of an exported game |
 | `bwai` | text, ancillary | what waits outside the build queues (#295, [`build-lists.md`](build-lists.md)): `<empire> <colony> <items>`, one line per colony, printable ASCII. Written only when something waits; not in a save in the original's format |
 | `xplr` | text, ancillary | the ships that explore by themselves (#301, [`scouts.md`](scouts.md)): `<empire> <ship slot> <hash of the ship name>` per line, printable ASCII. Written only when a ship explores; not in a save in the original's format |
 | `wind` | text, ancillary | the windows after the turn that still wait for the player (#554, [`battle-save.md`](battle-save.md) "A window after the turn"): `empire N`, then `invaders <room 0/1> <line>`, `news <kind> <opening>\|<story>`, `report <text>`, `summary`. Printable ASCII; other bytes of a text, `%` and the bar inside it are `%XX`. Written only while something waits; not in a save in the original's format |
 | `note` | text, ancillary | the notes on the map (#304, [`find-and-notes.md`](find-and-notes.md)): per empire a line `@<empire>`, then one line per note, `<star> <sign> [<text>]`; UTF-8 without control characters. Written only when there is a note; not in the sidecar of an exported game |
 | `rply` | binary, ancillary | what the game keeps to be watched again (#300, [`replay.md`](replay.md)). Written only while recording; not in the sidecar of an exported game |
 | `TURN` | text, critical | the turn that waits in a battle or at a question (#439, [`battle-save.md`](battle-save.md)): the answers and the moves of the battles since the turn began; `GAME` and the tables are the game before the turn. Printable ASCII, written only while a turn waits |
+| `EMPS` | binary, critical | only in a game for 13 empires (#573, [`more-empires.md`](more-empires.md) section 2.5): what the end of the original's file has no place for (below) |
 | `SUMS` | binary, critical | SHA-256 of everything before |
 
 **`META` keys:**
@@ -100,8 +101,24 @@ Version 1 tables, layout 1:
 the remake's ports work on these bytes and every field has an own name in the save layer (`src/save/src/fields.cpp`,
 [`../re/formats/save.md`](../re/formats/save.md)). Today it equals the 1.31 record layout, because Classic parity
 needs exactly that layout in memory. When the simulation gets records of its own (wider counters
-`fix.economy.wide_counters`, more empires than eight bits allow, #163), they become layout 2 of that table with a
-migration from layout 1; the format around them does not change.
+`fix.economy.wide_counters`, ...), they become a new layout of that table with a
+migration from the one before; the format around them does not change.
+
+**Record layout 2** (#573) is for games with 9 to 13 empires; a game keeps the layout it was started with, so nothing is migrated. The
+tables `star`, `player`, `colony` and `ship` have it together, with 13 player slots and the section `EMPS`, or none of them.
+The first bytes of a record are those of layout 1, an extension follows ([`more-empires.md`](more-empires.md) section 2;
+the lists of the fields are in `openmoo2/sim/empire_fields.hpp`):
+
+| Table | Record size | Difference |
+|---|---|---|
+| `star` | 0xAA | 57 bytes: entries and bits of the empires 8 to 12 |
+| `player` | 0x1090 | 487 bytes: the same |
+| `colony` | 0x187 | 30 bytes: the same, growth for 15 kinds of people; androids and natives are the kinds 13 and 14 |
+| `ship` | 0x81 | only the codes of the owners that are no empire: 24 to 30 instead of 8 to 14 |
+
+**`EMPS` payload** (1765 bytes): three bytes with the bits 8 to 12 of the masks "reports read", "messages read", "news read"; five bytes each
+for "something happened" and the first message, the most messages and the number of messages of the empires 8 to 12; the messages 101 to 163 (18
+bytes each); the spy reports 51 to 82 (19 bytes each).
 
 **`BLOB` payload:** u8 name length, name, then the bytes. Version 1 has two:
 
@@ -127,8 +144,8 @@ read from there.
   understand is a critical section (refused by older readers) or a major version.
 - **Older versions** (major or layout): migrated on read, oldest first, one step per version; the writer always
   writes the newest. Version 1.0 is the first, so there are no migrations yet.
-- **Record layout** per table: a layout above the reader's is refused (the state would be misread); a lower one is
-  migrated. The record size must equal the layout's record size.
+- **Record layout** per table: a layout above the reader's is refused (the state would be misread). Layout 1 and 2 stand side by side: they are
+  for different numbers of empires. The record size must equal the layout's record size.
 - **Compatibility suite:** `tests/save/remake_save_test.cpp` builds a fixed synthetic game, writes it with a fixed
   program version and checks the SHA-256 of the file against a pinned value (any change of the writer's output for the
   same game is seen and must come with a format or layout version); a hand-written version 1.0 file in the test
@@ -184,7 +201,7 @@ effort); its import becomes an own origin value (`community-1.50.25`) and conver
 `to_original_save` builds a `SaveFile` from a Remake save when it **fits the original's limits**: every one of the
 seven tables at layout 1 with the 1.31 record size and slot count, counts within the original's fields (u16), both
 blobs present with the header at 0x25D bytes and the tail long enough for the event table, the generator
-`lcg-1.31`, and no turn that waits in a battle (`TURN`). Otherwise the error names the first thing that does not fit ("table ship has 600 slots, the original holds
+`lcg-1.31`, no game for more than 8 empires, and no turn that waits in a battle (`TURN`). Otherwise the error names the first thing that does not fit ("table ship has 600 slots, the original holds
 500"). The file is then the 1.31 bytes: tables at their offsets, the counts before the planet, star, player and ship
 tables, the colony count and the named values written into the header, the event table into the tail. A Remake save
 imported from an original save and exported unchanged gives the original file **byte for byte** (tested with
