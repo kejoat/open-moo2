@@ -82,6 +82,9 @@ struct StarSigns;  // map_star_names.hpp
 struct FineLook {
     double scale = 10.0;  // tenths of a galaxy unit per pixel
     FinePoint corner{};   // galaxy point at the window's top-left corner
+    // The same of the whole galaxy: near it the pictures go to the pixels they have there (growing_place).
+    std::optional<render::Point> whole_corner{};
+    std::array<FinePoint, 3> far{};  // how far the layers of the far stars are moved, in pixels
 };
 
 // Which part of the galaxy the map shows and how large (presentation state, not simulation).

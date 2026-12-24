@@ -5,6 +5,7 @@
 #include "openmoo2/ui/map_growth.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cmath>
@@ -200,4 +201,74 @@ TEST_CASE("map growth: a nebula grows with every step of the zoom, also where th
         }
         before = width;
     }
+}
+
+TEST_CASE("map growth: the last step to the whole galaxy changes no pixel of the pictures", "[ui][galaxy][seamless]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-map-arrival"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 1518;
+    view.height = 1200;
+    // Stars of every size and class, a black hole, nebulae, gates and fleets, at places between two pixels.
+    for (std::uint16_t i = 0; i < 24; ++i) {
+        view.stars.push_back({.x = static_cast<std::uint16_t>(107 + i % 6 * 211),
+                              .y = static_cast<std::uint16_t>(121 + i / 6 * 253),
+                              .size = static_cast<std::uint8_t>(i % 3),
+                              .spectral = static_cast<sim::StarClass>(i % 7),
+                              .name = "AB",
+                              .name_tone = sim::NameTone::plain,
+                              .gate_first = i % 4 == 0,
+                              .gate_second = i % 5 == 0});
+    }
+    view.nebulae = {{.x = 311, .y = 302, .kind = 1}, {.x = 802, .y = 700, .kind = 4}};
+    view.fleets.push_back({.owner = 0, .picture = 2, .spot = sim::FleetSpot::star_primary, .star = 3});
+    view.fleets.push_back({.owner = 0, .picture = 1, .spot = sim::FleetSpot::star_ordered, .star = 9});
+    view.fleets.push_back({.owner = 1, .picture = 4, .spot = sim::FleetSpot::in_transit, .x = 611, .y = 547});
+    const auto loaded = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(loaded);
+    // The stars and black holes as large as the original's.
+    ui::GalaxyMapArt art = **loaded;
+    art.base_palette = greys();
+    art.frame_palette.reset();
+    for (auto& sizes : art.stars) {
+        for (std::size_t i = 0; i < sizes.size(); ++i) {
+            sizes[i] = std::make_shared<render::Sprite>(star(ui::star_sprite_width(i, 0)));
+        }
+    }
+    constexpr std::array<std::int32_t, 4> kHoles{40, 34, 34, 25};
+    for (std::size_t step = 0; step < kHoles.size(); ++step) {
+        art.black_holes[step][0] = std::make_shared<render::Sprite>(star(kHoles[step]));
+        art.black_hole_frames[step] = 1;
+    }
+    const std::uint16_t whole = GENERATE(std::uint16_t{20}, std::uint16_t{30}, std::uint16_t{42});
+    if (whole == 42) {
+        view.nebulae
+            .clear();  // between the original's scales the standing map makes them smaller in its own, coarser way
+    }
+    ui::MapViewport last = ui::MapViewport::whole_galaxy(whole, 3);
+    last.x = -31;  // a wide window: empty space beside the galaxy
+    last.y = -7;
+    ui::MapViewport before = last;
+    before.fine = ui::FineLook{
+        .scale = static_cast<double>(whole), .corner = {-31.0, -7.0}, .whole_corner = render::Point{-31, -7}};
+    ui::Surface a;
+    ui::Surface b;
+    ui::draw_galaxy_map(a, art, view, last);
+    ui::draw_galaxy_map(b, art, view, before);
+    const render::ClipRect area = ui::MapLayout{}.area();
+    const auto& colours = a.palette();
+    int other = 0;
+    render::Point first{};
+    // Stars at the very border are cut instead of left out.
+    for (std::int32_t y = area.y1 + 20; y <= area.y2 - 20; ++y) {
+        for (std::int32_t x = area.x1 + 20; x <= area.x2 - 20; ++x) {
+            const formats::Vga6& p = colours[a.pixels().at({x, y})];
+            const formats::Vga6& q = colours[b.pixels().at({x, y})];
+            if (p.r != q.r || p.g != q.g || p.b != q.b) {
+                first = other++ == 0 ? render::Point{x, y} : first;
+            }
+        }
+    }
+    INFO("whole " << whole << ", first at " << first.x << "," << first.y);
+    CHECK(other == 0);
 }
