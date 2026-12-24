@@ -1704,6 +1704,63 @@
 			]
 		},
 		{
+			"id": "fix.research.repair_tech_offer",
+			"state": "switch",
+			"group": "research",
+			"title": {
+				"en": "No useless repair technology",
+				"de": "Keine nutzlose Reparaturtechnik"
+			},
+			"sees": {
+				"en": "Your ships repair themselves after every battle, and you are offered a technology that does exactly this.",
+				"de": "Deine Schiffe reparieren sich nach jedem Kampf selbst, und dir wird eine Technologie angeboten, die genau das tut."
+			},
+			"when": {
+				"en": "With a race that has this trait, in every game.",
+				"de": "Mit einer Rasse mit dieser Eigenschaft, in jedem Spiel."
+			},
+			"right": {
+				"en": "Other races are not offered what they cannot use either.",
+				"de": "Anderen Rassen wird auch nicht angeboten, was sie nicht brauchen können."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Leaves the technology out when a new game begins, for the computer players too.",
+				"de": "Lässt die Technologie beim Beginn eines neuen Spiels weg, auch bei den Computergegnern."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R126"
+			},
+			"issue": 781,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 781
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 781,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.fleets.chain_bounds",
 			"state": "switch",
 			"group": "fleets",

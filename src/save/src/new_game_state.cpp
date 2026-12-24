@@ -258,7 +258,7 @@ private:
     bool start_technologies(int p) {
         sim::ResearchState rs = research_shell();
         const int fields = in_.new_game->start_field_counts[in_.settings.tech_level];
-        const bool ok = sim::start_technologies(rs, *in_.research, *in_.new_game, p, fields);
+        const bool ok = sim::start_technologies(rs, *in_.research, *in_.new_game, p, fields, in_.no_repair_offer);
         es_.players = rs.players;
         rng_ = rs.rng;
         return ok;
