@@ -302,7 +302,8 @@ void Economy::apply_integration(int c) {
 }
 
 // Turn step 3: ground force buildings train one unit per 5 turns up to a limit by population, and units above the
-// planet's limit disband one per turn (building 22 infantry, building 2 tanks).
+// planet's limit disband one per turn (building 22 infantry, building 2 tanks). With more people than that limit 1.31
+// trains one and disbands it again for ever; fix.colony.garrison_limit keeps what the population allows.
 void Economy::produce_ground_military(int c) {
     auto& col = s_.colonies;
     const bool famous = s_.players.u8(owner(c), pFamous) != 0;
@@ -318,7 +319,8 @@ void Economy::produce_ground_military(int c) {
                 col.w8(c, cInfantryCounter, 0);
                 col.w16(c, cInfantry, col.i16(c, cInfantry) + 1);
             }
-        } else if (std::max(famous ? base : base / 2, 1) < col.i16(c, cInfantry)) {
+        } else if (std::max(famous ? base : base / 2, 1) < col.i16(c, cInfantry) &&
+                   (!r_.fix_garrison_limit || limit < col.i16(c, cInfantry))) {
             col.w16(c, cInfantry, col.i16(c, cInfantry) - 1);
         }
     }
@@ -330,7 +332,8 @@ void Economy::produce_ground_military(int c) {
                 col.w8(c, cTankCounter, 0);
                 col.w16(c, cTanks, col.i16(c, cTanks) + 1);
             }
-        } else if (std::max(famous ? base / 2 : base / 4, 1) < col.i16(c, cTanks)) {
+        } else if (std::max(famous ? base / 2 : base / 4, 1) < col.i16(c, cTanks) &&
+                   (!r_.fix_garrison_limit || limit < col.i16(c, cTanks))) {
             col.w16(c, cTanks, col.i16(c, cTanks) - 1);
         }
     }

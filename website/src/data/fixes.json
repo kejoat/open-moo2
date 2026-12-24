@@ -1215,6 +1215,63 @@
 			]
 		},
 		{
+			"id": "fix.colony.garrison_limit",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "Trained troops stay in a full colony",
+				"de": "Ausgebildete Truppen bleiben in vollen Kolonien"
+			},
+			"sees": {
+				"en": "A large colony trains a ground unit, and in the next turn it is gone again.",
+				"de": "Eine große Kolonie bildet eine Bodeneinheit aus, und in der nächsten Runde ist sie wieder weg."
+			},
+			"when": {
+				"en": "When a colony has more people than usual for the size of its planet, for example with a race that also lives below the ground.",
+				"de": "Wenn eine Kolonie mehr Bewohner hat als für die Größe ihres Planeten üblich, zum Beispiel mit einer Rasse, die auch unter der Erde lebt."
+			},
+			"right": {
+				"en": "What the colony may train should also stay.",
+				"de": "Was die Kolonie ausbilden darf, sollte auch bleiben."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Disbands units only when the population does not allow them either.",
+				"de": "Löst Einheiten nur auf, wenn auch die Bevölkerung sie nicht erlaubt."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R117"
+			},
+			"issue": 773,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 773
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 773,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.research.ai_pick_nothing_finishable",
 			"state": "switch",
 			"group": "research",
