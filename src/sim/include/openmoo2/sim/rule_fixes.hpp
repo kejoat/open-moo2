@@ -19,6 +19,8 @@ namespace openmoo2::sim {
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept;
 // The switches of the combat rules alone (part of the one above).
 void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) noexcept;
+// Those of ship design alone: the first designs of a new game are made before there are turn rules (#976).
+void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) noexcept;
 // The final score has its own rule struct (the score screen is not ported yet; its caller must call this): with
 // `opt.galaxy.no_orion` there is no Orion score entry.
 void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept;
