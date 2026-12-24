@@ -4,7 +4,8 @@
 // The number of empires of a game and every code that depends on it (docs/design/more-empires.md, #434): owner codes
 // of ships and battle sides, the kinds of people, the bit of an empire in a mask. Layout 1 is the original's: eight
 // empires, 8 = the invaders, 9 = the guardian, 10..14 = the monsters. Layout 2 is that of
-// the Remake's games for 9 to 13 empires. scripts/ci/check_empire_codes.py keeps raw numbers out of src/sim, src/save, src/app.
+// the Remake's games for 9 to 13 empires. scripts/ci/check_empire_codes.py keeps raw numbers out of src/sim, src/save,
+// src/app.
 #include <array>
 #include <cstddef>
 #include <cstdint>
