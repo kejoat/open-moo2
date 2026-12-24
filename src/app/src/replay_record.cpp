@@ -30,8 +30,11 @@ constexpr std::size_t kMaxRecord = std::size_t{128} << 20U;  // half of the larg
 constexpr std::uint64_t kMaxOptions = 1024;
 constexpr std::uint64_t kAny = 0xFFFF'FFFF;
 constexpr std::uint64_t kMaxEmpires = 16;
-constexpr std::uint32_t kMaxSlots = 10'000;  // planet and star slots of the largest galaxies are far below
-constexpr std::size_t kGap = 6;              // shorter runs of equal bytes are cheaper to store than to skip
+constexpr std::uint32_t kMaxStars = save::kMaxGameStarSlots;  // star numbers are bytes in the game's records
+constexpr std::uint32_t kMaxPlanets = 5 * kMaxStars;
+constexpr std::size_t kMaxText = 256;  // the program's version, the number of the rules, an id of a rule
+constexpr std::size_t kMaxPrices = sim::kMostOrderText;
+constexpr std::size_t kGap = 6;  // shorter runs of equal bytes are cheaper to store than to skip
 
 // Numbers are stored with 7 bits per byte, bytes and texts with their length first.
 void put_number(ReplayBytes& out, std::uint64_t value) {
@@ -98,8 +101,9 @@ public:
         const auto span = take(number());
         return {span.begin(), span.end()};
     }
-    std::string text() {
-        const auto span = take(number());
+    // A text of at most `most` bytes.
+    std::string text(std::size_t most = kMaxText) {
+        const auto span = take(upto(most));
         return {span.begin(), span.end()};
     }
     Sha256Digest digest() {
@@ -244,11 +248,11 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     for (std::uint64_t n = 0; n < options && in.ok(); ++n) {
         r.options.push_back(in.text());
     }
-    r.planet_slots = in.upto(kMaxSlots);
-    r.star_slots = in.upto(kMaxSlots);
+    r.planet_slots = in.upto(kMaxPlanets);
+    r.star_slots = in.upto(kMaxStars);
     r.image_size = in.upto(kMaxImage);
     r.start = in.bytes();
-    r.invader_prices = in.text();
+    r.invader_prices = in.text(kMaxPrices);
     const std::uint64_t count = in.number();
     if (!in.ok() || count > kMaxEntries) {
         return damaged("header");
@@ -263,11 +267,14 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
         e.stardate = in.upto(kAny);
         e.rng = in.upto(kAny);
         e.data = in.bytes();
+        if (e.kind == ReplayEntry::Kind::order && e.data.size() > sim::kMostOrderText) {
+            return damaged("order");
+        }
         if (e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken) {
             e.options = static_cast<std::uint16_t>(in.upto(0xFFFF));
             e.council_winner = static_cast<std::int32_t>(in.upto(kMaxEmpires)) - 1;  // 0 = none
             e.over = in.byte() != 0;
-            e.invader_prices = in.text();
+            e.invader_prices = in.text(kMaxPrices);
             e.after = in.digest();
         }
         if (in.ok() && e.kind == ReplayEntry::Kind::jobs &&

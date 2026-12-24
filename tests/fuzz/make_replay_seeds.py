@@ -46,6 +46,8 @@ SEEDS = {
     "empty-game.seed": record([]),
     "turns.seed": record([entry(ORDER, b"research 0 41 96"), entry(TURN, b"", True),
                           entry(TAKEN, patch(3, b"ab"), True), entry(CHANGE, patch(60, b"cd"))]),
+    "orders.seed": record([entry(ORDER, b"buy 0 2"), entry(ORDER, b"agreed propose 0 1 7 0"),
+                           entry(ORDER, b"agreed declined buy 0 2"), entry(ORDER, b"move 0 12 -1 7 8")]),
     "field-too-large.seed": record([entry(TURN, b"", True, winner=(1 << 63) - 1)]),
     "patch-too-far.seed": record([entry(CHANGE, patch(1000, b"x"))]),
     "huge-image.seed": record([], image=1 << 40),

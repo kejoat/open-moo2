@@ -132,6 +132,117 @@ TEST_CASE("commands: the text form round-trips and names what does not fit", "[c
     CHECK(parse_command("build-queue 0 1 0 -1 -1 -1 x -1 -1 -1").error().find("queue slot 3") != std::string::npos);
 }
 
+TEST_CASE("commands: an order has one answer and a largest size (#942)", "[commands][limits]") {
+    REQUIRE(parse_command("agreed propose 0 1 7 0").has_value());
+    CHECK(parse_command("declined propose 0 1 7 0")->consent == false);
+    CHECK(parse_command("agreed").error() == "empty command");
+    // A value without a kind of offer would be lost in the order's own text (found by fuzz_order).
+    CHECK(parse_command("propose 0 1 7 0 4 100").has_value());
+    CHECK_FALSE(parse_command("propose 0 1 7 0 0 100").has_value());
+    for (const char* two : {"agreed agreed propose 0 1 7 0", "agreed declined propose 0 1 7 0", "declined\tagreed"}) {
+        INFO(two);
+        CHECK(parse_command(two).error().find("an order has one answer") != std::string::npos);
+    }
+    // Texts no player's program writes: each is refused at once, whatever its size.
+    for (const std::size_t times : {std::size_t{500}, std::size_t{200'000}}) {
+        std::string many;
+        for (std::size_t k = 0; k < times; ++k) {
+            many += k % 2 == 0 ? "agreed " : "declined ";
+        }
+        CHECK_FALSE(parse_command(many + "propose 0 1 7 0").has_value());
+    }
+    std::string ships = "move 0 12 -1";
+    while (ships.size() + 2 <= kMostOrderText) {
+        ships += " 7";
+    }
+    CHECK(parse_command(ships).has_value());
+    CHECK(parse_command(ships + " 7 7").error().find("4096") != std::string::npos);
+}
+
+// Orders with a few characters changed, cut and doubled: they are read or refused, and what is read comes back the
+// same.
+TEST_CASE("commands: changed texts of orders are read or refused (#942)", "[commands][limits]") {
+    const std::vector<std::string> good{
+        "build-queue 0 0 1 -7 -15 -1 -1 -1 -1 -1",
+        "build-queue 0 2 0 -50 -1 -1 -1 -1 -1 -1 refit 17 2 1 refit-design 18 0 1:9:2:1/4,3,1,2,0;14,1,16,0,5/7/Q%201",
+        "buy 0 2",
+        "jobs 0 1 3 2",
+        "send 0 1 3 4 -1 2",
+        "sell 0 3 7",
+        "research 0 41 96",
+        "move 0 12 -1 7 8 9",
+        "colonise 0 7 1",
+        "settle 0 3 -1",
+        "found 0 7 12",
+        "name-star 0 3 New Home",
+        "tax 0 30",
+        "scrap-freighters 0 2",
+        "leaders 0 hire 3 assign 4 12",
+        "leader-offer 0 1",
+        "read 0 3 1 4",
+        "scrap 0 7 8",
+        "relocate 0 -1 3",
+        "engage 0 3",
+        "unload 0 1 7",
+        "portal-attack 0 7",
+        "agreed propose 0 1 7 0",
+        "propose 0 1 7 0 1 100",
+        "demand 0 1 2 3",
+        "gift 0 1 0 100",
+        "exchange 0 1 3 4",
+        "break 0 1 7",
+        "war 0 1 1",
+        "surrender 0 1",
+        "ignore 0 1",
+        "spy-mode 0 1 2",
+        "talk 0 1 1",
+        "answer 0 1 1 0",
+        "conquered 0 1 1",
+        "rename-ship 0 7 Far%20Star",
+        "design 0 2 1:9:2:1/4,3,1,2,0;14,1,16,0,5/7/Qtest%201",
+        "race-picks 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"};
+    for (const std::string& text : good) {
+        INFO(text);
+        CHECK(parse_command(text).has_value());
+    }
+    Rng rng(0x942);
+    const auto below = [&rng](std::size_t n) {
+        return static_cast<std::size_t>(rng.rnd0(static_cast<std::uint32_t>(n)));
+    };
+    constexpr std::string_view kSigns = " 0123456789-%:/;,xagreed\t";
+    std::size_t read = 0;
+    for (int round = 0; round < 20'000; ++round) {
+        std::string text = good[below(good.size())];
+        for (std::size_t changes = 1 + below(3); changes > 0; --changes) {
+            const std::size_t at = below(text.size() + 1);
+            switch (below(4)) {
+                case 0:
+                    text.insert(at, 1, kSigns[below(kSigns.size())]);
+                    break;
+                case 1:
+                    text.resize(at);
+                    break;
+                case 2:
+                    text += ' ' + good[below(good.size())];
+                    break;
+                default:
+                    if (at < text.size()) {
+                        text[at] = kSigns[below(kSigns.size())];
+                    }
+                    break;
+            }
+        }
+        if (const auto order = parse_command(text)) {
+            ++read;
+            const auto again = parse_command(to_text(*order));
+            INFO(text);
+            REQUIRE(again.has_value());
+            REQUIRE(*again == *order);
+        }
+    }
+    CHECK(read > 1000);
+}
+
 TEST_CASE("commands: buying pays the cost to buy and stores the missing production as carry", "[commands]") {
     const TurnRules rules = classic_rules();
     TurnState s = small_state();

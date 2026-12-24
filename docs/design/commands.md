@@ -14,6 +14,7 @@ hotseat and network play all use the same entry point. RE of the first order typ
 | text form | `sim::to_text` / `sim::parse_command` | one line per command, e.g. `buy 0 2`, `build-queue 0 2 0 -7 -15 -1 -1 -1 -1 -1`; refits follow the seven items as `refit <ship> <design slot> <leader to pool 0/1>` groups (#208) |
 | `app::issue_command(Session&, const Command&)` | `src/app` | runs the command on the session's game (`to_turn_state` of the loaded save, `apply_command`, `apply_turn_state` into a copy that becomes the session's save), logs it, appends it to the journal, counts `Session::revision` up |
 | journal | save sidecar, key `command` (format version 2); in a Remake save the `jrnl` section ([`remake-save.md`](remake-save.md)) | `"<stardate x 10> <command text>"` per applied command, oldest first ([`save-sidecar.md`](save-sidecar.md)) |
+| limits | `sim::kMostOrderText` | the text of an order has at most 4096 characters, as a line of the journal; one answer (`agreed`, `declined`) stands in front of it. Random texts: `fuzz_order` (`tests/fuzz/order_fuzz.cpp`) and `tests/sim/commands_test.cpp` |
 | `--order TEXT` | command line | applies a command after `--load`, before `--turns` (headless tests, the independent test agent) |
 
 Rules of the layer:
