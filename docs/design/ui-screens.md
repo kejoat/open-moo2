@@ -192,7 +192,7 @@ the turn prompts of the map). Data-gated test
 
 ## The diplomacy screen (#186)
 
-`ui::RacesScreen` (the original's "race relations" screen of the RACES button, screen id 6), built like the leaders screen: RE in
+`ui::RacesScreen` (the original's "race relations" screen of the RACES button, screen id 6; the player's spies are carried from row to row, #935), built like the leaders screen: RE in
 [`../re/diplomacy-screen.md`](../re/diplomacy-screen.md); player view `sim::RacesView` (filled by `save::to_races_view`: the met
 empires in empire order, then the eliminated ones and, with the lore skill, every other empire, at most seven, each with its race,
 colour, leader name, attitude, treaty, trade and research values, tribute, spies with their mode and the ignore mark; plus the

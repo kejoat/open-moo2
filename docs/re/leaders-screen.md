@@ -311,7 +311,7 @@ the record's title (+0x0F) when it has one.
 **Leaving** (RETURN, Escape): leaders "on the move" become idle, then the empire is recalculated, also when no order was given: the economy numbers of the player record
 change right there, not only in the next turn (*verified*: player +0xAC, +0xB2, +0xB4, +0xC2 after a hire).
 
-**Spies** are not handled on this screen; the original's only spy order is the strip of the race relations screen (*static*).
+**Spies** are not handled on this screen; their orders are on the race relations screen ([`diplomacy-screen.md`](diplomacy-screen.md) "Spies on the way").
 
 ### Hire popup
 

@@ -20,8 +20,8 @@ bottom right corner holds the bonus line and the buttons). A panel shows the emp
 the leader's name, a vertical **mood slider** (how the empire feels about the viewer), the **treaty lines** (treaty, research and
 trade treaty with their values, tribute), the viewer's **spies** at that empire and the three **spy mode** buttons ESPIONAGE /
 SABOTAGE / HIDE. Under the panels, right: the viewer's own two spy values (SPY and AGENT, in percent) and the buttons AUDIENCE,
-REPORT, DECLARE WAR, IGNORE and RETURN. **The remake is read-only**: it draws every panel and button in its state and offers no
-action (see "Behaviour of the original" and "Open").
+REPORT, DECLARE WAR, IGNORE and RETURN. The spies that are at no empire stand in a row of their own under the two values.
+The remake does all of it (#190, #935).
 
 ## Opening and leaving
 
@@ -51,7 +51,7 @@ Panel `k` is the `k`-th listed empire. The panels fill the left column first (pa
 Entry 0 the background (640 x 480 **with a palette part of 256 colours**: the screen palette of this screen is that part, not
 palette 0 of `FONTS.LBX`; it also holds the dimmed spy strips of the empty panels, the BONUSES box, the buttons AUDIENCE / REPORT /
 DECLARE WAR / IGNORE / RETURN in their normal state), 2 the slider knob (25 x 13), 3 the mood bar (8 x 88, a green to red ramp),
-4 and 5 two 24 x 24 icons, 6..8 and 60 buttons (87 x 17 / 88 x 17, two frames, used by the button fields), 9 the AUDIENCE button
+1 (10 x 10) the green mark at the pointer while spies are carried, 4 (24 x 24) the pointer, 5 the pointer while a button is lit, 6..8 and 60 buttons (87 x 17 / 88 x 17, two frames, used by the button fields), 9 the AUDIENCE button
 (73 x 18, two frames: normal, chosen), 10..16 the ESPIONAGE strip of panel 0..6 (75 x 13 or 14, two frames: normal, chosen),
 17..23 the SABOTAGE strip (72 x 13 / 14), 24..30 the HIDE strip (40 x 13 / 14), 31 the **ELIMINATED overlay** (76 x 88, translucent
 lettering on a transparent picture), 32..45 the **portraits** (76 x 88) of the races 0..13, 46..58 the **spy icons** (28 x 28) of
@@ -134,12 +134,10 @@ o) the viewer's spy icon (picture 46 + the viewer's race) is drawn `n` times fro
 
 ## Hover
 
-The pointer on a met, living empire's mood slider (x 101..115 from the left slider column, over the height of the bar; *verified*
-x 101 to 115, any y of the bar) prints the mood word over the knob: the first of the 17 words whose limit (9 21 33 45 57 69 81 93
+The pointer on a met, living empire's mood slider (15 x 95 pixels from 6 left of and 6 above the bar; field table, *verified* 2026-12-24) prints the mood word over the knob: the first of the 17 words whose limit (9 21 33 45 57 69 81 93
 107 119 131 143 155 167 179 191 255) is not below `attitude + 100`, centred at (bar x + 4, knob y + 1) in the leader name style
-(font 2, outline 4 in colour 177). Other hovers show nothing but the pointer (portrait, text, strip: *verified*, no change).
-**While a button mode is chosen** the screen has other fields (*verified* DOSBox 2026-12-24, field table and clicks): RETURN, the four buttons and one field for each listed empire (seen with met, living ones) over **its whole row**: x 0..319
-(left column), y 49..137, 156..244, 262..350, 369..457, not only the portrait. The sliders and the spy buttons do nothing then.
+(font 2, outline 4 in colour 177). A row of spy icons shows a frame and a number, and so does a portrait while a button is
+lit: sections "Spies on the way" and "Click fields". Other hovers show nothing but the pointer (portrait, text, strip: *verified*).
 
 ## Behaviour of the original (not in the remake)
 
@@ -165,12 +163,42 @@ x 101 to 115, any y of the bar) prints the mood word over the knob: the first of
   only puts it out, the second button needs a click of its own. **An audience with an ignored empire ends the ignoring** (*verified*).
 - **IGNORE**: the mode and a portrait click toggle bit `o` of the viewer's ignore mask (+0xE60) *verified (run)* in #67; the
   AI's proposals of an ignored empire are not shown (static, the message routine tests it).
-- The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode; the spy count of a panel
-  changes when spies are carried to it (next line).
-- **Spies at home** (*verified (run)*, 2026-12-24, #903): the row under the two spy values, over the AUDIENCE and REPORT buttons, shows an icon for each spy in the viewer's home
-  pool, closer together when they do not fit (21 seen). A click on an icon takes it and all to its right on the pointer, with their number; a click on an empire's row
-  drops them there. Seen: 20 of 21 went to an empire that had none. The pointer over a row frames the icons a click would take and prints how many. The bytes
-  (`spies` of the viewer) are written when the screen is left. **The remake has neither this row nor an order for it.**
+- The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode, also with no spy there. How spies get there: next section.
+
+## Spies on the way (*verified (run)* 2026-12-24, English and German, #903 and #935)
+
+- **Rows:** every met, living empire has one, and the viewer's spies at home have one over the buttons AUDIENCE and REPORT. Home: icons from (332, 392), 282 pixels wide, the same step rule
+  (21 icons: 12 pixels apart).
+- **Under the pointer** a frame one pixel wide surrounds the icon there and all to its right, and their number stands at its upper left (+3, +3; not for a single one; the leader names'
+  letters). Over a row without spies nothing shows, but while spies are carried a frame of one icon does. The frame's colour is palette entry 255, which swings (below).
+- **A click takes** the framed icons: 3 of 5 on the third icon, 20 of 21 on the second, all on the first. They hang at the pointer: icons from pointer + (3, 2), at most 187 pixels wide, the
+  mark 1 at (4, 3), the number at (11, 6); the hand is gone.
+- **A click on a row puts them down**, as many as fit: 63 is the most at one place (at home *static*, the same routine). The rest stays on the pointer (20 on 50: 13 stay there, 7 are left; a full row takes none).
+- **Every other click brings them back** to where they were taken, and then does its own work: on an empty panel, a portrait or the treaty lines nothing more; a spy button sets the task;
+  AUDIENCE, REPORT, DECLARE WAR and IGNORE light up; RETURN and Escape leave the screen. A click with the right button on the row at home opens its help and leaves them on the pointer.
+- **No row** has an empire that is gone or not met; a click there is a click beside the rows. That holds for a viewer who sees every empire (lore skill), too, and with a button lit such an
+  empire has no field either.
+- **Bytes:** written when the screen is left, *static* also when an empire's scene, report or war question opens (0x10C88D). Three moves saved before and after: exactly the two bytes of the two places
+  (+0xE57 + o) change, by the number moved; the task in the top two bits of both stays, also for a place with no spy left.
+- **In the remake** each time spies are put down is one order, `SendSpies` ([`diplomacy-actions.md`](diplomacy-actions.md)), so the bytes change at once; nothing reads them before the
+  screen is left, and U takes the order back. With more than seven known empires the page buttons stand at the right end of the row at home, and carried spies come along to the next page.
+- Routines: rows 0x10BA3D and 0x10CE64, hit test 0x10CBDF, taking 0x10CD62, putting down 0x10CCC5, moving a number 0x10CEBE, the pointer's picture 0x10CC4D, frame 0x10CEF6.
+
+## Click fields (*verified (run)* 2026-12-24, field table and clicks, #970)
+
+| State | Fields |
+|---|---|
+| no button lit | RETURN; the four buttons; per met, living empire its three spy buttons, its mood slider (15 x 95 pixels from 6 left of and 6 above the bar) and its row of icons (x 121..308 or 333..520, from 6 pixels above the icons to 25 below their top); the row at home (328..613, 386..415) |
+| spies on the pointer | the same |
+| a button lit | RETURN; the four buttons; per met, living empire **one field over its whole panel**: x 0..319 or 320..639, from the portrait's top 89 rows down; the rest of the screen |
+
+- Without a lit button **no two fields overlap**, so there is nothing to win.
+- With one lit the panel's field takes the click everywhere: on the portrait, the slider, the treaty lines, the icons and the spy buttons. None of those exist then, and the mood word does not
+  show. The portrait of the panel under the pointer gets a frame in the swinging colour, and the pointer is picture 5 (German 61; French 62 and Italian 63 *static*). It stands at the
+  pointer's place, the column rounded down to an even one, and so does the hand of this screen (picture 4; seven pictures, odd and even).
+- A click anywhere else puts the button out and does nothing more, also on an empire that is gone.
+- **The swinging colour** (0x131B5D, *verified (oracle)*, and the colours of the pictures are among them): palette entry 255, once a pass of the loop (two timer ticks). Green runs 28, 35, 42, 49, 56,
+  59, 52, 45, 38, 31, 24, 21; red and blue follow it between (10, 20, 5) and (40, 60, 10).
 
 ## The audience flow (static, with captures; the scene itself: [`diplomacy-audience.md`](diplomacy-audience.md))
 
@@ -233,5 +261,3 @@ language's text sizes, the mood word for each of the 17 bands (one band seen), t
 ## Open
 
 - The audience scene's menu actions are commands ([`diplomacy-actions.md`](diplomacy-actions.md), #190, #249); the race report screen's lists are built since #189 (see `diplomacy-report.md`).
-- The 24 x 24 icons 4, 5 and 61..63 are loaded by the original but nothing of them showed in the captures. (The 28 x 28 icon of the viewer's race in the bonus box: his spies at home, *verified* 2026-12-24.)
-- The mood slider fields are x 99..113 of the pointer's corner, y 43..137, 149..243, 256..350, 364..458 (field table, 2026-12-24).
