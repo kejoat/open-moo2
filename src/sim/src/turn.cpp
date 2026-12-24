@@ -1458,7 +1458,11 @@ void deficit_sale(Ctx& c, int p) {
         };
         h.message = [&c](int player, const std::array<int, 4>& m) {
             c.effect("deficit", {player, m[0], m[1], m[2], m[3]});
-            c.message(player, make_message(static_cast<MessageKind>(m[0])).w(2, m[1]).w(4, m[2]).w(6, m[3]));
+            const auto kind = static_cast<MessageKind>(m[0]);
+            // A sold building is a colony message: its planet number may be above a byte (#715).
+            Message sent = kind == MessageKind::colony ? colony_message(ColonyNote::scrapped, m[1])
+                                                       : make_message(kind).w(2, m[1]);
+            c.message(player, sent.w(4, m[2]).w(6, m[3]));
         };
         const AiFleetEnv env = fleet_env(c);
         t.movement_shell.restrict_mode = t.diplomacy.flux_state;
