@@ -73,15 +73,15 @@ EngineResult run_event(ScriptEngine& engine, FakeCampaign& campaign, std::string
 
 }  // namespace
 
-TEST_CASE("closed room: no way out", "[scripting][room][security]") {
+TEST_CASE("script room: no way out", "[scripting][room][security]") {
     check_attacks(test::kEscapes);
 }
 
-TEST_CASE("closed room: endless work ends", "[scripting][room][security]") {
+TEST_CASE("script room: endless work ends", "[scripting][room][security]") {
     check_attacks(test::kEndlessWork);
 }
 
-TEST_CASE("closed room: memory and depth are limited", "[scripting][room][security]") {
+TEST_CASE("script room: memory and depth are limited", "[scripting][room][security]") {
     check_attacks(test::kSpaceAndDepth);
     std::size_t reserved = 0;
     const std::size_t used = openmoo2::test::stack_used(&reserved);
@@ -89,22 +89,22 @@ TEST_CASE("closed room: memory and depth are limited", "[scripting][room][securi
     CHECK((reserved == 0 || used < reserved / 4 * 3));
 }
 
-TEST_CASE("closed room: broken texts and patterns are errors", "[scripting][room][security]") {
+TEST_CASE("script room: broken texts and patterns are errors", "[scripting][room][security]") {
     check_attacks(test::kBrokenText);
 }
 
-TEST_CASE("closed room: nothing that differs between PCs", "[scripting][room][security]") {
+TEST_CASE("script room: nothing that differs between PCs", "[scripting][room][security]") {
     check_attacks(test::kOtherResults);
 }
 
-TEST_CASE("closed room: compiled code is refused", "[scripting][room][security]") {
+TEST_CASE("script room: compiled code is refused", "[scripting][room][security]") {
     const auto engine = make_lua_engine();
     const EngineResult result = engine->load("\x1bLua\x55", Limits{});
     CHECK(result.fault == Fault::error);
     CHECK_THAT(result.message, ContainsSubstring("binary chunk"));
 }
 
-TEST_CASE("closed room: attacks on the functions of the game", "[scripting][room][security]") {
+TEST_CASE("script room: attacks on the functions of the game", "[scripting][room][security]") {
     const auto engine = make_lua_engine();
     FakeCampaign campaign;
     for (const char* body : {
@@ -133,7 +133,7 @@ TEST_CASE("closed room: attacks on the functions of the game", "[scripting][room
     }
 }
 
-TEST_CASE("closed room: an event asks, orders and forgets", "[scripting][room]") {
+TEST_CASE("script room: an event asks, orders and forgets", "[scripting][room]") {
     const auto engine = make_lua_engine();
     FakeCampaign campaign;
     std::vector<Command> commands;
@@ -164,7 +164,7 @@ TEST_CASE("closed room: an event asks, orders and forgets", "[scripting][room]")
     CHECK(commands.empty());
 }
 
-TEST_CASE("closed room: on() takes known events, once each", "[scripting][room]") {
+TEST_CASE("script room: on() takes known events, once each", "[scripting][room]") {
     const auto engine = make_lua_engine();
     CHECK(engine->load("on('nothing', print)", Limits{}).fault == Fault::error);
     CHECK(engine->load("on('turn_end', print) on('turn_end', print)", Limits{}).fault == Fault::error);
