@@ -1,6 +1,6 @@
 # One key fills the free ship designs (#700)
 
-Status 2026-12-24. A comfort of the Remake ([`comfort-features.md`](comfort-features.md); decided as S87): switch `design_fill` (on),
+Status 2026-12-24. A comfort of the Remake ([`comfort-features.md`](comfort-features.md); decided as S87): switch `design_fill` (on; page Controls, Keys),
 key **F** on the ship design screen (own keys: "Fill free designs"), off in Classic. On at first, because nothing happens without the
 key.
 
