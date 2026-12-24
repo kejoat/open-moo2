@@ -10,6 +10,8 @@
 //   at <tick> press <x> <y> [button]  move and press / move and release: a held button, a drag
 //   at <tick> release <x> <y> [button]
 //   at <tick> move <x> <y>            move the mouse only
+//   at <tick> close                   close the program's window as the player does: the running game goes to slot 10.
+//                                     Needs a --save-dir of the run's own (script_close_problem, save_slots.hpp)
 // A tick is the index of the main loop frame (0 = the first); in a headless run it is also the screen clock. Events of
 // one tick run in file order, before that frame's tick and drawing.
 #include <cstdint>
@@ -26,11 +28,13 @@ namespace openmoo2::app {
 struct ScriptedEvent {
     std::int64_t tick = 0;
     ui::InputEvent event{};
+    bool close_window = false;  // the command 'close'; `event` is empty then
 };
 
 // A parsed --input-script file.
 struct InputScript {
     std::vector<ScriptedEvent> events;  // sorted by tick, file order within a tick
+    [[nodiscard]] bool closes_window() const noexcept;
 };
 
 // `source` names the file in error messages. Errors name file, line and the offending value.

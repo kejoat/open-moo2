@@ -79,6 +79,9 @@ struct SaveList {
 [[nodiscard]] std::vector<std::filesystem::path> original_save_folders(const std::filesystem::path& data_dir);
 // Why the program must not write saves into `dir`: it belongs to the original game. Empty = it may.
 [[nodiscard]] std::string save_folder_problem(const std::filesystem::path& dir);
+// Why the command 'close' of an input script, which saves the game, is refused (#576): the run has no --save-dir, or it
+// saves into the player's own folder. Empty = it may.
+[[nodiscard]] std::string script_close_problem(const Options& options);
 
 // What the file holds; never an error, `state` and `problem` tell what is wrong.
 [[nodiscard]] SaveSlot read_save_slot(const std::filesystem::path& file, int number);
