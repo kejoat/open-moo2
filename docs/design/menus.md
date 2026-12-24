@@ -1,8 +1,10 @@
 # New menus of the Remake (#538, #539, #540)
 
-Status 2026-12-24: **design, nothing built yet**; the owner decides the points under "Open". Remake only: Classic keeps the original's
-menus pixel for pixel. The wish: the game menu gets a button for every page of settings, the main menu gets an entry that leads to the
-same buttons, and the long list behind F10 becomes seven pages. Look and handling follow [`native-look.md`](native-look.md).
+Status 2026-12-24: **design, nothing built yet**. Decided by the owner: S73 (German words), S75 (Mods dimmed), S79 (options screen with six
+buttons, Mods in the main menu), S81 (Campaign in the main menu, above New Game). The look of the three menus is **not judged yet**: new test pictures are drawn, the question about them comes
+before the build. Remake only: Classic keeps the original's menus pixel for pixel. The wish: the game menu gets a button for every page of
+settings, the main menu gets an entry that leads to the same buttons, and the long list behind F10 becomes pages. Look and handling follow
+[`native-look.md`](native-look.md).
 
 ## The seven buttons
 
@@ -14,44 +16,61 @@ same buttons, and the long list behind F10 becomes seven pages. Look and handlin
 | Controls | Steuerung | keys and mouse |
 | Interface | Oberfläche | language, information on map and lists, windows, messages |
 | Accessibility | Barrierefrei | colours, larger boxes, calm pictures |
-| Mods | Mods | nothing yet (#158) |
+| Mods | Mods | nothing yet (#158): dimmed (S75); in the game menu and in the main menu, not on the options screen (S79) |
 
 "Spielablauf" and not "Spielregeln", because most of that page is no rule. "Oberfläche" and not "Anzeige", which today heads what is now
 "Grafik". The button says "Barrierefrei": the noun is too long for a button 91 pixels wide; the page has the noun as its title.
 
-**One language per menu.** The painted words of the original are English in every edition. A menu with new German words beside them mixes
-two languages, so with German as language of our windows all words of these three menus are ours, also those of the old buttons. With
-English the painted buttons stay as they are.
+**One language per menu (S73).** The painted words of the original are English in every edition. With German as language of our windows all words
+of these three menus are ours, also those of the old buttons. With English the painted buttons stay as they are. The words of the main menu:
+Fortsetzen, Spiel laden, Kampagne, Neues Spiel, Mehrspieler, Optionen, Mods, Ruhmeshalle, Beenden; of the game menu: Speichern, Laden, Neues Spiel, Beenden,
+then the seven buttons and Zurück; the lower button of the options screen: Abbrechen.
+"Kampagne" and not "Feldzug": it is the word German players know from other games, it does not promise a war only (the first campaign is the
+tutorial), and its eight letters fill the button like the words around it.
 
 ## Game menu (#538)
 
 - The panel keeps its size and place. The first four buttons stay where they are; the field with the volumes goes.
 - Below them four more rows, two by two, at the panel's own pitch: tops at 172, 217, 262, 307, left 40 and 147. The last button (back to the
   game) moves 4 columns to the left, so that it stands under the others.
-- Made from the panel at run time: rows 34 to 123 (two rows of sockets) twice more at 163 and 253; between them the plain rows 123 to 140 and
-  279 to 299. No new drawing.
+- Made from the panel at run time: rows 34 to 123 (two rows of sockets) twice more at 163 and 253; between them 39
+  plain rows: 124 to 136, 286 to 297 and 296 to 283 upside down, which meet where they fit best. No new drawing.
 - A new button is the face of an old one without its word ([`native-look.md`](native-look.md) "Shared parts") with a word in the lettering of
   #537. That needs one more `LetterStyle`: capitals 10 high, stems 2.25 pixels, ordinary width 6.5; painted words written with it for a
-  test were hard to tell from the originals. Held: orange. Dimmed: the original's own dimmed buttons of this menu.
+  test were hard to tell from the originals. Held: orange. Dimmed (Mods): the original's own dimmed buttons of this menu.
 
-## Main menu (#539)
+## Main menu (#539, S79, S81)
 
-- Seventh entry between several players and the hall of fame. The entries keep their heights (22 and 23 in turn), so the row of buttons grows by
-  23 rows: 11 up, 12 down; the first starts at 161.
-- The monitor grows by the same 23 rows in the even part of its side pipes and of its arm (rows 228 to 250 once more). Corners, clamps, glass and
-  the shadow on the frame are the player's picture, only moved. Nothing else of the painting changes, at any width.
-- The opening: the monitor comes in from the right in 50 pictures; each gets the same 23 rows and the new button at that picture's place.
-- Lettering: a `LetterStyle` with capitals 10.5 high and stems up to 5.75 pixels; as painted, every word is as wide as the button allows. Where two lines of
-  the glass's grid cross, the letters are a little lighter. Three states as painted: normal, under the pointer, dimmed.
+- **Three new entries:** Campaign directly above New Game (S81; what it opens: #532 and [`campaign.md`](campaign.md)); Options and, dimmed, Mods
+  between several players and the hall of fame. Pointer, right button and F1 say that mods come later. Nine rows in all.
+- **There is room for all three** at 640, 854 and 1280 columns: the monitor then stands in rows 107 to 375 of 480, over the station and the stars, clear of
+  the logo, the version number (row 436) and the frame's corners. A tenth
+  row would touch the collars of the frame's pipes (rows 92 and 389).
+- The entries keep their heights (22 and 23 in turn), so the row of buttons grows by 69 rows: 34 up, 35 down; the first starts at 138.
+- The monitor grows by the same 69 rows in the even part of its side pipes and of its arm, between the clamps (rows 206 to 274 once more). Corners,
+  clamps, glass and the shadow on the frame are the player's picture, only moved; the frame's pipes meet the moved part at rows 128 and 349 of today's picture. A small
+  painted scratch of the glass, right of the third button, must not appear twice: there columns 566 to 580 take other rows of the same grid.
+  Nothing else of the painting changes, at any width.
+- **Other version, drawn too:** Options and Mods share one row, each half as wide; the monitor grows by 46 rows (rows 210 to 255 once more). Not
+  recommended: the original has no half buttons here, and "Optionen" gets much narrower letters than the words above and below it.
+- The opening: the monitor comes in from the right in 50 pictures; each gets the same rows and the new buttons at that picture's place.
+- Lettering: a `LetterStyle` with capitals 10.5 high and stems up to 5.75 pixels; as painted, every word is as wide as the button allows. **Mods is
+  the exception:** four letters pulled to that width fall apart, so it has broad letters, three pixels between them, and stands in the middle.
+  Where two lines of the glass's grid cross, the letters are a little lighter, except in dimmed words. Three states as painted: normal, under the
+  pointer, dimmed.
 - To move along: the click places, help areas and the mark of the tutorial (#527).
 
-## Options screen (#539)
+## Options screen (#539, S79)
 
-- The screen for several players with other words: console, panel, title plate, buttons and lower button at their old places. The place of the
-  online service goes, the inner field gets 33 rows shorter; below it plain metal of the same panel.
-- **Recommended:** three pairs, Mods in the middle of the fourth row (where the original has its single button too), and one way back at the
-  bottom. It says "Return", not "Cancel": every change counts at once, nothing is taken back.
-- The other version: all eight buttons of the game menu and "Cancel" below. Two buttons then do the same.
+- The screen for several players with other words: **six buttons** in three rows (Graphics, Sound / Gameplay, Controls / Interface, Accessibility) and
+  **Cancel** at the bottom. No Mods.
+- **The console is 67 rows less high** (268 instead of 335) and stays in the middle of the screen (top at 106 instead of 72). Between the line under the
+  title and the frames of the first row are 36 rows, and as many between the frames of the third row and that of the lower button.
+- Nothing is stretched: rows 187 to 253 of the console go (fourth row, place of the online service). The pipes at the sides lose 67 rows where both
+  ends fit best: from 103 on the left, from 152 on the right. Rows 183 to 186 of the field become plain dark. What the lower console no longer
+  covers shows the green grid of the screen's own picture.
+- Buttons and lower button keep their columns. All states are the original's: normal, held (orange), dimmed.
+- Every change on a page counts at once; Cancel only leaves the screen and takes nothing back.
 - Lettering: a third `LetterStyle` (10 high, stems 3) and one for the title plate (17 high, stems 4.5).
 
 ## Pages (#540)
@@ -64,8 +83,7 @@ English the painted buttons stay as they are.
 - **Rules.** The page shows the preset and two lines with "so many of so many"; a click opens the Rules window of today, which keeps its
   look and all its options. From the main menu this is what the next new game starts with; it is offered again there, as now. In a running game the
   three lines are dimmed and the explanation says that a game keeps the rules it was started with; a click still opens the list, only to read.
-- **Mods. Recommended:** the button is dimmed in the original's way; pointer, right button and F1 say that mods come later. A page
-  that only says so would be a way into nothing.
+- **Mods** has no page until there are mods (S75).
 
 ## Keys
 
@@ -73,16 +91,16 @@ English the painted buttons stay as they are.
 |---|---|
 | everywhere | arrows move from button to button, Enter presses, Escape goes back one step, F1 lists the keys |
 | game menu | S, L, N, Q as in the original; G Graphics, U Sound, P Gameplay, C Controls, I Interface, A Accessibility, M Mods, R or Escape back; O (the old settings page) opens Gameplay |
-| main menu | as in the original, and O for the options |
-| options screen | the same letters as in the game menu |
+| main menu | as in the original, and O for the options; Campaign gets its key in the build step, Mods with mod support |
+| options screen | the same letters as in the game menu, without M; Escape is Cancel |
 | F10 | main menu and the steps of a new game: options screen. In a game: the game menu, over any screen; away from the map its first four buttons are dimmed. Pressed again it closes |
 
 The letters are the same in both languages.
 
 ## Every setting
 
-146 keys stand in `openmoo2.ini` today: 96 on a page, 31 are the player's own keys behind "change the keys", 19 stay in the file. Five
-rows open a window, five come with other tasks. No key, value or effect changes. A test in the build step proves that every key of the file stands on
+147 keys stand in `openmoo2.ini` today: 97 on a page, 31 are the player's own keys behind "change the keys", 19 stay in the file. Five
+rows open a window, three stand in the program's own `window.ini` ([`display.md`](display.md)), one comes with another task. No key, value or effect changes. A test in the build step proves that every key of the file stands on
 exactly one page or in the list "Not on a page".
 
 Today: F = F10 dialog, O = the original's own settings page, B = switches of a battle (they stay there too), K = page of the keys, R = Rules window,
@@ -92,9 +110,9 @@ Today: F = F10 dialog, O = the original's own settings page, B = switches of a b
 
 | Heading | Order | Setting | Key | Today |
 |---|---|---|---|---|
-| Window | 1 | shown as: full screen or window | with its task | #534 |
-|  | 2 | monitor: which monitor shows the game | with its task | #535 |
-|  | 3 | resolution: the monitor's own or a smaller one | with its task | #536 |
+| Window | 1 | shown as: full screen or window | `window.ini` | F |
+|  | 2 | monitor: which monitor shows the game | `window.ini` | F |
+|  | 3 | resolution: the monitor's own or a smaller one | `window.ini` | F |
 |  | 4 | use of a wide window | `widescreen` | F |
 |  | 5 | size of the picture: the chosen step of enlargement | with its task | #454 |
 |  | 6 | wait for the screen | `vsync` | - |
@@ -138,7 +156,7 @@ Today: F = F10 dialog, O = the original's own settings page, B = switches of a b
 |  | 10 | own file before every turn end | `auto_save_every_turn` | F |
 |  | 11 | how many of these files | `autosave_slots` | F |
 |  | 12 | save and load at once | `quick_save` | F |
-|  | 13 | save during a battle | `save_in_battle` | #439 |
+|  | 13 | save during a battle | `save_in_battle` | F |
 | End of the turn | 14 | question about forgotten orders | `turn_warning` | F |
 |  | 15 | wait after every turn | `game_turn_wait` | O |
 |  | 16 | run turns | `run_turns` | F |
@@ -242,7 +260,7 @@ Today: F = F10 dialog, O = the original's own settings page, B = switches of a b
 |---|---|
 | `mode` | which game starts; a start parameter does the same |
 | `data_dir`, `save_dir` | folders, wrong ones lock the player out |
-| `window_size`, `fullscreen` | how the first window opens; the rows of #534 to #536 do it better (`fullscreen` becomes `start_as` there) |
+| `window_size`, `start_as` | how the first window opens; the rows "Window" on the page Graphics do it better (#534 to #536) |
 | `voice_volume` | does nothing: the game has no voices outside its films. The row comes back when it does something |
 | `log_detailed`, `log_level`, `log_modules`, `log_size`, `log_files`, `log_small_size`, `log_small_files` | for bug reports, explained in [`../logging.md`](../logging.md) |
 | `game_enemy_moves` | without effect, in the original too |
@@ -254,9 +272,9 @@ game, not in the file.
 
 ## Open
 
-1. Mods: dimmed (recommended) or a page that says that there are none yet.
-2. Options screen: seven buttons and one way back called "Return" (recommended), or eight buttons and "Cancel".
-3. German: all words of these menus German (recommended), or the painted English words with German ones between them.
+1. The owner's judgement of the look of all three menus, and whether Options and Mods get a row each in the main menu (recommended) or share one.
+2. The look of the pages (#540): drawn, not judged either.
 
 Not tried yet: heights above 480 rows, the opening with the larger monitor, French, Italian and Spanish words, and the menu over other screens than the map,
-whose colours it then has to take.
+whose colours it then has to take. The pictures use a trial of the lettering. The build uses `ui/lettering.*`: its styles for the game menu and the
+monitor must first be brought to the measures above; one for the console of the options screen is missing.
