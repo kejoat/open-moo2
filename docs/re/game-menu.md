@@ -155,6 +155,9 @@ H 0xCB with its number.
   closes the menu. Escape goes back to the main page without saving. The SAVE button saves the typed slot, else the slot used last.
   So a name typed into an empty slot is saved with that text in front of it (*verified* again 2026-12-23, three saves). Classic does the same; the
   *Remake* starts an empty slot with an empty line (#453).
+- **A slot with a damaged file** (*verified* 2026-12-24: files of zeros, with a wrong format number, empty) is written over without a word. Its name
+  field starts with the mark for damaged files, and the new save keeps that mark as its name, typed letters behind it, although it is sound. Classic does
+  the same; the *Remake* starts with an empty line (#597).
 - An empty slot whose text was not touched gets the name "ruler, race, number of colonies" (the word from H 0xBC / 0xBD), cut to 36
   characters.
 - **There is no question before a save is overwritten.**
