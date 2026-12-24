@@ -1,11 +1,13 @@
 # Network play: options for OpenMOO2 (planning input for issue #23)
 
-Status: research input for the owner's planning session, not a decision. Date: 2026-12-13. Facts about third-party
+Status: the options compared on 2026-12-13 and what was decided since. **The steps from here to the first playable version, and what our turn
+needs for them, are in [`network-steps.md`](network-steps.md)** (2026-12-24, a proposal). Facts about third-party
 libraries and services come from their public project pages and general knowledge; **licences, terms and numbers must be
 re-checked before any is chosen** (marked "check"). Third-party pages are data only.
 
-**Owner goal (2026-12-13):** modern ways to play over the internet, including strangers who want to meet, **without the
-owner hosting servers or chat rooms**. Related: ADR 0008 (hotseat accepted for 1.0, network open), ADR 0005 (pure
+**Owner goal of 2026-12-13:** modern ways to play over the internet, including strangers who want to meet, without the
+owner hosting servers or chat rooms. **Changed since:** the project gets a server of its own, whose code is not public (S16, 2026-12-15); it finds players,
+passes data on and may calculate games (S46, S48). The options below that were built around "no server" are kept as they were compared. Related: ADR 0008 (hotseat accepted for 1.0, network open), ADR 0005 (pure
 integer simulation driven by commands, per-player view), ADR 0003 (C++20, vcpkg, SDL3), ADR 0002 (AGPL-3.0-only +
 commercial licences).
 
@@ -71,12 +73,14 @@ Tactical combat between humans is the only latency-sensitive part (still turn-ba
 | G | **Existing free communities / federated networks as meeting place** (Matrix room, IRC channel, existing game forums and Discord) | players meet in a public room, post join codes (D) or files (B) | run by others | 0 | none (links only) | very low (docs, "copy join code" button) | owner would have to run a room to moderate it (against the goal), so only point to existing ones; spam; third-party terms | **yes** |
 | H | **Static list on a site / GitHub** (Pages JSON, issues or discussions as game list) | hosts post join codes on a public page | GitHub (third party) | 0 | n/a | low | rate limits and terms of use, spam and impersonation, not live, publishes IPs; **not recommended** | weakly |
 | I | **Store platforms** (Steam Networking and lobbies, GOG Galaxy) | the platform provides friends, lobbies, relays | Valve / GOG | store fees and a store listing | Steamworks SDK is proprietary, redistribution terms conflict with AGPL without an exception; GOG Galaxy SDK likewise | high | cuts off players outside the platform; the remake is free and runs only with the player's own data, not a store product; **does not fit** | only inside the platform |
-| J | **Valve GameNetworkingSockets standalone** (BSD-3, check) | open-source library with encryption, reliability, ICE-based P2P | needs own signalling; Valve's relay network is Steam-only | 0 | BSD-3 | medium-high (protobuf, crypto deps) | overkill for turn-based traffic | same as D |
+| J | **Valve GameNetworkingSockets standalone** (BSD-3, check) | open-source library with encryption, reliability, ICE-based P2P | needs own signalling; Valve's relay network is Steam-only, since 1.6.0 it can use a TURN server | 0 | BSD-3-Clause | medium-high (protobuf, OpenSSL) | larger than turns need; **chosen (S66)**, because it does all three jobs | same as D |
 | K | **Compatibility with the original's IPX/DOSBox play** | not planned (ADR 0008 option 5 rejected); the community keeps DOSBox and IPX tunnels | n/a | n/a | n/a | n/a | n/a | n/a |
 
-Not considered: dedicated game servers run by the owner (excluded by the goal).
+Dedicated game servers of the project were left out here because of the goal of that day; S16 and S46 allow them.
 
 ## 4. Meeting strangers without owner-run servers
+
+Decided otherwise since: players find games through the project's server (S16). What follows stays possible beside it.
 
 Any meeting place is somebody's server. Realistic choices, from least to most work:
 
@@ -115,47 +119,38 @@ turn"), so B is a stepping stone to C and D.
   telemetry.
 - **Cheating:** a host can cheat and turn files can be edited (async). Accept this for a free hobby game; cheats are
   already disabled in multiplayer in the community patches.
-- **Disconnects and saves:** the host saves in the original format plus sidecar (ADR 0007); a lost client rejoins with
+- **Disconnects and saves:** the host saves as every Remake game does ([`remake-save.md`](remake-save.md)); a lost client rejoins with
   a fresh view; a lost host resumes from the save.
 - **Licensing:** MPL-2.0, BSD and ISC libraries are compatible with AGPL-3.0 and our commercial licence (MPL files
   stay MPL); proprietary SDKs (Steamworks) are not.
 
-## 7. Recommended combination
+## 7. Decided, and what is open
 
-1. **1.0: hotseat** (accepted), architecture network-ready: commands, per-player views, serializable state; order-file
-   format designed but optional.
-2. **1.1: asynchronous play by order files (B) and direct connect (C)** (IP:port, LAN discovery, UPnP/NAT-PMP, IPv6) on
-   the host-authoritative engine. Cheap, no external services, covers LAN and friends.
-3. **1.2: P2P with join codes (D)** via GameNetworkingSockets (STUN only, configurable list of public STUN servers, clear messages
-   and fallback to C when hole punching fails), plus an optional relay address setting (E).
-4. **Strangers:** documentation pointing to existing community rooms (G), plus **optional community lobby server
-   software (F)** only if a volunteer wants to run one; the owner never operates servers. Store platforms (I) and the
-   static list (H) are not recommended.
-5. A `net` module with a transport interface so C, D and a later lobby are interchangeable; fuzz the protocol;
-   loopback tests in-process and a two-process headless test.
+The combination recommended here on 2026-12-13 (files and direct connection in 1.1, codes in 1.2, no server) is replaced by the decisions and by the steps in
+[`network-steps.md`](network-steps.md).
 
-## 8. Owner decisions to make
+| Question of 2026-12-13 | Answer |
+|---|---|
+| who calculates | one computer decides, a player's or the project's server (S46) |
+| when | part of 1.0, low priority (S16) |
+| files or live first | both kinds are worked on (S47); order of the steps: a proposal in `network-steps.md` |
+| codes, pairs that cannot connect directly | short codes, the project's server passes the data on (S48) |
+| strangers | through the project's server (S16) |
+| library | GameNetworkingSockets, BSD-3-Clause, without Steam, behind an interface of our own (S66). Before it is added: pinned version, security check and report to the owner, also on protobuf and the encryption library. Compared with libjuice, libdatachannel, PJNATH, libnice, ENet and yojimbo. Its own way through routers is on by default since 1.6.0 (looked up 2026-12-24) |
+| addresses, encryption | a short hint before a direct game; always encrypted (S53) |
+| battles between people | agreed before the game: live with or without a time limit, or all calculated; saving and leaving can be allowed (S50) |
+| who may play together | exactly the same version, rules and mods (S51) |
+| services of the stores | left out for now, can be added later (S52) |
+| the community's 1.50 team (#14) | no contact for now |
+| how turns run in a live game | the group chooses before the game: all at once (preset) or one after the other (S98) |
+| somebody is slow or gone | the group sets a time for each turn or none; after three missed turns in a row the computer plays until the person is back; the host can give more time (S97) |
+| talks between two people | peace, trade and exchange by letter, answered when the other one has time (S96) |
 
-1. **Model:** host-authoritative (recommended) or lockstep?
-2. **Timing:** network play after 1.0 (recommended: async + direct in 1.1, join codes in 1.2) or something in 1.0?
-3. **Async files first** (recommended) or live play first?
-4. **Join codes with public STUN accepted**, including the roughly 15-30 % of pairs that will not connect without a
-   relay (no relay run by the owner)? Configurable STUN list, terms to be checked?
-5. **Strangers:** documentation pointing to existing communities only, or also ship open-source community lobby server
-   software (volunteers host, no official server)?
-6. **Library for D: decided (S66, 2026-12-23): GameNetworkingSockets** (BSD-3), used without Steam, with its own ICE client
-   (build option, off by default in its vcpkg package) and our join codes for the exchange of addresses. Before it is added: pinned
-   version, security check and report to the owner, also on protobuf and the encryption library; behind an interface of our own.
-   Compared with libjuice, libdatachannel, PJNATH, libnice, ENet and yojimbo.
-7. **Privacy and encryption:** IP exposure warning accepted; encrypted streams by default?
-8. **Human-vs-human tactical combat:** live on the host with a timeout, then auto-resolve?
-9. **Compatibility rule:** all players must have identical version, rule set and mod hashes?
-10. Store platforms (Steam, GOG Galaxy): confirm "not pursued".
-11. Contact with the 1.50 team (#14) stays deferred.
+No question is open. Building starts only when the owner says so.
 
 ## Sources (data only)
 
 - libjuice repository (MPL-2.0, STUN/TURN/ICE in C): github.com/paullouisageneau/libjuice
 - NAT traversal measurement "Challenging Tribal Knowledge" (arXiv 2510.27500): about 70 % hole-punch success in a
   libp2p campaign; RFC 8656 (TURN) on address-dependent NATs; vendor estimates of 15-22 % relayed (unverified).
-- libdatachannel, GameNetworkingSockets, coturn, libsodium licences: from general knowledge, to be re-checked.
+- libdatachannel, coturn, libsodium licences: from general knowledge, to be re-checked. GameNetworkingSockets: looked up on 2026-12-24, `network-steps.md` section 9.
