@@ -187,8 +187,8 @@ constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
 constexpr std::array<OwnTexts, kBattleSwitchFields.size()> kBattleSwitchTexts{{
     // clang-format off
     {"battle_fast", {"Fast animations", "Schnelle Animationen"},
-        {"Tactical battles run faster. Like the ship initiative and the stop before a missile this can change how a battle goes, not only how it looks.",
-         "Taktische Kämpfe laufen schneller. Wie die Schiffsinitiative und der Halt vor Raketen kann das den Verlauf eines Kampfes ändern, nicht nur sein Aussehen."}},
+        {"Tactical battles run faster. Like the two lines beside it, this can change how a battle goes.",
+         "Taktische Kämpfe laufen schneller. Wie die Zeilen daneben kann das den Kampf verändern."}},
     {"battle_moves", {"Where a ship can move", "Wohin ein Schiff kann"},
         {"Shows the places the ship whose turn it is can reach.",
          "Zeigt die Felder, die das Schiff am Zug erreichen kann."}},
