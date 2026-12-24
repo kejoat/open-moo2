@@ -45,6 +45,7 @@ struct CombatRules {
     bool fix_damage_quirks = false;                  // fix.combat.damage_quirks
     bool fix_out_of_range_shot = false;              // fix.combat.out_of_range_reads
     bool fix_system_exact_damage = false;            // fix.combat.system_exact_damage
+    bool fix_raid_last_system = false;               // fix.combat.raid_last_system
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
 
     // A weapon's row; an unknown id gives zeros.
