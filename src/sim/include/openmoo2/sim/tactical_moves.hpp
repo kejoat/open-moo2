@@ -6,6 +6,7 @@
 // battle, byte for byte, with the missiles in flight and the random state. This is how a save keeps a running battle.
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,6 +51,8 @@ struct TacticalMoves {
     std::vector<TacticalMove> list{};
     // All zero: the screen is not larger than the original's. Never read by the rules.
     TacticalCameraMemory camera{};
+    // Result boxes of the last move that still wait for a click (#548); the screen keeps it. Never read by the rules.
+    int open_boxes = 0;
     // The battle that runs, while its screen is open.
     const TacticalState* state = nullptr;
 
@@ -74,8 +77,9 @@ struct PlayedMoves {
     std::string problem{};  // the moves do not belong to this battle
 };
 // Plays the moves on a battle that has just been set up. `played` holds the two screen switches at its start.
+// `before_last` is called before the very last move, so that a screen can listen to what that one brings.
 [[nodiscard]] PlayedMoves play_moves(TacticalBattle& battle, const TacticalMoves& moves, int max_rounds,
-                                     PlayedMoves played);
+                                     PlayedMoves played, const std::function<void()>& before_last = {});
 // One of the switches kept in the battle state (missile_warning, speed, shields).
 void set_battle_switch(TacticalState& state, TacticalMove::Kind which, bool on);
 

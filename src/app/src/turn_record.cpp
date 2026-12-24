@@ -18,6 +18,7 @@ namespace openmoo2::app {
 namespace {
 
 constexpr std::size_t kCheckDigits = 64;  // SHA-256 in hex
+constexpr int kMostBoxes = 64;            // result boxes one move of a battle can leave open
 
 // The numbers after a line's first word, all of them and nothing else.
 template <std::size_t N>
@@ -80,6 +81,9 @@ std::vector<std::string> format_turn_record(const TurnRecord& r) {
                 out.insert(out.end(), moves.begin(), moves.end());
                 if (s.given_up) {
                     out.emplace_back("given-up");
+                }
+                if (s.moves->open_boxes > 0 && &s == &r.steps.back()) {
+                    out.push_back(std::format("boxes {}", s.moves->open_boxes));
                 }
                 if (const sim::TacticalCameraMemory& view = s.moves->camera; view[0] != 0 && &s == &r.steps.back()) {
                     // The rows' numbers only from a taller screen: the line of a screen with 480 rows stays as it was.
@@ -156,6 +160,12 @@ Expected<TurnRecord, std::string> parse_turn_record(std::span<const std::string>
             r.steps.push_back({.kind = TurnStep::Kind::battle, .moves = std::make_shared<sim::TacticalMoves>()});
         } else if (all == "given-up" && battle != nullptr) {
             battle->given_up = true;
+        } else if (word == "boxes" && battle != nullptr) {
+            const auto v = numbers<1>(rest);
+            if (!v || (*v)[0] < 1 || (*v)[0] > kMostBoxes) {
+                return bad("no number of boxes");
+            }
+            battle->moves->open_boxes = (*v)[0];
         } else if (word == "camera" && battle != nullptr) {
             sim::TacticalCameraMemory& view = battle->moves->camera;
             if (const auto columns = numbers<sim::kTacticalCameraColumns>(rest)) {

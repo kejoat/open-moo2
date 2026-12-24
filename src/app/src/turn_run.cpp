@@ -423,7 +423,8 @@ private:
             std::make_unique<sim::TacticalBattle>(run->state, *run->combat, *run->rules, run->pictures, run->options);
         run->battle->on_colony_hits(run->colony_hits);
         const sim::PlayedMoves played = sim::play_moves(*run->battle, *step.moves, run->max_rounds,
-                                                        {.legal_boxes = run->legal_boxes, .grid = run->grid});
+                                                        {.legal_boxes = run->legal_boxes, .grid = run->grid},
+                                                        ui::keep_open_boxes(*run, step.moves->open_boxes));
         if (!played.problem.empty()) {
             throw TurnLeft{.lost = played.problem};
         }
@@ -433,7 +434,9 @@ private:
         if (step.given_up || (played.ended && (played.result == 0 || !run->battle->unsupported().empty()))) {
             return std::nullopt;
         }
-        if (played.ended) {
+        run->result = played.result;
+        // A battle that is over comes to the screen once more when its last result box still waited (#548).
+        if (played.ended && run->open_boxes.empty()) {
             take_end(ts, setup, *run);
             return played.result;
         }

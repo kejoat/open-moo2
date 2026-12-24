@@ -100,6 +100,10 @@ public:
     [[nodiscard]] std::size_t size() const noexcept { return frames_.size(); }
     [[nodiscard]] const TacticalFrame& front() const { return frames_.front(); }
     void pop() { frames_.pop_front(); }
+    // Result boxes that still wait for a click.
+    [[nodiscard]] int open_boxes() const noexcept;
+    // Keeps only the last `count` of the waiting boxes and no other frame (a loaded battle, #548).
+    void keep_boxes(int count);
     void clear();
 
     // Ships without a drive turn at the start of a side's turn, after the panel was drawn for the ship whose turn it

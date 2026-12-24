@@ -23,6 +23,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/audio/game_audio.hpp"
@@ -32,6 +33,7 @@
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/sim/tactical_events.hpp"
 #include "openmoo2/sim/tactical_moves.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
@@ -253,9 +255,16 @@ struct TacticalRun {
     std::shared_ptr<sim::TacticalMoves> moves{};
     std::unique_ptr<sim::TacticalBattle> battle{};
     int rounds = 0;
+    int result = 0;  // the winner when that battle is over already and only its last box is to be shown
+    // What made the boxes that still waited when the game was saved (#548), with the battle at that moment.
+    std::vector<std::pair<sim::TacticalEvent, sim::TacticalState>> open_boxes{};
     std::function<Transition()> menu{};         // Escape opens it (the game menu of the Remake); null = nothing
     std::optional<std::int32_t> time_of_day{};  // a clock that stands still for the tremble of fighters (tests)
 };
+
+// For sim::play_moves before the last move of a loaded battle: keeps in `run` what that move shows in a box, when
+// `open` of its boxes still waited for a click. None waited: an empty function.
+[[nodiscard]] std::function<void()> keep_open_boxes(TacticalRun& run, int open);
 
 // The set-up the screen draws for a battle state (viewer = the human side): sides, view, layer offsets, nebula, the
 // planet picture of the colony slot, the current ship as the selected one, and per record its owner, empire colour
@@ -339,6 +348,7 @@ private:
     void show_next_frame();
     void note_move(const sim::TacticalMove& move);
     void close_box_sound();  // the boarding box fades its sound out when it closes
+    void note_boxes();       // writes down how many boxes still wait, for a save
     void update();
     void finish_if_over();
     void scroll_at_edge();

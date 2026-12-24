@@ -122,7 +122,8 @@ void set_battle_switch(TacticalState& state, TacticalMove::Kind which, bool on) 
     }
 }
 
-PlayedMoves play_moves(TacticalBattle& battle, const TacticalMoves& moves, int max_rounds, PlayedMoves played) {
+PlayedMoves play_moves(TacticalBattle& battle, const TacticalMoves& moves, int max_rounds, PlayedMoves played,
+                       const std::function<void()>& before_last) {
     std::uint64_t done = 0;
     // One move; false when the battle cannot have had it.
     const auto play = [&](const TacticalMove& m) {
@@ -154,6 +155,9 @@ PlayedMoves play_moves(TacticalBattle& battle, const TacticalMoves& moves, int m
     };
     for (const TacticalMove& m : moves.list) {
         for (std::uint32_t n = 0; n < m.times; ++n) {
+            if (before_last && &m == &moves.list.back() && n + 1 == m.times) {
+                before_last();
+            }
             if (played.ended || ++done > kTacticalMaxMoves || !play(m)) {
                 played.problem = "move " + std::to_string(done) + " (" + TacticalMoves{.list = {m}}.lines().front() +
                                  ") does not fit the battle" + (played.ended ? ", which is over" : "");
