@@ -19,6 +19,8 @@ constexpr int kShipKind = 0x11, kShipOwner = 0x63, kShipMode = 0x64, kShipStar =
 constexpr int kStarX = 0x0F, kStarY = 0x11, kStarColonies = 0x38, kStarLeader = 0x42;
 constexpr int kPlanetStar = 2;
 constexpr int kColonyOwner = 0, kColonyCapitol = 0x13F;
+constexpr int kGifts = 0x2E, kGiftCount = 3;                       // leader record: technologies
+constexpr int kGovernment = 0x89F, kAppState = 0x117, kKnown = 3;  // player record
 constexpr int kIdle = 0, kAtWork = 1, kPooled = 2, kOffered = 4;
 constexpr int kTravelTurns = 5;
 
@@ -155,6 +157,42 @@ int leader_travel_turns(const TurnState& ts, const LeaderVisit& visit, PlayerId 
         return target == capital ? 0 : kTravelTurns;
     }
     return e.place == target ? e.timer : kTravelTurns;
+}
+
+// The technologies a hire would give, and those of the record the empire has already.
+LeaderGifts leader_gifts(const TurnState& ts, const TurnRules& rules, PlayerId player, int lid) {
+    LeaderGifts out;
+    const int me = static_cast<int>(player);
+    if (me >= ts.num_players || lid < 0 || lid >= kLeaderSlotCount) {
+        return out;
+    }
+    ResearchState tables;
+    tables.players = ts.players;
+    tables.num_players = ts.num_players;
+    tables.options = ts.options;
+    const Research research(tables, rules.research);
+    if (lid == rules.leaders.gov_gift_leader) {
+        const int government = ts.players.u8(me, kGovernment);
+        const auto kind = static_cast<std::size_t>(government / 2);
+        const auto& techs = rules.leaders.gov_gift_tech;
+        if (kind < techs.size() && research.may_get(me, techs[kind])) {
+            out.government = static_cast<std::uint8_t>(government + 1);
+        }
+    } else {
+        for (int i = 0; i < kGiftCount; ++i) {
+            const int tech = ts.leaders.u8(lid, kGifts + i);
+            if (tech == 0 || tech >= kResearchApps) {
+                continue;
+            }
+            const bool known = ts.players.u8(me, kAppState + tech) == kKnown;
+            if (known || research.may_get(me, tech)) {
+                out.techs.push_back({.tech = static_cast<std::uint8_t>(tech), .known = known});
+            }
+        }
+    }
+    OPENMOO2_LOG_TRACE("sim", "leader {} brings empire {} {} technologies, government {}", lid, me, out.techs.size(),
+                       out.government.has_value());
+    return out;
 }
 
 // The leader that waits for the empire's answer.

@@ -8,6 +8,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/leader_gifts.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 
 namespace openmoo2::ui {
@@ -118,8 +119,17 @@ Expected<std::shared_ptr<const LeaderOfferArt>, std::string> load_leader_offer_a
     return std::shared_ptr<const LeaderOfferArt>{std::move(art)};
 }
 
-// The sentence naming the technologies and the government a leader brings along (0xC760E).
+// The sentence naming the technologies and the government a leader brings along (0xC760E): all of the record.
 std::string leader_gift_text(Assets& assets, const sim::LeaderOfferView& offer) {
+    sim::LeaderGifts all{.government = offer.government};
+    for (const std::uint8_t tech : offer.gifts) {
+        all.techs.push_back({.tech = tech});
+    }
+    return leader_gift_text(assets, all, Language::english);
+}
+
+// The same sentence with a word behind what the empire knows already.
+std::string leader_gift_text(Assets& assets, const sim::LeaderGifts& offer, Language language) {
     constexpr std::size_t kEGiftHeader = 0xD0;   // before the first technology
     constexpr std::size_t kEGift = 7;            // one technology
     constexpr std::size_t kEGovernment = 0xCF;   // the government
@@ -127,7 +137,7 @@ std::string leader_gift_text(Assets& assets, const sim::LeaderOfferView& offer) 
     constexpr std::size_t kResearchFields = 83;  // the technology name list starts with the research fields
     auto e = assets.e_strings();
     auto names = assets.tech_names();
-    const std::vector<std::uint8_t>& gifts = offer.gifts;
+    const std::vector<sim::LeaderGift>& gifts = offer.techs;
     if ((gifts.empty() && !offer.government) || !e || !names) {
         return {};
     }
@@ -137,8 +147,11 @@ std::string leader_gift_text(Assets& assets, const sim::LeaderOfferView& offer) 
     };
     std::string out = gifts.empty() ? std::string{} : text(kEGiftHeader);
     for (std::size_t i = 0; i < gifts.size(); ++i) {
-        const std::size_t n = kResearchFields + gifts[i];
-        const std::string name = n < (*names)->size() ? (**names)[n] : std::string{};
+        const std::size_t n = kResearchFields + gifts[i].tech;
+        std::string name = n < (*names)->size() ? (**names)[n] : std::string{};
+        if (gifts[i].known) {
+            name += " " + leader_gift_known(language);
+        }
         out += i == 0 ? "" : ", ";
         out += format_game_text(text(kEGift), std::array<FormatArg, 1>{std::string_view{name}});
     }
@@ -179,6 +192,7 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
     if (mode == LeaderOfferMode::leaders_screen) {
         const std::array<FormatArg, 3> args{std::string_view{full}, row.cost, row.upkeep};
         text = format_game_text(art.texts.h_string(row.upkeep == 1 ? kHQuestionOne : kHQuestion), args);
+        text += gifts;  // Remake (#704): the sentence of the offer after a turn; the original has none here
     } else if (state == LeaderOfferState::question) {
         const std::array<FormatArg, 4> args{std::string_view{name}, row.cost, row.upkeep, gifts};
         text = format_game_text(art.texts.e_string(kEOffer), args);

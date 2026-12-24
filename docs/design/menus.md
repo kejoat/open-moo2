@@ -151,7 +151,6 @@ A rule option needs none of this: it appears in the Rules window by itself. The 
 | #701 | tax rate on the main screen | Interface, Galaxy map, at the end |
 | #702 | settlers in the turn summary | Interface, Messages, after the turn summary |
 | #703 | chance of a breakthrough | Interface, Lists and boxes, after the turns per project |
-| #704 | technology a leader brings | Interface, Leaders |
 | #705 | random number of opponents | no setting: a choice of the new game's own screen |
 | #706, #707 | two rules | the Rules window (Gameplay, rule changes) |
 | #454 | size of the picture | Graphics, Window, after the use of a wide window |
@@ -297,20 +296,21 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 24 | turn summary | `game_turn_summary` | O |
 |  | 25 | only for serious messages | `game_serious_reports` | O |
 |  | 26 | events as news | `game_event_news` | O |
-| Leaders | 27 | names on their map | `leaders_map_names` | F |
-|  | 28 | one leader in full | `leaders_card` | F |
-| Battle | 29 | where a ship can move | `battle_moves` | B |
-|  | 30 | shield sides | `battle_shields` | B |
-|  | 31 | grid | `battle_grid` | B |
-|  | 32 | weapons with numbers | `battle_numbers` | F |
-|  | 33 | special systems | `battle_specials` | F |
-|  | 34 | crew | `battle_crew` | F |
-|  | 35 | ships still to move | `battle_ships_to_move` | F |
-|  | 36 | systems of the target | `battle_target_systems` | F |
-|  | 37 | weapons of the target | `battle_target_weapons` | F |
-|  | 38 | crew of the target | `battle_target_crew` | F |
+| Leaders | 27 | technology a leader brings (#704) | `leaders_gifts` | - |
+|  | 28 | names on their map | `leaders_map_names` | F |
+|  | 29 | one leader in full | `leaders_card` | F |
+| Battle | 30 | where a ship can move | `battle_moves` | B |
+|  | 31 | shield sides | `battle_shields` | B |
+|  | 32 | grid | `battle_grid` | B |
+|  | 33 | weapons with numbers | `battle_numbers` | F |
+|  | 34 | special systems | `battle_specials` | F |
+|  | 35 | crew | `battle_crew` | F |
+|  | 36 | ships still to move | `battle_ships_to_move` | F |
+|  | 37 | systems of the target | `battle_target_systems` | F |
+|  | 38 | weapons of the target | `battle_target_weapons` | F |
+|  | 39 | crew of the target | `battle_target_crew` | F |
 
-38 rows, 7 headings.
+39 rows, 7 headings.
 
 ### Accessibility
 

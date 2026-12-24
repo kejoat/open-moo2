@@ -29,6 +29,20 @@ struct LeaderSkillLine {
     friend bool operator==(const LeaderSkillLine&, const LeaderSkillLine&) = default;
 };
 
+// What a leader brings along when hired now (#704): the technologies of the record without those the empire can never
+// have, and the government that leader 0x2F brings instead.
+struct LeaderGift {
+    std::uint8_t tech = 0;
+    bool known = false;  // the empire has it already: nothing is gained
+    friend bool operator==(const LeaderGift&, const LeaderGift&) = default;
+};
+struct LeaderGifts {
+    std::vector<LeaderGift> techs{};
+    std::optional<std::uint8_t> government{};
+    [[nodiscard]] bool empty() const noexcept { return techs.empty() && !government; }
+    friend bool operator==(const LeaderGifts&, const LeaderGifts&) = default;
+};
+
 // One listed leader.
 struct LeaderRow {
     std::uint8_t record = 0;  // leader record number 0..66
@@ -44,6 +58,7 @@ struct LeaderRow {
     // Turns to every post: by star for a colony leader, by ship slot for a ship officer (0 = there at once).
     std::vector<std::int8_t> travel{};
     std::vector<LeaderSkillLine> skills{};  // in the printing order: the kind's own skills first, then the common ones
+    LeaderGifts gifts{};                    // of a leader on offer; only the Remake shows them on the screen
 };
 
 // The colony leader at a star (the star line of the colony page) and the star map entry of the star.

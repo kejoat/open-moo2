@@ -42,9 +42,21 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
                             sim::Command{.player = session.viewer, .order = sim::AnswerLeaderOffer{.accept = hire}});
         answered();
     };
-    return ui::Transition::push(std::make_unique<ui::LeaderOfferScreen>(
-        *art, view.row, view.kind, ui::LeaderOfferMode::after_turn, view.treasury,
-        ui::leader_gift_text(*session.assets, view), std::move(answer)));
+    // The original names every technology of the leader; with the comfort the known ones are marked and those the
+    // empire can never have are left out (#704).
+    std::string gifts = ui::leader_gift_text(*session.assets, view);
+    if (session.comforts.leader_gifts) {
+        const auto turn_rules = session_turn_rules(session);
+        if (auto real =
+                save::to_leader_gifts(*session.save, session.viewer, view.row.record, *turn_rules, session.save_name)) {
+            gifts = ui::leader_gift_text(*session.assets, *real, session.language);
+        } else {
+            OPENMOO2_LOG_WARN("app", "leader offer: {}", real.error().message);
+        }
+    }
+    return ui::Transition::push(std::make_unique<ui::LeaderOfferScreen>(*art, view.row, view.kind,
+                                                                        ui::LeaderOfferMode::after_turn, view.treasury,
+                                                                        std::move(gifts), std::move(answer)));
 }
 
 }  // namespace openmoo2::app

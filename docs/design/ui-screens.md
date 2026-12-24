@@ -183,6 +183,8 @@ ship officers page, `c` colony page, Escape and the RETURN button leave (Enter d
 far, `commit`: send them as one `LeaderOrders` when the screen is left, `assets` for the boxes); without a host the screen only shows.
 What the Remake adds on a wide window (names on the map, list of posts, card, #469) is in `leaders_wide.cpp`, its switches come through
 `LeadersHost::extras` ([`widescreen.md`](widescreen.md) "The leaders screen").
+What a leader on offer brings along (#704, Remake only, every width) is in `leader_gifts.*`: `sim::LeaderRow::gifts` holds it, filled by
+`sim::leader_gifts` ([`comfort-features.md`](comfort-features.md)).
 The hire popup is `ui::LeaderOfferScreen` (`leader_offer_screen.*`), also used for the offer after a turn (`app/leader_offers.cpp`, armed by
 the turn prompts of the map). Data-gated test
 `tests/ui/leaders_screen_data_test.cpp` (`OPENMOO2_LEADERS_SCREEN_CASES`: lines `<save> <capture.png> [key=c] [click=x,y]

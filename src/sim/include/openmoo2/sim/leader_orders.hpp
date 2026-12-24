@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "openmoo2/sim/galaxy.hpp"
+#include "openmoo2/sim/leaders_screen_view.hpp"
 #include "openmoo2/sim/record_table.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -59,6 +60,10 @@ struct LeaderVisit {
 // capital's star, otherwise 5; back to the place it had when the screen opened the turns that were left then.
 [[nodiscard]] int leader_travel_turns(const TurnState& state, const LeaderVisit& visit, PlayerId player, int lid,
                                       int target);
+
+// What leader `lid` brings along when `player` hires it now (#704), by the rule of the hire itself (0x99223). Reads
+// only.
+[[nodiscard]] LeaderGifts leader_gifts(const TurnState& state, const TurnRules& rules, PlayerId player, int lid);
 
 // The leader waiting for the player's answer (player +0x5A1), or nullopt.
 [[nodiscard]] std::optional<int> pending_leader_offer(const TurnState& state, PlayerId player);

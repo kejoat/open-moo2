@@ -72,7 +72,8 @@ inline constexpr render::Point kLeaderScanLineAt{466,
 struct LeadersTexts {
     std::shared_ptr<const formats::StringTable> e{};
     std::shared_ptr<const formats::StringTable> h{};
-    std::string money_unit{"BC"};  // by the language of the data
+    std::shared_ptr<const std::vector<std::string>> tech_names{};  // may be missing: then nothing names a technology
+    std::string money_unit{"BC"};                                  // by the language of the data
 
     [[nodiscard]] std::string e_string(std::size_t number) const;
     [[nodiscard]] std::string h_string(std::size_t number) const;
@@ -203,10 +204,11 @@ struct PostsPlaces {
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
 // `wide_background`: the picture of the shown page in the layout's width; null = the original's. `labels`: the names
-// on the star map.
+// on the star map. `gifts`: the panels and the card name what a leader on offer brings along (#704).
 void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
                   const LeadersLayout& given = {}, const render::Framebuffer8* wide_background = nullptr,
-                  Language language = Language::english, std::span<const LeadersMapLabel> labels = {});
+                  Language language = Language::english, std::span<const LeadersMapLabel> labels = {},
+                  bool gifts = false);
 
 // The marker centre of star `index` on the small map.
 [[nodiscard]] render::Point leaders_star_at(const sim::LeadersView& view, std::size_t index,
@@ -218,6 +220,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
 [[nodiscard]] std::string leader_full_name(const LeadersTexts& texts, const sim::LeaderRow& row, std::size_t kind);
 
 // The skill lines of a panel or of the hire popup: icon, name and value, 17 pixels apart, the first text line at `at`.
+inline constexpr std::int32_t kLeaderSkillPitch = 17;
 inline constexpr std::array<std::uint8_t, formats::kFontColourSlots> kLeaderTextNormal{0x3D, 0x44, 0x43, 0x44,
                                                                                        0x44, 0x44, 0x44, 0x44};
 void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, const LeadersTexts& texts,
@@ -225,7 +228,7 @@ void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, con
                              const std::array<std::shared_ptr<const render::Sprite>, 27>& icons,
                              const std::vector<sim::LeaderSkillLine>& skills, render::Point at, std::int32_t width,
                              const std::array<std::uint8_t, formats::kFontColourSlots>& colours,
-                             bool without_percent = false);
+                             bool without_percent = false, std::int32_t pitch = kLeaderSkillPitch);
 
 // Who carries out the steps of a visit.
 struct LeadersHost {

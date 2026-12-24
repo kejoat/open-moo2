@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "openmoo2/ui/leader_gifts.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 
 namespace openmoo2::ui::leaders_parts {
@@ -36,12 +37,16 @@ void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll
 // The name and value of a skill as the panel prints them.
 std::string skill_value_text(std::int32_t format, std::int32_t value);
 
+// The lines of what a leader brings along (#704, leader_gifts.cpp), `at` = the corner of the first one.
+void draw_gifts(Surface& surface, const render::FontSet& fonts, const GiftPlaces& places, render::Point at,
+                const Colours& colours);
+
 // The names on the star map, the list of posts and the card (leaders_wide.cpp).
 void draw_map_labels(Surface& surface, const LeadersArt& art, const sim::LeadersView& view,
                      std::span<const LeadersMapLabel> labels);
 void draw_posts(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
                 const LeadersLayout& layout, Language language);
 void draw_card(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
-               const LeadersLayout& layout, Language language);
+               const LeadersLayout& layout, Language language, bool gifts);
 
 }  // namespace openmoo2::ui::leaders_parts
