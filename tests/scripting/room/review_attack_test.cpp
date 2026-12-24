@@ -150,6 +150,54 @@ TEST_CASE("script room review: the count of instructions is always the same", "[
     }
 }
 
+// #709: with no memory left for the text of an error, two wrong values were joined to the message. The room hides the
+// message in this case, so the function of Lua is asked directly.
+namespace {
+
+// An allocator that refuses one request and the second try after it.
+struct Refusing {
+    int requests = 0;
+    int refused = 0;  // number of the request, 0 = none
+
+    static void* allocate(void* user, void* block, std::size_t old_size, std::size_t size) {
+        auto& self = *static_cast<Refusing*>(user);
+        if (size == 0) {
+            std::free(block);  // NOLINT(*-no-malloc,*-owning-memory): Lua's allocator works like realloc
+            return nullptr;
+        }
+        if (block == nullptr || size > old_size) {
+            ++self.requests;
+            if (self.refused != 0 && (self.requests == self.refused || self.requests == self.refused + 1)) {
+                return nullptr;
+            }
+        }
+        return std::realloc(block, size);  // NOLINT(*-no-malloc,*-owning-memory)
+    }
+};
+
+}  // namespace
+
+TEST_CASE("script room review: an error without memory for its text", "[scripting][room][review]") {
+    static const std::string text(3000, 'x');
+    int out_of_memory = 0;
+    for (int at = 1; at < 12; ++at) {
+        Refusing memory;
+        lua_State* lua = openmoo2_lua_newstate(Refusing::allocate, &memory);
+        REQUIRE(lua != nullptr);
+        lua_pushcfunction(lua, [](lua_State* state) { return luaL_error(state, "%s", text.c_str()); });
+        memory.requests = 0;
+        memory.refused = at;
+        const int status = lua_pcall(lua, 0, 0, 0);
+        memory.refused = 0;
+        const std::string message = lua_type(lua, -1) == LUA_TSTRING ? lua_tostring(lua, -1) : "no text";
+        lua_close(lua);
+        INFO("request " << at << ", status " << status << ", message of " << message.size() << " bytes");
+        CHECK((status == LUA_ERRMEM || message == text));
+        out_of_memory += status == LUA_ERRMEM ? 1 : 0;
+    }
+    CHECK(out_of_memory > 0);
+}
+
 // #710: the script's own words stay harmless wherever they are shown.
 TEST_CASE("script room review: the words of an error are valid UTF-8", "[scripting][room][review]") {
     const EngineResult result = load("error('\\xFF\\xFE \\u{202E}abc\\u{200B}\\n\\27[31m', 0)");
