@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Every attack of attack_scripts.hpp against the real room, through the same engine that the game uses. Built only
-// with OPENMOO2_LUA.
+// Every attack of attack_scripts.hpp against the real room, through the same engine that the game uses.
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <chrono>
