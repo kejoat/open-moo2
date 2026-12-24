@@ -16,6 +16,7 @@
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -26,6 +27,7 @@
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;

@@ -11,6 +11,10 @@ namespace openmoo2::campaign {
 
 inline constexpr std::size_t kMaxTextFile = std::size_t{1024} * 1024;  // campaign.json and each file of texts
 
+// Whether one more problem of this kind is told: warnings and mistakes have a limit each, so that a file with many
+// warnings (a newer format, a language without its texts) never hides a mistake.
+[[nodiscard]] bool room_for(const std::vector<Problem>& problems, bool warning) noexcept;
+
 [[nodiscard]] bool is_text_key(std::string_view s) noexcept;
 [[nodiscard]] bool is_language(std::string_view s) noexcept;
 

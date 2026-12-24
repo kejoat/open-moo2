@@ -117,7 +117,7 @@ void Texts::read(std::string_view language, std::string_view json, std::string_v
                  std::vector<Problem>& problems) {
     const std::size_t before = problems.size();
     const auto problem = [&](std::uint32_t line, std::string text) {
-        if (problems.size() < kMaxProblems) {
+        if (room_for(problems, false)) {
             problems.push_back({.file = std::string{file}, .line = line, .text = std::move(text)});
         }
     };
@@ -221,7 +221,7 @@ std::string Texts::find(std::string_view key, std::string_view language) const {
 
 void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Problem>& problems) {
     const auto problem = [&](Problem p) {
-        if (problems.size() < kMaxProblems) {
+        if (room_for(problems, p.warning)) {
             problems.push_back(std::move(p));
         }
     };

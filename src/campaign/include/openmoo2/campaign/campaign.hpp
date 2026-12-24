@@ -31,7 +31,7 @@ inline constexpr std::size_t kMaxStations = 200, kMaxVariables = 256, kMaxLinks 
                              kMaxDesigns = 40, kMaxGroups = 64;
 inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
 inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
-inline constexpr std::size_t kMaxProblems = 50;  // the reader stops telling after so many
+inline constexpr std::size_t kMaxProblems = 50;  // so many mistakes and so many warnings are told
 
 // How hard the player wants it.
 enum class Level : std::uint8_t { easy, normal, hard };

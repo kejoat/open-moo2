@@ -379,3 +379,37 @@ TEST_CASE("campaign: the name of a place must fit into a star (#807)", "[campaig
     CHECK(contains(text, "21 characters"));
     CHECK_FALSE(contains(text, "text/en.json, line"));
 }
+
+TEST_CASE("campaign: many warnings never hide a mistake", "[campaign]") {
+    // A file of a newer format has any number of unknown keys; behind them stands a real mistake.
+    std::string keys;
+    for (int i = 0; i < 200; ++i) {
+        keys += "\"k" + std::to_string(i) + "\": 1, ";
+    }
+    const std::string newer = with(with(small_campaign(), "\"1.0\"", "\"1.7\""), "\"start\":", keys + "\"start\":");
+    const ReadResult good = read_campaign(newer);
+    CHECK(good.campaign);
+    CHECK(good.problems.size() <= 2 * kMaxProblems);
+    CHECK(contains(told(with(newer, "\"race\": 3", "\"race\": 77")), "\"race\" must be a whole number"));
+    CHECK(contains(told(with(newer, "\"to\": \"good\"", "\"to\": \"nowhere\"")), "nowhere"));
+    CHECK(contains(told(with(newer, "\"start\": \"first\"", "\"start\": \"nowhere\"")), "nowhere"));
+}
+
+TEST_CASE("campaign: a language without its texts does not hide a missing text", "[campaign]") {
+    // 60 messages, none translated into the first language, the last one missing in the default language as well.
+    std::string events, texts;
+    for (int i = 0; i < 60; ++i) {
+        const std::string n = std::to_string(i);
+        events += "{ \"id\": \"e" + n +
+                  "\", \"when\": { \"is\": \"turn_reached\", \"turn\": 3 }, \"then\": [{ \"do\": \"message\", "
+                  "\"text\": \"line." +
+                  n + "\" }] }, ";
+        texts += i < 59 ? "\"line." + n + "\": \"x\", " : "";
+    }
+    PackageFiles files = small_files(with(with(small_campaign(), "[\"en\", \"de\"]", "[\"de\", \"en\"]"),
+                                          "{ \"id\": \"hello\"", events + "{ \"id\": \"hello\""));
+    files.files[1].second = with(files.files[1].second, "{ \"title\"", "{ " + texts + "\"title\"");
+    const auto package = open_package(files);
+    REQUIRE_FALSE(package.has_value());
+    CHECK(contains(sentences_of(package.error()), "text/en.json, station first: the text line.59 is missing"));
+}
