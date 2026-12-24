@@ -33,7 +33,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 70 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 84 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -99,9 +99,9 @@ technologies up to 250 research points, 5 of them only with Tactical Combat on, 
 `src/save/src/new_game_state.cpp`, after the start fleets; the ship designs are then made once more. No effect on the
 other two levels.
 
-**Implemented:** every entry. Three battle fixes act through
+**Implemented:** every entry. The battle fixes act through
 `sim::TacticalOptions` (`fix.combat.explosion_draws`, `fix.combat.screen_independent_rules`,
-`fix.combat.immobile_ship_end`; [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9, L10; only the last is in
+`fix.combat.immobile_ship_end` and most of "Repairs of movement, boarding and display" below; [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9, L10; only the last is in
 Classic "Recommended"). With `fix.popup.colony_ship_count` off (Classic "None", Remake all off) the star system
 popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
 on = the real count (`app.cpp`, reads the option from the session sidecar). A stub (none today)
@@ -209,3 +209,27 @@ eight fixes of #239 (`tests/sim/rule_fixes_2_test.cpp`, `tests/sim/galaxy_genera
 `opt.galaxy.no_orion` also acts through the council and score rules (#197): `CouncilRules::no_orion` makes the Orion
 bonus of the vote leaning not apply, and `EndgameRules::no_orion` (via the overload `apply_rule_fixes(EndgameRules&,
 ids)`, to be called where the score is computed once the score screen exists) removes the Orion score entry.
+
+## Repairs of movement, boarding and display (#720 to #740)
+
+What 1.31 does and how it was checked: [`../re/original-bugs.md`](../re/original-bugs.md) 2.5. Code: `src/sim/src/tactical_fixes.cpp` (options of `TacticalOptions`), four flags of
+`CombatRules`, one of `TurnSmallRules`; `apply_rule_fixes`, `tactical_options_from`. Tests: `tests/sim/tactical_fixes_test.cpp`, each without and with the switch. All are on in the Remake's
+"Recommended"; in Classic only `fix.combat.battle_signs` is in "Recommended", because the others change what happens in a battle or how a turn goes on. None changes the order or the
+number of random draws by itself; after a repaired result a battle goes on differently, of course.
+
+| Id | With the fix | Computer player |
+|---|---|---|
+| `fix.combat.sphere_reach` | the weapons 13, 36 and 44 can be aimed at exactly what their blast reaches (middle to middle, half the width of the blast's picture); the blast itself is not changed | rates and picks targets by the same test; where it thinks about other ranges, the old rule stands |
+| `fix.combat.planet_range` | distance to the planet slot by its real squares, for ships, points and missiles, in both directions; so beams, bombs, boarding range and point defence of the planet are the same on all sides | the same functions |
+| `fix.combat.jump_reach` | special 0x21 jumps 20 squares on each axis at most; cells farther away are legal when the ship can pay for the flight, then it flies and keeps its jump | the same move grid |
+| `fix.combat.jump_breaks_beam` | after a jump, beams of and at the ship let go above range band 4, as after a flight | - |
+| `fix.combat.battle_signs` | display and sound only: the word for a ship that cannot move goes by the speed now (`combat_speed`); a weapon that is switched off has the colour of "off" without ammunition, too; missiles and fighters are drawn towards their target when the stored facing is off by more than one step; the cry only with a leader on the ship. One switch, because nobody would want one sign without the others | - |
+| `fix.combat.black_hole_retreat` | the speed is worked out before a retreat is carried out, which takes back the order of a ship that cannot move | the same |
+| `fix.combat.captured_retreat` | a ship that is taken while it turns to its edge stays | - |
+| `fix.combat.system_exact_damage` | a special breaks at 0 points, not below | - |
+| `fix.combat.raid_last_system` | the only part left has the weight 1 instead of 0 | - |
+| `fix.combat.capture_crew` | both crews' boarding column counts in a capture, as in a raid; the box after the fight shows it | its estimate counts the crews already in 1.31 |
+| `fix.combat.broken_weapon_fires` | a hit that breaks units of a weapon takes their loaded shots along | - |
+| `fix.combat.ship_without_shots` | after its last step a ship waits when it has no weapon that could ever fire again, or can board somebody now. Ships that have only fired this turn end by themselves as before | - |
+| `fix.combat.turn_missile_warning` | with the player's missile warning on, an ordered turn stops one step before a missile hits; a click on the warning lets the next turn go all the way | turns of the computer and of AUTO are not stopped |
+| `fix.invaders.bomb_arc` | the bombs of the invaders' two largest ships get every arc; ships that a save holds keep theirs | - |

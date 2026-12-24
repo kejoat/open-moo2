@@ -9,9 +9,11 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "tactical_cases.inc"
@@ -492,11 +494,10 @@ TEST_CASE("battle repairs: the invaders' bombs fall in every direction (#740)", 
     CHECK_FALSE(rules.small.fix_invader_bomb_arc);
     apply_rule_fixes(rules, std::vector<std::string>{"fix.invaders.bomb_arc"});
     CHECK(rules.small.fix_invader_bomb_arc);
-    const EmpireLayout& layout = layout_of(RecordTable(kPlayerRecordSize, 8));
     for (int size = 0; size < 5; ++size) {
         CAPTURE(size);
-        const auto before = invader_design(layout, size, 2, "X", nullptr);
-        const auto after = invader_design(layout, size, 2, "X", nullptr, true);
+        const auto before = invader_design(kLayout8, size, 2, "X", nullptr);
+        const auto after = invader_design(kLayout8, size, 2, "X", nullptr, true);
         for (std::size_t at = 0; at < before.size(); ++at) {
             CAPTURE(at);
             const bool arc = at >= 0x1C && at < 0x5C && (at - 0x1C) % 8 == 4 && before[at - 4] == 0x18;
