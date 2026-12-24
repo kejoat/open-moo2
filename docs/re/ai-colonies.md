@@ -103,8 +103,10 @@ goods or empty gets a choice (`ai_assign_colony_building`); the empire planner (
 (ids 1, 11, 14, 18 and everything above 47 weigh 0; the weight is clamped to 1..1000, 0 when not positive). The score reads: n = 0
 below a treasury of 1500, else isqrt(bc net / 64) capped at 10; four per-(star, empire) counters of the AI data pass (s0..s3) and the
 7-byte colony record (r1 = population limit of the dominant race, r2 = no-food flag, r4 = tolerance flag, r5 = priority (enemy ship arriving), all from the data pass, 6a); the personality byte as five 0/1 flags (1, 3, 4, 5); a
-pressure flag Z (hypothesis: a wanted building's tech is known while the colony or its neighbours are weak; when Z holds and the
-priority flag is 0 many weights are 0); the population, the colony's industry and food net, the planet's gravity class and kind.
+flag Z = **something more urgent can be built**: a barracks (building 22 or 2) is missing although its technology is known and the government is one of the
+forms 0 to 3, whose people grumble without one, or building 7 is missing although its technology is known and the planet's mineral class is below 3; while Z holds and the
+priority flag is 0 about two thirds of the weights are 0 (*verified (oracle)* 2026-12-24, #920: six colonies, 30 to 37 buildings with a weight without Z, 10 to 14 with it; government 4
+or mineral class 3 take the reason away); the population, the colony's industry and food net, the planet's gravity class and kind.
 The formulas are listed in the model (one branch per id; ids with equal formulas share it: 8 and 41; 23 and 24; 26, 27, 42, 47; 5, 13
 and 32; 20 and 31; 29 and 39; 21 and 43; 37 and 46). Typical shapes: weighted sums of the four counters (x1..x16) plus 10 x priority,
 plus 1 x the empire's "freighter shortfall" for the transport ids, plus n, plus personality bonuses (2 for flag 5 at kind-1 planets,
@@ -239,11 +241,6 @@ themselves are ported in 6g (`ai_worth.py`).
 
 ## 6f. What is still open
 
-- The data pass check (`check_ai_data.py`) still uses stand-ins for the helpers of 6g inside the whole pass: the pass itself
-  is not yet composed from them (the helpers are checked one by one, 6g). The C++ data pass composes them (#141 part 4a) and
-  matches the recorded turns draw for draw. The table fills that call them are not ported: the
-  ship strength tables, the per-ship trip turn table, the "possible strengths" sums and the stage weight tables (the parts of the
-  data pass between the colony records and the surrender step).
 - The planner's refit weight is always 0 in 1.31 (dead code); that branch is not ported.
 - The address alignment of the colony table (section 7) is still a hypothesis.
 - The generator draws of the planner cannot be placed between the saves of a turn pair (AI fleet moves and other steps draw too); the turn pairs check instead whether the picked item has a weight (section 8), and the live harness

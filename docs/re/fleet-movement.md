@@ -112,7 +112,7 @@ oracle stand-in are gone). *Verified 2026-12-15*: the routine oracle runs 0xeb7f
 map, start = end now and then; about 20 % of the cases are blocked) and through the planner, 0 mismatches over 1500 cases on two
 seeds; the negative control (radius 40 in the model) fails.
 
-## Turn order of the end-of-turn sequence (static, 0x136b3)
+## Turn order of the end-of-turn sequence (0x136b3; *verified*, [`turn-sequence.md`](turn-sequence.md))
 
 The movement pass 0xffeea runs early; later come, in this order: the battle search 0xe9d62 (it ends with the retreat pass), the
 leader / event steps, the **supply recall 0xed8bf**, and last the contact recalculation 0xeb192. So ships ordered back by a
@@ -159,7 +159,8 @@ the lane flags): the old statement "ships are never stopped for range" holds onl
   *Verified live 2026-12-15* (GUI move order, below): after the turn the star's `arrived` bit was cleared and `visited` set.
 * **Colony ship landing**: arrival does not colonize. A colony ship that arrives at a star with a free planet makes the game open a
   planet-selection popup (title names the colony ship and the system) for the human at the next refresh (*verified live 2026-12-15*, the turn click does not
-  finish before the popup is closed); the AI lands its colony ships from its own fleet planner (0x10192b, not read).
+  finish before the popup is closed); a computer empire settles in turn step 15 (0xE67F6, before the ships of this turn move: a
+  colony ship or a building 11 at a star it holds alone; [`turn-sequence.md`](turn-sequence.md); an older note named the spies' routine by mistake).
   **With a colonise order** (planets list, ship word +0x24 = 1, +0x1C = planet; #202, *verified live 2026-12-17*, English 1.31): a ship
   that is **on its way** and arrives in the turn gets no planet popup; after the turn the game asks a question naming the
   preselected planet (YES / NO). YES founds the colony on that planet at once (colony slot reserved for the empire, planet and star
@@ -169,27 +170,27 @@ the lane flags): the old statement "ships are never stopped for range" holds onl
   the colony ship and the outpost ship: [`colonise-question.md`](colonise-question.md). The remake's turn founds nothing; the
   question (`sim::colonise_questions`) and the answer command `ColoniseShip` do.
 * **Contact**: not an arrival effect. The pair contact and the "known" markers are recomputed every turn from the colonies and their
-  ranges (0xeb192, `contact_recalc`; diplomacy.md); fleets meeting at a star do not create contact (hypothesis from the code, not
-  tested live).
+  ranges (0xeb192, `contact_recalc`; diplomacy.md); fleets meeting at a star do not create contact (*verified (oracle)*
+  2026-12-24, #920: all 15 ships of five empires put at one star changed no contact).
 * **Combat trigger**: the battle search 0xe9d62 builds per star the presence of every empire (ships in orbit with a flag per ship kind,
   colonies, ships arriving this turn), keeps the stars where more than one empire is present, shuffles them, and per star
   lets the human choose a target (select-combat dialog) or the AI choose (0xe7dca) before calling the battle outcome 0xe938c; the
-  loser's ships get mode 9 (0xe6caa) and leave in the retreat pass at the end of the search (combat.md section 8). Static; not ported
-  (it needs the AI target choice and the battle itself).
+  loser's ships get mode 9 (0xe6caa) and leave in the retreat pass at the end of the search (combat.md section 8). Ported and *verified (oracle)*
+  ([`turn-sequence.md`](turn-sequence.md) section 9).
 
-## Speed and range of an empire (0x10038c, run when a technology is gained and by one more research routine; static call sites)
+## Speed and range of an empire (0x10038c, run whenever a technology is gained and at the set-up of a new game; no other caller)
 
 * **Parsecs per turn** (`+0x5A0`) = by the best drive the empire knows (drive 1..6 -> 2, 3, 4, 5, 6, 7 parsecs; the engine
   table's last column), +2 with the fast-ships trait. `+0x59F` = the best drive number.
 * **Supply range** (`+0x324`, *formerly mislabelled `ai_strength` in save.md*) = by the best fuel cell known (tech state 3): 4, 6,
   9, 12 or 255 parsecs (unlimited), 0 without. Rule values: [`rule-tables.md`](rule-tables.md), tables `engines`, `fuel_cells`.
-* The original keeps no fuel per ship; the only "fuel" is this range test at order time (hypothesis from the code: no field is
-  decremented per turn). **A ship that is already on its way is never stopped for range**, only the order is refused; ships parked beyond the range are recalled each turn (section Supply recall).
+* The original keeps no fuel per ship; the only "fuel" is this range test at order time (*verified (oracle)* 2026-12-24, #920:
+  the moves of 31 ships changed their mode, star word, place, turns left and the computer's mission byte, nothing else). **A ship that is already on its way is never stopped for range**, only the order is refused; ships parked beyond the range are recalled each turn (section Supply recall).
 
 ## Recomputed eta (0x10041c)
 
-Called with "skip nobody" (-1) after a technology is gained (the gain routine and one more research routine) and from two colony
-routines (a building changes; static call sites, hypothesis for the reason), and with an empire number to refresh the others: for every ship of another empire in mode 1 or 2
+Called (four callers, all read 2026-12-24) when building 45 is finished or lost and when a colony changes its owner, by surrender or conquest.
+With an empire number it refreshes the others: for every ship of another empire in mode 1 or 2
 (last to first) `trip_left` = the number of one-turn steps from its present position with its own `trip_speed` and nebula flag.
 So the arrival turns shown for fleets follow a speed or building change at once. The movement pass itself is called once from the end-of-turn sequence (0x136b3).
 
@@ -221,7 +222,7 @@ predicts: mode 2, 1000 + star, speed 2, 2 turns left; the model's trip planner (
 speed. After turn 1 the ships stood at the position the model computes, after turn 2 they were in orbit at the star
 (`movement_pairs`: 7/7 and 2/2 moving ships equal in position, mode, trip and turns left, both turns). Star masks after arrival: `visited` set, `arrived` consumed by the arrival popup.
 
-*Interception*: no meeting test exists in the movement code (static) and none in the live case: an AI ship was edited onto a
+*Interception*: no meeting test exists in the movement code and none showed in the live case: an AI ship was edited onto a
 point from which its one-turn step ends exactly at the human fleet's end point; after the turn both stood at the **same point
 between stars**, nothing happened (no dialog, no stop, no battle), and the model equalled the game for every moving ship. Fleets
 can therefore pass or share a point in deep space unhindered; battles are only searched at stars.
@@ -259,8 +260,6 @@ therefore fixed in that run: the nebula pictures (none) and the hyperspace-flux 
 
 * Not run live: a move order from between stars across a black hole (needs a redirect of a ship in flight by GUI; the path test itself is
   oracle-verified, see Black hole path test).
-* The battle search 0xe9d62 (presence tables, star order, attacker choice) and the AI colony landing are read only at the level above;
-  the special-star effect (0x233b8) is another routine.
 * Monster roaming and the AI's choice of destinations (AI planners call the planner above like the human screens do).
 * Retreats are ported (section Retreat pass); the **order in which battle losers of different stars retreat** follows the ship slots
   (last to first) in one pass at the end of the battle search; combat tests have only covered single battles live.
