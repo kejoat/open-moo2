@@ -75,7 +75,7 @@ folder, an image or a drive, Enter imports or continues, Esc leaves; the mouse d
 The screen speaks English or German like the rest of the program (`--language en|de`, the settings, else the system's
 language), and so does everything the importer says itself (errors, notes, differences).
 
-**Another copy later.** In the Remake, the settings screen (F10, group "Game") has the row **Other copy of the game...**.
+**Another copy later.** In the Remake, the page Interface of the settings (F10) has the row **Other copy of the game...**.
 It asks first: the running game is saved to the auto-save slot (when a game is running), then the import screen opens
 over the game, in the same window. If the game you imported is older than 1.31, it stands first in the list: add the
 patch, press **Import**, and it becomes version 1.31; the disc is not needed again. **Cancel** (Esc) goes back with nothing changed. After an import the only way on is

@@ -55,6 +55,7 @@ openmoo2_add_module(app
         src/replay_screen.cpp
         src/save_slots.cpp
         src/settings_effects.cpp
+        src/settings_host.cpp
         src/settings_store.cpp
         src/leader_offers.cpp
         src/ship_design_flow.cpp

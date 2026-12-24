@@ -14,6 +14,7 @@
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
+#include "openmoo2/ui/settings_pages.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 
 using namespace openmoo2;
@@ -241,12 +242,13 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
     const ui::NativePainter painter(surface, (*metal)->palette, (*metal)->fonts.get());
     const ui::TextLook body{.font = 2};
     for (const Language lang : {Language::english, Language::german}) {
-        const std::int32_t value_left = ui::settings_volume_rect(0).x;
-        const std::int32_t label_left = ui::kSettingsPanel.at.x + ui::kMetalLabelX;
+        const ui::SettingsLayout at;
+        const std::int32_t value_left = at.volume(0).x;
+        const std::int32_t label_left = at.panel().at.x + ui::kMetalLabelX;
         for (const ui::SettingRow& row : ui::settings_rows()) {
             INFO("setting: " << row.label.in(lang));
             const std::int32_t label = painter.width(body, row.label.in(lang));
-            std::int32_t room = ui::settings_line_rect(0).x + ui::settings_line_rect(0).w - label_left - 8;
+            std::int32_t room = at.line(0).x + at.line(0).w - label_left - 8;
             if (row.kind == ui::SettingKind::volume) {
                 room = value_left - label_left - 8;
             }
@@ -258,6 +260,11 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             }
             CHECK(label <= room);
             CHECK(painter.wrap(body, row.help.in(lang), 318).size() <= 3);
+        }
+        for (const ui::SettingsPageInfo& page : ui::kSettingsPages) {
+            INFO("page: " << page.name);
+            CHECK(painter.width(body, page.title.in(lang)) <= at.line(0).x + at.line(0).w - label_left - 8);
+            CHECK(painter.wrap(body, page.about.in(lang), 318).size() <= 3);
         }
         for (const ui::KeyHelp& line : ui::key_help()) {
             INFO("key: " << line.english);

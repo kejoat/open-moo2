@@ -95,9 +95,8 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
 
 ## Settings screen
 
-Five more rows of switches (F10, Modern): "Map: scanner range", "Map: colony counts", "Map: fleet ship counts",
-"Map: arrival turns", "List: pop and growth"; the second group is on the page behind "More...". Changes apply at once because the screens read the settings at every
-drawing.
+All are switches of the page Interface (F10, Modern), under "Galaxy map" and "Lists and boxes" ([`menus.md`](menus.md)). Changes apply at
+once because the screens read the settings at every drawing.
 
 ## Tests
 

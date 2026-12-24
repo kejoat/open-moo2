@@ -45,6 +45,11 @@ struct RulesLine {
 // The group an option is listed in, from the area in its id, and the groups' titles.
 [[nodiscard]] std::size_t rules_group(std::string_view id) noexcept;
 [[nodiscard]] Bilingual rules_group_title(std::size_t group) noexcept;
+[[nodiscard]] Bilingual rules_preset_title(sim::RulePreset preset) noexcept;
+
+// Where the rules window stands: a step before a new game, on the page Gameplay of the settings for the next new game,
+// or there in a running game, whose rules can only be read (#540).
+enum class RulesUse : std::uint8_t { new_game, settings, reading };
 
 // The rules window before a new game: presets, bug fixes and rule changes.
 class RulesScreen final : public Screen {
@@ -77,6 +82,8 @@ public:
     void show_page(RulesPage page);
     // Remake, new game only: a third button (key G) opens the window of the generator's stepped settings (#169).
     void offer_galaxy_settings();
+    // Opened from the settings: another word on the button, or nothing can be switched and only Back is there.
+    void set_use(RulesUse use);
     [[nodiscard]] Language language() const noexcept { return language_; }
 
 protected:
@@ -117,6 +124,7 @@ private:
     ButtonRow buttons_;
     FrameSides sides_;
     bool galaxy_offered_ = false;
+    RulesUse use_ = RulesUse::new_game;
 };
 
 // Layout (screen pixels), shared by the screen and the tests.

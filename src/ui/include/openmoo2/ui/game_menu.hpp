@@ -162,6 +162,7 @@ public:
     [[nodiscard]] bool takes_text() const noexcept override { return state_.edit.has_value(); }
     [[nodiscard]] ScreenHelp help() const override { return help::game_menu(state_.page, art_->main_menu); }
     [[nodiscard]] bool opaque() const noexcept override { return art_->main_menu; }
+    [[nodiscard]] bool gives_place() const noexcept override { return !art_->main_menu; }  // to a page of settings
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {

@@ -2,19 +2,18 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The settings of the window (#536, docs/design/display.md): full screen or window, the monitor, the resolution or
-// window size. A block of its own with its rows, texts, notes and logic, so that any page of the settings can show it.
+// window size. A block of its own with its rows, texts, notes and logic; the page Graphics shows it.
 // The rows act at once on platform::DisplayControl; what they set is remembered with the window, and in the
 // configuration file where that names a value (display_store.hpp, keep_display_choice).
 #include <cstddef>
 #include <functional>
 #include <optional>
-#include <span>
 #include <string>
 #include <vector>
 
 #include "openmoo2/app/display_store.hpp"
 #include "openmoo2/platform/display_control.hpp"
-#include "openmoo2/ui/settings_screen.hpp"
+#include "openmoo2/ui/settings_rows.hpp"
 
 namespace openmoo2::app {
 
@@ -35,6 +34,8 @@ public:
     [[nodiscard]] const std::vector<ui::SettingRow>& rows() const noexcept { return rows_; }
     // Monitors and sizes as they are now: F11, a dragged window or a new monitor change them while the page is open.
     void refresh();
+    // Puts the choices of today into a page's copies of these rows.
+    void refresh(std::vector<ui::SettingRow>& page);
     // What to say about a row in place of its explanation; nothing for rows of others.
     [[nodiscard]] std::optional<ui::Bilingual> note(const ui::SettingRow& row) const;
 
@@ -50,21 +51,6 @@ private:
     std::vector<std::string> texts_;   // what the labels point to
     std::vector<ui::SettingChoice> monitors_;
     std::vector<ui::SettingChoice> size_choices_;
-};
-
-// A page of the settings: `others` with the block at the head of the group "Display".
-class PageWithDisplay {
-public:
-    PageWithDisplay(platform::DisplayControl& display, bool start_is_set, std::span<const ui::SettingRow> others,
-                    DisplayRows::Chosen chosen = {});
-    [[nodiscard]] std::span<const ui::SettingRow> rows() const noexcept { return rows_; }
-    [[nodiscard]] const DisplayRows& block() const noexcept { return block_; }
-    void refresh();
-
-private:
-    DisplayRows block_;
-    std::vector<ui::SettingRow> rows_;
-    std::size_t first_ = 0;
 };
 
 // The name of a monitor for the page: its place in the list, then its name as far as the game's letters and the room

@@ -513,6 +513,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
     return std::unique_ptr<ui::Screen>{std::move(menu)};
 }
 
+// The last choice of this mode is offered again (#194); ids that no longer exist or cannot be enabled any more are
+// dropped, and the default preset is the fallback.
+std::vector<std::string> remembered_rules(const Session& session, sim::RuleMode mode) {
+    const auto registry = sim::rule_option_registry();
+    const auto& remembered = mode == sim::RuleMode::classic ? session.last_rules_classic : session.last_rules_remake;
+    if (!remembered) {
+        return sim::preset_options(registry, mode, sim::default_preset(mode));
+    }
+    std::size_t dropped = 0;
+    std::vector<std::string> out = sim::sanitize_rule_options(registry, mode, *remembered, &dropped);
+    if (dropped > 0) {
+        OPENMOO2_LOG_DEBUG("app", "remembered rule choice: {} option(s) no longer available were dropped", dropped);
+    }
+    return out;
+}
+
 // The new-game options screen; after it the rules window, then the race selection.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const Options& options, Session& session) {
     return open_new_game_options(options, session, nullptr);
@@ -543,23 +559,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
             const sim::RuleMode mode =
                 session.game_mode == save::SidecarMode::classic ? sim::RuleMode::classic : sim::RuleMode::remake;
             const auto registry = sim::rule_option_registry();
-            // The last choice of this mode is offered again (#194); ids that no longer exist or
-            // cannot be enabled any more are dropped, and the default preset is the fallback.
-            const auto& remembered =
-                mode == sim::RuleMode::classic ? session.last_rules_classic : session.last_rules_remake;
-            std::vector<std::string> initial;
-            if (remembered) {
-                std::size_t dropped = 0;
-                initial = sim::sanitize_rule_options(registry, mode, *remembered, &dropped);
-                if (dropped > 0) {
-                    OPENMOO2_LOG_INFO("app",
-                                      "remembered rule choice: {} option(s) no longer "
-                                      "available were dropped",
-                                      dropped);
-                }
-            } else {
-                initial = sim::preset_options(registry, mode, sim::default_preset(mode));
-            }
+            std::vector<std::string> initial = remembered_rules(session, mode);
             // The Rules window opens over the options screen; Accept goes on to the race selection.
             auto window = std::make_unique<ui::RulesScreen>(
                 std::move(*rules_art), registry, mode, std::move(initial),

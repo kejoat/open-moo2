@@ -71,7 +71,8 @@ bool tutorial_may_offer(const Options& o, bool classic) {
     if (o.tutorial_offer) {
         return !classic;  // a test asks for it (--tutorial-offer)
     }
-    return !classic && !run_by_machine(o) && o.load.empty() && o.tactical.empty() && !o.settings_screen;
+    return !classic && !run_by_machine(o) && o.load.empty() && o.tactical.empty() && !o.settings_screen &&
+           o.settings_page.empty();
 }
 
 // What the tutorial's steps look at, read from the game.

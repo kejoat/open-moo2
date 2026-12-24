@@ -18,7 +18,7 @@ Entwicklungsstand.
 
 - **Beim ersten Start:** auf der Seite nach dem Import die Zeile **Farbenblindheit** anklicken (oder `0` drücken), bis deine
   Art dort steht.
-- **Später:** mit `F10` die Einstellungen öffnen, Gruppe **Barrierefreiheit**, erste Zeile. Es wirkt sofort, auch im
+- **Später:** mit `F10` die Einstellungen öffnen, Seite **Barrierefreiheit**, erste Zeile. Es wirkt sofort, auch im
   laufenden Spiel.
 - **In der Datei** `openmoo2.ini`: `access_colour_sight = red_green` (oder `blue_yellow`, `none`, `normal`).
 

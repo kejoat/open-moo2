@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The settings dialog (#161, #233): its table of rows, the layout, clicks, keys and scrolling. No game data: without
-// pictures the screen works the same and draws nothing.
+// The settings dialog and its pages (#161, #233, #540): the rows, the layout, clicks, keys and scrolling. No game data:
+// without pictures the screen works the same and draws nothing.
 #include "openmoo2/ui/settings_screen.hpp"
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <map>
+#include <set>
 #include <string_view>
+
+#include "openmoo2/core/setting_places.hpp"
+#include "openmoo2/ui/settings_pages.hpp"
 
 using namespace openmoo2;
 using ui::SettingKind;
@@ -36,13 +41,27 @@ render::Point middle(render::Rect r) {
     return {r.x + r.w / 2, r.y + r.h / 2};
 }
 
-// The dialog's row with that English label.
-const ui::SettingRow& row_named(std::string_view english) {
+// The row of a key.
+const ui::SettingRow& row_of(std::string_view key) {
     const auto& rows = ui::settings_rows();
-    const auto it =
-        std::find_if(rows.begin(), rows.end(), [&](const ui::SettingRow& r) { return r.label.en == english; });
+    const auto it = std::ranges::find(rows, key, &ui::SettingRow::key);
+    INFO(key);
     REQUIRE(it != rows.end());
     return *it;
+}
+
+// All six pages below each other: a long list with every row and heading.
+ui::SettingsList all_pages() {
+    ui::SettingsList list{.title = {"All", "Alle"}};
+    for (const ui::SettingsPageInfo& page : ui::kSettingsPages) {
+        for (ui::SettingRow& row : ui::page_rows(page.page, ui::settings_rows())) {
+            list.rows.push_back(std::move(row));
+        }
+    }
+    return list;
+}
+ui::SettingsList one_page(ui::SettingsPage page) {
+    return {.title = ui::settings_page_info(page).title, .rows = ui::page_rows(page, ui::settings_rows())};
 }
 
 // The settings the dialog reported, and how often.
@@ -51,25 +70,30 @@ struct Fixture {
     int finals = 0;
     ComfortSettings last{};
     ui::SettingsScreen screen;
-    explicit Fixture(ComfortSettings initial = {}, std::shared_ptr<const ui::MetalArt> art = nullptr)
-        : screen(std::move(art), std::move(initial), [this](const ComfortSettings& v, bool final) {
-              (final ? finals : changes)++;
-              last = v;
-          }) {}
+    explicit Fixture(ComfortSettings initial = {}, std::shared_ptr<const ui::MetalArt> art = nullptr,
+                     ui::SettingsList list = all_pages())
+        : screen(
+              std::move(art), std::move(initial),
+              [this](const ComfortSettings& v, bool final) {
+                  (final ? finals : changes)++;
+                  last = v;
+              },
+              std::move(list)) {}
+    [[nodiscard]] const ui::SettingsLayout& at() const { return screen.layout(); }
     // The visible line of a row, scrolled into view.
-    std::size_t line_of(std::string_view english) {
+    std::size_t line_of(std::string_view key_name) {
         screen.handle(key(ui::Key::home));
-        for (int page = 0; page < 10; ++page) {
-            for (std::size_t v = 0; v < ui::kSettingsLinesVisible; ++v) {
+        for (int page = 0; page < 12; ++page) {
+            for (std::size_t v = 0; v < at().visible(); ++v) {
                 const ui::SettingsLine* line = screen.line_at(v);
-                if (line != nullptr && !line->heading && ui::settings_rows()[line->row].label.en == english) {
+                if (line != nullptr && !line->heading && screen.rows()[line->row].key == key_name) {
                     return v;
                 }
             }
             screen.handle(key(ui::Key::page_down));
         }
-        FAIL_CHECK("no line for " << english);
-        return ui::kSettingsLinesVisible;
+        FAIL_CHECK("no line for " << key_name);
+        return at().visible();
     }
     Kind click(render::Point p) {
         const Kind down = screen.handle(mouse(kDown, p)).kind;
@@ -80,12 +104,9 @@ struct Fixture {
 
 }  // namespace
 
-TEST_CASE("settings: every row of the table is complete", "[ui][settings]") {
-    const auto& rows = ui::settings_rows();
-    REQUIRE(rows.size() >= 14);
-    for (std::size_t i = 0; i < rows.size(); ++i) {
-        const ui::SettingRow& r = rows[i];
-        INFO(r.label.en);
+TEST_CASE("settings: every row is complete, and a click changes its value only", "[ui][settings]") {
+    for (const ui::SettingRow& r : ui::settings_rows()) {
+        INFO(r.key);
         CHECK_FALSE(r.label.en.empty());
         CHECK_FALSE(r.label.de.empty());
         CHECK_FALSE(r.help.en.empty());
@@ -93,13 +114,9 @@ TEST_CASE("settings: every row of the table is complete", "[ui][settings]") {
         CHECK((r.kind == SettingKind::choice) == !r.choices.empty());
         CHECK(std::is_sorted(r.choices.begin(), r.choices.end(),
                              [](const ui::SettingChoice& a, const ui::SettingChoice& b) { return a.value < b.value; }));
-        CHECK_FALSE(ui::setting_group_title(r.group).en.empty());
-        CHECK_FALSE(ui::setting_group_title(r.group).de.empty());
-        if (i > 0) {
-            CHECK(rows[i - 1].group <= r.group);  // one heading per group
-        }
         if (r.kind == SettingKind::action) {  // no value: it only names what it asks the app to do
-            CHECK_FALSE(r.action.empty());
+            CHECK(is_window_row(r.key));
+            CHECK_FALSE(ui::setting_action(r).empty());
             continue;
         }
         if (r.topic == "monitor" && r.kind == SettingKind::volume) {
@@ -114,9 +131,185 @@ TEST_CASE("settings: every row of the table is complete", "[ui][settings]") {
     }
 }
 
+TEST_CASE("settings pages: names, titles, and the order and headings of the one table (#540)", "[ui][settings]") {
+    std::vector<std::string_view> sections;
+    for (const SettingPlace& p : kSettingPlaces) {
+        if (sections.empty() || sections.back() != p.section) {
+            sections.push_back(p.section);
+        }
+    }
+    REQUIRE(sections.size() > ui::kSettingsPages.size());
+    for (std::size_t i = 0; i < ui::kSettingsPages.size(); ++i) {
+        const ui::SettingsPageInfo& page = ui::kSettingsPages[i];
+        INFO(page.name);
+        CHECK(page.name == sections[i]);
+        CHECK(static_cast<std::size_t>(page.page) == i);
+        CHECK(ui::settings_page_named(page.name) == page.page);
+        CHECK_FALSE(page.title.de.empty());
+        CHECK_FALSE(page.about.de.empty());
+        const auto rows = ui::page_rows(page.page, ui::settings_rows());
+        REQUIRE_FALSE(rows.empty());
+        std::size_t last = 0;
+        for (const ui::SettingRow& row : rows) {
+            INFO(row.key);
+            const std::size_t place = setting_place(row.key);
+            CHECK(place >= last);
+            last = place;
+            CHECK(kSettingPlaces[place].section == page.name);
+            CHECK(row.heading.en == kSettingPlaces[place].heading);
+            CHECK(ui::has_setting_heading(row.heading.en));
+        }
+        // Every heading stands once: its rows are together.
+        std::set<std::string_view> headings;
+        for (const ui::SettingsLine& line : ui::settings_lines(rows)) {
+            if (line.heading) {
+                CHECK(headings.insert(line.heading->en).second);
+                CHECK_FALSE(line.heading->de.empty());
+            }
+        }
+    }
+    CHECK_FALSE(ui::settings_page_named("program"));
+    CHECK_FALSE(ui::settings_page_named(""));
+}
+
+TEST_CASE("settings pages: no row without a place, none twice (#540)", "[ui][settings]") {
+    std::map<std::string_view, int> shown;
+    for (const ui::SettingRow& row : all_pages().rows) {
+        ++shown[row.key];
+    }
+    CHECK(shown.size() == ui::settings_rows().size());
+    for (const ui::SettingRow& row : ui::settings_rows()) {
+        INFO(row.key);
+        CHECK(shown[row.key] == 1);
+    }
+}
+
+TEST_CASE("settings pages: a short page is a lower dialog around the same middle (#540)", "[ui][settings]") {
+    const render::Rect full = ui::SettingsLayout{}.panel().rect();
+    std::size_t before = 0;
+    for (std::size_t lines = 1; lines <= 40; ++lines) {
+        const ui::SettingsLayout at{lines};
+        INFO(lines << " lines");
+        CHECK(at.visible() >= std::min(lines, ui::SettingsLayout::kMostLines));
+        CHECK(at.visible() >= before);
+        before = at.visible();
+        const render::Rect panel = at.panel().rect();
+        CHECK(panel.x == full.x);
+        CHECK(panel.w == full.w);
+        CHECK(2 * panel.y + panel.h == 2 * full.y + full.h);
+        CHECK((full.h - panel.h) % ui::kMetalPieceHeight == 0);
+        // The list ends above the line, the explanation and the buttons keep their distance to the lower edge.
+        CHECK(at.line(at.visible() - 1).y + ui::kMetalRowPitch <= panel.y + at.rule_down());
+        CHECK(panel.h - at.rule_down() == full.h - ui::SettingsLayout{}.rule_down());
+    }
+    CHECK(Fixture({}, nullptr, one_page(ui::SettingsPage::sound)).at().visible() == 6);
+    CHECK_FALSE(Fixture({}, nullptr, one_page(ui::SettingsPage::accessibility)).screen.scroller().scrolls());
+    CHECK(Fixture({}, nullptr, one_page(ui::SettingsPage::interface_page)).screen.scroller().scrolls());
+}
+
+TEST_CASE("settings pages: Defaults sets back the shown page only (#540)", "[ui][settings]") {
+    ComfortSettings changed;
+    changed.music_volume = 10;
+    changed.game.animations = false;
+    changed.game.auto_save = false;
+    changed.game.last_slot = 3;
+    changed.game.battle.grid = true;
+    changed.monitor.set(&MonitorValues::glow, 70);
+    changed.overlays.arrivals = true;
+    changed.keys.keys[0][0] = {};
+    changed.access.calm = true;
+    changed.access.signs = true;
+    changed.language = Language::german;
+    const auto after = [&](ui::SettingsPage page) {
+        Fixture f(changed, nullptr, one_page(page));
+        f.click(middle(f.at().button(0)));
+        CHECK(f.changes == 1);
+        f.click(middle(f.at().button(0)));  // nothing left to restore
+        CHECK(f.changes == 1);
+        return f.last;
+    };
+    ComfortSettings expected = changed;
+    expected.music_volume = 100;
+    CHECK(after(ui::SettingsPage::sound) == expected);
+    expected = changed;
+    expected.game.animations = true;
+    expected.monitor = {};
+    CHECK(after(ui::SettingsPage::graphics) == expected);
+    expected = changed;
+    expected.game.auto_save = true;
+    CHECK(after(ui::SettingsPage::gameplay) == expected);
+    expected = changed;
+    expected.keys = {};
+    CHECK(after(ui::SettingsPage::controls) == expected);
+    expected = changed;
+    expected.overlays.arrivals = false;
+    expected.game.battle.grid = false;
+    CHECK(after(ui::SettingsPage::interface_page) == expected);
+    expected = changed;
+    expected.access = {};
+    CHECK(after(ui::SettingsPage::accessibility) == expected);
+}
+
+TEST_CASE("settings pages: a row that cannot be changed now says why (#540)", "[ui][settings]") {
+    Fixture f({}, nullptr, one_page(ui::SettingsPage::gameplay));
+    std::vector<std::string> asked;
+    f.screen.set_action_handler([&](std::string_view what) {
+        asked.emplace_back(what);
+        return ui::Transition::stay();
+    });
+    f.screen.set_lock([](const ui::SettingRow& row) -> std::optional<ui::Bilingual> {
+        return row.key == "ship_initiative" || row.key == "open:replay"
+                   ? std::optional{ui::Bilingual{"not now", "nicht jetzt"}}
+                   : std::nullopt;
+    });
+    const render::Point locked = middle(f.at().line(f.line_of("ship_initiative")));
+    CHECK(f.screen.click_sound(locked) == ui::ClickSound::none);
+    f.click(locked);
+    f.screen.handle(key(ui::Key::right));
+    f.screen.handle(key(ui::Key::space));
+    CHECK(f.changes == 0);
+    REQUIRE(f.screen.focus());
+    CHECK(f.screen.explanation(*f.screen.focus()).de == "nicht jetzt");
+    // A window can still be opened, to read.
+    f.click(middle(f.at().line(f.line_of("open:replay"))));
+    CHECK(asked == std::vector<std::string>{"replay"});
+    // The others work, and Defaults leaves the locked one alone.
+    ComfortSettings v;
+    v.game.ship_initiative = true;
+    Fixture g(v, nullptr, one_page(ui::SettingsPage::gameplay));
+    CHECK(g.screen.click_sound(middle(g.at().button(0))) == ui::ClickSound::button);
+    g.screen.set_lock([](const ui::SettingRow& row) -> std::optional<ui::Bilingual> {
+        return row.key == "ship_initiative" ? std::optional{ui::Bilingual{"no", "nein"}} : std::nullopt;
+    });
+    CHECK(g.screen.click_sound(middle(g.at().button(0))) == ui::ClickSound::none);
+}
+
+TEST_CASE("settings pages: the dialog that only leads on has one button and opens with Enter (#540)",
+          "[ui][settings]") {
+    ui::SettingsList menu{.title = {"Settings", "Einstellungen"}, .menu = true};
+    for (const ui::SettingsPageInfo& page : ui::kSettingsPages) {
+        menu.rows.push_back(ui::action_row(page.name, page.title, page.about));
+    }
+    ui::SettingsScreen screen(nullptr, {}, nullptr, std::move(menu));
+    std::vector<std::string> asked;
+    screen.set_action_handler([&](std::string_view what) {
+        asked.emplace_back(what);
+        return ui::Transition::stay();
+    });
+    CHECK(screen.gives_place());
+    CHECK(screen.takes_menu_place());
+    CHECK_FALSE(screen.line_at(0)->heading);
+    screen.handle(key(ui::Key::down));
+    screen.handle(key(ui::Key::down));
+    CHECK(screen.handle(key(ui::Key::enter)).kind == Kind::stay);
+    CHECK(asked == std::vector<std::string>{"sound"});
+    screen.handle(mouse(kDown, middle(screen.layout().only_button())));
+    CHECK(screen.handle(mouse(kUp, middle(screen.layout().only_button()))).kind == Kind::pop);
+}
+
 TEST_CASE("settings: steps of volumes, choices and switches", "[ui][settings]") {
     ComfortSettings v;
-    const ui::SettingRow& music = row_named("Music");
+    const ui::SettingRow& music = row_of("music_volume");
     CHECK_FALSE(ui::step_setting(v, music, +1));  // already 100
     CHECK(ui::step_setting(v, music, -1));
     CHECK(v.music_volume == 90);
@@ -126,13 +319,13 @@ TEST_CASE("settings: steps of volumes, choices and switches", "[ui][settings]") 
     v.music_volume = 45;
     CHECK(ui::step_setting(v, music, -1));
     CHECK(v.music_volume == 40);
-    const ui::SettingRow& fades = row_named("Screen fades");
+    const ui::SettingRow& fades = row_of("fade_speed");
     CHECK(ui::step_setting(v, fades, -1));
     CHECK(v.fade_speed == 50);
     CHECK(ui::step_setting(v, fades, -1));
     CHECK(v.fade_speed == 0);
     CHECK_FALSE(ui::step_setting(v, fades, -1));
-    const ui::SettingRow& pace = row_named("Animations");
+    const ui::SettingRow& pace = row_of("animation_speed");
     v.animation_speed = 120;  // hand-edited, between two listed values
     CHECK(ui::setting_choice_label(v, pace).en == "Normal");
     CHECK(ui::step_setting(v, pace, +1));
@@ -144,13 +337,13 @@ TEST_CASE("settings: steps of volumes, choices and switches", "[ui][settings]") 
     CHECK_FALSE(ui::step_setting(v, pace, +1));
     CHECK(ui::step_setting(v, pace, 0));  // a click goes around
     CHECK(v.animation_speed == 50);
-    const ui::SettingRow& intro = row_named("Skip the intro");
+    const ui::SettingRow& intro = row_of("skip_intro");
     CHECK(ui::step_setting(v, intro, +1));
     CHECK(v.skip_intro);
     CHECK_FALSE(ui::step_setting(v, intro, +1));
     CHECK(ui::step_setting(v, intro, 0));
     CHECK_FALSE(v.skip_intro);
-    const ui::SettingRow& language = row_named("Language");
+    const ui::SettingRow& language = row_of("language");
     CHECK(ui::step_setting(v, language, 0));
     CHECK(v.language == Language::german);
     CHECK(ui::setting_choice_label(v, language).de == "Deutsch");
@@ -159,9 +352,9 @@ TEST_CASE("settings: steps of volumes, choices and switches", "[ui][settings]") 
 TEST_CASE("settings: the row for colour blindness sets the switches below it and shows an own mix (#463)",
           "[ui][settings][access]") {
     ComfortSettings v;
-    const ui::SettingRow& sight = row_named("Colour blindness");
-    const ui::SettingRow& signs = row_named("Signs beside the colours");
-    const ui::SettingRow& lines = row_named("Blue and orange lines");
+    const ui::SettingRow& sight = row_of("access_colour_sight");
+    const ui::SettingRow& signs = row_of("access_signs");
+    const ui::SettingRow& lines = row_of("access_line_colours");
     CHECK(ui::setting_choice_label(v, sight).en == "No help");
     CHECK(ui::step_setting(v, sight, +1));
     CHECK(ui::setting_choice_label(v, sight).de == "Rot-Grün");
@@ -175,40 +368,41 @@ TEST_CASE("settings: the row for colour blindness sets the switches below it and
 }
 
 TEST_CASE("settings: everything lies inside the dialog and nothing overlaps", "[ui][settings]") {
-    const render::Rect panel = ui::kSettingsPanel.rect();
-    CHECK(panel.x >= 0);
-    CHECK(panel.y >= 0);
-    CHECK(panel.x + panel.w <= 640);
-    CHECK(panel.y + panel.h <= 480);
-    const render::Rect list = ui::kSettingsPanel.list();
     const auto within = [](render::Rect r, render::Rect outer) { return render::intersect(r, outer) == r; };
-    CHECK(within(list, panel));
-    CHECK(within(ui::settings_line_rect(0), list));
-    CHECK(within(ui::settings_line_rect(ui::kSettingsLinesVisible - 1), list));
-    CHECK(within(ui::settings_scroll_rect(), list));
-    CHECK(within(ui::settings_volume_rect(3), ui::settings_line_rect(3)));
-    CHECK(render::intersect(ui::settings_line_rect(0), ui::settings_scroll_rect()).empty());
-    for (std::size_t i = 0; i < 2; ++i) {
-        CHECK(within(ui::settings_button_rect(i), panel));
-        CHECK(render::intersect(ui::settings_button_rect(i), list).empty());
+    for (const std::size_t lines : {3U, 9U, 12U, 40U}) {
+        const ui::SettingsLayout at{lines};
+        INFO(lines << " lines");
+        const render::Rect panel = at.panel().rect();
+        CHECK(within(panel, {0, 0, 640, 480}));
+        const render::Rect list = at.panel().list();
+        CHECK(within(list, panel));
+        CHECK(within(at.line(0), list));
+        CHECK(within(at.line(at.visible() - 1), list));
+        CHECK(within(at.scroll(), list));
+        CHECK(within(at.volume(3), at.line(3)));
+        CHECK(render::intersect(at.line(0), at.scroll()).empty());
+        for (const render::Rect button : {at.button(0), at.button(1), at.only_button()}) {
+            CHECK(within(button, panel));
+            CHECK(render::intersect(button, list).empty());
+        }
+        CHECK(render::intersect(at.button(0), at.button(1)).empty());
     }
-    CHECK(render::intersect(ui::settings_button_rect(0), ui::settings_button_rect(1)).empty());
 }
 
 TEST_CASE("settings: clicks switch, cycle and set volumes", "[ui][settings]") {
     Fixture f;
-    const auto fades = ui::settings_line_rect(f.line_of("Screen fades"));
+    const auto fades = f.at().line(f.line_of("fade_speed"));
     f.click(middle(fades));
     CHECK(f.last.fade_speed == 200);
     f.click(middle(fades));
     CHECK(f.last.fade_speed == 0);
-    const auto videos = ui::settings_line_rect(f.line_of("Enlarge videos"));
+    const auto videos = f.at().line(f.line_of("video_letterbox"));
     f.click({videos.x + 4, videos.y + 4});  // on the switch itself
     CHECK_FALSE(f.last.video_letterbox);
     f.click(middle(videos));
     CHECK(f.last.video_letterbox);
 
-    const render::Rect bar = ui::settings_volume_rect(f.line_of("Sound effects"));
+    const render::Rect bar = f.at().volume(f.line_of("effects_volume"));
     f.screen.handle(mouse(kDown, {bar.x + bar.w / 2 - 2, bar.y + 4}));
     CHECK(f.last.effects_volume == 50);
     f.screen.handle(mouse(kMove, {bar.x + bar.w + 40, 0}));  // dragging works outside the row too
@@ -220,16 +414,16 @@ TEST_CASE("settings: clicks switch, cycle and set volumes", "[ui][settings]") {
     CHECK(f.last.effects_volume == 0);
     // A click on the name of a volume changes nothing.
     const int before = f.changes;
-    f.click({ui::settings_line_rect(0).x + 40, bar.y + 4});
+    f.click({f.at().line(0).x + 40, bar.y + 4});
     CHECK(f.changes == before);
     CHECK(f.finals == 0);
 }
 
 TEST_CASE("settings: the map overlays have a row each (#170)", "[ui][settings]") {
     Fixture f;
-    for (const std::string_view name :
-         {"Scanner range", "Colonies per star", "Ships per fleet", "Arrival of fleets", "Growth in the colony list"}) {
-        f.click(middle(ui::settings_line_rect(f.line_of(name))));
+    for (const std::string_view name : {"overlay_scan_range", "overlay_colony_badges", "overlay_fleet_ships",
+                                        "overlay_arrivals", "overlay_list_growth"}) {
+        f.click(middle(f.at().line(f.line_of(name))));
     }
     CHECK(f.last.overlays == OverlaySettings{true, true, true, true, true});
 }
@@ -239,59 +433,70 @@ TEST_CASE("settings: every switch of the comforts and of the further overlays ha
     Fixture f;
     const ComfortSettings fresh;
     int expected = 0;
-    const auto click_row = [&](std::string_view name, ui::SettingGroup group) {
+    const auto click_row = [&](std::string_view name) {
         INFO(name);
-        CHECK(row_named(name).group == group);
-        f.click(middle(ui::settings_line_rect(f.line_of(name))));
+        f.click(middle(f.at().line(f.line_of(name))));
         CHECK(f.changes == ++expected);
     };
     for (const ComfortFlag& flag : kComfortFlags) {
-        click_row(flag.english, ui::SettingGroup::controls);
+        click_row(flag.key);
         CHECK(f.last.comforts.*(flag.member) != fresh.comforts.*(flag.member));
-        CHECK(row_named(flag.english).label.de == flag.german);
-        CHECK(row_named(flag.english).help.en == flag.help_english);
-        CHECK(row_named(flag.english).help.de == flag.help_german);
+        CHECK(row_of(flag.key).label.de == flag.german);
+        CHECK(row_of(flag.key).help.en == flag.help_english);
+        CHECK(row_of(flag.key).help.de == flag.help_german);
     }
     for (const OverlayFlag& flag : kMoreOverlayFlags) {
-        click_row(flag.english, ui::SettingGroup::overlays);
+        click_row(flag.key);
         CHECK(f.last.overlays.*(flag.member) != fresh.overlays.*(flag.member));
-        CHECK(row_named(flag.english).label.de == flag.german);
-        CHECK(row_named(flag.english).help.en == flag.help_english);
-        CHECK(row_named(flag.english).help.de == flag.help_german);
+        CHECK(row_of(flag.key).label.de == flag.german);
+        CHECK(row_of(flag.key).help.en == flag.help_english);
+        CHECK(row_of(flag.key).help.de == flag.help_german);
     }
-    click_row("Auto-save files to keep", ui::SettingGroup::game);
+    click_row("autosave_slots");
     CHECK(f.last.comforts.autosave_slots == fresh.comforts.autosave_slots + 1);
     CHECK(f.screen.values() == f.last);
     // Defaults brings all of them back.
-    f.click(middle(ui::settings_button_rect(0)));
+    f.click(middle(f.at().button(0)));
     CHECK(f.last == fresh);
 }
 
-TEST_CASE("settings: Defaults keeps the save folder and the switches of the GAME menu (#236)", "[ui][settings]") {
-    Fixture f;
-    CHECK(std::ranges::none_of(ui::settings_rows(),
-                               [](const ui::SettingRow& r) { return r.label.en == "Ship initiative"; }));
+TEST_CASE("settings: the original's own switches have rows, Defaults keeps folders and slots (#236, #540)",
+          "[ui][settings]") {
     ComfortSettings v;
+    const auto check = [&v](std::string_view key_name, bool& value) {
+        INFO(key_name);
+        const bool before = value;
+        CHECK(row_of(key_name).get(v) == (before ? 1 : 0));
+        CHECK(ui::step_setting(v, row_of(key_name), 0));
+        CHECK(value != before);
+    };
+    for (const GameOptionField& f : kGameOptionFields) {
+        if (f.key != "game_enemy_moves") {  // without effect, in the original too: no row
+            check(f.key, v.game.*f.field);
+        }
+    }
+    for (const BattleSwitchField& f : kBattleSwitchFields) {
+        check(f.key, v.game.battle.*f.field);
+    }
+    CHECK(std::ranges::find(ui::settings_rows(), "game_enemy_moves", &ui::SettingRow::key) ==
+          ui::settings_rows().end());
     v.save_dir = "somewhere";
-    v.game.ship_initiative = true;
-    v.music_volume = 10;
-    ComfortSettings last;
-    ui::SettingsScreen screen(nullptr, v, [&](const ComfortSettings& now, bool) { last = now; });
-    ui::InputEvent e;
-    e.button = ui::MouseButton::left;
-    e.pos = middle(ui::settings_button_rect(0));
-    e.type = ui::InputEvent::Type::mouse_down;
-    screen.handle(e);
-    e.type = ui::InputEvent::Type::mouse_up;
-    screen.handle(e);
-    CHECK(last.music_volume == 100);
-    CHECK(last.save_dir == "somewhere");
-    CHECK(last.game.ship_initiative);
+    v.game.last_slot = 4;
+    v.game.enemy_moves = true;
+    Fixture f(v);
+    f.click(middle(f.at().button(0)));
+    CHECK(f.last.save_dir == "somewhere");
+    CHECK(f.last.game.last_slot == 4);
+    ComfortSettings fresh;
+    fresh.save_dir = v.save_dir;
+    fresh.game.last_slot = 4;
+    fresh.game.enemy_moves = true;
+    CHECK(f.last == fresh);
 }
 
 TEST_CASE("settings: the number of auto-save files stays in its range", "[ui][settings][comforts]") {
     ComfortSettings v;
-    const ui::SettingRow& row = row_named("Auto-save files to keep");
+    const ui::SettingRow& row = row_of("autosave_slots");
     CHECK_FALSE(ui::step_setting(v, row, -1));
     for (int i = kAutosaveSlotsMin; i < kAutosaveSlotsMax; ++i) {
         CHECK(ui::step_setting(v, row, +1));
@@ -310,19 +515,19 @@ TEST_CASE("settings: keys move, change, scroll and leave", "[ui][settings]") {
     f.screen.handle(key(ui::Key::down));
     CHECK(f.screen.focus() == 0);
     f.screen.handle(key(ui::Key::left));
-    CHECK(f.last.music_volume == 90);
+    CHECK(f.last.widescreen == Widescreen::off);
     CHECK(f.changes == 1);
     for (std::size_t i = 0; i < ui::settings_rows().size() + 3; ++i) {
         f.screen.handle(key(ui::Key::down));
     }
     CHECK(f.screen.focus() == ui::settings_rows().size() - 1);
     const auto& s = f.screen.scroller();
-    CHECK(s.first() + s.visible() == ui::settings_lines(ui::settings_rows()).size());  // the last line is in view
+    CHECK(s.first() + s.visible() == ui::settings_lines(f.screen.rows()).size());  // the last line is in view
     f.screen.handle(key(ui::Key::home));
     CHECK(s.first() == 0);
     CHECK(f.screen.handle(key(ui::Key::escape)).kind == Kind::pop);
     CHECK(f.finals == 1);
-    CHECK(f.last.music_volume == 90);
+    CHECK(f.last.widescreen == Widescreen::off);
     CHECK(Fixture{}.screen.handle(key(ui::Key::enter)).kind == Kind::pop);
     ui::InputEvent f10 = key(ui::Key::function);
     f10.number = 10;
@@ -333,16 +538,16 @@ TEST_CASE("settings: keys move, change, scroll and leave", "[ui][settings]") {
 
 TEST_CASE("settings: the wheel scrolls and the explanation follows the pointer", "[ui][settings]") {
     Fixture f;
-    f.screen.handle(mouse(kMove, middle(ui::settings_line_rect(0))));
+    f.screen.handle(mouse(kMove, middle(f.at().line(0))));
     CHECK_FALSE(f.screen.focus());  // a heading
-    f.screen.handle(mouse(kMove, middle(ui::settings_line_rect(1))));
+    f.screen.handle(mouse(kMove, middle(f.at().line(1))));
     CHECK(f.screen.focus() == 0);
-    ui::InputEvent wheel = mouse(ui::InputEvent::Type::mouse_wheel, middle(ui::settings_line_rect(1)));
+    ui::InputEvent wheel = mouse(ui::InputEvent::Type::mouse_wheel, middle(f.at().line(1)));
     wheel.wheel = -40;
     f.screen.handle(wheel);
-    const std::size_t lines = ui::settings_lines(ui::settings_rows()).size();
-    REQUIRE(lines > ui::kSettingsLinesVisible);
-    CHECK(f.screen.scroller().first() == lines - ui::kSettingsLinesVisible);
+    const std::size_t lines = ui::settings_lines(f.screen.rows()).size();
+    REQUIRE(lines > f.at().visible());
+    CHECK(f.screen.scroller().first() == lines - f.at().visible());
     const ui::SettingsLine* line = f.screen.line_at(1);
     REQUIRE(line != nullptr);
     CHECK(f.screen.focus() == (line->heading ? std::nullopt : std::optional{line->row}));
@@ -357,7 +562,7 @@ TEST_CASE("settings: Defaults restores the original's values and is dimmed when 
     s.language = Language::german;
     s.last_rules_remake = std::vector<std::string>{"fix.a.b"};
     Fixture f(s);
-    const render::Point defaults = middle(ui::settings_button_rect(0));
+    const render::Point defaults = middle(f.at().button(0));
     CHECK(f.screen.click_sound(defaults) == ui::ClickSound::button);
     f.screen.handle(mouse(kDown, defaults));
     CHECK(f.changes == 0);  // a button acts on the release
@@ -374,10 +579,10 @@ TEST_CASE("settings: Defaults restores the original's values and is dimmed when 
 
 TEST_CASE("settings: Accept, a click beside the dialog and the right button leave it", "[ui][settings]") {
     Fixture f;
-    CHECK(f.click(middle(ui::settings_button_rect(1))) == Kind::pop);
+    CHECK(f.click(middle(f.at().button(1))) == Kind::pop);
     CHECK(f.finals == 1);
     CHECK(Fixture{}.click({5, 5}) == Kind::pop);
-    CHECK(Fixture{}.click({ui::kSettingsPanel.at.x + 30, ui::kSettingsPanel.at.y + 15}) == Kind::stay);  // the title
+    CHECK(Fixture{}.click({f.at().panel().at.x + 30, f.at().panel().at.y + 15}) == Kind::stay);  // the title
     const auto right = [](Fixture& g, render::Point p) {
         return g.screen.handle(mouse(kDown, p, ui::MouseButton::right));
     };
@@ -389,43 +594,53 @@ TEST_CASE("settings: Accept, a click beside the dialog and the right button leav
     art->help = std::make_shared<ui::HelpBoxArt>();
     ComfortSettings german;
     german.language = Language::german;
-    Fixture b(german, art);
-    ui::Transition t = right(b, middle(ui::settings_line_rect(1)));
+    Fixture b(german, art, one_page(ui::SettingsPage::sound));
+    ui::Transition t = right(b, middle(b.at().line(1)));
     REQUIRE(t.kind == Kind::push);
     const auto* help = dynamic_cast<const ui::HelpBoxScreen*>(t.next.get());
     REQUIRE(help != nullptr);
     CHECK(help->title() == "Musik");
-    CHECK(help->text() == ui::settings_rows()[0].help.de);
+    CHECK(help->text() == row_of("music_volume").help.de);
+    // F1: what the keys do.
+    ui::InputEvent f1 = key(ui::Key::function);
+    f1.number = 1;
+    t = b.screen.handle(f1);
+    REQUIRE(t.kind == Kind::push);
+    help = dynamic_cast<const ui::HelpBoxScreen*>(t.next.get());
+    REQUIRE(help != nullptr);
+    CHECK(help->title() == "Tasten");
     CHECK(b.finals == 0);
     CHECK_FALSE(b.screen.opaque());  // the screen below stays visible
 }
 
-TEST_CASE("settings: a table with few rows needs no scroll bar, a new row is one line", "[ui][settings]") {
-    const std::vector<ui::SettingRow> rows{
-        ui::switch_row(ui::SettingGroup::game, {"A", "A"}, {"a", "a"}, &ComfortSettings::skip_intro),
-        ui::switch_row(ui::SettingGroup::game, {"B", "B"}, {"b", "b"}, &ComfortSettings::overlays,
-                       &OverlaySettings::arrivals)};
-    ui::SettingsScreen screen(nullptr, {}, nullptr, rows);
+TEST_CASE("settings: a list with few rows needs no scroll bar", "[ui][settings]") {
+    ui::SettingsList list{
+        .title = {"T", "T"},
+        .rows = {ui::switch_row("a", {"A", "A"}, {"a", "a"}, &ComfortSettings::skip_intro),
+                 ui::switch_row("b", {"B", "B"}, {"b", "b"}, &ComfortSettings::overlays, &OverlaySettings::arrivals)}};
+    list.rows[0].heading = list.rows[1].heading = {"H", "U"};
+    ui::SettingsScreen screen(nullptr, {}, nullptr, std::move(list));
     CHECK_FALSE(screen.scroller().scrolls());
-    CHECK(screen.line_at(0)->heading == ui::SettingGroup::game);
+    REQUIRE(screen.line_at(0)->heading);
+    CHECK(screen.line_at(0)->heading->de == "U");
     CHECK(screen.line_at(3) == nullptr);
-    screen.handle(mouse(kDown, middle(ui::settings_line_rect(2))));
+    screen.handle(mouse(kDown, middle(screen.layout().line(2))));
     CHECK(screen.values().overlays.arrivals);
-    CHECK(screen.click_sound(middle(ui::settings_line_rect(3))) == ui::ClickSound::none);
+    CHECK(screen.click_sound(middle(screen.layout().line(3))) == ui::ClickSound::none);
     ui::Surface s;
     screen.draw(s);  // without pictures it draws nothing
     CHECK(s.pixels().at({320, 240}) == 0);
 }
 
 TEST_CASE("settings: the widescreen row has three choices (#164)", "[ui][settings]") {
-    const ui::SettingRow& row = row_named("Widescreen");
+    const ui::SettingRow& row = row_of("widescreen");
     ComfortSettings v;
     CHECK(v.widescreen == Widescreen::crisp);
     CHECK(ui::step_setting(v, row, +1));
     CHECK(v.widescreen == Widescreen::fill);
     CHECK(ui::setting_choice_label(v, row).en == "Fill");
     Fixture f;
-    const render::Point at = middle(ui::settings_line_rect(f.line_of("Widescreen")));
+    const render::Point at = middle(f.at().line(f.line_of("widescreen")));
     for (const Widescreen expected : {Widescreen::fill, Widescreen::off, Widescreen::crisp}) {  // a click: the next one
         f.click(at);
         CHECK(f.screen.values().widescreen == expected);
@@ -439,10 +654,10 @@ TEST_CASE("settings: the row 'other copy of the game' asks the app, it changes n
         asked.emplace_back(action);
         return ui::Transition::stay();
     });
-    const std::size_t line = f.line_of("Other copy of the game...");
-    REQUIRE(line < ui::kSettingsLinesVisible);
+    const std::size_t line = f.line_of("open:import");
+    REQUIRE(line < f.at().visible());
     // A click on the row, and Space with the row chosen by the keys, both ask once; nothing is "changed".
-    f.click(middle(ui::settings_line_rect(line)));
+    f.click(middle(f.at().line(line)));
     REQUIRE(asked.size() == 1);
     CHECK(asked[0] == "import");
     CHECK(f.changes == 0);
@@ -450,20 +665,20 @@ TEST_CASE("settings: the row 'other copy of the game' asks the app, it changes n
     CHECK(asked.size() == 2);
     // Without a handler (a screen of a test, Classic has no settings screen) the row does nothing.
     Fixture bare;
-    CHECK(bare.click(middle(ui::settings_line_rect(bare.line_of("Other copy of the game...")))) == Kind::stay);
+    CHECK(bare.click(middle(bare.at().line(bare.line_of("open:import")))) == Kind::stay);
     CHECK(bare.changes == 0);
     // The question comes with the row's own help text in both languages.
-    const ui::SettingRow& row = row_named("Other copy of the game...");
+    const ui::SettingRow& row = row_of("open:import");
     CHECK(row.kind == ui::SettingKind::action);
     CHECK_FALSE(row.help.de.empty());
 }
 
 TEST_CASE("settings: the old monitor rows and what the program says about them (#307)", "[ui][settings][monitor]") {
     ComfortSettings v = default_comfort_settings();
-    const std::vector<ui::SettingRow>& rows = ui::settings_rows();
+    const std::vector<ui::SettingRow> rows = one_page(ui::SettingsPage::graphics).rows;
     std::vector<std::size_t> monitor;
     for (std::size_t i = 0; i < rows.size(); ++i) {
-        if (rows[i].group == ui::SettingGroup::monitor) {
+        if (rows[i].topic == "monitor") {
             monitor.push_back(i);
         }
     }
@@ -478,7 +693,7 @@ TEST_CASE("settings: the old monitor rows and what the program says about them (
     CHECK(v.monitor.preset == MonitorPreset::own);
     CHECK(v.monitor.values() == MonitorValues{30, 0, 20, 20, 10});
 
-    ui::SettingsScreen screen(nullptr, v, {});
+    ui::SettingsScreen screen(nullptr, v, {}, one_page(ui::SettingsPage::graphics));
     CHECK(screen.explanation(monitor.front()).in(Language::english) == look.help.in(Language::english));
     screen.set_note([](const ui::SettingRow& row) -> std::optional<ui::Bilingual> {
         return row.topic == "monitor" ? std::optional{ui::Bilingual{"no card", "keine Karte"}} : std::nullopt;
