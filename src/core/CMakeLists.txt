@@ -17,6 +17,7 @@ openmoo2_add_module(core SOURCES
     src/game_format.cpp
     src/build_lists.cpp
     src/scouts.cpp
+    src/battle_panel.cpp
     src/comfort_settings.cpp
     src/config_file.cpp
     src/config_old_texts.cpp

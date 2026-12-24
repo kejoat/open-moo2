@@ -54,8 +54,9 @@ constexpr std::array<HeadingNote, 5> kHeadingNotes{{
      "The rules and bug fixes are chosen in the Rules window before a new game. A game keeps the rules it was started "
      "with, in its save; the lines here only fill in the window for the next new game."},
     {"Battle",
-     "The windows of a battle's panel need a wide picture, and seldom all of them have room at once: those that "
-     "battle_window_order names first are shown, the others wait until there is room."},
+     "The tiles of a battle's panel need a wide window. Where they have no room, the innermost tile becomes a tab "
+     "first; then the weapons lose their numbers. battle_panel_own is your ship's side, battle_panel_target the "
+     "other."},
     {"Own keys",
      "Your own keys, only in the Remake: one or two keys with a comma between them, or none. A key is a letter, "
      "a digit, one of + - , . /, F1 to F9, Tab or Space, also with Shift+ before it. The lines show the "
@@ -584,55 +585,84 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                            [](auto& c) -> auto& { return c.program.log.small_files; }));
 }
 
-// The order of the windows in a battle's panel as words.
-std::string window_order_text(const BattleWindowOrder& order) {
-    std::string out;
-    for (const std::uint8_t window : order) {
-        out += (out.empty() ? "" : ", ") + std::string{kBattleWindows[window].word};
-    }
-    return out;
-}
-// The words of a line, each at most once; the windows it leaves out follow in the program's own order.
-std::optional<BattleWindowOrder> window_order_of(std::string_view text) {
-    std::vector<std::uint8_t> order;
-    while (!trim(text).empty()) {
-        const std::size_t comma = text.find(',');
-        const std::string word = lower(trim(text.substr(0, comma)));
-        const auto at = std::ranges::find(kBattleWindows, word, &BattleWindowSwitch::word);
-        const auto window = static_cast<std::uint8_t>(at - kBattleWindows.begin());
-        if (at == kBattleWindows.end() || std::ranges::find(order, window) != order.end()) {
-            return std::nullopt;
-        }
-        order.push_back(window);
-        text = comma == std::string_view::npos ? std::string_view{} : text.substr(comma + 1);
-    }
-    for (const std::uint8_t window : kBattleWindowOrder) {
-        if (std::ranges::find(order, window) == order.end()) {
-            order.push_back(window);
-        }
-    }
-    BattleWindowOrder out{};
-    std::ranges::copy(order, out.begin());
-    return out;
+// One side of a battle's panel as a line.
+template <class Side>
+Key tiles_key(std::string_view name, std::string_view meaning, std::string_view example, Side side) {
+    const PlayerConfig fresh;
+    return {.name = std::string{name},
+            .meaning = std::string{meaning} +
+                       " From left to right. A word alone = a tile of its own, with \"tab\" = a tab of the next tile "
+                       "towards the edge, with \"hidden\" or left out = not shown.",
+            .values = tiles_text(side(fresh)) + "; in any order, with commas between them",
+            .example = std::string{example},
+            .read =
+                [side](PlayerConfig& c, std::string_view text) {
+                    const bool good = read_tiles(text, side(c));
+                    mend_tiles(c.comfort.comforts.battle_panel);
+                    return good;
+                },
+            .write = [side](const PlayerConfig& c) { return Lines{tiles_text(side(c))}; }};
 }
 
-Key window_order_key() {
-    return {.name = "battle_window_order",
-            .meaning =
-                "Which window of a battle's panel gets room first. The game writes the one you switch on last to the "
-                "beginning; windows not named here follow.",
-            .values = window_order_text(kBattleWindowOrder) + ", with commas between them",
-            .example = "crew, target_crew",
-            .read =
-                [](PlayerConfig& c, std::string_view text) {
-                    const auto order = window_order_of(text);
-                    if (order) {
-                        c.comfort.comforts.battle_window_order = *order;
-                    }
-                    return order.has_value();
-                },
-            .write =
-                [](const PlayerConfig& c) { return Lines{window_order_text(c.comfort.comforts.battle_window_order)}; }};
+void add_battle_panel_keys(std::vector<Key>& t) {
+    t.push_back(tiles_key("battle_panel_own", "Your ship's side of a battle's panel.",
+                          "ship, weapons, specials tab, systems, crew hidden",
+                          [](auto& c) -> auto& { return c.comfort.comforts.battle_panel.own; }));
+    t.push_back(tiles_key("battle_panel_target", "The side of the ship under the pointer.",
+                          "weapons, systems, crew tab, ship",
+                          [](auto& c) -> auto& { return c.comfort.comforts.battle_panel.target; }));
+    struct Old {
+        std::string_view key;
+        bool OldBattleWindows::* on;
+    };
+    constexpr std::array<Old, 6> kOld{{{"battle_specials", &OldBattleWindows::specials},
+                                       {"battle_crew", &OldBattleWindows::crew},
+                                       {"battle_ships_to_move", &OldBattleWindows::ships_to_move},
+                                       {"battle_target_systems", &OldBattleWindows::target_systems},
+                                       {"battle_target_weapons", &OldBattleWindows::target_weapons},
+                                       {"battle_target_crew", &OldBattleWindows::target_crew}}};
+    constexpr std::string_view kGone =
+        "Of an older version; it counts only while battle_panel_own and battle_panel_target are missing. You can "
+        "delete this line.";
+    for (const Old& o : kOld) {
+        t.push_back(flag_key(o.key, kGone, [m = o.on](auto& c) -> auto& { return c.program.old_battle.*m; }));
+        t.back().old = t.back().replaced = true;
+    }
+    // Which window got room first (#891): the tiles have an order of their own.
+    t.push_back({.name = "battle_window_order",
+                 .meaning = "Of an older version; it does nothing any more. You can delete this line.",
+                 .values = "anything",
+                 .example = "crew",
+                 .read = [](PlayerConfig&, std::string_view) { return true; },
+                 .write =
+                     [](const PlayerConfig&) {
+                         return Lines{
+                             "numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew"};
+                     }});
+    t.back().old = t.back().replaced = true;
+}
+
+// A file from before the tiles: a window that was switched off is hidden, and all of them off was the panel of the
+// original.
+void take_over_windows(PlayerConfig& c) {
+    const OldBattleWindows& old = c.program.old_battle;
+    ComfortFeatures& on = c.comfort.comforts;
+    const bool target = old.target_systems || old.target_weapons || old.target_crew;
+    if (!on.battle_numbers && !old.specials && !old.crew && !old.ships_to_move && !target) {
+        on.battle_tiles = false;
+        return;
+    }
+    const auto hide = [](auto& side, BattleContent what, bool shown) {
+        if (!shown) {
+            std::ranges::find(side, what, &BattleTile::what)->as = TileState::hidden;
+        }
+    };
+    hide(on.battle_panel.own, BattleContent::specials, old.specials);
+    hide(on.battle_panel.own, BattleContent::crew, old.crew);
+    hide(on.battle_panel.own, BattleContent::initiative, old.ships_to_move);
+    hide(on.battle_panel.target, BattleContent::systems, old.target_systems);
+    hide(on.battle_panel.target, BattleContent::weapons, old.target_weapons);
+    hide(on.battle_panel.target, BattleContent::crew, old.target_crew);
 }
 
 // The explanation of a switch as a comment: the keys in it are the program's own, since a comment stays as it was
@@ -683,7 +713,7 @@ void add_remake_keys(std::vector<Key>& t) {
     for (const ComfortFlag& f : kComfortFlags) {
         t.push_back(flag_key(f.key, file_words(f), [m = f.member](auto& c) -> auto& { return c.comfort.comforts.*m; }));
     }
-    t.push_back(window_order_key());
+    add_battle_panel_keys(t);
     t.push_back(number_key("log_keep", "How many messages the message log keeps.", kLogKeepMin, kLogKeepMax, 1000,
                            [](auto& c) -> auto& { return c.comfort.comforts.log_keep; }));
     t.push_back(number_key("run_limit", "The most turns one run of turns takes.", kRunLimitMin, kRunLimitMax, 50,
@@ -1185,8 +1215,10 @@ std::optional<std::string> config_text(std::string_view bytes) {
 ConfigParse parse_config(std::string_view text) {
     ConfigParse result;
     int line_no = 0;
+    bool tiles = false;
     for (const Line& line : split_lines(text).lines) {
         ++line_no;
+        tiles = tiles || (line.key != nullptr && line.key->name.starts_with("battle_panel_"));
         const std::string_view body = trim(line.text);
         if (body.empty() || body.starts_with('#') || body.starts_with(';') ||
             (body.starts_with('[') && body.ends_with(']'))) {
@@ -1201,6 +1233,9 @@ ConfigParse parse_config(std::string_view text) {
             result.warnings.push_back(std::format("line {}: {} = '{}' is not valid ({}); the default is kept", line_no,
                                                   parts->first, parts->second, line.key->values));
         }
+    }
+    if (!tiles) {
+        take_over_windows(result.config);
     }
     apply_colour_sight(result.config.comfort.access);
     OPENMOO2_LOG_TRACE("core", "configuration read: {} lines, {} warnings", line_no, result.warnings.size());

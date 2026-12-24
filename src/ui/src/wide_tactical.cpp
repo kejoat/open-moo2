@@ -58,6 +58,10 @@ std::int32_t TacticalCamera::first(std::size_t axis, const sim::TacticalState& s
     return own(axis) && at ? *at : battle_view(state, axis);
 }
 
+std::int32_t TacticalCamera::kept(std::size_t axis, std::int32_t at) const noexcept {
+    return last(axis) < 0 ? last(axis) / 2 : std::clamp(at, 0, last(axis));
+}
+
 // Every direction of its own has a place.
 bool TacticalCamera::started() const noexcept {
     return (!wide() || axes_[0].at) && (!tall() || axes_[1].at);
@@ -84,7 +88,7 @@ void TacticalCamera::place(TacticalSetup& setup) const {
     const std::array<std::int32_t*, 2> view{&setup.view_x, &setup.view_y};
     for (std::size_t axis = 0; axis < view.size(); ++axis) {
         std::int32_t& at = *view.at(axis);
-        const std::int32_t to = std::clamp(at - (whole(axis) - kBattleView.at(axis)) / 2, 0, last(axis));
+        const std::int32_t to = kept(axis, at - (whole(axis) - kBattleView.at(axis)) / 2);
         for (std::size_t k = 0; k < kJump.size(); ++k) {
             std::int32_t& layer = setup.layers.at(2 * k + axis);
             layer = wrapped(layer + (to - at) * kJump.at(k), axis);
@@ -143,7 +147,7 @@ bool TacticalCamera::sees(const Span& span, const sim::TacticalState& state) con
 // A direction goes to a cell, its background with it.
 void TacticalCamera::jump(std::size_t axis, std::int32_t to) {
     Axis& a = axes_.at(axis);
-    to = std::clamp(to, 0, last(axis));
+    to = kept(axis, to);
     for (std::size_t k = 0; k < kJump.size(); ++k) {
         a.layers.at(k) = wrapped(a.layers.at(k) + (to - a.at.value_or(to)) * kJump.at(k), axis);
     }
@@ -168,9 +172,8 @@ void TacticalCamera::aim(const Span& span, const sim::TacticalState& state, Move
     for (std::size_t axis = 0; axis < axes_.size(); ++axis) {
         const std::int32_t size = whole(axis), at = span.at(axis);
         middle.at(axis) = moves.at(axis) ? at + span.size / 2 - size / 2 : first(axis, state);
-        from.at(axis) =
-            moves.at(axis) ? std::clamp(at + span.size + kMargin.at(axis) - size, 0, last(axis)) : middle.at(axis);
-        to.at(axis) = moves.at(axis) ? std::clamp(at - kMargin.at(axis), 0, last(axis)) : middle.at(axis);
+        from.at(axis) = moves.at(axis) ? kept(axis, at + span.size + kMargin.at(axis) - size) : middle.at(axis);
+        to.at(axis) = moves.at(axis) ? kept(axis, at - kMargin.at(axis)) : middle.at(axis);
     }
     std::vector<Span> ships;
     for (int i = 0; i < state.combat.count; ++i) {
@@ -377,7 +380,7 @@ void TacticalCamera::restore(const sim::TacticalCameraMemory& memory) {
             continue;
         }
         const std::size_t from = places.at(axis);
-        axes_.at(axis).at = std::clamp(memory.at(from), 0, last(axis));
+        axes_.at(axis).at = kept(axis, memory.at(from));
         for (std::size_t k = 0; k < kJump.size(); ++k) {
             axes_.at(axis).layers.at(k) = wrapped(memory.at(from + 1 + k), axis);
         }
@@ -411,7 +414,7 @@ render::Point TacticalCamera::scroll(render::Point by, const sim::TacticalState&
         }
         Axis& a = axes_.at(axis);
         const std::int32_t from = *a.at, view = battle_view(state, axis);
-        const std::int32_t to = std::clamp(from + along.at(axis), 0, last(axis));
+        const std::int32_t to = kept(axis, from + along.at(axis));
         const std::int32_t way = (to > from ? 1 : 0) - (to < from ? 1 : 0);
         for (std::size_t k = 0; k < kScroll.size(); ++k) {
             a.layers.at(k) = wrapped(a.layers.at(k) - way * kScroll.at(k), axis);
@@ -441,16 +444,6 @@ void TacticalCamera::look(render::Point cell, const sim::TacticalState& state) {
 // ---- the panel ---------------------------------------------------------------------------------------------------
 namespace {
 
-// Columns from .. to - 1 of the panel, moved by `halves` of the extra width: ship and weapons, buttons, systems and
-// radar. The cuts lie in the plain metal beside the buttons.
-struct PanelPart {
-    std::int32_t from = 0;
-    std::int32_t to = 0;
-    std::int32_t halves = 0;
-    [[nodiscard]] std::int32_t way(std::int32_t width) const { return (width - kScreenSize.w) * halves / 2; }
-};
-constexpr std::array<PanelPart, 3> kParts{{{0, 268, 0}, {268, 397, 1}, {397, 640, 2}}};
-
 // The plate between the parts: brushed metal, short streaks of the plain columns beside the buttons in the same row.
 std::int32_t plate_column(std::int32_t x, std::int32_t y) {
     constexpr std::array<std::int32_t, 6> kPlain{266, 267, 268, 269, 396, 397};
@@ -461,6 +454,8 @@ std::int32_t plate_column(std::int32_t x, std::int32_t y) {
     return kPlain[(h >> 16) % kPlain.size()];
 }
 constexpr std::int32_t kPlateTop = 360, kPlateBottom = 469;
+constexpr std::int32_t kPlainRail = 268;  // a column where the rails above and below the plate are plain
+constexpr std::int32_t kRadarPart = 496;  // where the radar with its frame begins
 
 }  // namespace
 
@@ -473,10 +468,33 @@ TacticalPanelPlaces TacticalPanelPlaces::for_canvas(render::Size canvas) {
     return {std::max(canvas.w, kScreenSize.w), std::max(canvas.h - kScreenSize.h, 0)};
 }
 
+TacticalPanelPlaces TacticalPanelPlaces::for_tiles(render::Size canvas, const BattleTilePlan& plan) {
+    TacticalPanelPlaces out = for_canvas(canvas);
+    if (!plan.tiles.empty()) {
+        out.tiles = Middle{plan.buttons, plan.map};
+    }
+    return out;
+}
+
+// The cuts lie in the plain metal: ship and weapons, buttons, systems and radar; with tiles the two ends of the panel,
+// buttons and radar.
+std::vector<TacticalPanelPlaces::Part> TacticalPanelPlaces::parts() const {
+    const std::int32_t extra = width - kScreenSize.w;
+    if (!tiles) {
+        return {{0, 268, 0}, {268, 397, extra / 2}, {397, 640, extra}};
+    }
+    constexpr std::int32_t kLeftEnd = 10, kButtons = 268, kRightEnd = 632;
+    constexpr std::int32_t kMetal = 2;  // of the panel's own metal left of both
+    return {{0, kLeftEnd, 0},
+            {kButtons, kButtons + kTileButtonsWide, tiles->buttons - kMetal - kButtons},
+            {kRadarPart, kRadarPart + kTileButtonsWide, tiles->map - kMetal - kRadarPart},
+            {kRightEnd, kScreenSize.w, extra}};
+}
+
 // The panel column under a canvas point.
 std::optional<render::Point> TacticalPanelPlaces::on_panel(render::Point canvas) const {
-    for (const PanelPart& p : kParts) {
-        const std::int32_t x = canvas.x - p.way(width);
+    for (const Part& p : parts()) {
+        const std::int32_t x = canvas.x - p.way;
         if (x >= p.from && x < p.to) {
             return render::Point{x, canvas.y - down};
         }
@@ -486,16 +504,23 @@ std::optional<render::Point> TacticalPanelPlaces::on_panel(render::Point canvas)
 
 // The canvas column of a panel column, and the help areas moved with their part.
 std::int32_t TacticalPanelPlaces::on_canvas(std::int32_t panel_x) const {
-    const auto p = std::ranges::find_if(kParts, [panel_x](const PanelPart& k) { return panel_x < k.to; });
-    return p == kParts.end() ? panel_x : panel_x + p->way(width);
+    const std::vector<Part> all = parts();
+    const auto p = std::ranges::find_if(all, [panel_x](const Part& k) { return panel_x < k.to; });
+    return p == all.end() ? panel_x : panel_x + p->way;
 }
 
 ScreenHelp TacticalPanelPlaces::on_canvas(ScreenHelp help) const {
+    const std::vector<Part> all = parts();
+    if (tiles) {
+        std::erase_if(help.areas, [&](const HelpArea& a) {
+            return std::ranges::none_of(all, [&](const Part& k) { return a.x1 >= k.from && a.x1 < k.to; });
+        });
+    }
     for (HelpArea& a : help.areas) {
-        const auto p = std::ranges::find_if(kParts, [&a](const PanelPart& k) { return a.x1 < k.to; });
-        if (p != kParts.end()) {
-            a.x1 = static_cast<std::int16_t>(a.x1 + p->way(width));
-            a.x2 = static_cast<std::int16_t>(a.x2 + p->way(width));
+        const auto p = std::ranges::find_if(all, [&a](const Part& k) { return a.x1 < k.to; });
+        if (p != all.end()) {
+            a.x1 = static_cast<std::int16_t>(a.x1 + p->way);
+            a.x2 = static_cast<std::int16_t>(a.x2 + p->way);
         }
         a.y1 = static_cast<std::int16_t>(a.y1 + down);
         a.y2 = static_cast<std::int16_t>(a.y2 + down);
@@ -503,33 +528,38 @@ ScreenHelp TacticalPanelPlaces::on_canvas(ScreenHelp help) const {
     return help;
 }
 
-// Panel to canvas: the three parts with plate in the gaps.
+// Panel to canvas: the parts with plate in the gaps.
 void TacticalPanelPlaces::spread(Surface& canvas, const Surface& panel, bool plates) const {
+    const std::vector<Part> all = parts();
     for (std::int32_t y = kTacticalPanelAt.y; y < kScreenSize.h; ++y) {
         const auto from = panel.pixels().row(y);
         const auto to = canvas.pixels().row(y);
         const bool plate = y >= kPlateTop && y <= kPlateBottom;  // else a rail of one shade
         std::int32_t x = 0;
-        for (const PanelPart& p : kParts) {
+        for (const Part& p : all) {
             if (!plates) {
-                x = p.from + p.way(width);
+                x = p.from + p.way;
             }
-            for (; x < p.from + p.way(width); ++x) {
-                to[static_cast<std::size_t>(x)] = from[static_cast<std::size_t>(plate ? plate_column(x, y) : p.from)];
+            // Between tiles the rails go on over the radar's place: its own ones belong to the panel's right end.
+            const std::int32_t rail = tiles ? kPlainRail : p.from;
+            const std::int32_t gap = p.way + (tiles && !plate && p.from == kRadarPart ? p.to : p.from);
+            for (; x < gap; ++x) {
+                to[static_cast<std::size_t>(x)] = from[static_cast<std::size_t>(plate ? plate_column(x, y) : rail)];
             }
-            std::copy(from.begin() + p.from, from.begin() + p.to, to.begin() + x);
-            x += p.to - p.from;
+            std::copy(from.begin() + (x - p.way), from.begin() + p.to, to.begin() + x);
+            x = p.to + p.way;
         }
     }
 }
 
 // The parts of the canvas back into a panel.
 void TacticalPanelPlaces::gather(Surface& panel, const Surface& canvas) const {
+    const std::vector<Part> all = parts();
     for (std::int32_t y = kTacticalPanelAt.y; y < kScreenSize.h; ++y) {
         const auto from = canvas.pixels().row(y).begin();
         const auto to = panel.pixels().row(y).begin();
-        for (const PanelPart& p : kParts) {
-            std::copy(from + p.from + p.way(width), from + p.to + p.way(width), to + p.from);
+        for (const Part& p : all) {
+            std::copy(from + p.from + p.way, from + p.to + p.way, to + p.from);
         }
     }
 }
@@ -560,6 +590,16 @@ void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& 
         places.gather(panel, canvas);
         draw(panel);
         places.spread(canvas, panel, plates);
+    });
+}
+
+// The whole panel anew: its parts and the metal between the tiles.
+void draw_between_tiles(Surface& surface, const BattleTilePlan& plan, const std::function<void(Surface& panel)>& draw) {
+    draw_in_panel_rows(surface, [&](Surface& canvas) {
+        Surface panel;
+        panel.take_frame(canvas, 0);
+        draw(panel);
+        TacticalPanelPlaces::for_tiles({canvas.width(), kScreenSize.h}, plan).spread(canvas, panel);
     });
 }
 

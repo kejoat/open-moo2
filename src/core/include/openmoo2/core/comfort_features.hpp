@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "openmoo2/core/battle_panel.hpp"
+
 namespace openmoo2 {
 
 inline constexpr int kAutosaveSlotsMin = 1;
@@ -20,11 +22,6 @@ inline constexpr int kRunLimitDefault = 20;
 inline constexpr int kLogKeepMin = 50;
 inline constexpr int kLogKeepMax = 2000;
 inline constexpr int kLogKeepDefault = 500;
-
-// The windows of a battle's panel (#468) as numbers: the order of kBattleWindows below.
-inline constexpr std::size_t kBattleWindowCount = 7;
-using BattleWindowOrder = std::array<std::uint8_t, kBattleWindowCount>;
-inline constexpr BattleWindowOrder kBattleWindowOrder{0, 1, 2, 3, 4, 5, 6};
 
 struct ComfortFeatures {
     // On by default: nothing looks or happens differently until the player presses the key or turns the wheel.
@@ -49,16 +46,10 @@ struct ComfortFeatures {
     bool tutorial = false;       // the guided first game (#306); off until asked for
     bool edge_scroll = false;    // the galaxy map scrolls while the pointer touches the window's edge (#437)
     bool seamless_zoom = false;  // the galaxy map zooms without steps and closer than the original (#600)
-    // Windows in the free metal of a battle's panel on a wide window (#468); those that fit, in the order below.
-    bool battle_numbers = true;         // damage, volley and chance to hit beside the weapons
-    bool battle_specials = true;        // the special systems beside the weapons
-    bool battle_crew = true;            // attack, defence, evasion, marines
-    bool battle_ships_to_move = true;   // the ships that still have their turn
-    bool battle_target_systems = true;  // the ship under the pointer: shields, armour, structure, distance
-    bool battle_target_weapons = true;
-    bool battle_target_crew = true;
-    // Who gets room first (#891): the window the player switched on last. At first the most important one.
-    BattleWindowOrder battle_window_order = kBattleWindowOrder;
+    // A battle's bottom panel on a wide window (#468, #1015): tiles with tabs instead of the original's parts.
+    bool battle_tiles = true;
+    bool battle_numbers = true;       // damage, volley and chance to hit beside the weapons
+    BattlePanelTiles battle_panel{};  // which tiles, in which order
     bool battle_hide_cloaked = true;  // the pointer does not find a cloaked enemy ship (#470)
     bool battle_wait_all = true;      // Shift + W: all own ships let the enemy's act first (#699)
     // The leaders screen on a wide window (#469).
@@ -108,14 +99,9 @@ struct ComfortFeatures {
                 .tutorial = false,
                 .edge_scroll = false,
                 .seamless_zoom = false,
+                .battle_tiles = false,
                 .battle_numbers = false,
-                .battle_specials = false,
-                .battle_crew = false,
-                .battle_ships_to_move = false,
-                .battle_target_systems = false,
-                .battle_target_weapons = false,
-                .battle_target_crew = false,
-                .battle_window_order = kBattleWindowOrder,
+                .battle_panel = {},
                 .battle_hide_cloaked = false,
                 .battle_wait_all = false,
                 .leader_names = false,
@@ -141,38 +127,6 @@ struct ComfortFeatures {
     friend bool operator==(const ComfortFeatures&, const ComfortFeatures&) = default;
 };
 
-// The switches of the battle's windows, each with its word in the settings file's `battle_window_order`.
-struct BattleWindowSwitch {
-    std::string_view word;
-    bool ComfortFeatures::* on;
-};
-inline constexpr std::array<BattleWindowSwitch, kBattleWindowCount> kBattleWindows{{
-    {"numbers", &ComfortFeatures::battle_numbers},
-    {"specials", &ComfortFeatures::battle_specials},
-    {"crew", &ComfortFeatures::battle_crew},
-    {"ships_to_move", &ComfortFeatures::battle_ships_to_move},
-    {"target_systems", &ComfortFeatures::battle_target_systems},
-    {"target_weapons", &ComfortFeatures::battle_target_weapons},
-    {"target_crew", &ComfortFeatures::battle_target_crew},
-}};
-
-// Switches a window (a number of kBattleWindows). One that comes on gets room before all others.
-constexpr void switch_battle_window(ComfortFeatures& f, std::size_t window, bool on) noexcept {
-    bool& now = f.*kBattleWindows[window].on;
-    if (on && !now) {
-        std::uint8_t before = static_cast<std::uint8_t>(window);
-        for (std::uint8_t& place : f.battle_window_order) {
-            const std::uint8_t here = place;
-            place = before;
-            if (here == window) {
-                break;
-            }
-            before = here;
-        }
-    }
-    now = on;
-}
-
 // One switch: its key in the settings file, the value it stands for and its texts (UTF-8). A key the player can change
 // is named by its action, "{quick_save}" (key_texts.hpp).
 struct ComfortFlag {
@@ -184,7 +138,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 40> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; {help} shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; {help} zeigt die Liste der Tasten."},
@@ -255,27 +209,13 @@ inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
     {"seamless_zoom", &ComfortFeatures::seamless_zoom, "Seamless map zoom", "Karte stufenlos vergrößern",
      "The wheel zooms the galaxy map smoothly to the pointer, without steps and closer than before.",
      "Das Mausrad vergrößert die Sternenkarte fließend zum Zeiger, ohne Stufen und näher als bisher."},
+    {"battle_tiles", &ComfortFeatures::battle_tiles, "Battle panel in tiles", "Kampfleiste in Feldern",
+     "Wide window: your ship at the left, the target at the right, in tiles with tabs. Off = the parts of the "
+     "original.",
+     "Breites Fenster: links dein Schiff, rechts das Ziel, in Feldern mit Reitern. Aus = die Teile des Originals."},
     {"battle_numbers", &ComfortFeatures::battle_numbers, "Weapons with numbers", "Waffen mit Zahlen",
-     "Wide window: damage of all shots and the chance to hit beside the weapons; with more room also of one shot.",
-     "Breites Fenster: Schaden der Salve und Trefferchance neben den Waffen; bei mehr Platz auch je Schuss."},
-    {"battle_specials", &ComfortFeatures::battle_specials, "Special systems", "Spezialsysteme",
-     "Wide window: the special systems of your ship stand beside its weapons.",
-     "Breites Fenster: die Spezialsysteme deines Schiffs stehen neben seinen Waffen."},
-    {"battle_crew", &ComfortFeatures::battle_crew, "Crew", "Besatzung",
-     "Wide window: attack, defense, evasion and marines of your ship.",
-     "Breites Fenster: Angriff, Abwehr, Ausweichen und Soldaten deines Schiffs."},
-    {"battle_ships_to_move", &ComfortFeatures::battle_ships_to_move, "Ships still to move", "Schiffe noch am Zug",
-     "Wide window: your ships that still have their turn; a click chooses one.",
-     "Breites Fenster: deine Schiffe, die noch am Zug sind; ein Klick wählt eines aus."},
-    {"battle_target_systems", &ComfortFeatures::battle_target_systems, "Systems of the target", "Systeme des Ziels",
-     "Wide window: shields, armor, structure and distance of the ship under the pointer.",
-     "Breites Fenster: Schilde, Panzerung, Struktur und Entfernung des Schiffs unter dem Zeiger."},
-    {"battle_target_weapons", &ComfortFeatures::battle_target_weapons, "Weapons of the target", "Waffen des Ziels",
-     "Wide window: the weapons of the ship under the pointer.",
-     "Breites Fenster: die Waffen des Schiffs unter dem Zeiger."},
-    {"battle_target_crew", &ComfortFeatures::battle_target_crew, "Crew of the target", "Besatzung des Ziels",
-     "Wide window: attack, defense, evasion and marines of the ship under the pointer.",
-     "Breites Fenster: Angriff, Abwehr, Ausweichen und Soldaten des Schiffs unter dem Zeiger."},
+     "Tiles of a battle, with enough room: damage of a shot and of all shots and the chance to hit beside the weapons.",
+     "Felder im Kampf, wenn Platz ist: Schaden je Schuss und der Salve und die Trefferchance neben den Waffen."},
     {"battle_wait_all", &ComfortFeatures::battle_wait_all, "Battle: all ships wait", "Kampf: alle Schiffe warten",
      "{battle_wait_all}: your ships that have not acted yet let the enemy's go first. Needs ship initiative.",
      "{battle_wait_all}: deine Schiffe, die noch nicht dran waren, lassen die Gegner vor. Nur mit Schiffsinitiative."},

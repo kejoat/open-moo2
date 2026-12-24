@@ -124,19 +124,46 @@ TEST_CASE("configuration file: an update touches only the lines whose value chan
     CHECK(update_config(out, c) == out);  // stable from then on
 }
 
-// #891: the window of a battle's panel that was switched on last.
-TEST_CASE("configuration file: the order of the battle's windows", "[core][config]") {
-    const ComfortParse some = parse_comfort_settings("battle_window_order = Crew , target_crew\n");
+// #1015: each side of a battle's panel is one line.
+TEST_CASE("configuration file: the tiles of a battle's panel", "[core][config]") {
+    const ComfortParse some = parse_comfort_settings(
+        "battle_panel_own = Weapons , ship, crew TAB,specials hidden\nbattle_panel_target = ship, systems\n");
     CHECK(some.warnings.empty());
-    CHECK(some.settings.comforts.battle_window_order == BattleWindowOrder{2, 6, 0, 1, 3, 4, 5});
+    const BattlePanelTiles& tiles = some.settings.comforts.battle_panel;
+    CHECK(tiles_text(tiles.own) == "weapons, ship, crew tab, specials hidden, systems hidden, initiative hidden");
+    CHECK(tiles_text(tiles.target) == "ship, systems, crew hidden, weapons hidden");
     CHECK(parse_comfort_settings(format_comfort_settings(some.settings)).settings == some.settings);
-    CHECK(parse_comfort_settings("battle_window_order =\n").settings == ComfortSettings{});
-    for (const char* bad : {"crew, crew", "crew numbers", "sails", "crew,,numbers"}) {
-        const ComfortParse p = parse_comfort_settings("battle_window_order = " + std::string{bad} + "\n");
+    for (const char* bad : {"crew, crew", "crew numbers", "sails", "crew,,ship"}) {
+        const ComfortParse p = parse_comfort_settings("battle_panel_own = " + std::string{bad} + "\n");
         INFO(bad);
         CHECK(p.warnings.size() == 1);
         CHECK(p.settings == ComfortSettings{});
     }
+    CHECK(parse_comfort_settings("battle_panel_target = initiative\n").warnings.size() == 1);  // not of that side
+    // One tile beside the ship always stays, and a picture is never a tab.
+    const ComfortParse none = parse_comfort_settings("battle_panel_own = ship tab\n");
+    CHECK(tiles_text(none.settings.comforts.battle_panel.own).starts_with("ship, weapons"));
+}
+
+TEST_CASE("configuration file: the windows of a battle's panel become its tiles", "[core][config][older]") {
+    const auto read = [](std::string_view text) { return parse_config(text).config.comfort.comforts; };
+    CHECK(read("battle_crew = true\nbattle_window_order = crew, target_crew\n") == ComfortFeatures{});
+    ComfortFeatures some;
+    some.battle_panel.own[2].as = TileState::hidden;     // crew
+    some.battle_panel.target[1].as = TileState::hidden;  // weapons
+    CHECK(read("battle_crew = false\nbattle_target_weapons = false\n") == some);
+    // Once the file has the new lines the old ones are over.
+    CHECK(read("battle_crew = false\nbattle_panel_own = ship, weapons, crew, systems tab, specials, initiative\n") ==
+          ComfortFeatures{});
+    // All off was the original's panel.
+    const std::string off =
+        "battle_numbers = off\nbattle_specials = off\nbattle_crew = off\nbattle_ships_to_move = off\n"
+        "battle_target_systems = off\nbattle_target_weapons = off\nbattle_target_crew = off\n";
+    CHECK_FALSE(read(off).battle_tiles);
+    CHECK(read(off).battle_panel == BattlePanelTiles{});
+    // What the program writes says the same without the old lines.
+    const PlayerConfig old = parse_config("battle_crew = false\n").config;
+    CHECK(parse_config(update_config("battle_crew = false\n", old)).config == old);
 }
 
 TEST_CASE("configuration file: optional and repeated keys come and go", "[core][config]") {

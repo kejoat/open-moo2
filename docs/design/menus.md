@@ -264,7 +264,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
-| Keys | 1 | change the keys: opens the page of the own keys (32 actions) | (opens a window) | F, K |
+| Keys | 1 | change the keys: opens the page of the own keys (35 actions) | (opens a window) | F, K |
 |  | 2 | keys for every main screen | `keys_screens` | F |
 |  | 3 | keys for idle colonies and fleets | `keys_idle` | F |
 |  | 4 | keys for the ships of a fleet | `keys_fleets` | F |
@@ -315,15 +315,11 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Battle | 30 | where a ship can move | `battle_moves` | B |
 |  | 31 | shield sides | `battle_shields` | B |
 |  | 32 | grid | `battle_grid` | B |
-|  | 33 | weapons with numbers | `battle_numbers` | F |
-|  | 34 | special systems | `battle_specials` | F |
-|  | 35 | crew | `battle_crew` | F |
-|  | 36 | ships still to move | `battle_ships_to_move` | F |
-|  | 37 | systems of the target | `battle_target_systems` | F |
-|  | 38 | weapons of the target | `battle_target_weapons` | F |
-|  | 39 | crew of the target | `battle_target_crew` | F |
+|  | 33 | battle panel in tiles | `battle_tiles` | new (#1015) |
+|  | 34 | weapons with numbers | `battle_numbers` | F |
+|  | 35 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, and arrows for the order | (opens a window) | new (#1015) |
 
-39 rows, 7 headings.
+35 rows, 7 headings.
 
 ### Accessibility
 

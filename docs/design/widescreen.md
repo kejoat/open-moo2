@@ -385,7 +385,7 @@ fills the grid of legal cells again; [`../re/tactical-ai.md`](../re/tactical-ai.
 
 ### The panel
 
-The panel is drawn as in the original and cut at two plain places. The ship, its portrait and the list of weapons stand at the left edge,
+With tiles (next section) only its two ends, the buttons and the small map are used. Without them the panel is drawn as in the original and cut at two plain places. The ship, its portrait and the list of weapons stand at the left edge,
 the buttons in the middle, the systems (or the ship under the pointer) and the radar at the right edge. Between them the plate around the
 buttons goes on: brushed metal of the plain pixels beside the buttons in the same row. The radar frames the cells in sight.
 
@@ -396,41 +396,67 @@ Tried, looked at in full size and not taken:
 | the whole panel in the middle, metal at both sides | two empty plates at the edges, where the eye looks for something |
 | a wider list of weapons | eight short lines in a black box of up to 790 columns |
 
-### The panel's windows
+### The panel's tiles
 
-Issue #468, decision S68. `ui/battle_windows.hpp`: `BattleWindowPlaces` says which windows stand where, `draw_battle_windows` fills
-them. They stand in the plates beside the buttons; nothing else of the panel moves. Each has its switch
-([`settings.md`](settings.md)), all on at first.
+Issues #468, #891, #1015, decision S120. On a wide window the panel shows the own ship at the left edge, the ship under the pointer at the right one and
+the buttons with the small map between them: a mirror, so both ships are read in the same way. Each side is a row of tiles; a tile has one or more tabs in the blue of the
+original's WEAPONS and SPECIALS. In Classic, at 640 columns, below 658 and with `battle_tiles` switched off the panel is that of the section above.
 
-| Side | Window, in the order in which they stand | Columns | Contents |
+**Which tiles.** The player's two lists (`battle_panel_own`, `battle_panel_target`, page "Tiles of the battle panel" of the options) say what is wanted: every content is a tile of its
+own, a tab of the next tile towards the edge, or hidden. `plan_battle_tiles` (`ui/battle_tiles.hpp`) says what the picture has room for. It knows only the width in columns: no
+window, no language, no font.
+
+1. A side gets narrower step by step: its innermost tile becomes a tab of the one before it, until one is left; then the weapons lose their numbers; then the tabs that
+   were tiles go, the innermost first. The target's side may lose its last tile, too.
+2. Both sides take turns, the own one first. The first state that fits is taken, so a wider window never takes a tile away.
+3. What is left goes to the tabs the player chose, then to INITIATIVE, then to wider tiles, a column each in turn up to their largest width; the rest is metal, half of it on
+   each side of buttons and small map.
+4. INITIATIVE as a tile of its own is the last wish: it needs 124 free columns. Before that it is the last tab of the weapons, from the width on where no wider window takes it away.
+
+As it comes (H ship, A and W weapons with and without numbers, C crew, S special systems, Y systems, I initiative; `/` = tabs of one tile):
+
+| From column | Own side | Target's side | Known size in this range |
 |---|---|---|---|
-| own ship, left of the buttons | `battle_numbers` | 153, or 100 without the first number | the weapon list goes on: damage of a shot, of the volley, chance to hit |
-| | `battle_specials` | 150 | the special systems; the list beside it then always shows the weapons, the tab is the window's heading |
-| | `battle_crew` | 101 to 122 | attack, defence, evasion, marines |
-| | `battle_ships_to_move` | 101 to 122 | names of the ships that still have their turn; a click chooses one, the wheel scrolls |
-| ship under the pointer, right of them | `battle_target_systems` | 101 to 146 | shields on the side towards the own ship, armour, structure, defences, distance |
-| | `battle_target_weapons` | 150 | its weapon list |
-| | `battle_target_crew` | 101 to 122 | as above |
-| | (no switch) | 95 | its picture and bars, only beside `battle_target_systems` and where room is left |
+| 658 | H, W/Y | H | 768 |
+| 810 | H, W/C/Y | Y, H | |
+| 822 | H, W/C/S | Y/W/C, H | |
+| 844 | H, W/C/S/Y | Y/W/C, H | 854 |
+| 960 | H, A/C/S/Y | Y/W/C, H | 960, 1024, 1066 |
+| 1112 | H, A/C/S/Y | W/C, Y, H | |
+| 1138 | H, A/C/S/Y/I | W/C, Y, H | 1148 |
+| 1268 | H, A/I, C/S/Y | W/C, Y, H | 1280 |
+| 1400 | H, A/I, C/S/Y | C, W, Y, H | |
+| 1532 | H, A/I, C/Y, S | C, W, Y, H | |
+| 1656 | H, A, C/Y, S, I | C, W, Y, H | 1720, 2560 |
 
-- **What fits:** each window is taken at its smallest width as long as there is room; what is left makes them wider. **The one the
-  player switched on last comes first** (#891), so a switch always shows its window where the picture is wide enough. The order is a line of
-  the settings file (`battle_window_order`), at first that of the table. With everything on: 854 and 960 columns numbers
-  and the target's systems, 1066 also the target's crew, 1280 numbers, special systems, the target's systems and weapons. Below
-  about 850 columns nothing fits; the special systems and the target's weapons need about 940.
-- **The settings say it:** behind the explanation of a switch stands that its window has no room now and how to see it first, or that
-  the game's window is too narrow (`battle_window_note`). F1 lists the mouse in the list of ships only where the list is shown.
-- **The own systems stay** while the pointer is on a ship when that ship's systems have a window; its name is then the title. Else
-  its picture covers them, as in the original. Stacks always do.
+| Tile | Least columns | Most |
+|---|---|---|
+| ship | 96 | 96 |
+| weapons with numbers; with five tabs | 296; 322 | 340 |
+| weapons without; with four tabs | 158; 179 | 200, with three tabs and more 230 |
+| crew | 126 | 170, the target's 150 |
+| special systems | 150 | 190 |
+| systems, own and target's | 126, 146 | 170, 180 |
+| initiative | 118 | 140 |
+
+960 columns (a 1920x1080 screen) are used to the last one: a tile that needs one column more loses the numbers there.
+
+- **Tabs:** a click or a key (`key_battle_tab_own` Tab, `key_battle_tab_target` Shift + Tab: the next content of that side that is not seen) opens one. The tab opened last wins wherever
+  tiles join or part. The choice lasts for the battle. Where the strip is too short the closed tabs have short words. The letters are our own (`ui/battle_letters.hpp`), in
+  both languages; the original has painted words for two tabs only.
+- **The target stays** while the pointer is on the panel, so that its tabs can be used: the ship the pointer was on last, as long as the same ship has its turn. The original shows none there.
+- **No target** and a cloaked enemy ship look the same: "No target", also when it hides after the pointer was on it. With `battle_hide_cloaked` off its picture and name are shown, as in the original; the other tiles say "Cloaked". A stack of missiles or fighters stands in the place of the ship's picture.
+- **The speed left** stands in the lower right corner of the own ship's picture ("left/most"), whichever tab is open; its word at the left only where it covers nothing of the ship and its shields. With signs beside the colours that corner has the sign of the empire, and the speed stands in the left one.
+- **Too long:** the name is cut and gets "...", the count, arc or number behind it never (`shortened_line`); a ship's name is squeezed and made smaller first. Damage too long for its column is written in thousands ("20k-50k").
 - **Numbers:** `TacticalBattle::shot_forecast` counts all 100 throws with the functions the shot itself uses (`Combat::beam_aim`,
   `beam_roll`, `beam_damage`), so it cannot drift from the rules and draws no random number. Damage is for the target's distance,
   before its shields and what reflects or absorbs; without a target for distance 0. A shot that goes round the ship counts all
   four sides, three shots of auto fire count in the volley. The chance stands only at a foreign target the slot reaches (arc,
   distance, legal). Missiles, torpedoes and bombs have no chance; missiles show the damage at the start (two kinds lose some on
-  the way). Fighters and devices show nothing. Ranges too long for their column are written in thousands ("20k-50k").
+  the way). Fighters and devices show nothing. 
 - **Cloaked enemy ships** are left out of every window, whatever `battle_hide_cloaked` says; the list of ships has only the viewer's.
-- **Look:** title, edges and rows are the systems window's own columns, its plain column goes on; black insides are those of the
-  weapon list.
+- **Look:** edges and rows are the columns of the original's systems window, its plain column repeated; the colours of the tabs are those of the original's two painted tabs.
+- **Wider than the field:** the field has 81 cells, 1620 columns. On a wider canvas (up to 2560) it stands in the middle between two dotted lines, with stars beside it, and the panel goes on to both edges.
 
 ## The landing scene and the ground combat
 

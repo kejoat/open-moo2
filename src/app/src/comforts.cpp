@@ -32,7 +32,7 @@
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/sim/star_colonies.hpp"
 #include "openmoo2/ui/assets.hpp"
-#include "openmoo2/ui/battle_windows.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
@@ -418,6 +418,12 @@ void Comforts::run(ui::ComfortAction action) {
         case ui::ComfortAction::battle_wait_all:
             all_ships_wait();
             return;
+        case ui::ComfortAction::battle_tab_own:
+        case ui::ComfortAction::battle_tab_target:
+            if (auto* battle = dynamic_cast<ui::TacticalScreen*>(stack_.top())) {
+                battle->open_next_tab(action == ui::ComfortAction::battle_tab_own);
+            }
+            return;
         default:
             open(action);
             return;
@@ -465,10 +471,10 @@ void Comforts::open_help() {
         OPENMOO2_LOG_INFO("app", "list of keys not opened: {}", art ? "no fonts" : art.error());
         return;
     }
-    // The mouse in a battle's list of ships only where a battle shows that list (#891).
+    // The keys and the mouse for a battle's tiles only where a battle has room for them (#891).
     ComfortFeatures on = settings_.comforts;
     const std::int32_t width = std::min(stack_.canvas().w, ui::kTacticalLargestCanvas.w);
-    on.battle_ships_to_move = ui::BattleWindowPlaces::for_width(width, on).has(ui::BattleWindow::ships_to_move);
+    on.battle_tiles = !ui::battle_tiles_for(width, on).tiles.empty();
     stack_.push(std::make_unique<ui::KeyHelpScreen>(std::move(*art), fonts(), on, session_.language, settings_.keys));
 }
 
