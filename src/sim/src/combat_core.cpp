@@ -116,6 +116,31 @@ bool Combat::on_side(int j, int owner) const {
 }
 
 // ---- current speed (0x4528f) ---------------------------------------------------------------------------------------
+// Slot 0 is the planet; a ship has a record of the campaign, a base has none. Only the ships that an empire has built
+// are told apart: a guard monster has no drive in its campaign record either, and one that an empire has taken stays
+// what it is for the original.
+bool counts_as_base(const CombatState& state, int i) {
+    constexpr int kCampaignShip = 0x1E;
+    return state.ships.u8(i, sf::drive) == 0 &&
+           !(state.fast_without_drive && i != 0 && state.ships.i16(i, kCampaignShip) != -1 &&
+             !layout_of(state.players).special(state.ships.u8(i, sf::original_owner)));
+}
+
+bool Combat::is_base(int i) const {
+    return counts_as_base(s_, i);
+}
+
+// A ship without a drive that the bonus of its race moves.
+static bool ship_drifts(const CombatState& state, int i) {
+    const int owner = state.ships.u8(i, sf::owner);
+    return state.ships.u8(i, sf::drive) == 0 && !counts_as_base(state, i) && !layout_of(state.players).special(owner) &&
+           state.players.u8(owner, pf::fast_ships) != 0;
+}
+
+bool Combat::drifts(int i) const {
+    return ship_drifts(s_, i);
+}
+
 // Combat speed: drive damage, bonuses and slowing beams (0 without a drive or in a black hole).
 int combat_speed(const CombatState& state, int i, std::uint32_t* faults) {
     const auto div = [faults](std::int64_t a, std::int64_t b) -> std::int64_t {
@@ -132,7 +157,7 @@ int combat_speed(const CombatState& state, int i, std::uint32_t* faults) {
     };
     const EmpireLayout& lay = layout_of(state.players);
     const RecordTable& S = state.ships;
-    if (S.u8(i, sf::drive) != 0 && S.u8(i, sf::black_hole_by) == 0xFF) {
+    if ((S.u8(i, sf::drive) != 0 || ship_drifts(state, i)) && S.u8(i, sf::black_hole_by) == 0xFF) {
         int base = S.u8(i, sf::base_speed);
         if (has(sf::specials, sp::speed_plus5) && !has(sf::damaged_specials, sp::speed_plus5)) {
             base += 5;
@@ -141,7 +166,9 @@ int combat_speed(const CombatState& state, int i, std::uint32_t* faults) {
         const int owner = S.u8(i, sf::owner);
         const int drive_hp = S.i16(i, sf::drive_hp);
         const int drive_max = S.i16(i, sf::drive_max);
-        if (!lay.from_monsters(owner)) {
+        if (S.u8(i, sf::drive) == 0) {
+            v = 0;  // the race's bonus alone, whatever its engine device adds
+        } else if (!lay.from_monsters(owner)) {
             // A damaged drive loses speed; players' ships stop at half damage.
             const int half = static_cast<int>(div(drive_max, 2));
             v = div(static_cast<std::int64_t>(drive_hp - half) * s16(base), drive_max - half);
@@ -222,7 +249,7 @@ int Combat::fleet_attack_bonus(int owner) const {
         if (!on_side(j, owner)) {
             continue;
         }
-        if (s_.ships.u8(j, sf::drive) == 0) {
+        if (is_base(j)) {
             const int h = s_.ships.u8(j, sf::hull_class);
             station = h == 2 ? 0 : h == 3 ? 10 : h == 4 ? 20 : station;
         }
@@ -341,8 +368,7 @@ int Combat::defence_bonus(int i, int missile) const {
     } else {
         side -= jam_f;
     }
-    const int race =
-        (S.u8(i, sf::drive) != 0 && !layout_of(s_.players).special(owner)) ? s_.players.i8(owner, pf::race_defence) : 0;
+    const int race = !is_base(i) && !layout_of(s_.players).special(owner) ? s_.players.i8(owner, pf::race_defence) : 0;
     return s16(base + crew + spec + side + race);
 }
 

@@ -899,8 +899,9 @@ void Setup::deploy() {
     S.w8(0, sf::grid_y, 0x22);
     int kept = 0;
     bool any_fixed = false;
+    const Combat combat(cs_, *c_.combat);
     for (int i = 1; i < cs_.count; ++i) {
-        if (S.u8(i, sf::drive) == 0) {
+        if (combat.is_base(i)) {
             kept = S.u8(i, sf::hull_class);
             any_fixed = true;
             S.w8(i, sf::hull_class, 99);
@@ -925,7 +926,7 @@ void Setup::deploy() {
     S.w8(0, sf::hull_class, 3);
     if (any_fixed) {
         for (int i = 1; i < cs_.count; ++i) {
-            if (S.u8(i, sf::drive) == 0) {
+            if (combat.is_base(i)) {
                 S.w8(i, sf::hull_class, kept);
             }
         }
@@ -935,7 +936,7 @@ void Setup::deploy() {
     unsigned a_n = 0;
     unsigned d_n = 0;
     for (int i = 1; i < cs_.count; ++i) {
-        if (S.u8(i, sf::drive) == 0) {
+        if (combat.is_base(i)) {
             S.w8(i, sf::grid_x, d_col < 0x28 ? S.u8(0, sf::grid_x) + 0xB : S.u8(0, sf::grid_x) - 4);
             S.w8(i, sf::grid_y, S.u8(0, sf::grid_y) + 1);
             fixed = i;
@@ -1000,6 +1001,7 @@ void Setup::deploy() {
 
 // The campaign tables the battle works on (copies; the records start empty).
 void Setup::take_tables() {
+    cs_.fast_without_drive = c_.options.fast_without_drive;
     cs_.players = t_.players;
     cs_.leaders = t_.leaders;
     cs_.ship_tab = t_.ships;

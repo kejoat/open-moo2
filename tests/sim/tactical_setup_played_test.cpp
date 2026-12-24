@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -221,6 +222,10 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
     const std::string dump = env_value("OPENMOO2_TACTICAL_SETUP_DUMP");
     const std::string only = env_value("OPENMOO2_TACTICAL_SETUP_ONLY");  // a part of the case names to run
     const bool play_all = !env_value("OPENMOO2_TACTICAL_SETUP_PLAY_ALL").empty();
+    // The same with the switch for ships without a drive: no empire has one in these battles, but the guards have none.
+    const bool with_switch = GENERATE(false, true);
+    CAPTURE(with_switch);
+    int guards = 0;
     int setups = 0;
     int setups_equal = 0;
     int ends = 0;
@@ -242,6 +247,8 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
         REQUIRE(loaded.has_value());
         TurnState ts = std::move(*loaded);
         ts.current_player = sc.viewer;
+        ts.tactical_options.fast_without_drive = with_switch;
+        guards += layout_of(ts.players).from_guardian(sc.fight.defender) ? 1 : 0;
         ts.tactical_settings = {sc.settings[0], sc.settings[1], sc.settings[2],
                                 sc.settings[3], sc.settings[4], sc.settings[5]};
         auto want_setup = parse_tactical_state(sc.setup);
@@ -340,8 +347,9 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
                       << (end_diff.empty() ? "equal" : end_diff) << ", first round apart " << first_round << "\n";
         }
     }
-    std::cout << "tactical set-up cases: " << setups_equal << "/" << setups << " set-ups equal, " << ends_equal << "/"
-              << ends << " ends equal, " << unsupported << " not played (fall back to the auto-resolve)\n";
+    std::cout << "tactical set-up cases" << (with_switch ? " with the switch" : "") << ", " << guards
+              << " against guards or monsters: " << setups_equal << "/" << setups << " set-ups equal, " << ends_equal
+              << "/" << ends << " ends equal, " << unsupported << " not played (fall back to the auto-resolve)\n";
     CHECK(setups_equal == setups);
     CHECK(ends_equal == ends);
 }

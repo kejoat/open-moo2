@@ -112,11 +112,27 @@ std::optional<int> Combat::missile_hits(int weapon, int owner, int mods) const {
     return v;
 }
 
+// See the header. Only where the original stops with a divide error or never ends, so nothing else changes.
+std::optional<int> Combat::stack_hits(int m, int side) const {
+    const RecordTable& K = s_.stacks;
+    const int weapon = K.i16(m, mf::weapon);
+    const int mods = K.u16(m, mf::mods);
+    std::optional<int> hits = missile_hits(weapon, side, mods);
+    if (hits && s16(*hits) == 0) {
+        hits = missile_hits(weapon, K.i16(m, mf::owner), mods);
+        if (s16(*hits) == 0) {  // launched by a monster's side: as if with the plainest armour
+            hits = (mods & 0x800) != 0 ? 2 : 1;
+        }
+        OPENMOO2_LOG_TRACE("sim", "missile stack {}: side {} has no armour, a unit keeps {} hit points", m, side,
+                           *hits);
+    }
+    return hits;
+}
+
 // Turns damage into destroyed units and keeps the rest for the next hit.
 int Combat::missile_hit(int m, int dmg) {
     RecordTable& K = s_.stacks;
-    const std::optional<int> unit =
-        missile_hits(K.i16(m, mf::weapon), s_.ships.u8(K.i16(m, mf::ship), sf::owner), K.u16(m, mf::mods));
+    const std::optional<int> unit = stack_hits(m, s_.ships.u8(K.i16(m, mf::ship), sf::owner));
     if (!unit) {
         OPENMOO2_LOG_WARN("sim", "missile stack {}: weapon {} lacks hit points for a unit, damage ignored", m,
                           K.i16(m, mf::weapon));

@@ -123,6 +123,8 @@ struct CombatState {
     RecordTable ship_tab;    // campaign ship records (0x81 bytes) read by the auto-resolve loader
     RecordTable colony_tab;  // colony records (0x169 bytes)
     int count;               // combat ship count (s16 global)
+    // fix.combat.fast_ships_without_drive (Combat::drifts, Combat::is_base): no word of the original, in no file.
+    bool fast_without_drive = false;
     // Damage percent of the best ordnance technology per side (EmpireLayout::side_slot); read it with `ordnance_of`.
     std::array<std::int32_t, kMostSideSlots> ordnance{};
     int nebula = 0;
@@ -150,6 +152,10 @@ struct CombatState {
         ordnance[static_cast<std::size_t>(layout_of(players).side_slot(side))] = percent;
     }
 };
+
+// Record i counts as an orbital base (or the planet). The original takes every record without a drive for one; with
+// fix.combat.fast_ships_without_drive a ship that an empire has built never is.
+[[nodiscard]] bool counts_as_base(const CombatState& state, int i);
 
 // Result of one beam weapon firing.
 struct BeamResult {
@@ -359,6 +365,10 @@ public:
     int internal_damage(int i, int dmg, int kind, int slot, int crew_loss);
     void release_stasis(int i);
     [[nodiscard]] int speed_now(int i) const;
+    // counts_as_base(state, i)
+    [[nodiscard]] bool is_base(int i) const;
+    // A ship without a drive that its race's bonus moves all the same (fix.combat.fast_ships_without_drive).
+    [[nodiscard]] bool drifts(int i) const;
     int current_speed(int i);  // speed_now; a ship without speed also gives up its retreat
 
     // ---- side bonuses, beam attack and defence, initiative (section 3) ----
@@ -382,6 +392,9 @@ public:
     [[nodiscard]] int fighter_attack(int owner) const;
     // Hit points of one unit; nothing for an id the original leaves to the caller's register (not modelled).
     [[nodiscard]] std::optional<int> missile_hits(int weapon, int owner, int mods) const;
+    // The same for the units of stack m as `side` builds them, but never 0: a monster's side builds them without
+    // armour, then they keep that of the side that launched them (the original divides by zero there).
+    [[nodiscard]] std::optional<int> stack_hits(int m, int side) const;
     // Damage against a stack, evasion, damage per unit and the arrival at the target.
     int missile_hit(int m, int dmg);
     [[nodiscard]] int missile_evasion(int t, int owner, int mods, int weapon) const;

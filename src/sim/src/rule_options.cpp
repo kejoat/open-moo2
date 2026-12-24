@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 113> kRegistry{{
+constexpr std::array<RuleOptionDef, 114> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -129,6 +129,16 @@ constexpr std::array<RuleOptionDef, 113> kRegistry{{
      "Ziehungen aus den Zufallszahlen des Spiels, daher verläuft ein Kampf mit und ohne Effekte und mit anderen "
      "Explosionsbildern verschieden. Fix: keine Ziehungen; das explodierende Schiff ist weg, bevor seine Druckwelle "
      "trifft. Ändert Kampfergebnisse."},
+    {"fix.combat.fast_ships_without_drive", F, false, true, "Fast ships fight without a drive",
+     "Schnelle Schiffe kämpfen ohne Antrieb",
+     "1.31: a race with fast ships reaches other stars before it has a drive, but in a battle such a ship stands still "
+     "and counts as an orbital base: it is placed beside the planet and turns on the spot, and when it is lost or "
+     "attacks, the colony can lose its orbital base. Fix: it is a ship and moves with the bonus of its race. Changes "
+     "such battles.",
+     "1.31: Eine Rasse mit schnellen Schiffen erreicht andere Sterne, bevor sie einen Antrieb hat, aber im Kampf steht "
+     "ein solches Schiff still und zählt als Orbitalbasis: Es steht neben dem Planeten und dreht sich auf der Stelle, "
+     "und geht es verloren oder greift es an, kann die Kolonie ihre Orbitalbasis verlieren. Fix: Es ist ein Schiff und "
+     "bewegt sich mit dem Bonus seiner Rasse. Ändert solche Kämpfe."},
     {"fix.combat.immobile_ship_end", F, true, true, "Battle end with a ship that cannot move",
      "Kampfende mit einem Schiff ohne Geschwindigkeit",
      "1.31: at the end of a battle the drive of every ship is repaired until it can move; for a ship without combat "

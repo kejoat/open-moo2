@@ -207,7 +207,7 @@ int End::run(int result) {
                 }
             }
         }
-        if (S.u8(i, sf::drive) == 0 && (S.u8(i, sf::removed) == 5 || S.u8(i, sf::owner) != def)) {
+        if (cmb.is_base(i) && (S.u8(i, sf::removed) == 5 || S.u8(i, sf::owner) != def)) {
             // an orbital base that was destroyed or taken: the colony loses its station building
             if (f_.star != c_.num_stars) {
                 for (const int id : {40, 8, 41}) {

@@ -375,8 +375,7 @@ int TacticalBattle::expected_special(int, int t, int w, int units, int r, int is
             return 0;
         }
         const std::int64_t pct = tdiv64((70 - (static_cast<std::int64_t>(r) - 1) * 10) * units + 50, 100);
-        const auto hits = c_.missile_hits(stacks().i16(t, mf::weapon), S.u8(stacks().i16(t, mf::ship), sf::owner),
-                                          stacks().i16(t, mf::mods));
+        const auto hits = c_.stack_hits(t, S.u8(stacks().i16(t, mf::ship), sf::owner));
         if (!hits) {
             unsupported("the hit points of a stack the original leaves undefined");
             return 0;
@@ -443,13 +442,9 @@ int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int 
         }
     }
     // At a stack the original reads special 7 of the ship with the stack's number (docs/re/original-bugs.md U4): the
-    // record block is cleared at the set-up, so a number past the last ship reads 0 (its 209 records); beyond the block
-    // it would read other memory (nothing is there with the fix for reads out of range).
-    if (is_stack != 0 && t >= count()) {
-        if (t >= kRecordBlock && !r_.fix_out_of_range_shot) {
-            unsupported("an estimate against a stack numbered past the ship record block");
-        }
-    } else if (c_.has_special(t, 7) != 0) {
+    // record block is cleared at the set-up, so a number past the last ship reads 0 (its 210 records); beyond the block
+    // it would read other memory, which no battle can know: nothing is installed there either.
+    if ((is_stack == 0 || t < count()) && c_.has_special(t, 7) != 0) {
         total >>= 2U;
     }
     if (kind == 0 || kind == 3) {
@@ -1137,8 +1132,8 @@ int TacticalBattle::stack_target_value(int a, int k, int with_range) {
     for (int j = 0; j < 8; ++j) {
         total = s32(total + expected_slot_damage(a, j, k, 1, rng));
     }
-    const auto hits = c_.missile_hits(K.i16(k, mf::weapon), S.u8(K.i16(k, mf::ship), sf::owner), K.i16(k, mf::mods));
-    if (!hits || s16(*hits) == 0) {
+    const auto hits = c_.stack_hits(k, S.u8(K.i16(k, mf::ship), sf::owner));
+    if (!hits) {
         unsupported("the hit points of a stack the original leaves undefined");
         return -10000;
     }
@@ -1407,9 +1402,9 @@ void TacticalBattle::ai_ship_turn() {
     const int owner = S.u8(cur, sf::owner);
     const int mode = mode_of(owner);
     OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} of side {}, mode {}", cur, owner, mode);
-    if ((out_of_ammo(cur) != 0 || mode == 0xFF) && S.u8(cur, sf::drive) != 0 && dissipator_present(owner) == 0 &&
-        !layout_of(s_.combat.players).special(owner) && (s_.ai_retreat == 1 || (mode == 0xFF && may_give_up(owner))) &&
-        !held(cur)) {
+    if ((out_of_ammo(cur) != 0 || mode == 0xFF) && (S.u8(cur, sf::drive) != 0 || c_.drifts(cur)) &&
+        dissipator_present(owner) == 0 && !layout_of(s_.combat.players).special(owner) &&
+        (s_.ai_retreat == 1 || (mode == 0xFF && may_give_up(owner))) && !held(cur)) {
         S.w8(cur, sf::retreating, 1);
         S.w8(cur, 0x47, 0xFF);
         OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} will retreat (mode {}, out of ammunition {})", cur, mode,
