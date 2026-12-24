@@ -937,6 +937,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     if (saved_rules.answer == RulesAnswer::tell) {
         rules_notice = {rules_of_save(Language::english).text, rules_of_save(Language::german).text};
     }
+    // The rules chosen for a game stand beside a save of the original; without them it is another game (#992). The
+    // Remake says so over the window that asks for them once more. Classic has the warning of the reader in its log.
+    const bool remake_run = session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern;
+    const bool choice_lost = save_read->settings_lost && remake_run;
+    if (choice_lost) {
+        rules_notice = {
+            "The rules you had chosen for this game are missing: their file beside the save is damaged, or another "
+            "program has saved the game since. Please choose them once more.",
+            "Die Regeln, die du für dieses Spiel gewählt hattest, fehlen: Ihre Datei neben dem Spielstand ist "
+            "beschädigt, oder ein anderes Programm hat das Spiel seitdem gespeichert. Bitte wähle sie noch einmal."};
+    }
     // A game of a campaign: Classic knows none, and damaged parts are told before the running game is given up (#620).
     std::shared_ptr<const CampaignGame> campaign;
     if (save_read->sidecar) {
@@ -1039,7 +1050,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
     }
     session.forget_game();
-    if (saved_rules.answer == RulesAnswer::tell && session.rules_told.insert(saved_rules.once).second) {
+    if (choice_lost ||
+        (saved_rules.answer == RulesAnswer::tell && session.rules_told.insert(saved_rules.once).second)) {
         session.rules_notice = std::move(rules_notice);
     }
     if (loaded_content) {

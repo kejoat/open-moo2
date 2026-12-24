@@ -11,6 +11,7 @@
 #include <system_error>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 
 namespace openmoo2::save {
@@ -313,21 +314,8 @@ std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path
     if (!text) {
         return text.error();
     }
-    std::filesystem::path tmp = path;
-    tmp += ".tmp";
-    {
-        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-        out.write(text->data(), static_cast<std::streamsize>(text->size()));
-        out.flush();
-        if (!out) {
-            return fail(SidecarErrorCode::io, name, 0, std::format("cannot write the temporary file {}", tmp.string()));
-        }
-    }
-    std::error_code ec;
-    std::filesystem::rename(tmp, path, ec);
-    if (ec) {
-        std::filesystem::remove(tmp, ec);
-        return fail(SidecarErrorCode::io, name, 0, "cannot replace the file with the temporary file");
+    if (const auto problem = replace_file(path, bytes_of(*text))) {
+        return fail(SidecarErrorCode::io, name, 0, file_problem_text(*problem, text->size()));
     }
     OPENMOO2_LOG_DEBUG("save", "sidecar '{}' written: {} bytes, {} commands", log::path_str(path), text->size(),
                        sidecar.journal.size());
