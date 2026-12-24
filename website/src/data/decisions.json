@@ -35,7 +35,17 @@
 			"issue": 544,
 			"title": "Full screen height: how do the painted scenes fill it?",
 			"asked": "2026-12-24",
-			"about": "This is about the full-screen paintings: council, news, audience and the room of the invaders. They are 480 rows high. To fill a taller window, for example 540 rows on Full HD or 600 on 1920 x 1200, the painting can be continued by its own mirror image above and below, or it can be enlarged with its own proportions until it reaches the top and the bottom, as you chose for the main menu and the films. At the left and right both ways continue it with its dark mirror image, as today. Test pictures of the council and the invaders, both ways side by side, are in your chat.",
+			"about": "This is about the full-screen paintings: council, news, audience and the room of the invaders. They are 480 rows high. To fill a taller window, for example 540 rows on Full HD or 600 on 1920 x 1200, the painting can be continued by its own mirror image above and below, or it can be enlarged with its own proportions until it reaches the top and the bottom, as you chose for the main menu and the films. At the left and right both ways continue it with its dark mirror image, as today.",
+			"pictures": [
+				{ "title": "The council on Full HD (1920 x 1080)", "note": "The enlarged one is a test picture, the mirrored one comes from the program. Look at the floor at the bottom and at the size of the figures.", "images": [
+					{ "file": "q45-1.webp", "label": "a: enlarged", "alt": "The council hall enlarged until it fills the height; the floor is seen once and the figures are a little larger", "width": 1920, "height": 1080 },
+					{ "file": "q45-2.webp", "label": "b: continued as a mirror image", "alt": "The council hall at its old size; the pattern of the floor is mirrored at the bottom edge", "width": 1920, "height": 1080 }
+				] },
+				{ "title": "The invaders on 1920 x 1200", "note": "The tallest usual window, so the difference is largest here. Look at the claws at the top and at the body at the bottom.", "images": [
+					{ "file": "q45-3.webp", "label": "a: enlarged", "alt": "The invader enlarged until it fills the height, with nothing seen twice above or below", "width": 1920, "height": 1200 },
+					{ "file": "q45-4.webp", "label": "b: continued as a mirror image", "alt": "The invader at its old size; claws at the top and the body at the bottom are seen a second time, upside down", "width": 1920, "height": 1200 }
+				] }
+			],
 			"options": [
 				{ "key": "a", "name": "Enlarge the painting", "means": "The scene stays complete as it was painted, with nothing repeated above or below. Figures and texts get a little larger, about an eighth on Full HD and a quarter on 1920 x 1200, and slightly softer. A medium change; the main menu already works this way." },
 				{ "key": "b", "name": "Continue it as a mirror image", "means": "Built already. Every pixel stays sharp, but patterns, claws and the lower part of the news desk are seen twice, most clearly on tall windows." }
@@ -50,6 +60,12 @@
 			"title": "German game: are the old words of these menus German too?",
 			"asked": "2026-12-24",
 			"about": "The words painted on the original's buttons are English in every edition. The new buttons need words of our own.",
+			"pictures": [
+				{ "title": "The new game menu in a German game", "note": "Test pictures of the planned menu. Look at the first four buttons and at the last one.", "images": [
+					{ "file": "q44-1.webp", "label": "a: all words German", "alt": "Game menu in which every button is German", "width": 640, "height": 480 },
+					{ "file": "q44-2.webp", "label": "b: only the new buttons German", "alt": "Game menu with English words on the old buttons and German ones on the new buttons", "width": 640, "height": 480 }
+				] }
+			],
 			"options": [
 				{ "key": "a", "name": "All words German", "means": "The old and the new buttons of the game menu, main menu and options screen are German when the language is German." },
 				{ "key": "b", "name": "Only the new buttons German", "means": "The painted English words stay, with German ones between them." }
@@ -64,6 +80,12 @@
 			"title": "Options screen of the main menu: one way back or two?",
 			"asked": "2026-12-24",
 			"about": "The wish names Return as eighth button and Cancel at the bottom. Every change counts at once, so both would do the same here.",
+			"pictures": [
+				{ "title": "The options screen of the main menu", "note": "Test pictures of the planned screen. Look at the fourth row and at the button at the bottom.", "images": [
+					{ "file": "q43-1.webp", "label": "a: seven buttons and Return below", "alt": "Options screen with Mods alone in the fourth row and Return at the bottom", "width": 640, "height": 480 },
+					{ "file": "q43-2.webp", "label": "b: eight buttons and Cancel below", "alt": "Options screen with Mods and Return in the fourth row and Cancel at the bottom", "width": 640, "height": 480 }
+				] }
+			],
 			"options": [
 				{ "key": "a", "name": "Seven buttons and Return below", "means": "Mods stands alone in the middle of the fourth row; one button at the bottom leads back." },
 				{ "key": "b", "name": "Eight buttons and Cancel below", "means": "The same eight as in the game menu, and Cancel at the bottom, which takes nothing back." }
@@ -78,6 +100,12 @@
 			"title": "New menus: what does the button Mods do until there are mods?",
 			"asked": "2026-12-24",
 			"about": "The new game menu and the options screen get a button for mods, but the game cannot load mods yet (#158).",
+			"pictures": [
+				{ "title": "The button Mods in the new game menu", "note": "Test pictures of the planned menu. Look at the button at the bottom left. In the second picture Graphics is just being pressed, which has nothing to do with the question. The page that choice b would open is not drawn yet.", "images": [
+					{ "file": "q42-1.webp", "label": "a: dimmed", "alt": "Game menu in which the button Mods is dark", "width": 640, "height": 480 },
+					{ "file": "q42-2.webp", "label": "b: works like the others", "alt": "Game menu in which the button Mods is as bright as the others", "width": 640, "height": 480 }
+				] }
+			],
 			"options": [
 				{ "key": "a", "name": "Dimmed", "means": "The button is shown dimmed, the way the original dims buttons; the help text says that mods come later." },
 				{ "key": "b", "name": "A page that says so", "means": "The button works and opens a page that only says that there are no mods yet." }

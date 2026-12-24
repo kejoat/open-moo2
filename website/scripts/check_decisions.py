@@ -34,6 +34,8 @@ def problems(data: dict) -> list[str]:
                     out.append(f"open {name}: at least two options with different letters are needed")
                 if entry.get("recommend") not in keys:
                     out.append(f"open {name}: the recommendation '{entry.get('recommend')}' is no option")
+                if re.search(r"\b(your|the|this) chat\b", entry.get("about", "")):
+                    out.append(f"open {name}: it points to a chat; everything needed, pictures too, stands in the question")
                 if entry.get("when") not in ("now", "later"):
                     out.append(f"open {name}: 'when' must be now or later")
     return out
