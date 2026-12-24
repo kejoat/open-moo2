@@ -79,3 +79,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q73-1.webp | Ben proposes peace: A: a letter, for question Q73 | own drawn sketch, nothing of the game in it, 2026-12-24 |
 | decisions/q73-2.webp | Ben proposes peace: B: the room for both, for question Q73 | own drawn sketch, nothing of the game in it, 2026-12-24 |
 | decisions/q73-3.webp | Ben proposes peace: C: no talks, for question Q73 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q74-1.webp | The window of a new game: a: question mark and "? Players", for question Q74 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q74-2.webp | The window of a new game: b: question mark and the limits, for question Q74 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q74-3.webp | The window of a new game: c: no number in the picture, for question Q74 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |

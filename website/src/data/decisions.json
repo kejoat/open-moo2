@@ -2,6 +2,28 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q74",
+			"when": "later",
+			"issue": 705,
+			"title": "New game: how does the window show a random number of empires?",
+			"asked": "2026-12-24",
+			"about": "One of your ten ideas; built, in the Remake only. After the last number comes one step more: a random number from 2 up to as many as the galaxy has room for. The game never tells the number, you find it out by meeting the others.",
+			"pictures": [
+				{ "title": "The window of a new game", "note": "The same moment, German data, a galaxy of medium size.", "images": [
+					{ "file": "q74-1.webp", "label": "a: question mark and \"? Players\"", "alt": "Window of a new game with a question mark of stone in place of the number of players", "width": 640, "height": 480 },
+					{ "file": "q74-2.webp", "label": "b: question mark and the limits", "alt": "The same window with 2-13 below the question mark", "width": 640, "height": 480 },
+					{ "file": "q74-3.webp", "label": "c: no number in the picture", "alt": "The same window with the landscape only", "width": 640, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "A question mark of stone, below it \"? Players\"", "means": "It looks like the other numbers and is understood at once. This is built." },
+				{ "key": "b", "name": "The same question mark, below it \"2-13 Players\"", "means": "The limits stand there too, but they are already in the line between the two buttons." },
+				{ "key": "c", "name": "The landscape without a number, below it \"? Players\"", "means": "Quieter, but the picture looks as if something were missing." }
+			],
+			"recommend": "a",
+			"why": "It is understood at once, and the limits are not said twice."
+		},
+		{
 			"id": "Q73",
 			"when": "later",
 			"issue": 23,
