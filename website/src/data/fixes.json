@@ -1364,6 +1364,63 @@
 			]
 		},
 		{
+			"id": "fix.economy.scrap_count",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "No ship too many scrapped for a debt",
+				"de": "Kein Schiff zu viel wegen Schulden verschrottet"
+			},
+			"sees": {
+				"en": "Your money runs out, ships are scrapped, and one more goes than was needed.",
+				"de": "Dir geht das Geld aus, Schiffe werden verschrottet, und eines mehr, als nötig war."
+			},
+			"when": {
+				"en": "Now and then, when the saved upkeep of the last ship would have been enough. In recorded games it was one of 14 debts, that of a computer player.",
+				"de": "Ab und zu, wenn der gesparte Unterhalt des letzten Schiffs gereicht hätte. In aufgezeichneten Spielen war es eine von 14 Geldnöten, die eines Computergegners."
+			},
+			"right": {
+				"en": "Only as many ships as needed should go.",
+				"de": "Es sollten nur so viele Schiffe gehen wie nötig."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Takes the ship out before the debt is worked out again.",
+				"de": "Nimmt das Schiff heraus, bevor neu gerechnet wird."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R130"
+			},
+			"issue": 784,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 784
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 784,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.research.ai_pick_nothing_finishable",
 			"state": "switch",
 			"group": "research",
