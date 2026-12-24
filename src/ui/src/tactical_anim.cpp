@@ -9,7 +9,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
-#include "openmoo2/ui/battle_windows.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/tactical_boarding.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
@@ -540,19 +540,11 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     panel.tabs = look.tabs;
     panel.pressed[static_cast<std::size_t>(TacticalButton::auto_play)] = look.pressed;
     const TacticalSetup& framed = in_panel != nullptr ? in_panel->setup : setup;
-    panel.view = render::Point{framed.view_x, framed.view_y};
-    panel.view_cells = {surface.width() / kTacticalCell,
+    // A view wider than the field shows all of its columns.
+    panel.view = render::Point{std::max(framed.view_x, 0), framed.view_y};
+    panel.view_cells = {std::min(surface.width() / kTacticalCell, sim::kTacticalGridW),
                         kTacticalViewRows + (surface.height() - kScreenSize.h) / kTacticalCell};
     panel.viewer = setup.viewer;
-    // Remake, wide canvas: the special systems and the ship under the pointer can have windows of their own.
-    const BattleWindowPlaces* places = art.windows.places;
-    if (places != nullptr) {
-        panel.specials_apart = places->has(BattleWindow::specials);
-        panel.tab_specials = panel.tab_specials && !panel.specials_apart;
-        if (places->target_apart() && !battle_ship_cloaked(known, target.ship, setup.viewer)) {
-            panel.right = {};
-        }
-    }
     // The computer's turn with a ship of a human player: the word that also stands for the missile warning is 2.
     const bool all = state.step_word == 2 && tactical_human_ship(state);
     const TacticalRadarNow radar_now{
@@ -563,28 +555,41 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     const TacticalPortrait portrait = [&](int ship) -> std::shared_ptr<const render::Sprite> {
         return tactical_portrait(*art.map, setup, ship, ship == shown ? facing : std::nullopt);
     };
-    draw_on_tactical_panel(surface, [&](Surface& on) {
-        draw_tactical_panel(on, *art.panel, panel, before ? *before : in_portrait, *art.combat, setup.tick, portrait,
-                            radar_now);
-    });
-    if (places != nullptr) {
-        draw_battle_windows(surface,
-                            {.places = *places,
-                             .map = *art.map,
-                             .art = *art.panel,
-                             .state = known,
-                             .rules = *art.combat,
-                             .design = art.design,
-                             .battle = art.windows.battle,
-                             .pointing = battle,
-                             .shown = shown,
-                             .weapons = !art.specials,
-                             .target = target,
-                             .viewer = setup.viewer,
-                             .language = art.windows.language,
-                             .first_waiting = art.windows.first_waiting},
-                            portrait);
+    const sim::TacticalState& of_portrait = before ? *before : in_portrait;
+    const auto draw_panel = [&](Surface& on, const TacticalPanel& of) {
+        draw_tactical_panel(on, *art.panel, of, of_portrait, *art.combat, setup.tick, portrait, radar_now);
+    };
+    if (art.windows.plan == nullptr) {
+        draw_on_tactical_panel(surface, [&](Surface& on) { draw_panel(on, panel); });
+        return;
     }
+    // Remake, wide canvas: the panel in tiles (#1015). Of the original's only the buttons and the radar are drawn: a
+    // wide name would reach the plain columns the metal is made of.
+    TacticalPanel middle = panel;
+    middle.left = {};
+    middle.tabs = false;
+    draw_between_tiles(surface, *art.windows.plan, [&](Surface& on) {
+        draw_tactical_panel_frame(on, *art.map);
+        draw_panel(on, middle);
+    });
+    draw_battle_tiles(surface,
+                      {.plan = *art.windows.plan,
+                       .tabs = *art.windows.tabs,
+                       .map = *art.map,
+                       .art = *art.panel,
+                       .panel = panel,
+                       .state = known,
+                       .in_portrait = of_portrait,
+                       .rules = *art.combat,
+                       .design = art.design,
+                       .battle = art.windows.battle,
+                       .shown = shown,
+                       .target = target,
+                       .viewer = setup.viewer,
+                       .language = art.windows.language,
+                       .first_waiting = art.windows.first_waiting,
+                       .tick = setup.tick},
+                      portrait);
 }
 
 namespace {
@@ -615,7 +620,9 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
     }
     draw_tactical_state(surface, art, setup, scene.state, scene.state.current, nullptr, {}, frame.panel.get(),
                         frame.status.get());
-    if (frame.list_empty) {
+    if (frame.list_empty && art.windows.plan != nullptr) {
+        clear_battle_weapons(surface, *art.windows.plan, *art.windows.tabs);
+    } else if (frame.list_empty) {
         draw_on_tactical_panel(surface, [](Surface& on) {
             for (std::int32_t y = kTacticalList.y1; y <= kTacticalList.y2; ++y) {
                 for (std::int32_t x = kTacticalList.x1; x <= kTacticalList.x2; ++x) {
@@ -623,9 +630,6 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
                 }
             }
         });
-        if (art.windows.places != nullptr) {
-            clear_battle_numbers(surface, *art.windows.places);
-        }
     }
     surface.set_clip(tactical_map_clip(surface));
     if (frame.mover.slot >= 0) {

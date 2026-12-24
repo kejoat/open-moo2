@@ -28,6 +28,7 @@ struct Key {
     bool several = false;        // one line per entry
     bool own_text = false;       // holds texts of the player: never in the log
     bool old = false;            // only read, from files of older versions; kept where it is, never added
+    bool replaced = false;       // `old`, and a file put in order drops a line with the value the program wrote
     bool short_comment = false;  // values and example stand at the heading, not at every key
     bool remake_only = false;    // means nothing in Classic; the table finds that out for the comfort settings
     std::string_view section{};  // section and heading: from setting_places.hpp

@@ -45,7 +45,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K15 | **Colonies list sorted by morale, growth, distance and people** as well (#436, #466, below) | medium, high for large empires | S | on | **built** (Remake only, no switch: nothing changes until it is used) |
 | K16 | **The map scrolls while the pointer touches the window's edge** (#437, below) | medium | S | off | **built** (`edge_scroll`) |
 | K21 | **Seamless zoom of the galaxy map**: no steps, nearly three times as close, stars, ships and nebulae grow with it, the map looks deep (#600, #905, #1005, [`widescreen.md`](widescreen.md) "Seamless zoom") | medium, high in large galaxies | M | off | **built** (`seamless_zoom`) |
-| K17 | **Windows in the free metal of a battle's panel** on a wide window (#468, [`widescreen.md`](widescreen.md)) | high: is a shot worth it, will it hit? | L | on | **built** (`battle_numbers` and six more, one per window) |
+| K17 | **A battle's panel in tiles** on a wide window: both ships, their weapons with damage and chance to hit, crew, systems, special systems, ships still to move (#468, #1015, [`widescreen.md`](widescreen.md) "The panel's tiles") | high: is a shot worth it, will it hit? | L | on | **built** (`battle_tiles`, `battle_numbers`, and a page for the tiles) |
 | K18 | **Enemy ships with the better cloak stay hidden** from the pointer, SCAN and the panel of a battle while they cannot be shot at (#470) | medium | S | on | **built** (`battle_hide_cloaked`) |
 | K19 | **Names on the leaders' star map** on a wide window: own colonies and their leaders (key N) | medium | M | on | **built** (`leaders_map_names`, #469, [`widescreen.md`](widescreen.md) "The leaders screen") |
 | K20 | **Card about one leader** on a very wide window, with what every skill gives (key K) | medium | M | on | **built** (`leaders_card`, #469, same section) |
@@ -110,6 +110,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | Q | colony, build screen, colonies list: the build lists (#295) |
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
 | Shift + W | battle: all own ships that have not acted yet wait (#699, below) |
+| Tab, Shift + Tab (battle) | the next tab of the own side, of the target's side ([`widescreen.md`](widescreen.md) "The panel's tiles") |
 | F (ship design screen) | sensible ships into the free design slots ([`design-fill.md`](design-fill.md)) |
 | F10, F11 or Alt+Enter | settings, full screen ([`display.md`](display.md)) |
 | G, Escape on the map | the GAME menu (#236; Escape in Remake only, the original ignores it there) |

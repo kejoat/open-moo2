@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The windows of the battle's panel on a wide canvas (#468) and the cloaked ships the Remake hides (#470).
+// What the tiles of a battle's panel tell and what a click on them does (#468, #1015), and the cloaked ships the
+// Remake hides (#470).
 #include "openmoo2/ui/battle_windows.hpp"
 
 #include <algorithm>
@@ -18,13 +19,12 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/ui/assets.hpp"
-#include "openmoo2/ui/settings_rows.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 
 using namespace openmoo2;
 namespace sf = sim::sf;
-using ui::BattleWindow;
-using ui::BattleWindowPlaces;
+using ui::BattleTilePlace;
 
 namespace {
 
@@ -101,121 +101,9 @@ struct Played {
     }
 };
 
-std::vector<BattleWindow> shown(std::int32_t width, const ComfortFeatures& on) {
-    std::vector<BattleWindow> out;
-    for (const auto& p : BattleWindowPlaces::for_width(width, on).windows) {
-        out.push_back(p.what);
-    }
-    return out;
-}
-
 }  // namespace
 
-TEST_CASE("battle windows: which ones fit, the most important first", "[ui][tactical][wide]") {
-    using W = BattleWindow;
-    const ComfortFeatures all;
-    CHECK(shown(640, all).empty());
-    CHECK(shown(704, all).empty());
-    CHECK(shown(854, all) == std::vector{W::numbers, W::target_systems});
-    CHECK(shown(960, all) == std::vector{W::numbers, W::target_systems});
-    CHECK(shown(1066, all) == std::vector{W::numbers, W::target_systems, W::target_crew});
-    CHECK(shown(1280, all) == std::vector{W::numbers, W::specials, W::target_systems, W::target_weapons});
-    ComfortFeatures some = all;
-    some.battle_target_weapons = false;
-    some.battle_target_crew = false;
-    CHECK(shown(1280, some) == std::vector{W::numbers, W::specials, W::target_systems, W::target_portrait});
-    some = all;
-    some.battle_numbers = false;
-    CHECK(shown(1280, some).front() == W::specials);
-    CHECK(shown(960, some).front() == W::specials);
-    some.battle_specials = false;
-    some.battle_crew = false;
-    CHECK(shown(960, some).front() == W::ships_to_move);
-}
-
-// #891: a window the player switches on is seen, whatever else is on.
-TEST_CASE("battle windows: the one switched on last gets room first", "[ui][tactical][wide]") {
-    using W = BattleWindow;
-    for (const std::int32_t width : {854, 960, 1066, 1280}) {
-        for (std::size_t k = 0; k < kBattleWindows.size(); ++k) {
-            const auto what = static_cast<W>(k);
-            const bool too_narrow = width == 854 && (what == W::specials || what == W::target_weapons);
-            ComfortSettings s;
-            const std::string key = "battle_" + std::string{kBattleWindows[k].word};
-            const auto row = std::ranges::find(ui::settings_rows(), key, &ui::SettingRow::key);
-            REQUIRE(row != ui::settings_rows().end());
-            row->set(s, 0);
-            CHECK(std::ranges::count(shown(width, s.comforts), what) == 0);
-            row->set(s, 1);
-            INFO(key << " at " << width);
-            CHECK(std::ranges::count(shown(width, s.comforts), what) == (too_narrow ? 0 : 1));
-            CHECK(ui::battle_window_note(key, width, s.comforts).has_value() == too_narrow);
-            // Every other window that is on is seen, or the settings say that it is not.
-            for (std::size_t other = 0; other < kBattleWindows.size(); ++other) {
-                const bool seen = std::ranges::count(shown(width, s.comforts), static_cast<W>(other)) == 1;
-                const auto note =
-                    ui::battle_window_note("battle_" + std::string{kBattleWindows[other].word}, width, s.comforts);
-                CHECK(note.has_value() != seen);
-            }
-            // "Defaults" brings the program's own order back.
-            REQUIRE(row->reset.has_value());
-            (*row->reset)(s);
-            CHECK(s == ComfortSettings{});
-        }
-    }
-    ComfortFeatures f;
-    switch_battle_window(f, 2, true);  // it is on already: nothing moves
-    CHECK(f.battle_window_order == kBattleWindowOrder);
-    f.battle_crew = false;
-    switch_battle_window(f, 2, true);
-    CHECK(f.battle_window_order == BattleWindowOrder{2, 0, 1, 3, 4, 5, 6});
-    CHECK(shown(854, f) == std::vector{W::crew, W::target_systems});
-    CHECK(shown(1280, f) == std::vector{W::numbers, W::crew, W::target_systems, W::target_weapons});
-    CHECK_FALSE(ui::battle_window_note("quick_save", 640, f).has_value());
-    ComfortSettings stored;
-    stored.comforts = f;
-    CHECK(effective_comfort_settings(stored, true).comforts == ComfortFeatures::none());
-}
-
-TEST_CASE("battle windows: every set of switches keeps clear of the panel's parts and of each other",
-          "[ui][tactical][wide]") {
-    constexpr std::array kSwitches{&ComfortFeatures::battle_numbers,        &ComfortFeatures::battle_specials,
-                                   &ComfortFeatures::battle_crew,           &ComfortFeatures::battle_ships_to_move,
-                                   &ComfortFeatures::battle_target_systems, &ComfortFeatures::battle_target_weapons,
-                                   &ComfortFeatures::battle_target_crew};
-    for (std::int32_t width = 640; width <= 1280; width += 2) {
-        const auto panel = ui::TacticalPanelPlaces::for_width(width);
-        for (unsigned set = 0; set < 1U << kSwitches.size(); ++set) {
-            ComfortFeatures on;
-            for (std::size_t k = 0; k < kSwitches.size(); ++k) {
-                on.*kSwitches[k] = ((set >> k) & 1U) != 0;
-            }
-            // Another order for every set: the windows never stand in each other's way, whoever comes first.
-            const std::size_t first = (set + static_cast<unsigned>(width) / 2) % kBattleWindowCount;
-            std::ranges::rotate(on.battle_window_order,
-                                on.battle_window_order.begin() + static_cast<std::ptrdiff_t>(first));
-            const auto places = BattleWindowPlaces::for_width(width, on);
-            bool good = true;
-            std::vector<int> taken(static_cast<std::size_t>(width), 0);
-            for (const auto& p : places.windows) {
-                for (std::int32_t x = p.from; x < p.to; ++x) {
-                    const auto under = panel.on_panel({x, 400});
-                    // Only plain metal, and the right edge of the weapon list that the numbers go on from.
-                    const bool edge = under && p.what == BattleWindow::numbers && under->x >= 263;
-                    const bool plain = !under || (under->x >= 268 && under->x < 271);
-                    good = good && ++taken[static_cast<std::size_t>(x)] == 1 && (plain || (edge && under->x < 271));
-                }
-            }
-            if (!good) {
-                FAIL("width " << width << " switches " << set);
-            }
-        }
-    }
-    SUCCEED();
-}
-
 TEST_CASE("battle windows: Classic has none and finds cloaked ships as the original", "[ui][tactical][classic]") {
-    CHECK(shown(1280, ComfortFeatures::none()).empty());
     CHECK_FALSE(ComfortFeatures::none().battle_hide_cloaked);
     const ComfortSettings stored;  // all on
     CHECK(stored.comforts.battle_numbers);
@@ -247,6 +135,30 @@ TEST_CASE("battle windows: Classic has none and finds cloaked ships as the origi
         CHECK(p.screen->pointer_cursor(kAt) == (remake ? kNothing : kFire));
         CHECK(ui::battle_ship_cloaked(*p.state, foe, p.screen->setup().viewer));
         CHECK_FALSE(ui::battle_ship_cloaked(*p.state, foe, S.u8(foe, sf::owner)));
+    }
+}
+
+// The ship pointed at last stays in the target's tiles while the pointer is on the panel, but not when it hides.
+TEST_CASE("battle windows: a ship that hides is not given away by the panel", "[ui][tactical][wide]") {
+    for (const bool hide : {true, false}) {
+        Played p(1280);
+        p.on.battle_hide_cloaked = hide;
+        const int foe = p.foe();
+        REQUIRE(foe > 0);
+        auto& S = p.state->combat.ships;
+        const int x = p.screen->setup().view_x + 2, y = p.screen->setup().view_y + 2;
+        S.w8(foe, sf::hull_class, 0);
+        S.w8(foe, sf::grid_x, x);
+        S.w8(foe, sf::grid_y, y);
+        S.w8(foe, sf::cloak_state, 0);
+        p.state->grid[static_cast<std::size_t>(x) * sim::kTacticalGridH + static_cast<std::size_t>(y)] =
+            static_cast<std::int16_t>(foe);
+        p.send(ui::InputEvent::Type::mouse_move, {38, 38});
+        CHECK(p.screen->target().ship == foe);
+        p.send(ui::InputEvent::Type::mouse_move, {300, 420});
+        CHECK(p.screen->target().ship == foe);
+        S.w8(foe, sf::cloak_state, 4);
+        CHECK(p.screen->target().ship == (hide ? -1 : foe));
     }
 }
 
@@ -310,9 +222,6 @@ TEST_CASE("battle windows: the ships that still have their turn", "[ui][tactical
     CHECK(battle_waiting_scrolled(3, 7, 0) == 0);
 
     Played p(1280);
-    p.on.battle_numbers = false;
-    p.on.battle_specials = false;
-    p.on.battle_crew = false;
     sim::TacticalState& s = *p.state;
     auto& S = s.combat.ships;
     const int viewer = S.u8(s.current, sf::owner);
@@ -335,9 +244,12 @@ TEST_CASE("battle windows: the ships that still have their turn", "[ui][tactical
     s.initiative = 0;
     CHECK(ui::battle_ships_to_move(s, viewer) == std::vector<int>{mate});  // never one of the other side
     // A click on its line gives it the turn.
-    const auto places = BattleWindowPlaces::for_width(1280, p.on);
-    const auto* list = places.find(BattleWindow::ships_to_move);
+    const auto plan = ui::battle_tiles_for(1280, p.on);
+    const auto* list = plan.find(true, BattleContent::initiative);
     REQUIRE(list != nullptr);
+    const auto tabs = ui::battle_tabs(*list, list->tabs.front(), Language::english);
+    REQUIRE(tabs.back().what == BattleContent::initiative);
+    p.send(ui::InputEvent::Type::mouse_down, {tabs.back().from + 3, 367});
     p.send(ui::InputEvent::Type::mouse_wheel, {list->from + 20, 400}, -1);  // nothing to scroll
     p.send(ui::InputEvent::Type::mouse_down, {list->from + 20, 395});       // the empty second line
     CHECK(s.current != mate);
@@ -345,31 +257,78 @@ TEST_CASE("battle windows: the ships that still have their turn", "[ui][tactical
     CHECK(s.current == mate);
 }
 
-TEST_CASE("battle windows: clicks beside the weapons and the list without tabs", "[ui][tactical][wide]") {
+TEST_CASE("battle windows: clicks on the tabs, the weapons and the picture of the own ship", "[ui][tactical][wide]") {
     Played p(1280);
-    const auto places = BattleWindowPlaces::for_width(1280, p.on);
-    const auto* numbers = places.find(BattleWindow::numbers);
-    REQUIRE(numbers != nullptr);
+    const auto plan = ui::battle_tiles_for(1280, p.on);
+    const BattleTilePlace* weapons = plan.find(true, BattleContent::weapons);
+    REQUIRE(weapons != nullptr);
+    REQUIRE(weapons->numbers);
     auto& S = p.state->combat.ships;
     int slot = 0;
     while (slot < 8 && S.i16(p.state->current, sf::weapon(slot, sf::w_id)) == 0) {
         ++slot;
     }
     REQUIRE(slot < 8);
-    const int before = S.i8(p.state->current, sf::weapon(slot, sf::w_state));
-    p.send(ui::InputEvent::Type::mouse_down, {numbers->to - 20, 384 + 11 * slot});
-    CHECK(S.i8(p.state->current, sf::weapon(slot, sf::w_state)) != before);
-    // The special systems have their own window: the tab changes nothing until the window is off.
-    p.send(ui::InputEvent::Type::mouse_down, {220, 367});
+    // Every click on a weapon takes the next of its three states.
+    int before = 0;
+    const auto switched = [&](render::Point at) {
+        before = S.i8(p.state->current, sf::weapon(slot, sf::w_state));
+        p.send(ui::InputEvent::Type::mouse_down, at);
+        return S.i8(p.state->current, sf::weapon(slot, sf::w_state)) != before;
+    };
+    const render::Point line{weapons->to - 20, 384 + 11 * slot};
+    CHECK(switched(line));                          // on its numbers
+    CHECK(switched({weapons->from + 30, line.y}));  // on its name
+    // With another tab open the same place switches nothing, and the tab brings the weapons back.
+    const auto tab = [&](BattleContent open, BattleContent what) {
+        const auto tabs = ui::battle_tabs(*weapons, open, Language::english);
+        const auto at = std::ranges::find(tabs, what, &ui::BattleTab::what);
+        REQUIRE(at != tabs.end());
+        return switched({at->from + 3, 367});
+    };
+    CHECK_FALSE(tab(BattleContent::weapons, BattleContent::initiative));
+    CHECK_FALSE(switched({line.x, 384 + 11 * 7}));
+    CHECK_FALSE(tab(BattleContent::initiative, BattleContent::weapons));
+    CHECK(switched(line));
     CHECK_FALSE(p.screen->listed_specials());
-    p.on.battle_specials = false;
+    // The picture of the own ship brings it to the middle, as in the original.
+    p.send(ui::InputEvent::Type::mouse_down, {plan.tiles.front().from + 40, 420});
+    CHECK(p.screen->waiting());
+    // Help: the tiles have the texts of the original's parts, buttons and small map theirs.
+    const ui::ScreenHelp help = p.screen->help();
+    CHECK(help.record_at({weapons->from + 30, 365}).has_value());
+    CHECK(help.record_at({plan.map + 40, 420}).has_value());
+    CHECK(help.record_at({plan.buttons + 20, 370}).has_value());
+    CHECK_FALSE(help.record_at({plan.buttons - 4, 420}).has_value());
+    // With the tiles switched off the panel has the original's tabs again.
+    p.on.battle_tiles = false;
     p.send(ui::InputEvent::Type::mouse_down, {220, 367});
     CHECK(p.screen->listed_specials());
-    // Help: the added windows have the texts of the lists.
-    p.on.battle_specials = true;
-    const auto* specials = places.find(BattleWindow::specials);
-    REQUIRE(specials != nullptr);
-    CHECK(p.screen->help().record_at({specials->from + 30, 365}).has_value());
+}
+
+// #1019, #1020: what is cut is the name, never the number behind it.
+TEST_CASE("battle windows: a line that is too long keeps its number (needs MOO2_LBX_DIR)", "[ui][native][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto fonts = assets.fonts();
+    REQUIRE(fonts.has_value());
+    render::TextStyle style;
+    style.font = 1;
+    style.hspace = 1;
+    const auto cut = [&](std::string_view text, std::int32_t room) {
+        const std::string out = ui::shortened_line(**fonts, style, text, room);
+        CHECK(render::text_width(**fonts, style, out) <= std::max(room, render::text_width(**fonts, style, "...")));
+        return out;
+    };
+    CHECK(cut("Long name of a thing x1200", 400) == "Long name of a thing x1200");
+    CHECK(cut("Long name of a thing x1200", 100).ends_with("... x1200"));
+    CHECK(cut("Long name of a thing (360) x12", 100).ends_with("... (360) x12"));
+    CHECK(cut("Long name of a thing (360)", 90).ends_with("... (360)"));
+    CHECK(cut("WWWWWWWWWWWWWWW", 80).ends_with("W..."));
 }
 
 TEST_CASE("battle windows: 640 columns are drawn the same with and without the switches", "[ui][tactical]") {

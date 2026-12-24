@@ -36,6 +36,7 @@
 #include "openmoo2/sim/tactical_events.hpp"
 #include "openmoo2/sim/tactical_moves.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/battle_tiles.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/tactical_effects.hpp"
@@ -43,6 +44,8 @@
 #include "openmoo2/ui/tactical_panel.hpp"
 
 namespace openmoo2::ui {
+
+struct BattleTileHit;
 
 // The map is a grid of 20 x 20 pixel cells; the screen shows 32 x 18 of them above the 129 pixel panel, a larger canvas
 // more columns and rows (ui/wide_tactical.hpp).
@@ -308,7 +311,6 @@ struct TacticalPick {
                                           std::optional<render::Point> corner = std::nullopt);
 
 class TacticalPlayer;
-struct BattleWindowPlaces;
 
 // The battle on the screen: input becomes orders, events become animations.
 class TacticalScreen final : public Screen {
@@ -339,6 +341,8 @@ public:
     // as it comes up. `nobody`: no other side has a ship left to act, so waiting changes nothing and no order is given.
     enum class WaitAll : std::uint8_t { started, nobody, not_now };
     WaitAll let_all_wait();
+    // The Remake's keys for the tabs of the panel (#1015): opens the next one of a side that is not seen.
+    void open_next_tab(bool own);
 
     [[nodiscard]] const TacticalSetup& setup() const noexcept { return setup_; }
     [[nodiscard]] bool auto_on() const noexcept;      // the computer plays the viewer's side, or the one that moves
@@ -348,6 +352,8 @@ public:
     [[nodiscard]] bool ended() const noexcept { return ended_; }
     // The list on the screen is the specials one; it may be older than the lit tab.
     [[nodiscard]] bool listed_specials() const;
+    // What the panel shows as the target: under the pointer, or the ship it was on last while it is on the tiles.
+    [[nodiscard]] TacticalTarget target() const;
     [[nodiscard]] const TacticalOptionsPanel& options() const noexcept { return options_; }
     [[nodiscard]] const TacticalRun* run() const noexcept { return run_.get(); }
     // What the weapon list is lit for under the box of a refused boarding.
@@ -385,13 +391,13 @@ private:
     Transition notice(int message);
     Transition refused(sim::TacticalRefusal refusal, bool also_hard);  // also_hard: a second box names the hard shield
     Transition ask(int message, const sim::TacticalOrder& order, bool close_options = false);
-    [[nodiscard]] TacticalTarget target() const;
     [[nodiscard]] TacticalPick pick(render::Point at) const;
-    [[nodiscard]] BattleWindowPlaces windows() const;  // those of a wide panel
+    [[nodiscard]] TacticalTarget last_target() const;
+    [[nodiscard]] BattleTilePlan tiles() const;  // those of a wide panel
     // Rows the panel stands lower than in the original, and a point of the canvas in the original's rows of the panel.
     [[nodiscard]] std::int32_t down() const noexcept { return canvas_height() - kScreenSize.h; }
     [[nodiscard]] render::Point in_panel_rows(render::Point at) const noexcept { return {at.x, at.y - down()}; }
-    Transition click_window(render::Point at);
+    Transition click_tile(const BattleTileHit& hit, render::Point at);
 
     TacticalSetup setup_;
     std::unique_ptr<TacticalCamera> camera_;
@@ -411,9 +417,12 @@ private:
     bool right_held_ = false;                // the right mouse button went down on the map
     bool fast_ = false;                      // no pauses between the computer's ships (key z)
     bool scan_open_ = false;         // the window of a scanned ship is open: the panel shows nothing under the pointer
-    std::size_t first_waiting_ = 0;  // the first line of the window with the ships still to move
-    std::vector<int> to_pass_{};     // ships that get WAIT when they come up in this round (let_all_wait)
-    int scrolled_ = 0;               // passes the pointer has been at the screen's edge
+    std::size_t first_waiting_ = 0;  // the first line of the tile with the ships still to move
+    BattleOpenTabs open_tabs_{};     // of the tiles of a wide panel
+    // The ship the pointer was on last: the target's tiles show it while the pointer is on the panel, for their tabs.
+    std::optional<std::pair<int, int>> pointed_at_{};  // the ship, and whose turn it was
+    std::vector<int> to_pass_{};  // ships that get WAIT when they come up in this round (let_all_wait)
+    int scrolled_ = 0;            // passes the pointer has been at the screen's edge
     bool ended_ = false;
     std::int32_t wait_ = 0;
     std::int64_t ticks_ = 0;         // screen ticks (60 a second)

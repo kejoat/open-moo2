@@ -18,7 +18,7 @@
 #include "../sim/tactical_cases.inc"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_features.hpp"
-#include "openmoo2/ui/battle_windows.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/tactical_options.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -385,9 +385,11 @@ TEST_CASE("tall battle: every cell in sight is picked where it is seen", "[ui][t
             return hull == 0 ? 0 : hull < 3 ? 10 : 20;
         }();
         const std::int32_t height = ui::tactical_map_height(size.h);
+        const std::int32_t column =
+            10 + std::max(-corner.x, 0);  // of the canvas; a wide one has stars beside the field
         for (std::int32_t y = 0; y * kCell < height; ++y) {
             // The pointer's hot point is 12 pixels in; a larger ship is held at its middle.
-            const render::Point at{200 - 12 + half + 10, y * kCell - 12 + half + 5};
+            const render::Point at{column * kCell - 12 + half + 10, y * kCell - 12 + half + 5};
             if (at.y < 0 || at.y >= height) {
                 continue;
             }
@@ -395,7 +397,7 @@ TEST_CASE("tall battle: every cell in sight is picked where it is seen", "[ui][t
             const bool on_field = corner.y + y < sim::kTacticalGridH;
             CHECK((p.what == What::move) == on_field);
             if (on_field) {
-                CHECK(p.x == corner.x + 10);
+                CHECK(p.x == corner.x + column);
                 CHECK(p.y == corner.y + y);
             }
             mouse(*screen, Type::mouse_move, at);  // and the box stands there
@@ -429,7 +431,7 @@ TEST_CASE("tall battle: the switched on overlays fill the added rows", "[ui][tac
         c.settle(s);
         const std::int32_t height = c.map_height();
         const auto boxes = ui::tactical_legal_boxes(s, c.corner(s), size);
-        const auto columns = std::min((size.w + 19) / 20, sim::kTacticalGridW - c.left(s));
+        const auto columns = std::min(c.left(s) + (size.w + 19) / 20, sim::kTacticalGridW) - std::max(c.left(s), 0);
         const auto rows = std::min((height + 19) / 20, sim::kTacticalGridH - c.top(s));
         CHECK(boxes.size() == static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows));
         ui::Surface surface;
@@ -523,13 +525,14 @@ TEST_CASE("tall battle: help, buttons and the options panel stand on the panel",
     }
 }
 
-TEST_CASE("tall battle: the windows in the panel are those of 480 rows, moved down", "[ui][tactical][tall]") {
+TEST_CASE("tall battle: the tiles in the panel are those of 480 rows, moved down", "[ui][tactical][tall]") {
     constexpr std::int32_t kDown = 120;
-    const auto places = ui::BattleWindowPlaces::for_width(1280, ComfortFeatures{});
-    REQUIRE_FALSE(places.windows.empty());
+    const auto plan = ui::battle_tiles_for(1280, ComfortFeatures{});
+    const ui::BattleOpenTabs tabs;
+    REQUIRE_FALSE(plan.tiles.empty());
     ui::ScreenHelp low, tall;
-    ui::add_battle_window_help(low, places, {1, 2, 3}, {4, 5});
-    ui::add_battle_window_help(tall, places, {1, 2, 3}, {4, 5}, kDown);
+    ui::add_battle_tiles_help(low, plan, tabs, {1, 2, 3}, {4, 5});
+    ui::add_battle_tiles_help(tall, plan, tabs, {1, 2, 3}, {4, 5}, kDown);
     REQUIRE(low.areas.size() == tall.areas.size());
     for (std::size_t k = 0; k < low.areas.size(); ++k) {
         CHECK(tall.areas[k].record == low.areas[k].record);
@@ -537,14 +540,14 @@ TEST_CASE("tall battle: the windows in the panel are those of 480 rows, moved do
         CHECK(tall.areas[k].y1 == low.areas[k].y1 + kDown);
         CHECK(tall.areas[k].y2 == low.areas[k].y2 + kDown);
     }
-    // Emptying the numbers touches the same pixels of the panel.
+    // Emptying the weapons touches the same pixels of the panel.
     ui::Surface a, b;
     a.set_size({1280, 480});
     b.set_size({1280, 480 + kDown});
     a.fill(7);
     b.fill(7);
-    ui::clear_battle_numbers(a, places);
-    ui::clear_battle_numbers(b, places);
+    ui::clear_battle_weapons(a, plan, tabs);
+    ui::clear_battle_weapons(b, plan, tabs);
     for (std::int32_t y = 0; y < 480 + kDown; ++y) {
         const auto row = std::as_const(b).pixels().row(y);
         const bool same = y < kDown ? std::ranges::count(row, std::uint8_t{7}) == 1280

@@ -32,6 +32,18 @@ struct LogSettings {
     friend bool operator==(const LogSettings&, const LogSettings&) = default;
 };
 
+// The switches of the windows a battle's panel had before its tiles (#1015). They count only in a file that does not
+// say anything about the tiles yet.
+struct OldBattleWindows {
+    bool specials = true;
+    bool crew = true;
+    bool ships_to_move = true;
+    bool target_systems = true;
+    bool target_weapons = true;
+    bool target_crew = true;
+    friend bool operator==(const OldBattleWindows&, const OldBattleWindows&) = default;
+};
+
 // What the command line knows too and what lasts.
 struct ProgramSettings {
     GameMode mode = GameMode::remake;
@@ -43,6 +55,7 @@ struct ProgramSettings {
     int resolution_height = 0;
     StartAs start_as = StartAs::automatic;
     bool old_fullscreen = false;  // a line `fullscreen = true` of a file from before start_as (#535)
+    OldBattleWindows old_battle{};
     bool vsync = true;
     PointerChoice pointer = PointerChoice::automatic;
     LogSettings log{};

@@ -15,7 +15,7 @@
 #include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
-#include "openmoo2/ui/battle_windows.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
@@ -280,9 +280,9 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             };
             CHECK(lines(KeyBindings{}, KeyForm::full) <= 3);
             CHECK(lines(long_keys, KeyForm::brief) <= 3);  // what a page writes when the player's keys are long (#892)
-            // With what is said about a window of a battle that has no room (#891).
+            // With what is said about the tiles of a battle that have no room (#891).
             for (const std::int32_t width : {640, 854}) {
-                if (const auto more = ui::battle_window_note(row.key, width, ComfortFeatures{})) {
+                if (const auto more = ui::battle_tiles_note(row.key, width, ComfortFeatures{})) {
                     CHECK(lines(KeyBindings{}, KeyForm::full, " " + std::string{more->in(lang)}) <= 3);
                 }
             }

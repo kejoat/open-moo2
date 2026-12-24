@@ -11,7 +11,8 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
 #include "openmoo2/sim/rule_options.hpp"
-#include "openmoo2/ui/battle_windows.hpp"
+#include "openmoo2/ui/battle_panel_screen.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 
@@ -167,13 +168,13 @@ std::optional<ui::Bilingual> note_on(const ui::SettingRow& row, const SettingsHo
     return host.monitor_state ? monitor_note(row, host.monitor_state()) : std::nullopt;
 }
 
-// What stands behind the explanation of a row: a window of a battle that has no room now (#891).
+// What stands behind the explanation of a row: tiles of a battle that have no room now (#891).
 std::optional<ui::Bilingual> remark_on(const ui::SettingRow& row, const SettingsHost& host) {
     if (!host.canvas || !host.values) {
         return std::nullopt;
     }
     const std::int32_t width = std::min(host.canvas().w, ui::kTacticalLargestCanvas.w);
-    return ui::battle_window_note(row.key, width, host.values().comforts);
+    return ui::battle_tiles_note(row.key, width, host.values().comforts);
 }
 
 // The pictures of a dialog, or what is missing.
@@ -203,6 +204,16 @@ ui::Transition open_window(Session& session, const SettingsHost& host, ui::Setti
         return ui::Transition::push(std::make_unique<ui::KeyPageScreen>(
             page.art(), page.values().keys, page.values().language,
             [&page](const KeyBindings& keys) { page.change([&keys](ComfortSettings& v) { v.keys = keys; }); }));
+    }
+    if (what == "battle_panel") {
+        const ComfortFeatures& now = page.values().comforts;
+        const std::int32_t width =
+            host.canvas ? std::min(host.canvas().w, ui::kTacticalLargestCanvas.w) : ui::kScreenSize.w;
+        return ui::Transition::push(std::make_unique<ui::BattlePanelScreen>(
+            page.art(), now.battle_panel, width, now.battle_numbers, page.values().language,
+            [&page](const BattlePanelTiles& tiles) {
+                page.change([&tiles](ComfortSettings& v) { v.comforts.battle_panel = tiles; });
+            }));
     }
     return host.other ? host.other(what) : ui::Transition::stay();
 }
