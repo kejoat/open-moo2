@@ -19,8 +19,6 @@ using namespace aiu;
 
 namespace {
 
-constexpr int kRec = kAiStarRec;
-
 // The integer square root, rounded down.
 std::int64_t exact_isqrt(std::int64_t v) {
     auto r = static_cast<std::int64_t>(std::sqrt(static_cast<double>(v)));
@@ -67,9 +65,10 @@ bool Ai::star_in_range(int sa, int sb, int range) const {
 void Ai::data_pass(int num_stars, int black_hole_radius) {
     const EmpireLayout& lay = layout_of(s_.players);
     data_ = AiData{};
-    data_.size_for(s_.stars.count(), s_.planets.count());
+    data_.size_for(s_.stars.count(), s_.planets.count(), lay.slots);
     num_stars_ = num_stars;
     AiData& a = data_;
+    const AiRows rows = a.rows;
     auto& pl = s_.players;
     auto& col = s_.colonies;
     auto& st = s_.stars;
@@ -116,7 +115,7 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
                 continue;
             }
             if (!lay.special(owner) && turns < 10) {
-                a.enroute[static_cast<std::size_t>(star * 80 + owner * 10 + turns)] = 1;
+                a.enroute[rows.turn(star, owner, turns)] = 1;
             }
         }
     }
@@ -124,8 +123,9 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
     for (int s = 0; s < num_stars; ++s) {
         for (int t = 0; t < 9; ++t) {
             for (int p = 0; p < npl; ++p) {
-                if (a.enroute[static_cast<std::size_t>(s * 80 + p * 10 + t)] != 0) {
-                    a.enroute[static_cast<std::size_t>(s * 80 + p * 10 + t + 1)] = 1;
+                const std::size_t at = rows.turn(s, p, t);
+                if (a.enroute[at] != 0) {
+                    a.enroute[at + 1] = 1;
                 }
             }
             if (a.enroute_human[static_cast<std::size_t>(s * 10 + t)] != 0) {
@@ -166,10 +166,10 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
                 continue;
             }
             auto& ext = a.range_ext[static_cast<std::size_t>(s)];
-            ext = static_cast<std::uint8_t>(ext | (1U << (o & 0x1F)));
+            ext = static_cast<std::uint16_t>(ext | (1U << o));
             if (d2 <= lim[static_cast<std::size_t>(o)]) {
                 auto& near = a.range[static_cast<std::size_t>(s)];
-                near = static_cast<std::uint8_t>(near | (1U << (o & 0x1F)));
+                near = static_cast<std::uint16_t>(near | (1U << o));
             }
         }
     }
@@ -232,7 +232,7 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
         }
         const int s = star_of(c);
         for (int p = npl - 1; p >= 0; --p) {
-            if (p != o && a.enroute[static_cast<std::size_t>(s * 80 + p * 10 + 9)] != 0) {
+            if (p != o && a.enroute[rows.turn(s, p, 9)] != 0) {
                 a.colony[static_cast<std::size_t>(c * kAiColonyInfo + 5)] = 1;
                 break;
             }
@@ -243,10 +243,9 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
     const auto bump = [](std::uint8_t& v) { v = static_cast<std::uint8_t>(v + 1); };
     auto& info = a.star;
     for (int s = num_stars - 1; s >= 0; --s) {
-        const std::size_t base = static_cast<std::size_t>(s) * kAiStarInfo;
         for (int k = 0; k < 5; ++k) {
             if (st.i16(s, 0x4A + 2 * k) != -1) {
-                bump(info[base]);
+                bump(info[rows.star(s)]);
             }
         }
         for (int p = npl - 1; p >= 0; --p) {
@@ -257,8 +256,8 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
                 continue;
             }
             for (int other = npl - 1; other >= 0; --other) {
-                if (other != p && a.enroute[static_cast<std::size_t>(s * 80 + other * 10 + 9)] != 0) {
-                    info[base + 1 + static_cast<std::size_t>(p * kRec + 5)] = 1;
+                if (other != p && a.enroute[rows.turn(s, other, 9)] != 0) {
+                    info[rows.counter(s, p, 5)] = 1;
                     break;
                 }
             }
@@ -278,19 +277,18 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
         return true;
     };
     for (int s = num_stars - 1; s >= 0; --s) {
-        const std::size_t base = static_cast<std::size_t>(s) * kAiStarInfo + 1;
         for (int c = ncol - 1; c >= 0; --c) {
             const int o = col.i8(c, 0);
             if (o == -1) {
                 continue;
             }
             if (star_in_range(s, star_of(c), pl.i16(o, pRange))) {
-                bump(info[base + static_cast<std::size_t>(o * kRec + 4)]);
+                bump(info[rows.counter(s, o, 4)]);
             }
         }
         // empires with a colony within 30 x range (near) or 45 x range (extended) of the star
-        std::array<int, 8> near{};
-        std::array<int, 8> ext{};
+        std::array<int, wide::kSlots> near{};
+        std::array<int, wide::kSlots> ext{};
         const int x0 = st.i16(s, 0xF);
         const int y0 = st.i16(s, 0x11);
         for (int c = ncol - 1; c >= 0; --c) {
@@ -319,7 +317,7 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
                 if (other == me || pl.u8(other, pAlive) != 0) {
                     continue;
                 }
-                const std::size_t rec = base + static_cast<std::size_t>(me * kRec);
+                const std::size_t rec = rows.counter(s, me, 0);
                 if (near[static_cast<std::size_t>(other)] == 0) {
                     if (ext[static_cast<std::size_t>(other)] != 0) {
                         bump(info[rec + 3]);
@@ -341,8 +339,8 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
     // Info per empire: colonies (+0), lead of the largest (+2), stars (+6, +8), contacts (+0xA), known empires (+0xC,
     // +0xE). per empire info
     auto& inf = a.empire;
-    const auto inc = [&inf](int off) {
-        const std::size_t i = static_cast<std::size_t>(off);
+    const auto inc = [&inf, rows](int e, int off) {
+        const std::size_t i = rows.info(e, off);
         const int v = (inf[i] | (inf[i + 1] << 8)) + 1;
         inf[i] = static_cast<std::uint8_t>(v & 0xFF);
         inf[i + 1] = static_cast<std::uint8_t>((v >> 8) & 0xFF);
@@ -350,9 +348,9 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
     for (int me = npl - 1; me >= 0; --me) {
         for (int s = num_stars - 1; s >= 0; --s) {
             if (st.mask_has(s, 0x38, me)) {
-                inc(me * kAiEmpireInfo + 6);
+                inc(me, 6);
                 if (st.mask_has(s, 0x2A, me)) {
-                    inc(me * kAiEmpireInfo + 8);
+                    inc(me, 8);
                 }
             }
         }
@@ -364,28 +362,27 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
             if (pl.u8_of(me, pContact, other) == 0) {
                 const int mask = (1 << me) | (1 << other);
                 for (int s = num_stars - 1; s >= 0; --s) {
-                    if (info[static_cast<std::size_t>(s) * kAiStarInfo] != 0 &&
-                        (a.range_ext[static_cast<std::size_t>(s)] & mask) == mask) {
+                    if (info[rows.star(s)] != 0 && (a.range_ext[static_cast<std::size_t>(s)] & mask) == mask) {
                         seen = true;
                         break;
                     }
                 }
             } else {
                 seen = true;
-                inc(me * kAiEmpireInfo + 10);
+                inc(me, 10);
             }
             if (seen) {
-                inc(me * kAiEmpireInfo + 0xC);
-                inf[static_cast<std::size_t>(me * kAiEmpireInfo + 0xE + other)] = 1;
+                inc(me, 0xC);
+                inf[rows.info(me, AiRows::known(other))] = 1;
             }
         }
     }
     for (int c = ncol - 1; c >= 0; --c) {
         const int o = col.i8(c, 0);
         if (o != -1) {
-            inc(o * kAiEmpireInfo);
+            inc(o, 0);
             if (st.mask_has(star_of(c), 0x2A, o)) {
-                inc(o * kAiEmpireInfo + 4);
+                inc(o, 4);
             }
         }
     }
@@ -394,12 +391,11 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
         most = std::max(most, a.empire_s16(p, 0) & 0xFFFF);
     }
     for (int p = 0; p < npl; ++p) {
-        const int have = (inf[static_cast<std::size_t>(p * kAiEmpireInfo)] |
-                          (inf[static_cast<std::size_t>(p * kAiEmpireInfo + 1)] << 8)) &
-                         0xFFFF;
+        const std::size_t at = rows.info(p, 0);
+        const int have = (inf[at] | (inf[at + 1] << 8)) & 0xFFFF;
         const int v = (most - have) & 0xFFFF;
-        inf[static_cast<std::size_t>(p * kAiEmpireInfo + 2)] = static_cast<std::uint8_t>(v & 0xFF);
-        inf[static_cast<std::size_t>(p * kAiEmpireInfo + 3)] = static_cast<std::uint8_t>(v >> 8);
+        inf[at + 2] = static_cast<std::uint8_t>(v & 0xFF);
+        inf[at + 3] = static_cast<std::uint8_t>(v >> 8);
     }
 
     // offers of beaten empires: used and cleared before (`give_up_beaten_stars`); alone, the pass only clears them

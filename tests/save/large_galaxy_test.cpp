@@ -358,7 +358,7 @@ TEST_CASE("large galaxy: the computer players know the blocked lanes to every st
     sim::Ai ai(s, rules().economy, rules().ai);
     ai.set_num_stars(n);
     ai.data_pass(n, radius);
-    std::ranges::fill(ai.data().range_ext, std::uint8_t{0xFF});
+    std::ranges::fill(ai.data().range_ext, std::uint16_t{0xFF});
     ai.strengths() = ai.strength_pass();
     sim::MovementState shell;
     sim::AiFleetData data;
@@ -370,7 +370,7 @@ TEST_CASE("large galaxy: the computer players know the blocked lanes to every st
     for (int a = 0; a < n; ++a) {
         int open = 0;
         for (int b = 0; b < n; ++b) {
-            const bool none = data.turns[static_cast<std::size_t>(a * data.turns_row() + b * 8)] == 0xFF;
+            const bool none = data.turns[data.turns_at(a, b, 0)] == 0xFF;
             wrong_turns += none != blocked(a, b) ? 1 : 0;
             open += blocked(b, a) ? 0 : 1;
         }

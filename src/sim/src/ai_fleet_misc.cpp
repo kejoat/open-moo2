@@ -104,7 +104,7 @@ bool AiFleets::can_order(int ship) const {  // 0xFF6BE
     if (pl.u8(owner, 0x1CB) != 3 && pl.u8(owner, 0x1C7) != 3) {
         return false;
     }
-    const int mask = (1 << (owner & 31)) & 0xFF;
+    const int mask = (1 << (owner & 31)) & fd_.rows.all();
     for (int k = env_.num_stars - 1; k >= 0; --k) {
         const int d = Movement::parsecs_between(s.stars.i16(k, kStX), s.stars.i16(k, kStY), sh.i16(ship, kShX),
                                                 sh.i16(ship, kShY));
@@ -203,7 +203,7 @@ std::pair<int, int> AiFleets::best_stop(const std::vector<int>& ships, int star)
 
 // Strength of a ship against empire `foe`, from the table with or without shields (nebula).
 std::uint16_t AiFleets::ship_strength(int ship, int foe, bool nebula) const {
-    const auto k = static_cast<std::size_t>(ship * 8 + foe);
+    const std::size_t k = fd_.rows.at(ship, foe);
     if (nebula) {
         return static_cast<std::uint16_t>(rd16(fd_.strength_neb, k * 2));
     }
@@ -229,7 +229,7 @@ std::uint32_t AiFleets::strength_at(int ship, int star) {  // 0xD7D53 (shared)
             sum1 += v;
             min1 = std::min(min1, v);
         }
-        if (d.empire_u8(p_, 0x0E + i) != 0) {
+        if (d.knows(p_, i)) {
             const std::uint32_t v = ship_strength(ship, i, neb);
             sum2 += v;
             min2 = std::min(min2, v);
@@ -285,10 +285,8 @@ std::pair<int, int> AiFleets::turns_via(int a, int b, bool any_star) {
     const auto& d = ai_.data();
     auto& cache = fd_.stop_cache;
     const auto& table = fd_.turns;
-    const auto c = static_cast<std::size_t>(a * fd_.stop_row() + b * 0x20 + p_ * 4);
-    const auto tb = [&table, this](int x, int y) {
-        return table[static_cast<std::size_t>(x * fd_.turns_row() + y * 8 + p_)];
-    };
+    const std::size_t c = fd_.stop_at(a, b, p_);
+    const auto tb = [&table, this](int x, int y) { return table[fd_.turns_at(x, y, p_)]; };
     if (c + 3 >= cache.size()) {
         ++misc_faults_;
         return {0xFF, -1};
@@ -461,7 +459,7 @@ void AiFleets::invasion_plan() {
         }
     }
     const int star = s.planets.u8(t, 2);
-    const auto off = static_cast<std::size_t>(star * 0xA00 + p_ * 0x140 + owner * 0x28 + 4);
+    const std::size_t off = 4 * fd_.rows.foe_turn(star, p_, owner, 1);
     if (off + 3 < fd_.at_star.size() && rd32(fd_.at_star, off) != 0) {
         OPENMOO2_LOG_TRACE("sim", "ai fleet: the invasion force of empire {} is at star {}: war on empire {}", p_, star,
                            owner);
@@ -606,7 +604,7 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
     if (mark(loc * 10 + 1) == 0) {
         return;
     }
-    const auto& info = ai_.data().star;
+    const auto& d_info = ai_.data();
     best = 0x7FFF;
     pick = -1;
     for (int star = env_.num_stars - 1; star >= 0; --star) {
@@ -618,7 +616,7 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
             continue;
         }
         int eta = trip[4];
-        if (info[static_cast<std::size_t>(star * kAiStarInfo + p_ * 6 + 6)] != 0) {
+        if (d_info.star[d_info.rows.counter(star, p_, 5)] != 0) {
             eta = (eta - 24) & 0xFF;  // quirk: a byte, so the bonus wraps for trips below 24 turns
         }
         if (eta < best) {
@@ -754,7 +752,7 @@ void AiFleets::idle_fleets() {
     };
     std::vector<Entry> entries;
     std::uint32_t total = 0;
-    const auto threat_off = [this](int star) { return static_cast<std::size_t>(star * 0x20 + p_ * 4); };
+    const auto threat_off = [this](int star) { return 4 * fd_.rows.at(star, p_); };
     // The stars to guard and their threat.
     for (int star = env_.num_stars - 1; star >= 0; --star) {
         if (mark(star * 10 + 9) == 0 && s.stars.mask_has(star, 0x41, p_)) {
@@ -928,7 +926,7 @@ void AiFleets::gather_fleets() {
             if (!has_special11(ship) && !bit(d.range[si], p_)) {
                 continue;
             }
-            const auto off = static_cast<std::size_t>(sh.i16(ship, kShLoc) * fd_.turns_row() + star * 8 + p_);
+            const std::size_t off = fd_.turns_at(sh.i16(ship, kShLoc), star, p_);
             const int t = off < fd_.turns.size() ? fd_.turns[off] : 0xFF;
             if (t < best_t && t < 10 && arr[static_cast<std::size_t>(t)] == 0) {
                 best_t = t;
@@ -956,8 +954,8 @@ int AiFleets::monster_target(int ship, const std::vector<std::uint8_t>& marked) 
     const auto& pl = s.players;
     const int loc = s.ships.i16(ship, kShLoc);
     // A value per living empire.
-    std::array<std::int64_t, 8> val{};
-    std::array<bool, 8> alive{};
+    std::array<std::int64_t, wide::kSlots> val{};
+    std::array<bool, wide::kSlots> alive{};
     for (int i = s.num_players - 1; i >= 0; --i) {
         if (pl.u8(i, 0x24) != 0) {
             continue;

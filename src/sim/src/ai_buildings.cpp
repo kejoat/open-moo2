@@ -30,34 +30,35 @@ const std::uint8_t* AiData::colony_rec(int c) const {
 }
 
 const std::uint8_t* AiData::counts(int star_id, int player) const {
-    static const std::array<std::uint8_t, kAiStarRec> zero{};
-    if (star_id < 0 || star_id >= star_slots || !kLayout8.empire(player)) {
+    static const std::array<std::uint8_t, AiRows::kCounters> zero{};
+    if (star_id < 0 || star_id >= star_slots || player < 0 || player >= rows.slots) {
         return zero.data();
     }
-    return star.data() + static_cast<std::size_t>(star_id) * kAiStarInfo + 1 +
-           static_cast<std::size_t>(player) * kAiStarRec;
+    return star.data() + rows.counter(star_id, player, 0);
 }
 
-// New slot counts clear the per-star and per-planet tables.
-void AiData::size_for(int stars, int planets) {
-    if (stars == star_slots && planets == planet_slots) {
+// New slot counts clear the tables per star, planet and empire.
+void AiData::size_for(int stars, int planets, int empires) {
+    if (stars == star_slots && planets == planet_slots && empires == rows.slots) {
         return;
     }
     star_slots = stars;
     planet_slots = planets;
+    rows = AiRows{empires};
     const auto s = static_cast<std::size_t>(stars);
-    star.assign(s * kAiStarInfo, 0);
-    enroute.assign(s * 80, 0);
-    enroute_human.assign(s * 10, 0);
+    star.assign(rows.star(stars), 0);
+    empire.assign(rows.info(empires, 0), 0);
+    enroute.assign(rows.turn(stars, 0, 0), 0);
+    enroute_human.assign(s * kAiTurns, 0);
     range.assign(s, 0);
     range_ext.assign(s, 0);
-    planet_worth.assign(8 * static_cast<std::size_t>(planets), 0);
-    planet_base_worth.assign(8 * static_cast<std::size_t>(planets), 0);
-    OPENMOO2_LOG_TRACE("sim", "ai data: tables sized for {} stars and {} planets", stars, planets);
+    planet_worth.assign(rows.at(planets, 0), 0);
+    planet_base_worth.assign(rows.at(planets, 0), 0);
+    OPENMOO2_LOG_TRACE("sim", "ai data: tables sized for {} stars, {} planets and {} empires", stars, planets, empires);
 }
 
 int AiData::empire_s16(int p, int off) const {
-    const auto i = static_cast<std::size_t>(p * kAiEmpireInfo + off);
+    const std::size_t i = rows.info(p, off);
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(empire[i] | (empire[i + 1] << 8)));
 }
 
@@ -731,7 +732,7 @@ int Ai::can_build(int c, int item_in) const {
         if (pl.u8(owner, tech) != 3) {
             return 0;
         }
-        return room_for_another_pop(c, 8) ? 1 : 2;
+        return room_for_another_pop(c, layout_of(s_.players).android()) ? 1 : 2;
     }
     return 0;
 }

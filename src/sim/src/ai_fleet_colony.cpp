@@ -20,7 +20,7 @@ namespace {
 constexpr int kNoTurns = 0x7FFF;   // "no trip" turn count of the colony routines
 constexpr int kEscortMission = 4;  // ship +0x7F of the escorts that go with a colony ship
 constexpr int kHuman = 100;
-constexpr int kStarInfoClaim = 6;  // star info: claim counter of the empire (+6 + 6 x empire)
+constexpr int kClaims = 5;  // star info: claim counter of the empire (AiRows::counter)
 
 constexpr std::uint32_t u32c(std::int64_t v) noexcept {
     return static_cast<std::uint32_t>(v & 0xFFFFFFFFU);
@@ -34,16 +34,16 @@ constexpr std::int32_t s32c(std::int64_t v) noexcept {
 // The data pass tables: a ship's strength against `foe`, the strength `p` can bring to a star, a colony's star.
 int AiFleets::table_strength(int ship, int foe, bool nebula) const {
     if (nebula) {
-        const auto off = static_cast<std::size_t>(ship * 16 + foe * 2);
+        const std::size_t off = 2 * fd_.rows.at(ship, foe);
         return off + 1 < fd_.strength_neb.size() ? (fd_.strength_neb[off] | fd_.strength_neb[off + 1] << 8) : 0;
     }
     const auto& t = ai_.strengths();
-    const auto off = static_cast<std::size_t>(ship * 8 + foe);
+    const std::size_t off = fd_.rows.at(ship, foe);
     return off < t.size() ? t[off] : 0;
 }
 
 std::uint32_t AiFleets::reach_at(int star, int p, int foe, int turn) const {
-    return rd32(fd_.reach, static_cast<std::size_t>(star * 0xA00 + p * 0x140 + foe * 0x28 + turn * 4));
+    return rd32(fd_.reach, 4 * fd_.rows.foe_turn(star, p, foe, turn));
 }
 
 int AiFleets::colony_star(int c) const {
@@ -223,7 +223,7 @@ std::uint32_t AiFleets::ship_strength_at(int ship, int star) {
             sum1 += v;
             min1 = std::min(min1, v);
         }
-        if (d.empire[static_cast<std::size_t>(p_ * kAiEmpireInfo + 0xE + q)] != 0) {
+        if (d.knows(p_, q)) {
             const auto v = static_cast<std::uint32_t>(table_strength(ship, q, neb));
             sum2 += v;
             min2 = std::min(min2, v);
@@ -466,7 +466,7 @@ void AiFleets::colony_ships() {
     while (!lst.empty() && !own.empty()) {
         const int star = e.planets.u8(lst.back().planet, 2);
         const bool alone = (d.range_ext[static_cast<std::size_t>(star)] & ~(1 << p_)) == 0 &&
-                           d.star[static_cast<std::size_t>(star * kAiStarInfo + kStarInfoClaim + p_ * kAiStarRec)] == 0;
+                           d.star[d.rows.counter(star, p_, kClaims)] == 0;
         if (alone && !monster_in_orbit(star)) {
             if (env_.difficulty >= 2 || (env_.difficulty >= 1 && e.players.u8(p_, 0x28) == 2) ||
                 ((d.range[static_cast<std::size_t>(star)] >> p_) & 1) != 0) {

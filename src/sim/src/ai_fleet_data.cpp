@@ -35,7 +35,7 @@ constexpr int kSX = 0xF, kSY = 0x11, kSColor = 0x16, kSSpecial = 0x28, kSWormhol
 constexpr int kShHull = 0x10, kShKind = 0x11, kShShield = 0x12, kShComputer = 0x15, kShArmour = 0x16,
               kShSpecials = 0x17, kShWeapons = 0x1C, kShDesignOwner = 0x5D, kShOwner = 0x63, kShMode = 0x64,
               kShLoc = 0x65, kShX = 0x67, kShY = 0x69, kShLeft = 0x6D, kShDamaged = 0x76, kShMission = 0x7F;
-constexpr int kRefitBlock = 0xBBA, kRefitRec = 6, kRatingRec = 0x15;
+constexpr int kRefitRec = 6, kRatingRec = static_cast<int>(kRatingRecord);
 constexpr int kAnyStopSpecial = 0xB;
 constexpr std::array<int, 3> kHidingSpecials{0x1F, 6, 0x17};
 constexpr std::array<int, 3> kPlanetaryShieldTech{0x198, 0x199, 0x19D};  // player record bytes, best first
@@ -152,9 +152,9 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
     const auto& rx = ai_.data().range_ext;
     const auto& sr = st().stars;
     const auto& pl = st().players;
-    const auto c = static_cast<std::size_t>(a * fd_.stop_row() + b * 0x20 + p * 4);
-    const auto tb = [&table, row = fd_.turns_row()](int x, int y, int e) {
-        return static_cast<int>(table[static_cast<std::size_t>(x * row + y * 8 + e)]);
+    const std::size_t c = fd_.stop_at(a, b, p);
+    const auto tb = [&table, stars = fd_.stars, rows = fd_.rows](int x, int y, int e) {
+        return static_cast<int>(table[rows.at(x * stars + y, e)]);
     };
     const auto in = [](const auto& mask, int s, int e) { return ((mask[static_cast<std::size_t>(s)] >> e) & 1) != 0; };
     if (cache[c + 1] == 0xFF) {
@@ -226,8 +226,8 @@ void AiFleets::stage_points(int p) {
     auto& weights = fd_.star_threat;
     const auto& base = fd_.star_value;
     const auto& in_range = ai_.data().range;
-    const auto w = [](const std::vector<std::uint8_t>& t, int s, int e) {
-        return rd32(t, static_cast<std::size_t>(s * 0x20 + e * 4));
+    const auto w = [rows = fd_.rows](const std::vector<std::uint8_t>& t, int s, int e) {
+        return rd32(t, 4 * rows.at(s, e));
     };
     // Dead empires have none.
     if (pl.u8(p, kPAlive) != 0) {
@@ -261,8 +261,8 @@ void AiFleets::stage_points(int p) {
         OPENMOO2_LOG_TRACE("sim", "ai fleet data: empire {} picks a staging star {} (weight {})", p, bs, best);
         for (int s = n - 1; s >= 0; --s) {
             if (s != bs && w(weights, s, p) != 0 && !sr.mask_has(s, kSStageMark, p) &&
-                fd_.turns[static_cast<std::size_t>(bs * fd_.turns_row() + s * 8 + p)] < 2) {
-                wr32(weights, static_cast<std::size_t>(s * 0x20 + p * 4), 0);
+                fd_.turns[fd_.turns_at(bs, s, p)] < 2) {
+                wr32(weights, 4 * fd_.rows.at(s, p), 0);
                 done[static_cast<std::size_t>(s)] = true;
             }
         }
@@ -364,8 +364,8 @@ void AiFleets::empire_ratings() {
     };
     const auto at = [&out](int p, int k) -> std::uint8_t& { return out[static_cast<std::size_t>(p * kRatingRec + k)]; };
     const auto word = [&out](int p, int k) { return u16_at(out, static_cast<std::size_t>(p * kRatingRec + k)); };
-    std::array<bool, 8> alive{};
-    for (int p = 0; p < npl && p < 8; ++p) {
+    std::array<bool, wide::kSlots> alive{};
+    for (int p = 0; p < npl && p < fd_.rows.slots; ++p) {
         alive[static_cast<std::size_t>(p)] = players.u8(p, kPAlive) == 0;
     }
     // The empire's own levels.
@@ -582,6 +582,7 @@ std::pair<int, int> AiFleets::ship_place(int i) {
 // Per star the warship strength of each owner against each empire by arrival turn, and who is seen there.
 void AiFleets::at_star_and_sighting() {
     const EmpireLayout& lay = layout_of(st().players);
+    const AiRows rows = fd_.rows;
     const auto& sh = st().ships;
     const auto& pl = st().players;
     const auto& stars = st().stars;
@@ -592,15 +593,15 @@ void AiFleets::at_star_and_sighting() {
     std::fill(fd_.visible.begin(), fd_.visible.end(), std::uint8_t{0});
     std::fill(fd_.strength_neb.begin(), fd_.strength_neb.end(), std::uint8_t{0});
     std::fill(fd_.bomb.begin(), fd_.bomb.end(), std::uint8_t{0});
-    const auto ship_count = static_cast<std::size_t>(std::min(st().num_ships, kFleetShipSlots));
-    for (std::size_t k = 0; k < ship_count * 8 && k < nebula.size(); ++k) {
+    const int ship_count = std::min(st().num_ships, kFleetShipSlots);
+    for (std::size_t k = 0; k < rows.at(ship_count, 0) && k < nebula.size(); ++k) {
         wr16(fd_.strength_neb, 2 * k, nebula[k]);
     }
-    for (std::size_t k = 0; k < ship_count * 4 && k < bombs.size(); ++k) {
+    for (std::size_t k = 0; k < static_cast<std::size_t>(ship_count) * 4 && k < bombs.size(); ++k) {
         wr16(fd_.bomb, 2 * k, bombs[k]);
     }
-    const auto value = [](const std::vector<std::uint16_t>& t, int i, int foe) -> std::uint32_t {
-        const auto k = static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe);
+    const auto value = [rows](const std::vector<std::uint16_t>& t, int i, int foe) -> std::uint32_t {
+        const std::size_t k = rows.at(i, foe);
         return k < t.size() ? t[k] : 0U;
     };
     // Ships in orbit or under way.
@@ -620,17 +621,16 @@ void AiFleets::at_star_and_sighting() {
                 continue;
             }
             if (sh.u8(i, kShKind) == 0 && lay.empire(owner) && turns < 10 && ok_star) {
-                add32(fd_.at_star, static_cast<std::size_t>(star * 0xA00 + owner * 0x140 + foe * 0x28 + turns * 4),
-                      value(neb ? nebula : strength, i, foe));
+                add32(fd_.at_star, 4 * rows.foe_turn(star, owner, foe, turns), value(neb ? nebula : strength, i, foe));
             }
             if (lay.empire(owner) && ok_star && pl.u8(owner, kPNoSighting) == 0 &&
-                fd_.visible[static_cast<std::size_t>(star * 8 + owner)] == 0) {
+                fd_.visible[rows.at(star, owner)] == 0) {
                 bool hidden = false;
                 for (const int sp : kHidingSpecials) {
                     hidden = hidden || (bit(sh, i, kShSpecials, sp) != 0 && bit(sh, i, kShDamaged, sp) == 0);
                 }
                 if (!hidden) {
-                    fd_.visible[static_cast<std::size_t>(star * 8 + owner)] = 1;
+                    fd_.visible[rows.at(star, owner)] = 1;
                 }
             }
         }
@@ -640,7 +640,7 @@ void AiFleets::at_star_and_sighting() {
     for (int s = env_.num_stars - 1; s >= 0; --s) {
         for (int p = npl - 1; p >= 0; --p) {
             for (int q = npl - 1; q >= 0; --q) {
-                const auto base = static_cast<std::size_t>(s * 0xA00 + p * 0x140 + q * 0x28);
+                const std::size_t base = 4 * rows.foe_turn(s, p, q, 0);
                 for (std::size_t k = 0; k < 9; ++k) {
                     add32(fd_.at_star, base + 4 * k + 4, rd32(fd_.at_star, base + 4 * k));
                 }
@@ -668,7 +668,7 @@ void AiFleets::ship_turns_table() {
         if (!ai_.can_order_ship(i)) {
             continue;
         }
-        const int mask = (1 << (sh.u8(i, kShOwner) & 31)) & 0xFF;
+        const int mask = (1 << (sh.u8(i, kShOwner) & 31)) & fd_.rows.all();
         for (int c = env_.num_stars - 1; c >= 0; --c) {
             if ((rx[static_cast<std::size_t>(c)] & mask) != 0 && c != dest) {
                 t[static_cast<std::size_t>(i * fd_.ship_row() + c)] = plan_trip({i}, c)[4];
@@ -702,7 +702,7 @@ void AiFleets::ship_list_and_refits() {
         if (owner < 0) {
             continue;
         }
-        const auto base = static_cast<std::size_t>(owner * kRefitBlock);
+        const std::size_t base = static_cast<std::size_t>(owner) * kRefitBlock;
         const int n = rd16(refit, base);
         wr32(refit, base + static_cast<std::size_t>(n * kRefitRec + 4), v);
         if (v != 0) {
@@ -715,7 +715,7 @@ void AiFleets::ship_list_and_refits() {
         std::uint32_t gain = 0;
     };
     for (int p = npl - 1; p >= 0; --p) {  // comparator 0xD356F: ascending gain
-        const auto base = static_cast<std::size_t>(p * kRefitBlock);
+        const std::size_t base = static_cast<std::size_t>(p) * kRefitBlock;
         const int n = rd16(refit, base);
         std::vector<Rec> recs;
         for (int k = 0; k < n; ++k) {
@@ -756,6 +756,7 @@ void AiFleets::ship_list_and_refits() {
 void AiFleets::reach_table() {
     auto& r = fd_.reach;
     std::fill(r.begin(), r.end(), std::uint8_t{0});
+    const AiRows rows = fd_.rows;
     const auto& rx = ai_.data().range_ext;
     for (int k = fd_.ship_list_count - 1; k >= 0; --k) {
         const int i = ship_at(k);
@@ -784,15 +785,15 @@ void AiFleets::reach_table() {
                 continue;
             }
             const auto& tbl = neb ? ai_.nebula_strengths() : ai_.strengths();
-            const auto idx = static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe);
+            const std::size_t idx = rows.at(i, foe);
             const std::uint32_t v = idx < tbl.size() ? tbl[idx] : 0U;
             for (int s = env_.num_stars - 1; s >= 0; --s) {
                 if (((rx[static_cast<std::size_t>(s)] >> foe) & 1) == 0 && s != star) {
                     continue;
                 }
                 const int total = left + s16v(turns_with_stop(owner, star, s, any_star));
-                for (int slot = total; slot < 10; ++slot) {
-                    add32(r, static_cast<std::size_t>(s * 0xA00 + owner * 0x140 + foe * 0x28 + slot * 4), v);
+                for (int slot = total; slot < kAiTurns; ++slot) {
+                    add32(r, 4 * rows.foe_turn(s, owner, foe, slot), v);
                 }
             }
         }
@@ -811,13 +812,15 @@ void AiFleets::star_value_and_threat() {
     auto& sthr = fd_.star_threat;
     std::fill(sv.begin(), sv.end(), std::uint8_t{0});
     std::fill(sthr.begin(), sthr.end(), std::uint8_t{0});
-    std::vector<std::array<int, 8>> best_pl(static_cast<std::size_t>(fd_.stars), std::array<int, 8>{});
-    std::vector<std::array<int, 8>> best_w(static_cast<std::size_t>(fd_.stars), std::array<int, 8>{});
+    const AiRows rows = fd_.rows;
+    using PerEmpire = std::array<int, wide::kSlots>;
+    std::vector<PerEmpire> best_pl(static_cast<std::size_t>(fd_.stars), PerEmpire{});
+    std::vector<PerEmpire> best_w(static_cast<std::size_t>(fd_.stars), PerEmpire{});
     for (auto& row : best_pl) {
         row.fill(-1);
     }
     // Who counts as a threat: humans always; everybody when the empire is at war with nobody.
-    std::array<std::array<int, 8>, 8> hostile{};
+    std::array<PerEmpire, wide::kSlots> hostile{};
     for (int p = npl - 1; p >= 0; --p) {
         bool war = false;
         for (int q = npl - 1; q >= 0; --q) {
@@ -832,8 +835,8 @@ void AiFleets::star_value_and_threat() {
         }
         hostile[static_cast<std::size_t>(p)][static_cast<std::size_t>(p)] = 0;
     }
-    const auto cw = [this](int planet, int e) {
-        return static_cast<int>(u16_at(fd_.colony_worth, static_cast<std::size_t>(planet * 16 + e * 2)));
+    const auto cw = [this, rows](int planet, int e) {
+        return static_cast<int>(u16_at(fd_.colony_worth, 2 * rows.at(planet, e)));
     };
     const auto info6 = [this](int e) { return ai_.data().empire_s16(e, 6); };
     // Best colony per owner at the star, then the threat of the fleets that can reach it soon.
@@ -873,7 +876,7 @@ void AiFleets::star_value_and_threat() {
                     limit = info6(q) == 1 ? 1 : 4;
                 }
                 for (int t = env_.num_stars - 1; t >= 0; --t) {
-                    const std::uint32_t r = rd32(fd_.reach, static_cast<std::size_t>(t * 0xA00 + q * 0x140 + e * 0x28));
+                    const std::uint32_t r = rd32(fd_.reach, 4 * rows.foe_turn(t, q, e, 0));
                     if (r == 0) {
                         continue;
                     }
@@ -893,9 +896,9 @@ void AiFleets::star_value_and_threat() {
                 }
             }
             const std::uint32_t value = u32v(static_cast<std::int64_t>(own >> 4) + bw_row[static_cast<std::size_t>(e)]);
-            wr32(sv, static_cast<std::size_t>(s * 0x20 + e * 4), value);
+            wr32(sv, 4 * rows.at(s, e), value);
             threat = u32v(static_cast<std::int64_t>(threat) + 7) >> 3;
-            wr32(sthr, static_cast<std::size_t>(s * 0x20 + e * 4),
+            wr32(sthr, 4 * rows.at(s, e),
                  u32v(static_cast<std::int64_t>(threat) * (u32v(static_cast<std::int64_t>(value) + 7) >> 3)));
         }
     }
@@ -922,7 +925,7 @@ void AiFleets::data_tables() {
                 }
                 for (int b = ns - 1; b >= 0; --b) {
                     if (((rx[static_cast<std::size_t>(b)] >> p) & 1) != 0) {
-                        fd_.turns[static_cast<std::size_t>(a * fd_.turns_row() + b * 8 + p)] =
+                        fd_.turns[fd_.turns_at(a, b, p)] =
                             static_cast<std::uint8_t>(travel_turns(mv, p, a, b, lanes[static_cast<std::size_t>(b)]));
                     }
                 }
@@ -953,7 +956,7 @@ void AiFleets::data_tables() {
         if (!layout_of(st().players).empire(o)) {
             continue;
         }
-        wr16(fd_.colony_worth, static_cast<std::size_t>(k * 16 + o * 2),
+        wr16(fd_.colony_worth, 2 * fd_.rows.at(k, o),
              ai_.data().planet_base_worth[static_cast<std::size_t>(o * fd_.planets + k)]);
     }
     star_value_and_threat();

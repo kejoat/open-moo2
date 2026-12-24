@@ -146,8 +146,8 @@ TEST_CASE("fleet planner: a free warship gathers at the nearest unvisited star",
     }
     w.s.stars.w8(0, 0x33, 0x01);  // star 0 visited
     Ai ai(w.s, w.r.economy, w.r.ai);
-    std::ranges::fill(ai.data().range_ext, std::uint8_t{0x03});
-    std::ranges::fill(ai.data().range, std::uint8_t{0x03});
+    std::ranges::fill(ai.data().range_ext, std::uint16_t{0x03});
+    std::ranges::fill(ai.data().range, std::uint16_t{0x03});
     w.env.difficulty = 1;
     AiFleets f(ai, w.ms, w.r.movement, w.r.leaders, w.fd, w.env);
     f.set_planner_state(0, {}, {});

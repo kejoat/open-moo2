@@ -377,7 +377,7 @@ void Ai::freighter_cheat(int p) {
 
 // Lets the design routine refit a waiting ship with the generator of this pass.
 void Ai::ship_upgrade_cheat(int p) {
-    constexpr std::size_t kBlock = 0xBBA;
+    constexpr std::size_t kBlock = kRefitBlock;
     if (env_ == nullptr || env_->design == nullptr || env_->refit_list == nullptr ||
         env_->refit_list->size() < static_cast<std::size_t>(p + 1) * kBlock) {
         return;

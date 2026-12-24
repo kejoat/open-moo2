@@ -9,6 +9,7 @@
 
 #include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/ai_rows.hpp"
 #include "openmoo2/sim/leaders.hpp"
 
 namespace openmoo2::sim {
@@ -116,8 +117,8 @@ void Leaders::ai_assign_colony_leader(int player, int lid, const LeaderAssignTab
         const auto i = static_cast<std::size_t>(c * 7 + k);
         return i < t.colony_info.size() ? t.colony_info[i] : 0;
     };
-    const auto counts = [&t](int star, int k) -> int {
-        const auto i = static_cast<std::size_t>(star * 0x31 + k);
+    const auto counts = [&t, player, rows = AiRows{layout_of(s_.players).slots}](int star, int k) -> int {
+        const std::size_t i = rows.counter(star, player, k);
         return i < t.star_counts.size() ? t.star_counts[i] : 0;
     };
     std::vector<std::int32_t> weight(static_cast<std::size_t>(s_.stars.count()), 0);
@@ -155,7 +156,7 @@ void Leaders::ai_assign_colony_leader(int player, int lid, const LeaderAssignTab
             }
         }
         if (has(0x30000)) {
-            w += counts(star, player * 6 + 2) + counts(star, player * 6 + 3);
+            w += counts(star, 1) + counts(star, 2);
         }
     }
     const int n = std::min(s_.num_stars, static_cast<int>(weight.size()));

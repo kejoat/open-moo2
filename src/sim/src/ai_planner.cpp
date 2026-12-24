@@ -29,9 +29,6 @@ constexpr int kPRange = 0x324, kPShipYardTech = 0x5A0, kPDesign0 = 0x326, kDesig
 constexpr int kTOutpost = 0x13F, kTColonyShip = 0x140, kTFreight = 0x15C, kTTransport = 0x1D4, kTGroundA = 0x1C0,
               kTGroundB = 0x132, kTGroundC = 0x1BF, kTBigA = 0x1D1, kTBigB = 0x14E;
 constexpr int kShipModeQueued = 6, kShipModeFree = 5;
-// the needs table (addresses of the running game)
-constexpr int aColonyShips = 0x19F234, aWantedFreight = 0x19F24C, aTransports = 0x19F274, aSpies = 0x19F284,
-              aShip = 0x19F294, aStrength = 0x19F454;
 
 constexpr int u16c(std::int64_t v) noexcept {
     return static_cast<int>(v & 0xFFFF);
@@ -176,8 +173,8 @@ void Ai::plan_empire(int p) {
 
     // 3. outpost plan
     if (best != -1) {
-        const int wanted_total = nm.i32(aStrength + 12 * p);
-        const int wanted_str = nm.i32(aStrength + 12 * p + 8);
+        const int wanted_total = nm.i32(AiNeeds::strength(p));
+        const int wanted_str = nm.i32(AiNeeds::strength(p) + 8);
         const bool go =
             data_.empire_s16(p, 10) == 0 || (war == 0 && wanted_total > 0) || wanted_str < 10 || reserve > 1;
         if (go && pl.u8(p, kTColonyShip) == 3 && !no_ships) {
@@ -227,7 +224,7 @@ void Ai::plan_empire(int p) {
     }
     if (want && pl.u8(p, kTColonyShip) == 3) {
         const int flag = (kind2 && s_.rng.rnd(5) == 1) ? 1 : 0;
-        if (flag >= nm.u8(aColonyShips + 3 * p)) {
+        if (flag >= nm.u8(AiNeeds::colony_ships(p))) {
             auto idx = static_cast<std::ptrdiff_t>(lst.size());
             while (want) {
                 const std::ptrdiff_t e = idx;
@@ -258,11 +255,11 @@ void Ai::plan_empire(int p) {
 
     // 4. the main loop: one colony after the other
     // Offsets of this empire's entries in the needs table.
-    const int freight_wanted = aWantedFreight + p;
-    const int spies_wanted = aSpies + 1 + 2 * p;
-    const int transports_wanted = aTransports + 1 + 2 * p;
-    const int total_a = aStrength + 12 * p;
-    const int wanted_a = aStrength + 12 * p + 8;
+    const int freight_wanted = AiNeeds::wanted_freight(p);
+    const int spies_wanted = AiNeeds::spies(p) + 1;
+    const int transports_wanted = AiNeeds::transports(p) + 1;
+    const int total_a = AiNeeds::strength(p);
+    const int wanted_a = AiNeeds::strength(p) + 8;
     while (!lst.empty()) {
         const std::size_t n = lst.size();
         const auto idx = static_cast<std::ptrdiff_t>(n) - 1;
@@ -445,7 +442,7 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
             w[8] = u16c(w[8] + rec_c * 5 + 2);
         }
     } else {
-        const int hull = nm.i32(aShip + 0x38 * p + 0x24);
+        const int hull = nm.i32(AiNeeds::ships(p) + 0x24);
         if (hull >= 2 && static_cast<std::int64_t>(w2 + 0x2D) * v >= cost(2)) {
             w[2] = 0x20;
             w[1] /= 5;
@@ -466,11 +463,11 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
             }
         }
     }
-    if (nm.i32(aStrength + 12 * p) != 0 && s_.rng.rnd(5) == 1) {
+    if (nm.i32(AiNeeds::strength(p)) != 0 && s_.rng.rnd(5) == 1) {
         w[0] = 0;
     }
     const int ch = s16(weighted_choice(w));
-    const int wanted = aStrength + 12 * p + 8;
+    const int wanted = AiNeeds::strength(p) + 8;
     if (ch == -1) {
         weights[0] = 0;
     } else if (ch >= 0 && ch <= 5) {

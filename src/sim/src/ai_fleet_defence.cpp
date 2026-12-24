@@ -74,11 +74,11 @@ int AiFleets::compare_ratios(std::uint32_t a, std::uint32_t b, std::uint32_t c, 
 
 // Strength of empire `e` that is at the star (at_star) or can be there (reach) against `foe` within `turn` turns.
 std::uint32_t AiFleets::at_star(int star, int e, int foe, int turn) const {
-    return rd32(fd_.at_star, static_cast<std::size_t>(star * 0xA00 + e * 0x140 + foe * 0x28 + turn * 4));
+    return rd32(fd_.at_star, 4 * fd_.rows.foe_turn(star, e, foe, turn));
 }
 
 std::uint32_t AiFleets::reach(int star, int e, int foe, int turn) const {
-    return rd32(fd_.reach, static_cast<std::size_t>(star * 0xA00 + e * 0x140 + foe * 0x28 + turn * 4));
+    return rd32(fd_.reach, 4 * fd_.rows.foe_turn(star, e, foe, turn));
 }
 
 // The star a ship is at or flies to (the word holds star + 500 or + 1000 in flight).
@@ -95,15 +95,16 @@ int AiFleets::ship_destination(int ship) const {
 }
 
 // The ship's lowest strength against the empires and monster classes of `mask` at the star, 0x7FFF with none.
-int AiFleets::fleet_strength_at(int ship, int mask, int star) {
+int AiFleets::fleet_strength_at(int ship, std::uint32_t mask, int star) {
+    const EmpireLayout& lay = layout_of(st().players);
     const bool neb = st().stars.u8(star, 0x6F) != 0;
     int best = 0x7FFF;
-    if ((mask & 0xFF) != 0) {
+    if (lay.any_empire(mask)) {
         for (int foe = st().num_players - 1; foe >= 0; --foe) {
             if (((mask >> foe) & 1) == 0) {
                 continue;
             }
-            const auto at = static_cast<std::size_t>(ship * 8 + foe);
+            const std::size_t at = fd_.rows.at(ship, foe);
             const auto& table = ai_.strengths();
             const int plain = at < table.size() ? static_cast<int>(table[at]) : 0;
             const int v = neb ? (fd_.strength_neb[at * 2] | fd_.strength_neb[at * 2 + 1] << 8) : plain;
@@ -112,12 +113,12 @@ int AiFleets::fleet_strength_at(int ship, int mask, int star) {
             }
         }
     }
-    if (((mask >> 8) & 0xFF) != 0) {
-        for (int k = kLayout8.special_base; k < kLayout8.special_base + kSpecialOwners; ++k) {
+    if (lay.any_special(mask)) {
+        for (int k = lay.slots; k < lay.sides(); ++k) {
             if (((mask >> k) & 1) == 0) {
                 continue;
             }
-            const int v = ai_.live_strength(ship, k, neb) & 0xFFFF;
+            const int v = ai_.live_strength(ship, lay.side_at(k), neb) & 0xFFFF;
             if (v < s16c(best)) {
                 best = v;
             }
@@ -135,9 +136,9 @@ std::pair<int, int> AiFleets::turns_and_hop(int owner, int a, int b, bool any_st
     const auto& ext = ai_.data().range_ext;
     const auto& stars = st().stars;
     const auto& pl = st().players;
-    const auto c = static_cast<std::size_t>(a * fd_.stop_row() + b * 0x20 + owner * 4);
-    const auto tt = [&turns, row = fd_.turns_row()](int x, int y, int e) {
-        return static_cast<int>(turns[static_cast<std::size_t>(x * row + y * 8 + e)]);
+    const std::size_t c = fd_.stop_at(a, b, owner);
+    const auto tt = [&turns, slots = fd_.stars, rows = fd_.rows](int x, int y, int e) {
+        return static_cast<int>(turns[rows.at(x * slots + y, e)]);
     };
     if (cache[c + 1] == 0xFF) {
         const int speed = pl.u8(owner, 0x5A0);
@@ -234,7 +235,7 @@ std::pair<int, int> AiFleets::ship_turns(int ship, int star) {
                     continue;
                 }
                 const int u = fd_.ship_turns[static_cast<std::size_t>(ship * fd_.ship_row() + k)] +
-                              fd_.turns[static_cast<std::size_t>(k * fd_.turns_row() + star * 8 + owner)];
+                              fd_.turns[fd_.turns_at(k, star, owner)];
                 if (u < t2[e]) {
                     t2[e] = static_cast<std::uint8_t>(u);
                     t2[e + 1] = static_cast<std::uint8_t>(k);
@@ -456,6 +457,7 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
 // The own stars under threat with the strength against them by turn.
 std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
     const EmpireLayout& lay = layout_of(st().players);
+    const AiRows rows = fd_.rows;
     std::vector<Threat> recs;
     index.assign(static_cast<std::size_t>(fd_.stars), 0xFF);
     const auto& stars = st().stars;
@@ -471,9 +473,8 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
             if (foe == p_) {
                 continue;
             }
-            const auto base = static_cast<std::size_t>(s * 0x50 + foe * kTurns);
-            if (enroute[base + 9] == 0 ||
-                (enroute[base] == 0 && fd_.visible[static_cast<std::size_t>(s * 8 + foe)] == 0)) {
+            const std::size_t base = rows.turn(s, foe, 0);
+            if (enroute[base + 9] == 0 || (enroute[base] == 0 && fd_.visible[rows.at(s, foe)] == 0)) {
                 continue;
             }
             int t = 0;
@@ -486,7 +487,7 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
                 recs.back().star = s;
             }
             Threat& rec = recs[index[su]];
-            rec.mask = (rec.mask | 1 << foe) & 0xFFFF;
+            rec.mask |= lay.side_bit(foe);
             rec.first = std::min(rec.first, t);
             for (int i = t; i < kTurns; ++i) {
                 rec.threat[static_cast<std::size_t>(i)] += at_star(s, foe, p_, i);
@@ -544,7 +545,7 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
     // They join the star's record, one bit per monster class.
     if (seen) {
         for (int cls = kSpecialOwners - 1; cls >= 0; --cls) {
-            const int bit = 1 << (cls + kLayout8.special_base);
+            const std::uint32_t bit = 1U << (lay.slots + cls);
             for (int s = env_.num_stars - 1; s >= 0; --s) {
                 const Mon& e = mon[static_cast<std::size_t>(s)][static_cast<std::size_t>(cls)];
                 if (e.strength == 0) {
@@ -557,7 +558,7 @@ std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
                     recs.back().star = s;
                 }
                 Threat& rec = recs[index[su]];
-                rec.mask = (rec.mask | bit) & 0xFFFF;
+                rec.mask |= bit;
                 rec.first = std::min(rec.first, e.turn);
                 for (int k = rec.first; k < kTurns; ++k) {
                     rec.threat[static_cast<std::size_t>(k)] += e.strength;
