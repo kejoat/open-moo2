@@ -9,6 +9,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "pop_words.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -356,9 +357,10 @@ void Economy::empty_colony(int c) {
     }
     if (left == 0) {
         const int planet = planet_of(c);
+        const int slots = s_.planets.count();
         for (int p = s_.num_players - 1; p >= 0; --p) {
-            for (int n = s_.players.i16(p, 0x40); n > 0; --n) {  // u32 list at +0x42, byte 1 = target planet
-                if (((s_.players.u32(p, 0x3E + 4 * n) & 0xFFFFU) >> 8) == static_cast<std::uint32_t>(planet)) {
+            for (int n = s_.players.i16(p, 0x40); n > 0; --n) {  // u32 list at +0x42 with the target planet
+                if (cmd::transport_planet(s_.players.u32(p, 0x3E + 4 * n), slots) == planet) {
                     return;
                 }
             }
