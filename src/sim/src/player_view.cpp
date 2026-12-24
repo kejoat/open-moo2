@@ -21,12 +21,13 @@ namespace {
 constexpr int kSpecialPictures = 8;  // fleet pictures: one per colour, then the owners that are no empires
 
 // The empire a star shows as its owner to `viewer` (docs/re/galaxy-map.md "Star names"): the viewer itself when it has
-// a colony there, else the empire with the most colonies among those it has met (an all-seeing viewer: among all;
-// lowest number on a tie), else none. The original recomputes the star's owner byte this way before drawing; the byte
-// in the save is not used.
+// a colony there, else the empire with the most colonies among those it has met (an all-seeing viewer or one with a
+// lore officer: among all; lowest number on a tie), else none. The original recomputes the star's owner byte this way
+// before drawing; the byte in the save is not used.
 std::uint8_t visible_owner(const Star& star, const Empire& viewer_empire, PlayerId viewer) noexcept {
     const auto counted = [&](std::size_t empire) {
-        return empire == viewer || viewer_empire.all_seeing || ((viewer_empire.known >> empire) & 1U) != 0;
+        return empire == viewer || viewer_empire.all_seeing || viewer_empire.galactic_lore ||
+               ((viewer_empire.known >> empire) & 1U) != 0;
     };
     if (viewer < star.colonies.size() && star.colonies[viewer] > 0) {
         return static_cast<std::uint8_t>(viewer);
