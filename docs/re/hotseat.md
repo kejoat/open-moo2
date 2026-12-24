@@ -12,7 +12,7 @@ named by archive and number (H strings = `HESTRNGS.LBX`).
 | save header 0x2D (memory 0x191F3A) | **game mode**: 0 one human, 1 several at one computer, 2 network, 3 modem (*verified* 0, 1) |
 | save 0x31BE2 (0x19199C) | the human at the computer (*verified*) |
 | player +0x28 | 100 = a human (*verified*) |
-| player +0x24 | 1 = the empire is gone (*static*) |
+| player +0x24 | 1 = the empire is gone (*verified*, [`videos.md`](videos.md)) |
 | player +0x2D | 1 = the human's turn is over; the turn's end clears it for every empire (*verified*) |
 | save 0x31FC8 | a bit per human: his reports of the turn are through (*verified*) |
 | save 0x3283F (0x1A350E) | a bit per human: he has heard the news, set after the last story; a turn without news leaves it alone (*verified*) |
@@ -32,12 +32,12 @@ T for the buttons, Escape cancels. A choice changes when pressed, a button acts 
 **Box with the humans.** It opens after the first human has chosen (so at least one human is always there). It shows the numbers 1 .. players, bright
 for a human, dark for a computer player. *Add*: race, ruler name and banner of the next human. *Begin* asks first: "start with N humans and M
 computer players" (H 0xA3 with 0xA4, 0xA5), with one human whether a game of one is meant (H 0xA2; YES makes it one: mode 0). *Cancel* or Escape
-goes back to the kind of game. When every place has a human the galaxy starts without a question (*static*).
+goes back to the kind of game. When every place has a human the galaxy starts without a question (*verified* 2026-12-24: a galaxy for two, the banner of the second human led straight to the choice of the next player).
 
 **Race, ruler, banner of the next human.** A race another human has cannot be chosen: its button lights up under the pointer, the portrait stays empty
 and a note stands there instead (`KENTEXT.LBX` message 72); a click only puts the light out. This also holds for the picture of a custom race. A banner
 colour another human has is missing from the panel. Escape on the race screen goes back to the box (without a human yet: to the kind of game), on the
-banner screen to the ruler's name (*static*).
+banner screen to the ruler's name (*verified* 2026-12-24).
 
 **The list of saves behind LOAD** (*verified* 2026-12-24) is a screen of its own over the console, not the main menu's list: `MULTIGM.LBX` 255 (several
 humans at one computer; 18 network, 254 modem), centred in x, its top at 37 + (399 - height) / 2. Ten rows, 27 apart, the first text field 66 below the top
@@ -47,7 +47,7 @@ and 38 right of the left edge: name (font 2, 9 further right, centred in 22 rows
 where the name alone pulses (-2 .. 4). A game of any kind for several humans is bright, a game of one and an empty slot (E "empty slot", date "invalid")
 are dark. **One click on a bright row loads it** and leads to the choice of the next player; there is no LOAD button. A dark row opens a notice (H 0xFD)
 whose number is one too low, and the dates have no month: two faults of the original, kept in Classic unless the bug-fix menu mends them (`fix.ui.load_list_month`,
-`fix.ui.load_slot_number`, #604). No save for several at all: notice H 0xF4 instead of the list (*static*). Escape or cancel (`MULTIGM.LBX` 257 at (191, 344)) goes back to the kind of game.
+`fix.ui.load_slot_number`, #604). No save for several at all: notice H 0xF4 instead of the list (*verified* 2026-12-24). Escape or cancel (`MULTIGM.LBX` 257 at (191, 344)) goes back to the kind of game.
 
 **The galaxy.** The humans are the first players of the list, in the order in which they chose. The computer players draw their races and colours after
 them as in a game of one; a taken one is drawn again. *Verified*: from the same seed the remake makes the same map for both humans.

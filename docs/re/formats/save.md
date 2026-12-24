@@ -275,7 +275,7 @@ production screen is opened because the sixth design is rebuilt then (no game ef
   colony ship in slots 20..23 wrote 0xFF88, 0xFF87, 0xFF86, 0xFF85; an AI transport in slot 28 is 0xFF80 (= -128). The
   old "0xFF80 + n" is n = 28 - slot of this galaxy, i.e. not a design number. *Verified* (4 human + 1 AI item).
   Non-ship items: a value >= 0 is a building/product id (0x0B = the colony-founding building in this build), 0xFFFE Trade Goods, 0xFFFD
-  Housing, 0xFFF9 (= -7) the spy item (hypothesis: -1..-9 are fixed products).
+  Housing, 0xFFF9 (= -7) the spy item (the fixed codes -1 to -10: [`../build-queue.md`](../build-queue.md)).
 - **BUY** (colony screen button): asks for confirmation with the BC cost and the production bought (a 200-production
   building for 800 BC from zero progress, i.e. 4 BC per point; a colony ship at 500 production was refused at 62 BC
   with the missing amount shown, so about 4 BC per point there too); Housing and Trade Goods cannot be bought. The save changes in exactly two places:
@@ -585,7 +585,7 @@ stardate 3500 + 25 turns and the first attacks come much later), so only the lay
 | +0x41 | u8 | `player_mask` | bit per empire already handled by the arrival check this turn (cleared by the turn start) |
 
 `invader_strength_level` (0x32844) and `invader_invasion_chance` (0x32846) are u16 parameters set during the build-up;
-`save_block_code` (0x32848) disables saving when non-zero (0 in all saves); `council_session` (0x32840) is 0 in every save (hypothesis: set while a council session runs) and `next_council_turn` (0x32842) is 25 in every start save. **Counters seen over 32 turns:** `event_delay`
+`save_block_code` (0x32848) disables saving when non-zero (0 in all saves); `council_session` (0x32840) is 0 in the saves of that time: 0 no council yet, 1 a meeting has run, 2 the human elected, 3 somebody else ([`../council.md`](../council.md)); and `next_council_turn` (0x32842) is 25 in every start save. **Counters seen over 32 turns:** `event_delay`
 (0x3284E) 2, 3, 4, 5, then stays 5; `last_event_stardate` (0x3284A) 35000 (3500.0) all the time; history
 step 2 and recorded turns = turn number (1 .. 32), history maxima (0x31C08 + 2k) start at 1 and rise when a graph value
 exceeds them (4th maximum 2 -> 3 at turn 29).
@@ -615,7 +615,7 @@ that read them (not from an observed change).
 | +0x117 | 212 x u8 | **`tech_state[id]`**, `id` 1 .. 211 (index 0 unused): 0 locked, 1 researchable, 3 known (2 seen only in `area_state`) | verified: three completions in 36 turns changed 1 -> 3 and unlocked the follow-ups 0 -> 1 |
 | +0x1EF .. +0x1F2 | 4 x u8 | `orion_flag`, `antares_flag`, `council_wins`, `eliminations`: parts of the final score | verified (score page and endings, [`../council.md`](../council.md) section 9, [`../videos.md`](../videos.md)) |
 | +0x202 | u16 | `captured_colonists`: score part | verified (score page, [`../council.md`](../council.md)) |
-| +0x204 .. +0x206 | 3 x u8 | per-empire design theme bytes (`FF`, 2, 5 for the human), read by the ship design routines | unknown role |
+| +0x204 .. +0x206 | 3 x u8 | +0x204 the empire that attacked it last (`FF` none; it gets the date of the fall, [`../council.md`](../council.md)); +0x205 and +0x206 two choices of a computer empire for research and ship designs | verified (oracle: [`../turn-sequence.md`](../turn-sequence.md), [`../ship-design.md`](../ship-design.md); new games equal) |
 | +0x224 | u16 | `known_tech_cost` (s32): the sum behind the technology line of the history graph, made after the research step | verified (oracle and run, [`../research.md`](../research.md)) |
 | +0x229 | 5 x u32 | one stardate for each empire, all 35000 at the start; a fallen empire gets its date in the record of the one that took it (the dates of the score page) | verified (start: new games equal, [`../new-game-state.md`](../new-game-state.md); [`../council.md`](../council.md)) |
 | +0x89F | u8 | `government`: 0, 2, 4 or 6 (4, 2, 6, 2, 0 in the sample); selects one starting technology | verified (economy, research and race picks, oracle) |
@@ -684,7 +684,7 @@ leader 1 (+52), player **958** (was 1245; list at the end of this part).
 | +0x130 / +0x132 | s16 | `ground_infantry`, `ground_tanks` | #78 |
 | +0x134 / +0x135 | u8 | `tank_counter`, `infantry_counter` | #78 (counts to 5, then adds one unit) |
 | +0x136 + id, id 0..48 | 49 x u8 | `building[id]` | non-zero = present; ids are the building table ids |
-| +0x167 | u16 | `last_scrap_stardate_x10` | stardate x 10 of the last building sale at this colony; a second sale in the same turn is refused with a message (static, build screen sale code). The stardate x 10 lives in a global that the colony pass also uses as a rotation offset |
+| +0x167 | u16 | `last_scrap_stardate_x10` | stardate x 10 of the last building sale at this colony; a second sale in the same turn is refused with a message (*verified*, [`../colony-screen.md`](../colony-screen.md)). The stardate x 10 lives in a global that the colony pass also uses as a rotation offset |
 
 ### Star record (0x71)
 
@@ -754,11 +754,11 @@ creation routine writes them, so the layout is certain.
 
 Added: `freighter_capacity` +0x36, `freighter_spare` +0x38, `command_points` +0x3A, `command_used` +0x3C, `food_shipped` +0x3E,
 `transport_count` +0x40 and the list `transport[0..24]` (25 u32 entries at +0x42 + 4k, ending at `population_total`: every entry takes 5 freighters
-of capacity, byte 1 = planet, the high nibble of byte 2 a countdown; hypothesis: pop transports in flight), the upkeep parts
+of capacity, byte 1 = planet, the high nibble of byte 2 a countdown: the colonists on their way, *verified* in [`../colony-jobs.md`](../colony-jobs.md)), the upkeep parts
 `upkeep_*` +0xB8..+0xC2 (#68), the u32 `bc_upkeep` (+0xB4, was u16), `repeat_count[0..7]` +0x21C (research.md: completions of the
 eight repeatable fields), `known_tech_cost` s32 +0x224 (the old note "330 in all empires" was its low byte), the research selectors
 +0x205 / +0x206 (formerly "design theme bytes", research.md names them), `tech_gained_flag` +0x323, `supply_range` s16 +0x324 (formerly `ai_strength`; parsecs of supply range = the best known fuel cell, 4 / 6 / 9 / 12 / 255 or 0, recomputed when a technology is gained; the trip planner and the AI planning use its square x 900; #132), `ship_speed` +0x5A0 and `best_drive` +0x59F (#132), `stamp_x10[k]` u32 at +0x229 + 4k (set to the stardate x 10 for every
-empire at the start; role unknown), `relation_tally[k]` u32 at +0x5EC + 4k (per other empire; the AI tests a 66 % ratio of two such
+empire at the start; the date on which empire k fell, for the score page), `relation_tally[k]` u32 at +0x5EC + 4k (per other empire; the AI tests a 66 % ratio of two such
 tallies), `ai_target_star` +0x59E, `research_fallback_flag` +0x59D (research.md), `fields_researched` +0x5E8, `hull_size_sum` +0x5EA,
 `big_colonies` +0x60C, `tribute_received` u32 +0xE78, each design slot's `ship_kind` (+0x11) and `rating` (u16 +0x5C), and the 30 race
 picks +0x8A0 .. +0x8BD as separate signed bytes: growth, food, industry, research, tax, defence, attack, ground, then light gravity
