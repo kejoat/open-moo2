@@ -189,6 +189,15 @@ Bilingual SettingsScreen::explanation(std::size_t row) const {
     return list_.rows[row].help;
 }
 
+// Closes and tells the app for the last time.
+Transition SettingsScreen::close() {
+    OPENMOO2_LOG_DEBUG("ui", "settings: closed");
+    if (handler_) {
+        handler_(values_, true);
+    }
+    return Transition::pop();
+}
+
 // Closes and takes back what was changed.
 Transition SettingsScreen::cancel() {
     OPENMOO2_LOG_DEBUG("ui", "settings: cancelled, something changed: {}", touched_);
@@ -207,7 +216,7 @@ Transition SettingsScreen::cancel() {
 Transition SettingsScreen::press(PageButton button) {
     switch (button) {
         case PageButton::accept:
-            return accept();
+            return close();
         case PageButton::standard:
             if (buttons_.enabled(static_cast<std::size_t>(button))) {
                 restore_defaults();
@@ -217,15 +226,6 @@ Transition SettingsScreen::press(PageButton button) {
             return cancel();
     }
     return Transition::stay();
-}
-
-// Closes, keeps the changes and tells the app for the last time.
-Transition SettingsScreen::accept() {
-    OPENMOO2_LOG_DEBUG("ui", "settings: accepted");
-    if (handler_) {
-        handler_(values_, true);
-    }
-    return Transition::pop();
 }
 
 // The line, visible line or setting row under a place.
@@ -319,7 +319,7 @@ Transition SettingsScreen::key(const InputEvent& e) {
     const auto page = static_cast<std::int32_t>(layout_.visible()) - 1;
     switch (e.key) {
         case Key::enter:
-            return list_.menu && focus_ ? act(*focus_) : accept();
+            return list_.menu && focus_ ? act(*focus_) : close();
         case Key::escape:
             return cancel();
         case Key::character:
