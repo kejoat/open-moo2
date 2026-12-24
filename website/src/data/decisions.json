@@ -2,6 +2,26 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q88",
+			"when": "later",
+			"issue": 1059,
+			"title": "German texts of the program: four words",
+			"asked": "2026-12-25",
+			"about": "Somebody with a good ear has read all our own texts in both languages. Most are fine. In German some things have two or three names, so we choose one for each and use it everywhere. Four of them are a matter of taste. It is only about our own German texts; the texts of the game itself do not change.",
+			"points": [
+				{ "title": "A turn", "rows": [{"label": "Proposal", "text": "\"Spielzug\" everywhere; \"Runde\" only in a battle."}] },
+				{ "title": "A small window with a message or a choice", "rows": [{"label": "Proposal", "text": "\"Fenster\" (not Box or Kasten)."}] },
+				{ "title": "What a repair does, in the explanation of the rules", "rows": [{"label": "Proposal", "text": "\"Behoben: ...\" (not \"Fix: ...\")."}] },
+				{ "title": "The player's own ready lists of buildings", "rows": [{"label": "Proposal", "text": "\"Bauvorlage\" (not Bauliste, because that is the list of one colony)."}] }
+			],
+			"options": [
+				{ "key": "a", "name": "Yes, all four", "means": "The four words are used everywhere from the next batches on." },
+				{ "key": "b", "name": "Other words", "means": "Write the number and the word you like better." }
+			],
+			"recommend": "a",
+			"why": "They are plain German words, and each stands for one thing only."
+		},
+		{
 			"id": "Q87",
 			"when": "later",
 			"issue": 1053,
