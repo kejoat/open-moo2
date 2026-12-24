@@ -30,9 +30,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q84-1.webp | The closest view, the same place and moment: off (c), for question Q84 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q84-2.webp | The closest view, the same place and moment: light (a), for question Q84 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q84-3.webp | The closest view, the same place and moment: strong (b), for question Q84 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q81-21.webp | Your layout, from 640 to 1720 columns: The first arrangement that fits, at six widths, for question Q81 | OpenMOO2 (English 1.31 data), test picture made from headless captures, 2026-12-24 |
 | decisions/q81-22.webp | With the proposed tab SYSTEMS, and INITIATIVE as a tab: Your own systems as a tab, for question Q81 | OpenMOO2 (English 1.31 data), test picture made from headless captures, 2026-12-24 |
 | decisions/q81-23.webp | The headings, enlarged: Above white (proposed), below light blue-grey, for question Q81 | OpenMOO2 (English 1.31 data), test picture made from headless captures, 2026-12-24 |
