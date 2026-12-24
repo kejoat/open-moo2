@@ -65,6 +65,10 @@ TEST_CASE("script room review: __len gives another answer the second time", "[sc
     }
 }
 
+TEST_CASE("script room review: long ways to a key have their price", "[scripting][room][review]") {
+    check_prices(test::kHiddenInTables);
+}
+
 // #658: errors, and looking for names for their messages.
 TEST_CASE("script room review: errors have their price", "[scripting][room][review]") {
     check_prices(test::kHiddenInErrors);
