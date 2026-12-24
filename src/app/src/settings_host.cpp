@@ -239,6 +239,14 @@ std::vector<ui::SettingRow> all_setting_rows(const Session& session, const Setti
     return rows;
 }
 
+ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSettings& stored) {
+    ComfortSettings out = page;
+    out.game.last_slot = stored.game.last_slot;
+    out.tutorial_step = stored.tutorial_step;
+    out.tutorial_offered = stored.tutorial_offered;
+    return out;
+}
+
 std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row) {
     if (session.in_game && (row.key == kRulesKey || row.key == kFixesKey || row.key == kChangesKey)) {
         return ui::Bilingual{"A game keeps the rules it was started with. A click shows them.",

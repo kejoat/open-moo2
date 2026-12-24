@@ -132,7 +132,9 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
 `session.settings_page(ui::SettingsPage::sound)` gives the transition that opens a page over the open screen, from anywhere; it is unset in Classic
 (`app/settings_host.hpp`, names in `ui/settings_pages.hpp`). A menu that answers `Screen::gives_place()` with true is not drawn while the page is
 open; one that fills the screen (the options screen) is still drawn and leaves out its console while `place_taken()`. A second page must not open while
-one waits further down (under its Rules window or its keys), because that one still holds the older values: ask `stack.has("settings")`, as F10 does.
+one waits further down (under its Rules window or its keys), because that one still holds the older values, nor a second menu over a question of the
+first: ask `app::settings_may_open(stack)`, as F10 does. A page writes back its whole copy of the settings; values without a row that the program may
+change meanwhile (the save slot used last, step and offer of the tutorial) are kept by `app::settings_of_page()`.
 
 ### Where a new setting goes
 

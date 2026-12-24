@@ -4801,9 +4801,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         const bool picked = values.language != session.language;
         const Language file_language = picked ? values.language : stored.language;
         const bool file_chosen = picked || stored.language_chosen;
-        const int last_slot = stored.game.last_slot;  // the page's copy may be older
-        stored = values;
-        stored.game.last_slot = last_slot;
+        stored = settings_of_page(values, stored);
         stored.language = file_language;
         stored.language_chosen = file_chosen;
         session.language_chosen = session.language_chosen || picked;
