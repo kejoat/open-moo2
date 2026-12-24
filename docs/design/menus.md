@@ -178,7 +178,7 @@ The letters are the same in both languages.
 
 ## Every setting
 
-107 rows on six pages: 102 settings of `openmoo2.ini` and five lines that open a window. The player's own keys stand behind "change the keys",
+108 rows on six pages: 103 settings of `openmoo2.ini` and five lines that open a window. The player's own keys stand behind "change the keys",
 20 keys stay in the file. No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
@@ -272,10 +272,11 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 8 | wheel moves lists | `wheel_lists` | F |
 |  | 9 | map moves at the edge | `edge_scroll` | F |
 |  | 10 | map zooms without steps (#600) | `seamless_zoom` | F |
-|  | 11 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
-|  | 12 | a click on a star opens the colony | `game_auto_select_colony` | O |
+|  | 11 | the map looks deep (#1005) | `map_depth` | new |
+|  | 12 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
+|  | 13 | a click on a star opens the colony | `game_auto_select_colony` | O |
 
-12 rows, 2 headings.
+13 rows, 2 headings.
 
 ### Interface
 

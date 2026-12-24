@@ -49,6 +49,7 @@ struct ComfortFeatures {
     bool tutorial = false;       // the guided first game (#306); off until asked for
     bool edge_scroll = false;    // the galaxy map scrolls while the pointer touches the window's edge (#437)
     bool seamless_zoom = false;  // the galaxy map zooms without steps and closer than the original (#600)
+    bool map_depth = true;       // with it far stars stay behind and nebulae have veils (#1005, S119)
     // Windows in the free metal of a battle's panel on a wide window (#468); those that fit, in the order below.
     bool battle_numbers = true;         // damage, volley and chance to hit beside the weapons
     bool battle_specials = true;        // the special systems beside the weapons
@@ -108,6 +109,7 @@ struct ComfortFeatures {
                 .tutorial = false,
                 .edge_scroll = false,
                 .seamless_zoom = false,
+                .map_depth = false,
                 .battle_numbers = false,
                 .battle_specials = false,
                 .battle_crew = false,
@@ -184,7 +186,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 46> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; {help} shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; {help} zeigt die Liste der Tasten."},
@@ -255,6 +257,10 @@ inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
     {"seamless_zoom", &ComfortFeatures::seamless_zoom, "Seamless map zoom", "Karte stufenlos vergrößern",
      "The wheel zooms the galaxy map smoothly to the pointer, without steps and closer than before.",
      "Das Mausrad vergrößert die Sternenkarte fließend zum Zeiger, ohne Stufen und näher als bisher."},
+    {"map_depth", &ComfortFeatures::map_depth, "Map with depth", "Karte mit Tiefe",
+     "With the seamless map zoom: far stars stay behind and nebulae have a faint veil, so the map looks deep.",
+     "Mit der stufenlosen Karte: Ferne Sterne bleiben zurück, Nebel haben einen zarten Schleier; die Karte wirkt "
+     "tief."},
     {"battle_numbers", &ComfortFeatures::battle_numbers, "Weapons with numbers", "Waffen mit Zahlen",
      "Wide window: damage of all shots and the chance to hit beside the weapons; with more room also of one shot.",
      "Breites Fenster: Schaden der Salve und Trefferchance neben den Waffen; bei mehr Platz auch je Schuss."},

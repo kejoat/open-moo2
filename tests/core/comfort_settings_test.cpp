@@ -113,6 +113,17 @@ TEST_CASE("comfort settings: Classic keeps the original's looks and rules, the u
     CHECK(effective_comfort_settings(s, false) == s);
 }
 
+TEST_CASE("comfort settings: the depth of the map is on at first and never in Classic (#1005)", "[core][settings]") {
+    CHECK(default_comfort_settings().comforts.map_depth);
+    CHECK_FALSE(effective_comfort_settings(default_comfort_settings(), true).comforts.map_depth);
+    // The words of its trial, among them the one that is gone.
+    for (const auto& [word, on] : {std::pair{"strong", true}, std::pair{"light", true}, std::pair{"off", false}}) {
+        const ComfortParse p = parse_comfort_settings(std::string{"map_depth = "} + word + "\n");
+        CHECK(p.warnings.empty());
+        CHECK(p.settings.comforts.map_depth == on);
+    }
+}
+
 TEST_CASE("comfort settings: overlays are off by default, round-trip and are forced off in Classic (#170)",
           "[core][settings]") {
     CHECK_FALSE(default_comfort_settings().overlays.any());

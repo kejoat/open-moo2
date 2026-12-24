@@ -372,7 +372,8 @@ void decorate_map(Session& session, ui::GalaxyMapScreen& map) {
                 }
                 const sim::StarSight& star = self.view().stars[note.star];
                 const render::Point centre = viewport.to_screen(star.x, star.y);
-                const render::Point mark{centre.x + ui::shown_star_side(viewport, star.size) / 2, centre.y - 1};
+                const render::Point mark{centre.x + ui::shown_star_side(viewport, self.view(), note.star) / 2,
+                                         centre.y - 1};
                 if (mark.x < area.x1 || mark.y < area.y1 || mark.x + ui::kNoteMarkSize.w > area.x2 ||
                     mark.y + ui::kNoteMarkSize.h > area.y2) {
                     continue;

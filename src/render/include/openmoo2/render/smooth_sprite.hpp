@@ -36,6 +36,11 @@ public:
     // or a share of 0 = `first` alone. Pixels of value 0 are transparent; blend classes are not supported.
     void picture(Framebuffer8& fb, const ClipRect& clip, const Sprite& first, const Sprite* second, double share,
                  const ExactRect& to);
+    // A picture stretched to `to` as a veil: darker than itself, `strength` (0..1) in its middle and fading out to
+    // nothing at the edge of an ellipse inside `to`. It is a fine grain: the fainter, the fewer pixels are drawn, in a
+    // fixed pattern of the canvas (the palette has too few dark colours for an even fade). It never makes a pixel
+    // darker.
+    void veil(Framebuffer8& fb, const ClipRect& clip, const Sprite& picture, const ExactRect& to, double strength);
 
     // A line from (x1, y1) to (x2, y2) of any width, its pattern moving towards the second point as `counter` rises.
     struct Line {
@@ -70,6 +75,8 @@ private:
         ClipRect part{};
         std::vector<float> sum{};
     };
+    [[nodiscard]] ClipRect part_of(const Framebuffer8& fb, const ClipRect& clip, const Sprite& first,
+                                   const ExactRect& to) const noexcept;
     [[nodiscard]] const std::vector<float>& ready(const Sprite& first, const Sprite* second, float share,
                                                   const ExactRect& to, const ClipRect& part);
     [[nodiscard]] std::uint8_t nearest(float r, float g, float b);

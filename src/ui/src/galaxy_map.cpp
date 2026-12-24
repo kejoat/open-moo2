@@ -75,7 +75,7 @@ void draw_starfield(Surface& surface, const render::Sprite& layer, render::Point
 // closer, the nearest one most. The dots stay single pixels. `offset` has parts of a pixel, so that they do not all
 // move in the same moment, and a dot goes to the nearest pixel: next to the whole galaxy that is its place there.
 void draw_far_stars(Surface& surface, const std::vector<render::SmoothPainter::Dot>& dots, FinePoint offset,
-                    double spread, const render::ClipRect& area) {
+                    double spread, double wide, const render::ClipRect& area) {
     const double mid_x = (area.x1 + area.x2) / 2.0;
     const double mid_y = (area.y1 + area.y2) / 2.0;
     const double across = kScreenSize.w * spread;
@@ -95,16 +95,35 @@ void draw_far_stars(Surface& surface, const std::vector<render::SmoothPainter::D
         constexpr double kNearest = 0.5;
         const double x = first_from(mid_x + (dot.x + offset.x - mid_x) * spread + kNearest, area.x1, across);
         const double y = first_from(mid_y + (dot.y + offset.y - mid_y) * spread + kNearest, area.y1, down);
+        // Which dots are wide is fixed: closer they only become more, one by one.
+        constexpr std::int32_t kKinds = 97;
+        const bool is_wide = (dot.x * 31 + dot.y * 57) % kKinds < static_cast<std::int32_t>(wide * kKinds);
         for (double v = y; v < area.y2 + 1; v += down) {
             for (double u = x; u < area.x2 + 1; u += across) {
-                out.put({static_cast<std::int32_t>(u), static_cast<std::int32_t>(v)}, dot.colour);
+                const render::Point at{static_cast<std::int32_t>(u), static_cast<std::int32_t>(v)};
+                out.put(at, dot.colour);
+                if (is_wide) {
+                    out.fill_rect({at.x, at.y, 2, 2}, dot.colour);
+                }
             }
         }
     }
 }
 
-// How much wider each starfield layer is spread in the closest view.
-constexpr std::array<double, kStarfieldLayers> kFarSpread{1.1, 1.2, 1.35};
+// The depth of the map (#1005), in the closest view; on the way there it grows with everything else.
+struct DepthLook {
+    std::array<double, kStarfieldLayers> spread{};  // how much wider each layer of far stars is
+    std::array<double, kStarfieldLayers> follow{};  // how far it moves per pixel of the map, from the deepest one on
+    double wide = 0.0;                              // the part of the nearest layer's dots that are two pixels wide
+    double veil = 0.0;                              // how strong the veils before and behind a nebula are
+    double veil_size = 1.0;                         // their size against the cloud; they fade out before their edge
+    double veil_ahead =
+        0.0;  // how far the front one moves ahead and the other one stays behind, per pixel from the middle
+};
+DepthLook depth_look(bool deep) noexcept {
+    return deep ? DepthLook{{1.05, 1.25, 1.7}, {0.06, 0.18, 0.4}, 0.2, 0.3, 1.3, 0.1}
+                : DepthLook{{1.1, 1.2, 1.35}, {0.1, 0.2, 0.3}};
+}
 
 // How far the three starfield layers move per 100 map pixels the view moves: the deeper, the slower (our choice).
 constexpr std::array<std::int32_t, kStarfieldLayers> kParallaxPercent = {10, 20, 30};
@@ -125,13 +144,14 @@ Parallax parallax_at(const MapViewport& view) noexcept {
 }
 
 // The same for the seamless zoom (#600): they follow the middle of the view, not its corner, so that a zoom hardly
-// moves the far stars and an axis has no edge where they stop.
-std::array<FinePoint, kStarfieldLayers> far_offsets(const FineView& view, const FineView& whole) noexcept {
+// moves the far stars and an axis has no edge where they stop. `growth`: MapViewport's, 0 for the whole galaxy.
+std::array<FinePoint, kStarfieldLayers> far_offsets(const FineView& view, const FineView& whole, double growth,
+                                                    bool deep) noexcept {
+    const DepthLook look = depth_look(deep);
     std::array<FinePoint, kStarfieldLayers> out{};
     for (std::size_t k = 0; k < kStarfieldLayers; ++k) {
-        const auto offset = [&](double way, double size) {
-            return -std::fmod(way * 10.0 / whole.scale * kParallaxPercent[k] / 100.0, size);
-        };
+        const double part = grown(kParallaxPercent[k] / 100.0, look.follow[k], growth);
+        const auto offset = [&](double way, double size) { return -std::fmod(way * 10.0 / whole.scale * part, size); };
         out[k] = {offset(view.x - whole.x, kScreenSize.w), offset(view.y - whole.y, kScreenSize.h)};
     }
     return out;
@@ -187,8 +207,34 @@ void draw_growing_nebula(Surface& surface, render::SmoothPainter& painter, const
         return grown(at_whole, at_closest, growth) / viewport.fine->scale;
     };
     const FinePoint at = growing_place(viewport, nebula.x, nebula.y);
-    painter.picture(surface.pixels(), *surface.clip(), small, &large, detail_share(growth),
-                    {at.x - kHalf, at.y - kHalf, side(small.size.w, large.size.w), side(small.size.h, large.size.h)});
+    const render::ExactRect cloud{at.x - kHalf, at.y - kHalf, side(small.size.w, large.size.w),
+                                  side(small.size.h, large.size.h)};
+    // The veils (#1005): the same cloud, larger and faint, one behind it that stays behind and one before it that runs
+    // ahead when the map comes closer. The cloud itself stays where it slows the ships down.
+    const DepthLook look = depth_look(viewport.fine->depth);
+    const render::ClipRect& area = *surface.clip();
+    const auto veil = [&](double ahead, double strength) {
+        constexpr double kFarthest = 0.12;  // of the cloud's size: a veil never leaves its cloud
+        const double larger = grown(1.0, look.veil_size, growth);
+        const auto moved = [&](double place, std::int32_t from, std::int32_t to, double size) {
+            const double most = kFarthest * size;
+            return place + most * std::tanh((place - (from + to) / 2.0) * ahead * growth / most);
+        };
+        const FinePoint middle{moved(cloud.x + cloud.w / 2.0, area.x1, area.x2, cloud.w),
+                               moved(cloud.y + cloud.h / 2.0, area.y1, area.y2, cloud.h)};
+        painter.veil(
+            surface.pixels(), area, large,
+            {middle.x - cloud.w * larger / 2.0, middle.y - cloud.h * larger / 2.0, cloud.w * larger, cloud.h * larger},
+            strength * std::min(growth * 3.0, 1.0));
+    };
+    const bool deep = look.veil > 0.0 && growth > 0.0;
+    if (deep) {
+        veil(-look.veil_ahead, look.veil);
+    }
+    painter.picture(surface.pixels(), area, small, &large, detail_share(growth), cloud);
+    if (deep) {
+        veil(look.veil_ahead, look.veil * 0.5);  // fainter: the cloud and its own edge have to be seen
+    }
 }
 
 constexpr std::uint8_t kNoEmpireText[2] = {4, 11};  // the eta text of monsters and of owner 8
@@ -287,7 +333,8 @@ std::optional<IconPlace> fleet_icon_place(const GalaxyMapArt& art, const sim::Ga
         return std::nullopt;
     }
     const double growth = map_growth(viewport);
-    const auto way = [&](double a, double b) { return grown(a, b * kClosestGrowth, growth); };
+    const double most = in_transit ? kClosestGrowth : star_limit(viewport, f.star);  // as large as its star
+    const auto way = [&](double a, double b) { return grown(a, b * most, growth); };
     const FinePoint c = growing_place(viewport, x, y);
     const render::ExactRect exact{c.x + way(small->x - kHalf, large->x - kHalf),
                                   c.y + way(small->y - kHalf, large->y - kHalf), way(small->w, large->w),
@@ -599,7 +646,7 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
     const auto& stars = overlays.data.stars;
     const auto star_place = [&](std::size_t i) {
         return FigureStar{.centre = viewport.to_screen(view.stars[i].x, view.stars[i].y),
-                          .half = shown_star_side(viewport, view.stars[i].size) / 2,
+                          .half = shown_star_side(viewport, view, i) / 2,
                           .name = map_name_box(surface.pixels().size(), art, view, viewport, i)};
     };
     if (on.scan_range) {
@@ -1037,7 +1084,8 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     for (std::size_t k = 0; k < kStarfieldLayers; ++k) {
         if (art.starfield[k] && painter != nullptr) {
             draw_far_stars(surface, painter->dots(*art.starfield[k]), viewport.fine->far[k],
-                           grown(1.0, kFarSpread[k], growth), area);
+                           grown(1.0, depth_look(viewport.fine->depth).spread[k], growth),
+                           k + 1 == kStarfieldLayers ? depth_look(viewport.fine->depth).wide * growth : 0.0, area);
         } else if (art.starfield[k]) {
             draw_starfield(surface, *art.starfield[k], parallax[k]);
         }
@@ -1114,7 +1162,7 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
                 const auto& small = art.stars[cls][std::min(size + whole_step(viewport), kStarSpriteSizes - 1)];
                 if (small) {
                     painter->picture(surface.pixels(), area, *small, art.stars[cls][size].get(), detail_share(growth),
-                                     square_at(growing_place(viewport, s.x, s.y), exact_star_side(viewport, s.size)));
+                                     square_at(growing_place(viewport, s.x, s.y), exact_star_side(viewport, view, i)));
                 }
             } else {
                 const render::Sprite& sprite = *art.stars[cls][size_step];
@@ -1250,7 +1298,7 @@ std::optional<std::size_t> GalaxyMapScreen::star_at(render::Point p) const {
     for (std::size_t i = 0; i < view_.stars.size(); ++i) {
         const render::Point c = viewport_.to_screen(view_.stars[i].x, view_.stars[i].y);
         const std::int32_t d = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
-        const std::int32_t radius = star_reach(viewport_, view_.stars[i].size);
+        const std::int32_t radius = star_reach(viewport_, view_, i);
         if (d <= radius * radius) {
             return i;  // the first of the table, not the nearest
         }
@@ -1309,7 +1357,9 @@ void GalaxyMapScreen::look_fine(const MapExtent& whole) {
     viewport_.y = unit(corner.y);
     viewport_.fine =
         FineLook{.scale = view.scale, .corner = corner, .whole_corner = view_corner({}, whole, map_layout_)};
-    viewport_.fine->far = far_offsets(view, fine_view({}, whole, map_layout_));
+    viewport_.fine->depth = depth_ != nullptr && *depth_;
+    viewport_.fine->far =
+        far_offsets(view, fine_view({}, whole, map_layout_), map_growth(viewport_), viewport_.fine->depth);
 }
 
 // Takes over what the glide shows now. Letters of another size do not replace the old ones at once, they fade in.
@@ -1872,6 +1922,7 @@ int GalaxyMapScreen::pointer_cursor(render::Point at) const noexcept {
 void GalaxyMapScreen::rename_star(std::size_t star, const std::string& name) {
     if (star < view_.stars.size()) {
         view_.stars[star].name = name;
+        star_most_old_ = true;
     }
 }
 
@@ -2076,6 +2127,13 @@ void GalaxyMapScreen::draw(Surface& surface) {
             }
         }
         viewport_.painter = &painter_;
+        if (seamless_shown_ && std::exchange(star_most_old_, false)) {
+            star_most_ = star_limits(*art_, view_);
+        }
+        viewport_.star_most = seamless_shown_ && !star_most_.empty() ? &star_most_ : nullptr;
+        if (viewport_.fine && depth_ != nullptr && viewport_.fine->depth != *depth_) {  // changed on the settings page
+            look();
+        }
         viewport_.relocation_lines = relocation_lines_ == nullptr || *relocation_lines_;
         overlays_.settings = overlay_settings_ != nullptr ? *overlay_settings_ : OverlaySettings{};
         hold_signs(surface.pixels().size());

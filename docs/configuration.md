@@ -568,6 +568,11 @@ edge_scroll = false
 # Only in the Remake.
 seamless_zoom = false
 
+# With the seamless map zoom: far stars stay behind and nebulae have a faint veil, so the map looks deep.
+# Values: true or false. Default: true. Example: map_depth = false
+# Only in the Remake.
+map_depth = true
+
 # A fleet box opens with all its ships chosen.
 # Values: true or false. Default: true. Example: game_auto_select_ships = false
 game_auto_select_ships = true

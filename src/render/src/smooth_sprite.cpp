@@ -3,6 +3,7 @@
 #include "openmoo2/render/smooth_sprite.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -225,16 +226,21 @@ const std::vector<float>& SmoothPainter::ready(const Sprite& first, const Sprite
     return r->sum;
 }
 
+// The pixels of the canvas a picture touches: one more on each side for its soft edge. Empty (x1 > x2) when none.
+ClipRect SmoothPainter::part_of(const Framebuffer8& fb, const ClipRect& clip, const Sprite& first,
+                                const ExactRect& to) const noexcept {
+    if (steady_ == 0 || to.w <= 0.0 || to.h <= 0.0 || first.size.w <= 0 || first.size.h <= 0) {
+        return {1, 1, 0, 0};
+    }
+    return {std::max({static_cast<std::int32_t>(std::floor(to.x)) - 1, clip.x1, 0}),
+            std::max({static_cast<std::int32_t>(std::floor(to.y)) - 1, clip.y1, 0}),
+            std::min({static_cast<std::int32_t>(std::ceil(to.x + to.w)), clip.x2, fb.width() - 1}),
+            std::min({static_cast<std::int32_t>(std::ceil(to.y + to.h)), clip.y2, fb.height() - 1})};
+}
+
 void SmoothPainter::picture(Framebuffer8& fb, const ClipRect& clip, const Sprite& first, const Sprite* second,
                             double share, const ExactRect& to) {
-    if (steady_ == 0 || to.w <= 0.0 || to.h <= 0.0 || first.size.w <= 0 || first.size.h <= 0) {
-        return;
-    }
-    // One pixel more on each side: the soft edge.
-    const ClipRect part{std::max({static_cast<std::int32_t>(std::floor(to.x)) - 1, clip.x1, 0}),
-                        std::max({static_cast<std::int32_t>(std::floor(to.y)) - 1, clip.y1, 0}),
-                        std::min({static_cast<std::int32_t>(std::ceil(to.x + to.w)), clip.x2, fb.width() - 1}),
-                        std::min({static_cast<std::int32_t>(std::ceil(to.y + to.h)), clip.y2, fb.height() - 1})};
+    const ClipRect part = part_of(fb, clip, first, to);
     if (part.x1 > part.x2 || part.y1 > part.y2) {
         return;
     }
@@ -251,6 +257,88 @@ void SmoothPainter::picture(Framebuffer8& fb, const ClipRect& clip, const Sprite
                 const formats::Vga6& under = palette_[*out];
                 const float rest = 1.0F - cover;
                 *out = nearest(p[0] + rest * under.r, p[1] + rest * under.g, p[2] + rest * under.b);
+            }
+        }
+    }
+}
+
+void SmoothPainter::veil(Framebuffer8& fb, const ClipRect& clip, const Sprite& picture, const ExactRect& to,
+                         double strength) {
+    constexpr float kDark = 0.6F;   // of the picture's own light
+    constexpr float kGrain = 0.6F;  // how strongly a pixel that is drawn covers; the rest is done by drawing fewer
+    // In which order the pixels of an 8 x 8 field are drawn: evenly spread, whatever their number.
+    constexpr auto kOrder = [] {
+        std::array<std::uint8_t, 64> out{};
+        for (std::size_t n = 0; n < out.size(); ++n) {
+            const std::size_t x = n % 8;
+            const std::size_t y = n / 8;
+            std::size_t v = 0;
+            for (std::size_t bit = 0; bit < 3; ++bit) {
+                const std::size_t b = (x >> bit) & 1U;
+                const std::size_t c = (y >> bit) & 1U;
+                v |= (((b ^ c) << 1U) | c) << (2 * (2 - bit));
+            }
+            out[n] = static_cast<std::uint8_t>(v);
+        }
+        return out;
+    }();
+    const ClipRect part = part_of(fb, clip, picture, to);
+    if (part.x1 > part.x2 || part.y1 > part.y2 || strength <= 0.0) {
+        return;
+    }
+    // One pixel of the picture for each one of the canvas: in the grain a finer way would not be seen, and most pixels
+    // are left out before the picture is asked at all.
+    const Colours& colours = colours_of(picture);
+    const auto full = static_cast<float>(std::min(strength, 1.0));
+    struct Column {
+        std::size_t at = 0;   // into a row of the picture
+        float square = 0.0F;  // of the distance from the middle; 1 at the edge
+    };
+    std::vector<Column> columns;
+    columns.reserve(static_cast<std::size_t>(part.x2 - part.x1 + 1));
+    const auto old_pixel = [](double part_of_side, std::int32_t size) {
+        return static_cast<std::size_t>(
+            std::clamp(static_cast<std::int32_t>(std::floor(part_of_side * size)), 0, size - 1));
+    };
+    const auto from_middle = [](double part_of_side) {
+        const auto d = static_cast<float>(part_of_side * 2.0 - 1.0);
+        return d * d;
+    };
+    for (std::int32_t x = part.x1; x <= part.x2; ++x) {
+        const double u = (x + 0.5 - to.x) / to.w;
+        columns.push_back({old_pixel(u, picture.size.w) * kParts, from_middle(u)});
+    }
+    for (std::int32_t y = part.y1; y <= part.y2; ++y) {
+        const double v = (y + 0.5 - to.y) / to.h;
+        const float down = 1.0F - from_middle(v);
+        if (down <= 0.0F) {
+            continue;
+        }
+        const float* row = &colours[old_pixel(v, picture.size.h) * static_cast<std::size_t>(picture.size.w) * kParts];
+        std::uint8_t* out = fb.row(y).data() + part.x1;
+        std::int32_t x = part.x1;
+        for (const Column& c : columns) {
+            const float inner = down - c.square;
+            const std::uint8_t turn = kOrder[static_cast<std::size_t>((y & 7) * 8 + (x & 7))];
+            const float least = kGrain * (static_cast<float>(turn) + 0.5F);
+            ++x;
+            std::uint8_t& pixel = *out++;
+            if (inner <= 0.0F || full * inner * inner * (3.0F - 2.0F * inner) * 64.0F <= least) {
+                continue;
+            }
+            const float* p = row + c.at;
+            if (p[3] <= 0.0F) {
+                continue;
+            }
+            constexpr float kLight = kGrain * kDark;
+            constexpr float kRest = 1.0F - kGrain;
+            const formats::Vga6& under = palette_[pixel];
+            const std::uint8_t mixed = nearest(kLight * p[0] + kRest * under.r, kLight * p[1] + kRest * under.g,
+                                               kLight * p[2] + kRest * under.b);
+            // A veil only adds light: a bright cloud or star behind it stays as it is.
+            const auto sum = [](const formats::Vga6& k) { return k.r + k.g + k.b; };
+            if (sum(palette_[mixed]) > sum(under)) {
+                pixel = mixed;
             }
         }
     }
