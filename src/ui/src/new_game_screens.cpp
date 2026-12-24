@@ -1445,6 +1445,7 @@ Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art
     art->dialog_palette = l.palette_part("INBOX.LBX", kInboxEntryDialog);
     art->dialog = l.sprite("INBOX.LBX", kInboxEntryDialog);
     art->accept = l.sprite("INBOX.LBX", kInboxEntryAccept);
+    art->accept_held = l.sprite("INBOX.LBX", kInboxEntryAccept, 1);
     auto fonts = assets.fonts();
     if (fonts) {
         art->fonts = *fonts;
@@ -1522,6 +1523,12 @@ render::Rect HomeStarPromptScreen::accept_field() const {
             place_.at.y + kHomePromptAcceptAt.y - kHomePromptAt.y, art_->accept->size.w, art_->accept->size.h};
 }
 
+// ACCEPT lights up while the mouse button is held on it (#954).
+std::vector<HeldButton> HomeStarPromptScreen::held_buttons() const {
+    const render::Rect field = accept_field();
+    return {HeldButton{.field = field, .picture = held_.get(), .at = {field.x, field.y}}};
+}
+
 // An empty name, or one of blanks only, closes the prompt and keeps the old name (original 1.31, issue #181).
 Transition HomeStarPromptScreen::finish() {
     const std::string name = finished_name(state_.name);
@@ -1578,6 +1585,10 @@ Transition HomeStarPromptScreen::tick() {
 
 void HomeStarPromptScreen::draw(Surface& surface) {
     draw_home_prompt(surface, *art_, state_, place_);
+    if (art_->accept_held && art_->dialog_palette) {
+        held_ = std::make_shared<const render::Sprite>(
+            remapped(*art_->accept_held, ColourFinder(surface.palette()), *art_->dialog_palette));
+    }
 }
 
 // ---- banner colour ---------------------------------------------------------------------------------------------

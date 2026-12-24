@@ -186,6 +186,21 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             std::ranges::replace(state.name, '_', ' ');
             state.cursor_on = value("cursor") == "1";
             ui::draw_ruler_name(surface, **art, state);
+        } else if (kind == "home-prompt") {
+            // The box over the map, in the map's palette; `held=1`: the mouse button is down on ACCEPT (#954).
+            auto art = ui::load_home_prompt_art(assets);
+            REQUIRE(art);
+            const auto map_palette = assets.font_palette(0);
+            REQUIRE(map_palette);
+            surface.set_palette((*map_palette)->colours);
+            ui::HomeStarPromptScreen box(*art, value("name"), nullptr);
+            box.draw(surface);
+            const std::vector<ui::HeldButton> held = box.held_buttons();
+            REQUIRE(held.size() == 1);
+            REQUIRE(held[0].picture != nullptr);
+            if (value("held") == "1") {
+                surface.draw(*held[0].picture, held[0].at);
+            }
         } else if (kind == "banner") {
             auto art = ui::load_banner_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))),
                                            value("after") == "custom");
