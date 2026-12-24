@@ -45,7 +45,9 @@ after every step. It keeps the game every 25 turns for going back.
 
 ## Limits
 
-A recording is at most 128 MiB, 1 000 000 entries, 1024 options and a game of 4 MiB with 10 000 planet and star slots.
+A recording is at most 128 MiB, 1 000 000 entries, 1024 options and a game of 4 MiB with 1275 planet and 255 star slots; an order has at
+most 4096 characters, as in the save's list of orders. A recorded game is looked at like a save that is loaded: when its records name others
+that do not exist (#689), it is not played.
 Anything damaged, cut off, from another program or past a limit is left aside with a line in the log: the save loads,
 and a new recording starts. In the Remake save the section is plain bytes, so reading the save never depends on it.
 
@@ -55,7 +57,7 @@ costs 1.4 KB on average and 3 KB at most, so 150 such turns stay near 0.25 MB: n
 
 ## Tests
 
-`tests/app/replay_test.cpp`: the patches and the file form, damaged input; with `MOO2_SAVE_DIR` and `MOO2_LBX_DIR`
+`tests/app/replay_test.cpp`: the patches and the file form, the limits, damaged and changed input; with `MOO2_SAVE_DIR` and `MOO2_LBX_DIR`
 games played for some turns and played again byte for byte, a difference reported, other versions and rules refused.
 The hidden case `[.replay-perf]` measures size and time. Fuzzing: `fuzz_replay` (`tests/fuzz/replay_fuzz.cpp`, seeds
 from `tests/fuzz/make_replay_seeds.py`).
