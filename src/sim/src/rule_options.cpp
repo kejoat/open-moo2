@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 107> kRegistry{{
+constexpr std::array<RuleOptionDef, 108> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -355,6 +355,14 @@ constexpr std::array<RuleOptionDef, 107> kRegistry{{
      "1.31: Ein fortgeschrittener Start kann gute Planeten nahe der Heimat übergehen, und findet ein Reich keinen "
      "weiteren Planeten, behalten andere eine Kolonie mehr oder verlieren eine. Fix: Alle Reiche starten mit "
      "gleich vielen. Ändert fortgeschrittene Starts."},
+    {"fix.newgame.mutation_choices", F, true, true, "Prices when race picks are chosen again",
+     "Preise bei der neuen Wahl der Volkseigenschaften",
+     "1.31: when race picks may be chosen again, the price already paid for a step is looked up in the line of "
+     "another trait. Steps that would fit stay closed. Fix: the price of the trait's own step counts. Changes only"
+     " this choice.",
+     "1.31: Dürfen Volkseigenschaften neu gewählt werden, wird der schon bezahlte Preis einer Stufe in der Zeile "
+     "einer anderen Eigenschaft nachgesehen. Stufen, die passen würden, bleiben zu. Fix: Es zählt der Preis der "
+     "eigenen Stufe. Ändert nur diese Wahl."},
     {"fix.popup.colony_numbers", F, true, true, "Numbers explained on the colony screen",
      "Erklärte Zahlen im Kolonieschirm",
      "1.31: the box that explains a colony's research can show a total that is too high on a planet with a special, "
