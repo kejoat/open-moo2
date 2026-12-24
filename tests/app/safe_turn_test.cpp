@@ -76,7 +76,7 @@ struct Game {
 
 void setup(Game& g, const std::string& name) {
     g.data = test::make_galaxy_data(name);
-    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
     for (save::Colony& c : parsed->colonies) {

@@ -68,3 +68,30 @@ inline save::Bytes synthetic_galaxy_save_bytes(std::uint32_t seed = 7) {
 }
 
 }  // namespace openmoo2::test
+
+namespace openmoo2::test {
+
+// The same galaxy as a game that can be loaded: no record names one that does not exist (#689). Empty orbits, free
+// colonies and ships, every planet at star 0 without a colony.
+inline save::Bytes loadable_galaxy_save_bytes(std::uint32_t seed = 7) {
+    save::Bytes b = synthetic_galaxy_save_bytes(seed);
+    const auto none = [&](std::size_t off) { b[off] = b[off + 1] = 0xFF; };
+    for (std::size_t s = 0; s < save::kStarSlots; ++s) {
+        for (std::size_t k = 0; k < 5; ++k) {
+            none(save::kStarOffset + s * save::kStarSize + 0x4A + 2 * k);
+        }
+    }
+    for (std::size_t p = 0; p < save::kPlanetSlots; ++p) {
+        none(save::kPlanetOffset + p * save::kPlanetSize);
+        b[save::kPlanetOffset + p * save::kPlanetSize + 2] = 0;
+    }
+    for (std::size_t c = 0; c < save::kColonySlots; ++c) {
+        b[save::kColonyOffset + c * save::kColonySize] = save::kColonyFreeOwner;
+    }
+    for (std::size_t k = 0; k < save::kShipSlots; ++k) {
+        b[save::kShipOffset + k * save::kShipSize + 0x64] = save::kShipFreeMode;
+    }
+    return b;
+}
+
+}  // namespace openmoo2::test

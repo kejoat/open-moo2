@@ -29,7 +29,7 @@ namespace {
 app::Options galaxy_options(const std::string& name) {
     const auto data = test::make_galaxy_data(name + "-data");
     const auto save = data / "SAVE1.GAM";
-    test::write_galaxy_file(save, test::synthetic_galaxy_save_bytes());
+    test::write_galaxy_file(save, test::loadable_galaxy_save_bytes());
     app::Options o;
     o.load = save.string();
     o.data_dir = data.string();
@@ -65,7 +65,7 @@ TEST_CASE("session: the leaders of a loaded game have the titles of the data's l
     };
     const app::Options o = galaxy_options("openmoo2-session-titles");
     const std::filesystem::path dir{o.data_dir};
-    formats::Bytes game = test::synthetic_galaxy_save_bytes();
+    formats::Bytes game = test::loadable_galaxy_save_bytes();
     const std::size_t at = save::kStarGapOffset + 5 * kRecord;  // leader 5: an older, longer title and its name
     const std::string before = "OLD TITLE";
     game[at + kTitle + before.size()] = 0;
