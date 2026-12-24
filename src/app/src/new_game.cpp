@@ -217,7 +217,11 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
                     OPENMOO2_LOG_DEBUG("app", "new game: race {} with banner {}", race, banner);
                     if (humans) {
                         humans->chosen.push_back({race, ruler, banner, custom_picks});
-                        return hotseat_players(options, session, humans);
+                        ui::Transition next = hotseat_players(options, session, humans);
+                        if (next.kind == ui::Transition::Kind::stay) {
+                            humans->chosen.pop_back();  // no game and no next window: he may choose again
+                        }
+                        return next;
                     }
                     auto map =
                         start_new_game(options, session, settings, NewGameChoices{race, ruler, banner, custom_picks});
