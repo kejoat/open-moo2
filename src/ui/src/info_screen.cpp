@@ -49,6 +49,8 @@ constexpr std::array<render::Point, sim::kInfoPages> kPageButtonAt{
 constexpr std::array<std::int32_t, sim::kHistoryGraphs> kGraphButtonX{233, 323, 404, 457};
 constexpr std::int32_t kGraphButtonY = 427;
 constexpr render::Point kMoreAt{385, 427};
+constexpr std::int32_t kPageWordsGap = 10;  // "page 1 of 4" left of it ...
+constexpr std::size_t kFullPages = 8;       // ... with more empires than the original has
 constexpr render::Rect kReturnField{535, 434, 91, 30};
 
 // The chart: seven colours per bar and eight per legend text.
@@ -258,6 +260,7 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
     } else {
         keep(fonts.error());
     }
+    art->german = assets.language() == 1;
     art->date_separator = assets.language() == 0 ? '.' : ',';
     art->body_font = assets.language() == 1 || assets.language() == 2 ? 3 : 4;
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
@@ -371,8 +374,16 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
             info::draw_technology_page(surface, art, state);
             break;
         case InfoPage::races:
-            if (view.stat_empires.size() > places.cards()) {
-                info::draw(surface, art.more_button[0], {kMoreAt.x + places.middle(), kMoreAt.y + places.down()});
+            if (const std::size_t pages = info::race_pages(view, places); pages > 1) {
+                const render::Point at{kMoreAt.x + places.middle(), kMoreAt.y + places.down()};
+                info::draw(surface, art.more_button[0], at);
+                if (view.stat_empires.size() > kFullPages) {
+                    const render::TextStyle plain = info::style(2, info::kNormal);
+                    const std::string words = art.german ? std::format("Seite {} von {}", state.race_page + 1, pages)
+                                                         : std::format("Page {} of {}", state.race_page + 1, pages);
+                    info::print(surface, fonts, plain,
+                                {at.x - kPageWordsGap - render::text_width(fonts, plain, words), at.y + 4}, words);
+                }
             }
             info::draw_races_page(surface, art, view, state);
             break;
@@ -464,7 +475,7 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
         }
     } else if (state_.page == InfoPage::technology) {
         add_technology_buttons(art_->technology, state_.technology, out);
-    } else if (state_.page == InfoPage::races && view_.stat_empires.size() > state_.places.cards()) {
+    } else if (state_.page == InfoPage::races && info::race_pages(view_, state_.places) > 1) {
         out.push_back(
             held_button(art_->more_button[1], {kMoreAt.x + state_.places.middle(), kMoreAt.y + state_.places.down()}));
     }
@@ -495,11 +506,14 @@ Transition InfoScreen::click(render::Point at) {
                 }
             }
         }
+        if (const int name = info::name_at(view_, state_.places, at); info::lights_curves(view_) && name >= 0) {
+            light(name == state_.lit ? -1 : name);
+        }
     } else if (state_.page == InfoPage::technology) {
         click_technology_lists(art_->technology, state_.technology, at);
-    } else if (state_.page == InfoPage::races && view_.stat_empires.size() > state_.places.cards() &&
+    } else if (state_.page == InfoPage::races && info::race_pages(view_, state_.places) > 1 &&
                hits(art_->more_button[0], {kMoreAt.x + state_.places.middle(), kMoreAt.y + state_.places.down()})) {
-        state_.race_page = 1 - state_.race_page;
+        turn_race_page(1);
     } else if (state_.page == InfoPage::summary) {
         const int message = info::message_at(*art_, state_, at);
         const int colony = message >= 0 ? art_->summary.messages[static_cast<std::size_t>(message)].colony : -1;
@@ -514,6 +528,19 @@ Transition InfoScreen::click(render::Point at) {
     return Transition::stay();
 }
 
+// Another page of the race statistics; after the last one comes the first.
+void InfoScreen::turn_race_page(int step) {
+    const std::size_t pages = info::race_pages(view_, state_.places);
+    state_.race_page = (state_.race_page + (step < 0 ? pages - 1 : 1)) % pages;
+    OPENMOO2_LOG_DEBUG("ui", "info screen: race statistics page {} of {}", state_.race_page + 1, pages);
+}
+
+// Lights the curve of one empire (-1: none).
+void InfoScreen::light(int empire) {
+    state_.lit = empire;
+    OPENMOO2_LOG_DEBUG("ui", "info screen: curve {} lit", empire);
+}
+
 // The wheel turns the pages like a click on an arrow.
 void InfoScreen::scroll(bool up) {
     if (state_.page == InfoPage::technology) {
@@ -522,6 +549,8 @@ void InfoScreen::scroll(bool up) {
         info::turn_summary_page(*art_, state_, up ? -1 : 1);
     } else if (state_.page == InfoPage::reference) {
         info::turn_category_page(*art_, state_, up ? -1 : 1);
+    } else if (state_.page == InfoPage::races && view_.stat_empires.size() > kFullPages) {
+        turn_race_page(up ? -1 : 1);
     }
 }
 
@@ -542,6 +571,18 @@ void InfoScreen::hover(render::Point at) {
 Transition InfoScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return leave();
+    }
+    if (event.type == InputEvent::Type::key_down) {
+        const bool on = event.key == Key::page_down || event.key == Key::right || event.key == Key::down;
+        const bool back = event.key == Key::page_up || event.key == Key::left || event.key == Key::up;
+        if (state_.page == InfoPage::races && view_.stat_empires.size() > kFullPages && (on || back)) {
+            turn_race_page(on ? 1 : -1);
+        } else if (state_.page == InfoPage::history && info::lights_curves(view_) && (on || back)) {
+            // One curve after the other; between the last and the first one all are alike.
+            const int places = static_cast<int>(view_.graph_empires.size()) + 1;
+            light((state_.lit + 1 + (on ? 1 : places - 1)) % places - 1);
+        }
+        return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_move) {
         hover(event.pos);
