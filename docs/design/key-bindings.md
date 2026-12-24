@@ -51,7 +51,8 @@ The characters of a name are the original's own codes, so saves stay readable fo
 The screens and the comforts know only the program's own keys. `ui::apply_key_bindings` turns a pressed key into the
 key of the action it is bound to, before anything sees the press, and drops a key that was moved away from its action.
 Each key works on the screens its action belongs to (`KeyScope`): a letter for the galaxy map does nothing to a name
-being typed elsewhere. The list of keys (F1) shows the player's keys, its second column moving right for long ones (which are then written shorter, "Umsch.+B"); the tooltips name no keys.
+being typed elsewhere. The list of keys (F1) shows the player's keys, its second column moving right for long ones (which are then written shorter, "Umsch.+B"); the tooltips name no keys. An action without a key
+has a dash there ("- / N", #884); a line whose keys belong to one screen alone names that in `KeyHelp::action` and keeps its letters (#883).
 
 The table of actions is `core/key_bindings.hpp` (`kKeyActions`); a new key of the program gets a line there and, for
 F1, one in `ui/comfort_keys.cpp`.
