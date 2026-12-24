@@ -232,7 +232,8 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
     } catch (const std::exception& error) {
         result = {.fault = Fault::error, .message = std::format("the script cannot be run: {}", error.what())};
     }
-    state_.instructions = used + std::min(result.instructions, limits_.instructions_per_turn);
+    // At most the limit, although the last look at the count comes a little late: restore() must change nothing.
+    state_.instructions = used + std::min(result.instructions, limits_.instructions_per_turn - used);
     printed_ += std::min(result.printed, limits.print_lines);
     if (result.fault != Fault::none) {
         running_ = false;
