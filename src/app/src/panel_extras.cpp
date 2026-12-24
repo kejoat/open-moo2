@@ -69,19 +69,19 @@ struct ForecastCache {
 }  // namespace
 
 // Draws the forecast under the "attack which target" dialog; empty when there is none.
-std::function<void(ui::Surface&)> forecast_footer(Session& session, std::vector<std::string> lines,
-                                                  render::Point origin) {
-    if (lines.empty() || !session.assets) {
+ui::TargetFooter forecast_footer(Session& session, ForecastWords words, render::Point origin) {
+    if (words.lines.empty() || !session.assets) {
         return {};
     }
-    OPENMOO2_LOG_TRACE("app", "forecast footer, {} lines", lines.size());
+    OPENMOO2_LOG_TRACE("app", "forecast footer, {} lines", words.lines.size());
     auto art = ui::load_metal_art(*session.assets);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "battle forecast: {}", art.error());
         return {};
     }
     const std::shared_ptr<const ui::MetalArt> metal = std::move(*art);
-    return [metal, lines = std::move(lines), origin](ui::Surface& surface) {
+    const auto place = std::make_shared<render::Rect>();
+    const auto draw = [metal, lines = std::move(words.lines), origin, place](ui::Surface& surface) {
         constexpr std::int32_t kWidth = 347;  // as wide as the star window
         constexpr std::int32_t kWindowHeight = 273;
         surface.clear_clip();
@@ -89,11 +89,13 @@ std::function<void(ui::Surface&)> forecast_footer(Session& session, std::vector<
         const std::vector<std::string> rows = wrapped(painter, lines, kWidth - 2 * kEdge);
         const std::int32_t height = 2 * kEdge + static_cast<std::int32_t>(rows.size()) * kTextLine;
         const render::Rect r{origin.x, std::min(origin.y + kWindowHeight, ui::kScreenSize.h - height), kWidth, height};
+        *place = r;
         draw_frame(surface, painter, r);
         for (std::size_t i = 0; i < rows.size(); ++i) {
             painter.line(kWords, {r.x + kEdge + 2, r.y + kEdge + static_cast<std::int32_t>(i) * kTextLine}, rows[i]);
         }
     };
+    return {.draw = draw, .place = place, .tip = std::move(words.parts)};
 }
 
 // Hooks the scout letters and the footer strip into the fleet panel.

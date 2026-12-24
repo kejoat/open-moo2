@@ -218,6 +218,8 @@ struct CampaignCombatEnv {
     std::function<void(int colony)> destroy_colony = [](int) {};
     std::function<void(int side, int x, int other)> monster = [](int, int, int) {};
     std::function<void(int hull, bool defence)> antaran = [](int, bool) {};
+    // the defender's minefield has struck: ships it destroyed, of so many of the attacker (the forecast counts them)
+    std::function<void(int lost, int ships)> minefield = [](int, int) {};
     // the extra star's ships by hull class; the loader writes the largest one it adds into the counter
     std::function<std::array<int, 9>()> home_ships = [] { return std::array<int, 9>{0, 0, 0, 0, 1}; };
 };

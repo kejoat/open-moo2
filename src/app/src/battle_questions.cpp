@@ -90,7 +90,7 @@ struct TargetSetup {
     int human = -1;
     std::shared_ptr<ConfirmedAttacks> confirmed{};
     std::function<void(BattleAnswer)> reply{};
-    std::function<void(ui::Surface&)> forecast{};  // Remake: the battle forecast under the dialog (#303)
+    ui::TargetFooter forecast{};  // Remake: the battle forecast under the dialog (#303)
 };
 
 std::unique_ptr<ui::Screen> target_dialog(const std::shared_ptr<const TargetSetup>& setup);

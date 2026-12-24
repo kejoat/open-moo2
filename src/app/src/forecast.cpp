@@ -6,10 +6,13 @@
 #include <format>
 #include <optional>
 #include <set>
+#include <utility>
 
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -34,14 +37,25 @@ struct SeenFleet {
     std::vector<int> ships{};
 };
 
-// The fleets at a star as the viewer sees them.
-std::optional<std::vector<SeenFleet>> fleets_at(const save::SaveFile& game, std::uint16_t viewer, std::size_t star,
-                                                const std::string& name) {
-    auto state = save::to_game_state(game, name);
-    if (!state) {
+// What the viewer sees at a star: the fleets, and the system as its window shows it.
+struct StarSight {
+    std::vector<SeenFleet> fleets{};
+    sim::StarSystemView system{};
+};
+
+std::optional<StarSight> sight_of(const Session& session, const save::SaveFile& game, std::uint16_t viewer,
+                                  std::size_t star) {
+    auto state = save::to_game_state(game, session.save_name);
+    auto system = save::to_star_system_view(game, static_cast<std::uint16_t>(star), viewer, session.save_name);
+    if (!state || !system) {
         return std::nullopt;
     }
-    const sim::GalaxyView view = sim::galaxy_view(*state, viewer, {});
+    // The map's rule options: a ship that stays hidden there must not show here either.
+    const auto options = active_rule_options(session);
+    const sim::GalaxyView view = sim::galaxy_view(
+        *state, viewer, sim::view_options_from(std::vector<std::string>(options.begin(), options.end())));
+    StarSight out{.system = std::move(*system)};
+    sim::fill_system_fleets(out.system, view);
     // The view numbers only the ships on the map.
     std::vector<int> slot_of;
     for (std::size_t slot = 0; slot < game.ships.size(); ++slot) {
@@ -49,13 +63,12 @@ std::optional<std::vector<SeenFleet>> fleets_at(const save::SaveFile& game, std:
             slot_of.push_back(static_cast<int>(slot));
         }
     }
-    std::vector<SeenFleet> out;
     for (const sim::FleetSight& fleet : view.fleets) {
         if (fleet.spot == sim::FleetSpot::in_transit || fleet.star != star) {
             continue;
         }
-        const auto same = std::ranges::find(out, static_cast<int>(fleet.owner), &SeenFleet::owner);
-        SeenFleet& side = same != out.end() ? *same : out.emplace_back(SeenFleet{.owner = fleet.owner});
+        const auto same = std::ranges::find(out.fleets, static_cast<int>(fleet.owner), &SeenFleet::owner);
+        SeenFleet& side = same != out.fleets.end() ? *same : out.fleets.emplace_back(SeenFleet{.owner = fleet.owner});
         for (const std::uint16_t member : fleet.members) {
             if (member < slot_of.size()) {
                 side.ships.push_back(slot_of[member]);
@@ -88,16 +101,8 @@ std::string side_name(Session& session, const save::SaveFile& game, int owner) {
     return shown_race(session, game, owner);
 }
 
-// "good", "even", "poor" or "unknown" for one side.
-std::string chance_words(Session& session, const save::SaveFile& game, const sim::EconomyState& tables,
-                         const std::vector<int>& attacker, const SeenFleet* defender, int viewer, std::size_t star) {
-    const bool de = session.language == Language::german;
-    std::optional<sim::BattleForecast> forecast;
-    if (defender != nullptr && met(game, viewer, defender->owner)) {
-        forecast = sim::forecast_battle(
-            tables, {.star = static_cast<int>(star), .attacker = attacker, .defender = defender->ships},
-            static_cast<int>(game.stars.size()), session.rules->combat, session.rules->design, session.rules->economy);
-    }
+// "good", "even", "poor" or "unknown".
+std::string chance_words(const std::optional<sim::BattleForecast>& forecast, bool de) {
     if (!forecast) {
         return de ? "unbekannt" : "unknown";
     }
@@ -109,6 +114,142 @@ std::string chance_words(Session& session, const save::SaveFile& game, const sim
         default:
             return de ? "offener Ausgang" : "an even fight";
     }
+}
+
+// What the minefield takes before the battle.
+std::string mine_words(const sim::BattleForecast& f, bool de) {
+    if (f.mines_high == 0) {
+        return de ? "Minen: wohl kein Schiff verloren" : "Mines: probably no ship lost";
+    }
+    const std::string lost = f.mines_low == f.mines_high
+                                 ? std::format("{}", f.mines_low)
+                                 : std::format("{} {} {}", f.mines_low, de ? "bis" : "to", f.mines_high);
+    return de ? std::format("Minen: {} von {} {} verloren", lost, f.ships, f.ships == 1 ? "Schiff" : "Schiffen")
+              : std::format("Mines: {} of {} {} lost", lost, f.ships, f.ships == 1 ? "ship" : "ships");
+}
+
+// A defence building of sim::kSpecialBuildingOrder in our own words.
+std::string_view defence_word(std::uint8_t building, bool de) {
+    switch (building) {
+        case 40:
+            return de ? "kleine Basis im Orbit" : "small base in orbit";
+        case 8:
+            return de ? "mittlere Basis im Orbit" : "medium base in orbit";
+        case 41:
+            return de ? "große Basis im Orbit" : "large base in orbit";
+        case 26:
+            return de ? "Raketen am Boden" : "missiles on the ground";
+        case 27:
+            return de ? "Strahlenwaffen am Boden" : "beams on the ground";
+        case 47:
+            return de ? "Jäger am Boden" : "fighters on the ground";
+        case 42:
+            return de ? "großer Strahl am Boden" : "great beam on the ground";
+        default:
+            return de ? "Abwehr" : "defences";
+    }
+}
+
+// What was counted for one target: the ships seen, the defences seen, the mines.
+std::string counted_words(std::size_t ships, const sim::SystemSlot* colony, bool mined, bool de) {
+    std::string out = de ? std::format("{} Schiff{}", ships, ships == 1 ? "" : "e")
+                         : std::format("{} ship{}", ships, ships == 1 ? "" : "s");
+    if (colony != nullptr) {
+        std::string defences;
+        for (const std::uint8_t building : colony->special_buildings) {
+            defences += defences.empty() ? "" : ", ";
+            defences += defence_word(building, de);
+        }
+        out += "; ";
+        out += !defences.empty() ? defences : de ? "keine Abwehr zu sehen" : "no defences to be seen";
+    }
+    if (mined) {
+        out += de ? "; Minen" : "; mines";
+    }
+    return out;
+}
+
+// The words for every fleet and colony of the `sides` at the star. Only what `seen` holds goes in: the colonies of an
+// explored star, their defences when the star's window shows them, else "defences unknown".
+ForecastWords forecast_words(Session& session, const save::SaveFile& game, const sim::EconomyState& tables,
+                             const StarSight& seen, const std::vector<int>& attacker, const std::set<int>& sides,
+                             int viewer) {
+    const bool de = session.language == Language::german;
+    const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
+    const bool defences_seen = sim::sees_buildings(seen.system);
+    ForecastWords out;
+    std::vector<std::pair<std::string, std::string>> parts;  // target, what was counted
+    bool shields = false;
+    for (const int owner : sides) {
+        const auto fleet = std::ranges::find(seen.fleets, owner, &SeenFleet::owner);
+        const std::vector<int> ships = fleet != seen.fleets.end() ? fleet->ships : std::vector<int>{};
+        // The colonies of this side by their place in the system; none = the fleet alone.
+        std::vector<std::pair<std::size_t, const sim::SystemSlot*>> targets;
+        std::size_t place = 0;
+        for (const sim::SystemSlot& slot : seen.system.slots) {
+            place += slot.present ? 1 : 0;
+            if (seen.system.explored && slot.present && slot.colony != sim::kNoColony &&
+                static_cast<int>(slot.owner) == owner) {
+                targets.emplace_back(place, &slot);
+            }
+        }
+        const bool several = targets.size() > 1;
+        if (targets.empty()) {
+            targets.emplace_back(0, nullptr);
+        }
+        std::string mines;
+        for (const auto& [number, colony] : targets) {
+            const sim::SystemSlot* counted = defences_seen ? colony : nullptr;
+            std::optional<sim::BattleForecast> forecast;
+            if (met(game, viewer, owner)) {
+                forecast = sim::forecast_battle(tables,
+                                                {.star = static_cast<int>(seen.system.star),
+                                                 .attacker = attacker,
+                                                 .defender = ships,
+                                                 .colony = counted != nullptr ? static_cast<int>(counted->colony) : -1,
+                                                 .minefield = seen.system.explored},
+                                                static_cast<int>(game.stars.size()), session.rules->combat,
+                                                session.rules->design, session.rules->economy);
+            }
+            std::string words = chance_words(forecast, de);
+            if (colony != nullptr && counted == nullptr) {
+                const std::string_view unknown = de ? "Abwehr unbekannt" : "defences unknown";
+                words = forecast ? std::format("{}, {}", words, unknown) : std::string{unknown};
+            } else if (forecast && !seen.system.explored && !layout.special(owner)) {
+                words += de ? ", System nicht erkundet" : ", system unexplored";
+            }
+            std::string target = side_name(session, game, owner);
+            if (several) {
+                target += std::format(", {} {}", seen.system.name, save::roman_planet_number(number));
+            }
+            out.lines.push_back(target + ": " + render::utf8_to_font_text(words));
+            if (forecast) {
+                parts.emplace_back(target, counted_words(ships.size(), counted, forecast->mined, de));
+                shields = shields || counted != nullptr;
+                mines = forecast->mined ? mine_words(*forecast, de) : std::string{};
+            }
+        }
+        if (!mines.empty()) {
+            out.lines.push_back(render::utf8_to_font_text(mines));
+        }
+    }
+    if (out.lines.empty()) {
+        return out;
+    }
+    out.lines.insert(out.lines.begin(), render::utf8_to_font_text(de ? "Grobe Schätzung" : "Rough estimate"));
+    out.lines.push_back(render::utf8_to_font_text(forecast_assumption(layout, session.language, sides)));
+    for (const auto& [target, counted] : parts) {
+        out.parts += out.parts.empty() ? "" : "\n";
+        if (parts.size() > 1) {
+            out.parts += data_name(session, target) + ": ";
+        }
+        out.parts += counted;
+    }
+    if (shields) {
+        out.parts += de ? "\nEin Planetenschild ist nicht zu sehen und nicht mitgerechnet."
+                        : "\nA planet shield cannot be seen and is not counted.";
+    }
+    return out;
 }
 
 }  // namespace
@@ -128,67 +269,40 @@ std::string forecast_assumption(const sim::EmpireLayout& layout, Language langua
     return de ? "Gegner mit seiner besten Ausrüstung gerechnet" : "Enemy counted with its best equipment";
 }
 
-// Estimate lines for the "attack which target" dialog, one per possible target.
-std::vector<std::string> target_forecast(Session& session, const save::SaveFile& game, const sim::EconomyState& tables,
-                                         int star, int human) {
-    std::vector<std::string> out;
+// The forecast for the "attack which target" dialog, one line per possible target.
+ForecastWords target_forecast(Session& session, const save::SaveFile& game, const sim::EconomyState& tables, int star,
+                              int human) {
     if (!session.comforts.battle_forecast || !session.rules || star < 0 || human < 0 ||
         static_cast<std::size_t>(star) >= game.stars.size()) {
-        return out;
+        return {};
     }
-    const auto at = static_cast<std::size_t>(star);
-    const auto viewer = static_cast<std::uint16_t>(human);
-    const auto fleets = fleets_at(game, viewer, at, session.save_name);
-    const auto system = save::to_star_system_view(game, static_cast<std::uint16_t>(star), viewer, session.save_name);
-    if (!fleets || !system) {
-        return out;
+    const auto seen = sight_of(session, game, static_cast<std::uint16_t>(human), static_cast<std::size_t>(star));
+    if (!seen) {
+        return {};
     }
     std::vector<int> attacker;
-    std::set<int> colonies;  // owners of colonies at the star: their planet is the target, not their fleet
-    for (const SeenFleet& fleet : *fleets) {
+    std::set<int> sides;
+    for (const SeenFleet& fleet : seen->fleets) {
         if (fleet.owner == human) {
             std::ranges::copy_if(fleet.ships, std::back_inserter(attacker),
                                  [&game](int slot) { return armed(game, slot); });
-        }
-    }
-    for (const sim::SystemSlot& slot : system->slots) {
-        if (slot.present && slot.colony != sim::kNoColony && static_cast<int>(slot.owner) != human) {
-            colonies.insert(static_cast<int>(slot.owner));
-        }
-    }
-    if (attacker.empty()) {
-        return out;
-    }
-    std::set<int> sides = colonies;
-    for (const SeenFleet& fleet : *fleets) {
-        if (fleet.owner != human) {
+        } else {
             sides.insert(fleet.owner);
         }
     }
-    const bool de = session.language == Language::german;
-    for (const int owner : sides) {
-        const auto found = std::ranges::find(*fleets, owner, &SeenFleet::owner);
-        const SeenFleet* defender = found != fleets->end() ? &*found : nullptr;
-        std::string words = chance_words(session, game, tables, attacker, defender, human, at);
-        if (colonies.contains(owner)) {
-            words += de ? " (ohne Planetenabwehr)" : " (planet defences not counted)";
+    for (const sim::SystemSlot& slot : seen->system.slots) {
+        if (slot.present && slot.colony != sim::kNoColony && static_cast<int>(slot.owner) != human) {
+            sides.insert(static_cast<int>(slot.owner));
         }
-        out.push_back(side_name(session, game, owner) + ": " + render::utf8_to_font_text(words));
     }
-    if (!out.empty()) {
-        out.insert(out.begin(), render::utf8_to_font_text(de ? "Grobe Schätzung" : "Rough estimate"));
-        out.push_back(render::utf8_to_font_text(
-            forecast_assumption(sim::layout_for_slots(game.players.size()), session.language, sides)));
-    }
-    return out;
+    return attacker.empty() ? ForecastWords{} : forecast_words(session, game, tables, *seen, attacker, sides, human);
 }
 
-// The same for the marked ships of the fleet panel, against every enemy fleet at the star.
+// The same for the marked ships of the fleet panel, against every enemy at the star.
 std::vector<std::string> panel_forecast(Session& session, const std::vector<std::uint16_t>& marked, std::size_t star) {
-    std::vector<std::string> out;
     if (!session.comforts.battle_forecast || !session.rules || !session.save ||
         session.viewer >= session.save->players.size() || star >= session.save->stars.size()) {
-        return out;
+        return {};
     }
     const save::SaveFile& game = *session.save;
     std::vector<int> attacker;
@@ -198,36 +312,39 @@ std::vector<std::string> panel_forecast(Session& session, const std::vector<std:
         }
     }
     const int human = session.viewer;
-    const auto fleets = fleets_at(game, session.viewer, star, session.save_name);
-    if (attacker.empty() || !fleets) {
-        return out;
+    const auto seen = sight_of(session, game, session.viewer, star);
+    if (attacker.empty() || !seen) {
+        return {};
     }
-    const auto at_war = [&game, human](int owner) {
-        return is_other(game, owner) ||
-               sim::empire_u8(game.players[static_cast<std::size_t>(human)].raw, save::kPlayerTreatyOffset,
-                              static_cast<std::size_t>(owner)) >= kFirstWarTreaty;
+    const auto enemy = [&game, human](int owner) {
+        return owner != human &&
+               (is_other(game, owner) ||
+                (static_cast<std::size_t>(owner) < game.players.size() &&
+                 sim::empire_u8(game.players[static_cast<std::size_t>(human)].raw, save::kPlayerTreatyOffset,
+                                static_cast<std::size_t>(owner)) >= kFirstWarTreaty));
     };
+    std::set<int> enemies;
+    for (const SeenFleet& fleet : seen->fleets) {
+        if (enemy(fleet.owner)) {
+            enemies.insert(fleet.owner);
+        }
+    }
+    // Colonies only of a star he has explored: the map tells nothing about the others.
+    for (const sim::SystemSlot& slot : seen->system.slots) {
+        if (seen->system.explored && slot.present && slot.colony != sim::kNoColony &&
+            enemy(static_cast<int>(slot.owner))) {
+            enemies.insert(static_cast<int>(slot.owner));
+        }
+    }
+    if (enemies.empty()) {
+        return {};
+    }
     const auto tables = save::to_economy_state(game, session.save_name);
     if (!tables) {
         OPENMOO2_LOG_WARN("app", "battle forecast: {}", tables.error().message);
-        return out;
+        return {};
     }
-    std::set<int> enemies;
-    for (const SeenFleet& fleet : *fleets) {
-        if (fleet.owner != human && at_war(fleet.owner)) {
-            enemies.insert(fleet.owner);
-            out.push_back(
-                side_name(session, game, fleet.owner) + ": " +
-                render::utf8_to_font_text(chance_words(session, game, *tables, attacker, &fleet, human, star)));
-        }
-    }
-    if (!out.empty()) {
-        out.insert(out.begin(), render::utf8_to_font_text(session.language == Language::german ? "Grobe Schätzung"
-                                                                                               : "Rough estimate"));
-        out.push_back(render::utf8_to_font_text(
-            forecast_assumption(sim::layout_for_slots(game.players.size()), session.language, enemies)));
-    }
-    return out;
+    return forecast_words(session, game, *tables, *seen, attacker, enemies, human).lines;
 }
 
 }  // namespace openmoo2::app

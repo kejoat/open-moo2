@@ -11,15 +11,20 @@
 #include <set>
 #include <string>
 
+#include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/battle_forecast.hpp"
+#include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
@@ -154,7 +159,7 @@ TEST_CASE("battle forecast: the save after the turn is the same with and without
         REQUIRE(app::open_galaxy_map(options, session).has_value());
         sim::TurnHooks hooks;
         hooks.battle_target = [&](sim::TurnState&, sim::EconomyState& tables, int star, int human) {
-            lines += static_cast<int>(app::target_forecast(session, *session.save, tables, star, human).size());
+            lines += static_cast<int>(app::target_forecast(session, *session.save, tables, star, human).lines.size());
             return std::pair{other, -1};  // attack the other side's ships
         };
         CHECK(app::end_turn(session, hooks).empty());
@@ -169,6 +174,142 @@ TEST_CASE("battle forecast: the save after the turn is the same with and without
     CHECK(with_lines > 0);
     CHECK(without_lines == 0);
     CHECK(with == without);
+}
+
+namespace {
+
+// A made-up game: empire 0 has six ships at star 0 or on their own at star 1, empire 1 a colony with two ships at star
+// 0; the two are at war.
+constexpr std::size_t kMe = 0, kFoe = 1, kHere = 0, kAway = 1, kColony = 4;
+
+save::SaveFile made_up_game(bool present, bool explored) {
+    auto game = save::parse_save(test::loadable_galaxy_save_bytes());
+    REQUIRE(game.has_value());
+    const auto ship = [&](std::size_t slot, std::size_t owner, std::uint8_t hull, std::size_t star) {
+        save::Ship& s = game->ships[slot];
+        std::ranges::fill(s.raw, std::uint8_t{0});
+        s.owner = s.raw[0x63] = static_cast<std::uint8_t>(owner);
+        s.mode = s.raw[0x64] = 0;
+        s.star_or_trip = static_cast<std::uint16_t>(star);
+        s.raw[0x65] = static_cast<std::uint8_t>(star);
+        s.raw[0x10] = hull;
+        s.raw[0x74] = s.raw[0x75] = 0xFF;
+        s.x = game->stars[star].x;
+        s.y = game->stars[star].y;
+        s.raw[0x67] = static_cast<std::uint8_t>(s.x & 0xFF);
+        s.raw[0x68] = static_cast<std::uint8_t>(s.x >> 8);
+        s.raw[0x69] = static_cast<std::uint8_t>(s.y & 0xFF);
+        s.raw[0x6A] = static_cast<std::uint8_t>(s.y >> 8);
+    };
+    for (std::size_t i = 0; i < 6; ++i) {
+        ship(i, kMe, 2, present ? kHere : kAway);
+    }
+    ship(6, kFoe, 0, kHere);
+    ship(7, kFoe, 0, kHere);
+    save::Colony& colony = game->colonies[kColony];
+    std::ranges::fill(colony.raw, std::uint8_t{0});
+    colony.owner = colony.raw[0] = static_cast<std::uint8_t>(kFoe);
+    colony.planet = 0;
+    colony.population = colony.raw[0x0A] = 8;
+    game->colony_count = std::max<std::uint16_t>(game->colony_count, kColony + 1);
+    game->planets[0].colony = kColony;
+    game->planets[0].star = kHere;
+    game->planets[0].raw[0] = static_cast<std::uint8_t>(kColony);
+    game->planets[0].raw[1] = 0;
+    game->stars[kHere].orbit[0] = 0;
+    for (std::size_t s = 0; s < game->stars.size(); ++s) {
+        sim::set_empire_mask(game->stars[s].raw, save::kStarExploredOffset, explored || s != kHere ? 1 : 0);
+        sim::set_empire_mask(game->stars[s].raw, save::kStarGateFirstOffset, 0);
+    }
+    for (std::size_t p = 0; p < game->players.size(); ++p) {
+        auto& raw = game->players[p].raw;
+        raw[save::kPlayerAllSeeingOffset] = raw[save::kPlayerGalacticLoreOffset] = 0;
+    }
+    game->players[kMe].raw[save::kPlayerContactOffset + kFoe] = 1;
+    game->players[kMe].raw[save::kPlayerTreatyOffset + kFoe] = 4;  // war
+    return *game;
+}
+
+struct Asked {
+    std::vector<std::string> panel;
+    app::ForecastWords window;
+};
+
+// What the fleet panel and the attack window say about star 0.
+Asked ask_forecast(const save::SaveFile& game, Language language) {
+    static const auto rules = [] {
+        auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(loaded.has_value());
+        return std::make_shared<const content::GameRules>(std::move(*loaded));
+    }();
+    app::Session session;
+    session.rules = rules;
+    session.game_mode = save::SidecarMode::modern;
+    session.comforts.battle_forecast = true;
+    session.language = language;
+    session.save = game;
+    session.viewer = kMe;
+    const auto tables = save::to_economy_state(game);
+    REQUIRE(tables.has_value());
+    return {app::panel_forecast(session, {0, 1, 2, 3, 4, 5}, kHere),
+            app::target_forecast(session, game, *tables, static_cast<int>(kHere), static_cast<int>(kMe))};
+}
+
+bool says(const std::vector<std::string>& lines, std::string_view words) {
+    return std::ranges::any_of(lines, [&](const std::string& l) { return l.find(words) != std::string::npos; });
+}
+
+// Gives the colony every defence and the empire a minefield there.
+void arm(save::SaveFile& game, bool minefield) {
+    for (const std::uint8_t building : sim::kSpecialBuildingOrder) {
+        game.colonies[kColony].raw[save::kColonyBuildingFlagsOffset + building] = 1;
+    }
+    if (minefield) {
+        sim::set_empire_mask(game.stars[kHere].raw, save::kStarGateFirstOffset, 1 << kFoe);
+    }
+}
+
+}  // namespace
+
+// From afar the player reads the same words whatever the colony has, and is told that he does not know it.
+TEST_CASE("battle forecast: defences the player does not see are not betrayed (#888)", "[app][forecast]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const bool de = language == Language::german;
+        save::SaveFile game = made_up_game(false, true);
+        const std::vector<std::string> before = ask_forecast(game, language).panel;
+        CHECK(says(before, de ? "Abwehr unbekannt" : "defences unknown"));
+        arm(game, false);
+        CHECK(ask_forecast(game, language).panel == before);
+    }
+}
+
+// The minefield and the colony of a star he has not explored.
+TEST_CASE("battle forecast: an unexplored system betrays neither colony nor mines (#888)", "[app][forecast]") {
+    save::SaveFile game = made_up_game(false, false);
+    const std::vector<std::string> before = ask_forecast(game, Language::english).panel;
+    CHECK_FALSE(says(before, "defences"));
+    arm(game, true);
+    CHECK(ask_forecast(game, Language::english).panel == before);
+}
+
+TEST_CASE("battle forecast: at the star the defences and the mines count (#888)", "[app][forecast]") {
+    save::SaveFile game = made_up_game(true, true);
+    const Asked open = ask_forecast(game, Language::english);
+    CHECK_FALSE(says(open.panel, "unknown"));
+    CHECK_FALSE(says(open.panel, "Mines"));
+    CHECK(open.window.parts.find("no defences to be seen") != std::string::npos);
+    arm(game, true);
+    const Asked armed = ask_forecast(game, Language::english);
+    CHECK(says(armed.panel, "Mines: "));
+    CHECK(says(armed.window.lines, "Mines: "));
+    CHECK(armed.window.parts.find("large base in orbit") != std::string::npos);
+    CHECK(armed.window.parts.find("shield") != std::string::npos);
+    // The shield itself is not betrayed by the numbers.
+    save::SaveFile shielded = game;
+    shielded.colonies[kColony].raw[save::kColonyBuildingFlagsOffset + 28] = 1;
+    const Asked same = ask_forecast(shielded, Language::english);
+    CHECK(same.window.lines == armed.window.lines);
+    CHECK(same.window.parts == armed.window.parts);
 }
 
 TEST_CASE("battle forecast: monsters are not said to have their best equipment (#374)", "[app][forecast]") {
