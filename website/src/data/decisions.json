@@ -35,8 +35,29 @@
 			"issue": 891,
 			"title": "Battle panel: how do you reach a window that has no room?",
 			"asked": "2026-12-24",
-			"about": "On a wide window the Remake can show seven small windows in the panel of a battle (weapons in numbers, crew, the ship under the pointer and more). Most screens have room for two to four of them. Until now the order was fixed, so some never appeared although they were switched on. The settings now say so when a window has no room.",
+			"about": "On a wide window the Remake can show more small windows in the panel of a battle than the original: four for your own ship and four for the target. You find all eight below, filled with typical content. Most screens have room for two to four of them, so one has to know how to reach the others; that is the question here. You also want to decide on the look as a whole. What does not fit together yet: only the special systems have the bright blue plate of the original as their heading, all others a thin blue one; headings of different sizes stand side by side; many windows are half empty; and \"Crew\" is called the same on both sides. Two or three proposals for a calm, even look are being drawn and will be added here, so you can wait with your answer until then.",
 			"pictures": [
+				{ "title": "The whole battle, 1280 columns wide", "note": "A battle in the middle of a game. Left of the buttons stands the own ship, right of them the target under the pointer.", "images": [
+					{ "file": "q76-7.webp", "label": "All in one picture, as it is today", "alt": "A battle with the panel at the lower edge", "width": 1280, "height": 720 }
+				] },
+				{ "title": "All windows of your own side", "note": "Each one three times enlarged, with typical content.", "images": [
+					{ "file": "q76-8.webp", "label": "1. Numbers beside the weapons: damage of one shot, of all shots, chance to hit. Bright = reaches the target, dark = does not, yellow = off or used up", "alt": "Weapon list with numbers", "width": 936, "height": 342 },
+					{ "file": "q76-9.webp", "label": "2. Special systems of the ship", "alt": "List of special systems", "width": 450, "height": 342 },
+					{ "file": "q76-10.webp", "label": "3. Crew: attack, defence, evasion, soldiers", "alt": "Four values of the crew", "width": 366, "height": 342 },
+					{ "file": "q76-11.webp", "label": "4. Ships that still have their turn; a click chooses one", "alt": "List of ship names", "width": 366, "height": 342 }
+				] },
+				{ "title": "All windows of the target", "note": "They show the ship under the pointer.", "images": [
+					{ "file": "q76-12.webp", "label": "5. Systems of the target: shields, armour, structure, defences, distance", "alt": "Values of the enemy ship", "width": 438, "height": 342 },
+					{ "file": "q76-13.webp", "label": "6. Weapons of the target", "alt": "Weapons of the enemy ship", "width": 450, "height": 342 },
+					{ "file": "q76-14.webp", "label": "7. Crew of the target", "alt": "Crew values of the enemy ship", "width": 366, "height": 342 },
+					{ "file": "q76-15.webp", "label": "8. Picture of the target with its shield sides; comes by itself where room is left", "alt": "Enemy ship with shields and bars", "width": 285, "height": 342 }
+				] },
+				{ "title": "The parts that always stand there", "note": "They come from the original.", "images": [
+					{ "file": "q76-16.webp", "label": "Picture of the own ship", "alt": "Own ship with shields and bars", "width": 297, "height": 342 },
+					{ "file": "q76-17.webp", "label": "Weapons without numbers, or special systems", "alt": "Weapon list", "width": 474, "height": 342 },
+					{ "file": "q76-18.webp", "label": "Systems of the own ship", "alt": "Values of the own ship", "width": 297, "height": 342 },
+					{ "file": "q76-19.webp", "label": "Small map", "alt": "Small map of the battle", "width": 411, "height": 342 }
+				] },
 				{ "title": "All seven windows switched on, 1280 columns", "note": "The same battle and moment, the pointer on the same enemy ship.", "images": [
 					{ "file": "q76-1.webp", "label": "a: fixed order", "alt": "Battle panel with the first windows of a fixed order", "width": 1280, "height": 128 },
 					{ "file": "q76-2.webp", "label": "b: the last one switched on first", "alt": "Battle panel with the windows for the crews first", "width": 1280, "height": 128 },
