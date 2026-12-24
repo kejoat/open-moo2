@@ -2,6 +2,28 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q65",
+			"when": "later",
+			"issue": 158,
+			"title": "The window Mods: one list, two lists, or two pages?",
+			"asked": "2026-12-24",
+			"about": "The button Mods stands in the menus already and is dimmed. When mods work, it opens a window in which the player switches them on and off. There are two kinds: mods that change the game itself (numbers of the rules) count from the next new game on, because a running game keeps the rules it began with; mods of looks and sounds count at once. The order matters when two mods want the same thing: the lower one wins. The pictures are drawn sketches with made-up mods; the real window gets the look of the game.",
+			"pictures": [
+				{ "title": "The three windows", "note": "Drawn sketches, same five mods in each. Blue switch = on.", "images": [
+					{ "file": "q65-1.webp", "label": "A: one list, two groups", "alt": "Sketch: one list with switches, headed Changes the game and Looks and sounds, details of the chosen mod below", "width": 640, "height": 480 },
+					{ "file": "q65-2.webp", "label": "B: two lists", "alt": "Sketch: left the mods in the folder, right the ones switched on with their order, arrows between them", "width": 640, "height": 480 },
+					{ "file": "q65-3.webp", "label": "C: two pages", "alt": "Sketch: two tabs, The game and Looks and sounds, with a list on the page that is open", "width": 640, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "One list with a switch in front of each mod, in two groups", "means": "Everything at one glance: what is there, what is on, when it counts, and below it what the chosen mod really changes. A faulty mod is dimmed and says why." },
+				{ "key": "b", "name": "Two lists side by side: in the folder, and switched on", "means": "The order is very clear. But the names have half the width, and one has to read the text below to see whether a mod counts at once or from the next game on." },
+				{ "key": "c", "name": "Two pages: the game, looks and sounds", "means": "Each page is short. But a mod can do both (new numbers and an own name), and then a part of it belongs to the other page." }
+			],
+			"recommend": "a",
+			"why": "It is the same kind of list as in the settings and in the list of campaigns, and it says in front of each mod whether it is on."
+		},
+		{
 			"id": "Q64",
 			"when": "later",
 			"issue": 287,

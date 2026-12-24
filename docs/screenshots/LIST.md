@@ -57,3 +57,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q64-1.webp | a: one entry, then the page with the peoples: a: first the list, for question Q64 | own drawn sketch with made-up signs, nothing of the game in it, 2026-12-24 |
 | decisions/q64-2.webp | a: one entry, then the page with the peoples: a: then the page, for question Q64 | own drawn sketch with made-up signs, nothing of the game in it, 2026-12-24 |
 | decisions/q64-3.webp | b: one entry for each people: b: only the list, for question Q64 | own drawn sketch with made-up signs, nothing of the game in it, 2026-12-24 |
+| decisions/q65-1.webp | The three windows: A: one list, two groups, for question Q65 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q65-2.webp | The three windows: B: two lists, for question Q65 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q65-3.webp | The three windows: C: two pages, for question Q65 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
