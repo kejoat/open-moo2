@@ -64,11 +64,14 @@ class CheckEmpireCodesTest(unittest.TestCase):
 
         for text in ("x = s_.stars.u8(star, 0x42 + owner);", "auto& sr = s_.stars;\nsr.w8(star_of(c), 0x2A, 1);",
                      "constexpr int kMine = 0x33;\nts.stars.w8(\n    star, kMine, 1);", "stars.u8(s, mov::kShared)", "const RecordTable& T = s_.colony_tab;\nT.w16(c, 0xB4 + 2 * r, 0);",
-                     "int kStarSeen = 0x33;\nb = star.raw[kStarSeen];"):
+                     "int kStarSeen = 0x33;\nb = star.raw[kStarSeen];",
+                     "int kPlayerMet = 0x627;\nconst auto& me = s.players[v].raw;\nreturn me[save::kPlayerMet + n] != 0;"):
             with self.subTest(text):
                 self.assertTrue(found(text))
         for text in ("x = s_.stars.u8_of(star, 0x42, owner);", "auto& st = x.stars;\nst.mask(star, 0x2A);", "s_.stars.u8(star, 0x28);",
-                     "ships.u8(s, 0x42 + k);", "auto& st = s_.ships;\nst.u8(s, 0x42);", "stars.u8(star, 0x42);  // not an empire"):
+                     "ships.u8(s, 0x42 + k);", "auto& st = s_.ships;\nst.u8(s, 0x42);", "stars.u8(star, 0x42);  // not an empire",
+                     "int kPlayerMet = 0x627;\nconst auto& me = s.players[v].raw;\nreturn sim::empire_u8(me, kPlayerMet, n);",
+                     "int kPlayerMet = 0x627;\nreturn list[kPlayerMet];"):
             with self.subTest(text):
                 self.assertFalse(found(text))
 

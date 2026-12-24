@@ -93,7 +93,9 @@ TABLE_ACCESS = re.compile(
 # A short name for a table: `auto& sr = st().stars;`, `const RecordTable& T = s_.colony_tab;`.
 ALIAS = re.compile(r"(?:auto|RecordTable)& (\w+) = [\w.()>-]*?\b(\w+);")
 TABLE_KINDS = (("star", "star"), ("player", "player"), ("coloni", "colony"), ("colony_tab", "colony"))
-RAW_ACCESS = re.compile(r"\braw\[(?:\w+::)*(k(Star|Player|Colony|Growth)\w*)\b")
+RAW_ACCESS = re.compile(r"\b(\w+)\[(?:\w+::)*(k(Star|Player|Colony|Growth)\w*)\b")
+# Another name for the bytes of a save record: `const auto& me = save.players[viewer].raw;` (#930).
+RAW_ALIAS = re.compile(r"\b(\w+) = [^;=]*(?:\.|->)raw;")
 
 
 def field_offsets(header: str) -> dict[str, set[int]]:
@@ -148,8 +150,10 @@ def check_fields(text: str, fields: dict[str, set[int]], known: dict[str, int]) 
         own = table_kind(m.group(1))
         for kind in {own} if own else aliases.get(m.group(1), set()):
             test(kind, m.group(2), m.start(2))
+    raw = {"raw"} | set(RAW_ALIAS.findall(code))
     for m in RAW_ACCESS.finditer(code):
-        test({"star": "star", "player": "player"}.get(m.group(2).lower(), "colony"), m.group(1), m.start(1))
+        if m.group(1) in raw:
+            test({"star": "star", "player": "player"}.get(m.group(3).lower(), "colony"), m.group(2), m.start(2))
     return found
 
 

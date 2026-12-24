@@ -24,6 +24,8 @@
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/save/wide_save.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -421,6 +423,29 @@ TEST_CASE("message log: a place the player does not know is no place, now and at
     const auto live = app::session_galaxy_view(g.session);
     REQUIRE(live.has_value());
     CHECK_FALSE(app::event_place_known(g.session, *live, star(9999)));
+}
+
+TEST_CASE("message log: the empires 8 to 12 are places as soon as the player has met them (#930)", "[app][log]") {
+    Game g;
+    setup(g, "openmoo2-log-many-empires");
+    auto wide = save::widen_save(*g.session.save, "wide");
+    REQUIRE(wide.has_value());
+    REQUIRE(wide->players.size() == 13);
+    auto& me = wide->players[g.session.viewer].raw;
+    for (std::size_t e = 0; e < 13; ++e) {
+        sim::set_empire_u8(me, save::kPlayerContactOffset, e, e == 9 ? 1 : 0);
+        wide->players[e].raw[save::kPlayerEliminatedOffset] = 0;
+    }
+    me[save::kPlayerGalacticLoreOffset] = 0;
+    for (std::size_t k = 0; k < 5; ++k) {  // what lies behind the first eight entries: new contacts and their counters
+        me[save::kPlayerContactOffset + 8 + k] = k == 1 ? 0 : 1;
+    }
+    g.session.save = std::make_shared<save::SaveFile>(std::move(*wide));
+    const sim::GalaxyView view;
+    for (int e = 0; e < 14; ++e) {
+        INFO("empire " << e);
+        CHECK(app::event_place_known(g.session, view, {EventKind::event, 5, EventPlace::empire, e, "x"}) == (e == 9));
+    }
 }
 
 TEST_CASE("run turns: the note names a question first, else the first text, else the turn summary", "[app][run]") {
