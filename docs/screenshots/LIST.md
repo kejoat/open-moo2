@@ -75,3 +75,9 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q75-3.webp | One zoom in six moments: a: light, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q75-4.webp | One zoom in six moments: b: middle, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q75-5.webp | One zoom in six moments: c: strong, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q76-1.webp | All seven windows switched on, 1280 columns: a: fixed order, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q76-2.webp | All seven windows switched on, 1280 columns: b: the last one switched on first, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q76-3.webp | All seven windows switched on, 1280 columns: c: with an arrow in the heading, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q76-4.webp | The same on a narrower window, 854 columns: a, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q76-5.webp | The same on a narrower window, 854 columns: b, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q76-6.webp | The same on a narrower window, 854 columns: c, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |

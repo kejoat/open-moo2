@@ -2,6 +2,33 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q76",
+			"when": "later",
+			"issue": 891,
+			"title": "Battle panel: how do you reach a window that has no room?",
+			"asked": "2026-12-24",
+			"about": "On a wide window the Remake can show seven small windows in the panel of a battle (weapons in numbers, crew, the ship under the pointer and more). Most screens have room for two to four of them. Until now the order was fixed, so some never appeared although they were switched on. The settings now say so when a window has no room.",
+			"pictures": [
+				{ "title": "All seven windows switched on, 1280 columns", "note": "The same battle and moment, the pointer on the same enemy ship.", "images": [
+					{ "file": "q76-1.webp", "label": "a: fixed order", "alt": "Battle panel with the first windows of a fixed order", "width": 1280, "height": 128 },
+					{ "file": "q76-2.webp", "label": "b: the last one switched on first", "alt": "Battle panel with the windows for the crews first", "width": 1280, "height": 128 },
+					{ "file": "q76-3.webp", "label": "c: with an arrow in the heading", "alt": "Battle panel with arrows in the headings, turned once on each side", "width": 1280, "height": 128 }
+				] },
+				{ "title": "The same on a narrower window, 854 columns", "note": "Here is room for fewer windows.", "images": [
+					{ "file": "q76-4.webp", "label": "a", "alt": "Narrower battle panel, fixed order", "width": 854, "height": 128 },
+					{ "file": "q76-5.webp", "label": "b", "alt": "Narrower battle panel, last one first", "width": 854, "height": 128 },
+					{ "file": "q76-6.webp", "label": "c", "alt": "Narrower battle panel with arrows", "width": 854, "height": 128 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "A fixed order", "means": "As before: the most important windows come first. To see another one, you have to switch these off in the settings." },
+				{ "key": "b", "name": "What you switched on last comes first", "means": "A switch always shows its window. To see another one, you open the settings. This is built." },
+				{ "key": "c", "name": "b, and a click on a heading turns to the next window", "means": "A small arrow in the heading says that there is more; a click shows the next window, in the middle of the battle. Tried out and working, still to be finished." }
+			],
+			"recommend": "c",
+			"why": "You see that there is more, and reach everything without leaving the battle."
+		},
+		{
 			"id": "Q75",
 			"when": "later",
 			"issue": 905,
