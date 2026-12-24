@@ -27,7 +27,8 @@ council ruling on 1.31, and the same turns on 1.40b23 (plus two pinned-state big
 The TURN button leads to `turn_advance` (0x13870, see [`council.md`](council.md) and `endgame` in `labels.csv`):
 
 1. Game modes 0 and 1: the **auto-save** routine (0x13822): when auto-save is on and the stardate counter is a multiple of
-   4 (1 in the network modes 2 and 3) the current game is written to the auto-save slot. *Static.*
+   4 (1 in the network modes 2 and 3) the current game is written to the auto-save slot. *Verified* 2026-12-24 (#920) for one human: the turn of 35004 wrote it with that date, the
+   turn of 35005 wrote nothing; the network modes are only read.
 2. A check of the tables (0x78E67): do the orbits of every star and the planets name each other? It changes nothing (*read*; it was taken for a
    "processing" display before).
 3. **`turn_end_sequence`** (0x136B3): the 51 call sites of the table below, in this order, each run once per turn (the

@@ -258,7 +258,8 @@ design routine's cost of the chosen design (*not* the stored field of the slot: 
 about 30) and the old cost the ship's own field before the change; the chosen design is also left in design slot 5. The queue line
 reads E 0x1BD, a space and the ship's (now the design's) name; the selection panel shows the ship's name, the price as "cost here" and
 the build time. When the item **finishes** the ship returns to mode 0 and the cost field is recomputed from its new design (*verified*:
-32 where the refit price was 5). Taking a refit out of the queue deletes the ship for good, so the original asks first (E 0x213; E 0x1DC
+32 where the refit price was 5), **with the technologies of the person at the computer** (save word 0x31BE2), not of the owner (*verified (oracle)* 2026-12-24, #920: 424 finished
+refits; it only shows with several people at one computer, computer players never refit in a queue). Taking a refit out of the queue deletes the ship for good, so the original asks first (E 0x213; E 0x1DC
 at the exit when refits are queued). *Verified*: the sim's `RefitOrder` (a list in `SetBuildQueue`) applied to the saved start state gives
 the same whole-table records as the original right after the orders (ship, player and colony tables equal) and after one turn
 (`tests/sim/commands_parity_test.cpp`, case "refit"; headless run 2026-12-17). The remake changes the ship at OK (not at the click).
