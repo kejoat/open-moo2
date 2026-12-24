@@ -74,6 +74,7 @@ struct RuleName {
     std::string_view id;
     std::string_view name;  // a few words in English
     bool recommended = false;
+    bool held_back = false;  // a fix that the Remake does not recommend either
 };
 using RuleNames = std::span<const RuleName>;
 

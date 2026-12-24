@@ -48,10 +48,13 @@ constexpr std::array<RuleOptionDef, 87> kRegistry{{
     {"fix.colony.garrison_limit", F, false, true, "Trained troops stay in a full colony",
      "Ausgebildete Truppen bleiben in vollen Kolonien",
      "1.31: a colony with many people trains a ground unit every five turns and disbands it in the next turn, because "
-     "two different limits are used. Fix: units stay as long as the population allows them. A few more troops.",
+     "two different limits are used. Fix: units stay as long as the population allows them. A few more troops. Not "
+     "recommended for now, in neither mode: in our test games the computer players ended with fewer colonies, about "
+     "three on average.",
      "1.31: Eine Kolonie mit vielen Bewohnern bildet alle fünf Züge eine Bodeneinheit aus und löst sie im nächsten Zug "
      "wieder auf, weil zwei verschiedene Grenzen gelten. Fix: Einheiten bleiben, solange die Bevölkerung sie erlaubt. "
-     "Etwas mehr Truppen."},
+     "Etwas mehr Truppen. Vorerst in keinem Modus empfohlen: In unseren Testspielen hatten die Computergegner am Ende "
+     "weniger Kolonien, im Mittel etwa drei."},
     {"fix.colony.repeat_cancel_after_purchase", F, true, true, "No money from cancelled repeat builds",
      "Kein Geld aus abgebrochenen Wiederholungsbauten",
      "1.31: cancelling the repeat of an item bought this turn keeps the money as stored production. Fix: no production "
@@ -553,6 +556,12 @@ constexpr std::array<RuleOptionDef, 87> kRegistry{{
      "bleiben verborgen."},
 }};
 
+// Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
+// too (scripts/ci/check_fix_register.py).
+constexpr std::array<std::string_view, 1> kHeldBack{
+    "fix.colony.garrison_limit",  // the computer players ended with fewer colonies in our test games (#773)
+};
+
 // The ids a preset switches on, sorted.
 std::vector<std::string> collect(std::span<const RuleOptionDef> registry, RuleMode mode, bool recommended_only) {
     std::vector<std::string> out;
@@ -560,9 +569,12 @@ std::vector<std::string> collect(std::span<const RuleOptionDef> registry, RuleMo
         if (!selectable_in(d, mode)) {
             continue;
         }
-        // Classic Recommended needs the flag; Remake Recommended = every fix and every option with the flag (the
-        // owner has removed none; map generator and other game-setup switches are not flagged: they stay off).
+        // Classic Recommended needs the flag; Remake Recommended = every fix that is not held back and every option
+        // with the flag (map generator and other game-setup switches are not flagged: they stay off).
         if (recommended_only && !d.recommended && (mode == RuleMode::classic || d.kind == RuleOptionKind::opt)) {
+            continue;
+        }
+        if (recommended_only && held_back(d.id)) {
             continue;
         }
         out.emplace_back(d.id);
@@ -610,6 +622,10 @@ const RuleOptionDef* find_rule_option(std::span<const RuleOptionDef> registry, s
 // Which options a mode offers, and which of those can be switched on.
 bool available_in(const RuleOptionDef& def, RuleMode mode) noexcept {
     return def.kind == RuleOptionKind::fix || mode == RuleMode::remake;
+}
+
+bool held_back(std::string_view id) noexcept {
+    return std::find(kHeldBack.begin(), kHeldBack.end(), id) != kHeldBack.end();
 }
 
 bool selectable_in(const RuleOptionDef& def, RuleMode mode) noexcept {

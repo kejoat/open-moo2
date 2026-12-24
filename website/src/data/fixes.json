@@ -1286,12 +1286,12 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Disbands units only when the population does not allow them either.",
-				"de": "Löst Einheiten nur auf, wenn auch die Bevölkerung sie nicht erlaubt."
+				"en": "Disbands units only when the population does not allow them either. Off in both modes for now: the computer players ended with fewer colonies.",
+				"de": "Löst Einheiten nur auf, wenn auch die Bevölkerung sie nicht erlaubt. Vorerst in beiden Modi aus: Die Computergegner hatten am Ende weniger Kolonien."
 			},
 			"play": "yes",
 			"default": {
-				"remake": "on",
+				"remake": "off",
 				"classic": "off"
 			},
 			"evidence": {
@@ -1318,6 +1318,15 @@
 					"event": "built",
 					"issue": 773,
 					"commit": null
+				},
+				{
+					"date": "2026-12-24",
+					"event": "default",
+					"issue": 773,
+					"note": {
+						"en": "Off in the Remake too for now. In 24 pairs of games over 300 turns the computer players had about three colonies fewer with it (28.9 against 25.8, uncertainty 1.7). Almost all of that comes from one of the three starting positions, so it is not shown yet that it holds in general. It comes back when the reason is known and repaired.",
+						"de": "Vorerst auch im Remake aus. In 24 Spielpaaren über 300 Runden hatten die Computergegner damit etwa drei Kolonien weniger (28,9 gegen 25,8, Unsicherheit 1,7). Fast alles davon stammt aus einer der drei Ausgangslagen; ob es allgemein gilt, ist also noch nicht gezeigt. Er kommt zurück, wenn der Grund bekannt und behoben ist."
+					}
 				}
 			]
 		},

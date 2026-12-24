@@ -353,7 +353,10 @@ RuleNames rule_names() {
         std::vector<RuleName> out;
         for (const sim::RuleOptionDef& rule : sim::rule_option_registry()) {
             if (rule.implemented) {
-                out.push_back({.id = rule.id, .name = rule.name_en, .recommended = rule.recommended});
+                out.push_back({.id = rule.id,
+                               .name = rule.name_en,
+                               .recommended = rule.recommended,
+                               .held_back = sim::held_back(rule.id)});
             }
         }
         return out;

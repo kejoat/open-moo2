@@ -200,14 +200,14 @@ voice_volume = 100
 # The rules and bug fixes are chosen in the Rules window before a new game. A game keeps the rules it was
 # started with, in its save; the lines here only fill in the window for the next new game.
 # The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake). In the
-# Remake every fix. and each opt. with a * is recommended, in Classic each fix. with a *.
+# Remake every fix. without a - and each opt. with a * is recommended, in Classic each fix. with a *.
 # Of the opt.galaxy. ids some exclude each other (more or fewer planets); the window of the galaxy settings
 # shows which.
 # The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
 #    fix.ai.colony_worth_flags: AI rates colonies with its own traits
 #  * fix.colony.base_needs_place: Settling only on a free planet
 #  * fix.colony.bought_item_locked: Nothing goes before a bought item
-#    fix.colony.garrison_limit: Trained troops stay in a full colony
+#  - fix.colony.garrison_limit: Trained troops stay in a full colony
 #  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds
 #  * fix.colony.settler_job_check: Farmers sent by the fields of their new home
 #    fix.colony.spy_without_room: Spy without room
