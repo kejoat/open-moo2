@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 110> kRegistry{{
+constexpr std::array<RuleOptionDef, 111> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -454,6 +454,13 @@ constexpr std::array<RuleOptionDef, 110> kRegistry{{
      "Offizierstafel falsch, oder die Liste bleibt gerollt; nach einem Klick auf die kleine Karte der Offiziere "
      "lässt sich die Liste gar nicht mehr rollen. Fix: Eine andere Flotte beginnt mit ihrer ersten Reihe, und die "
      "Leiste stimmt und ist gut zu sehen."},
+    {"fix.ui.last_race_text", F, true, true, "Values in the text of the last custom race",
+     "Werte im Text des letzten eigenen Volkes",
+     "1.31: the text beside the button for the last custom race shows half a unit less food as 0 and half a unit "
+     "less money as 1, and leaves out a poor home. Fix: it shows -1/2 and names the poor home.",
+     "1.31: Der Text zum Knopf für das letzte eigene Volk zeigt eine halbe Einheit weniger Nahrung als 0 und eine "
+     "halbe Einheit weniger Geld als 1 und lässt eine arme Heimat weg. Fix: Er zeigt -1/2 und nennt die arme "
+     "Heimat."},
     {"fix.ui.list_put_back", F, true, true, "Colonists put back in the colonies list",
      "Zurückgelegte Kolonisten in der Kolonieliste",
      "1.31: leaving the colonies list with colonists in hand leaves the numbers of their colony and empire without "

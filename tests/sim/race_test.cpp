@@ -4,9 +4,12 @@
 // synthetic texts (the data-gated comparison with the original is tests/ui/new_game_data_test.cpp).
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <string>
+#include <string_view>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/custom_race.hpp"
+#include "openmoo2/sim/last_race.hpp"
 #include "openmoo2/sim/race_description.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 
@@ -73,6 +76,59 @@ TEST_CASE("race description: stats, abilities and the government with the joinin
     picks[15] = 1;
     picks[0] = 6;
     CHECK(describe_race(picks, rules, texts) == "Growth:+100, Industry-1, L12, L15 and Union");
+}
+
+TEST_CASE("race description: half a unit less in the sentence of the last custom race (#844, #848)", "[sim][race]") {
+    const RaceRules rules = classic_race_rules();
+    RaceTexts texts = synthetic_texts();
+    texts.labels[2] = "Food:";
+    texts.labels[5] = "Tax:";
+    std::array<std::int8_t, kPickBytes> picks{};
+    picks[0] = 2;
+    picks[2] = 1;
+    picks[5] = 1;
+    CHECK(describe_race(picks, rules, texts, Halves::original) == "Food:0, Tax:1 and Dictator");
+    CHECK(describe_race(picks, rules, texts, Halves::fixed) == "Food:-1/2, Tax:-1/2 and Dictator");
+    picks[15] = -1;  // the poor home
+    CHECK(describe_race(picks, rules, texts, Halves::original) == "Food:0, Tax:1 and Dictator");
+    CHECK(describe_race(picks, rules, texts, Halves::fixed) == "Food:-1/2, Tax:-1/2, L31 and Dictator");
+    picks = {};
+    picks[2] = 3;
+    picks[5] = 2;
+    CHECK(describe_race(picks, rules, texts, Halves::original) == "Food:+2, Tax:+1/2 and Feudal");
+    CHECK(describe_race(picks, rules, texts, Halves::fixed) == "Food:+2, Tax:+1/2 and Feudal");
+}
+
+TEST_CASE("last custom race: the file's text and what is refused (#844)", "[sim][race]") {
+    LastRace race;
+    race.picture = 5;
+    race.picks[0] = 2;
+    race.picks[2] = 1;
+    race.picks[15] = -1;
+    race.name = "Qx zvk";
+    const std::string text = to_text(race);
+    const auto back = parse_last_race(text);
+    REQUIRE(back.has_value());
+    CHECK(*back == race);
+    race.name.clear();
+    REQUIRE(parse_last_race(to_text(race)).has_value());
+    CHECK(parse_last_race(to_text(race))->name.empty());
+    race.name = "sixteen letters.";  // more than the race sheet's field takes (14): cut, as an empire's record would do
+    REQUIRE(parse_last_race(to_text(race)).has_value());
+    CHECK(parse_last_race(to_text(race))->name == "sixteen letter");
+    const auto refused = [&](std::string_view from, std::string_view to) {
+        std::string bad = text;
+        bad.replace(bad.find(from), from.size(), to);
+        const auto r = parse_last_race(bad);
+        REQUIRE_FALSE(r.has_value());
+        return r.error();
+    };
+    CHECK(refused("race 1", "race 2").find("line 1") != std::string::npos);
+    CHECK(refused("picture 5", "picture 13").find("line 2") != std::string::npos);
+    CHECK(refused("picks 2", "picks 9").find("line 3") != std::string::npos);
+    CHECK(refused("picks 2", "picks 3").find("line 3") != std::string::npos);
+    CHECK(refused("name", "Name").find("line 4") != std::string::npos);
+    CHECK_FALSE(parse_last_race("").has_value());
 }
 
 TEST_CASE("race description: amounts print with a sign and without a trailing .0", "[sim][race]") {

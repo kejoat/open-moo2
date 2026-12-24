@@ -9,6 +9,9 @@
 #include <chrono>
 #include <filesystem>
 #include <format>
+#include <fstream>
+#include <iterator>
+#include <system_error>
 
 #include "game_inputs.hpp"
 #include "home_star.hpp"
@@ -162,30 +165,87 @@ std::function<ui::Transition()> back_to_humans(const Options& options, Session& 
 ui::Transition choose_ruler(const Options& options, Session& session, const sim::NewGameSettings& settings,
                             const Humans& humans, std::uint8_t race, const std::optional<CustomChoice>& custom);
 
+// Whether a repair is chosen for the game that is being started.
+bool chosen_for_new_game(const Session& session, std::string_view id) {
+    return std::ranges::find(session.new_game_rule_options, id) != session.new_game_rule_options.end();
+}
+
+// The custom race used last: from the session, else from its file; none = no game was started with one.
+std::optional<sim::LastRace> last_custom_race(Session& session) {
+    if (session.last_race || session.last_race_file.empty()) {
+        return session.last_race;
+    }
+    std::ifstream in(session.last_race_file, std::ios::binary);
+    if (!in) {
+        OPENMOO2_LOG_DEBUG("app", "no last custom race yet: {}", log::path_str(session.last_race_file));
+        return std::nullopt;
+    }
+    auto race = sim::parse_last_race(std::string{std::istreambuf_iterator<char>(in), {}});
+    if (!race) {
+        OPENMOO2_LOG_WARN("app", "'{}' is ignored: {}", log::path_str(session.last_race_file), race.error());
+        return std::nullopt;
+    }
+    session.last_race = std::move(*race);
+    return session.last_race;
+}
+
+// Keeps a custom race for the next game; as in the original as soon as its banner is chosen.
+void keep_custom_race(Session& session, const sim::LastRace& race) {
+    session.last_race = race;
+    if (session.last_race_file.empty()) {
+        return;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(session.last_race_file.parent_path(), ec);
+    std::ofstream out(session.last_race_file, std::ios::binary | std::ios::trunc);
+    out << sim::to_text(race);
+    out.close();
+    if (!out) {
+        OPENMOO2_LOG_WARN("app", "last custom race: cannot write '{}'", log::path_str(session.last_race_file));
+    }
+}
+
+// Whether the picture choice offers the last race: not for several people with fix.ui.no_last_race_button_multiplayer.
+std::optional<sim::LastRace> offered_last_race(Session& session, const Humans& humans) {
+    if (humans && chosen_for_new_game(session, "fix.ui.no_last_race_button_multiplayer")) {
+        return std::nullopt;
+    }
+    return last_custom_race(session);
+}
+
 // The custom race: the race pictures first, then the custom race screen with the picks of the picture's race.
 ui::Transition choose_custom_picture(const Options& options, Session& session, const sim::NewGameSettings& settings,
                                      const Humans& humans) {
-    auto race_art = ui::load_race_select_art(*session.assets, session.rules->race);
+    const std::optional<sim::LastRace> last = offered_last_race(session, humans);
+    const sim::Halves halves =
+        chosen_for_new_game(session, "fix.ui.last_race_text") ? sim::Halves::fixed : sim::Halves::original;
+    auto race_art = last ? ui::load_race_select_art(*session.assets, session.rules->race, *last, halves)
+                         : ui::load_race_select_art(*session.assets, session.rules->race);
     if (!race_art) {
         OPENMOO2_LOG_WARN("app", "{}", race_art.error());
         return ui::Transition::stay();
     }
     auto screen = std::make_unique<ui::RaceSelectScreen>(
         std::move(*race_art),
-        [&options, &session, settings, humans](std::uint8_t picture) -> ui::Transition {
-            OPENMOO2_LOG_DEBUG("app", "new game: custom race with the picture of race {}", picture);
-            auto art = ui::load_custom_race_art(*session.assets, session.rules->race, picture);
+        [&options, &session, settings, humans, last](std::uint8_t button) -> ui::Transition {
+            const bool again = button == sim::kRaceCount && last;
+            const std::uint8_t picture = again ? last->picture : button;
+            OPENMOO2_LOG_DEBUG("app", "new game: custom race with the picture of race {}, the last one {}", picture,
+                               again);
+            auto art = ui::load_custom_race_art(*session.assets, session.rules->race, picture, true, again);
             auto data = content::load_new_game_data(*session.files);
             if (!art || !data) {
                 OPENMOO2_LOG_WARN("app", "{}", !art ? art.error() : data.error());
                 return ui::Transition::stay();
             }
             return ui::Transition::replace(std::make_unique<ui::CustomRaceScreen>(
-                std::move(*art), sim::CustomRace::from_picks(data->picks[picture % sim::kRaceCount]),
+                std::move(*art),
+                sim::CustomRace::from_picks(again ? last->picks : data->picks[picture % sim::kRaceCount]),
                 [&options, &session, settings, humans, picture](const std::array<std::int8_t, sim::kPickBytes>& picks,
                                                                 const std::string& name) -> ui::Transition {
                     return choose_ruler(options, session, settings, humans, picture, CustomChoice{picks, name});
-                }));
+                },
+                again ? std::optional{last->name} : std::nullopt));
         },
         true);
     if (humans) {
@@ -226,6 +286,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
                     if (custom) {
                         chosen.custom_picks = custom->picks;
                         chosen.custom_name = custom->name;
+                        keep_custom_race(session, {.picture = race, .picks = custom->picks, .name = custom->name});
                     }
                     if (humans) {
                         humans->chosen.push_back(chosen);

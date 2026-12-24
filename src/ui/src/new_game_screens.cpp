@@ -1055,6 +1055,45 @@ Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art
     return std::shared_ptr<const RaceSelectArt>{std::move(art)};
 }
 
+Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art(Assets& assets,
+                                                                                 const sim::RaceRules& rules,
+                                                                                 const sim::LastRace& last,
+                                                                                 sim::Halves halves) {
+    auto plain = load_race_select_art(assets, rules);
+    if (!plain) {
+        return plain;
+    }
+    auto art = std::make_shared<RaceSelectArt>(**plain);
+    Loader l(assets, "last custom race");
+    for (std::size_t f = 0; f < 2; ++f) {
+        art->last_race_button[f] = l.sprite("PATCH13.LBX", 1, f);
+    }
+    if (const auto texts = content::load_race_texts(assets.files(), assets.language())) {
+        art->last_race_description =
+            render::layout_paragraph(*art->fonts, race_description_style(),
+                                     sim::describe_race(last.picks, rules, *texts, halves), kRaceDescriptionWidth);
+    } else {
+        l.note(texts.error());
+    }
+    art->last_race_name = last.name;
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const RaceSelectArt>{std::move(art)};
+}
+
+// The name of the last custom race over its picture.
+static void draw_last_race_name(Surface& surface, const RaceSelectArt& art) {
+    render::TextStyle style;
+    style.font = 4;
+    style.colours = {120, 124, 124, 124, 124, 124, 124, 124};
+    style.outline_style = 1;
+    style.outline_colour = 0;
+    const std::int32_t width = render::text_width(*art.fonts, style, art.last_race_name);
+    render::draw_text(surface.pixels(), *art.fonts, style, {kLastRaceNameAt.x - width / 2, kLastRaceNameAt.y},
+                      art.last_race_name, nullptr);
+}
+
 // The note of a taken race, every line centred on its own.
 static void draw_taken_note(Surface& surface, const RaceSelectArt& art) {
     render::ParagraphLayout line = art.taken_note;
@@ -1096,11 +1135,17 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
     } else {
         surface.draw(*art.title, {366, 52});
     }
-    for (std::size_t b = 0; b < kRaceButtons - (state.picture_mode ? 1 : 0); ++b) {
-        surface.draw(*art.buttons[b][0], race_button_origin(b));
+    const bool last_race = state.picture_mode && art.last_race_button[0] != nullptr;
+    for (std::size_t b = 0; b < kRaceButtons - (state.picture_mode && !last_race ? 1 : 0); ++b) {
+        const auto& button = last_race && b == kRaceButtons - 1 ? art.last_race_button : art.buttons[b];
+        surface.draw(*button[0], race_button_origin(b));
         if (b == h && state.lit) {
-            surface.draw(*art.buttons[b][1], race_button_origin(b));  // the highlight is a delta over frame 0
+            surface.draw(*button[1], race_button_origin(b));  // the highlight is a delta over frame 0
         }
+    }
+    if (last_race && h == kRaceButtons - 1) {
+        render::draw_paragraph(surface.pixels(), *art.fonts, art.last_race_description, kRaceDescriptionAt, nullptr);
+        draw_last_race_name(surface, art);
     }
     if (!state.picture_mode && !state.taken[h]) {
         render::draw_paragraph(surface.pixels(), *art.fonts, art.descriptions[h], kRaceDescriptionAt, nullptr);
@@ -1116,7 +1161,7 @@ RaceSelectScreen::RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Cho
 }
 
 std::optional<std::size_t> RaceSelectScreen::button_at(render::Point p) const {
-    for (std::size_t b = 0; b < kRaceButtons - (state_.picture_mode ? 1 : 0); ++b) {
+    for (std::size_t b = 0; b < buttons(); ++b) {
         const render::Point o = race_button_origin(b);
         if (render::Rect{o.x, o.y, kRaceButtonWidth, kRaceButtonHeight}.contains(p)) {
             return b;
@@ -1127,11 +1172,14 @@ std::optional<std::size_t> RaceSelectScreen::button_at(render::Point p) const {
 
 std::vector<HeldButton> RaceSelectScreen::held_buttons() const {
     std::vector<HeldButton> out;
-    for (std::size_t b = 0; b < kRaceButtons - (state_.picture_mode ? 1 : 0); ++b) {
+    for (std::size_t b = 0; b < buttons(); ++b) {
         const render::Point o = race_button_origin(b);
+        const bool last_race = state_.picture_mode && b == kRaceButtons - 1;
         // Lit under the pointer, dark while it is held.
         out.push_back({.field = {o.x, o.y, kRaceButtonWidth, kRaceButtonHeight},
-                       .picture = state_.taken[b] ? nullptr : art_->buttons[b][0].get(),
+                       .picture = state_.taken[b] ? nullptr
+                                  : last_race     ? art_->last_race_button[0].get()
+                                                  : art_->buttons[b][0].get(),
                        .at = o});
     }
     return out;
@@ -1791,10 +1839,8 @@ const std::array<CustomOption, 9 * 3 + 4 + 22>& custom_options() {
     return options;
 }
 
-Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art(Assets& assets,
-                                                                                 const sim::RaceRules& rules,
-                                                                                 std::uint8_t race,
-                                                                                 bool after_picture_choice) {
+Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art(
+    Assets& assets, const sim::RaceRules& rules, std::uint8_t race, bool after_picture_choice, bool last_race) {
     auto art = std::make_shared<CustomRaceArt>();
     art->rules = rules;
     Loader l(assets, "custom race");
@@ -1850,7 +1896,8 @@ Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art
     // The picture choice before the screen leaves its portrait's colours in the palette (from colour 128 up, the
     // frame's 160 colours on top): the box's greys are the nearest of them (#284).
     if (after_picture_choice) {
-        art->portrait_palette = l.palette_part(kRaceSel, kRaceSelPortrait + race % kRaceButtons);
+        const std::size_t portrait = last_race ? kRaceButtons - 1 : race % kRaceButtons;
+        art->portrait_palette = l.palette_part(kRaceSel, kRaceSelPortrait + portrait);
     }
     if (art->portrait_palette) {
         for (std::size_t i = 0;
@@ -1988,12 +2035,12 @@ bool custom_name_has_room(const CustomRaceArt& art, const std::string& name, cha
 }
 
 CustomRaceScreen::CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start,
-                                   Accept accept)
+                                   Accept accept, const std::optional<std::string>& name)
     : art_(std::move(art)),
       accept_(std::move(accept)),
       sides_(pipe_frame_sides(art_->background, PipeDevice::buttons)) {
     state_.race = start;
-    state_.name = art_->race_name;
+    state_.name = name.value_or(art_->race_name);
 }
 
 // Shows the warning box; `shown` is on the sheet until it closes, then the old state returns.
