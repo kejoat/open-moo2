@@ -32,9 +32,15 @@ constexpr std::array<char, kMultiplayerButtons> kSetupButtonKeys{'s', 'l', 'j', 
 constexpr render::Point kHotseatPanelAt{116, 117};
 constexpr std::array<render::Point, 3> kHotseatButtonAt{{{241, 216}, {241, 253}, {256, 317}}};
 constexpr std::int32_t kNumberX = 130, kNumberY = 187, kNumberPitch = 9;
+constexpr int kNumberRows = 8, kNumberRowsOfTwo = 7;  // more than eight players: two columns, 7 and up to 6
+constexpr std::int32_t kNumberColumn = 20;
 constexpr std::uint8_t kNumberShade = 0x9A, kNumberHuman = 0x9F, kNumberComputer = 0x9C;
 
 constexpr std::int32_t kSeatX = 80, kSeatPitch = 36;
+// More than ten humans: the lines move together so that the box is not higher than the original's with ten, by whole
+// periods of the stripes behind them. At the smallest pitch the banners just touch.
+constexpr std::int32_t kSeatPeriod = 3, kSeatLeastPitch = 27, kSeatAround = 30;
+constexpr std::size_t kSeatsOfOriginal = 10;
 constexpr std::int32_t kSeatBannerX = 120, kSeatBannerDown = 65;
 constexpr render::Rect kSeatLine{186, 64, 329, 29};  // y from the top of the box
 constexpr std::int32_t kSeatTextX = 196, kSeatTextDown = 72;
@@ -447,7 +453,9 @@ void HotseatSetupScreen::draw(Surface& surface) {
     for (int p = 0; p < players_; ++p) {
         style.colours.fill(p < humans_ ? kNumberHuman : kNumberComputer);
         style.colours[0] = kNumberShade;
-        render::draw_text(surface.pixels(), *art_->base.fonts, style, {kNumberX, kNumberY + kNumberPitch * p},
+        const int rows = players_ > kNumberRows ? kNumberRowsOfTwo : kNumberRows;
+        render::draw_text(surface.pixels(), *art_->base.fonts, style,
+                          {kNumberX + kNumberColumn * (p / rows), kNumberY + kNumberPitch * (p % rows)},
                           std::to_string(p + 1), nullptr);
     }
 }
@@ -518,17 +526,27 @@ NextPlayerScreen::NextPlayerScreen(std::shared_ptr<const NextPlayerArt> art, std
       choose_(std::move(choose)),
       sides_(pipe_frame_sides(art_->base.console)) {}
 
+// From one line to the next: the original's up to ten humans, less for more when the picture has no room for it.
+std::int32_t NextPlayerScreen::pitch() const noexcept {
+    if (rows_.size() <= kSeatsOfOriginal) {
+        return kSeatPitch;
+    }
+    const std::int32_t room = canvas_height() - kSeatAround - art_->top->size.h - art_->bottom->size.h;
+    const std::int32_t fits = room / static_cast<std::int32_t>(rows_.size() - 1) / kSeatPeriod * kSeatPeriod;
+    return std::clamp(fits, kSeatLeastPitch, kSeatPitch);
+}
+
 // Top of the box, centred by the number of rows.
 std::int32_t NextPlayerScreen::top() const noexcept {
     const auto rows = static_cast<std::int32_t>(rows_.size());
-    return std::max(0, (canvas_height() - art_->top->size.h - rows * kSeatPitch - art_->bottom->size.h) / 2);
+    return std::max(0, (canvas_height() - art_->top->size.h - rows * pitch() - art_->bottom->size.h) / 2);
 }
 
 // The open seat under a point.
 std::optional<std::size_t> NextPlayerScreen::row_at(render::Point p) const {
     for (std::size_t r = 0; r < rows_.size(); ++r) {
-        const std::int32_t down = top() + kSeatPitch * static_cast<std::int32_t>(r);
-        const render::Rect line{kSeatLine.x, kSeatLine.y + down, kSeatLine.w, kSeatLine.h};
+        const std::int32_t down = top() + pitch() * static_cast<std::int32_t>(r);
+        const render::Rect line{kSeatLine.x, kSeatLine.y + down, kSeatLine.w, std::min(kSeatLine.h, pitch())};
         if (!rows_[r].done && (line.contains(p) || hit(art_->banners[r], {kSeatBannerX, kSeatBannerDown + down}, p))) {
             return r;
         }
@@ -579,14 +597,21 @@ void NextPlayerScreen::draw(Surface& surface) {
     std::int32_t y = top();
     surface.draw(*art_->top, {kSeatX, y});
     y += art_->top->size.h;
+    // A lower line is the middle of the picture, so that its bar stays between two banners.
+    const std::int32_t less = kSeatPitch - pitch();
+    const std::int32_t above = less / 2 / kSeatPeriod * kSeatPeriod;
     for (std::size_t r = 1; r < rows_.size(); ++r) {
-        surface.draw(*art_->row, {kSeatX, y});
-        y += kSeatPitch;
+        if (less > 0) {
+            surface.set_clip({0, y, surface.width() - 1, y + pitch() - 1});
+        }
+        surface.draw(*art_->row, {kSeatX, y - above});
+        y += pitch();
     }
+    surface.clear_clip();
     surface.draw(*art_->bottom, {kSeatX, y});
     for (std::size_t r = 0; r < rows_.size(); ++r) {
         const SeatRow& row = rows_[r];
-        const std::int32_t down = top() + kSeatPitch * static_cast<std::int32_t>(r);
+        const std::int32_t down = top() + pitch() * static_cast<std::int32_t>(r);
         if (!row.done) {
             surface.draw(*art_->banners[r], {kSeatBannerX, kSeatBannerDown + down});
             draw_empire_sign(surface, {kSeatBannerX - kSignBox, kSeatBannerDown + down + art_->banners[r]->size.h / 2},
