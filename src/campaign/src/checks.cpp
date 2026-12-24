@@ -193,6 +193,7 @@ private:
                     break;
                 case CampaignOrderKind::end_map:
                     results_.insert(e.text);
+                    ends_well_ = ends_well_ || e.text != sim::kMissionLost;
                     break;
                 default:
                     break;
@@ -204,6 +205,7 @@ private:
     void map(const Station& s) {
         const Map& m = s.map;
         results_ = {std::string{sim::kMissionWon}, std::string{sim::kMissionLost}};
+        ends_well_ = false;
         once(m.empires, "empire");
         once(m.places, "place");
         once(m.goals, "goal");
@@ -239,7 +241,7 @@ private:
             effects(m, t.then);
         }
         const bool required = std::ranges::any_of(m.goals, &Goal::required);
-        if (!required && !m.usual_victory_wins && results_.size() == 2) {
+        if (!required && !m.usual_victory_wins && !ends_well_) {
             problem(s.line,
                     "nothing wins this map: it needs a required goal, \"usual_victory\": \"wins_map\" or the "
                     "effect \"end_map\"");
@@ -308,6 +310,7 @@ private:
     std::vector<Problem>& problems_;
     std::string station_{};
     std::set<std::string> results_{};  // of the map that is checked
+    bool ends_well_ = false;           // an effect "end_map" of it gives another result than "lost"
     std::vector<std::string> groups_{};
 };
 

@@ -410,3 +410,15 @@ TEST_CASE("campaign: a language without its texts does not hide a missing text",
     REQUIRE_FALSE(package.has_value());
     CHECK(contains(sentences_of(package.error()), "text/en.json, station first: the text line.59 is missing"));
 }
+
+TEST_CASE("campaign: an event may be the only way to win a map", "[campaign]") {
+    const std::string optional = with(small_campaign(), "\"need\": \"required\"", "\"need\": \"optional\"");
+    CHECK(contains(told(optional), "nothing wins this map"));
+    const std::string event = "{ \"do\": \"message\", \"from\": \"rival\", \"text\": \"hello\" }";
+    const ReadResult won =
+        read_campaign(with(optional, event, event + ", { \"do\": \"end_map\", \"outcome\": \"won\" }"));
+    INFO(sentences_of(won.problems));
+    CHECK(won.campaign);
+    CHECK(contains(told(with(optional, event, event + ", { \"do\": \"end_map\", \"outcome\": \"lost\" }")),
+                   "nothing wins this map"));
+}
