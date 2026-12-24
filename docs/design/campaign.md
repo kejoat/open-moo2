@@ -505,9 +505,10 @@ can.
 - **Replay (#300):** a turn in which the campaign changed the game is recorded as it was, since the replay does not know the
   campaign.
 - The program writes the **fingerprint** of every map it starts to its log (`campaign map ...: fingerprint ...`), for the
-  author to copy. **Open:** the generator uses the names and letter widths of the player's data, so another language or edition
-  may give another galaxy from the same seed. Until this is measured, a campaign with places needs a fingerprint, and hand-made
-  galaxies (steps 13 and 15) are the way that is safe for everybody.
+  author to copy. The generator reads the letter widths and nebulae of the player's data; measured 2026-12-24 with version 1.31
+  in English, German, French, Spanish and Italian: the same four maps (seeds 5 and 1207 at size 0, 77 at size 1, 4242 at size 3) were equal in
+  all of them (1207 in English and German only). Other editions are not measured, so a campaign with places should carry the
+  fingerprint.
 
 **Classic** has no campaigns: the options are refused, and a save of a campaign cannot be loaded there. Without a campaign no
 draw, no byte of a save and no pixel changes (`tests/app/campaign_game_test.cpp`, `campaign_play_data_test.cpp`,
