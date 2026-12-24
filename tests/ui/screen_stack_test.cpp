@@ -820,3 +820,48 @@ TEST_CASE("planets list: notices ignore Escape only when no ship is left to send
     view.ships[1].free = true;
     CHECK_FALSE(ui::planets_list_none_free(view));
 }
+
+namespace {
+
+// Follows the mouse button itself; its release opens a message that has a field over the whole screen.
+class MessageOnRelease final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "message-on-release"; }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
+        return message ? std::vector{ui::held_everywhere()} : std::vector<ui::HeldButton>{};
+    }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (message) {
+            message = e.type != ui::InputEvent::Type::mouse_down;
+        } else if (e.type == ui::InputEvent::Type::mouse_up && !shown) {
+            message = shown = true;
+        }
+        return ui::Transition::stay();
+    }
+    void draw(ui::Surface& s) override { s.fill(0); }
+    bool message = false;
+    bool shown = false;
+};
+
+}  // namespace
+
+TEST_CASE("screen stack: a message that a release opens is not closed by the same release (#235)", "[ui][screens]") {
+    ui::ScreenStack stack;
+    auto owned = std::make_unique<MessageOnRelease>();
+    const MessageOnRelease& screen = *owned;
+    stack.push(std::move(owned));
+    const auto send = [&stack](ui::InputEvent::Type type) {
+        ui::InputEvent e;
+        e.type = type;
+        e.button = ui::MouseButton::left;
+        e.pos = {100, 100};
+        stack.handle(e);
+    };
+    send(ui::InputEvent::Type::mouse_down);
+    send(ui::InputEvent::Type::mouse_up);
+    CHECK(screen.message);
+    send(ui::InputEvent::Type::mouse_down);
+    CHECK(screen.message);  // the next click counts at its release
+    send(ui::InputEvent::Type::mouse_up);
+    CHECK_FALSE(screen.message);
+}
