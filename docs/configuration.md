@@ -1024,6 +1024,38 @@ log_small_files = 3
 # Values: a whole number 0 to 10. Default: 0. Example: game_last_slot = 3
 game_last_slot = 0
 
+# The last new game: its level, from the easiest (0) to the hardest (4).
+# Values: a whole number 0 to 4. Default: 0. Example: new_game_difficulty = 2
+new_game_difficulty = 0
+
+# The last new game: the size of the galaxy, from small (0) to huge (3).
+# Values: a whole number 0 to 3. Default: 1. Example: new_game_galaxy_size = 2
+new_game_galaxy_size = 1
+
+# The last new game: the age of the galaxy, 0 = rich in minerals, 1 = average, 2 = rich in organic worlds.
+# Values: a whole number 0 to 2. Default: 1. Example: new_game_galaxy_age = 0
+new_game_galaxy_age = 1
+
+# The last new game: the number of empires, yours included; more than 8 only in the Remake.
+# Values: a whole number 2 to 13. Default: 5. Example: new_game_players = 8
+new_game_players = 5
+
+# The last new game: the technology at the start, from none (0) to advanced (2).
+# Values: a whole number 0 to 2. Default: 1. Example: new_game_tech_level = 0
+new_game_tech_level = 1
+
+# The last new game: battles fought by hand.
+# Values: true or false. Default: false. Example: new_game_tactical_combat = true
+new_game_tactical_combat = false
+
+# The last new game: random events.
+# Values: true or false. Default: true. Example: new_game_random_events = false
+new_game_random_events = true
+
+# The last new game: the invaders may come.
+# Values: true or false. Default: true. Example: new_game_invaders = false
+new_game_invaders = true
+
 # Whether the tutorial was offered at the first start.
 # Values: true or false. Default: false. Example: tutorial_offered = true
 # Only in the Remake.

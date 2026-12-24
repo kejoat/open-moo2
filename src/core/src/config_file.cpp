@@ -711,6 +711,33 @@ void add_remake_keys(std::vector<Key>& t) {
     }
 }
 
+// The choices of the page before a new game, as they were accepted last (#952).
+void add_new_game_keys(std::vector<Key>& t) {
+    const auto number = [&t](std::string_view name, std::string_view meaning, int lo, int hi, int example,
+                             int LastNewGame::* m) {
+        t.push_back(
+            number_key(name, meaning, lo, hi, example, [m](auto& c) -> auto& { return c.comfort.game.new_game.*m; }));
+    };
+    const auto flag = [&t](std::string_view name, std::string_view meaning, bool LastNewGame::* m) {
+        t.push_back(flag_key(name, meaning, [m](auto& c) -> auto& { return c.comfort.game.new_game.*m; }));
+    };
+    number("new_game_difficulty", "The last new game: its level, from the easiest (0) to the hardest (4).", 0, 4, 2,
+           &LastNewGame::difficulty);
+    number("new_game_galaxy_size", "The last new game: the size of the galaxy, from small (0) to huge (3).", 0, 3, 2,
+           &LastNewGame::galaxy_size);
+    number("new_game_galaxy_age",
+           "The last new game: the age of the galaxy, 0 = rich in minerals, 1 = average, 2 = rich in organic worlds.",
+           0, 2, 0, &LastNewGame::galaxy_age);
+    number("new_game_players",
+           "The last new game: the number of empires, yours included; more than 8 only in the Remake.", 2,
+           LastNewGame::kMostPlayers, 8, &LastNewGame::players);
+    number("new_game_tech_level", "The last new game: the technology at the start, from none (0) to advanced (2).", 0,
+           2, 0, &LastNewGame::tech_level);
+    flag("new_game_tactical_combat", "The last new game: battles fought by hand.", &LastNewGame::tactical_combat);
+    flag("new_game_random_events", "The last new game: random events.", &LastNewGame::random_events);
+    flag("new_game_invaders", "The last new game: the invaders may come.", &LastNewGame::antarans);
+}
+
 void add_other_keys(std::vector<Key>& t) {
     for (std::size_t i = 0; i < kGameOptionFields.size(); ++i) {
         t.push_back(flag_key(kGameOptionFields[i].key, kGameOptionMeanings[i],
@@ -730,6 +757,7 @@ void add_other_keys(std::vector<Key>& t) {
     t.push_back(build_list_key());
     t.push_back(number_key("game_last_slot", "The save slot used last; 0 = none.", 0, 10, 3,
                            [](auto& c) -> auto& { return c.comfort.game.last_slot; }));
+    add_new_game_keys(t);
     // The options panel of a tactical battle, in the order of kBattleSwitchFields.
     constexpr std::array<std::string_view, kBattleSwitchFields.size()> kSwitchMeanings{
         "Fast animations in tactical battles, as the last battle left them.", "Show where a ship can move.",

@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The player options of the original's settings dialog (the SETTINGS page of its GAME menu, docs/re/game-menu.md):
-// thirteen switches and the number of the save slot used last. The original keeps them in its settings file and never
-// takes them from a save; the remake keeps them in its own settings file (comfort_settings.hpp), in both modes.
+// thirteen switches, the number of the save slot used last and the choices of the last new game. The original keeps
+// them in its settings file and never takes them from a save; the remake keeps them in its own settings file
+// (comfort_settings.hpp), in both modes.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -35,6 +36,23 @@ inline constexpr std::array<BattleSwitchField, 5> kBattleSwitchFields{{
     {"battle_grid", &BattleSwitches::grid},
 }};
 
+// The choices of the page before a new game, as the player accepted them last (#952): the original keeps them in the
+// same settings file, and its page opens with them (docs/re/new-game.md "New game options"). The numbers are those of
+// sim::NewGameSettings.
+struct LastNewGame {
+    static constexpr int kMostPlayers = 13;  // the Remake's; Classic takes 8 at most
+    int difficulty = 0;                      // 0 .. 4
+    int galaxy_size = 1;                     // 0 .. 3
+    int galaxy_age = 1;                      // 0 .. 2
+    int players = 5;                         // 2 .. kMostPlayers: as many as wished, a small galaxy may hold fewer
+    int tech_level = 1;                      // 0 .. 2
+    bool tactical_combat = false;
+    bool random_events = true;
+    bool antarans = true;
+
+    friend bool operator==(const LastNewGame&, const LastNewGame&) = default;
+};
+
 struct GameOptions {
     bool turn_summary = true;         // the reports after a turn end
     bool turn_wait = true;            // off = turns in which nothing happens follow each other
@@ -51,6 +69,7 @@ struct GameOptions {
     bool ship_initiative = false;     // tactical battles: both sides act in one turn, in falling initiative (#228)
     int last_slot = 0;                // the save slot used last (1 .. 10), 0 = none
     BattleSwitches battle{};          // not on the settings page: switched in the battle itself
+    LastNewGame new_game{};           // nor these: the page before a new game writes them
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
 };
