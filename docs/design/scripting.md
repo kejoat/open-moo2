@@ -140,7 +140,10 @@ function of Lua hides has a price, without a lower limit below which it is free:
 
 **When a script is over** because of a limit, nothing of it runs any more, whatever it catches: no handler of `xpcall`, no
 function of a variable marked with `<close>`, no collection of garbage. The same happens when the PC itself has no memory:
-a script must not notice that and give other orders. After an ordinary error `<close>` works as Lua describes it.
+a script must not notice that and give other orders. After an ordinary error `<close>` works as Lua describes it. Two
+gaps are open: when the PC refuses a request for Lua's own stack once and grants the same one a moment later, the script goes
+on although it has seen the error (#1041), and a request that is granted only at the second try raises the count of
+instructions (#1042).
 
 Lua's own source is changed for this by small patches (`cmake/vcpkg-ports/openmoo2-lua`, the reason of each is in
 `portfile.cmake`). The tests compare the prices (`tests/scripting/room/hidden_work.hpp`), not times.
@@ -235,8 +238,9 @@ of `end_map` starts the next script afterwards.
 
 ## 9. Open
 
-1. Two independent security reviews are done and their finds are repaired (#945 to #984). A last look at these repairs by
-   somebody else comes before any player can start a foreign script. Until then scripts of strangers are not offered.
+1. Two independent security reviews are done and their finds are repaired (#945 to #984). A third look at these repairs by
+   somebody else (#1023, `tests/scripting/room/third_look_test.cpp`) found no way out of the room and nothing that runs
+   after the end of a script. What it found (#1041 to #1043) comes before scripts of strangers are offered.
 2. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
    and German.
 3. The fuzzer in the regular runs of the server.
