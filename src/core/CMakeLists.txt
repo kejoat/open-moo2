@@ -13,6 +13,7 @@ openmoo2_add_module(core SOURCES
     src/scopes.cpp
     src/crash.cpp
     src/sha256.cpp
+    src/safe_file.cpp
     src/rule_file.cpp
     src/utf8.cpp
     src/game_format.cpp

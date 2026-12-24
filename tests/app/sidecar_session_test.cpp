@@ -262,6 +262,54 @@ TEST_CASE("app: a save without a sidecar loads as Classic, a stale sidecar is ig
     REQUIRE(app::open_galaxy_map(f.options, stale));
     CHECK(stale.game_mode == save::SidecarMode::classic);
     CHECK_FALSE(stale.sidecar.has_value());
+    CHECK(stale.rules_notice[0].empty());  // it held no bug fixes, so nothing is missing
+}
+
+TEST_CASE("app: when the chosen rules of a game are missing the Remake says so once, Classic writes it down (#992)",
+          "[app][sidecar]") {
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        for (const bool damaged : {false, true}) {
+            INFO((mode == save::SidecarMode::classic ? "Classic" : "Remake") << ", damaged " << damaged);
+            Fixture f = make_fixture("openmoo2-app-fixes-lost");
+            app::Session writer = session_with_rules(save::SidecarMode::classic);
+            writer.sidecar = save::Sidecar{};
+            writer.sidecar->mode = save::SidecarMode::classic;
+            writer.sidecar->options = {"fix.popup.colony_ship_count"};
+            const auto load = [&f, mode](app::Session& s) {
+                s.game_mode = mode;
+                s.program_mode = mode;
+                REQUIRE(app::open_galaxy_map(f.options, s));
+            };
+            REQUIRE(app::write_game_save(writer, f.save, f.save_path).empty());
+            app::Session whole = session_with_rules(mode);
+            load(whole);
+            CHECK(app::rule_option_on(whole, "fix.popup.colony_ship_count"));
+            CHECK(whole.rules_notice[0].empty());
+
+            if (damaged) {
+                std::ofstream(save::sidecar_path(f.save_path), std::ios::binary | std::ios::trunc) << "rubbish";
+            } else {  // another program has saved the game since
+                f.save.header.description = "changed";
+                REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());
+            }
+            app::Session s = session_with_rules(mode);
+            load(s);
+            CHECK_FALSE(app::rule_option_on(s, "fix.popup.colony_ship_count"));  // and the menu shows it off
+            if (mode == save::SidecarMode::classic) {
+                CHECK_FALSE(s.sidecar.has_value());
+                CHECK(s.rules_notice[0].empty());
+                // Saved again, everything fits.
+                REQUIRE(app::write_game_save(s, *s.save, f.save_path).empty());
+                const auto again = save::load_save_with_sidecar(f.save_path);
+                REQUIRE(again.has_value());
+                CHECK_FALSE(again->settings_lost);
+            } else {
+                CHECK(s.rules_choice_pending);
+                CHECK(s.rules_notice[0].find("rules you had chosen") != std::string::npos);
+                CHECK(s.rules_notice[1].find("Regeln, die du") != std::string::npos);
+            }
+        }
+    }
 }
 
 TEST_CASE("app: writing without rule tables fails with a clear message", "[app][sidecar]") {

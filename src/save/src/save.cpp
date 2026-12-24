@@ -12,6 +12,7 @@
 
 #include "codec.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/wide_save.hpp"
 #include "tail_values.hpp"
 
@@ -566,26 +567,8 @@ Expected<std::uint64_t, SaveError> write_original_save_file(const std::filesyste
     if (!bytes) {
         return Unexpected{bytes.error()};
     }
-    // Write beside the file, then replace it in one step.
-    std::filesystem::path temp = path;
-    temp += ".tmp";
-    {
-        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-        out.write(reinterpret_cast<const char*>(bytes->data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-                  static_cast<std::streamsize>(bytes->size()));
-        out.close();
-        if (!out) {
-            std::error_code ignore;
-            std::filesystem::remove(temp, ignore);
-            return Unexpected{make_error(SaveErrorCode::io, temp.generic_string(), 0,
-                                         std::format("cannot write {} bytes", bytes->size()))};
-        }
-    }
-    std::error_code ec;
-    std::filesystem::rename(temp, path, ec);
-    if (ec) {
-        std::filesystem::remove(temp, ec);
-        return Unexpected{make_error(SaveErrorCode::io, name, 0, "cannot replace the file with the written copy")};
+    if (const auto problem = replace_file(path, *bytes)) {
+        return Unexpected{make_error(SaveErrorCode::io, name, 0, file_problem_text(*problem, bytes->size()))};
     }
     OPENMOO2_LOG_DEBUG("save", "original save '{}' written: {} bytes through a temporary file", log::path_str(path),
                        bytes->size());
