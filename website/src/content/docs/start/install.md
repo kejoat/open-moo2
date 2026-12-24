@@ -6,7 +6,7 @@ sidebar:
 ---
 
 :::note[No release yet]
-There is no OpenMOO2 release to download yet (state of 2026-12-23). Windows and Linux packages are planned for
+There is no OpenMOO2 release to download yet (state of 2026-12-24). Windows and Linux packages are planned for
 version 1.0; this page will explain them once the first release is out. Until then OpenMOO2 can only be built from
 its source code, which is meant for developers.
 :::
@@ -21,7 +21,7 @@ its source code, which is meant for developers.
 ## What the current build can do
 
 Developers who build OpenMOO2 from source (instructions in
-[`docs/building.md`](https://github.com/kejoat/open-moo2/blob/main/docs/building.md)) get two programs:
+[`docs/building.md`](https://github.com/kejoat/open-moo2/blob/main/docs/building.md)) get three programs:
 
 - **`openmoo2-tool import run`** finds your copy of the game, recognises its version and copies the data files
   OpenMOO2 needs into its own data folder. Every copy is checked after it is written. Only the game's data archives
@@ -29,6 +29,8 @@ Developers who build OpenMOO2 from source (instructions in
 - **`openmoo2`** is the game. At the first start it opens a window that does the same import without a command line. A
   whole game can be played with the development build, from the new game to the end; testing and repairs go on. How to
   begin: [Your first game](/open-moo2/start/first-game/).
+- **`openmoo2-viewer`** shows archives, pictures and fonts of your own copy in a window: [Fan
+  tools](/open-moo2/tools/fan-tools/).
 
 The project status on the [home page](/open-moo2/) shows how far each part is.
 
@@ -39,7 +41,7 @@ The project status on the [home page](/open-moo2/) shows how far each part is.
 | Windows | `%APPDATA%\OpenMOO2\data` |
 | Linux | `~/.local/share/OpenMOO2/data` (or below `$XDG_DATA_HOME`) |
 
-A different folder can be given with `--data-dir` or the environment variable `OPENMOO2_DATA_DIR`. Running the import
+A different folder can be given with `--data-dir` (for the game itself `--data`) or the environment variable `OPENMOO2_DATA_DIR`. Running the import
 a second time skips every file that is already there and correct, and `openmoo2-tool import verify` checks the folder
 against the list written during the import. The full reference of the import command, with all options and messages,
 is [`docs/tools/import.md`](https://github.com/kejoat/open-moo2/blob/main/docs/tools/import.md) in the repository.
