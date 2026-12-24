@@ -3,6 +3,7 @@
 // The part "Display" of the settings (#536) on made-up monitors.
 #include "openmoo2/app/display_rows.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 #include "../platform/made_up_monitors.hpp"
@@ -30,13 +31,11 @@ struct Page {
         return plan;
     }
     const ui::SettingRow& row(std::string_view english) {
-        for (const ui::SettingRow& r : rows.rows()) {
-            if (r.label.en == english) {
-                return r;
-            }
-        }
-        FAIL("no row " << english);
-        return rows.rows().front();
+        const auto& all = rows.rows();
+        const auto at = std::ranges::find_if(all, [&](const ui::SettingRow& r) { return r.label.en == english; });
+        INFO("row " << english);
+        REQUIRE(at != all.end());
+        return *at;
     }
     std::string shown(std::string_view english) {
         rows.refresh();
