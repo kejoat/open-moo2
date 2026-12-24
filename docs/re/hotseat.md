@@ -189,6 +189,8 @@ scene when it opens and at every change of sides, so they stand in the journal w
 
 - The GAME menu is the one of a single game (*verified*). The save holds the human at the computer and who is done. The list of saves marks such a game
   with the second sign ([`game-menu.md`](game-menu.md), entry 17).
+- **An automatic save with a battle in its turn** (*verified* 2026-12-24, #655): the turn runs at once, before any map has opened, and the right button still means "cancel" as in the menus
+  (word 0x17C4B0 = 0; the map sets it to 1). In that battle a ship cannot be turned with the right button. Started from the maps, the same battle takes the clicks.
 - After loading the choice of the next player opens (*verified*), also for *continue* in the main menu. The first turn asks each human for the name of
   his home star.
 - Nobody can leave a running game alone: a human is out when his empire is gone; he then has no row any more (*static*).
