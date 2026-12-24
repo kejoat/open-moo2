@@ -125,8 +125,10 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
     }
     void* block = std::realloc(ptr, new_size);  // NOLINT(*-no-malloc,*-owning-memory)
     if (block == nullptr) {
-        // The PC has no memory. A script must not go on differently because of that, so it ends as at the limit.
-        room.refuse(ptr, old_size, new_size);
+        // The PC has no memory. The script ends at once, without a second try: collecting garbage at another moment
+        // than on other PCs would change what is made anew later, and with it the count of instructions.
+        room.system_refused_ = true;
+        room.end(Fault::memory);
         return nullptr;
     }
     room.used_ = room.used_ - old_bytes + new_size;
@@ -148,7 +150,7 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
     return block;
 }
 
-// Notes a request that gets nothing. After the first one Lua collects garbage and asks again.
+// Notes a request beyond the limit. After the first one Lua collects garbage and asks again.
 void Room::refuse(void* ptr, std::size_t old_size, std::size_t new_size) noexcept {
     if (refusal_pending_) {
         end(Fault::memory);  // collecting garbage did not help, or Lua has given up on the first one
@@ -217,6 +219,7 @@ void Room::leave(lua_State* lua) {
 
 void Room::raise_out_of_memory(lua_State* lua) {
     Room& room = of(lua);
+    room.system_refused_ = true;
     room.end(Fault::memory);
     room.leave(lua);
 }
@@ -379,9 +382,14 @@ EngineResult Room::protect(const Block& block) {
         result.message = std::format("more than {} instructions in one event", limits_.instructions);
     } else if (abort_ == Fault::memory || status == LUA_ERRMEM) {
         result.fault = Fault::memory;
-        result.message = refused_string_ != 0 ? std::format("a text of {} bytes, at most {} are allowed",
-                                                            refused_string_, limits_.string_length)
-                                              : std::format("more than {} bytes of memory", limits_.memory);
+        if (system_refused_) {
+            result.message = "this PC has no memory left";
+        } else if (refused_string_ != 0) {
+            result.message =
+                std::format("a text of {} bytes, at most {} are allowed", refused_string_, limits_.string_length);
+        } else {
+            result.message = std::format("more than {} bytes of memory", limits_.memory);
+        }
     } else if (status != LUA_OK) {
         result.fault = Fault::error;
         result.message = error_text(lua_, -1);
