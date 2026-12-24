@@ -123,6 +123,9 @@ box + 219 to 225: the formula there).
   the border between two orbits: the original looks its angles up in a coarse table). **On the leaders screen**
   (*verified* 2026-12-24, the scanned orbit 0x1CDB40 read on a grid of places) the ellipses lie round (477, 151), the middle of the star box at its place there,
   while the sun is drawn at (467, 107): a belt answers 10 pixels right of and 44 below its picture. Classic keeps that (`kLeadersBeltShift`), the Remake looks round the sun.
+- **The first box after the program starts** can name a belt that is not under the pointer (*verified* 2026-12-25 with one star, the pointer on the box's title): the text goes with the first
+  pixel the mouse moves and does not come back when the same box is opened again with the pointer at the same place. *Hypothesis:* the scanned orbit starts with a value that means an orbit. Not made in
+  the remake (#1034).
 - **Brackets (verified):** `BUFFER0` 75 (35 x 35, picture values 78, 80, 81 only) with its top-left at
   `(172 + dx - 17, 135 + dy - 17)` relative to the box (centred on the planet). The three values are recoloured: for a planet
   without colony screen colours 11, 13, 14 (the grey ramp 6.. plus value - 73; verified twice for one planet, a second
