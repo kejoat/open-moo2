@@ -324,3 +324,20 @@ TEST_CASE("build queue editor: without the rule the marker of a bought item is a
     CHECK(list.click_building(5) == ui::BuildNotice::none);
     CHECK(list.picked() == 1);
 }
+
+TEST_CASE("build queue editor: the picked item stays picked when the list takes out one before it (#695)",
+          "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({5, 7, 9, kSpy, kE, kE, kE}));
+    CHECK(e.click_slot(1) == ui::BuildNotice::none);  // 7
+    CHECK(e.click_building(5) == ui::BuildNotice::none);
+    CHECK(e.picked() == 0);
+    CHECK(e.click_slot(1) == ui::BuildNotice::none);  // 7 goes to the place of 9, nothing is taken out
+    CHECK(e.queue() == Queue{9, 7, kSpy, kE, kE, kE, kE});
+
+    ui::BuildQueueEditor pair(view_with({5, kRep, 7, 9, kE, kE, kE}));
+    CHECK(pair.click_slot(3) == ui::BuildNotice::none);  // 9
+    CHECK(pair.click_building(5) == ui::BuildNotice::none);
+    CHECK(pair.picked() == 1);
+    CHECK(pair.click_slot(0) == ui::BuildNotice::none);
+    CHECK(pair.queue() == Queue{9, 7, kE, kE, kE, kE, kE});
+}
