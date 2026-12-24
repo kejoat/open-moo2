@@ -461,7 +461,7 @@ void MainMenuScreen::shown_again() {
 
 // Input during the opening: a click, the space bar, Escape and the letters of the buttons end it; C, L,
 // M, H and Q also do what their buttons do. The original waits for S instead of N: S only ends the opening, and N does
-// nothing in Classic. In the Remake N is a button's letter like the others (#491), and so is O.
+// nothing in Classic. In the Remake N is a button's letter like the others (#491), and so are O and A.
 Transition MainMenuScreen::opening_input(const InputEvent& e) {
     if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left && std::exchange(held_, false)) {
         end_opening(true);
@@ -473,7 +473,7 @@ Transition MainMenuScreen::opening_input(const InputEvent& e) {
         if (e.key == Key::escape || e.key == Key::space || c == 's') {
             end_opening(true);
         } else if (c == 'c' || c == 'l' || c == 'm' || c == 'h' || c == 'q' || (c == 'n' && opening_takes_n_) ||
-                   (c == 'o' && art_->remake)) {
+                   ((c == 'o' || c == 'a') && art_->remake)) {
             end_opening(true);
             return handle(e);
         }

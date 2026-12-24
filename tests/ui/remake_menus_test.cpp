@@ -135,6 +135,26 @@ const std::vector<std::string> kPages{"GRAPHICS", "SOUND", "GAMEPLAY", "CONTROLS
 
 }  // namespace
 
+TEST_CASE("main menu: during the opening the letters of Options and Campaign do what the buttons do (#913)",
+          "[ui][menus]") {
+    for (const auto& [letter, button] :
+         {std::pair{'o', ui::MenuButton::options}, std::pair{'a', ui::MenuButton::campaign}}) {
+        CAPTURE(letter);
+        for (const bool remake : {true, false}) {
+            CAPTURE(remake);
+            std::vector<ui::MenuButton> pressed;
+            ui::MainMenuScreen menu(main_art(remake), [&pressed](ui::MenuButton b) {
+                pressed.push_back(b);
+                return ui::Transition::stay();
+            });
+            menu.start_opening(nullptr, remake);
+            menu.handle(key(ui::Key::character, letter));
+            CHECK(menu.state().opening.has_value() == !remake);
+            CHECK(pressed == (remake ? std::vector{button} : std::vector<ui::MenuButton>{}));
+        }
+    }
+}
+
 TEST_CASE("menu words: every word has letters and room, in both languages", "[ui][menus]") {
     const auto check = [](MenuWord word, ui::MenuLetters letters, render::Size button) {
         for (const Language l : {Language::english, Language::german}) {
