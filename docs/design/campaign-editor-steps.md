@@ -1,0 +1,259 @@
+# From the editor's design to its first line of code (issue #288)
+
+Status 2026-12-24: **a plan; nothing of the editor is built, and building starts only on the word of the owner.** What it is, looks like and offers is decided and written in
+[`campaign-editor.md`](campaign-editor.md) (S30, S54, S58, S61, S63). **Decided with this page (2026-12-24):** the font (S101), the guide first (S100), the frame (S99); see section 9. This page fills only the gap to the first line of code: the first ten minutes of
+somebody who has never done this, what is missing in the program, the steps with size and order, and the risks. The campaign itself:
+[`campaign.md`](campaign.md), its next steps: [`campaign-next.md`](campaign-next.md).
+
+In short:
+
+- **The first small version is the guide** (decided, S100; design section 2 A), five pages in the size and look the game's dialogs have today. It makes a campaign of one map
+  and one ending, and needs nothing of the campaign that is not built. The large console with the chart comes after it and keeps the guide.
+- **The largest gap is not the chart, it is typing.** The program has no real text input: no cursor, no marking, no copying, no line breaks, and no
+  sign beyond letters, digits and `- + , . /`. Whoever writes a question mark into a story gets nothing.
+- **The document is the file.** The editor keeps the same JSON tree the game reads, writes it after every change and lets the game's own reader judge it. Nothing is
+  stored beside it but backups.
+- A long story that exists as text already **is not typed in here** (section 6).
+
+## 1. The first ten minutes, minute by minute
+
+Who: plays the game, has never made a map, reads no manual. Thought through at the desk against what the program does today, **not measured**; section 8 says how it is
+measured.
+
+| Minute | What he does | Where he would get stuck | What the editor does about it |
+|---|---|---|---|
+| 0:00 | Main menu, CAMPAIGN. The list shows the tutorial and an example | He does not know that an editor exists | a third button in the list, MAKE YOUR OWN, and the same words in the text of an empty list |
+| 0:20 | Page 1, **Name**. The cursor stands in the field, "My campaign" is marked | He types "Who stole the sun?" and the question mark does not come. Today's typing | step 1. Nothing else on this page: author, licence, id and language are not asked, the program fills them in |
+| 0:50 | Page 2, **Who**. His people (portraits), one, two or three others, each *weak*, *equal* or *strong* | "What is the difference between them?" - "How many are good?" | the line about each people that the new game shows; one opponent, equal, is chosen already: NEXT works at once |
+| 1:50 | Page 3, **Galaxy**. A small galaxy is there. NEW GALAXY makes another one | He presses it thirty times, because he cannot tell a good one | one sentence below the map judges it: "Your neighbour is 5 turns away. 9 good planets are nearer to you than to him. Suits a quick map." BACK shows the one before |
+| | | He waits for each galaxy | must be there within a third of a second; step 3 measures it first |
+| 3:00 | Page 4, **What to do**. Six cards; he takes *Hold systems*. The sentence stands there with numbers | "Is 3 much?" | the numbers come from this galaxy, not from a table: so many systems that a fair start reaches, and twice the turns the way needs |
+| 3:40 | He takes a second card, *Settle a place*, as "if the player likes" | The field asks for a place, and he looks for a list | the field pulses, the map beside it says "click a star"; the star is named then and there, with the rule of 14 letters shown **while** he types, not afterwards |
+| 4:40 | He writes 12 systems until turn 10 | Nothing says no, the map cannot be won, and he finds out after an hour | the line at the bottom turns yellow: "This galaxy has 9 systems you can settle." With a button that puts in the number that fits |
+| 5:10 | Page 5, **Words**: what stands in the box at the start and at the end | The empty page. Most people stop here | nothing is empty: the texts are written from his choices ("The neighbours claim the gate. Hold 3 systems for 5 turns."). He changes what he likes. The page shows the real box |
+| 7:30 | PLAY IT | He looks for SAVE first | the lamp *saved* stands beside the title from the first letter on; there is no button SAVE |
+| 7:50 | The game starts with his box, his goals, his galaxy | He is in the game and does not know how to get back | a small bar over the map as long as he tests: BACK TO THE EDITOR, *this goal is reached*, *10 turns further* |
+| 8:30 | *This goal is reached*: he sees his own words of the victory | He would play an hour to see the end | that button |
+| 9:00 | BACK. He is on page 5 again, changes a word, PLAY | He fears that he has lost something | the same page, the same cursor; UNDO says what it takes back |
+| 10:00 | He leaves. His campaign stands in the list, marked *mine* | "How do I give it to my brother?" | PACK comes with step 8 of `campaign-next.md`; until then the button says where the folder lies and opens nothing by itself |
+
+**What follows from it for the first version:** real typing; every page can be left with NEXT without touching it; numbers from the galaxy; texts written by the program; the way
+back from a test; one line that says what is wrong **and** offers the repair.
+
+**What may wait:** the chart, a second map, scenes, events, more than one language, extended view, packing.
+
+## 2. What the program has, and what is missing
+
+Checked in the code of batch 135 and in the documents of its parts.
+
+| Needed | There today | Missing |
+|---|---|---|
+| Reading and judging a campaign | strict reader with line and station, 90 places that report a mistake (#620) | the sentences are English and speak of the file ("a map has one empire with `control`: `human`"); see section 3.3 |
+| Writing a campaign | nothing: `core/json` only reads | a writer with a fixed layout |
+| A galaxy as a picture, without a game | `sim::new_game_galaxy_view` gives the map view of a galaxy that has just been made | a small star map that takes a click; the judgement in one sentence |
+| Typing | `ui/text_input`: one line, adds and removes at the end; letters, digits, five signs, German umlauts | text events of SDL with any character, cursor, marking, copy and paste, several lines ([SDL_StartTextInput](https://wiki.libsdl.org/SDL3/SDL_StartTextInput), read 2026-12-24: text comes as events only after this call) |
+| Parts in the look of the game | frames of any size, buttons with own letters, switches, lists, scroll bars, help boxes (`native_look`, `lettering`) | the console frame of the drafts, sentence fields, the chart, a strip of steps, a table |
+| Window resolution | the surface the screens draw on may have any size from 640 x 480 up, at most 1280 columns today; the step of enlargement is chosen by the program, and the visible screen already has a say in it (`fills_height`, for the painted scenes) | a screen that asks for a **step of its own** (1 = one dot of the window) and may be wider than 1280 columns; the chosen step for the whole game is #454. No new way of drawing: this is much less than ADR 0004 "level 4" sounds |
+| Many colours on one page | one palette of 256 for the surface, pictures are matched to it (`NativePainter`) | judged on the chart: if portraits and planets look poor beside each other, the stage lays them over with their own colours. It works in true colours already |
+| A font for long texts | the game's fonts, small and without foreign letters | Inter (decided, S101; section 3.9) |
+| Back from a test game | a campaign ends in the main menu | one hook: where a test goes back to |
+| Undo, copies | the sister project's editor has undo as differences, a journal and copies by time; code may be taken over (it is the owner's) | the same over a JSON tree instead of bytes |
+
+## 3. How it is built
+
+### 3.1 Two parts
+
+- **`editor`**: document, commands, undo, writer, copies, templates, cards, numbers that fit, checks in plain words. No SDL, no picture; tested without a window.
+- **`editor_ui`**: the pages. They change nothing themselves, they send commands.
+
+### 3.2 The document is the file
+
+The document is the ordered tree of `campaign.json` and the lists of `text/*.json`, not a model of its own. That answers four questions at once: what the editor does not know
+stays where it was; the order of the author stays; nothing can be stored that the game does not read; and one kind of command is enough.
+
+- **Commands:** set a value, put in, take out, move, rename an id everywhere, set a text. Each keeps what was there before; that is the undo step. A page may join several into one
+  step with a name ("goal *Hold 3 systems* deleted"). Typing in one field is one step until the field is left. At least 500 steps, all kept in memory; closing the editor ends them.
+- **Writer:** two spaces, short objects in one line, like the samples. **Opening and saving changes the layout once and never again**, and never a value (test: read, write, read
+  gives the same tree; write, read, write the same bytes).
+- **Notes and places on the chart** are in the format (`note`, `at`); free notes on the chart become a list `notes` at the top of the file. A `note` is allowed on everything, not only on events. Both can be
+  left out without harm, so they are fields and need no new version.
+- **Ids are made from what the author types** ("The envoy is safe" becomes `the_envoy_is_safe`) and are shown with spaces. They never change by themselves, so links and saved runs keep working.
+
+### 3.3 Checking
+
+After each change the writer gives the text, the game's own reader judges it (as designed, on a copy, within a blink). **The editor finds the place by itself:** the writer knows which element it wrote into which
+line, and the reader names the line. So `campaign-next.md` section 7 asks for more than needed: the reader need not return a path.
+
+The words are another matter. Most mistakes of the reader cannot happen here, because the editor makes no wrong ids and no double names. The ones an author **can** make, some 25, get a **number and its values** beside
+the English sentence; the editor has its own sentence for them in both languages, and a repair where one is safe. Any other mistake (a file written by hand) is shown as it is, with "this part was not made with the editor".
+
+Checks that are certain and need the galaxy (more systems asked than there are, a place out of reach) are the editor's own and never stop a start. What is merely hard is not said.
+
+### 3.4 Saving
+
+One second after the last change the files are written beside and renamed, as saves are. There is no journal: at most one second is lost, and one part less can break. The lamp says *saved*, *saving* or *not saved* with the
+reason (disk full, folder locked), and leaving waits for it.
+
+**Copies:** one for each day of work, one before packing, one before a newer program changes the file for the first time; ten of them, in a folder of their own, never inside the campaign. A copy the author has given a name (SAVE AS A
+VERSION) is not counted and stays. GO BACK TO shows the list with what differs in numbers ("2 stations, 14 texts"), and going back is an undo step.
+
+**The file was changed by somebody else** (a text program, a synchronised folder) while it is open: seen when the window gets the focus and before each writing. Both are kept: "The file was changed outside. TAKE IT / KEEP MINE",
+and the other one goes to the copies.
+
+### 3.5 A file made by a newer version
+
+| The file | What happens |
+|---|---|
+| newer in the second number, with parts this program does not know | opens. Known parts can be edited, unknown ones stand there with a lock, "made with a newer version, kept as it is". The number of the format is **never lowered** and nothing is left out when writing: the tree still has it |
+| newer in the second number, and a station that holds something unknown is deleted or copied | allowed, with one sentence that something unknown goes with it |
+| newer in the first number | is not opened: "this campaign needs a newer version of the program". It is not touched |
+| older | opens, is changed only when something is changed, after a copy |
+| broken (no readable file at all) | the line and the reason, and the last copy is offered. The editor never writes over a file it could not read |
+
+### 3.6 Sizes, from 640 columns to a large screen
+
+S54: the player chooses how large everything is. The design has 1280 x 720 as its smallest window; a large size on a small window, or an old 4:3 screen, gives less. So the pages are made for three widths of the **canvas**:
+
+| Canvas | What is shown |
+|---|---|
+| **640 x 480 to 959 columns** | one thing at a time. The guide as it is. The chart becomes a list of the stations in the order of the way, with the branches set in; a station opens as a page over it. Goals and the star map are two tabs. Nothing is left out, only one click further |
+| **960 to 1599 columns** | the drafts: chart or map with the panel at the right |
+| **1600 and more** | the same with more stations; the panel may show two columns. Lines of text never get longer than about 90 letters, the rest stays free |
+
+Buttons and lines grow by whole steps, like everything of the game; the text font has its own sizes, so 1366 x 768 or 1600 x 900 are no special case.
+
+### 3.7 Without a mouse
+
+One rule instead of many: every page has an **order of its fields**, the lit frame shows where one is, Tab goes on, Enter opens or presses, Escape goes back, arrows move inside a list, a map or the chart (to the nearest
+station or star in that direction). A page cannot be handed in without it: a test walks through every page with Tab and Enter alone and must reach each field once and get back. The screens of today have no such order; it is made
+for the editor and can be used by others later. The keys of the design (section 7 there) come on top.
+
+### 3.8 English and German
+
+Two different things, both easy to mix up:
+
+- **The words of the editor** come in both languages like all others of the program, with the test that every word has room.
+- **The words of the campaign** start in one language: that of the program. A campaign may stay in one language for ever; whoever plays in another one reads the first. The second language is an offer on the page *Texts*, never a duty,
+  and the check says only "42 texts have no German version", yellow.
+- The sentences of goals are the game's and exist in both languages at no cost: a reason to leave them as they are.
+
+The words for the things, everywhere the same: map - *Karte*, scene - *Szene*, choice - *Entscheidung*, ending - *Ende*, goal - *Ziel*, event - *Ereignis*, way - *Weg*, "comes along" - *kommt mit*, "must" and "may" - *muss* and *kann*.
+
+### 3.9 Font and frame (decided, S101 and S99)
+
+**Font: Inter** ([github.com/rsms/inter](https://github.com/rsms/inter), SIL Open Font License 1.1; version 4.1 of 2024-11-16 when this was written), for the fields authors write in, the table of texts and letters the game's
+fonts do not have. Headings, buttons and everything a player of a campaign sees keep the game's fonts.
+
+- Capital I and small l look almost alike in its usual form. The font brings **second forms** of the two; the tool that makes our pictures of the letters takes these, so the usual ones never appear in the editor.
+- Our tool makes the pictures at build time; the program opens no font file. The build takes one fixed version, checked against its SHA-256. Version, address and hash stand beside the tool, the font gets its line in
+  `THIRD_PARTY_NOTICES.md`, and its licence text lies in the packages like those of the libraries.
+- Tests: I, l, 1 and | differ in every size; every letter of the languages offered has a picture; a wrong hash stops the build with both values.
+
+**Frame: that of the game's main screen**, with thick pipes, the title on a plate at the top and one row of large keys that belongs to the frame. **The words on these large keys are brighter than in the draft**, where they were too dark,
+and can be read at every size. How this is kept: a test measures the letters against the face of the key, at the three widths of 3.6 and in every size a player can choose; at least 4.5 to 1 for every key that can be pressed. A key that
+cannot be pressed now is dimmer than the others, but its word can still be read (at least 3 to 1). The two numbers are ours and may grow when the first page is seen.
+
+## 4. Windows that were not drawn yet
+
+The drafts of 2026-12-19 have the chart, the goals page, the briefing box and the score card. Missing were:
+
+**The guide** (first version, the size of the game's dialogs, metal look as the list of campaigns):
+
+```
+┌──────────────── WHAT IS THERE TO DO? ───────────── 4 of 5 ┐
+│ ┌ star map ───────────────┐  The player must                │
+│ │      *home     . Star 2 │   [hold] [3] systems            │
+│ │   .         .           │   for [5] turns, until [60]     │
+│ │        *the gate        │  The player may                 │
+│ │  .              *rival  │   settle [the gate] until [40]  │
+│ └─────────────────────────┘  + another one                  │
+│ Hold  Settle  Destroy  Ally  Survive  Save money            │
+│ ● All of this can be done.                                  │
+└── BACK ─────────── UNDO ─────────── PLAY IT ────── NEXT ───┘
+```
+
+**The bar of a test game**, over the map, at the top, only while testing: `TEST: first map, turn 12 · BACK TO THE EDITOR · THIS GOAL IS REACHED · 10 TURNS FURTHER · CONDITIONS`. It is no part of the game: a test writes no save, no medal, no points.
+
+**A talk with answers** (new with `campaign-next.md` section 3.1, needed by every story): the real room above, below it the lines; an answer unfolds to its reply and what it does.
+
+```
+┌ the room as the player sees it ─────────┬ the talk ────────────────────────┐
+│                                         │ 1 the rival: "You were seen."    │
+│                                         │ 2 the rival: "..."  only if [met]│
+│                                         ├ answers ─────────────────────────┤
+│   "You were seen."                      │ ▸ We come in peace.   → trade    │
+│    1 We come in peace.                  │ ▾ Who saw us?         → again    │
+│    2 Who saw us?                        │     the rival: "Everybody."      │
+│    3 (needs 200 BC) Here is a present.  │     does: nothing                │
+│                                         │ ▸ Here is a present.  → − 200 BC │
+└─────────────────────────────────────────┴ + line   + answer   PLAY THE TALK┘
+```
+
+**The small chart** (below 960 columns): one line for each station, `1 A signal (scene)`, `2 The first map (map) · won → 3 · lost → 6`, with the lamp at the left.
+
+## 5. The steps
+
+S = up to a day, M = a few days, L = a week or more of agent work. In brackets: the steps of `campaign.md` section 15 they belong to.
+
+| # | Step | What somebody can do then | Size | Needs from the campaign |
+|---|---|---|---|---|
+| E1 | **Typing**: text events, cursor, marking, copy and paste, several lines | write a name or a note with any sign, everywhere in the Remake | M | nothing |
+| E2 | **The document**: tree, writer, commands, undo, copies, plain words for mistakes; `openmoo2-tool campaign format FILE` | authors who write by hand get a tidy file and undo nothing; the base is proved without a window | M | nothing |
+| E3 | **The guide**: five pages, numbers that fit, texts by themselves, PLAY IT, the way back, the bar (9) | **the ten minutes: one map, built and played** | M to L | nothing: what is built today is enough |
+| E4 | **The size**: a step of its own, the console frame, three widths, the text font | see one page of the later editor in the right size | M | nothing; font and frame are decided (3.9) |
+| E5 | **The chart** in the simple view: stations, ways, panel, templates with more than one map (9) | a story with a choice and two endings | L | step 1 of `campaign-next.md` |
+| E6 | **Goals and events on the star map**, extended view of both (10) | everything a map can do today, without a manual | M | nothing more |
+| E7 | **Checks and texts**: the list with *show me*, the table with two languages, export and import as a table | translate; find what is missing | M | nothing |
+| E8 | **Scenes and talks** with the real rooms as preview (11) | somebody speaks, the player answers | M | steps 3 and 4 |
+| E9 | **Play from here** at every station: flags, what came along | test the end without playing the beginning | S to M | steps 2 and 5 |
+| E10 | **Pack, open a copy**, the button in the list | give it to others | S | step 8 |
+| E11 | **What each new part of the campaign brings**: what comes along, counts, raids, council, card | the same as the story can | S each | its step; from then on **no step of the campaign is finished without its part here** |
+| E12 | **The map page**: who has what at the start, changed planets, freeze (13) | exact starts | M to L | step 10 |
+
+**What must be built of `campaign-next.md` before the editor makes sense? For the first version nothing.** For the chart its step 1, for scenes its steps 3 and 4, for giving away its step 8. The two plans can run side by side: E1 to E4 touch nothing the
+campaign steps touch, except the hook for the way back.
+
+**Order and why** (the guide before the console is decided, S100)**:** E1 first, because it is useful alone and everything needs it. E3 before E4 and E5, because it gives something to use early and shows whether people understand the words, before the expensive pages repeat them. After E5 the order E6, E8, E7 can change with what authors ask for.
+
+**Later:** galaxies drawn star by star (S55), own pictures and sound, scripts as a block (S61, after their second check; until then the button is not there), controller.
+
+## 6. Can a long story be entered with it?
+
+**Honestly: no, and it should not be.** Our first campaign comes with all peoples at once, and its texts are written in files. Typing them into fields would take longer than writing them did, and a change in a shared station would have to
+be made once for each people. They stay in their text files; a tool of ours turns them into the campaign files (`campaign-next.md` step 13).
+
+What the editor does for such a story is still a lot:
+
+- **The maps are made here.** A galaxy with its places, opponents, goals and events is easier to find and to balance with the star map and PLAY than in a text file. The tool takes a map station out of a campaign made with the editor by its id, for every file that uses it.
+- **Looking and testing:** the finished files open in it like any other; the chart shows the way of a people, PLAY FROM HERE starts any station, the checks find missing texts.
+- **Not for changing the finished files:** the next run of the tool would write over it. The tool leaves a mark in the file (`made_by`), and the editor says so at the top and offers a copy.
+
+This also says for whom the editor is: for stories of one to perhaps twenty stations by one person. That is what it has to be good at. It must **open** a file at the limits (200 stations, 5000 texts) without getting slow; it need not make it pleasant.
+
+## 7. Risks, the largest first
+
+1. **It becomes a technical tool after all.** Every single addition is sensible, and after twenty of them nobody finds the way. Answer: the simple view may show at most eight cards and one panel, a new part goes to the extended view first; and the ten minutes are tried again after every step.
+2. **The first version stays the last.** The guide is quickly good enough and the chart never comes. Answer: the guide is a permanent part of the design, so nothing is thrown away; E5 has its own issue from the start.
+3. **Text input** has traps no test without a window shows: dead keys, other keyboards, a language that is typed with an extra window. Answer: E1 is a step of its own and is tried on Windows and Linux by hand.
+4. **Two truths:** the editor accepts what the game refuses, or the other way round. Answer: one reader, and every template, card and repair is run through it in a test.
+5. **Lost work.** Answer: section 3.4, and a test that stops the program at every moment of a writing.
+6. **The numbers that fit are wrong** and the first map is boring or impossible. Answer: a test plays the maps of the guide with the computer in the player's place, 100 galaxies, and counts how often the goal is reached in time.
+
+## 8. How it is tested
+
+- **The document:** every command with its undo gives the same bytes; random commands on random campaigns, 10,000 steps, then undo everything; the samples, the tutorial and files with unknown parts come through unchanged; broken files are never written over.
+- **The pages:** by script without a window, in English and German, at 640 x 480, 1280 x 720 and 1920 x 1080; every word has room; every page with Tab and Enter alone.
+- **The ten minutes:** three agents that have not seen this page get only pictures of the screen and the sentence "make a campaign with one map and play it". Counted: inputs until PLAY, wrong ways, questions. Good enough: all three arrive, none needs more than twice the
+  inputs of the shortest way. **That is no proof for people.** So before the chart is built, the owner and, if he likes, somebody who does not know the project try it with a clock; where they stop is written down here.
+- **Letters:** the measurements of 3.9, for the font and for the words on the large keys.
+- **Speed:** a new galaxy, a check of the largest allowed file, the chart with 200 stations: measured in the step that brings them.
+
+## 9. What the owner decided (2026-12-24)
+
+| Question | Answer | Where it stands here |
+|---|---|---|
+| S101 (asked as Q68), the font for reading and writing long texts | **Inter**, with the second forms of capital I and small l | 3.9, step E4 |
+| S100 (asked as Q69), what comes first | **the guide first, then the console** | section 5 |
+| S99 (asked as Q70), which of the two frames | **the frame of the main screen**; the words on the large keys brighter, readable at every size | 3.9, step E4 |
+
+No question of this plan is open. Building starts only on the word of the owner.
