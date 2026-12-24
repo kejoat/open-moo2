@@ -224,6 +224,17 @@
    }
   },
   {
+   "id": "wide-game",
+   "why": "games for 13 empires: the same game in both records, 40 turns with saving and loading, a battle with empire 12, Classic refuses (#573)",
+   "tests": [
+    "wide game: 13 empires play*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_WIDE_GAME_CASES": "refs:wide-game/cases.txt"
+   }
+  },
+  {
    "id": "tactical-setup",
    "why": "",
    "tests": [
@@ -1424,6 +1435,7 @@
  "excluded": {
   "OPENMOO2_DATA_DIR": "a variable of the program itself; the test that a test run has no data folder of its own is skipped when it is set (tests/app/options_test.cpp)",
   "OPENMOO2_REPLAY_PERF_SAVE": "the game of the hidden measurement of a recording's size and time (tests/app/replay_test.cpp)",
+  "OPENMOO2_WIDE_GAME_KEEP": "writes the games for 13 empires of the wide-game group into a folder, to play them in the program",
   "OPENMOO2_REPLAY_PERF_TURNS": "how many turns that measurement plays",
   "OPENMOO2_COUNT_DATA": "data folder of the hidden counts over many galaxies per step of the generator settings (tests/content/galaxy_counts_test.cpp)",
   "OPENMOO2_TURN_PERF_SAVE": "the game of the hidden measurement of the turn time (tests/save/large_galaxy_test.cpp)",
