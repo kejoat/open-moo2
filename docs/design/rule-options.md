@@ -34,7 +34,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 105 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 106 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -102,8 +102,8 @@ other two levels.
 
 **Implemented:** every entry. The battle fixes act through
 `sim::TacticalOptions` (`fix.combat.explosion_draws`, `fix.combat.screen_independent_rules`,
-`fix.combat.immobile_ship_end` and most of "Repairs of movement, boarding and display" below; [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9, L10; only the last is in
-Classic "Recommended"). With `fix.popup.colony_ship_count` off (Classic "None", Remake all off) the star system
+`fix.combat.immobile_ship_end`, `fix.combat.fast_ships_without_drive` and most of "Repairs of movement, boarding and display" below; [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9, L10, Q21; only
+`fix.combat.immobile_ship_end` is in Classic "Recommended"). With `fix.popup.colony_ship_count` off (Classic "None", Remake all off) the star system
 popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
 on = the real count (`app.cpp`, reads the option from the session sidecar). A stub (none today)
 would be greyed in the window and in no preset. The other optional 1.40b23 start switches (droids, no housing, no reports, no scanning, race points 10-14) are not registered: undecided.
@@ -192,7 +192,8 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.galaxy.home_planet_minimum` | a home system gets `3 - count` planet attempts, each may re-roll an occupied orbit | after those attempts (same draws) further attempts go on, at most 60, until the home system has 2 planets; galaxies where 1.31 already reaches 2 are identical. A deliberate difference from 1.40b23, which replaces the 3 attempts by "until 2": we keep the 1.31 draws and only top up | verified (1.31 side, galaxy-generator.md); the top-up is our design |
 | `fix.ai.colony_worth_flags` | the AI rates a colony with the food, water and gravity picks of the colonists' empire, asks the cost of defence buildings at colony 0 and takes the danger mark of the colony whose number is the list position | the picks of the empire that rates; cost and mark of the colony that builds (`AiRules`) | verified (oracle, Q2) |
 | `fix.combat.damage_quirks` | a ship's evasion special saves a stack with the ship's number; structure-breaking weapons add half the hit twice; the speed modifier of missiles does not count for their defence; in a quick battle every weapon of a ship starts at the target of the turn's start, even a wreck | special only for ships, half once, speed with the modifiers, the next weapon goes on with the target the last one ended with (`CombatRules`) | verified (oracle, Q1) |
-| `fix.combat.out_of_range_reads` | quick battle: the four hits of the colony's big battery are lost when every attacker came worn out; battle by hand: the computer's estimate against missile stack 209 and above reads behind the ship records, an unknown value | they strike the living attacker the colony aims at; nothing is read there and the battle goes on (without the fix it stops and is resolved at once). Recommended: nothing changes without that case | verified (oracle, 2026-12-19, U3) |
+| `fix.combat.fast_ships_without_drive` | battle by hand: a ship without a drive has combat speed 0 also with the fast-ships trait, and counts as an orbital base (its place, its turning, no retreat of the computer, the attack bonus of a base, the colony's base lost at the end) | `counts_as_base`: a ship that an empire has built is a ship (guard monsters stay as they are, also when an empire has taken one); `Combat::drifts`: with the trait it has speed 4, which holding beams slow as usual, it may retreat, and the computer's estimates, moves and retreats use that speed. Not Classic "Recommended": it changes such battles | speed verified (oracle, DOSBox, 2026-12-24, Q21) |
+| `fix.combat.out_of_range_reads` | quick battle: the four hits of the colony's big battery are lost when every attacker came worn out; battle by hand: the computer's estimate against missile stack 210 and above reads behind the ship records, an unknown value | they strike the living attacker the colony aims at; a missile's number is not taken for a ship's. Such a battle goes on also without the fix (since #871; before, it stopped and was resolved at once). Recommended: nothing changes without that case | verified (oracle, 2026-12-19, U3) |
 | `fix.design.tech_of_player_zero` | four steps of the AI ship design read empire 0's technologies | those of the empire the step asks about (the rival or the AI itself; `DesignRules`) | verified (oracle, Q3) |
 | `fix.galaxy.generator_quirks` | one list of food-poor bodies for all homes; the planet limit tests another body than the one it removes; monster distance in pixels | a list per home, the body itself, distance in units (`GalaxyOptions`) | verified (Q5) |
 | `fix.galaxy.nebula_kind_repeat` | two nebulae can have the same picture | a kind that is taken is drawn again (`GalaxyOptions`) | static (U7) |

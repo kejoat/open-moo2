@@ -278,11 +278,12 @@ TEST_CASE("tactical: bad state text is refused with the line", "[tactical]") {
     CHECK_FALSE(parse_tactical_state("openmoo2-tactical 1\narray side_mode 1 2\n").has_value());
 }
 
-TEST_CASE("tactical: a battle with very many missile stacks goes on with the fix for reads out of range",
+TEST_CASE("tactical: a battle with very many missile stacks goes on, with and without the fix (#686, #871)",
           "[tactical]") {
     const auto file = parse_tactical_state(tactical_cases::kBattles[0].state);
     REQUIRE(file.has_value());
-    // The computer weighs every stack; the original looks up the ones from number 209 on behind its ship records.
+    // The computer weighs every stack; the original looks up the ones from number 210 on behind its ship records;
+    // what it finds there nobody knows, but it does not stop.
     const auto stopped_by = [&file](bool fix) {
         TacticalState s = file->state;
         CombatState& c = s.combat;
@@ -311,6 +312,6 @@ TEST_CASE("tactical: a battle with very many missile stacks goes on with the fix
         b.play(2);
         return b.unsupported();
     };
-    CHECK_FALSE(stopped_by(false).empty());
+    CHECK(stopped_by(false).empty());
     CHECK(stopped_by(true).empty());
 }

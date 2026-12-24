@@ -39,6 +39,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.explosion_draws = on("fix.combat.explosion_draws");
     o.screen_independent_rules = on("fix.combat.screen_independent_rules");
     o.immobile_ship_end = on("fix.combat.immobile_ship_end");
+    o.fast_without_drive = on("fix.combat.fast_ships_without_drive");
     o.initiative_updates_all_sides = on("opt.tech.cloak_expires_for_all_players");
     o.initiative_vortex_counts = on("opt.combat.special_destroys_with_initiative");
     o.auto_may_retreat = on("opt.combat.auto_may_retreat");
@@ -121,6 +122,7 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
                                EffectPictures pictures, TacticalOptions options)
     : s_(state), r_(rules), t_(tactical), pictures_(pictures), options_(options), c_(state.combat, rules) {
     s_.true_signs = options_.true_signs;
+    s_.combat.fast_without_drive = options_.fast_without_drive;
     CombatHooks& h = c_.hooks;
     h.officer_level = [this](int officer) { return officer_level(officer); };
     h.best_drive = [this](int p) {

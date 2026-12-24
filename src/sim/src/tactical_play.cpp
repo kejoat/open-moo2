@@ -821,8 +821,8 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             if (d2 <= r2) {
                 const auto [dmg, loss] = damage(d2);
                 const std::int64_t eff = static_cast<std::int64_t>(dmg) * (100 - s16(loss)) / 100;
-                const auto hp = c_.missile_hits(mw, K.i16(j, mf::owner), s16(K.u16(j, mf::mods)));
-                if (!hp || s16(*hp) == 0) {
+                const auto hp = c_.stack_hits(j, K.i16(j, mf::owner));
+                if (!hp) {
                     unsupported("a blast at a stack whose hit points the original leaves undefined");
                     return;
                 }
@@ -1958,7 +1958,7 @@ void TacticalBattle::repair_ship(int i, int pct) {
 int TacticalBattle::self_destruct(int i) {
     const RecordTable& S = ships();
     i = s16(i);
-    if (layout_of(s_.combat.players).from_guardian(S.u8(i, sf::owner)) || i == 0 || S.u8(i, sf::drive) == 0) {
+    if (layout_of(s_.combat.players).from_guardian(S.u8(i, sf::owner)) || i == 0 || c_.is_base(i)) {
         return 0;
     }
     const int own = S.u8(i, sf::owner);
