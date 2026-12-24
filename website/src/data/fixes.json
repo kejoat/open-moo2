@@ -2834,6 +2834,72 @@
 			]
 		},
 		{
+			"id": "fix.combat.repaired_parts_work",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Repaired parts work again",
+				"de": "Reparierte Teile arbeiten wieder"
+			},
+			"sees": {
+				"en": "Repaired weapons, devices and shield generators do nothing.",
+				"de": "Reparierte Waffen, Geräte und Schildgeneratoren tun nichts."
+			},
+			"when": {
+				"en": "In every battle with a repair unit, an engineer or a people that repairs its ships by itself. After the battle lost weapons are missing until the ship is at an own colony.",
+				"de": "In jedem Kampf mit Reparatureinheit, Ingenieur oder einem Volk, das seine Schiffe selbst repariert. Nach dem Kampf fehlen verlorene Waffen, bis das Schiff an einer eigenen Kolonie ist."
+			},
+			"right": {
+				"en": "The help says that the repair unit restores the inner systems each turn and the whole ship after the battle; the manual names weapons and shields.",
+				"de": "Die Hilfe sagt, dass die Reparatureinheit jede Runde die inneren Systeme und nach dem Kampf das ganze Schiff wiederherstellt; das Handbuch nennt Waffen und Schilde."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "A weapon fires again from its first repaired point on, a device works again when all its points are back, a shield charges up again from the next round on. What was broken before the battle and every lost weapon comes back with the complete repair after it.",
+				"de": "Eine Waffe feuert ab dem ersten reparierten Punkt wieder, ein Gerät arbeitet mit allen Punkten wieder, ein Schild lädt sich ab der nächsten Runde wieder auf. Was schon vor dem Kampf defekt war und jede verlorene Waffe bringt die volle Reparatur danach zurück."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D34, D35, D36"
+			},
+			"issue": 749,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 749
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 750
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 751
+				}
+			]
+		},
+		{
 			"id": "fix.combat.screen_independent_rules",
 			"state": "switch",
 			"group": "combat",

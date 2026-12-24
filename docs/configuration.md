@@ -226,6 +226,7 @@ voice_volume = 100
 #  * fix.combat.out_of_range_reads: Ground battery shots are not lost
 #    fix.combat.planet_range: Same distance to a planet on all sides
 #    fix.combat.raid_last_system: Raids reach the last system
+#    fix.combat.repaired_parts_work: Repaired parts work again
 #    fix.combat.screen_independent_rules: Combat rules independent of the screen
 #    fix.combat.ship_without_shots: Unarmed ships are not passed over
 #    fix.combat.sphere_reach: Aim and blast of sphere weapons

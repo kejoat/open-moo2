@@ -1936,6 +1936,7 @@ void TacticalBattle::repair_ship(int i, int pct) {
             S.w16(i, cur, full ? top : hp + c);
         }
     };
+    const Combat::WeaponPoints weapons = c_.weapon_points(i);
     if (left > 0) {
         fix(sf::drive_hp, sf::drive_max, false);
     }
@@ -1951,6 +1952,7 @@ void TacticalBattle::repair_ship(int i, int pct) {
     for (int k = 0; k < 8 && left > 0; ++k) {
         fix(sf::special_hp + 2 * k, 0xEE + 2 * k, true);
     }
+    c_.parts_repaired(i, weapons);
 }
 
 // ---- self-destruct (0x28168) ---------------------------------------------------------------------------------------
