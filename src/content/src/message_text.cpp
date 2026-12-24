@@ -82,14 +82,37 @@ constexpr std::array kGerman{
     Template{"note-german-old",
              "Die deutschen Texte sind älter als die offiziellen von 1.31 ({0}); füge den offiziellen deutschen "
              "1.31-Patch als weitere Quelle hinzu, um die genauen 1.31-Texte zu bekommen."},
-    Template{"note-pre131",
-             "Das sind Daten der Ausgabe {0}, älter als das offizielle 1.31: {1} Dateien weichen von 1.31 ab, und {2} "
-             "Dateien eines englischen 1.31-Spiels fehlen; der Classic-Modus ist für 1.31-Daten gebaut, importiere "
-             "sie also nur, wenn du keine neuere Quelle hast."},
-    Template{"note-pre131-eg",
-             "Das sind Daten der Ausgabe {0}, älter als das offizielle 1.31: {1} Dateien weichen von 1.31 ab (zum "
-             "Beispiel {3}), und {2} Dateien eines englischen 1.31-Spiels fehlen; der Classic-Modus ist für "
-             "1.31-Daten gebaut, importiere sie also nur, wenn du keine neuere Quelle hast."},
+    Template{
+        "note-pre131",
+        "Deine Kopie ist: {0}. Sie ist älter als das offizielle 1.31, für das dieses Programm gemacht ist, geht aber "
+        "auch. Hast du den offiziellen 1.31-Patch, füge ihn jetzt oder später als weitere Quelle hinzu, dann wird "
+        "dein Spiel Version 1.31 ({1} Dateien weichen von 1.31 ab, und {2} Dateien eines englischen 1.31-Spiels "
+        "fehlen)."},
+    Template{
+        "note-pre131-eg",
+        "Deine Kopie ist: {0}. Sie ist älter als das offizielle 1.31, für das dieses Programm gemacht ist, geht aber "
+        "auch. Hast du den offiziellen 1.31-Patch, füge ihn jetzt oder später als weitere Quelle hinzu, dann wird "
+        "dein Spiel Version 1.31 ({1} Dateien weichen von 1.31 ab, zum Beispiel {3}, und {2} Dateien eines "
+        "englischen 1.31-Spiels fehlen)."},
+    // The official patch over an older copy (issue #584).
+    Template{"note-patched",
+             "Deine Kopie war: {0}. Darüber wurde gelegt: {1} ({2} Dateien ersetzt oder ergänzt). Dein Spiel ist jetzt "
+             "Version 1.31; deine Kopie selbst wurde nicht verändert."},
+    Template{"note-patched-other-texts",
+             "Den offiziellen Patch gibt es nur für die englischen und die deutschen Texte; die französischen, "
+             "italienischen und spanischen Texte bleiben die deiner Kopie."},
+    Template{"note-patched-english-old",
+             "Die englischen Texte sind noch die deiner Kopie; der offizielle englische 1.31-Patch bringt auch sie auf "
+             "1.31, jetzt oder später."},
+    Template{"note-patch-changed",
+             "{0} sieht aus wie: {1}. Diese Dateien fehlen aber oder sind nicht die offiziellen: {2}. Der Patch wurde "
+             "nicht über deine Kopie gelegt."},
+    Template{"note-patch-unknown",
+             "{0} ist keiner der offiziellen 1.31-Patches, die dieses Programm an ihren Dateien erkennt; das Archiv "
+             "wurde nicht über deine Kopie gelegt."},
+    Template{"note-patch-unfit",
+             "{0} passt nicht zu: {1} (zum Beispiel weil der Kopie die Sprache des Patches fehlt); der Patch wurde "
+             "nicht über deine Kopie gelegt."},
     Template{"note-damaged-taken", "{0} war in {1} beschädigt und wurde aus {2} genommen."},
     Template{"note-damaged-skipped", "{0} ist beschädigt und für dieses Spiel nicht nötig; sie wurde nicht kopiert."},
     Template{"note-damaged-kept",

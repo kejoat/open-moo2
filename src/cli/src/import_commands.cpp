@@ -165,6 +165,18 @@ void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, 
     }
     f.emplace_back(prefix + "damaged_files", std::to_string(d.damaged.size()));
     f.emplace_back(prefix + "damaged", damaged);
+    // Official 1.31 patches (issue #584): which one this is, its wrong files, and the ones an older copy can use.
+    std::string patches;
+    std::string wrong;
+    for (const c::PatchCheck& p : c::check_patches(table, d)) {
+        patches += (patches.empty() ? "" : ",") + p.id;
+        for (const std::string& name : p.wrong) {
+            wrong += (wrong.empty() ? "" : ",") + name;
+        }
+    }
+    f.emplace_back(prefix + "patch", patches);
+    f.emplace_back(prefix + "patch_wrong_files", wrong);
+    f.emplace_back(prefix + "wanted_patches", join(c::wanted_patches(table, d)));
     f.emplace_back(prefix + "importable", d.importable() && d.intact() && !d.is_patch() ? "yes" : "no");
 }
 
@@ -235,7 +247,8 @@ CommandResult run_command(const CommandContext& ctx) {
                                      "give the game folder with --source <folder>");
             }
         } else {
-            // The first source is the main one; the others may supply the English 1.31 text files (issue #34).
+            // The first game is the main source; the others may supply the English 1.31 text files (issue #34) or the
+            // official patch for an older copy (issue #584).
             for (const auto& s : o.sources) {
                 candidates.push_back(given_candidate(s));
             }
@@ -259,7 +272,11 @@ CommandResult run_command(const CommandContext& ctx) {
                 const c::ImportResult r = c::import_data(io, table);
                 Fields f;
                 f.emplace_back("source", r.source_label);
-                f.emplace_back("source_kind", std::string(c::to_string(cand.kind)));
+                // With a patch named first another source is the game, or the import that was there already.
+                const c::SourceKind kind = r.from_earlier_import   ? c::SourceKind::imported
+                                           : r.source == cand.root ? cand.kind
+                                                                   : given_candidate(r.source).kind;
+                f.emplace_back("source_kind", std::string(c::to_string(kind)));
                 add_detection(f, "", r.detection, table);
                 f.emplace_back("data_dir", c::to_utf8(r.data_dir));
                 f.emplace_back("dry_run", r.dry_run ? "yes" : "no");
@@ -268,6 +285,9 @@ CommandResult run_command(const CommandContext& ctx) {
                 f.emplace_back("removed", std::to_string(r.removed));
                 f.emplace_back("bytes_copied", std::to_string(r.bytes_copied));
                 f.emplace_back("manifest", r.dry_run ? "" : c::to_utf8(r.manifest_path));
+                f.emplace_back("patched_from", r.patched_from);
+                f.emplace_back("patch_source", r.patch_source);
+                f.emplace_back("patch_files", join(r.patch_files));
                 f.emplace_back("english_texts", r.english_texts);
                 f.emplace_back("english_texts_note", r.english_texts_note);
                 f.emplace_back("text_files_replaced", join(r.text_files_replaced));
@@ -375,15 +395,19 @@ void register_import_commands(Tool& tool) {
          .examples = "  openmoo2-tool import run\n"
                      "  openmoo2-tool import run --source \"D:\\Games\\Master of Orion 2\" --dry-run\n"
                      "  openmoo2-tool --json import run --data-dir ~/moo2-data\n"
+                     "  openmoo2-tool import run --source D:\\ --source \"C:\\Downloads\\patch.zip\"\n"
                      "\n--data-dir default: %APPDATA%\\OpenMOO2\\data or\n"
                      "~/.local/share/OpenMOO2/data ($OPENMOO2_DATA_DIR overrides). --dry-run only plans,\n"
                      "--allow-unknown imports an unrecognised or incomplete edition too. Only *.LBX files are\n"
                      "copied; the source is never changed; running it again skips what is already correct.\n"
-                     "\nSeveral --source: the first is the main source; the others only supply the English 1.31\n"
+                     "\nSeveral --source: the first game is the main source; the others only supply the English 1.31\n"
                      "text files when the main one (e.g. a French or German box CD) has the 1.30 ones. Without\n"
-                     "--source all found installs are used that way. An official 1.31 patch archive (.zip as\n"
-                     "distributed, or its extracted folder) works as such a further source (English patch: English\n"
-                     "texts, German patch: the German HGSTRNGS and GER_HELP); it is never the main source. The\n"
+                     "--source all found installs are used that way.\n"
+                     "\nOlder copy + official 1.31 patch = version 1.31: name both, in any order; the patch is its\n"
+                     ".zip archive or the unpacked folder. All its files replace the older ones in the imported data\n"
+                     "(patched_from, patch_files). The patch alone is laid over the game imported earlier. A changed\n"
+                     "patch, or one for a language the copy lacks, is not used, and a note says so. Next to a copy\n"
+                     "that is 1.31 already the patch only supplies its texts. The\n"
                      "result says which English text level the data has and where each text set came from\n"
                      "(english_texts, english_texts_source, german_texts, classic_texts_warning). While the\n"
                      "English texts are not 1.31, the first import prints a one-time Classic mode notice\n"

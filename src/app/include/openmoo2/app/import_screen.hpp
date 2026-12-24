@@ -40,6 +40,7 @@ enum class ImportButton : std::uint8_t {
     folder,
     image,
     drive,
+    patch,  // while a copy older than 1.31 is selected: the official patch for it
     remove,
     import_now,
     quit,
@@ -64,7 +65,8 @@ inline constexpr std::int32_t kBodyLine = 13;     // pixels per line of body tex
 inline constexpr std::int32_t kDetailLines = 10;  // lines of body text that fit into kDetail
 inline constexpr render::Size kSideButton{176, 30};
 inline constexpr render::Size kMainButton{200, 36};
-inline constexpr std::int32_t kButtonPad = 8;  // space left and right of a label inside a button
+inline constexpr render::Size kPatchButton{192, 36};  // between the two main buttons
+inline constexpr std::int32_t kButtonPad = 8;         // space left and right of a label inside a button
 // Where a button stands.
 [[nodiscard]] render::Rect button_rect(ImportButton button) noexcept;
 // Accessibility under the result of the first start: the box and its lines, 0 = the choice for colour blindness, then
@@ -111,6 +113,8 @@ private:
     // Line 0 goes to the next kind of colour blindness, the others flip a switch.
     void flip_access(std::size_t line);
     [[nodiscard]] std::string detail_text() const;
+    // The patches for entry `index`, as the last snapshot has them.
+    [[nodiscard]] EntryUpgrade upgrade_of(std::size_t index) const;
 
     ImportFlow& flow_;
     Language language_;

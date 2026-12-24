@@ -7,6 +7,7 @@ Only names and hashes go into the repo (CLAUDE.md rule 1). The sources are the o
         cd-1.1=<dir> cd-1.30=<dir> cd-1.31=<dir> installed-1.31-en=<dir> digital-1.40b-en=<dir> digital-1.31-de=<dir> \\
         installed-1.2-en=<dir> patch-1.31-en=<zip or dir> patch-1.31-de=<zip or dir>
 A source may also be an official patch archive (.zip): only its *.LBX entries are read (never executables).
+The patched editions (PATCHED) need no source: they are worked out from the older edition and the patches.
 The profile ids and their labels are fixed here; the order defines the bit of each profile in the mask.
 """
 import argparse
@@ -33,7 +34,38 @@ PROFILES = [
     # Official 1.31 patch archives (issue #63): only the LBX files; a patch is a source for text files, not a game.
     ("patch-1.31-en", "Official 1.31 patch, English (LBX files)", "en", "1.31", False),
     ("patch-1.31-de", "Official 1.31 patch, German (LBX files)", "de", "", False),
+    # Older editions with the official patch laid over them (issue #584): see PATCHED.
+    ("cd-1.1-patched-en", "Retail CD 1.1 with the official 1.31 patch (English)", "en", "1.31", False),
+    ("cd-1.30-patched-en", "Retail CD 1.30 with the official 1.31 patch (English)", "de", "1.31", False),
+    ("cd-1.30-patched-de", "Retail CD 1.30 with the official 1.31 patch (German)", "de", "1.30", False),
+    ("cd-1.30-patched-en-de", "Retail CD 1.30 with the official 1.31 patches (English and German)", "de", "1.31",
+     False),
+    ("installed-1.2-patched-en", "English 1.2 install with the official 1.31 patch (English)", "en", "1.31", False),
 ]
+
+# Patched edition -> the older edition and the patches laid over it, in this order.
+PATCHED = {
+    "cd-1.1-patched-en": ("cd-1.1", ["patch-1.31-en"]),
+    "cd-1.30-patched-en": ("cd-1.30", ["patch-1.31-en"]),
+    "cd-1.30-patched-de": ("cd-1.30", ["patch-1.31-de"]),
+    "cd-1.30-patched-en-de": ("cd-1.30", ["patch-1.31-en", "patch-1.31-de"]),
+    "installed-1.2-patched-en": ("installed-1.2-en", ["patch-1.31-en"]),
+}
+
+
+def add_patched(table: dict[tuple[str, int, str], int]) -> None:
+    """Sets the bits of the patched editions: the files of the older edition, replaced by those of the patches."""
+    bit_of = {pid: bit for bit, (pid, *_) in enumerate(PROFILES)}
+
+    def files_of(pid: str) -> dict[str, tuple[str, int, str]]:
+        return {key[0]: key for key, mask in table.items() if mask >> bit_of[pid] & 1}
+
+    for pid, (older, patches) in PATCHED.items():
+        files = files_of(older)
+        for patch in patches:
+            files.update(files_of(patch))
+        for key in files.values():
+            table[key] |= 1 << bit_of[pid]
 
 
 def sha256_file(path: Path) -> str:
@@ -63,12 +95,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--base", type=Path, help="existing table: its bits are kept for profiles without a source "
-                        "(add new profiles without the old media at hand)")
-    parser.add_argument("sources", nargs="+", help="<profile id>=<folder with the LBX files or a patch zip>")
+                        "(add new profiles without the old media at hand; no source at all: only the patched editions)")
+    parser.add_argument("sources", nargs="*", help="<profile id>=<folder with the LBX files or a patch zip>")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     given = dict(s.split("=", 1) for s in args.sources)
-    unknown = set(given) - {p[0] for p in PROFILES}
+    unknown = set(given) - {p[0] for p in PROFILES if p[0] not in PATCHED}
     if unknown:
         log.error("unknown profile ids %s; known: %s", sorted(unknown), [p[0] for p in PROFILES])
         return 2
@@ -81,14 +113,14 @@ def main() -> int:
             log.error("the profiles of %s (%s) are not a prefix of the script's list", args.base, old_ids)
             return 2
         for i, pid in enumerate(old_ids):
-            if pid not in given:
+            if pid not in given and pid not in PATCHED:
                 keep_mask |= 1 << i
         for name, size, digest, mask in re.findall(r'\{"([A-Z0-9_]+\.LBX)", (\d+)u, "([0-9a-f]{64})", 0x([0-9a-f]+)u\}', text):
             key = (name, int(size), digest)
             table[key] = table.get(key, 0) | (int(mask, 16) & keep_mask)
         table = {k: v for k, v in table.items() if v}
     for bit, (pid, *_) in enumerate(PROFILES):
-        if keep_mask >> bit & 1:
+        if keep_mask >> bit & 1 or pid in PATCHED:
             continue
         if pid not in given:
             log.error("no source folder given for profile %s", pid)
@@ -98,6 +130,7 @@ def main() -> int:
         log.info("%s: %d LBX in %s", pid, len(files), folder)
         for key in files:
             table[key] = table.get(key, 0) | (1 << bit)
+    add_patched(table)
     lines = [
         "// Generated by scripts/gen_edition_table.py: names, sizes and SHA-256 of the *.LBX files of the known editions",
         "// (no game data). {name, size, sha256, mask of the profiles in which the file occurs (bit = profile index)}.",
@@ -105,8 +138,9 @@ def main() -> int:
     ]
     lines += [f"//   bit {i}: {pid}: {label}" for i, (pid, label, *_) in enumerate(PROFILES)]
     lines.append("// Included inside a namespace of edition.cpp.")
+    older_of = {pid: PATCHED[pid][0] if pid in PATCHED else "" for pid, *_ in PROFILES}
     lines.append("constexpr ProfileRow kProfileRows[] = {")
-    lines += [f'    {{"{pid}", "{label}", "{lang}", "{texts}", {"true" if pre else "false"}}},'
+    lines += [f'    {{"{pid}", "{label}", "{lang}", "{texts}", {"true" if pre else "false"}, "{older_of[pid]}"}},'
               for pid, label, lang, texts, pre in PROFILES]
     lines += ["};", "constexpr FileRow kFileRows[] = {"]
     for (name, size, digest), mask in sorted(table.items()):

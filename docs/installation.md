@@ -8,8 +8,10 @@ the first start and afterwards runs from its own verified copy of the data files
 ## Which copies work
 
 The English and German retail CDs, the current GOG and Steam versions, and installs updated with the community
-1.50 patch. Older versions than 1.31 (the retail CDs carry 1.30) import too; the Remake mode runs with them, the Classic
-mode is built for 1.31 and says so after the import (the official 1.31 patch can be added as a further source). The
+1.50 patch. Version 1.31, the last official one, is what the program is made for. An older copy (1.1, 1.2, 1.30)
+together with the official 1.31 patch becomes version 1.31 during the import; nothing has to be installed, and your
+copy itself is not changed. Without the patch an older copy imports as it is, and you can add the patch later.
+OpenMOO2 does not contain the patch: its files belong to the publisher. The
 screen tells you what it found, what is missing and what that means; a copy it does not recognise is refused with the
 reason instead of being imported half.
 
@@ -56,9 +58,15 @@ Start OpenMOO2. Without imported game data it opens the **import screen** (also 
    than *with differences* (another version, a patch, a modification: that still imports). A damaged copy cannot be
    imported alone: add a second copy that has those files in good order (the disc, another install) and the import
    takes exactly those files from it; the list says so ("ready, damaged files are replaced").
+   **An older copy:** when the selected copy is older than 1.31, the button **Patch 1.31...** (P) appears. Choose the
+   archive of the official patch there, or its unpacked folder with **Folder...**; the copy is then marked *ready,
+   becomes version 1.31*, and the import lays the patch over it by itself. The patch comes in English and German: the
+   English one fits every older copy, the German one a copy with German texts; a German box with version 1.30 can take
+   both. A patch with changed or missing files, or one for another language, is not used, and the screen says why.
 3. **Import** (Enter) copies and verifies the files of the selected copy into the program's own data folder; the other
    ready copies in the list supply the exact English 1.31 texts where the selected one has older ones. A bar shows the
    progress; **Stop** (Esc) ends it, what is copied stays and a new import carries on from there.
+   If a game was imported before, it stays whole until all new files are there and checked.
 4. When it is done, **Start the game** (Enter) goes to the main menu. A failed import names the file and the reason;
    **Back** returns to the list.
 
@@ -69,7 +77,8 @@ language), and so does everything the importer says itself (errors, notes, diffe
 
 **Another copy later.** In the Remake, the settings screen (F10, group "Game") has the row **Other copy of the game...**.
 It asks first: the running game is saved to the auto-save slot (when a game is running), then the import screen opens
-over the game, in the same window. **Cancel** (Esc) goes back with nothing changed. After an import the only way on is
+over the game, in the same window. If the game you imported is older than 1.31, it stands first in the list: add the
+patch, press **Import**, and it becomes version 1.31; the disc is not needed again. **Cancel** (Esc) goes back with nothing changed. After an import the only way on is
 **Restart the game**: the program restarts with the new data and plays the start-up videos as usual (unless switched
 off). The same screen is `--import-screen` on the command line.
 

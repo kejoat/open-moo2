@@ -6,11 +6,14 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <format>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
+#include <thread>
 
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -94,6 +97,8 @@ std::string manifest_text(const Manifest& m) {
     t += std::format("  \"community_patch\": {},\n", jstr(m.community_patch));
     t += std::format("  \"english_texts\": {},\n", jstr(m.english_texts));
     t += std::format("  \"text_source\": {},\n", jstr(m.text_source));
+    t += std::format("  \"patched_from\": {},\n", jstr(m.patched_from));
+    t += std::format("  \"patch_source\": {},\n", jstr(m.patch_source));
     std::string langs;
     for (const std::string& l : m.languages) {
         langs += (langs.empty() ? "" : ", ") + jstr(l);
@@ -275,6 +280,10 @@ Manifest read_manifest(const fs::path& data_dir) {
             m.english_texts = field(line, "english_texts");
         } else if (line.find("\"text_source\"") != std::string::npos) {
             m.text_source = field(line, "text_source");
+        } else if (line.find("\"patched_from\"") != std::string::npos) {
+            m.patched_from = field(line, "patched_from");
+        } else if (line.find("\"patch_source\"") != std::string::npos) {
+            m.patch_source = field(line, "patch_source");
         } else if (line.find("\"languages\"") != std::string::npos) {
             std::istringstream ss(line.substr(line.find('[') + 1));
             std::string tok;
@@ -351,6 +360,9 @@ Target check_target(const fs::path& dir) {
             continue;  // written by the system's file manager
         }
         std::error_code type_ec;
+        if ((name == kStagedFolder || name == kReplacedFolder) && it->is_directory(type_ec)) {
+            continue;  // an exchange that was broken off
+        }
         if (!import_writes(name) || !it->is_regular_file(type_ec)) {
             refuse_target(dir, name);
         }
@@ -363,7 +375,289 @@ Target check_target(const fs::path& dir) {
     return empty ? Target::fresh : Target::unfinished;
 }
 
+// A file of the import: what it is called, where it comes from, what it is.
+struct Planned {
+    std::string name{};
+    fs::path path{};
+    std::uint64_t size = 0;
+    std::string sha256{};
+    bool known = false;
+};
+
+// Puts a file into the plan, in place of the one of the same name.
+void put(std::vector<Planned>& plan, Planned item) {
+    if (const auto at = std::ranges::find_if(plan, [&](const Planned& p) { return p.name == item.name; });
+        at != plan.end()) {
+        *at = std::move(item);
+    } else {
+        plan.push_back(std::move(item));
+    }
+}
+
+// Not a game but something that goes with one: an official patch, whole or not, or an archive that is no game.
+bool is_patch_source(const EditionTable& table, const PreparedSource& source, const Detection& d) {
+    return d.is_patch() || (!d.importable() && (source.from_archive || !check_patches(table, d).empty()));
+}
+
+// "a; b" for labels.
+void add_label(std::string& to, const std::string& label) {
+    to += (to.empty() ? "" : "; ") + label;
+}
+
+// What laying the official patches over the older copy did.
+struct PatchRun {
+    std::vector<PreparedSource> keep{};         // the patches' scratch folders, until everything is copied
+    std::vector<fs::path> done{};               // sources that are dealt with: not looked at for texts again
+    std::map<std::string, std::string> from{};  // file -> label of the source it was taken from
+};
+
+// Issue #584: lays the official 1.31 patches among the further sources over the older copy in `plan`, file by file as
+// the patch does in an installed game. Only a complete patch with the known hashes, in a language the copy has, and
+// only if a known 1.31 edition comes out; otherwise the plan stays as it is and a note says why.
+template <class AddNote>
+PatchRun lay_patches(const ImportOptions& options, const EditionTable& table, std::vector<Planned>& plan,
+                     ImportResult& r, const AddNote& add_note) {
+    PatchRun run;
+    const std::string older_label = r.detection.edition_label;
+    const std::string older_id = r.detection.edition_id;
+    for (const fs::path& other : options.text_sources) {
+        std::error_code ec;
+        if (is_disc_image_path(other) || fs::weakly_canonical(other, ec) == fs::weakly_canonical(options.source, ec)) {
+            continue;  // a patch comes as an archive or a folder
+        }
+        PreparedSource source;
+        Detection found;
+        try {
+            PrepareOptions po;
+            po.scratch_dir = options.scratch_dir;
+            po.progress = options.progress;
+            po.on_file = options.on_file;
+            source = prepare_source(other, po);
+            constexpr std::size_t kMostPatchFiles = 60;  // a folder with more is a game: not hashed for nothing
+            std::size_t archives = 0;
+            for (fs::directory_iterator it(source.root, ec), end; !ec && it != end; it.increment(ec)) {
+                archives += to_upper_ascii(to_utf8(it->path().extension())) == ".LBX" ? 1U : 0U;
+            }
+            if (archives > kMostPatchFiles) {
+                continue;
+            }
+            found = detect(source.root, table, {}, options.on_file);
+        } catch (const ImportError& e) {
+            if (e.code() == "cancelled") {
+                throw;
+            }
+            OPENMOO2_LOG_DEBUG("content", "no patch in {}: {}", log::path_str(other), log::untrusted(e.what()));
+            continue;  // the search for texts says what is wrong with this source
+        }
+        const std::vector<PatchCheck> patches = check_patches(table, found);
+        if (patches.empty() && source.from_archive && !found.importable()) {
+            add_note({"note-patch-unknown",
+                      {source.label},
+                      std::format("'{}' is not one of the official 1.31 patches this program knows by their files; it "
+                                  "was not laid over your copy",
+                                  source.label)});
+        }
+        bool used = false;
+        for (const PatchCheck& patch : patches) {
+            if (!patch.complete()) {
+                const std::string names = join_names({patch.wrong.begin(), patch.wrong.end()});
+                add_note({"note-patch-changed",
+                          {source.label, patch.label, names},
+                          std::format("'{}' looks like '{}', but these files are missing or are not the official "
+                                      "ones: {}; the patch was not laid over your copy",
+                                      source.label, patch.label, names)});
+                continue;
+            }
+            run.done.push_back(other);
+            const auto unfit = [&] {
+                add_note({"note-patch-unfit",
+                          {patch.label, older_label},
+                          std::format("'{}' does not fit '{}' (for example because the copy does not have the patch's "
+                                      "language); it was not laid over your copy",
+                                      patch.label, older_label)});
+            };
+            if (patch.language != "en" &&
+                std::ranges::find(r.detection.languages, patch.language) == r.detection.languages.end()) {
+                unfit();
+                continue;
+            }
+            // The outcome first, on paper: it has to be a 1.31 edition the program knows.
+            std::vector<Planned> next = plan;
+            std::vector<std::string> changed;
+            for (const SourceFile& f : found.files) {
+                const auto have = std::ranges::find_if(plan, [&](const Planned& p) { return p.name == f.name; });
+                if (!edition_has(table, patch.id, f.name) || (have != plan.end() && have->sha256 == f.sha256)) {
+                    continue;
+                }
+                put(next, {f.name, f.path, f.size, f.sha256, true});
+                changed.push_back(f.name);
+            }
+            std::vector<SourceFile> files;
+            for (const Planned& p : next) {
+                files.push_back({p.name, p.path, p.size, p.sha256, p.known, {}, {}});
+            }
+            Detection outcome = identify(r.detection.data_root, std::move(files), table);
+            if (!outcome.importable() || outcome.pre_131 || outcome.is_patch()) {
+                OPENMOO2_LOG_INFO("content", "patch {} not used: the outcome would be '{}' ({})", patch.id,
+                                  outcome.edition_id, to_string(outcome.match));
+                unfit();
+                continue;
+            }
+            if (changed.empty()) {
+                continue;  // the copy has all of them already
+            }
+            OPENMOO2_LOG_INFO("content", "patch {} laid over '{}': {} files, now '{}'", patch.id, older_id,
+                              changed.size(), outcome.edition_id);
+            plan = std::move(next);
+            outcome.community_patch = r.detection.community_patch;
+            outcome.community_patch_build = r.detection.community_patch_build;
+            outcome.community_patch_folder = r.detection.community_patch_folder;
+            outcome.community_patch_lbx = r.detection.community_patch_lbx;
+            r.detection = std::move(outcome);
+            r.patched_from = older_label;
+            r.patches.push_back(patch.label);
+            for (const std::string& name : changed) {
+                run.from[name] = source.label;
+            }
+            used = true;
+        }
+        if (used) {
+            add_label(r.patch_source, source.label);
+            run.keep.push_back(std::move(source));
+        }
+    }
+    for (const auto& [name, label] : run.from) {
+        r.patch_files.push_back(name);
+    }
+    if (!r.patches.empty()) {
+        std::string names;
+        for (const std::string& p : r.patches) {
+            add_label(names, p);
+        }
+        add_note({"note-patched",
+                  {older_label, names, std::to_string(r.patch_files.size())},
+                  std::format("Your copy was: {}. Laid over it: {} ({} files replaced or added). Your game is now "
+                              "version 1.31; your copy itself was not changed.",
+                              older_label, names, r.patch_files.size())});
+        const auto other_text = [](const std::string& l) { return l == "fr" || l == "it" || l == "es"; };
+        if (std::ranges::any_of(r.detection.languages, other_text)) {
+            add_note({"note-patched-other-texts",
+                      {},
+                      "the official patch exists for the English and the German texts only; the French, Italian and "
+                      "Spanish texts stay those of your copy"});
+        }
+    }
+    return run;
+}
+
+// Renames; a file that another program holds for a moment (a virus scanner) gets some more tries.
+void move_file(const fs::path& from, const fs::path& to) {
+    std::error_code ec;
+    for (int attempt = 0; attempt < 5; ++attempt) {
+        ec.clear();
+        fs::rename(from, to, ec);
+        if (!ec) {
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    throw ImportError("io-error",
+                      std::format("cannot rename '{}' to '{}': {}", to_utf8(from), to_utf8(to), ec.message()),
+                      "cannot-rename", {to_utf8(from), to_utf8(to), ec.message()});
+}
+
+// The files the manifest of `dir` lists; names that would leave the folder are left out.
+std::set<std::string> listed_files(const Manifest& m) {
+    std::set<std::string> out;
+    for (const ManifestFile& f : m.files) {
+        if (f.name.find_first_of("/\\:") == std::string::npos && f.name.ends_with(".LBX")) {
+            out.insert(f.name);
+        }
+    }
+    return out;
+}
+
+// Exchanges the data: the staged files (complete and checked: their manifest is there) take the places of the old ones,
+// files the new import does not have go, the new manifest last. Anything that fails puts the old import back. Works
+// also when an earlier exchange stopped in the middle. Returns how many old files went without a new one.
+std::size_t exchange_data(const fs::path& dir) {
+    const fs::path stage = dir / std::string(kStagedFolder);
+    const fs::path old = dir / std::string(kReplacedFolder);
+    const std::string manifest{kManifestName};
+    const std::set<std::string> now = listed_files(read_manifest(stage));
+    std::set<std::string> before;
+    bool before_known = false;
+    try {
+        before = listed_files(read_manifest(dir));
+        before_known = true;
+    } catch (const ImportError& e) {
+        OPENMOO2_LOG_DEBUG("content", "exchange without an earlier manifest: {}", log::untrusted(e.what()));
+    }
+    std::error_code ec;
+    std::size_t gone = 0;
+    try {
+        fs::create_directories(old, ec);
+        for (const std::string& name : now) {
+            if (!fs::exists(stage / name)) {
+                continue;  // it was right already, or it has its place
+            }
+            if (fs::exists(dir / name)) {
+                move_file(dir / name, old / name);
+            }
+            move_file(stage / name, dir / name);
+        }
+        for (const std::string& name : before) {
+            if (!now.contains(name) && fs::exists(dir / name)) {
+                move_file(dir / name, old / name);
+                ++gone;
+            }
+        }
+        move_file(stage / manifest, dir / manifest);
+    } catch (const std::exception& e) {
+        OPENMOO2_LOG_WARN("content", "the new data could not take its place, the old one goes back: {}",
+                          log::untrusted(e.what()));
+        for (const std::string& name : now) {
+            const bool replaced = fs::is_regular_file(old / name, ec);
+            if (!fs::exists(stage / name, ec) && (replaced || (before_known && !before.contains(name)))) {
+                fs::rename(dir / name, stage / name, ec);
+            }
+        }
+        for (const std::string& name : before) {
+            if (fs::is_regular_file(old / name, ec)) {
+                fs::rename(old / name, dir / name, ec);
+            }
+        }
+        fs::remove(stage / manifest, ec);  // a new import goes on with the staged files, nothing does it by itself
+        fs::remove(old, ec);               // only when it is empty: nothing of the old import is lost
+        throw;
+    }
+    fs::remove_all(old, ec);
+    fs::remove_all(stage, ec);
+    if (ec) {
+        OPENMOO2_LOG_WARN("content", "cannot remove '{}': {}", log::path_str(stage), ec.message());
+    }
+    return gone;
+}
+
 }  // namespace
+
+bool finish_staged_import(const fs::path& data_dir) {
+    std::error_code ec;
+    const fs::path stage = data_dir / std::string(kStagedFolder);
+    if (!fs::is_regular_file(stage / std::string(kManifestName), ec)) {
+        return false;
+    }
+    try {
+        (void)read_manifest(stage);
+    } catch (const ImportError& e) {  // not written by an import that got this far: the old data stays
+        OPENMOO2_LOG_WARN("content", "the waiting import is not usable: {}", log::untrusted(e.what()));
+        fs::remove(stage / std::string(kManifestName), ec);
+        return false;
+    }
+    OPENMOO2_LOG_INFO("content", "an exchange of the data in {} was broken off: finishing it", log::path_str(data_dir));
+    (void)exchange_data(data_dir);
+    return true;
+}
 
 ImportResult import_data(const ImportOptions& options, const EditionTable& table) {
     OPENMOO2_LOG_SCOPE("content::import_data", "source={} dry_run={}", to_utf8(options.source), options.dry_run);
@@ -386,12 +680,71 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         own = prepare_source(options.source, prepare);
     }
     const PreparedSource& primary = options.prepared != nullptr ? *options.prepared : own;
+    r.source = options.source;
     OPENMOO2_LOG_DEBUG("content", "main source: {}", primary.label);
     const fs::path root = primary.root;
     r.source_label = primary.label;
     r.detection =
         options.detection != nullptr ? *options.detection : detect(root, table, options.progress, options.on_file);
-    const Detection& d = r.detection;
+    // A patch named first: the first game among the other sources is the main one, else the game imported earlier.
+    if (is_patch_source(table, primary, r.detection)) {
+        std::optional<fs::path> game;
+        PreparedSource game_source;
+        Detection game_found;
+        std::optional<ImportError> unreadable;
+        for (const fs::path& other : options.text_sources) {
+            try {
+                PreparedSource candidate = prepare_source(other, prepare);
+                Detection found = detect(candidate.root, table, options.progress, options.on_file);
+                if (is_patch_source(table, candidate, found) || (game && !found.importable())) {
+                    continue;
+                }
+                game = other;
+                game_source = std::move(candidate);
+                game_found = std::move(found);
+                if (game_found.importable()) {
+                    break;
+                }
+            } catch (const ImportError& e) {
+                if (e.code() == "cancelled") {
+                    throw;
+                }
+                if (!unreadable) {
+                    unreadable = e;
+                }
+            }
+        }
+        if (!game && unreadable) {
+            throw *unreadable;
+        }
+        if (!game && !check_patches(table, r.detection).empty()) {
+            if (!options.dry_run) {
+                finish_staged_import(r.data_dir);
+            }
+            std::error_code have_ec;
+            if (fs::is_regular_file(r.data_dir / std::string(kManifestName), have_ec)) {
+                game = r.data_dir;
+                game_source = prepare_source(r.data_dir, prepare);
+                game_found = detect(game_source.root, table, options.progress, options.on_file);
+            }
+        }
+        if (game) {
+            OPENMOO2_LOG_INFO("content", "'{}' is a patch, the game is '{}'", log::path_str(options.source),
+                              log::path_str(*game));
+            ImportOptions turned = options;
+            turned.source = *game;
+            turned.prepared = &game_source;
+            turned.detection = &game_found;
+            turned.text_sources = {options.source};
+            for (const fs::path& other : options.text_sources) {
+                if (other != *game) {
+                    turned.text_sources.push_back(other);
+                }
+            }
+            return import_data(turned, table);
+        }
+    }
+    const Detection d = r.detection;  // of the main source; r.detection changes when a patch is laid over it
     // Refusals: unknown edition, a patch without a game, or a target that overlaps the source or holds other files.
     if (!d.importable() && !options.allow_unknown) {
         const std::string best = d.scores.empty() ? "none" : table.profiles[d.scores.front().profile].id;
@@ -412,25 +765,32 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                                       primary.label, d.edition_label),
                           "patch-only-source", {primary.label, d.edition_label});
     }
-    if (inside(r.data_dir, root) || inside(root, r.data_dir)) {
+    // The game imported earlier may be the main source (a patch is added later): what stays is not touched.
+    std::optional<Manifest> earlier;
+    if (inside(r.data_dir, root) && inside(root, r.data_dir)) {
+        try {
+            earlier = read_manifest(r.data_dir);
+        } catch (const ImportError& e) {
+            OPENMOO2_LOG_DEBUG("content", "the source is the data folder, without an import: {}",
+                               log::untrusted(e.what()));
+        }
+    }
+    r.from_earlier_import = earlier.has_value();
+    if (!earlier && (inside(r.data_dir, root) || inside(root, r.data_dir))) {
         throw ImportError("target-inside-source",
                           std::format("the data folder '{}' and the source '{}' must not "
                                       "contain each other",
                                       to_utf8(r.data_dir), to_utf8(root)),
                           "target-inside-source", {to_utf8(r.data_dir), to_utf8(root)});
     }
+    if (!options.dry_run) {
+        finish_staged_import(r.data_dir);
+    }
     const Target target = check_target(r.data_dir);
     OPENMOO2_LOG_DEBUG("content", "data folder {}: {}", log::path_str(r.data_dir),
                        target == Target::ours ? "from an import" : (target == Target::fresh ? "new" : "unfinished"));
 
     // The plan: every file of the main source; the English text files may come from another source.
-    struct Planned {
-        std::string name{};
-        fs::path path{};
-        std::uint64_t size = 0;
-        std::string sha256{};
-        bool known = false;
-    };
     std::vector<Planned> plan;
     // Damaged files (issue #292) are not copied from this source: the ones the edition needs are looked for in the
     // further sources, the others are left out.
@@ -457,12 +817,26 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         return it != plan.end() && is_official_131_text(table, name, it->sha256);
     };
 
+    // An older copy: the whole official patch is laid over it (issue #584).
+    PatchRun patched;
+    if (d.importable() && older_origin(table, d)) {
+        patched = lay_patches(options, table, plan, r, add_note);
+        for (const auto& [name, label] : patched.from) {
+            if (damaged_need.erase(name) != 0) {
+                r.damaged_replaced.push_back(name);
+            }
+        }
+    }
+    // With the English patch the English texts are those of 1.31, also the files that the patch leaves as they are.
+    const bool english_patched = r.detection.importable() && older_origin(table, r.detection) && !r.detection.pre_131 &&
+                                 r.detection.english_texts == "1.31";
+
     // Text files that are not the official 1.31 ones yet. The six English ones are always wanted; the German ones
     // only if the main source has them (an English game has none).
     std::set<std::string> lacking;
     std::set<std::string> lacking_english;
     for (const std::string_view name : english_text_files()) {
-        if (!verified(name)) {
+        if (!verified(name) && (!english_patched || edition_has(table, "patch-1.31-en", name))) {
             lacking.insert(std::string(name));
             lacking_english.insert(std::string(name));
         }
@@ -485,6 +859,15 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     for (const std::string& name : german_present) {
         origin[name] = primary.label;
     }
+    for (const auto& [name, label] : patched.from) {
+        if (const auto text = origin.find(name); text != origin.end()) {
+            text->second = label;
+            r.text_files_replaced.push_back(name);
+        }
+    }
+    if (!r.text_files_replaced.empty()) {
+        r.text_source = r.patch_source;
+    }
     // Further sources give official 1.31 texts and good copies of damaged files.
     std::vector<PreparedSource> donors;  // keep their scratch folders until everything is copied
     for (const fs::path& other : options.text_sources) {
@@ -494,6 +877,9 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         std::error_code ec;
         if (fs::weakly_canonical(other, ec) == fs::weakly_canonical(options.source, ec)) {
             continue;
+        }
+        if (std::ranges::find(patched.done, other) != patched.done.end()) {
+            continue;  // a complete patch: laid over the copy, or a note says why not
         }
         PrepareOptions po;
         po.scratch_dir = options.scratch_dir;
@@ -523,11 +909,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                     continue;
                 }
                 Planned item{name, it->path(), static_cast<std::uint64_t>(it->file_size(e2)), sha, true};
-                if (const auto at = find_planned(name); at != plan.end()) {
-                    *at = std::move(item);
-                } else {
-                    plan.push_back(std::move(item));
-                }
+                put(plan, std::move(item));
                 if (repairs) {
                     repaired = true;
                     damaged_need.erase(name);
@@ -596,7 +978,8 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     std::ranges::sort(r.text_files_replaced);
     std::sort(r.damaged_replaced.begin(), r.damaged_replaced.end());
     std::ranges::sort(plan, [](const Planned& a, const Planned& b) { return a.name < b.name; });
-    r.english_texts = lacking_english.empty() ? "1.31" : (d.english_texts.empty() ? "unknown" : d.english_texts);
+    r.english_texts =
+        lacking_english.empty() ? "1.31" : (r.detection.english_texts.empty() ? "unknown" : r.detection.english_texts);
     r.classic_texts_warning = r.english_texts != "1.31";
     const auto origins = [&](auto names_begin, auto names_end) {
         std::string joined;
@@ -613,13 +996,19 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     if (!german_present.empty()) {
         r.german_texts = lacking_german.empty() ? "1.31" : "1.30";
         r.german_texts_source = origins(german_present.begin(), german_present.end());
-        if (!lacking_german.empty()) {
+        if (!lacking_german.empty() && !r.detection.pre_131) {  // for an older copy the note about it says enough
             add_note({"note-german-old",
                       {join_names(lacking_german)},
                       std::format("the German texts are older than the official 1.31 ones ({}); add the "
                                   "official German 1.31 patch as another --source to get the exact 1.31 texts",
                                   join_names(lacking_german))});
         }
+    }
+    if (!r.patches.empty() && !lacking_english.empty()) {
+        add_note({"note-patched-english-old",
+                  {},
+                  "the English texts are still those of your copy; the official English 1.31 patch brings them to 1.31 "
+                  "too, now or later"});
     }
     const bool patch_given = std::ranges::any_of(
         options.text_sources, [](const fs::path& src) { return to_upper_ascii(to_utf8(src.extension())) == ".ZIP"; });
@@ -651,30 +1040,48 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     r.english_texts_note = r.english_texts_message.text;
     OPENMOO2_LOG_DEBUG("content", "texts: English {}, German '{}', {} files from further sources", r.english_texts,
                        r.german_texts, r.text_files_replaced.size());
-    if (d.pre_131) {
+    if (r.detection.pre_131) {
         std::string differ;
-        for (std::size_t i = 0; i < d.differs_from_131.size() && i < 8; ++i) {
-            differ += (differ.empty() ? "" : ", ") + d.differs_from_131[i];
+        for (std::size_t i = 0; i < r.detection.differs_from_131.size() && i < 8; ++i) {
+            differ += (differ.empty() ? "" : ", ") + r.detection.differs_from_131[i];
         }
-        add_note({differ.empty() ? "note-pre131" : "note-pre131-eg",
-                  {d.edition_id, std::to_string(d.differs_from_131.size()), std::to_string(d.missing_for_131.size()),
-                   differ},
-                  std::format("this is {} data, older than the official 1.31: {} files differ from 1.31{}{}, and {} "
-                              "files of an English 1.31 game are missing; the remake's Classic mode is built for "
-                              "1.31 data, so import it only if you have no newer source",
-                              d.edition_id, d.differs_from_131.size(), differ.empty() ? "" : " (e.g. ",
-                              differ.empty() ? "" : differ + ")", d.missing_for_131.size())});
+        // First of the notes: it is what the player should know about this copy.
+        Message older{
+            differ.empty() ? "note-pre131" : "note-pre131-eg",
+            {r.detection.edition_label, std::to_string(r.detection.differs_from_131.size()),
+             std::to_string(r.detection.missing_for_131.size()), differ},
+            std::format("Your copy is: {}. It is older than the official 1.31, the version this program is made "
+                        "for. It works too; if you have the official 1.31 patch, add it as a further source, "
+                        "now or later, and your game becomes version 1.31 ({} files differ from 1.31{}{}, and "
+                        "{} files of an English 1.31 game are missing).",
+                        r.detection.edition_label, r.detection.differs_from_131.size(),
+                        differ.empty() ? "" : ", for example ", differ, r.detection.missing_for_131.size())};
+        r.notes.insert(r.notes.begin(), older.text);
+        r.note_messages.insert(r.note_messages.begin(), std::move(older));
     }
 
     Manifest m;
-    m.source = primary.label;
-    m.edition_id = d.edition_id;
-    m.edition_label = d.edition_label;
-    m.match = std::string(to_string(d.match));
-    m.community_patch = d.community_patch;
-    m.languages = d.languages;
+    m.source = earlier ? earlier->source : primary.label;
+    m.edition_id = r.detection.edition_id;
+    m.edition_label = r.detection.edition_label;
+    m.match = std::string(to_string(r.detection.match));
+    m.community_patch = earlier ? earlier->community_patch : d.community_patch;
+    m.languages = r.detection.languages;
     m.english_texts = r.english_texts;
     m.text_source = r.text_source;
+    m.patched_from = r.patched_from.empty() ? "" : d.edition_id;
+    m.patch_source = r.patch_source;
+    if (earlier) {  // what was known about it stays known
+        m.text_source = m.text_source.empty() ? earlier->text_source : m.text_source;
+        m.patched_from = earlier->patched_from.empty() ? m.patched_from : earlier->patched_from;
+        if (!earlier->patch_source.empty()) {
+            std::string both = earlier->patch_source;
+            if (!m.patch_source.empty()) {
+                add_label(both, m.patch_source);
+            }
+            m.patch_source = both;
+        }
+    }
 
     // Without manifest and mark: an older version's unfinished import has a *.part file or lacks files, and what is
     // there equals the source. A complete or different set of archives may be the player's own copy.
@@ -721,6 +1128,20 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                              "The next import goes on from here and removes this file.\n");
         }
     }
+    // Over an earlier import the new files are staged first: the old data stays whole until all of them are checked.
+    std::error_code had_ec;
+    const bool replaces =
+        target == Target::ours && fs::is_regular_file(r.manifest_path, had_ec) && !fs::is_regular_file(mark, had_ec);
+    const fs::path stage = r.data_dir / std::string(kStagedFolder);
+    if (replaces && !options.dry_run) {
+        fs::create_directories(stage, ec);
+        if (ec) {
+            throw ImportError("io-error",
+                              std::format("cannot create the data folder '{}': {}", to_utf8(stage), ec.message()),
+                              "cannot-create-data", {to_utf8(stage), ec.message()});
+        }
+    }
+    std::set<std::string> staged;
     // Copy what differs and read every copy back.
     OPENMOO2_LOG_DEBUG("content", "plan: {} files", plan.size());
     std::size_t done = 0;
@@ -728,14 +1149,19 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         if (options.on_file) {
             options.on_file(f.name);
         }
-        const fs::path dest = r.data_dir / f.name;
+        const fs::path place = r.data_dir / f.name;
+        const fs::path dest = replaces ? stage / f.name : place;
         const std::string& sha = f.sha256;
         ++r.files;
         r.bytes_total += f.size;
-        if (file_is(dest, f.size, sha)) {
+        if (file_is(place, f.size, sha)) {
             ++r.skipped;
+        } else if (replaces && file_is(dest, f.size, sha)) {  // staged by an import that was stopped
+            ++r.skipped;
+            staged.insert(f.name);
         } else {
             ++r.copied;
+            staged.insert(f.name);
             r.bytes_copied += f.size;
             if (!options.dry_run) {
                 // Room first: a full disk is found before anything is written, with the numbers.
@@ -776,29 +1202,22 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     }
 
     if (!options.dry_run) {
-        // Files of an earlier import that this source does not have: only ours (listed in the old manifest) go.
-        try {
-            const Manifest old = read_manifest(r.data_dir);
-            std::set<std::string> now;
-            for (const ManifestFile& f : m.files) {
-                now.insert(f.name);
-            }
-            for (const ManifestFile& f : old.files) {
-                if (!now.contains(f.name) && f.name.find_first_of("/\\") == std::string::npos) {
-                    std::error_code e2;
-                    if (fs::remove(r.data_dir / f.name, e2)) {
-                        ++r.removed;
-                    }
-                    if (e2) {
-                        OPENMOO2_LOG_WARN("content", "cannot remove '{}' of an earlier import: {}",
-                                          log::untrusted(f.name), e2.message());
-                    }
+        if (replaces) {
+            // Files that an import of something else left in the waiting folder are not part of this one.
+            std::vector<fs::path> strangers;
+            for (fs::directory_iterator it(stage, ec), end; !ec && it != end; it.increment(ec)) {
+                if (!staged.contains(to_utf8(it->path().filename()))) {
+                    strangers.push_back(it->path());
                 }
             }
-        } catch (const ImportError& e) {
-            OPENMOO2_LOG_DEBUG("content", "no earlier manifest to clean up: {}", log::untrusted(e.what()));
+            for (const fs::path& p : strangers) {
+                fs::remove_all(p, ec);
+            }
+            write_atomically(stage / std::string(kManifestName), manifest_text(m));
+            r.removed = exchange_data(r.data_dir);
+        } else {
+            write_atomically(r.manifest_path, manifest_text(m));
         }
-        write_atomically(r.manifest_path, manifest_text(m));
         fs::remove(mark, ec);
     }
     OPENMOO2_LOG_INFO("content", "import {}: {} files, {} copied, {} skipped, {} removed into {}",

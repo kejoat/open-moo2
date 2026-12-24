@@ -15,6 +15,7 @@
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/error.hpp"
+#include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/png.hpp"
@@ -147,6 +148,11 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
         }
         OPENMOO2_LOG_INFO("app", "no import screen: {}", e.what());
         return FirstStart::not_needed;
+    }
+    try {
+        (void)content::finish_staged_import(data_dir);  // an exchange of the data that was broken off (#584)
+    } catch (const std::exception& e) {
+        OPENMOO2_LOG_WARN("app", "the broken off import stays undone: {}", log::untrusted(e.what()));
     }
     const content::DataState state = content::data_state(data_dir, options.data_dir.empty());
     if (!first_start_wanted(options, state, !content::environment_variable("OPENMOO2_DATA_DIR").empty())) {

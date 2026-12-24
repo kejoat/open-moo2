@@ -22,6 +22,7 @@ struct ImportLabels {
     std::string_view add_folder;  // button labels; the hot key is the letter named in *_key
     std::string_view add_image;
     std::string_view add_drive;
+    std::string_view add_patch;  // shown while a copy older than 1.31 is selected
     std::string_view remove;
     std::string_view import_now;
     std::string_view quit;
@@ -37,6 +38,7 @@ struct ImportLabels {
     char folder_key;
     char image_key;
     char drive_key;
+    char patch_key;
     std::string_view empty_searching;  // the list while the program looks for installed copies
     std::string_view empty_none;       // nothing found and nothing added yet
     std::string_view hint_keys;        // one line of keys at the bottom
@@ -54,19 +56,20 @@ struct ImportLabels {
 enum class Tone : unsigned char { good, caution, bad };
 
 // How the entry is marked in the list.
-[[nodiscard]] Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair = {}) noexcept;
+[[nodiscard]] Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair = {},
+                              const EntryUpgrade& upgrade = {}) noexcept;
 // One short word for the list row ("ready", "incomplete", "damaged", "not recognised", "cannot be read").
 [[nodiscard]] std::string entry_status(const content::SourceCheck& check, Language language,
-                                       const EntryRepair& repair = {});
+                                       const EntryRepair& repair = {}, const EntryUpgrade& upgrade = {});
 // A few sentences in plain words: what was found, what is missing, what it means for the player.
 [[nodiscard]] std::string describe_entry(const content::SourceCheck& check, Language language,
-                                         const EntryRepair& repair = {});
+                                         const EntryRepair& repair = {}, const EntryUpgrade& upgrade = {});
 // The importer's own sentence (an error, a note) in the language of the screen.
 [[nodiscard]] std::string say(const content::Message& message, Language language);
 // While a copy is checked: what is looked at, and the file the worker is on.
 [[nodiscard]] std::string describe_checking(const FlowSnapshot& snapshot, Language language);
 // The sentence for a notice of the flow (empty for none).
-[[nodiscard]] std::string describe_notice(FlowNotice notice, Language language);
+[[nodiscard]] std::string describe_notice(FlowNotice notice, Language language, bool earlier_whole = false);
 // The importing page: what happens right now.
 [[nodiscard]] std::string describe_progress(const FlowSnapshot& snapshot, Language language);
 // The success page.

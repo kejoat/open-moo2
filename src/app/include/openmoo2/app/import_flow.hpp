@@ -51,6 +51,12 @@ struct EntryRepair {
     std::vector<std::string> from{};  // labels of the entries that supply them
 };
 
+// The official 1.31 patches for a copy that is older than 1.31 (issue #584), by the language of their texts.
+struct EntryUpgrade {
+    std::vector<std::string> given{};  // in the list: the import lays them over this copy
+    std::vector<std::string> open{};   // would help too, but not in the list yet
+};
+
 // What the flow is given; the functions are hooks for tests.
 struct FlowConfig {
     std::filesystem::path data_dir{};     // where the import goes
@@ -81,6 +87,8 @@ struct FlowSnapshot {
     std::size_t total = 0;                          // ... of this many
     std::string file{};                             // the file the worker is on ("" = none yet)
     std::vector<EntryRepair> repair{};              // per entry (a snapshot fills it)
+    std::vector<EntryUpgrade> upgrade{};            // per entry (a snapshot fills it)
+    bool earlier_whole = false;                     // stopped or failed: the game imported earlier is still complete
     std::optional<content::ImportResult> result{};  // phase done
     std::string classic_warning{};     // phase done: the one-time text about 1.30 English texts, else empty
     std::string error_code{};          // phase failed
@@ -92,6 +100,10 @@ struct FlowSnapshot {
     [[nodiscard]] bool ready(std::size_t index) const {
         if (index >= entries.size()) {
             return false;
+        }
+        // The game imported earlier is there already: only a patch gives it something new.
+        if (entries[index].source.kind == content::SourceKind::imported) {
+            return entries[index].importable() && index < upgrade.size() && !upgrade[index].given.empty();
         }
         return entries[index].importable() ||
                (entries[index].damaged() && index < repair.size() && repair[index].complete);
@@ -106,7 +118,8 @@ public:
     ImportFlow& operator=(const ImportFlow&) = delete;
     ~ImportFlow();  // stops a running import (the files copied so far stay, the next import continues)
 
-    // Looks for installed copies and discs by itself (once; later calls add what is not in the list yet).
+    // Looks for installed copies and discs by itself (once; later calls add what is not in the list yet). First in the
+    // list is the game imported earlier, when a patch could still bring it to 1.31.
     void search();
     // Checks a folder, a disc image or an official patch archive and adds it to the list.
     void add_source(const std::filesystem::path& path);
@@ -135,6 +148,9 @@ private:
     void post(std::function<void()> task);
     void worker_loop();
     void add_checked(content::SourceCheck check);
+    // After a patch was added: selects a copy it is for, when the selected one has no use for it.
+    void select_for_patch(const content::SourceCheck& patch);
+    [[nodiscard]] bool earlier_import_whole() const;
     void run_import();
     // The options of a check: the scratch folder, the progress shown on the screen, and the stop button.
     [[nodiscard]] content::PrepareOptions check_options();

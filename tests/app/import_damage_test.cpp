@@ -311,6 +311,12 @@ TEST_CASE("german: every sentence the importer writes has a German form with its
         {"note-damaged-taken", {"A.LBX", "P1", "P2"}},
         {"note-damaged-skipped", {"A.LBX"}},
         {"note-damaged-kept", {"A.LBX"}},
+        {"note-patched", {"old edition", "the patch", "27"}},
+        {"note-patched-other-texts", {}},
+        {"note-patched-english-old", {}},
+        {"note-patch-changed", {"P1", "the patch", "A.LBX, B.LBX"}},
+        {"note-patch-unknown", {"P1"}},
+        {"note-patch-unfit", {"the patch", "old edition"}},
         {"en-texts-ok", {}},
         {"en-texts-ok-from", {"3", "P1"}},
         {"en-texts-missing-patch", {"1.30", "A.LBX"}},
@@ -578,6 +584,7 @@ TEST_CASE("import texts: an official patch is recognised but never ready on its 
     patch.readable = true;
     patch.detection.match = c::Match::exact;
     patch.detection.edition_id = "patch-1.31-en";
+    patch.patches = {{"patch-1.31-en", "Official 1.31 patch, English", "en", {}}};
     CHECK_FALSE(patch.importable());
     CHECK_FALSE(patch.damaged());
     for (const Language language : {Language::english, Language::german}) {

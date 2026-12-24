@@ -17,8 +17,15 @@
 // table; the result says which English text level the data has. An official 1.31 patch archive (.zip, or its
 // extracted folder; issue #63) is such a source too: the English patch holds the English 1.31 texts, the German patch
 // the German ones (HGSTRNGS, GER_HELP), which replace the 1.30 ones of a German box CD. A patch alone is no game.
+// Next to a copy older than 1.31 the whole patch is laid over the copy (issue #584): all its files replace the older
+// ones, as the patch itself does in an installed game, and the data is version 1.31. Only a complete patch whose files
+// all have the known hashes, in a language the copy has, and only if the outcome is a known 1.31 edition; anything else
+// is said in a note and only the texts are taken as above. The order of the sources does not matter, and with a patch
+// as the only source the game that was imported earlier gets it.
 // The source is only read. Re-running an import skips files that are already present and correct; interrupted runs
 // leave whole files, *.part files and the mark kUnfinishedName, and the next run goes on from there.
+// Where the data folder holds an import already, new files wait in the folder kStagedFolder until every one of them is
+// there and checked; then they take the place of the old ones. So the old import stays whole when anything fails.
 // The target must be a folder of ours (issue #319), so that the import never changes an installed game: missing, empty,
 // with our manifest or the mark; or what an older version left half finished (see check_target in importer.cpp).
 #include <cstdint>
@@ -35,6 +42,9 @@ namespace openmoo2::content {
 inline constexpr std::string_view kManifestName = "import-manifest.json";
 // Lies in the data folder from the first import's start to its end: the folder is ours, its files are not complete.
 inline constexpr std::string_view kUnfinishedName = "import-unfinished.txt";
+// Below the data folder while an import replaces an earlier one: the new files, and the old ones during the exchange.
+inline constexpr std::string_view kStagedFolder = "import-new";
+inline constexpr std::string_view kReplacedFolder = "import-old";
 // The Classic texts warning was shown for this data folder (warnings.hpp).
 inline constexpr std::string_view kTextsWarningName = "classic-texts-warning.shown";
 
@@ -75,6 +85,8 @@ struct Manifest {
     std::vector<std::string> languages{};
     std::string english_texts{};  // patch level of the English text files in the data ("1.31", "1.30", ...)
     std::string text_source{};    // where the English 1.31 text files came from if not from `source`, else ""
+    std::string patched_from{};   // edition id of the older copy the official 1.31 patch was laid over, else ""
+    std::string patch_source{};   // where those patches came from
     std::vector<ManifestFile> files{};
 };
 
@@ -110,12 +122,26 @@ struct ImportResult {
     // Other things the user should know, e.g. data older than 1.31 or a source that could not be used (issue #39).
     std::vector<std::string> notes{};
     std::vector<Message> note_messages{};  // the same notes, one for one, with key and values (message_text.hpp)
+    // The official 1.31 patch laid over an older copy (issue #584): label of the older edition ("" = not done), the
+    // patches, where they came from, and the files they replaced or added. `detection` is then the edition that came
+    // out of it.
+    std::string patched_from{};
+    std::vector<std::string> patches{};
+    std::string patch_source{};
+    std::vector<std::string> patch_files{};
+    std::filesystem::path source{};    // the main source: with a patch named first not ImportOptions::source
+    bool from_earlier_import = false;  // the main source was the data folder itself (a patch added later)
     // Damaged files of the main source that a further source supplied (issue #292); "NAME" per file.
     std::vector<std::string> damaged_replaced{};
 };
 
 // Throws ImportError (codes in error.hpp).
 [[nodiscard]] ImportResult import_data(const ImportOptions& options, const EditionTable& table);
+
+// Ends an exchange of the data that was broken off in the middle (the program was killed): the new files that were
+// complete and checked take their places. True when there was one. Called before the data folder is used. Throws
+// ImportError("io-error") when a file cannot be moved; the earlier import is whole again then.
+bool finish_staged_import(const std::filesystem::path& data_dir);
 
 // Result of checking the data folder against its manifest.
 struct VerifyResult {
