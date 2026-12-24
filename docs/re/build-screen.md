@@ -80,7 +80,7 @@ after it; every blank of the text is a gap of its own, so two blanks take twice 
 housing = entry 13; buildings, the spy and the special pops = **help record** n of `HELP.LBX` entry 0 (text from offset
 103; the language's `*_HELP.LBX`): building id -> record is the u16 at +6 of the building table (`kBuildingHelpRecord`,
 49 numbers), special pops -4 / -5 / -6 = records 6 / 8 / 7, the spy 166, the freighters 69, the automatic designs -12 / -17 /
--11 = 41 / 109 / 189 (*static*).
+-11 = 41 / 109 / 189 (*verified (oracle)* 2026-12-24, #920: the panel's own routine asked for these records).
 
 **Item picture** in the grid box (x 203..290, y 9..109), *verified* pixel for pixel with captures (2026-12-17, #208) unless noted:
 trade goods draw `COLONY2.LBX` 7 at (235, 54); the **spy** draws `RACEICON.LBX` entry `race * 13 + 11` (race = the player's race byte
@@ -99,10 +99,10 @@ reads "refit ship <name>" in the queue slot only. **Housing** draws a house spri
 the colony screen and the **androids** (-4 .. -6) the standing android, both centred at (244, 56). Nothing in the
 box moves (*verified* 2026-12-19, #253).
 
-## The lists (*static*, the contents *verified* for the start colony)
+## The lists (*read*, the contents *verified* for the start colony and for a colony that can build everything)
 
 An entry is drawn bright when its code is in the screen's working queue, trade goods and housing too, however the screen was
-reached (0xb04fd, *static*; *verified* 2026-12-24 with an empty queue and with trade goods queued).
+reached (0xb04fd; *verified* 2026-12-24 with an empty queue and with trade goods queued).
 
 - **Building list:** trade goods (-2), housing (-3), then every building id 1..48 except 11 for which the build check
   answers 1, sorted by the building's name (a plain character compare of the name strings, the original's library sort).
@@ -124,9 +124,10 @@ COLBLDG.LBX 1..6 are the buttons: CANCEL (1, 62 x 19) at (493, 447), OK (3, 64 x
 DESIGN (5) at (561, 379) exist only with Tactical Combat **on** (the frame has them dimmed otherwise; see "REFIT and DESIGN"). The mouse fields:
 building list rows x 13..184 from y 20, ship list rows x 485.. from y 20 (pitch as above), queue slot i = x 207..458,
 y 329 + 20 i, 22 high. Hot keys: Escape, `<`, `>`, `B` (BUY), `E` (REPEAT BUILD). *Verified*: the pictures and positions (every pixel of the
-buttons equal); *static*: the field rectangles (the remake's clicks were checked against the case results below).
+buttons equal) and the field rectangles (*verified* 2026-12-24, #920, from the table of the click fields in the running game: building rows x 13 to 184, 10 apart from y 20; ship rows
+x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20 apart from y 329). The same table has the keys `R` for REFIT and `D` for DESIGN.
 
-## Editing (the original's input handler, *static* with the earlier live runs of [`build-queue.md`](build-queue.md))
+## Editing (the original's input handler; *read*, with the live runs of [`build-queue.md`](build-queue.md) and the points marked *verified*)
 
 - A building-list entry not in the queue is appended at the first empty slot, one in the queue is **removed** (toggle). A
   ship-list entry is appended (repeatable). No empty slot: the notice of E 0x188. Building 11 more often than free planets:
@@ -146,12 +147,13 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   slot (the item is inserted at the target's index of the squeezed queue: moved from before the target it lands behind it),
   a click on the picked slot removes it (a click on the other half of an item and its marker, too); deleting the marker deletes
   the item. With an item picked, a click on a list entry inserts the new item before the picked slot. A click on a slot also ends REPEAT
-  BUILD, and with it the pick (*static*).
+  BUILD, and with it the pick (*verified* 2026-12-24, #920: REPEAT BUILD, a click on the first slot, an entry of the ship list: it stands at the end without a marker).
 - **A picked slot is only a number** (0xB2542): a click in the building list on an item that stands before the picked one takes that item
   out, the others move up and the number stays, so the next item is the picked one. *Verified* 2026-12-24 in the running game (#695): freighters
   in slot 2 picked, housing in slot 1 taken out through the list, a click on slot 2 threw the spy behind the freighters out. With
   `fix.ui.queue_moves` the pick stays with its item.
-- **Bought item:** 1.31 locks slot 0 only (*static*); the repeat marker in slot 1 answers clicks like any other slot. With
+- **Bought item:** 1.31 locks slot 0 only; the repeat marker in slot 1 answers clicks like any other slot, and a second click on it throws the **bought item** out with it (*verified*
+  2026-12-24, #920: item, marker, second item; BUY for 240 BC; a click on slot 0 gives the notice, two clicks on slot 1 leave the second item alone). With
   `fix.colony.repeat_cancel_after_purchase` slot 1 is locked too while it holds that marker, and OK neither asks about it nor deletes it (#693, #694).
 - **Moves with a repeat marker** (0xB230D; *verified* 2026-12-23, #235: the routine run for all 1,362 moves in queues of up to
   seven slots, and a save): a target that is a marker counts as its item's slot, a picked marker as its item. The routine that
@@ -168,13 +170,13 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   committed either way (*verified* in the running original). The remake sends the working copy as `SetBuildQueue` through the command layer.
 - BUY (`B`) commits the queue and runs the checked buy; the original then stays on the screen, the remake closes it after
   the box (its view of the colony would be stale), a deliberate difference until the screen can refresh its view.
-- **Other colony** (`<` / `>`, *static*, #196): the hot keys of E strings 0x8B (`<`) and 0x8C (`>`). The search steps from the
+- **Other colony** (`<` / `>`, *verified* 2026-12-24, #920: from colony 8 `>` opens 7; #196): the hot keys of E strings 0x8B (`<`) and 0x8C (`>`). The search steps from the
   current colony index to the next one (`<`) or the previous one (`>`, from 0 to the first slot past the colonies) until a colony has
   the same owner and colony byte +6 = 0, or it is back at the start. The queue is committed like OK **without** the question
   (auto flag stored, dropped ships released), then the screen reopens for the found colony (the same one when it is the only
   one). The remake: `save::next_colony_of_owner`, the screen commits and replaces itself.
 - **Escape / CANCEL / right click** first leave a mode (picked slot, REPEAT BUILD, DESIGN) and only leave the screen when no mode
-  is active (*static*); the remake does the same.
+  is active (*verified* 2026-12-24, #920, with REPEAT BUILD: the first Escape stays on the screen, the second leaves it); the remake does the same.
 - **Androids** (-4 .. -6) the planet has no room for are asked for first, E 0x208: when `population limit <= people + androids in the
   queue + 1` (*verified* both answers). NO adds nothing; with REPEAT BUILD on the original still adds the repeat marker, alone (*verified*
   2026-12-24, #654; committed as the first item it freezes the colony screen, [`original-bugs.md`](original-bugs.md) 2.8). The remake adds nothing.
@@ -199,7 +201,7 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   screen with the mode gone. Clicks on other ship entries and on the building list do nothing in the mode. The remake opens
   its design screen the same way (`BuildScreen::OpenDesign`); BUILD there stores the design and comes back here (#246).
 - **REFIT** needs the technologies at player +0xDA and +0xDB (both researched, value 3): without them the notice E 0x244
-  appears (*static*). With them it opens two popups in turn (#208, *verified* pixel for pixel with captures of the original,
+  appears (*verified* 2026-12-24, #920). With them it opens two popups in turn (#208, *verified* pixel for pixel with captures of the original,
   headless, 2026-12-17: plain and hovering states of both, see below).
 
 **Buttons behind the popups (verified 2026-12-18, #224):** while either REFIT popup is open the REFIT and DESIGN buttons
@@ -211,8 +213,8 @@ every ship record of the viewer with owner byte +0x63 = the viewer, mode +0x64 <
 kind +0x11 = 0 (not a colony, outpost or transport ship), up to 500, in record order. Grid of 5 x 3 cells (fields x 161 + 60 c,
 y 49 + 61 r, 55 x 56), scroll arrows at (468, 46) / (469, 407) scroll by one row (5 ships); with 15 or more ships a thumb is drawn at
 x 468..478 over the track from y 69 (height 335; thumb top `69 + first * 335 / n`, bottom `69 + (first + 15) * 335 / ((n + 5) / 5 * 5)`,
-fill colour 0xE5, light edge 0xE6 top / left, dark edge 0xE4 bottom / right; *static*, no capture had 15 ships). The bar takes clicks and
-dragging over the field (468, 69), 12 x 337, as the colonies list's does, in whole rows of five ships (*static*, #275). Every ship shows its
+fill colour 0xE5, light edge 0xE6 top / left, dark edge 0xE4 bottom / right; *verified* 2026-12-24, #920, with 20 ships: 69 to 270, after one step down 152 to 337). The bar takes clicks and
+dragging over the field (468, 69), 12 x 337, as the colonies list's does, in whole rows of five ships (*verified* 2026-12-24: a click at y 300 goes back to the first row). Every ship shows its
 picture centred at (188 + 60 c, 77 + 61 r): `SHIPS.LBX` entry `colour * 50 + picture byte (+0x5C)` with the colour of the empire in
 byte +0x5D (8 when that is 8 or more), every colour 1..31 and the two 16-colour ranges at 0xC0 and 0xD0 replaced by the gray ramp
 from 0x51 (`c + 0x50`, `0x51 + 2 (c - 0xC0)`, `0x51 + 2 (c - 0xD0)`) before drawing. A ship that cannot be refitted says why in its
@@ -351,7 +353,7 @@ taken (the question before a colony is founded: font 3 with 15 or font 2 with 13
 ramp base 0xE6 (slots 0xE6, 0xE8, 0xE7) in the box's palette looked up in the screen palette. The keys Y / N / Enter / Escape
 answer. Compared over the build screen: every pixel of the box equal (the 14 bottom-row pixels that once differed were the landscape's roads and plants under the corners).
 
-## BUY, notices and the question (`colony_buy_checked`, *static*, texts of E strings)
+## BUY, notices and the question (`colony_buy_checked`; *verified (oracle)* 2026-12-24, #920: 1,500 random states, order, notice, money and both answers; texts of E strings)
 
 In this order: already bought this turn (+0x12C non-zero) -> E 0x24A; the star blockaded for the buyer -> E 0x239; the first
 item trade goods or housing -> E 0x238; cost to buy of 0 or less: an empty first slot -> E 0x24B, any other (a finished

@@ -59,7 +59,7 @@ row clicks order ships, in the remake too (see "Sending ships").
   only when the number of matching planets differs from the number of the old list**; with the same count the old list
   (and its order, and the scanned star) stays. After a rebuild the first row is pulled back: with fewer than 8 listed
   planets it is 0, when fewer than `first + 8` planets are left it becomes `count - 8` and the thumb value is set by the
-  formula in "Scroll bar". *Static*; the equal-count rule is the code's (the remake follows it).
+  formula in "Scroll bar". *Read*. The equal-count rule never shows a wrong list: one click only adds or only takes away planets, so the same number means the same planets.
 - **Sorting** (three buttons, sort variable 0..2): a C library `qsort` over the 28-byte records, descending by
   - 0: planet type (byte +8; a higher number first),
   - 1: industry per worker of the mineral class (the economy table `economy.mineral_industry`: 1 2 3 5 8),
@@ -80,8 +80,8 @@ row clicks order ships, in the remake too (see "Sending ships").
   +0x29) is explored by the empire and is in range as before. The test is
   `dx^2 + dy^2 <= (30 * range)^2` with star coordinates in 30ths of a parsec. The viewer's range counts; so does that of
   every empire the viewer has an alliance with (player byte +0x627 + empire = 2), with the viewer's own range value.
-  *Static* and *verified* for the start values (the capture lists the planets of the own and the nearest stars; with the
-  switch off 51 planets appear).
+  *Verified (oracle)* with the fleet movement, whose range routines (0xFF4E9, 0xFF593, 0xFF5F8) these are, and for the start values (the capture lists the planets of the own and the
+  nearest stars; with the switch off 51 planets appear).
 - **Name** of a planet: the star's name, a space and a roman numeral, the planet's place among the star's planets (the
   number of occupied orbit slots up to and including its own), as in the colonies list. *Verified* (ten rows).
 
@@ -185,8 +185,8 @@ first row, `L` = 407 track length. Rules (*verified* for the thumb picture; the 
   kind, whose lower thumb end follows the pointer, is in [`colonies-list.md`](colonies-list.md) "Scroll position". The field list of
   the research dialog has arrows only, the box for loading and saving has neither.
 - **Keys** (*verified* by pressing them): the digits `1` to `5` switch the five restrictions top to bottom; `-` scrolls up
-  one row and `+` one row down (the thumb moves as the arrow clicks do); the data also holds the letters `C` and `O` (the SEND
-  buttons) and Escape (RETURN), *static*. The sort buttons have no key. The remake accepts the digits, up / down /
+  one row and `+` one row down (the thumb moves as the arrow clicks do); `C` and `O` belong to the SEND
+  buttons (see "Buttons" for when) and Escape to RETURN (*verified* 2026-12-24, #920, in the table of the click fields of the running game). The sort buttons have no key. The remake accepts the digits, up / down /
   page up / page down (the script format of `--input-script` has no `+` or `-`) and Escape.
 
 ## Star map
@@ -230,10 +230,13 @@ line equal, own and foreign star). With a SEND button chosen the line shows trav
   colonise order): the colony button is chosen (frame 2) and the outpost button has frame 1 when an outpost ship (kind 4)
   exists, else frame 0; with only outpost ships the outpost button is chosen; with neither both have frame 0.
   *Verified* for "colony ship present" (frame 2 / 0) and "no ship" (0 / 0).
+- **The outpost button is dead when the list opens** (*verified* 2026-12-24, #920; a fault of the original): the check at the opening (0x99E07) writes the mark "colony ship found"
+  for an outpost ship too, so the button gets no click field and no key `O`, although it is lit. With a colony ship and an outpost ship free a click on it does nothing. The fields
+  are made anew when a question or notice of an order was closed; then the button and its key work. With only outpost ships the choice is right by itself.
 - Clicking an available SEND button chooses it (frame 2; the other button gets frame 1 even when it has no ship) and sets
   the send choice (0 colony, 1 outpost); clicking the chosen one makes it available again and the choice -1. The choice
-  decides which ships the trip times, the nearest-ship line and the row colour state 2 refer to (*static*; the choice
-  at opening is *verified*). While the hyperspace-flux event runs a click shows a message instead (not modelled).
+  decides which ships the trip times, the nearest-ship line and the row colour state 2 refer to (*verified* 2026-12-24). While the hyperspace-flux event runs both are dark and
+  nothing can be chosen.
 - **After every click on a row that has a ship to send** (also when a question is answered with NO) the button check runs
   again as on opening: with a free colony ship the choice is colony ships, else with a free outpost ship outpost ships, and the
   other button is lit only when it has a free ship. So after the last colony ship got its course the next row click sends the
@@ -329,19 +332,19 @@ landing"). The remake asks and sends `ColoniseShip` ([`colonise-question.md`](co
 
 **Undoing an order** (`planets_list_undo_send`, *verified live* 2026-12-19, #235, unless noted). A click on a row's ship icon asks whether to take
 the order back (H 0x14d / 0x14e); YES sends the ship, without a planet to found a colony on, to the star it stands at, else to the nearest star with an
-own colony that is not blockaded, else to the capital (*static* for the last two); NO changes nothing. A ship out of command gets a message first
-(H 0x149 / 0x14a, *static*). The ship meant is the row's nearest one of the icon's kind. **The icon has no mouse field when the list opens:** a click on it
+own colony that is not blockaded ("nearest" = the fewest turns of the trip planner, the lowest star number among equals), else to the capital (*read* for the last two); NO changes
+nothing. A ship out of command (in flight without the technology for it) only gets a message (H 0x149 / 0x14a, *verified* 2026-12-24, #920: the ship flies on). The ship meant is the row's nearest one of the icon's kind. **The icon has no mouse field when the list opens:** a click on it
 is then a click on the row. The fields are made only after a send or undo question of the list was closed, for the rows that show an icon at that moment
-(colony icon x 100 - w .. 100, outpost icon x 102 .. 102 + w, *static*). The remake (`app::undo_send_flow`, `ui::PlanetsListScreen::set_undo_handler`):
+(colony icon x 100 - w .. 100, outpost icon x 102 .. 102 + w; *verified* 2026-12-24, #920: 88 to 100 and 102 to 114, 11 high. The outpost ship's icon is drawn at x 18, so its field lies beside
+the name, not on the picture). The remake (`app::undo_send_flow`, `ui::PlanetsListScreen::set_undo_handler`):
 Classic has the original's fields, the Remake takes a click on every icon that is drawn. The remake orders since #146 and #204: a row click with a SEND button chosen sends the move command with the colonise order.
 
-## Ship icons and map markers (*verified* for the colony ship icon; the rest *static* or approximated)
+## Ship icons and map markers (*verified*)
 
 - **Row icon.** `planets_list_ship_etas_update` stores in a list record's bytes +0x1A (colony ship) / +0x1B (outpost ship) the
   trip time of every ship of the viewer with a colonise order for that record's planet; a record with a byte >= 0 and < 128 shows
   a small ship icon: the colony ship's at the bottom of the name cell at `x = 102 - w`, `y = delta[r] + 84 - h` (`w`, `h` = the
-  picture's size, `delta[r]` the row offset), the outpost ship's at `x = 18` (*hypothesis*: the outpost icon is the same picture;
-  only the colony one was seen). The picture is `PLNTSUM.LBX` entry 76 for the first empire colour (12 x 10, an opaque 8 x 6 ship
+  picture's size, `delta[r]` the row offset), the outpost ship's at `x = 18`, the same picture (*verified* 2026-12-24, #920). The picture is `PLNTSUM.LBX` entry 76 for the first empire colour (12 x 10, an opaque 8 x 6 ship
   symbol in its middle; entries 76 to 83 by empire colour: *hypothesis* for colours above 0). *Verified* pixel for pixel on a save
   with an ordered colony ship (the row of the ordered planet).
 - **Map markers** (*verified* pixel for pixel 2026-12-19, #235, for one colony ship; outposts and both together *static*). Drawn in this order: route
@@ -366,7 +369,7 @@ then every colour of the picture's palette part maps to the closest screen colou
 7 = list[0xC2], slot 2 = list[0xC1] (0xC0 comes from the text-box base colour table, 0xA0 / 0xC0 / 0xE0 by box kind and screen
 group), wrapped to 226 pixels, each line centred as `210 + (226 - w - 1) / 2` and the paragraph's centre at y 239 (line pitch
 18). The centre uses a floor division (a line as wide as the text area, numerator -1, starts one pixel left: *verified* with a
-capture of such a line, #231). Seven lines or more are printed in font 3 ([`hall-of-fame.md`](hall-of-fame.md) section 1). The box is modal: any key closes it (on the score page the same box took only Enter, 2026-12-23: *to check here*); a mouse click closes it and then acts on the list as any
+capture of such a line, #231). Seven lines or more are printed in font 3 ([`hall-of-fame.md`](hall-of-fame.md) section 1). The box is modal: Escape closes it, Enter as a click at the pointer; letters and the space bar do nothing (*verified* 2026-12-24, #920); a mouse click closes it and then acts on the list as any
 click does, but opens no new box (*verified*: a click on another map star of a system without listed planets while the box was
 open left that star scanned and no box; the pointer's later move onto the list row it had scanned before keeps that star, see "Scanned star").
 
@@ -402,13 +405,10 @@ colour search differs, not the search: the box's text ramp is a base colour of t
 under the box (`box_text_colours` 0xa64ab: 0xA0 for a notice + 3 x the screen group; the planets list is in group 0 like the
 galaxy map, the colony screens in group 2, hence 0xA6 there). Ramp 0xA0..0xA2 of `TEXTBOX.LBX` looked up in this screen's palette
 gives exactly 0xDC / 0x34. The remake's SEND notice now passes `ui::kNoticeTextBaseMap` (0xA0) and the SEND questions the question
-ramp 0xE0 (group 0; *static*, those boxes were not seen). Found with the same palette (memory dump of the running original):
+ramp 0xE0 (group 0; compared below, #205). Found with the same palette (memory dump of the running original):
 the light shade of 0xA6..0xA8 is 0xE0, of 0xA0..0xA2 0x34.
 
-Not examined or not drawn: the second-ship confirmation (the choice, trip times, questions and message boxes are built, #146, #204), the outpost ship's row icon, the
-icons of other empire colours, the event that blocks the SEND buttons (hyperspace flux), the
-officer's navigation bonus and nebulae in the trip times, the original's mouse field of the PLANETS button, the
-space-width reduction of the fitted font.
+Not examined: the space-width reduction of the fitted font.
 
 ## Code labels (own names, `labels.csv`)
 
@@ -437,5 +437,6 @@ pixel-equal (the second-ship box differs in 17 pixels where the original's point
 the second-ship text (H 0x134 / 0x135) and the same-planet message (H 0x138) name the *star*, not the planet; and when two
 ships cost the same, the one that already has the colonise order for that planet wins (observed with the ordered ship in the lower
 slot, in the higher slot and farther away; so the same-planet message appears, not the second-ship question). The hyperspace flux
-message could not be triggered (a flux event darkens the SEND buttons), so it stays unverified.
+message **never shows** on this list: while the flux runs both SEND buttons are dark and no kind of ship is chosen (*verified* 2026-12-24, #920: the choice stays -1 before and after
+a click on the button), a click on a row does nothing, and the event cannot begin while the list is open.
 

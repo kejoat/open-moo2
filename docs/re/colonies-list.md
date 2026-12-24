@@ -136,8 +136,9 @@ map, which react to neither hover nor click. Classic does the same as the origin
   entry put the colonists back to work, but **do not calculate the colony again** (0xB9A8C only sets the "employed" bits). The
   colony's stored sums and the empire's (food, research, income) stay without their work until the next calculation; a
   save made before that holds them. **The end of the turn uses them, too** (growth and starvation come before the first calculation; the
-  recorded turns that began with such sums are equal, a turn of a race that lives on industry would starve its colony: *hypothesis*, seen in
-  the remake only). The build screen of the colony calculates it anew in every pass (0xB2542 calls 0xBB1A6; *verified* 2026-12-23: five
+  recorded turns that began with such sums are equal). **So people starve who have enough to eat** (*verified (oracle)* 2026-12-24, #920): a colony of 24 with all
+  colonists taken in hand and put back has the growth -1077 instead of +73 and loses one of them in the turn; calculated anew it loses nobody. A race that lives half on
+  industry gets -327, one that needs no food nothing. The build screen of the colony calculates it anew in every pass (0xB2542 calls 0xBB1A6; *verified* 2026-12-23: five
   workers put back, the build screen opened and left, TURN: no starvation), and so does another order for the colony. The option `fix.ui.list_put_back` calculates at
   once (recommended); preset "None" leaves the sums as the original does.
 - Hovering a pop icon without colonists in hand tints the icon with a pulse of about 0.3 s per step (blend class 2).
@@ -169,7 +170,7 @@ of a name is red as well). Verified: one line of font 2 in the
 
 | Text | Source |
 |---|---|
-| Name | format 0x51 (three string slots): slot 1 empty or, for a **blockaded** colony (star byte +0x2A has the current player's bit), code 27 + 2; slot 2 the name; slot 3 empty or string 0x86 (a newline and a word). Not modelled: a colony with an active event shows the event's text instead (static) |
+| Name | format 0x51 (three string slots): slot 1 empty or, for a **blockaded** colony (star byte +0x2A has the current player's bit), code 27 + 2; slot 2 the name; slot 3 empty or string 0x86 (a newline and a word). A colony with a running event shows under its name, in the place of the blockade, a hyphen and the event's short word, red for a bad and blue for a good one (*verified* 2026-12-24, #920: kinds 2, 16, 17, 24 and 25 together; the first that applies in the order 2, 16, 17, 25, 14, 24) |
 | Queue text | name = the item's name: building ids 1..48 = **tech name table entry 295 + id** (`TECHNAME.LBX` entry 0 = English; entries 0..82 are the technology names, 83..294 the application names, 295.. the 49 building names); special items by code -2 -3 -4 -5 -6 -7 -8 -10 -11 -12 -13 -15 -16 -17 = E strings 0x21D, 0x142, 0xB0, 0xB2, 0xB1, 0x1EC, 0x1BD, 0x88, 0x21E, 0xE6, 0xFA, 0x12D, 0x10F, 0x195 (-1, -9 and 0 empty); ship items (-100 and below) the ship record's name, a ship in **refit** (its record has mode 4) E 0x1BD, a blank and the ship's name (#273, *verified* in English and German; two lines, so in font 1); designs (-50 .. -99) the name at player +0x326 + 99 (-50 - q). Turns `t` as below. With **byte +0x129 clear**: `t` in 1..9999: format 0x27 (name, t), else format 0x46 (name). With it **set**: `t` valid: format 0x5C (colour set 1, colour set 0, name, t), else 0x5D (set 1, set 0, name). An empty queue slot (-1) shows nothing unless +0x129 is set; then the word is printed in **font 1 with its outline and in colour set 0, the colour switches have no effect** (captured; the reason is not known, the remake special-cases it) |
 | Scan text (selected colony, box at the left of the bottom bar, x 13, y 354, width 80, max height 88, font 1) | format 0x4A with: red = set 2 when the growth is negative else empty, size word, climate word, gravity word, mineral word, population (+0x0A), maximum population, red again, growth, set 0. Words are E strings: size (planet +5) 683, 480, 371, 360, 323; climate (colony +0xE2, planet type) 539, 719, 720, 721, 722, 399, 501, 184, 723, 303; gravity (planet +6) 687, 688, 689; mineral (planet +0xA) 684, 423, 685, 450, 686. Growth = sum of the ten s16 at colony +0xC8. Maximum population = the planet's limit for the viewer's race (`economy.md`) |
 | Readout (x 520, y 354, width 104, font 2, line feed 13, no squeeze) | six lines, each "alignment 0, label, alignment 1, value": reserve (player s32 +0x32, format 0x76), net income (s16 +0xB2, 0x6A; the code puts set 2 in front of a negative value, but the line and those below it keep their colour, seen at -10 on 2026-12-19; printed with a sign), population (+0xA6, 0x72), freighters (+0x38, 0x67), food (+0xB0, 0x66, with a sign), research (+0xAC, 0x75). The right-aligned value ends one pixel right of the box (x + width + 1) |
@@ -182,7 +183,8 @@ of a name is red as well). Verified: one line of font 2 in the
   "never" (10000), else `ceil((cost - progress) / net)`, at least 1; otherwise 1. A colony whose u16 +0x12C (BC paid
   this turn) is non-zero shows 1. The text shows the count for 1..9999 only.
 - **BUY** is usable when the item is buyable (codes -38, -37, -3, -2 and -1 are not), the cost to buy is above 0 and
-  not more than the treasury, +0x12C is 0 and the star has no blockade bit of the viewer (static). A colony whose +0x12C is non-zero
+  not more than the treasury, +0x12C is 0 and the star has no blockade bit of the viewer (*verified* 2026-12-24, #920: with 5,000 BC the rows of trade goods, housing, an empty queue and of the
+  blockaded star have a field without a button). A colony whose +0x12C is non-zero
   shows the **locked frame** of the button picture (frame 1, a blue glow), *verified*; a usable one shows frame 0, *verified*. **Cost to buy** with `p` = progress, `c` = cost:
   `c <= p` costs 0; `p >= c / 2`: 2 (c - p); else 2 (c - c/2) plus 5 (c/2 - p) for `p >= c/10`, or 5 (c/2 - c/10) plus
   10 (c/10 - p) below that. Verified with a colony whose item cost 60 and progress 45 (cost to buy 30, treasury 62).
@@ -233,7 +235,8 @@ it was the target of a refused transport, not by the remake.
 
 ## Open points
 
-- A list with the refusals for a blockade, an event and 25 transports was not seen (*static*).
+- The windows with the refusals for a blockade, an event and 25 transports were not seen; which reason comes first is *verified (oracle)* 2026-12-24 (#920, 0xFEE4C): another
+  owner, the own star blockaded, blacked out, the plague, an outpost, the last colonist, conquered people, freighters, 25 transports.
 - After the report box the original once selected the colony whose row lies under the YES button (y 313), once not.
 - The space-width squeeze, the original's mouse field of the COLONIES button.
 

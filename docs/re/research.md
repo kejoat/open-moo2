@@ -36,7 +36,8 @@ Random-research and Free-research, Tactical Combat, the race 13 option, pre-warp
 the rules below give (#920). The advanced start and whole new games: [`new-game-state.md`](new-game-state.md).
 
 1. Start-up builds the app list of every field: apps in ascending id order into the field's first free slot; skipped are apps with
-   field 0, 0xFFFF and 0x4A (more than 4 per field is an error). The original's start routine gives exactly these lists: 81 fields with 1 to 4 apps.
+   field 0, 0xFFFF and 0x4A (more than 4 per field is an error). The original's start routine gives exactly these lists (81 fields with 1 to 4 apps), and
+   they stand in the memory of the running game (*verified* in DOSBox 2026-12-24: all 83 fields).
 2. Per player: field-0 apps = 3 (known); other apps = 1 when legal (section 5), but for a **Random-research** player only apps of
    cost-50 fields and of field 23 start as 1, all others 0. The four apps of field 6 start as 0 but the next form of the own government
    (0x2A for government 0, 0x5C for 2, 0x41 for 4, 0x4D for 6). Every field gets state 1, the first field of each of the eight chains state 2;

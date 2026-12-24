@@ -32,14 +32,16 @@ a table behind the pointer 0x1A2204 with 0x3A bytes per empire, whose s16 at +10
 the count), `add_spy(p, o)` 0x10294B (count + 1, **clears the mode bits**, refuses and returns 0 beyond 63), `return_spies(a, b)` 0x1019F0 (all
 spies of `a` at `b` join `a`'s pool, pool capped at 63). The variants for the current human player (0x102711, 0x102739, 0x1027D9, 0x10280D,
 0x10283D, 0x102872, 0x1028D5, 0x102912, 0x102982, 0x102994, a decrement 0x1028A2 that nothing calls) do the same on the player in global 0x19199C
-(*hypothesis*: used by the races screen).
+(five of these eleven are called, all by the races screen when it opens and when it writes the spies back; the other six by nothing, *read* 2026-12-24).
 
 **Where spies appear and disappear**
 - **Production**: a spy item of a colony's queue adds one to the **owner's home pool** (`add_spy(owner, owner)`); if the pool holds 63 the add fails and
   the item's cost is refunded (economy.md). Upkeep: the low 6 bits of all eight slots are summed into the empire's `+0xBE` (economy.md).
 - **Human assignment** (the races screen;
   rows built by 0x10BA3D, written back by 0x10C88D with `set_mode` / `set_count`): the player moves spies between the pool and the other races
-  and picks the mode per race (*hypothesis* for the screen logic, *verified* for the mode bits, [`formats/save.md`](formats/save.md)).
+  and picks the mode per race (*verified* for the mode bits, [`formats/save.md`](formats/save.md)). *Read* 2026-12-24: a click takes as many spies as the present transfer number, at most those of the
+  group, to the pointer; a click on another group puts them down, at most 63 there, the rest stays at the pointer. The numbers are written when the screen is left. Our
+  program does not have this order yet (#935).
 - **Lost contact** (verified (oracle), tail of the contact recalculation 0xEB192, range 0xEB3FB..0xEB4BA, after the espionage step): for every ordered
   pair (p, o) whose `contact[p][o]` is 0 after the recalculation, `trade[p][o]` and `research[p][o]` are cleared and the spies of both empires at the
   other come home (`return_spies(p, o)` and `return_spies(o, p)`). **Verified (run)**: spies sent to an empire come home at the turn end when the
@@ -164,7 +166,7 @@ espionage step, reproduces the exact `(n, result)` sequence of the original's ca
 
 ## 13. Open
 
-- The races screen buttons are only described by their writes, not modelled.
+- The races screen's clicks on the spies are read, not run (#921 looks at that screen).
 - Messages and news record kinds are numbered, their texts not documented (game texts).
 
 ## 14. C++ port (issue #128)
