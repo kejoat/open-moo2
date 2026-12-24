@@ -225,6 +225,7 @@ Transition GalaxySettingsScreen::key(const InputEvent& e) {
 
 // Buttons and clicks; a right click shows help or goes back.
 Transition GalaxySettingsScreen::handle(const InputEvent& e) {
+    look_at_language();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
@@ -300,6 +301,7 @@ void GalaxySettingsScreen::draw_empires(NativePainter& painter) const {
 
 // Draws the rows, the help of the marked one and the buttons.
 void GalaxySettingsScreen::draw(Surface& surface) {
+    look_at_language();
     if (!art_) {
         return;
     }

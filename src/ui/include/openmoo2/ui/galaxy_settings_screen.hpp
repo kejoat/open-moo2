@@ -44,6 +44,9 @@ public:
     void offer_empires(const sim::EmpireRoom& room, std::uint8_t size,
                        std::function<void(const sim::EmpireRoom&)> keep);
     [[nodiscard]] const std::optional<sim::EmpireRoom>& empires() const noexcept { return room_; }
+    // As RulesScreen::follow_language.
+    void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
+    [[nodiscard]] Language language() const noexcept { return language_; }
 
 private:
     struct Place {
@@ -56,6 +59,7 @@ private:
     Transition help_at(std::size_t setting) const;
     Transition done() const;
     void step_empires(int by);
+    void look_at_language() { language_ = language_now_ ? language_now_() : language_; }
     void fit_empires();  // after a change of the galaxy
     [[nodiscard]] std::size_t rows() const noexcept;
     void draw_empires(NativePainter& painter) const;
@@ -64,6 +68,7 @@ private:
     std::vector<std::string> enabled_;
     Accept accept_;
     Language language_ = Language::english;
+    std::function<Language()> language_now_{};
     std::size_t cursor_ = 0;  // the setting that is explained
     ButtonRow buttons_;       // back, original, accept; with the number of empires its two arrows
     FrameSides sides_;

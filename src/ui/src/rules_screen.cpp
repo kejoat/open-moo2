@@ -465,6 +465,7 @@ Transition RulesScreen::open_galaxy_settings() {
     if (room_) {
         window->offer_empires(*room_, size_, [this](const sim::EmpireRoom& chosen) { *room_ = chosen; });
     }
+    window->follow_language(language_now_);
     return Transition::push(std::move(window));
 }
 
@@ -596,6 +597,7 @@ Transition RulesScreen::help_at(render::Point p) const {
 
 // Keys, buttons, scroll bar, then hover, left and right click.
 Transition RulesScreen::handle(const InputEvent& e) {
+    look_at_language();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
@@ -744,6 +746,7 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
 
 // The whole screen in the look of the custom race screen.
 void RulesScreen::draw(Surface& s) {
+    look_at_language();
     if (!art_) {
         return;
     }

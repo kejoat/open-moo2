@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -366,4 +367,27 @@ TEST_CASE("rules screen: more rows show more lines, the buttons stay on the lowe
         press(ui::rules_button_rect(1, rows));
         CHECK(stack.finished());
     }
+}
+
+TEST_CASE("rules screen: another language, chosen with F10, counts at once, also in its galaxy window (#912)",
+          "[ui][rules]") {
+    Language now = Language::english;
+    ui::RulesScreen rules(
+        nullptr, sim::rule_option_registry(), RuleMode::remake, {},
+        [](const std::vector<std::string>&) { return ui::Transition::stay(); }, now);
+    rules.offer_galaxy_settings();
+    rules.follow_language([&now] { return now; });
+    now = Language::german;
+    ui::InputEvent g;
+    g.key = ui::Key::character;
+    g.character = 'g';
+    const ui::Transition opened = rules.handle(g);
+    CHECK(rules.language() == Language::german);
+    auto* galaxy = dynamic_cast<ui::GalaxySettingsScreen*>(opened.next.get());
+    REQUIRE(galaxy != nullptr);
+    now = Language::english;
+    ui::InputEvent up;
+    up.key = ui::Key::up;
+    galaxy->handle(up);
+    CHECK(galaxy->language() == Language::english);
 }
