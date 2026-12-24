@@ -97,8 +97,9 @@ private:
     void* refused_ptr_ = nullptr;
     std::size_t refused_old_ = 0;
     std::size_t refused_new_ = 0;
-    std::size_t refused_string_ = 0;  // length of a text refused because it is too long
-    std::size_t string_header_ = 0;   // bytes of a string object besides its text, measured at the start
+    std::size_t refused_collections_ = 0;  // full collections until then; the second try comes right after the next one
+    std::size_t refused_string_ = 0;       // length of a text refused because it is too long
+    std::size_t string_header_ = 0;        // bytes of a string object besides its text, measured at the start
     std::size_t last_string_bytes_ = 0;
 
     // Closes the state also when the constructor throws (#712). Behind the members above, because closing counts
