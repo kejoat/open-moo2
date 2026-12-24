@@ -34,7 +34,9 @@ inline constexpr std::size_t kCouncilPalette = 0, kCouncilChamber = 1, kCouncilS
                              kCouncilBanner = 0x9E, kCouncilFigure = 184;
 // COUNCMSG.LBX holds the 14 congratulations of the ceremony (messages 0..13; language l has the entries 14 l + n).
 inline constexpr std::size_t kCeremonyMessages = 14;
-inline constexpr std::size_t kCouncilSeats = 6;
+inline constexpr std::size_t kCouncilSeats = sim::kCouncilSeats;
+inline constexpr std::size_t kMostVoters =
+    static_cast<std::size_t>(sim::kMostEmpires) - 2;  // all but the candidates; they sit in rounds
 // Seat positions (x, y) of the six voters, in list order.
 inline constexpr std::array<std::array<std::int32_t, 2>, kCouncilSeats> kCouncilSeatAt{
     {{44, 96}, {520, 100}, {143, 148}, {444, 149}, {215, 169}, {377, 168}}};
@@ -49,8 +51,9 @@ inline constexpr std::size_t kJimOpening = 0x0F, kJimSpeech = 0x10, kJimVoted = 
 struct CouncilArt {
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> chamber{};
-    std::array<std::shared_ptr<const render::Sprite>, kCouncilSeats> idle{};
-    std::array<std::shared_ptr<const render::Sprite>, kCouncilSeats> speaking{};
+    // Per voter, as seen on his seat (council_seat).
+    std::array<std::shared_ptr<const render::Sprite>, kMostVoters> idle{};
+    std::array<std::shared_ptr<const render::Sprite>, kMostVoters> speaking{};
     std::array<std::shared_ptr<const render::Sprite>, 2> banner{};
     // The winner's ceremony (only loaded when the human is a candidate): figure 0 is the other candidate's, figure 1 +
     // k the one of the voter in seat k; `ceremony_text` the 14 congratulations. Empty = no ceremony.
@@ -59,13 +62,14 @@ struct CouncilArt {
     // All frames of the animated pictures, frame 0 first (empty = only the single frame above). The chamber's
     // frames 1 .. 9 hold their changes against frame 0.
     std::vector<std::shared_ptr<const render::Sprite>> chamber_frames{};
-    std::array<std::vector<std::shared_ptr<const render::Sprite>>, kCouncilSeats> speaking_frames{};
+    std::array<std::vector<std::shared_ptr<const render::Sprite>>, kMostVoters> speaking_frames{};
     std::array<std::vector<std::shared_ptr<const render::Sprite>>, 2> banner_frames{};
     std::vector<std::vector<std::shared_ptr<const render::Sprite>>> figure_frames{};
     std::shared_ptr<const render::FontSet> fonts{};
     // JIMTEXT messages by number (formats with %s and %d).
     std::vector<std::string> text{};
     std::vector<std::string> race_names{};  // by race number (E strings), for the race placeholders
+    bool german = false;                    // the language of our own words
     bool decimal_comma = false;             // the year's separator (hypothesis: the languages other than English)
     [[nodiscard]] const std::string& message(std::size_t n) const;
 };
@@ -101,7 +105,7 @@ enum class CouncilStage : std::uint8_t {
 
 // One vote of the meeting that is not the human's: who, what (0 abstained, 1 first candidate, 2 second) and the weight.
 struct CouncilVoteStep {
-    int voter = -1;  // seat of the voter in `CouncilView::voters`, -1 for a candidate voting for himself
+    int voter = -1;  // place of the voter in `CouncilView::voters`, -1 for a candidate voting for himself
     int empire = 0;
     int choice = 0;
     int weight = 0;
@@ -121,14 +125,19 @@ struct CouncilState {
     std::size_t ceremony_step = 0;
     std::vector<int> ceremony_messages{};
     // The animation: the clock in thousandths of an 18.2 Hz tick since the last step, the frame of the chamber, of
-    // each seat's speaking head, of each banner and of each ceremony figure.
+    // each voter's speaking head, of each banner and of each ceremony figure.
     std::int32_t clock = 0;
     bool still = false;  // the settings' animations are off: the chamber stays, no figures (game-menu.md "Animations")
     std::size_t chamber_frame = 1;  // 1 .. 9 go round
-    std::array<std::size_t, kCouncilSeats> head_frame{};
+    std::array<std::size_t, kMostVoters> head_frame{};
     std::array<std::size_t, 2> banner_frame{};
     std::vector<std::size_t> figure_frame{};
 };
+
+// More than six voters (S60) take the seats in rounds of six, in list order: the round shown now (from 0), and how many
+// there are. With up to 8 empires there is one.
+[[nodiscard]] std::size_t council_rounds(const sim::CouncilView& view) noexcept;
+[[nodiscard]] std::size_t council_round(const sim::CouncilView& view, const CouncilState& state) noexcept;
 
 // One animation step (every two ticks of the 18.2 Hz clock): the chamber always moves on; the speaking voter's head,
 // the banner of the candidate who votes now (the human's own from his menu until the count) and the ceremony's figure

@@ -3,6 +3,8 @@
 // The data of the council screen and the outcome of a vote, computed on a copy of the state.
 #include "openmoo2/sim/council_view.hpp"
 
+#include <algorithm>
+
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
@@ -55,6 +57,9 @@ CouncilView council_view(const CouncilState& s, const CouncilRules& rules) {
             w.vote = last == s.cand[0] ? 1 : last == s.cand[1] ? 2 : 0;
         }
         v.voters.push_back(std::move(w));
+    }
+    if (v.voters.size() > kCouncilSeats) {
+        std::ranges::stable_partition(v.voters, [&](const CouncilVoterView& w) { return w.empire != s.current; });
     }
     v.tally = s.tally;
     v.total = s.total;
