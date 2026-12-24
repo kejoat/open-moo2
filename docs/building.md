@@ -81,7 +81,7 @@ A layer may link and include only layers with a lower number, and only `platform
 rule. A new layer goes into both tables.
 `scripts/ci/check_empire_codes.py` (CI) refuses raw empire numbers and plain offsets of the fields per empire in `src/sim`,
 `src/save` and `src/app`, and arrays, masks and loops for eight empires
-([`design/more-empires.md`](design/more-empires.md), sections 2.1 to 2.4).
+([`design/more-empires.md`](design/more-empires.md), sections 2.1 to 2.6).
 
 ## Programs
 
