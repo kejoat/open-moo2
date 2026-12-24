@@ -519,6 +519,14 @@ void GameMenuScreen::drag(render::Point at, bool released) {
     }
 }
 
+void GameMenuScreen::end_drag() {
+    if (slider_) {
+        drag({game_menu_panel(*art_, state_.page).x + kSliderX + (*slider_ == 0 ? state_.music : state_.effects), 0},
+             true);
+        slider_.reset();
+    }
+}
+
 // The volume slider under a point.
 std::optional<int> GameMenuScreen::slider_at(render::Point at) const {
     const render::Rect o = game_menu_panel(*art_, state_.page);
@@ -613,8 +621,10 @@ Transition GameMenuScreen::handle(const InputEvent& event) {
     }
     switch (event.type) {
         case InputEvent::Type::key_down:
+            end_drag();  // the key may open a box, which then gets the release
             return key(event);
         case InputEvent::Type::mouse_down:
+            end_drag();
             if (event.button == MouseButton::left) {
                 press(event.pos);
             } else if (const auto word = word_at(event.pos); event.button == MouseButton::right && word &&

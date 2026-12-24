@@ -11,6 +11,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "speed_fixture.hpp"
 
@@ -520,4 +521,60 @@ TEST_CASE("menu colours: over a battle the menu looks as on the map (needs MOO2_
         CHECK(off / pixels < 60);  // under 8 of 63 steps on the average
         CHECK(off * 4 < off_raw);
     }
+}
+
+TEST_CASE("game menu: a slider that is dragged stays where it is when a box opens over it (#911)", "[ui][game-menu]") {
+    Log log;
+    ui::GameMenuActions a = actions(log);
+    a.levels = [] { return std::pair{50, 100}; };
+    a.quit = [] { return ui::Transition::push(std::make_unique<ui::WarningBoxScreen>(nullptr, nullptr, "?")); };
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    auto owned = std::make_unique<ui::GameMenuScreen>(blank_art(false), still(), std::move(a));
+    const ui::GameMenuScreen& menu = *owned;
+    stack.push(std::move(owned));
+    const auto mouse = [&stack](ui::InputEvent::Type type, render::Point at) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = at;
+        e.button = ui::MouseButton::left;
+        stack.handle(e);
+    };
+    const render::Point slider{144 + 62 + 100, 25 + 194 + 5};
+    mouse(ui::InputEvent::Type::mouse_down, slider);
+    CHECK(menu.state().music == 100);
+    stack.handle(letter('q'));
+    REQUIRE(stack.top()->name() == "warning-box");
+    mouse(ui::InputEvent::Type::mouse_up, slider);
+    stack.handle(key(ui::Key::escape));
+    REQUIRE(stack.top()->name() == "game-menu");
+    mouse(ui::InputEvent::Type::mouse_move, {144 + 62 + 20, 300});
+    CHECK(menu.state().music == 100);
+    CHECK(log.last() == "music 64 released");  // what was chosen is written down
+}
+
+TEST_CASE("game menu: no help box opens while the left button drags a slider (#911)", "[ui][game-menu]") {
+    Log log;
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    int boxes = 0;
+    stack.set_help_opener([&boxes](std::size_t, ui::HelpLook) {
+        ++boxes;
+        return std::make_unique<ui::WarningBoxScreen>(nullptr, nullptr, "?");
+    });
+    stack.push(std::make_unique<ui::GameMenuScreen>(blank_art(false), still(), actions(log)));
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = {144 + 62 + 100, 25 + 194 + 5};
+    e.button = ui::MouseButton::left;
+    stack.handle(e);
+    ui::InputEvent right = e;
+    right.button = ui::MouseButton::right;
+    right.pos = {144 + 50, 25 + 50};  // SAVE GAME, which has a help text
+    stack.handle(right);
+    CHECK(boxes == 0);
+    e.type = ui::InputEvent::Type::mouse_up;
+    stack.handle(e);
+    stack.handle(right);
+    CHECK(boxes == 1);
 }
