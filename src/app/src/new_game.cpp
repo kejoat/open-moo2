@@ -524,10 +524,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     if (!state) {
         return Unexpected<std::string>{std::format("new game: {}", state.error())};
     }
-    // The computer players' first ships are designed with the repairs chosen for this game, as all later ones (#976).
+    // The computer players' first ships are designed with the repairs chosen for this game, as all later ones (#976),
+    // and the technologies of an advanced start are chosen with those of their research (#995).
     const auto design = std::make_unique<sim::DesignRules>(session.rules->design);
     sim::apply_rule_fixes(*design, session.new_game_rule_options);
     state->design = design.get();
+    const auto research = std::make_unique<sim::ResearchRules>(session.rules->research);
+    sim::apply_rule_fixes(*research, session.new_game_rule_options);
+    state->research = research.get();
     auto built = save::build_new_game_save(*state, "new game");
     if (!built) {
         return Unexpected<std::string>{built.error().message};
