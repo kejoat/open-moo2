@@ -222,6 +222,10 @@ int Tool::run(std::span<const std::string_view> raw, std::ostream& out, std::ost
     if (in_area.empty()) {
         return usage_error(std::format("unknown area '{}'", args[0]), "run 'openmoo2-tool --help' for the list\n");
     }
+    // A script asked for JSON: the list of actions is help text, so an area alone is an incomplete command (#31).
+    if (json && args.size() == 1) {
+        return usage_error(std::format("no action given for area '{}'", args[0]), "");
+    }
     if (args.size() == 1 || is_help(args[1])) {
         out << std::format("openmoo2-tool {}: actions\n", args[0]);
         for (const Command* c : in_area) {
