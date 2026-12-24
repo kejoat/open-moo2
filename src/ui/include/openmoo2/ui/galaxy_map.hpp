@@ -291,13 +291,14 @@ public:
     // The original's keys (Classic; the Remake has its own, comfort_keys.hpp): C P F L R I T for the buttons, F1 / F2
     // for the next and previous own fleet, F5 / F6 for the stars with an own colony, F4 for the relocations (with two
     // or more the next star clicked becomes the goal of all; a right click or another function key ends that, the
-    // pointer of the choice stays until a screen opens), Alt+F1 .. F8 for settings.
+    // pointer of the choice stays until a screen opens), Alt+F1 .. F8 for settings, Alt+F9 and F10 for
+    // the slot used last.
     struct OriginalKeys {
         std::function<bool(std::size_t star)> own_star{};  // the player has a colony there
         std::function<Transition()> relocations{};         // what F4 says with fewer than two
         std::function<std::size_t()> relocation_count{};
         std::function<Transition(std::size_t star)> relocate_all{};
-        std::function<Transition(int key)> toggle{};                               // Alt and a function key
+        std::function<Transition(int key)> with_alt{};                             // Alt and a function key
         std::function<StarDistance(std::size_t from, std::size_t to)> distance{};  // F9 measures it
         std::function<Transition()> save{};                                        // F10
     };

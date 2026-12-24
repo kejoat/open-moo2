@@ -179,6 +179,9 @@ struct Session {
     bool in_game = false;
     // What the GAME button of the map opens (set by run(), game_menu.hpp); unset = nothing.
     std::function<ui::Transition()> game_menu{};
+    // Classic, Alt+F9 and Alt+F10 on the map: the question whether to load or to save the slot used last (set by run(),
+    // ask_about_last_slot in game_menu.hpp); unset = nothing.
+    std::function<ui::Transition(bool load)> last_slot_question{};
     // Opens a page of the Remake's settings over the open screen and comes back there (#540, set by run(),
     // settings_host.hpp); unset in Classic, which has the original's own page in its game menu.
     std::function<ui::Transition(ui::SettingsPage)> settings_page{};

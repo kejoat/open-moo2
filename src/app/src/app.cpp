@@ -4500,6 +4500,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         return ui::Transition::push(std::move(*menu));
     };
+    session.last_slot_question = [&options, &session](bool load) {
+        return ask_about_last_slot(options, session, load);
+    };
     install_campaigns(options, session);
     // The first screen: --tactical, a campaign, the main menu (no --load) or the galaxy map of the save.
     std::unique_ptr<ui::Screen> base;

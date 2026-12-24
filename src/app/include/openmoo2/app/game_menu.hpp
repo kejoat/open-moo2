@@ -31,6 +31,10 @@ struct GameMenuHost {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options& options,
                                                                                 Session& session, GameMenuHost host);
 
+// Alt + F9 (`load`) and Alt + F10 on the original's map: asks whether to load the slot used last or to save into it
+// (docs/re/game-menu.md "Two keys of the map for the slot used last"). Without such a slot nothing happens.
+[[nodiscard]] ui::Transition ask_about_last_slot(const Options& options, Session& session, bool load);
+
 // The load list of the main menu.
 // `several`: opened by LOAD in the multi-player set-up, a game of one player is refused with a word where to load it.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options& options,

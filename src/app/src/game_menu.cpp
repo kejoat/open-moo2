@@ -33,6 +33,8 @@ constexpr std::size_t kHLeave = 0xBB;
 constexpr std::size_t kHFirstMonth = 0xBE;
 constexpr std::size_t kHStardate = 0xCA;
 constexpr std::size_t kHUnnamed = 0xCB;
+constexpr std::size_t kHSaveLast = 0xCC;
+constexpr std::size_t kHLoadLast = 0xCD;
 constexpr std::size_t kHNoneForSeveral = 0xF4;
 constexpr std::size_t kHNotForSeveral = 0xFD;
 constexpr std::size_t kHEmptySlot = 0x184;
@@ -202,6 +204,15 @@ ui::Transition load_slot(const Options& options, Session& session, const SaveSlo
     return std::move(*game).transition();
 }
 
+// The notice after a save that failed.
+ui::Transition not_saved(Session& session, int number, const std::string& err) {
+    OPENMOO2_LOG_WARN("app", "save slot {}: {}", number, err);
+    return notice(
+        session,
+        std::format("{} {}", own_text(session, "The game was not saved:", "Das Spiel wurde nicht gespeichert:"),
+                    render::utf8_to_font_text(err)));
+}
+
 // From a list of the menus into the game: the picture fades out and the map fades in; a message about a failure does
 // not.
 ui::Transition into_game(ui::Transition t) {
@@ -315,15 +326,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     ui::GameMenuActions actions = load_actions(options, session, *art);
     actions.save = [&session](std::size_t row, const std::string& name) -> std::optional<ui::Transition> {
         OPENMOO2_LOG_DEBUG("app", "game menu: save to slot {}", row + 1);
-        const std::string err = save_to_slot(session, static_cast<int>(row) + 1, name);
-        if (err.empty()) {
-            return std::nullopt;
-        }
-        OPENMOO2_LOG_WARN("app", "save slot {}: {}", row + 1, err);
-        return notice(
-            session,
-            std::format("{} {}", own_text(session, "The game was not saved:", "Das Spiel wurde nicht gespeichert:"),
-                        render::utf8_to_font_text(err)));
+        const int number = static_cast<int>(row) + 1;
+        const std::string err = save_to_slot(session, number, name);
+        return err.empty() ? std::nullopt : std::optional{not_saved(session, number, err)};
     };
     actions.new_game = [&options, &session] {
         return question(session, h_text(session, kHNewGame),
@@ -362,6 +367,36 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         });
     }
     return std::unique_ptr<ui::Screen>{std::move(menu)};
+}
+
+// Alt + F9 and Alt + F10 on the map.
+ui::Transition ask_about_last_slot(const Options& options, Session& session, bool load) {
+    const int number = session.options.last_slot;
+    OPENMOO2_LOG_DEBUG("app", "map key: {} the slot used last, {}", load ? "load" : "save", number);
+    if (!session.assets || !session.save || number < 1 || number > kSaveSlots) {
+        return ui::Transition::stay();
+    }
+    const SaveSlot slot = list_saves(session).front().slots[static_cast<std::size_t>(number) - 1];
+    // Here the original calls a file it cannot read an empty slot, too, and a save into it gets these words as its
+    // name.
+    const bool readable = slot.state == SlotState::ready || slot.state == SlotState::network;
+    std::string name = readable ? row_of(session, slot).name : h_text(session, kHEmptySlot);
+    // The original counts from 0 here, although its lists count from 1.
+    std::string text = format_game_text(h_text(session, load ? kHLoadLast : kHSaveLast),
+                                        std::array<FormatArg, 2>{number - 1, std::string_view{name}});
+    if (!load) {
+        return question(session, std::move(text), [&session, number, name = std::move(name)] {
+            const std::string err = save_to_slot(session, number, name);
+            return err.empty() ? ui::Transition::pop() : not_saved(session, number, err);
+        });
+    }
+    return question(session, std::move(text), [&options, &session, slot] {
+        if (slot.state == SlotState::ready) {
+            return into_game(load_slot(options, session, slot, true));
+        }
+        auto art = ui::load_game_menu_art(*session.assets, false, menu_language(session));
+        return art ? not_loadable(session, *art, slot) : ui::Transition::pop();
+    });
 }
 
 // The load list of the main menu.
