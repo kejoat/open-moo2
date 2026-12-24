@@ -4,12 +4,9 @@ Status: first stage, 2026-12-24. Basis: [ADR 0009](../decisions/0009-mods-and-sc
 [ADR 0014](../decisions/0014-campaigns.md) with the decision S61 (campaigns may carry Lua). The room and its port of Lua
 are adapted from OpenA4 and its two security reviews.
 
-**What works today:** the list of functions, the check of every call, the host that starts and stops a script, their
-tests, and all attack scripts as texts. **What is written but has never been compiled or run:** everything that touches
-Lua (`room.cpp`, `room_library.cpp`, `lua_engine.cpp`, the tests in `tests/scripting/room/`, the port), because the
-source of Lua is not in the project yet. It is built only with the CMake option `OPENMOO2_LUA` (off). Every statement
-about the room below is therefore the plan until those tests have passed. Nothing in the game calls the host yet; the
-campaign (#287) does that.
+**What works:** the list of functions, the check of every call, the host that starts and stops a script, and the closed
+room with Lua 5.5.1. The build fetches Lua's source from www.lua.org with a fixed checksum (S84). Nothing in the game
+calls the host yet; the campaign (#287) does that.
 
 ## 1. Idea
 
@@ -110,11 +107,12 @@ getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`
 
 | Limit | Value |
 |---|---|
-| Length of the script | 256 KiB, UTF-8 text without zero bytes |
-| Instructions per event | 2,000,000, compiling included |
+| Length of the script | 64 KiB, UTF-8 text without zero bytes |
+| Instructions per event | 2,000,000, compiling included (4 per byte) |
 | Instructions per turn, all events together | 10,000,000; each event costs 20,000 on top |
 | Memory per event | 16 MiB |
 | Longest text a script can build | 64 KiB |
+| Values on the stack of Lua | 20,000 |
 | C calls inside each other | 100 |
 | Orders per event | 64, of these at most 4 messages |
 | A question or an order | costs 200 instructions |
@@ -123,7 +121,22 @@ getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`
 
 The limits count work, not time, so a script ends at the same place on every PC. Work that one instruction or one
 function of Lua hides is counted too: every step of a pattern, bytes copied or compared, tables that are built anew,
-garbage collected at the edge of the memory.
+comparisons of a sort, long chains of keys that were made to have the same hash, garbage collected at the edge of the
+memory. Lua's own source is changed for this by twelve small patches (`cmake/vcpkg-ports/openmoo2-lua`, the reason of
+each is in `portfile.cmake`).
+
+Measured on 2026-12-24 with `openmoo2_tests "[measure]"` (optimised Windows build, the owner's PC):
+
+| What | Time |
+|---|---|
+| Slowest of all attacks | 0.28 s (a full table that is built anew for every key) |
+| Slowest text to compile | 0.12 s for 315,000 instructions |
+| One event of a small script | 0.06 ms, 22,000 instructions |
+| One event without a script | below 1 ns |
+| Deepest stack of the test program after all attacks | 270 KB of 1 MB; 570 KB in a debug build |
+
+In a debug build the slowest attack takes about half a second. Before the last three patches, three attacks were not held:
+two took over 150 s, one 10 s (debug build).
 
 ## 5. Same result everywhere
 
@@ -153,25 +166,25 @@ byte of a save can change.
 - **Knowledge.** Scripts of campaigns see the whole map, like the campaign's own conditions, not only what the player
   sees. They cannot pass it on except through the campaign's texts and orders. In network play this has to be decided
   again (S17).
-- **Slow turns.** Each turn may use up to 10 million instructions. The time for that has not been measured.
+- **Slow turns.** Each turn may use up to 10 million instructions. With the slowest attacks above that is up to about
+  4 seconds per turn, every turn. The script is not stopped for being slow as long as it stays below the limit.
+- **Too many events for an honest script.** Every event compiles the text anew. A script of 2 KB can answer about 300
+  events in a turn, one of 20 KB about 90. A turn with many long battles can pass that when the script listens to
+  `battle_round`; the script is then stopped like a bad one. The campaign step should look at this with real scripts.
 - **Faults in Lua itself** (a C library) or in the C++ compiler. There is no second wall, such as an own process: who
   finds a fault in the memory handling of Lua could leave the room. Compiled code, the usual way in, is refused twice.
 - **Faults in the game's commands.** The list checks the kind and the range of a value; whether an order is sensible now
   is the job of the command. A command that trusts its caller is a hole.
 - **The rest of the package:** pictures, texts, the archive. Their readers have their own limits (campaign.md, 13).
+- **Unknown hidden work.** The count is only as good as the list of places above, found by reading the source and by
+  trying. A place that was missed makes a slow script, not an open door: the player would have to end the program.
 - **A changed program or changed files** on the player's PC.
 - **The limit of memory** counts bytes of Lua's objects. If they differ between two builds, a script that reaches this
   limit can stop on one PC and not on the other. Honest scripts are far away from it.
 
 ## 9. Open
 
-1. The source of Lua 5.5.1 (question to the owner). After that: add the port to `vcpkg.json`
-   (`"vcpkg-configuration": {"overlay-ports": ["./cmake/vcpkg-ports"]}` and the dependency `openmoo2-lua`), switch
-   `OPENMOO2_LUA` on, record `tests/scripting/data/determinism.expected`.
-2. Five more small changes to Lua's source, which can only be written with the source at hand. Attack tests for each
-   exist and will fail until then: tables and functions as keys are an error (`t[{}] = 1`; `rawset` checks it already);
-   `next` counts the empty places it skips; reading a number from a text counts the bytes (`s | 0`); copying `...` counts
-   the values; a chain of metatables ends after 100 instead of 2000 steps.
-3. Measure the time of the worst scripts and the cost of an event; adjust the limits.
-4. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
-   and German, a fuzz test of the room, and an independent security review.
+1. An independent security review by another agent, before any player can start a foreign script.
+2. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
+   and German, a fuzz test of the room.
+3. macOS: the reference script has not been compared there (no build for it yet).
