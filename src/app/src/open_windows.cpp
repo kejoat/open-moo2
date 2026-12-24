@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
@@ -104,6 +105,13 @@ bool parse_line(std::string_view line, WaitingWindows& out) {
         out.reports.push_back(std::move(*text));
         return true;
     }
+    if (word == "fallen") {
+        const auto n = number(line, sim::kMostEmpires - 1);
+        if (n && out.fallen.size() < sim::kMostEmpires) {
+            out.fallen.push_back(static_cast<std::uint16_t>(*n));
+        }
+        return n.has_value();
+    }
     out.summary = out.summary || word == "summary";
     return word == "summary";
 }
@@ -136,6 +144,9 @@ std::vector<std::string> format_waiting_windows(const WaitingWindows& w) {
     }
     if (w.summary) {
         lines.emplace_back("summary");
+    }
+    for (const std::uint16_t empire : w.fallen) {
+        lines.push_back(std::format("fallen {}", empire));
     }
     return lines;
 }
@@ -184,11 +195,15 @@ std::vector<std::string> waiting_window_lines(const Session& session) {
     if (session.game_mode != save::SidecarMode::modern) {
         return {};
     }
-    if (session.loaded_windows) {
-        return format_waiting_windows(*session.loaded_windows);  // their empire has not sat down since the load
-    }
     const OpenWindow* window = unread_window(session);
-    return format_waiting_windows(window != nullptr ? window->waiting : waiting_now(session));
+    WaitingWindows waiting = session.loaded_windows ? *session.loaded_windows  // not sat down since the load
+                             : window != nullptr    ? window->waiting
+                                                    : waiting_now(session);
+    if (session.seats) {
+        const std::vector<std::uint16_t>& fallen = session.seats->fallen;
+        waiting.fallen.insert(waiting.fallen.end(), fallen.begin(), fallen.end());
+    }
+    return format_waiting_windows(waiting);
 }
 
 void restore_waiting_windows(Session& session) {

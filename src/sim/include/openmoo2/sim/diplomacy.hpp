@@ -173,7 +173,8 @@ public:
     void pressure_on_humans();
     void relax_relations();
     void turn_begin();
-    // `viewer` is the current player: changed treaties are told only when this empire knows one of the two.
+    // `viewer` is the current player: changed treaties are told only when this empire knows one of the two; -1 = to
+    // everybody who does, whoever is the current player.
     void turn_start(int viewer = 0);
     void treaty_messages(int viewer);
     // Step 42: what a human empire does with a new contact (the first meeting clears the treaty and adds the bond, an

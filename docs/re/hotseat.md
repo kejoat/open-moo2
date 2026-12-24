@@ -247,8 +247,14 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
   one human's map;
 - `human_at_computer` (`app/hotseat.hpp`) is the one answer to who sits there; `Session::viewer` still names the last one. Between two turns, after
   loading and at a window for everybody it is nobody: the replay, the notes, the message log and the own research in the encyclopedia stay shut;
-- a human whose empire falls in the turn is told so on the console before anybody else comes; with one human left the console then calls him
-  before his news and map open;
+- a window that speaks to one human stands over his map, whoever ended the turn last (#606; the list of all windows:
+  [`../design/battle-save.md`](../design/battle-save.md) "Whose map stands behind a window");
+- a human whose empire falls in the turn is told so on the console before anybody else comes, also after loading a game that was saved before (#599); with
+  one human left the console then calls him before his news and map open;
+- a changed treaty is told to every human who knows one of the two empires; the original first asks whether the human who ended the turn last knows one,
+  and if not tells nobody (0x1FEF5, *static*; #598);
+- the lines of a turn go into each human's message log when he sits down, also when the turn has left only one (#598);
+- when a file of his map or his news cannot be read, nobody sits down: a notice names the file, nothing counts as told, the next click tries again (#602);
 - the name a save gets by itself is the turn and the stardate, not ruler, race and number of colonies;
 - quick load, like every load, leads to the choice of the next player;
 - while the other human answers in a talk he is the one who sits there (`AnswersInTalk`), until the talk goes back or is broken off;
@@ -264,6 +270,7 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
   refused) are equal including the generator.
 - The same talks, a talk without any order, a declaration of war and a surrender played with the mouse in both programs: eleven saves after the talk equal
   in every byte the test compares, generator included (`save:` in the cases of `hotseat_data_test.cpp`, 2026-12-23, #411).
+- `tests/app/seat_windows_data_test.cpp`: the Remake's points above (#598, #599, #602, #606), turns made from one save, both orders of ending the turn.
 - `tests/save/seats_test.cpp` (no game data): games of two and of four humans over 40 turns by command list, equal after saving and loading at every
   step; a human's map is the same before and after another human's orders.
 

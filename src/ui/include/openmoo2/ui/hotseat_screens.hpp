@@ -209,6 +209,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
 
     [[nodiscard]] const std::string& line() const noexcept { return line_; }
+    [[nodiscard]] const std::string& ruler() const noexcept { return ruler_; }
 
 private:
     MultiplayerArt art_;

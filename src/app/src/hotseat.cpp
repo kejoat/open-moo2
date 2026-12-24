@@ -247,6 +247,21 @@ void note_humans(Session& session) {
     }
 }
 
+namespace {
+
+// Why the map of `next`, in which `empire` is the current player, cannot be shown now; empty = it can. The session
+// stays as it is.
+std::string map_fault(Session& session, const std::shared_ptr<const save::SaveFile>& next, const std::string& name) {
+    const auto own = std::exchange(session.save, next);
+    const std::uint16_t viewer = session.viewer;
+    const auto map = build_galaxy_map(session, name);
+    session.save = own;
+    session.viewer = viewer;
+    return map ? std::string{} : map.error();
+}
+
+}  // namespace
+
 // A human sits down: stores the last one's view, shows this one's, runs what the turn kept for him, opens the map.
 Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, std::uint16_t empire,
                                                              const std::string& name) {
@@ -260,10 +275,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
         tell_data_stop(session, DataStop::start, error);
         return Unexpected<std::string>{std::format("player {}: {}", empire, error)};
     }
-    SeatMemory& seats = seats_of(session);
-    store_view(session);
     auto next = std::make_shared<save::SaveFile>(*session.save);
     save::set_current_player(*next, empire);
+    // Nor without the pictures of his map (#602): he stays where he is, and the next click tries again.
+    if (const std::string error = map_fault(session, next, name); !error.empty()) {
+        tell_data_stop(session, DataStop::start, error);
+        return Unexpected<std::string>{std::format("player {}: {}", empire, error)};
+    }
+    SeatMemory& seats = seats_of(session);
+    store_view(session);
     session.viewer = empire;
     seats.at_computer = empire;
     seats.window_for.reset();
@@ -319,9 +339,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> go_on_alone(Session& session,
                                                                const std::string& name) {
     auto next = std::make_shared<save::SaveFile>(*session.save);
     save::set_game_mode(*next, save::GameMode::single);
-    session.save = std::move(next);
+    const auto before = std::exchange(session.save, std::move(next));
+    auto map = take_seat(session, empire, name);
+    if (!map) {
+        session.save = before;  // still a game for several: the call to him can be tried again
+        return map;
+    }
     OPENMOO2_LOG_INFO("app", "one human is left: the game goes on with one player");
-    return take_seat(session, empire, name);
+    return map;
 }
 
 // A screen that follows a click; a failure stays where it is and is logged.
@@ -334,17 +359,40 @@ ui::Transition follow_to(Expected<std::unique_ptr<ui::Screen>, std::string> scre
 }
 
 // Remake: the word to a human whose empire the turn has ended, one after the other; null when nobody is left to tell.
+// He is on the list, and so in every save (#599), until he has clicked.
 std::unique_ptr<ui::Screen> tell_fallen(Session& session, const std::string& name) {
     std::vector<std::uint16_t>& fallen = seats_of(session).fallen;
     if (fallen.empty()) {
         return nullptr;
     }
     const std::uint16_t empire = fallen.front();
-    fallen.erase(fallen.begin());
     leave_seat(session);
     OPENMOO2_LOG_INFO("app", "hot seat: player {} is out of the game and is told so", empire);
-    return hand_over_screen(session, empire, "Your empire has fallen.", "Dein Reich ist untergegangen.",
-                            [&session, name] { return follow_to(open_next_player(session, name), false); });
+    const auto told = [&session, empire] { std::erase(seats_of(session).fallen, empire); };
+    auto word = hand_over_screen(session, empire, "Your empire has fallen.", "Dein Reich ist untergegangen.",
+                                 [&session, name, told] {
+                                     told();
+                                     return follow_to(open_next_player(session, name), false);
+                                 });
+    if (!word) {
+        told();
+    }
+    return word;
+}
+
+// Those a loaded save says were not told yet.
+void take_loaded_fallen(Session& session) {
+    if (!session.loaded_windows) {
+        return;
+    }
+    for (const std::uint16_t empire : std::exchange(session.loaded_windows->fallen, {})) {
+        if (empire < session.save->players.size()) {
+            seats_of(session).fallen.push_back(empire);
+        }
+    }
+    if (session.loaded_windows->empty()) {
+        session.loaded_windows.reset();
+    }
 }
 
 }  // namespace
@@ -357,6 +405,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
     const std::vector<save::Seat> seats = save::living_seats(*session.save);
     const bool remake = session.game_mode == save::SidecarMode::modern;
     SeatMemory& memory = seats_of(session);
+    if (remake) {
+        take_loaded_fallen(session);
+    }
     for (const std::uint16_t empire : std::exchange(memory.before_turn, {})) {
         if (remake && std::ranges::find(seats, empire, &save::Seat::empire) == seats.end()) {
             memory.fallen.push_back(empire);
@@ -367,16 +418,26 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
     }
     if (seats.size() <= 1) {
         const std::uint16_t last = seats.empty() ? session.viewer : seats.front().empire;
+        const auto call = [&session, last, name] {
+            leave_seat(session);
+            return hand_over_screen(session, last, "It is your turn.", "Du bist am Zug.", [&session, last, name] {
+                return follow_to(go_on_alone(session, last, name), true);
+            });
+        };
         if (remake && !seats.empty() && human_at_computer(session) != last) {
             // Somebody else sits there, or a game was loaded: the last human is called first (#569).
-            leave_seat(session);
-            if (auto call = hand_over_screen(
-                    session, last, "It is your turn.", "Du bist am Zug.",
-                    [&session, last, name] { return follow_to(go_on_alone(session, last, name), true); })) {
-                return call;
+            if (auto screen = call()) {
+                return screen;
             }
         }
-        return go_on_alone(session, last, name);
+        auto map = go_on_alone(session, last, name);
+        if (!map && remake && !seats.empty()) {
+            if (auto screen = call()) {  // a file is missing: a click tries again (#602)
+                OPENMOO2_LOG_ERROR("app", "{}", map.error());
+                return screen;
+            }
+        }
+        return map;
     }
     if (std::ranges::all_of(seats, &save::Seat::done)) {
         OPENMOO2_LOG_DEBUG("app", "hot seat: all {} humans are done, the turn runs", seats.size());

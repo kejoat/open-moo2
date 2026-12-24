@@ -704,14 +704,13 @@ std::string treaty_warning(const sim::EconomyState& st, int attacker, int defend
 
 // A copy of the game as the battle step sees it, for the pictures behind a dialog.
 Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(const Session& session,
-                                                                             const BattleQuestion& q) {
+                                                                             const BattleQuestion& q, int reader) {
     auto game = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_economy_state(*game, *q.tables, session.save_name)) {
         return Unexpected<std::string>{err->message};
     }
     game->header.stardate_x10 = static_cast<std::uint16_t>(q.turn->stardate & 0xFFFF);
-    // The map behind the dialogs is that of the human who was asked for a target last.
-    save::set_current_player(*game, static_cast<std::uint16_t>(q.turn->current_player));
+    save::set_current_player(*game, static_cast<std::uint16_t>(reader >= 0 ? reader : q.turn->current_player));
     return std::shared_ptr<const save::SaveFile>{std::move(game)};
 }
 
