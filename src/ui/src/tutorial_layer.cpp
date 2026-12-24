@@ -395,17 +395,9 @@ void TutorialLayer::draw(Surface& surface) const {
         return;
     }
     painter.image(cut_frame(art_->frame, {at->box.w, at->box.h}), at->panel.at);
-    const TextLook title{.font = 4,
-                         .shade = {30, 30, 33},
-                         .body = {49, 49, 51},
-                         .outline = 1,
-                         .outline_colour = {9, 9, 11},
-                         .bold = true};
-    // The heading is in capitals. The font's capital umlauts look like small letters (German): such a heading keeps
-    // its own case.
-    const bool plain = std::ranges::all_of(box_->title, [](char c) { return static_cast<unsigned char>(c) < 0x80U; });
-    painter.text(title, {at->box.x + at->box.w / 2, at->box.y + 14}, plain ? upper_utf8(box_->title) : box_->title,
-                 TextPlace::centre);
+    constexpr std::int32_t kTitleDown = 17, kTitleRoom = 20;  // as in the metal dialogs
+    draw_metal_title(painter, box_->title, {at->box.x + at->box.w / 2, at->box.y + kTitleDown},
+                     at->box.w - 2 * kTitleRoom);
     const TextLook body{.font = 2, .shade = {26, 27, 31}, .body = {52, 54, 58}};
     const render::Rect list = at->panel.list();
     render::Point line{list.x + kTextPad, list.y + 5};

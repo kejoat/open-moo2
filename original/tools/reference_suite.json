@@ -1423,6 +1423,7 @@
   "OPENMOO2_REPLAY_PERF_SAVE": "the game of the hidden measurement of a recording's size and time (tests/app/replay_test.cpp)",
   "OPENMOO2_REPLAY_PERF_TURNS": "how many turns that measurement plays",
   "OPENMOO2_COUNT_DATA": "data folder of the hidden counts over many galaxies per step of the generator settings (tests/content/galaxy_counts_test.cpp)",
+  "OPENMOO2_FILM_LOOK": "look of an old monitor for the hidden measurement of a film's cost per picture (tests/platform/film_window_test.cpp)",
   "OPENMOO2_PICTURES_DIR": "writes pictures of the import screen states (synthetic copies, no game data) for looking at them",
   "OPENMOO2_STACK_REPORT": "prints the stack depth after test cases that pushed it deeper (Windows); for looking at a stack overflow",
   "OPENMOO2_TACTICAL_DRAWS": "writes the random draws of the last battle played; for finding the first draw that differs",
