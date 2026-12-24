@@ -36,6 +36,7 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const render::Framebuffer8* side_picture() const override;
+    [[nodiscard]] bool fills_height() const noexcept override { return true; }
 
 private:
     Transition close(int entry);

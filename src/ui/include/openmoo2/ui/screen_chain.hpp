@@ -44,9 +44,7 @@ public:
         return current_ ? current_->side_picture() : nullptr;
     }
     [[nodiscard]] std::optional<FilmFrame> film() const override { return current_ ? current_->film() : std::nullopt; }
-    [[nodiscard]] bool side_picture_at_top() const noexcept override {
-        return current_ && current_->side_picture_at_top();
-    }
+    [[nodiscard]] bool fills_height() const noexcept override { return current_ && current_->fills_height(); }
 
     [[nodiscard]] const Screen* current() const noexcept { return current_.get(); }
     [[nodiscard]] std::size_t stages_started() const noexcept { return started_; }

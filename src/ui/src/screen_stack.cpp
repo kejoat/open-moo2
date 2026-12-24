@@ -32,6 +32,11 @@ bool fills_canvas(const Screen& s) {
     return s.wide() || s.sides() != nullptr;
 }
 
+// A painting that is shown at a scale of its own (the main menu has one too, but fades as in the original).
+bool painted_scene(const Screen& s) {
+    return s.fills_height() && s.side_picture() != nullptr;
+}
+
 }  // namespace
 
 // The lowest screen drawn: the topmost opaque one and what lies on it.
@@ -65,10 +70,6 @@ const render::Framebuffer8* ScreenStack::side_picture() const {
 
 std::optional<FilmFrame> ScreenStack::film() const {
     return screens_.empty() || !screens_.back()->opaque() ? std::nullopt : screens_.back()->film();
-}
-
-bool ScreenStack::side_picture_at_top() const noexcept {
-    return !screens_.empty() && screens_[visible_base()]->side_picture_at_top();
 }
 
 void ScreenStack::set_canvas(render::Size canvas) {
@@ -374,8 +375,7 @@ void ScreenStack::tick() {
                 Transition t = std::move(pending_);
                 pending_ = {};
                 phase_ = fade_in ? Phase::in : Phase::none;
-                t.fade_out = false;
-                apply(std::move(t));
+                carry_out(std::move(t));
             } else {
                 phase_ = Phase::none;
             }
@@ -524,8 +524,45 @@ void ScreenStack::pass_below(const Transition& t) {
     apply(std::move(next));
 }
 
-// Carries out what a screen asked for.
+// Whether the change goes from a painted scene to another kind of full screen, or the other way.
+bool ScreenStack::crosses_scene(const Transition& t) const {
+    if (screens_.empty()) {
+        return false;
+    }
+    const std::size_t base = visible_base();
+    const Screen* next = screens_[base].get();
+    switch (t.kind) {
+        case Transition::Kind::push:
+        case Transition::Kind::replace:
+        case Transition::Kind::restart:
+            if (t.next && t.next->opaque()) {
+                next = t.next.get();
+            }
+            break;
+        case Transition::Kind::pop:
+            if (base > 0 && base + 1 == screens_.size()) {  // the full screen itself closes
+                std::size_t below = base - 1;
+                while (below > 0 && !screens_[below]->opaque()) {
+                    --below;
+                }
+                next = screens_[below].get();
+            }
+            break;
+        case Transition::Kind::stay:
+        case Transition::Kind::renew:
+        case Transition::Kind::below:
+        case Transition::Kind::quit:
+            break;
+    }
+    return painted_scene(*next) != painted_scene(*screens_[base]);
+}
+
+// Does what a screen asked for, at once or after the picture has faded out.
 void ScreenStack::apply(Transition t) {
+    if (scene_fades_ && !t.fade_out && crosses_scene(t)) {
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': fades out, the scale of the picture changes", screens_.back()->name());
+        t.fade_out = true;
+    }
     if (fade_speed_ == 0) {
         t.fade_out = false;  // fades switched off: the transition happens at once
         t.fade_in = false;
@@ -536,6 +573,11 @@ void ScreenStack::apply(Transition t) {
         pending_ = std::move(t);
         return;
     }
+    carry_out(std::move(t));
+}
+
+// Carries out what a screen asked for.
+void ScreenStack::carry_out(Transition t) {
     switch (t.kind) {
         case Transition::Kind::stay:
             return;

@@ -4780,8 +4780,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     // The setting and the window may change at any time (settings screen, resizing, F11).
     render::Size logged_stage{};
     const auto lay_out = [&]() {
-        const render::Presentation now = window.layout(run_scaling(options, comfort.widescreen, stack.fills_height()),
-                                                       picture_resolution(options, window));
+        const auto at_scale = [&](bool fills_height) {
+            return window.layout(run_scaling(options, comfort.widescreen, fills_height),
+                                 picture_resolution(options, window));
+        };
+        const render::Presentation now = at_scale(stack.fills_height());
+        stack.set_scene_fades(uses_wide_stage(options, comfort.widescreen) && at_scale(true) != at_scale(false));
         stack.set_canvas(wide_canvas(options, comfort.widescreen, now));
         if (logged_stage != now.logical) {
             logged_stage = now.logical;
@@ -4791,10 +4795,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         return now;
     };
     render::Presentation p = lay_out();
-    // The picture sits in the middle of the canvas, at its top where the mirror image goes on only below; its size
-    // depends on the visible screen.
-    const auto at_top = [&]() { return uses_wide_stage(options, comfort.widescreen) && stack.side_picture_at_top(); };
-    const auto origin = [&]() { return picture_origin(p.logical, stack.picture_size(), at_top()); };
+    // The picture sits in the middle of the canvas; its size depends on the visible screen.
+    const auto origin = [&]() { return picture_origin(p.logical, stack.picture_size()); };
     const auto on_picture = [&](render::Point canvas_pixel) {
         const render::Point o = origin();
         return render::Point{canvas_pixel.x - o.x, canvas_pixel.y - o.y};
@@ -4812,7 +4814,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         const bool stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
         return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer,
-                                  wide_run() ? stack.side_picture() : nullptr, at_top());
+                                  wide_run() ? stack.side_picture() : nullptr);
     };
     const auto snapshot = [&](const std::string& path) {
         if (whole_canvas) {

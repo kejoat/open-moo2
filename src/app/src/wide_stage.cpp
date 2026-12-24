@@ -34,25 +34,22 @@ void draw_pointer_rgba(render::Rgba32Image& picture, const WideStage::Pointer& p
 
 constexpr std::int32_t kMirrorReach = 240;  // the mirror image is black from here on
 
-// Everything outside of `hole` shows the mirror image of `side`, which stands in the hole.
+// Left and right of `hole` stands the mirror image of `side`, the painting in the hole.
 void draw_mirror(render::Rgba32Image& picture, const render::Framebuffer8& side, const formats::Palette& palette,
                  render::Rect hole) {
-    const auto mirrored = [](std::int32_t v, std::int32_t size) {  // the axis is the outer edge of the last pixel
-        return v < 0 ? -1 - v : (v >= size ? 2 * size - 1 - v : v);
-    };
-    const auto away = [](std::int32_t v, std::int32_t size) { return std::max({-v, v - size + 1, 0}); };
-    std::size_t at = 0;
-    for (std::int32_t y = 0; y < picture.size.h; ++y) {
+    const std::int32_t bottom = std::min(hole.y + hole.h, picture.size.h);
+    for (std::int32_t y = std::max(hole.y, 0); y < bottom; ++y) {
+        std::size_t at = static_cast<std::size_t>(y) * picture.pitch();
         for (std::int32_t x = 0; x < picture.size.w; ++x, at += 4) {
-            const render::Point p{x - hole.x, y - hole.y};
-            const std::int32_t distance = std::max(away(p.x, hole.w), away(p.y, hole.h));
+            const std::int32_t column = x - hole.x;
+            const std::int32_t distance = std::max({-column, column - hole.w + 1, 0});
             if (distance == 0) {
                 continue;
             }
             const std::int32_t percent = mirror_brightness(distance);
             formats::Rgb c{};
-            if (percent > 0) {
-                c = palette.colors[side.at({mirrored(p.x, hole.w), mirrored(p.y, hole.h)})];
+            if (percent > 0) {  // the axis is the outer edge of the last pixel
+                c = palette.colors[side.at({column < 0 ? distance - 1 : hole.w - distance, y - hole.y})];
             }
             picture.bytes[at] = static_cast<std::uint8_t>(c.r * percent / 100);
             picture.bytes[at + 1] = static_cast<std::uint8_t>(c.g * percent / 100);
@@ -113,15 +110,15 @@ render::Size wide_canvas(const Options& options, Widescreen setting,
 }
 
 // Where the picture of the screens stands on the stage.
-render::Point picture_origin(render::Size stage, render::Size picture, bool at_top) noexcept {
-    return {(stage.w - picture.w) / 2, at_top ? 0 : (stage.h - picture.h) / 2};
+render::Point picture_origin(render::Size stage, render::Size picture) noexcept {
+    return {(stage.w - picture.w) / 2, (stage.h - picture.h) / 2};
 }
 
 // Builds the stage: the picture, what is around it, and the pointer on top.
 const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render::Size stage, ui::Backdrop* backdrop,
                                               std::int32_t fade_level, const std::optional<Pointer>& pointer,
-                                              const render::Framebuffer8* side, bool at_top) {
-    const render::Point at = picture_origin(stage, surface.pixels().size(), at_top);
+                                              const render::Framebuffer8* side) {
+    const render::Point at = picture_origin(stage, surface.pixels().size());
     const render::Rect hole{at.x, at.y, surface.width(), surface.height()};
     const formats::Palette palette = surface.rgb_palette(fade_level);
     if (canvas_.size() != stage) {
@@ -130,15 +127,18 @@ const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render
     canvas_.blit(surface.pixels(), at);
     render::to_rgba32(canvas_, palette, picture_);
     if (stage != surface.pixels().size()) {
-        if (side != nullptr && side->width() == hole.w && side->height() == hole.h) {
+        const bool scene = side != nullptr && side->width() == hole.w && side->height() == hole.h;
+        if (scene) {
             draw_mirror(picture_, *side, palette, hole);  // the palette holds the fade already
-        } else {
+        }
+        const render::Rect filled = scene ? render::Rect{0, hole.y, stage.w, hole.h} : hole;
+        if (!scene || filled.h < stage.h) {
             static const render::Rgba32Image kNone{};
-            const render::Rgba32Image& around = backdrop != nullptr ? backdrop->picture(stage, hole) : kNone;
+            const render::Rgba32Image& around = backdrop != nullptr ? backdrop->picture(stage, filled) : kNone;
             if (around.size == stage) {
-                render::draw_surround(picture_, around, hole, fade_level);
+                render::draw_surround(picture_, around, filled, fade_level);
             } else {
-                render::draw_surround(picture_, picture_, hole, 0);  // black
+                render::draw_surround(picture_, picture_, filled, 0);  // black
             }
         }
     }

@@ -639,10 +639,16 @@ Transition CouncilScreen::choose(std::size_t row) {
             state_.ceremony_messages = state_.outcome.ceremony;
             return Transition::stay();
         }
-        state_.stage = CouncilStage::finished;
-        return done_ ? done_(state_.vote, state_.answer) : Transition::pop();
+        return finish(state_.answer);
     }
     return Transition::stay();
+}
+
+// The meeting is over; its last picture stays until the screen is gone.
+Transition CouncilScreen::finish(int answer) {
+    last_ = state_;
+    state_.stage = CouncilStage::finished;
+    return done_ ? done_(state_.vote, answer) : Transition::pop();
 }
 
 // The next stage after a message.
@@ -669,17 +675,15 @@ Transition CouncilScreen::advance() {
             state_.hover = -1;
             break;
         case CouncilStage::no_result:
-            state_.stage = CouncilStage::finished;
-            return done_ ? done_(state_.vote, 0) : Transition::pop();
+            return finish(0);
         case CouncilStage::refused:
-            state_.stage = CouncilStage::finished;
-            return done_ ? done_(state_.vote, 1) : Transition::pop();
+            return finish(1);
         case CouncilStage::ceremony:
             // The other candidate and then every seated voter, a click for each.
-            if (++state_.ceremony_step > std::min(view_.voters.size(), kCouncilSeats)) {
-                state_.stage = CouncilStage::finished;
-                return done_ ? done_(state_.vote, 0) : Transition::pop();
+            if (state_.ceremony_step >= std::min(view_.voters.size(), kCouncilSeats)) {
+                return finish(0);
             }
+            ++state_.ceremony_step;
             break;
         default:
             break;
@@ -751,7 +755,7 @@ const render::Framebuffer8* CouncilScreen::side_picture() const {
 
 // Draws the meeting.
 void CouncilScreen::draw(Surface& surface) {
-    draw_council(surface, *art_, view_, state_);
+    draw_council(surface, *art_, view_, last_ ? *last_ : state_);
 }
 
 }  // namespace openmoo2::ui

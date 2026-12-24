@@ -87,11 +87,10 @@ They have no pattern. Tried and looked at:
 | Scene | Way | Not taken |
 |---|---|---|
 | Landing, ground combat, colony, build (built) | the ground stays at the bottom, the sky gets the rows and the program draws its stars there; titles and boxes stay at the top. Two of the 30 landscapes have a painted sky, see "What step 6 built" | more ground: its pattern gets smaller with the distance |
-| Audience, answer of a second human, invaders' room (built) | mirror image above and below, half of the rows each, dark after 240 rows as at the sides: the ceiling closes like a vault, the floor shines | all rows at one side |
-| News, council (built) | mirror image below only: it reads as a polished floor. The studio's screen and the ceiling of the hall end at the upper edge and must not come twice | half above |
+| Audience, answer of a second human, invaders' room, news, council (built) | by their own scale, like the main menu ("The main menu and the scenes beside the other screens"; decision S74, #617) | mirror image above and below or only below: built with step 8, taken out again, because patterns, claws and the news desk are seen twice |
 | Videos | unchanged: the largest whole number that fits the window, black around | anything continued |
 
-The mirror image is taken from `Screen::side_picture()`, without texts and heads.
+At the sides the scenes have their mirror image: [`widescreen.md`](widescreen.md) "The painted scenes".
 No taller pictures were made of the encyclopedia, tree, replay and popups before they were built; their entries follow from the parts they share with others.
 
 ## Largest good size
@@ -106,7 +105,7 @@ No taller pictures were made of the encyclopedia, tree, replay and popups before
 | Colony, landing, ground combat, build | 240 | 1280; the continued picture has 1520 | the same |
 | Leaders, hall of fame, score | 120 (at 240 the spaces are larger than what they part) | 1280 | the same |
 | Race relations | 60 good, 120 airy, 240 falls apart | 1280 | the same |
-| Audience, council, news, invaders | 240 above or below | 240 at each side | the mirror image fades into the darkened star field instead of into black (not tried yet) |
+| Audience, council, news, invaders | none: enlarged | 240 at each side | black |
 | Popups | keep their size | keep their size | - |
 
 A layout says its limit itself: `Screen::largest_canvas()` returns columns and rows (without an own answer 1280x480); the stack gives the screen the smaller of canvas and limit.
@@ -142,18 +141,18 @@ than seven plates without scrolling (#163), a longer build queue, texts of the f
 **Main menu, made 2026-12-23 (S67):** not a taller wide menu, but the original picture whole in the middle at the full height of the window, own space beside it
 ([`widescreen.md`](widescreen.md) "The main menu"). It has 480 rows at every window, so it needs none of the steps below. Remake only.
 
-## The main menu beside the other screens
+## The main menu and the scenes beside the other screens
 
 There are two ways to fill the height, and a screen has exactly one of them:
 
 | Way | Who | Says so with | Picture | Scale |
 |---|---|---|---|---|
-| by its own scale | the main menu and its load list: one painting without patterns that could go on | `Screen::fills_height()` = true, `largest_canvas()` stays at 480 rows | always 480 rows | what makes 480 rows as high as the window, softened where that is no whole number |
+| by its own scale | the main menu and its load list, council, audience, answer of a second human, news, invaders' room: paintings without patterns that could go on | `Screen::fills_height()` = true, `largest_canvas()` stays at 480 rows | always 480 rows | what makes 480 rows as high as the window, softened where that is no whole number |
 | by rows | all others | `largest_canvas()` with more than 480 rows | 480 rows and more | whole numbers |
 
 - The lowest visible screen decides both: `ScreenStack::fills_height()` goes into `run_scaling`, `ScreenStack::picture_size()` gives the rows. The scale then changes
-  between the menu and the next screen while the fade is black; the pointer keeps its place in the window.
-- With `--canvas-height` the canvas is fixed and has no scale of its own: the menu stands in the middle of the rows, stars above and below it.
+  between such a screen and the next one while the fade is black; the pointer keeps its place in the window.
+- With `--canvas-height` the canvas is fixed and has no scale of its own: the menu and the scenes stand in the middle of the rows, stars above and below.
 - No screen may answer both: more rows at a scale made for 480 would never be seen.
 
 ## What step 1 built
@@ -205,8 +204,8 @@ the layout the rows beside the columns (`for_width` becomes a function of both),
 | 4 | `wide_lists`, `colonies_list_screen`, `planets_list_screen`, `wide_fleets`, `fleets_actions` | `tutorial_layer` (sort bar of the colonies list) |
 | 5 | `wide_leaders`, `leaders_screen`, `wide_races`, `wide_info`, `report_screen`, `wide_design`, `ship_design_edit`, `encyclopedia_screen`, `tech_tree_screen` | the leaders' system display uses a frame at the top (`take_frame(surface, column)`) |
 | 6 | `wide_colony`, `colony_screen`, `colony_panel`, `wide_build`, `build_screen`, `wide_landscape`, `wide_scenes`, `ground_model`, `landing_screen` | the box with the colonies is a wide box: it needs the colony screen's limit |
-| 8 | `wide_paintings`, `score_screen`; `wide_stage` for the place of a mirrored scene | the score screen's frame at the top, as for the leaders; the main menu needs nothing |
-| 9 | `app::wide_canvas`, `render::compute_presentation` | the stage's rows are rounded up to an even number, so 1680x1050 gives 526 instead of 525. **`fills_height`:** the new automatic rule is for the screens that fill by rows only. For the others `run_scaling` goes on asking for today's filling (`ScalingSettings::fill`), so that branch of `compute_presentation` stays, and 480 rows. Test every window of the table with the menu, the way to the map and back. A step chosen by the player (step 10) does not change the menu either |
+| 8 | `wide_paintings`, `score_screen` | the score screen's frame at the top, as for the leaders; the main menu needs nothing |
+| 9 | `app::wide_canvas`, `render::compute_presentation` | the stage's rows are rounded up to an even number, so 1680x1050 gives 526 instead of 525. **`fills_height`:** the new automatic rule is for the screens that fill by rows only. For the others `run_scaling` goes on asking for today's filling (`ScalingSettings::fill`), so that branch of `compute_presentation` stays, and 480 rows. Test every window of the table with the menu and a scene, the way to the map and back. A step chosen by the player (step 10) does not change the menu either |
 
 ## What step 4 built
 
@@ -302,10 +301,9 @@ The layouts have `for_canvas(size)` beside `for_width`, and `down()` beside `ext
 | table | every line gets a tenth of the rows, half above and half below its number, dividers' knob and text (`line_y`). The statues' hands reach into the first line, so its upper cut lies elsewhere in every zone of columns |
 | score | the seven or eight spaces between the lines grow evenly; pictures stay below their line. All rows before the sum, as planned, would leave a hole of 120 rows. The box with the message stands in the middle |
 | wall below the feet | repeated rows would show stripes there. The strip of the same wall below the title's plate is laid upright, in lanes of 14 columns, every second one mirrored so that they join, each begun at another place |
-| mirrored scenes | `Screen::side_picture_at_top()`: true for council and news (the mirror image only below), false for audience, the answer of a second human and the invaders' room (above and below). `app::picture_origin` places picture and pointer by it |
-| main menu | nothing: it fills the height by its scale |
+| main menu, painted scenes | nothing here: they fill the height by their scale (#617) |
 
-A scene has 480 rows and gets the rest from its mirror image, so its texts, choices and clicks need no new places.
+A scene has 480 rows, so its texts, choices and clicks need no new places.
 
 ## Steps
 
@@ -321,7 +319,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 | 5 (built) | Leaders, races, report, information, ship design, encyclopedia, tree: "What step 5 built" | L |
 | 6 (built) | Landscapes: colony, build, landing, ground combat: "What step 6 built" | M |
 | 7 (built) | Battle: rows in the camera, panel at the bottom: "What step 7 built" | M |
-| 8 (built) | Score, hall of fame, mirrored scenes: "What step 8 built" | M |
+| 8 (built) | Score, hall of fame: "What step 8 built"; painted scenes: [`widescreen.md`](widescreen.md) "The painted scenes" | M |
 | 9 | Automatic rule on, 1920x1200 at a whole number; test by a separate agent at every window of the table | S |
 | 10 | Chosen step (#454): columns beyond 1280 for map, grid, battle, main menu; setting with the steps that fit | M |
 
