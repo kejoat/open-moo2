@@ -18,7 +18,9 @@ constexpr std::uint32_t kAllEvents = (1U << kEventCount) - 1U;
 
 // Length of the UTF-8 character at `at`, 0 if the bytes there are none (overlong forms, surrogates, above U+10FFFF).
 std::size_t utf8_length(std::string_view text, std::size_t at) {
-    const auto byte = [&](std::size_t i) -> unsigned { return i < text.size() ? static_cast<unsigned char>(text[i]) : 0U; };
+    const auto byte = [&](std::size_t i) -> unsigned {
+        return i < text.size() ? static_cast<unsigned char>(text[i]) : 0U;
+    };
     const auto follows = [&](std::size_t i) { return (byte(i) & 0xC0U) == 0x80U; };
     const unsigned first = byte(at);
     if (first < 0x80U) {
@@ -168,8 +170,8 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
 
 void ScriptHost::stop(Fault fault, const EventInfo& event, std::string message, std::string_view traceback) {
     events_ = 0;
-    state_.stop = ScriptStop{
-        .fault = fault, .event = event.event, .turn = event.turn, .message = log::untrusted(message, 500)};
+    state_.stop =
+        ScriptStop{.fault = fault, .event = event.event, .turn = event.turn, .message = log::untrusted(message, 500)};
     OPENMOO2_LOG_ERROR("scripting", "script stopped in turn {} at {} ({}): {}; the game goes on without it; {}",
                        event.turn, to_string(event.event), to_string(fault), state_.stop->message,
                        log::untrusted(traceback, 2000));

@@ -383,7 +383,7 @@ and the number as text, never a stop.
 A campaign is the first kind of package of the mod system (#158): same archive rules, same reader, same folder rules, a
 manifest with the same fields (`package` in `campaign.json`). `needs_mods` names data mods with version; they are
 switched on for the run and recorded in the save as usual. **Scripts:** a campaign may carry Lua as one more
-block (decided 2026-12-23, S61), in the sandbox of #159; the player is told before the first start. Conditions and effects must be
+block (decided 2026-12-23, S61), in the closed room of #159 ([`scripting.md`](scripting.md)); the player is told before the first start. Conditions and effects must be
 enough for an ordinary campaign: what many authors would script becomes a new condition or effect instead.
 
 | Limit | Value |

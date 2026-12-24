@@ -1,7 +1,7 @@
 # Third-party notices
 
 OpenMOO2 is licensed under AGPL-3.0-only ([LICENSE](LICENSE)). Code adapted from the owner's own OpenA4 project
-(logging, crash handler, SHA-256, build scripts, scaling rules, the platform layer; a4 commit
+(logging, crash handler, SHA-256, build scripts, scaling rules, the platform layer, the closed room for scripts; a4 commit
 `c990b4e16ef4a2e96c7fe3e3b459c06b145bbdee`) is the owner's own work under the same licence; it contains no game data.
 
 Libraries (fetched with vcpkg, not part of this repository; versions pinned by the baseline in `vcpkg.json`):
@@ -12,6 +12,7 @@ Libraries (fetched with vcpkg, not part of this repository; versions pinned by t
 | [spdlog](https://github.com/gabime/spdlog) (with [fmt](https://github.com/fmtlib/fmt)) | logging backend (core, private) | MIT |
 | [cpptrace](https://github.com/jeremy-rifkin/cpptrace) | stack traces in crash reports (core, private) | MIT |
 | [Catch2](https://github.com/catchorg/Catch2) | unit tests only | BSL-1.0 |
+| [Lua](https://www.lua.org/) 5.5.1 | scripts of campaigns (scripting layer, private); prepared, not part of any build yet; compiled with four small changes (`cmake/vcpkg-ports/openmoo2-lua`) | MIT, Copyright © 1994-2025 Lua.org, PUC-Rio |
 
 Release packages ship the licence text of every library that is part of the programs, as vcpkg recorded it for that
 build (folder `licenses`, `<library>.txt`). The folder lists every library that was built for the package, on Linux also

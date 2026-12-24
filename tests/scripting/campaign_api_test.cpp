@@ -69,10 +69,22 @@ TEST_CASE("script functions: the list is complete and its names are unique", "[s
 }
 
 TEST_CASE("script functions: every argument of every function is checked", "[scripting][security]") {
-    const std::vector<Value> never{
-        Value{}, text(""), text("Upper"), text("../x"), text("a b"), text("a\nb"), text(std::string("a\0b", 3)),
-        text("1a"), text("_a"), text("\xC3\xA4"), text(std::string(81, 'a')), text("a..b"), text(".a"), text("a."),
-        number(std::numeric_limits<std::int64_t>::min()), number(std::numeric_limits<std::int64_t>::max())};
+    const std::vector<Value> never{Value{},
+                                   text(""),
+                                   text("Upper"),
+                                   text("../x"),
+                                   text("a b"),
+                                   text("a\nb"),
+                                   text(std::string("a\0b", 3)),
+                                   text("1a"),
+                                   text("_a"),
+                                   text("\xC3\xA4"),
+                                   text(std::string(81, 'a')),
+                                   text("a..b"),
+                                   text(".a"),
+                                   text("a."),
+                                   number(std::numeric_limits<std::int64_t>::min()),
+                                   number(std::numeric_limits<std::int64_t>::max())};
     for (const FunctionInfo& row : functions()) {
         INFO(row.name);
         FakeCampaign campaign;

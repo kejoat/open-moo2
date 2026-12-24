@@ -202,7 +202,8 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
     // results. Checked for every room, because a library may change it at any time.
     const std::lconv* conventions = std::localeconv();
     if (conventions == nullptr || std::string_view(conventions->decimal_point) != ".") {
-        throw std::runtime_error("the C library does not use '.' as decimal point, scripts would calculate differently");
+        throw std::runtime_error(
+            "the C library does not use '.' as decimal point, scripts would calculate differently");
     }
     [[maybe_unused]] static const bool installed = [] {
         openmoo2_lua_set_step_function(match_steps);
@@ -270,10 +271,9 @@ EngineResult Room::protect(const Block& block) {
         result.message = std::format("more than {} instructions in one event", limits_.instructions);
     } else if (abort_ == Fault::memory || status == LUA_ERRMEM) {
         result.fault = Fault::memory;
-        result.message = refused_string_ != 0
-                             ? std::format("a text of {} bytes, at most {} are allowed", refused_string_,
-                                           limits_.string_length)
-                             : std::format("more than {} bytes of memory", limits_.memory);
+        result.message = refused_string_ != 0 ? std::format("a text of {} bytes, at most {} are allowed",
+                                                            refused_string_, limits_.string_length)
+                                              : std::format("more than {} bytes of memory", limits_.memory);
     } else if (status != LUA_OK) {
         result.fault = Fault::error;
         result.message = error_text(lua_, -1);
