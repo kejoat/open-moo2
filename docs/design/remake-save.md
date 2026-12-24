@@ -129,7 +129,8 @@ bytes each); the spy reports 51 to 82 (19 bytes each).
 - `original-header`: the 0x25D bytes before the colony table of the original's file (format word, settings block,
   options; the named values of `GAME`, `RAND` and the colony count are also in there, see the precedence rule below).
 - `original-tail`: every byte after the ship table (map popups, galaxy block, history, reports, messages, council,
-  race 13 state, the reserved block; the `event` table is also in there).
+  race 13 state, the reserved block; the `event` table is also in there). In a galaxy with more than 72 stars the first 23 bytes of the
+  reserved block (0x32898) hold the marks "no colonise question left" of the stars from 72 on, one bit per star (#1007); no save of the original has such stars.
 
 These blocks keep the parts of a game that the remake reads and writes in the original's layout and has not given a
 named section yet; they make the export byte-exact. **Precedence:** the named values (`GAME`, `RAND`, the table counts)
