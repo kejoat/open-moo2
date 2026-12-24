@@ -559,7 +559,7 @@ bool ScreenStack::crosses_scene(const Transition& t) const {
 
 // Does what a screen asked for, at once or after the picture has faded out.
 void ScreenStack::apply(Transition t) {
-    if (scene_fades_ && !t.fade_out && crosses_scene(t)) {
+    if (scene_fades_ && fade_speed_ != 0 && !t.fade_out && crosses_scene(t)) {
         OPENMOO2_LOG_DEBUG("ui", "screen '{}': fades out, the scale of the picture changes", screens_.back()->name());
         t.fade_out = true;
     }
