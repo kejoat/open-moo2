@@ -221,6 +221,11 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
 [[nodiscard]] std::string leader_rank_name(const LeadersTexts& texts, const sim::LeaderRow& row, std::size_t kind);
 [[nodiscard]] std::string leader_full_name(const LeadersTexts& texts, const sim::LeaderRow& row, std::size_t kind);
 
+// The value of a skill line as every screen prints it, in the format of its table row (docs/re/leaders-screen.md "Skill
+// lines"). The fifth and the sixth skill lose the percent sign of their format: in the original it stands alone at the
+// end, which prints nothing (#1012). The table keeps the format, because recordings play only with the same table.
+[[nodiscard]] std::string leader_skill_value(const sim::LeaderRules& rules, std::size_t skill, std::int32_t value);
+
 // The skill lines of a panel or of the hire popup: icon, name and value, 17 pixels apart, the first text line at `at`.
 inline constexpr std::int32_t kLeaderSkillPitch = 17;
 inline constexpr std::array<std::uint8_t, formats::kFontColourSlots> kLeaderTextNormal{0x3D, 0x44, 0x43, 0x44,
@@ -230,7 +235,7 @@ void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, con
                              const std::array<std::shared_ptr<const render::Sprite>, 27>& icons,
                              const std::vector<sim::LeaderSkillLine>& skills, render::Point at, std::int32_t width,
                              const std::array<std::uint8_t, formats::kFontColourSlots>& colours,
-                             bool without_percent = false, std::int32_t pitch = kLeaderSkillPitch);
+                             std::int32_t pitch = kLeaderSkillPitch);
 
 // Who carries out the steps of a visit.
 struct LeadersHost {

@@ -6209,6 +6209,50 @@
 			"history": []
 		},
 		{
+			"id": "none.ui.leader_percent_sign",
+			"state": "open",
+			"group": "screens",
+			"title": {
+				"en": "A leader's skill without its percent sign",
+				"de": "Eine Fähigkeit eines Anführers ohne Prozentzeichen"
+			},
+			"sees": {
+				"en": "One skill of the leaders shows \"+20\" where the others show \"+20%\".",
+				"de": "Bei einer Fähigkeit der Anführer steht \"+20\", bei den anderen \"+20%\"."
+			},
+			"when": {
+				"en": "On the leaders screen, when a leader offers to join, and in the message about a new level.",
+				"de": "Auf dem Bildschirm der Anführer, wenn sich ein Anführer anbietet und in der Meldung über eine neue Stufe."
+			},
+			"right": {
+				"en": "With the sign: the program has it at the end of this skill's text, but written so that it is not shown.",
+				"de": "Mit dem Zeichen: Das Programm hat es am Ende des Textes dieser Fähigkeit, aber so geschrieben, dass es nicht erscheint."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Both modes show it as the original does. Whether the Remake should add the sign is not decided.",
+				"de": "Beide Modi zeigen es wie das Original. Ob das Remake das Zeichen ergänzen soll, ist nicht entschieden."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/leaders-screen.md"
+			},
+			"issue": 1012,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 1012
+				}
+			]
+		},
+		{
 			"id": "fix.ui.points_after_landing",
 			"state": "switch",
 			"group": "screens",

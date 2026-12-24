@@ -113,7 +113,9 @@ table ([`leaders.md`](leaders.md) section 9; published as `leaders.skill` in `le
 the E string with the name, the print format). The lines list **first the rows of the leader's own kind** (kind 1 for a ship officer,
 kind 2 for a colony leader, in table order) **then the common rows** (kind 0). A skill's value is
 `((level + 1) + divisor - 1) / divisor x value / 10` with the leader's level (the level of the employer's pick; see leaders.md), printed
-with the row's format: 0 "N%", 1 "+N", 2 "+N%", 3 "-N%", 4 "-NBC", 5 the fixed text "+10BC", 6 "+15BC" (the two wealth skills). The
+with the row's format: 0 "N%", 1 "+N", 2 "+N%", 3 "-N%", 4 "-NBC", 5 the fixed text "+10BC", 6 "+15BC" (the two wealth skills).
+**Two common skills (rows 4 and 5) lose their percent sign:** their format ends with a lone `%` instead of `%%`, which the program's text routine prints as nothing (table at
+0x17521D, *verified* 2026-12-24: "+20" beside "+4%" and "+20%" on this screen, in its popup and in the offer after a turn, #1012). The rule table keeps their format 2 (its number belongs to every recording); `ui::leader_skill_value` leaves the sign out. The
 icon is skill / 2 of the 27 skill pictures. *Verified* (every skill shown in the captures: 9 different skill rows, levels 0..4).
 
 ## Texts
