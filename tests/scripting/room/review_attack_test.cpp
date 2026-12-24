@@ -2,11 +2,14 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The attacks that the closed room did not hold when it was reviewed (#636), and others of the same kind. Each was red
 // before its repair. They count instructions, not time, so that the result does not depend on the PC.
+#include <openmoo2_lua.h>
+
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -103,6 +106,9 @@ TEST_CASE("script room review: compiling ends at the limit too", "[scripting][ro
         const EngineResult result = load(script);
         INFO(name << ": " << result.instructions << ", " << result.message);
         CHECK(result.instructions < Limits{}.instructions + 100'000);
+        if (name == "long list of or" || name == "long condition" || name.starts_with("jumps")) {
+            CHECK(result.fault == Fault::instructions);
+        }
     }
 }
 
@@ -150,4 +156,19 @@ TEST_CASE("script room review: the words of an error are valid UTF-8", "[scripti
     REQUIRE(result.fault == Fault::error);
     CHECK(check_script_text(result.message).empty());
     CHECK(result.message == "\\xff\\xfe \\u{202e}abc\\u{200b}\\x0a\\x1b[31m");
+}
+
+// #712: with LeakSanitizer (the Linux run) every room that is not closed is an error.
+TEST_CASE("script room review: a room that cannot be made leaves nothing behind", "[scripting][room][review]") {
+    int refused = 0;
+    for (std::size_t memory = 500; memory < 80'000; memory += 500) {
+        Limits limits;
+        limits.memory = memory;
+        try {
+            const Room room(limits);
+        } catch (const std::runtime_error&) {
+            ++refused;
+        }
+    }
+    CHECK(refused > 10);
 }

@@ -238,17 +238,18 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
         openmoo2_lua_set_compare_function(compare_bytes);
         return true;
     }();
-    lua_ = openmoo2_lua_newstate(allocate, this);
+    state_.reset(openmoo2_lua_newstate(allocate, this));
+    lua_ = state_.get();
     if (lua_ == nullptr) {
         throw std::runtime_error(std::format("no Lua state within {} bytes", limits_.memory));
     }
     *static_cast<Room**>(lua_getextraspace(lua_)) = this;
     lua_atpanic(lua_, on_panic);
-    openmoo2_lua_disable_weak_tables(lua_);
 
     // The library is not the script's work: it is put in with a count of its own.
     limits_.instructions = 1'000'000;
     const EngineResult setup = protect([this](lua_State* lua) {
+        openmoo2_lua_disable_weak_tables(lua);
         // How long the head of a string object is in this build: 100 bytes are always a new object.
         const std::string probe(100, '-');
         lua_pushlstring(lua, probe.data(), probe.size());
@@ -259,16 +260,11 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
         open_room_library(lua);
     });
     if (setup.fault != Fault::none) {
-        lua_close(lua_);
         throw std::runtime_error(std::format("the room for scripts could not be made: {}", setup.message));
     }
     limits_.instructions = limits.instructions;
     executed_ = 0;
     spare_bytes_ = 0;
-}
-
-Room::~Room() {
-    lua_close(lua_);
 }
 
 EngineResult Room::run(std::string_view chunk_name, std::string_view text) {
