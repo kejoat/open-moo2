@@ -4928,6 +4928,63 @@
 			]
 		},
 		{
+			"id": "opt.ui.refit_price_shown",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Refit price in the choice",
+				"de": "Preis des Umrüstens in der Auswahl"
+			},
+			"sees": {
+				"en": "The windows for refitting a ship show one price, and the build list then shows another one.",
+				"de": "Die Fenster zum Umrüsten eines Schiffs zeigen einen Preis, und in der Bauliste steht danach ein anderer."
+			},
+			"when": {
+				"en": "At every refit: the windows show what a new ship of that design costs.",
+				"de": "Bei jedem Umrüsten: Die Fenster zeigen, was ein neues Schiff dieses Entwurfs kostet."
+			},
+			"right": {
+				"en": "The price of the refit should stand where you choose.",
+				"de": "Der Preis des Umrüstens sollte dort stehen, wo man wählt."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Shows the price of the refit above the design you point at. Remake only, because it adds a line to a window.",
+				"de": "Zeigt den Preis des Umrüstens über dem Entwurf, auf den du zeigst. Nur im Remake, weil eine Zeile in einem Fenster dazukommt."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "none"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R120"
+			},
+			"issue": 776,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 776
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 776,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.diplomacy.pending_lost_on_load",
 			"state": "open",
 			"group": "other",
