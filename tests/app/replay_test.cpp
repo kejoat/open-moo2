@@ -19,6 +19,8 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -30,6 +32,11 @@ std::shared_ptr<const content::GameRules> load_rules() {
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
     return std::make_shared<const content::GameRules>(std::move(*rules));
+}
+
+// The rules a recording is played again with.
+std::vector<std::string> recorded_rules(const app::Session& s) {
+    return sim::read_saved_options(sim::rule_option_registry(), s.replay.record()->options);
 }
 
 // A recording with made-up content.
@@ -148,6 +155,29 @@ TEST_CASE("replay: a damaged, cut or foreign recording never stops a game from l
     CHECK(save::to_original_save(*read, "s.omsave").has_value());
 }
 
+// An original save is imported, then the player chooses fixes: the recording must name them, or the game played again
+// with other rules is told as different.
+TEST_CASE("replay: the rules chosen after an import stand in the recording (#977)", "[app][replay]") {
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    app::Session s;
+    s.rules = load_rules();
+    s.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
+    s.comforts = ComfortFeatures{};
+    s.game_mode = save::SidecarMode::modern;
+    s.replay.load(s, {});
+    REQUIRE(s.replay.recording());
+    CHECK(recorded_rules(s).empty());
+    const std::vector<std::string> chosen{"fix.design.tech_of_player_zero"};
+    REQUIRE(app::store_import_rules(s, chosen));
+    REQUIRE(s.replay.recording());
+    CHECK(recorded_rules(s) == chosen);
+    CHECK(s.replay.record()->entries.empty());
+    s.comforts = ComfortFeatures::none();  // the switch is off: still nothing is recorded
+    REQUIRE(app::store_import_rules(s, {}));
+    CHECK_FALSE(s.replay.recording());
+}
+
 TEST_CASE("replay: nothing is recorded with the switch off or in Classic", "[app][replay]") {
     app::Session s;
     s.comforts = ComfortFeatures::none();
@@ -167,6 +197,7 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
     fs::create_directories(work);
     int played = 0;
     int number = 0;
+    int imported = 0;
     for (const fs::directory_entry& entry : fs::directory_iterator(content::from_utf8(saves))) {
         if (number++ % 20 != 0) {
             continue;
@@ -185,8 +216,15 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
             continue;  // no save, or a game that opens as Classic
         }
         INFO(options.load);
-        REQUIRE(app::store_import_rules(s, {}));  // the preset "None"
-        std::vector<std::string> states;          // the game after every turn
+        // Every second one gets repairs in the window after the import (#977), the others the preset "None": played
+        // again with other rules it is another game.
+        const std::vector<std::string> chosen =
+            imported++ % 2 == 0 ? std::vector<std::string>{"fix.design.tech_of_player_zero", "fix.economy.job_memory",
+                                                           "fix.research.ai_quirks", "fix.turn.economy_step_first"}
+                                : std::vector<std::string>{};
+        REQUIRE(app::store_import_rules(s, chosen));
+        CHECK(recorded_rules(s) == chosen);
+        std::vector<std::string> states;  // the game after every turn
         const auto state = [&] {
             const app::ReplayBytes image = app::replay_image(*s.save);
             return to_hex(app::replay_digest(image));
@@ -284,6 +322,7 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
     }
     fs::remove_all(work);
     CHECK(played >= 2);
+    CHECK(imported >= 2);
 }
 
 // Not part of a normal run (hidden tag): how large the recording of a long game gets and what it costs, for the numbers
