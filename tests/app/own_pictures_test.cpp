@@ -5,9 +5,12 @@
 #include "openmoo2/app/own_pictures.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -181,4 +184,49 @@ TEST_CASE("own pictures: never in Classic, never with the setting off", "[app][o
     CHECK_FALSE(ComfortFeatures::none().own_pictures);
     session.save_dir.clear();  // a run without a folder of its own
     CHECK(app::own_halls(session) == nullptr);
+}
+
+TEST_CASE("own pictures: damaged picture data with right check sums never gets through as another size", "[app][own]") {
+    const formats::RgbImage small = test::painted_hall({64, 40}, {});
+    const std::vector<std::uint8_t> good = png(small);
+    const auto crc = [](std::span<const std::uint8_t> data) {
+        std::uint32_t c = 0xFFFFFFFFU;
+        for (const std::uint8_t b : data) {
+            c ^= b;
+            for (int k = 0; k < 8; ++k) {
+                c = (c & 1U) != 0 ? 0xEDB88320U ^ (c >> 1) : c >> 1;
+            }
+        }
+        return c ^ 0xFFFFFFFFU;
+    };
+    // The picture data are one chunk behind the header: 8 bytes signature, 25 header, 8 length and name.
+    const std::size_t start = 8 + 25 + 8;
+    const std::size_t length =
+        (std::size_t{good[33]} << 24) | (std::size_t{good[34]} << 16) | (std::size_t{good[35]} << 8) | good[36];
+    REQUIRE(start + length + 4 < good.size());
+    std::uint32_t seed = 1904;
+    const auto next = [&seed](std::size_t below) {
+        seed = (seed * 1664525U) + 1013904223U;
+        return static_cast<std::size_t>(seed >> 8) % below;
+    };
+    for (int n = 0; n < 3000; ++n) {
+        std::vector<std::uint8_t> bad = good;
+        for (std::size_t k = next(4); k < 4; ++k) {
+            bad[start + (n % 2 == 0 ? next(12) : next(length))] = static_cast<std::uint8_t>(next(256));
+        }
+        const std::uint32_t sum = crc(std::span(bad).subspan(start - 4, length + 4));
+        for (std::size_t k = 0; k < 4; ++k) {
+            bad[start + length + k] = static_cast<std::uint8_t>(sum >> (24 - (8 * k)));
+        }
+        const auto read = formats::decode_png(bad);
+        if (read && (read->width != 64 || read->height != 40 || read->rgb.size() != std::size_t{64} * 40 * 3)) {
+            FAIL("changed picture " << n << " has another size");
+        }
+    }
+    // A second header cannot ask for more than the first one said.
+    std::vector<std::uint8_t> twice(good.begin(), good.begin() + 33);
+    twice.insert(twice.end(), good.begin() + 8, good.end());
+    const auto two = formats::decode_png(twice);
+    REQUIRE_FALSE(two);
+    CHECK(two.error().find("two IHDR") != std::string::npos);
 }

@@ -367,8 +367,8 @@ Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data) {
             return Unexpected<std::string>{std::format("PNG chunk '{}' at {} has a wrong CRC", tag, pos)};
         }
         if (tag == "IHDR") {
-            if (len != 13) {
-                return Unexpected<std::string>{"bad IHDR length"};
+            if (len != 13 || seen_ihdr) {
+                return Unexpected<std::string>{seen_ihdr ? "PNG with two IHDR chunks" : "bad IHDR length"};
             }
             width = be32(body);
             height = be32(body + 4);

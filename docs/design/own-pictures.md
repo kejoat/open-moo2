@@ -68,7 +68,7 @@ A picture may come from anywhere. Before it is used:
 | kind | PNG by its first bytes, whatever its name; chunks with their check sums; the decoder is our own (`formats::decode_png`) |
 | dimensions | from the header, before anything is unpacked: 8192 on a side, 20 million pixels |
 | unpacked data | exactly as much as the dimensions say |
-| text file | every number is whole and fits the picture, at most 32 windows, the size line equals the picture's size |
+| text file | every number is whole and fits the picture, at most 32 windows of at most a third of its width and height, the size line equals the picture's size |
 | folder | the first 16 PNG files |
 
 What fails gives the usual hall and **one line in the log** with the file and the reason. A picture that changed between the look at the folder and the

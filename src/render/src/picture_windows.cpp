@@ -267,8 +267,9 @@ Expected<HallPlaces, std::string> parse_hall_places(std::string_view text, Size 
         }
         const PictureWindow w{.x = v[0], .y = v[1], .w = v[2], .h = v[3], .lean = v[4]};
         const bool fits = w.x >= 0 && w.y >= 0 && w.x < picture.w && w.y < picture.h && w.w >= kSmallestPictureWindow &&
-                          w.h >= kSmallestPictureWindow && w.w <= picture.w && w.h <= picture.h &&
-                          w.lean >= -kLargestWindowLean && w.lean <= kLargestWindowLean;
+                          w.h >= kSmallestPictureWindow && w.w <= picture.w / kLargestWindowPart &&
+                          w.h <= picture.h / kLargestWindowPart && w.lean >= -kLargestWindowLean &&
+                          w.lean <= kLargestWindowLean;
         if (!sized || !fits || out.windows.size() == kMostPictureWindows) {
             return Unexpected{
                 std::format("line {}: window {} at {},{} with size {}x{} and lean {} {}", number,

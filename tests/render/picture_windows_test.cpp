@@ -94,7 +94,7 @@ TEST_CASE("own pictures: every number of the text file is checked", "[render][ow
         "picture 1600 900\nwindow -1 100 50 60 0\n",               // outside
         "picture 1600 900\nwindow 1600 100 50 60 0\n",
         "picture 1600 900\nwindow 100 100 0 60 0\n",      // no size
-        "picture 1600 900\nwindow 100 100 1601 60 0\n",   // larger than the picture
+        "picture 1600 900\nwindow 100 100 534 60 0\n",    // more than a third of the picture
         "picture 1600 900\nwindow 100 100 50 60 1000\n",  // a line, no ellipse
         "picture 1600 900\nseat 100 100 50 60 0\n",       // another word
         "candidates 111\n",                               // out of the screen
@@ -111,4 +111,51 @@ TEST_CASE("own pictures: every number of the text file is checked", "[render][ow
     }
     CHECK(error(many).find("one too many") != std::string::npos);
     CHECK(error(std::string(render::kLargestWindowFile + 1, '#')).find("bytes") != std::string::npos);
+}
+
+TEST_CASE("own pictures: thousands of altered text files give an error or windows inside the picture",
+          "[render][own]") {
+    const render::Size size{1600, 900};
+    const std::string good = render::write_hall_places(size, {.windows = test::hall_windows(size)});
+    std::uint32_t seed = 904;
+    const auto next = [&seed](std::uint32_t below) {
+        seed = (seed * 1664525U) + 1013904223U;
+        return (seed >> 8) % below;
+    };
+    int read = 0;
+    for (int n = 0; n < 5000; ++n) {
+        std::string text = good;
+        for (std::uint32_t k = next(6); k < 6; ++k) {
+            const std::size_t at = next(static_cast<std::uint32_t>(text.size()));
+            switch (next(4)) {
+                case 0:
+                    text[at] = static_cast<char>(next(256));
+                    break;
+                case 1:
+                    text.erase(at, next(40));
+                    break;
+                case 2:
+                    text.insert(at, std::string(1 + next(12), static_cast<char>('0' + next(10))));
+                    break;
+                default:
+                    text.insert(at, text.substr(next(static_cast<std::uint32_t>(text.size())), next(60)));
+                    break;
+            }
+        }
+        const auto places = render::parse_hall_places(text, size);
+        if (!places) {
+            continue;
+        }
+        ++read;
+        const bool inside = std::ranges::all_of(places->windows, [&](const render::PictureWindow& w) {
+            return w.x >= 0 && w.y >= 0 && w.x < size.w && w.y < size.h && w.w >= render::kSmallestPictureWindow &&
+                   w.h >= render::kSmallestPictureWindow && w.w <= size.w / 3 && w.h <= size.h / 3 &&
+                   std::abs(w.lean) <= render::kLargestWindowLean;
+        });
+        if (!inside || places->windows.size() > render::kMostPictureWindows || places->apart < 0 ||
+            places->apart > render::kMostApart) {
+            FAIL("altered text " << n << " was taken:\n" << text);
+        }
+    }
+    CHECK(read > 100);  // some changes hit only a comment or a digit
 }

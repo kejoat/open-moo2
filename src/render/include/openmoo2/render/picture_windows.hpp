@@ -39,6 +39,7 @@ inline constexpr std::int32_t kMostApart = 110;  // then they touch the edges of
 
 inline constexpr std::size_t kMostPictureWindows = 32;
 inline constexpr std::int32_t kSmallestPictureWindow = 8;     // pixels
+inline constexpr std::int32_t kLargestWindowPart = 3;         // at most a third of the picture's width and height
 inline constexpr std::int32_t kLargestWindowLean = 900;       // thousandths; 1000 would be a line
 inline constexpr std::size_t kLargestWindowFile = 16 * 1024;  // bytes
 
