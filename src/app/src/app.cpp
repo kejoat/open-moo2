@@ -2801,6 +2801,7 @@ sim::TurnHooks watch_decisions(const sim::TurnHooks& hooks, bool& decided) {
     watch(out.colony_choice);
     watch(out.colony_bombing);
     watch(out.monster_demand);
+    watch(out.battle_speech);  // decides nothing, but the turn draws with it
     watch(out.tactical_battle);
     watch(out.council_vote);
     return out;

@@ -49,7 +49,6 @@ struct BattleFight {
     int colony = -1;        // the colony that takes part (the attacker chose its planet), -1 none
     std::vector<int> fa{};  // campaign ships of the attacker in orbit
     std::vector<int> fd{};  // and of the defender
-    int sneak = 0;          // the attack ends a pending treaty of the target (flag of the AI's choice)
     int ai_retreat = 1;     // tactical battle: a computer side may retreat (it owns another colony)
     // Attacker, defender: an empire that owns another colony to go to (opt.combat.auto_may_retreat, #707).
     std::array<bool, 2> refuge{};
@@ -82,6 +81,8 @@ struct BattleEnv {
     // original's "attacks" popup, shown before the fight whatever its kind): attacker, defender, colony slot (-1 none),
     // star.
     std::function<void(int attacker, int defender, int colony, int star)> attacked = [](int, int, int, int) {};
+    // before it, when a computer empire attacks as planned: its leader says why; the wordings the scene draws with
+    std::function<int(int attacker, int defender, int message)> speech = [](int, int, int) { return 0; };
     // After an auto-resolve battle (Tactical Combat off or no human side) with a human side: the report of the battle,
     // as the original's end-of-combat box shows it.
     std::function<void(const BattleFight&, int result)> auto_battle_done = [](const BattleFight&, int) {};
@@ -149,6 +150,7 @@ private:
                  int flag);
     void determine_retreat(int star, int side, int colony);
     void kill_noncombat(const std::vector<int>& fleet);
+    void speech(int attacker, int defender);
     void reset_presence(int star, int side);
     void pay_monster(int player, int from, int to);
     void update_needs(int star, int a, int b);

@@ -93,6 +93,9 @@ turn waits. One entry per line, in this order; the size of the whole section is 
 | `told` | the open question has left its line in the message log already |
 | `check <sha256>` | the checksum |
 
+**A turn saved before a question was added** (#870, the leader's speech, kind 10) goes on without it, as it was played: the next answer of
+the record is another one, or the record says `told`, which the older program wrote at the popup after it.
+
 **Export:** a game saved in a battle does not fit the original's format. `openmoo2-tool save convert` refuses it with a
 sentence that says to finish the turn first. Older saves have no such section and load as before.
 
@@ -127,6 +130,7 @@ keeps the original's way: every window over the map of the human who was asked f
 | whom to attack (with its notices and the question about a treaty) | the attacker | his map | a decision |
 | what to do with a beaten colony; the bombing | the attacker | his map | a decision |
 | a monster asks for money | the owner of the colony | his map | a decision |
+| the leader of a computer empire says why he attacks (#870) | the human who is attacked | own picture | news |
 | ships without weapons are lost | their owner | his map | news |
 | film of the beaten guardian and the box with what it left behind | the winner | his map (the film fills the screen) | news |
 | space battle with one human | that human | own picture | a decision |

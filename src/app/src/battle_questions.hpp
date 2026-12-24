@@ -39,7 +39,8 @@ struct BattleQuestion {
         noncombat,
         monster,
         film,
-        bombed
+        bombed,
+        speech
     };
     Kind kind = Kind::target;
     sim::TurnState* turn = nullptr;       // valid while the turn waits
@@ -60,11 +61,12 @@ struct BattleQuestion {
     // Invasion: the blocks and the generator state before the fight (the screen replays it).
     sim::InvasionResult replay{};
     sim::BattleFilm film{};    // film: which one, and what the box after it says
+    int message = 0;           // speech: why `attacker` attacks the human `defender` (diplomacy message)
     sim::BombRecord record{};  // bombed: what the bombing of `colony` by `attacker` destroyed (#278)
 };
 
 // What the human answers: for `target` (side, colony), -1/-1 = no attack; for `monster` the star it goes to, -1 = none;
-// otherwise the first number is the choice.
+// for `speech` the number of wordings the scene drew with; otherwise the first number is the choice.
 using BattleAnswer = std::pair<int, int>;
 inline constexpr BattleAnswer kNoBattleAnswer{-1, -1};
 
@@ -85,6 +87,11 @@ using ConfirmedAttacks = std::set<std::pair<int, int>>;
 
 // The monster's dialog (monster_demand_window.cpp, #262).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(
+    Session& session, const BattleQuestion& q, const save::SaveFile& game, std::function<void(BattleAnswer)> reply);
+
+// The scene in which the leader of the attacker says why he comes (turn_windows.cpp, #870), as the current player of
+// `game` sees it. It answers with the number of wordings when it opens.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> attack_speech_screen(
     Session& session, const BattleQuestion& q, const save::SaveFile& game, std::function<void(BattleAnswer)> reply);
 
 // The texts of the bombing results box (E strings of the player's data) and its lines (#278): the planet bombed by the

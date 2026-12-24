@@ -213,6 +213,20 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
                 hooks.replace[static_cast<std::size_t>(k)] = [](TurnState&) {};
             }
         }
+        // The leader's scene before a planned attack: "sneak_attack_popup WORDINGS ATTACKER MESSAGE".
+        std::size_t speeches = 0;
+        hooks.battle_speech = [&bc, &speeches](TurnState&, EconomyState&, int attacker, int /*defender*/, int message) {
+            std::size_t n = 0;
+            for (const auto& call : bc.calls) {
+                if (call.front() == "sneak_attack_popup" && call.size() == 4 && n++ == speeches) {
+                    ++speeches;
+                    CHECK(std::stoi(call[2]) == attacker);
+                    CHECK(std::stoi(call[3]) == message);
+                    return std::stoi(call[1]);
+                }
+            }
+            return 0;
+        };
         hooks.battle_target = [&bc](TurnState&, EconomyState&, int star, int human) {
             if (bc.human.empty()) {
                 return std::pair<int, int>{-1, -1};

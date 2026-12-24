@@ -208,6 +208,7 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
                                       ? session.save->stars[static_cast<std::size_t>(star)].name
                                       : std::string{};
     const auto third = static_cast<std::size_t>(static_cast<std::uint8_t>(byte(0x787)));
+    view.facts[0x94] = race(static_cast<std::size_t>(static_cast<std::uint8_t>(byte(0x7F6))));
     view.facts[0x81] = race(static_cast<std::size_t>(viewer));
     view.facts[0x82] = race(static_cast<std::size_t>(empire));
     view.facts[0x84] = article(view.facts[0x81]);
@@ -234,6 +235,14 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
     view.facts[0x8E] =
         std::format("{}{}{}", state.stardate / 10, session.assets->language() == 0 ? '.' : ',', state.stardate % 10);
     view.facts[0x90] = view.facts[0x95] = goods_text(session, state, empire);
+}
+
+// The scene shows one text of the empire and no menu. `rng`: the generator as the scene finds it.
+void make_statement(sim::AudienceView& view, sim::Rng rng, int message, std::uint8_t wordings) {
+    view.pick = sim::draw_message_scene(rng, wordings).wording;
+    view.statement = true;
+    view.talks = false;
+    view.refusal_message = static_cast<std::uint8_t>(message);
 }
 
 // The popup about a leader: his portrait and skills, the full name above and `sentence(rank name)` below.
@@ -402,10 +411,7 @@ Window message_window(Session& session) {
                     *state, session.rules->diplomacy, session.rules->research, session.viewer, message->empire);
             }
         } else {
-            view->pick = sim::draw_message_scene(rng, wordings).wording;
-            view->statement = true;
-            view->talks = false;
-            view->refusal_message = message->message;
+            make_statement(*view, rng, message->message, wordings);
         }
         add_facts(session, *state, *view, message->message);
         art = ui::load_audience_art(*session.assets, *view);
@@ -563,6 +569,40 @@ void finish_turn_windows(Session& session) {
         OPENMOO2_LOG_DEBUG("app", "turn windows of player {} done: reports marked read", session.viewer);
         (void)read(session, Read::all);
     }
+}
+
+// The game is the one of the battle step: the war stands in it already. The turn draws with the number of wordings.
+Expected<std::unique_ptr<ui::Screen>, std::string> attack_speech_screen(Session& session, const BattleQuestion& q,
+                                                                        const save::SaveFile& game,
+                                                                        std::function<void(BattleAnswer)> reply) {
+    if (!session.rules) {
+        return Unexpected<std::string>{"speech before an attack: no rule tables are loaded"};
+    }
+    if (const auto text = ui::load_diplomacy_message(*session.assets, q.message); !text) {
+        return Unexpected<std::string>{text.error()};
+    }
+    const std::uint8_t wordings = ui::audience_wordings(*session.assets, static_cast<std::size_t>(q.message));
+    const auto state = save::to_turn_state(game, session.save_name);
+    if (!state) {
+        return Unexpected<std::string>{state.error().message};
+    }
+    // Through the eyes of the game's current player: with several people the defender's, in Classic as in the original.
+    auto view =
+        save::to_audience_view(game, static_cast<sim::PlayerId>(state->current_player),
+                               static_cast<std::size_t>(q.attacker), session.rules->diplomacy, session.rules->research);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    make_statement(*view, q.tables->rng, q.message, wordings);
+    add_facts(session, *state, *view, q.message);
+    auto art = ui::load_audience_art(*session.assets, *view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    OPENMOO2_LOG_INFO("app", "empire {} attacks empire {} as planned and says why (message {:#x})", q.attacker,
+                      q.defender, q.message);
+    reply({wordings, -1});
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art))};
 }
 
 }  // namespace openmoo2::app

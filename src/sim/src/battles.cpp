@@ -11,6 +11,7 @@
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 
 namespace openmoo2::sim {
 
@@ -20,9 +21,9 @@ constexpr int kHuman = 100;
 // player record
 constexpr int kPlControl = 0x28, kPlPersonality = 0x27, kPlEliminated = 0x24, kPlTreaty = 0x627, kPlTrade = 0x62F,
               kPlResearch = 0x637, kPlPeaceWish = 0x80E, kPlLastAttacker = 0x204, kPlNoWar = 0x717,
-              kPlRevengePlanet = 0x7C7, kPlRevengeEmpire = 0x7CA, kPlRevengeFlag = 0x816, kPlConquer = 0x8B8,
-              kPlMonsterShy = 0x8B9, kPlFastShips = 0x8BC, kPlOrion = 0x1EF, kPlAntares = 0x1F0, kPlTechKnown = 0x117,
-              kPlRaceAttack = 0x8A6, kPlReserve = 0x32;
+              kPlRevengePlanet = 0x7C7, kPlPlanReason = 0x7C9, kPlRevengeEmpire = 0x7CA, kPlRevengeFlag = 0x816,
+              kPlConquer = 0x8B8, kPlMonsterShy = 0x8B9, kPlFastShips = 0x8BC, kPlOrion = 0x1EF, kPlAntares = 0x1F0,
+              kPlTechKnown = 0x117, kPlRaceAttack = 0x8A6, kPlReserve = 0x32;
 // ship record
 constexpr int kShHull = 0x10, kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShTrip = 0x65, kShLeft = 0x6D,
               kShOfficer = 0x74;
@@ -563,9 +564,11 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
     f.colony = colony;
     f.fa = fa;
     f.fd = fd;
-    f.sneak = flag;
     ++battles;
     if (game_mode_ < 2 && human(defender)) {
+        if (flag != 0) {
+            speech(attacker, defender);
+        }
         env_.attacked(attacker, defender, colony, star);
     }
     int res = 0;
@@ -594,6 +597,19 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
     OPENMOO2_LOG_INFO("sim", "battle at star {}: side {} ({} ships) against side {} ({} ships), colony {}: result {}",
                       star, attacker, fa.size(), defender, fd.size(), colony, res);
     return res < 0 ? -1 : (res > 0 ? 1 : 0);
+}
+
+// 0x1AFA0: the leader of a computer empire that attacks as it had planned speaks to the human. Only his reason is said;
+// the war was declared when the fleet was one turn away. The scene draws its tune and its wording.
+void BattleSearch::speech(int attacker, int defender) {
+    if (!layout_of(s_.players).empire(attacker) || s_.players.u8(attacker, kPlEliminated) == 1) {
+        return;
+    }
+    const int message = s_.players.u8(attacker, kPlPlanReason);
+    const int wordings = std::clamp(env_.speech(attacker, defender, message), 0, 255);
+    (void)draw_message_scene(s_.rng, static_cast<std::uint8_t>(wordings));
+    OPENMOO2_LOG_INFO("sim", "empire {} tells empire {} why it attacks: message {:#x}, {} wordings", attacker, defender,
+                      message, wordings);
 }
 
 // The side's "has warships here" mark again, from its ship kinds.
