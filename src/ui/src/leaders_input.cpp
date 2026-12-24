@@ -95,6 +95,14 @@ void LeadersScreen::open_at_star(std::int16_t star) {
     state_.chosen = star >= 0 && i < view_.has_colony.size() && view_.has_colony[i] ? star : std::int16_t{-1};
 }
 
+// The page of the last visit; called after `open_at_star`, before the screen is shown for the first time.
+void LeadersScreen::keep_page(std::shared_ptr<std::size_t> kept) {
+    kept_page_ = std::move(kept);
+    if (kept_page_) {
+        show_page(std::min<std::size_t>(*kept_page_, 1));
+    }
+}
+
 // The app's hooks; the shown star gets its system pictures.
 void LeadersScreen::set_host(LeadersHost host) {
     host_ = std::move(host);
@@ -506,6 +514,9 @@ void LeadersScreen::show_page(std::size_t page) {
     }
     OPENMOO2_LOG_DEBUG("ui", "leaders screen: page {} shown", page);
     state_.page = page;
+    if (kept_page_) {
+        *kept_page_ = page;
+    }
     lay_out_page();
     state_.selected = -1;
     state_.selected_ship = -1;

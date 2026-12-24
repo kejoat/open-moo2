@@ -263,8 +263,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
         }
         own->counter_menu.entries.push_back(*cancel);
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::HumanAnswerScreen>(
-        std::move(*view), std::move(own), shown.text, pointer, std::move(answered), exchange != nullptr)};
+    auto screen = std::make_unique<ui::HumanAnswerScreen>(std::move(*view), std::move(own), shown.text, pointer,
+                                                          std::move(answered), exchange != nullptr);
+    screen->hold(std::make_shared<AnswersInTalk>(session, other));
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 }  // namespace
@@ -314,6 +316,9 @@ void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers
     handlers.sides_changed = [&session, other] {
         (void)issue_command(
             session, {.player = session.viewer, .order = sim::TalkScene{.other = static_cast<std::uint8_t>(other)}});
+    };
+    handlers.other_answers = [&session, other]() -> std::shared_ptr<void> {
+        return std::make_shared<AnswersInTalk>(session, other);
     };
     handlers.describe_system = [&session](std::int32_t number) {
         return describe_system(session, session.viewer, static_cast<std::size_t>(number));

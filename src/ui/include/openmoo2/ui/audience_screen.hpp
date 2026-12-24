@@ -216,6 +216,7 @@ struct AudienceHandlers {
     // The scene with another human changes sides (also back): the original draws the music of the room again.
     std::function<void()> sides_changed{};
     std::function<AudienceSystem(std::int32_t star)> describe_system{};  // what the question about a system shows
+    std::function<std::shared_ptr<void>()> other_answers{};  // that question: the other human sits there while it lives
 };
 
 // The text of a message with the placeholder codes 0x80 (viewer's leader), 0x81 (viewer's race), 0x82 (the other race)
@@ -258,6 +259,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "audience"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
+    void renewed() override;  // the question about a system, after the fade-out
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -352,6 +354,8 @@ private:
     bool pick_is_exchange_ = false;  // the list is the exchange's: the values are line numbers of view_.offers.exchange
     std::pair<std::uint16_t, std::uint16_t> exchange_pair_{};  // what the "is it a trade" question is about
     std::optional<sim::Command> better_{};                     // the proposal a human wants a better offer for
+    std::shared_ptr<void> other_answers_{};                    // while the question about a system stands (#596)
+    std::optional<sim::Command> system_offer_{};               // a system as the better offer, asked after the fade-out
     std::vector<std::uint8_t> better_kinds_{};                 // per entry of its menu: the kind of gift
     std::uint8_t pick_kind_ = 0;
     std::vector<std::int32_t> pick_values_{};
