@@ -4,6 +4,7 @@
 #include "openmoo2/ui/screen_stack.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 #include <string>
 #include <vector>
@@ -823,9 +824,10 @@ TEST_CASE("planets list: notices ignore Escape only when no ship is left to send
 
 namespace {
 
-// Follows the mouse button itself; its release opens a message that has a field over the whole screen.
+// Follows the mouse button itself; its press or release opens a message that has a field over the whole screen.
 class MessageOnRelease final : public ui::Screen {
 public:
+    explicit MessageOnRelease(ui::InputEvent::Type when) : when_(when) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "message-on-release"; }
     [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
         return message ? std::vector{ui::held_everywhere()} : std::vector<ui::HeldButton>{};
@@ -833,7 +835,7 @@ public:
     ui::Transition handle(const ui::InputEvent& e) override {
         if (message) {
             message = e.type != ui::InputEvent::Type::mouse_down;
-        } else if (e.type == ui::InputEvent::Type::mouse_up && !shown) {
+        } else if (e.type == when_ && !shown) {
             message = shown = true;
         }
         return ui::Transition::stay();
@@ -841,13 +843,17 @@ public:
     void draw(ui::Surface& s) override { s.fill(0); }
     bool message = false;
     bool shown = false;
+
+private:
+    ui::InputEvent::Type when_;
 };
 
 }  // namespace
 
-TEST_CASE("screen stack: a message that a release opens is not closed by the same release (#235)", "[ui][screens]") {
+TEST_CASE("screen stack: a message that a click opens is not closed by the same click (#235)", "[ui][screens]") {
+    const auto when = GENERATE(ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up);
     ui::ScreenStack stack;
-    auto owned = std::make_unique<MessageOnRelease>();
+    auto owned = std::make_unique<MessageOnRelease>(when);
     const MessageOnRelease& screen = *owned;
     stack.push(std::move(owned));
     const auto send = [&stack](ui::InputEvent::Type type) {
