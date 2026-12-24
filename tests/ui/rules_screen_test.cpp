@@ -125,6 +125,30 @@ TEST_CASE("rules screen: keys, accept and back", "[ui][rules]") {
     CHECK(f.accepted_called);
 }
 
+TEST_CASE("rules screen: the rules of a running game can only be read (#540)", "[ui][rules]") {
+    Fixture f(RuleMode::remake, {"fix.area.a"});
+    f.screen->offer_galaxy_settings();
+    f.screen->set_use(ui::RulesUse::reading);
+    const std::vector<std::string> before = f.screen->state().enabled;
+    f.screen->handle(click(ui::rules_line_rect(2)));
+    CHECK(f.screen->state().note == "A running game keeps its rules.");
+    f.screen->handle(click(ui::rules_preset_rect(0, RuleMode::remake)));
+    f.screen->handle(key(ui::Key::space));
+    ui::InputEvent galaxy = key(ui::Key::character);
+    galaxy.character = 'g';
+    CHECK(f.screen->handle(galaxy).kind == ui::Transition::Kind::stay);
+    CHECK(f.screen->state().enabled == before);
+    // The list can still be read: its pages, and Back where it always is; there is no Accept.
+    f.screen->handle(click(ui::rules_page_rect(1)));
+    CHECK(f.screen->state().page == ui::RulesPage::changes);
+    f.screen->handle(click(ui::rules_button_rect(1)));
+    CHECK(f.screen->handle(release(ui::rules_button_rect(1))).kind == ui::Transition::Kind::stay);
+    CHECK(f.screen->handle(key(ui::Key::enter)).kind == ui::Transition::Kind::pop);
+    CHECK_FALSE(f.accepted_called);
+    f.screen->set_canvas({640, 540});  // more rows with one button only
+    CHECK(f.screen->handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
+}
+
 TEST_CASE("rules screen: without pictures it draws nothing", "[ui][rules]") {
     Fixture f(RuleMode::remake, {"fix.area.a"});
     ui::Surface s;
