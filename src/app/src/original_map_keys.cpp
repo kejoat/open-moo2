@@ -110,12 +110,17 @@ ui::Transition relocate_all(Session& session, std::size_t star) {
 }
 
 // Alt+F1 .. F8: a switch of the settings dialog. Alt+F4 has no switch: the original shows the word for "on" alone.
-ui::Transition toggle_option(Session& session, int key) {
+// Alt+F9 and Alt+F10 ask about the slot used last: load it, save into it (#951).
+ui::Transition key_with_alt(Session& session, int key) {
     constexpr std::array<bool GameOptions::*, 8> kSwitches{
         &GameOptions::turn_summary,       &GameOptions::turn_wait,
         &GameOptions::enemy_moves,        nullptr,
         &GameOptions::auto_select_ships,  &GameOptions::animations,
         &GameOptions::auto_select_colony, &GameOptions::relocation_lines};
+    constexpr int kLoadLast = 9, kSaveLast = 10;
+    if ((key == kLoadLast || key == kSaveLast) && session.last_slot_question) {
+        return session.last_slot_question(key == kLoadLast);
+    }
     if (key < 1 || key > static_cast<int>(kSwitches.size())) {
         return ui::Transition::stay();
     }
@@ -134,7 +139,7 @@ ui::Transition toggle_option(Session& session, int key) {
 
 }  // namespace
 
-// The original's function keys on the map (distance, relocation, switches, quick save).
+// The original's function keys on the map (distance, relocation, switches, saving and loading at once).
 ui::GalaxyMapScreen::OriginalKeys original_map_keys(Session& session) {
     return {.own_star = [&session](std::size_t star) { return has_own_colony(session, star); },
             .relocations =
@@ -144,7 +149,7 @@ ui::GalaxyMapScreen::OriginalKeys original_map_keys(Session& session) {
                 },
             .relocation_count = [&session] { return relocation_count(session); },
             .relocate_all = [&session](std::size_t star) { return relocate_all(session, star); },
-            .toggle = [&session](int key) { return toggle_option(session, key); },
+            .with_alt = [&session](int key) { return key_with_alt(session, key); },
             .distance = [&session](std::size_t from, std::size_t to) { return star_distance(session, from, to); },
             .save = [&session] { return save_at_once(session); }};
 }

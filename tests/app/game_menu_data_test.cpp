@@ -9,10 +9,10 @@
 //   clear <n>                                     the slot is empty again
 //   case <capture.png> [step]...
 //
-// Steps: `main` the load list of the main menu; `last:N` the slot used last; `music:N` `effects:N` volumes (percent);
-// `toggle:N` an option; `k:X` a key (a character, or esc enter back del left right); `click:x,y`, `down:x,y` (the
-// button stays down); `tick:N`; `region:x,y,w,h` what is compared (default: the menu's panel, with `main` the whole
-// screen); `ignore:x,y,w,h` (the capture's mouse pointer).
+// Steps: `main` the load list of the main menu; `map` the map itself, without the menu; `last:N` the slot used last;
+// `music:N` `effects:N` volumes (percent); `toggle:N` an option; `k:X` a key (a character, or esc enter back del left
+// right, or alt+f1 .. alt+f10); `click:x,y`, `down:x,y` (the button stays down); `tick:N`; `region:x,y,w,h` what is
+// compared (default: the menu's panel, with `main` the whole screen); `ignore:x,y,w,h` (the capture's mouse pointer).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -27,10 +28,12 @@
 #include "../test_tmp.hpp"
 #include "../ui/speed_fixture.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -65,6 +68,12 @@ ui::InputEvent key(const std::string& name) {
             e.key = k;
             return e;
         }
+    }
+    if (name.starts_with("alt+f")) {
+        e.key = ui::Key::function;
+        e.alt = true;
+        e.number = static_cast<std::uint8_t>(std::stoi(name.substr(5)));
+        return e;
     }
     REQUIRE(name.size() == 1);
     e.key = ui::Key::character;
@@ -153,7 +162,9 @@ TEST_CASE("game menu: the pages equal DOSBox captures of the original (needs MOO
         session.save_dir = saves;
         auto map = app::open_galaxy_map(options, session);
         REQUIRE(map.has_value());
+        session.last_slot_question = [&](bool load) { return app::ask_about_last_slot(options, session, load); };
         bool main = false;
+        bool on_map = false;
         render::Rect region{144, 25, 279, 378};
         std::vector<render::Rect> ignore;
         std::pair<int, int> volumes{100, 100};
@@ -163,6 +174,8 @@ TEST_CASE("game menu: the pages equal DOSBox captures of the original (needs MOO
             if (word == "main") {
                 main = true;
                 region = {0, 0, 640, 480};
+            } else if (word == "map") {
+                on_map = true;
             } else if (word.starts_with("last:")) {
                 session.options.last_slot = std::stoi(value);
             } else if (word.starts_with("toggle:")) {
@@ -184,10 +197,12 @@ TEST_CASE("game menu: the pages equal DOSBox captures of the original (needs MOO
         stack.push(std::move(*map));
         app::GameMenuHost host;
         host.volumes = [volumes] { return volumes; };
-        auto menu = main ? app::open_load_list(options, session) : app::open_game_menu(options, session, host);
-        INFO((menu ? std::string{} : menu.error()));
-        REQUIRE(menu.has_value());
-        stack.push(std::move(*menu));
+        if (!on_map) {
+            auto menu = main ? app::open_load_list(options, session) : app::open_game_menu(options, session, host);
+            INFO((menu ? std::string{} : menu.error()));
+            REQUIRE(menu.has_value());
+            stack.push(std::move(*menu));
+        }
         for (int n = 0; n < 14; ++n) {
             stack.tick();  // the panel has come out
         }
@@ -253,4 +268,97 @@ TEST_CASE("game menu: the pages equal DOSBox captures of the original (needs MOO
     }
     CHECK(checked > 0);
     fs::remove_all(saves);
+}
+
+TEST_CASE("game menu: Alt+F9 and Alt+F10 load and save the slot used last (needs MOO2_LBX_DIR, #951)",
+          "[app][game-menu][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string saves = content::environment_variable("MOO2_SAVE_DIR");
+    if (dir.empty() || saves.empty()) {
+        SKIP("MOO2_LBX_DIR or MOO2_SAVE_DIR is not set");
+    }
+    std::vector<fs::path> files;
+    for (const auto& entry : fs::directory_iterator(content::from_utf8(saves))) {
+        if (entry.path().extension() == ".GAM") {
+            files.push_back(entry.path());
+        }
+    }
+    REQUIRE_FALSE(files.empty());
+    std::ranges::sort(files);
+    const fs::path folder = test::unique_root("openmoo2-last-slot");
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    app::Options options;
+    options.data_dir = dir;
+    options.load = content::to_utf8(files.front());
+    app::Session session;
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.program_mode = session.game_mode = save::SidecarMode::classic;
+    session.save_dir = folder;
+    auto map = app::open_galaxy_map(options, session);
+    REQUIRE(map.has_value());
+    session.last_slot_question = [&](bool load) { return app::ask_about_last_slot(options, session, load); };
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    stack.push(std::move(*map));
+    const auto top = [&stack] { return std::string{stack.top()->name()}; };
+
+    // No slot was used yet: both keys do nothing.
+    stack.handle(key("alt+f9"));
+    stack.handle(key("alt+f10"));
+    CHECK(top() == "galaxy-map");
+
+    const fs::path slot = folder / "SAVE3.GAM";
+    const auto stored = [&slot] {
+        auto save = save::read_save_file(slot);
+        REQUIRE(save);
+        return std::pair{save->header.description, static_cast<int>(save->header.stardate_x10)};
+    };
+    const int first = session.save->header.stardate_x10;
+    // The session holds a save that is not changed in place: another date in a copy, as after a turn.
+    const auto set_date = [&session](int date) {
+        auto next = std::make_shared<save::SaveFile>(*session.save);
+        next->header.stardate_x10 = static_cast<std::uint16_t>(date);
+        session.save = std::move(next);
+    };
+    REQUIRE(app::save_to_slot(session, 3, "ABC").empty());
+    REQUIRE(session.options.last_slot == 3);
+    set_date(first + 1);
+
+    // The question names the slot, counted from 0, and its save; N changes nothing.
+    stack.handle(key("alt+f10"));
+    const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(stack.top());
+    REQUIRE(box != nullptr);
+    CHECK(box->text().find('2') != std::string::npos);
+    CHECK(box->text().find("\"ABC\"") != std::string::npos);
+    stack.handle(key("n"));
+    CHECK(top() == "galaxy-map");
+    CHECK(stored() == std::pair{std::string{"ABC"}, first});
+    // Y saves at once and under the same name.
+    stack.handle(key("alt+f10"));
+    stack.handle(key("y"));
+    CHECK(top() == "galaxy-map");
+    CHECK(stored() == std::pair{std::string{"ABC"}, first + 1});
+
+    // Loading: N leaves the game as it is, Y brings the save back.
+    set_date(first + 2);
+    stack.handle(key("alt+f9"));
+    REQUIRE(top() == "confirm-box");
+    stack.handle(key("n"));
+    CHECK(session.save->header.stardate_x10 == first + 2);
+    stack.handle(key("alt+f9"));
+    stack.handle(key("y"));
+    CHECK(top() == "galaxy-map");
+    CHECK(session.save->header.stardate_x10 == first + 1);
+
+    // The file is gone: the question calls the slot empty, and Y says that there is nothing to load.
+    fs::remove(slot);
+    stack.handle(key("alt+f9"));
+    REQUIRE(top() == "confirm-box");
+    stack.handle(key("y"));
+    CHECK(top() == "warning-box");
+    CHECK(session.save->header.stardate_x10 == first + 1);
+    fs::remove_all(folder);
 }
