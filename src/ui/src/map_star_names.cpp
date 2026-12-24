@@ -3,6 +3,8 @@
 #include "map_star_names.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdlib>
 #include <string>
 
 #include "openmoo2/ui/access.hpp"
@@ -102,6 +104,8 @@ render::Rect shape_box(render::Point centre, std::int32_t count = 1) noexcept {
     return {centre.x - kSignBox / 2, centre.y - kSignBox / 2, count * kSignBox, kSignBox};
 }
 
+constexpr std::size_t kBesideName = 3;  // the first places of a shape stand beside the name
+
 // The places of a shape (or a row of `count`) at a named star, the original spot `usual` first: beside the name, below
 // it, close above the star.
 std::vector<render::Rect> shape_places(const NamePlace& name, render::Point usual, std::int32_t count) {
@@ -120,6 +124,29 @@ std::vector<render::Rect> shape_places(const NamePlace& name, render::Point usua
             row(name.centre.x - width / 2, above),
             row(name.centre.x - kMiddle - 2 - width, level),
             row(name.centre.x + kMiddle + 3, level)};
+}
+
+// More places for a shape whose usual one reaches out of the map's window (#549), so that it need not cover its own
+// name or star: all around the two, the nearest first.
+void add_edge_places(std::vector<render::Rect>& places, const NamePlace& name, std::int32_t count) {
+    constexpr std::int32_t kStep = 2;
+    constexpr std::int32_t kBeyond = kSignBox + 1;  // how far past the name's ends and below it
+    const std::int32_t width = count * kSignBox;
+    const render::Rect star{name.centre.x - kMiddle, name.centre.y - kMiddle, 2 * kMiddle + 1, 2 * kMiddle + 1};
+    const std::size_t first = places.size();
+    for (std::int32_t y = star.y - kSignBox - 1; y <= name.box.y + name.box.h + kBeyond; y += kStep) {
+        for (std::int32_t x = name.box.x - kBeyond; x <= name.box.x + name.box.w + 1; x += kStep) {
+            const render::Rect r{x, y, width, kSignBox};
+            if (!overlaps(r, name.box) && !overlaps(r, star)) {
+                places.push_back(r);
+            }
+        }
+    }
+    std::ranges::stable_sort(std::ranges::subrange(places.begin() + static_cast<std::ptrdiff_t>(first), places.end()),
+                             {}, [&](const render::Rect& r) {
+                                 return std::abs(2 * r.x + r.w - 2 * name.centre.x) +
+                                        std::abs(2 * r.y + r.h - 2 * name.centre.y);
+                             });
 }
 
 // The centre of the shape at the left end of a placed row.
@@ -264,7 +291,19 @@ std::vector<StarSigns> layout_map_signs(render::Size screen, const GalaxyMapArt&
     };
     const auto wish = [&](std::size_t star, std::vector<render::Rect> rects, bool stays,
                           std::vector<std::uint8_t> colours) {
-        wishes.push_back({.own = star, .places = std::move(rects), .stays = stays, .seen = in_window(star)});
+        const bool seen = in_window(star);
+        const render::Rect usual = rects.front();
+        if (!seen) {
+            // Only beside a name that reaches at least a sign's width into the window: no lone sign of a star that is
+            // not shown.
+            const render::Rect well_inside{area.x1 + kSignBox, area.y1 + kSignBox / 2,
+                                           area.x2 - area.x1 + 1 - 2 * kSignBox, area.y2 - area.y1 + 1 - kSignBox};
+            rects.resize(overlaps(places[star].box, well_inside) ? std::min(rects.size(), kBesideName) : 0);
+        } else if (stays && (usual.x < area.x1 || usual.y < area.y1 || usual.x + usual.w - 1 > area.x2 ||
+                             usual.y + usual.h - 1 > area.y2)) {
+            add_edge_places(rects, places[star], usual.w / kSignBox);
+        }
+        wishes.push_back({.own = star, .places = std::move(rects), .stays = stays, .seen = seen});
         takes.push_back({star, std::move(colours)});
     };
     const auto half_of = [&](std::size_t i) {
