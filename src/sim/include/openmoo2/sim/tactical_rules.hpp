@@ -71,8 +71,7 @@ struct TacticalOptions {
 
 // Rule values of the set-up beyond the tables of combat.hpp and design_rules.hpp (combat.* entries).
 struct TacticalSetupRules {
-    RuleMatrix<9, 3> hull_internal{};          // by hull class: computer, drive and shield hit points
-    std::array<std::int32_t, 9> net_chance{};  // by hull class: percent chance that the defender's net hits a ship
+    RuleMatrix<9, 3> hull_internal{};  // by hull class: computer, drive and shield hit points
     // The extra star's own ships by hull class 0..4 and its fortress (row 5), docs/re/tactical-ai.md 17.
     RuleMatrix<6, 4> home_ship{};     // marines, armour, structure, base speed
     RuleMatrix<6, 8> home_special{};  // special numbers, 0 = none

@@ -17,6 +17,7 @@ constexpr int kKind = 0x11;
 constexpr int kOwner = 0x63;
 constexpr int kOfficer = 0x74;  // s16, -1 none
 constexpr int kDamage = 0x7D;
+constexpr int kStarMinefield = 0x3F;          // star record: the empires with a minefield there
 constexpr std::uint32_t kSeed = 0x5EED0303U;  // fixed: the same sides give the same words
 
 // Only what is known of a foreign ship stays.
@@ -52,6 +53,10 @@ std::optional<BattleForecast> forecast_battle(const EconomyState& state, const F
     EconomyState known = state;
     for (const int ship : sides.defender) {
         reduce(known.ships, layout_of(known.players), ship);
+    }
+    // The forecast counts no defences of the system, and says so.
+    if (sides.star >= 0 && sides.star < known.stars.count()) {
+        known.stars.set_mask(sides.star, kStarMinefield, 0);
     }
     BattleFight fight;
     fight.attacker = known.ships.u8(sides.attacker.front(), kOwner);

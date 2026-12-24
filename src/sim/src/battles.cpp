@@ -1111,8 +1111,8 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
             c.q_load_side(fleet, n, bon[0], bon[1], bon[2]);
         }
     };
-    h.has_artemis = [&st](int player, int star) { return (st.stars.mask(star, kStNet) >> (player & 31)) & 1; };
-    h.apply_artemis = [&env](int flag) { return env.net_apply(flag); };
+    h.has_artemis = [&st](int player, int star) { return st.stars.mask_has(star, kStNet, player) ? 1 : 0; };
+    h.apply_artemis = [&c](int) { return c.q_minefield() ? 1 : 0; };
     h.ship_structure = [&cs, &env, &lend](int ship, int pct) {
         const int owner = cs.ship_tab.i8(ship, kShOwner);
         const EmpireLayout& lay = layout_of(cs.players);

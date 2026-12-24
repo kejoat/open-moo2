@@ -211,6 +211,16 @@
    }
   },
   {
+   "id": "battles-minefield",
+   "why": "step 25 with a minefield at every colony, automatic battles and the original's tactical ones with AUTO (#808)",
+   "tests": [
+    "battles: step 25*"
+   ],
+   "env": {
+    "OPENMOO2_BATTLE_CASES": "refs:battle-steps-808"
+   }
+  },
+  {
    "id": "battle-save",
    "why": "a turn saved, left and loaded in the middle of its battles (#439), and at every window after a turn (#554)",
    "tests": [
@@ -463,6 +473,16 @@
    ],
    "env": {
     "OPENMOO2_TURN_STEPS": "refs:turn-steps/falls"
+   }
+  },
+  {
+   "id": "turn-steps-minefield",
+   "why": "62 whole turns with fleets at colonies with a minefield; 31 differed in step 25 before #808",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/bugs-652-b"
    }
   },
   {

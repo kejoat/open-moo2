@@ -784,8 +784,8 @@ does not answer), and the tables after the turn of the three turn pairs stay byt
    relations change of both empires. **The building removal returns the caller's register, which is always 40**: every
    defence building and base costs the colony record 40 damage. The removal itself (with the colony recalculation:
    environment, race limits, the single-colony recalculation) and the destruction of a colony left without pops and queue
-   are ported (`ColonyLoss`, combat.md 7h). Stand-ins (TurnEffect): the monster event, the Antaran counters, the
-   defender's net and the end-of-combat message.
+   are ported (`ColonyLoss`, combat.md 7h). The defender's minefield strikes before the fight ([`combat.md`](combat.md) 7g, #808);
+   the end-of-combat message only builds two texts and stays a TurnEffect.
 6. **After the loop:** the retreat pass (mode 9 ships to the nearest own colony star; a colony or outpost ship of a
    withdrawing group loses its target planet, +0x1C = -1, +0x24 = 0), the star discoveries on the presence marks as the
    battles left them, and the elimination check: an empire without a colony (outposts do not count) leaves the game

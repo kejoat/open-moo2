@@ -153,6 +153,24 @@ class AutoResolve(unittest.TestCase):
         self.assertEqual((q.damage, q.state), (22, 1))
 
 
+class Minefield(unittest.TestCase):
+    def test_strikes_by_hull_class_and_keeps_the_shield(self):
+        b = battle(n=4, rng_values=[20, 1, 21, 20, 201])                # hit (75 points), missed, hit (275 points)
+        b.rules.net_chance = [20] * 9
+        b.attacker_count = 3
+        for i in (1, 2, 3):
+            b.q[i].shield, b.q[i].hit_points = 5, 100
+        self.assertEqual(b.q_minefield(), 0)
+        self.assertEqual([(q.damage, q.state, q.shield) for q in b.q[1:4]], [(75, 0, 5), (0, 0, 5), (275, 2, 5)])
+        self.assertEqual(b.attacker_count, 2)
+
+    def test_tells_when_nobody_is_left(self):
+        b = battle(n=2, rng_values=[100, 201])
+        b.rules.net_chance = [100] * 9
+        b.attacker_count, b.q[1].hit_points = 1, 100
+        self.assertEqual((b.q_minefield(), b.attacker_count), (1, 0))
+
+
 class PlanetAndRounds(unittest.TestCase):
     def test_colony_damage_removes_defences_in_order(self):
         b = battle(3)

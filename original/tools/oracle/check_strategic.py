@@ -7,11 +7,10 @@ r"""Oracle check of the whole auto-resolve routine 0x40148 (issue #105 part 4b) 
 
 The routine runs for real, including the round loop with its volley routines (verified by check_combat.py). Everything
 it calls outside the rounds is a stand-in whose arguments are logged and compared: leader bonuses 0x40034, the two
-record loaders 0x416cf / 0x3fef2 (they append prepared records), the net checks 0x79cf9 / 0x3868f, the ship helper
-0x58387, officer pool / kill 0x944a3 / 0x941c6, ship and Antaran-fleet removal, relations 0xf975c, monster update
+record loaders 0x416cf / 0x3fef2 (they append prepared records), the ship helper 0x58387, officer pool / kill 0x944a3 / 0x941c6, ship and Antaran-fleet removal, relations 0xf975c, monster update
 0xf9711, message builder 0x40d40, colony destruction 0xdcdac, building removal 0x145ea, screen helpers. Compared: result,
 the global counters, every byte of the record block, the campaign ship, colony, player and leader tables, the random
-state and the call list. `--control` plants a model error and must exit 1.
+state and the call list. The defender's minefield (0x79cf9, 0x3868f) runs for real (#808). `--control` plants a model error and must exit 1.
 """
 from __future__ import annotations
 
@@ -33,7 +32,7 @@ from oracle.emu import OracleError  # noqa: E402
 F_STRATEGIC = 0x40148
 F_AUTO_GET, F_AUTO_SET, F_AUTO_END, F_ALLOC, F_CLEAR = 0x107AF, 0x1191CA, 0x107BA, 0x110CEE, 0x127776
 F_BONUSES, F_LOADER, F_ANTARAN_LOADER = 0x40034, 0x416CF, 0x3FEF2
-F_APPLY_ARTEMIS, F_STRUCTURE = 0x3868F, 0x58387
+F_STRUCTURE, T_NET_CHANCE = 0x58387, 0x178EC8
 F_RELATIONS, F_MONSTER, F_MESSAGE = 0xF975C, 0xF9711, 0x40D40
 F_COLONY_UPDATE, F_SHIP_CHECK = 0xE2D72, 0x77FF5
 F_DESTROY_COLONY = 0xDCDAC
@@ -49,10 +48,6 @@ def bonuses(fleet0: int, n: int, owner: int) -> tuple:
 
 def structure(ship: int) -> int:
     return (ship * 37 + 5) % 300
-
-
-def apply_artemis(flag: int) -> int:
-    return int(flag == 1 and not CONTROL["on"] or flag == 7)
 
 
 def build_plan(rng: random.Random, b: C.Battle, ctx: dict) -> None:
@@ -129,6 +124,9 @@ def check_strategic(w: K.World, n: int, rng: random.Random):
     o.w32(P_STARS, starbase)
     ctx_: dict = {}
     loaded = {"n": 0}
+    w.rules.net_chance = [C.s16(o.r16(T_NET_CHANCE + 2 * k)) for k in range(9)]
+    if CONTROL["on"]:
+        w.rules.net_chance[0] += 5
 
     def sh_ptr(i):
         return w.shiptab + i * 0x81
@@ -166,7 +164,6 @@ def check_strategic(w: K.World, n: int, rng: random.Random):
     o.replace(F_COLONY_UPDATE, lambda o_, r: log.append(("colony_update", C.s8(r["eax"]))))
     o.replace(F_LOADER, emu_loader, ret_pop=8)
     o.replace(F_ANTARAN_LOADER, emu_antaran)
-    o.replace(F_APPLY_ARTEMIS, lambda o_, r: (log.append(("artemis", C.s16(r["eax"]))), apply_artemis(C.s16(r["eax"])))[1])
     o.replace(F_STRUCTURE, lambda o_, r: structure(C.s16(r["eax"])))
     o.replace(F_RELATIONS, lambda o_, r: log.append(("relations", C.s32(r["eax"]), C.s16(r["edx"]), C.s16(r["ebx"]), C.s16(r["ecx"]),
                                                     C.s16(o_.r32(r["esp"] + 4)), C.s16(o_.r32(r["esp"] + 8)))), ret_pop=8)
@@ -204,7 +201,6 @@ def check_strategic(w: K.World, n: int, rng: random.Random):
             return bonuses(f0, n_, owner)
         b.sc_bonuses = sc_bonuses
         b.sc_load = sc_load
-        b.sc_apply_artemis = lambda flag: (log.append(("artemis", flag)), apply_artemis(flag))[1]
         b.sc_ship_structure = lambda ship, pct: structure(ship)
         b.sc_relations = lambda v, a, d, kind, star, flag: log.append(("relations", v, a, d, kind, star, flag))
         b.sc_monster = lambda a, b_, c: log.append(("monster", a, b_, c))

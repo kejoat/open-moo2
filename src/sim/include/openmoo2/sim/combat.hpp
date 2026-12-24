@@ -392,6 +392,8 @@ public:
     [[nodiscard]] int q_target(int a);
     [[nodiscard]] int q_target_strongest(int a) const;
     void q_damage(int t, int dmg);
+    // The defender's minefield at the attacker's loaded records, before the battle; true = every one is destroyed.
+    bool q_minefield();
     std::optional<int> q_beams(int a, int t);
     int q_missiles(int a, int t);
     int q_specials(int a, int t);

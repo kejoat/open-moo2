@@ -5,7 +5,7 @@ as a test case for the C++ port (issue #187 part 4, docs/re/turn-sequence.md sec
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\battle_search_ref.py OUTDIR SAVE.GAM [...]
         [--variants N] [--seed S] [--tactical on|off|save] [--fight real|stub] [--bombard drawn|real] [--arm]
-        [--home] [--monsters] [--combat drawn|real] [--initiative] [--max-insn N]
+        [--home] [--monsters] [--mines] [--combat drawn|real] [--initiative] [--max-insn N]
 
 Per case: OUTDIR/NAME.GAM (the save the step starts from, a variant of the input when --variants > 0),
 OUTDIR/NAME.after.GAM (the same save with the tables and globals as the original left them after the step) and
@@ -26,7 +26,7 @@ C++ port must make the same calls with the same arguments):
   (`bombard_result`: colony, bomb flag, bombs, biological flag, biological hits, random state);
 - message queue entries (0xEF629), popups, screens and clips (bombing results 0xB4D02, the ground combat screen 0xB7491,
   captured technologies 0x10D0DA, two clips), the colony recalculation of a governor (0xE2D72), the monster wrapper
-  (0xF9711), the end-of-combat message (0x40D40), the defender's net (0x3868F, answers "no net"), the Antaran
+  (0xF9711), the end-of-combat message (0x40D40), the Antaran
   counter 0x6485F (0x646F9 and 0x6474B run and are logged), the elimination of an empire (0xE45FF, 0x233AB);
 What a winner does to a beaten colony (0xE87D2: bombing, invasion, ownership change, colony destruction) and the
 removal of a defence building with its colony recalculation (0x145EA) run for real.
@@ -86,7 +86,7 @@ LOGGED = {0x77423: ("message_box", (), 0), 0x3FDAA: ("message_box_titled", (), 0
 WATCHED = {0x646F9: "antaran_defence", 0x6474B: "antaran_offence"}
 F_HUMAN_TARGET, F_DRAGON_POPUP, F_TACTICAL, F_STRATEGIC = 0xE7CDB, 0xCC735, 0x47939, 0x40148
 F_MESSAGE, F_ALLOC_FIRST, F_ALLOC_NEXT = 0xEF629, 0x110CEE, 0x110D3C
-F_NET_APPLY, F_COLONY_POPUP, F_BOMBING_POPUP, F_APPLY_BOMB_HITS = 0x3868F, 0xCA6A6, 0xCAB21, 0xDD2F2
+F_COLONY_POPUP, F_BOMBING_POPUP, F_APPLY_BOMB_HITS = 0xCA6A6, 0xCAB21, 0xDD2F2
 F_TACTICAL_BOMBARDMENT, BOMBARD_DONE = 0x42781, 0x429DF    # the routine, its first instruction after the results
 F_HEAP_MARK, F_HEAP_RELEASE, F_LBX, F_PICTURE, F_PLANET_NAME = 0x1112EC, 0x1113CC, 0x126B42, 0x127C27, 0x77B42
 F_GLASS, F_BITMAP_SIZE, F_BLOCK_SPACE, G_NAME_BUFFER = 0x132065, 0x12DAA4, 0x111499, 0x187F78
@@ -329,11 +329,6 @@ class Runner:
         # calls it with the record in EAX) and then returns the next choice.
         self.popup_answer = lambda r: colony_choice(o, r, False)
 
-        def net(oo, r):
-            self.calls.append(("net_apply", s32(r["eax"])))
-            return 0
-        o.replace(F_NET_APPLY, net)
-
         def human(oo, r):
             star, player = s16(r["eax"]), s16(r["edx"])
             oo.w16(r["ebx"], 0xFFFF)
@@ -433,6 +428,7 @@ class Runner:
 
 # colony building ids (+0x136 + id) that defend a colony (tactical_setup_ref.DEFENCES)
 DEFENCES = (40, 8, 41, 27, 26, 47, 42, 28, 23, 24)
+MINEFIELD = 3   # and the building of a minefield: 0x3868F strikes the attackers before the battle
 
 
 def provoke_battles(save: bytes, rng: random.Random, weaken: bool = False, arm: bool = False) -> bytes:
@@ -522,6 +518,18 @@ def monster_guests(runner: Runner, save: bytes, rng: random.Random) -> bytes:
     return bytes(b)
 
 
+def minefields(save: bytes) -> bytes:
+    """Every colony with the minefield building (3) and the mark of its owner at the star, as the building's completion sets it."""
+    b = bytearray(save)
+    co, plo, sto = (TABLES[k][0] for k in ("colony", "planet", "star"))
+    for c in range(struct.unpack_from("<H", b, TABLES["colony"][5])[0]):
+        r = co + c * REC_COLONY
+        if b[r] < 8 and b[r + 6] == 0:
+            b[r + 0x136 + MINEFIELD] = 1
+            b[sto + b[plo + struct.unpack_from("<h", b, r + 2)[0] * 0x11 + 2] * REC_STAR + 0x3F] |= 1 << b[r]
+    return bytes(b)
+
+
 HOME_COUNTS = 0x32856       # save offset: ships at the extra star by hull class, then the ones built and sent for attacks
 
 
@@ -591,6 +599,7 @@ def main() -> int:
                     help="with --provoke: random weapons of every kind on the moved warships, planetary shields")
     ap.add_argument("--home", action="store_true", help="warships of one or two empires at the extra star")
     ap.add_argument("--monsters", action="store_true", help="monsters at stars with ships of the empires")
+    ap.add_argument("--mines", action="store_true", help="a minefield at every colony (#808)")
     ap.add_argument("--initiative", action="store_true", help="with --combat real: the ship initiative option is on")
     ap.add_argument("--trace", default="", help="debug: hex addresses whose calls are logged with the draw count")
     ap.add_argument("--verbose", action="store_true")
@@ -618,10 +627,12 @@ def main() -> int:
                 before = home_fight(before, rng)
             if a.monsters:
                 before = monster_guests(runner, before, rng)
+            if a.mines:
+                before = minefields(before)
             tag = ("w" if a.weaken else "p") if a.provoke else "h" if a.home else ""
             tag += "c" if a.combat == "real" else ""
             tag += ("m" if a.monsters else "") + ("i" if a.initiative else "")
-            tag += ("b" if a.bombard == "real" else "") + ("a" if a.arm else "")
+            tag += ("b" if a.bombard == "real" else "") + ("a" if a.arm else "") + ("n" if a.mines else "")
             name = f"{sp.stem}-{a.tactical}-{a.fight}-{a.seed}{tag}-{k}"
             try:
                 after, info = runner.run(before, rng, a.tactical, a.fight)

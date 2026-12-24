@@ -17,6 +17,7 @@ Expected<CombatRules, std::string> CombatRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(matrix(f, "combat.crew", r.crew, 0, 30000));
     OPENMOO2_TRY(matrix(f, "combat.weapons", r.weapons, -32768, 65535));
     OPENMOO2_TRY(row(f, "combat.shield_level", r.shield_level, 0, 1000));
+    OPENMOO2_TRY(row(f, "combat.net_chance", r.net_chance, -32768, 32767));
     OPENMOO2_TRY(row(f, "combat.computer_attack", r.computer_attack, -1000, 1000));
     OPENMOO2_TRY(row(f, "combat.armour_bonus", r.armour_bonus, -100, 10000));
     OPENMOO2_TRY(matrix(f, "combat.hull", r.hull, -1000, 30000));
