@@ -1,7 +1,7 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-24: **step 1 of the plan is built** (#620, section 18 says what works and what was changed in this
-design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
+Status 2026-12-24: **steps 1, 5 and most of 6 of the plan are built** (#620, #621; sections 18 and 19 say what works and what
+was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
 [example](campaign-format/example/campaign.json).
@@ -136,7 +136,8 @@ reads it; the check itself is not written yet. "New" = something has to be recor
 | `flag`, `counter`, `goal`, `difficulty` | state of the campaign itself | new, trivial |
 | `battle_won` | this empire won a battle at a place | new: the result of each battle must reach the mission state (the battle step knows it) |
 | `ships_lost`, `ships_destroyed` | counted over the map | new: the same |
-| `group_alive`, `group_at` | a named group of ships lives / has arrived (convoys, the flagship) | new: ship slots are used again, so a group needs marks that the removal of a ship clears |
+| `group_alive`, `group_at` | at least N ships of a named group are left / in orbit of a place (convoys, the flagship) | built (#621) |
+| `group_lost` | the group was there and no ship of it is left. Before the group is made it is false, so "destroy the guard" is not won too early | built (#621) |
 | `chance` | N percent | new: an own generator (section 10) |
 
 Not planned as conditions: anything inside a tactical battle, and what other empires think (it could not be shown to the
@@ -156,12 +157,13 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
 | `message`, `scene` | a text from the author or an empire; a whole sequence in the middle of a map | new window, existing screens |
 | `show_goal`, `end_goal`, `set_flag`, `add` | goals and variables | new, trivial |
 | `end_map` | ends the map with a result | new, trivial |
-| `order` | gives an order **for a computer empire** (send the fleet of a place somewhere, attack a star, stay) | existing commands; the computer player may change its mind next turn unless the order says for how many turns it holds (new) |
-| `set_treaty`, `declare_war`, `change_relation` | relations between two empires | state exists, commands partly (a human's side) |
-| `lock_treaty` | a treaty or war that nobody can end for N turns | new, small rule at the places where treaties end |
-| `give_money`, `give_technology`, `give_leader`, `give_building` | presents (or losses, with a negative amount) | the simulation's routines exist inside the turn; they need a command |
-| `create_ships`, `create_colony`, `hand_over_star`, `remove_group` | reinforcements, secession, rescue | partly (the events and the council have such routines); needs commands, free slots and a design |
-| `reveal_star` | marks a place as explored | state exists, needs a command |
+| `order` | gives an order **for a group of ships of a computer empire**: `stay` holds it in its place until `free`; later also `move`, `attack_star` | `stay`, `free` built (#621, section 19) |
+| `set_treaty`, `declare_war`, `change_relation` | relations between two empires | built (#621) |
+| `lock_treaty` | a treaty or war that nobody can end for N turns | built (#621) |
+| `give_money`, `give_technology`, `give_building` | presents (money also negative) | built |
+| `give_leader`, `hand_over_star` | a leader, a system | later |
+| `create_ships`, `create_colony`, `remove_group` | reinforcements, a colony that is there from the start, ships that leave | built (#621) |
+| `reveal_star` | marks a place as explored | built (#620) |
 | `spawn_monster`, `game_event` | the game's own monsters and random events, on purpose | routines exist, need an entry point |
 | `allow`, `forbid` | a technology, building or hull class is (not) available on this map | new: a list that the research and build checks read |
 
@@ -432,8 +434,8 @@ work.
 | 2 | **Briefing, goals window, tracker, recap** in the look of the game | the same, as it should feel | M | 1 |
 | 3 | **Branches**: choices, flags, counters, link `lost`, epilogue by condition, chart of the run, `.omrun`, restart from a station | a story with three endings | M | 1 |
 | 4 | **Sequences**: picture, text, audience and other scenes, clips of the game, Smacker files, skipping, journal | the owner's "race appears, speaks, OK, map starts" | M | 1 |
-| 5 | **Given opponents and `at_start`**: races, banners, relations, money, technologies, explored places | maps that begin in the middle of a story | M | 1 |
-| 6 | **Events**: the rest of the effects, reinforcements, battle and loss counters, ship groups, locks, forbidden things | convoys, betrayals, defence until relief arrives | L | 5 |
+| 5 (built, #621) | **Given opponents and `at_start`**: races, banners, relations, money, technologies, explored places | maps that begin in the middle of a story | M | 1 |
+| 6 (ships, groups, holds, presents and locks built, #621; the rest open) | **Events**: the rest of the effects, reinforcements, battle and loss counters, ship groups, locks, forbidden things | convoys, betrayals, defence until relief arrives | L | 5 |
 | 7 | **The bag**: money, technologies, leaders, ships, choice by the player, lower bounds | a fleet that makes the whole way | M | 5 |
 | 8 | **Packages**: `.omcampaign`, campaign list, limits, checks as a tool, fuzzing | campaigns of other people | M | 1, shares code with #158 |
 | 9 | **Editor, first part**: chart, texts, checks, undo, backups, play from here, guided start, pack | anybody can build a story from generated maps; goals as a list | L | 3, 8, the owner's choice of the look |
@@ -480,9 +482,9 @@ one at once, `--campaign-dir DIR` names the folder of the list (default: `campai
 
 **What the reader accepts today.** Stations `map` (`generated`) and `ending`; every condition marked "today" in section 4;
 the effects `message`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
-Everything else of the format is refused with "is part of the format, but this version of the game cannot play it yet",
-with file, line and station: sequences, choices, `map_of`, `bring`, hand-made galaxies, races of the computer players,
-`"race": "ask"`, pictures, epilogues and links with conditions, the other effects. The large
+Section 19 adds more of both. Everything else of the format is refused with "is part of the format, but this version of the game
+cannot play it yet", with file, line and station: sequences, choices, `map_of`, `bring`, hand-made galaxies, `"race": "ask"`,
+pictures, epilogues and links with conditions, the other effects. The large
 [example](campaign-format/example/campaign.json) therefore cannot be played yet; [`one-map`](campaign-format/one-map/campaign.json)
 can.
 
@@ -513,3 +515,77 @@ can.
 **Classic** has no campaigns: the options are refused, and a save of a campaign cannot be loaded there. Without a campaign no
 draw, no byte of a save and no pixel changes (`tests/app/campaign_game_test.cpp`, `campaign_play_data_test.cpp`,
 `tests/save/remake_save_campaign_test.cpp`); the key O on the map stays free.
+
+## 19. A given start, ships that come and ships that stay (steps 5 and 6, #621)
+
+The sample [`the-watch`](campaign-format/the-watch/campaign.json) uses everything of this section.
+
+**Who takes part.** An empire with `"control": "computer"` may have `race`, `banner`, `personality` (0 to 5) and `ruler` (a text
+key). What is left out is drawn from the seed, around what is given. Two empires with one race or one banner are an error. The
+player's own race, banner and ruler stand in `player`.
+
+**What they have.** `at_start` takes the same effects as every event; it runs once, before the first turn and before the briefing.
+
+| Effect | Fields | What happens |
+|---|---|---|
+| `create_ships` | `who`, `place`, `design`, `count` (1 to 20), `group`, `hold` | the ships are in orbit at once; the star is known to the empire |
+| `remove_group` | `group` | the ships that are left leave the game; officers stay employed |
+| `order` | `group`, `order`: `stay` or `free` | see below |
+| `create_colony` | `who`, `place`, `orbit`, `count` | a colony with so many people, at most as many as the planet takes. Without `orbit` the free planet with the most room |
+| `give_building` | `who`, `place`, `orbit`, `number` | a building that stays; without `orbit` in the largest colony there |
+| `give_technology` | `who`, `number` | with everything that hangs on it: designs, range, marks |
+| `set_treaty` | `who`, `whom`, `treaty`: `none`, `non_aggression`, `alliance`, `trade`, `research` | the two know each other from then on; a war between them ends |
+| `declare_war` | `who`, `whom` | `who` is the one who declares it |
+| `lock_treaty` | `who`, `whom`, `turns` | the treaty, the war or "nothing" stays for so many turns. Nobody signs, breaks, declares or makes peace; the player is told so. Trade and research are not locked. An effect of the campaign itself still changes the treaty and ends the lock |
+| `change_relation` | `who`, `whom`, `amount` (-200 to 200) | both think so much better or worse of each other (the scale ends at -100 and 100) |
+
+`orbit` is the place of the planet at the star, 0 to 4 from the inside.
+
+**Designs** (`designs` of a map): `hull` 0 to 5, `picture` 0 to 7, `drive` 0 to 6 (0 = none), `armour` 1 to 6, `shield` and `computer`
+0 to 5, up to eight `weapons` (`number`, `count`, `arc`, `mods`, `ammo`) and eight `specials`. A part that is left out is the best one the
+empire knows. Nothing asks whether the empire knows a part or whether the hull has room for it: the ship is a present. The kinds
+`colony_ship`, `outpost_ship` and `transport` are designed by the game itself. `name` is a text key, at most 15 letters.
+
+### A held ship
+
+`"hold": true` or the order `stay`; only for ships of a computer player. It stays in its place until the order `free`:
+
+| Rule that would move or remove it | What happens now |
+|---|---|
+| the fleet planner (attack, defence, escort, invasion, guarding, gathering, scouting) | does not see it. It counts as strength at its star for everybody, as any ship |
+| colony ships settle, transports land or fill a garrison | not this one |
+| retreat in a battle by hand (hopeless, no ammunition) | never; it plays on as in any other fight |
+| the losing or weaker side withdraws after a battle, also in a hyperspace flux | it stays |
+| recall of ships without supply | not this one |
+| scrapping without money, refits | not this one; ordinary ships and buildings go first. It costs command points as any ship |
+| the event in which a ship is lost | takes another one |
+| peace, a pact, a council, an empire that joins another computer player | it stays, under its new owner in the last case |
+
+**What still ends it:** it is destroyed or captured in a battle; its empire is eliminated (then all its ships go); its empire joins the
+human, who may then order it as his own. An unarmed ship counts as beaten when the armed ones beside it are beaten, as always.
+
+A held ship still attacks: at a star of an enemy it does so every turn. Two things an author should know: the player sees a battle
+only when there is a war or he attacks, and monsters and other empires may come by. So a guard should be strong enough for its
+place, or come only in the turn in which it is needed (an event with `turn_reached`), as the tutorial wants it.
+
+The `name` of a place is a text only: the map goes on showing the star's own name. Without a `name` the texts use that one.
+
+**How it works.** The marks are no part of the records of the game: `sim/campaign_marks.hpp` keeps the group and the hold of every
+ship and the locks beside the ship and the player table (`RecordTable::mark`), so they go with the tables through every part of a turn.
+The mark goes when the ship goes. Without a campaign there are no marks, and every question ends at once with "no". The orders are in
+`sim/campaign_orders.cpp`; none of them draws from the game's random stream, and every one that changed something stands in the journal
+(`<stardate> campaign create_ships who=1 star=4 ...`). A turn with marks is recorded for the replay as it was.
+
+**Measured** (`tests/save/campaign_ships_test.cpp`, made-up names, the program's own rules, 2026-12-24):
+
+- 100 small galaxies on all five levels, 50 turns each, four ships held in each (two warships, one of them without a drive, a colony
+  ship and a transport): out of supply, at the empire's home, near it, or at the human's home in a war. All were in their place at
+  every turn end, through peace after 25 turns, two bankruptcies and 31 battles at their stars. The warships were strong on purpose, so
+  that no battle ended them. The same warship beside them, not held, was gone in all 100.
+- The end of the tutorial: a tiny ship without weapons and one with a single weak beam against one good ship of the player, played by
+  AUTO in 100 galaxies. Held: both destroyed in the first turn in all 100, the player's ship never lost. Not held: they fled in 88.
+- The computed battle (hand-fought battles off) asks other numbers of a ship: there the same good ship was lost in 26 of 100. For a
+  map without hand-fought battles give the player more than one ship.
+
+**Not built:** the orders `move` and `attack_star`, `turns` of an order (use an event with `free`), counters for battles and losses,
+`give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`, `scene`.

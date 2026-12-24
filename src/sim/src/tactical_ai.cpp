@@ -7,6 +7,7 @@
 #include <cstdlib>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/tactical.hpp"
 
@@ -597,6 +598,12 @@ int TacticalBattle::dissipator_present(int side) const {
         }
     }
     return r;
+}
+
+// Whether a campaign holds the ship of record i: it fights to the end.
+bool TacticalBattle::held(int i) const {
+    constexpr int kCampaignShip = 0x1E;
+    return ship_held(s_.combat.ship_tab, ships().i16(i, kCampaignShip));
 }
 
 namespace {
@@ -1295,7 +1302,7 @@ int TacticalBattle::ai_move(int ship, int target) {
     int moved = 0;
     const int owner = S.u8(cur, sf::owner);
     const int mode = mode_of(owner);
-    if (mode == 0xFF) {
+    if (mode == 0xFF && !held(cur)) {
         S.w8(cur, sf::defence_range, 2);
     }
     // Modes 2 and 3 hold their place when the target is a ship (except missile ships in the first round).
@@ -1381,7 +1388,7 @@ void TacticalBattle::ai_ship_turn() {
     const int mode = mode_of(owner);
     OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} of side {}, mode {}", cur, owner, mode);
     if ((out_of_ammo(cur) != 0 || mode == 0xFF) && S.u8(cur, sf::drive) != 0 && dissipator_present(owner) == 0 &&
-        !layout_of(s_.combat.players).special(owner) && s_.ai_retreat == 1) {
+        !layout_of(s_.combat.players).special(owner) && s_.ai_retreat == 1 && !held(cur)) {
         S.w8(cur, sf::retreating, 1);
         S.w8(cur, 0x47, 0xFF);
         OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} will retreat (mode {}, out of ammunition {})", cur, mode,

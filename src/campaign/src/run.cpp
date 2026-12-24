@@ -10,6 +10,8 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::campaign {
 namespace {
@@ -267,10 +269,56 @@ std::vector<std::string> mission_lines(const sim::MissionState& state) {
     for (const std::int64_t v : state.variables) {
         out.push_back(std::format("variable {}", v));
     }
+    for (const std::int64_t made : state.groups) {
+        out.push_back(std::format("group {}", made));
+    }
     if (!state.result.empty()) {
         out.push_back(std::format("result {}", state.result));
     }
     return out;
+}
+
+std::vector<std::string> mark_lines(const MapMarks& marks) {
+    std::vector<std::string> out;
+    for (std::size_t slot = 0; slot < marks.ships.size(); ++slot) {
+        if (const std::uint32_t mark = marks.ships[slot]; mark != 0) {
+            out.push_back(std::format("ship {} {} {}", slot, (mark & ~sim::kShipHeldBit) - 1,
+                                      (mark & sim::kShipHeldBit) != 0 ? "held" : "free"));
+        }
+    }
+    for (std::size_t k = 0; k < marks.players.size(); ++k) {
+        if (marks.players[k] != 0) {
+            out.push_back(std::format("treaty {} {} {}", k / sim::kLockRow, k % sim::kLockRow, marks.players[k]));
+        }
+    }
+    return out;
+}
+
+Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, int groups) {
+    // The marks as the tables keep them.
+    sim::RecordTable ships, players;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::string_view line = lines[i];
+        const std::string_view key = key_of(line);
+        if (key != "ship" && key != "treaty") {
+            continue;
+        }
+        const auto w = words_of(line, 4);
+        std::int64_t a = 0, b = 0, until = 0;
+        constexpr std::int64_t kLast = 0xFFFF'FFFFLL;
+        const bool numbers = !w.empty() && to_number(w[1], a) && to_number(w[2], b);
+        if (key == "ship" && numbers && a >= 0 && a < sim::kShipSlotCount && b >= 0 && b < groups &&
+            (w[3] == "held" || w[3] == "free")) {
+            ships.set_mark(static_cast<int>(a), sim::ship_mark(static_cast<int>(b), w[3] == "held"));
+        } else if (key == "treaty" && numbers && a >= 0 && a < sim::kLockRow && b >= 0 && b < sim::kLockRow &&
+                   to_number(w[3], until) && until > 0 && until <= kLast) {
+            players.set_mark(static_cast<int>(a) * sim::kLockRow + static_cast<int>(b),
+                             static_cast<std::uint32_t>(until));
+        } else {
+            return bad("map", i, line);
+        }
+    }
+    return MapMarks{.ships = ships.marks(), .players = players.marks()};
 }
 
 Expected<sim::MissionState, std::string> parse_mission(std::span<const std::string> lines) {
@@ -292,13 +340,15 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
                 out.goals.push_back(g);
                 ok = true;
             }
-        } else if (key == "failure" || key == "variable") {
+        } else if (key == "failure" || key == "variable" || key == "group") {
             const auto w = words_of(line, 2);
             std::int64_t n = 0;
             if (!w.empty() && to_number(w[1], n) && (key == "variable" || n >= 0)) {
-                (key == "failure" ? out.failures_held : out.variables).push_back(n);
+                (key == "failure" ? out.failures_held : key == "group" ? out.groups : out.variables).push_back(n);
                 ok = true;
             }
+        } else if (key == "ship" || key == "treaty") {
+            ok = true;  // parse_marks reads them
         } else if (key == "event") {
             const auto w = words_of(line, 3);
             sim::TriggerProgress t;

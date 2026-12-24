@@ -158,6 +158,9 @@ public:
     void end_research(int a, int b);
     void end_trade(int a, int b);
     void end_tribute(int a, int b);
+    // A campaign keeps the treaty (or the war) between a and b as it is (campaign_marks.hpp): the four routines below
+    // do nothing, and the computer players do not talk of changing it.
+    [[nodiscard]] bool locked(int a, int b) const;
     // Treaty changes; `pending_actions` carries out the orders the screens wrote.
     void break_treaty(int a, int b);
     void declare_war(int a, int b);

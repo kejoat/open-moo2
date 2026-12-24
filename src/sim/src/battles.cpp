@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
@@ -624,7 +625,7 @@ void BattleSearch::determine_retreat(int star, int side, int colony) {
     if (!layout_of(s_.players).special(side) && s_.players.u8(side, kPlFastShips) == 0 && env_.flux_running()) {
         // the hyperspace flux: the ships that would withdraw are lost with their officers
         for (int i = s_.num_ships - 1; i >= 0; --i) {
-            if (!here(i)) {
+            if (!here(i) || ship_held(s_.ships, i)) {
                 continue;
             }
             const int lid = s_.ships.i16(i, kShOfficer);
@@ -642,7 +643,7 @@ void BattleSearch::determine_retreat(int star, int side, int colony) {
         return;
     }
     for (int i = s_.num_ships - 1; i >= 0; --i) {
-        if (here(i)) {
+        if (here(i) && !ship_held(s_.ships, i)) {
             s_.ships.w8(i, kShMode, 9);  // withdraws (the retreat pass moves it)
         }
     }
@@ -751,7 +752,10 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
                     reset_presence(star, attacker);
                 }
             }
-            if (colony != -1 && s_.colonies.i8(colony, kCoOwner) != -1) {
+            // A held transport does not land: it would be used up.
+            const auto held =
+                std::erase_if(fa, [this](int i) { return s_.ships.u8(i, kShKind) == 2 && ship_held(s_.ships, i); });
+            if ((held == 0 || !fa.empty()) && colony != -1 && s_.colonies.i8(colony, kCoOwner) != -1) {
                 env_.colony_beaten(fa, colony, presence, star);
             }
         }

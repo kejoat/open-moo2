@@ -14,12 +14,14 @@
 #include "diplomacy_math.hpp"
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
+#include "turn_campaign.hpp"
 #include "watcom_sort.hpp"
 
 namespace openmoo2::sim {
@@ -125,6 +127,17 @@ CommandResult check_pair(const TurnState& ts, PlayerId player, int other) {
         return refuse(
             CommandRefusal::unknown_player,
             std::format("empire {} is no other living empire of the game ({} empires)", other, ts.num_players));
+    }
+    return {};
+}
+
+// A campaign keeps the treaty between the two as it is: no war, no peace, no pact.
+CommandResult check_lock(const TurnState& ts, int player, int other) {
+    if (treaty_locked(ts.players, player, other, ts.stardate)) {
+        return refuse(CommandRefusal::not_possible,
+                      std::format("the campaign keeps the treaty between the empires {} and {} as it is until stardate "
+                                  "{}",
+                                  player, other, turn_text(ts.players.mark(player * kLockRow + other))));
     }
     return {};
 }
@@ -455,6 +468,11 @@ CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId playe
         return refuse(CommandRefusal::not_possible,
                       std::format("empire {} has nothing of kind {} with empire {} to end", a, o.which, other));
     }
+    if (o.which == 1 || o.which == 2) {
+        if (auto r = check_lock(ts, a, other); !r.ok()) {
+            return r;
+        }
+    }
     CommandResult out;
     {
         DiplomacyLoan loan(ts, &rules);
@@ -496,6 +514,9 @@ CommandResult declare_war(TurnState& ts, const TurnRules& rules, PlayerId player
     if (ts.players.u8_of(a, dip::kTreaty, other) >= 4) {
         return refuse(CommandRefusal::not_possible,
                       std::format("empire {} is already at war with empire {}", a, other));
+    }
+    if (auto r = check_lock(ts, a, other); !r.ok()) {
+        return r;
     }
     if (!o.at_once) {
         ts.players.w8_of(a, dip::kPending, other, 0);
@@ -1060,6 +1081,15 @@ void open_request_scene(Rng& rng) {
 }
 
 }  // namespace
+
+void sign_agreement(TurnState& ts, const TurnRules& rules, int a, int b, bool research) {
+    if (research) {
+        sign_research(ts.players, a, b);
+    } else {
+        sign_trade(ts.players, officer_bonuses(ts, ts.players, rules), a, b);
+    }
+    recalc_empires(ts, rules, a, b);
+}
 
 // What a statement of another empire does once the player has heard it (the end of 0x1A5A0). The original names the
 // player as the one who ends the treaties or starts the war, so the player's reputation takes the penalty.

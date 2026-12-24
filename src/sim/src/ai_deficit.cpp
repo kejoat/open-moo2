@@ -10,6 +10,7 @@
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
@@ -180,7 +181,8 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             int pick = -1;
             int best = kNoValue;
             for (int s = s_.num_ships - 1; s >= 0; --s) {
-                if (sh.i8(s, kShOwner) != p || sh.u8(s, kShKind) != pass.kind || sh.i8(s, kShMode) >= 3) {
+                if (sh.i8(s, kShOwner) != p || sh.u8(s, kShKind) != pass.kind || sh.i8(s, kShMode) >= 3 ||
+                    ship_held(sh, s)) {
                     continue;
                 }
                 if (pass.paying && !pays(s)) {

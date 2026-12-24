@@ -10,6 +10,7 @@
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "watcom_sort.hpp"
 
@@ -287,7 +288,7 @@ bool Ai::can_order_ship(int ship) const {
     const auto& sh = s_.ships;
     const auto& pp = s_.players;
     const int owner = sh.i8(ship, 0x63);
-    if (owner >= s_.num_players) {
+    if (owner >= s_.num_players || ship_held(sh, ship)) {
         return false;
     }
     const int mode = sh.u8(ship, 0x64);

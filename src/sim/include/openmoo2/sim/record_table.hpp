@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/sim/empire_fields.hpp"
@@ -50,6 +51,23 @@ public:
     void w8(int i, int o, std::int64_t v) noexcept { wr(i, o, 1, static_cast<std::uint32_t>(v)); }
     void w16(int i, int o, std::int64_t v) noexcept { wr(i, o, 2, static_cast<std::uint32_t>(v)); }
     void w32(int i, int o, std::int64_t v) noexcept { wr(i, o, 4, static_cast<std::uint32_t>(v)); }
+
+    // ---- marks: numbers of a campaign beside the records (campaign_marks.hpp) ----
+    // Not a part of the original's layout and never in its bytes; empty without a campaign. They go with the table.
+    [[nodiscard]] std::uint32_t mark(int k) const noexcept {
+        return k >= 0 && static_cast<std::size_t>(k) < marks_.size() ? marks_[static_cast<std::size_t>(k)] : 0U;
+    }
+    void set_mark(int k, std::uint32_t v) {
+        if (k < 0 || (v == 0 && static_cast<std::size_t>(k) >= marks_.size())) {
+            return;
+        }
+        if (static_cast<std::size_t>(k) >= marks_.size()) {
+            marks_.resize(static_cast<std::size_t>(k) + 1, 0U);
+        }
+        marks_[static_cast<std::size_t>(k)] = v;
+    }
+    [[nodiscard]] const std::vector<std::uint32_t>& marks() const noexcept { return marks_; }
+    void set_marks(std::vector<std::uint32_t> marks) noexcept { marks_ = std::move(marks); }
 
     // ---- fields with one entry per empire (empire_fields.hpp) ----
     // Entry `e` of the array at offset `o` of record i. Up to 8 empires and in a record of the original's size this is
@@ -147,6 +165,7 @@ private:
     int count_ = 0;
     bool wide_ = false;  // records for 13 empires
     std::vector<std::uint8_t> data_{};
+    std::vector<std::uint32_t> marks_{};
     mutable std::uint32_t faults_ = 0;
 };
 

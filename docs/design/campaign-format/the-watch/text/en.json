@@ -1,0 +1,16 @@
+{
+  "title": "The watch",
+  "summary": "A quiet star, a ship that does not move, and two friends in the right moment. The example of a given start for authors.",
+  "player.ruler": "Ilva",
+  "rival.ruler": "Torrn",
+  "ship.escort": "Escort",
+  "ship.picket": "Picket",
+  "ship.sentry": "Sentry",
+  "watch.title": "The Narrow Gate",
+  "watch.briefing.1": "{ruler}, the settlers of {place:colony} send their greetings. They also send bad news: a ship of {empire:rival} lies at {place:gate}. It does not answer, and it does not leave.",
+  "watch.briefing.2": "{empire:neighbour} stay out of it, that is agreed. Two escorts are on their way to {place:gate}. Hold out until they are there.",
+  "goal.ready": "Wait for the escorts",
+  "watch.escort": "The escorts have reached {place:gate}. The watchers have called for help as well: a second ship is there. Attack when the game asks you.",
+  "open.title": "The way is free",
+  "open.text": "The first freighter passes {place:gate} without slowing down. Nobody on board looks out of the window."
+}

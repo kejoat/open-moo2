@@ -114,6 +114,9 @@ void End::unload(TacticalBattle& tb, int i) {
         S.w16(i, sf::drive_hp, S.i16(i, sf::drive_max));
     }
     RecordTable& sh = t_.ships;
+    if (sh.u8(ship, kShOwner) != S.u8(i, sf::owner)) {
+        sh.set_mark(ship, 0);  // captured: it leaves the group of its campaign
+    }
     sh.w8(ship, kShOwner, S.u8(i, sf::owner));
     for (int k = 0; k < 8; ++k) {
         sh.w8(ship, kShWeapons + 8 * k + 3, S.u8(i, sf::weapon(k, sf::w_count)));

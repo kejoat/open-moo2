@@ -10,6 +10,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "watcom_sort.hpp"
 
@@ -244,11 +245,11 @@ std::uint32_t AiFleets::ship_strength_at(int ship, int star) {
     return static_cast<std::uint32_t>(e.ships.u8(ship, 0x10) + 1);
 }
 
-// Both ships are at the same place in space.
+// Both ships are at the same place in space, and `a` may leave it.
 bool AiFleets::same_place(int a, int b) const {
     const auto& sh = ai_.state().ships;
     return sh.u16(a, 0x65) == sh.u16(b, 0x65) && sh.i8(a, 0x64) < 3 && sh.u16(a, 0x67) == sh.u16(b, 0x67) &&
-           sh.u16(a, 0x69) == sh.u16(b, 0x69);
+           sh.u16(a, 0x69) == sh.u16(b, 0x69) && !ship_held(sh, a);
 }
 
 // Picks the colony ship and escorts that reach `star` with enough strength soonest and sends them; false = none.

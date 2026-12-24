@@ -228,6 +228,15 @@ struct SaveLayout {
     [[nodiscard]] std::size_t tail_offset() const noexcept { return at(kTailOffset); }
 };
 
+// What a campaign notes beside the records (sim/campaign_marks.hpp): the marks of the ship and the player table. Not a
+// part of the image; the Remake save keeps them in its section MISN. Both are empty without a campaign.
+struct CampaignMarks {
+    std::vector<std::uint32_t> ships{};
+    std::vector<std::uint32_t> players{};
+    [[nodiscard]] bool empty() const noexcept { return ships.empty() && players.empty(); }
+    friend bool operator==(const CampaignMarks&, const CampaignMarks&) = default;
+};
+
 // A whole save in memory: header, the tables with all their slots, their counts and the parts kept as bytes.
 struct SaveFile {
     SaveHeader header{};
@@ -243,6 +252,7 @@ struct SaveFile {
     std::vector<Ship> ships{};  // kShipSlots
     Bytes tail{};               // everything after the ship table, not described yet
     Bytes wide_tail{};          // a game for 13 empires: what `tail` has no place for (tail_values.hpp), else empty
+    CampaignMarks campaign_marks{};
 
     // Bytes of the flat image (a 1.31 file's size; larger for a larger Remake galaxy, SaveLayout).
     [[nodiscard]] std::uint64_t file_size() const noexcept;

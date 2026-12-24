@@ -15,6 +15,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
@@ -22,6 +23,7 @@
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
+#include "turn_campaign.hpp"
 #include "turn_leaders.hpp"
 
 namespace openmoo2::sim {
@@ -2846,6 +2848,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     break;  // UI steps and explicit hook points without a hook: nothing to do
             }
         }
+        tidy_ship_marks(ts);  // of a campaign; nothing without one
         run.draws = ts.draws.size() - run.first_draw;
         run.effects = ts.effects.size() - effects_before;
         rep.runs.push_back(run);
@@ -2980,6 +2983,50 @@ void recalculate_empire(TurnState& ts, const TurnRules& rules, int player) {
     Ctx c{ts, rules, hooks, report};
     c.step = 1;
     with_ai(c, [player](Ai& ai) { ai.player_calculations(player); });
+}
+
+// ---- for the orders of a campaign (turn_campaign.hpp) ----
+
+namespace {
+// Runs `fn` like a step of a turn, without a trace in the reports and the random stream.
+template <class Fn>
+std::string run_quietly(TurnState& ts, const TurnRules& rules, Fn fn) {
+    sync_shells(ts);
+    TurnReport report;
+    const TurnHooks hooks;
+    Ctx c{ts, rules, hooks, report};
+    c.step = 1;
+    const std::size_t effects = ts.effects.size(), notes = ts.notes.size();
+    const Rng before = ts.rng;
+    const auto interesting = ts.interesting;
+    fn(c);
+    ts.effects.resize(effects);
+    ts.notes.resize(notes);
+    ts.rng = before;
+    ts.interesting = interesting;
+    return report.ok ? std::string{} : report.error;
+}
+}  // namespace
+
+std::string run_ai_routine(TurnState& ts, const TurnRules& rules, const std::function<void(Ai&)>& fn) {
+    return run_quietly(ts, rules, [&fn](Ctx& c) { with_ai(c, fn); });
+}
+
+std::string run_movement_routine(TurnState& ts, const TurnRules& rules, const std::function<void(Movement&)>& fn) {
+    return run_quietly(ts, rules, [&fn](Ctx& c) {
+        with_movement(c, [&fn](Movement& m) {
+            fn(m);
+            return true;
+        });
+    });
+}
+
+std::string run_diplomacy_routine(TurnState& ts, const TurnRules& rules, const std::function<void(Diplomacy&)>& fn) {
+    return run_quietly(ts, rules, [&fn](Ctx& c) { with_diplomacy(c, fn); });
+}
+
+std::string run_technology_gain(TurnState& ts, const TurnRules& rules, int empire, int technology) {
+    return run_quietly(ts, rules, [=](Ctx& c) { gain_technology(c, empire, technology); });
 }
 
 void apply_council_bodies(TurnState& ts, const TurnRules& rules, const std::vector<CouncilEffect>& effects) {

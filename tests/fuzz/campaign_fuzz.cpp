@@ -94,6 +94,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         }
     }
     (void)campaign::parse_mission(lines);
+    if (const auto marks = campaign::parse_marks(lines, 3)) {
+        const auto again = campaign::parse_marks(campaign::mark_lines(*marks), 3);
+        if (!again || !(*again == *marks)) {
+            __builtin_trap();
+        }
+    }
     const campaign::ReadResult read = campaign::read_campaign(text);
     if (read.campaign.has_value() && size > 0) {
         (void)campaign::used_texts(*read.campaign);

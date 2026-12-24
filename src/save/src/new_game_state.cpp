@@ -426,6 +426,11 @@ private:
             const auto more = static_cast<std::size_t>(p) - 1;
             return more < in_.more_rulers.size() ? in_.more_rulers[more] : std::string{};
         }
+        // A campaign may name the rulers of its empires (the computer players follow the humans).
+        const std::size_t computer = static_cast<std::size_t>(p) - 1 - in_.more_rulers.size();
+        if (computer < in_.settings.given.size() && !in_.settings.given[computer].ruler.empty()) {
+            return in_.settings.given[computer].ruler;
+        }
         const std::size_t index =
             static_cast<std::size_t>(s.race) * static_cast<std::size_t>(in_.new_game->names_per_race) +
             static_cast<std::size_t>(std::max<int>(s.name_index, 0));

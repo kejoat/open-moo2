@@ -186,3 +186,52 @@ TEST_CASE("campaign: a new game without one is the same as before (needs MOO2_LB
     };
     CHECK(start(false) == start(true));
 }
+
+TEST_CASE("campaign: the example with held ships is won twice in the same way (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    // Ends every turn, attacks when asked and leaves the battle to AUTO; the game at the end.
+    const auto play = [&] {
+        app::Options options;
+        options.headless = true;
+        options.data_dir = dir;
+        options.campaign = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/the-watch");
+        app::Session session;
+        session.program_mode = session.game_mode = save::SidecarMode::modern;
+        auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(rules.has_value());
+        session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+        session.language_chosen = true;
+        app::install_campaigns(options, session);
+        const auto started = app::start_campaign_folder(options, session);
+        INFO((started ? std::string{} : started.error()));
+        REQUIRE(started.has_value());
+        REQUIRE(session.campaign);
+        // Everything the author gave is there: a colony, a treaty, a war, the ship that waits.
+        const auto start = save::to_turn_state(*session.save, "start");
+        REQUIRE(start.has_value());
+        CHECK(session.journal.size() == 11);
+        CHECK(start->players.u8_of(0, 0x627, 1) >= 4);
+        CHECK(start->players.u8_of(0, 0x627, 2) == 1);
+        CHECK(sim::owns_star(*start, 0, 6));
+        CHECK(start->players.u8(1, 0x25) == 8);  // race
+        sim::TurnHooks hooks;
+        hooks.battle_target = [](sim::TurnState&, sim::EconomyState&, int, int) { return std::pair{1, -1}; };
+        for (int turn = 1; turn <= 4; ++turn) {
+            INFO("turn " << turn);
+            CHECK(session.campaign->state.result.empty());
+            const std::string error = app::end_turn(session, hooks);
+            INFO(error);
+            REQUIRE(error.empty());
+        }
+        CHECK(session.campaign->state.result == "won");
+        CHECK(session.campaign->state.groups == std::vector<std::int64_t>{2, 2});
+        const auto bytes = save::serialize_save(*session.save, "end");
+        REQUIRE(bytes.has_value());
+        return *bytes;
+    };
+    CHECK(play() == play());
+}

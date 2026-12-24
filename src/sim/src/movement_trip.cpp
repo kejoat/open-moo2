@@ -6,6 +6,7 @@
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 
@@ -151,6 +152,10 @@ void Movement::set_destination(const std::vector<int>& ships, int dest, const st
     }
     bool refresh = false;
     for (const int sh : ships) {
+        if (ship_held(s_.ships, sh)) {  // nobody should order it; if somebody does, it stays
+            OPENMOO2_LOG_WARN("sim", "movement: ship {} is held by the campaign, the order is dropped", sh);
+            continue;
+        }
         const int kind = s_.ships.u8(sh, kShKind);
         if (!refresh && (kind == 1 || kind == 4)) {
             refresh = true;

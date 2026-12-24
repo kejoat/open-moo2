@@ -73,6 +73,8 @@ Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, st
     fill(s.stars, save.stars);
     fill(s.players, save.players);
     fill(s.ships, save.ships);
+    s.ships.set_marks(save.campaign_marks.ships);
+    s.players.set_marks(save.campaign_marks.players);
     // Leaders and events have no typed tables: taken from the unnamed parts.
     const std::size_t gap = kLeaderOffset - kStarGapOffset;
     std::copy_n(save.star_gap.begin() + static_cast<std::ptrdiff_t>(gap),
@@ -168,6 +170,7 @@ std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyS
         return parsed.error();
     }
     save = std::move(*parsed);
+    save.campaign_marks = {.ships = after.ships.marks(), .players = after.players.marks()};
     OPENMOO2_LOG_TRACE("save", "{}: economy state written back: {} colonies, {} empires, {} ships",
                        log::untrusted(name), after.num_colonies, after.num_players, after.num_ships);
     return std::nullopt;

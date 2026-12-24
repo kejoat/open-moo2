@@ -97,7 +97,9 @@ TEST_CASE("campaign: every mistake is a sentence with its line and station", "[c
         {"\"source\": \"generated\"", "\"source\": \"hand_made\"", "a hand-made galaxy is part of the format"},
         {"\"id\": \"third\", \"control\": \"computer\"", "\"id\": \"third\", \"control\": \"human\"", "not 2"},
         {"\"id\": \"third\"", "\"id\": \"rival\"", "two of the empire rival"},
-        {"\"id\": \"third\",", "\"id\": \"third\", \"race\": 4,", "\"race\" of an empire"},
+        {"\"id\": \"third\",", "\"id\": \"third\", \"race\": 3,", "the race 3 of the empire third is on this map"},
+        {"\"id\": \"third\",", "\"id\": \"third\", \"banner\": 2,", "the banner 2 of the empire third is on this map"},
+        {"\"control\": \"human\"", "\"control\": \"human\", \"race\": 4", "it stands in \"player\""},
         {"\"is\": \"owns_systems\", \"who\": \"player\"", "\"is\": \"owns_systems\", \"who\": \"nobody\"",
          "there is no empire nobody"},
         {"\"is\": \"owns_systems\"", "\"is\": \"dances\"", "there is no condition \"dances\""},
@@ -253,4 +255,89 @@ TEST_CASE("campaign: the files survive a save, damaged bytes are refused", "[cam
     PackageFiles stranger = files;
     stranger.files.emplace_back("../evil.exe", "x");
     CHECK_FALSE(unpack_files(pack_files(stranger)));
+}
+
+TEST_CASE("campaign: given empires, designs and the effects on ships, treaties and presents (#621)", "[campaign]") {
+    // Parts of the map, as an author writes them.
+    const std::string designs = R"("designs": [
+{ "id": "guard", "name": "hello", "hull": 1, "picture": 2, "drive": 0, "armour": 2, "shield": 1, "computer": 0,
+  "weapons": [{ "number": 3, "count": 2, "arc": "all" }, { "number": 21, "count": 4 }], "specials": [11] },
+{ "id": "settlers", "kind": "colony_ship" }],)";
+    const auto with_effects = [&](const std::string& effects, const std::string& ships) {
+        return with(small_campaign(), "\"goals\": [", ships + "\"at_start\": [" + effects + "], \"goals\": [");
+    };
+    const std::string make =
+        R"({ "do": "create_ships", "who": "rival", "place": "gate", "design": "guard", "count": { "easy": 1, "normal": 2, "hard": 3 }, "group": "watch", "hold": true })";
+    const std::string all =
+        make + R"(, { "do": "create_ships", "who": "player", "place": "gate", "design": "settlers" },
+{ "do": "order", "group": "watch", "order": "free" }, { "do": "remove_group", "group": "watch" },
+{ "do": "give_technology", "who": "rival", "number": 40 },
+{ "do": "give_building", "who": "rival", "place": "gate", "orbit": 2, "number": 7 },
+{ "do": "create_colony", "who": "third", "place": "gate", "count": 4 },
+{ "do": "set_treaty", "who": "player", "whom": "third", "treaty": "alliance" },
+{ "do": "declare_war", "who": "rival", "whom": "player" },
+{ "do": "lock_treaty", "who": "rival", "whom": "player", "turns": 12 },
+{ "do": "change_relation", "who": "rival", "whom": "third", "amount": -30 })";
+    const std::string json =
+        with(with(with_effects(all, designs), "\"id\": \"rival\",",
+                  "\"id\": \"rival\", \"race\": 5, \"banner\": 4, \"personality\": 1, \"ruler\": \"hello\","),
+             "\"is\": \"owns_star\", \"who\": \"rival\", \"place\": \"gate\"",
+             "\"is\": \"group_at\", \"group\": \"watch\", \"place\": \"gate\", \"count\": 2");
+    const ReadResult r = read_campaign(json);
+    INFO(sentences_of(r.problems));
+    REQUIRE(r.campaign);
+    const Map& map = r.campaign->station("first")->map;
+    CHECK(map.empires[0].race == 5);
+    CHECK(map.empires[0].personality == 1);
+    CHECK(map.empires[2].race == -1);
+    CHECK(ship_groups(map) == std::vector<std::string>{"watch"});
+    REQUIRE(map.designs.size() == 2);
+    CHECK(map.designs[0].parts.weapons[0].arc == 16);
+
+    const sim::Mission mission = make_mission(*r.campaign, map, Level::hard);
+    using Order = sim::CampaignOrderKind;
+    CHECK(mission.groups == 1);
+    REQUIRE(mission.designs.size() == 2);
+    CHECK(mission.designs[0].drive == 0);
+    CHECK(mission.designs[1].kind == sim::CampaignDesign::Kind::colony_ship);
+    REQUIRE(mission.at_start.size() == 11);
+    const sim::CampaignOrder& ships = mission.at_start[0];
+    CHECK(ships.kind == Order::create_ships);
+    CHECK(ships.who == 1);
+    CHECK(ships.star == 3);
+    CHECK(ships.index == 0);
+    CHECK(ships.number == 0);
+    CHECK(ships.amount == 3);
+    CHECK(ships.hold);
+    CHECK(mission.at_start[1].index == -1);
+    CHECK(mission.at_start[1].number == 1);
+    CHECK(mission.at_start[2].kind == Order::hold_group);
+    CHECK_FALSE(mission.at_start[2].hold);
+    CHECK(mission.at_start[5].orbit == 2);
+    CHECK(mission.at_start[6].orbit == -1);
+    CHECK(mission.at_start[7].treaty == sim::TreatyKind::alliance);
+    CHECK(mission.at_start[9].amount == 12);
+    CHECK(mission.failures[0].when.index == 0);
+    CHECK(mission.failures[0].when.star == 3);
+    const std::vector<TextUse> uses = used_texts(*r.campaign);
+    CHECK(std::ranges::count(uses, "hello", &TextUse::key) == 1);
+
+    // The mistakes an author makes with them.
+    const auto wrong = [&](const std::string& effect, const std::string& ships_of_map, std::string_view sentence) {
+        const std::string text = told(with_effects(effect, ships_of_map));
+        INFO(text);
+        CHECK(contains(text, sentence));
+    };
+    wrong(make, "", "there is no design guard");
+    wrong(with(make, "\"who\": \"rival\"", "\"who\": \"player\""), designs, "for ships of a computer player");
+    wrong(with(make, "\"group\": \"watch\", ", ""), designs, "\"hold\" needs a \"group\"");
+    wrong(with(make, "\"hard\": 3", "\"hard\": 21"), designs, "from 1 to 20");
+    wrong(R"({ "do": "remove_group", "group": "ghosts" })", designs, "makes the group ghosts");
+    wrong(make + R"(, { "do": "order", "group": "watch", "order": "move" })", designs, "part of the format");
+    wrong(make + R"(, { "do": "order", "group": "watch", "order": "dance" })", designs, "one of stay, free");
+    wrong(R"({ "do": "declare_war", "who": "rival", "whom": "rival" })", "", "are both rival");
+    wrong(R"({ "do": "lock_treaty", "who": "rival", "whom": "player" })", "", "needs \"turns\"");
+    wrong(make, with(designs, "\"hull\": 1", "\"hull\": 6"), "from 0 to 5");
+    wrong(make, with(designs, "\"id\": \"settlers\"", "\"id\": \"settlers\", \"hull\": 1"), "does not know \"hull\"");
+    wrong(make, with(designs, "\"id\": \"settlers\"", "\"id\": \"guard\""), "two of the design guard");
 }

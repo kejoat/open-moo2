@@ -321,6 +321,71 @@ std::optional<std::string> check_design(const DesignRules& rules, DesignState st
     return std::nullopt;
 }
 
+std::array<std::uint8_t, kDesignRecord> dsg::campaign_design_record(const DesignRules& rules, DesignState state,
+                                                                    int player, const CampaignDesign& design) {
+    const auto valid = [](int value, int count) { return value >= 0 && value < count; };
+    constexpr int kDesigns = 0x326;
+    const int slot = kDesigns + kDesignRecord * kDesignScratchSlot;
+    for (int k = 0; k < kDesignRecord; ++k) {
+        state.players.w8(player, slot + k, 0);
+    }
+    const int hull = std::clamp(design.hull, 0, kDesignLargestHull);
+    state.players.w8(player, slot + kDHull, hull);  // the template takes the hull's space from the slot
+    state.current = player;
+    state.speed_flag = 1;
+    ShipDesign sd(rules, state);
+    RecordTable t = sd.initial_template(player, kDesignScratchSlot);  // with the empire's best parts
+    for (int i = 0; i < kDHull; ++i) {
+        const auto k = static_cast<std::size_t>(i);
+        t.w8(0, i, k < design.name.size() && i < kDesignNameMax ? static_cast<unsigned char>(design.name[k]) : 0);
+    }
+    p16(t, kTPicture, hull == kDesignLargestHull ? kDesignLargestPicture : hull * 8 + std::clamp(design.picture, 0, 7));
+    if (valid(design.drive, kDesignDrives)) {
+        p16(t, kTDrive, design.drive);
+        p16(t, kTParsecs, rules.drive[static_cast<std::size_t>(design.drive)][25]);
+    }
+    if (valid(design.armour, kDesignArmours)) {
+        p16(t, kTArmour, design.armour);
+    }
+    if (valid(design.shield, kDesignShields)) {
+        p16(t, kTShield, design.shield);
+    }
+    if (valid(design.computer, kDesignComputers)) {
+        p16(t, kTComputer, design.computer);
+    }
+    for (int j = 0; j < kSlots; ++j) {
+        const DesignWeaponSpec& w = design.weapons[static_cast<std::size_t>(j)];
+        if (w.weapon == 0 || w.weapon >= rules.weapon.size() || w.count == 0) {
+            continue;
+        }
+        // Arc and ammunition as the weapon box gives them; modifications the weapon cannot have are left out.
+        const auto kind = rules.weapon[w.weapon][1];
+        int mods = 0;
+        for (int bit = 0; bit < 15; ++bit) {
+            mods |= (w.mods >> bit & 1) != 0 && sd.mod_bit_allowed(w.weapon, bit) ? 1 << bit : 0;
+        }
+        constexpr int kUsualRack = 5;
+        p16(t, kTWId + 2 * j, w.weapon);
+        p16(t, kTWCount + 2 * j, w.count);
+        t.w8(0, kTWArc + j, kind == kKindBeam && w.arc != 0 ? w.arc : kind == kKindBeam ? kArcForward : kArcAllRound);
+        p16(t, kTWMods + 2 * j, mods);
+        t.w8(0, kTWAmmo + j, kind == kKindMissile ? (w.ammo != 0 ? w.ammo : kUsualRack) : 0);
+    }
+    for (int j = 0; j < kSlots; ++j) {
+        const int id = design.specials[static_cast<std::size_t>(j)];
+        p16(t, kTSId + 2 * j, id < kDesignSpecials - 1 ? id : 0);
+    }
+    sd.update_calculated(player, t);
+    sd.update_player_design(player, kDesignScratchSlot, t);
+    std::array<std::uint8_t, kDesignRecord> out{};
+    for (int k = 0; k < kDesignRecord; ++k) {
+        out[static_cast<std::size_t>(k)] = byte(state.players.u8(player, slot + k));
+    }
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: campaign design of hull class {}: space {} of {}", player, hull,
+                       g32(t, kTSpaceUsed), g32(t, kTHullSpace));
+    return out;
+}
+
 void store_design(const DesignRules& rules, DesignState& state, int player, int slot, const DesignSpec& spec) {
     state.current = player;
     state.speed_flag = 1;
