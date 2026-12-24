@@ -501,6 +501,95 @@ TEST_CASE("build screen: REFIT without a design of the hull class goes to the de
     CHECK(sent[0].design->hull == 1);
 }
 
+// Every way out of the screen after a refit was ordered (#996).
+TEST_CASE("build screen: with the rule a refit taken back keeps the ship, without a question",
+          "[ui][build][refit_back]") {
+    enum class Way { cancel, escape, right_click, taken_out };
+    for (const bool kept : {false, true}) {
+        for (const Way way : {Way::cancel, Way::escape, Way::right_click, Way::taken_out}) {
+            CAPTURE(kept, static_cast<int>(way));
+            sim::BuildScreenView v = view();
+            v.design_buttons = true;
+            v.refit_known = true;
+            v.refit_kept = kept;
+            v.queue.fill(sim::kQueueEmpty);
+            v.refit_ships = {{.ship = 7, .name = "Old", .hull = 1, .crew_level = 2},
+                             {.ship = 9, .name = "Last", .hull = 1}};
+            v.refit_designs[0] = {.named = true, .name = "New", .hull = 1};
+            auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+            art->refit = block(62, 19);
+            art->refit_popups = std::make_shared<ui::RefitPopupArt>();
+            art->confirm = std::make_shared<ui::ConfirmBoxArt>();
+            std::vector<sim::SetBuildQueue> sent;
+            ui::BuildScreen screen(v, art, [&](const sim::SetBuildQueue& order) -> std::optional<std::size_t> {
+                sent.push_back(order);
+                return std::nullopt;
+            });
+            const auto order_refit = [&screen] {  // through both popups: the first ship, the first design
+                const ui::Transition ship = press(screen, 500, 385);
+                REQUIRE(ship.kind == ui::Transition::Kind::push);
+                const ui::Transition design = ship.next->handle(click(ui::kRefitShipCentre.x, ui::kRefitShipCentre.y));
+                REQUIRE(design.kind == ui::Transition::Kind::replace);
+                const render::Rect row = ui::refit_design_row_rect(0);
+                CHECK(design.next->handle(click(row.x + 5, row.y + 5)).kind == ui::Transition::Kind::pop);
+            };
+            order_refit();
+            REQUIRE(screen.editor().in_queue(-107));
+            CHECK(screen.view().refit_ships.size() == 1);
+            ui::Transition t;
+            if (way == Way::taken_out) {
+                screen.handle(click(300, 345));
+                t = screen.handle(click(300, 345));
+            } else if (way == Way::escape) {
+                ui::InputEvent key;
+                key.type = ui::InputEvent::Type::key_down;
+                key.key = ui::Key::escape;
+                t = screen.handle(key);
+            } else if (way == Way::right_click) {
+                t = screen.handle(click(400, 300, ui::MouseButton::right));
+            } else {
+                t = press(screen, 520, 455);
+            }
+            CHECK((t.kind == ui::Transition::Kind::push) == !kept);  // 1.31 asks, the rule needs no question
+            if (!kept) {
+                CHECK(t.next->handle(click(250, 310)).kind == ui::Transition::Kind::pop);  // YES
+            }
+            if (way == Way::taken_out) {
+                CHECK_FALSE(screen.editor().in_queue(-107));
+                CHECK(screen.view().refit_ships.size() == (kept ? 2U : 1U));
+                if (kept) {  // at its old place, as it was, and it can be ordered again
+                    CHECK(screen.view().refit_ships[0].ship == 7);
+                    CHECK(screen.view().refit_ships[0].crew_level == 2);
+                    order_refit();
+                    CHECK(screen.editor().in_queue(-107));
+                    screen.handle(click(300, 345));
+                    screen.handle(click(300, 345));
+                }
+                (void)press(screen, 590, 455);  // OK
+            }
+            CHECK(screen.tick().kind == ui::Transition::Kind::pop);
+            CHECK(sent.size() == (kept && way != Way::taken_out ? 0U : 1U));
+            for (const sim::SetBuildQueue& order : sent) {
+                CHECK(order.refits.size() == (kept ? 0U : 1U));
+                CHECK(order.items[0] == sim::kQueueEmpty);
+            }
+        }
+    }
+}
+
+TEST_CASE("build screen: a refit of an earlier visit still asks before its ship is lost", "[ui][build][refit_back]") {
+    sim::BuildScreenView v = view();
+    v.refit_kept = true;
+    v.queue.fill(sim::kQueueEmpty);
+    v.queue[0] = -107;
+    v.queue_ships = {{.code = -107, .refit = true}};
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->confirm = std::make_shared<ui::ConfirmBoxArt>();
+    ui::BuildScreen screen(v, art, nullptr);
+    screen.handle(click(300, 345));
+    CHECK(screen.handle(click(300, 345)).kind == ui::Transition::Kind::push);
+}
+
 TEST_CASE("build screen: OK asks about an endless order before another item, with the switch on it just goes (#259)",
           "[ui][build]") {
     sim::BuildScreenView v = view();

@@ -1295,6 +1295,72 @@
 			]
 		},
 		{
+			"id": "fix.colony.refit_taken_back",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "Cancelled refit keeps the ship",
+				"de": "Abgebrochener Umbau behält das Schiff"
+			},
+			"sees": {
+				"en": "You order a refit, think better of it and leave the build screen with CANCEL. The game asks once, and then the ship is gone for good, although nothing was built.",
+				"de": "Du bestellst einen Umbau, überlegst es dir anders und verlässt den Bauschirm mit CANCEL. Das Spiel fragt einmal, dann ist das Schiff für immer weg, obwohl nichts gebaut wurde."
+			},
+			"when": {
+				"en": "Also with Escape, a right click, or when you take the refit out of the queue again.",
+				"de": "Auch mit Escape, einem Rechtsklick oder wenn du den Umbau wieder aus der Bauliste nimmst."
+			},
+			"right": {
+				"en": "Hard to say: the original asks before, so it means it that way. But CANCEL should take everything back.",
+				"de": "Schwer zu sagen: Das Original fragt vorher, meint es also so. Aber CANCEL sollte alles zurücknehmen."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Until you leave with OK the ship stays as it was, without a question. A refit ordered on an earlier visit is still lost with its ship when you take it out.",
+				"de": "Bis du mit OK gehst, bleibt das Schiff, wie es war, ohne Frage. Ein bei einem früheren Besuch bestellter Umbau geht weiter mit dem Schiff verloren, wenn du ihn herausnimmst."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/build-screen.md",
+				"ref": "R133"
+			},
+			"issue": 996,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 996
+				},
+				{
+					"date": "2026-12-24",
+					"event": "decided",
+					"issue": 996,
+					"decision": "S112",
+					"note": {
+						"en": "On in the Remake, offered in Classic.",
+						"de": "Im Remake an, in Classic angeboten."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 996,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.colony.settler_job_check",
 			"state": "switch",
 			"group": "colonies",

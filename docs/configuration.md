@@ -209,6 +209,7 @@ voice_volume = 100
 #  * fix.colony.base_needs_place: Settling only on a free planet
 #  * fix.colony.bought_item_locked: Nothing goes before a bought item
 #  - fix.colony.garrison_limit: Trained troops stay in a full colony
+#    fix.colony.refit_taken_back: Cancelled refit keeps the ship
 #  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds
 #  * fix.colony.settler_job_check: Farmers sent by the fields of their new home
 #    fix.colony.spy_without_room: Spy without room

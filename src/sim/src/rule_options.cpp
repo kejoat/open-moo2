@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 114> kRegistry{{
+constexpr std::array<RuleOptionDef, 115> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -56,6 +56,15 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "wieder auf, weil zwei verschiedene Grenzen gelten. Fix: Einheiten bleiben, solange die Bevölkerung sie erlaubt. "
      "Etwas mehr Truppen. Vorerst in keinem Modus empfohlen: In unseren Testspielen hatten die Computergegner am Ende "
      "weniger Kolonien, im Mittel etwa drei."},
+    {"fix.colony.refit_taken_back", F, false, true, "Cancelled refit keeps the ship",
+     "Abgebrochener Umbau behält das Schiff",
+     "1.31: a refit that was just ordered costs the ship when it is taken out of the queue again or the build screen "
+     "is "
+     "left with CANCEL. Fix: until the build screen is left with OK, the ship stays as it was, without a question. A "
+     "refit ordered before is still lost with its ship when it is taken out.",
+     "1.31: Ein eben bestellter Umbau kostet das Schiff, wenn man ihn wieder aus der Bauliste nimmt oder den "
+     "Bauschirm mit CANCEL verlässt. Fix: Bis man den Bauschirm mit OK verlässt, bleibt das Schiff, wie es war, ohne "
+     "Frage. Ein früher bestellter Umbau geht weiter mit dem Schiff verloren, wenn man ihn herausnimmt."},
     {"fix.colony.repeat_cancel_after_purchase", F, true, true, "No money from cancelled repeat builds",
      "Kein Geld aus abgebrochenen Wiederholungsbauten",
      "1.31: cancelling the repeat of an item bought this turn keeps the money as stored production. Fix: no production "

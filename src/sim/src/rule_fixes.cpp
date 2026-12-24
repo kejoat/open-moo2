@@ -35,6 +35,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_invader_bomb_arc = on("fix.invaders.bomb_arc");
     // The reported faults of colonies, production and research (#766).
     rules.small.fix_bought_item_locked = on("fix.colony.bought_item_locked");
+    rules.small.fix_refit_taken_back = on("fix.colony.refit_taken_back");
     rules.small.fix_settlers_together = on("fix.fleets.settlers_together");
     rules.small.fix_base_needs_place = on("fix.colony.base_needs_place");
     rules.small.fix_settler_job_check = on("fix.colony.settler_job_check");

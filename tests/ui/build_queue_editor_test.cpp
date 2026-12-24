@@ -264,6 +264,73 @@ TEST_CASE("build queue editor: a refit takes a slot and no new ship record; take
     CHECK_FALSE(ui::BuildQueueEditor(v).cancel_command().has_value());
 }
 
+// fix.colony.refit_taken_back (#996): until OK the game hears nothing of a refit.
+TEST_CASE("build queue editor: with the rule a refit taken back is forgotten and CANCEL sends nothing",
+          "[ui][build][refit_back]") {
+    sim::BuildScreenView v = view_with({kTG, kE, kE, kE, kE, kE, kE});
+    v.free_ship_records = 0;
+    v.refit_kept = true;
+    ui::BuildQueueEditor e(v);
+    const sim::RefitOrder refit{.ship = 6, .design_slot = 2, .officer_to_pool = true};
+    REQUIRE(e.add_refit(refit) == ui::BuildNotice::none);
+    CHECK(e.refit_waits(-106));
+    CHECK_FALSE(e.cancel_command().has_value());
+    REQUIRE(e.command().refits.size() == 1);
+    e.click_slot(1);
+    e.click_slot(1);
+    CHECK(e.queue() == Queue{kTG, kE, kE, kE, kE, kE, kE});
+    CHECK_FALSE(e.refit_waits(-106));
+    CHECK(e.command().refits.empty());
+    // No record becomes free: the ship is still there.
+    CHECK(e.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::no_free_ship);
+    // The same ship can be ordered again.
+    REQUIRE(e.add_refit(refit) == ui::BuildNotice::none);
+    CHECK(e.command().refits.size() == 1);
+}
+
+TEST_CASE("build queue editor: with the rule BUY orders the refit it buys and no other", "[ui][build][refit_back]") {
+    for (const bool kept : {false, true}) {
+        CAPTURE(kept);
+        sim::BuildScreenView v = view_with({5, kE, kE, kE, kE, kE, kE});
+        v.refit_kept = kept;
+        ui::BuildQueueEditor e(v);
+        e.start_repeat();
+        REQUIRE(e.add_refit({.ship = 6}) == ui::BuildNotice::none);
+        e.click_building(7);
+        REQUIRE(e.queue() == Queue{5, -106, kRep, 7, kE, kE, kE});
+        const sim::SetBuildQueue order = e.buy_command();
+        CHECK(order.items == (kept ? Queue{5, 7, kE, kE, kE, kE, kE} : e.queue()));
+        CHECK(order.refits.size() == (kept ? 0U : 1U));
+        // The game has the queue of the order now; the screen shows the one of the player.
+        sim::BuildScreenView after = v;
+        after.queue = order.items;
+        after.bought = 40;
+        e.after_buy(after);
+        CHECK(e.queue() == Queue{5, -106, kRep, 7, kE, kE, kE});
+        CHECK(e.refit_waits(-106) == kept);
+        CHECK_FALSE(e.cancel_command().has_value());
+        CHECK(e.command().refits.size() == (kept ? 1U : 0U));
+        CHECK(e.command().items == Queue{5, -106, kRep, 7, kE, kE, kE});
+    }
+    // As the first item the refit itself is bought, so it is ordered.
+    sim::BuildScreenView v = view_with({kE, kE, kE, kE, kE, kE, kE});
+    v.refit_kept = true;
+    ui::BuildQueueEditor e(v);
+    REQUIRE(e.add_refit({.ship = 6}) == ui::BuildNotice::none);
+    REQUIRE(e.add_refit({.ship = 9}) == ui::BuildNotice::none);
+    const sim::SetBuildQueue order = e.buy_command();
+    CHECK(order.items == Queue{-106, kE, kE, kE, kE, kE, kE});
+    REQUIRE(order.refits.size() == 1);
+    CHECK(order.refits[0].ship == 6);
+    sim::BuildScreenView after = v;
+    after.queue = order.items;
+    after.bought = 40;
+    e.after_buy(after);
+    CHECK(e.queue() == Queue{-106, -109, kE, kE, kE, kE, kE});
+    CHECK_FALSE(e.refit_waits(-106));
+    CHECK(e.refit_waits(-109));
+}
+
 TEST_CASE("build queue editor: the other half of a repeated item, and NO at the question of a special pop",
           "[ui][build]") {
     ui::BuildQueueEditor e(view_with({kSpy, sim::kQueueRepeat, kTG, kE, kE, kE, kE}));

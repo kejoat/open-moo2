@@ -59,6 +59,8 @@ TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its ow
     CHECK(with({"fix.colony.base_needs_place"})->small.fix_base_needs_place);
     CHECK_FALSE(none->small.fix_settler_job_check);
     CHECK(with({"fix.colony.settler_job_check"})->small.fix_settler_job_check);
+    CHECK_FALSE(none->small.fix_refit_taken_back);
+    CHECK(with({"fix.colony.refit_taken_back"})->small.fix_refit_taken_back);
     CHECK_FALSE(none->economy.fix_garrison_limit);
     CHECK(with({"fix.colony.garrison_limit"})->economy.fix_garrison_limit);
     CHECK_FALSE(none->small.fix_points_after_landing);

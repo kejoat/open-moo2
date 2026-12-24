@@ -328,7 +328,8 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     }
     Ai ai(st, rules.economy, rules.ai);
     // A refit whose item is not in the new queue was ordered and taken out again (or left with CANCEL): the original
-    // had changed the ship at the choice already and loses it then (docs/re/build-screen.md "REFIT").
+    // had changed the ship at the choice already and loses it then (docs/re/build-screen.md "REFIT"). With
+    // fix.colony.refit_taken_back such an order does nothing.
     // Every refit is checked; the ones kept in the queue and the lost ones are done differently below.
     std::vector<RefitOrder> refits;
     std::vector<RefitOrder> lost_refits;
@@ -342,7 +343,9 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
             return bad;
         }
         if (std::ranges::find(items, code) == items.end()) {
-            lost_refits.push_back(r);
+            if (!rules.small.fix_refit_taken_back) {
+                lost_refits.push_back(r);
+            }
             continue;
         }
         refits.push_back(r);
