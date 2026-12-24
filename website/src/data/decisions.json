@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q60",
+			"when": "later",
+			"issue": 166,
+			"title": "Eight reported faults that the original may have meant: leave them, or offer a switch?",
+			"asked": "2026-12-24",
+			"about": "All reported faults are checked now. Most of the confirmed ones are clearly mistakes and get their repair. For these eight, nobody can say for sure whether they are mistakes, because the original's own help or manual describes them, or because they are simply a rule. (1) A point defence weapon that you have switched off still fires at missiles; the help can be read as if that is meant. (2) Which ship moves first: a small difference in beam attack does not count, because the value is divided by ten and rounded down; the help describes this. (3) For a very strong attacker the distance hardly matters: every shot hits; only the damage falls. (4) The defenders of the invaders' home world carry no fighters, although their attack ships do. (5) Two ships that hold each other with black hole weapons never destroy each other: the first one lost sets the other free. (6) A minefield does 160 to 560 points of damage; the help says 100 to 500, the manual 150 to 550. (7) An officer's skill with weapons does not make fighters hit harder. (8) The first repeatable late technology costs 15,000 research points, but the window says 25,000.",
+			"options": [
+				{ "key": "a", "name": "Leave the rules, correct what is shown", "means": "Only (1) gets a switch, off at first. (6) and (8) show the real numbers. The other five stay as they are, without a switch." },
+				{ "key": "b", "name": "A switch for each of them", "means": "All eight can be changed in the bug-fix menu, all off at first. The list there gets longer." },
+				{ "key": "c", "name": "Decide one by one", "means": "Write the numbers that should get a switch in the note." }
+			],
+			"recommend": "a",
+			"why": "Whoever switches a weapon off expects it to stay silent, so that one deserves a switch. The others are rules people know, and the list of switches stays clear."
+		},
+		{
 			"id": "Q59",
 			"when": "now",
 			"issue": 701,
