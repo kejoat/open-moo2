@@ -164,6 +164,9 @@ public:
     // Asks for the music of a cue; `theme` as in plan_music. The same cue again changes nothing, and a running
     // background track is never restarted by `background`.
     void request_music(MusicCue cue, int theme = 0);
+    // The music of the screen in front (cue_for_screen). A screen without a cue keeps what plays; after a film, which
+    // plays without music, the background music is back at once, as in the original (#872).
+    void follow_screen(std::string_view screen_name, int theme = 0);
     void effect(Effect e, int pitch = 0);
     void order(const EffectOrder& o);
     // Screen clock: starts the follow-up of a one-shot track and keeps the backend fed.
@@ -181,6 +184,7 @@ private:
     int effects_ = 100;
     MusicCue cue_ = MusicCue::silence;        // what plays now
     MusicCue requested_ = MusicCue::silence;  // what the screens asked for last
+    bool after_film_ = false;                 // the last screen with a cue was a film
     int theme_ = 0;
     TrackId track_ = 0;
     bool pending_follow_ = false;  // the current one-shot track is followed by background music

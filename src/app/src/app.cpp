@@ -4642,9 +4642,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     session.pending_effects.clear();
     const auto sync_game_audio = [&]() {
         if (const ui::Screen* top = stack.top()) {
-            if (const auto cue = audio::cue_for_screen(top->name())) {
-                game_audio.request_music(*cue, top->music_theme());
-            }
+            game_audio.follow_screen(top->name(), top->music_theme());
         }
         for (const audio::EffectOrder& order : session.pending_effects) {
             game_audio.order(order);

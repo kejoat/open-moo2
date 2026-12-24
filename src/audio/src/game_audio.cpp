@@ -297,6 +297,19 @@ void GameAudio::request_music(MusicCue cue, int theme) {
     }
 }
 
+// The screen's cue; a box right after a film gets the background music.
+void GameAudio::follow_screen(std::string_view screen_name, int theme) {
+    std::optional<MusicCue> cue = cue_for_screen(screen_name);
+    if (!cue && after_film_) {
+        OPENMOO2_LOG_DEBUG("audio", "music: background again after a film, screen {}", screen_name);
+        cue = MusicCue::background;
+    }
+    if (cue) {
+        after_film_ = *cue == MusicCue::silence;
+        request_music(*cue, theme);
+    }
+}
+
 // Plays one effect unless effects are off.
 void GameAudio::effect(Effect e, int pitch) {
     if (effects_ == 0) {
