@@ -470,6 +470,21 @@ std::string newer_save_text(const Session& session, const fs::path& file) {
                : std::format("{} was saved by a newer version of OpenMOO2. Update OpenMOO2 to load it.", name);
 }
 
+std::string other_size_text(const Session& session, const fs::path& file, std::uint64_t size) {
+    const std::string name = content::to_utf8(file.filename());
+    return session.language == Language::german
+               ? std::format(
+                     "{} hat {} Bytes, die Spielstände des Originals 1.31 und 1.40 haben {}. Er lässt sich nicht "
+                     "laden, denn das Spiel könnte danach nie mehr gespeichert werden. Vielleicht stammt er vom "
+                     "Community-Patch 1.50, dessen neuere Spielstände OpenMOO2 noch nicht lesen kann.",
+                     name, size, save::kStandardSize)
+               : std::format(
+                     "{} has {} bytes, the saves of the original 1.31 and 1.40 have {}. It cannot be loaded, "
+                     "because its game could never be saved again. Perhaps it comes from the community 1.50 "
+                     "patch, whose newer saves OpenMOO2 cannot read yet.",
+                     name, size, save::kStandardSize);
+}
+
 std::string broken_link_text(const Session& session, const fs::path& file, const save::BrokenLink& link) {
     const bool de = session.language == Language::german;
     // By RecordKind; the last ones also as "N of them".

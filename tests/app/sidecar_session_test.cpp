@@ -416,7 +416,7 @@ TEST_CASE("app: the recording of an imported game has the rules chosen for it (#
     }
 }
 
-TEST_CASE("app: Remake mode refuses an original-format save of another size with a clear message (#203)",
+TEST_CASE("app: an original save of another size is refused with a clear message, in Classic too (#203, #993)",
           "[app][sidecar][import]") {
     Fixture f = make_fixture("openmoo2-app-import-size");
     const auto bytes = test::synthetic_save_bytes(1, save::kStandardSize + 64);
@@ -428,11 +428,44 @@ TEST_CASE("app: Remake mode refuses an original-format save of another size with
     const auto refused = app::open_galaxy_map(f.options, remake);
     REQUIRE_FALSE(refused);
     CHECK(refused.error().find("community 1.50") != std::string::npos);
-    // Classic does not apply the import check.
+    // Classic could play the game but never save it.
     app::Session classic;
     classic.game_mode = save::SidecarMode::classic;
+    classic.language = Language::german;
     const auto loaded = app::open_galaxy_map(f.options, classic);
-    CHECK((loaded || loaded.error().find("community 1.50") == std::string::npos));
+    REQUIRE_FALSE(loaded);
+    CHECK(loaded.error().find("hat 208064 Bytes") != std::string::npos);
+    CHECK(loaded.error().find("Community-Patch 1.50") != std::string::npos);
+}
+
+TEST_CASE("app: every original save that loads can be saved again, whatever its size (#993)", "[app][sidecar]") {
+    const Fixture f = make_fixture("openmoo2-app-other-size");
+    const auto whole = save::serialize_original_save(f.save, "s");
+    REQUIRE(whole.has_value());
+    // Cut in the reserved bytes at the end it lacks nothing; one byte less or one too many is another file.
+    const std::vector<std::pair<std::size_t, bool>> sizes{{save::kStandardSize, true},
+                                                          {save::kStandardSize - 1, true},
+                                                          {save::kReservedOffset, true},
+                                                          {save::kReservedOffset - 1, false},
+                                                          {save::kStandardSize + 1, false}};
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        for (const auto& [size, loads] : sizes) {
+            INFO(size << " bytes, Classic " << (mode == save::SidecarMode::classic));
+            save::Bytes bytes = *whole;
+            bytes.resize(size, 0);
+            std::ofstream(f.save_path, std::ios::binary | std::ios::trunc)
+                .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+            app::Session s = session_with_rules(mode);
+            s.program_mode = mode;
+            const auto map = app::open_galaxy_map(f.options, s);
+            CHECK(map.has_value() == loads);
+            if (map) {
+                const fs::path out =
+                    f.save_path.parent_path() / (mode == save::SidecarMode::classic ? "O.GAM" : "O.omsave");
+                CHECK(app::write_game_save(s, *s.save, out) == "");
+            }
+        }
+    }
 }
 
 TEST_CASE("app: a damaged game is refused with a sentence and the running game stays (#689, #714, #991)",
