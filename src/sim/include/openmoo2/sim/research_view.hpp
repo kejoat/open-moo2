@@ -31,9 +31,11 @@ struct ResearchSlot {
     bool repeatable = false;
     std::uint32_t repeat_number = 0;  // repeatable fields: the completion counter + 1 the box shows (Roman numeral)
     std::int32_t remaining = 0;       // research points still needed, never below 0
-    std::int32_t cost = 0;            // the whole project
-    bool target = false;              // the slot's field is the current research target
-    bool all_lines = false;           // the project gives every app: hover brackets on every line
+    std::int32_t cost = 0;            // the whole project, as the box shows it
+    // What the project really costs: a repeatable field stands in the box with the price of one completion more.
+    std::int32_t next_cost = 0;
+    bool target = false;     // the slot's field is the current research target
+    bool all_lines = false;  // the project gives every app: hover brackets on every line
     std::vector<ResearchLine> lines{};
 };
 
