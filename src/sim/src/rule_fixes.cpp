@@ -25,13 +25,21 @@ void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) 
     rules.fix_tech_of_player_zero = on("fix.design.tech_of_player_zero");
 }
 
+void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled) noexcept {
+    const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
+    rules.fix_chain_self_loop = on("fix.research.chain_self_loop");
+    rules.fix_ai_pick_nothing_finishable = on("fix.research.ai_pick_nothing_finishable");
+    rules.fix_ai_quirks = on("fix.research.ai_quirks");
+    rules.fix_first_turn_points = on("fix.research.first_turn_points");
+    rules.fix_repeat_cost_shown = on("fix.ui.repeat_cost_shown");
+    rules.fix_turns_shown = on("fix.ui.research_turns");
+    rules.keep_surplus = on("opt.research.keep_surplus");
+}
+
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
-    rules.research.fix_chain_self_loop = on("fix.research.chain_self_loop");
-    rules.research.fix_ai_pick_nothing_finishable = on("fix.research.ai_pick_nothing_finishable");
+    apply_rule_fixes(rules.research, enabled);
     apply_rule_fixes(rules.design, enabled);
-    rules.research.fix_ai_quirks = on("fix.research.ai_quirks");
-    rules.research.keep_surplus = on("opt.research.keep_surplus");
     rules.ai.fix_colony_worth_flags = on("fix.ai.colony_worth_flags");
     apply_rule_fixes(rules.combat, enabled);
     rules.small.fix_claimed_system_keeps_planets = on("fix.specials.claimed_system_keeps_planets");
@@ -49,9 +57,6 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.economy.fix_food_from_production = on("fix.economy.food_from_production");
     rules.small.refit_price_shown = on("opt.ui.refit_price_shown");
     rules.economy.fix_spy_without_room = on("fix.colony.spy_without_room");
-    rules.research.fix_first_turn_points = on("fix.research.first_turn_points");
-    rules.research.fix_repeat_cost_shown = on("fix.ui.repeat_cost_shown");
-    rules.research.fix_turns_shown = on("fix.ui.research_turns");
     rules.small.fix_refit_condition = on("fix.design.refit_condition");
     rules.endgame.fix_surrender_technologies = on("fix.diplomacy.surrender_technologies");
     rules.economy.fix_scrap_count = on("fix.economy.scrap_count");
