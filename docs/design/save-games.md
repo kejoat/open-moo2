@@ -63,6 +63,11 @@ it afterwards. The player is told so in the game's language and moves the file o
 (`save::is_original_save`): the format number `0xE0`, without which the original loads nothing. Whatever
 else a file holds is unknown and counts as damaged. In Classic the place holds the original's format anyway, so nothing is refused there.
 
+### Saves of another size (#993)
+
+Every save of the original 1.31 and 1.40 has 208,000 bytes. A file that is only shorter in the last 1,000 bytes (the original reads them and throws them away) lacks nothing: it loads, and the next save has the whole size. Every other size is refused when it is loaded, in both
+modes, with both numbers and the community 1.50 patch as a possible cause: its newer saves have another layout, and a game that can never be saved again is no game to play for hours.
+
 ### Impossible numbers (#689, #714, #991)
 
 Before a loaded game takes the place of the running one, `save::broken_link` looks at the numbers in it that **name a record** or **count the entries of a list inside a record**, in Classic and in the Remake. The first impossible one refuses

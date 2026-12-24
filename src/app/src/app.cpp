@@ -983,17 +983,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     // Remake mode imports it into the Remake format (#203, open-decisions A6).
     const bool import_run =
         session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern && !save_read->remake;
+    // The community 1.50 line changed the file layout from 1.50.25 on (a different size is the one sign the bytes give,
+    // docs/re/community-patches.md); reading such a file as the 1.31 layout would misread the whole game. Neither
+    // format could keep its game, so Classic refuses it too (#993).
+    if (const std::uint64_t size = save_read->save.file_size();
+        !save_read->remake && !save::give_standard_size(save_read->save)) {
+        std::string text = other_size_text(session, load_path, size);
+        OPENMOO2_LOG_WARN("app", "{}", text);
+        return Unexpected<std::string>{std::move(text)};
+    }
     bool offer_rules = false;
     if (import_run) {
-        // The community 1.50 line changed the file layout from 1.50.25 on (a different size is the one sign the bytes
-        // give, docs/re/community-patches.md); reading such a file as the 1.31 layout would misread the whole game.
-        if (const std::uint64_t size = save_read->save.file_size(); size != save::kStandardSize) {
-            return Unexpected<std::string>{std::format(
-                "{}: cannot import this save into the Remake format: its size is {} bytes, every original 1.31/1.40 "
-                "save has {}. It may come from the community 1.50 line, whose newer save layout is not supported yet "
-                "(#157). Load it in Classic mode if it is an original save of another size, or use a 1.31/1.40 save",
-                options.load, size, save::kStandardSize)};
-        }
         // The sidecar of an original save (Classic options or an export of a Remake game) carries over; without one
         // the game keeps the 1.31 rules and the rule choice is offered once (A6).
         if (!save_read->sidecar) {

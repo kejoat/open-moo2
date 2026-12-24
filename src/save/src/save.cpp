@@ -439,6 +439,15 @@ bool is_original_save(std::span<const std::uint8_t> head) noexcept {
     return version == kFormatVersion;
 }
 
+bool give_standard_size(SaveFile& save) {
+    const std::uint64_t size = save.file_size();
+    if (size >= kReservedOffset && size < kStandardSize) {
+        OPENMOO2_LOG_DEBUG("save", "a save of {} bytes gets the reserved bytes it lacks", size);
+        save.tail.resize(save.tail.size() + static_cast<std::size_t>(kStandardSize - size), 0);
+    }
+    return save.file_size() == kStandardSize;
+}
+
 std::optional<SaveError> check_original_layout(const SaveFile& s, std::string_view name) {
     if (s.players.size() > kPlayerSlots) {
         return make_error(SaveErrorCode::not_original_layout, name, 0, std::string{kTooManyEmpires});
