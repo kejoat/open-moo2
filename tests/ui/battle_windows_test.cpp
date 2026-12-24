@@ -18,6 +18,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/settings_rows.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 
 using namespace openmoo2;
@@ -132,6 +133,50 @@ TEST_CASE("battle windows: which ones fit, the most important first", "[ui][tact
     CHECK(shown(960, some).front() == W::ships_to_move);
 }
 
+// #891: a window the player switches on is seen, whatever else is on.
+TEST_CASE("battle windows: the one switched on last gets room first", "[ui][tactical][wide]") {
+    using W = BattleWindow;
+    for (const std::int32_t width : {854, 960, 1066, 1280}) {
+        for (std::size_t k = 0; k < kBattleWindows.size(); ++k) {
+            const auto what = static_cast<W>(k);
+            const bool too_narrow = width == 854 && (what == W::specials || what == W::target_weapons);
+            ComfortSettings s;
+            const std::string key = "battle_" + std::string{kBattleWindows[k].word};
+            const auto row = std::ranges::find(ui::settings_rows(), key, &ui::SettingRow::key);
+            REQUIRE(row != ui::settings_rows().end());
+            row->set(s, 0);
+            CHECK(std::ranges::count(shown(width, s.comforts), what) == 0);
+            row->set(s, 1);
+            INFO(key << " at " << width);
+            CHECK(std::ranges::count(shown(width, s.comforts), what) == (too_narrow ? 0 : 1));
+            CHECK(ui::battle_window_note(key, width, s.comforts).has_value() == too_narrow);
+            // Every other window that is on is seen, or the settings say that it is not.
+            for (std::size_t other = 0; other < kBattleWindows.size(); ++other) {
+                const bool seen = std::ranges::count(shown(width, s.comforts), static_cast<W>(other)) == 1;
+                const auto note =
+                    ui::battle_window_note("battle_" + std::string{kBattleWindows[other].word}, width, s.comforts);
+                CHECK(note.has_value() != seen);
+            }
+            // "Defaults" brings the program's own order back.
+            REQUIRE(row->reset.has_value());
+            (*row->reset)(s);
+            CHECK(s == ComfortSettings{});
+        }
+    }
+    ComfortFeatures f;
+    switch_battle_window(f, 2, true);  // it is on already: nothing moves
+    CHECK(f.battle_window_order == kBattleWindowOrder);
+    f.battle_crew = false;
+    switch_battle_window(f, 2, true);
+    CHECK(f.battle_window_order == BattleWindowOrder{2, 0, 1, 3, 4, 5, 6});
+    CHECK(shown(854, f) == std::vector{W::crew, W::target_systems});
+    CHECK(shown(1280, f) == std::vector{W::numbers, W::crew, W::target_systems, W::target_weapons});
+    CHECK_FALSE(ui::battle_window_note("quick_save", 640, f).has_value());
+    ComfortSettings stored;
+    stored.comforts = f;
+    CHECK(effective_comfort_settings(stored, true).comforts == ComfortFeatures::none());
+}
+
 TEST_CASE("battle windows: every set of switches keeps clear of the panel's parts and of each other",
           "[ui][tactical][wide]") {
     constexpr std::array kSwitches{&ComfortFeatures::battle_numbers,        &ComfortFeatures::battle_specials,
@@ -145,6 +190,10 @@ TEST_CASE("battle windows: every set of switches keeps clear of the panel's part
             for (std::size_t k = 0; k < kSwitches.size(); ++k) {
                 on.*kSwitches[k] = ((set >> k) & 1U) != 0;
             }
+            // Another order for every set: the windows never stand in each other's way, whoever comes first.
+            const std::size_t first = (set + static_cast<unsigned>(width) / 2) % kBattleWindowCount;
+            std::ranges::rotate(on.battle_window_order,
+                                on.battle_window_order.begin() + static_cast<std::ptrdiff_t>(first));
             const auto places = BattleWindowPlaces::for_width(width, on);
             bool good = true;
             std::vector<int> taken(static_cast<std::size_t>(width), 0);

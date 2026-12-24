@@ -13,7 +13,6 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ship_window.hpp"
-#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 #include "tactical_text.hpp"
 
@@ -33,44 +32,70 @@ constexpr std::int32_t kNumbersWide = 153, kNumbersNarrow = 100;  // columns of 
 constexpr std::int32_t kTargetFrom = 398, kTargetTo = 493;        // the target's window in the panel
 constexpr std::int32_t kTitleY = 0x16A, kHeadingY = 0x16D, kLineY = 0x17C, kEmptyY = 0x1A2;
 
-// A window that can stand in a gap: its switch, its smallest and its best width.
+// A window that can stand in a gap: its smallest and its best width. `steps`: only these two, best first.
 struct Kind {
     BattleWindow what;
-    bool ComfortFeatures::* on;
     std::int32_t least;
     std::int32_t best;
+    bool steps = false;
 };
-// In the order of their importance.
-constexpr std::array<Kind, 3> kOwn{{
-    {BattleWindow::specials, &ComfortFeatures::battle_specials, 150, 150},
-    {BattleWindow::crew, &ComfortFeatures::battle_crew, 101, 122},
-    {BattleWindow::ships_to_move, &ComfortFeatures::battle_ships_to_move, 101, 122},
+// In the order in which they stand, from the panel's edge to the buttons.
+constexpr std::array<Kind, 4> kOwn{{
+    {BattleWindow::numbers, kNumbersNarrow, kNumbersWide, true},
+    {BattleWindow::specials, 150, 150},
+    {BattleWindow::crew, 101, 122},
+    {BattleWindow::ships_to_move, 101, 122},
 }};
 constexpr std::array<Kind, 3> kTarget{{
-    {BattleWindow::target_systems, &ComfortFeatures::battle_target_systems, 101, 146},
-    {BattleWindow::target_weapons, &ComfortFeatures::battle_target_weapons, 150, 150},
-    {BattleWindow::target_crew, &ComfortFeatures::battle_target_crew, 101, 122},
+    {BattleWindow::target_systems, 101, 146},
+    {BattleWindow::target_weapons, 150, 150},
+    {BattleWindow::target_crew, 101, 122},
 }};
+constexpr std::int32_t kBesideList = 3;  // metal beside the weapon list when the numbers do not go on from it
 
-// Takes the windows that fit into `room`, then makes them wider while there is some left. `room` keeps the rest.
+// Takes the windows that fit into `room`, those first that the player's order names first, then makes them wider while
+// there is some left. `room` keeps the rest.
 std::vector<std::pair<BattleWindow, std::int32_t>> choose(std::span<const Kind> kinds, const ComfortFeatures& on,
                                                           std::int32_t& room) {
-    std::vector<std::pair<BattleWindow, std::int32_t>> out;
-    std::vector<std::int32_t> best;
-    for (const Kind& k : kinds) {
-        if (on.*k.on && k.least <= room) {
-            out.emplace_back(k.what, k.least);
-            best.push_back(k.best);
-            room -= k.least + kBetween;
+    std::vector<std::int32_t> width(kinds.size(), 0);
+    const auto left = [&] {
+        std::int32_t used = kinds.front().what == BattleWindow::numbers && width.front() == 0 ? kBesideList : 0;
+        for (const std::int32_t w : width) {
+            used += w > 0 ? w + kBetween : 0;
+        }
+        return room - used;  // the metal behind the last window is taken off as well
+    };
+    for (const std::uint8_t window : on.battle_window_order) {
+        const auto at = std::ranges::find(kinds, static_cast<BattleWindow>(window), &Kind::what);
+        if (at == kinds.end() || !(on.*kBattleWindows[window].on)) {
+            continue;
+        }
+        const auto k = static_cast<std::size_t>(at - kinds.begin());
+        width[k] = at->steps ? at->best : at->least;
+        if (left() + kBetween < 0) {
+            width[k] = at->least;
+        }
+        if (left() + kBetween < 0) {
+            width[k] = 0;
         }
     }
-    for (std::size_t k = 0; k < out.size(); ++k) {
+    std::vector<std::pair<BattleWindow, std::int32_t>> out;
+    for (std::size_t k = 0; k < kinds.size(); ++k) {
+        if (width[k] == 0) {
+            continue;
+        }
         // The metal behind the last window is not needed.
-        const std::int32_t more = std::clamp(room + kBetween, 0, best[k] - out[k].second);
-        out[k].second += more;
-        room -= more;
+        const std::int32_t more = std::clamp(left() + kBetween, 0, kinds[k].best - width[k]);
+        width[k] += !kinds[k].steps || width[k] + more == kinds[k].best ? more : 0;
+        out.emplace_back(kinds[k].what, width[k]);
     }
+    room = left();
     return out;
+}
+
+// The key of a window's switch in the settings: "battle_crew".
+std::string window_key(const BattleWindowSwitch& window) {
+    return "battle_" + std::string{window.word};
 }
 
 // ---- texts ---------------------------------------------------------------------------------------------------------
@@ -185,12 +210,16 @@ public:
                     frame(p, kWeaponsTitle.in(scene_.language));
                     if (target >= 0) {
                         target_weapons(p, target);
+                    } else {
+                        no_target(p);
                     }
                     break;
                 case BattleWindow::target_crew:
                     frame(p, kCrewTitle.in(scene_.language));
                     if (target >= 0) {
                         rows(p, battle_crew_rows(scene_.state, target, scene_.language));
+                    } else {
+                        no_target(p);
                     }
                     break;
                 case BattleWindow::target_portrait:
@@ -296,6 +325,13 @@ private:
             s = blue(kListFont);
         }
         print_centred(surface_, fonts_, s, (p.from + p.to) / 2, kEmptyY, text);
+    }
+
+    // A window about the target alone says so itself (#891); beside the target's systems that one does.
+    void no_target(const Place& p) {
+        if (!scene_.places.has(BattleWindow::target_systems)) {
+            message(p, font_text(kNoTarget.in(scene_.language)));
+        }
     }
 
     // Labels at the left, values at the right; short forms where the long ones do not fit.
@@ -449,18 +485,12 @@ BattleWindowPlaces BattleWindowPlaces::for_width(std::int32_t canvas_width, cons
     // Left of the buttons: the numbers belong to the weapon list and stand beside it.
     std::int32_t x = kLeftGap;
     std::int32_t room = gap;
-    if (on.battle_numbers && gap >= kNumbersNarrow) {
-        const std::int32_t wide = gap >= kNumbersWide ? kNumbersWide : kNumbersNarrow;
-        out.windows.push_back({BattleWindow::numbers, kListEdge, kLeftGap + wide});
-        x += wide + kBetween;
-        room -= wide + kBetween;
-    } else {
-        constexpr std::int32_t kBesideList = 3;
+    const auto own = choose(kOwn, on, room);
+    if (own.empty() || own.front().first != BattleWindow::numbers) {
         x += kBesideList;
-        room -= kBesideList;
     }
-    for (const auto& [what, width] : choose(kOwn, on, room)) {
-        out.windows.push_back({what, x, x + width});
+    for (const auto& [what, width] : own) {
+        out.windows.push_back({what, what == BattleWindow::numbers ? kListEdge : x, x + width});
         x += width + kBetween;
     }
     // Right of them, from the own systems on to the left.
@@ -476,6 +506,30 @@ BattleWindowPlaces BattleWindowPlaces::for_width(std::int32_t canvas_width, cons
         out.windows.push_back({BattleWindow::target_portrait, x - kPortrait, x});
     }
     return out;
+}
+
+std::optional<Bilingual> battle_window_note(std::string_view key, std::int32_t canvas_width,
+                                            const ComfortFeatures& on) {
+    const auto window =
+        std::ranges::find_if(kBattleWindows, [key](const BattleWindowSwitch& w) { return key == window_key(w); });
+    if (window == kBattleWindows.end()) {
+        return std::nullopt;
+    }
+    const auto what = static_cast<BattleWindow>(window - kBattleWindows.begin());
+    if (BattleWindowPlaces::for_width(canvas_width, on).has(what)) {
+        return std::nullopt;
+    }
+    ComfortFeatures alone = ComfortFeatures::none();
+    alone.*window->on = true;
+    if (!BattleWindowPlaces::for_width(canvas_width, alone).has(what)) {
+        return Bilingual{"The game's window is too narrow for it now.",
+                         "Dafür ist das Fenster des Spiels jetzt zu schmal."};
+    }
+    if (!(on.*window->on)) {
+        return std::nullopt;
+    }
+    return Bilingual{"No room now: switch it off and on again to see it first.",
+                     "Jetzt kein Platz: aus- und wieder einschalten holt es nach vorn."};
 }
 
 const BattleWindowPlaces::Place* BattleWindowPlaces::find(BattleWindow what) const noexcept {

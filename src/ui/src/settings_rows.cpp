@@ -291,6 +291,17 @@ std::vector<SettingRow> make_rows() {
     for (const ComfortFlag& f : kComfortFlags) {
         rows.push_back(switch_row(f.key, {f.english, f.german}, {f.help_english, f.help_german},
                                   &ComfortSettings::comforts, f.member));
+        // The windows of a battle's panel: the one that comes on last gets room first (#891).
+        const auto window = std::ranges::find(kBattleWindows, f.member, &BattleWindowSwitch::on);
+        if (window != kBattleWindows.end()) {
+            const auto number = static_cast<std::size_t>(window - kBattleWindows.begin());
+            rows.back().set = [number](ComfortSettings& v, int on) { switch_battle_window(v.comforts, number, on != 0); };
+            rows.back().reset = [m = f.member](ComfortSettings& v) {
+                const ComfortFeatures fresh;
+                v.comforts.*m = fresh.*m;
+                v.comforts.battle_window_order = fresh.battle_window_order;
+            };
+        }
     }
 
     rows.push_back({"log_keep", SettingKind::choice, {"Messages kept in the log", "Meldungen im Protokoll"},

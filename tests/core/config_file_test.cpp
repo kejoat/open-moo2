@@ -124,6 +124,21 @@ TEST_CASE("configuration file: an update touches only the lines whose value chan
     CHECK(update_config(out, c) == out);  // stable from then on
 }
 
+// #891: the window of a battle's panel that was switched on last.
+TEST_CASE("configuration file: the order of the battle's windows", "[core][config]") {
+    const ComfortParse some = parse_comfort_settings("battle_window_order = Crew , target_crew\n");
+    CHECK(some.warnings.empty());
+    CHECK(some.settings.comforts.battle_window_order == BattleWindowOrder{2, 6, 0, 1, 3, 4, 5});
+    CHECK(parse_comfort_settings(format_comfort_settings(some.settings)).settings == some.settings);
+    CHECK(parse_comfort_settings("battle_window_order =\n").settings == ComfortSettings{});
+    for (const char* bad : {"crew, crew", "crew numbers", "sails", "crew,,numbers"}) {
+        const ComfortParse p = parse_comfort_settings("battle_window_order = " + std::string{bad} + "\n");
+        INFO(bad);
+        CHECK(p.warnings.size() == 1);
+        CHECK(p.settings == ComfortSettings{});
+    }
+}
+
 TEST_CASE("configuration file: optional and repeated keys come and go", "[core][config]") {
     const std::string fresh = format_config({});
     const PlayerConfig c = changed_config();

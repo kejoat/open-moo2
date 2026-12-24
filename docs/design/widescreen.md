@@ -386,7 +386,7 @@ Issue #468, decision S68. `ui/battle_windows.hpp`: `BattleWindowPlaces` says whi
 them. They stand in the plates beside the buttons; nothing else of the panel moves. Each has its switch
 ([`settings.md`](settings.md)), all on at first.
 
-| Side | Window, the most important first | Columns | Contents |
+| Side | Window, in the order in which they stand | Columns | Contents |
 |---|---|---|---|
 | own ship, left of the buttons | `battle_numbers` | 153, or 100 without the first number | the weapon list goes on: damage of a shot, of the volley, chance to hit |
 | | `battle_specials` | 150 | the special systems; the list beside it then always shows the weapons, the tab is the window's heading |
@@ -397,9 +397,13 @@ them. They stand in the plates beside the buttons; nothing else of the panel mov
 | | `battle_target_crew` | 101 to 122 | as above |
 | | (no switch) | 95 | its picture and bars, only beside `battle_target_systems` and where room is left |
 
-- **What fits:** the windows are taken in this order, each at its smallest width, as long as there is room; what is left makes them
-  wider. With everything on: 854 and 960 columns numbers and the target's systems, 1066 also the target's crew, 1280 numbers,
-  special systems, the target's systems and weapons. Below about 850 columns nothing fits.
+- **What fits:** each window is taken at its smallest width as long as there is room; what is left makes them wider. **The one the
+  player switched on last comes first** (#891), so a switch always shows its window where the picture is wide enough. The order is a line of
+  the settings file (`battle_window_order`), at first that of the table. With everything on: 854 and 960 columns numbers
+  and the target's systems, 1066 also the target's crew, 1280 numbers, special systems, the target's systems and weapons. Below
+  about 850 columns nothing fits; the special systems and the target's weapons need about 940.
+- **The settings say it:** behind the explanation of a switch stands that its window has no room now and how to see it first, or that
+  the game's window is too narrow (`battle_window_note`). F1 lists the mouse in the list of ships only where the list is shown.
 - **The own systems stay** while the pointer is on a ship when that ship's systems have a window; its name is then the title. Else
   its picture covers them, as in the original. Stacks always do.
 - **Numbers:** `TacticalBattle::shot_forecast` counts all 100 throws with the functions the shot itself uses (`Combat::beam_aim`,

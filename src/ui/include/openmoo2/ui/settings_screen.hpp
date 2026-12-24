@@ -104,6 +104,8 @@ public:
     // possible here, #307). Asked at every drawing.
     using Note = std::function<std::optional<Bilingual>(const SettingRow& row)>;
     void set_note(Note note) { note_ = std::move(note); }
+    // What the program adds to the explanation of a row right now (a window of a battle without room, #891).
+    void set_remark(Note remark) { remark_ = std::move(remark); }
     // Why a row cannot be changed now; empty = it can. Such a row is dimmed, the reason stands in place of its
     // explanation, and a click does nothing, except that an action row still asks its handler (to show, not to change).
     using Lock = std::function<std::optional<Bilingual>(const SettingRow& row)>;
@@ -114,10 +116,8 @@ public:
     void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
     // The explanation shown for `row`: the program's note, else the row's own.
     [[nodiscard]] Bilingual explanation(std::size_t row) const;
-    // The same as the player reads it: in the chosen language, with the player's own keys (#892).
-    [[nodiscard]] std::string explained(std::size_t row, KeyForm form = KeyForm::full) const {
-        return with_keys(explanation(row).in(values_.language), values_.keys, values_.language, form);
-    }
+    // The same as the player reads it: in the chosen language, with the player's own keys (#892) and the remark.
+    [[nodiscard]] std::string explained(std::size_t row, KeyForm form = KeyForm::full) const;
     void set_action_handler(ActionHandler handler) { action_ = std::move(handler); }
     // A window that an action row opened changes a value while this screen waits under it (the keys #299, the rules).
     void change(const std::function<void(ComfortSettings& values)>& how) {
@@ -156,6 +156,7 @@ private:
     std::optional<std::size_t> volume_drag_{};  // the volume row that follows the pointer
     ActionHandler action_{};
     Note note_{};
+    Note remark_{};
     Lock lock_{};
     Refresh refresh_{};
 };
