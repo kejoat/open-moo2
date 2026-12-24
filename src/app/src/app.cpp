@@ -841,6 +841,29 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     OPENMOO2_LOG_DEBUG("app", "{}: {} save read, imported={}, sidecar={}, mode={}",
                        log::path_str(content::from_utf8(options.load)), save_read->remake ? "Remake" : "original",
                        import_run, save_read->sidecar.has_value(), static_cast<int>(save_read->mode()));
+    // Everything that can be wrong with the file is asked before the running game is given up (#578).
+    auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
+    // The recording belongs to the file as it was read, before anything below touches the copy in memory.
+    const auto as_read = std::make_shared<const save::SaveFile>(*save);
+    auto state = save::to_game_state(*save, options.load);
+    if (!state) {
+        return Unexpected<std::string>{state.error().message};
+    }
+    auto block = save::read_galaxy_block(*save, options.load);
+    if (!block) {
+        return Unexpected<std::string>{block.error().message};
+    }
+    // The data folder: --data, else the imported one.
+    std::filesystem::path dir;
+    if (!options.data_dir.empty()) {
+        dir = content::from_utf8(options.data_dir);
+    } else {
+        try {
+            dir = data_folder(options);
+        } catch (const content::ImportError& e) {
+            return Unexpected<std::string>{std::format("no data folder: {} (give one with --data)", e.what())};
+        }
+    }
     session.forget_game();
     session.rules_choice_pending = offer_rules;
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007), except an import above.
@@ -868,28 +891,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     } else {
         session.origin = std::string{save::kOriginOriginal131};
         session.origin_sha256 = save_read->file_sha256;
-    }
-    auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
-    // The recording belongs to the file as it was read, before anything below touches the copy in memory.
-    const auto as_read = std::make_shared<const save::SaveFile>(*save);
-    auto state = save::to_game_state(*save, options.load);
-    if (!state) {
-        return Unexpected<std::string>{state.error().message};
-    }
-    auto block = save::read_galaxy_block(*save, options.load);
-    if (!block) {
-        return Unexpected<std::string>{block.error().message};
-    }
-    // The data folder: --data, else the imported one.
-    std::filesystem::path dir;
-    if (!options.data_dir.empty()) {
-        dir = content::from_utf8(options.data_dir);
-    } else {
-        try {
-            dir = data_folder(options);
-        } catch (const content::ImportError& e) {
-            return Unexpected<std::string>{std::format("no data folder: {} (give one with --data)", e.what())};
-        }
     }
     // Loading from inside a game keeps the open data: the music and sounds play from the same files.
     if (!session.files || session.files->dir() != dir || !session.files->error().empty()) {

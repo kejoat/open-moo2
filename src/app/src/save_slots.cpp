@@ -113,7 +113,8 @@ std::string short_message(std::string text, const fs::path& file) {
     return text;
 }
 
-// What a load changes in the session, to put back when it fails half way.
+// What a load changes in the session, to put back when it fails half way: all that Session::forget_game clears, but for
+// the notice about a missing file (data_notice, data_missing), which may be about this very load.
 struct RunningGame {
     explicit RunningGame(const Session& s)
         : save(s.save),
@@ -145,7 +146,18 @@ struct RunningGame {
           map_camera(s.map_camera),
           map_zoom(s.map_zoom),
           last_destination(s.last_destination),
-          build_waits(s.build_waits) {}
+          build_waits(s.build_waits),
+          scouts(s.scouts),
+          log(s.log),
+          notes(s.notes),
+          news_events(s.news_events),
+          undo(s.undo),
+          replay(s.replay),
+          run(s.run),
+          turn_box(s.turn_box),
+          command_count(s.command_count),
+          windows_held(s.windows_held),
+          shown_star(s.shown_star) {}
     void restore(Session& s) && {
         s.save = std::move(save);
         s.save_name = std::move(save_name);
@@ -177,6 +189,17 @@ struct RunningGame {
         s.map_zoom = map_zoom;
         s.last_destination = last_destination;
         s.build_waits = std::move(build_waits);
+        s.scouts = std::move(scouts);
+        s.log = std::move(log);
+        s.notes = std::move(notes);
+        s.news_events = std::move(news_events);
+        s.undo = std::move(undo);
+        s.replay = std::move(replay);
+        s.run = std::move(run);
+        s.turn_box = turn_box;
+        s.command_count = command_count;
+        s.windows_held = windows_held;
+        s.shown_star = shown_star;
     }
 
     decltype(Session::save) save;
@@ -209,6 +232,17 @@ struct RunningGame {
     decltype(Session::map_zoom) map_zoom;
     decltype(Session::last_destination) last_destination;
     decltype(Session::build_waits) build_waits;
+    decltype(Session::scouts) scouts;
+    decltype(Session::log) log;
+    decltype(Session::notes) notes;
+    decltype(Session::news_events) news_events;
+    decltype(Session::undo) undo;
+    decltype(Session::replay) replay;
+    decltype(Session::run) run;
+    decltype(Session::turn_box) turn_box;
+    decltype(Session::command_count) command_count;
+    bool windows_held;
+    decltype(Session::shown_star) shown_star;
 };
 
 // Whether two saves belong to one game: what a game keeps from its first turn to its last is where the stars stand and
