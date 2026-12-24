@@ -225,42 +225,6 @@ std::vector<std::uint8_t> flat_pixels(const Sprite& src) {
 
 }  // namespace
 
-void draw_resized_sprite(Framebuffer8& framebuffer, const Sprite& src, Point at, std::int32_t to, std::int32_t from,
-                         const ClipRect& clip, const BlendTable* blend) {
-    const auto scaled = [&](std::int32_t n) {
-        return static_cast<std::int32_t>(std::max<std::int64_t>(std::int64_t{n} * to / from, 1));
-    };
-    // The pixel of the picture a new one shows, from its middle.
-    const auto shown = [&](std::int32_t n, std::int32_t size) {
-        return static_cast<std::int32_t>(
-            std::min<std::int64_t>((2 * std::int64_t{n} + 1) * from / (2 * std::int64_t{to}), size - 1));
-    };
-    const std::int32_t x0 = std::max({at.x, clip.x1, 0});
-    const std::int32_t y0 = std::max({at.y, clip.y1, 0});
-    const std::int32_t x1 = std::min({at.x + scaled(src.size.w) - 1, clip.x2, framebuffer.width() - 1});
-    const std::int32_t y1 = std::min({at.y + scaled(src.size.h) - 1, clip.y2, framebuffer.height() - 1});
-    if (x0 > x1 || y0 > y1 || src.size.w <= 0 || src.size.h <= 0) {
-        return;
-    }
-    const std::vector<std::uint8_t> flat = flat_pixels(src);
-    std::vector<std::size_t> columns;
-    columns.reserve(static_cast<std::size_t>(x1 - x0 + 1));
-    for (std::int32_t x = x0; x <= x1; ++x) {
-        columns.push_back(static_cast<std::size_t>(shown(x - at.x, src.size.w)));
-    }
-    const Target fb{framebuffer, src.translucent ? blend : nullptr};
-    for (std::int32_t y = y0; y <= y1; ++y) {
-        const std::size_t row =
-            static_cast<std::size_t>(shown(y - at.y, src.size.h)) * static_cast<std::size_t>(src.size.w);
-        for (std::int32_t x = x0; x <= x1; ++x) {
-            const std::uint8_t v = flat[row + columns[static_cast<std::size_t>(x - x0)]];
-            if (v != 0) {
-                put_if_inside(fb, x, y, v);
-            }
-        }
-    }
-}
-
 // Nearest pixel, from the middle of every new one.
 Sprite make_resized_sprite(const Sprite& src, std::int32_t to, std::int32_t from) {
     const auto pixels = [](Size s) { return static_cast<std::size_t>(s.w) * static_cast<std::size_t>(s.h); };

@@ -364,7 +364,7 @@ TEST_CASE("seamless zoom: switched off the map goes to the nearest step; without
     CHECK(zoom == ui::MapZoomView{});
 }
 
-TEST_CASE("seamless zoom: pictures at the original's scales equal those of the steps, the fade ends",
+TEST_CASE("seamless zoom: the whole galaxy is the picture of the steps, on the way and back the letters fade",
           "[ui][galaxy][seamless]") {
     content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-seamless"));
     ui::Assets assets(files);
@@ -380,58 +380,31 @@ TEST_CASE("seamless zoom: pictures at the original's scales equal those of the s
     Map fine(canvas, galaxy(), 30, 3, *art);
     Map steps(canvas, galaxy(), 30, 3, *art);
     steps.on = false;
-    (void)steps.screen->tick();
-    (void)fine.screen->tick();
-    CHECK(picture(fine) == picture(steps));  // the whole galaxy
-
-    // ZOOM + to 20, 15 and 10: the same place, so the same picture but for the far stars, which follow another rule.
-    for (int n = 0; n < 3; ++n) {
-        fine.screen->handle(letter('+'));
-        while (fine.screen->gliding()) {
-            (void)fine.screen->tick();
-            (void)picture(fine);
-        }
-        for (int t = 0; t < 10; ++t) {  // the fade is over
-            (void)fine.screen->tick();
-        }
-        REQUIRE(fine.screen->viewport().fine);
-        // The steps know whole galaxy units only: the same corner for both.
-        ui::MapViewport exact = fine.screen->viewport();
-        exact.fine->corner = {static_cast<double>(exact.x), static_cast<double>(exact.y)};
-        ui::MapViewport plain = exact;
-        plain.fine.reset();
-        ui::Surface a;
-        ui::Surface b;
-        a.set_size(canvas);
-        b.set_size(canvas);
-        ui::draw_galaxy_map(a, **art, galaxy(), plain);
-        ui::draw_galaxy_map(b, **art, galaxy(), exact);
-        std::size_t inside = 0;
-        // Stars at the very border are cut instead of left out.
-        for (std::int32_t y = 50; y < 440; ++y) {
-            for (std::int32_t x = 50; x < 800; ++x) {
-                inside += a.pixels().at({x, y}) != b.pixels().at({x, y}) ? std::size_t{1} : std::size_t{0};
-            }
-        }
-        CHECK(inside == 0);
+    const auto tick = [&] {
+        (void)steps.screen->tick();
+        (void)fine.screen->tick();
+    };
+    tick();
+    CHECK(picture(fine) == picture(steps));
+    // Closer and back again: the same whole galaxy as before, once the fade is over.
+    fine.screen->handle(wheel({300, 200}, 3));
+    int n = 0;
+    while (fine.screen->gliding()) {
+        tick();
+        (void)picture(fine);
+        REQUIRE(++n < 200);
     }
-}
-
-TEST_CASE("seamless zoom: a resized picture drawn directly equals the one made first", "[render][seamless]") {
-    render::Sprite s;
-    s.size = {13, 9};
-    s.coding = render::Sprite::Coding::raw;
-    for (int i = 0; i < 13 * 9; ++i) {
-        s.bytes.push_back(static_cast<std::uint8_t>(i % 5 == 0 ? 0 : i));
+    REQUIRE(fine.screen->viewport().fine);
+    CHECK(picture(fine) != picture(steps));
+    fine.screen->handle(wheel({300, 200}, -5));
+    while (fine.screen->gliding()) {
+        tick();
+        (void)picture(fine);
+        REQUIRE(++n < 400);
     }
-    const render::ClipRect clip{5, 4, 44, 35};
-    for (const auto& [to, from] : {std::pair{10, 10}, std::pair{15, 7}, std::pair{10, 23}, std::pair{20000, 7131}}) {
-        for (const render::Point at : {render::Point{8, 6}, render::Point{-7, -3}, render::Point{39, 30}}) {
-            render::Framebuffer8 a({50, 40}, 1);
-            render::Framebuffer8 b({50, 40}, 1);
-            render::draw_sprite(a, render::make_resized_sprite(s, to, from), at, &clip);
-            render::draw_resized_sprite(b, s, at, to, from, clip);
-            CHECK(std::ranges::equal(a.pixels(), b.pixels()));
-        }
+    for (int t = 0; t < 10; ++t) {
+        tick();
     }
+    CHECK_FALSE(fine.screen->viewport().fine);
+    CHECK(picture(fine) == picture(steps));
 }

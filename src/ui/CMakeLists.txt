@@ -52,6 +52,7 @@ openmoo2_add_module(ui
         src/leaders_wide.cpp
         src/leader_words.cpp
         src/map_glide.cpp
+        src/map_growth.cpp
         src/map_names.cpp
         src/audience_outline.cpp
         src/audience_request.cpp

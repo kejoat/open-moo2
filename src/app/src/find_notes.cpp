@@ -17,6 +17,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/map_growth.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 
 namespace openmoo2::app {
@@ -371,8 +372,7 @@ void decorate_map(Session& session, ui::GalaxyMapScreen& map) {
                 }
                 const sim::StarSight& star = self.view().stars[note.star];
                 const render::Point centre = viewport.to_screen(star.x, star.y);
-                const render::Point mark{centre.x + ui::star_sprite_width(viewport.sprite_step(), star.size) / 2,
-                                         centre.y - 1};
+                const render::Point mark{centre.x + ui::shown_star_side(viewport, star.size) / 2, centre.y - 1};
                 if (mark.x < area.x1 || mark.y < area.y1 || mark.x + ui::kNoteMarkSize.w > area.x2 ||
                     mark.y + ui::kNoteMarkSize.h > area.y2) {
                     continue;

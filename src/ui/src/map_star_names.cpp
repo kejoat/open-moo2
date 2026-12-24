@@ -10,6 +10,7 @@
 
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/map_growth.hpp"
 #include "openmoo2/ui/map_names.hpp"
 
 namespace openmoo2::ui {
@@ -83,12 +84,22 @@ struct NamePlace {
     bool at_border = false;  // moved in from the window's left or right edge
 };
 
+// The row where a star's picture ends. Rounded once, place and size together, so that a name under a growing star moves
+// evenly.
+std::int32_t below_star(const MapViewport& viewport, const sim::StarSight& s) noexcept {
+    if (!viewport.fine) {
+        return viewport.to_screen(s.x, s.y).y + shown_star_side(viewport, s.size) / 2;
+    }
+    return static_cast<std::int32_t>(
+        std::floor(viewport.to_screen_exactly(s.x, s.y).y + exact_star_side(viewport, s.size) / 2.0));
+}
+
 NamePlace name_place(render::Size screen, const GalaxyMapArt& art, const sim::StarSight& s,
                      const MapViewport& viewport) {
     const render::TextStyle style = name_style(viewport.scale);
     NamePlace out{.text = shown_name(s), .centre = viewport.to_screen(s.x, s.y)};
     const std::int32_t width = render::text_width(*art.fonts, style, out.text);
-    const std::int32_t top = out.centre.y + star_sprite_width(viewport.sprite_step(), s.size) / 2 - s.size;
+    const std::int32_t top = below_star(viewport, s) - s.size;
     std::int32_t left = out.centre.x + 1 - width / 2;
     // In the whole galaxy view a name that would leave the window sticks to its left or right border. There the
     // original skips the spacing of zero-width glyphs (issue #92; inside it does not). A shared name does not. On the
@@ -322,9 +333,7 @@ std::vector<StarSigns> layout_map_signs(render::Size screen, const GalaxyMapArt&
         wishes.push_back({.own = star, .places = std::move(rects), .stays = stays, .seen = seen});
         takes.push_back({star, std::move(colours)});
     };
-    const auto half_of = [&](std::size_t i) {
-        return star_sprite_width(viewport.sprite_step(), view.stars[i].size) / 2;
-    };
+    const auto half_of = [&](std::size_t i) { return shown_star_side(viewport, view.stars[i].size) / 2; };
     for (const bool promise : {false, true}) {
         for (std::size_t i = 0; i < stars; ++i) {
             const sim::StarSight& s = view.stars[i];
@@ -480,23 +489,51 @@ void draw_flux_label(Surface& surface, const GalaxyMapArt& art, const sim::Galax
 }
 
 // The marks of jump gates at their stars.
-void draw_gate_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
-                     const MapViewport& viewport) {
-    const std::size_t small = viewport.sprite_step() != 0 ? 1 : 0;
+void draw_gate_marks(Surface& surface, render::SmoothPainter* painter, const GalaxyMapArt& art,
+                     const sim::GalaxyView& view, const MapViewport& viewport) {
     for (const sim::StarSight& s : view.stars) {
-        const render::Sprite* left = s.gate_second ? art.gate_marks[0][small].get() : nullptr;
-        const render::Sprite* right = s.gate_first ? art.gate_marks[1][small].get() : nullptr;
-        if (left == nullptr && right == nullptr) {
+        if (!s.gate_first && !s.gate_second) {
             continue;
         }
-        const render::Point c = viewport.to_screen(s.x, s.y);
-        const std::int32_t height = std::max(left != nullptr ? left->size.h : 0, right != nullptr ? right->size.h : 0);
-        const std::int32_t y = c.y + star_sprite_width(viewport.sprite_step(), s.size) / 2 - height;
-        if (left != nullptr) {
-            surface.draw(*left, {c.x - left->size.w - kGateGap, y + 2});
+        // The two marks from the star's middle at one of the original's steps; no width = not there.
+        const auto original = [&](std::size_t step) {
+            const std::size_t small = step != 0 ? 1 : 0;
+            const render::Sprite* left = s.gate_second ? art.gate_marks[0][small].get() : nullptr;
+            const render::Sprite* right = s.gate_first ? art.gate_marks[1][small].get() : nullptr;
+            const std::int32_t height =
+                std::max(left != nullptr ? left->size.h : 0, right != nullptr ? right->size.h : 0);
+            const std::int32_t y = star_sprite_width(step, s.size) / 2 - height;
+            struct Mark {
+                const render::Sprite* picture;
+                render::Point at;
+            };
+            return std::array<Mark, 2>{
+                {{left, {left != nullptr ? -left->size.w - kGateGap : 0, y + 2}},
+                 {right, {left != nullptr ? kGateGap : (right != nullptr ? -right->size.w - kGateGap : 0), y}}}};
+        };
+        if (painter == nullptr) {
+            const render::Point c = viewport.to_screen(s.x, s.y);
+            for (const auto& mark : original(viewport.sprite_step())) {
+                if (mark.picture != nullptr) {
+                    surface.draw(*mark.picture, {c.x + mark.at.x, c.y + mark.at.y});
+                }
+            }
+            continue;
         }
-        if (right != nullptr) {
-            surface.draw(*right, {left != nullptr ? c.x + kGateGap : c.x - right->size.w - kGateGap, y});
+        const double growth = map_growth(viewport);
+        const auto way = [&](double a, double b) { return grown(a, b * kClosestGrowth, growth); };
+        const FinePoint c = viewport.to_screen_exactly(s.x, s.y);
+        const auto from = original(whole_step(viewport));
+        const auto to = original(0);
+        for (std::size_t k = 0; k < from.size(); ++k) {
+            const render::Sprite* small = from[k].picture;
+            const render::Sprite* large = to[k].picture;
+            if (small == nullptr || large == nullptr) {
+                continue;
+            }
+            painter->picture(surface.pixels(), *surface.clip(), *small, large, detail_share(growth),
+                             {c.x + way(from[k].at.x, to[k].at.x), c.y + way(from[k].at.y, to[k].at.y),
+                              way(small->size.w, large->size.w), way(small->size.h, large->size.h)});
         }
     }
 }
