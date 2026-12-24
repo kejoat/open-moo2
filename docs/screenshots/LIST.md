@@ -36,12 +36,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q76-4.webp | The same on a narrower window, 854 columns: a, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-5.webp | The same on a narrower window, 854 columns: b, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-6.webp | The same on a narrower window, 854 columns: c, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q80-1.webp | The galaxy map at 1920x1080: automatic, as today, for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q80-2.webp | The galaxy map at 1920x1080: the smallest step (a), for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q80-3.webp | What it means for other screens: colony, smallest step, for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q80-4.webp | What it means for other screens: battle at 3840x2160, step 3, for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q80-5.webp | The galaxy map at 1920x1080: Automatic, as today, for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q80-6.webp | The galaxy map at 1920x1080: The smallest size: letters half as large, for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-7.webp | The whole battle, 1280 columns wide: All in one picture, as it is today, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-8.webp | All windows of your own side: 1. Numbers beside the weapons: damage of one shot, of all shots, chance to hit. Bright = reaches the target, dark = does not, yellow = off or used up, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-9.webp | All windows of your own side: 2. Special systems of the ship, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
