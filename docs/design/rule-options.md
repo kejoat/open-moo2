@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 106 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 115 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -307,6 +307,19 @@ a lost battle out of the player's hands.
   the computer player they fight has another colony (section 4 there, *static*); this stays as it is.
 - Code: `TacticalBattle::may_give_up`, `TacticalOptions::auto_may_retreat`. Off, nothing is calculated and no random number is
   drawn. Tests: `tests/sim/tactical_auto_retreat_test.cpp`, `tests/sim/battles_test.cpp`.
+
+**`opt.research.keep_surplus`** (#706; decision S87 of 2026-12-24: wanted, off at first; Remake only, in no preset): the research points beyond
+the cost of a field stay after a breakthrough and count for the next field. 1.31 sets the collected points to 0
+([`../re/research.md`](../re/research.md) 3.1, verified in the running original). Off at first because it makes research faster for everybody.
+
+- **Who:** every empire, persons and computer players, in the same routine (`Research::check_breakthrough`, `ResearchRules::keep_surplus`).
+- **Several breakthroughs in one turn:** never. The one draw per empire and turn stays, and the next field has to be chosen first. What is kept waits in
+  the word of the collected points (+0x1EB) and counts at the next turn's end together with the new points, so a large rest can finish the next field then.
+- **Repeatable fields** stay the target; the rest counts for their next completion, which costs more each time.
+- **The last field:** there is none. Every branch ends in a repeatable field, so the rest always has somewhere to go.
+- **Not part of it:** a target that arrives by trade, spying or conquest. Its collected points are lost as before; that is no breakthrough.
+- The event that steals research points can take from what is kept, as from all collected points.
+- Off, nothing changes; on, no draw is added. Tests: `tests/sim/research_surplus_test.cpp`.
 
 Every fix of this section is `recommended` (no gameplay change in a game played without the bug) except
 `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8): those change the

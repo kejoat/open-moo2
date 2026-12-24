@@ -162,7 +162,6 @@ A rule option needs none of this: it appears in the Rules window by itself. The 
 |---|---|---|
 | #698 | area each empire controls | Interface, Galaxy map, after the range of the ships |
 | #705 | random number of opponents | no setting: a choice of the new game's own screen |
-| #706 | a rule | the Rules window (Gameplay, rule changes) |
 | #454 | size of the picture | Graphics, Window, after the use of a wide window |
 
 ## Keys

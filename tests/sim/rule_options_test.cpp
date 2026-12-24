@@ -190,6 +190,10 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     // Ships on AUTO may give a battle up (#707): Remake only, off by default.
     CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.combat.auto_may_retreat"}));
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.combat.auto_may_retreat"}));
+    // Research beyond a breakthrough is kept (#706): Remake only, off by default.
+    CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.research.keep_surplus"}));
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.research.keep_surplus"}));
+    CHECK(find_rule_option(reg, "opt.research.keep_surplus")->recommended == false);
     // The two changes of battles with ship initiative (docs/re/tactical-ai.md section 18).
     CHECK(validate_rule_options(
         reg, RuleMode::remake,
