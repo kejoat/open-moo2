@@ -358,3 +358,24 @@ TEST_CASE("battle repairs: a raid can pick the last system (#728)", "[tactical]"
         }
     }
 }
+
+TEST_CASE("battle repairs: the crews count in a capture (#728)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.capture_crew")) {
+        CAPTURE(id);
+        // Bonus of both sides in the box after the fight, by the crews' levels.
+        const auto bonus = [&](int own, int other) {
+            Battle t(id);
+            t.file.state.turn_list.fill(-10);
+            BoardingReport seen;
+            t.b->combat().hooks.boarding_report = [&](const BoardingReport& r) { seen = r; };
+            t.ships().w8(1, sf::crew_level, own);
+            t.ships().w8(2, sf::crew_level, other);
+            Access::capture(*t.b, 1, 2, 5);
+            return std::array{seen.bonus_a, seen.bonus_b};
+        };
+        const auto green = bonus(0, 0);
+        const auto elite = bonus(4, 3);
+        CHECK(elite[0] - green[0] == (id.empty() ? 0 : 20));
+        CHECK(elite[1] - green[1] == (id.empty() ? 0 : 15));
+    }
+}

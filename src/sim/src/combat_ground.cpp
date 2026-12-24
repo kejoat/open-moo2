@@ -70,9 +70,11 @@ void Combat::resolve_capture(int a, int t, int n, int x, int y) {
     }
     const int marines = S.u8(t, sf::marines);
     n = s16(n);
-    const int bonus_a = fleet_leader_bonus(owner_a, true);
+    const int crew_a = r_.fix_capture_crew ? crew_boarding_bonus(a) : 0;  // as in a raid
+    const int crew_t = r_.fix_capture_crew ? crew_boarding_bonus(t) : 0;
+    const int bonus_a = s16(fleet_leader_bonus(owner_a, true) + crew_a);
     const int bonus_t = s16(fleet_leader_bonus(owner_t, true) + fleet_leader_bonus(owner_t, false) +
-                            has_special(t, sp::security) * 0x14);
+                            has_special(t, sp::security) * 0x14 + crew_t);
     auto [sa, sb] =
         ground::board_setup(r_, s_.players, s_.ground_level, owner_a, n, bonus_a, owner_t, marines, bonus_t);
     int count_a = n;

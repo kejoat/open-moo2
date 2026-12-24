@@ -15,6 +15,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_out_of_range_shot = on("fix.combat.out_of_range_reads");
     rules.fix_system_exact_damage = on("fix.combat.system_exact_damage");
     rules.fix_raid_last_system = on("fix.combat.raid_last_system");
+    rules.fix_capture_crew = on("fix.combat.capture_crew");
 }  // combat rules
 
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {
