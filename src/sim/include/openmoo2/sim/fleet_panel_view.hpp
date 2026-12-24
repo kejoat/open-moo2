@@ -36,6 +36,13 @@ struct FleetPanelView {
     bool transport = false;
     bool engage = false;
     bool attack = false;
+    // The original also lights the first two for the star the fleet is only ordered to; they do nothing there.
+    bool ordered_colonize = false;
+    bool ordered_outpost = false;
+    void light_as_original() noexcept {
+        colonize = colonize || ordered_colonize;
+        outpost = outpost || ordered_outpost;
+    }
     [[nodiscard]] bool own() const noexcept { return owner == viewer; }
     // What the status line says of the ship under the pointer: its name, of a warship of another empire or of the
     // invaders only the class.

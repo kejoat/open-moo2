@@ -147,6 +147,34 @@ TEST_CASE("fleet panel: on the right side the place follows the width of the pan
     CHECK(fixed.place().x == 327);
 }
 
+TEST_CASE("fleet panel: a settle button of a fleet that is only ordered is Classic's and does nothing",
+          "[ui][fleet-panel]") {
+    sim::FleetPanelView view = view_with(3);
+    view.star = sim::kNoStar;
+    view.first_mode = 2;
+    view.ordered_outpost = true;
+    CHECK(ui::fleet_panel_layout(view, {100, 100}).buttons.size() == 1);  // the Remake has only CLOSE
+    view.light_as_original();
+    int settled = 0;
+    ui::FleetPanelHooks hooks;
+    hooks.settle = [&](const ui::FleetPanel&, bool) {
+        ++settled;
+        return ui::Transition::stay();
+    };
+    ui::FleetPanel panel(view, test_art(), {100, 100}, hooks);
+    openmoo2::test::walk_held(panel);
+    REQUIRE(panel.layout().buttons.size() == 2);
+    CHECK_FALSE(panel.marked_slots().empty());
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    const render::Rect button = panel.layout().button(1);
+    click.pos = {button.x + 20, button.y + 10};
+    (void)panel.handle(click);
+    CHECK(settled == 0);
+    CHECK(panel.marked_slots().empty());
+}
+
 TEST_CASE("fleet panel: cells are laid out three to a row", "[ui][fleet-panel]") {
     const auto l = ui::fleet_panel_layout(view_with(6), {100, 100});
     CHECK(l.cell(1).x - l.cell(0).x == 58);
