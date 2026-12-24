@@ -348,6 +348,15 @@ std::vector<int> Ai::colonise_pass(int num_stars) {
         }
         return -1;
     };
+    // Whether step 40 kept a colony slot for the empire (none when the table is full).
+    auto slot_reserved = [&](int e) {
+        for (int c = 0; c < kColonySlotCount; ++c) {
+            if (col.i8(c, 1) == e) {
+                return true;
+            }
+        }
+        return false;
+    };
     // AI empires only, at stars they control: settle while a base or colony ship is there.
     for (int e = s_.num_players - 1; e >= 0; --e) {
         if (s_.players.u8(e, 0x28) == 100) {
@@ -385,6 +394,13 @@ std::vector<int> Ai::colonise_pass(int num_stars) {
                         col.w8(base, kColonyFlagBase + kColonyBaseBuilding, 0);
                         base = flagged_colony(e, star);
                     }
+                    break;
+                }
+                // The colony table is full, so no slot is reserved for the empire: base and ship wait. (The original
+                // searches on behind the table.)
+                if (!slot_reserved(e)) {
+                    OPENMOO2_LOG_DEBUG("sim", "ai colonise: no colony slot is reserved for empire {}, planet {} waits",
+                                       e, best);
                     break;
                 }
                 // Founded: the base or the ship is used up.
