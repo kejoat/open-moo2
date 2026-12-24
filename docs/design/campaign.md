@@ -568,7 +568,13 @@ A held ship still attacks: at a star of an enemy it does so every turn. Two thin
 only when there is a war or he attacks, and monsters and other empires may come by. So a guard should be strong enough for its
 place, or come only in the turn in which it is needed (an event with `turn_reached`), as the tutorial wants it.
 
-The `name` of a place is a text only: the map goes on showing the star's own name. Without a `name` the texts use that one.
+**Names of places** (#807): the `name` of a place is written into its star when the map starts, in the player's language, so briefing,
+messages and map say the same. It is a part of the game from then on: saved with it, and when the player gives the star another name,
+the texts of the campaign follow. A place without a `name` keeps the star's own. What fits: 14 characters, and before the last one
+at most 112 pixels in the font of the game's own name prompt ([`new-game.md`](../re/new-game.md)); letters, digits, simple signs and the
+German umlauts, not `[ ] { } $ # |`, under which the German fonts keep their umlauts. A name that does not fit, and two places at one
+star, are mistakes with file, line and station: nothing is cut. The width is measured with the fonts of the player's data, in all
+languages of the campaign, before it starts.
 
 **How it works.** The marks are no part of the records of the game: `sim/campaign_marks.hpp` keeps the group and the hold of every
 ship and the locks beside the ship and the player table (`RecordTable::mark`), so they go with the tables through every part of a turn.

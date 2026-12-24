@@ -25,16 +25,26 @@ public:
     // The text in the language, else in the default language, else the key itself.
     [[nodiscard]] std::string find(std::string_view key, std::string_view language) const;
     [[nodiscard]] bool has(std::string_view key, std::string_view language) const;
+    // The line of the text in its file, 0 = not from a file.
+    [[nodiscard]] std::uint32_t line(std::string_view key, std::string_view language) const;
     void set_default_language(std::string_view language) { default_ = language; }
 
 private:
     using List = std::map<std::string, std::string, std::less<>>;
     std::map<std::string, List, std::less<>> languages_{};
+    std::map<std::string, std::map<std::string, std::uint32_t, std::less<>>, std::less<>> lines_{};
     std::string default_ = "en";
 };
 
 // Every text the campaign uses must exist in its default language; one missing in another language is a warning.
 void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Problem>& problems);
+
+// Why a text cannot be the name of a star; empty = it can. The name of a place is written into the star when the map
+// starts (#807), whose record holds 14 characters of the game's fonts: letters, digits and signs of ASCII without those
+// under which the German fonts keep their umlauts, and the umlauts themselves. Whether it is too wide only the fonts
+// know (app/campaign_game).
+inline constexpr std::size_t kStarNameLetters = 14;
+[[nodiscard]] std::string star_name_fault(std::string_view name);
 
 // Names of the player's own data and of the running map, UTF-8. A function that is not set, or gives an empty text,
 // makes the number (or id) appear instead.
@@ -61,7 +71,8 @@ struct TextContext {
 // The placeholders of a text that the program does not know (for the checks).
 [[nodiscard]] std::vector<std::string> unknown_placeholders(std::string_view text);
 
-// The name of a place: the author's, else the star's.
+// The name of a place: what its star is called now (the author's name since the map started, or the player's own), and
+// the author's while no map runs.
 [[nodiscard]] std::string place_name(const Texts& texts, std::string_view id, const TextContext& context);
 // A condition as a sentence without a full stop ("Hold 3 star systems").
 [[nodiscard]] std::string condition_sentence(const Texts& texts, const Condition& condition,

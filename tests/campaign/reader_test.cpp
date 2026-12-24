@@ -99,6 +99,8 @@ TEST_CASE("campaign: every mistake is a sentence with its line and station", "[c
         {"\"id\": \"third\"", "\"id\": \"rival\"", "two of the empire rival"},
         {"\"id\": \"third\",", "\"id\": \"third\", \"race\": 3,", "the race 3 of the empire third is on this map"},
         {"\"id\": \"third\",", "\"id\": \"third\", \"banner\": 2,", "the banner 2 of the empire third is on this map"},
+        {"{ \"id\": \"gate\", \"star\": 3 }", "{ \"id\": \"gate\", \"star\": 3 }, { \"id\": \"door\", \"star\": 3 }",
+         "the place door is star 3, which is the place gate already"},
         {"\"control\": \"human\"", "\"control\": \"human\", \"race\": 4", "it stands in \"player\""},
         {"\"is\": \"owns_systems\", \"who\": \"player\"", "\"is\": \"owns_systems\", \"who\": \"nobody\"",
          "there is no empire nobody"},
@@ -340,4 +342,37 @@ TEST_CASE("campaign: given empires, designs and the effects on ships, treaties a
     wrong(make, with(designs, "\"hull\": 1", "\"hull\": 6"), "from 0 to 5");
     wrong(make, with(designs, "\"id\": \"settlers\"", "\"id\": \"settlers\", \"hull\": 1"), "does not know \"hull\"");
     wrong(make, with(designs, "\"id\": \"settlers\"", "\"id\": \"guard\""), "two of the design guard");
+}
+
+TEST_CASE("campaign: the name of a place must fit into a star (#807)", "[campaign]") {
+    for (const std::string_view good :
+         {"Needle Eye", "Nadel\xC3\xB6hr", "\xC3\x84\xC3\x96\xC3\x9C\xC3\xA4\xC3\xB6\xC3\xBC\xC3\x9F", "12345678901234",
+          "\xC3\xBC"
+          "234567890123"
+          "\xC3\xBC",
+          "Ann's 2nd (a)"}) {
+        INFO(good);
+        CHECK(star_name_fault(good).empty());
+    }
+    CHECK(contains(star_name_fault("123456789012345"), "has 15 characters, a star has room for 14"));
+    CHECK(contains(star_name_fault(""), "empty"));
+    CHECK(contains(star_name_fault("Gate "), "blank at an end"));
+    CHECK(contains(star_name_fault("G{ruler}"), "has the character {"));
+    CHECK(contains(star_name_fault("Caf\xC3\xA9"), "fonts do not have"));
+    CHECK_FALSE(star_name_fault("Two\nlines").empty());
+    CHECK_FALSE(star_name_fault("Half\xC3").empty());
+
+    // In a campaign: file, line and station of every language that is wrong; nothing is cut.
+    PackageFiles files = small_files(with(small_campaign(), "\"star\": 3", "\"star\": 3, \"name\": \"gate.name\""));
+    files.files[1].second =
+        with(files.files[1].second, "\"title\": \"Small\"", "\"title\": \"Small\", \"gate.name\": \"Gate\"");
+    CHECK(open_package(files).has_value());
+    files.files.emplace_back("text/de.json", "{\n\"title\": \"Klein\",\n\"gate.name\": \"Das viel zu lange Tor\"\n}");
+    const auto wrong = open_package(files);
+    REQUIRE_FALSE(wrong.has_value());
+    const std::string text = sentences_of(wrong.error());
+    INFO(text);
+    CHECK(contains(text, "text/de.json, line 3, station first: the name \"Das viel zu lange Tor\" of the place gate"));
+    CHECK(contains(text, "21 characters"));
+    CHECK_FALSE(contains(text, "text/en.json, line"));
 }
