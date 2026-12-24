@@ -30,5 +30,3 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q43-1.webp | The options screen of the main menu: a: seven buttons and Return below, for question Q43 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q43-2.webp | The options screen of the main menu: b: eight buttons and Cancel below, for question Q43 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |

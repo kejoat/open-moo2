@@ -30,26 +30,6 @@
 			"why": "It is what a player expects who gives both, and our game is checked against 1.31 only. A first try by hand worked."
 		},
 		{
-			"id": "Q43",
-			"when": "now",
-			"issue": 539,
-			"title": "Options screen of the main menu: one way back or two?",
-			"asked": "2026-12-24",
-			"about": "The wish names Return as eighth button and Cancel at the bottom. Every change counts at once, so both would do the same here.",
-			"pictures": [
-				{ "title": "The options screen of the main menu", "note": "Test pictures of the planned screen. Look at the fourth row and at the button at the bottom.", "images": [
-					{ "file": "q43-1.webp", "label": "a: seven buttons and Return below", "alt": "Options screen with Mods alone in the fourth row and Return at the bottom", "width": 640, "height": 480 },
-					{ "file": "q43-2.webp", "label": "b: eight buttons and Cancel below", "alt": "Options screen with Mods and Return in the fourth row and Cancel at the bottom", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Seven buttons and Return below", "means": "Mods stands alone in the middle of the fourth row; one button at the bottom leads back." },
-				{ "key": "b", "name": "Eight buttons and Cancel below", "means": "The same eight as in the game menu, and Cancel at the bottom, which takes nothing back." }
-			],
-			"recommend": "a",
-			"why": "Cancel would promise to undo the changes, and it does not."
-		},
-		{
 			"id": "Q39",
 			"when": "now",
 			"issue": 532,
@@ -79,6 +59,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S79", "issue": 539, "date": "2026-12-24", "title": "Options screen: six buttons and Cancel, Mods moves to the main menu", "decision": "The options screen has six buttons (Graphics, Sound, Gameplay, Controls, Interface, Accessibility) and Cancel at the bottom, as in the original's screen for several players. Mods is no button there; it becomes a button of its own in the list of the main menu. The empty space below the buttons is as small as the one above them.", "effect": "One clear way back and no large empty area. For the options screen this replaces S75; the button Mods in the main menu and in the game menu is dimmed until there are mods. New test pictures come before it is built." },
 		{ "id": "S78", "issue": 532, "date": "2026-12-24", "title": "The tutorial game ends with the tutorial: no saving, no score, no playing on", "decision": "When the last step is done, a message says that the tutorial ends here, and the game goes back to the main menu. The tutorial game cannot be saved, gives no score and cannot be continued as an ordinary game. This completes S77.", "effect": "The tutorial never touches a saved game or the hall of fame. Who leaves it early starts it from the beginning the next time." },
 		{ "id": "S77", "issue": 532, "date": "2026-12-24", "title": "Tutorial game: no entry in the hall of fame", "decision": "The guided game writes nothing into the hall of fame.", "effect": "The list keeps only real games." },
 		{ "id": "S76", "issue": 532, "date": "2026-12-24", "title": "Tutorial: no button to see the other ending", "decision": "At the end of the guided game the player chooses to invade or to bomb, sees that ending, and the tutorial is over. There is no button to see the other one.", "effect": "The ending is simpler; who wants to see the other one plays the tutorial again." },
