@@ -98,6 +98,7 @@ private:
     std::size_t refused_old_ = 0;
     std::size_t refused_new_ = 0;
     std::size_t refused_collections_ = 0;  // full collections until then; the second try comes right after the next one
+    bool system_refused_ = false;          // not the limit: the PC itself has no memory
     std::size_t refused_string_ = 0;       // length of a text refused because it is too long
     std::size_t string_header_ = 0;        // bytes of a string object besides its text, measured at the start
     std::size_t last_string_bytes_ = 0;
