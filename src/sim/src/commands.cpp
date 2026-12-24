@@ -1107,7 +1107,8 @@ std::string to_text(const Command& command) {
             } else if constexpr (std::is_same_v<T, ScrapFreighters>) {
                 return std::format("scrap-freighters {} {}", command.player, order.count);
             } else if constexpr (std::is_same_v<T, StoreDesign>) {
-                return std::format("design {} {} {}", command.player, order.slot, design_to_text(order.design));
+                return std::format("{} {} {} {}", order.filled ? "design-fill" : "design", command.player, order.slot,
+                                   design_to_text(order.design));
             } else if constexpr (std::is_same_v<T, ChoosePicksAgain>) {
                 return picks_again_text(command.player, order);
             } else if constexpr (std::is_same_v<T, ReadReport>) {
@@ -1237,7 +1238,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() < 5) {
             return bad_count(4);
         }
-    } else if (kind == "colonise" || kind == "design" || kind == "settle" || kind == "found") {
+    } else if (kind == "colonise" || kind == "design" || kind == "design-fill" || kind == "settle" || kind == "found") {
         if (words.size() != 4) {
             return bad_count(3);
         }
@@ -1400,14 +1401,15 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         out.order = SettleStar{.star = static_cast<std::uint8_t>(*star), .planet = static_cast<std::int16_t>(*planet)};
         return out;
     }
-    if (kind == "design") {
+    if (kind == "design" || kind == "design-fill") {
         auto slot = number(words[2], "design slot", 0, 4);
         auto design = design_from_text(words[3]);
         if (!slot || !design) {
             return Unexpected<std::string>{!slot ? slot.error() : design.error()};
         }
         out.player = static_cast<PlayerId>(*player);
-        out.order = StoreDesign{.slot = static_cast<std::uint8_t>(*slot), .design = std::move(*design)};
+        out.order = StoreDesign{
+            .slot = static_cast<std::uint8_t>(*slot), .design = std::move(*design), .filled = kind == "design-fill"};
         return out;
     }
     if (kind == "talk") {

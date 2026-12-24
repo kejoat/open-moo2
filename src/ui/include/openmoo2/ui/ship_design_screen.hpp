@@ -182,6 +182,13 @@ public:
     [[nodiscard]] const DesignWeaponBox* weapon_box() const noexcept { return weapon_ ? &*weapon_ : nullptr; }
     // What the working copy points into (the rules, the name list): held as long as the screen lives.
     void keep_alive(std::shared_ptr<const void> source) { source_ = std::move(source); }
+    // The program may put designs into the slots while the screen is open (#700): only when it shows a slot with
+    // nothing open over it and no name being typed. `slots_changed` then shows the slot's new design, unless the player
+    // has changed the one on the screen (`edited`), and tells whoever asked for it with `on_slots_changed`.
+    [[nodiscard]] bool shows_slot() const;
+    [[nodiscard]] bool edited() const { return design_.spec() != start_; }
+    void slots_changed();
+    void on_slots_changed(std::function<void()> told) { told_ = std::move(told); }
     // Shared with the program, which keeps it for the next opening; call it before the first input.
     void set_memory(std::shared_ptr<DesignScreenMemory> memory);
 
@@ -217,6 +224,7 @@ private:
     void close_box();
     void warn(std::string text);
     void stop_typing(bool keep);
+    bool show_slot(int slot);
     Transition key(const InputEvent& event);
     Transition click(render::Point at);
     Transition act(const Hit& hit);
@@ -239,6 +247,7 @@ private:
     std::shared_ptr<const ShipDesignArt> art_;
     Open open_;
     Store store_;
+    std::function<void()> told_{};
     sim::DesignSpec start_{};  // what the slot held: the number keys only leave an unchanged design
 
     DesignPlaces places_{};

@@ -46,6 +46,8 @@ struct DesignState {
     const std::vector<std::string>* ship_names = nullptr;
     // The name of the scout of a new game (KENTEXT1 message 4 of the player's data).
     std::string scout_name{};
+    // The kind of ship the AI's design routine shall make (0..6), without its draw; -1 = as the original draws it.
+    int asked_kind = -1;
     // Globals the design screen shows after a recalculation.
     int weapons_flag = 0;
     int specials_flag = 0;

@@ -144,6 +144,9 @@ bool ShipDesign::ai_devices_available(int p) const {
 
 // The kind of the next design (0..6, 7 = scout), drawn by the empire's theme and what it knows.
 int ShipDesign::ai_design_class(int p, int no_design_global) {
+    if (s_.asked_kind >= 0) {
+        return s_.asked_kind;  // the Remake's filled design slots (design_fill.cpp)
+    }
     const bool fighters = ai_fighters_available(p);
     const bool specials = ai_special_weapons_available(p);
     const bool devices = ai_devices_available(p);

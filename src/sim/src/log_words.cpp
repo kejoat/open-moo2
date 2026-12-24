@@ -76,7 +76,7 @@ std::string command_log_text(const Command& command) {
         return std::format("name-star by {}", player);
     }
     if (const auto* design = std::get_if<StoreDesign>(&command.order)) {
-        return std::format("design by {}, slot {}", player, design->slot);
+        return std::format("{} by {}, slot {}", design->filled ? "design-fill" : "design", player, design->slot);
     }
     if (const auto* queue = std::get_if<SetBuildQueue>(&command.order); queue != nullptr && !queue->refits.empty()) {
         return std::format("build-queue with refits by {}, colony {}", player, queue->colony);

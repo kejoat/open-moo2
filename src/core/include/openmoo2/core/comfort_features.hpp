@@ -31,6 +31,7 @@ struct ComfortFeatures {
     bool find_by_name = true;      // J finds a star, colony, fleet or leader (#298)
     bool map_notes = true;         // the player's own notes on the map (#304)
     bool scouts = true;            // a key lets ships explore by themselves (#301)
+    bool design_fill = true;       // F on the ship design screen fills the free design slots (#700)
     bool battle_forecast = false;  // how a battle would probably end, before the attack (#303)
     bool undo_orders = true;       // U takes back the orders of the turn (#302)
     bool replays = true;           // the game is recorded and can be watched again (#300)
@@ -84,6 +85,7 @@ struct ComfortFeatures {
                 .find_by_name = false,
                 .map_notes = false,
                 .scouts = false,
+                .design_fill = false,
                 .battle_forecast = false,
                 .undo_orders = false,
                 .replays = false,
@@ -132,7 +134,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 41> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 42> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -165,6 +167,9 @@ inline constexpr std::array<ComfortFlag, 41> kComfortFlags{{
     {"scouts", &ComfortFeatures::scouts, "Ships explore by themselves", "Schiffe erkunden selbstständig",
      "Fleet panel and fleets screen: E sends the marked warships from star to unexplored star.",
      "Flottenfenster und Flottenschirm: E schickt markierte Kriegsschiffe zu unerforschten Sternen."},
+    {"design_fill", &ComfortFeatures::design_fill, "Fill free ship designs", "Freie Schiffsentwürfe füllen",
+     "Ship design screen: F puts sensible ships into the free slots; your own designs stay as they are.",
+     "Schiffsentwurf: F füllt freie Plätze mit sinnvollen Schiffen; deine eigenen Entwürfe bleiben."},
     {"battle_forecast", &ComfortFeatures::battle_forecast, "Battle forecast", "Kampfprognose",
      "A rough estimate of a battle from what you know, where the attack is chosen and in the fleet panel.",
      "Grobe Schätzung eines Kampfes aus deinem Wissen, bei der Angriffswahl und im Flottenfenster."},

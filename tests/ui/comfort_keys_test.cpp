@@ -47,6 +47,21 @@ TEST_CASE("comfort keys: E sends ships exploring on the fleet panel and the flee
     CHECK_FALSE(ComfortFeatures{}.battle_forecast);  // a matter of taste: off until wanted (#303)
 }
 
+TEST_CASE("comfort keys: F fills the free designs on the ship design screen only", "[ui][design_fill]") {
+    ComfortFeatures on;
+    CHECK(on.design_fill);  // on at first: nothing happens without the key
+    CHECK(ui::comfort_action("ship-design", letter('f'), on) == ComfortAction::design_fill);
+    CHECK_FALSE(ui::comfort_action("build", letter('f'), on));
+    CHECK(ui::comfort_action("galaxy-map", letter('f'), on) == ComfortAction::fleets);
+    // The screen's own keys stay: CLEAR, BUILD, the slots.
+    for (const char c : {'l', 'b', '1', '2', '3', '4', '5'}) {
+        CHECK_FALSE(ui::comfort_action("ship-design", letter(c), on));
+    }
+    on.design_fill = false;
+    CHECK_FALSE(ui::comfort_action("ship-design", letter('f'), on));
+    CHECK_FALSE(ComfortFeatures::none().design_fill);
+}
+
 TEST_CASE("comfort keys: letters work on the map only, function keys on every main screen", "[ui][comforts]") {
     const ComfortFeatures on;
     CHECK(ui::comfort_action("galaxy-map", letter('c'), on) == ComfortAction::colonies);

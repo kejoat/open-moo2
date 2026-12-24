@@ -100,6 +100,7 @@ private:
     void mark_ships(ui::FleetMark what);
     void send_to_last_destination();
     void toggle_exploring();
+    bool fill_designs();  // the free ship design slots (#700, design_fill.cpp)
     void message(std::string_view what, std::string_view english, std::string_view german);  // `what`: for the log
     // The tooltip of the top screen at a screen point, empty = none.
     std::string tooltip(render::Point at);

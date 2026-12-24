@@ -11,9 +11,9 @@ namespace openmoo2::ui {
 namespace {
 
 // The screens the scopes name; in_key_scope is asked about each to find overlaps.
-constexpr std::array<std::string_view, 14> kSomeScreens{
-    "star-system-popup", "galaxy-map",   "fleet-panel", "fleets",  "colonies-list", "colony",   "build",
-    "main-menu",         "planets-list", "info",        "leaders", "races",         "help-box", "tactical"};
+constexpr std::array<std::string_view, 15> kSomeScreens{
+    "star-system-popup", "galaxy-map", "fleet-panel", "fleets", "colonies-list", "colony",   "build",      "main-menu",
+    "planets-list",      "info",       "leaders",     "races",  "help-box",      "tactical", "ship-design"};
 
 // Whether two scopes share a screen.
 bool overlap(KeyScope a, KeyScope b) noexcept {
@@ -90,6 +90,8 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
             return is_book_screen(screen);
         case KeyScope::battle:
             return screen == "tactical";
+        case KeyScope::design:
+            return screen == "ship-design";
     }
     return false;
 }

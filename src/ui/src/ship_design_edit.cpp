@@ -228,6 +228,31 @@ Transition ShipDesignScreen::build() {
 }
 
 // Keys: typing the name, then an open box, then the screen.
+// Shows the design of a slot as it is stored now.
+bool ShipDesignScreen::show_slot(int slot) {
+    auto other = open_ ? open_(slot) : std::nullopt;
+    if (!other) {
+        return false;
+    }
+    design_ = std::move(*other);
+    start_ = design_.spec();
+    OPENMOO2_LOG_DEBUG("ui", "ship design: showing design slot {}", slot);
+    return true;
+}
+
+bool ShipDesignScreen::shows_slot() const {
+    return open_ && !design_.is_refit() && !typing_ && !box_open() && notice_.empty() && warning_.empty();
+}
+
+void ShipDesignScreen::slots_changed() {
+    if (!edited()) {
+        show_slot(design_.slot());
+    }
+    if (told_) {
+        told_();
+    }
+}
+
 Transition ShipDesignScreen::key(const InputEvent& e) {
     if (typing_) {
         char c = 0;
@@ -294,11 +319,7 @@ Transition ShipDesignScreen::key(const InputEvent& e) {
         return build();
     } else if (e.character >= '1' && e.character <= '5' && open_ && design_.spec() == start_) {
         // A convenience of the remake: the number keys show the design slot of that number while nothing was changed.
-        if (auto other = open_(e.character - '1')) {
-            design_ = std::move(*other);
-            start_ = design_.spec();
-            OPENMOO2_LOG_DEBUG("ui", "ship design: showing design slot {}", e.character - '1');
-        }
+        show_slot(e.character - '1');
     }
     return Transition::stay();
 }

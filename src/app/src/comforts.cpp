@@ -288,6 +288,9 @@ bool Comforts::key(const ui::InputEvent& event) {
     if (!action) {
         return false;
     }
+    if (*action == ui::ComfortAction::design_fill) {
+        return fill_designs();
+    }
     OPENMOO2_LOG_DEBUG("app", "comforts: action {} on screen '{}'", static_cast<int>(*action), stack_.top()->name());
     run(*action);
     return true;

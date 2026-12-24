@@ -223,6 +223,12 @@ TEST_CASE("keys: the list of keys shows the player's own", "[ui][keys]") {
     keys.keys[action("quick_save")] = {};
     keys.keys[action("quick_load")] = {};
     CHECK(ui::bound_help_keys("F5 / F9", keys, Language::english) == "-");
+    // F is the fleets on the map and the free designs on the ship design screen: each line shows its own.
+    keys.keys[action("fleets")] = {key_of('x'), KeyChord{}};
+    keys.keys[action("design_fill")] = {key_of('z'), KeyChord{}};
+    CHECK(ui::bound_help_keys("F", keys, Language::english, "design_fill") == "Z");
+    CHECK(ui::bound_help_keys("F  or  F4", keys, Language::english) == "X");
+    CHECK(ui::key_conflicts(KeyBindings{}, action("design_fill"), 0).empty());
 }
 
 TEST_CASE("keys: the leaders screen's own letters stay in the list of keys (#883)", "[ui][keys]") {

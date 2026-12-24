@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Sensible ships for the free design slots (#700, docs/design/design-fill.md) on made-up empires of an early, a middle
+// and a late game: which ships, that every one is legal, and that no other slot, empire or draw plays a part.
+#include "openmoo2/sim/design_fill.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/design_editor.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+constexpr int kTechState = 0x117, kFieldState = 0xC4, kDesigns = 0x326, kRecord = 99, kHuman = 100;
+constexpr DesignSlots kAll{true, true, true, true, true};
+
+const TurnRules& rules() {
+    static const TurnRules r = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        auto made = TurnRules::from_rule_file(*file);
+        REQUIRE(made.has_value());
+        return *made;
+    }();
+    return r;
+}
+
+// Made-up names for every race, hull and picture.
+const std::vector<std::string>& names() {
+    static const std::vector<std::string> list = [] {
+        std::vector<std::string> out;
+        for (int k = 0; k < 48 * 14; ++k) {
+            out.push_back("Q" + std::to_string(k));
+        }
+        return out;
+    }();
+    return list;
+}
+
+// Two empires; the first knows every technology up to a tier of research.
+DesignState empire(int tier) {
+    DesignState s;
+    s.num_players = 2;
+    s.players = RecordTable(kDesignPlayerRecord, 8);
+    s.ships = RecordTable(kDesignShipRecord, 1);
+    s.players.w8(0, 0x28, kHuman);
+    s.players.w8(1, 0x28, 1);
+    s.players.w8(0, 0x205, kHuman);  // no theme of a computer player
+    s.players.w8(0, 0x206, kHuman);
+    const DesignRules& r = rules().design;
+    for (std::size_t app = 1; app < r.app_field.size(); ++app) {
+        const int field = r.app_field[app];
+        if (field > 0 && field < 0x4B && r.field_tier[static_cast<std::size_t>(field)] <= tier) {
+            s.players.w8(0, kTechState + static_cast<int>(app), 3);
+            s.players.w8(0, kFieldState + field, 3);
+        }
+    }
+    s.ship_names = &names();
+    s.scout_name = "Qscout";
+    return s;
+}
+
+std::vector<DesignFill> plan(const DesignState& s, const DesignSlots& free = kAll) {
+    return plan_design_fill(rules().design, rules().combat, s, 0, free);
+}
+
+// A design of the player in a slot, stored as BUILD does.
+void player_design(DesignState& s, int slot, int hull, int weapon) {
+    DesignSpec spec;
+    spec.name = "Qown";
+    spec.hull = static_cast<std::uint8_t>(hull);
+    spec.picture = static_cast<std::uint8_t>(hull == 5 ? 43 : 8 * hull);
+    if (weapon != 0) {
+        spec.weapons[0] = {.weapon = static_cast<std::uint8_t>(weapon), .count = 1, .arc = 1, .mods = 0, .ammo = 0};
+    }
+    store_design(rules().design, s, 0, slot, spec);
+}
+
+std::vector<int> hulls(const std::vector<DesignFill>& fills) {
+    std::vector<int> out;
+    for (const DesignFill& f : fills) {
+        out.push_back(f.design.hull);
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("design fill: every ship of an early, middle and late game is legal and uses its hull",
+          "[sim][design_fill]") {
+    for (const int tier : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) {
+        INFO("technology up to tier " << tier);
+        const DesignState s = empire(tier);
+        const auto fills = plan(s);
+        REQUIRE(fills.size() == 5);
+        for (std::size_t k = 0; k < fills.size(); ++k) {
+            const DesignSpec& d = fills[k].design;
+            INFO("slot " << k << ": " << design_to_text(d));
+            CHECK(fills[k].slot == k);
+            // Known technology, arcs, ammunition, modifications, space: the check of the player's own BUILD, on an
+            // empty slot, so that nothing passes because it stood there before.
+            CHECK_FALSE(check_design(rules().design, s, 0, static_cast<int>(k), d).has_value());
+            CHECK(d.weapons[0].weapon != 0);
+            // The hull is used: no further weapon of the ship fits.
+            DesignState stored = s;
+            store_design(rules().design, stored, 0, static_cast<int>(k), d);
+            DesignEditor ship(rules().design, rules().combat, stored, 0, static_cast<int>(k));
+            CHECK(ship.view().can_build);
+            CHECK(ship.view().cost > 0);
+            for (int j = 0; j < kDesignPartSlots; ++j) {
+                CHECK_FALSE((ship.weapon_at(j) != 0 && ship.add_weapon(j)));
+            }
+        }
+        // The best shield and computer the empire knows are in every ship.
+        DesignState copy = s;
+        const ShipDesign best(rules().design, copy);
+        for (const DesignFill& f : fills) {
+            CHECK(f.design.computer == best.look_computer(0));
+        }
+    }
+}
+
+TEST_CASE("design fill: a scout and the four largest hulls the empire can build", "[sim][design_fill]") {
+    DesignState s = empire(3);
+    s.players.w8(0, kTechState + 0xBA, 0);
+    s.players.w8(0, kTechState + 0x37, 0);
+    CHECK(hulls(plan(s)) == std::vector<int>{0, 0, 1, 2, 3});
+    CHECK(plan(s)[0].design.name == "Qscout");
+    s.players.w8(0, kTechState + 0xBA, 3);
+    CHECK(hulls(plan(s)) == std::vector<int>{0, 1, 2, 3, 4});
+    s.players.w8(0, kTechState + 0x37, 3);
+    CHECK(hulls(plan(s)) == std::vector<int>{0, 2, 3, 4, 5});
+    CHECK(plan(s)[4].design.picture == 43);
+}
+
+TEST_CASE("design fill: only free slots, and what the player's own designs cover is left out", "[sim][design_fill]") {
+    DesignState s = empire(2);
+    s.players.w8(0, kTechState + 0xBA, 0);
+    s.players.w8(0, kTechState + 0x37, 0);
+    player_design(s, 1, 3, 3);  // his own ship of the largest hull
+    player_design(s, 4, 0, 0);  // his own scout
+    const auto fills = plan(s, {true, false, true, true, false});
+    REQUIRE(fills.size() == 3);
+    CHECK(fills[0].slot == 0);
+    CHECK(fills[1].slot == 2);
+    CHECK(fills[2].slot == 3);
+    CHECK(hulls(fills) == std::vector<int>{0, 1, 2});
+    CHECK(fills[0].design.name != "Qscout");
+    // One free slot: the largest hull without a design of his own.
+    player_design(s, 0, 1, 3);
+    player_design(s, 2, 1, 3);
+    CHECK(hulls(plan(s, {false, false, false, true, false})) == std::vector<int>{2});
+    CHECK(plan(s, {}).empty());
+}
+
+TEST_CASE("design fill: the same technology gives the same ships, whatever the others know", "[sim][design_fill]") {
+    DesignState s = empire(5);
+    const auto first = plan(s);
+    s.rng = Rng{12345};
+    for (int t = 1; t < 210; ++t) {
+        s.players.w8(1, kTechState + t, 3);
+    }
+    s.players.w8(1, 0x8A5, 40);
+    CHECK(plan(s) == first);
+    // As empire 1 with the other at 0: its own technology counts, not that of empire 0.
+    DesignState turned = s;
+    for (int k = 0; k < kDesignPlayerRecord; ++k) {
+        turned.players.w8(0, k, s.players.u8(1, k));
+        turned.players.w8(1, k, s.players.u8(0, k));
+    }
+    CHECK(plan_design_fill(rules().design, rules().combat, turned, 1, kAll) == first);
+    // Stored once, there is nothing left to do until the empire learns something.
+    for (const DesignFill& f : first) {
+        store_design(rules().design, s, 0, f.slot, f.design);
+    }
+    CHECK(plan(s).empty());
+    s.players.w8(0, kTechState + 0x37, 3);
+    CHECK_FALSE(plan(s).empty());
+}
+
+TEST_CASE("design fill: an empty slot has no name, weapon or special system", "[sim][design_fill]") {
+    DesignState s = empire(1);
+    CHECK(design_slot_empty(s.players, 0, 2));
+    s.players.w8(0, kDesigns + 2 * kRecord + 0x17, 1);
+    CHECK_FALSE(design_slot_empty(s.players, 0, 2));
+    player_design(s, 3, 0, 0);  // an unarmed hull with a name is a design
+    CHECK_FALSE(design_slot_empty(s.players, 0, 3));
+}
+
+TEST_CASE("design fill: the order has its own word and is checked like the player's", "[sim][design_fill][commands]") {
+    TurnState ts;
+    ts.num_players = 2;
+    const DesignState s = empire(2);
+    ts.players = s.players;
+    const auto fills = plan(s);
+    const Command order{.player = 0,
+                        .order = StoreDesign{.slot = fills[2].slot, .design = fills[2].design, .filled = true}};
+    const std::string text = to_text(order);
+    CHECK(text.starts_with("design-fill 0 2 "));
+    CHECK(parse_command(text) == order);
+    CHECK(command_log_text(order).starts_with("design-fill by 0, slot 2"));
+    CHECK(apply_command(ts, rules(), order).ok());
+    // Only the 99 bytes of that slot differ.
+    for (int k = 0; k < kDesignPlayerRecord; ++k) {
+        const bool slot = k >= kDesigns + 2 * kRecord && k < kDesigns + 3 * kRecord;
+        CHECK((slot || ts.players.u8(0, k) == s.players.u8(0, k)));
+    }
+    Command wrong = order;
+    std::get<StoreDesign>(wrong.order).design.computer = 5;
+    ts.players.w8(0, kTechState + rules().design.computer[5][0], 0);
+    CHECK_FALSE(apply_command(ts, rules(), wrong).ok());
+}
