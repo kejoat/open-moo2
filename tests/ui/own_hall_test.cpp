@@ -174,21 +174,18 @@ TEST_CASE("own pictures: the picture covers the window in its own proportions", 
     CHECK(p == ui::HallPlace{800, 0, 1});
 }
 
-TEST_CASE("own pictures: seats are the windows that are seen, whole ones first", "[ui][own]") {
+TEST_CASE("own pictures: seats are the windows of which at least four fifths are seen", "[ui][own]") {
     const std::vector<render::PictureWindow> all = test::hall_windows(kWide);
-    const auto seats = [&](render::Size area, std::size_t voters) {
-        return ui::seen_windows(all, ui::place_hall(kWide, area), area, voters);
-    };
-    CHECK(seats({1600, 900}, 11).size() == 12);
-    CHECK(seats({1600, 900}, 5) == all);
-    // A narrower window cuts the outermost pair off, a much narrower one more.
-    CHECK(seats({1500, 900}, 5).size() == 10);
-    CHECK(seats({1200, 900}, 11).size() == 8);
-    // Cut by less than a fifth: used only when the whole ones are not enough.
-    const render::Size little{1580, 900};
-    CHECK(seats({1600 - (2 * (all[0].x - (all[0].w / 2) + 8)), 900}, 5).size() == 10);
-    CHECK(seats({1600 - (2 * (all[0].x - (all[0].w / 2) + 8)), 900}, 11).size() == 12);
-    CHECK(seats(little, 5).size() == 12);
+    const auto seats = [&](render::Size area) { return ui::seen_windows(all, ui::place_hall(kWide, area), area); };
+    CHECK(seats(kWide) == all);
+    // The edge of a narrower window cuts a tenth of the outermost pair off: still seats, at their new places.
+    const std::int32_t left = all[0].x - (all[0].w / 2);
+    const std::vector<render::PictureWindow> little = seats({kWide.w - (2 * (left + (all[0].w / 10))), kWide.h});
+    REQUIRE(little.size() == 12);
+    CHECK(little[0].x < all[0].w / 2);
+    // Three tenths: nobody sits there. A much narrower window loses one pair after the other.
+    CHECK(seats({kWide.w - (2 * (left + (all[0].w * 3 / 10))), kWide.h}).size() == 10);
+    CHECK(seats({1200, 900}).size() == 8);
 }
 
 TEST_CASE("own pictures: eleven voters sit at once in the original's order", "[ui][own]") {

@@ -57,11 +57,10 @@ struct HallPlace {
 // height; the sides are then left (HallPainter fills them with its mirror image, which gets dark).
 [[nodiscard]] HallPlace place_hall(render::Size picture, render::Size area);
 
-// The windows that are seen there, in the order of the seats: whole ones only when they are enough for all voters,
-// else also those of which at least four fifths are seen.
+// The windows that are seen there, in the order of the seats. The edge of the area may cut off a little: a window
+// counts while at least four fifths of it are seen (the outermost ones of a 16:9 picture on a 16:10 screen).
 [[nodiscard]] std::vector<render::PictureWindow> seen_windows(const std::vector<render::PictureWindow>& windows,
-                                                              const HallPlace& place, render::Size area,
-                                                              std::size_t voters);
+                                                              const HallPlace& place, render::Size area);
 
 // What stands in the hall at one moment.
 struct HallShow {
