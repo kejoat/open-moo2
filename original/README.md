@@ -128,7 +128,7 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   (tech/item, race, star, ship, leader names of all languages) at run time and reports every game name found in the
   added lines of a diff, in a plain text or in files; it holds no game texts itself, tests in `tools/tests/test_check_game_texts.py`.
   Run before every push: `git diff origin/main | py -3 -I original/tools/check_game_texts.py` (exit 1 on hits). Commit messages and texts of issues go in as they are: input that does not begin like a diff is
-  checked line by line (`--text` forces that, #474). Replace
+  checked line by line (`--text` forces that, #474); an empty input or one that never ends is an error, exit 2 (#541). Replace
   names by the neutral id, e.g. `tech #N` = index in the tech name table, `hull class K`, `race K`; ordinary words that
   also are names go into `tools/check_game_texts_ignore.txt`). Since #179 it also reads the 22 custom-race pick, stat-group and government names from the player's own `RACESTUF` / `CUSTMSTR` entries and reports them in lower case and inside identifiers (words of the ignore file marked `exact:` only in the capitalised spelling). Not covered: dialog texts.
 - **Texts, records, sound, music** (#51, specs [`lbx-text.md`](../docs/re/formats/lbx-text.md),
