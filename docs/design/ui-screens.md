@@ -209,8 +209,8 @@ leave. The pointer on a slider prints the mood word. AUDIENCE, REPORT, DECLARE W
 (DIPLOMAT.LBX room and hologram frames drawn over each other into one frame buffer per step, the texts with their placeholders), free
 draw function `draw_audience` with `AudienceState` (frame, highlighted entry); the screen clock (`tick`) plays the 38 entrance frames
 once and then loops the 32 hologram frames. `ui::ReportScreen` (RE: [`../re/diplomacy-report.md`](../re/diplomacy-report.md)): view
-`sim::ReportView` (`save::to_report_view`), `load_report_art`, `draw_report`; the left panel is pixel-equal, the technology lists and
-the detail box are open. Both open from the diplomacy screen: the AUDIENCE and REPORT buttons choose a mode (`RacesMode`), a click on a
+`sim::ReportView` (`save::to_report_view`), `load_report_art`, `draw_report`; pixel-equal, with the reported
+empire's spies at the viewer since #903. Both open from the diplomacy screen: the AUDIENCE and REPORT buttons choose a mode (`RacesMode`), a click on a
 portrait in the mode runs `RacesScreen::set_audience_handler` / `set_report_handler`; start options `--audience N` and `--report N`.
 Data-gated tests `tests/ui/audience_screen_data_test.cpp` (`OPENMOO2_AUDIENCE_CASES`) and `report_screen_data_test.cpp`
 (`OPENMOO2_REPORT_CASES`).

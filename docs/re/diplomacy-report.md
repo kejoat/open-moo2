@@ -16,6 +16,8 @@ in the code only; *hypothesis* = a guess.
 **Part 3 (2026-12-17, #189): the panel fill is drawn** and pixel-equal with 8 captures of 3 saves everywhere except the list text and the detail box
 (section "Panel fill"); what remains of the right half: the list text, the detail box (name, picture, description).
 
+**Part 7 (2026-12-24, #903): the active spies line with spies**, verified in English and German (section "Part 7").
+
 **What the remake does today:** the whole **left panel** (portrait with its frame, leader name, title, active spies line, alliances and
 wars block) is pixel-equal to the captures; the header, the arrows and the tabs are drawn at the verified places; **the right half is drawn too since part 5** (the technology list of the tab, the detail box with its picture and description).
 The screen opens from the AUDIENCE-like REPORT mode (a click on REPORT, then on a portrait) and
@@ -33,7 +35,7 @@ with the start option `--report N` (empire number N, needs `--load`); RETURN, Es
 - `RACES.LBX` **32 + race**: the empire's portrait at **(70, 28)**, 76 x 88, in the screen's palette; the frame around it is the two rings of
   the diplomacy screen (outer ring on the picture's edge, inner ring one pixel inside) in the empire's colour with **the same palette
   indices** (67 139 147 38 61 95 106 47 and 70 138 149 35 59 96 110 49); the four corner pixels are **not** special here. `RACES.LBX`
-  **46 + race** (the spy icon) is loaded too, for the active spies line (*verified* 2026-12-24).
+  **46 + race** (28 x 28, the spy icon of the reported empire) stands in the active spies line, once for each spy (Part 7).
 
 ## Texts
 
@@ -45,7 +47,7 @@ of the plates), slot 1 = 185, slot 2 = 184 (the greens).
 | header | BILLTEXT 6 | 4 | centred at x 416, top 31 |
 | leader name | the player record's name | 3 | centred at x 106, top 142 |
 | title | first word: E string 616 + byte +0x27 (0..6); second word: E string 623 + byte +0x28 (0..5); the human player (byte +0x28 = 100) has the first word only | 4 | two lines (a line feed between the words), squeezed to 164 x 42 like the other texts of the plates (0x10AB39), lines centred at x 106, the block centred at y 188, pitch 17 |
-| active spies | BILLTEXT 28 when none, messages 0x4B for one and 0x4A for more with the number, over one icon for each (`RACES.LBX` 46 + the reported empire's race). They are **the reported empire's spies at the viewer** (its byte +0xE57 + viewer, low six bits; *verified* DOSBox 2026-12-24, also #903) | 3 | centred at x 106, top 222, squeezed to 164 (0x10ABDE): the German text is wider and gets narrower blanks (verified 2026-12-19) |
+| active spies | BILLTEXT 28 when none, 0x4B for one, 0x4A for more (the code 0x82 in it is the number); whose spies: Part 7 | 3, with spies 2 | centred at x 106, top 222, squeezed to 164 (0x10ABDE): the German text is wider and gets narrower blanks (verified 2026-12-19) |
 | alliances / wars block | BILLTEXT 31 and 32 (labels), 29 and 30 ("none"), the races' names (of the player records, *verified* 2026-12-23; not the string table's) one per line; labels and lists in a block of lines with an empty line between, the block centred at y 376 | 4 | centred at x 107, top 334 for five lines (pitch 17) |
 
 Which empires are listed (*verified* DOSBox 2026-12-24, 0x10A6C0): every other empire whose treaty byte in the reported empire's
@@ -160,3 +162,16 @@ Captures of save d1 (empire 1), headless, English 1.31, instance 96. *Verified* 
 - **Pulse:** palette entry 191 shows (VGA 6-bit) red 9..39, green = red + 23, blue = (red - 9) * 7 / 30 **rounded** (six of the captured colours fit only so) over seven captures (8-bit: 36,130,0 to 158,251,28); the remake runs a triangle wave
   over this range in the original's steps (`list_pulse_red`, #277): red goes in steps of 8 between 8 and 40 and is set one inside the end where it would pass it, so it shows only
   9, 17, 25, 33, 39, 31, 23, 15 and again, one step in two ticks of the 18.2 Hz clock, a round in 0.88 s (*verified* DOSBox 2026-12-24: the palette entry read against the clock, 36 changes).
+
+## Part 7 (2026-12-24, #903): the active spies line
+
+- **Whose spies:** those of the **reported empire at the viewer**, never the viewer's own at that empire, nor those either keeps at home. The routine reads `spies[viewer]` of the
+  reported empire's record (+0xE57, low six bits; [`espionage.md`](espionage.md) section 1); the viewer is the current player (global 0x19199C), so several people at one computer
+  each read about the spies at themselves. The number is exact and nothing hides it: spies in the hide mode are counted, too. The mode is not shown.
+- *Verified (run)*, a game the original's own turn code had played for 195 turns (routine oracle, idle human; no spies set by hand): two computer empires had sent 2 and 12 spies to the human,
+  who had none anywhere. Loaded in DOSBox, the reports say 2 and 12.
+- *Verified (run)*, a changed save with another number in every direction (theirs at him 1, 2, 63, 0, his at them 5, 0, 7, 9, at home 21 and 11 to 14) and one with theirs 5, 6, 10, 40 and
+  his 1, 63, 2, 0: always theirs. A real game reaches all of them: a computer player sends up to 63 of its spies to one empire (espionage.md section 10).
+- **Icons** (record 0x17BF43, filled by 0x10CE64, step from 0x10CDD8, drawn by 0x10CFD7): picture 46 + race of the reported empire at (24, 216), one for each spy, the step
+  between two of them `min(28, (164 - 28) / (n - 1))`: side by side up to five, 27 pixels for six, 2 for 63. The row begins at the left edge and is not centred.
+- **Words** over the icons, font 2 (font 3 only for "none"), centred at x 106, top 222. Pixel-equal in English and German for 0, 1, 2, 5, 6, 10, 12, 40 and 63 spies.
