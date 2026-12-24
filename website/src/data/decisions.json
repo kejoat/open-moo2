@@ -28,28 +28,6 @@
 			"why": "You feel that you come closer, and the map stays clear in every size of galaxy."
 		},
 		{
-			"id": "Q74",
-			"when": "later",
-			"issue": 705,
-			"title": "New game: how does the window show a random number of empires?",
-			"asked": "2026-12-24",
-			"about": "One of your ten ideas; built, in the Remake only. After the last number comes one step more: a random number from 2 up to as many as the galaxy has room for. The game never tells the number, you find it out by meeting the others.",
-			"pictures": [
-				{ "title": "The window of a new game", "note": "The same moment, German data, a galaxy of medium size.", "images": [
-					{ "file": "q74-1.webp", "label": "a: question mark and \"? Players\"", "alt": "Window of a new game with a question mark of stone in place of the number of players", "width": 640, "height": 480 },
-					{ "file": "q74-2.webp", "label": "b: question mark and the limits", "alt": "The same window with 2-13 below the question mark", "width": 640, "height": 480 },
-					{ "file": "q74-3.webp", "label": "c: no number in the picture", "alt": "The same window with the landscape only", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "A question mark of stone, below it \"? Players\"", "means": "It looks like the other numbers and is understood at once. This is built." },
-				{ "key": "b", "name": "The same question mark, below it \"2-13 Players\"", "means": "The limits stand there too, but they are already in the line between the two buttons." },
-				{ "key": "c", "name": "The landscape without a number, below it \"? Players\"", "means": "Quieter, but the picture looks as if something were missing." }
-			],
-			"recommend": "a",
-			"why": "It is understood at once, and the limits are not said twice."
-		},
-		{
 			"id": "Q73",
 			"when": "later",
 			"issue": 23,
@@ -388,6 +366,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S95", "issue": 705, "date": "2026-12-24", "title": "New game: a random number shows its limits, and the field between the buttons goes", "decision": "The question mark of stone with the limits below it, for example 2-13 Players. The dark field with a sentence between Cancel and Accept is taken out of this window; the original has none.", "effect": "The window looks like the original again. What the sentence said (how many empires have room, why the number went down) stands in the explanation under the mouse pointer." },
 		{ "id": "S94", "issue": 600, "date": "2026-12-24", "title": "Seamless zoom: stars, nebulae and icons grow with the map", "decision": "Tried by the owner: the zoom shall not only widen the space between the stars. Stars, nebulae and everything else on the map grow and shrink evenly with it, names stay readable.", "effect": "It feels like coming closer. Pictures of how strongly things grow come as a new question; the zoom stays a setting that is off at first." },
 		{ "id": "S93", "issue": 538, "date": "2026-12-24", "title": "Main menu and game menu of the Remake: they fit as they are built", "decision": "The main menu with Campaign, Options and Mods in a row each and the wider game menu stay as they are built, compared enlarged with the original.", "effect": "The menus come with batch 135. Words and letters can still be changed at any time." },
 		{ "id": "S92", "issue": 632, "date": "2026-12-24", "title": "13 empires, score page: one row, side by side where there is room, else like cards", "decision": "Up to twelve beaten empires stand in one row. On a wide window the page is longer and the pictures stand side by side; only where the room does not suffice, as on a 4:3 screen, they overlap like cards.", "effect": "Built that way already: from Full HD on nothing overlaps." },
