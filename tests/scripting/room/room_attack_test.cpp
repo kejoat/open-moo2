@@ -12,6 +12,7 @@
 #include "../../stack_depth.hpp"
 #include "../attack_scripts.hpp"
 #include "../fake_campaign.hpp"
+#include "compile_attacks.hpp"
 #include "openmoo2/scripting/lua_engine.hpp"
 
 using Catch::Matchers::ContainsSubstring;
@@ -87,6 +88,19 @@ TEST_CASE("script room: memory and depth are limited", "[scripting][room][securi
     const std::size_t used = openmoo2::test::stack_used(&reserved);
     INFO("stack " << used << " of " << reserved);
     CHECK((reserved == 0 || used < reserved / 4 * 3));
+}
+
+TEST_CASE("script room: texts that are hard to compile end soon", "[scripting][room][security]") {
+    const auto engine = make_lua_engine();
+    for (const auto& [name, script] : scripting::test::compile_attacks()) {
+        REQUIRE(script.size() <= kMaxScriptBytes);
+        const auto begin = std::chrono::steady_clock::now();
+        const EngineResult result = engine->load(script, Limits{});
+        const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - begin;
+        INFO(name << ": " << to_string(result.fault) << ", " << result.message << ", " << seconds.count() << " s");
+        CHECK(seconds.count() < 20.0);
+        CHECK(result.message.size() < 700);
+    }
 }
 
 TEST_CASE("script room: broken texts and patterns are errors", "[scripting][room][security]") {
