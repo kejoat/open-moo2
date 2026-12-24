@@ -74,6 +74,8 @@ struct TacticalOptions {
     bool planet_range = false;
     // fix.combat.jump_reach: a jump goes 20 squares at most, whatever the ship's speed; farther away the ship flies.
     bool jump_reach = false;
+    // fix.combat.jump_breaks_beam: holding beams let go after a jump out of their reach, as after a flight.
+    bool jump_breaks_beam = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 

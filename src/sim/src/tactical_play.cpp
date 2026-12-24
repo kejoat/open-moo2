@@ -1167,6 +1167,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
         S.w8(i, sf::grid_y, y & 0xFF);
         s_.moving = -1;
         s_.current = i;
+        release_far_beams(i);
         OPENMOO2_LOG_DEBUG("sim", "move: ship {} jumps to {},{}", i, x, y);
         return 0;
     }
