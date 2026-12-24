@@ -146,8 +146,9 @@ class: score < -75 -> 0 (flat refusal), < -50 -> 2 (refusal), < 0 -> 1 (reluctan
 ```
 
 Every evaluation (accepted or not) lowers all four components of the AI's view of the asker by 10 and component `comp` by a further random value
-(`comp` 0 or 1: rnd(30) + 20; 2: rnd(50) + 20; 3: rnd(50) + 50). The officer value is the largest of `10 x (level + 1)` or `15 x (level + 1)` (by two officer flag bits, *hypothesis*) over the empire's
-officers (callee 0xE5E09, injected in the model and in the oracle check).
+(`comp` 0 or 1: rnd(30) + 20; 2: rnd(50) + 20; 3: rnd(50) + 50). The officer value is the largest of `10 x (level + 1)` (skill bit 0x10 of the record's word +0x26) or
+`15 x (level + 1)` (bit 0x20, which goes first) over the empire's leaders of both kinds with status 0 or 1, also one who is still on his way; no other of the 64 skill bits counts
+(callee 0xE5E09, *verified* oracle 2026-12-24: every bit at three levels, five states; injected in the model and in the older check).
 
 **5.2 Personality value.** `temper(a, b)` (53E96) = 6 instead of 4 while `provoked[a][b] == 1`, else the personality byte. Tables by value: see
 [`rule-tables.md`](rule-tables.md) section 2.1j (`temper_*`): relation bias, treaty protection turns; `reward_pct` (0x178DA4: 0 5 5 10 15 20 0)
@@ -186,9 +187,10 @@ the counter by 1 (at least 0, both sides), else the event is forgotten. The coun
 messages (6.6).
 
 **6.2 Scare events (`scare_events`, 0x25C7C, verified (oracle)).** Only on turns where `stardate - 35000` is even. For two AIs `i`, `j`
-without peace or alliance, with `+0x60C` of `j` above 0 and `+0x60C` of `i` above `3 x (galaxy size + 1)` (a strength count that the
-planners compare; *hypothesis*: fleet size): on 1 draw in 4 an event of kind 8 about `i` on `j` with amount
-`(rnd(4) x ((limit - count) / (galaxy size + 6 - difficulty)) / 3) x 4 / 2` (negative; integer division toward zero).
+without peace or alliance, with `+0x60C` of `j` above 0 and `+0x60C` of `i` above `3 x (galaxy size + 1)`: on 1 draw in 4 an event of kind 8 about `i` on `j` with amount
+`(rnd(4) x ((limit - count) / (galaxy size + 6 - difficulty)) / 3) x 4 / 2` (negative; integer division toward zero). `+0x60C` is the number of the empire's **colonies with 5 or more
+people** (*verified* oracle 2026-12-24, 0xE2B31: all colonies of an empire at 4 people give 0, at 5 people their number; without its ships it stays the same). So the others mind an
+empire that settles much; its fleet has no part in it. (An earlier guess here said fleet size; that is +0x5EA, the sum of `1 << hull class`.)
 
 **6.3 AI-AI treaties (`ai_treaties`, 0x2552D, verified (oracle)).** Per ordered pair of AIs without race pick `+0x8B2`: a 1-in-
 `250 - 40 x difficulty` draw, with contact, starts the check (otherwise nothing, not even the penalties below). When the pair is not
@@ -235,8 +237,9 @@ components -190 / -120 after the +10 recovery).
 
 **6.5 Peace ending (`ai_peace`, 0x2670A, verified (oracle)).** For two AIs at (limited) war that have met: with `c` = the number of
 humans the first AI is at war with (besides the other), the war ends when `90 - 15 x difficulty - 20 c` is below the war length (`+0x717`).
-The choice of a partner who brokers the peace (`peace_partner`, 0x27A3D, ported in part 3, 6.8) returns -1 (human, earlier than turn 150, or a failed
-roll) for a plain `make_peace(j, i)`; otherwise two message screens open instead (stubbed in the check). **verified (run)** (2026-12-15): two AIs at war with war length 200
+First comes the test whether the AI **gives up** (`peace_partner`, 0x27A3D, 6.8; the name is from the time when it was taken for the choice of a broker): -1 (human, earlier than
+turn 150, or a failed roll) means a plain `make_peace(j, i)`; any other answer is the empire it surrenders to (0xE4D06, then event slot 34), and its
+colonies, ships and technologies go over in the same turn (step order: [`turn-sequence.md`](turn-sequence.md)). **verified (run)** (2026-12-15): two AIs at war with war length 200
 made peace in the next turn end (treaty 3 on both sides, bond 30, war length 201 from the turn-begin tick).
 
 **6.6 AI messages to the human (`ai_messages`, 0x4EB06, verified (oracle)).** The model ports the chooser 0x4EB06
@@ -305,11 +308,12 @@ Per AI `i` and human `j` that have met, with no message queued yet (`message` = 
   value is the cost of the tech's research field (x 1000 for techs of kind 0x27), higher wins, equal values keep the first; both sides need one. The gain routine is the
   research model's. **verified (run)** (2026-12-15, start save, difficulty poked to 4, attitude 0x7F, contact and one tech per AI poked): AIs 1 and 2 (stardate 35001 mod 5 = 1)
   swapped their techs in the next turn end; the pair 3/4 did not (not their index).
-- **Peace partner `peace_partner` (0x27A3D)**: -1 for humans and before turn 150 (stardate - 35000 < 150). Two ratios: the AI's population in percent of the largest other
+- **To whom an AI surrenders, `peace_partner` (0x27A3D)**: -1 for humans and before turn 150 (stardate - 35000 < 150). Two ratios: the AI's population in percent of the largest other
   population, and its mean power value about the empires it knows in percent of it; when either is below 26 the score starts at 5 and is scaled by (26 - ratio) / 12
-  per ratio; the other score is s^2 x 100 / (pop + s)^2 with s = the sum of +0x6FF of the AI (16 bit); the larger counts. The AI looks for a partner only when rnd(100) is not
-  above the score: the largest-population AI it has met, not at war with it, no human, and not tied by the council vote relation (+0xE72, *hypothesis*: Galactic Council
-  vote); then fall-backs that look for a *smaller* population starting from 0 (so only a negative one could win; kept) and, on difficulty below 3, the largest of all it has met.
+  per ratio; the other score is s^2 x 100 / (pop + s)^2 with s = the sum of +0x6FF of the AI (16 bit); the larger counts. The AI gives up only when rnd(100) is not
+  above the score: to the largest-population AI it has met, not at war with it, no human, and allowed by 0xE4CD2: the AI itself has not surrendered yet (its own +0xE72 is
+  -1) and the other one has not surrendered to it. An empire that has given up to a third one can still be chosen. (*Verified* oracle 2026-12-24: 16 pairs of values; the vote at
+  the council, +0xE71, plays no part); then fall-backs that look for a *smaller* population starting from 0 (so only a negative one could win; kept) and, on difficulty below 3, the largest of all it has met.
 
 **6.9 The AI asks the human; the audience answer (part 3b, #110; verified (oracle) 2026-12-15).** Model: `ai_ask_human` (0x53EDB) with its helper
 `ask_choice` (0x544A1), and `audience_answer` (0x5272D), all in `diplomacy_talk.py`. Check: `check_diplomacy_talk.py`, cases `ask`, `askall`, `audience`

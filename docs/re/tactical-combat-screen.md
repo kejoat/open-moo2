@@ -35,7 +35,7 @@ resolver runs ([`combat.md`](combat.md) section 9). A screen redraw increments t
 | Map | x 0..639, y 0..350 (the clip rectangle of every map draw) | 32 x 18 cells of 20 x 20 pixels; the cell (x, y) has its top-left corner at ((x - view x) * 20, (y - view y) * 20) |
 | Panel | picture `COMBAT.LBX` 0 (640 x 129) at (0, 351) | frame, the tab row, the buttons and the radar background; its holes show what was drawn before |
 
-The view's top-left cell (words 0x1918f0, 0x1918f2) is clamped to 0..49 (x) and 0..50 (y) by the scroll routine (*static*). Ship
+The view's top-left cell (words 0x1918f0, 0x1918f2) is clamped to 0..49 (x) and 0..50 (y) by the scroll routine and by the jump to a place (0x49a41, 0x49d09; the right edge reached in a capture). Ship
 positions are bytes (cells); the largest seen is 65. The battle grid (word array 0x1849a8, 68 words per x column) marks the
 cells that hold a ship (the value 2000 = empty).
 
@@ -54,9 +54,10 @@ The screen is cleared to **palette index 1 (black)** first. The offsets
 centred the view they are the view cell times 20 (layer 1), 80 (layer 2) and 160 (layer 3), taken modulo 640 / 480**
 (*verified* in two battles: view (9, 25) gives 180, 20, 80, 80, 160, 160). When the player scrolls they change with the
 history, not with the view alone: after the pointer scrolled from view (9, 25) to (49, 25) the layers read 20, 20, 80, 80, 160,
-160 (the x steps are not simply +-20 / 80 / 160 per cell: the scroll routines 0x49a41 and 0x49d09 change layer 1 by 10, layer 2
-by 40 and layer 3 by 80 per step with `sign * 0x14 / 2` and friends, then wrap) and after a corner-slam to (0, 0) 230, 130, 280,
-40, 560, 80. The rule of the scroll steps is *hypothesis* (open); the remake takes the offsets as given.
+160, and after a corner-slam from (9, 25) to (0, 0) 230, 130, 280, 40, 560, 80. **Rule:** a jump of the view (0x49d09) adds 20, 80 and 160 per cell; the pointer at the edge
+(0x49a41) moves each layer **once per pass, however many cells the pass moves** (1, 1, 2, 2, then 3 cells), by 10, 40 and 80 pixels and **the other way round** (view to the right:
+offset smaller). *Verified*: both recordings follow from it in all twelve numbers (16 passes for 40 cells; 5 and 11 passes for 9 and 25 cells). The remake does the same
+(`TacticalBattle::scroll_view`).
 
 ## Palette (verified)
 

@@ -62,8 +62,12 @@ both: trade `+0x5A4[o]` = -(half the smaller colony counter `+0x5A2`), `+0x5B4[o
 100 / 150 / 175 by government 0..3 / 4 / 5, +50 with the trade pick `+0x8B7`, + the best officer bonus of skills 50 / 51
 (10 or 15 times level + 1)) / 100; research `+0x5C6[o]` = -(half the smaller research counter `+0x5C4`), `+0x5D6[o]` = that half
 scaled by the government (0 half, 1 three quarters, 4 one and a half, 5 one and three quarters, else unchanged). Then both
-empires' sums are recalculated (the economy port's player stats). The flux event halves the trade base once more
-(*static*, not modelled: it needs the event's star).
+empires' sums are recalculated (the economy port's player stats).
+
+**Pirates halve the trade** (*verified* oracle 2026-12-24, 0x101B3C with 0x2346E): while the pirates' event (slot 14, [`events.md`](events.md)) is in state 2, 4 or 6 and one of the two
+empires has a colony at its star (star +0x38), the base of a **trade** treaty is halved once more, at the signing and in every turn (step 19): 20 becomes 10 for both
+partners, all trade treaties of the empire at that star are hit, a treaty between two others is not, and no other event slot does it. Research treaties are not touched. The amount drops at
+once and grows back by a fifth a turn when the pirates are gone. (Until 2026-12-24 this line said the flux event. Our program does not do it: #921, faults.)
 
 ## Ending a treaty (*verified* for trade, research, tribute, pact and alliance)
 
