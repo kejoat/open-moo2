@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
@@ -135,4 +136,69 @@ TEST_CASE("F11 and Alt+Enter switch full screen in the window and reach no scree
     CHECK(window.display().window_size() == before);
     CHECK(press(SDLK_RETURN, SDL_KMOD_NONE, false) == 1);
     CHECK_FALSE(window.display().full_screen());
+}
+
+TEST_CASE("the number pad: digits with Num Lock, cursor keys without, as SDL reports the presses (#810)",
+          "[platform][keys]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false});
+    (void)window.poll_events();
+    // One press as SDL hands it over, as the key the screens get.
+    const auto press = [&](SDL_Keycode key, SDL_Keymod mod) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_KEY_DOWN;
+        e.key.key = key;
+        e.key.mod = mod;
+        REQUIRE(SDL_PushEvent(&e));
+        std::vector<ui::InputEvent> keys;
+        for (const platform::Event& got : window.poll_events()) {
+            if (got.type == platform::EventType::key_down) {
+                keys.push_back(app::key_event(got.key, got.modifiers));
+            }
+        }
+        REQUIRE(keys.size() == 1);
+        return keys.front();
+    };
+    // With Num Lock the pad is the row of digits above the letters.
+    const SDL_Keycode digits[] = {SDLK_KP_0, SDLK_KP_1, SDLK_KP_2, SDLK_KP_3, SDLK_KP_4,
+                                  SDLK_KP_5, SDLK_KP_6, SDLK_KP_7, SDLK_KP_8, SDLK_KP_9};
+    for (int i = 0; i < 10; ++i) {
+        CAPTURE(i);
+        const ui::InputEvent got = press(digits[i], SDL_KMOD_NUM);
+        CHECK(got.key == ui::Key::character);
+        CHECK(got.character == static_cast<char>('0' + i));
+        CHECK(press(static_cast<SDL_Keycode>('0' + i), SDL_KMOD_NUM).character == got.character);
+    }
+    CHECK(press(SDLK_KP_PERIOD, SDL_KMOD_NUM).character == '.');
+    // Without it (or with Shift, which turns Num Lock round) the pad is the block of cursor keys; 5 and 0 are nothing.
+    const std::pair<SDL_Keycode, ui::Key> moves[] = {
+        {SDLK_KP_7, ui::Key::home},  {SDLK_KP_8, ui::Key::up},        {SDLK_KP_9, ui::Key::page_up},
+        {SDLK_KP_4, ui::Key::left},  {SDLK_KP_6, ui::Key::right},     {SDLK_KP_1, ui::Key::end},
+        {SDLK_KP_2, ui::Key::down},  {SDLK_KP_3, ui::Key::page_down}, {SDLK_KP_PERIOD, ui::Key::del},
+        {SDLK_KP_5, ui::Key::other}, {SDLK_KP_0, ui::Key::other}};
+    for (const auto& [key, meant] : moves) {
+        CAPTURE(key);
+        CHECK(press(key, SDL_KMOD_NONE).key == meant);
+        CHECK(press(key, SDL_KMOD_NUM | SDL_KMOD_LSHIFT).key == meant);
+    }
+    // These do not care about Num Lock.
+    for (const SDL_Keymod num : {SDL_KMOD_NUM, SDL_KMOD_NONE}) {
+        CHECK(press(SDLK_KP_ENTER, num).key == ui::Key::enter);
+        CHECK(press(SDLK_KP_PLUS, num).character == '+');
+        CHECK(press(SDLK_KP_MINUS, num).character == '-');
+        CHECK(press(SDLK_KP_DIVIDE, num).character == '/');
+        CHECK(press(SDLK_KP_MULTIPLY, num).key == ui::Key::other);  // no key of any screen
+    }
+    // The block of cursor keys of its own stays what it is, whatever Num Lock says.
+    CHECK(press(SDLK_LEFT, SDL_KMOD_NUM).key == ui::Key::left);
+    // Alt with the pad's Enter is full screen, no key of a screen.
+    SDL_Event e{};
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.key = SDLK_KP_ENTER;
+    e.key.mod = SDL_KMOD_LALT | SDL_KMOD_NUM;
+    REQUIRE(SDL_PushEvent(&e));
+    for (const platform::Event& got : window.poll_events()) {
+        CHECK(got.type != platform::EventType::key_down);
+    }
+    CHECK(window.display().full_screen());
 }
