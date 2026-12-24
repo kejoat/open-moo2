@@ -6,8 +6,9 @@ import data from '../data/comparison.json';
 import { langOf } from '../data/site';
 import { ISSUES } from '../data/status';
 import { rowState } from '../lib/issue-rules';
+import { page } from '../lib/paths';
 
-interface Row { n: number; see: string; when: string; want: string; kind: string; source: string; state: string; note?: string; issue?: number; done?: string; reason?: string }
+interface Row { n: number; see: string; when: string; want: string; kind: string; source: string; state: string; note?: string; issue?: number; done?: string; reason?: string; fixes?: string[] }
 interface Idea { n: number; what: string; gain: string; kind: string; state: string; issue?: number; done?: string; reason?: string }
 interface Props { part: 'faults' | 'ideas' }
 const { part } = Astro.props;
@@ -61,6 +62,8 @@ const IDEA: Record<string, string> = de
 												<span class={`cmp-s cmp-${r.state}`}>{name(r.state)}</span>
 												{(r.state === 'dropped' ? r.reason : r.note) && <small>{r.state === 'dropped' ? r.reason : r.note}</small>}
 												{r.issue && <a href={`${REPO}${r.issue}`}>#{r.issue}</a>}
+												{/* what we know about it: its entry in the register (#661) */}
+												{r.fixes?.map((id) => <a href={`${page(de ? 'de' : 'en', '/remake/bug-fixes/')}#${id}`}>{de ? 'mehr dazu' : 'details'}</a>)}
 											</td>
 										</tr>
 									))}
