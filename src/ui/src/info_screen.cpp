@@ -197,7 +197,8 @@ std::shared_ptr<const formats::PaletteEntry> pointer_from(const render::Sprite& 
 }  // namespace
 
 // Loads everything the screen draws; the first failure is the error, the pictures are made last.
-Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& assets, const sim::InfoView& view) {
+Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& assets, const sim::InfoView& view,
+                                                                    std::span<const SummaryRow> own_rows) {
     auto art = std::make_shared<InfoArt>();
     std::string error;
     const auto keep = [&](const std::string& what) {
@@ -302,7 +303,7 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
     known.fill(true);  // the page lists only the viewer's own technologies
     keep(load_technology_lists(assets, view.tabs, known, art->technology));
     if (art->fonts) {
-        keep(info::load_summary(assets, view, *art));
+        keep(info::load_summary(assets, view, own_rows, *art));
     }
     keep(info::load_reference(assets, *art));
     if (!error.empty()) {

@@ -131,7 +131,8 @@ int chosen_message(const InfoState& state) {
 }  // namespace
 
 // Loads the heading and the turn's messages; returns the first error.
-std::string load_summary(Assets& assets, const sim::InfoView& view, InfoArt& art) {
+std::string load_summary(Assets& assets, const sim::InfoView& view, std::span<const SummaryRow> own_rows,
+                         InfoArt& art) {
     auto heading = assets.language_message("BILLTEXT.LBX", kMsgHeading);
     auto none = assets.language_message("BILLTEXT.LBX", kMsgNone);
     if (!heading || !none) {
@@ -153,6 +154,12 @@ std::string load_summary(Assets& assets, const sim::InfoView& view, InfoArt& art
         InfoListEntry entry;
         entry.text = std::move((*lines)[k]);
         entry.colony = view.messages[k].colony;
+        art.summary.messages.push_back(std::move(entry));
+    }
+    for (const SummaryRow& row : own_rows) {
+        InfoListEntry entry;
+        entry.text = row.text;
+        entry.colony = row.colony;
         art.summary.messages.push_back(std::move(entry));
     }
     OPENMOO2_LOG_TRACE("ui", "turn summary loaded: {} messages", art.summary.messages.size());

@@ -6,12 +6,14 @@
 // about.
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
@@ -38,6 +40,12 @@ struct SummaryRowPlace {
 };
 // The pages of rows with these numbers of text lines.
 [[nodiscard]] std::vector<SummaryRowPlace> place_summary_rows(const std::vector<std::size_t>& line_counts);
+
+// The row about colonists on their way (#702, the Remake's own words): `turns` turn ends from `stardate` (x 10) on. The
+// planet's name comes in the game's letters, `date_separator` as the map writes the date. Without a colony there the
+// colonists would be lost, so the row says it.
+[[nodiscard]] std::string settler_row(const std::string& planet, int count, int turns, std::int64_t stardate,
+                                      char date_separator, bool colony_there, Language language);
 
 // The list of what happened in the last turn.
 class TurnSummaryScreen final : public Screen {

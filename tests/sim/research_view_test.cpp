@@ -257,3 +257,64 @@ TEST_CASE("research box list: a chain that never ends is an error", "[sim][resea
     REQUIRE_FALSE(v);
     CHECK(v.error().find("column 1") != std::string::npos);
 }
+
+// #703: the figure beside the points is the one the turn draws with.
+TEST_CASE("research box: the chance of every project is the draw at the end of the turn", "[sim][research]") {
+    World w = start_world();
+    constexpr int kPoints = 0xAC;
+    const auto v = w.view();
+    REQUIRE(v);
+    const auto slot =
+        static_cast<std::size_t>(std::ranges::find_if(v->slots, &sim::ResearchSlot::present) - v->slots.begin());
+    REQUIRE(slot < v->slots.size());
+    const std::int32_t cost = v->slots[slot].cost;
+    const auto chance = [&](std::int32_t collected, int points) {
+        w.accumulated(static_cast<std::uint32_t>(collected));
+        w.s.players.w16(0, kPoints, points);
+        return sim::research_chances(w.s, 0, *v)[slot];
+    };
+    CHECK(chance(0, 0) == 0);
+    CHECK(chance(cost - 10, 10) == 0);  // the cost itself is not enough
+    CHECK(chance(cost - 10, 11) >= 1);  // one point more is
+    CHECK(chance(cost, cost / 2) == 50);
+    CHECK(chance(cost, 3 * cost) == 100);
+    CHECK(sim::research_chances(w.s, 5, *v) == std::array<std::optional<int>, sim::kResearchColumns>{});
+
+    // The turn's own check with the same numbers: it draws 1 to 100 and compares with the chance.
+    w.accumulated(static_cast<std::uint32_t>(cost));
+    w.s.players.w16(0, kPoints, cost / 4);
+    w.target(v->slots[slot].field, v->slots[slot].lines[0].app);
+    const int percent = sim::research_chances(w.s, 0, *v)[slot].value_or(-1);
+    int done = 0;
+    for (std::uint32_t seed = 1; seed <= 400; ++seed) {
+        sim::ResearchState s = w.s;
+        s.rng = sim::Rng{seed};
+        sim::Rng same{seed};
+        const bool expected = static_cast<int>(same.rnd(100)) <= percent;
+        const auto drawn = sim::Research(s, w.t).check_breakthrough(0);
+        REQUIRE(drawn.has_value());
+        CHECK(*drawn == expected);
+        done += *drawn ? 1 : 0;
+    }
+    CHECK(done > 0);
+    CHECK(done < 400);
+}
+
+// The box shows a repeatable field one step dearer than the turn counts it: the chance follows the turn (#678 for the
+// turns).
+TEST_CASE("research box: the chance of a repeatable field uses the cost of the turn", "[sim][research]") {
+    World w = start_world();
+    for (std::int32_t f = w.t.column_chain_start[0]; f != 0 && f < 75;
+         f = w.t.field_next[static_cast<std::size_t>(f)]) {
+        w.field_state(static_cast<std::size_t>(f), 3);
+    }
+    w.field_state(75, 2);
+    w.completions(75, 2);
+    w.accumulated(40000);
+    w.s.players.w16(0, 0xAC, 2000);
+    w.target(75, 75 + 0x81);
+    const auto v = w.view();
+    REQUIRE(v);
+    CHECK(v->slots[5].remaining == 5000);
+    CHECK(sim::research_chances(w.s, 0, *v)[5] == 20);  // 42000 of 35000
+}

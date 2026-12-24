@@ -40,6 +40,22 @@ TEST_CASE("turn summary: rows are placed and paged like the original's", "[ui][m
     CHECK(ui::place_summary_rows({}).empty());
 }
 
+// #702
+TEST_CASE("turn summary: the row about colonists on their way names number, planet, turns and date", "[ui][messages]") {
+    using ui::settler_row;
+    CHECK(settler_row("Sol II", 3, 2, 35021, '.', true, Language::english) ==
+          "3 colonists reach Sol II in 2 turns (3502.3).");
+    CHECK(settler_row("Sol II", 1, 1, 35029, '.', true, Language::english) ==
+          "1 colonist reaches Sol II next turn (3503.0).");
+    CHECK(settler_row("Sol II", 2, 1, 35021, '.', false, Language::english) ==
+          "2 colonists reach Sol II next turn (3502.2), but your colony there is gone.");
+    CHECK(settler_row("Sol II", 1, 1, 35021, ',', true, Language::german) ==
+          render::utf8_to_font_text("1 Kolonist erreicht Sol II im nächsten Spielzug (3502,2)."));
+    CHECK(settler_row("Sol II", 4, 12, 35021, ',', false, Language::german) ==
+          render::utf8_to_font_text("4 Kolonisten erreichen Sol II in 12 Spielzügen (3503,3), aber deine Kolonie dort "
+                                    "gibt es nicht mehr."));
+}
+
 TEST_CASE("turn summary: a row opens its subject, the arrows turn pages, a click outside closes", "[ui][messages]") {
     std::vector<std::size_t> opened;
     const auto open = [&opened](std::size_t row) {

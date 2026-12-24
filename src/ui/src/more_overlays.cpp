@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/more_overlays.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <format>
@@ -260,6 +261,46 @@ void draw_research_turns(Surface& surface, const render::FontSet& fonts, const R
         const std::int32_t w = render::text_width(fonts, style, text);
         render::draw_text(surface.pixels(), fonts, style, {o.x + kResearchCostRight - (w - 1), o.y + kTurnsDy}, text,
                           nullptr);
+    }
+}
+
+// What the points leave of the dark field.
+std::int32_t research_chance_room(const render::FontSet& fonts, std::string_view cost) {
+    constexpr std::int32_t kGap = 4;
+    render::TextStyle style;
+    style.font = kResearchTextFont;
+    return kResearchCostRight + 1 - render::text_width(fonts, style, cost) - kGap - kResearchChanceLeft;
+}
+
+// The chance of a breakthrough at the left edge of the dark field that has the points at its right edge, in their
+// colours (Q59). Without a chance there is no figure, as on the galaxy map's panel.
+void draw_research_chances(Surface& surface, const ResearchBoxArt& art, const ResearchBoxState& state,
+                           const ResearchChances& chances) {
+    if (!art.fonts) {
+        return;
+    }
+    const ResearchColourSets& sets = research_colours(art.mode());
+    const auto shown = [&](std::size_t p) { return art.slots[p].present && chances[p].value_or(0) > 0; };
+    // Beside many points the figures are squeezed, so that the two never touch: all into the narrowest room, so that
+    // equal chances look alike.
+    std::int32_t room = kResearchCostRight;
+    for (std::size_t p = 0; p < chances.size(); ++p) {
+        if (shown(p)) {
+            room = std::min(room, research_chance_room(*art.fonts, art.slots[p].cost));
+        }
+    }
+    for (std::size_t p = 0; p < chances.size(); ++p) {
+        const ResearchSlotArt& slot = art.slots[p];
+        if (!shown(p)) {
+            continue;
+        }
+        render::TextStyle style;
+        style.font = kResearchTextFont;
+        style.colours = state.slot == p ? sets.hover : slot.target ? sets.target : sets.normal;
+        const render::Point o = research_slot_origin(art.mode(), p);
+        render::draw_squeezed_text(surface.pixels(), *art.fonts, style,
+                                   {o.x + kResearchChanceLeft, o.y + kResearchCostDy}, std::format("{}%", *chances[p]),
+                                   room);
     }
 }
 

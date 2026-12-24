@@ -96,7 +96,8 @@ void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& 
 void place_summary(InfoArt& art, const InfoPlaces& places);
 // The pages of the reference's lists for the rows of `places`.
 void place_reference(InfoArt& art, const InfoPlaces& places);
-[[nodiscard]] std::string load_summary(Assets& assets, const sim::InfoView& view, InfoArt& art);
+[[nodiscard]] std::string load_summary(Assets& assets, const sim::InfoView& view, std::span<const SummaryRow> own_rows,
+                                       InfoArt& art);
 [[nodiscard]] std::string load_reference(Assets& assets, InfoArt& art);
 // Input of the two last pages: the pointer chooses, a click turns pages and opens texts.
 inline constexpr std::int32_t kListX = 223;

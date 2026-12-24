@@ -118,6 +118,24 @@ std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchSt
     return out;
 }
 
+// Chance of each slot's project at the end of this turn, as the turn draws it.
+std::array<std::optional<int>, kResearchColumns> research_chances(const ResearchState& state, int player,
+                                                                  const ResearchBoxView& view) {
+    constexpr int kOffPoints = 0xAC;
+    std::array<std::optional<int>, kResearchColumns> out{};
+    if (player < 0 || player >= state.num_players) {
+        return out;
+    }
+    const std::int64_t points = std::int64_t{static_cast<std::int32_t>(state.players.u32(player, kOffAccumulated))} +
+                                state.players.i16(player, kOffPoints);
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        if (view.slots[i].present) {
+            out[i] = Research::breakthrough_chance(points, view.slots[i].next_cost);
+        }
+    }
+    return out;
+}
+
 // The empire has no target, or its target field is researched already.
 bool research_needs_choice(const ResearchState& state, int player) {
     if (player < 0 || player >= state.num_players) {

@@ -8,8 +8,12 @@
 #include <limits>
 #include <memory>
 
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/map_layout.hpp"
+#include "openmoo2/ui/more_overlays.hpp"
+#include "openmoo2/ui/research_screen.hpp"
 
 using namespace openmoo2;
 
@@ -151,6 +155,31 @@ TEST_CASE("map values: every box gets its lines, negative numbers are red", "[ui
     CHECK(count(drawn(v, 0, {-100, 0}), {445, 250, 69, 17}, kRed) == count(s, food, kRed));
 }
 
+// #701: one small line above the coins; without the setting (and in Classic) no pixel changes.
+TEST_CASE("map values: the tax rate stands above the money when it is asked for", "[ui][galaxy][values]") {
+    sim::MapValues v = plain();
+    v.tax_rate = 40;
+    const render::Rect box = ui::kValueBoxes[0];
+    const render::Rect strip{box.x, box.y, box.w, 12};
+    // Pixels that differ outside `except`.
+    const auto differ = [](const ui::Surface& a, const ui::Surface& b, render::Rect except) {
+        int n = 0;
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                n += !except.contains({x, y}) && a.pixels().at({x, y}) != b.pixels().at({x, y}) ? 1 : 0;
+            }
+        }
+        return n;
+    };
+    const ui::Surface off = drawn(v);
+    CHECK(differ(off, drawn(plain()), {}) == 0);
+    v.show_tax_rate = true;
+    const ui::Surface on = drawn(v);
+    CHECK(count(off, strip, 23) == 0);
+    CHECK(count(on, strip, 23) > 0);
+    CHECK(differ(on, off, strip) == 0);
+}
+
 TEST_CASE("map values: the research box shows what the choice allows", "[ui][galaxy][values]") {
     const auto rows = [](const sim::MapValues& v) {
         const ui::Surface s = drawn(v);
@@ -213,4 +242,38 @@ TEST_CASE("map values: the panel of a wide canvas is the panel of 640 columns mo
     CHECK(moved_wrong == 0);
     // The click targets of the panel move with it.
     CHECK(ui::MapLayout::for_width(854).place(ui::kResearchReadout).x == ui::kResearchReadout.x + 214);
+}
+
+// #701, #703: our words have room with the player's own fonts, English and German.
+TEST_CASE("map values: tax rate and chance of a breakthrough have room (needs MOO2_LBX_DIR)", "[ui][native][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto fonts = assets.fonts();
+    REQUIRE(fonts);
+    const auto texts = ui::load_map_value_texts(assets);
+    REQUIRE(texts);
+    CHECK(texts->tax == (assets.language() == 1 ? "Steuer" : "Tax"));
+    const auto width = [&](std::size_t font, std::int32_t spacing, const std::string& text) {
+        return render::text_width(**fonts, {.font = font, .hspace = spacing}, text);
+    };
+    CHECK(width(1, 1, "Steuer 50%") < 62);
+    CHECK(width(1, 1, "Tax 50%") < 62);
+    // The chance stands at the left edge of the dark field beside the plate with the branch's name, the points at the
+    // right: the usual ones as they are, beside many points the chance is squeezed; the two never touch.
+    const std::string unit{ui::research_unit_text(assets.language())};
+    render::TextStyle style;
+    style.font = ui::kResearchTextFont;
+    for (const auto& [chance, points] :
+         {std::pair{"100%", "0 "}, std::pair{"99%", "999 "}, std::pair{"100%", "9999 "}, std::pair{"100%", "42767 "}}) {
+        CAPTURE(chance, points);
+        const std::int32_t room = ui::research_chance_room(**fonts, points + unit);
+        const render::TextStyle fitted = render::squeezed_style(**fonts, style, chance, room);
+        CHECK(render::text_width(**fonts, fitted, chance) <= room);
+        CHECK((std::string_view{points}.size() > 5 || fitted.font >= 1));  // not below the numbers of the map
+        CHECK((std::string_view{points}.size() > 4 || fitted.font == style.font));
+    }
 }

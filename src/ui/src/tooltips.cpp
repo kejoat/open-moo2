@@ -100,9 +100,15 @@ std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::
     }
     const bool de = language == Language::german;
     switch (static_cast<ValueBox>(box - kValueBoxes.begin())) {
-        case ValueBox::money:
-            return de ? std::format("Staatskasse: {} MC\n{:+} MC pro Spielzug", v.treasury, v.income)
-                      : std::format("Treasury: {} BC\n{:+} BC a turn", v.treasury, v.income);
+        case ValueBox::money: {
+            std::string text = de ? std::format("Staatskasse: {} MC\n{:+} MC pro Spielzug", v.treasury, v.income)
+                                  : std::format("Treasury: {} BC\n{:+} BC a turn", v.treasury, v.income);
+            if (v.show_tax_rate) {
+                text += de ? std::format("\nSteuersatz: {} %\nKlick: Steuersatz ändern", v.tax_rate)
+                           : std::format("\nTax rate: {}%\nClick: change the tax rate", v.tax_rate);
+            }
+            return text;
+        }
         case ValueBox::command:
             return de ? std::format("Kommandopunkte: {} von {} belegt", v.command_used, v.command_points)
                       : std::format("Command points: {} of {} used", v.command_used, v.command_points);

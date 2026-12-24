@@ -47,7 +47,8 @@ inline constexpr std::array<render::Point, sim::kResearchColumns> kResearchSlotO
 }
 inline constexpr std::int32_t kResearchHeaderDx = 6;
 inline constexpr std::int32_t kResearchTitleDy = 21;
-inline constexpr std::int32_t kResearchCostRight = 212;  // right edge of the cost text, relative to the slot x
+inline constexpr std::int32_t kResearchCostRight = 212;   // right edge of the cost text, relative to the slot x
+inline constexpr std::int32_t kResearchChanceLeft = 126;  // the dark field begins at 121 to 124 (#703)
 inline constexpr std::int32_t kResearchCostDy = 2;
 inline constexpr std::int32_t kResearchLineDx = 10;
 inline constexpr std::int32_t kResearchLineDy = 40;
@@ -125,6 +126,9 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
 // Expected turns of the projects by slot; nullopt = no figure (no research at all).
 using ResearchTurns = std::array<std::optional<int>, sim::kResearchColumns>;
 
+// Percent that a project is finished at the end of this turn, by slot; nullopt = an empty slot.
+using ResearchChances = std::array<std::optional<int>, sim::kResearchColumns>;
+
 // The research choice: eight slots, their lists and the pick.
 class ResearchBoxScreen final : public Screen {
 public:
@@ -156,6 +160,11 @@ public:
         turns_ = turns;
         language_ = language;
     }
+    // The chance of a breakthrough beside the points (Remake's comfort `research_chance`, read at every drawing, #703).
+    void set_chances(const bool* shown, const ResearchChances& chances) {
+        chances_shown_ = shown;
+        chances_ = chances;
+    }
     [[nodiscard]] const ResearchBoxState& state() const noexcept { return state_; }
 
 private:
@@ -183,6 +192,8 @@ private:
     PickHandler pick_{};
     const OverlaySettings* overlays_ = nullptr;
     ResearchTurns turns_{};
+    const bool* chances_shown_ = nullptr;
+    ResearchChances chances_{};
     Language language_ = Language::english;
 };
 

@@ -597,6 +597,9 @@ Transition ResearchBoxScreen::tick() {
 void ResearchBoxScreen::draw(Surface& surface) {
     if (art_) {
         draw_research_box(surface, *art_, state_);
+        if (chances_shown_ != nullptr && *chances_shown_ && art_->fonts && !state_.list) {
+            draw_research_chances(surface, *art_, state_, chances_);
+        }
         if (overlays_ != nullptr && overlays_->research_turns && art_->fonts && !state_.list) {
             draw_research_turns(surface, *art_->fonts, turns_, language_, mode());
         }

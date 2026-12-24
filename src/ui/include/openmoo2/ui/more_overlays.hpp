@@ -42,4 +42,11 @@ void draw_distances(Surface& surface, const render::FontSet& fonts, const sim::P
 void draw_research_turns(Surface& surface, const render::FontSet& fonts, const ResearchTurns& turns, Language language,
                          ResearchMode mode = ResearchMode::box);
 
+// The chance of a breakthrough at the end of this turn (#703): at the left edge of the dark field in every slot's
+// heading, the points stay at its right edge. A slot without a chance has no figure. `research_chance_room`: the pixels
+// the points leave for it.
+[[nodiscard]] std::int32_t research_chance_room(const render::FontSet& fonts, std::string_view cost);
+void draw_research_chances(Surface& surface, const ResearchBoxArt& art, const ResearchBoxState& state,
+                           const ResearchChances& chances);
+
 }  // namespace openmoo2::ui

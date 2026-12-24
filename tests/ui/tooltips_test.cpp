@@ -47,6 +47,11 @@ TEST_CASE("tooltips: the pictures of the map's panel name their figure, at any c
         CHECK(ui::map_panel_tooltip({x, 450}, {width, 480}, e, Language::english).empty());  // TURN
         CHECK(ui::map_panel_tooltip({300, 80}, {width, 480}, e, Language::english).empty());
     }
+    e.show_tax_rate = true;  // #701
+    e.tax_rate = 30;
+    CHECK(ui::map_panel_tooltip({580, 80}, {640, 480}, e, Language::english) ==
+          "Treasury: 200 BC\n-4 BC a turn\nTax rate: 30%\nClick: change the tax rate");
+    CHECK(ui::map_panel_tooltip({580, 80}, {640, 480}, e, Language::german).ends_with("Klick: Steuersatz ändern"));
 }
 
 TEST_CASE("tooltips: a fleet says whose it is, how many ships and when it arrives", "[ui][comforts]") {

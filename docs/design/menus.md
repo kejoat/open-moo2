@@ -141,6 +141,8 @@ one waits further down (under its Rules window or its keys), because that one st
    row along. Everything else needs a row in `src/ui/src/settings_rows.cpp`.
 3. Without a row the line says why (fourth field). A test names every key that has neither.
 
+Built this way: `map_tax_rate` (#701, Interface, Galaxy map), `summary_settlers` (#702, Messages), `research_chance` (#703, Lists and boxes).
+
 A rule option needs none of this: it appears in the Rules window by itself. The settings that are already wished for:
 
 | Issue | Setting | Where |
@@ -148,9 +150,6 @@ A rule option needs none of this: it appears in the Rules window by itself. The 
 | #698 | area each empire controls | Interface, Galaxy map, after the range of the ships |
 | #699 | key: all ships wait | an action of the keys page; a switch, if any: Controls, Keys |
 | #700 | key: fill the free design slots | the same |
-| #701 | tax rate on the main screen | Interface, Galaxy map, at the end |
-| #702 | settlers in the turn summary | Interface, Messages, after the turn summary |
-| #703 | chance of a breakthrough | Interface, Lists and boxes, after the turns per project |
 | #704 | technology a leader brings | Interface, Leaders |
 | #705 | random number of opponents | no setting: a choice of the new game's own screen |
 | #706, #707 | two rules | the Rules window (Gameplay, rule changes) |

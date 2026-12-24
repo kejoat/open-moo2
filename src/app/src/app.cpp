@@ -1553,6 +1553,9 @@ ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session) {
             values->command_points = session.command_count.total;
             values->command_used = session.command_count.used;
         }
+        if (values) {
+            values->show_tax_rate = session.comforts.tax_rate;  // #701, off in Classic
+        }
         return values;
     };
 }
@@ -3096,7 +3099,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     const ui::InfoScreen::Keep keep = keep_info_screen(session);
     const std::vector<sim::MessageRecord> messages = save::queued_messages(*session.save, session.viewer);
     sim::InfoView view = sim::make_info_view(*turn, session.viewer, messages, session.assets->language() == 4);
-    auto art = ui::load_info_art(*session.assets, view);
+    const std::vector<ui::SummaryRow> settlers = settler_rows(session, *turn);
+    auto art = ui::load_info_art(*session.assets, view, settlers);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -3682,8 +3686,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
         return Unexpected<std::string>{art.error()};
     }
     const ui::ResearchTurns turns = sim::research_turns(*state, session.viewer, *view);
+    const ui::ResearchChances chances = sim::research_chances(*state, session.viewer, *view);
     auto box = std::make_unique<ui::ResearchBoxScreen>(std::move(*art), std::move(*view));
     box->set_overlays(&session.overlays, turns, session.language);
+    box->set_chances(&session.comforts.research_chance, chances);
     // A click on a line sends the research choice; the box closes when the order was applied.
     box->set_pick_handler([&session](std::uint8_t field, std::uint16_t app) -> ui::Transition {
         const sim::CommandResult r = issue_command(
