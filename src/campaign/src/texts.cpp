@@ -139,6 +139,7 @@ void Texts::read(std::string_view language, std::string_view json, std::string_v
         return;
     }
     List list;
+    std::map<std::string, std::uint32_t, std::less<>> lines;
     for (const JsonMember& m : parsed.value->members) {
         if (!is_text_key(m.key)) {
             problem(m.value.line, std::format("the key \"{}\" must have small letters, digits, _ and dots only",
@@ -152,10 +153,12 @@ void Texts::read(std::string_view language, std::string_view json, std::string_v
                     std::format("{} contains a control character; only the line break \\n is allowed", m.key));
         } else {
             list.emplace(m.key, m.value.string);
+            lines.emplace(m.key, m.value.line);
         }
     }
     if (problems.size() == before) {
         languages_[std::string{language}] = std::move(list);
+        lines_[std::string{language}] = std::move(lines);
     }
 }
 
@@ -166,6 +169,43 @@ void Texts::set(std::string_view language, std::string_view key, std::string tex
 bool Texts::has(std::string_view key, std::string_view language) const {
     const auto list = languages_.find(language);
     return list != languages_.end() && list->second.contains(key);
+}
+
+std::uint32_t Texts::line(std::string_view key, std::string_view language) const {
+    const auto list = lines_.find(language);
+    if (list == lines_.end()) {
+        return 0;
+    }
+    const auto at = list->second.find(key);
+    return at == list->second.end() ? 0 : at->second;
+}
+
+std::string star_name_fault(std::string_view name) {
+    constexpr std::string_view kUmlautSigns = "][{}$#|";
+    constexpr std::array<std::string_view, 7> kUmlauts{"\u00C4", "\u00D6", "\u00DC", "\u00E4",
+                                                       "\u00F6", "\u00FC", "\u00DF"};
+    if (name.empty() || name.front() == ' ' || name.back() == ' ') {
+        return "is empty or has a blank at an end";
+    }
+    std::size_t letters = 0;
+    for (std::size_t i = 0; i < name.size(); ++letters) {
+        const char c = name[i];
+        if (c >= 0x20 && c < 0x7F) {
+            if (kUmlautSigns.find(c) != std::string_view::npos) {
+                return std::format("has the character {}, which the game's fonts do not have in every language", c);
+            }
+            ++i;
+        } else if (std::ranges::find(kUmlauts, name.substr(i, 2)) != kUmlauts.end()) {
+            i += 2;
+        } else {
+            return "has a character that the game's fonts do not have; possible are letters, digits, simple signs and "
+                   "the "
+                   "German umlauts";
+        }
+    }
+    return letters > kStarNameLetters
+               ? std::format("has {} characters, a star has room for {}", letters, kStarNameLetters)
+               : std::string{};
 }
 
 std::string Texts::find(std::string_view key, std::string_view language) const {
@@ -185,6 +225,24 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             problems.push_back(std::move(p));
         }
     };
+    // The names of places go into the stars of the map.
+    for (const Station& s : campaign.stations) {
+        for (const Place& p : s.map.places) {
+            for (const std::string& language : campaign.languages) {
+                if (p.name.empty() || !texts.has(p.name, language)) {
+                    continue;  // missing texts are told below
+                }
+                const std::string name = texts.find(p.name, language);
+                if (const std::string fault = star_name_fault(name); !fault.empty()) {
+                    problem({.file = std::format("text/{}.json", language),
+                             .line = texts.line(p.name, language),
+                             .station = s.id,
+                             .text = std::format("the name \"{}\" of the place {} ({}) {}", log::untrusted(name, 60),
+                                                 p.id, p.name, fault)});
+                }
+            }
+        }
+    }
     for (const TextUse& use : used_texts(campaign)) {
         for (const std::string& language : campaign.languages) {
             const std::string file = std::format("text/{}.json", language);
@@ -255,9 +313,8 @@ std::string place_name(const Texts& texts, std::string_view id, const TextContex
     if (place == context.map->places.end()) {
         return std::string{id};
     }
-    if (!place->name.empty()) {
-        // The name of a place names no other place, so this ends.
-        return fill_placeholders(texts.find(place->name, context.language), context);
+    if (!place->name.empty() && (context.names == nullptr || !context.names->place_star)) {
+        return texts.find(place->name, context.language);
     }
     return context.names != nullptr ? named(context.names->place_star, place->star) : std::to_string(place->star);
 }

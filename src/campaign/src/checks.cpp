@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <format>
+#include <map>
 #include <set>
 #include <utility>
 
@@ -122,6 +123,17 @@ private:
         }
     }
 
+    // One star is one place, else it would need two names.
+    void stars_once(const Map& m) {
+        std::map<int, std::string_view> taken;
+        for (const Place& p : m.places) {
+            if (const auto [at, fresh] = taken.emplace(p.star, p.id); !fresh) {
+                problem(p.line, std::format("the place {} is star {}, which is the place {} already", p.id, p.star,
+                                            at->second));
+            }
+        }
+    }
+
     void condition(const Map& m, const Condition& c) {
         if (!c.who.empty()) {
             empire(m, c.who, c.line);
@@ -203,6 +215,7 @@ private:
             problem(s.line, std::format("{} groups of ships on one map, at most {}", groups_.size(), kMaxGroups));
         }
         given_empires(m);
+        stars_once(m);
         if (const auto humans = std::ranges::count(m.empires, true, &Empire::human); humans != 1) {
             problem(s.line, std::format("a map has one empire with \"control\": \"human\", not {}", humans));
         }

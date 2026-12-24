@@ -405,3 +405,40 @@ TEST_CASE("campaign game: held ships and a locked treaty through turns, a save a
     REQUIRE(app::load_into_session(g.options, s, fs::path{g.options.load}).has_value());
     CHECK(s.save->campaign_marks.empty());
 }
+
+TEST_CASE("campaign game: the name of a place stands in the star, also after saving and loading (#807)",
+          "[app][campaign][saves]") {
+    for (const bool german : {false, true}) {
+        Game g = running_game(german ? "campaign-name-de" : "campaign-name-en", save::SidecarMode::modern);
+        app::Session& s = g.session;
+        s.language = german ? Language::german : Language::english;
+        campaign::PackageFiles files =
+            test::small_files(test::with(patient(), "\"star\": 3", "\"star\": 3, \"name\": \"gate.name\""));
+        files.files[1].second =
+            test::with(files.files[1].second, "{ \"title\"", "{ \"gate.name\": \"Needle Eye\", \"title\"");
+        files.files.emplace_back("text/de.json", "{ \"gate.name\": \"Nadel\xC3\xB6hr\" }");
+        const auto package = campaign::open_package(files);
+        REQUIRE(package.has_value());
+        auto game = std::make_shared<save::SaveFile>(*s.save);
+        const auto before = game->stars;
+        sim::MissionStep first;
+        const auto prepared = app::prepare_campaign_map(
+            s, *package, campaign::start_run(**package, campaign::Level::normal, 5), *game, first);
+        INFO((prepared ? std::string{} : prepared.error()));
+        REQUIRE(prepared.has_value());
+        const std::string name = german ? "Nadel\xF6hr" : "Needle Eye";  // in the characters of the fonts
+        CHECK(game->stars[3].name == name);
+        for (std::size_t i = 0; i < before.size(); ++i) {  // every other star is as it was
+            CHECK((i == 3 || game->stars[i].raw == before[i].raw));
+        }
+        s.save = game;
+        s.campaign = *prepared;
+        REQUIRE(app::end_turn(s).empty());
+        CHECK(s.save->stars[3].name == name);
+        REQUIRE(app::save_to_slot(s, 5, "name").empty());
+        const auto map = app::load_into_session(g.options, s, app::game_save_path(s, s.save_dir, "SAVE5"));
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        CHECK(s.save->stars[3].name == name);
+    }
+}

@@ -29,9 +29,9 @@
         { "id": "neighbour", "control": "computer", "race": 3, "banner": 4 }
       ],
       "places": [
-        { "id": "home", "star": 4 },
-        { "id": "colony", "star": 6 },
-        { "id": "gate", "star": 10 }
+        { "id": "home", "star": 4, "name": "place.home" },
+        { "id": "colony", "star": 6, "name": "place.colony" },
+        { "id": "gate", "star": 10, "name": "place.gate" }
       ],
       "designs": [
         {
