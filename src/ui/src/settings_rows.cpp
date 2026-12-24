@@ -157,8 +157,8 @@ constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
         {"Before the end of every fourth turn the game is saved to slot 10.",
          "Vor dem Ende jedes vierten Spielzugs wird auf Platz 10 gespeichert."}},
     {"game_turn_wait", {"Wait after every turn", "Nach jedem Spielzug warten"},
-        {"Off = turns in which nothing happens follow each other by themselves.",
-         "Aus = Spielzüge, in denen nichts geschieht, folgen von selbst aufeinander."}},
+        {"After every turn the game waits for you. Off = turns in which nothing happens follow each other by themselves.",
+         "Nach jedem Spielzug wartet das Spiel auf dich. Aus = Spielzüge, in denen nichts geschieht, folgen von selbst aufeinander."}},
     {"game_drop_endless_items", {"Endless items leave the build list", "Endlose Posten räumen die Bauliste"},
         {"What never gets finished leaves a build list as soon as something else is added to it.",
          "Was nie fertig wird, verschwindet aus einer Bauliste, sobald etwas anderes hinzukommt."}},
@@ -172,11 +172,11 @@ constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
         {"Lines from the stars that send their new ships elsewhere.",
          "Linien von den Sternen, die ihre neuen Schiffe woandershin schicken."}},
     {"game_turn_summary", {"Turn summary", "Übersicht nach dem Spielzug"},
-        {"After the end of a turn its reports open.",
-         "Nach dem Ende eines Spielzugs öffnen sich seine Berichte."}},
+        {"After the end of a turn a window lists what has happened in your empire.",
+         "Nach dem Ende eines Spielzugs zeigt ein Fenster, was in deinem Reich geschehen ist."}},
     {"game_serious_reports", {"Summary for serious messages only", "Übersicht nur bei Wichtigem"},
-        {"The turn summary opens for serious messages only.",
-         "Die Übersicht öffnet sich nur bei wichtigen Meldungen."}},
+        {"The turn summary opens for serious messages only; after other turns the game goes on without it.",
+         "Die Übersicht öffnet sich nur bei wichtigen Meldungen; nach anderen Spielzügen geht es ohne sie weiter."}},
     {"game_event_news", {"Events as news", "Ereignisse als Nachrichten"},
         {"Random events come as news from the studio. Off = only a text box.",
          "Zufallsereignisse kommen als Nachrichten aus dem Studio. Aus = nur ein Textfenster."}},
@@ -187,8 +187,8 @@ constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
 constexpr std::array<OwnTexts, kBattleSwitchFields.size()> kBattleSwitchTexts{{
     // clang-format off
     {"battle_fast", {"Fast animations", "Schnelle Animationen"},
-        {"Tactical battles run faster. Like the two lines beside it, this can change how a battle goes.",
-         "Taktische Kämpfe laufen schneller. Wie die Zeilen daneben kann das den Kampf verändern."}},
+        {"Tactical battles run faster. Like the ship initiative and the stop before a missile this can change how a battle goes, not only how it looks.",
+         "Taktische Kämpfe laufen schneller. Wie die Schiffsinitiative und der Halt vor Raketen kann das den Verlauf eines Kampfes ändern, nicht nur sein Aussehen."}},
     {"battle_moves", {"Where a ship can move", "Wohin ein Schiff kann"},
         {"Shows the places the ship whose turn it is can reach.",
          "Zeigt die Felder, die das Schiff am Zug erreichen kann."}},
@@ -236,8 +236,8 @@ std::vector<SettingRow> make_rows() {
          "Lautstärke von Klicks, Waffen, anderen Effekten und den Filmen."}, &ComfortSettings::effects_volume));
 
     rows.push_back({"widescreen", SettingKind::choice, {"Widescreen", "Breitbild"},
-        {"The picture uses the whole window. Crisp = whole pixels, wider and higher screens; Fill = larger, a little softer; Off = 4:3.",
-         "Das Bild nutzt das ganze Fenster. Scharf = ganze Pixel, breitere und höhere Bildschirme; Füllend = größer, etwas weicher; Aus = 4:3."},
+        {"The picture uses the whole window. Crisp = whole pixels only: sharp, with wider and higher screens. Fill = as large as possible, a little softer. Off = 4:3 with black bars, as in the original.",
+         "Das Bild nutzt das ganze Fenster. Scharf = nur ganze Pixel, dafür breitere und höhere Bildschirme. Füllend = so groß wie möglich, etwas weicher. Aus = 4:3 mit schwarzen Rändern wie im Original."},
         [](const ComfortSettings& v) { return static_cast<int>(v.widescreen); },
         [](ComfortSettings& v, int mode) {
             v.widescreen = static_cast<Widescreen>(std::clamp(mode, 0, static_cast<int>(Widescreen::fill)));
@@ -334,9 +334,8 @@ std::vector<SettingRow> make_rows() {
         kLanguageChoices});
     rows.back().reset = stays;
     rows.push_back(action_row("open:import", {"Other copy of the game...", "Andere Kopie des Spiels..."},
-        {"Imports another copy of your game. The running game is saved first; the program restarts afterwards.",
-         "Liest eine andere Kopie deines Spiels ein. Das laufende Spiel wird vorher gespeichert, danach startet das "
-         "Programm neu."}));
+        {"Imports another copy of your game. The running game is saved first, and the program restarts after the import. What you have changed on this page is kept then.",
+         "Liest eine andere Kopie deines Spiels ein. Das laufende Spiel wird vorher gespeichert, nach dem Import startet das Programm neu. Was du auf dieser Seite geändert hast, bleibt dann erhalten."}));
     // clang-format on
     return rows;
 }
