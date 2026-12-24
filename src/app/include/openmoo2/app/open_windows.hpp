@@ -37,10 +37,11 @@ struct WaitingWindows {
     }
 };
 
-// As lines of the Remake save's section `wind` (docs/design/remake-save.md); no lines when nothing waits.
-[[nodiscard]] std::vector<std::string> format_waiting_windows(const WaitingWindows& windows);
-// A line that is none is logged and left out.
-[[nodiscard]] WaitingWindows parse_waiting_windows(std::span<const std::string> lines);
+// As lines of the Remake save's section `wind` (docs/design/remake-save.md), one block per empire; no lines when
+// nothing waits.
+[[nodiscard]] std::vector<std::string> format_waiting_windows(std::span<const WaitingWindows> windows);
+// A line that is none is logged and left out, a block without anything too.
+[[nodiscard]] std::vector<WaitingWindows> parse_waiting_windows(std::span<const std::string> lines);
 
 // The game before a window that is open now, and what waited then.
 struct OpenWindow {
