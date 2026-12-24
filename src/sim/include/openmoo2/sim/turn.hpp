@@ -176,6 +176,11 @@ inline constexpr CouncilPlan kCouncilNobody{.vote = 2, .answer = 1};
 
 inline constexpr std::size_t kSpyReportBytes = 19;
 inline constexpr std::size_t kSpyReportSlots = 50;
+inline constexpr std::size_t kWideSpyReportSlots = 82;  // of a game for 13 empires, in proportion
+// The most spy reports of one turn in a game with this player table.
+[[nodiscard]] inline std::size_t spy_report_slots(const RecordTable& players) noexcept {
+    return layout_of(players).slots > wide::kOld ? kWideSpyReportSlots : kSpyReportSlots;
+}
 
 // The state of one game at the turn boundary. The record tables have the original's byte layout (docs/re/formats/
 // save.md), so every field can be compared with a save. Port shells hold the scalars and hooks of one port; their own

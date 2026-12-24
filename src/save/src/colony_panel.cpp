@@ -52,8 +52,7 @@ constexpr int kFirstDesignCode = -50;  // queue codes -50 .. -99 are the player'
 constexpr int kFirstShipCode = -100;   // codes <= -100 are ship records
 
 // A signed 16-bit value of a record.
-template <std::size_t N>
-std::int16_t s16_at(const std::array<std::uint8_t, N>& raw, std::size_t at) {
+std::int16_t s16_at(std::span<const std::uint8_t> raw, std::size_t at) {
     return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
 }
 
