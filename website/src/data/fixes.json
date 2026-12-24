@@ -5267,6 +5267,62 @@
 			]
 		},
 		{
+			"id": "fix.ui.right_button_after_load",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Right button after loading the automatic save",
+				"de": "Rechte Maustaste nach automatischer Sicherung"
+			},
+			"sees": {
+				"en": "The right mouse button does not turn the ship.",
+				"de": "Die rechte Maustaste dreht das Schiff nicht."
+			},
+			"when": {
+				"en": "In a game of several people at one computer, when the automatic save is loaded after the start of the program and its turn begins with a battle.",
+				"de": "In einem Spiel für mehrere Leute an einem Computer, wenn nach dem Programmstart die automatische Sicherung geladen wird und ihre Runde mit einer Schlacht beginnt."
+			},
+			"right": {
+				"en": "The button does the same in every battle.",
+				"de": "Die Taste tut in jeder Schlacht dasselbe."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Accepts the button from the first battle on, not only after a map was opened.",
+				"de": "Beachtet die Taste ab der ersten Schlacht, nicht erst nach dem Öffnen einer Karte."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "P90"
+			},
+			"issue": 868,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 868
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 868
+				}
+			]
+		},
+		{
 			"id": "fix.ui.refused_boarding_list",
 			"state": "switch",
 			"group": "screens",
