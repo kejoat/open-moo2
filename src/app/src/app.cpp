@@ -57,6 +57,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_screen.hpp"
@@ -782,6 +783,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
         sc.unknown = session.sidecar->unknown;
         sc.format_version = session.sidecar->format_version;
     }
+    sc.moved_settings = session.game_mode == save::SidecarMode::modern ? kMovedSettings : 0;
     const OpenWindow* unread = unread_window(session);  // `written` is then the game before it
     sc.journal = session.journal;
     if (unread != nullptr && unread->journal < sc.journal.size()) {
@@ -1136,8 +1138,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
         OPENMOO2_LOG_INFO("app", "the game was saved in the middle of a turn: {} answers and battles are played again",
                           session.turn->steps.size());
+        take_over_settings(session);
         return turn_screen(session, options.load);
     }
+    take_over_settings(session);
     if (hotseat_game(session)) {
         return open_next_player(session, options.load);
     }
@@ -1517,6 +1521,17 @@ GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules) {
     }
     co.effects.clear();
     return end;
+}
+
+void apply_settings(Session& session, const ComfortSettings& effective) {
+    session.options = effective.game;
+    session.overlays = effective.overlays;
+    session.comforts = effective.comforts;
+    session.last_rules_classic = effective.last_rules_classic;
+    session.last_rules_remake = effective.last_rules_remake;
+    session.moved_settings = effective.moved_settings;
+    session.build_lists = effective.build_lists;
+    session.keys = effective.keys;
 }
 
 std::span<const std::string> active_rule_options(const Session& session) {
@@ -3013,7 +3028,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     session.replay.catch_up(session);
     const auto before = session.save;
     // A turn that goes on after loading (#439) runs with the switches it was started with.
-    const GameOptions switches = session.turn ? session.turn->options : session.options;
+    const GameOptions switches = session.turn ? session.turn->options : turn_switches(session);
     const bool again = session.turn && session.turn->again;
     ReplayEntry recorded{.kind = ReplayEntry::Kind::turn,
                          .options = static_cast<std::uint16_t>(pack_game_options(switches) | 1U << kPackedNewsDrawn),
@@ -3045,9 +3060,8 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
             OPENMOO2_LOG_INFO("app", "auto-save of every turn written to {}", log::path_str(path));
         }
     }
-    // The tactical battles of step 25 (#187): the rule options. The
-    // option bytes of the game settings are the player's, never a save's: ship initiative and the switches the last
-    // battle left.
+    // The tactical battles of step 25 (#187): the rule options, and the switches the last battle left, which are the
+    // player's and in no save. Ship initiative is the player's in Classic and the game's in the Remake (#940).
     {
         const std::span<const std::string> active = active_rule_options(session);
         const BattleSwitches& on = switches.battle;
@@ -3602,6 +3616,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     sim::apply_rule_fixes(*combat, switches);
     run->combat = combat.get();  // kept by on_end below
     run->options = sim::tactical_options_from(switches);
+    if (std::ranges::find(switches, sim::kShipInitiativeRule) != switches.end()) {
+        run->state.initiative = 1;  // a battle file holds it itself; the switch adds it (#940)
+    }
     run->rules = &session.rules->tactical;
     run->design = &session.rules->design;
     run->sound = [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); };
@@ -4721,7 +4738,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     session.program_mode = session.game_mode;
     session.save_dir = save_folder(options, comfort);
     session.auto_save_dir = content::from_utf8(options.auto_save_dir);
-    session.options = comfort.game;
+    apply_settings(session, comfort);
     try {
         session.original_save_dirs = original_save_folders(data_folder(options));
     } catch (const content::ImportError&) {
@@ -4738,19 +4755,16 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     }
     session.rules = std::move(*rules);
     session.turn_save_dir = turn_dir(comfort);
-    session.overlays = comfort.overlays;
-    session.comforts = comfort.comforts;
-    session.keys = comfort.keys;
     session.language = options.language.value_or(comfort.language);
     ui::set_access_look(comfort.access, session.language);
     session.language_chosen = options.language.has_value() || comfort.language_chosen;
-    session.last_rules_classic = comfort.last_rules_classic;
-    session.last_rules_remake = comfort.last_rules_remake;
-    session.build_lists = comfort.build_lists;
     // Callbacks that write a value back into the configuration file.
     session.remember_rules = [&](bool classic, const std::vector<std::string>& ids) {
         (classic ? stored.last_rules_classic : stored.last_rules_remake) = ids;
         (classic ? session.last_rules_classic : session.last_rules_remake) = ids;
+        if (!classic) {
+            stored.moved_settings = session.moved_settings = kMovedSettings;  // from here on the list speaks for them
+        }
         if (!settings_file.empty()) {
             if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
                 report_error(err);
@@ -5132,11 +5146,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         stack.set_fade_speed(comfort.fade_speed);
         stack.set_animation_speed(comfort.animation_speed);
         session.turn_save_dir = turn_dir(comfort);
-        session.overlays = comfort.overlays;
-        session.comforts = comfort.comforts;
+        apply_settings(session, comfort);
         use_natural_names(session);
-        session.keys = comfort.keys;
-        session.options = stored.game;
         ui::set_access_look(comfort.access, session.language);
     };
     // The file waits until the player accepts, Cancel takes everything back (#902).

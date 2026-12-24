@@ -86,10 +86,11 @@ void add_rules_rows(std::vector<ui::SettingRow>& rows, const Session& session) {
     rows.back().value = [&session](Language l) {
         return count_words(shown_rules(session), sim::RuleOptionKind::fix, l);
     };
-    rows.push_back(
-        ui::action_row(kChangesKey, {"Rule changes...", "Änderungen..."},
-                       {"Changes and additions the original never had, and the settings of the galaxy.",
-                        "Änderungen und Zusätze, die es im Original nie gab, und die Einstellungen der Galaxie."}));
+    rows.push_back(ui::action_row(
+        kChangesKey, {"Rule changes...", "Änderungen..."},
+        {"Changes and additions the original never had, ship initiative, and the settings of the galaxy.",
+         "Änderungen und Zusätze, die es im Original nie gab, die Schiffsinitiative und die "
+         "Einstellungen der Galaxie."}));
     rows.back().value = [&session](Language l) {
         return count_words(shown_rules(session), sim::RuleOptionKind::opt, l);
     };
@@ -217,7 +218,10 @@ ui::Transition open_window(Session& session, const SettingsHost& host, ui::Setti
     if (rules) {
         auto window = open_rules_of_settings(session, what == "changes" ? ui::RulesPage::changes : ui::RulesPage::fixes,
                                              [&page](const std::vector<std::string>& ids) {
-                                                 page.change([&ids](ComfortSettings& v) { v.last_rules_remake = ids; });
+                                                 page.change([&ids](ComfortSettings& v) {
+                                                     v.last_rules_remake = ids;
+                                                     v.moved_settings = kMovedSettings;
+                                                 });
                                              });
         if (!window) {
             OPENMOO2_LOG_WARN("app", "settings: the rules were not opened: {}", window.error());

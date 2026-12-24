@@ -130,6 +130,45 @@ std::string env_value(const char* name) {
 
 }  // namespace
 
+TEST_CASE("remake save: the settings that became rules are counted (#940)", "[save][remake]") {
+    RemakeSave r = imported();
+    CHECK(remake_settings_sidecar(r).moved_settings == 0);
+    r.meta.moved_settings = 1;
+    const auto back = parse_remake_save(serialized(r), "a.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->meta.moved_settings == 1);
+    CHECK(back->meta.unknown.empty());
+    Sidecar beside = remake_settings_sidecar(*back);
+    CHECK(beside.moved_settings == 1);
+    // Beside the key of own rule tables (#936), and twice through a file: neither is lost or written twice.
+    beside.own_rules = true;
+    beside.options = {"opt.combat.ship_initiative"};
+    for (int round = 0; round < 2; ++round) {
+        CAPTURE(round);
+        const auto saved =
+            from_original_save(original_save(7), beside, kOriginOriginal131, std::string(64, 'c'), "s.gam");
+        REQUIRE(saved.has_value());
+        const Bytes file = serialized(*saved);
+        const std::string text(file.begin(), file.end());
+        for (const std::string_view key : {"moved-settings 1\n", "own-rules yes\n"}) {
+            INFO(key);
+            CHECK(text.find(key) != std::string::npos);
+            CHECK(text.find(key) == text.rfind(key));
+        }
+        const auto loaded = parse_remake_save(file, "a.omsave");
+        REQUIRE(loaded.has_value());
+        CHECK(loaded->meta.unknown.empty());
+        beside = remake_settings_sidecar(*loaded);
+        CHECK(beside.moved_settings == 1);
+        CHECK(beside.own_rules);
+        CHECK(std::ranges::find(beside.options, "opt.combat.ship_initiative") != beside.options.end());
+    }
+    const SaveFile game = original_save(7);
+    const auto again = from_original_save(game, beside, kOriginOriginal131, std::string(64, 'c'), "s.gam");
+    REQUIRE(again.has_value());
+    CHECK(again->meta.moved_settings == 1);
+}
+
 TEST_CASE("remake save: an original save imports, round-trips and exports byte for byte", "[save][remake]") {
     const SaveFile s = original_save();
     const Bytes orig = original_bytes(s);

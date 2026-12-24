@@ -4,10 +4,28 @@ Per-user preferences that **never change a game result**: they are not rule opti
 starts, ADR 0006), never stored in a save or its sidecar, and never touch parity tests. The set is the owner's list of
 2026-12-15 (`open-decisions.md` C3).
 
-**One exception:** `ship_initiative` does change battles. It is one of the original's own game settings (since version
-1.3), which the original keeps in its settings file and not in a save, so it lives in the player's settings here too; it is
-no rule option and the Rules window does not list it. The same holds for `battle_missile_warning` and `battle_fast`, two switches of
-a battle's options panel.
+**Classic is the exception:** there `ship_initiative`, `game_event_news`, `battle_missile_warning` and `battle_fast` change the course of
+a game, because they do in the original, which keeps them in its settings file and not in a save. In the Remake the same save and the
+same orders give the same game, whatever the player has switched on:
+
+- ship initiative is a rule of each game, `opt.combat.ship_initiative`, chosen with the other rules and kept in the save (#940, below);
+- the news draw their opening lines always, and the switch only shows or hides them (#939);
+- with `fix.combat.screen_independent_rules` (recommended) the missile warning counts only for ships a human steers (#940), and the
+  speed of the animations is part of the same repair (#744).
+
+`tests/app/same_game_test.cpp` proves it: 50 turns with the defaults and with every key of the configuration file at another value. It
+takes the keys from the table of the file, so a new setting is tried by itself. **A new setting that changes a game fails there: make it
+a rule option.**
+
+### A setting becomes a rule of the game
+
+`app/moved_settings.hpp`, `kMovedSettings` (`core/game_options.hpp`) counts them. Nobody loses what he had switched on:
+
+- **A game from before** (no `moved-settings` in its save) takes the player's setting when it is loaded, once, with a line in the log; from
+  then on the save decides. A turn that waits in its middle keeps what it was started with.
+- **A new game:** the rules window opens with the rule chosen when the player has the setting on, until he has accepted the rules once
+  (`moved_settings` in the file). The page Gameplay has no row for it any more; the row "Rule changes..." names it.
+- **Classic** keeps the setting on its page of the GAME menu.
 
 ## The settings
 
@@ -23,7 +41,7 @@ a battle's options panel.
 | `skip_intro` | true/false | false | no start-up videos (`--skip-intro` does the same) | `Options::skip_intro` |
 | `auto_save_every_turn` | true/false | false | an own file `AUTOSAVE` written **before every turn end**, on top of the original's slot-10 cadence (every 4th turn). Folder: the save folder ([`save-games.md`](save-games.md)). A write failure is logged, the turn goes on | `Session::turn_save_dir`, `app::end_turn` |
 | `video_letterbox` | true/false | true (#520; a saved `false` stays) | the intro and the ending films as large as the window allows ([`videos.md`](videos.md) section 5b; `--video-letterbox` switches it on for one run); forced off in Classic | `app::video_fit` -> `Session::video_fit` |
-| `ship_initiative` | true/false | false | tactical battles: the ships of both sides act in one turn in falling initiative ([`../re/tactical-ai.md`](../re/tactical-ai.md) section 19); on the page Gameplay, in Classic on the settings page of the GAME menu | `Session::options` -> `TurnState::tactical_settings` (`app::end_turn`) |
+| `ship_initiative` | true/false | false | tactical battles: the ships of both sides act in one turn in falling initiative ([`../re/tactical-ai.md`](../re/tactical-ai.md) section 19); Classic only, on the settings page of the GAME menu; in the Remake a rule of each game (#940, above) | `app::turn_switches` -> `TurnState::tactical_settings` (`app::end_turn`) |
 | `battle_fast`, `battle_moves`, `battle_missile_warning`, `battle_shields`, `battle_grid` | true/false each | only the warning true | the switches of the options panel in a tactical battle, as the last battle left them ([`../re/tactical-combat-screen.md`](../re/tactical-combat-screen.md)); in both modes; in the Remake also on the pages Gameplay and Interface, there dimmed while a turn runs; also written into saves | `GameOptions::battle` <-> `TurnState::tactical_settings` (`app::end_turn`) |
 | `keys_screens`, `keys_idle`, `quick_save`, `save_in_battle`, `wheel_lists` | true/false each | true | keys for every main screen and the F1 list, next idle colony / fleet, quick save and load, saving in a battle (#439, [`battle-save.md`](battle-save.md)), the wheel over lists (#234, [`comfort-features.md`](comfort-features.md)); forced off in Classic | `Session::comforts`, `app::Comforts` |
 | `turn_warning`, `tooltips` | true/false each | true (#433; a saved `false` stays) | question before a turn with forgotten orders, tooltips (#234); forced off in Classic | `app::ask_before_turn`, `ui::ComfortLayer` |

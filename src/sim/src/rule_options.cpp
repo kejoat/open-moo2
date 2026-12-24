@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 170> kRegistry{{
+constexpr std::array<RuleOptionDef, 171> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -995,6 +995,12 @@ constexpr std::array<RuleOptionDef, 170> kRegistry{{
      "uses one of them; the others can take another target. Changes battles.",
      "1.31: Mehrere Fallenwaffen oder Planetenbrecher auf einem Platz gehen alle auf ein Ziel los. Option: "
      "Jeder Schuss verbraucht eine; die anderen können ein anderes Ziel nehmen. Ändert Kämpfe."},
+    {"opt.combat.ship_initiative", O, false, true, "Ship initiative", "Schiffsinitiative",
+     "1.31: a setting of the player, kept in no save. Option: the ships of both sides act in one turn of a tactical "
+     "battle, those with the highest initiative first; off: one side after the other. The save keeps it.",
+     "1.31: eine Einstellung des Spielers, die in keinem Spielstand steht. Option: Die Schiffe beider Seiten handeln "
+     "in einer Runde des taktischen Kampfes, die mit der höchsten Initiative zuerst; aus: eine Seite nach der anderen. "
+     "Der Spielstand behält sie."},
     {"opt.combat.special_destroys_with_initiative", O, true, true, "Destroying specials with ship initiative",
      "Zerstörende Spezialwaffen mit Schiffsinitiative",
      "1.31: with ship initiative on, a ship-destroying special weapon only holds the target. Option: it destroys it "

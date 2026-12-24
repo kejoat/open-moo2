@@ -277,6 +277,11 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.research.keep_surplus"}));
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.research.keep_surplus"}));
     CHECK(find_rule_option(reg, "opt.research.keep_surplus")->recommended == false);
+    // Ship initiative (#940): the player's choice for each Remake game, off unless he takes it; in Classic a setting.
+    REQUIRE(find_rule_option(reg, "opt.combat.ship_initiative") != nullptr);
+    CHECK(kShipInitiativeRule == "opt.combat.ship_initiative");
+    CHECK_FALSE(find_rule_option(reg, kShipInitiativeRule)->recommended);
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {std::string{kShipInitiativeRule}}));
     // The two changes of battles with ship initiative (docs/re/tactical-ai.md section 18).
     CHECK(validate_rule_options(
         reg, RuleMode::remake,
