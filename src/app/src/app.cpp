@@ -234,13 +234,18 @@ bool write_snapshot(const render::Rgba32Image& picture, const std::string& path)
     return write_png(path, picture.size, rgb);
 }
 
+// Where the pointer's picture goes: Classic as the original at even columns, the Remake where the mouse is.
+render::Point pointer_place(const Options& options, render::Point mouse) {
+    return options.presentation == Presentation::classic ? ui::original_pointer_place(mouse) : mouse;
+}
+
 // The pointer of a snapshot, only with --snap-pointer and a known mouse position.
 std::optional<SnapPointer> pointer_for_snapshot(const Options& options, const ui::ScreenStack& stack,
                                                 const std::optional<render::Point>& mouse) {
     if (!options.snap_pointer || !mouse) {
         return std::nullopt;
     }
-    return SnapPointer{stack.pointer_cursor(*mouse), *mouse};
+    return SnapPointer{stack.pointer_cursor(*mouse), pointer_place(options, *mouse)};
 }
 
 // Snapshot of the 640x480 screen with its palette (faded to fade_level) and, if asked, the pointer on top.
@@ -5041,7 +5046,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     const auto compose = [&](bool with_pointer) -> const render::Rgba32Image& {
         std::optional<WideStage::Pointer> pointer;
         if (with_pointer && mouse && surface.pointer_images() != nullptr) {
-            pointer = {surface.pointer_images().get(), stack.pointer_cursor(on_picture(*mouse)), *mouse};
+            pointer = {surface.pointer_images().get(), stack.pointer_cursor(on_picture(*mouse)),
+                       pointer_place(options, *mouse)};
         }
         const bool stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
         return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer,
@@ -5293,7 +5299,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             }
             place_screen(surface.pixels(), canvas, bar_index);
             if (own_pointer && mouse) {
-                ui::draw_pointer(canvas, *surface.pointer_images(), stack.pointer_cursor(on_picture(*mouse)), *mouse);
+                ui::draw_pointer(canvas, *surface.pointer_images(), stack.pointer_cursor(on_picture(*mouse)),
+                                 pointer_place(options, *mouse));
             }
             window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
         }

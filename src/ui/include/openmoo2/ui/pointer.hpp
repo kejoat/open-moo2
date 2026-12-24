@@ -20,6 +20,12 @@ inline constexpr int kPointerFrom = 17;   // a first star is to be clicked
 inline constexpr int kPointerTo = 18;     // a goal is to be clicked
 inline constexpr int kPointerCount = static_cast<int>(formats::kCursorCount);
 
+// Where the original draws the picture at the pointer (Classic, #1018): it begins at an even column, so at an odd one
+// it stands one pixel to the left. Rows stay, and a click counts at the true place.
+[[nodiscard]] constexpr render::Point original_pointer_place(render::Point mouse) noexcept {
+    return {mouse.x - (mouse.x & 1), mouse.y};
+}
+
 // Draws cursor `number` (1..kPointerCount) of `images` with its top-left corner at `at` (target pixels; parts outside
 // the target are cut). Returns false and draws nothing for a number outside 1..kPointerCount.
 bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number,
