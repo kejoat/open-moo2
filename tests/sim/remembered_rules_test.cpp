@@ -189,7 +189,15 @@ TEST_CASE("remembered rules: the lists of older versions are read as what was ch
     CHECK(read_remembered(registry, RuleMode::classic, all).enabled ==
           preset_options(registry, RuleMode::classic, RulePreset::all));
     CHECK(read_remembered(registry, RuleMode::classic, gentle).enabled == recommended(RuleMode::classic));
-    CHECK(read_remembered(registry, RuleMode::remake, gentle).enabled == gentle);  // no preset there
+    // No preset there: it stays, and with it is on what the Remake always did before there was a switch (#1030).
+    Ids kept = gentle;
+    for (const RuleOptionDef& d : registry) {
+        if (d.remake_always && !holds(kList135, d.id)) {
+            kept.emplace_back(d.id);
+        }
+    }
+    std::ranges::sort(kept);
+    CHECK(read_remembered(registry, RuleMode::remake, gentle).enabled == kept);
 
     // An own choice of that time: it stays, and only what came later is new. In the Remake that is without what it
     // always did before there was a switch: those are on.

@@ -198,7 +198,8 @@ TEST_CASE("tool save sidecar: none, ok, stale, broken", "[cli][save][sidecar]") 
     CHECK(ok.code == 0);
     CHECK(ok.out.find("\"status\": \"ok\"") != std::string::npos);
     CHECK(ok.out.find("\"mode\": \"modern\"") != std::string::npos);
-    CHECK(ok.out.find("\"options\": [\"fix.economy.one\"]") != std::string::npos);
+    // Behind it the switches that are off although the Remake always did so (#1030).
+    CHECK(ok.out.find("\"options\": [\"fix.economy.one\", \"-fix.") != std::string::npos);
     CHECK(ok.out.find("\"overlays\": [\"opt-one\"]") != std::string::npos);
     CHECK(run({"save", "sidecar", path}).out.find("status: ok") != std::string::npos);
 
