@@ -32,6 +32,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_repeat_cancel_after_purchase = on("fix.colony.repeat_cancel_after_purchase");
     rules.small.fix_economy_step_first = on("fix.turn.economy_step_first");
     rules.small.fix_job_memory = on("fix.economy.job_memory");
+    rules.small.fix_invader_bomb_arc = on("fix.invaders.bomb_arc");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

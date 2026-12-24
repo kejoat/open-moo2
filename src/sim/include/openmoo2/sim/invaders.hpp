@@ -85,8 +85,10 @@ using InvaderPlace = std::function<int(int size, int leader, int star)>;
 bool invader_turn(TurnState& state, const InvaderRules& rules, const InvaderPlace& place);
 
 // The ship record head (0x63 bytes) of an invader ship. The extra device depends on the difficulty.
+// `bombs_all_round`: fix.invaders.bomb_arc, the bombs of the two largest sizes fall in every direction, too.
 [[nodiscard]] std::array<std::uint8_t, 0x63> invader_design(const EmpireLayout& layout, int size, int difficulty,
-                                                            const std::string& name, const DesignRules* design);
+                                                            const std::string& name, const DesignRules* design,
+                                                            bool bombs_all_round = false);
 
 // Losses in battles: a ship of the home defence (0x646F9: an attack ship takes its place) or of a wave (0x6474B), and a
 // ship that went home after an attack (0x6485F: it can leave again).

@@ -1966,7 +1966,8 @@ int place_invader(Ctx& c, int size, int leader, int star) {
     const int level = c.r.small.invaders.crew_level;
     const int experience = c.r.small.crew_level_start[static_cast<std::size_t>(level)] + 1;
     const auto design = invader_design(layout_of(c.ts.players), size, c.ts.difficulty,
-                                       c.ts.invader_names.at(static_cast<std::size_t>(size)), &c.r.design);
+                                       c.ts.invader_names.at(static_cast<std::size_t>(size)), &c.r.design,
+                                       c.r.small.fix_invader_bomb_arc);
     int slot = -1;
     with_fleets(c,
                 [&](AiFleets& fl, ColonyLoss&) { slot = fl.invader_arrives(design, leader, star, level, experience); });
