@@ -9,11 +9,13 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/leaders_screen_view.hpp"
+#include "openmoo2/ui/leader_gifts.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -53,9 +55,11 @@ enum class LeaderOfferState : std::uint8_t { question, rejected, too_expensive, 
 // Remake (#704): the same sentence for what a hire really gives now; what the empire has already is marked as known.
 [[nodiscard]] std::string leader_gift_text(Assets& assets, const sim::LeaderGifts& gifts, Language language);
 
-// `kind` 0 ship officer, 1 colony leader; `gifts` the sentence about the technologies the leader brings ("" = none).
+// `kind` 0 ship officer, 1 colony leader; `gifts` the sentence about the technologies the leader brings ("" = none),
+// which stands in the question after a turn. `brings`: the Remake's line below the skills, as in a panel (#704).
 void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::size_t kind,
-                       LeaderOfferMode mode, LeaderOfferState state, std::string_view gifts);
+                       LeaderOfferMode mode, LeaderOfferState state, std::string_view gifts,
+                       const GiftWords& brings = {});
 
 // The popup of a notice about a leader (box without buttons; texts as the hire popup after a turn prints them): the
 // portrait, the skills, `title` in the top row and `text` in the lower one. The art comes from `load_leader_offer_art`
@@ -80,6 +84,7 @@ public:
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] LeaderOfferState state() const noexcept { return state_; }
+    void set_brings(GiftWords brings) { brings_ = std::move(brings); }
 
 private:
     Transition decide(bool hire);
@@ -89,6 +94,7 @@ private:
     std::size_t kind_;
     LeaderOfferMode mode_;
     std::string gifts_;
+    GiftWords brings_{};
     Answer answer_;
     LeaderOfferState state_ = LeaderOfferState::question;
     // HIRE and REJECT held down, in the colours of the screen below (made by draw()).

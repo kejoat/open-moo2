@@ -196,7 +196,7 @@ or finds a leader on offer later, sees price and skills on the leaders screen, b
 | Place | With the setting |
 |---|---|
 | leaders screen, panel of a leader **on offer** | a line below the skills: "Brings" and the names, at every window size |
-| hire box of that screen | the sentence of the original's own box after a turn, in the words of the player's data |
+| hire box of that screen | the same line below the skills; the question stays the original's |
 | card (very wide window) | the same line between the price and the skills |
 | box after a turn | as in the original, but true: see the next two points |
 
