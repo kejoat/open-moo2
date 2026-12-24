@@ -3527,6 +3527,62 @@
 			]
 		},
 		{
+			"id": "opt.combat.one_shot_each",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "One shot for each special weapon",
+				"de": "Ein Schuss je Spezialwaffe"
+			},
+			"sees": {
+				"en": "One click uses up all special weapons of a slot, although one would do.",
+				"de": "Ein Klick verbraucht alle Spezialwaffen eines Platzes, obwohl eine genügt."
+			},
+			"when": {
+				"en": "With two or more of the weapons that trap a ship or break planets in one slot.",
+				"de": "Bei zwei oder mehr Waffen auf einem Platz, die ein Schiff fangen oder Planeten zerbrechen."
+			},
+			"right": {
+				"en": "One shot for each weapon, as the freezing weapon does it.",
+				"de": "Ein Schuss je Waffe, wie bei der Einfrierwaffe."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "A shot uses one weapon of the slot. The computer player aims anew after each shot.",
+				"de": "Ein Schuss verbraucht eine Waffe des Platzes. Der Computergegner zielt nach jedem Schuss neu."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "off",
+				"classic": "none"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D45"
+			},
+			"issue": 757,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 757
+				}
+			]
+		},
+		{
 			"id": "opt.combat.special_destroys_with_initiative",
 			"state": "switch",
 			"group": "combat",

@@ -218,6 +218,10 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
     const int w = S.i16(a, sf::weapon(slot, sf::w_id)) & 0xFFFF;
     const auto clear = [&] { S.w8(a, sf::weapon(slot, sf::w_shots), 0); };
     const int shots = S.u8(a, sf::weapon(slot, sf::w_shots));
+    // opt.combat.one_shot_each: the trap and the strongest weapon use one unit of the slot, as the freezing weapon
+    // does.
+    const bool one = r_.fixes.one_shot_each && shots > 0;
+    const auto use_up = [&] { S.w8(a, sf::weapon(slot, sf::w_shots), one ? shots - 1 : 0); };
     OPENMOO2_LOG_DEBUG("sim", "ship {} uses special weapon {} on {} {} (range {}, {} shots)", a, w,
                        at_missile != 0 ? "stack" : "ship", t, range_units, shots);
     DeviceUse use{.weapon = w, .ship = a, .target = t};
@@ -274,14 +278,14 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
             hooks.show_ship(t, false);
             hooks.device_used(use);
             vortex_hit(a, t);
-            clear();
+            use_up();
         }
     } else if (w == 0x26) {
         if (at_missile == 0) {
             hooks.device_used(use);
-            const ShipDamageResult all = special_all_facings(a, t, shots);
+            const ShipDamageResult all = special_all_facings(a, t, one ? 1 : shots);
             done(all.damage, all.absorbed);
-            clear();
+            use_up();
         }
     } else if (w == kWeaponSlowing) {
         if (t != 0 && at_missile == 0 && S.u8(a, sf::tractor_target) != t &&
