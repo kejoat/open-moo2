@@ -85,6 +85,7 @@ struct InfoArt {
     std::array<InfoSprite, sim::kInfoChartValues> bars{};  // null = not shown
     std::array<InfoSprite, sim::kInfoChartValues> legends{};
     std::shared_ptr<const render::FontSet> fonts{};
+    bool german = false;        // the language of our own words
     char date_separator = '.';  // between the year and its tenth
     std::array<std::string, sim::kInfoPages> titles{};
     std::string income_label{};
@@ -107,7 +108,8 @@ struct InfoArt {
 struct InfoState {
     InfoPage page = InfoPage::reference;
     std::array<bool, sim::kHistoryGraphs> graphs{true, true, true, true};
-    std::size_t race_page = 0;  // 0: the first empires, 1: the others
+    std::size_t race_page = 0;  // of the race statistics
+    int lit = -1;               // history: the graph empire whose curve is lit, -1 = all alike (more than 8 only)
     ReportState technology{};
     std::size_t summary_page = 0;
     // The chosen message of each shown page, -1 = none; the list opens with its first message chosen.
@@ -170,6 +172,8 @@ private:
     void scroll(bool up);
     Transition leave();
     void turn_to(InfoPage page);
+    void turn_race_page(int step);
+    void light(int empire);
 
     sim::InfoView view_;
     std::shared_ptr<const InfoArt> art_;
