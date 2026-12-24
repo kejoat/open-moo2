@@ -138,7 +138,7 @@ STYLE = """
 :root{color-scheme:dark;--bg:#0a1020;--s1:#101a2e;--s2:#16223b;--l1:#24334f;--l2:#3a4d70;--t:#e8eef8;--m:#a3b3cc;
 --a1:#5ad1f5;--a2:#ffc145;--ok:#5ee0a0;--bad:#ff8f8f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:17px/1.6 'IBM Plex Sans','Segoe UI',
-system-ui,sans-serif}main{max-width:820px;margin:0 auto;padding:2.5rem 1.2rem 5rem}h1{font-size:2.4rem;margin:0 0 .5rem}
+system-ui,sans-serif}main{max-width:min(1500px,96vw);margin:0 auto;padding:2.5rem 0 5rem}h1{font-size:2.4rem;margin:0 0 .5rem}
 h2,summary{font-size:1.5rem;font-weight:600;margin:2.5rem 0 1rem}h3{font-size:1.2rem;line-height:1.35;margin:.25rem 0 .5rem}
 p{margin:0 0 .6rem}a{color:var(--a1);text-decoration:none}a:hover{text-decoration:underline}.n{font-size:1rem;
 font-weight:400;color:var(--m)}.q{background:var(--s1);border:1px solid var(--l1);border-radius:10px;
@@ -159,7 +159,7 @@ border-radius:8px;padding:.5rem 1rem;cursor:pointer}.send:hover{border-color:var
 h4{font-size:1.05rem;margin:0 0 .2rem}.pics{margin:1.2rem 0}.pics>div{display:flex;flex-wrap:wrap;gap:.75rem}figure{margin:0;
 min-width:0;flex:1 1 240px}figure.w640{flex:640 1 160px}figure.w960{flex:960 1 240px}figure.w1280{flex:1280 1 320px}figure.w1920{flex:1920 1 480px}figure.w2560{flex:2560 1 640px}
 img{display:block;width:100%;height:auto;border:1px solid var(--l2);border-radius:4px}figcaption,.credit{font-size:.85rem;
-color:var(--m)}.q.wide{width:min(1500px,96vw);margin-left:50%;transform:translateX(-50%)}
+color:var(--m)}
 """
 
 SCRIPT = """
@@ -228,7 +228,7 @@ def render(store: Store, secret: str, nonce: str) -> str:
                 f'<span>{escape(o["means"])}</span>{why}</span></button>')
 
     def pictures(q: dict) -> str:
-        """The comparisons of a question; the page is as wide as the window for them."""
+        """The comparisons of a question, side by side."""
         out = ""
         for g in q.get("pictures", []):
             out += f'<section class="pics"><h4>{escape(g["title"])}</h4><p>{escape(g.get("note", ""))}</p><div>'
@@ -243,13 +243,13 @@ def render(store: Store, secret: str, nonce: str) -> str:
                       f'keys change the picture, Escape closes. {CREDIT}</p>' if out else "")
 
     def question(q: dict) -> str:
-        return (f'<article class="q{" wide" if q.get("pictures") else ""}" id="{escape(q["id"])}"><p class="meta"><strong>{escape(q["id"])}</strong>'
+        return (f'<article class="q" id="{escape(q["id"])}"><p class="meta"><strong>{escape(q["id"])}</strong>'
                 f'<a href="{ISSUES}{int(q["issue"])}" target="_blank" rel="noreferrer">#{int(q["issue"])}</a>'
                 f'<span>asked {escape(q["asked"])}</span><span class="state" role="status"></span></p>'
                 f'<h3>{escape(q["title"])}</h3><p>{escape(q["about"])}</p>'
                 + pictures(q)
                 + "".join(option(q, o) for o in q["options"])
-                + f'<div class="note"><textarea rows="1" maxlength="{MAX_NOTE}" aria-label="Note" '
+                + f'<div class="note"><textarea rows="3" maxlength="{MAX_NOTE}" aria-label="Note" '
                   'placeholder="Note or another answer (optional)"></textarea>'
                   '<button type="button" class="send">Save note</button></div></article>')
 
