@@ -102,6 +102,9 @@ loading another game leaves them alone, too. The design itself comes from the ow
 2. With TURN of the last one the automatic save is written (every fourth stardate, slot 10) and the turn runs once for all, as for one human.
 3. **During the turn** the questions of battles open over the map of the human who was asked for a target last. Every dialog names the race it
    speaks to; nothing calls the human to the computer (*verified*).
+   From then on the game counts that human as the one at the computer (0xE7CDB writes 0x19199C). The marks at the stars (+0x14), made again at the end of steps 25 and 29,
+   show what **he** knows, and step 26 looks for the star of its events (kinds 14, 15, 19 to 23, 25) by these marks: who was asked last
+   decides whether such an event comes and where (*verified (oracle)* 2026-12-24, #927: in one recorded game 3 of 17 events differ with the marks of the human before, in another 0 of 25).
 4. The choice of the next player follows. **The windows after the turn** ([`turn-reports.md`](turn-reports.md) section 1) open for each human when he
    sits down, in the order of that section and with their random draws at that moment (*verified*: research, colony without a project, leader offer).
    His reports-done bit, the questions of colony ships and the owner marks of the stars (star +0x14, what *he* knows) are also made then.

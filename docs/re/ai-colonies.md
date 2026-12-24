@@ -378,3 +378,7 @@ save, the data pass tables, the needs (invented ship strengths, fixed seed) and 
 all AI empires, the generator state of the save); `OPENMOO2_AI_CASES=FILE MOO2_SAVE_DIR=DIR` runs the port on the same
 saves. Result 2026-12-15: 136 and 362 distinct local saves, 0 differences; a perturbed case file fails.
 
+**The worth of inhabited places and the memory of the jobs** (*verified (oracle)* 2026-12-24, #927): step 5 asks the output per head through the same routines as the
+economy (0xDE0C6, 0xDED47, 0xDEDAB) and so fills their memory ([`economy.md`](economy.md) "Job memory"; its key is the place and the empire that **asks**). The pass goes from the last
+empire to empire 0 and from the highest number to the lowest, so it ends with the lowest one in reach of empire 0. When computer players are in the game, step 13 calculates others
+and nothing is left of it. Without them it lasts into step 22: AUTO BUILD then still calculates with the values from before a factory that has just been finished.
