@@ -50,6 +50,9 @@ std::string parse_options(const CommandContext& ctx, Options& o, bool allow_sour
             }
             return std::nullopt;
         };
+        if (has_inline && allow_run_flags && (a == "--dry-run" || a == "--allow-unknown")) {
+            return std::format("option {} takes no value", a);
+        }
         if (a == "--source" && allow_source) {
             const auto v = value();
             if (!v || v->empty()) {
