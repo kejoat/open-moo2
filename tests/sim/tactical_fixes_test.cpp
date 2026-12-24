@@ -439,3 +439,37 @@ TEST_CASE("battle repairs: a ship without weapons waits after its last step (#73
         }
     }
 }
+
+TEST_CASE("battle repairs: the missile warning stops a turn on the spot (#734)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.turn_missile_warning")) {
+        CAPTURE(id);
+        for (const bool warning : {true, false}) {  // the player's own switch
+            CAPTURE(warning);
+            Battle t(id);
+            t.arm(1, 0, 3, 1);
+            t.arm(2, 0, 3, 1);
+            t.wait();
+            t.file.state.impact_test = warning ? 1 : 0;
+            RecordTable& S = t.ships();
+            const int cur = t.file.state.current;
+            t.missiles(2, cur, 34);
+            const int x = S.u8(cur, sf::grid_x), y = S.u8(cur, sf::grid_y);
+            const std::uint32_t seed = t.file.state.combat.rng.seed();
+            REQUIRE(t.b->order({Kind::turn, x, y + 15}) == TacticalRefusal::none);
+            const bool stopped = warning && !id.empty();
+            CHECK((S.i16(cur, sf::armour) == 5000) == stopped);
+            CHECK((S.u8(cur, 0x23) == 12) == !stopped);
+            CHECK(t.file.state.step_word == (stopped ? 1 : 0));
+            CHECK((t.file.state.combat.rng.seed() == seed) == stopped);  // the test itself draws nothing
+            if (stopped) {
+                const int paid = 12 - S.i16(cur, sf::moves_left);
+                CHECK(paid == 2 * ((16 - S.u8(cur, 0x23)) % 16));
+                REQUIRE(t.b->order({Kind::ignore_impact, 0, 0}) == TacticalRefusal::none);
+                REQUIRE(t.b->order({Kind::turn, x, y + 15}) == TacticalRefusal::none);
+                CHECK(S.u8(cur, 0x23) == 12);
+                CHECK(S.i16(cur, sf::armour) < 5000);
+                CHECK(t.file.state.step_word == 0);
+            }
+        }
+    }
+}

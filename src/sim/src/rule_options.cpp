@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 82> kRegistry{{
+constexpr std::array<RuleOptionDef, 83> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -162,6 +162,13 @@ constexpr std::array<RuleOptionDef, 82> kRegistry{{
      "can hit it any more. Fix: it is destroyed when no points are left. Changes battles.",
      "1.31: Ein Gerät eines Schiffs, dessen letzte Punkte ein Treffer von genau dieser Stärke nimmt, arbeitet weiter "
      "und kann nicht mehr getroffen werden. Fix: Es ist zerstört, wenn keine Punkte übrig sind. Ändert Kämpfe."},
+    {"fix.combat.turn_missile_warning", F, false, true, "Missile warning when turning", "Raketenwarnung beim Drehen",
+     "1.31: with the missile warning on, a flight stops before a missile hits, but a turn on the spot does not: "
+     "missiles close to the ship hit it without a warning. Fix: the turn stops, too, and the warning comes. Click on "
+     "it to turn all the way.",
+     "1.31: Ist die Raketenwarnung an, hält ein Flug an, bevor eine Rakete trifft, eine Drehung auf der Stelle aber "
+     "nicht: Raketen nahe am Schiff treffen ohne Warnung. Fix: Auch die Drehung hält an und die Warnung kommt. Ein "
+     "Klick darauf lässt die Drehung zu Ende gehen."},
     {"fix.design.miniaturization_loop", F, true, true, "Miniaturization chain loop",
      "Schleife der Miniaturisierungskette",
      "1.31: a ship design that asks for the self-linked research field never leaves the miniaturization chain. Fix: "

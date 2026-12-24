@@ -1089,8 +1089,13 @@ void TacticalBattle::turn_to_face(int i, int x, int y) {
     if (s_.fast_forward == 0) {
         tell({.kind = TacticalEvent::Kind::turn_begin, .ship = i});
     }
+    turn_to_facing(i, facing16(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y), s16(x), s16(y)));
+}
+
+// The turn itself: pays for the steps to facing f, or for as many as the move points allow.
+void TacticalBattle::turn_to_facing(int i, int f) {
+    RecordTable& S = ships();
     const int per = turn_cost(i);
-    int f = facing16(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y), s16(x), s16(y));
     const int cur = S.u8(i, kFacing);
     const int d = turn_direction(cur, f);
     int n = s16(cur - f);

@@ -439,7 +439,7 @@ TacticalRefusal TacticalBattle::order(const TacticalOrder& order) {
             human_move(order.a, order.b);
             break;
         case Kind::turn:
-            turn_to_face(cur, order.a, order.b);
+            human_turn(cur, order.a, order.b);
             break;
         case Kind::fire_ship:
         case Kind::fire_stack: {
