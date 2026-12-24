@@ -461,3 +461,24 @@ TEST_CASE("campaign: a placeholder with a wrong id is told", "[campaign]") {
     CHECK(contains(text, "{place:gat}"));
     CHECK(contains(text, "{counter:trus}"));
 }
+
+TEST_CASE("campaign: a name that will be cut is told", "[campaign]") {
+    PackageFiles files = small_files(
+        with(with(small_campaign(), "[\"en\", \"de\"]", "[\"en\"]"),
+             "\"goals\":", "\"designs\": [{ \"id\": \"guard\", \"name\": \"guard.name\", \"hull\": 1 }], \"goals\":"));
+    files.files[0].second = with(files.files[0].second, "\"banner\": 2", "\"banner\": 2, \"ruler\": \"my.ruler\"");
+    const std::string plain = files.files[1].second;
+    const auto told_for = [&](std::string_view ruler, std::string_view ship) {
+        files.files[1].second = with(
+            plain, "{ \"title\"",
+            "{ \"my.ruler\": \"" + std::string{ruler} + "\", \"guard.name\": \"" + std::string{ship} + "\", \"title\"");
+        const auto package = open_package(files);
+        REQUIRE(package.has_value());
+        return sentences_of((*package)->warnings);
+    };
+    CHECK(told_for("12345678901234", "123456789012345").empty());
+    const std::string text = told_for("123456789012345", "1234567890123456");
+    INFO(text);
+    CHECK(contains(text, "my.ruler has 15 characters, only the first 14"));
+    CHECK(contains(text, "guard.name has 16 characters, only the first 15"));
+}

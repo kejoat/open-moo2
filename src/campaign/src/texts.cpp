@@ -256,6 +256,29 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             }
         }
     }
+    // The names of ships and rulers are cut to what their fields hold.
+    const auto long_name = [&](const std::string& key, std::size_t longest, std::string_view station) {
+        for (const std::string& language : campaign.languages) {
+            const std::size_t letters = texts.has(key, language) ? utf8_length(texts.find(key, language)) : 0;
+            if (letters > longest) {
+                problem({.warning = true,
+                         .file = std::format("text/{}.json", language),
+                         .line = texts.line(key, language),
+                         .station = std::string{station},
+                         .text = std::format("the name {} has {} characters, only the first {} are shown", key, letters,
+                                             longest)});
+            }
+        }
+    };
+    long_name(campaign.ruler, kRulerLetters, {});
+    for (const Station& s : campaign.stations) {
+        for (const Empire& e : s.map.empires) {
+            long_name(e.ruler, kRulerLetters, s.id);
+        }
+        for (const Design& d : s.map.designs) {
+            long_name(d.name, static_cast<std::size_t>(sim::kDesignNameMax), s.id);
+        }
+    }
     for (const TextUse& use : used_texts(campaign)) {
         for (const std::string& language : campaign.languages) {
             const std::string file = std::format("text/{}.json", language);
