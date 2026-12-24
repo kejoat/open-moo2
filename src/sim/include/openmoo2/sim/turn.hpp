@@ -308,7 +308,7 @@ void record_history(TurnState& state, const EconomyRules& economy);
 // (stardate not 3500.0, no pending leader offer, no empire flag +0x30, no pending
 // report of kind +0x155, no colonise question) the empire's bit in `reports_done` is set. The other probe checks are
 // not ported: the remake produces no such reports. Public for the unit test.
-void update_reports_done(TurnState& state);
+void update_reports_done(TurnState& state, bool settlers_together = false);
 
 // Several humans at one computer (game mode 1, docs/re/hotseat.md): the reports of a turn belong to the human at the
 // computer (`current_player`) and wait until each of them sits down, so a turn's end leaves them alone.
@@ -322,7 +322,7 @@ void refresh_owner_marks(TurnState& state, const TurnRules& rules);
 
 // Marks the stars without a colonise question on the way to the first star that has one (commands_colonise.cpp);
 // returns whether a star asks.
-bool mark_settled_stars(TurnState& state, int player);
+bool mark_settled_stars(TurnState& state, int player, bool settlers_together = false);
 
 // The end of the reports of a turn: `update_reports_done`, and once no star asks a human empire and no message
 // waits for it any more, the ships it

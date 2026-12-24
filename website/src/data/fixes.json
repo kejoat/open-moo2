@@ -1652,6 +1652,63 @@
 			]
 		},
 		{
+			"id": "fix.fleets.settlers_together",
+			"state": "switch",
+			"group": "fleets",
+			"title": {
+				"en": "Colony and outpost ships do not block each other",
+				"de": "Kolonie- und Außenpostenschiffe blockieren sich nicht"
+			},
+			"sees": {
+				"en": "A colony ship and an outpost ship wait at the same star. One of them may not land, although it has a place there.",
+				"de": "Ein Kolonieschiff und ein Außenpostenschiff warten am selben Stern. Eines darf nicht landen, obwohl es dort einen Platz hat."
+			},
+			"when": {
+				"en": "When only bodies for one of the two are left: asteroids and gas giants for the outpost ship, your own outpost for the colony ship.",
+				"de": "Wenn nur noch Himmelskörper für eines der beiden übrig sind: Asteroiden und Gasriesen für das Außenpostenschiff, dein eigener Außenposten für das Kolonieschiff."
+			},
+			"right": {
+				"en": "Each ship is asked for what it can settle.",
+				"de": "Jedes Schiff wird nach dem gefragt, was es besiedeln kann."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Counts every waiting ship, and a ship without a place no longer stands in front of the others.",
+				"de": "Zählt jedes wartende Schiff, und ein Schiff ohne Platz steht nicht mehr vor den anderen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R109"
+			},
+			"issue": 767,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 767
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 767,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.combat.damage_quirks",
 			"state": "switch",
 			"group": "combat",

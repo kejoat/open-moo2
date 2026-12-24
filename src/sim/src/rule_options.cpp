@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 86> kRegistry{{
+constexpr std::array<RuleOptionDef, 87> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -213,6 +213,12 @@ constexpr std::array<RuleOptionDef, 86> kRegistry{{
      "weiterfliegen. Fix: Es ist verbraucht. Der Nachbau liest für jeden Bewegungsbefehl den echten Schiffszustand, "
      "ein "
      "verbrauchtes Schiff wird daher immer abgelehnt: keine Wirkung über das Menü hinaus."},
+    {"fix.fleets.settlers_together", F, true, true, "Colony and outpost ships do not block each other",
+     "Kolonie- und Außenpostenschiffe blockieren sich nicht",
+     "1.31: when a colony ship and an outpost ship wait at the same star, only one of them decides whether you may "
+     "settle there, so the other one may not land although it has a place. Fix: each one lands where it can.",
+     "1.31: Warten ein Kolonieschiff und ein Außenpostenschiff am selben Stern, entscheidet nur eines davon, ob du "
+     "dort siedeln darfst; das andere darf nicht landen, obwohl es einen Platz hat. Fix: Jedes landet, wo es kann."},
     {"fix.galaxy.generator_quirks", F, false, true, "Galaxy generator slips", "Fehler des Galaxiegenerators",
      "1.31: the world that gets food for one home can lie near another home, the planet limit of full galaxies "
      "looks at the wrong planet, and monsters stand closer together on larger maps. Fix: all three. Changes "

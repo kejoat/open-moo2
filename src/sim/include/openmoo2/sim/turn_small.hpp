@@ -67,6 +67,9 @@ struct TurnSmallRules {
     bool fix_invader_bomb_arc = false;
     // fix.colony.bought_item_locked: a build queue order may put nothing before the item bought this turn (#719).
     bool fix_bought_item_locked = false;
+    // fix.fleets.settlers_together: every waiting settler ship and base counts for the right to settle, and one
+    // that finds no place does not hold up the others (#767).
+    bool fix_settlers_together = false;
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);
@@ -105,7 +108,8 @@ void crew_training(TurnState& state, const TurnSmallRules& rules, const LeaderRu
 // Step 40: the controller byte of every star (the empire that holds it alone for settling) and the contested marks
 // (colony bases refunded), the reservation of the free colony slots for the empires by their free planets, in
 // turn order of `state.stardate` modulo the number of empires. `base_refund` = half the cost of building 11.
-void star_controller_pass(TurnState& state, int base_refund);
+// `settlers_together`: fix.fleets.settlers_together.
+void star_controller_pass(TurnState& state, int base_refund, bool settlers_together = false);
 
 // Step 19: the treaty values grow toward their targets (trade BC +0x5A4, research RP +0x5C6, targets +0x5B4 and
 // +0x5D6; empires and partners descending, one draw rnd(5) when the value is below the target and the target is not a

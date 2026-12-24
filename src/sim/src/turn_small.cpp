@@ -107,7 +107,7 @@ int settleable_planets(const TurnState& ts, int star, int empire) {
 
 // The controller byte pass: which empire holds a star alone for the AI's settling (step 15), by its colony ships,
 // outposts and bases there; an enemy warship or a star without settleable planets takes it away.
-void controller_pass(TurnState& ts, int base_refund) {
+void controller_pass(TurnState& ts, int base_refund, bool together) {
     const int stars = ts.num_stars;
     const EmpireLayout& lay = layout_of(ts.players);
     // The controller byte while no empire claimed the star in the pass: the first code that is no empire.
@@ -117,10 +117,11 @@ void controller_pass(TurnState& ts, int base_refund) {
     for (int s = 0; s < stars; ++s) {
         ts.stars.w8(s, kStController, free);
     }
-    // The first claimant holds the star; a second empire makes it contested.
-    auto claim = [&ts, &lay, free](int star, int owner, std::vector<EmpireMask>* mask) {
+    // The first claimant holds the star; a second empire makes it contested. 1.31 notes only the kind of the first
+    // one; with fix.fleets.settlers_together (`together`) every kind that waits counts.
+    auto claim = [&ts, &lay, free, together](int star, int owner, std::vector<EmpireMask>* mask) {
         const int cur = ts.stars.i8(star, kStController);
-        if (cur == free) {
+        if (cur == free || (together && cur == static_cast<std::int8_t>(owner))) {
             ts.stars.w8(star, kStController, owner);
             if (mask != nullptr) {
                 (*mask)[static_cast<std::size_t>(star)] = static_cast<EmpireMask>(
@@ -564,8 +565,8 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
     }
 }
 
-void star_controller_pass(TurnState& ts, int base_refund) {
-    controller_pass(ts, base_refund);
+void star_controller_pass(TurnState& ts, int base_refund, bool settlers_together) {
+    controller_pass(ts, base_refund, settlers_together);
     // Per empire the number of free planets at the stars it controls.
     PerEmpire<int> quota{};
     for (int s = ts.num_stars - 1; s >= 0; --s) {

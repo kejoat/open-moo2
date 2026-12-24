@@ -1985,7 +1985,8 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return ui::Transition::stay();
     }
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
-        if (const auto question = sim::next_colonise_question(*state, session.viewer)) {
+        if (const auto question = sim::next_colonise_question(
+                *state, session.viewer, rule_option_on(session, "fix.fleets.settlers_together"))) {
             OPENMOO2_LOG_DEBUG("app", "turn_prompt: colonise question for star {}, planet {}, outpost {}",
                                question->star, question->planet, question->outpost);
             return colonise_question(session, map, *question);
@@ -2597,7 +2598,9 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     }
     bool pending = waiting_windows(session);
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
-        pending = pending || sim::next_colonise_question(*state, session.viewer).has_value();
+        pending = pending || sim::next_colonise_question(*state, session.viewer,
+                                                         rule_option_on(session, "fix.fleets.settlers_together"))
+                                 .has_value();
     }
     if (pending || turn_windows_wait(session)) {
         galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
