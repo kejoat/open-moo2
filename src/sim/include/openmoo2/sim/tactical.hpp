@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -294,6 +295,7 @@ public:
     [[nodiscard]] std::uint32_t faults() const noexcept;
     // Empty, or the first path that is not modelled (the battle stops there).
     [[nodiscard]] const std::string& unsupported() const noexcept { return unsupported_; }
+    [[nodiscard]] const TacticalOptions& options() const noexcept { return options_; }
 
 private:
     friend class TacticalTestAccess;

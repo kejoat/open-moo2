@@ -17,6 +17,8 @@ namespace openmoo2::sim {
 // that act elsewhere (e.g. `fix.popup.colony_ship_count` in the user interface, `opt.galaxy.*` in the generator) are
 // ignored.
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept;
+// The switches of the combat rules alone (part of the one above).
+void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) noexcept;
 // The final score has its own rule struct (the score screen is not ported yet; its caller must call this): with
 // `opt.galaxy.no_orion` there is no Orion score entry.
 void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept;

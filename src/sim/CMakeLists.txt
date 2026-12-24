@@ -8,7 +8,7 @@ openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/gal
     src/economy_production.cpp src/commands.cpp src/commands_colonise.cpp src/turn_windows.cpp src/commands_diplomacy.cpp src/colonist_transport.cpp src/commands_design.cpp src/colony_orders.cpp src/commands_empire.cpp src/commands_fleet.cpp src/command_summary.cpp src/colony_breakdown.cpp src/diplomacy_player.cpp src/diplomacy_galaxy.cpp src/report_tabs.cpp src/build_screen_view.cpp src/build_plan.cpp src/explore.cpp src/battle_forecast.cpp src/combat_rules.cpp src/combat_core.cpp src/combat_damage.cpp src/combat_missile.cpp
     src/combat_auto.cpp src/combat_strategic.cpp src/battles.cpp src/colony_attack.cpp src/colony_loss.cpp src/colony_popup.cpp src/star_colonies.cpp
     src/combat_special.cpp src/ground.cpp src/combat_ground.cpp
-    src/tactical_geometry.cpp src/tactical_ai.cpp src/tactical_play.cpp src/tactical_fighters.cpp src/tactical_turn.cpp src/tactical_moves.cpp src/tactical_order.cpp src/tactical_forecast.cpp src/tactical_text.cpp
+    src/tactical_geometry.cpp src/tactical_ai.cpp src/tactical_play.cpp src/tactical_fighters.cpp src/tactical_fixes.cpp src/tactical_turn.cpp src/tactical_moves.cpp src/tactical_order.cpp src/tactical_forecast.cpp src/tactical_text.cpp
     src/tactical_setup.cpp src/tactical_end.cpp
     src/research_rules.cpp src/research.cpp src/diplomacy_rules.cpp src/diplomacy.cpp src/diplomacy_ai.cpp
     src/diplomacy_talk.cpp src/espionage_rules.cpp src/espionage.cpp src/leader_rules.cpp src/leaders.cpp src/leaders_ai.cpp src/leader_orders.cpp src/commands_leaders.cpp
