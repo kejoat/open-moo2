@@ -11,14 +11,15 @@ pictures, fonts, sounds, text dumps) are never committed.
 
 ## Pictures of the wiki (`wiki/`)
 
-At most one per page of the player wiki (issue #64). All are headless captures of OpenMOO2 (Remake, English 1.31 data, release build of
-2026-12-23), 960x480 canvas or a crop of it, WebP. The website shows them with the credit line (`website/src/components/Screenshot.astro`).
+At most one per page of the player wiki (issue #64). All are headless captures of OpenMOO2 (Remake, English 1.31 data), 960x480 canvas or a
+crop of it, WebP. From the build of 2026-12-24, batch 137: settings, galaxy-map, quick-save, galaxy-window, rules-window, leaders, space-battle and
+colonies-list (#923); the others are of 2026-12-23, and new-game, research and ship-design were compared with batch 137 and still show today's screens. The website shows them with the credit line (`website/src/components/Screenshot.astro`).
 
 | File | What | Page |
 |---|---|---|
 | wiki/new-game.webp | the options of a new game | start/first-game |
 | wiki/galaxy-map.webp | zoomed galaxy map with the panel of values | play/screens |
-| wiki/settings.webp | settings window (F10) | play/comforts |
+| wiki/settings.webp | page Interface of the settings (F10), with Accept, Default and Cancel | play/comforts |
 | wiki/quick-save.webp | message after a quick save on the map | play/saving |
 | wiki/galaxy-window.webp | galaxy settings of a new game | play/galaxy |
 | wiki/rules-window.webp | rules window of a new game | remake/modes |

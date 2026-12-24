@@ -11,7 +11,13 @@ import Screenshot from '../../../components/Screenshot.astro';
 No comfort changes a rule or a result. Each one can be switched. Classic has none of them.
 
 **How to switch:** press **F10**. In a game this opens the menu with the buttons of the settings, in the main menu a screen
-with the same buttons (there also: OPTIONS). Choose a page and click the line. It counts at once, also in a running game.
+with the same buttons (there also: OPTIONS). Choose a page and click the line. You see the change at once, also in a running
+game. Three buttons decide what happens with it:
+
+- **Accept** (or Enter) keeps the changes.
+- **Cancel** (or Escape, F10, a right click beside the lines) takes back everything since you opened the page.
+- **Default** sets the lines of this page back to their first values. Your own keys, the language, the rules and the window
+  stay as they are. Cancel takes this back too.
 
 | Page | What is there |
 | --- | --- |
@@ -27,14 +33,14 @@ The same names stand in the file `openmoo2.ini` next to the program, each with a
 pages. A file of an older version is put into them once; your values and your own comments stay, and the old file is kept
 beside it.
 
-<Screenshot shot="settings" alt="Older settings window with one long list: sound, display and old monitor" caption="An older picture: today the same lines stand on six pages." />
+<Screenshot shot="settings" alt="Page Interface of the settings with its lines and the buttons Accept, Default and Cancel" caption="The page Interface. Point at a line to read what it does." />
 
 ## Page "Gameplay"
 
 | Comfort | What it does | At first | Name in the file |
 | --- | --- | --- | --- |
 | Battle forecast | good, even or poor chances before an attack, see below | off | `battle_forecast` |
-| Cloaked ships stay hidden | in a battle the pointer does not give away an enemy with the better of the two cloaks | on | `battle_hide_cloaked` |
+| Fully cloaked ships stay hidden | in a battle the pointer does not give away an enemy with the better of the two cloaks | on | `battle_hide_cloaked` |
 | Save every turn | [an own file before the end of every turn](/open-moo2/play/saving/) | off | `auto_save_every_turn` |
 | Quick save and quick load | [F5 and F9](/open-moo2/play/saving/) | on | `quick_save` |
 | Save in a battle | [Escape opens the menu, F5 saves](/open-moo2/play/saving/#in-a-battle) | on | `save_in_battle` |
@@ -83,24 +89,28 @@ by hand can end differently.
 | Keys for idle colonies and fleets | Tab and Shift + Tab jump to the next one | on | `keys_idle` |
 | Keys for the ships of a fleet | A, N, W, K, O | on | `keys_fleets` |
 | Battle: all ships wait | Shift + W: your ships that have not acted yet let the enemy go first; only with [ship initiative](/open-moo2/rules/space-battle/#ship-initiative) | on | `battle_wait_all` |
+| Fill free ship designs | F on the design screen puts a sensible ship into every [free design slot](/open-moo2/rules/ships/#let-the-remake-fill-your-designs) | on | `design_fill` |
 | Mouse pointer | that of the system or of the original | the system's | `pointer` |
 | Mouse wheel scrolls lists | in the lists of the original's screens; the windows of the Remake always scroll | on | `wheel_lists` |
 | Scroll the map at the edge | the zoomed map moves while the pointer touches the edge | off | `edge_scroll` |
-| Seamless map zoom | the wheel glides to any size, up to twice as close | off | `seamless_zoom` |
+| Seamless map zoom | the wheel glides to any size, up to twice as close, and stars, ships and nebulae grow with it | off | `seamless_zoom` |
 
 ## Page "Interface"
 
 | Comfort | What it does | At first | Name in the file |
 | --- | --- | --- | --- |
-| Tooltips | explain a picture without text | on | `tooltips` |
+| Tooltips | short explanations on the map, colonies, the colonies list, the message log and the menus | on | `tooltips` |
 | Encyclopedia | H, or the button below a help window | on | `encyclopedia` |
 | Find by name | J, then type a part of the name | on | `find_by_name` |
 | Notes on the map | B in a star's window: a sign and up to 60 letters | on | `map_notes` |
+| Tax rate | the tax rate stands beside your money on the galaxy map | on | `map_tax_rate` |
+| Research: chance | the window of the research choice shows the chance of every project that can be finished with the next turn, beside its points | on | `research_chance` |
 | Message log | M: messages of the last turns, a click goes to the place | on | `message_log` |
+| Settlers in the summary | below the messages: your colonists on their way between two stars and the turn they arrive; also on the information screen (I) | on | `summary_settlers` |
 | Names on the leaders' map | [wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): your colonies and their leaders by name on the star map; key N on the leaders screen | on | `leaders_map_names` |
 | Leader card | [very wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): one leader in full, with what every skill does; key K on the leaders screen | on | `leaders_card` |
 | Technology a leader brings | [leaders screen](/open-moo2/rules/leaders/#offers) and hire box: the technologies of a leader on offer, and which you know already | on | `leaders_gifts` |
-| Seven boxes in a battle | wide window: numbers of your weapons, special systems, crew, ships still to move, and systems, weapons and crew of the target. They seldom all have room: switch off what you do not need | on | `battle_numbers` and others |
+| Seven boxes in a battle | wide window: numbers of your weapons, special systems, crew, ships still to move, and systems, weapons and crew of the target. They seldom all have room: the one you switch on last goes first, and its line says when the window is too narrow | on | `battle_numbers` and others |
 
 ### Map and lists
 
@@ -134,7 +144,7 @@ All off at first. The first start offers them too. The first line sets the first
 | --- | --- | --- |
 | Signs beside the colours | a shape for every empire, a letter for every star class, dashed lines for what is not yours | `access_signs` |
 | Blue and orange lines | instead of green and red | `access_line_colours` |
-| Larger boxes | small windows and help texts two or three times as large, where there is room | `access_large_boxes` |
+| Larger boxes | small windows, help texts, messages and tooltips two or three times as large, where there is room | `access_large_boxes` |
 | Messages wait for you | they stay until a key or click | `access_messages_stay` |
 | Calm pictures | nothing blinks or pulses | `access_calm` |
 | No fades | screens change at once | `access_no_fades` |
