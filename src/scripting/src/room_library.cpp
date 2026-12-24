@@ -34,17 +34,6 @@ void charge(lua_State* lua, std::uint64_t amount) {
     Room::of(lua).charge(lua, amount);
 }
 
-// Number of whole numbers in [first, last], 0 if there are none, without overflow.
-std::uint64_t span_length(lua_Integer first, lua_Integer last) {
-    return last < first ? 0 : static_cast<std::uint64_t>(last) - static_cast<std::uint64_t>(first) + 1;
-}
-
-// Length as the table functions see it; __len of the script may run and is counted itself.
-std::uint64_t table_length(lua_State* lua, int index) {
-    const lua_Integer length = luaL_len(lua, index);
-    return length > 0 ? static_cast<std::uint64_t>(length) : 0;
-}
-
 // --- base ---
 
 // Kinds that have an address and no other name.
@@ -294,43 +283,11 @@ int room_string_format(lua_State* lua) {
 
 // --- table ---
 
-int room_table_concat(lua_State* lua) {
-    luaL_checktype(lua, 1, LUA_TTABLE);
-    const lua_Integer first = luaL_optinteger(lua, 3, 1);
-    const lua_Integer last = lua_isnoneornil(lua, 4) ? luaL_len(lua, 1) : luaL_checkinteger(lua, 4);
-    charge(lua, span_length(first, last));
-    return call_original(lua);
-}
-
-int room_table_unpack(lua_State* lua) {
-    const lua_Integer first = luaL_optinteger(lua, 2, 1);
-    const lua_Integer last = lua_isnoneornil(lua, 3) ? luaL_len(lua, 1) : luaL_checkinteger(lua, 3);
-    charge(lua, span_length(first, last));
-    return call_original(lua);
-}
-
-int room_table_move(lua_State* lua) {
-    charge(lua, span_length(luaL_checkinteger(lua, 2), luaL_checkinteger(lua, 3)));
-    return call_original(lua);
-}
-
+// The other functions for tables charge every element by themselves (port patches). Asking for the length here first
+// would be wrong: __len of the script may give another answer the second time (#657).
 int room_table_create(lua_State* lua) {
     const auto slots = [](lua_Integer size) { return size > 0 ? static_cast<std::uint64_t>(size) : 0; };
     charge(lua, slots(luaL_checkinteger(lua, 1)) + slots(luaL_optinteger(lua, 2, 0)));
-    return call_original(lua);
-}
-
-// insert and remove move the elements behind the place.
-int room_table_shift(lua_State* lua) {
-    luaL_checktype(lua, 1, LUA_TTABLE);
-    charge(lua, table_length(lua, 1));
-    return call_original(lua);
-}
-
-// The length first; every comparison is charged by itself (port patch).
-int room_table_sort(lua_State* lua) {
-    luaL_checktype(lua, 1, LUA_TTABLE);
-    charge(lua, table_length(lua, 1));
     return call_original(lua);
 }
 
@@ -414,13 +371,7 @@ void open_room_library(lua_State* lua) {
 
     lua_getfield(lua, -1, LUA_TABLIBNAME);
     keep_only(lua, {"concat", "create", "insert", "move", "pack", "remove", "sort", "unpack"});
-    wrap(lua, "concat", guarded<room_table_concat>);
-    wrap(lua, "unpack", guarded<room_table_unpack>);
-    wrap(lua, "move", guarded<room_table_move>);
     wrap(lua, "create", guarded<room_table_create>);
-    wrap(lua, "insert", guarded<room_table_shift>);
-    wrap(lua, "remove", guarded<room_table_shift>);
-    wrap(lua, "sort", guarded<room_table_sort>);
     lua_pop(lua, 1);
 
     // Exact on every platform (IEEE 754 fixes the square root); no random numbers, no sin, exp, log.

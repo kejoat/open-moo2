@@ -172,7 +172,8 @@ void Room::charge(lua_State* lua, std::uint64_t amount) {
     raise_abort(lua);
 }
 
-// Steps of the pattern matcher (port patch): without them one line with "a*a*a*..." would freeze the game.
+// Steps of the pattern matcher and of loops over tables (port patches): without them one line with "a*a*a*..." would
+// freeze the game.
 void Room::match_steps(lua_State* lua, std::size_t steps) {
     void* user = nullptr;
     if (lua_getallocf(lua, &user) == allocate) {  // other states (tests) are left alone
