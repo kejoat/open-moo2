@@ -93,7 +93,7 @@ scale: small 20 stars, 5 x 4 cells, 506 x 400, scale 10; medium 36, 6 x 6, 759 x
    middles) touches a nebula becomes a star (class rolled again until not a black hole, red after 200) with exactly
    one body attempt. "Touches" = a pixel value above 5 at `((x - nx) / 3, (y - ny) / 3)` of the smallest picture of
    that nebula kind (`STARBG.LBX` 9 + 4k), read as the raw entry from byte 16 on (the first 4 bytes read are the end
-   of the frame table: a quirk).
+   of the frame table: a quirk; so the test looks 4 pixels = 12 units left of the point, also for the "in a nebula" byte, #654).
 9. **Lanes:** for each pair of non-black-hole stars, the lane is marked blocked (star bytes +0x1F..+0x27, bit = other
    star) when it passes within 45 units of a black hole (integer line test, values halved while products would
    overflow). The map must be connected: union-find over all unblocked pairs at most 8 parsecs apart, **each join of
@@ -161,7 +161,7 @@ ultra rich, normal gravity, zone 2.
   black hole, not empty; partner candidates: up to 19 stars more than `size + 3` parsecs away with the same
   conditions; they are shuffled with `5 * count / 3` swaps of `rnd(count)` pairs (1-based values used as 0-based
   indices: the first never moves, a quirk) and picked with the same running pick as the home group. Without a partner
-  the star's wormhole byte becomes 0.
+  the star's wormhole byte becomes 0, which is star 0: a one-way wormhole to the guarded star (*verified* in a save of the original, 2026-12-24, #654).
 - **Stranded leaders:** each star with special 8 takes a free leader `rnd(38) - 1` (up to 100 tries, leader state
   becomes 5 with the star as location); without one the special is removed.
 - Lane marks again (radius 45), "in a nebula" byte (+0x6F) per star, and the final reseed with the galaxy seed.

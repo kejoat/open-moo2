@@ -58,7 +58,7 @@ Columns: **Where** (own label or area), **Original does**, **Mark**, **Classic N
 | L2 | AI research target pick (`research.md` 4) | With no finishable tech at any limit the limit widens for ever | static | guard `research.ai_pick_limit`: error | `fix.research.ai_pick_nothing_finishable` (AI picks nothing) | y |
 | L3 | movement trip planner and ship ETA loop (`fleet-movement.md`, #139) | The step loop never reaches the destination if a step cannot get closer (nebula / lane rules with odd data); never seen in play | static (model) | guards `movement.trip` / `movement.ship_trip`: error | none needed: no state of a game reaches it (2.4) | - |
 | L4 | ship design miniaturization chain (#148) | The chain follows field links; field 0x4A points to itself, so a design that asks for it never returns | static | guard `ship_design.mini_chain`: loop ends, fault + 1 | `fix.design.miniaturization_loop` | y |
-| L5 | AI colony job loops (#140: hungry colony; `ai-colonies.md`) | Five loops that move pops between farm / work / science until the colony is balanced; no iteration limit | hypothesis (a state that needs a cap was never met) | guard `ai.colonies` (1e6 passes), the loop ends | none needed: no state of a game reaches it (2.4) | - |
+| L5 | AI colony job loops (#140, #654: blockaded colony, 0xD61E7; `ai-colonies.md`) | Five loops that move pops between farm / work / science until the colony is balanced; no iteration limit. **The loop of the blockaded colony is reached in play:** a conquered colony that rises for its old empire (step 38, after the last economy pass) keeps the conqueror's food per farmer (+0xDD) with 0 fields (+0xE0). When that empire is blockaded there and does not know technology 0x1D (the only source of food on a world without natural food), step 13 of the next turn looks for farmers for ever | **verified** (oracle: two whole turns in a row without a change in between, 7 of 600 starts; running original: TURN never ends; both 2026-12-24); the other four loops: never met | guard `ai.colonies` (1e6 passes), the loop ends, a warning in the log | `fix.ai.blockaded_colony_loop` (proposal: such a colony makes workers) | y |
 | L6 | galaxy generator lane test and home-reach loop (`galaxy-generator.md`) | Two stars at the same spot (lane test) or a star that cannot move closer to the home star never end | hypothesis | `GenError` | none needed: no state of a game reaches it (2.4) | - |
 | L7 | combat, missile / beam hit loop on a stack (`combat.md` 4, 7d, 13) | A stack whose unit has 0 hit points never leaves the damage loop (not reachable with armour; a divide fault in the draw routine) | static + oracle | `fault()`, loop ends | none needed: no state of a game reaches it (2.4) | - |
 | L8 | combat, stack following itself (`combat.md` 7e) | A stack whose target is itself never returns from the move routine | static | not guarded | none needed: no state of a game reaches it (2.4) | - |
@@ -142,7 +142,7 @@ implemented yet" and were taken out after the code was read again (*static*, 1.3
 | ID | Former option | Why nothing can get there |
 |---|---|---|
 | L3 | `fix.movement.endless_trip` | a step moves at least 30 units along the line and never past the target on either axis; nebulae and net zones stop a step only after its first 30 units. So every step brings the ship nearer and the trip ends (test over the extent of the largest 1.31 map) |
-| L5 | `fix.ai.colony_job_loop` | four of the five loops use up a pop or buy an item in each pass. The loop of the hungry colony adds farmers up to the farm limit (+0xE0), which is 255 whenever a farmer makes food (+0xDD) and 0 otherwise; both are written together by the colony pass of the turn, which runs before the AI step and after every loss or event |
+| L5 | `fix.ai.colony_job_loop` | the loop of the blockaded colony is reached after all, see 2.1. The other four use up a pop or buy an item in each pass |
 | L6 | `fix.galaxy.endless_loops` | two stars at one place give the lane test a 0 that leaves the routine before its loop (test); the star that is moved towards its home gets 10 units nearer on the longer axis in each pass until it is inside the limit |
 | L7 | `fix.combat.zero_hp_stack` | a unit has at least 1 hit point with every armour, missile kind and fighter kind of the tables |
 | L8 | `fix.combat.self_following_stack` | a stack gets a target in three places only: the launch (its own record is still free, so it is no target), the destruction of its target (every follower gets a ship) and the retarget routine (always a ship) |
@@ -154,6 +154,24 @@ implemented yet" and were taken out after the code was read again (*static*, 1.3
 The community catalogue lists roughly 100 more rule bugs (combat specials, boarding, spies, build queue, AI ...) found
 by that team in 1.31; they are listed there with the ids B1-B55, C1-C14 and are **not re-verified here**. When the
 remake ports such an area, its row moves into this table with a mark; until then Classic None is 1.31 as RE'd.
+
+### 2.8 Reported faults: crashes, freezes and the making of a galaxy (#654, 2026-12-24)
+
+Reports from fan patch lists, each checked in the original 1.31. "Played" = the running game (DOSBox, own instance) or whole turns of its own code in the routine oracle.
+
+| Report | Original does | Mark | Proposal |
+|---|---|---|---|
+| a turn never ends (blockaded world without food) | see L5 | verified, played | `fix.ai.blockaded_colony_loop` |
+| freeze after a change of the build queue | REPEAT BUILD, a special colonist (-4 .. -6), answer NO to the question about room: the repeat marker (-10) is added alone. With OK and NO to the next question it is committed as the first item, and the colony screen (0xBDD2F) takes it for an unknown product and waits for a key at every picture | verified, played | `fix.ui.lone_repeat` |
+| long raid report | the text is built in 500 bytes on the stack (0x37308); once it is longer, a part is copied onto itself and the copy never ends. Needs about 16 different parts hit (8 weapon kinds, 8 devices); with French and Italian texts the guardian of the special star is enough | verified (oracle, raid routine with the real texts) | `fix.text.raid_report_length` |
+| German: end an alliance with a third empire | the heading of the list (JIMTEXT 73) has 40 letters, the buffer takes 38 (0x19042); the text loader 0x249F9 ends the program | verified, played (German 1.31; English control) | `fix.text.long_menu_title` |
+| French: scrapping a ship | the texts H 0x80 / 0x81 have one place more than values; the number of ships is read as an address in low memory: a gap or an odd character, no crash (Spanish: the same texts, not run) | crash refuted, played (French 1.31) | `fix.text.scrap_question` |
+| Italian: crash when texts are loaded | the program accepts only its own version of the string table (`setup.md`); no fixed text load found is too long | open | - |
+| system window freezes, leaders without ships, scrolling many ships, council ruling refused, random crash with sounds | not seen in the tries of `local/ops/tasks/654/result.md` | open | - |
+| wormhole to the guarded star | a wormhole without a partner gets partner 0 = that star, one way (0x8D896) | verified (a save of the original; 1 of 55 galaxies) | `fix.galaxy.lone_wormhole` |
+| star beside a nebula counts as inside, or the reverse | the picture is read 4 bytes too early (0xEB9C8), so the test looks 12 units left of the star | verified (45 galaxies of the original: 14 marked stars on dark pixels, 16 unmarked on bright ones) | `fix.galaxy.nebula_mark` |
+| no planet near the home world | the promise is made before the guarded star changes places and before the steps of later homes | verified (one new game: only the guarded star is near); none at all: model only | `fix.galaxy.neighbour_promise` |
+| home worlds moved on very full maps | with 250 bodies the table is packed (0x8BC39) and the home colony keeps its old planet number | static; refuted for 1.31, no map gets there (at most 173 in 814 model galaxies) | - |
 
 ## 3. The plural colony ship line (issue #167)
 
