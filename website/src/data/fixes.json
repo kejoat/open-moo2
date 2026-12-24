@@ -2673,6 +2673,61 @@
 			]
 		},
 		{
+			"id": "fix.combat.fighter_beam_maximum",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Fighter beams keep their maximum",
+				"de": "Jägerstrahlen halten ihr Maximum ein"
+			},
+			"sees": {
+				"en": "Beams of fighters do more damage than the stated maximum.",
+				"de": "Strahlen von Jägern machen mehr Schaden als das angegebene Maximum."
+			},
+			"when": {
+				"en": "With every full hit, so very often against slow ships.",
+				"de": "Bei jedem vollen Treffer, also sehr oft gegen langsame Schiffe."
+			},
+			"right": {
+				"en": "The stated maximum. Beams of ships keep to it.",
+				"de": "Das angegebene Maximum. Strahlen von Schiffen halten es ein."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The damage ends at the maximum.",
+				"de": "Der Schaden endet beim Maximum."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D49"
+			},
+			"issue": 761,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 761
+				}
+			]
+		},
+		{
 			"id": "fix.combat.frozen_ship_out",
 			"state": "switch",
 			"group": "combat",
