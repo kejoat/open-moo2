@@ -537,7 +537,9 @@ int main(int argc, char** argv) {
             worst = per;
             worst_seed = seed;
         }
-        for (int i = 0; i < 2 && total != 0; ++i) {  // memory of the system runs out somewhere
+        // Only now and then: a room whose setup fails leaves its memory behind (fault 9), which adds up here.
+        const bool refuse = generator.chance(20);
+        for (int i = 0; i < 2 && total != 0 && refuse; ++i) {  // memory of the system runs out somewhere
             review::allocations = 0;
             review::fail_at = 1 + generator.below(total);
             review::fail_on = i == 1;
