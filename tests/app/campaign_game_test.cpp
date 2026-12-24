@@ -444,3 +444,30 @@ TEST_CASE("campaign game: the name of a place stands in the star, also after sav
         CHECK(s.save->stars[3].name == name);
     }
 }
+
+TEST_CASE("campaign game: after a ruling of the council that does not end the map the empires talk again",
+          "[app][campaign]") {
+    Game g = running_game("campaign-council", save::SidecarMode::modern);
+    put_campaign(g.session, patient());
+    auto state = save::to_turn_state(*g.session.save, "s");
+    REQUIRE(state.has_value());
+    // As the turn leaves it when the human accepted that empire 1 was elected.
+    state->players.w8_of(0, 0x584, 1, 1);
+    state->players.w8_of(1, 0x584, 0, 1);
+    state->council.winner = 1;
+    state->council.session = state->diplomacy.mode = sim::council_other_elected;
+    const auto rules = app::session_turn_rules(g.session);
+    const auto talks = [&] {
+        auto copy = std::make_unique<sim::TurnState>(*state);
+        return sim::apply_command(*copy, *rules, {.player = 0, .order = sim::Surrender{.other = 1}}).refusal !=
+               sim::CommandRefusal::will_not_talk;
+    };
+    CHECK_FALSE(talks());
+    app::GameEnd end = app::check_game_end(*state, *rules);
+    REQUIRE(end.over);
+    const auto turn = app::campaign_turn(g.session, *state, end, *rules);
+    REQUIRE(turn.has_value());
+    CHECK(turn->after->state.result.empty());
+    CHECK(state->council.winner == -1);
+    CHECK(talks());
+}
