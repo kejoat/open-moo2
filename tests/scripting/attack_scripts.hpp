@@ -200,8 +200,8 @@ inline constexpr auto kEndlessWork = std::to_array<Attack>({
     {"many more arguments", "local function f(...) end f(table.unpack({}, 1, 900000))", End::error},
     {"a long number", "local s = '0x' .. string.rep('0', 60000) while true do local n = tonumber(s) end",
      End::instructions},
-    {"a long number without a call", "local s = '0x' .. string.rep('0', 60000) while true do local n = s + 0 end",
-     End::instructions},
+    {"a long number without a call", "local s = '0x' .. string.rep('0', 60000) local n = s + 0", End::error,
+     "attempt to add"},
     {"a long chain of metatables", R"lua(
         local t = {} for i = 1, 1900 do t = setmetatable({}, {__index = t}) end
         while true do local x = t.missing end)lua",
@@ -294,6 +294,14 @@ inline constexpr auto kOtherResults = std::to_array<Attack>({
     {"roots by power", "local x = 2 print(x^0.5)", End::error, "exponent must be an integer"},
     {"NaN as text", "local z = 0 assert(tostring(z/z) == 'nan' and tostring(-1/z) == '-inf')", End::harmless},
     {"NaN in a format", "local z = 0 string.format('%f', z/z)", End::error, "NaN"},
+    {"numbers of more than 500 letters", R"lua(
+        local half = '0.' .. string.rep('0', 323) .. '24703282292062327208'  -- below half of the smallest fraction
+        assert(tonumber('0.' .. string.rep('3', 498)) == 1 / 3)
+        assert(tonumber(string.format('%.99f', -1.7976931348623157e308)) == -1.7976931348623157e308)
+        assert(tonumber('0.' .. string.rep('3', 499)) == nil and tonumber(string.rep(' ', 500) .. '1') == nil)
+        assert(tonumber(half .. string.rep('0', 400) .. '1') == nil))lua",
+     End::harmless},
+    {"a number of more than 500 letters in the script", "LONGNUMBER", End::error, "malformed number"},
     {"infinity as text in a format", "string.format('%05.1f', '1e999')", End::error, "infinite"},
     {"letters are ASCII", "assert(not ('\\xE4'):find('%a') and ('\\xE4'):upper() == '\\xE4')", End::harmless},
 });
