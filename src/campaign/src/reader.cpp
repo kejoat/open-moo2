@@ -670,11 +670,11 @@ private:
         map.age = whole_in(*g, "age", kThree - 1, map.age);
         map.tech_level = whole_in(*g, "tech_level", kThree - 1, map.tech_level);
         if (const JsonValue* f = g->find("fingerprint")) {
-            const bool hex = f->is_string() && f->string.size() == 64 && std::ranges::all_of(f->string, [](char c) {
-                                 return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-                             });
-            if (!hex) {
-                problem(f->line, std::format("\"fingerprint\" must be 64 digits 0-9 a-f, not {}", json_excerpt(*f)));
+            if (!f->is_string() || !is_fingerprint(f->string)) {
+                problem(f->line,
+                        std::format("\"fingerprint\" must be 64 digits 0-9 a-f, with \"2-\" before them or not, "
+                                    "not {}",
+                                    json_excerpt(*f)));
             } else {
                 map.fingerprint = f->string;
             }
@@ -1063,11 +1063,10 @@ private:
         out.level_changes = word_in<bool>(*d, "change", {{"between_maps", true}, {"never", false}}, true);
     }
 
-    // The preset and the options on top of it, as the ids of the rule registry.
+    // The preset and the options on top of it, as the ids of the rule registry; with a minus one that is taken away.
     void rules(const JsonValue& v, Campaign& out) {
         const auto registry = sim::rule_option_registry();
         sim::RulePreset preset = sim::RulePreset::recommended;
-        std::vector<std::string> ids;
         const JsonValue* r = v.find("rules");
         if (r != nullptr && object(*r, "\"rules\"")) {
             only(*r, "\"rules\"", {"preset", "options"});
@@ -1075,16 +1074,18 @@ private:
                 *r, "preset", {{"recommended", sim::RulePreset::recommended}, {"none", sim::RulePreset::none}}, preset);
             constexpr std::size_t kMostOptions = 200, kLongestOption = 80;
             for (const JsonValue& o : list(*r, "options", 0, kMostOptions)) {
-                const std::string id = text_of(o, "options", kLongestOption);
+                std::string id = text_of(o, "options", kLongestOption);
                 if (id.empty()) {
                     continue;
                 }
+                const bool off = id.starts_with('-');
+                id.erase(0, off ? 1 : 0);
                 const sim::RuleOptionDef* def = sim::find_rule_option(registry, id);
                 if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
                     problem(o.line, std::format("the rule option {} {}", shown(id),
                                                 def == nullptr ? "does not exist" : "cannot be switched on yet"));
                 } else {
-                    ids.push_back(id);
+                    (off ? out.options_off : out.options_on).push_back(id);
                 }
             }
         }
@@ -1093,10 +1094,12 @@ private:
         std::vector<std::string> all = preset == sim::RulePreset::none
                                            ? sim::read_saved_options(registry, {})
                                            : sim::preset_options(registry, sim::RuleMode::remake, preset);
-        all.insert(all.end(), ids.begin(), ids.end());
+        all.insert(all.end(), out.options_on.begin(), out.options_on.end());
+        std::erase_if(all, [&](const std::string& id) { return std::ranges::count(out.options_off, id) != 0; });
         std::ranges::sort(all);
         all.erase(std::ranges::unique(all).begin(), all.end());
         out.rule_options = std::move(all);
+        out.recommended_rules = preset == sim::RulePreset::recommended;
     }
 
     void variables(const JsonValue& v, Campaign& out) {

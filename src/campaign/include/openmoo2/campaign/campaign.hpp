@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -147,7 +148,7 @@ struct Map {
     int size = 0;                         // 0 small .. 3 huge
     int age = 1;                          // 0 mineral rich, 1 average, 2 organic rich
     int tech_level = 1;                   // 0 pre-warp, 1 average, 2 advanced
-    std::string fingerprint{};            // of the galaxy the author saw (map_fingerprint), may be empty
+    std::string fingerprint{};            // of the galaxy the author saw (has_fingerprint), may be empty
     bool tactical_combat = true;
     bool random_events = true;
     bool invaders = true;
@@ -199,8 +200,11 @@ struct Campaign {
     bool ask_ruler = false;
     std::string ruler{};  // text key; empty and not asked = a name of the race from the player's data
     std::array<int, kLevels> game_levels{1, 2, 3};
-    bool level_changes = true;  // between two maps
-    std::vector<std::string> rule_options{};
+    bool level_changes = true;                // between two maps
+    std::vector<std::string> rule_options{};  // the preset as it is today; for a map: options_for()
+    bool recommended_rules = true;            // the preset of the file, else "none"
+    std::vector<std::string> options_on{};    // what the file names itself on top of the preset
+    std::vector<std::string> options_off{};   // and what it takes away
     std::vector<Variable> variables{};
     std::vector<Station> stations{};
 
@@ -247,7 +251,19 @@ struct TextUse {
 [[nodiscard]] sim::Mission make_mission(const Campaign& campaign, const Map& map, Level level);
 // The places that lie outside a galaxy of so many stars, as one sentence; empty = all fit.
 [[nodiscard]] std::string check_places(const Map& map, int stars);
-// SHA-256 over the stars (place, class, size) and their planets: the same map gives the same text.
-[[nodiscard]] std::string map_fingerprint(const sim::TurnState& game);
+// The rule options of a map. One with a fixed seed is the galaxy its author saw: "recommended" then has the repairs of
+// the galaxy generator that format 1.0 names, not those that a later program recommends (#1029).
+[[nodiscard]] std::vector<std::string> options_for(const Campaign& campaign, const Map& map);
+// Those repairs. A new one is no part of them: a map that wants it names it in "options".
+[[nodiscard]] std::span<const std::string_view> generator_repairs() noexcept;
+// Whether the option changes what the generator makes from a seed.
+[[nodiscard]] bool changes_galaxy(std::string_view option);
+// The fingerprint of a galaxy: "2-" and SHA-256 over the stars (place, class, size, wormhole, nebula) and their
+// planets. The first kind, before 2026-12-25, has no "2-" and says nothing about wormholes and nebulae.
+enum class FingerprintKind : std::uint8_t { first, second };
+[[nodiscard]] std::string map_fingerprint(const sim::TurnState& game, FingerprintKind kind = FingerprintKind::second);
+// Whether the galaxy is the one of a fingerprint in a file, of either kind.
+[[nodiscard]] bool has_fingerprint(const sim::TurnState& game, std::string_view fingerprint);
+[[nodiscard]] bool is_fingerprint(std::string_view text) noexcept;
 
 }  // namespace openmoo2::campaign
