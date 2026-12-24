@@ -425,15 +425,15 @@ How near the palettes come (largest error in four shades, 0 = exact, scale 0 to 
 |---|---|---|
 | Race relations | 7 panels | pages of 7, below |
 | Council | 6 seats, a head picture per race and seat | rounds of 6 voters, below |
-| New game: number | pictures for 2 to 8 | 9 to 13: the picture for 8 and the number as text; arrows go on to the allowed maximum |
-| New game: banner | 2 rows of 4 | 3 rows: 5, 4, 4, smaller spacing |
-| Hot seat: who is next | row 36 high, at most 10 rows fit 480 | above 10 humans rows of 27, small banners and font: 81 + 27 x 12 + 38 = 443 high |
-| Hot seat: box of humans | the numbers 1 to 8, 9 apart | two columns of 7 and 6 |
+| New game: number (built, 4.5) | pictures for 2 to 8 | 9 to 13: a stone number put together from the others, and the number as text; the arrows come with step 11 |
+| New game: banner (built, 4.5) | 2 rows of 4 | 3 rows: 5, 4, 4, smaller spacing |
+| Hot seat: who is next (built, 4.5) | row 36 high, at most 10 rows fit 480 | above 10 humans rows of 33, 30 or 27, the same banners and font |
+| Hot seat: box of humans (built, 4.5) | the numbers 1 to 8, 9 apart | two columns of 7 and 6 |
 | Information: curves | names 3 x 3 | names in 5 columns of 3 in a smaller font; a click lights one curve |
 | Information: statistics | cards by pages | more pages, no change |
-| Race report, audience | lists of names | lists of more than 8 lines scroll |
-| Score | up to 8 defeated, 44 apart | two rows of 6 |
-| Star box, gates | owners as text | the text wraps |
+| Race report, audience (built, 4.5) | lists of names | the report's list scrolls above 8 names; the audience's longest list (11 names) fits on its page |
+| Score (built, 4.5) | up to 8 defeated, 44 apart | one row; at 640 columns the pictures overlap like cards. Two rows of 6 have no room at 480 rows |
+| Star box, gates (built, 4.5) | owners as text | the text wraps, as it did; the fleets' icons stand closer |
 | Lists, map, battle | colours only | the new colours; a battle has two sides, no change |
 
 Race relations (12 others; the arrows appear only when there are more than 7):
@@ -496,8 +496,8 @@ third shade of its ramp for the second in rows that cannot be reached.
 | planets list, colonies list, colony screen's system panel, ground battle | done |
 | battle: ships, stacks, colony on the radar, portraits, shapes; origin of the beams | done |
 | races, report, audience and its system pickers, information (names, curves, cards) | done |
-| next player, hand-over | done; more than ten rows: step 10 |
-| new game: choice of the banner | pictures ready (`kBannerEmpires`), the window shows eight: steps 10 and 11 |
+| next player, hand-over | done; more than ten rows: 4.5 |
+| new game: choice of the banner | pictures ready (`kBannerEmpires`), the window for 13: 4.5, its choice: step 11 |
 | council, score, news, turn summary, message log | not concerned: no empire colour |
 
 **Checked (2026-12-24):** `tests/ui/empire_look_test.cpp` (old colours unchanged, the spare entries in all pictures, distances on every screen); sheets of every
@@ -521,6 +521,27 @@ A right click on the line with the page opens no help: the player's texts have n
 **Checked:** `tests/ui/many_empires_screens_test.cpp`, `council_view_test.cpp`; the program with a played game of 13 empires at 640x480, 854x480,
 1280x600 and 1280x720 in English and German, with the shapes of #463; the ceremony with 11 voters drawn from a made-up meeting.
 
+### 4.5 What step 10 built: the small screens
+
+Issue #632. The other half of step 10 (race relations, council, information) is #631. Up to eight empires, and so in Classic, every pixel stays.
+
+| Screen | With 9 to 13 | Where |
+|---|---|---|
+| Number of players | nine = the six upside down; one = the upright of the four; nought = arch and foot of the eight with longer sides; the others as they are. They stand before the landscape of the eight | `make_player_number` in `ui/more_empires_art.*` |
+| Banner window | 556x408 pixels, put together from the title, the outer frame and the pipes round one opening of the player's window; a grille of the strip between two openings beside the shorter rows. The banners keep their size. With `access_signs` the name stands in the notch of the banner | `make_many_banners_panel`, `banner_at_place` |
+| Box of humans | the numbers in columns of 7 and 6 | `hotseat_screens.cpp` |
+| Next player | lines of 36 rows up to ten humans; more: the largest of 33, 30, 27 that fits (whole periods of the stripes). A window with 600 rows shows 13 with 36. Banners and font keep their size | `NextPlayerScreen::pitch` |
+| Race report | more than 8 allies and enemies together: a list in the smaller font, 12 lines at 480 rows. Wheel over the left side, arrow keys, or the two arrows, which are there only when lines are out of sight | `ReportArt::relations`, `scroll_relations` |
+| Audience | nothing to do: at most 11 empires to name, the page of the original's lists holds 11 | |
+| Score | the pictures fill the line. From 854 columns on they stand side by side, at 640 they overlap: date, face and the start of the name stay free | `ScorePlaces::eliminated_x` |
+| Star box | the icons of the fleets stand closer when they would run into the gates; each answers where it is not covered. The texts of the gates wrap at the width of their label, 14 lines at most | `fit_ship_strip` |
+
+Banners of finished turns in the map's frame: 12 end 49 pixels before the GAME button, nothing changed. `--empires N` counts from the options window on, so the banner
+window and the box of humans can be seen before step 11.
+
+**Checked (2026-12-24):** `tests/ui/more_empires_screens_test.cpp`; its hidden case `[empire-screens]` writes pictures of these screens (English and German; 640, 854 and 1280
+columns, 960x600); a headless game of 13 people at one computer from the menu until 12 had ended their turn; the comparison groups of the touched screens.
+
 ## 5. Steps
 
 Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons with the original stay equal because no game uses layout 2 yet. The choice of more than 8 stays hidden until step 11.
@@ -536,7 +557,7 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | 7 (built) | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |
 | 8 (built) | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
 | 9 (built) | five colours, chosen by measurement; optional shapes for them (#463) | M | each picture kind in all 13 colours; Classic pixel-equal |
-| 10 (race relations, council, information built: 4.4) | the screens of 4.2, one merge each | L | pictures with 8 (equal) and 13; English and German; 640 and wide |
+| 10 (built: 4.4, 4.5) | the screens of 4.2, one merge each | L | pictures with 8 (equal) and 13; English and German; 640 and wide |
 | 11 | the choice in the new-game window, help text, documents | S | Classic never offers it; 13 computer players for 400 turns with sanitizers; independent test |
 
 **The strongest test (from step 7 on):** play the same game with 8 empires in layout 1 and forced into layout 2 and compare every field after every turn. It proves the new layout against the original without any new reference data.

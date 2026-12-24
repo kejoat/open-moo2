@@ -375,6 +375,14 @@ TEST_CASE("more empires: pictures of the small screens for the eye (OPENMOO2_LOO
             ui::draw_new_game_options(s, **art, state);
             write_look(to, std::format("options-{}", players), s);
         }
+        // The other way: the picture of the eight stays, only the text says how many.
+        ui::NewGameOptionsArt plain_art = **art;
+        plain_art.more_players.fill(plain_art.pictures[12 + ui::kNumberPictures - 1]);
+        ui::Surface s;
+        ui::NewGameOptionsState state;
+        state.settings.players = 13;
+        ui::draw_new_game_options(s, plain_art, state);
+        write_look(to, "options-13-eight", s);
     }
     SECTION("banners") {
         for (const bool signs : {false, true}) {
