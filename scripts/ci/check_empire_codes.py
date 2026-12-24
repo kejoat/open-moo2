@@ -8,8 +8,9 @@ number from 7 to 15, nor cuts an empire's number with `& 7`. The check goes by t
 left out (their arrays are step 6 of the plan). Fields with an entry or a bit per empire (the lists in
 openmoo2/sim/empire_fields.hpp) are read and written with `u8_of`, `mask` and so on, never at a plain offset: the
 empires from 8 on have their entries elsewhere. The tables of the computer players have a row or an entry per empire;
-only `AiRows` (openmoo2/sim/ai_rows.hpp) knows their length, so the row lengths of 8 empires
-are refused in the files that use these tables. Nor is the bit of an empire cut to 8 bits. A line that means something else ends with `// not an empire`.
+only `AiRows` (openmoo2/sim/ai_rows.hpp) knows their length, so the row lengths of 8 empires are refused in the files
+that use these tables. The bit of an empire is never cut to 8 bits. A line that means something else ends with
+`// not an empire`.
 Run: python3 -I scripts/ci/check_empire_codes.py [--verbose]. Exit code 1 lists every line.
 """
 import argparse

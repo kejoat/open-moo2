@@ -1,6 +1,6 @@
 # Up to 13 empires (issue #434)
 
-Status 2026-12-23: the steps 1 to 4 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2); no game uses more than 8 empires. Decided by the owner: the Remake allows as many empires as there are races, **up
+Status 2026-12-23: the steps 1 to 5 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3); no game uses more than 8 empires. Decided by the owner: the Remake allows as many empires as there are races, **up
 to 13, each race once**; a custom race takes the place of the race whose picture it uses; **Classic stays at eight**.
 This is step 4 of [`large-galaxies.md`](large-galaxies.md) (#163). Offsets are those of
 [`../re/formats/save.md`](../re/formats/save.md). *Estimate* marks what was not measured.
@@ -148,8 +148,7 @@ raw numbers in `src/sim` and `src/save`.
 Measured in Classic (CPU cycles per turn, 30 runs of 300 turns on two saves, before and after): median +0.9 % and +0.4 %, with
 quartiles 2 to 5 % around the median. 136 saves played 40 turns gave the same bytes in both modes.
 
-**Left for later steps on purpose:** loops, arrays and strides of 8 (steps 5 and 6); `presence.needs` and the AI's side
-masks, which have one bit per owner *code* in 16 bits and need `slots + special_index` as the bit (steps 5 and 6);
+**Left for later steps on purpose:** loops and arrays of 8 (step 6);
 `1 << player` on star masks (step 2); fields read with `field + owner` (steps 2 and 3); the drawing code in `src/ui`,
 `battle_log.cpp` and `forecast.cpp`, which still compare owners with 8 to 14 (step 10), `colour & 7` in `src/ui` (step 9), and the owner codes of the guards that the generator lists (step 8).
 
@@ -189,6 +188,41 @@ the quartiles lie 1 to 19 % around the median).
 **Left for later steps on purpose:** the views of the map with 8-bit masks (step 6: `explored_by`, the gates, `known`,
 `allies`), arrays of 8 at run time (6), the generator's own star fields (8), and a record table of the right size when a game
 starts or is loaded (7).
+
+### 2.3 What step 5 built
+
+`openmoo2/sim/ai_rows.hpp` (`AiRows`) is the only place that knows how long a row of the computer players' tables is. The
+tables (`AiData`, `AiFleetData`) carry one as `rows`; `size_for(stars, planets, empires)` sizes them from the game's layout.
+
+| Asked | Table |
+|---|---|
+| `at(row, e)` | [ship, star, planet or pair of stars][empire]: strengths, worth, threat, sighting; `turns_at(a, b, e)`, `stop_at(a, b, e)` for the travel tables |
+| `turn(star, e, t)`, `foe_turn(star, e, foe, t)` | ships on the way; strength at a star and within reach |
+| `star(s)`, `counter(s, e, k)` | the record per star: 1 + 6 bytes per empire (0x31 with 8). The assignment of leaders reads it too, which the plan did not know |
+| `info(e, offset)`, `known(other)`, `strength(foe)` | the record per empire: the original's 0x3A bytes, then 5 bytes for each empire from 8 on |
+| `AiNeeds::ships(e)`, `strength(e)`, `spies(e)` ... | the needs table: the original's addresses for the empires 0 to 7, a block of 76 bytes behind it for each other one |
+
+- The range masks (`range`, `range_ext`) have 16 bits.
+- **Masks of all sides:** `EmpireLayout::side_index(owner)` is the bit and the place in an array per side: the empires, then
+  invaders, guardian, monsters. With 8 empires it is the owner code. With 13 that makes 20 bits, so `presence.needs` and the
+  threats of the defence planner have 32 bits, not 16.
+- `check_empire_codes.py` refuses the row lengths of 8 empires and masks cut to 8 bits in `ai*`, `leaders_ai` and
+  `battles`. It finds 59 lines in the code before this step; arrays of 8 and offsets from a named constant it does not see.
+
+**Checked (2026-12-24):** the 30 generated cases of the computer players give the same in records for 13 empires, value by value in
+every table, then after the needs, the colony planners and the fleet planners, with the same random numbers; with the
+last empire as number 12 every table of the data pass but the ratings (they count empires that are out) holds the same
+values at its new place. The 126 touched comparison groups with the original: 419 tests equal. 136 saves played 40 turns
+give the same bytes in both modes. Turn time in Classic: median -0.1 % and -0.7 % CPU cycles (30 runs of 300 turns
+on two saves; the quartiles lie 3 to 18 % around the median); the largest Remake galaxy: about 10 ms a turn before and after, 320 ms
+with ranges over the whole map (three rounds of 40 turns, medians -2 to +1 %, up to 4 % for one round).
+
+This test also found two places outside the tables that still cut a mask of empires to 8 bits: the held zones in `movement.cpp`
+and the colony mark of a star that changes hands at an empire's end in `endgame.cpp`. Both are repaired; the check script now refuses such cuts, except in the
+files whose masks steps 6 and 7 widen.
+
+**Left for later steps on purpose:** the presence table per star and empire of the battles (`presence.player`) and the
+other arrays of 8 at run time (6).
 
 ## 3. Rules to choose (all decided on 2026-12-23: S59, S60, S62)
 
@@ -285,7 +319,7 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | 2 (built) | star fields through helpers, `+0x2B` and `+0x67` included | M | comparisons; each empire 0..12 writes only its own bytes |
 | 3 (built) | player fields through helpers, one merge per file group (diplomacy; AI; rest) | L | the same; talk and AI cases |
 | 4 (built) | people words and growth; check of bit 11 | M | economy comparisons; every kind of people with home empire 12 |
-| 5 | AI table strides from the slot count | L | AI comparisons; tables of 8 used slots in 13 equal those in 8; **turn time** |
+| 5 (built) | AI table strides from the slot count | L | AI comparisons; tables of 8 used slots in 13 equal those in 8; **turn time** |
 | 6 | run-time arrays and masks to 13; what a player may see | M | comparisons; empire 12 sees and hides like empire 3 |
 | 7 | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |
 | 8 | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
