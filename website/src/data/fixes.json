@@ -62,6 +62,7 @@
 			"de": "Ereignisse",
 			"areas": [
 				"council",
+				"diplomacy",
 				"events",
 				"turn"
 			]
@@ -3543,6 +3544,62 @@
 						"en": "Built as decided.",
 						"de": "So umgesetzt."
 					}
+				}
+			]
+		},
+		{
+			"id": "fix.diplomacy.surrender_technologies",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "All technologies of a surrendered empire",
+				"de": "Alle Technologien eines kapitulierenden Reichs"
+			},
+			"sees": {
+				"en": "An empire surrenders to another one, but many of its technologies are lost.",
+				"de": "Ein Reich ergibt sich einem anderen, aber viele seiner Technologien gehen verloren."
+			},
+			"when": {
+				"en": "When a computer player gives up in a long war from turn 150 on, when the other computer players join the elected ruler because you refuse the vote of the council, or when you give up yourself.",
+				"de": "Wenn ein Computergegner in einem langen Krieg ab Runde 150 aufgibt, wenn sich die übrigen Computergegner dem gewählten Herrscher anschließen, weil du die Wahl des Rats ablehnst, oder wenn du selbst aufgibst."
+			},
+			"right": {
+				"en": "All technologies the new master may have, not only the first 82 of the list.",
+				"de": "Alle Technologien, die der neue Herr haben darf, nicht nur die ersten 82 der Liste."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Goes over the whole list.",
+				"de": "Geht die ganze Liste durch."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R128"
+			},
+			"issue": 783,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 783
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 783,
+					"commit": null
 				}
 			]
 		},

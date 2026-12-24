@@ -120,7 +120,7 @@ constexpr std::array<Group, 9> kGroups{{
     {{"Research", "Forschung"}, {"research", "tech"}},
     {{"Fleets", "Flotten"}, {"fleets", "movement"}},
     {{"Ships and combat", "Schiffe und Kampf"}, {"combat", "design", "invaders"}},
-    {{"Events", "Ereignisse"}, {"council", "events", "turn"}},
+    {{"Events", "Ereignisse"}, {"council", "diplomacy", "events", "turn"}},
     {{"Screens", "Bildschirme"}, {"ui", "popup", "view"}},
     {{"Other", "Weiteres"}, {}},
 }};

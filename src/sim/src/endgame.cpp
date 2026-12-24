@@ -317,7 +317,9 @@ void Endgame::absorb_empire(int e, int master) {
         }
     }
     ship_icons_update();
-    for (int t = areas - 1; t >= 0; --t) {
+    // 1.31 goes over 83 numbers, those of the research fields, instead of all technologies.
+    constexpr int kTechnologies = 0xCC;  // the ones an empire can gain; those above are the repeatable fields
+    for (int t = (r_.fix_surrender_technologies ? kTechnologies : areas) - 1; t >= 0; --t) {
         if (pl.u8(e, pTechState + t) == 3) {
             if (!s_.may_get || s_.may_get(master, t)) {
                 push(EndEffectKind::gain_tech, {master, t});

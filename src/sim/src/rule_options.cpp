@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 84> kRegistry{{
+constexpr std::array<RuleOptionDef, 85> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -132,6 +132,12 @@ constexpr std::array<RuleOptionDef, 84> kRegistry{{
      "own, or at its rival's where the step is about the rival. Changes AI designs.",
      "1.31: Einige Schritte des KI-Schiffsentwurfs sehen immer auf die Technologien des ersten Spielers. Fix: auf "
      "die eigenen der KI, oder auf die des Rivalen, wo es um ihn geht. Ändert KI-Entwürfe."},
+    {"fix.diplomacy.surrender_technologies", F, false, true, "All technologies of a surrendered empire",
+     "Alle Technologien eines kapitulierenden Reichs",
+     "1.31: when an empire surrenders to another one, only 82 of its more than 200 technologies are looked at and "
+     "handed over. Fix: all that the new master may have. Mostly a computer player becomes stronger.",
+     "1.31: Ergibt sich ein Reich einem anderen, werden nur 82 seiner über 200 Technologien angesehen und übergeben. "
+     "Fix: alle, die der neue Herr haben darf. Meist wird dadurch ein Computergegner stärker."},
     {"fix.economy.food_from_production", F, false, true, "No production below zero for food",
      "Keine Produktion unter null für Nahrung",
      "1.31: the building that makes missing food from production counts only a part of what it has spent, so the "
