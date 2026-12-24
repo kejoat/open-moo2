@@ -301,3 +301,26 @@ TEST_CASE("battle repairs: a ship in a black hole does not retreat (#725)", "[ta
         }
     }
 }
+
+TEST_CASE("battle repairs: a ship taken while it turns to leave stays (#726)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.captured_retreat")) {
+        CAPTURE(id);
+        Battle t(id);
+        t.file.state.turn_list.fill(-10);
+        RecordTable& S = t.ships();
+        const int before = S.u8(1, sf::owner);
+        const int edge = before == t.file.state.combat.attacker_player ? 0 : 8;  // away from its side's edge
+        t.place(1, 30, 30, edge);
+        S.w8(1, sf::marines, 0);
+        S.w8(1, sf::retreating, 1);
+        t.missiles(2, 1, 36, 4);
+        t.stacks().w16(0, mf::weapon, 28);  // shuttles that arrive during the turn
+        t.stacks().w8(0, mf::speed, 12);
+        t.stacks().w8(0, mf::shots, 1);
+        Access::turn_start(*t.b, 1);
+        CHECK(t.b->unsupported().empty());
+        REQUIRE(S.u8(1, sf::owner) != before);
+        CHECK((S.u8(1, sf::removed) == 0) == !id.empty());
+        CHECK(S.u8(1, sf::retreating) == (id.empty() ? 2 : 0));
+    }
+}

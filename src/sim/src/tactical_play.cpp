@@ -920,6 +920,11 @@ void TacticalBattle::retreat_ship(int i) {
             const int py = s16(S.u8(i, sf::grid_y) * 20 - s16(s_.view_y * 20));
             rotate(i, facing, px, py);
         }
+        if (options_.captured_retreat && S.u8(i, sf::retreating) != 1 && c_.is_dead(i) == 0) {  // taken on the way
+            OPENMOO2_LOG_DEBUG("sim", "retreat: ship {} was taken by side {} and stays", i, S.u8(i, sf::owner));
+            computer_plays_ = played;
+            return;
+        }
         if (c_.is_dead(i) == 0) {
             s_.moving = i;
             if (effects_on()) {
