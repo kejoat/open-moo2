@@ -30,25 +30,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q76-1.webp | All seven windows switched on, 1280 columns: a: fixed order, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-2.webp | All seven windows switched on, 1280 columns: b: the last one switched on first, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-3.webp | All seven windows switched on, 1280 columns: c: with an arrow in the heading, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-4.webp | The same on a narrower window, 854 columns: a, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-5.webp | The same on a narrower window, 854 columns: b, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-6.webp | The same on a narrower window, 854 columns: c, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-7.webp | The whole battle, 1280 columns wide: All in one picture, as it is today, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-8.webp | All windows of your own side: 1. Numbers beside the weapons: damage of one shot, of all shots, chance to hit. Bright = reaches the target, dark = does not, yellow = off or used up, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-9.webp | All windows of your own side: 2. Special systems of the ship, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-10.webp | All windows of your own side: 3. Crew: attack, defence, evasion, soldiers, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-11.webp | All windows of your own side: 4. Ships that still have their turn; a click chooses one, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-12.webp | All windows of the target: 5. Systems of the target: shields, armour, structure, defences, distance, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-13.webp | All windows of the target: 6. Weapons of the target, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-14.webp | All windows of the target: 7. Crew of the target, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-15.webp | All windows of the target: 8. Picture of the target with its shield sides; comes by itself where room is left, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-16.webp | The parts that always stand there: Picture of the own ship, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-17.webp | The parts that always stand there: Weapons without numbers, or special systems, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-18.webp | The parts that always stand there: Systems of the own ship, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q76-19.webp | The parts that always stand there: Small map, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q81-1.webp | 1280 columns wide: Today, for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q81-2.webp | 1280 columns wide: 1: everything stays in its place, but one kind of heading, line and margin, for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q81-3.webp | 1280 columns wide: 2: own ship from the left, target from the right in the same order, for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |

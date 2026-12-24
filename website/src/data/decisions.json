@@ -60,57 +60,10 @@
 			],
 			"recommend": "a",
 			"why": "It is the calmest one and shows most clearly which values belong to your ship and which to the target; the parts of the original (pictures of the ships, buttons, metal) stay."
-		},
-		{
-			"id": "Q76",
-			"when": "later",
-			"issue": 891,
-			"title": "Battle panel: how do you reach a window that has no room?",
-			"asked": "2026-12-24",
-			"about": "On a wide window the Remake can show more small windows in the panel of a battle than the original: four for your own ship and four for the target. You find all eight below, filled with typical content. Most screens have room for two to four of them, so one has to know how to reach the others; that is the question here. The look as a whole has its own question now, Q81, with three proposals. If you choose one of them there, the way to the other windows (here) is built into it.",
-			"pictures": [
-				{ "title": "The whole battle, 1280 columns wide", "note": "A battle in the middle of a game. Left of the buttons stands the own ship, right of them the target under the pointer.", "images": [
-					{ "file": "q76-7.webp", "label": "All in one picture, as it is today", "alt": "A battle with the panel at the lower edge", "width": 1280, "height": 720 }
-				] },
-				{ "title": "All windows of your own side", "note": "Each one three times enlarged, with typical content.", "images": [
-					{ "file": "q76-8.webp", "label": "1. Numbers beside the weapons: damage of one shot, of all shots, chance to hit. Bright = reaches the target, dark = does not, yellow = off or used up", "alt": "Weapon list with numbers", "width": 936, "height": 342 },
-					{ "file": "q76-9.webp", "label": "2. Special systems of the ship", "alt": "List of special systems", "width": 450, "height": 342 },
-					{ "file": "q76-10.webp", "label": "3. Crew: attack, defence, evasion, soldiers", "alt": "Four values of the crew", "width": 366, "height": 342 },
-					{ "file": "q76-11.webp", "label": "4. Ships that still have their turn; a click chooses one", "alt": "List of ship names", "width": 366, "height": 342 }
-				] },
-				{ "title": "All windows of the target", "note": "They show the ship under the pointer.", "images": [
-					{ "file": "q76-12.webp", "label": "5. Systems of the target: shields, armour, structure, defences, distance", "alt": "Values of the enemy ship", "width": 438, "height": 342 },
-					{ "file": "q76-13.webp", "label": "6. Weapons of the target", "alt": "Weapons of the enemy ship", "width": 450, "height": 342 },
-					{ "file": "q76-14.webp", "label": "7. Crew of the target", "alt": "Crew values of the enemy ship", "width": 366, "height": 342 },
-					{ "file": "q76-15.webp", "label": "8. Picture of the target with its shield sides; comes by itself where room is left", "alt": "Enemy ship with shields and bars", "width": 285, "height": 342 }
-				] },
-				{ "title": "The parts that always stand there", "note": "They come from the original.", "images": [
-					{ "file": "q76-16.webp", "label": "Picture of the own ship", "alt": "Own ship with shields and bars", "width": 297, "height": 342 },
-					{ "file": "q76-17.webp", "label": "Weapons without numbers, or special systems", "alt": "Weapon list", "width": 474, "height": 342 },
-					{ "file": "q76-18.webp", "label": "Systems of the own ship", "alt": "Values of the own ship", "width": 297, "height": 342 },
-					{ "file": "q76-19.webp", "label": "Small map", "alt": "Small map of the battle", "width": 411, "height": 342 }
-				] },
-				{ "title": "All seven windows switched on, 1280 columns", "note": "The same battle and moment, the pointer on the same enemy ship.", "images": [
-					{ "file": "q76-1.webp", "label": "a: fixed order", "alt": "Battle panel with the first windows of a fixed order", "width": 1280, "height": 128 },
-					{ "file": "q76-2.webp", "label": "b: the last one switched on first", "alt": "Battle panel with the windows for the crews first", "width": 1280, "height": 128 },
-					{ "file": "q76-3.webp", "label": "c: with an arrow in the heading", "alt": "Battle panel with arrows in the headings, turned once on each side", "width": 1280, "height": 128 }
-				] },
-				{ "title": "The same on a narrower window, 854 columns", "note": "Here is room for fewer windows.", "images": [
-					{ "file": "q76-4.webp", "label": "a", "alt": "Narrower battle panel, fixed order", "width": 854, "height": 128 },
-					{ "file": "q76-5.webp", "label": "b", "alt": "Narrower battle panel, last one first", "width": 854, "height": 128 },
-					{ "file": "q76-6.webp", "label": "c", "alt": "Narrower battle panel with arrows", "width": 854, "height": 128 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "A fixed order", "means": "As before: the most important windows come first. To see another one, you have to switch these off in the settings." },
-				{ "key": "b", "name": "What you switched on last comes first", "means": "A switch always shows its window. To see another one, you open the settings. This is built." },
-				{ "key": "c", "name": "b, and a click on a heading turns to the next window", "means": "A small arrow in the heading says that there is more; a click shows the next window, in the middle of the battle. Tried out and working, still to be finished." }
-			],
-			"recommend": "c",
-			"why": "You see that there is more, and reach everything without leaving the battle."
 		}
 	],
 	"solved": [
+		{ "id": "S118", "issue": 891, "date": "2026-12-24", "title": "Battle panel: tiles with tabs, as many as the window has room for", "decision": "Your ship stands at the far left, the target at the far right. The other windows are tiles; where there is little room, several share one tile and are switched by tabs in its heading. The panel takes the first arrangement of a fixed list that fits, from every window of its own down to the ship and its weapons. All headings get the blue plate of the original. The arrangement can be changed in the options.", "effect": "Nothing is out of reach any more, on a small window as on a wide one, and one arrangement fits every screen by itself." },
 		{ "id": "S117", "issue": 454, "date": "2026-12-24", "title": "Picture size: down to the smallest, but only where one sees more by it", "decision": "Players may choose the size of the picture down to the smallest step. It counts for the galaxy map, for battles and for lists that show more then. Screens with a fixed picture, such as the colony, keep their size and fill the window as today.", "effect": "Whoever wants to see more of the map gets it, and no screen stands small in the middle of an empty window." },
 		{ "id": "S116", "issue": 759, "date": "2026-12-24", "title": "Minefield round a star system: the real numbers in the help", "decision": "The damage of the minefield stays as it is. The help of the Remake gives the real numbers: the chance by the size of the ship, the damage, and that a shield weakens every blow.", "effect": "Nothing changes in play. Classic keeps the original's text." },
 		{ "id": "S115", "issue": 618, "date": "2026-12-24", "title": "Painted scenes without own pictures: the original in a frame, a calm background at the sides", "decision": "Players without own pictures see the original painting whole in the middle, in a frame, and at the left and right a default background from the game. The mirror image goes, and no sides are computed.", "effect": "It looks tidy on every screen without inventing anything. Simple for now; own pictures go before it." },
