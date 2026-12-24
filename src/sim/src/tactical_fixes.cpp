@@ -79,4 +79,47 @@ bool TacticalBattle::still_of_use(int i) {
     return false;
 }
 
+// The facing ship i gets to when it turns towards `facing` with the move points it has (as turn_to_facing pays).
+int TacticalBattle::payable_facing(int i, int facing) const {
+    const int now = ships().u8(i, 0x23);
+    const int per = turn_cost(i);
+    const int apart = std::abs(now - facing);
+    const int left = ships().i16(i, sf::moves_left);
+    if (per == 0 || std::min(apart, 16 - apart) * per <= left) {
+        return facing;
+    }
+    return ((now + turn_direction(now, facing) * ((left + per - 1) / per)) % 16 + 16) % 16;
+}
+
+// The player turns ship i towards cell (x, y). fix.combat.turn_missile_warning: the turn stops before a missile hits,
+// as a flight does; once the player has waved the warning aside, the next turn goes all the way.
+void TacticalBattle::human_turn(int i, int x, int y) {
+    constexpr int kOff = 0, kOn = 1, kWavedAside = 2;  // the word of the missile warning
+    const RecordTable& S = ships();
+    const int before = S.u8(i, 0x23);
+    if (!options_.turn_warning || s_.impact_test != 1 || S.i16(i, sf::moves_left) == 0) {
+        turn_to_face(i, x, y);
+        return;
+    }
+    const int wanted = payable_facing(i, facing16(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y), x, y));
+    if (s_.step_word != kWavedAside && wanted != before) {
+        if (const auto [hit, facing] = rotate_until_impact(i, wanted); hit != 0) {
+            OPENMOO2_LOG_DEBUG("sim", "turn: ship {} stops at facing {} of {}, a missile would hit", i, facing, wanted);
+            if (facing != before) {
+                if (s_.fast_forward == 0) {
+                    tell({.kind = TacticalEvent::Kind::turn_begin, .ship = i});
+                }
+                turn_to_facing(i, facing);
+            }
+            s_.step_word = kOn;
+            s_.refresh = 1;  // the warning stands in the panel
+            return;
+        }
+    }
+    turn_to_face(i, x, y);
+    if (S.u8(i, 0x23) != before) {
+        s_.step_word = kOff;
+    }
+}
+
 }  // namespace openmoo2::sim

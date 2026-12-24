@@ -362,6 +362,8 @@ private:
     [[nodiscard]] bool jump_reaches(int i, int x, int y) const;
     void release_far_beams(int i);
     [[nodiscard]] bool still_of_use(int i);
+    [[nodiscard]] int payable_facing(int i, int facing) const;
+    void human_turn(int i, int x, int y);
     // rule switches: the effects as the rules see them (Q9) and as the screen sees them
     [[nodiscard]] bool effects_on() const;
     [[nodiscard]] bool rules_effects() const;
@@ -440,6 +442,7 @@ private:
     std::vector<int> stacks_follow(int i, int cx, int cy, int base_step);
     void rotate(int i, int facing, int px, int py);
     void turn_to_face(int i, int x, int y);
+    void turn_to_facing(int i, int f);
     int move_ship(int i, int x, int y);
     void turn_start(int i);
     [[nodiscard]] int max_defence_range(int i);
