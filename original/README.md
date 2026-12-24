@@ -522,6 +522,12 @@ however the screen was reached. A colony without a build list is shown after loa
 picture taken later can hold a state that the save beside it does not have.
 **Money at completion** (*static*, spy *verified* 2026-12-23, #495): the colony step pays a new building's upkeep, 5 BC for a freighter fleet and 1 BC for a spy (also without room,
 beside the 100 BC back). Ships, leaders and sales have no such payment.
+**Hall of fame without a file** (0x9F540, *verified* 2026-12-24, #558): 56 draws before the icon rows of the score page: 10 x two rnd(11), 8 x two rnd(8), then per row rnd(k+1) and
+rnd(5) with k = 10..1; score 250 + 125 k + 15 (r - 1) + 10 r. The highest stands first in the file, so the first score entered pushes out the best made-up row. The end of a game
+touches no save; CONTINUE loads slot 10.
+**Dialogs after a turn** (*verified* 2026-12-24, #559 to #562): they act when the button is let go. The arrival report has neither a CLOSE field nor a key: any left click closes, Escape and
+a right click show the facts of the planet drawn last. A monster's demand: Y pays, Escape refuses. Leaders screen: asteroid belts are searched round (477, 151), the sun stands at
+(467, 107); the text scanned last stays. The field that catches missiles (7 pictures) runs on from catch to catch (#563). A battle against side 13 starts from the right fleet icon.
 
 ## Planets list (#133, [`docs/re/planets-list.md`](../docs/re/planets-list.md))
 
@@ -971,6 +977,9 @@ For a player:
 - *verified* With the missile warning on, ships stop before a missile hits them, also under AUTO.
 - *verified* An outpost shelters ships without weapons only while it stands: if it falls in the battle, colony ships, outpost ships and transports there are destroyed.
 - *verified* AUTO BUILD keeps the queue you made and adds a building of its own choice when the queue runs out; endless items (housing, trade goods) at the head of the queue give way to its pick.
+- *verified* A fresh installation has ten made-up scores in the hall of fame, about 375 to 1700 points; your first entry pushes out the best of them.
+- *verified* The report of an arriving ship closes with a click anywhere; for an asteroid belt on the leaders screen point a little below and right of its picture.
+- *verified* The invaders' home can also be won with Tactical Combat off (300 of the largest ships won and lost 3, 24 lost).
 - *verified* Beating the invaders' home ends the game at once with a win and 250 extra points. 24 very strong ships of the largest class won in the first round.
 - *verified* The game ends as soon as you lose your last colony, whatever ships you have left.
 - *verified* (offered in the list; that it then settles there is read from the code) Building 11 can also be built when every other planet of the system is taken, as long as one of them only carries an outpost of yours: the base turns the outpost into a colony.
