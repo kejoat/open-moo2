@@ -181,6 +181,22 @@ TEST_CASE("messages: a record travels through the turn's effects") {
     CHECK_FALSE(message_of({31, "deficit", {1, 2, 3}}).has_value());
 }
 
+TEST_CASE("messages: the mark of a finished refit reaches the queue (#933)", "[sim][turn]") {
+    // With the original's tables the record is the original's: planet in byte 2, mark in byte 8, nothing else.
+    const auto sent = [](const Message& m) {
+        TurnState ts;
+        push_message(ts, 0, m);
+        const auto back = message_of(ts.effects.at(0));
+        REQUIRE(back.has_value());
+        return back->second;
+    };
+    const Message built = colony_message(ColonyNote::produced, 10).w(4, -105).w(6, -1);
+    Message refit = built;
+    refit.b(8, 1);
+    CHECK(sent(refit) == refit);
+    CHECK(sent(built).u8(8) == 0);
+}
+
 TEST_CASE("messages: which kinds open the summary") {
     const auto opens = [](MessageKind k, bool quiet) {
         return message_opens_summary(make_message(k).b(3, 1), 0, quiet);

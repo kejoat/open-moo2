@@ -907,7 +907,7 @@ void Economy::apply_production(int c, bool spy_added) {
         const int qs = col.i16(c, cQueue0);
         Message done = colony_message(ColonyNote::produced, planet_of(c)).w(4, qs);
         if (qs < -99 && s_.ships.u8(-(qs + 100), kShipMode) == kShipModeRefit) {
-            done.b(8, 1);
+            done = refit_message(done);
         }
         if (col.i16(c, cQueue1) == -1) {
             col.w16(c, cBuilt, q);

@@ -78,14 +78,23 @@ struct Message {
     m.kind = static_cast<int>(kind);
     return m;
 }
-// Byte 2 is the planet; its part above a byte goes into byte 8, which the original leaves 0: `push_message` keeps it
-// only in a game with more planet slots than the original (#475).
-inline constexpr int kColonyPlanetHigh = 8;
+// Byte 2 is the planet. Bit 0 of byte 8 is the original's mark of a finished refit (#933); the bits above it hold the
+// planet's part above a byte, which `push_message` keeps only in a game with more planet slots than the original
+// (#475).
+inline constexpr int kColonyExtra = 8;
+inline constexpr int kRefitMark = 1;
 [[nodiscard]] constexpr Message colony_message(ColonyNote note, int planet) {
     return make_message(MessageKind::colony)
         .b(2, planet)
         .b(3, static_cast<int>(note))
-        .b(kColonyPlanetHigh, planet >> 8);
+        .b(kColonyExtra, (planet >> 8) << 1);
+}
+// The planet of a colony message from its bytes 2 and 8, and the same message with the mark of a refit.
+[[nodiscard]] constexpr int colony_message_planet(int low, int extra) {
+    return low | ((extra >> 1) << 8);
+}
+[[nodiscard]] constexpr Message refit_message(Message m) {
+    return m.b(kColonyExtra, m.u8(kColonyExtra) | kRefitMark);
 }
 
 }  // namespace openmoo2::sim

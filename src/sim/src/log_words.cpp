@@ -207,7 +207,7 @@ std::string message_words(const Message& m) {
     if (m.kind == static_cast<int>(MessageKind::colony)) {
         const auto note = static_cast<std::size_t>(m.u8(3));
         out += std::format(": {} at planet {}", note < kNotes.size() ? kNotes[note] : std::string_view{"unknown note"},
-                           m.u8(2));
+                           colony_message_planet(m.u8(2), m.u8(kColonyExtra)));
     }
     out += std::format(" (kind {}, values {} {} {} {} {} {} {} {})", m.kind, m.f[0], m.f[1], m.f[2], m.f[3], m.f[4],
                        m.f[5], m.f[6], m.f[7]);
