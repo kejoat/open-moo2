@@ -73,3 +73,10 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q51-21.webp | Options screen with the new German words: German, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q56-1.webp | The same score with twelve beaten empires, 640 x 480: a: one row, for question Q56 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q56-2.webp | The same score with twelve beaten empires, 640 x 480: b: two rows, for question Q56 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-22.webp | Main menu, four times enlarged: original and new, for question Q51 | screenshot of the original (English 1.31) beside OpenMOO2 or a test picture, 2026-12-24 |
+| decisions/q51-23.webp | Game menu, four times enlarged: original and new, for question Q51 | screenshot of the original (English 1.31) beside OpenMOO2 or a test picture, 2026-12-24 |
+| decisions/q51-24.webp | Main menu, whole 4:3 screen, for question Q51 | screenshot of the original (English 1.31) beside OpenMOO2 or a test picture, 2026-12-24 |
+| decisions/q51-25.webp | Game menu, whole 4:3 screen, for question Q51 | screenshot of the original (English 1.31) beside OpenMOO2 or a test picture, 2026-12-24 |
+| decisions/q56-3.webp | The original beside our page, up to seven beaten empires, for question Q56 | screenshot of the original (English 1.31) beside OpenMOO2 or a test picture, 2026-12-24 |
+| decisions/q56-4.webp | Seven beaten empires as in the original, and twelve with choice a, for question Q56 | screenshot of the original (English 1.31) beside OpenMOO2 or a test picture, 2026-12-24 |
+| decisions/q56-5.webp | The original beside choice b, for question Q56 | screenshot of the original (English 1.31) beside OpenMOO2 or a test picture, 2026-12-24 |

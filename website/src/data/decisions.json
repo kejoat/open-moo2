@@ -9,6 +9,15 @@
 			"asked": "2026-12-24",
 			"about": "The score at the end shows the picture of every empire that was beaten. The row has room for eight; with 13 empires there can be twelve. The plan was two rows of six, but the page has no room for two whole rows.",
 			"pictures": [
+				{ "title": "The original beside our page, up to seven beaten empires", "note": "Left a real screenshot of the original with two beaten empires, right our program with seven, the most that are possible in the original: same places, same size. This stays as it is.", "images": [
+					{ "file": "q56-3.webp", "label": "Original with 2 at the left, ours with 7 at the right", "alt": "The original beside our page, up to seven beaten empires. Original with 2 at the left, ours with 7 at the right", "width": 3016, "height": 1160 }
+				] },
+				{ "title": "Seven beaten empires as in the original, and twelve with choice a", "note": "Four times enlarged. With twelve, each picture covers a third of the one before; the last is whole.", "images": [
+					{ "file": "q56-4.webp", "label": "7 as in the original at the left, choice a with 12 at the right", "alt": "Seven beaten empires as in the original, and twelve with choice a. 7 as in the original at the left, choice a with 12 at the right", "width": 3016, "height": 1160 }
+				] },
+				{ "title": "The original beside choice b", "note": "Four times enlarged. Two rows of six leave a low strip of each picture, without names.", "images": [
+					{ "file": "q56-5.webp", "label": "Original with 2 at the left, choice b with 12 at the right", "alt": "The original beside choice b. Original with 2 at the left, choice b with 12 at the right", "width": 3016, "height": 1160 }
+				] },
 				{ "title": "The same score with twelve beaten empires, 640 x 480", "note": "a is built already; b is a trial picture.", "images": [
 					{ "file": "q56-1.webp", "label": "a: one row", "alt": "Score page with one row of twelve overlapping pictures", "width": 640, "height": 480 },
 					{ "file": "q56-2.webp", "label": "b: two rows", "alt": "Score page with two rows of six low strips", "width": 640, "height": 480 }
@@ -27,8 +36,20 @@
 			"issue": 538,
 			"title": "Main menu and game menu of the Remake, new letters: does the look fit now?",
 			"asked": "2026-12-24",
-			"about": "Your answer to the last question is worked in. Main menu: Campaign stands between New Game and Multi Player. All new words have new letters: they follow the measured width, height and strokes of the original's six words, and a short word such as Mods stays short and stands in the middle. Game menu: ten percent wider, with wider buttons; nothing is stretched, and it still fits the smallest window. The German words are now Audio, Spiel and Anzeige. The options screen, which you accepted, has only these new words. These are test pictures; nothing is built yet. One thing is still a choice: Options and Mods each in a row of their own, or both in one row.",
+			"about": "You chose a: Options and Mods in a row each. Here are the large comparisons with the original you asked for: a real screenshot of the original at the left, our new menu at the right, same part, same enlargement, 4:3 screen. Look for small things that could be better and write them in the note, or click a again when it fits. What stood out to us: in the original all words of the main menu are equally wide, Campaign is a little narrower; our letters are a bit cleaner and darker than the painted ones; in the game menu the letter Y in Gameplay and Accessibility stands slightly apart.",
 			"pictures": [
+				{ "title": "Main menu, four times enlarged: original and new", "note": "Left the original, right the new one. New are the words Campaign, Options and Mods; all others are the original's own letters.", "images": [
+					{ "file": "q51-22.webp", "label": "Original at the left, new at the right", "alt": "Main menu, four times enlarged: original and new. Original at the left, new at the right", "width": 2216, "height": 1280 }
+				] },
+				{ "title": "Game menu, four times enlarged: original and new", "note": "Left the original, right the new one: ten percent wider; the volumes move behind Sound.", "images": [
+					{ "file": "q51-23.webp", "label": "Original at the left, new at the right", "alt": "Game menu, four times enlarged: original and new. Original at the left, new at the right", "width": 2664, "height": 1568 }
+				] },
+				{ "title": "Main menu, whole 4:3 screen", "note": "Three times enlarged.", "images": [
+					{ "file": "q51-24.webp", "label": "Original at the left, new at the right", "alt": "Main menu, whole 4:3 screen. Original at the left, new at the right", "width": 3864, "height": 1440 }
+				] },
+				{ "title": "Game menu, whole 4:3 screen", "note": "Three times enlarged. The two games are different ones, so the stars differ.", "images": [
+					{ "file": "q51-25.webp", "label": "Original at the left, new at the right", "alt": "Game menu, whole 4:3 screen. Original at the left, new at the right", "width": 3864, "height": 1440 }
+				] },
 				{ "title": "Main menu, English: today, and the two choices", "note": "Test pictures. Campaign, Options and Mods are new; all other words are the original's own.", "images": [
 					{ "file": "q51-1.webp", "label": "Today", "alt": "Main menu today with six buttons on the green monitor", "width": 540, "height": 630 },
 					{ "file": "q51-2.webp", "label": "Choice a: a row each", "alt": "Main menu with nine buttons, Campaign below New Game, Options and below it Mods, dimmed", "width": 540, "height": 630 },
