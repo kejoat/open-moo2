@@ -157,6 +157,8 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
 void ScriptHost::restore(ScriptState state) {
     state_ = state;
     state_.instructions = std::min(state_.instructions, limits_.instructions_per_turn);
+    state_.messages = std::min(state_.messages, limits_.messages_per_turn);
+    state_.commands = std::min(state_.commands, limits_.commands_per_turn);
     if (state_.stop) {
         events_ = 0;
         if (state_.stop->fault == Fault::none || state_.stop->fault > Fault::memory) {
@@ -176,12 +178,13 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
         return;
     }
     if (event.turn != state_.turn) {
-        state_.turn = event.turn;
-        state_.instructions = 0;
+        state_ = {.turn = event.turn};  // a new turn: all counts from 0 (a stopped script never comes here)
+        printed_ = 0;
     }
     const std::uint64_t used = std::min(state_.instructions + kEventCost, limits_.instructions_per_turn);
     Limits limits = limits_;
     limits.instructions = std::min(limits.instructions, limits_.instructions_per_turn - used);
+    limits.print_lines = std::min(limits.print_lines, limits_.print_lines_per_turn - printed_);
     if (limits.instructions == 0) {
         stop(Fault::instructions, event,
              std::format("more than {} instructions in one turn", limits_.instructions_per_turn), "");
@@ -189,7 +192,8 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
     }
 
     running_ = true;
-    ApiSession session(campaign);
+    ApiSession session(campaign, limits_.messages_per_turn - state_.messages,
+                       limits_.commands_per_turn - state_.commands);
     EngineResult result;
     try {
         result = engine_->run(text_, event, session, limits);
@@ -197,11 +201,14 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
         result = {.fault = Fault::error, .message = std::format("the script cannot be run: {}", error.what())};
     }
     state_.instructions = used + std::min(result.instructions, limits_.instructions_per_turn);
+    printed_ += std::min(result.printed, limits.print_lines);
     if (result.fault != Fault::none) {
         running_ = false;
         stop(result.fault, event, result.message, result.traceback);
         return;
     }
+    state_.messages += static_cast<std::uint32_t>(session.messages());
+    state_.commands += static_cast<std::uint32_t>(session.commands().size());
 
     // Only now, after the script has ended well, its commands reach the game, in their order.
     OPENMOO2_LOG_DEBUG("scripting", "event {} in turn {}: {} commands, {} instructions", to_string(event.event),
