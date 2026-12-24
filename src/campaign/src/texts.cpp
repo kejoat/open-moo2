@@ -72,6 +72,19 @@ void each_placeholder(std::string_view text, Plain&& plain, Inside&& f) {
     }
 }
 
+// Whether {place:x}, {empire:x} or {counter:x} names something no map (or no variable) of the campaign has.
+bool leads_nowhere(const Campaign& campaign, const Placeholder& p) {
+    if (p.kind == "counter") {
+        return std::ranges::find(campaign.variables, p.value, &Variable::id) == campaign.variables.end();
+    }
+    if (p.kind != "place" && p.kind != "empire") {
+        return false;
+    }
+    return std::ranges::none_of(campaign.stations, [&](const Station& s) {
+        return p.kind == "place" ? place_star(s.map, p.value) >= 0 : empire_number(s.map, p.value) >= 0;
+    });
+}
+
 // The value of a known placeholder, nothing when it cannot be told here.
 std::optional<std::string> value_of(const Placeholder& p, const TextContext& c) {
     static const NameSource kNobody{};
@@ -255,7 +268,15 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                                              needed ? "" : "; the one of the default language is shown")});
                 continue;
             }
-            for (const std::string& name : unknown_placeholders(texts.find(use.key, language))) {
+            std::vector<std::string> unknown;
+            each_placeholder(
+                texts.find(use.key, language), [](std::string_view) {},
+                [&](std::string_view inside) {
+                    if (const Placeholder p = split(inside); !is_known(p) || leads_nowhere(campaign, p)) {
+                        unknown.emplace_back(inside);
+                    }
+                });
+            for (const std::string& name : unknown) {
                 problem({.warning = true,
                          .file = file,
                          .station = use.station,
