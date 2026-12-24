@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -194,6 +195,52 @@ TEST_CASE("combat report: the columns and lines of the report", "[ui][battle]") 
     CHECK(texts.back().text == "R");
     CHECK(texts.back().line == 6);
     CHECK(texts.back().centred);
+}
+
+TEST_CASE("colony popup: the planet leaves the colours of the empires 9 to 13 alone (#901)", "[ui][battle][empires]") {
+    // A map palette with the greens the new colours are made from.
+    formats::Vga6Palette map{};
+    for (std::uint8_t i = 0; i < 10; ++i) {
+        map[110U + i] = {0, static_cast<std::uint8_t>(9 + 6 * i), 0};
+    }
+    auto art = popup_art();
+    formats::PalettePart part;
+    part.start = 224;
+    auto planet = std::make_shared<render::Sprite>();
+    planet->size = {32, 1};
+    planet->coding = render::Sprite::Coding::raw;
+    for (std::uint8_t k = 0; k < 32; ++k) {
+        part.colours.push_back({static_cast<std::uint8_t>(20 + k), 5, static_cast<std::uint8_t>(k)});
+        planet->bytes.push_back(static_cast<std::uint8_t>(224 + k));
+    }
+    art->planet_part = part;
+    art->planet = planet;
+    // The shown colours of the planet, in the middle of the box.
+    const auto shown = [&](const ui::Surface& s) {
+        const render::Rect& box = ui::kColonyPopupBox;
+        const render::Point at{(2 * box.x + box.w) / 2 - 16, (2 * box.y + box.h) / 2};
+        std::vector<formats::Vga6> out;
+        for (std::int32_t x = 0; x < 32; ++x) {
+            out.push_back(s.palette()[s.pixels().at({at.x + x, at.y})]);
+        }
+        return out;
+    };
+    ui::Surface eight;
+    eight.set_palette(map);
+    ui::draw_colony_popup(eight, *art, colony(3), nullptr, {}, std::nullopt);
+    CHECK(shown(eight) == part.colours);
+    CHECK(eight.palette()[224] == part.colours.front());  // up to eight empires: the original's entries
+    CHECK(eight.palette()[255] == part.colours.back());
+
+    ui::add_empire_colours(map, ui::kMapEmpires);
+    ui::Surface thirteen;
+    thirteen.set_palette(map);
+    ui::draw_colony_popup(thirteen, *art, colony(3), nullptr, {}, std::nullopt);
+    for (const ui::SpareEntry& e : ui::kMapEmpires.spare) {
+        INFO("entry " << int{e.entry});
+        CHECK(thirteen.palette()[e.entry] == map[e.entry]);
+    }
+    CHECK(shown(thirteen) == part.colours);
 }
 
 TEST_CASE("target dialog: what lies under the pointer stands still while CLOSE is held (#348)", "[ui][battle]") {

@@ -21,6 +21,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/empire_colours.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 using namespace openmoo2;
@@ -304,6 +305,43 @@ TEST_CASE("empire look: no picture uses the palette entries given to the new col
                 }
             }
         }
+    }
+}
+
+TEST_CASE("empire look: no box over the map takes the new colours' entries away (needs MOO2_LBX_DIR)",
+          "[ui][empires][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    // The box over a beaten colony gives its planet the entries 192 to 242 (#901): its frame and buttons use none of
+    // them, nor do its two clouds, whose values from 240 on are no entries but steps of transparency.
+    const std::array<bool, 256> box = used_by(assets, {"MAINPUPS.LBX", {53, 54, 55, 60, 78, 79, 80, 81, 82}});
+    const std::array<bool, 256> clouds = used_by(assets, {"MAINPUPS.LBX", {61, 73}});
+    for (std::size_t e = ui::kPlanetPaletteFirst; e < ui::kMapSpareFirst; ++e) {
+        INFO("entry " << e);
+        CHECK_FALSE(box[e]);
+        CHECK_FALSE((e < formats::kBlendFirst && clouds[e]));
+    }
+    // Palette parts that are set as they are while the map shows: the research boxes, the ships of the fleet box.
+    const auto clear = [](const std::string& what, const std::optional<formats::PalettePart>& part) {
+        REQUIRE(part);
+        INFO(what << ": " << part->colours.size() << " colours from " << part->start);
+        for (const ui::SpareEntry& e : ui::kMapEmpires.spare) {
+            CHECK((e.entry < part->start || e.entry >= part->start + part->colours.size()));
+        }
+    };
+    for (const std::size_t entry : {std::size_t{0}, std::size_t{14}}) {
+        const auto picture = assets.picture("TECHSEL.LBX", entry);
+        REQUIRE(picture);
+        clear("research box", (*picture)->palette);
+    }
+    for (std::size_t colour = 0; colour < ui::kAllColours; ++colour) {
+        const auto ships = ui::ship_colours(assets, "SHIPS.LBX", 50, 49, colour);
+        REQUIRE(ships);
+        clear("ships of a fleet", *ships);
     }
 }
 

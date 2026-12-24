@@ -1315,6 +1315,26 @@ void popup_planet_colours(const StarSystemPopupArt& art, formats::Vga6Palette& p
     build_planet_palette(art.planets, palette);
 }
 
+std::array<std::uint8_t, 256> planet_colours_beside_empires(const formats::PalettePart& part,
+                                                            formats::Vga6Palette& palette) {
+    if (part.colours.size() <= kMapSpareFirst - kPlanetPaletteFirst) {  // all of them have room below the empires'
+        std::array<std::uint8_t, 256> entries{};
+        for (std::size_t v = 0; v < entries.size(); ++v) {
+            entries[v] = static_cast<std::uint8_t>(v);
+        }
+        for (std::size_t i = 0; i < part.colours.size() && part.start + i < entries.size(); ++i) {
+            entries[part.start + i] = static_cast<std::uint8_t>(kPlanetPaletteFirst + i);
+            palette[kPlanetPaletteFirst + i] = part.colours[i];
+        }
+        return entries;
+    }
+    auto picture = std::make_shared<formats::Picture>();
+    picture->palette = part;
+    std::vector<PopupPlanet> planet(1);
+    planet.front().picture = std::move(picture);
+    return build_planet_palette(planet, palette).remap.front();
+}
+
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
                             std::uint32_t frame_counter, const PopupHover& hover, const PopupFirstPass& first) {
     const std::optional<render::ClipRect> saved_clip = surface.clip();
