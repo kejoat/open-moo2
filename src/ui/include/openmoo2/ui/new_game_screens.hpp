@@ -272,6 +272,8 @@ public:
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     [[nodiscard]] const NewGameOptionsState& state() const noexcept { return state_; }
+    // The choices the page opens with: those accepted last (#952). To be called before offer_more_empires().
+    void start_with(const sim::NewGameSettings& settings) { state_.settings = settings; }
     // Remake (#647): up to 13 empires, as many as the galaxy of the chosen size with these generator settings holds.
     // `room` is kept up to date for the windows that follow. Without this call the window is the original's.
     void offer_more_empires(std::shared_ptr<sim::EmpireRoom> room, const sim::GalaxyOptions& galaxy, Language language);

@@ -359,6 +359,51 @@ ui::Transition choose_race(const Options& options, Session& session, const sim::
     return ui::Transition::replace(std::move(race_screen)).fading(true, true);
 }
 
+static_assert(LastNewGame::kMostPlayers == sim::kMostPlayers);
+
+// What the page before a new game opens with: the choices accepted last, also in an earlier run of the program (#952).
+sim::NewGameSettings last_new_game(const Session& session, bool classic) {
+    const LastNewGame& last = session.options.new_game;
+    const int most = classic ? sim::kMaxPlayersChoice : sim::kMostPlayers;
+    sim::NewGameSettings out;
+    out.difficulty = static_cast<std::uint8_t>(std::clamp(last.difficulty, 0, sim::kDifficultyCount - 1));
+    out.galaxy_size = static_cast<std::uint8_t>(std::clamp(last.galaxy_size, 0, sim::kGalaxySizeCount - 1));
+    out.galaxy_age = static_cast<std::uint8_t>(std::clamp(last.galaxy_age, 0, sim::kGalaxyAgeCount - 1));
+    out.players = static_cast<std::uint8_t>(std::clamp(last.players, int{sim::kMinPlayers}, most));
+    out.tech_level = static_cast<std::uint8_t>(std::clamp(last.tech_level, 0, sim::kTechLevelCount - 1));
+    out.tactical_combat = last.tactical_combat;
+    out.random_events = last.random_events;
+    out.antarans = last.antarans;
+    return out;
+}
+
+// The number of empires that Classic keeps: its page ends at eight, so a higher number wished in the Remake stays as
+// long as the page is left at eight.
+std::uint8_t classic_wish(const Session& session, std::uint8_t accepted) {
+    const int last = std::min(session.options.new_game.players, LastNewGame::kMostPlayers);
+    return accepted == sim::kMaxPlayersChoice && last > accepted ? static_cast<std::uint8_t>(last) : accepted;
+}
+
+// Keeps accepted choices for the next new game. `players`: as many empires as the player wished, which can be more than
+// the chosen galaxy holds.
+void remember_new_game(Session& session, const sim::NewGameSettings& accepted, std::uint8_t players) {
+    const LastNewGame now{.difficulty = accepted.difficulty,
+                          .galaxy_size = accepted.galaxy_size,
+                          .galaxy_age = accepted.galaxy_age,
+                          .players = players,
+                          .tech_level = accepted.tech_level,
+                          .tactical_combat = accepted.tactical_combat,
+                          .random_events = accepted.random_events,
+                          .antarans = accepted.antarans};
+    if (session.options.new_game == now) {
+        return;
+    }
+    session.options.new_game = now;
+    if (session.remember_options) {
+        session.remember_options(session.options);
+    }
+}
+
 // The Rules window over the options screen; ACCEPT goes on to the race selection. `room` = the number of empires and
 // what the galaxy holds, null in Classic.
 ui::Transition open_new_game_rules(const Options& options, Session& session, const Humans& humans,
@@ -403,6 +448,7 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
             if (empires) {
                 settings.players = empires->players();
                 settings.random_players = empires->random;
+                remember_new_game(session, settings, empires->wanted);  // the window can change the number
                 OPENMOO2_LOG_INFO("app", "new game: {} empires, {} wanted, random {}, the galaxy has room for {}",
                                   settings.players, empires->wanted, empires->random, empires->most);
             }
@@ -754,8 +800,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
     const auto room = classic ? nullptr : std::make_shared<sim::EmpireRoom>();
     auto screen = std::make_unique<ui::NewGameOptionsScreen>(
         std::move(*options_art), [&options, &session, humans, room](const sim::NewGameSettings& accepted) {
+            remember_new_game(session, accepted, room ? room->wanted : classic_wish(session, accepted.players));
             return open_new_game_rules(options, session, humans, room, accepted);
         });
+    screen->start_with(last_new_game(session, classic));
     if (room) {
         screen->offer_more_empires(room, sim::galaxy_options_from(remembered_rules(session, sim::RuleMode::remake)),
                                    session.language);
