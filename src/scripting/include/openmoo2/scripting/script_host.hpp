@@ -34,6 +34,8 @@ struct Limits {
 inline constexpr std::size_t kMaxScriptBytes = std::size_t{64} * 1024;
 // What an event costs of the turn's instructions on top of the script's own: making the room anew each time.
 inline constexpr std::uint64_t kEventCost = 20'000;
+// With fewer instructions left the turn counts as used up: no script could do anything with them.
+inline constexpr std::uint64_t kLeastInstructions = 5'000;
 
 enum class Fault : std::uint8_t { none, error, instructions, memory };
 [[nodiscard]] std::string_view to_string(Fault fault) noexcept;

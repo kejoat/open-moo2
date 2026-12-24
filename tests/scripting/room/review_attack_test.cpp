@@ -17,9 +17,11 @@
 #include <vector>
 
 #include "../../../src/scripting/src/room.hpp"
+#include "../fake_campaign.hpp"
 #include "compile_attacks.hpp"
 #include "hidden_work.hpp"
 #include "openmoo2/scripting/lua_engine.hpp"
+#include "openmoo2/scripting/script_host.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using namespace openmoo2::scripting;
@@ -204,6 +206,34 @@ TEST_CASE("script room review: the words of an error are valid UTF-8", "[scripti
     REQUIRE(result.fault == Fault::error);
     CHECK(check_script_text(result.message).empty());
     CHECK(result.message == "\\xff\\xfe \\u{202e}abc\\u{200b}\\x0a\\x1b[31m");
+}
+
+// #945: the first blocks of a room were charged before the room knew its state; with few instructions left that ended
+// the program.
+TEST_CASE("script room review: a turn can have any number of instructions left", "[scripting][room][review]") {
+    const auto engine = make_lua_engine();
+    openmoo2::scripting::test::FakeCampaign campaign;
+    ScriptHost host;
+    REQUIRE(host.start(openmoo2::GameMode::remake, "on('turn_end', function() end)", *engine).empty());
+    int answered = 0;
+    for (std::uint64_t rest = 1; rest <= 20'000; rest += rest < 6'000 ? 1 : 13) {
+        const std::uint64_t used = Limits{}.instructions_per_turn - kEventCost - rest;
+        host.restore({.turn = 3, .instructions = used});
+        ScriptHost loaded = host;  // restore() of a stopped script leaves it stopped, so each rest has its own host
+        loaded.notify({.event = Event::turn_end, .turn = 3}, campaign);
+        answered += loaded.state().stop ? 0 : 1;
+        if (rest < kLeastInstructions) {
+            CHECK(loaded.state().stop == ScriptStop{.fault = Fault::instructions, .event = Event::turn_end, .turn = 3});
+        }
+    }
+    CHECK(answered > 1000);
+    // The room itself takes any limit, whatever its caller does.
+    for (std::uint64_t limit = 0; limit < 6'000; ++limit) {
+        Limits limits;
+        limits.instructions = limit;
+        const EngineResult result = engine->load("local t = {} for i = 1, 100 do t[i] = {} end", limits);
+        CHECK((result.fault == Fault::instructions || (limit > 1000 && result.fault == Fault::none)));
+    }
 }
 
 // #712: with LeakSanitizer (the Linux run) every room that is not closed is an error.
