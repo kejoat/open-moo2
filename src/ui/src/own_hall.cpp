@@ -20,14 +20,14 @@ constexpr std::size_t kMostLayerBytes = std::size_t{128} * 1024 * 1024;
 constexpr double kHeadLarger = 1.03;
 // The mirror image at the sides of a picture that is too narrow is black from here on (pixels of the 640x480 screen).
 constexpr double kMirrorReach = 240;
-// The figures were painted over the old floor and hold parts of it. From the first row on they fade where they equal
-// the old hall, fully from the last row on; there their cut lower edge fades over some rows, too.
-constexpr double kFloorBegins = 345;
-constexpr double kFloorWhole = 425;
-constexpr double kEqualBelow = 5;   // difference of the colours, mean of the neighbourhood
-constexpr double kOtherAbove = 22;  // from here on it is the figure alone
-constexpr std::int32_t kEdgeRows = 26;
-constexpr std::int32_t kNear = 2;
+// The original's figures are mixed with its hall: a part of the hall shines through, the same in the upper rows and
+// more and more down to the feet, where nothing of the figure is left (measured with the edges of the hall that are
+// found again in the figures of all 13 races, 2026-12-24; rows of the 640x480 screen).
+constexpr double kShineAbove = 0.36;
+constexpr double kShineGrows = 347;
+constexpr double kShineAll = 445;
+// So much of the player's hall shines through instead: less, because its lit steps lie right behind the figures.
+constexpr double kNewShineAbove = 0.1;
 
 // 0 up to `from`, 1 from `to` on, soft between.
 double soft_step(double from, double to, double v) {
@@ -189,46 +189,15 @@ HeadPicture head_picture(const Pixels& p, const formats::Palette& palette) {
     return out;
 }
 
-// How far a figure's pixels differ from the old hall behind them, the mean of the neighbourhood; -1 = not set.
-std::vector<double> difference(const Pixels& p, render::Point at, const render::Framebuffer8& hall,
-                               const formats::Palette& palette) {
-    const auto w = static_cast<std::size_t>(p.w);
-    std::vector<double> own(p.set.size(), -1);
-    for (std::int32_t y = 0; y < p.h; ++y) {
-        for (std::int32_t x = 0; x < p.w; ++x) {
-            const std::size_t i = (static_cast<std::size_t>(y) * w) + static_cast<std::size_t>(x);
-            const render::Point on{x + at.x, y + at.y};
-            if (p.set[i] == 0) {
-                continue;
-            }
-            own[i] = 0;
-            if (on.x >= 0 && on.y >= 0 && on.x < hall.width() && on.y < hall.height()) {
-                const Colour a = colour_of(palette, p.colours.pixels()[i]);
-                const Colour b = colour_of(palette, hall.at(on));
-                for (std::size_t k = 0; k < 3; ++k) {
-                    own[i] = std::max(own[i], std::abs(a[k] - b[k]));
-                }
-            }
+// Which part of a pixel's neighbourhood of 3 x 3 the figure sets: less than 1 at its outline.
+double set_around(const Pixels& p, std::int32_t x, std::int32_t y) {
+    int n = 0;
+    for (std::int32_t v = std::max(y - 1, 0); v <= std::min(y + 1, p.h - 1); ++v) {
+        for (std::int32_t u = std::max(x - 1, 0); u <= std::min(x + 1, p.w - 1); ++u) {
+            n += p.set[(static_cast<std::size_t>(v) * static_cast<std::size_t>(p.w)) + static_cast<std::size_t>(u)];
         }
     }
-    std::vector<double> mean(own.size(), 0);
-    for (std::int32_t y = 0; y < p.h; ++y) {
-        for (std::int32_t x = 0; x < p.w; ++x) {
-            double sum = 0;
-            int n = 0;
-            for (std::int32_t v = std::max(y - kNear, 0); v <= std::min(y + kNear, p.h - 1); ++v) {
-                for (std::int32_t u = std::max(x - kNear, 0); u <= std::min(x + kNear, p.w - 1); ++u) {
-                    const double d = own[(static_cast<std::size_t>(v) * w) + static_cast<std::size_t>(u)];
-                    if (d >= 0) {
-                        sum += d;
-                        ++n;
-                    }
-                }
-            }
-            mean[(static_cast<std::size_t>(y) * w) + static_cast<std::size_t>(x)] = n > 0 ? sum / n : 0;
-        }
-    }
-    return mean;
+    return n / 9.0;
 }
 
 std::uint8_t to_byte(double v) {
@@ -389,39 +358,41 @@ HallPainter::Layer HallPainter::make_head(const render::Sprite& head, const rend
     return out;
 }
 
-// A figure in front of the hall: its lower part fades where it holds the old floor.
-HallPainter::Layer HallPainter::make_figure(const render::Sprite& figure, render::Point at) const {
-    const Pixels p = pixels_of(figure);
-    const std::vector<double> other = difference(p, at, old_hall_, colours_);
-    const auto w = static_cast<std::size_t>(p.w);
-    // The figure with a clear border of two pixels, so that its edges become soft.
+// A figure in front of the hall: what shines through of the old hall is taken out of its colours, and the new hall
+// shines through instead. So no edge of the old floor or wall is left. Its outline becomes soft.
+HallPainter::Layer HallPainter::make_figure(const HallShow::Figure& figure) const {
+    const Pixels p = pixels_of(*figure.picture);
+    // The figure with a clear border of two pixels.
     render::Rgba32Image own;
     own.size = {p.w + 4, p.h + 4};
     own.bytes.assign(own.pitch() * static_cast<std::size_t>(own.size.h), 0);
-    std::vector<std::int32_t> below(w, 0);  // set pixels from this row down to the first clear one
-    for (std::int32_t y = p.h - 1; y >= 0; --y) {
-        const double floor = soft_step(kFloorBegins, kFloorWhole, y + at.y);
-        const double edge = soft_step(kFloorWhole - 20, kFloorWhole, y + at.y);
+    for (std::int32_t y = 0; y < p.h; ++y) {
+        const std::int32_t row = y + figure.at.y;
+        const double grown = std::clamp((row - kShineGrows) / (kShineAll - kShineGrows), 0.0, 1.0);
+        const double old_shine = kShineAbove + ((1 - kShineAbove) * grown);
+        const double cover = (1 - kNewShineAbove) * (1 - (grown * std::sqrt(grown)));
+        const double stronger = cover / std::max(1 - old_shine, 0.02);  // the figure's own colours again
         for (std::int32_t x = 0; x < p.w; ++x) {
-            const std::size_t i = (static_cast<std::size_t>(y) * w) + static_cast<std::size_t>(x);
-            std::int32_t& rows = below[static_cast<std::size_t>(x)];
-            rows = p.set[i] != 0 ? rows + 1 : 0;
-            if (rows == 0) {
+            const std::size_t i =
+                (static_cast<std::size_t>(y) * static_cast<std::size_t>(p.w)) + static_cast<std::size_t>(x);
+            if (p.set[i] == 0) {
                 continue;
             }
-            const double there = (1 - (floor * (1 - soft_step(kEqualBelow, kOtherAbove, other[i])))) *
-                                 (1 - (edge * (1 - soft_step(0, kEdgeRows, rows - 1))));
-            const Colour c = colour_of(colours_, p.colours.pixels()[i]);
+            const render::Point on{x + figure.at.x, row};
+            const bool over_hall = on.x >= 0 && on.y >= 0 && on.x < old_hall_.width() && on.y < old_hall_.height();
+            const Colour behind = over_hall ? colour_of(colours_, old_hall_.at(on)) : Colour{};
+            const Colour here = colour_of(colours_, p.colours.pixels()[i]);
+            const double soft = soft_step(0.3, 0.95, set_around(p, x, y));
             std::uint8_t* to =
                 &own.bytes[(static_cast<std::size_t>(y + 2) * own.pitch()) + (static_cast<std::size_t>(x + 2) * 4)];
             for (std::size_t k = 0; k < 3; ++k) {
-                to[k] = to_byte(c[k] * there);
+                to[k] = to_byte(std::clamp((here[k] - (old_shine * behind[k])) * stronger, 0.0, 255 * cover) * soft);
             }
-            to[3] = to_byte(255 * there);
+            to[3] = to_byte(255 * cover * soft);
         }
     }
-    const double left = frame_.left + ((at.x - 2) * frame_.scale);
-    const double top = frame_.top + ((at.y - 2) * frame_.scale);
+    const double left = frame_.left + ((figure.at.x + figure.moved - 2) * frame_.scale);
+    const double top = frame_.top + ((figure.at.y - 2) * frame_.scale);
     Layer out;
     out.at = {static_cast<std::int32_t>(std::floor(left)), static_cast<std::int32_t>(std::floor(top))};
     const render::Size size{static_cast<std::int32_t>(std::ceil(own.size.w * frame_.scale)) + 1,
@@ -462,7 +433,7 @@ const render::Rgba32Image& HallPainter::paint(const HallShow& show) {
         }
     }
     for (const HallShow::Figure& figure : show.figures) {
-        put(figure.picture, -1, [&] { return make_figure(*figure.picture, figure.at); });
+        put(figure.picture, -1, [&] { return make_figure(figure); });
     }
     shown_ = show;
     ++number_;

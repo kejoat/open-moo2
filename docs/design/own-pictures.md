@@ -39,8 +39,11 @@ The folder is read when a council meets, so a new picture shows at the next meet
   (`CouncilVoterView::place`) and still votes last. With fewer seats than voters there are rounds as before.
 - **Heads:** each empire's largest picture, of the left side or the right one, fitted into the ellipse: half way between stretching it onto the window
   and keeping the face's proportions. The speaking head moves at the original's pace.
-- **Candidates and the figures of the ceremony** were painted over the old floor and hold parts of it. From row 345 to 425 they fade where they equal the
-  original's hall, and there their cut lower edge fades over 26 rows, so no edge of the old floor is seen.
+- **Candidates and the figures of the ceremony** are half transparent in the original, and the old hall is painted into them. How much of it, was measured
+  with the hall's own edges that are found again in the figures of all 13 races (2026-12-24): 0.36 in the upper rows, from row 347 growing evenly to the
+  whole at row 445. That part is taken out of their colours, and the new hall shines through instead: 0.1 in the upper rows, everything at the feet. So
+  they keep their own colours, no edge of the old floor or wall is left, and their outline gets a soft edge of one pixel.
+- The candidates stand 45 columns further to their side than in the original, so that the middle of the hall is seen between them.
 - The painting itself stands still: the flicker of the original's lights belongs to its own picture.
 
 ## How it is drawn
