@@ -285,3 +285,42 @@ TEST_CASE("build queue editor: a refit with a full queue answers with its own no
     CHECK(e.add_refit({.ship = 1, .design_slot = 0, .officer_to_pool = false}) == ui::BuildNotice::refit_queue_full);
     CHECK(e.command().refits.empty());
 }
+
+// The repeat marker belongs to its item: through it the bought item could be taken out or moved (#694).
+TEST_CASE("build queue editor: the repeat marker of the bought first item is locked like the item", "[ui][build]") {
+    const Queue queue{kSpy, kRep, 7, 9, kE, kE, kE};
+    for (const bool whole : {false, true}) {
+        CAPTURE(whole);
+        sim::BuildScreenView v = view_with(queue, 40);
+        v.whole_moves = whole;
+        v.repeat_locked = true;
+        ui::BuildQueueEditor e(v);
+        CHECK(e.click_slot(1) == ui::BuildNotice::bought_locked);  // twice would take both out
+        CHECK(e.picked() == -1);
+        CHECK(e.click_slot(2) == ui::BuildNotice::none);
+        CHECK(e.removal_at(1) == -1);
+        CHECK(e.click_slot(1) == ui::BuildNotice::bought_locked);  // would go before the bought item
+        CHECK(e.queue() == queue);
+        CHECK(e.click_slot(3) == ui::BuildNotice::none);  // the others still move
+        CHECK(e.click_slot(2) == ui::BuildNotice::none);
+        CHECK(e.queue() == Queue{kSpy, kRep, 9, 7, kE, kE, kE});
+    }
+}
+
+TEST_CASE("build queue editor: without the rule the marker of a bought item is as in 1.31 (#694)", "[ui][build]") {
+    sim::BuildScreenView v = view_with({kSpy, kRep, 7, kE, kE, kE, kE}, 40);
+    v.whole_moves = false;
+    ui::BuildQueueEditor e(v);
+    CHECK(e.click_slot(0) == ui::BuildNotice::bought_locked);
+    CHECK(e.click_slot(1) == ui::BuildNotice::none);  // only the first slot is looked at
+    CHECK(e.picked() == 1);
+    CHECK(e.click_slot(1) == ui::BuildNotice::none);
+    CHECK(e.queue() == Queue{7, kE, kE, kE, kE, kE, kE});
+    // The picked number stays where it was when the list takes out an item before it (#695).
+    sim::BuildScreenView plain = view_with({5, 7, 9, kSpy, kE, kE, kE});
+    plain.whole_moves = false;
+    ui::BuildQueueEditor list(plain);
+    CHECK(list.click_slot(1) == ui::BuildNotice::none);
+    CHECK(list.click_building(5) == ui::BuildNotice::none);
+    CHECK(list.picked() == 1);
+}

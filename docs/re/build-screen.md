@@ -147,6 +147,8 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   a click on the picked slot removes it (a click on the other half of an item and its marker, too); deleting the marker deletes
   the item. With an item picked, a click on a list entry inserts the new item before the picked slot. A click on a slot also ends REPEAT
   BUILD, and with it the pick (*static*).
+- **Bought item:** 1.31 locks slot 0 only (*static*); the repeat marker in slot 1 answers clicks like any other slot. With
+  `fix.colony.repeat_cancel_after_purchase` slot 1 is locked too while it holds that marker, and OK neither asks about it nor deletes it (#693, #694).
 - **Moves with a repeat marker** (0xB230D; *verified* 2026-12-23, #235: the routine run for all 1,362 moves in queues of up to
   seven slots, and a save): a target that is a marker counts as its item's slot, a picked marker as its item. The routine that
   removes a slot (0xB2150) goes on while a marker lands in it, so it takes the marker along. The moved item is inserted at
