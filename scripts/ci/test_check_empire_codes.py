@@ -76,8 +76,9 @@ class CheckEmpireCodesTest(unittest.TestCase):
         for line in ("std::array<std::uint8_t, 8> interesting{};", "    std::array<SeatView, 8> views{};",
                      "for (int p = 0; p < 8; ++p) {", "for (int e = 0; e < num && e <= 7; ++e) {",
                      "known = static_cast<std::uint8_t>(sim::empire_mask(raw, kKnown));",
-                     "if (!kLayout8.empire(owner)) {", "constexpr int kEmpires = 8;",
-                     "constexpr int kColonies = 250, kMaxPlayers = 13;"):
+                     "if (!kLayout8.empire(owner)) {", "constexpr int kEmpires = 8;", "constexpr int kMostLine = 255, kMostEmpire = 7;",
+                     "constexpr int kColonies = 250, kMaxPlayers = 13;",
+                     "    std::vector<I> weights(8, 0);"):
             with self.subTest(line):
                 self.assertTrue(check_empire_codes.check_run_time(line))
         for line in ("PerEmpire<std::uint8_t> interesting{};", "for (int k = 0; k < 8; ++k) {",

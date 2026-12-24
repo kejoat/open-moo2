@@ -42,8 +42,6 @@ RULES = (
 )
 CUT_BIT = re.compile(r"(?:1U? << (?![^;]*special_index)[^;]*& 0xFFU?\b"
                      r"|static_cast<std::uint8_t>\([^;]*1U? << \(?(?:owner|o|p|foe|empire)\b)")
-# Files with masks of 8 bits that step 7 of the plan widens: the marks behind the ship table of a save.
-EIGHT_BITS_YET = {"message_queue.cpp", "seats.cpp"}
 
 # What lives only while the program runs. `k` is left out of the loops: it counts weapons, picks and bits as well.
 RUN_TIME_RULES = (
@@ -51,13 +49,14 @@ RUN_TIME_RULES = (
      re.compile(r"\bfor \([^;]*; [^;]*\b(?:p|q|e|o|empire|player|owner|viewer) (?:<|<=) (?:7|8|12|13)U?\b")),
     ("an array with eight places", re.compile(
         r"std::array<(?:bool|int|I|std::u?int(?:8|16|32|64)_t|std::string|std::vector<[^;]*>|SeatView|MapNotes), 8>")),
+    ("a list with eight entries", re.compile(r"std::vector<[^;(]*> \w+\((?:7|8), ")),
     ("a mask of empires cut to 8 bits", re.compile(r"static_cast<std::uint8_t>\((?:sim::)?empire_mask\(")),
     ("the layout of eight empires by name", re.compile(r"\bkLayout8\b")),
 )
-COUNT = re.compile(r"\bconstexpr [^;]*?\b(k\w*(?:Empire|Player)\w*) = (?:8|13)\b")
-# Numbers of empires with a reason: the original's record table and save (step 7), an empty battle, the new-game window.
+COUNT = re.compile(r"\bconstexpr [^;]*?\b(k\w*(?:Empire|Player)\w*) = (?:7|8|12|13)\b")
+# Numbers of empires with a reason: the original's record table and save, an empty battle, the new-game window.
 COUNTS = {"kPlayerSlotCount", "kPlayerSlots", "kTailEmpires", "kTacticalPlayers", "kMaxPlayersChoice"}
-# Files the run-time rules leave out: the galaxy generator is step 8, the records of a save step 7; the others tell the
+# Files the run-time rules leave out: the galaxy generator is step 8; the named fields of a save and the others tell the
 # original's places from the additional ones. Rule tables (`*_rules.hpp`) have rows of eight per government or size.
 RUN_TIME_YET = re.compile(r"^(?:galaxy_generator\.cpp|save\.hpp|ai_rows\.hpp|tactical_text\.cpp|\w+_rules\.hpp)$")
 LOOP = re.compile(r"\bfor \(")
@@ -202,7 +201,7 @@ def check(root: Path) -> list[str]:
                 tables = TABLE_FILES.match(path.name) and path.name != ROWS_HEADER
                 for number, what, line in check_text(text) + check_fields(text, fields, known) + (
                         check_tables(text) if tables else []) + (
-                        [] if path.name in EIGHT_BITS_YET else check_bits(text)) + (
+                        check_bits(text)) + (
                         [] if RUN_TIME_YET.match(path.name) else check_run_time(text)):
                     problems.append(f"{path.relative_to(root).as_posix()}:{number}: {what}: {line}")
     return problems

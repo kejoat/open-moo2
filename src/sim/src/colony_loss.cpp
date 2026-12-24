@@ -30,6 +30,15 @@ constexpr int kLdSkills = 0x26, kLdState37 = 0x37;
 constexpr int kShHull = 0x10, kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShStar = 0x65, kShLeader = 0x74;
 constexpr int kHuman = 0x64;
 
+// What `owner` holds against `attacker`. The invaders have no entry of their own: in the original's records their
+// number is written into the field behind the array, which nothing reads; the records for 13 empires have no such
+// place.
+void add_grievance(RecordTable& players, int owner, int attacker, int points) {
+    if (const EmpireLayout& lay = layout_of(players); lay.empire(attacker) || lay.slots == wide::kOld) {
+        players.w16_of(owner, kPyGrievance, attacker, players.u16_of(owner, kPyGrievance, attacker) + points);
+    }
+}
+
 // The low 16 bits as a signed number.
 int s16(int v) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(v));
@@ -421,7 +430,7 @@ void ColonyLoss::population_owner(int c, int owner) {
     const int old = col.i8(c, kCoOwner);
     OPENMOO2_LOG_DEBUG("sim", "colony {} passes from empire {} to empire {} ({} colonists)", c, old, owner,
                        col.u8(c, kCoPopulation));
-    pl.w16_of(old, kPyGrievance, owner, pl.u16_of(old, kPyGrievance, owner) + col.u8(c, kCoPopulation));
+    add_grievance(pl, old, owner, col.u8(c, kCoPopulation));
     if (col.u8(c, kCoBuildings + 9) != 0) {
         remove_building(c, 9);
     }
@@ -486,7 +495,7 @@ void ColonyLoss::change_owner(int c, int owner, InvasionResult* info) {
     auto& col = s_.colonies;
     auto& pl = s_.players;
     const int old = col.i8(c, kCoOwner);
-    pl.w16_of(old, kPyGrievance, owner, pl.u16_of(old, kPyGrievance, owner) + 10);
+    add_grievance(pl, old, owner, 10);
     population_owner(c, owner);
     if (col.u8(c, kCoBuildings + 2) != 0) {
         remove_building(c, 2);
@@ -606,8 +615,7 @@ int ColonyLoss::bomb_hit(int c, BombRecord& rec, int budget) {
                     remove_building(c, 9);
                 }
                 rec[0x42] = 1;
-                pl.w16_of(col.i8(c, kCoOwner), kPyGrievance, attacker,
-                          pl.u16_of(col.i8(c, kCoOwner), kPyGrievance, attacker) + 10);
+                add_grievance(pl, col.i8(c, kCoOwner), attacker, 10);
             } else {
                 col.w16_of(c, kCoGrowth, race, col.i16_of(c, kCoGrowth, race) - 100);
             }
@@ -666,8 +674,7 @@ int ColonyLoss::bomb_hit(int c, BombRecord& rec, int budget) {
             const int last = col.u8(c, kCoPopulation) - 1;
             col.w8(c, kCoPopulation, last);
             col.w32(c, kCoPops + 4 * idx, col.u32(c, kCoPops + 4 * last));
-            pl.w16_of(col.i8(c, kCoOwner), kPyGrievance, attacker,
-                      pl.u16_of(col.i8(c, kCoOwner), kPyGrievance, attacker) + 1);
+            add_grievance(pl, col.i8(c, kCoOwner), attacker, 1);
         }
     }
     rec[0x41] = 1;
@@ -711,8 +718,7 @@ void ColonyLoss::biological_hit(int c, BombRecord& rec) {
             add16(rec, 0x3F, 1);
             col.w8(c, kCoPopulation, pop - 1);
             col.w32(c, kCoPops + 4 * pick, col.u32(c, kCoPops + 4 * (pop - 1)));
-            pl.w16_of(col.i8(c, kCoOwner), kPyGrievance, attacker,
-                      pl.u16_of(col.i8(c, kCoOwner), kPyGrievance, attacker) + 1);
+            add_grievance(pl, col.i8(c, kCoOwner), attacker, 1);
             return;
         }
         // without infantry the tanks die, even when there are none (the original's quirk, kept)
@@ -745,8 +751,7 @@ void ColonyLoss::biological_hit(int c, BombRecord& rec) {
             }
         }
         rec[0x42] = 1;
-        pl.w16_of(col.i8(c, kCoOwner), kPyGrievance, attacker,
-                  pl.u16_of(col.i8(c, kCoOwner), kPyGrievance, attacker) + 10);
+        add_grievance(pl, col.i8(c, kCoOwner), attacker, 10);
         return;
     }
     const int race = static_cast<int>(col.u32(c, kCoPops + 4 * pick) & 0xF);
