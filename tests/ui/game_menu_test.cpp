@@ -422,7 +422,9 @@ TEST_CASE("menu colours: over another palette the menu keeps its colours", "[ui]
     CHECK(ui::colour_distance(foreign[colours.colour(0x7E)], foreign[colours.colour(1)]) > 1000);
     render::TextStyle style;
     style.colours = {0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E};
+    style.outline_colour = 1;
     CHECK(foreign[colours.style(style).colours[1]] == map[0x7E]);
+    CHECK(foreign[colours.style(style).outline_colour] == map[1]);  // converted once: twice is another colour
     // The drawn panel shows the map's colour; on the map its number does not change.
     ui::Surface surface;
     surface.set_palette(foreign);

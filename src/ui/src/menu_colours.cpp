@@ -39,7 +39,6 @@ render::TextStyle MenuColours::style(render::TextStyle style) const noexcept {
         c = colour(c);
     }
     style.outline_colour = colour(style.outline_colour);
-    style.outline_colour = colour(style.outline_colour);
     if (style.outline_slot0) {
         style.outline_slot0 = colour(*style.outline_slot0);
     }
