@@ -15,7 +15,7 @@
 namespace openmoo2::ui {
 
 // How many times as large as the original's largest pictures everything is in the closest view.
-inline double kClosestGrowth = 1.8;
+inline constexpr double kClosestGrowth = 1.8;
 
 // 0 .. 1; 0 without the seamless zoom.
 [[nodiscard]] double map_growth(const MapViewport& viewport) noexcept;
