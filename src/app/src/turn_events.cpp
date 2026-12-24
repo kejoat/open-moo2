@@ -283,7 +283,7 @@ bool event_place_known(const Session& session, const sim::GalaxyView& view, cons
                 return false;
             }
             const auto& me = session.save->players[session.viewer].raw;
-            return me[save::kPlayerContactOffset + n] != 0 || me[save::kPlayerGalacticLoreOffset] != 0 ||
+            return sim::empire_u8(me, save::kPlayerContactOffset, n) != 0 || me[save::kPlayerGalacticLoreOffset] != 0 ||
                    session.save->players[n].raw[save::kPlayerEliminatedOffset] != 0;
         }
         default:
