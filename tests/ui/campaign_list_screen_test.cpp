@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <optional>
 #include <utility>
+#include <vector>
 
 using namespace openmoo2;
 using namespace openmoo2::ui;
@@ -74,6 +75,18 @@ TEST_CASE("campaign list: the mouse does the same", "[ui][campaign]") {
     CHECK(started.what == std::pair<std::size_t, std::size_t>{4, 0});
     (void)list.handle(mouse(InputEvent::Type::mouse_down, campaign_button_rect(1)));
     CHECK(list.handle(mouse(InputEvent::Type::mouse_up, campaign_button_rect(1))).kind == Transition::Kind::pop);
+}
+
+TEST_CASE("campaign list: the first campaign that can be played is chosen", "[ui][campaign]") {
+    const auto chosen = [](std::vector<bool> playable) {
+        std::vector<CampaignRow> rows;
+        for (const bool p : playable) {
+            rows.push_back({.title = "C", .playable = p});
+        }
+        return CampaignListScreen{nullptr, std::move(rows), "", Language::english, {}}.chosen();
+    };
+    CHECK(chosen({false, true, true}) == 1U);
+    CHECK(chosen({false, false}) == 0U);
 }
 
 TEST_CASE("campaign list: an empty list starts nothing", "[ui][campaign]") {

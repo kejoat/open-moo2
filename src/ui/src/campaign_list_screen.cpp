@@ -71,7 +71,8 @@ CampaignListScreen::CampaignListScreen(std::shared_ptr<const MetalArt> art, std:
     scroller_.set_total(rows_.size());
     buttons_.enable(0, false);
     if (!rows_.empty()) {
-        choose(0);
+        const auto first = std::ranges::find(rows_, true, &CampaignRow::playable);
+        choose(first == rows_.end() ? 0 : static_cast<std::size_t>(first - rows_.begin()));
     }
     OPENMOO2_LOG_DEBUG("ui", "campaign list: opened with {} campaigns", rows_.size());
 }
