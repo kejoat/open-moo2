@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../../../src/scripting/src/room.hpp"
+#include "compile_attacks.hpp"
 #include "hidden_work.hpp"
 #include "openmoo2/scripting/lua_engine.hpp"
 
@@ -88,6 +89,21 @@ TEST_CASE("script room review: a script cannot change the names in error message
         local _, why = call(rep)
         error(why, 0))lua");
     CHECK_THAT(inside.message, ContainsSubstring("bad argument #1 to 'string.rep'"));
+}
+
+// #660
+TEST_CASE("script room review: numbers, texts and values have their price", "[scripting][room][review]") {
+    check_prices(test::kHiddenInValues);
+}
+
+TEST_CASE("script room review: compiling ends at the limit too", "[scripting][room][review]") {
+    // Lists of jumps and of names that are read from the start again and again. Without the check at every word of the
+    // script the last of them would go on for five times the limit.
+    for (const auto& [name, script] : test::compile_attacks()) {
+        const EngineResult result = load(script);
+        INFO(name << ": " << result.instructions << ", " << result.message);
+        CHECK(result.instructions < Limits{}.instructions + 100'000);
+    }
 }
 
 // #708: the compiler of Lua used addresses as keys, and tables with addresses as keys were looked through.

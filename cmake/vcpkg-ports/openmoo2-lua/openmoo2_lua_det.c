@@ -27,6 +27,7 @@ double openmoo2_lua_numpow(lua_State *L, double a, double b) {
     luaG_runerror(L, "exponent must be an integer in the scripts (got %f); use math.sqrt for roots", b);
   negative = b < 0.0;
   n = (unsigned long long)(negative ? -b : b);
+  openmoo2_lua_work(4); /* up to 126 multiplications */
   while (n != 0) {
     if (n & 1u) r *= x;
     n >>= 1;

@@ -6,6 +6,7 @@
 
 #include <format>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -13,12 +14,15 @@
 
 namespace openmoo2::scripting::test {
 
+// Goes before an attack to make it a script that answers an event; the attacks leave room for it.
+inline constexpr std::string_view kEmptyHandler = "on('turn_end', function() end) ";
+
 // Repeats part(i) between the two texts until the script is as long as allowed.
 template <class Part>
 std::string filled(std::string head, const std::string& tail, const Part& part) {
     for (int i = 0;; ++i) {
         const std::string next = part(i);
-        if (head.size() + next.size() + tail.size() > kMaxScriptBytes) {
+        if (kEmptyHandler.size() + head.size() + next.size() + tail.size() > kMaxScriptBytes) {
             return head + tail;
         }
         head += next;
@@ -41,6 +45,11 @@ inline std::vector<std::pair<std::string, std::string>> compile_attacks() {
     for (std::size_t at = locals.find("function"); at != std::string::npos; at = locals.find("function", at + 1)) {
         ends += " end";
     }
+    std::string names = "global f";
+    for (int i = 0; names.size() < kMaxScriptBytes / 2; ++i) {
+        names += std::format(",g{}", i);
+    }
+    names += " ";
     std::string blocks;
     std::string block_ends;
     for (int i = 0; i < 80; ++i) {
@@ -56,6 +65,10 @@ inline std::vector<std::pair<std::string, std::string>> compile_attacks() {
         {"constants", filled("local t={", "}", [](int i) { return std::format("{}.5,", i); })},
         {"functions", filled("", "", [](int) { return std::string("f=function()end;"); })},
         {"brackets", filled("", "", [](int) { return std::string("{"); })},
+        {"long list of or", filled("x=a", "", [](int) { return std::string(" or a"); })},
+        {"long condition", filled("if a", " then x=1 end", [](int) { return std::string(" or a"); })},
+        {"long list of conditions", filled("if a then", " end", [](int) { return std::string(" elseif a then"); })},
+        {"declared names in the way", filled(names, "", [](int) { return std::string("f();"); })},
         {"joined texts", filled("local a='' local x=a", "", [](int) { return std::string("..a"); })},
     };
 }
