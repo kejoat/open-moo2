@@ -476,6 +476,16 @@
    }
   },
   {
+   "id": "turn-steps-refit",
+   "why": "whole turns in which a refit is finished: the mark in the message (#933)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/refit-933"
+   }
+  },
+  {
    "id": "orders",
    "why": "",
    "tests": [

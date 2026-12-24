@@ -227,7 +227,7 @@ a ship, everything behind +5 of kind 15 (routine 0x101768) and behind +6 of kind
 | Kind (+3 subtype) | R string | Meaning (own words) | Producer in the turn | Fields |
 |---|---|---|---|---|
 | 0 / 0 | 81 | building scrapped for money, or a finished "new colony in this system" item without a free planet | colony step (22), the first small step | +2 planet, +4 building (16 bit), +6 BC |
-| 0 / 1 | 82 (+ 83 .. 89 for ship, refit, spy, android, freighters; 90, 91 next in queue) | production finished | colony step | +2 planet, +4 item, +6 next item, +8 a refit, +9 the queue goes on |
+| 0 / 1 | 82 (+ 83 .. 89 for ship, refit, spy, android, freighters; 90, 91 next in queue) | production finished | colony step | +2 planet, +4 item, +6 next item, +8 = 1 for a refit (*verified* 2026-12-24: the record of a finished refit in a save of 1.31, and R 84 in its list; #933), +9 the queue goes on |
 | 0 / 2, 3 | 92, 93 | the last conquered pops of a race annihilated / assimilated | colony step | +2 planet, +4 race |
 | 0 / 4 | 94 .. 96 | starvation: food and / or industry short | colony step | +2 planet, +4 food, +5 industry |
 | **0 / 5** | **97, 98, 99, 100, 101** | **settlers arrived** (singular / plural), **all killed by a blockade**, **killed by the population limit** (singular / plural) | pop transports (step 33, 0xFF212) | +2 planet, +4 arrived, +5 killed by limit, +6 blockade (bit of the star's mask) |

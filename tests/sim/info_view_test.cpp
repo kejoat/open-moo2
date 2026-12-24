@@ -9,6 +9,8 @@
 #include <string_view>
 
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/summary_messages.hpp"
+#include "openmoo2/sim/turn_reports.hpp"
 
 using namespace openmoo2::sim;
 
@@ -185,6 +187,39 @@ TEST_CASE("turn summary: a colony's production with the next item and the click"
     CHECK(ship.parts[1].r_string == 91);
     CHECK(summary_message(s, 0, record({0, 50, 6, 1, 0xFC, 0xFF, 0xFF, 0xFF})).parts[0].r_string == 86);
     CHECK(summary_message(s, 0, record({0, 50, 6, 1, 0xFA, 0xFF, 0xFF, 0xFF})).parts[0].r_string == 88);
+}
+
+TEST_CASE("turn summary: a finished refit has its own sentence (#933)", "[sim][info]") {
+    // As the turn sends it: an ordinary galaxy first, then the tables of a larger one with the planets 6 and 262.
+    const auto told = [](TurnState& s, int planet, bool refit) {
+        Message m = colony_message(ColonyNote::produced, planet).w(4, -105).w(6, -1);
+        m.b(8, m.u8(8) | (refit ? 1 : 0));
+        push_message(s, 0, m);
+        const auto sent = message_of(s.effects.back());
+        REQUIRE(sent.has_value());
+        return summary_message(s, 0, message_bytes(sent->second), false);
+    };
+    TurnState s = small_state();
+    CHECK(told(s, 6, true).parts == std::vector<SummaryPart>{{84, {place(2), text("Scout")}}});
+    CHECK(told(s, 6, false).parts == std::vector<SummaryPart>{{83, {place(2), text("Scout")}}});
+    CHECK(told(s, 6, true).colony == 2);
+
+    s.planets = RecordTable(kPlanetRecord, 600);
+    for (int p = 0; p < s.planets.count(); ++p) {
+        s.planets.w16(p, 0, -1);
+    }
+    s.planets.w8(6, 2, 1);
+    s.planets.w16(6, 0, 2);
+    s.planets.w8(262, 2, 0);  // the first planet of the other star, with a colony of the viewer
+    s.planets.w16(262, 0, 4);
+    s.colonies.w8(4, 0, 0);
+    s.stars.w16(0, 0x4A, 262);
+    const SummaryValue far_place{.kind = SummaryValue::Kind::planet, .value = 1, .name = "Alpha"};
+    CHECK(told(s, 6, true).parts == std::vector<SummaryPart>{{84, {place(2), text("Scout")}}});
+    CHECK(told(s, 6, true).colony == 2);
+    CHECK(told(s, 262, false).parts == std::vector<SummaryPart>{{83, {far_place, text("Scout")}}});
+    CHECK(told(s, 262, true).parts == std::vector<SummaryPart>{{84, {far_place, text("Scout")}}});
+    CHECK(told(s, 262, true).colony == 4);
 }
 
 TEST_CASE("turn summary: a rising reads differently for the two empires", "[sim][info]") {

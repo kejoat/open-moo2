@@ -263,7 +263,7 @@ void push_message(TurnState& state, int empire, const Message& m) {
     // During some steps the tables are lent to the economy.
     const int planet_slots = std::max(state.planets.count(), state.economy_shell.planets.count());
     if (m.kind == static_cast<int>(MessageKind::colony) && planet_slots <= kPlanetSlotCount) {
-        sent.b(kColonyPlanetHigh, 0);  // the original's record
+        sent.b(kColonyExtra, sent.u8(kColonyExtra) & kRefitMark);  // the original's record
     }
     std::vector<std::int64_t> v{empire, sent.kind, sent.priority};
     v.insert(v.end(), sent.f.begin(), sent.f.end());

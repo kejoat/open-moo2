@@ -144,7 +144,7 @@ public:
     }
     // The planet of a colony message (colony_message).
     [[nodiscard]] int colony_planet() const {
-        return u8(2) | (state_->planets.count() > kPlanetSlotCount ? u8(kColonyPlanetHigh) << 8 : 0);
+        return state_->planets.count() > kPlanetSlotCount ? colony_message_planet(u8(2), u8(kColonyExtra)) : u8(2);
     }
     // The star of a planet and the planet's place in its system.
     [[nodiscard]] SummaryValue planet(int n) const {
@@ -192,7 +192,8 @@ void production(const Reader& r, const SummaryValue& place, std::vector<SummaryP
     if (code > 0 && code <= kLastBuilding) {
         out.push_back({kBuildingDone, {place, r.item(code)}});
     } else if (code <= kFirstShip) {
-        out.push_back({r.u8(8) != 0 ? kRefitDone : kShipDone, {place, r.ship(kFirstShip - code)}});
+        out.push_back(
+            {(r.u8(kColonyExtra) & kRefitMark) != 0 ? kRefitDone : kShipDone, {place, r.ship(kFirstShip - code)}});
     } else if (code <= -4 && code >= -6) {
         // The codes of the androids run the other way round: farmer -4, worker -5, scientist -6.
         out.push_back({kAndroidDone - 4 - code, {place}});
