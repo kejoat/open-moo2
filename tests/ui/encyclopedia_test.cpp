@@ -93,6 +93,22 @@ TEST_CASE("encyclopedia: a divided word has one hyphen, at the end of its line (
     }
 }
 
+TEST_CASE("encyclopedia: a value is divided only with a hyphen and uses the free room first (#889)", "[ui][book]") {
+    using Lines = std::vector<std::string>;
+    const auto letters = [](std::string_view text) { return static_cast<std::int32_t>(text.size()); };
+    CHECK(ui::value_lines("ABC DEF", 7, 9, letters) == Lines{"ABC DEF"});
+    CHECK(ui::value_lines("ABC DEF", 6, 9, letters) == Lines{"ABC", "DEF"});
+    CHECK(ui::value_lines("", 6, 9, letters) == Lines{""});
+    CHECK(ui::value_lines("AB\bCD\bEF", 6, 9, letters) == Lines{"ABCDEF"});
+    CHECK(ui::value_lines("AB\bCD\bEF", 5, 9, letters) == Lines{"ABCD-", "EF"});    // at the last mark that fits
+    CHECK(ui::value_lines("X AB\bCDEF", 5, 9, letters) == Lines{"X AB-", "CDEF"});  // behind another word
+    CHECK(ui::value_lines("ABC-DEF", 5, 9, letters) == Lines{"ABC-", "DEF"});       // its own hyphen is enough
+    CHECK(ui::value_lines("ABCDEFGH", 5, 9, letters) == Lines{"", "ABCDEFGH"});     // whole below the label
+    CHECK(ui::value_lines("ABCDEFGHIJKL", 5, 9, letters) == Lines{"", "ABCDEFGH-", "IJKL"});  // no line can hold it
+    CHECK(ui::value_lines("ABCDEF", 5, 5, letters) == Lines{"ABCD-", "EF"});
+    CHECK(ui::value_lines("ABC", 0, 0, letters) == Lines{"A-", "B-", "C"});  // no room at all still ends
+}
+
 TEST_CASE("encyclopedia: links, back and search", "[ui][book]") {
     ui::EncyclopediaScreen s(nullptr, book(), Language::english);
     CHECK(s.page() == 1);  // the first of the list

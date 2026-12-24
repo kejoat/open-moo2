@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/render/geometry.hpp"
@@ -39,6 +40,13 @@ struct EncyclopediaLayout {
 [[nodiscard]] EncyclopediaLayout encyclopedia_layout(render::Size canvas) noexcept;
 inline constexpr std::int32_t kBookRow = 15;   // a row of the lists
 inline constexpr std::int32_t kBookLine = 13;  // a line of a page
+
+// The lines of a value behind its label: the first one has `first` pixels, the ones below `rest`. A word goes on in the
+// next line at a mark of the data (code 8) or behind a hyphen of its own; one without such a place starts a line of its
+// own, and only what no line can hold is divided after a letter. A divided word always has a hyphen (#889). `width`
+// measures a text in pixels.
+[[nodiscard]] std::vector<std::string> value_lines(std::string_view value, std::int32_t first, std::int32_t rest,
+                                                   const std::function<std::int32_t(std::string_view)>& width);
 
 // The encyclopedia window.
 class EncyclopediaScreen final : public Screen {
@@ -78,6 +86,8 @@ public:
     [[nodiscard]] std::optional<render::Rect> link_rect(std::size_t n) const;
     // The lines of the shown page's text as they are drawn (known after a draw).
     [[nodiscard]] std::vector<std::string> text_lines() const;
+    // The lines of each value in the head of the shown page (known after a draw).
+    [[nodiscard]] std::vector<std::vector<std::string>> fact_lines() const;
     void open(std::size_t page);  // as a link does: the shown page goes into the history
 
 protected:
