@@ -233,6 +233,15 @@ int refund_bases(EconomyState& st, int player, int star) {
     return bc;
 }
 
+// The base that asks is given back alone (fix.colony.base_needs_place): the question names the price of one.
+int refund_base(EconomyState& st, int player, int colony) {
+    st.colonies.w8(colony, kColonyBase, 0);
+    st.players.w32(
+        player, kTreasury,
+        static_cast<std::int64_t>(static_cast<std::int32_t>(st.players.u32(player, kTreasury))) + kColonyBaseRefund);
+    return kColonyBaseRefund;
+}
+
 // The ship is used up by the founding.
 void leave_service(EconomyState& st, int ship) {
     st.ships.w16(ship, kShipStar, 0xFFFF);
@@ -258,7 +267,13 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
                 st.ships.w16(ship, kShipOrderFlag, 0);
             }
         }
-        if (planet < 0) {
+        if (planet < 0 && w.base != kNone && rules.small.fix_base_needs_place) {
+            refund = refund_base(st, player, w.base);
+            done = base_colony(st, player, w.star) == kNone;  // the next base asks for itself
+            if (done) {
+                st.stars.add_to_mask(w.star, kStarDeclined, layout_of(st.players).bit(player));
+            }
+        } else if (planet < 0) {
             refund = refund_bases(st, player, w.star);
             st.stars.add_to_mask(w.star, kStarDeclined, layout_of(st.players).bit(player));
         } else {

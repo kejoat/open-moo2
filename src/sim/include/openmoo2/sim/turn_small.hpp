@@ -67,6 +67,9 @@ struct TurnSmallRules {
     // fix.fleets.settlers_together: every waiting settler ship and base counts for the right to settle, and one
     // that finds no place does not hold up the others (#767).
     bool fix_settlers_together = false;
+    // fix.colony.base_needs_place: a settlement base needs a planet that is free for it, a base without one is
+    // reported, and one given up gives back one (#768, #769, #770).
+    bool fix_base_needs_place = false;
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);

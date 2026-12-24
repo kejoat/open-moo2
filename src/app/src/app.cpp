@@ -2113,6 +2113,28 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
                                                     std::move(close));
 }
 
+// The words for bases that were paid back because the star is full (fix.colony.base_needs_place).
+std::string bases_scrapped_text(const Session& session, std::uint8_t star, std::int32_t bc) {
+    const std::string name = star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
+    const std::int32_t bases = bc / sim::kColonyBaseRefund;
+    const bool german = session.language == Language::german;
+    const std::string count = std::to_string(bases);
+    const std::string words =
+        german
+            ? std::format(
+                  "Bei {{}} ist kein Planet mehr frei. {} für {} BC verschrottet.",
+                  bases == 1 ? "Die andere fertige Siedlungsbasis wird" : count + " fertige Siedlungsbasen werden", bc)
+            : std::format(
+                  "No planet is left at {{}}. {} scrapped for {} BC.",
+                  bases == 1 ? "The other finished settlement base is" : count + " finished settlement bases are", bc);
+    // The star's name is in the font's own letters already.
+    std::string text = render::utf8_to_font_text(words);
+    if (const std::size_t at = text.find("{}"); at != std::string::npos) {
+        text.replace(at, 2, name);
+    }
+    return text;
+}
+
 // A star asks for a planet: the choice box, and for a finished colony base that is closed without a planet the question
 // whether to give it up for half its cost (NO: the box opens again).
 std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q) {
@@ -2123,6 +2145,10 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
                                                            .order = sim::SettleStar{.star = q.star, .planet = planet}});
         refresh_map(session, map);
         if (r.ok()) {
+            if (planet >= 0 && r.bc > 0 && rule_option_on(session, "fix.colony.base_needs_place")) {
+                // The other finished bases found no planet any more: 1.31 pays them back without a word.
+                session.pending_reports.push_back(bases_scrapped_text(session, q.star, r.bc));
+            }
             if (planet >= 0 && !q.outpost) {
                 session.pending_landing = static_cast<std::uint16_t>(planet);
                 start_new_colony(session, *session.pending_landing);

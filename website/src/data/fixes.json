@@ -1093,6 +1093,72 @@
 			]
 		},
 		{
+			"id": "fix.colony.base_needs_place",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "Settlement base only with a free planet",
+				"de": "Siedlungsbasis nur mit freiem Planeten"
+			},
+			"sees": {
+				"en": "You build a base to settle another planet of the same star, and when it is finished it is scrapped for half the price. Or two bases are finished, you found one colony, and the other base is gone without a word. Or you give up one base and lose all of them.",
+				"de": "Du baust eine Basis, um einen anderen Planeten desselben Sterns zu besiedeln, und wenn sie fertig ist, wird sie für den halben Preis verschrottet. Oder zwei Basen sind fertig, du gründest eine Kolonie, und die andere Basis ist ohne ein Wort weg. Oder du gibst eine Basis auf und verlierst alle."
+			},
+			"when": {
+				"en": "At a star where only an outpost of another empire is left, or where several of your colonies build such bases for fewer free planets.",
+				"de": "An einem Stern, an dem nur noch ein Außenposten eines anderen Reichs übrig ist, oder wo mehrere deiner Kolonien solche Basen für weniger freie Planeten bauen."
+			},
+			"right": {
+				"en": "The base can be ordered as often as there are planets for it, what is scrapped is told, and one YES gives up one base: the question names the price of one.",
+				"de": "Die Basis lässt sich so oft bestellen, wie es Planeten dafür gibt, Verschrottetes wird gemeldet, und ein JA gibt eine Basis auf: Die Frage nennt den Preis von einer."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Counts only free planets and your own outposts, less the bases your other colonies there have ordered; tells you about scrapped bases; every finished base asks for itself.",
+				"de": "Zählt nur freie Planeten und eigene Außenposten, abzüglich der Basen, die deine anderen Kolonien dort bestellt haben; meldet verschrottete Basen; jede fertige Basis fragt für sich."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R111, R112, R113"
+			},
+			"issue": 768,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 768
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 769
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 770
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 768,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.research.ai_pick_nothing_finishable",
 			"state": "switch",
 			"group": "research",
