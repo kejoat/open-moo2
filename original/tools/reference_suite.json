@@ -1126,7 +1126,9 @@
    "id": "hotseat-remake",
    "why": "the Remake shows no human anything of another one while turns change and battles ask (#291)",
    "tests": [
-    "hotseat: the Remake*"
+    "hotseat: the Remake*",
+    "hotseat: LOAD of the set-up*",
+    "hotseat: only Classic opens*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
