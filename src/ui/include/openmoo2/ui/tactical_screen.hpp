@@ -366,7 +366,7 @@ private:
     Transition show_current();
     Transition board(int ship);
     Transition notice(int message);
-    Transition refused(sim::TacticalRefusal refusal);
+    Transition refused(sim::TacticalRefusal refusal, bool also_hard);  // also_hard: a second box names the hard shield
     Transition ask(int message, const sim::TacticalOrder& order, bool close_options = false);
     [[nodiscard]] TacticalTarget target() const;
     [[nodiscard]] TacticalPick pick(render::Point at) const;

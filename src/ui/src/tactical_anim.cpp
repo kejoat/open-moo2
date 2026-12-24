@@ -420,6 +420,14 @@ TacticalBeamShip TacticalPlayer::beam_ship(const TacticalScene& scene, int slot)
     return out;
 }
 
+// The explosions' pictures bring the counters that run on from battle to battle.
+void TacticalPlayer::set_effect_art(std::shared_ptr<const TacticalEffectArt> art) {
+    effect_art_ = std::move(art);
+    if (effect_art_) {
+        running_ = effect_art_->running;
+    }
+}
+
 // The event with the view, the random state and the colours the earlier beams left.
 TacticalVolley TacticalPlayer::volley_of(const sim::TacticalEvent& event, const sim::TacticalState& state) const {
     TacticalVolley v;
@@ -429,7 +437,7 @@ TacticalVolley TacticalPlayer::volley_of(const sim::TacticalEvent& event, const 
     v.view_y = state.view_y * kTacticalCell;
     v.colours = beam_colours_;
     v.balls = beam_balls_;
-    v.field_pictures = beam_fields_;
+    v.field_pictures = running_->reflecting_field;
     return v;
 }
 
@@ -479,7 +487,7 @@ void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::T
         std::ranges::copy(beams.effects, std::back_inserter(f.effects));
         beam_colours_ = beams.colours;
         beam_balls_ = beams.balls;
-        beam_fields_ = beams.field_pictures;
+        running_->reflecting_field = beams.field_pictures;
         f.beams = std::move(beams);
         frames_.push_back(std::move(f));
     }

@@ -174,7 +174,7 @@ The colours 144..175 at the start of a battle come from `SPHERSFX.LBX` entry 0. 
 extra star carries weapon 0x25 or 0x26 (looked up at 0x48457), or the colony has the defence building of its record byte +0x160
 (0x3a142, bit 2): the tables of those weapons' glasses are made then, and that clears the entries (0x48887, 0x489c8). It shows in the first
 picture of the first volley and in whatever uses these colours before it. *Verified* (2026-12-23: one battle with the building and two at
-the extra star start black, sixteen without them do not); weapon 0x26 is *static*.
+the extra star start black, sixteen without them do not; weapon 0x26 in a fleet: 2026-12-24, 162 of 162 pictures of a battle).
 
 ## Missiles and torpedoes
 
@@ -186,7 +186,7 @@ the extra star start black, sixteen without them do not); weapon 0x26 is *static
   of them is on the screen. *Verified.*
 - **Caught in the field** of special 0x13 (`combat_field_catches`, 0xac472): 15 pictures of `CMBTSFX.LBX` 0 round the ship, one tick each,
   sound 4 until the end. The entry has seven pictures and nobody sets the first one again: the next catch of the battle goes on where the last one
-  stopped (*verified* 2026-12-24, five catches in the battle with the monster of side 13; whether a second battle of the same run starts at the first picture is a *hypothesis*, the remake does). The picture's own colours replace 144..175 and stay. A stack of which nothing is left is still drawn as one
+  stopped (*verified* 2026-12-24, five catches in the battle with the monster of side 13; the first catch of a second battle in the same run went on, too: the picture stays loaded, with its place in memory and its number, *verified* 2026-12-24). The picture's own colours replace 144..175 and stay. A stack of which nothing is left is still drawn as one
   unit meanwhile. The view goes to the ship first if it is not on the screen. *Verified* but for the view.
 - **Hit:** when the hit did anything, the shield lights up once where the stack came from and the damage number rises on the right; with
   nothing taken by the shield only the number is shown, nine frames. *Verified.*
@@ -346,9 +346,10 @@ bombs; what is marked *static* below was only read in the code.
   one still has the lists of the panel from before.
 - **Way:** the bombs fly from the middle of the ship to the middle of the planet, 6 pixels a picture (12 with the fast speed option, *static*): `CMBTMISL.LBX` 0x90 + facing
   (0..15), for biological loads 0xA0 + facing (*static*), the corner 17 pixels up and left of the point. The picture goes on with every draw.
-- **A ship with special 0x23** (*static*): a beam (0xad7f5, `CMBTSFX.LBX` 0x0F as a line, 8 pictures, sound 20) sets them down near the planet and they fall
+- **A ship with special 0x23** (*verified* 2026-12-24 with a recorded battle): a beam (0xad7f5, `CMBTSFX.LBX` 0x0F as a line, 8 pictures, sound 20) sets them down near the planet and they fall
   from there. The point is found in steps of 20 pixels: the first one whose squared distance is at most the squares of half the planet picture's width and height
-  + 0xE10.
+  + 0xE10. All eight pictures of the beam still have the lists of the panel from before the bombs, and the ship, drawn once more over the beam, is one
+  tick ahead of the map; the panel is made anew after the beam.
 - **At the planet:** `CMBTSFX.LBX` 7 (7 pictures, corner 12 pixels up and left of the middle) with sound 24. At the same time the damage rises from (8, -8) to
   the right, nine pictures; people killed by a biological load 10 pixels further left in the greens from 0x50 on (table 0xa65d5, *static*).
 
@@ -391,6 +392,8 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
   original does not show. The other six are the first ones, while the player's ship waits for its first order: the page read at the flip has no lit
   tab and another frame round the systems window, but four screenshots of the same moment (German 1.31, pointer at four places) show both as the
   remake does. So they are no fault of the remake; that both are drawn after the flip is a *hypothesis*.
+- **A battle with weapon 0x26 in the fleet and one with a bomber that has special 0x23** (German 1.31, prepared saves, 2026-12-24): 162 of 162 and 272 of 291
+  pictures. The other 19 are the known ones: nine of a teleport's noise and ten of lit shields.
 - **The random state** at the end of all 37 ship turns of that recording is the same. For the last ship of a round the recording's last picture is
   older than the draws at the end of the side's turn that follow; with these the state equals the one of the next recorded picture (7 of 7).
 - **Five more battles with AUTO on both sides** (German 1.31, 2026-12-22/23), compared from the first picture to the last one before the game leaves the
@@ -412,7 +415,7 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 - The boxes after a boarding and a raid are in [`tactical-boarding.md`](tactical-boarding.md).
 - The pixels a teleporting ship loses are not the original's: it picks them with a table of noise from its program, the remake with noise of its own.
 - The routine that sends an enemy ship to a random place (0xabff3, with the beam 0xad7f5) has no caller that was seen and is not built.
-- The counter of the field that throws beams back is never set to 0 again, not even for the next battle. The remake counts for one battle.
+- The counter of the field that throws beams back is never set to 0 again, not even for the next battle; the remake's goes on as well (*static*).
 - Some shields begin with the picture that covers the whole ship for one frame when the beam is already over: the original reads the
   entry before the first one of its list (an undefined value). Not copied.
 - Network games, and the fast speed option outside the special devices: *static* only.
