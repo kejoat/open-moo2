@@ -350,6 +350,8 @@ player trait bytes, so that the rare paths run).
   hull table, bases by base kind; a rest goes to the armour damage, capped by the structure value) and repairs half the
   percentage of the full internal space in drive, computer, weapons, shield and specials (a special slot that gets any
   repair is set to full; the planet slot only lowers its structure damage, or with none its structure word).
+  Only the points come back: the damaged bit of a special, the units of a weapon slot and the full shield strength stay as they
+  were ([`original-bugs.md`](original-bugs.md) 2.6, D34 to D36).
 - **Retreat** (`combat_retreat_ship` 0x45964): with the effects on the view snaps to the ship when no corner of it is on
   screen (0x33b19) and it flies off the map (0x32d94): the view snaps to it again and it turns towards its side's edge
   (facing 8 for the attacker, 0 for the defender) one step at a time with the enemies' point defence firing at every step
@@ -466,7 +468,7 @@ loss and the result (winner = the defender for a negative result, nobody for 666
    and not retreating 2), departed but not the winner's, or a monster side's ship taken over: removed 5, its hull class
    plus 1 and `2 << hull class` count for its side's losses; its officer, unless unavailable, goes to the hire pool, else
    stays with the empire when it knows the technology of player byte +0x1CA (kept for re-housing, the ship's officer
-   word cleared) or leaves the game. Else (a surviving ship) it is fully repaired when it has special 3, an officer with
+   word cleared) or leaves the game. Else (a surviving ship) it is fully repaired (but the units of its weapon slots, original-bugs.md D35) when it has special 3, an officer with
    an engineering bonus, or its empire has the repair technology (+0x11B) or trait (+0x8B0); then it is written back
    (`tactical_unload_ship` 0x4B9E1: drive points raised until the speed is positive - for ever when no drive gives the ship a speed, original-bugs.md L10 -, owner, weapon counts, damaged
    specials, structure and armour damage, computer damage 0, shield and drive damage percents).
