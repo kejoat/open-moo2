@@ -1128,7 +1128,8 @@
    "tests": [
     "hotseat: the Remake*",
     "hotseat: LOAD of the set-up*",
-    "hotseat: only Classic opens*"
+    "hotseat: only Classic opens*",
+    "hotseat: who answers in a talk*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
