@@ -28,28 +28,6 @@
 			"why": "You feel that you come closer, and the map stays clear in every size of galaxy."
 		},
 		{
-			"id": "Q71",
-			"when": "later",
-			"issue": 23,
-			"title": "Network play: all give their orders at once, or one after the other?",
-			"asked": "2026-12-24",
-			"about": "In a live game over the network several people sit at their own computers. They can all give orders at the same time, and the turn runs when the last one is done. Or they play one after the other, as today with several people at one computer. One after the other is almost ready, because that game exists; so the very first version for two people will have it in any case. All at once is more work, but then nobody watches while another one plays. When two want the same at the same moment, for example the same leader, the one whose order reaches the deciding computer first gets it, and the other one is told at once.",
-			"pictures": [
-				{ "title": "One turn of three people", "note": "Drawn sketches, not from the program. Green = plays, grey = waits, blue = the turn runs.", "images": [
-					{ "file": "q71-1.webp", "label": "A: the group chooses", "alt": "Sketch: a choice between all at once and one after the other, each with bars for playing and waiting", "width": 640, "height": 340 },
-					{ "file": "q71-2.webp", "label": "B: always at once", "alt": "Sketch: three green bars side by side in time, short waiting", "width": 640, "height": 340 },
-					{ "file": "q71-3.webp", "label": "C: always one after the other", "alt": "Sketch: three green bars one behind the other, long waiting", "width": 640, "height": 340 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "The group chooses before the game, all at once is preset", "means": "Both exist. Friends who like to play quickly play at once; who wants no races for leaders and planets takes one after the other. A little more to test." },
-				{ "key": "b", "name": "Always all at once", "means": "One kind only, the quick one. Who is faster at the start of a turn has a small advantage." },
-				{ "key": "c", "name": "Always one after the other", "means": "Nothing depends on being quick. With four people everybody waits three quarters of the time." }
-			],
-			"recommend": "a",
-			"why": "One after the other is built first anyway, so keeping it costs little, and all at once is what makes a game with several people fun. You decided in the same way for battles: the group chooses before the game."
-		},
-		{
 			"id": "Q70",
 			"when": "later",
 			"issue": 288,
@@ -322,6 +300,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S98", "issue": 23, "date": "2026-12-24", "title": "Network play: at once or one after the other, the group chooses", "decision": "Before the game the group chooses whether all give their orders at the same time or one after the other. All at once is preset.", "effect": "Quick games need no waiting, and who wants no races for leaders and planets plays one after the other. The first version for two people has one after the other, because it is almost ready." },
 		{ "id": "S97", "issue": 23, "date": "2026-12-24", "title": "Network play: a time for each turn that the group sets, or none", "decision": "The group sets a time before the game, or none. When it is over, the turn runs with the orders given so far. After three such turns in a row the computer plays for that person until they are back; the host can give more time with one click.", "effect": "Nobody can hold up the others for good, and a short break of the connection costs nothing. The computer gives only everyday orders in that time." },
 		{ "id": "S96", "issue": 23, "date": "2026-12-24", "title": "Network play: people negotiate by letter", "decision": "Two people in a network game talk about peace, trade and exchange with a letter. The other one answers it when they have time.", "effect": "Nobody has to wait for an answer, and it also works when both do not play at the same time." },
 		{ "id": "S95", "issue": 705, "date": "2026-12-24", "title": "New game: a random number shows its limits, and the field between the buttons goes", "decision": "The question mark of stone with the limits below it, for example 2-13 Players. The dark field with a sentence between Cancel and Accept is taken out of this window; the original has none.", "effect": "The window looks like the original again. What the sentence said (how many empires have room, why the number went down) stands in the explanation under the mouse pointer." },
