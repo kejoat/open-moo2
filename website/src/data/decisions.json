@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q82",
-			"when": "later",
-			"issue": 759,
-			"title": "Minefield round a star system: give the real numbers in the help?",
-			"asked": "2026-12-24",
-			"about": "You asked which minefield is meant (point 6 of Q60). It is a building of a late field of research: one colony builds it, and it surrounds the whole star system with mines. When an enemy fleet comes to attack there, every ship may run into them before the battle begins; by the help of the game, the chance grows with its size, from about 20 % for the smallest ship to 100 % for the largest. One hardly notices it, because it only works while one is attacked, and nothing is shown but the damage. The point of the question: a ship that is hit takes 160 to 560 points in blows of 20, and its shield weakens every single blow. The help of the game says 100 to 500 points, the manual 150 to 550 and that shields do not help. So three sources say three things.",
-			"options": [
-				{ "key": "a", "name": "Leave the damage, and give the real numbers in our help", "means": "Nothing changes in play. In the Remake the help says what really happens." },
-				{ "key": "b", "name": "Change the damage to what the help says", "means": "100 to 500 points, less the shields. The minefield becomes a little weaker. A gameplay option of its own." },
-				{ "key": "c", "name": "Leave everything", "means": "The help stays wrong as in the original; the issue is deferred." }
-			],
-			"recommend": "a",
-			"why": "The damage itself works well, only the text is wrong."
-		},
-		{
 			"id": "Q81",
 			"when": "later",
 			"issue": 1015,
@@ -132,6 +117,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S116", "issue": 759, "date": "2026-12-24", "title": "Minefield round a star system: the real numbers in the help", "decision": "The damage of the minefield stays as it is. The help of the Remake gives the real numbers: the chance by the size of the ship, the damage, and that a shield weakens every blow.", "effect": "Nothing changes in play. Classic keeps the original's text." },
 		{ "id": "S115", "issue": 618, "date": "2026-12-24", "title": "Painted scenes without own pictures: the original in a frame, a calm background at the sides", "decision": "Players without own pictures see the original painting whole in the middle, in a frame, and at the left and right a default background from the game. The mirror image goes, and no sides are computed.", "effect": "It looks tidy on every screen without inventing anything. Simple for now; own pictures go before it." },
 		{ "id": "S114", "issue": 618, "date": "2026-12-24", "title": "Council hall: a player's own pictures", "decision": "The council hall shows the player's own pictures for 16:9, 21:9 and 32:9 when there are some. The two candidates stand further apart, and at 16:10 the outermost windows are used although a little of them is cut off.", "effect": "On a computer with such pictures the hall fills every screen and seats all voters at once. The other scenes follow; what players without own pictures see is asked on its own." },
 		{ "id": "S113", "issue": 166, "date": "2026-12-24", "title": "Eight faults the original may have meant: two gameplay options, one corrected number, four left as they are", "decision": "Point defence: another click on a weapon switches it off completely, also against missiles. Ship initiative counts the whole beam attack. Both are gameplay options and on in the Remake. The window of repeatable technologies shows the real cost. Distance for strong attackers, fighters of the invaders' home world, black holes against each other and officers' skills for fighters stay as in the original for now. The minefield is asked again on its own.", "effect": "You can keep a weapon silent when you want to, and the better ship moves first. What would change the game's rules is kept as a deferred idea." },
