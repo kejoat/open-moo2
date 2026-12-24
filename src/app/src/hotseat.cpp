@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "game_inputs.hpp"
+#include "job_memory.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/scouts.hpp"
@@ -301,7 +302,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
         OPENMOO2_LOG_DEBUG("app", "a report box with the hot seat's notice is queued");
         session.pending_reports.push_back(std::exchange(seats.notice, {}));
     }
+    const auto before_mark = session.save;
     session.save = std::move(next);
+    keep_jobs(session, before_mark);
     ++session.revision;
     if (first_look) {
         bring_in_waiting(session);  // before the reports, so no colony with something to come asks for orders
@@ -520,7 +523,9 @@ bool finish_seat(Session& session) {
     save::set_turn_done(*next, session.viewer, true);
     session.undo.end_chain(UndoEnd::turn);
     const auto seats = save::living_seats(*next);
+    const auto before_mark = session.save;
     session.save = std::move(next);
+    keep_jobs(session, before_mark);
     ++session.revision;
     OPENMOO2_LOG_DEBUG("app", "hot seat: player {} ended the turn", session.viewer);
     return std::ranges::all_of(seats, &save::Seat::done);

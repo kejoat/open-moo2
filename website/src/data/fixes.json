@@ -935,6 +935,15 @@
 					"event": "built",
 					"issue": 223,
 					"commit": "d90737b7"
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 718,
+					"note": {
+						"en": "Without the switch our program forgot the old values between two orders, so a sold building always stopped working at once. The original keeps its effect when this colony was the last one calculated, for example because its build screen was open, until another colony is calculated; right after loading a game the sale counts at once there too. Now both cases are as in the original; with the switch nothing changes.",
+						"de": "Ohne den Schalter vergaß unser Programm die alten Werte zwischen zwei Befehlen, ein verkauftes Gebäude wirkte daher immer sofort nicht mehr. Im Original wirkt es weiter, wenn diese Kolonie zuletzt berechnet wurde, zum Beispiel weil ihre Bauliste offen war, bis eine andere Kolonie berechnet wird; gleich nach dem Laden eines Spiels zählt der Verkauf auch dort sofort. Jetzt sind beide Fälle wie im Original; mit dem Schalter ändert sich nichts."
+					}
 				}
 			]
 		},

@@ -38,6 +38,7 @@
 #include "game_inputs.hpp"
 #include "game_sound.hpp"
 #include "home_star.hpp"
+#include "job_memory.hpp"
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
 #include "openmoo2/app/build_lists.hpp"
@@ -1552,8 +1553,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     }
     // Whether the order drew random numbers matters to the undo.
     const std::uint32_t generator = state->rng.seed();
-    sim::CommandResult result =
-        sim::apply_command(*state, *make_turn_rules(*session.rules, active_rule_options(session)), command);
+    const auto rules = make_turn_rules(*session.rules, active_rule_options(session));
+    state->economy_shell.job_memory = jobs_remembered(session, *state, *rules);
+    sim::CommandResult result = sim::apply_command(*state, *rules, command);
     // The answer to a star name quotes it.
     const std::string_view answer =
         std::holds_alternative<sim::NameStar>(command.order) ? std::string_view{} : std::string_view{result.message};
@@ -1568,6 +1570,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     }
     session.replay.catch_up(session);
     session.save = std::move(next);
+    remember_jobs(session, session.save, state->economy_shell.job_memory);
     ++session.revision;
     session.journal.push_back(std::format("{} {}", state->stardate, text));
     session.undo.ordered(command, state->rng.seed() != generator);
@@ -2822,6 +2825,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     state->treaties_told_to_all = session.game_mode == save::SidecarMode::modern && hotseat_game(session);
     // The turn itself; afterwards the battle switches the player left are remembered.
+    state->job_memory = jobs_remembered(session, *state, rules);
     const sim::TurnReport report = sim::run_turn(*state, rules, watched);
     if (session.turn && session.turn->replaying) {
         session.turn->missed = true;  // before anything of this turn reaches the session or a file
@@ -2896,6 +2900,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         state->draws.size(), state->effects.size(),
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - turn_started).count());
     session.save = std::move(next);
+    remember_jobs(session, session.save, state->job_memory);
     if (campaign) {
         store_campaign_turn(session, std::move(*campaign));
     }
@@ -3912,7 +3917,8 @@ void show_build_queue(Session& session, ui::BuildScreen& screen) {
 Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony,
                                                                      bool from_colonies_list) {
     OPENMOO2_LOG_SCOPE("app::open_build_screen", "colony={}", colony);
-    if (session.save && session.rules && !rule_option_on(session, "fix.ui.list_put_back")) {
+    if (session.save && session.rules &&
+        !(rule_option_on(session, "fix.ui.list_put_back") && rule_option_on(session, "fix.economy.job_memory"))) {
         calculate_colony(session, colony);  // the original's screen does it with every pass
     }
     auto loaded = load_build_screen(session, colony, from_colonies_list);

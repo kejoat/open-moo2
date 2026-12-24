@@ -147,6 +147,17 @@ int Economy::research_per_scientist(int c) const {
     return v;
 }
 
+// See the header.
+JobMemory memory_after_all_colonies(const EconomyState& state, const EconomyRules& rules) {
+    EconomyState copy = state;
+    copy.job_memory = JobMemory{.on = true, .sets = {}};
+    Economy economy(copy, rules);
+    if (const std::vector<int> live = economy.live_colonies(); !live.empty()) {
+        economy.colony_pass(live.back());
+    }
+    return copy.job_memory;
+}
+
 // Base value of one pop's job output before the factors (food in half units): the colony's value plus the race bonus.
 int Economy::race_base(int c, int job, int race) const {
     JobMemory& memory = s_.job_memory;
