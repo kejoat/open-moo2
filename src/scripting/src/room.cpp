@@ -123,6 +123,12 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
 
 void Room::add_silently(std::uint64_t amount) noexcept {
     executed_ += std::min(amount, std::numeric_limits<std::uint64_t>::max() - executed_);
+    if (executed_ > limits_.instructions && abort_ == Fault::none && !hurried_) {
+        // Look at the count after the next instruction, not only after the next thousand. Setting a hook is allowed
+        // at any time, it only marks the state; there is one thread per room, because coroutines are missing.
+        hurried_ = true;
+        lua_sethook(lua_, count_hook, LUA_MASKCOUNT, 1);
+    }
 }
 
 void Room::raise_abort(lua_State* lua) {
@@ -259,6 +265,7 @@ EngineResult Room::protect(const Block& block) {
         return {.fault = Fault::error, .message = "the script has already ended"};
     }
     traceback_.clear();
+    hurried_ = false;
     lua_sethook(lua_, count_hook, LUA_MASKCOUNT, kHookInterval);
     lua_pushcfunction(lua_, message_handler);
     lua_pushcfunction(lua_, guarded<run_block>);
