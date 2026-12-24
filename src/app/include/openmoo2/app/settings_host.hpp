@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The pages of the settings in the running program (#540, docs/design/menus.md): puts the rows of the window, the
+// program and the rules beside those of ui/settings_rows.hpp, says what cannot be changed now, and opens a page. Remake
+// only: Classic has the original's own settings page (game_menu.hpp).
+//
+// To open a page from any screen or menu: `session.settings_page(ui::SettingsPage::sound)` gives the transition; the
+// page closes back to where it was opened. In Classic, and without game data, it is unset or stays.
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/display_rows.hpp"
+#include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/platform/window.hpp"
+#include "openmoo2/ui/rules_screen.hpp"
+#include "openmoo2/ui/settings_pages.hpp"
+#include "openmoo2/ui/settings_screen.hpp"
+
+namespace openmoo2::app {
+
+// What the pages need of the program; it must outlive every page. Unset functions = tests.
+struct SettingsHost {
+    platform::DisplayControl* display = nullptr;
+    std::function<platform::MonitorState()> monitor_state{};
+    std::function<ComfortSettings()> values{};  // as they are in the file
+    ui::SettingsHandler changed{};
+    bool start_is_set = false;  // the command line decides over every start
+    DisplayRows::Chosen display_chosen{};
+    // Settings of the program that are no ComfortSettings, and whether the command line has said something else.
+    struct ProgramSwitch {
+        std::function<bool()> get{};
+        std::function<void(bool)> set{};
+        bool named = false;
+    };
+    ProgramSwitch vsync{};
+    ProgramSwitch original_pointer{};
+    ui::SettingsScreen::ActionHandler other{};  // "import", "replay"
+    // Alive while a page is open. One at a time: a second one over a page of the first would lose its changes, for each
+    // writes all its values (#664).
+    mutable std::weak_ptr<void> shown{};
+};
+
+// Every row a page can have: ui::settings_rows(), the window's, the program's and the rules'.
+[[nodiscard]] std::vector<ui::SettingRow> all_setting_rows(const Session& session, const SettingsHost& host,
+                                                           const DisplayRows* display);
+// Why a row cannot be changed now; empty = it can.
+[[nodiscard]] std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row);
+
+// Makes the pages known to the program: Session::settings_page and the game menu's way to them. Classic gets neither:
+// it has the original's own page. `session` and `host` must outlive every screen.
+void install_settings_pages(Session& session, const SettingsHost& host, GameMenuHost& menu, bool classic);
+
+// The page over whatever is open. Errors name the missing data.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& session,
+                                                                                    const SettingsHost& host,
+                                                                                    ui::SettingsPage page);
+// A dialog that leads to the six pages: what F10 opens as long as the menus have no buttons for them (#538, #539).
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_menu(Session& session);
+
+// The rules window of the page Gameplay: the rules of the next new game, or, to read, those of the running game.
+// `kept` is told of accepted ones.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
+    Session& session, ui::RulesPage page, std::function<void(const std::vector<std::string>&)> kept);
+
+}  // namespace openmoo2::app

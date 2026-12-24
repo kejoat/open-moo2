@@ -1,6 +1,6 @@
 # Accessibility (#297, #463)
 
-One choice for the kind of colour blindness and six switches of the Remake in one group of the settings (F10,
+One choice for the kind of colour blindness and six switches of the Remake on one page of the settings (F10,
 "Accessibility"), all off by default, forced off in Classic. They change only what is drawn: no rule, no random draw, nothing
 a save holds. The first start offers the same lines on the page after the import. For players: the website's page
 "Colour blindness".

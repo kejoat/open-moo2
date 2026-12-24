@@ -17,7 +17,7 @@ There is no OpenMOO2 release to download yet (as of 2026-12-23). This page descr
 
 - **At the first start:** on the page after the import, click the line **Colour blindness** (or press `0`) until it shows
   your kind.
-- **Later:** press `F10` for the settings, group **Accessibility**, first line. It works at once, also in a running game.
+- **Later:** press `F10` for the settings, page **Accessibility**, first line. It works at once, also in a running game.
 - **In the file** `openmoo2.ini`: `access_colour_sight = red_green` (or `blue_yellow`, `none`, `normal`).
 
 | Choice | For whom | Signs beside the colours | Blue and orange lines |

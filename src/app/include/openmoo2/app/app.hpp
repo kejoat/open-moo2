@@ -41,6 +41,7 @@
 #include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/race_rules.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
@@ -52,7 +53,7 @@
 #include "openmoo2/ui/news_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen.hpp"
-#include "openmoo2/ui/settings_screen.hpp"
+#include "openmoo2/ui/settings_pages.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/video.hpp"
 
@@ -155,6 +156,9 @@ struct Session {
     bool in_game = false;
     // What the GAME button of the map opens (set by run(), game_menu.hpp); unset = nothing.
     std::function<ui::Transition()> game_menu{};
+    // Opens a page of the Remake's settings over the open screen and comes back there (#540, set by run(),
+    // settings_host.hpp); unset in Classic, which has the original's own page in its game menu.
+    std::function<ui::Transition(ui::SettingsPage)> settings_page{};
     // Comfort setting "auto-save every turn" (#161): the folder that gets AUTOSAVE.GAM (+ sidecar) before every turn
     // end, on top of the cadence above. Empty = off.
     std::filesystem::path turn_save_dir{};
@@ -569,11 +573,10 @@ using PrepareCampaign = std::function<Expected<std::shared_ptr<const CampaignGam
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_refit_design_screen(
     Session& session, std::uint16_t ship, ui::BuildScreen::DesignChosen chosen);
 
-// The comfort settings screen (F10, Modern; #161) over the open screens. `session.assets` must be open (the fonts); the
-// handler is called with the values after each change and when the screen closes. Errors name the missing data.
-[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session& session,
-                                                                                      const ComfortSettings& values,
-                                                                                      ui::SettingsHandler handler);
+// The rule options of the running game: from its sidecar (a loaded save or a new game with options), else none.
+[[nodiscard]] std::span<const std::string> active_rule_options(const Session& session);
+// What the Rules window before a new game of this mode starts with: the last choice, else the recommended ones.
+[[nodiscard]] std::vector<std::string> remembered_rules(const Session& session, sim::RuleMode mode);
 
 // Loader of video clips from the data folder: reads the file `NAME.LBX` (any letter case) whole and opens it as a clip
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.

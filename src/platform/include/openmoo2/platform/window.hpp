@@ -144,6 +144,8 @@ public:
     // Full screen, monitor, place and size, and what to remember of them.
     [[nodiscard]] DisplayControl& display() noexcept;
     [[nodiscard]] const DisplayControl& display() const noexcept;
+    // Whether present() waits for the screen, from now on.
+    void set_vsync(bool on);
     // The look of an old monitor (#307) on the finished picture, from the next present() on. It needs SDL's "gpu"
     // renderer: the renderer is changed when needed; where that is not possible the plain picture stays and
     // monitor_state() says why. layout() hands the curve on, so the mouse maps to what is seen.

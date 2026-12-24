@@ -56,22 +56,22 @@ struct OverlayFlag {
     std::string_view help_german;
 };
 
-// The overlays added by #234 and #170; the first five have their own rows on the settings screen.
+// The overlays added by #234 and #170; the first five have their own rows in ui/settings_rows.cpp.
 inline constexpr std::array<OverlayFlag, 9> kMoreOverlayFlags{{
-    {"overlay_unexplored", &OverlaySettings::unexplored, "Map: unexplored stars", "Karte: unerforschte Sterne",
+    {"overlay_unexplored", &OverlaySettings::unexplored, "Unexplored stars", "Unerforschte Sterne",
      "Galaxy map: a question mark at every star you have not explored.",
      "Sternenkarte: ein Fragezeichen an jedem unerforschten Stern."},
-    {"overlay_colony_state", &OverlaySettings::colony_state, "Map: growth of colonies", "Karte: Wachstum der Kolonien",
+    {"overlay_colony_state", &OverlaySettings::colony_state, "Growth of the colonies", "Wachstum der Kolonien",
      "Galaxy map: own stars where a colony shrinks, is full or grows.",
      "Sternenkarte: eigene Sterne mit schrumpfender, voller oder wachsender Kolonie."},
-    {"overlay_production", &OverlaySettings::production, "Map: production", "Karte: Produktion",
+    {"overlay_production", &OverlaySettings::production, "Turns still to build", "Restliche Bauzeit",
      "Galaxy map: how many turns the colonies of a star still build.",
      "Sternenkarte: wie viele Spielzüge die Kolonien eines Sterns noch bauen."},
-    {"overlay_order_turns", &OverlaySettings::order_turns, "Map: turns of orders", "Karte: Flugzeit der Befehle",
+    {"overlay_order_turns", &OverlaySettings::order_turns, "Travel time of orders", "Flugzeit der Befehle",
      "Galaxy map: how many turns a fleet will need that has its order but has not left yet.",
      "Sternenkarte: wie viele Spielzüge eine Flotte brauchen wird, die ihren Befehl hat, aber noch nicht unterwegs "
      "ist."},
-    {"overlay_ship_range", &OverlaySettings::ship_range, "Map: range of ships", "Karte: Reichweite der Schiffe",
+    {"overlay_ship_range", &OverlaySettings::ship_range, "Range of the ships", "Reichweite der Schiffe",
      "Galaxy map: how far your ships can go from your colonies and those of your allies.",
      "Sternenkarte: wie weit deine Schiffe von deinen Kolonien und denen deiner Verbündeten aus fliegen können."},
     {"overlay_fleet_figures", &OverlaySettings::fleet_figures, "Fleets: speed and cost", "Flotten: Tempo und Kosten",

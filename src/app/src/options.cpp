@@ -12,6 +12,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/ui/settings_pages.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -121,6 +122,13 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.tutorial_offer = true;
         } else if (a == "--settings-screen") {
             o.settings_screen = true;
+        } else if (a == "--settings-page") {
+            o.settings_page = value();
+            if (result.error.empty() && !ui::settings_page_named(o.settings_page)) {
+                result.error = std::format(
+                    "--settings-page needs graphics, sound, gameplay, controls, interface or accessibility, got '{}'",
+                    o.settings_page);
+            }
         } else if (a == "--import-screen") {
             o.import_screen = true;
         } else if (a == "--import-source") {
@@ -334,8 +342,8 @@ std::string option_conflict(const Options& o) {
     if (!o.orders.empty() && o.load.empty()) {
         return "--order needs --load";
     }
-    if (o.settings_screen && o.presentation == Presentation::classic) {
-        return "--settings-screen is a Modern feature; Classic keeps the original's defaults";
+    if ((o.settings_screen || !o.settings_page.empty()) && o.presentation == Presentation::classic) {
+        return "--settings-screen and --settings-page are Modern features; Classic keeps the original's defaults";
     }
     if ((!o.campaign.empty() || o.campaigns) && o.presentation == Presentation::classic) {
         return "--campaign and --campaigns are Modern features; Classic is the original game, which has no campaigns";
@@ -501,7 +509,10 @@ std::string_view usage_text() noexcept {
            "                   (default: the language setting of the settings file, else en)\n"
            "  --monitor-look L  look of an old monitor: off, light, strong or own (over the settings file; only the\n"
            "                   finished picture changes; docs/design/monitor-look.md)\n"
-           "  --settings-screen  open the settings screen at the start (Modern; F10 opens it in the game)\n"
+           "  --settings-screen  open the settings at the start (Modern; F10 opens them in the game)\n"
+           "  --settings-page NAME  open one page of them at the start: graphics, sound, gameplay, controls, "
+           "interface\n"
+           "                   or accessibility\n"
            "  --import-screen  open the import screen of the first start (it also opens by itself when the program\n"
            "                   finds no game data; never in test runs, which also need --data to import)\n"
            "  --import-source P  with --import-screen: list this folder, disc image or patch (repeatable) and do not\n"

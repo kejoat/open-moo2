@@ -419,6 +419,9 @@ void ScreenStack::draw(Surface& surface) {
             continue;
         }
         Screen& s = *screens_[i];
+        if (s.place_taken() && !s.opaque()) {
+            continue;  // a page of settings stands in the place of this menu
+        }
         if (i + 1 == screens_.size() && i > 0 && access_look().large_boxes && !s.opaque() && !s.wide() &&
             is_zoomable_box(s.name())) {
             zoom_ = draw_zoomed_box(surface, [&](Surface& target) { draw_one(s, target); });

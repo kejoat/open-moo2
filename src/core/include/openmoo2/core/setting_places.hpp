@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// Where every setting stands (#601): its section of openmoo2.ini, the small heading in it, and the order. The first six
-// sections are the pages of the options (docs/design/menus.md), the last three are on no page. This is the one list
-// for the file (config_file.cpp) and for the pages to come (#540). A new setting = one line here at its place; without
-// it the build (switches from the shared tables) or the test "every key has its place" fails.
+// Where every setting stands (#601, #540): its section of openmoo2.ini, the small heading in it, and the order. The
+// first six sections are the pages of the options (docs/design/menus.md), the last three are on no page. This is the
+// one list for the file (config_file.cpp) and for the pages (ui/settings_pages.hpp). A new setting = one line here at
+// its place; without it the build (switches from the shared tables) or the test "every key has its place" fails. Its
+// row on the page has the same key; the test "every setting stands on exactly one page" finds one without a row.
 #include <array>
 #include <cstddef>
 #include <string_view>
@@ -17,16 +18,23 @@ struct SettingPlace {
     std::string_view section{};
     std::string_view heading{};  // empty: the section has none
     std::string_view key{};
+    std::string_view no_row{};  // why the page has no row for it; empty = it has one
 };
+
+// A key that begins with this is no line of the file, but a row of the page that opens a window.
+inline constexpr std::string_view kWindowRow = "open:";
+[[nodiscard]] constexpr bool is_window_row(std::string_view key) noexcept {
+    return key.starts_with(kWindowRow);
+}
 
 inline constexpr std::string_view kOwnKeysPlace = "key_*";  // stands for the key_<action> of every kKeyActions
 
 inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"graphics", "Window", "start_as"},
-    {"graphics", "Window", "fullscreen"},  // older form of start_as
+    {"graphics", "Window", "fullscreen", "older form of start_as, only read"},
     {"graphics", "Window", "monitor"},
     {"graphics", "Window", "resolution"},
-    {"graphics", "Window", "window_size"},
+    {"graphics", "Window", "window_size", "in a window the row 'resolution' sets it"},
     {"graphics", "Window", "widescreen"},
     {"graphics", "Window", "vsync"},
 
@@ -47,10 +55,12 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
 
     {"sound", "Volume", "music_volume"},
     {"sound", "Volume", "effects_volume"},
-    {"sound", "Volume", "voice_volume"},
+    {"sound", "Volume", "voice_volume", "without effect: the game has no voices outside its films"},
 
     {"gameplay", "Rules", "last_rules_remake"},
-    {"gameplay", "Rules", "last_rules_classic"},
+    {"gameplay", "Rules", "last_rules_classic", "Classic only, which has no pages"},
+    {"gameplay", "Rules", "open:fixes"},
+    {"gameplay", "Rules", "open:changes"},
 
     {"gameplay", "Battles", "ship_initiative"},
     {"gameplay", "Battles", "battle_fast"},
@@ -68,7 +78,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"gameplay", "End of the turn", "game_turn_wait"},
     {"gameplay", "End of the turn", "run_turns"},
     {"gameplay", "End of the turn", "run_limit"},
-    {"gameplay", "End of the turn", "game_enemy_moves"},
+    {"gameplay", "End of the turn", "game_enemy_moves", "without effect, in the original too"},
 
     {"gameplay", "A run of turns stops at", "stop_arrivals"},
     {"gameplay", "A run of turns stops at", "stop_fleets"},
@@ -81,13 +91,15 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
 
     {"gameplay", "Helpers", "tutorial"},
     {"gameplay", "Helpers", "build_lists"},
-    {"gameplay", "Helpers", "build_list"},
+    {"gameplay", "Helpers", "build_list", "the player's lists, changed in their own window"},
     {"gameplay", "Helpers", "scouts"},
     {"gameplay", "Helpers", "undo_orders"},
     {"gameplay", "Helpers", "game_drop_endless_items"},
 
     {"gameplay", "Recording", "replays"},
+    {"gameplay", "Recording", "open:replay"},
 
+    {"controls", "Keys", "open:keys"},
     {"controls", "Keys", "keys_screens"},
     {"controls", "Keys", "keys_idle"},
     {"controls", "Keys", "keys_fleets"},
@@ -99,9 +111,10 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"controls", "Mouse", "game_auto_select_ships"},
     {"controls", "Mouse", "game_auto_select_colony"},
 
-    {"controls", "Own keys", "key_*"},
+    {"controls", "Own keys", "key_*", "the row 'open:keys' opens their page"},
 
     {"interface", "Language", "language"},
+    {"interface", "Language", "open:import"},
 
     {"interface", "Help and search", "tooltips"},
     {"interface", "Help and search", "encyclopedia"},

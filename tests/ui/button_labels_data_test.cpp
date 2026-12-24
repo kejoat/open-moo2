@@ -62,7 +62,9 @@ TEST_CASE("button labels: every label of the own windows fits its button (needs 
         ui::CampaignListScreen(art, {{.title = "x"}}, "x", language, {}).draw(surface);
         ComfortSettings settings;
         settings.language = language;
-        ui::SettingsScreen(art, settings, {}).draw(surface);
+        ui::SettingsScreen(art, settings, {}, {.title = {"x", "x"}, .rows = ui::settings_rows()}).draw(surface);
+        ui::SettingsScreen(art, settings, {}, {.title = {"x", "x"}, .rows = ui::settings_rows(), .menu = true})
+            .draw(surface);
         const auto book = std::make_shared<const ui::Book>();
         ui::EncyclopediaScreen(art, book, language, {}, {}).draw(surface);
         ui::TechTreeScreen(art, std::vector<ui::TreeBranch>(8), language, {}).draw(surface);

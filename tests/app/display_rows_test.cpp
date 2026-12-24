@@ -10,6 +10,8 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/settings_pages.hpp"
+#include "openmoo2/ui/settings_screen.hpp"
 
 using namespace openmoo2;
 using render::Rect;
@@ -56,28 +58,24 @@ TEST_CASE("display settings: a block of three rows that joins any page", "[app][
     CHECK(block[0].label.en == "Shown as");
     CHECK(block[1].label.en == "Monitor");
     CHECK(block[2].label.en == "Resolution");
-    // Today's page: at the head of the group "Display", the other rows as they were.
-    app::PageWithDisplay whole(page.control, false, ui::settings_rows());
-    const auto rows = whole.rows();
-    CHECK(rows.size() == ui::settings_rows().size() + 3);
-    std::size_t first = 0;
-    while (rows[first].group != ui::SettingGroup::display) {
-        ++first;
-    }
-    CHECK(rows[first].label.en == "Shown as");
-    CHECK(rows[first + 2].label.en == "Resolution");
-    for (std::size_t i = 1; i < rows.size(); ++i) {
-        CHECK(rows[i - 1].group <= rows[i].group);
-    }
+    // On the page Graphics they stand first, and take their choices of today from the block.
+    std::vector<ui::SettingRow> all = ui::settings_rows();
+    all.insert(all.end(), block.begin(), block.end());
+    ui::SettingsList list{.title = {"T", "T"}, .rows = ui::page_rows(ui::SettingsPage::graphics, all)};
+    REQUIRE(list.rows.size() > 3);
+    CHECK(list.rows[0].key == "start_as");
+    CHECK(list.rows[1].key == "monitor");
+    CHECK(list.rows[2].key == "resolution");
     page.control.toggle();
-    whole.refresh();
-    CHECK(rows[first + 2].choices.front().label.en == "Automatic (1920 x 1080)");
+    page.rows.refresh(list.rows);
+    CHECK(list.rows[2].choices.front().label.en == "Automatic (1920 x 1080)");
+    CHECK(list.rows[2].heading.en == "Window");
     // The open settings follow through the hook; the values of the configuration file stay.
     int refreshed = 0;
-    ui::SettingsScreen screen(nullptr, {}, {}, rows);
-    screen.set_refresh([&] {
+    ui::SettingsScreen screen(nullptr, {}, {}, std::move(list));
+    screen.set_refresh([&](ComfortSettings&, std::vector<ui::SettingRow>& rows) {
         ++refreshed;
-        whole.refresh();
+        page.rows.refresh(rows);
     });
     ui::InputEvent home;
     home.key = ui::Key::home;
@@ -164,8 +162,8 @@ TEST_CASE("display settings: every text has room in English and German (needs MO
     page.device.all[0].pixels = {15360, 8640};
     page.device.all[0].bounds = page.device.all[0].usable = {0, 0, 15360, 8640};
     page.control.monitors_changed(1);
-    const std::int32_t room =
-        ui::settings_line_rect(0).x + ui::settings_line_rect(0).w - ui::kSettingsPanel.at.x - ui::kMetalLabelX - 8;
+    const ui::SettingsLayout at;
+    const std::int32_t room = at.line(0).x + at.line(0).w - at.panel().at.x - ui::kMetalLabelX - 8;
     for (const bool full : {false, true}) {
         page.control.set_full_screen(full);
         page.rows.refresh();

@@ -267,7 +267,8 @@ struct ConsoleArt {
 // Loads the parts of the console look (the custom race screen's).
 [[nodiscard]] Expected<std::shared_ptr<const ConsoleArt>, std::string> load_console_art(Assets& assets);
 
-// Where the metal dialog has its parts, for a dialog at `at` larger than the original's by `extra`.
+// Where the metal dialog has its parts, for a dialog at `at` larger than the original's by `extra`; less high: whole
+// pieces of kMetalPieceHeight.
 struct MetalPanel {
     render::Point at{};
     render::Size extra{};
@@ -277,6 +278,7 @@ struct MetalPanel {
     [[nodiscard]] render::Rect button(std::int32_t centre_x, std::int32_t width) const noexcept;
 };
 inline constexpr render::Size kMetalPanelSize{279, 378};  // the original's
+inline constexpr std::int32_t kMetalPieceHeight = 58;  // the side pipes repeat after so many rows: a dialog grows by it
 inline constexpr std::int32_t kMetalRowPitch = 17;
 inline constexpr std::int32_t kMetalFirstRow = 38;  // top of the first row, from the panel's top
 inline constexpr std::int32_t kMetalLabelX = 52;    // the labels' left edge, from the panel's left

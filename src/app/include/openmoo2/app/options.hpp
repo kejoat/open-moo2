@@ -44,6 +44,7 @@ struct Options {
     std::string monitor{};  // the configuration file's monitor and resolution (#601); empty = as remembered
     render::Size resolution{};
     bool vsync = true;
+    bool pointer_from_config = false;     // `pointer` comes from the configuration file
     bool vsync_given = false;             // --vsync or --no-vsync, as above
     std::string log_levels{};             // e.g. "info,platform=debug"
     std::string log_file{};               // empty = none
@@ -97,6 +98,7 @@ struct Options {
     std::string video_driver{};
     std::optional<Language> language{};  // --language en|de: the language of the remake's own windows (over the file)
     bool settings_screen = false;  // --settings-screen: open the settings screen at the start (Modern; needs data)
+    std::string settings_page{};   // --settings-page NAME: one page of them at the start (ui::kSettingsPages)
     bool tutorial_offer = false;   // --tutorial-offer: headless tests ask about the tutorial as at a first start
     bool import_screen = false;    // --import-screen: open the import screen (first start) even though data exists
     std::vector<std::string> import_sources{};  // --import-source PATH (repeatable): the screen's list, no own search

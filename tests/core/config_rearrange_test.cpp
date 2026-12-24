@@ -99,7 +99,8 @@ TEST_CASE("setting places: every key has one, every place a key, headings are un
                                                "accessibility", "program", "log", "remembered"});
     for (const SettingPlace& p : kSettingPlaces) {
         INFO(p.key);
-        CHECK((placed.contains(p.key) || p.key == "fullscreen"));  // that one is only read
+        // `fullscreen` is only read; rows that open a window are no lines of the file.
+        CHECK((placed.contains(p.key) || p.key == "fullscreen" || is_window_row(p.key)));
     }
     CHECK(setting_place("no_such_key") == kNoSettingPlace);
     CHECK(setting_place("key_no_such_action") == kNoSettingPlace);

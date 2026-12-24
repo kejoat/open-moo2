@@ -11,7 +11,7 @@ with bars.
 - Full screen opens on the monitor that shows **most of the window**. Back again, the window has its old size and place.
 - **The next start is as the game was left:** full screen, window or maximized window, monitor, size and place. The first
   start is full screen on the main monitor, in its own resolution.
-- **F10, part "Display"** (Remake): *Shown as*, *Monitor*, *Resolution* (in a window: its size). They act at once.
+- **F10, page Graphics** (Remake): *Shown as*, *Monitor*, *Resolution* (in a window: its size). They act at once.
 - The picture takes the shape of the screen by itself ([`widescreen.md`](widescreen.md)), also when that changes.
 
 - **The window is never smaller than 320x240** (#555), whatever a damaged `window.ini`, `--window` or a drag of its edge says; only a

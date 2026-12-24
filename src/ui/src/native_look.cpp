@@ -47,6 +47,7 @@ constexpr render::Rect kDarkVolume{62, 194, 155, 12};  // the dark segments in t
 // seam (side notches every 58 rows, plain rail above and below between the corner pieces).
 constexpr render::Point kCutFrom{74, 173};
 constexpr render::Point kCutBefore{180, 231};
+static_assert(kCutBefore.y - kCutFrom.y == kMetalPieceHeight);
 
 // Texts of the original's dialogs (6-bit values seen in the running game, 2026-12-18).
 constexpr formats::Vga6 kOrange{63, 34, 0};
@@ -733,7 +734,9 @@ void draw_metal_panel(NativePainter& painter, const MetalArt& art, const MetalPa
         return;
     }
     // The stretched frame, then the switch column and the title.
-    painter.image(stretched(art.frame, panel.extra, kCutBefore, kCutFrom), panel.at);
+    // A less high one leaves out the rows above the cut, which are pieces of the side pipes too.
+    const render::Point before{kCutBefore.x, kCutBefore.y + std::min(panel.extra.h, 0)};
+    painter.image(stretched(art.frame, panel.extra, before, {kCutFrom.x, std::min(kCutFrom.y, before.y)}), panel.at);
     const render::Rect list = panel.list();
     if (column_height > 0) {
         painter.image(art.column[0], {list.x, list.y});

@@ -56,6 +56,7 @@
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/scouts.hpp"
+#include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/texts_notice.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -1023,7 +1024,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
 }
 
 // Declared here, defined with the turn further down.
-static std::span<const std::string> active_rule_options(const Session& session);
 static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules& g,
                                                        std::span<const std::string> options = {});
 // The galaxy view follows the rule options of the running game (opt.view.cloaked_ships_stay_hidden).
@@ -1373,8 +1373,7 @@ GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules) {
     return end;
 }
 
-// The rule options of the running game: from its sidecar (a loaded save or a new game with options), else none.
-static std::span<const std::string> active_rule_options(const Session& session) {
+std::span<const std::string> active_rule_options(const Session& session) {
     if (session.sidecar) {
         return session.sidecar->options;
     }
@@ -4064,70 +4063,6 @@ ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& s
     };
 }
 
-// What the settings page says about the look of an old monitor when it cannot be drawn as wanted (#307).
-std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::MonitorState state) {
-    if (row.topic != "monitor") {
-        return std::nullopt;
-    }
-    switch (state) {
-        case platform::MonitorState::unavailable:
-        case platform::MonitorState::failed:
-            return ui::Bilingual{"Not possible on this computer (no suitable graphics card): the picture stays plain.",
-                                 "Auf diesem Rechner nicht möglich (keine geeignete Grafikkarte): Das Bild bleibt, wie "
-                                 "es ist."};
-        case platform::MonitorState::too_slow:
-            return ui::Bilingual{"Switched off: the graphics card was too slow for it.",
-                                 "Abgeschaltet: Die Grafikkarte war dafür zu langsam."};
-        case platform::MonitorState::cheap:
-            return ui::Bilingual{"The graphics card is slow: no colour stripes and no curve.",
-                                 "Die Grafikkarte ist langsam: ohne Farbstreifen und Wölbung."};
-        case platform::MonitorState::small:
-            return ui::Bilingual{"The window is too small for scanlines or colour stripes: make it larger.",
-                                 "Das Fenster ist für Bildzeilen oder Farbstreifen zu klein: Bitte vergrößern."};
-        case platform::MonitorState::off:
-        case platform::MonitorState::on:
-            break;
-    }
-    return std::nullopt;
-}
-
-// The settings screen with its key page; needs the game's pictures.
-Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session& session, const ComfortSettings& values,
-                                                                        ui::SettingsHandler handler,
-                                                                        platform::Window& window, bool start_is_set,
-                                                                        DisplayRows::Chosen display_chosen,
-                                                                        ui::SettingsScreen::ActionHandler action = {}) {
-    if (!session.assets) {
-        return Unexpected<std::string>{"the settings screen needs the game's pictures: no data folder is open"};
-    }
-    auto art = ui::load_metal_art(*session.assets);
-    if (!art) {
-        return Unexpected<std::string>{art.error()};
-    }
-    ComfortSettings shown = values;
-    shown.language = session.language;  // --language over the file
-    // The window's own settings (#536) are a block that joins the page; it lives as long as the screen.
-    auto page = std::make_shared<PageWithDisplay>(window.display(), start_is_set, ui::settings_rows(),
-                                                  std::move(display_chosen));
-    auto screen = std::make_unique<ui::SettingsScreen>(std::move(*art), shown, std::move(handler), page->rows());
-    screen->set_refresh([page] { page->refresh(); });
-    screen->set_note([&window, page](const ui::SettingRow& row) {
-        const auto note = page->block().note(row);
-        return note ? note : monitor_note(row, window.monitor_state());
-    });
-    // "Change the keys..." (#299) opens its page over this screen, which keeps the values and hands them on.
-    std::shared_ptr<const ui::MetalArt> keys_art = screen->art();
-    screen->set_action_handler([settings = screen.get(), keys_art, other = std::move(action)](std::string_view what) {
-        if (what != "keys") {
-            return other ? other(what) : ui::Transition::stay();
-        }
-        return ui::Transition::push(std::make_unique<ui::KeyPageScreen>(
-            keys_art, settings->key_bindings(), settings->values().language,
-            [settings](const KeyBindings& keys) { settings->set_key_bindings(keys); }));
-    });
-    return std::unique_ptr<ui::Screen>{std::move(screen)};
-}
-
 // The opening comes once a run, also without the videos as in the original; scripts that skip the videos start with
 // the finished menu, so their ticks count from there.
 bool plays_menu_opening(const Options& options) noexcept {
@@ -4709,7 +4644,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         const bool picked = values.language != session.language;
         const Language file_language = picked ? values.language : stored.language;
         const bool file_chosen = picked || stored.language_chosen;
+        const int last_slot = stored.game.last_slot;  // the page's copy may be older
         stored = values;
+        stored.game.last_slot = last_slot;
         stored.language = file_language;
         stored.language_chosen = file_chosen;
         session.language_chosen = session.language_chosen || picked;
@@ -4725,6 +4662,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         session.turn_save_dir = turn_dir(comfort);
         session.overlays = comfort.overlays;
         session.comforts = comfort.comforts;
+        session.options = stored.game;
         ui::set_access_look(comfort.access, session.language);
         if (final && !settings_file.empty()) {
             if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
@@ -4746,33 +4684,58 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     };
     // Monitor, resolution and full screen chosen there count at the next start too, also where openmoo2.ini names them.
     const bool start_is_set = options.fullscreen_given && !options.fullscreen_from_config;
+    const auto keep_program_setting = [&](const std::function<void(ProgramSettings&)>& change) {
+        if (const std::string err = change_program_settings(settings_file, change); !err.empty()) {
+            report_error(err);
+        }
+    };
     const DisplayRows::Chosen display_chosen = [&](DisplayChoice choice) {
         keeper.chosen(choice);
         if (const std::string err = keep_display_choice(settings_file, window.display(), choice); !err.empty()) {
             report_error(err);
         }
     };
-    // One at a time: a second one over a page of the first would lose its changes, for each writes all its values.
-    std::weak_ptr<void> settings_shown;  // lives in the handler of the open one
-    const auto new_settings_screen = [&]() {
-        const auto shown = std::make_shared<int>(0);
-        settings_shown = shown;
-        return open_settings_screen(
-            session, stored,
-            [&on_settings, shown](const ComfortSettings& values, bool final) { on_settings(values, final); }, window,
-            start_is_set, display_chosen, settings_action);
-    };
+    // The pages (#540) are asked for by name, from the menus and the keys; the host has to outlive them.
+    const SettingsHost settings_host{
+        .display = &window.display(),
+        .monitor_state = [&window] { return window.monitor_state(); },
+        .values = [&stored] { return stored; },
+        .changed = on_settings,
+        .start_is_set = start_is_set,
+        .display_chosen = display_chosen,
+        .vsync = {.get = [&options] { return options.vsync; },
+                  .set =
+                      [&](bool on) {
+                          options.vsync = on;
+                          window.set_vsync(on && !options.headless);
+                          keep_program_setting([on](ProgramSettings& p) { p.vsync = on; });
+                      },
+                  .named = options.vsync_given},
+        // The system's pointer is what `auto` means in the Remake; so the file says nothing about Classic.
+        .original_pointer = {.get = [&options] { return pointer_style(options) == PointerStyle::original; },
+                             .set =
+                                 [&](bool original) {
+                                     options.pointer = original ? PointerStyle::original : PointerStyle::system;
+                                     keep_program_setting([original](ProgramSettings& p) {
+                                         p.pointer = original ? PointerChoice::original : PointerChoice::automatic;
+                                     });
+                                 },
+                             .named = options.pointer.has_value() && !options.pointer_from_config},
+        .other = settings_action};
+    install_settings_pages(session, settings_host, menu_host, classic_mode);
+    // F10: the way to the pages over whatever is open.
     const auto open_settings = [&]() {
-        if (classic_mode || stack.fading() || stack.empty() || !settings_shown.expired() ||
-            stack.top()->name() == "help-box" || stack.top()->name() == "video") {
+        if (classic_mode || stack.fading() || stack.empty() || stack.top()->name() == "settings" ||
+            !settings_host.shown.expired() || stack.top()->name() == "help-box" || stack.top()->name() == "video") {
             return false;
         }
-        auto screen = new_settings_screen();
-        if (!screen) {
-            OPENMOO2_LOG_INFO("app", "settings screen not opened: {}", screen.error());
+        const auto page = ui::settings_page_named(options.settings_page);
+        ui::Transition next = page ? session.settings_page(*page) : menu_host.remake_settings();
+        options.settings_page.clear();  // --settings-page: only at the start
+        if (next.kind != ui::Transition::Kind::push) {
             return false;
         }
-        stack.push(std::move(*screen));
+        stack.push(std::move(next.next));
         return true;
     };
     menu_host.volumes = [&] { return std::pair{stored.music_volume, stored.effects_volume}; };
@@ -4789,16 +4752,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             store_settings();
         }
     };
-    if (!classic_mode) {
-        menu_host.remake_settings = [&]() -> ui::Transition {
-            auto screen = new_settings_screen();
-            if (!screen) {
-                OPENMOO2_LOG_WARN("app", "settings screen not opened: {}", screen.error());
-                return ui::Transition::stay();
-            }
-            return ui::Transition::push(std::move(*screen));
-        };
-    }
     Comforts comforts(options, session, stack, comfort);
     EdgeScroll edge_scroll;  // the map at the window's edge (#437, Remake)
     // The tutorial (#306): it only reads the game; its switch and step go to the settings file.
@@ -4842,8 +4795,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         session.undo.observe(session);
     };
     // --settings-screen (headless tests).
-    if (options.settings_screen && !open_settings()) {
-        report_error("--settings-screen: the screen could not be opened (it needs the game's data folder)");
+    if ((options.settings_screen || !options.settings_page.empty()) && !open_settings()) {
+        report_error(
+            "--settings-screen, --settings-page: the screen could not be opened (it needs the game's data folder)");
         return 1;
     }
     // What draws: the surface of the screens, the canvas around it, the wide stage with its backdrop.
@@ -4879,7 +4833,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     };
     // Snapshots and scripted positions are those of the whole canvas with --canvas-width, else of the screen picture.
     const bool whole_canvas = options.canvas_width > 0 || options.canvas_from_window;
-    const bool original_pointer = pointer_style(options) == PointerStyle::original;
     std::optional<render::Point> mouse;            // last mouse position in canvas pixels; none until the mouse moved
     std::optional<render::Point> mouse_in_window;  // the same in window pixels; none = it came from a script
     const auto wide_run = [&]() { return uses_wide_stage(options, comfort.widescreen); };
@@ -5087,7 +5040,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         comforts.draw(surface);
         // The original's pointer is an overlay of the displayed frame: not part of the screen picture (--snap) and
         // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.
-        const bool own_pointer = original_pointer && surface.pointer_images() != nullptr;
+        const bool own_pointer =
+            pointer_style(options) == PointerStyle::original && surface.pointer_images() != nullptr;
         window.set_system_pointer_visible(!own_pointer);
         for (const auto& [tick, path] : options.window_shot) {
             if (tick == frame) {
@@ -5151,6 +5105,7 @@ int run(const Options& cli_options) {
         options.import_screen = false;
         options.import_sources.clear();
         options.settings_screen = false;  // scripted steps of the first run are done
+        options.settings_page.clear();
         options.input_script.clear();
         options.snap_at.clear();
         OPENMOO2_LOG_INFO("app", "restarting after the import of another copy of the game");
