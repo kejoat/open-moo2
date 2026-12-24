@@ -23,6 +23,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/remake_save.hpp"
@@ -113,6 +114,13 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
     in.turn_small = &session.rules->turn_small;
     in.diplomacy = &session.rules->diplomacy;
     return in;
+}
+
+// The text for a new game that cannot start, in the player's language: shown over the screen he is on, and the error.
+std::string refuse_new_game(Session& session, std::string_view english, std::string_view german) {
+    const std::string text{session.language == Language::german ? german : english};
+    session.data_notice = render::utf8_to_font_text(text);
+    return text;
 }
 
 // The seed of a game without --seed.
@@ -268,8 +276,20 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options& options, Session& session,
-                                                                  const sim::NewGameSettings& settings,
+                                                                  const sim::NewGameSettings& chosen,
                                                                   std::span<const NewGameChoices> humans) {
+    // No window offers more than 8 empires yet: --empires does (#585).
+    sim::NewGameSettings settings = chosen;
+    if (options.empires > 0) {
+        settings.players = static_cast<std::uint8_t>(options.empires);
+    }
+    // Classic stays at the original's eight empires (docs/design/more-empires.md).
+    if (session.game_mode == save::SidecarMode::classic && settings.players > sim::kMaxPlayersChoice) {
+        OPENMOO2_LOG_WARN("app", "new game: refused, Classic plays no game with {} empires", settings.players);
+        return Unexpected<std::string>{
+            refuse_new_game(session, "Classic has 8 empires at most: a game with more is only possible in the Remake.",
+                            "Classic hat höchstens 8 Reiche: Ein Spiel mit mehr gibt es nur im Remake.")};
+    }
     if (humans.empty() || humans.size() > settings.players) {
         return Unexpected<std::string>{
             std::format("new game: {} humans for {} players", humans.size(), settings.players)};
@@ -279,6 +299,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
                        choices.banner, settings.galaxy_size, settings.players, humans.size());
     if (!session.files || !session.assets || !session.rules) {
         return Unexpected<std::string>{"new game: the data folder or the rule tables are not open"};
+    }
+    if (const std::string error = sim::player_count_error(session.rules->new_game, settings.players); !error.empty()) {
+        return Unexpected<std::string>{std::format("new game: {}", error)};
     }
     look_for_missing_file(session);
     auto data = content::load_new_game_data(*session.files);
@@ -302,7 +325,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         if (human.custom_picks && race < picks.size()) {
             picks[race] = *human.custom_picks;
         }
-        seats.push_back({.race = race, .banner = static_cast<std::uint8_t>(human.banner % sim::kBannerCount)});
+        seats.push_back(
+            {.race = race, .banner = static_cast<std::uint8_t>(human.banner % sim::banner_count(settings.players))});
     }
     const sim::NewGameStart start = sim::new_game_start(session.rules->new_game, settings, seats, seed, picks);
     OPENMOO2_LOG_INFO("app", "new game: difficulty {}, galaxy size {} age {}, {} players, {} humans, seed {:#x}",
@@ -315,6 +339,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, session.rules->leaders, seed);
     gs.options = sim::galaxy_options_from(session.new_game_rule_options);
     auto galaxy = sim::generate_galaxy(session.rules->galaxy, *inputs, gs);
+    if (!galaxy && galaxy.error() == sim::kNoPlaceForHomes) {
+        OPENMOO2_LOG_WARN("app", "new game: {} ({} empires, galaxy size {})", galaxy.error(), settings.players,
+                          settings.galaxy_size);
+        return Unexpected<std::string>{refuse_new_game(
+            session,
+            std::format("No galaxy with room for {} empires was found. Please choose a larger galaxy, more stars or "
+                        "fewer empires.",
+                        settings.players),
+            std::format("Es wurde keine Galaxie gefunden, in der {} Reiche Platz haben. Bitte wähle eine größere "
+                        "Galaxie, mehr Sterne oder weniger Reiche.",
+                        settings.players))};
+    }
     if (!galaxy) {
         return Unexpected<std::string>{std::format("new game: the galaxy generator failed: {}", galaxy.error())};
     }
@@ -366,8 +402,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     for (const std::uint8_t r : races) {
         home_names.push_back(r < data->home_star_names.size() ? data->home_star_names[r] : std::string{});
     }
-    sim::GalaxyView view = sim::new_game_galaxy_view(*galaxy, inputs->star_names, home_names,
-                                                     static_cast<std::uint8_t>(choices.banner % sim::kBannerCount));
+    sim::GalaxyView view = sim::new_game_galaxy_view(*galaxy, inputs->star_names, home_names, seats.front().banner);
     OPENMOO2_LOG_INFO("app", "new game: seed {:#x}, {} stars, {} nebulae, galaxy {}x{}, {} draws", seed,
                       view.stars.size(), view.nebulae.size(), view.width, view.height, galaxy->draws);
     std::string home_name;
