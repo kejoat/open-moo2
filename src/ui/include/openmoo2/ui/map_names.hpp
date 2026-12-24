@@ -51,7 +51,8 @@ struct MapSignWish {
 // For every wish the place it takes, none = left out. It is always whole `inside` (the map's window). `names` and
 // `middles` have one entry per star (an empty rectangle: none); a sign never covers another star's name or middle, nor
 // a sign placed before it. A free place that is also clear of `rather_not` comes first. A wish that stays and finds no
-// free place keeps clear of the names only, if it can, and else takes its usual place.
+// free place keeps clear of the names only, if it can, and else takes its usual place. A sign that does not stay also
+// leaves its own name free where it can.
 [[nodiscard]] std::vector<std::optional<render::Rect>> place_map_signs(std::span<const MapSignWish> wishes,
                                                                        std::span<const render::Rect> names,
                                                                        std::span<const render::Rect> middles,
