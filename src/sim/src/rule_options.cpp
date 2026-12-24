@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 77> kRegistry{{
+constexpr std::array<RuleOptionDef, 78> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -128,6 +128,12 @@ constexpr std::array<RuleOptionDef, 77> kRegistry{{
      "1.31: Eine Waffe, die rund um das Schiff wirkt, trifft auch Schiffe, auf die sie nicht gerichtet werden kann, "
      "und die schwächste lässt sich auf ein großes Schiff abfeuern, das ihre Wirkung nicht erreicht. Fix: Sie lässt "
      "sich genau auf die Schiffe richten, die ihre Wirkung erreicht. Die Wirkung selbst bleibt gleich. Ändert Kämpfe."},
+    {"fix.combat.system_exact_damage", F, false, true, "Devices break at their last point",
+     "Geräte gehen beim letzten Punkt kaputt",
+     "1.31: a ship's device whose last points are taken by a hit of exactly that strength goes on working, and nothing "
+     "can hit it any more. Fix: it is destroyed when no points are left. Changes battles.",
+     "1.31: Ein Gerät eines Schiffs, dessen letzte Punkte ein Treffer von genau dieser Stärke nimmt, arbeitet weiter "
+     "und kann nicht mehr getroffen werden. Fix: Es ist zerstört, wenn keine Punkte übrig sind. Ändert Kämpfe."},
     {"fix.design.miniaturization_loop", F, true, true, "Miniaturization chain loop",
      "Schleife der Miniaturisierungskette",
      "1.31: a ship design that asks for the self-linked research field never leaves the miniaturization chain. Fix: "

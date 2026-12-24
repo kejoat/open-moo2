@@ -13,6 +13,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     rules.fix_damage_quirks = on("fix.combat.damage_quirks");
     rules.fix_out_of_range_shot = on("fix.combat.out_of_range_reads");
+    rules.fix_system_exact_damage = on("fix.combat.system_exact_damage");
 }  // combat rules
 
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {
