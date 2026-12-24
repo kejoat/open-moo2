@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Start, events and end of a campaign's script. No Lua in here.
+#include "openmoo2/scripting/script_host.hpp"
+
+#include <algorithm>
+#include <exception>
+#include <format>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::scripting {
+
+namespace {
+
+constexpr std::uint32_t kAllEvents = (1U << kEventCount) - 1U;
+
+// Length of the UTF-8 character at `at`, 0 if the bytes there are none (overlong forms, surrogates, above U+10FFFF).
+std::size_t utf8_length(std::string_view text, std::size_t at) {
+    const auto byte = [&](std::size_t i) -> unsigned { return i < text.size() ? static_cast<unsigned char>(text[i]) : 0U; };
+    const auto follows = [&](std::size_t i) { return (byte(i) & 0xC0U) == 0x80U; };
+    const unsigned first = byte(at);
+    if (first < 0x80U) {
+        return 1;
+    }
+    if (first >= 0xC2U && first <= 0xDFU) {
+        return follows(at + 1) ? 2 : 0;
+    }
+    if (first >= 0xE0U && first <= 0xEFU) {
+        const unsigned second = byte(at + 1);
+        const bool valid = !(first == 0xE0U && second < 0xA0U) && !(first == 0xEDU && second > 0x9FU);
+        return valid && follows(at + 1) && follows(at + 2) ? 3 : 0;
+    }
+    if (first >= 0xF0U && first <= 0xF4U) {
+        const unsigned second = byte(at + 1);
+        const bool valid = !(first == 0xF0U && second < 0x90U) && !(first == 0xF4U && second > 0x8FU);
+        return valid && follows(at + 1) && follows(at + 2) && follows(at + 3) ? 4 : 0;
+    }
+    return 0;
+}
+
+}  // namespace
+
+std::string_view to_string(Fault fault) noexcept {
+    switch (fault) {
+        case Fault::none:
+            return "none";
+        case Fault::error:
+            return "error in the script";
+        case Fault::instructions:
+            return "too much work";
+        case Fault::memory:
+            return "too much memory";
+    }
+    return "?";
+}
+
+std::string check_script_text(std::string_view text) {
+    if (text.size() > kMaxScriptBytes) {
+        return std::format("the script has {} bytes, at most {} are allowed", text.size(), kMaxScriptBytes);
+    }
+    if (text.starts_with('\x1b')) {
+        return "the script is compiled code, only text is allowed";
+    }
+    for (std::size_t at = 0; at < text.size();) {
+        if (text[at] == '\0') {
+            return std::format("the script has a zero byte at {}", at);
+        }
+        const std::size_t length = utf8_length(text, at);
+        if (length == 0) {
+            return std::format("the script is not valid UTF-8 at byte {}", at);
+        }
+        at += length;
+    }
+    return {};
+}
+
+std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& engine, const Limits& limits) {
+    *this = ScriptHost{};
+    if (mode == GameMode::classic) {
+        return "Classic runs no scripts";
+    }
+    if (std::string why = check_script_text(text); !why.empty()) {
+        OPENMOO2_LOG_ERROR("scripting", "script not started: {}", why);
+        return why;
+    }
+    EngineResult result;
+    try {
+        result = engine.load(text, limits);
+    } catch (const std::exception& error) {
+        result = {.fault = Fault::error, .message = std::format("the script cannot be run: {}", error.what())};
+    }
+    if (result.fault != Fault::none) {
+        const std::string why = std::format("{}: {}", to_string(result.fault), log::untrusted(result.message));
+        OPENMOO2_LOG_ERROR("scripting", "script not started: {}; {}", why, log::untrusted(result.traceback, 2000));
+        return why;
+    }
+    engine_ = &engine;
+    text_ = std::move(text);
+    limits_ = limits;
+    events_ = result.events & kAllEvents;
+    OPENMOO2_LOG_INFO("scripting", "script started: {} bytes, events {:#x}, {} instructions", text_.size(), events_,
+                      result.instructions);
+    return {};
+}
+
+void ScriptHost::restore(ScriptState state) {
+    state_ = std::move(state);
+    if (state_.stop) {
+        events_ = 0;
+    }
+}
+
+void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
+    if (running_) {
+        // A command of the script caused this moment. Answering it here could go round in circles for ever.
+        OPENMOO2_LOG_WARN("scripting", "event {} in turn {} dropped: the script is still busy", to_string(event.event),
+                          event.turn);
+        return;
+    }
+    if (event.turn != state_.turn) {
+        state_.turn = event.turn;
+        state_.instructions = 0;
+    }
+    const std::uint64_t used = std::min(state_.instructions + kEventCost, limits_.instructions_per_turn);
+    Limits limits = limits_;
+    limits.instructions = std::min(limits.instructions, limits_.instructions_per_turn - used);
+    if (limits.instructions == 0) {
+        stop(Fault::instructions, event,
+             std::format("more than {} instructions in one turn", limits_.instructions_per_turn), {});
+        return;
+    }
+
+    running_ = true;
+    ApiSession session(campaign);
+    EngineResult result;
+    try {
+        result = engine_->run(text_, event, session, limits);
+    } catch (const std::exception& error) {
+        result = {.fault = Fault::error, .message = std::format("the script cannot be run: {}", error.what())};
+    }
+    state_.instructions = used + std::min(result.instructions, limits_.instructions_per_turn);
+    if (result.fault != Fault::none) {
+        running_ = false;
+        stop(result.fault, event, std::move(result.message), result.traceback);
+        return;
+    }
+
+    // Only now, after the script has ended well, its commands reach the game, in their order.
+    OPENMOO2_LOG_DEBUG("scripting", "event {} in turn {}: {} commands, {} instructions", to_string(event.event),
+                       event.turn, session.commands().size(), result.instructions);
+    try {
+        for (const Command& command : session.commands()) {
+            const std::string why = campaign.apply(command);
+            if (!why.empty()) {
+                OPENMOO2_LOG_WARN("scripting", "command {} in turn {} refused: {}", info(command.function).name,
+                                  event.turn, log::untrusted(why));
+            }
+        }
+    } catch (const std::exception& error) {
+        running_ = false;
+        stop(Fault::error, event, std::format("a command could not be carried out: {}", error.what()), {});
+        return;
+    }
+    running_ = false;
+}
+
+void ScriptHost::stop(Fault fault, const EventInfo& event, std::string message, std::string_view traceback) {
+    events_ = 0;
+    state_.stop = ScriptStop{
+        .fault = fault, .event = event.event, .turn = event.turn, .message = log::untrusted(message, 500)};
+    OPENMOO2_LOG_ERROR("scripting", "script stopped in turn {} at {} ({}): {}; the game goes on without it; {}",
+                       event.turn, to_string(event.event), to_string(fault), state_.stop->message,
+                       log::untrusted(traceback, 2000));
+}
+
+}  // namespace openmoo2::scripting
