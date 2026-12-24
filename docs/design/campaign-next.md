@@ -161,7 +161,7 @@ also an optional `place`; `building` takes a list of numbers ("this one or bette
 | `give_leader`, `reserved_leaders` of a map | a leader enters the service; reserved leaders never offer themselves by chance |
 | `change_people`, `give_spies`, `hand_over_star`, `allow`, `forbid` | a few people more or less, spies, a system, things that do not exist on this map |
 | `change_planet`, `place_guard` (only `at_start`) | size, climate, minerals and find of a planet; the monster at a star |
-| `home` of an empire, `"homes": "fitted"` of a galaxy | who sits at which home star, and stars that do not depend on the races, so several peoples can play on the same star map ([`campaign-start.md`](campaign-start.md) section 5) |
+| `home` of an empire | who sits at which home star, so several peoples can play on the same star map ([`campaign-start.md`](campaign-start.md) section 5) |
 | `council` of a map | turn of the meeting, two candidates, extra votes by condition |
 | `"show"` of a counter (a text key), `"bar": true` | the player sees the counter with its name in the goals window and the tracker |
 
@@ -311,7 +311,8 @@ several ways through them must be possible. How it is written and shown stands i
 ### Step 10. Stars as a story needs them
 
 - **Author:** `openmoo2-tool campaign find-map` looks through seeds for wishes ("two empires, a good planet between them, at least six stars apart") and prints the best with their
-  fingerprints; `change_planet` and `place_guard` do the rest. `home` and `"homes": "fitted"` come with step 1b; if they do not hold what they promise, each people of a series needs star maps of its own, and step 13 becomes much larger.
+  fingerprints; `change_planet` and `place_guard` do the rest. It offers only seeds that give every race that can be chosen the same stars;
+  measured, 20 of 60 did so for the 10 to 12 races tried ([`campaign-start.md`](campaign-start.md) section 5).
   **Player:** sees nothing of it.
 - **What can go wrong:** a seed that depends on the version of the program: the fingerprint says so today. When the generator changes, all fingerprints of official campaigns are
   checked by a test.
