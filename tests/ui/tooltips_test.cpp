@@ -143,6 +143,22 @@ TEST_CASE("tooltips: the colonies list follows its scroll position", "[ui][comfo
     CHECK(ui::colonies_list_tooltip({150, 405}, state, list, Language::english, 0).empty());
 }
 
+TEST_CASE("tooltips: no morale under a government without it, as in the column", "[ui][comforts][wide]") {
+    sim::ColoniesListView list;
+    list.rows.resize(1);
+    list.rows[0].morale = 4;
+    ui::ColoniesListState state;
+    state.order = {0};
+    const ui::ColoniesListLayout layout = ui::ColoniesListLayout::for_width(1280);
+    const ui::ColoniesListLayout::Column* const column = layout.column(ui::ColonyColumn::morale);
+    REQUIRE(column != nullptr);
+    const render::Point at{column->x + 5, 40};
+    CHECK(ui::colonies_list_tooltip(at, state, list, Language::english, 0, layout) == "Morale: +20%");
+    list.government = 6;
+    CHECK(ui::colonies_list_tooltip(at, state, list, Language::english, 0, layout) == "Morale: -");
+    CHECK(ui::colonies_list_tooltip(at, state, list, Language::german, 0, layout) == "Moral: -");
+}
+
 TEST_CASE("tooltips: shown after the pointer has rested, gone with another text, a key or a click", "[ui][comforts]") {
     ui::ComfortLayer layer;
     layer.set_source([](render::Point at) { return at.x < 100 ? std::string{"left"} : std::string{}; });
