@@ -18,6 +18,7 @@ namespace {
 // Size of a window beside the width of the picture, and how well an ellipse has to fit.
 constexpr double kSmallestPart = 0.015, kLargestPart = 0.3;
 constexpr double kLeastFilled = 0.93, kMostFilled = 1.07;
+constexpr double kLeastInside = 0.96;  // of its pixels lie in the ellipse; of a rectangle 0.93
 
 // Which pixels of a picture belong to something.
 struct Mask {
@@ -70,10 +71,11 @@ struct Patch {
     double xx = 0;
     double xy = 0;
     double yy = 0;
+    double inside = 0;  // the part of its pixels that lie in the ellipse
 };
 
-// The patch of set pixels around `start`, which it clears.
-Patch take_patch(Mask& mask, std::size_t start, std::vector<std::size_t>& todo) {
+// The patch of set pixels around `start`, which it clears; `pixels` is only its memory.
+Patch take_patch(Mask& mask, std::size_t start, std::vector<std::size_t>& pixels) {
     const auto w = static_cast<std::size_t>(mask.w);
     double n = 0;
     double sx = 0;
@@ -81,11 +83,10 @@ Patch take_patch(Mask& mask, std::size_t start, std::vector<std::size_t>& todo) 
     double sxx = 0;
     double sxy = 0;
     double syy = 0;
-    todo.assign(1, start);
+    pixels.assign(1, start);
     mask.on[start] = 0;
-    while (!todo.empty()) {
-        const std::size_t i = todo.back();
-        todo.pop_back();
+    for (std::size_t next = 0; next < pixels.size(); ++next) {
+        const std::size_t i = pixels[next];
         const auto x = static_cast<double>(i % w);
         const auto y = static_cast<double>(i / w);
         n += 1;
@@ -97,7 +98,7 @@ Patch take_patch(Mask& mask, std::size_t start, std::vector<std::size_t>& todo) 
         const auto look = [&](bool inside, std::size_t j) {
             if (inside && mask.on[j] != 0) {
                 mask.on[j] = 0;
-                todo.push_back(j);
+                pixels.push_back(j);
             }
         };
         look(i % w > 0, i - 1);
@@ -109,6 +110,15 @@ Patch take_patch(Mask& mask, std::size_t start, std::vector<std::size_t>& todo) 
     p.xx = sxx / n - p.x * p.x;
     p.xy = sxy / n - p.x * p.y;
     p.yy = syy / n - p.y * p.y;
+    // The ellipse's edge is at twice the spread, half a pixel further for the pixels on it.
+    const double det = p.xx * p.yy - p.xy * p.xy;
+    double inside = 0;
+    for (const std::size_t i : pixels) {
+        const double x = static_cast<double>(i % w) - p.x;
+        const double y = static_cast<double>(i / w) - p.y;
+        inside += (x * x * p.yy) - (2 * x * y * p.xy) + (y * y * p.xx) <= 4.08 * det ? 1 : 0;
+    }
+    p.inside = inside / n;
     return p;
 }
 
@@ -122,8 +132,8 @@ bool as_window(const Patch& p, std::int32_t reach, std::int32_t picture_width, P
     const double filled = p.n / (4 * std::numbers::pi * std::sqrt(det));
     const double w = (4 * std::sqrt(p.xx)) + (2 * reach);
     const double h = (4 * std::sqrt(p.yy)) + (2 * reach);
-    if (filled < kLeastFilled || filled > kMostFilled || std::min(w, h) < kSmallestPart * picture_width ||
-        std::max(w, h) > kLargestPart * picture_width) {
+    if (filled < kLeastFilled || filled > kMostFilled || p.inside < kLeastInside ||
+        std::min(w, h) < kSmallestPart * picture_width || std::max(w, h) > kLargestPart * picture_width) {
         return false;
     }
     out = {.x = static_cast<std::int32_t>(std::lround(p.x)),
@@ -161,13 +171,13 @@ std::vector<PictureWindow> find_picture_windows(const formats::RgbImage& picture
     const auto width = static_cast<std::int32_t>(picture.width);
     const std::int32_t reach = std::max(1, width / 900);
     Mask mask = shrunk(dark_pixels(picture, search), reach);
-    std::vector<std::size_t> todo;
+    std::vector<std::size_t> pixels;
     std::size_t patches = 0;
     for (std::size_t i = 0; i < mask.on.size(); ++i) {
         if (mask.on[i] == 0) {
             continue;
         }
-        const Patch patch = take_patch(mask, i, todo);
+        const Patch patch = take_patch(mask, i, pixels);
         PictureWindow window;
         ++patches;
         if (as_window(patch, reach, width, window)) {

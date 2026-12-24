@@ -5087,6 +5087,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     }
     window.on_session_end([&] { close_window(saves_on_close, false); });
     while (running && (frame_limit == 0 || frame < frame_limit)) {
+        scene = {};                // its picture belongs to a screen that may close now
         if (options.test_crash) {  // the hidden test option only (#451)
             OPENMOO2_LOG_INFO("app", "--test-crash: crashing now on purpose, a crash report follows");
             std::terminate();
