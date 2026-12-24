@@ -3016,7 +3016,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     const GameOptions switches = session.turn ? session.turn->options : session.options;
     const bool again = session.turn && session.turn->again;
     ReplayEntry recorded{.kind = ReplayEntry::Kind::turn,
-                         .options = pack_game_options(switches),
+                         .options = static_cast<std::uint16_t>(pack_game_options(switches) | 1U << kPackedNewsDrawn),
                          .council_winner = session.council_winner};
     bool decided = false;
     const sim::TurnHooks watched = watch_decisions(hooks, decided);

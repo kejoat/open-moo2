@@ -280,9 +280,12 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
     values.english = session.assets->language() == 0;
     auto tech_names = session.assets->tech_names();
     auto e_strings = session.assets->e_strings();
-    const bool broadcast = session.options.event_news;  // without it no opening line is drawn at random
+    // The opening lines are drawn at random. In the original and in Classic only when the news are shown; that switch
+    // is the player's own, so in the Remake it only shows or hides them and the game stays the same (#939).
+    const bool broadcast = session.options.event_news;
+    const bool drawn = broadcast || (session.game_mode == save::SidecarMode::modern && !session.news_drawn_as_shown);
     const bool every_end = rule_option_on(session, "fix.events.monster_end_told");
-    for (const sim::NewsItem& it : sim::collect_news(state.events, state.planets, state.rng, broadcast, every_end)) {
+    for (const sim::NewsItem& it : sim::collect_news(state.events, state.planets, state.rng, drawn, every_end)) {
         std::string story = message_entry(files, archive, static_cast<std::size_t>(it.story_entry));
         if (story.empty()) {
             continue;
