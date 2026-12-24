@@ -78,7 +78,7 @@
    ],
    "env": {
     "MOO2_SAVE_DIR": "refs:leaders/saves",
-    "OPENMOO2_LEADERS_CASES": "refs:leaders/cases.txt"
+    "OPENMOO2_LEADERS_CASES": "refs:leaders/cases-1026.txt"
    }
   },
   {

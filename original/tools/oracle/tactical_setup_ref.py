@@ -49,6 +49,7 @@ from oracle.check_rnd import default_exe  # noqa: E402
 from oracle.emu import Oracle, OracleError  # noqa: E402
 from oracle.fleet_harness import MEMMOVE_SEGMENT_OPS  # noqa: E402
 from oracle.save_state import TABLES, TAIL, TAIL_START, SaveState  # noqa: E402
+from save_layout import save_offset  # noqa: E402
 from oracle.tactical_ref import NOOP as LOOP_NOOP  # noqa: E402
 from oracle.tactical_ref import skip_ship_beams  # noqa: E402
 from unicorn.x86_const import UC_X86_REG_EAX  # noqa: E402
@@ -353,7 +354,7 @@ class Runner:
 DEFENCES = (40, 8, 41, 27, 26, 47, 42, 28, 23, 24)
 
 
-HOME_COUNTS, DIFFICULTY = 0x32856, 0x2E + 0xD4      # save offsets: ships at the extra star by hull class, difficulty
+HOME_COUNTS, DIFFICULTY = save_offset(0x19117A), save_offset(0x191CB0)     # ships at the extra star by hull class
 
 
 def make_home_fight(save: bytes, rng: random.Random, viewer: str) -> tuple[bytes, dict] | None:
