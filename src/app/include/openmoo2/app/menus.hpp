@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The Remake's menus in the running program (#538, #539, docs/design/menus.md): the options screen behind the main
+// menu's button, what F10 opens, the pages of the settings behind the buttons, and the words that explain a button.
+// Classic has none of this.
+#include <memory>
+#include <optional>
+#include <string>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/ui/menu_letters.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::app {
+
+// The language of the Remake's menus; unset in Classic, which keeps the original's.
+[[nodiscard]] std::optional<Language> menu_language(const Session& session);
+
+// The options screen. Errors name the missing data; `session` must outlive the screen.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_options_screen(Session& session);
+
+// The page of the settings behind a button of the menus, over the open screen; closing it leads back there.
+[[nodiscard]] ui::Transition open_menu_page(Session& session, ui::MenuWord page);
+
+// The help box of a button that the player's own help texts do not know.
+[[nodiscard]] ui::Transition explain_menu_word(Session& session, ui::MenuWord word);
+
+// What F10 opens over `top`: in a game the game menu (away from the map without saving, loading, a new game and
+// quitting), else the options screen. Null = nothing: Classic, or one of the menus is open and takes the key itself.
+[[nodiscard]] std::unique_ptr<ui::Screen> open_menu_of_settings(Session& session, const ui::Screen& top);
+
+// The tooltip of a button of these menus at a point of the screen; empty = none.
+[[nodiscard]] std::string menu_tooltip(const ui::Screen& top, render::Point at, Language language);
+
+}  // namespace openmoo2::app

@@ -12,6 +12,8 @@ namespace openmoo2::ui {
 
 // The panel's rectangle on the screen.
 [[nodiscard]] render::Rect game_menu_panel(const GameMenuArt& art, GameMenuPage page);
+// Whether a button of the Remake's first page has no use now.
+[[nodiscard]] bool game_menu_dimmed(const GameMenuState& state, std::size_t button) noexcept;
 [[nodiscard]] render::TextStyle game_menu_row_style(const GameMenuArt& art, std::size_t font, bool bright);
 
 // Places of the game menu's parts, shared by drawing and input.

@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/paragraph.hpp"
@@ -28,6 +29,8 @@
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/menu_letters.hpp"
+#include "openmoo2/ui/menu_pictures.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -38,11 +41,30 @@ namespace openmoo2::ui {
 // ---- main menu -------------------------------------------------------------------------------------------------
 
 inline constexpr std::size_t kMenuButtons = 6;  // continue, load game, new game, multi player, hall of fame, quit game
-// The buttons of the main menu.
-enum class MenuButton : std::uint8_t { continue_game, load_game, new_game, multi_player, hall_of_fame, quit_game };
+// The buttons of the main menu; the last three are the Remake's.
+enum class MenuButton : std::uint8_t {
+    continue_game,
+    load_game,
+    new_game,
+    multi_player,
+    hall_of_fame,
+    quit_game,
+    campaign,
+    options,
+    mods
+};
+inline constexpr std::size_t kAllMenuButtons = 9;
 inline constexpr std::int32_t kMenuButtonX = 415;
 inline constexpr std::array<std::int32_t, kMenuButtons> kMenuButtonY{172, 195, 217, 240, 262, 285};
 inline constexpr std::size_t kMenuTitleFrames = 50;  // MAINMENU.LBX entry 0: frame 0 plus 49 delta frames
+
+// The Remake's nine buttons on the higher monitor (#539, menu_pictures.hpp), as pictures to draw and as pixels for the
+// opening.
+struct RemakeMainMenu {
+    MonitorButtons pixels{};
+    std::array<MenuFaces<std::shared_ptr<const render::Sprite>>, kMainMenuRows.size()> buttons{};
+    Language language{};  // of their words
+};
 
 // Pictures, font and credit rows of the main menu.
 struct MainMenuArt {
@@ -56,9 +78,13 @@ struct MainMenuArt {
     std::shared_ptr<const render::FontSet> fonts{};
     // The credit roll's rows (CREDITS.LBX): the left and the right text of each (the data's own words).
     std::vector<std::pair<std::string, std::string>> credit_rows{};
+    std::shared_ptr<const RemakeMainMenu> remake{};  // null = Classic: the original's six buttons
 };
 
-[[nodiscard]] Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Assets& assets);
+// `remake`: the language of the Remake's menu; unset = Classic. Pictures of another size than the original's (a mod)
+// keep the six buttons.
+[[nodiscard]] Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(
+    Assets& assets, std::optional<Language> remake = std::nullopt);
 
 // The credit roll (docs/re/new-game.md "Main menu"): it starts 1.8 s after the menu opens and moves 2 pixels up every
 // 0.165 s; row j of the text has its top at 422 + 14 j - 2 * step.
@@ -86,10 +112,19 @@ inline constexpr std::size_t kMenuStopSoundPicture = 46;  // it ends and the one
 struct MainMenuState {
     std::optional<std::size_t> opening{};  // the picture of the opening, empty = the finished menu
     std::optional<MenuButton> hover{};
-    std::array<bool, kMenuButtons> enabled{false, false, true, true, true, true};  // see docs/re/new-game.md
-    std::int32_t credit_step = -1;                                                 // -1 = the roll has not started
-    bool credits_behind = false;  // Remake: the roll comes out from behind the frame and fades at the top (#530)
+    // By MenuButton, see docs/re/new-game.md; mods wait for a later version (#158).
+    std::array<bool, kAllMenuButtons> enabled{false, false, true, true, true, true, true, true, false};
+    std::int32_t credit_step = -1;  // -1 = the roll has not started
+    bool credits_behind = false;    // Remake: the roll comes out from behind the frame and fades at the top (#530)
 };
+
+// The buttons that the menu shows, from top to bottom, with their places on the 640x480 picture.
+struct MainMenuButtonPlace {
+    MenuButton button{};
+    render::Rect rect{};
+    const MenuFaces<std::shared_ptr<const render::Sprite>>* faces = nullptr;
+};
+[[nodiscard]] std::vector<MainMenuButtonPlace> main_menu_buttons(const MainMenuArt& art);
 
 // `wide`: the finished background (the painting with the title and the menu's monitor) for `places`; without it the
 // original's is drawn.
@@ -102,7 +137,7 @@ public:
     using Action = std::function<Transition(MenuButton)>;
     MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action);
     [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
-    [[nodiscard]] ScreenHelp help() const override { return state_.opening ? ScreenHelp{} : places_.help(); }
+    [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -127,8 +162,15 @@ public:
             shown_again();
         }
     }
-    // A button's field and its lit picture, the one under the pointer.
+    // A button's field and its lit picture, the one under the pointer; empty for one the menu does not have.
     [[nodiscard]] HeldButton lit_button(MenuButton button) const;
+    // Remake: the help box of a button that the player's help texts do not know (right click).
+    using Explain = std::function<Transition(MenuWord word)>;
+    void set_explain(Explain explain) { explain_ = std::move(explain); }
+    // Remake: the pictures again, for another language of the windows (it can change on one of the pages).
+    void set_art_source(std::function<std::shared_ptr<const MainMenuArt>()> source) { source_ = std::move(source); }
+    // The Remake's button under a point, dimmed ones too; its word is what the tooltip explains.
+    [[nodiscard]] std::optional<MenuWord> word_at(render::Point at) const;
 
 protected:
     void canvas_changed() override;
@@ -136,13 +178,17 @@ protected:
 private:
     [[nodiscard]] std::optional<MenuButton> button_at(render::Point p) const;
     Transition opening_input(const InputEvent& event);
+    Transition key(const InputEvent& event);
     void end_opening(bool skipped);
     void play(audio::Effect effect, audio::EffectOrder::Kind kind = audio::EffectOrder::Kind::play) const;
     std::shared_ptr<const MainMenuArt> art_;
     Action action_;
     MainMenuState state_{};
+    std::vector<MainMenuButtonPlace> buttons_{};
+    Explain explain_{};
+    std::function<std::shared_ptr<const MainMenuArt>()> source_{};
     MainMenuPlaces places_{};
-    // For a canvas wider than 640 columns, made when first drawn.
+    // For a canvas wider than 640 columns, in the Remake for every one; made when first drawn.
     void look_at_painting();
     void make_background();
     render::Framebuffer8 bare_{};                 // the original's painting without the monitor

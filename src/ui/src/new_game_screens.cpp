@@ -98,7 +98,89 @@ void start_screen(Surface& s, const formats::Vga6Palette& base,
 
 // ---- main menu -------------------------------------------------------------------------------------------------
 
-Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Assets& assets) {
+namespace {
+
+// The menu's button of a row of the higher monitor.
+constexpr MenuButton menu_button_of(MenuWord word) noexcept {
+    switch (word) {
+        case MenuWord::continue_game:
+            return MenuButton::continue_game;
+        case MenuWord::load_game:
+            return MenuButton::load_game;
+        case MenuWord::new_game:
+            return MenuButton::new_game;
+        case MenuWord::campaign:
+            return MenuButton::campaign;
+        case MenuWord::multi_player:
+            return MenuButton::multi_player;
+        case MenuWord::options:
+            return MenuButton::options;
+        case MenuWord::mods:
+            return MenuButton::mods;
+        case MenuWord::hall_of_fame:
+            return MenuButton::hall_of_fame;
+        default:
+            return MenuButton::quit_game;
+    }
+}
+
+// The Remake's buttons from the player's; null when a picture has another size than the one the rows were measured on.
+std::shared_ptr<const RemakeMainMenu> make_remake_menu(const MainMenuArt& art, Language language) {
+    PaintedMenu painted;
+    for (std::size_t b = 0; b < kMenuButtons; ++b) {
+        for (std::size_t k = 0; k < kMenuLooks; ++k) {
+            const render::Size size = art.buttons[b][k]->size;
+            const std::int32_t height =
+                (b + 1 < kMenuButtons ? kMenuButtonY[b + 1] : kMenuButtonY[b] + 22) - kMenuButtonY[b];
+            if (size.w != 153 || size.h != height) {
+                OPENMOO2_LOG_INFO("ui", "main menu: button {} is {}x{}, not 153x{}: the original's menu is kept", b,
+                                  size.w, size.h, height);
+                return nullptr;
+            }
+            painted[b][k] = to_pixels(*art.buttons[b][k]);
+        }
+    }
+    Surface colours;
+    colours.set_palette(art.base_palette);
+    if (art.palette_part) {
+        colours.apply(*art.palette_part);
+    }
+    auto out = std::make_shared<RemakeMainMenu>();
+    out->language = language;
+    out->pixels = make_monitor_buttons(painted, colours.palette(), language);
+    for (std::size_t row = 0; row < kMainMenuRows.size(); ++row) {
+        for (std::size_t k = 0; k < kMenuLooks; ++k) {
+            out->buttons[row][k] = to_sprite(out->pixels[row][k]);
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+std::vector<MainMenuButtonPlace> main_menu_buttons(const MainMenuArt& art) {
+    std::vector<MainMenuButtonPlace> out;
+    if (art.remake) {
+        for (std::size_t row = 0; row < kMainMenuRows.size(); ++row) {
+            const auto& faces = art.remake->buttons[row];
+            out.push_back({menu_button_of(kMainMenuRows[row].word),
+                           {kMenuButtonX, kMainMenuRows[row].y, faces[0]->size.w, faces[0]->size.h},
+                           &faces});
+        }
+        return out;
+    }
+    for (std::size_t b = 0; b < kMenuButtons; ++b) {
+        if (const auto& faces = art.buttons[b]; faces[0]) {
+            out.push_back({static_cast<MenuButton>(b),
+                           {kMenuButtonX, kMenuButtonY[b], faces[0]->size.w, faces[0]->size.h},
+                           &faces});
+        }
+    }
+    return out;
+}
+
+Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Assets& assets,
+                                                                             std::optional<Language> remake) {
     auto art = std::make_shared<MainMenuArt>();
     Loader l(assets, "main menu");
     if (auto pal = palette_entry(l, assets, kMenuPalette)) {
@@ -129,6 +211,9 @@ Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Ass
     }
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
+    }
+    if (remake) {
+        art->remake = make_remake_menu(*art, *remake);
     }
     return std::shared_ptr<const MainMenuArt>{std::move(art)};
 }
@@ -276,10 +361,12 @@ void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuStat
     if (state.opening) {
         return;  // buttons, version and credits come with the finished menu
     }
-    for (std::size_t b = 0; b < kMenuButtons; ++b) {
-        const bool hover = state.hover && static_cast<std::size_t>(*state.hover) == b;
-        const std::size_t look = !state.enabled[b] ? 2 : (hover ? 1 : 0);
-        surface.draw(*art.buttons[b][look], {kMenuButtonX + places.menu_x(), kMenuButtonY[b]});
+    for (const MainMenuButtonPlace& b : main_menu_buttons(art)) {
+        const bool enabled = state.enabled[static_cast<std::size_t>(b.button)];
+        const MenuLook look = !enabled                  ? MenuLook::dimmed
+                              : state.hover == b.button ? MenuLook::active
+                                                        : MenuLook::plain;
+        surface.draw(*(*b.faces)[static_cast<std::size_t>(look)], {b.rect.x + places.menu_x(), b.rect.y});
     }
     render::TextStyle version;
     version.font = 1;
@@ -292,22 +379,58 @@ void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuStat
 }
 
 MainMenuScreen::MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action)
-    : art_(std::move(art)), action_(std::move(action)) {}
+    : art_(std::move(art)), action_(std::move(action)), buttons_(main_menu_buttons(*art_)) {}
 
 std::optional<MenuButton> MainMenuScreen::button_at(render::Point p) const {
-    for (std::size_t b = 0; b < kMenuButtons; ++b) {
-        const auto& s = *art_->buttons[b][0];
-        if (render::Rect{kMenuButtonX + places_.menu_x(), kMenuButtonY[b], s.size.w, s.size.h}.contains(p) &&
-            state_.enabled[b]) {
-            return static_cast<MenuButton>(b);
+    const render::Point at{p.x - places_.menu_x(), p.y};
+    for (const MainMenuButtonPlace& b : buttons_) {
+        if (b.rect.contains(at) && state_.enabled[static_cast<std::size_t>(b.button)]) {
+            return b.button;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<MenuWord> MainMenuScreen::word_at(render::Point p) const {
+    if (!art_->remake || state_.opening) {
+        return std::nullopt;
+    }
+    const render::Point at{p.x - places_.menu_x(), p.y};
+    for (std::size_t row = 0; row < buttons_.size(); ++row) {
+        if (buttons_[row].rect.contains(at)) {
+            return kMainMenuRows.at(row).word;
         }
     }
     return std::nullopt;
 }
 
 HeldButton MainMenuScreen::lit_button(MenuButton button) const {
-    const auto b = static_cast<std::size_t>(button);
-    return held_button(art_->buttons[b][1], {kMenuButtonX + places_.menu_x(), kMenuButtonY[b]});
+    const auto b = std::ranges::find(buttons_, button, &MainMenuButtonPlace::button);
+    return b == buttons_.end() ? HeldButton{} : held_button((*b->faces)[1], {b->rect.x + places_.menu_x(), b->rect.y});
+}
+
+// The player's help texts belong to the original's six buttons, wherever they stand; the new ones keep the click.
+ScreenHelp MainMenuScreen::help() const {
+    if (state_.opening) {
+        return {};
+    }
+    ScreenHelp out = places_.help();
+    if (!art_->remake) {
+        return out;
+    }
+    std::vector<HelpArea> areas;
+    for (const MainMenuButtonPlace& b : buttons_) {
+        const render::Rect at{b.rect.x + places_.menu_x(), b.rect.y, b.rect.w, b.rect.h - 1};
+        const auto n = static_cast<std::size_t>(b.button);
+        if (n >= out.areas.size()) {
+            out.own.push_back(at);
+            continue;
+        }
+        areas.push_back({out.areas[n].record, static_cast<std::int16_t>(at.x), static_cast<std::int16_t>(at.y),
+                         static_cast<std::int16_t>(at.x + at.w - 1), static_cast<std::int16_t>(at.y + at.h - 1)});
+    }
+    out.areas = std::move(areas);
+    return out;
 }
 
 // The first menu of a run: the monitor moves in.
@@ -346,7 +469,7 @@ void MainMenuScreen::shown_again() {
 
 // Input during the opening: a click, the space bar, Escape and the letters of the buttons end it; C, L,
 // M, H and Q also do what their buttons do. The original waits for S instead of N: S only ends the opening, and N does
-// nothing in Classic. In the Remake N is a button's letter like the others (#491).
+// nothing in Classic. In the Remake N is a button's letter like the others (#491), and so is O.
 Transition MainMenuScreen::opening_input(const InputEvent& e) {
     if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left && std::exchange(held_, false)) {
         end_opening(true);
@@ -357,7 +480,8 @@ Transition MainMenuScreen::opening_input(const InputEvent& e) {
         const char c = e.key == Key::character ? e.character : '\0';
         if (e.key == Key::escape || e.key == Key::space || c == 's') {
             end_opening(true);
-        } else if (c == 'c' || c == 'l' || c == 'm' || c == 'h' || c == 'q' || (c == 'n' && opening_takes_n_)) {
+        } else if (c == 'c' || c == 'l' || c == 'm' || c == 'h' || c == 'q' || (c == 'n' && opening_takes_n_) ||
+                   (c == 'o' && art_->remake)) {
             end_opening(true);
             return handle(e);
         }
@@ -371,6 +495,10 @@ Transition MainMenuScreen::handle(const InputEvent& e) {
     }
     if (e.type == InputEvent::Type::mouse_move) {
         state_.hover = button_at(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right && explain_) {
+        if (const auto word = word_at(e.pos); word && !menu_word_about(*word).en.empty()) {
+            return explain_(*word);
+        }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         held_ = true;
         state_.hover = button_at(e.pos);
@@ -380,13 +508,37 @@ Transition MainMenuScreen::handle(const InputEvent& e) {
             return action_(*released);
         }
     } else if (e.type == InputEvent::Type::key_down && action_) {
-        // The original's hot keys.
-        static constexpr std::array<char, kMenuButtons> kHotKeys{'c', 'l', 'n', 'm', 'h', 'q'};
-        const char c = e.key == Key::escape ? 'q' : (e.key == Key::character ? e.character : '\0');
-        for (std::size_t b = 0; b < kMenuButtons; ++b) {
-            if (kHotKeys[b] == c && state_.enabled[b]) {
-                return action_(static_cast<MenuButton>(b));
+        return key(e);
+    }
+    return Transition::stay();
+}
+
+// The original's hot keys; the Remake has two more, and the arrows with Enter.
+Transition MainMenuScreen::key(const InputEvent& e) {
+    static constexpr std::array<char, kAllMenuButtons> kHotKeys{'c', 'l', 'n', 'm', 'h', 'q', 'a', 'o', '\0'};
+    if (art_->remake && (e.key == Key::up || e.key == Key::down)) {
+        // The button under the pointer or chosen before; without one the first or the last.
+        const bool up = e.key == Key::up;
+        const std::size_t n = buttons_.size();
+        const auto lit = std::ranges::find_if(buttons_, [&](const auto& b) { return state_.hover == b.button; });
+        std::size_t row = lit != buttons_.end() ? static_cast<std::size_t>(lit - buttons_.begin()) : up ? 0 : n - 1;
+        for (std::size_t tries = 0; tries < n; ++tries) {
+            row = (row + (up ? n - 1 : 1)) % n;
+            if (state_.enabled[static_cast<std::size_t>(buttons_[row].button)]) {
+                state_.hover = buttons_[row].button;
+                break;
             }
+        }
+        return Transition::stay();
+    }
+    if (art_->remake && e.key == Key::enter) {
+        return state_.hover ? action_(*state_.hover) : Transition::stay();
+    }
+    const char c = e.key == Key::escape ? 'q' : (e.key == Key::character ? e.character : '\0');
+    for (const MainMenuButtonPlace& b : buttons_) {
+        const auto n = static_cast<std::size_t>(b.button);
+        if (c != '\0' && kHotKeys[n] == c && state_.enabled[n]) {
+            return action_(b.button);
         }
     }
     return Transition::stay();
@@ -431,7 +583,8 @@ void MainMenuScreen::canvas_changed() {
 
 // Is it the painting that can stand in the middle? Then its space is computed while the videos run.
 void MainMenuScreen::look_at_painting() {
-    if (canvas_width() <= kScreenSize.w || art_->backdrop == nullptr) {
+    const bool wide = canvas_width() > kScreenSize.w;
+    if ((!wide && !art_->remake) || art_->backdrop == nullptr) {
         return;
     }
     if (bare_.width() == 0) {
@@ -444,32 +597,62 @@ void MainMenuScreen::look_at_painting() {
         bare_ = bare.pixels();
         colours_ = bare.rgb_palette();
         known_ = is_known_menu_painting(bare_, colours_);
-        if (known_) {
-            prepare_menu_space(bare_, colours_);
-        }
     }
-    places_.middle = known_;
+    if (known_ && wide) {
+        prepare_menu_space(bare_, colours_);  // once a run
+    }
+    places_.middle = known_ && wide;
 }
 
-// The wide background with the monitor where it is now.
+// The background with the monitor where it is now; in the Remake the monitor has room for nine buttons.
 void MainMenuScreen::make_background() {
+    if (bare_.width() == 0) {
+        look_at_painting();
+    }
+    shown_opening_ = state_.opening;
+    Surface picture;
+    draw_menu_background(picture, *art_, state_.opening.value_or(kMenuTitleFrames - 1));
+    if (art_->remake) {
+        render::Framebuffer8 grown = grow_monitor(bare_, picture.pixels());
+        Surface colours;
+        colours.set_palette(art_->base_palette);
+        if (art_->palette_part) {
+            colours.apply(*art_->palette_part);
+        }
+        std::array<MenuLook, kMainMenuRows.size()> looks{};
+        for (std::size_t row = 0; row < looks.size(); ++row) {
+            looks[row] =
+                state_.enabled[static_cast<std::size_t>(buttons_[row].button)] ? MenuLook::plain : MenuLook::dimmed;
+        }
+        put_monitor_buttons(grown, picture.pixels(), colours.palette(), art_->remake->pixels, looks,
+                            state_.opening.value_or(kMenuTitleFrames - 1));
+        picture.pixels() = std::move(grown);
+        if (places_.width == kScreenSize.w) {
+            painting_ = picture.pixels();
+            return;
+        }
+    }
     if (wide_bare_.width() == 0) {
         wide_bare_ = known_ ? make_middle_menu_painting(bare_, colours_, places_.width)
                             : make_wide_menu_painting(bare_, bare_, places_.width);
     }
-    Surface picture;
-    draw_menu_background(picture, *art_, state_.opening.value_or(kMenuTitleFrames - 1));
     if (known_ || state_.opening) {
         painting_ = wide_bare_;
         put_menu_monitor(painting_, bare_, picture.pixels());
     } else {
         painting_ = make_wide_menu_painting(picture.pixels(), bare_, places_.width);
     }
-    shown_opening_ = state_.opening;
 }
 
 void MainMenuScreen::draw(Surface& surface) {
-    if (surface.width() == kScreenSize.w) {
+    if (source_ && art_->remake && art_->remake->language != access_language()) {
+        if (auto again = source_(); again && again->remake && again->remake->language == access_language()) {
+            art_ = std::move(again);
+            buttons_ = main_menu_buttons(*art_);
+            painting_ = {};
+        }
+    }
+    if (surface.width() == kScreenSize.w && !art_->remake) {
         draw_main_menu(surface, *art_, state_);
         return;
     }
