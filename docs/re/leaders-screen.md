@@ -27,8 +27,9 @@ hires an offered leader, assigns a leader to a ship or a star, sends one back to
   y 428..473, is read from captures: the original's mouse field was not examined) *verified* (opening). A click on RETURN and the Escape key
   leave to the map; the Enter key does nothing *verified* (headless, screen id read from memory).
 - The page is a program global that survives leaving the screen. **A new game's first opening shows the colony page**
-  (*verified* on a freshly loaded save). Coming from the colony screen it opens on the colony page and shows the star of that
-  colony (*static*). The remake always opens on the colony page.
+  (*verified* on a freshly loaded save). Coming from the colony screen it opens on the colony page, which then stays, and shows the
+  star of that colony (*verified* 2026-12-24); from the map, also with a star's box open, and from the fleets screen it opens on the page shown last, also
+  for the next human at the computer. Classic does the same, the Remake always opens on the colony page.
 - **The star it opens on** (*verified* 2026-12-23, #235: 0x19453E and 0x1919C6 read in the running game, pictures):
   - LEADERS on the **galaxy map**: the star whose system box is open, if the player has a colony there; else the capital's star. Without
     a colony there: the next star with one, round the end of the list (0x85BDD, this last step *static*).
@@ -47,7 +48,8 @@ hires an offered leader, assigns a leader to a ship or a star, sends one back to
 *Verified* by captures with offers, idle, working, travelling, limbo leaders.
 
 - A **leader record** is listed on the page of its kind (record byte +0x23: 0 ship officer, 1 colony leader) when its **employer**
-  (+0x3A) is the viewer and its status (+0x39) is 0, 1, 2, 3 or 4 (not the pool 0xFF, not dead 0xFE). The first **four** in record order
+  (+0x3A) is the viewer and its status (+0x39) is 0 to 5 (not the pool 0xFF, not dead 0xFE). Status 5 is the hero who waits at a star: his employer byte is 0,
+  so **the first empire's list shows him** before anybody has found him, without a status line (*verified* 2026-12-24). The Remake leaves him out (#595). The first **four** in record order
   fill the panels, so a fifth leader of a kind is not shown (*verified* 2026-12-24 with prepared saves of five and six; a game never has more than four, see
   [`leaders.md`](leaders.md) section 4). HIRE is lit for every offer of the kind, also for one that found no panel (0x9427B).
 - Status words under the portrait (H string numbers, see "Texts"): 0 idle, 2 on the move on the screen, 1 the ship's or star's name,
