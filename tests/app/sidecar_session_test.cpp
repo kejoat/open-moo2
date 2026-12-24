@@ -29,7 +29,7 @@ Fixture make_fixture(const std::string& name) {
     Fixture f;
     const auto data = test::make_galaxy_data(name + "-data");
     f.save_path = data / "SAVE1.GAM";
-    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
     parsed->header.colony_slot_high_water = 10;
@@ -360,4 +360,29 @@ TEST_CASE("app: Remake mode refuses an original-format save of another size with
     classic.game_mode = save::SidecarMode::classic;
     const auto loaded = app::open_galaxy_map(f.options, classic);
     CHECK((loaded || loaded.error().find("community 1.50") == std::string::npos));
+}
+
+TEST_CASE("app: a damaged game is refused with a sentence and the running game stays (#689, #714)", "[app][sidecar]") {
+    const Fixture f = make_fixture("openmoo2-app-broken-link");
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        app::Session session = session_with_rules(mode);
+        session.program_mode = mode;
+        app::Options load = f.options;
+        load.load = (f.save_path.parent_path() / (mode == save::SidecarMode::classic ? "G.GAM" : "G.omsave")).string();
+        REQUIRE(app::write_game_save(session, f.save, load.load).empty());
+        REQUIRE(app::open_galaxy_map(load, session));
+        const auto running = session.save;
+        save::SaveFile damaged = f.save;
+        damaged.planets[2].star = 250;
+        REQUIRE(app::write_game_save(session, damaged, load.load).empty());
+        session.language = Language::english;
+        const auto english = app::open_galaxy_map(load, session);
+        REQUIRE_FALSE(english);
+        CHECK(english.error().find("planet 2 refers to star 250") != std::string::npos);
+        session.language = Language::german;
+        const auto german = app::open_galaxy_map(load, session);
+        REQUIRE_FALSE(german);
+        CHECK(german.error().find("Planet 2 verweist auf Stern 250") != std::string::npos);
+        CHECK(session.save == running);
+    }
 }
