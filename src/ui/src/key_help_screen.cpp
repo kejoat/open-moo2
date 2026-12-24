@@ -137,9 +137,9 @@ void KeyHelpScreen::draw(Surface& surface) {
     render::Point at = draw_help_box(surface, painter, *art_, title.in(language_), shown);
     std::vector<KeyHelpRow> rows;  // all of them: the columns stay when the list is scrolled
     for (const KeyHelp& line : lines_) {
-        rows.push_back(
-            {.keys = bound_help_keys(Bilingual{line.keys_english, line.keys_german}.in(language_), keys_, language_),
-             .meaning = std::string{Bilingual{line.english, line.german}.in(language_)}});
+        rows.push_back({.keys = bound_help_keys(Bilingual{line.keys_english, line.keys_german}.in(language_), keys_,
+                                                language_, line.action),
+                        .meaning = std::string{Bilingual{line.english, line.german}.in(language_)}});
     }
     rows = key_help_rows(std::move(rows), kHelpBoxTextWidth,
                          [&painter](std::string_view t) { return painter.width(kHelpBoxText, t); });

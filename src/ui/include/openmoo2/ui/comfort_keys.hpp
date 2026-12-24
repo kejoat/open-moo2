@@ -77,6 +77,9 @@ struct KeyHelp {
     std::string_view english;
     std::string_view german;
     bool ComfortFeatures::* on = nullptr;
+    // The action whose keys the line names (KeyAction::id); empty = found by the keys themselves. A name that is no
+    // action of the player's own keys keeps the line as it is (#883).
+    std::string_view action = {};
 };
 [[nodiscard]] std::span<const KeyHelp> key_help() noexcept;
 

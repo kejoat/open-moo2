@@ -30,6 +30,8 @@ inline constexpr std::string_view kKeyPageName = "key-page";
 // A key as the player reads it: "Umschalt + Tab".
 [[nodiscard]] std::string shown_key(const KeyChord& chord, Language language);
 // The key column of a line of the list of keys (comfort_keys' KeyHelp) with the player's own keys in it.
-[[nodiscard]] std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language);
+// `action_id` is the line's KeyHelp::action.
+[[nodiscard]] std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language,
+                                          std::string_view action_id = {});
 
 }  // namespace openmoo2::ui

@@ -225,6 +225,22 @@ TEST_CASE("keys: the list of keys shows the player's own", "[ui][keys]") {
     CHECK(ui::bound_help_keys("F5 / F9", keys, Language::english) == "-");
 }
 
+TEST_CASE("keys: the leaders screen's own letters stay in the list of keys (#883)", "[ui][keys]") {
+    KeyBindings keys;
+    keys.keys[action("fleet_none")] = {key_f(5), KeyChord{}};
+    keys.keys[action("fleet_class")] = {key_f(7), KeyChord{}};
+    // The key column of the line that begins with these words.
+    const auto column = [&](std::string_view meaning) {
+        const auto lines = ui::key_help();
+        const auto line = std::ranges::find_if(lines, [&](const auto& l) { return l.english.starts_with(meaning); });
+        REQUIRE(line != lines.end());
+        return ui::bound_help_keys(line->keys_english, keys, Language::english, line->action);
+    };
+    CHECK(column("Leaders, wide") == "N / K");
+    CHECK(column("Fleet: mark all") == "A / F5");
+    CHECK(column("Fleet: armed") == "W / F7");
+}
+
 TEST_CASE("keys: the page takes a new key, refuses the fixed ones and resets", "[ui][keys]") {
     KeyBindings last;
     int changes = 0;
