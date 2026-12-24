@@ -45,6 +45,13 @@ One command per line, `#` starts a comment, blank lines are ignored.
 | `at <tick> press <x> <y> [button]`, `at <tick> release <x> <y> [button]` | mouse move and press / move and release: a button held for some ticks (drawn pressed), a drag (with `move` in between) |
 | `at <tick> move <x> <y>` | move the mouse only (hover) |
 | `at <tick> wheel <x> <y> <rows>` | mouse wheel at the pixel (#197): positive rows scroll up, negative down, 1..100 rows |
+| `at <tick> close` | close the program's window as the player does (#576), see below |
+
+**`close`** runs the same code as a click on the window's X: the running game is saved in slot 10 (`SAVE10.omsave`, Classic `SAVE10.GAM`; with
+`--auto-save-dir` there) and the program ends with exit code 0; what stands behind it in the script and later screenshots are left out. From the
+main menu nothing is saved. Because it writes a save, it needs `--save-dir` with a folder of the run's own: without the option, or with a folder inside the
+player's own one (`%APPDATA%\OpenMOO2`, Linux `~/.local/share/OpenMOO2`), also for `--auto-save-dir`, the program says so and ends with exit code 1
+before anything starts. All other headless runs still save nothing when they are closed (#556).
 
 Errors name file, line and value, e.g. `nav.txt:3: x must be a whole number 0..639, got '700'`. Example (open the
 first popup, look at it, go back):

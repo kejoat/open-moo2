@@ -14,7 +14,8 @@ How the original does it: [`../re/game-menu.md`](../re/game-menu.md). File forma
 
 It is created when the first game is saved. **A test run has no default folder** (#556): with `--headless`, `--frames`, `--input-script`,
 `--snap`, `--snap-at` or `--window-shot`, or with a video driver of SDL that shows nothing (`SDL_VIDEO_DRIVER=dummy` or `offscreen`), the program neither
-lists nor writes saves without `--save-dir`, also not when its window is closed. One function decides it for all of the player's folders
+lists nor writes saves without `--save-dir`, also not when its window is closed. A headless run saves on closing only by the script command `close`
+([`../tools/input-script.md`](../tools/input-script.md)), which needs a `--save-dir` outside the player's own folder. One function decides it for all of the player's folders
 (`run_by_machine`, `app/options.hpp`; [`../configuration.md`](../configuration.md) "Test runs").
 
 **The original's folder is never written to.** A folder that holds the original's archives or its program is refused as a save folder with a

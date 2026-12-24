@@ -4145,6 +4145,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             return 1;
         }
         script = std::move(*loaded);
+        if (script.closes_window()) {
+            if (const std::string problem = script_close_problem(options); !problem.empty()) {
+                report_error(std::format("{}: {}", options.input_script, problem));
+                return 1;
+            }
+        }
     }
     if (frame_limit == 0 && (!script.events.empty() || !options.snap_at.empty() || !options.window_shot.empty())) {
         // A scripted run without --frames ends one frame after its last event or screenshot.
@@ -4738,6 +4744,17 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     ui::TickPacer pacer{tick_length};
     std::int64_t frame = 0;
     bool running = true;
+    // The window was closed, by the player or by a script: no time for a question, so the game goes to the auto-save
+    // slot as when the player leaves through the menu.
+    const auto close_window = [&](bool may_save) {
+        OPENMOO2_LOG_DEBUG("app", "the window is closed: in game={}, may save={}", session.in_game, may_save);
+        if (may_save && session.in_game) {
+            if (const std::string err = write_auto_save(session); !err.empty()) {
+                report_error(std::format("the game could not be saved: {}", err));
+            }
+        }
+        running = false;
+    };
     while (running && (frame_limit == 0 || frame < frame_limit)) {
         if (options.test_crash) {  // the hidden test option only (#451)
             OPENMOO2_LOG_INFO("app", "--test-crash: crashing now on purpose, a crash report follows");
@@ -4747,15 +4764,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         for (const platform::Event& e : window.poll_events()) {
             switch (e.type) {
                 case platform::EventType::quit:
-                    // The window was closed: no time for a question, so the game goes to the auto-save slot as when
-                    // the player leaves through the menu. A test run without a folder of its own saves nothing (#556).
-                    if (!options.headless && session.in_game &&
-                        !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
-                        if (const std::string err = write_auto_save(session); !err.empty()) {
-                            report_error(std::format("the game could not be saved: {}", err));
-                        }
-                    }
-                    running = false;
+                    // A test run without a folder of its own saves nothing (#556).
+                    close_window(!options.headless && !(run_by_machine(options) && session.save_dir.empty() &&
+                                                        session.auto_save_dir.empty()));
                     break;
                 case platform::EventType::key_down:
                     deliver_key(key_event(e.key, e.modifiers));
@@ -4807,7 +4818,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         // Scripted input of this tick, through the same path as the translated platform events.
         while (next_event < script.events.size() && script.events[next_event].tick <= frame) {
-            ui::InputEvent scripted = script.events[next_event++].event;
+            const ScriptedEvent& next = script.events[next_event++];
+            if (next.close_window) {  // checked at the start: the folder is the run's own (#576)
+                close_window(true);
+                continue;
+            }
+            ui::InputEvent scripted = next.event;
             if (scripted.type != ui::InputEvent::Type::key_down) {
                 // Like a platform mouse event: the pointer appears at the scripted position.
                 const render::Point o = origin();

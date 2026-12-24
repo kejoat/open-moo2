@@ -75,6 +75,18 @@ TEST_CASE("input script: errors name file, line and value", "[app][input-script]
     CHECK(error_of("at 1 key a b\n") == "s.txt:1: 'key' takes one key name");
 }
 
+TEST_CASE("input script: close is a command of its own (#576)", "[app][input-script]") {
+    const auto s = app::parse_input_script("at 9 close\nat 2 key escape\n", "s.txt");
+    REQUIRE(s);
+    REQUIRE(s->events.size() == 2);
+    CHECK_FALSE(s->events[0].close_window);
+    CHECK(s->events[1].close_window);
+    CHECK(s->events[1].tick == 9);
+    CHECK(s->closes_window());
+    CHECK_FALSE(app::parse_input_script("at 2 key escape\n", "s.txt")->closes_window());
+    CHECK(error_of("at 1 close now\n") == "s.txt:1: 'close' takes nothing more");
+}
+
 TEST_CASE("input script: a missing file is an error naming it", "[app][input-script]") {
     const auto r = app::load_input_script("no-such-script.txt");
     REQUIRE_FALSE(r);

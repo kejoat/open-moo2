@@ -139,6 +139,10 @@ std::string parse_point(std::string_view x, std::string_view y, render::Size are
 
 }  // namespace
 
+bool InputScript::closes_window() const noexcept {
+    return std::ranges::any_of(events, &ScriptedEvent::close_window);
+}
+
 // Reads the lines "at <tick> <command> ..."; a click becomes move, press and release.
 Expected<InputScript, std::string> parse_input_script(std::string_view text, std::string_view source,
                                                       render::Size area) {
@@ -207,8 +211,13 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             se.event.type = ui::InputEvent::Type::mouse_wheel;
             se.event.button = ui::MouseButton::middle;
             se.event.wheel = rows;
+        } else if (cmd == "close") {
+            if (w.size() != 3) {
+                err = "'close' takes nothing more";
+            }
+            se.close_window = true;
         } else {
-            return fail(std::format("unknown command '{}' (key, click, press, release, move, wheel)", cmd));
+            return fail(std::format("unknown command '{}' (key, click, press, release, move, wheel, close)", cmd));
         }
         if (!err.empty()) {
             return fail(err);

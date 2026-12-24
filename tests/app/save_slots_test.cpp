@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -407,6 +408,78 @@ TEST_CASE("leaving the program saves the running game in slot 10; Continue and L
         g.session.save_dir.clear();
         CHECK(app::leave_program(g.options, g.session).kind == ui::Transition::Kind::quit);
     }
+}
+
+// Runs the whole program on the game's start save with an input script; `save_dir` as given on the command line.
+int run_script(const Game& g, const std::string& text, bool classic, const std::string& save_dir,
+               const std::string& auto_save_dir = {}) {
+    const fs::path script = g.data / "script.txt";
+    std::ofstream(script, std::ios::binary) << text;
+    app::Options o;
+    o.headless = true;
+    o.mute = true;
+    o.skip_intro = true;
+    o.window_size = {640, 480};
+    o.presentation = classic ? app::Presentation::classic : app::Presentation::modern;
+    o.data_dir = g.options.data_dir;
+    o.load = g.options.load;
+    o.rules_dir = (fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules").string();
+    o.input_script = script.string();
+    o.save_dir = save_dir;
+    o.auto_save_dir = auto_save_dir;
+    return app::run(o);
+}
+
+TEST_CASE("a script closes the window as the player does: the game goes to slot 10 (#576)", "[app][saves]") {
+    const bool classic = GENERATE(false, true);
+    const Game g = running_game(classic ? "openmoo2-script-close-c" : "openmoo2-script-close",
+                                classic ? save::SidecarMode::classic : save::SidecarMode::modern);
+    const fs::path file = classic ? "SAVE10.GAM" : "SAVE10.omsave";
+    SECTION("saved in the folder of the run, and it loads") {
+        CHECK(run_script(g, "at 5 close\nat 9 key escape\n", classic, g.root.string()) == 0);
+        const app::SaveSlot slot = app::read_save_slot(g.root / file, app::kAutoSaveSlot);
+        CHECK(slot.state == app::SlotState::ready);
+        CHECK(slot.name == "(Auto Save)");
+        CHECK(slot.stardate_x10 == 35001);
+    }
+    SECTION("--auto-save-dir takes slot 10") {
+        const fs::path other = g.root.parent_path() / "auto";
+        fs::remove_all(other);
+        CHECK(run_script(g, "at 5 close\n", classic, g.root.string(), other.string()) == 0);
+        CHECK(fs::exists(other / file));
+        CHECK_FALSE(fs::exists(g.root / file));
+    }
+    SECTION("without the command nothing is saved") {
+        CHECK(run_script(g, "at 5 move 1 1\n", classic, g.root.string()) == 0);
+        CHECK_FALSE(fs::exists(g.root));
+    }
+    SECTION("refused without a folder") {
+        CHECK(run_script(g, "at 5 close\n", classic, "") == 1);
+        CHECK(run_script(g, "at 5 close\n", classic, "", g.root.string()) == 1);
+        CHECK_FALSE(fs::exists(g.root));
+    }
+}
+
+// Only asks: no program runs with these folders.
+TEST_CASE("the command close never saves into the player's own folder (#576)", "[app][saves]") {
+    app::Options o;
+    CHECK(app::script_close_problem(o).find("--save-dir") != std::string::npos);
+    const fs::path players = app::default_saves_dir();
+    REQUIRE_FALSE(players.empty());
+    const fs::path own = test::unique_root("openmoo2-close-own");
+    const auto refused = [&](const fs::path& save, const fs::path& auto_save = {}) {
+        o.save_dir = content::to_utf8(save);
+        o.auto_save_dir = content::to_utf8(auto_save);
+        return !app::script_close_problem(o).empty();
+    };
+    CHECK_FALSE(refused(own));
+    CHECK_FALSE(refused(own, own / "auto"));
+    CHECK_FALSE(refused("some-folder"));
+    CHECK(refused(players));
+    CHECK(refused(players.parent_path()));
+    CHECK(refused(players / "deeper" / "still"));
+    CHECK(refused(players / ".." / "other"));
+    CHECK(refused(own, players));
 }
 
 TEST_CASE("saves: the list reads the kind of game from the header, network games are marked", "[app][saves]") {

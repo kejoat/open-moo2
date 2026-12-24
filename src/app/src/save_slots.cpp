@@ -337,6 +337,36 @@ std::string save_folder_problem(const fs::path& dir) {
     return {};
 }
 
+std::string script_close_problem(const Options& options) {
+    if (options.save_dir.empty()) {
+        return "the command 'close' of an input script saves the game and needs a folder of its own (--save-dir DIR)";
+    }
+    const fs::path players = default_saves_dir().parent_path();
+    if (players.empty()) {
+        return {};
+    }
+    const auto plain = [](const fs::path& p) { return content::to_upper_ascii(content::to_utf8(p)); };
+    std::error_code ec;
+    const std::string players_name = plain(fs::weakly_canonical(players, ec));
+    for (const std::string& given : {options.save_dir, options.auto_save_dir}) {
+        if (given.empty()) {
+            continue;
+        }
+        // The folder itself and every one above it: the player's may not be among them, under no other name either.
+        fs::path at = fs::weakly_canonical(fs::absolute(content::from_utf8(given), ec), ec);
+        for (;; at = at.parent_path()) {
+            if (fs::equivalent(at, players, ec) || plain(at) == players_name) {
+                return std::format(
+                    "the command 'close' of an input script never saves into the player's own folder, got '{}'", given);
+            }
+            if (at == at.parent_path()) {
+                break;
+            }
+        }
+    }
+    return {};
+}
+
 SaveSlot read_save_slot(const fs::path& file, int number) {
     SaveSlot slot;
     slot.number = number;
