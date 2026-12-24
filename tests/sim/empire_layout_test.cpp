@@ -107,6 +107,30 @@ TEST_CASE("empire layout: with 13 empires no two codes are the same", "[sim][emp
     CHECK_FALSE(lay.people_of_empire(lay.android()));
 }
 
+TEST_CASE("empire layout: every side has a bit of its own in a mask of all sides", "[sim][empires]") {
+    for (int side = 0; side < 15; ++side) {  // layout 1: the owner code itself
+        CHECK(kLayout8.side_index(side) == side);
+        CHECK(kLayout8.side_at(side) == side);
+    }
+    for (const EmpireLayout& lay : {kLayout8, kLayout13}) {
+        std::uint32_t all = 0;
+        for (int n = 0; n < lay.sides(); ++n) {
+            const int side = lay.side_at(n);
+            CHECK(lay.side_index(side) == n);
+            CHECK((all & lay.side_bit(side)) == 0);
+            all |= lay.side_bit(side);
+            CHECK(lay.any_empire(lay.side_bit(side)) == lay.empire(side));
+            CHECK(lay.any_special(lay.side_bit(side)) == lay.special(side));
+        }
+        CHECK(all == (1U << lay.sides()) - 1U);
+        for (const int none : {-1, lay.special_base + kSpecialOwners, 127}) {
+            CHECK(lay.side_index(none) == -1);
+            CHECK(lay.side_bit(none) == 0);
+        }
+    }
+    CHECK(kLayout13.side_bit(13) == 0);  // between the empires and the others
+}
+
 TEST_CASE("empire layout: the player table tells the layout", "[sim][empires]") {
     CHECK(layout_of(RecordTable(kPlayerRecord, 8)).slots == 8);
     CHECK(layout_of(RecordTable(kPlayerRecord, 4)).slots == 8);
