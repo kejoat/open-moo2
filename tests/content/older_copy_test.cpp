@@ -15,6 +15,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/prepared.hpp"
 #include "openmoo2/content/source.hpp"
+#include "openmoo2/content/warnings.hpp"
 
 namespace fs = std::filesystem;
 namespace c = openmoo2::content;
@@ -146,6 +147,56 @@ TEST_CASE("older copy: the English patch makes the English texts those of 1.31, 
     CHECK_FALSE(has_note(de, "note-german-old"));
     CHECK(has_note(de, "note-patched-english-old"));
     CHECK_FALSE(has_note(en, "note-patched-english-old"));
+}
+
+TEST_CASE("German 1.31 copy: its English texts are the 1.30 ones, the English patch gives the 1.31 ones",
+          "[content][patch][older]") {
+    // As the German store copy: official 1.31 German texts beside the older English string table and help (#628).
+    const o::Files german = o::laid_over(o::cd_131(), {{"HESTRNGS.LBX", 3},
+                                                       {"HELP.LBX", 3},
+                                                       {"IFONTS.LBX", 9},
+                                                       {"INSTALL.LBX", 9},
+                                                       {"FILEDATA.LBX", 9},
+                                                       {"HGSTRNGS.LBX", 9},
+                                                       {"GER_HELP.LBX", 9}});
+    c::EditionTable table = o::table();
+    const std::uint32_t bit = std::uint32_t{1} << table.profiles.size();
+    table.profiles.push_back({"digital-1.31-de", "Made-up German 1.31", "de", "1.30", false, ""});
+    for (const auto& [name, variant] : german) {
+        const std::string b = o::bytes(name, variant);
+        const std::string sha = openmoo2::sha256_hex(b);
+        const auto row =
+            std::ranges::find_if(table.files, [&](const c::KnownFile& f) { return f.name == name && f.sha256 == sha; });
+        if (row == table.files.end()) {
+            table.files.push_back({name, b.size(), sha, bit});
+        } else {
+            row->mask |= bit;
+        }
+        if (name == "HESTRNGS.LBX" || name == "HELP.LBX") {
+            CHECK_FALSE(c::is_german_131_text(table, name, sha));
+            CHECK_FALSE(c::is_official_131_text(table, name, sha));
+        }
+        if (name == "HGSTRNGS.LBX" || name == "GER_HELP.LBX") {
+            CHECK(c::is_german_131_text(table, name, sha));
+        }
+    }
+    const fs::path root = o::scratch("german-131");
+    o::make_folder(root / "game", german);
+    const c::ImportResult alone = c::import_data(options_for(root, root / "game"), table);
+    CHECK(alone.detection.edition_id == "digital-1.31-de");
+    CHECK(alone.english_texts == "1.30");
+    CHECK(alone.german_texts == "1.31");
+    CHECK(alone.classic_texts_warning);
+    // No word about it in a German game; it still comes when English is played.
+    CHECK_FALSE(c::take_classic_texts_warning(root / "data", c::UiLanguage::de).has_value());
+    CHECK(c::take_classic_texts_warning(root / "data", c::UiLanguage::en).has_value());
+    fs::remove_all(root / "data");
+    o::make_zip(root / "en.zip", o::patch_en());
+    const c::ImportResult patched = c::import_data(options_for(root, root / "game", {root / "en.zip"}), table);
+    CHECK(patched.english_texts == "1.31");
+    CHECK_FALSE(patched.classic_texts_warning);
+    CHECK(patched.german_texts == "1.31");
+    CHECK(patched.text_files_replaced == std::vector<std::string>{"HELP.LBX", "HESTRNGS.LBX"});
 }
 
 TEST_CASE("older copy: a patch that does not fit, is changed or is unknown is named and not laid over",

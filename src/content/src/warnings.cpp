@@ -68,14 +68,15 @@ std::string classic_texts_warning_text(UiLanguage language, std::string_view eng
     if (language == UiLanguage::de) {
         return std::format(
             "Hinweis zum Classic-Modus: Die englischen Texte deiner Spieldaten sind die Version {}, nicht die "
-            "offiziellen der Version 1.31 (eine französische oder deutsche Box-CD enthält noch die alten). Classic "
+            "offiziellen der Version 1.31 (französische und deutsche Ausgaben enthalten noch die alten). Classic "
             "ist auf 1.31 ausgelegt. Für die genauen 1.31-Texte importiere zusätzlich den offiziellen "
             "Patch 1.31 (Englisch) als weitere Quelle, oder eine englische 1.31-Installation (GOG, Steam).",
             english_texts);
     }
     return std::format(
-        "Classic mode notice: the English texts of your game data are version {}, not the official 1.31 ones (a "
-        "French or German box CD still carries the older ones). Classic mode is built for 1.31. To get the exact 1.31 "
+        "Classic mode notice: the English texts of your game data are version {}, not the official 1.31 ones "
+        "(French and German releases still carry the older ones). Classic mode is built for 1.31. To get the exact "
+        "1.31 "
         "texts, import the official 1.31 patch (English) as an additional source, or an English 1.31 install (GOG, "
         "Steam).",
         english_texts);
@@ -108,6 +109,12 @@ std::optional<std::string> take_classic_texts_warning(const fs::path& data_dir, 
         return std::nullopt;
     }
     if (fs::exists(marker, ec)) {
+        return std::nullopt;
+    }
+    // A German game on data with German texts shows no English one (#628): nothing to say, and nothing to remember,
+    // so that the notice still comes when English is played.
+    if (language == UiLanguage::de && fs::exists(data_dir / "HGSTRNGS.LBX", ec)) {
+        OPENMOO2_LOG_DEBUG("content", "no Classic text warning: the German texts are played");
         return std::nullopt;
     }
     std::ofstream out(marker, std::ios::binary | std::ios::trunc);

@@ -141,6 +141,10 @@ std::span<const std::string_view> german_text_files() noexcept {
 }
 
 bool is_german_131_text(const EditionTable& table, std::string_view name, std::string_view sha256) {
+    // Only the German text files: the German 1.31 edition still carries the 1.30 English ones (#628).
+    if (std::ranges::find(kGermanTextFiles, name) == kGermanTextFiles.end()) {
+        return false;
+    }
     for (const KnownFile& f : table.files) {
         if (f.name != name || f.sha256 != sha256) {
             continue;

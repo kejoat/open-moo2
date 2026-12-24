@@ -154,7 +154,8 @@ using FileFn = std::function<void(std::string_view name)>;
 // True when `sha256` is the hash of `name` in an edition whose English texts are the official 1.31 ones.
 [[nodiscard]] bool is_english_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);
 
-// Same for the German text files (the hash occurs in the German digital data or the German 1.31 patch).
+// Same for the two German text files (german_text_files(); any other name is false): the hash occurs in the German
+// digital data or the German 1.31 patch.
 [[nodiscard]] bool is_german_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);
 // is_english_131_text or is_german_131_text.
 [[nodiscard]] bool is_official_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);
