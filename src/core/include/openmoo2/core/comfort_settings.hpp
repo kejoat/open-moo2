@@ -95,7 +95,8 @@ enum class Language : unsigned char { english, german };
 
 // Widescreen (#164, #438, docs/design/widescreen.md, tall-screens.md), Modern only: off = the 640x480 screen with bars;
 // crisp = screens as wide and high as the window at a whole-number scale, where that adds few enough rows; fill =
-// always 480 rows as high as the window.
+// always 480 rows as high as the window. The default is for new players; a file without the line means crisp, the
+// default until 2026-12-25 (silent_file_config, #1055).
 enum class Widescreen : unsigned char { off, crisp, fill };
 
 struct ComfortSettings {
@@ -121,7 +122,7 @@ struct ComfortSettings {
     int tutorial_step = 0;
     AccessSettings access{};
     KeyBindings keys{};  // the player's own keys (#299)            // Modern: accessibility (#297), all off by default
-    Widescreen widescreen = Widescreen::crisp;
+    Widescreen widescreen = Widescreen::fill;
     // The rules of the player's last new game, per mode, offered again in the next Rules window (open-decisions A1):
     // the word of a preset, or ids, with a minus before those left out (sim/remembered_rules.hpp, #1027); an empty list
     // = "None". Unset = never chosen: the mode's default preset. This only pre-selects; the rules of a game are still

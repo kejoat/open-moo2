@@ -107,8 +107,13 @@ TEST_CASE("tall map: no more rows are today's layout, more rows only move and ne
             CHECK(now.w == was.w);
             CHECK(now.h == was.h);
             const bool value = std::ranges::find(ui::kValueBoxes, field) != ui::kValueBoxes.end();
-            CHECK(now.y - was.y == (field == ui::kGameButton ? 0 : (value ? rows / 2 : rows)));
+            // The five boxes stay below the stardate, the rows are free below them (#1055).
+            CHECK(now.y - was.y == (field == ui::kGameButton || value ? 0 : rows));
         }
+        CHECK(l.moved({580, 33}).y == 33);  // the stardate
+        const render::Rect research = l.place(ui::kValueBoxes.back());
+        CHECK(l.place(ui::kTurnButton).y - (research.y + research.h) ==
+              flat.place(ui::kTurnButton).y - (flat.place(ui::kValueBoxes.back()).y + research.h) + rows);
         for (const ui::PictureZone& zone : l.zones()) {  // all parts get the same number of rows
             CHECK(ui::row_shift(zone.inserts, 479) == rows);
         }

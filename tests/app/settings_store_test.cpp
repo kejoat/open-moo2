@@ -49,6 +49,35 @@ TEST_CASE("configuration store: a missing file gives the defaults without a warn
     CHECK_FALSE(l.found);
     CHECK(l.warnings.empty());
     CHECK(l.config == PlayerConfig{});
+    CHECK(l.config.comfort.widescreen == Widescreen::fill);  // a new player (#1055)
+}
+
+TEST_CASE("configuration store: only a new player gets the new preset of widescreen (#1055)", "[app][config]") {
+    const auto dir = test::unique_root("config-widescreen");
+    // The first start writes the file with it.
+    const app::ConfigLocation fresh{.file = dir / "new" / "openmoo2.ini"};
+    CHECK(app::create_config(fresh).problems.empty());
+    CHECK(read(fresh.file).find("\nwidescreen = fill\n") != std::string::npos);
+    CHECK(app::load_config(fresh.file).config.comfort.widescreen == Widescreen::fill);
+    // A file with the line, without it, empty, and one that is no text.
+    const auto file = dir / "openmoo2.ini";
+    const std::string no_text("\x01\x00\x02\x00", 4);
+    for (const std::string& text :
+         {std::string{"widescreen = crisp\n"}, std::string{"music_volume = 30\n"}, std::string{}, no_text}) {
+        write(file, text);
+        CHECK(app::load_config(file).config.comfort.widescreen == Widescreen::crisp);
+    }
+    // Saving another setting writes the line with what counted.
+    write(file, "music_volume = 30\n");
+    ComfortSettings s = app::load_config(file).config.comfort;
+    s.music_volume = 70;
+    CHECK(app::save_settings(file, s).empty());
+    CHECK(read(file).find("\nwidescreen = crisp\n") != std::string::npos);
+    // The settings of an older place come along.
+    const app::ConfigLocation moved{.file = dir / "moved" / "openmoo2.ini", .older = {dir / "older.ini"}};
+    write(dir / "older.ini", "music_volume = 30\n");
+    CHECK(app::create_config(moved).problems.empty());
+    CHECK(app::load_config(moved.file).config.comfort.widescreen == Widescreen::crisp);
 }
 
 TEST_CASE("configuration store: saving creates the folder and reads back", "[app][config]") {

@@ -226,6 +226,7 @@ LoadedConfig load_config(const fs::path& file) {
         return out;
     }
     out.found = true;
+    out.config = silent_file_config();  // also when it cannot be read: the player is not a new one
     const std::optional<std::string> text = read_text(file);
     if (!text) {
         out.warnings.push_back(std::format("cannot read '{}'; the default settings are used", content::to_utf8(file)));
