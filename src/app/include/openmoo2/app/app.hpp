@@ -41,6 +41,7 @@
 #include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/race_rules.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -349,7 +350,8 @@ struct Session {
     bool rules_choice_pending = false;
     // Language of the remake's own windows and the player's remembered rule choice per mode (#194, comfort settings
     // `language`, `last_rules_*`). `remember_rules` is called when the Rules window is accepted: it stores the choice
-    // in the settings (and writes the file when there is one). Unset in tests: nothing is remembered.
+    // in the settings (and writes the file when there is one). Unset in tests: nothing is remembered. All three hold
+    // the words of sim/remembered_rules.hpp, never a plain list of what is on: read them with remembered_choice().
     Language language = Language::english;
     bool language_chosen = false;  // else open_assets() takes the language of the data
     std::optional<std::vector<std::string>> last_rules_classic{};
@@ -605,6 +607,8 @@ using PrepareCampaign = std::function<Expected<std::shared_ptr<const CampaignGam
 [[nodiscard]] std::span<const std::string> active_rule_options(const Session& session);
 // What the Rules window before a new game of this mode starts with: the last choice, else the recommended ones.
 [[nodiscard]] std::vector<std::string> remembered_rules(const Session& session, sim::RuleMode mode);
+// The same with the recommended ones that an own choice does not know yet (#1027).
+[[nodiscard]] sim::RememberedRules remembered_choice(const Session& session, sim::RuleMode mode);
 
 // Loader of video clips from the data folder: reads the file `NAME.LBX` (any letter case) whole and opens it as a clip
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.

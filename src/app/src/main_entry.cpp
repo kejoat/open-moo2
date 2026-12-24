@@ -107,6 +107,7 @@ std::string short_rules(std::string_view list, sim::RuleMode mode) {
         at = comma + 1;
     }
     const auto registry = sim::rule_option_registry();
+    ids = sim::read_remembered(registry, mode, ids).enabled;
     const sim::RulePreset preset = sim::detect_preset(registry, mode, ids);
     if (preset != sim::RulePreset::custom) {
         return std::format("preset {}", sim::to_string(preset));

@@ -391,3 +391,31 @@ TEST_CASE("rules screen: another language, chosen with F10, counts at once, also
     galaxy->handle(up);
     CHECK(galaxy->language() == Language::english);
 }
+
+TEST_CASE("rules screen: a line tells what is new since the player's own choice until it is on (#1027)",
+          "[ui][rules]") {
+    Fixture f(RuleMode::remake, {"fix.area.b"});
+    CHECK(f.screen->newer_note().empty());
+    f.screen->set_newer({"fix.area.a", "opt.area.c"});
+    CHECK(f.screen->newer_note() ==
+          "2 entries are new since your last choice. \"Recommended\" switches all of them on.");
+    f.screen->toggle(kA);
+    CHECK(f.screen->newer_note() == "1 entry is new since your last choice. \"Recommended\" switches it on.");
+    f.screen->toggle(kA);
+    f.screen->set_preset(RulePreset::recommended);
+    CHECK(f.screen->newer_note().empty());
+    // German, and Accept hands over the choice as it is: nothing new is switched on by itself.
+    Language now = Language::german;
+    std::vector<std::string> accepted;
+    ui::RulesScreen german(
+        nullptr, std::span<const RuleOptionDef>{kReg}, RuleMode::remake, {"fix.area.b"},
+        [&accepted](const std::vector<std::string>& v) {
+            accepted = v;
+            return ui::Transition::stay();
+        },
+        now);
+    german.set_newer({"fix.area.a"});
+    CHECK(german.newer_note() == "1 Eintrag ist neu seit deiner letzten Auswahl. \"Empfohlen\" schaltet ihn ein.");
+    german.handle(key(ui::Key::enter));
+    CHECK(accepted == std::vector<std::string>{"fix.area.b"});
+}

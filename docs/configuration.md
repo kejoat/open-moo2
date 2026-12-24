@@ -57,7 +57,8 @@ What the command line says is never written into the file.
   user's folder ([`design/display.md`](design/display.md)). `start_as`, `monitor`, `resolution` and `window_size` here win over it unless they
   say `auto`. What you choose in the settings (F10) counts at the next start in any case: a line that names a value gets the new one.
 - **Rules and bug fixes** are chosen in the Rules window before a new game and are kept in its save. The lines `last_rules_...` only fill in that
-  window for the next new game; the comment above them lists every id.
+  window for the next new game; the comment above them lists every id. `recommended` stays recommended after an update, with the new repairs; an
+  own choice stays as it is, and the window says when there is something new.
 - **`fullscreen = false`** in a file of an older version is the old default and is passed over; `fullscreen = true` still counts.
   The setting is now `start_as`.
 - **Not in this file**, because it is no setting: the place of the window and whether it is maximized (`window.ini`), the hall of fame
@@ -310,14 +311,16 @@ voice_volume = 100
 #  * opt.ui.refit_price_shown: Refit price in the choice
 #    opt.view.cloaked_ships_stay_hidden: Cloaked ships stay hidden on the map
 
-# The rules of your last new Remake game, offered again before the next one: ids of the list above. No line =
-# the recommended ones, an empty value = none of them.
-# Values: ids with commas between them.
+# The rules of your last new Remake game, offered again before the next one: the name of a preset, or your own
+# choice: ids of the list above, with a minus before the recommended ones you leave out. No line =
+# recommended.
+# Values: recommended, none, or ids with commas between them.
 #last_rules_remake =
 
-# The rules of your last new Classic game, offered again before the next one: ids of the list above. No line =
-# the recommended ones, an empty value = none of them.
-# Values: ids with commas between them.
+# The rules of your last new Classic game, offered again before the next one: the name of a preset, or your
+# own choice: ids of the list above, with a minus before the recommended ones you leave out. No line =
+# recommended.
+# Values: recommended, all, none, or ids with commas between them.
 #last_rules_classic =
 
 # --- Battles ---

@@ -296,8 +296,9 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     const auto registry = sim::rule_option_registry();
     // A copy: BACK returns to the options screen with the number chosen there.
     const auto empires = room ? std::make_shared<sim::EmpireRoom>(*room) : nullptr;
+    sim::RememberedRules remembered = remembered_choice(session, mode);
     auto window = std::make_unique<ui::RulesScreen>(
-        std::move(*rules_art), registry, mode, remembered_rules(session, mode),
+        std::move(*rules_art), registry, mode, std::move(remembered.enabled),
         [&options, &session, accepted, humans, mode, registry,
          empires](const std::vector<std::string>& chosen) -> ui::Transition {
             auto valid = sim::validate_rule_options(registry, mode, chosen);
@@ -314,7 +315,8 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
                 return ids;
             }());
             if (session.remember_rules) {
-                session.remember_rules(mode == sim::RuleMode::classic, session.new_game_rule_options);
+                session.remember_rules(mode == sim::RuleMode::classic,
+                                       sim::remembered_form(registry, mode, session.new_game_rule_options));
             }
             sim::NewGameSettings settings = accepted;
             if (empires) {
@@ -332,6 +334,7 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
             return choose_race(options, session, settings, humans);
         },
         session.language);
+    window->set_newer(std::move(remembered.newer));
     window->offer_galaxy_settings(empires, accepted.galaxy_size);  // Remake only (#169)
     window->follow_language([&session] { return session.language; });
     return ui::Transition::push(std::move(window));
@@ -609,20 +612,23 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
     return std::unique_ptr<ui::Screen>{std::move(menu)};
 }
 
-// The last choice of this mode is offered again (#194); ids that no longer exist or cannot be enabled any more are
-// dropped, and the default preset is the fallback.
-std::vector<std::string> remembered_rules(const Session& session, sim::RuleMode mode) {
+// The last choice of this mode is offered again (#194, #1027); ids that no longer exist or cannot be enabled any more
+// are dropped, and the default preset is the fallback.
+sim::RememberedRules remembered_choice(const Session& session, sim::RuleMode mode) {
     const auto registry = sim::rule_option_registry();
     const auto& remembered = mode == sim::RuleMode::classic ? session.last_rules_classic : session.last_rules_remake;
     if (!remembered) {
-        return sim::preset_options(registry, mode, sim::default_preset(mode));
+        return {.enabled = sim::preset_options(registry, mode, sim::default_preset(mode))};
     }
-    std::size_t dropped = 0;
-    std::vector<std::string> out = sim::sanitize_rule_options(registry, mode, *remembered, &dropped);
-    if (dropped > 0) {
-        OPENMOO2_LOG_DEBUG("app", "remembered rule choice: {} option(s) no longer available were dropped", dropped);
+    sim::RememberedRules out = sim::read_remembered(registry, mode, *remembered);
+    if (out.dropped > 0) {
+        OPENMOO2_LOG_DEBUG("app", "remembered rule choice: {} option(s) no longer available were dropped", out.dropped);
     }
     return out;
+}
+
+std::vector<std::string> remembered_rules(const Session& session, sim::RuleMode mode) {
+    return remembered_choice(session, mode).enabled;
 }
 
 // The new-game options screen; after it the rules window, then the race selection.

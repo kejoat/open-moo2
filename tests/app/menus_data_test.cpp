@@ -17,10 +17,12 @@
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/options_screen.hpp"
+#include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -247,4 +249,71 @@ TEST_CASE("menus: Classic has the original's and nothing of ours (needs MOO2_LBX
     CHECK(app::menu_tooltip(*p.stack.top(), {450, 260}, Language::english).empty());
     auto list = app::open_load_list(p.options, p.session);
     REQUIRE(list);
+}
+
+// A settings file of an older version holds "Recommended" as the list it was then. The next new game gets today's, and
+// the file the word; an own choice stays, and the window tells what is new.
+TEST_CASE("menus: after an update the next new game still starts with what was chosen (#1027, needs MOO2_LBX_DIR)",
+          "[app][menus][rules][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    using Ids = std::vector<std::string>;
+    const Ids old_recommended{"fix.design.miniaturization_loop", "fix.popup.colony_ship_count",
+                              "fix.research.ai_pick_nothing_finishable", "fix.research.chain_self_loop",
+                              "fix.specials.claimed_system_keeps_planets"};
+    const Ids old_own{"fix.design.miniaturization_loop"};
+    const auto registry = sim::rule_option_registry();
+    for (const bool classic : {false, true}) {
+        for (const bool own : {false, true}) {
+            INFO("classic " << classic << ", own choice " << own);
+            const sim::RuleMode mode = classic ? sim::RuleMode::classic : sim::RuleMode::remake;
+            const Ids now = own ? old_own : sim::preset_options(registry, mode, sim::RulePreset::recommended);
+            Program p(dir, classic);
+            auto& kept = classic ? p.session.last_rules_classic : p.session.last_rules_remake;
+            kept = own ? old_own : old_recommended;
+            p.session.remember_rules = [&](bool of_classic, const Ids& words) {
+                CHECK(of_classic == classic);
+                kept = words;
+            };
+            const auto wait = [&p] {
+                for (int n = 0; n < 60; ++n) {
+                    p.stack.tick();
+                }
+            };
+            p.key('n');
+            wait();
+            REQUIRE(p.top() == "new-game-options");
+            ui::InputEvent accept;  // the button of the game's own window
+            accept.pos = {480, 403};
+            accept.button = ui::MouseButton::left;
+            for (const auto type :
+                 {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                accept.type = type;
+                p.stack.handle(accept);
+            }
+            wait();
+            REQUIRE(p.top() == "rules");
+            const auto* window = dynamic_cast<const ui::RulesScreen*>(p.stack.top());
+            REQUIRE(window != nullptr);
+            CHECK(window->state().enabled == now);
+            CHECK(window->newer_note().empty() == !own);
+            p.stack.handle(press(ui::Key::enter));
+            CHECK(p.session.new_game_rule_options == now);
+            REQUIRE(kept);
+            CHECK(*kept == sim::remembered_form(registry, mode, now));
+            CHECK((*kept == Ids{"recommended"}) == !own);
+        }
+    }
+    // The list behind the page of the settings keeps the same words.
+    Program p(dir, false);
+    p.session.last_rules_remake = old_recommended;
+    Ids kept;
+    auto list =
+        app::open_rules_of_settings(p.session, ui::RulesPage::fixes, [&kept](const Ids& words) { kept = words; });
+    REQUIRE(list.has_value());
+    (*list)->handle(press(ui::Key::enter));
+    CHECK(kept == Ids{"recommended"});
+    CHECK(p.session.last_rules_remake == Ids{"recommended"});
 }
