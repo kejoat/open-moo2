@@ -1,0 +1,56 @@
+--- a/src/lfunc.c
++++ b/src/lfunc.c
+@@ -234,6 +234,8 @@
+   while (L->tbclist.p >= level) {  /* traverse tbc's down to that level */
+     StkId tbc = L->tbclist.p;  /* get variable index */
+     poptbclist(L);  /* remove it from list */
++    if (G(L)->ending) continue;  /* OpenMOO2: nothing of the script runs after its end */
++    openmoo2_lua_match_steps(L, 1);  /* OpenMOO2: thousands of C functions have no hook that ends them */
+     prepcallclosemth(L, tbc, status, yy);  /* close variable */
+     level = restorestack(L, levelrel);
+   }
+--- a/src/lgc.c
++++ b/src/lgc.c
+@@ -1787,6 +1787,7 @@
+   global_State *g = G(L);
+   lua_assert(!g->gcemergency);
+   g->gcemergency = cast_byte(isemergency);  /* set flag */
++  g->fullgcs++;
+   switch (g->gckind) {
+     case KGC_GENMINOR: fullgen(L, g); break;
+     case KGC_INC: fullinc(L, g); break;
+--- a/src/lmem.c
++++ b/src/lmem.c
+@@ -55,7 +55,9 @@
+ ** 'gcstopem' is true, because then the interpreter is in the middle of
+ ** a collection step.
+ */
+-#define cantryagain(g)	(completestate(g) && !g->gcstopem)
++/* OpenMOO2: no collection for a script that is over, it would cost some
++** milliseconds for every refused request */
++#define cantryagain(g)	(completestate(g) && !g->gcstopem && !g->ending)
+ 
+ 
+ 
+--- a/src/lstate.c
++++ b/src/lstate.c
+@@ -366,6 +366,8 @@
+   g->gckind = KGC_INC;
+   g->gcstopem = 0;
+   g->gcemergency = 0;
++  g->ending = 0;
++  g->fullgcs = 0;
+   g->finobj = g->tobefnz = g->fixedgc = NULL;
+   g->firstold1 = g->survival = g->old1 = g->reallyold = NULL;
+   g->finobjsur = g->finobjold1 = g->finobjrold = NULL;
+--- a/src/lstate.h
++++ b/src/lstate.h
+@@ -342,6 +342,8 @@
+   lu_byte gcstopem;  /* stops emergency collections */
+   lu_byte gcstp;  /* control whether GC is running */
+   lu_byte gcemergency;  /* true if this is an emergency collection */
++  lu_byte ending;  /* OpenMOO2: the script is over (openmoo2_lua_end) */
++  size_t fullgcs;  /* OpenMOO2: number of full collections */
+   GCObject *allgc;  /* list of all collectable objects */
+   GCObject **sweepgc;  /* current position of sweep in list */
+   GCObject *finobj;  /* list of collectable objects with finalizers */

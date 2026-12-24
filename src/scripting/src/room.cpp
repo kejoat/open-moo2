@@ -85,8 +85,8 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
             if (too_long && room.abort_ == Fault::none) {
                 room.refused_string_ = length;
             }
-            if (retry) {
-                room.refusal_pending_ = false;  // collecting garbage did not help: final
+            if (room.refusal_pending_) {
+                room.end(Fault::memory);  // collecting garbage did not help, or Lua has given up on the first one
             } else if (room.abort_ == Fault::none) {
                 room.abort_ = Fault::memory;
                 room.refusal_pending_ = true;
@@ -115,10 +115,27 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
         if (retry) {
             room.abort_ = Fault::none;
             room.refused_string_ = 0;
+            room.refusal_pending_ = false;
+        } else {
+            room.end(Fault::memory);
         }
-        room.refusal_pending_ = false;
     }
     return block;
+}
+
+// The script is over for this reason, whatever it catches. The hook comes after every instruction from now on, and Lua
+// does no more work for the script: it must not cost anything after its end (#947).
+void Room::end(Fault fault) noexcept {
+    abort_ = fault;
+    refusal_pending_ = false;
+    if (lua_ != nullptr) {
+        lua_sethook(lua_, count_hook, LUA_MASKCOUNT, 1);
+        openmoo2_lua_end(lua_);
+    }
+}
+
+std::size_t Room::full_collections() const noexcept {
+    return openmoo2_lua_full_collections(lua_);
 }
 
 void Room::add_silently(std::uint64_t amount) noexcept {
@@ -139,11 +156,11 @@ void Room::add_bytes_silently(std::uint64_t bytes) noexcept {
 }
 
 void Room::raise_abort(lua_State* lua) {
-    // From now on after every instruction: a pcall of the script that catches the end runs one more instruction at
-    // most before the next one. Hooks stay on, else a message handler would run uncounted.
-    lua_sethook(lua, count_hook, LUA_MASKCOUNT, 1);
+    // A pcall of the script that catches the end runs one more instruction at most before the next one. Hooks stay on,
+    // else a message handler would run uncounted.
+    end(abort_);
     openmoo2_lua_allow_hooks(lua);
-    refusal_pending_ = false;
+    lua_checkstack(lua, 1);  // one more value fits in any case, this only tells Lua so
     lua_rawgeti(lua, LUA_REGISTRYINDEX, abort_message_ref_);
     lua_error(lua);
     std::abort();  // not reached: lua_error does not return
@@ -207,7 +224,13 @@ struct Room::Tracing {
 // Notes where the script was; the error itself stays as it is.
 int Room::message_handler(lua_State* lua) {
     Room& room = of(lua);
-    room.refusal_pending_ = false;  // an error travels: a refusal that is still open is final
+    if (room.refusal_pending_) {
+        room.end(Fault::memory);  // an error travels: a refusal that is still open is final
+    }
+    // Only for the first error: thousands of variables that are closed after it can make one each.
+    if (std::exchange(room.traced_, true)) {
+        return 1;
+    }
     {
         const Tracing tracing(room);
         luaL_traceback(lua, lua, nullptr, 1);
@@ -290,6 +313,7 @@ EngineResult Room::protect(const Block& block) {
         return {.fault = Fault::error, .message = "the script has already ended"};
     }
     traceback_.clear();
+    traced_ = false;
     hurried_ = false;
     lua_sethook(lua_, count_hook, LUA_MASKCOUNT, kHookInterval);
     lua_pushcfunction(lua_, message_handler);
