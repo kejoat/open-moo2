@@ -46,7 +46,7 @@ Counts used by every limit (`count_kind`): leaders of one kind whose employer is
 
 The turn driver calls, in this order (relative to each other): the AI's offer decisions and rescues followed by the AI's
 assignment of idle leaders (both turn step 11, section 11), then the other turn steps, then the experience pass, the timers
-and **last, once per empire, empire 0 first, the offer roll**. The human's pending offer is shown at the end of the turn (a popup); rejecting it leaves the
+and **last, once per empire, empire 0 first, the offer roll**. The order gives no advantage: each draw is an even choice among the free records (*verified* oracle, 2026-12-24, 6,000 turns, #652). The human's pending offer is shown at the end of the turn (a popup); rejecting it leaves the
 leader offered (status 4), accepting pays the cost and hires.
 
 ## 3. The offer roll (empire p, once per turn)
@@ -147,7 +147,7 @@ pairs (plain / improved). **Role** is what the consumers do (section number of t
 
 | idx | word, mask | value | pts | role |
 |---|---|---|---|---|
-| 0 | common 0x01 | 20 | 2 | asked by the AI wish list and by the mind control rule: a leader with it at the star keeps its colonies from being taken over (0xC6052). It hunts no spies: that pass asks for 0x02 only |
+| 0 | common 0x01 | 20 | 2 | asked by the AI wish list and by the mind control rule: a leader with it at the star keeps its colonies from being taken over (0xC6052). It hunts no spies: that pass asks for 0x02 twice (*verified* oracle, 2026-12-24, #652: 0 of 6,000 turns), so the plain skill has no use of its own |
 | 1 | common 0x02 | 30 | 4 | spy hunting: 3 x (level + 1) percent per turn to uncover an enemy spy ([`espionage.md`](espionage.md)) |
 | 2, 3 | common 0x04, 0x08 | 20, 30 | - | commando: ground combat attack (level + 1) x 2 / x 3 ([`combat.md`](combat.md) 7c) |
 | 4, 5 | common 0x10, 0x20 | 100, 150 | 1, 2 | diplomatic bonus: 10 x (level + 1) or 15 x (level + 1) added to the answer score of an AI that deals with the empire ([`diplomacy.md`](diplomacy.md), callee 0xE5E09) |
@@ -179,6 +179,12 @@ pairs (plain / improved). **Role** is what the consumers do (section number of t
 (Where a row says "+(level + 1) x N" for colony skills the formula is the one of [`economy.md`](economy.md); the table's value
 column is the number the routines divide by 10.) Entries with the same mask in several words are different skills: the mask is
 tested against the common word for kind 0 and the special word for kinds 1 and 2.
+
+**Travelling leaders (#652, *verified* oracle 2026-12-24):** a leader on the way (+0x37 > 0) is not loaded into a battle (0x4954A). When their ship is captured
+nobody touches them: the ship keeps the leader and changes its owner, and after the travel the new owner has the skills, while employer and upkeep stay.
+**Speed:** +0x6C (speed) and +0x6B (no nebula stop) are written with the order only; a navigation officer who joins, leaves or rises under way changes nothing
+until the next order. **Discovery:** the window of the offer comes before the discovery of a star (0xFE63E); an accepted or put-off offer that fills the fourth place sends
+the marooned hero into the pool (0x97F8D).
 
 ## 10. Verification
 
