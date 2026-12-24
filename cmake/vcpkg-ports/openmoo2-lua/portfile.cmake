@@ -26,6 +26,7 @@
 #   lparser-searches      the compiler reports searches through names, labels and jumps, and ends at the limit
 #   lcode-fixed-keys      the compiler uses fixed values instead of addresses as keys, else the count of instructions
 #                         differs from run to run
+#   lstate-ending         when a script is over, nothing of it runs any more and its memory is not collected again
 # A known fault of 5.5.1 (www.lua.org/bugs.html, number 9), repaired in our own words:
 #   lapi-message-memory   no memory for the text of an error is a memory error, not a message made of wrong values
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
@@ -56,6 +57,7 @@ vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES
     lfunc-upvalue-search.patch
     lparser-searches.patch
     lapi-message-memory.patch
+    lstate-ending.patch
 )
 
 file(COPY
