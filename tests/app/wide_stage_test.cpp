@@ -12,7 +12,9 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/council_screen.hpp"
+#include "openmoo2/ui/human_answer_screen.hpp"
 #include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/news_screen.hpp"
@@ -284,66 +286,180 @@ TEST_CASE("widescreen: a painting is surrounded by its mirror image, which gets 
     CHECK(app::mirror_brightness(5000) == 0);
 }
 
-TEST_CASE("height of the canvas: a painting goes on above and below, or only below", "[app][tall]") {
+TEST_CASE("widescreen: a painting is never repeated above or below (#617)", "[app][wide][tall]") {
     ui::Surface surface;
     formats::Vga6Palette grey{};
     for (std::size_t i = 0; i < 64; ++i) {
         grey[i] = {static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i)};
     }
     surface.set_palette(grey);
-    render::Framebuffer8 painting({640, 480}, 63);
-    painting.fill_rect({0, 10, 640, 1}, 0);  // a dark line in row 10, and one twenty rows from the lower edge
-    painting.fill_rect({0, 459, 640, 1}, 0);
+    const render::Framebuffer8 painting({640, 480}, 63);
+    content::DataFiles files(test::make_galaxy_data("openmoo2-wide-stage-rows"));
+    ui::Assets assets(files);
+    ui::Backdrop backdrop;
+    backdrop.load(assets);
+    // Only a window higher than 4:3 (or --canvas-height) has more than 480 rows: the star field, darker at the
+    // painting.
     app::WideStage stage;
-    const auto red = [&](std::int32_t y) {
-        const render::Rgba32Image& p = stage.compose(surface, {640, 600}, nullptr, 10, std::nullopt);
-        return int{p.bytes[static_cast<std::size_t>(y) * p.pitch()]};
+    const render::Rgba32Image& p = stage.compose(surface, {960, 600}, &backdrop, 10, std::nullopt, &painting);
+    const auto red = [&p](std::int32_t x, std::int32_t y) {
+        return int{p.bytes[static_cast<std::size_t>(y) * p.pitch() + static_cast<std::size_t>(x) * 4]};
     };
-    CHECK(red(0) == 0);  // no painting: black
-    const auto column = [&](bool at_top) {
-        const render::Rgba32Image& p = stage.compose(surface, {640, 600}, nullptr, 10, std::nullopt, &painting, at_top);
-        std::vector<int> out;
-        for (std::int32_t y = 0; y < 600; ++y) {
-            out.push_back(int{p.bytes[static_cast<std::size_t>(y) * p.pitch()]});
-        }
-        return out;
-    };
-    // The surface is dark, so all light comes from the mirror image.
-    const std::vector<int> middle = column(false);
-    CHECK(middle[59] == 255);
-    CHECK(middle[49] == 0);  // the mirrored line
-    CHECK(middle[60] == 0);
-    CHECK(middle[539] == 0);
-    CHECK(middle[540] == 255);
-    CHECK(middle[560] == 0);
-    CHECK(middle[0] < middle[48]);
-    const std::vector<int> top = column(true);
-    CHECK(top[0] == 0);  // the painting itself begins here
-    CHECK(top[479] == 0);
-    CHECK(top[480] == 255);
-    CHECK(top[500] == 0);
-    CHECK(top[599] < top[501]);
-    CHECK(top[599] > 0);
-    // The pointer finds the painting where it is drawn; other pictures stay in the middle.
-    CHECK(app::picture_origin({960, 600}, {640, 480}, true) == render::Point{160, 0});
-    CHECK(app::picture_origin({960, 600}, {640, 480}) == render::Point{160, 60});
+    CHECK(red(159, 60) == 255);  // the mirror image begins and ends with the painting's rows
+    CHECK(red(159, 539) == 255);
+    CHECK(red(160, 60) == 0);  // the surface is dark
+    for (const std::int32_t x : {159, 400, 800}) {
+        CAPTURE(x);
+        CHECK(red(x, 59) < 40);
+        CHECK(red(x, 540) < 40);
+    }
+    // Without a star field: black.
+    app::WideStage plain;
+    const render::Rgba32Image& q = plain.compose(surface, {960, 600}, nullptr, 10, std::nullopt, &painting);
+    CHECK(int{q.bytes[static_cast<std::size_t>(59) * q.pitch() + 159 * 4]} == 0);
+    CHECK(int{q.bytes[static_cast<std::size_t>(60) * q.pitch() + 159 * 4]} == 255);
 }
 
-TEST_CASE("height of the canvas: the council and the news stand at the top, the audience in the middle",
-          "[app][tall]") {
-    const auto at_top = [](std::unique_ptr<ui::Screen> screen) {
+namespace {
+
+// The scenes of "The painted scenes" in docs/design/widescreen.md, without pictures.
+std::vector<std::unique_ptr<ui::Screen>> painted_scenes() {
+    std::vector<std::unique_ptr<ui::Screen>> out;
+    out.push_back(std::make_unique<ui::CouncilScreen>(sim::CouncilView{}, std::make_shared<ui::CouncilArt>(),
+                                                      ui::CouncilScreen::Outcome{}, ui::CouncilScreen::Done{}));
+    out.push_back(std::make_unique<ui::AudienceScreen>(sim::AudienceView{}, std::make_shared<ui::AudienceArt>()));
+    out.push_back(std::make_unique<ui::HumanAnswerScreen>(sim::AudienceView{}, std::make_shared<ui::AudienceArt>(),
+                                                          std::string{}, render::Point{}, ui::HumanAnswer{}));
+    out.push_back(std::make_unique<ui::NewsScreen>(std::make_shared<ui::NewsArt>(), true));
+    out.push_back(std::make_unique<ui::InvaderRoomScreen>(std::make_shared<ui::InvaderRoomArt>()));
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("widescreen: the painted scenes fill the height of every window (#617)", "[app][scaling][wide][tall]") {
+    app::Options player;
+    app::Options step9;  // the canvas with more rows, for all other screens
+    step9.headless = true;
+    step9.canvas_from_window = true;
+    app::Options classic;
+    classic.presentation = app::Presentation::classic;
+    for (auto& scene : painted_scenes()) {
+        CAPTURE(std::string{scene->name()});
         ui::ScreenStack stack;
-        stack.set_canvas({960, 600});
-        stack.push(std::move(screen));
-        return stack.side_picture_at_top();
-    };
-    CHECK_FALSE(ui::ScreenStack{}.side_picture_at_top());
-    CHECK(at_top(std::make_unique<ui::NewsScreen>(std::make_shared<ui::NewsArt>(), true)));
-    CHECK(at_top(std::make_unique<ui::CouncilScreen>(sim::CouncilView{}, std::make_shared<ui::CouncilArt>(),
-                                                     ui::CouncilScreen::Outcome{}, ui::CouncilScreen::Done{})));
-    CHECK_FALSE(at_top(std::make_unique<ui::InvaderRoomScreen>(std::make_shared<ui::InvaderRoomArt>())));
-    // As one of several screens in a row (the end of a turn).
+        stack.push(std::move(scene));
+        REQUIRE(stack.fills_height());
+        REQUIRE(stack.side_picture() != nullptr);
+        for (const render::Size window :
+             {render::Size{854, 480}, render::Size{1280, 720}, render::Size{1366, 768}, render::Size{1920, 1080},
+              render::Size{1920, 1200}, render::Size{1680, 1050}, render::Size{2560, 1440}, render::Size{3440, 1440},
+              render::Size{2560, 1080}, render::Size{3840, 2160}}) {
+            CAPTURE(window.w, window.h);
+            for (const app::Options& o : {player, step9}) {
+                const render::Presentation p =
+                    render::compute_presentation(window, app::run_scaling(o, Widescreen::crisp, stack.fills_height()));
+                CHECK(p.logical.h == 480);
+                CHECK(p.dest.y == 0);
+                CHECK(p.dest.h == window.h);
+                CHECK(p.dest.w >= window.w);
+                stack.set_canvas(app::wide_canvas(o, Widescreen::crisp, p));
+                CHECK(stack.picture_size() == render::Size{640, 480});
+                // The mouse finds every pixel of the painting where it is drawn: corners and a menu row.
+                const render::Point at = app::picture_origin(p.logical, stack.picture_size());
+                CHECK(at.y == 0);
+                for (const render::Point q : {render::Point{0, 0}, render::Point{639, 0}, render::Point{0, 479},
+                                              render::Point{639, 479}, render::Point{320, 440}}) {
+                    const render::Point shown = render::logical_to_window(p, {q.x + at.x, q.y + at.y});
+                    const render::Point back = render::window_to_logical(p, shown);
+                    CHECK(render::Point{back.x - at.x, back.y - at.y} == q);
+                }
+            }
+            // Classic and the setting "off" keep their scale.
+            CHECK(render::compute_presentation(window, app::run_scaling(classic, Widescreen::fill, true)) ==
+                  layout(classic, Widescreen::fill, window));
+            CHECK(render::compute_presentation(window, app::run_scaling(player, Widescreen::off, true)) ==
+                  layout(player, Widescreen::off, window));
+        }
+    }
+    // As one of several screens in a row.
     std::vector<ui::ScreenChain::Stage> stages;
     stages.emplace_back([] { return std::make_unique<ui::NewsScreen>(std::make_shared<ui::NewsArt>(), true); });
-    CHECK(at_top(std::make_unique<ui::ScreenChain>(std::move(stages))));
+    ui::ScreenStack chain;
+    chain.push(std::make_unique<ui::ScreenChain>(std::move(stages)));
+    CHECK(chain.fills_height());
+    CHECK(chain.side_picture() != nullptr);
+}
+
+TEST_CASE("widescreen: where the scale changes, the way in and out of a scene is black (#617)", "[app][wide][tall]") {
+    // A full screen that is no scene; a key opens nothing.
+    struct Plain final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "plain"; }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+        void draw(ui::Surface&) override {}
+    };
+    struct Box final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "box"; }
+        [[nodiscard]] bool opaque() const noexcept override { return false; }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::pop(); }
+        void draw(ui::Surface&) override {}
+    };
+    // Ticks through a fade; the scale (fills_height) may change only right after a black picture.
+    const auto fade = [](ui::ScreenStack& stack) {
+        int ticks = 0;
+        for (; stack.fading() && ticks < 100; ++ticks) {
+            const bool before = stack.fills_height();
+            const std::int32_t level = stack.fade_level();
+            stack.tick();
+            if (stack.fills_height() != before) {
+                CHECK(level == 0);
+            }
+        }
+        return ticks;
+    };
+    const auto room = [] { return std::make_unique<ui::InvaderRoomScreen>(std::make_shared<ui::InvaderRoomArt>()); };
+    ui::InputEvent key;
+    key.key = ui::Key::space;
+
+    ui::ScreenStack stack;
+    stack.set_scene_fades(true);
+    stack.push(std::make_unique<Plain>());
+    stack.request(ui::Transition::push(room()));
+    CHECK(stack.fading());
+    CHECK_FALSE(stack.fills_height());
+    CHECK(fade(stack) > 10);
+    CHECK(stack.fills_height());
+    CHECK(stack.fade_level() == 10);  // the scene stands there at once, as the audience does
+    // A box over the scene and a second scene change no scale.
+    stack.request(ui::Transition::push(std::make_unique<Box>()));
+    CHECK_FALSE(stack.fading());
+    CHECK(stack.fills_height());
+    stack.handle(key);
+    CHECK_FALSE(stack.fading());
+    stack.request(ui::Transition::replace(room()));
+    CHECK_FALSE(stack.fading());
+    // The way out.
+    stack.handle(key);
+    CHECK(stack.fading());
+    CHECK(stack.fills_height());
+    CHECK(fade(stack) > 10);
+    CHECK(stack.top()->name() == "plain");
+    CHECK_FALSE(stack.fills_height());
+    // Other full screens keep their hard cut.
+    stack.request(ui::Transition::push(std::make_unique<Plain>()));
+    CHECK_FALSE(stack.fading());
+
+    // Fades switched off, or a window with one scale for all (also Classic): at once.
+    for (const bool switched_off : {true, false}) {
+        CAPTURE(switched_off);
+        ui::ScreenStack at_once;
+        at_once.set_scene_fades(switched_off);
+        at_once.set_fade_speed(switched_off ? 0 : 100);
+        at_once.push(std::make_unique<Plain>());
+        at_once.request(ui::Transition::push(room()));
+        CHECK_FALSE(at_once.fading());
+        CHECK(at_once.fills_height());
+        at_once.handle(key);
+        CHECK_FALSE(at_once.fading());
+        CHECK_FALSE(at_once.fills_height());
+    }
 }

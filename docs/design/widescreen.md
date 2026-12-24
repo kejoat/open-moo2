@@ -60,7 +60,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
 - Between the two: a screen with `Screen::sides()` draws at 640x480 in the middle, but its background goes on to the edges of
-  the canvas ("The screens of a new game"); a scene with `Screen::side_picture()` is surrounded by its own mirror image
+  the canvas ("The screens of a new game"); a scene with `Screen::side_picture()` has its own mirror image at both sides
   instead of the star field ("The painted scenes").
 - A **popup over a wide screen** is not changed: the screen stack gives it a 640x480 frame of the surface (copied out, drawn
   by the popup, copied back), so its coordinates, clip rectangles and blending stay the original's. The stack
@@ -477,7 +477,7 @@ monitor with the menu stands at the right edge, where its arm is fixed. `ui/menu
   distance from the painting: a wider window shows more of the same one. It is computed once a run for 1280 columns on another thread, while the
   videos run; the 8-bit canvas gets the nearest colours the painting uses. Each width then only puts the parts together. A release build takes about 125 ms for the space (one core, 2026-12-23) and 4 to 12 ms for each new width.
 - **Scale:** the menu and its load list fill the whole height (`Screen::fills_height()`): 854x480 at 1920x1080, 768x480 at 1920x1200, a whole number
-  where one fits exactly (2560x1440). Every other screen keeps its scale. The scale follows the visible screen, so it changes while the fade
+  where one fits exactly (2560x1440). The painted scenes do the same; every other screen keeps its scale. The scale follows the visible screen, so it changes while the fade
   is black; with fades switched off the jump is seen. The pointer keeps its place in the window.
 - **Credits (#530), Remake only, at every size:** the original draws them only in the rows 298 to 422, so its lines are cut in empty
   space above the frame (row 445) and its device (row 432). The Remake lets each line rise from behind both: what the frame covers is
@@ -513,8 +513,20 @@ More rows than 480: [`tall-screens.md`](tall-screens.md) "What step 8 built".
 
 ## The painted scenes
 
-Council, audience (also the answer of a second human), news studio and the invaders' room. The painting keeps its size. At both sides stands
-its **mirror image, which gets dark**: full light beside the painting, black after 240 pixels (`app::mirror_brightness`). The axis is hardly seen,
+Council, audience (also the answer of a second human), news studio and the invaders' room. Remake only.
+
+**Height (#617, decision S74):** the painting is enlarged with its own proportions until it reaches the top and the bottom of the window
+(`Screen::fills_height()`, as the main menu): by 2.25 instead of 2 at 1920x1080, 4.5 instead of 4 at 3840x2160; nothing changes
+where the other screens fill the height too (2560x1440, 1280x720, today also 1920x1200). It always has 480 rows, so texts, heads, banners, clicks and help keep their places.
+Nothing is repeated above or below; only a window higher than 4:3 has rows left there, with the star field.
+
+**Way in and out:** the scale changes with the screen, so it has to happen while the picture is black. Audience, answer and news fade out as in the
+original; what follows stands there at once (the map after the news fades in). Council and invaders' room open and close with a hard cut in the original: where
+the scale differs, and only there, the Remake lets the old picture fade out first (0.3 s, `ScreenStack::set_scene_fades`). With fades switched off
+the jump is seen together with the change of the picture. Boxes over a scene change no scale.
+
+**Sides:** at the left and right stands the painting's
+**mirror image, which gets dark**: full light beside the painting, black after 240 pixels (`app::mirror_brightness`). The axis is hardly seen,
 because both sides are equal there: in the council it becomes the corner of a pillar, in the audience the slanting beams meet like a vault.
 It is made from the bare painting of the moment (`Screen::side_picture`), without texts, heads and banners, in RGB with the screen's palette; so
 flickering light and fades go on at the sides. The news studio's wall screen is cut off by the painting's edge; its mirror image would be a

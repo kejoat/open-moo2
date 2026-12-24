@@ -267,6 +267,7 @@ public:
     }
     void draw(Surface& surface) override;
     [[nodiscard]] const render::Framebuffer8* side_picture() const override;
+    [[nodiscard]] bool fills_height() const noexcept override { return true; }
     // The theme of the other empire's race (standard races 0..12 = themes 1..13; any other race has none).
     [[nodiscard]] int music_theme() const noexcept override { return view_.race < 13 ? view_.race + 1 : 0; }
 

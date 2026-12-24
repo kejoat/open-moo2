@@ -30,9 +30,8 @@ namespace openmoo2::app {
 [[nodiscard]] render::Size wide_canvas(const Options& options, Widescreen setting,
                                        const render::Presentation& presentation) noexcept;
 
-// Top-left corner of a picture in the middle of a stage, or with `at_top` at its upper edge
-// (ui::Screen::side_picture_at_top).
-[[nodiscard]] render::Point picture_origin(render::Size stage, render::Size picture, bool at_top = false) noexcept;
+// Top-left corner of a picture in the middle of a stage.
+[[nodiscard]] render::Point picture_origin(render::Size stage, render::Size picture) noexcept;
 
 // Brightness in percent of a mirrored painting `distance` pixels away from the painting (1 = beside it): it begins in
 // full light, so the edge between the two is not seen, and is dark before the figures in the painting's middle come
@@ -48,12 +47,12 @@ public:
         render::Point at{};  // stage pixel
     };
     // `fade_level` 0..10 as ScreenStack::fade_level(); `backdrop` null = black around the screen. With `side` (the bare
-    // painting of a scene, as large as the surface) its mirror image takes the place of the backdrop. `at_top` as in
-    // picture_origin().
+    // painting of a scene, as large as the surface) its mirror image stands at the left and right instead; rows above
+    // and below it (a window higher than 4:3) keep the backdrop.
     [[nodiscard]] const render::Rgba32Image& compose(const ui::Surface& surface, render::Size stage,
                                                      ui::Backdrop* backdrop, std::int32_t fade_level,
                                                      const std::optional<Pointer>& pointer,
-                                                     const render::Framebuffer8* side = nullptr, bool at_top = false);
+                                                     const render::Framebuffer8* side = nullptr);
 
 private:
     render::Framebuffer8 canvas_;
