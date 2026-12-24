@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The run through a campaign and its lines in a save (run.hpp).
+#include "openmoo2/campaign/run.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <format>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::campaign {
+namespace {
+
+constexpr std::array<std::string_view, 4> kMedals{"none", "bronze", "silver", "gold"};
+constexpr std::array<std::string_view, 3> kGoalStates{"open", "reached", "failed"};
+constexpr std::int64_t kHighest = 1'000'000'000'000;
+constexpr std::size_t kMostLines = 2000;
+
+// The words of a line when it has exactly `count` of them, else nothing.
+std::vector<std::string_view> words_of(std::string_view line, std::size_t count) {
+    std::vector<std::string_view> out;
+    while (!line.empty() && out.size() <= count) {
+        const std::size_t space = std::min(line.find(' '), line.size());
+        out.push_back(line.substr(0, space));
+        line.remove_prefix(std::min(space + 1, line.size()));
+    }
+    return out.size() == count ? out : std::vector<std::string_view>{};
+}
+
+bool to_number(std::string_view s, std::int64_t& out) {
+    const auto [end, error] = std::from_chars(s.data(), s.data() + s.size(), out);
+    return !s.empty() && error == std::errc{} && end == s.data() + s.size() && out >= -kHighest && out <= kHighest;
+}
+
+template <std::size_t N>
+std::optional<std::size_t> place_in(const std::array<std::string_view, N>& names, std::string_view name) {
+    const auto found = std::ranges::find(names, name);
+    return found == names.end() ? std::nullopt : std::optional{static_cast<std::size_t>(found - names.begin())};
+}
+
+// The first word of a line, which says what it is.
+std::string_view key_of(std::string_view line) {
+    return line.substr(0, std::min(line.find(' '), line.size()));
+}
+
+Unexpected<std::string> bad(std::string_view section, std::size_t line, std::string_view text) {
+    return Unexpected{std::format("{} line {}: \"{}\" is not valid", section, line + 1, log::untrusted(text, 80))};
+}
+
+// The result of a map in the line of a run.
+bool read_result(std::string_view line, MapResult& r) {
+    const auto w = words_of(line, 8);
+    if (w.empty() || !to_number(w[3], r.turns) || !to_number(w[4], r.attempts) || !to_number(w[5], r.points)) {
+        return false;
+    }
+    const auto medal = place_in(kMedals, w[6]);
+    const auto level = parse_level(w[7]);
+    if (!medal || !level) {
+        return false;
+    }
+    r.station = w[1];
+    r.result = w[2];
+    r.medal = static_cast<Medal>(*medal);
+    r.level = *level;
+    return true;
+}
+
+}  // namespace
+
+std::string_view to_string(Medal medal) noexcept {
+    return kMedals[static_cast<std::size_t>(medal) % kMedals.size()];
+}
+
+Run start_run(const Package& package, Level level, std::uint32_t seed) {
+    Run run{.campaign = package.campaign.id,
+            .version = package.campaign.version,
+            .sha256 = package.sha256,
+            .seed = seed,
+            .level = level,
+            .station = package.campaign.start};
+    for (const Variable& v : package.campaign.variables) {
+        run.variables.push_back(v.start);
+    }
+    return run;
+}
+
+std::uint32_t map_seed(const Run& run, const Station& station) noexcept {
+    if (station.map.seed) {
+        return *station.map.seed;
+    }
+    // FNV-1a over the seed of the run and the station's id.
+    std::uint32_t hash = 2166136261U;
+    const auto mix = [&hash](std::uint32_t byte) { hash = (hash ^ byte) * 16777619U; };
+    for (int k = 0; k < 4; ++k) {
+        mix((run.seed >> (8 * k)) & 0xFFU);
+    }
+    for (const char c : station.id) {
+        mix(static_cast<unsigned char>(c));
+    }
+    return hash;
+}
+
+sim::MissionState start_map(const Run& run, const sim::Mission& mission) {
+    return sim::start_mission(mission, run.variables);
+}
+
+std::string next_station(const Station& station, std::string_view result) {
+    for (const Link& link : station.map.links) {
+        const bool fits = link.on.empty() ? result != sim::kMissionLost : link.on == result;
+        if (fits) {
+            return link.to;
+        }
+    }
+    return {};
+}
+
+MapResult judge_map(const Run& run, const Station& station, const sim::Mission& mission, const sim::MissionState& state,
+                    std::int64_t turns) {
+    MapResult out{
+        .station = station.id, .result = state.result, .turns = turns, .attempts = run.attempts, .level = run.level};
+    bool optional_done = true;  // every optional goal that was shown
+    for (std::size_t i = 0; i < mission.goals.size() && i < state.goals.size(); ++i) {
+        const bool reached = state.goals[i].state == sim::GoalState::reached;
+        out.points += reached ? mission.goals[i].points : 0;
+        optional_done = optional_done && (mission.goals[i].required || reached || !state.goals[i].shown);
+    }
+    if (state.result == sim::kMissionLost) {
+        return out;
+    }
+    const std::int64_t silver = station.map.silver_turns.at(run.level), gold = station.map.gold_turns.at(run.level);
+    out.medal = gold > 0 && turns <= gold && optional_done ? Medal::gold
+                : silver > 0 && turns <= silver            ? Medal::silver
+                                                           : Medal::bronze;
+    if (silver > turns) {
+        constexpr std::int64_t kPerTurn = 2, kMostTurns = 50;
+        out.points += kPerTurn * std::min(silver - turns, kMostTurns);
+    }
+    return out;
+}
+
+Run after_map(const Run& run, const Station& station, const sim::MissionState& state, const MapResult& result) {
+    Run out = run;
+    const std::string next = next_station(station, result.result);
+    if (next.empty()) {
+        ++out.attempts;
+    } else {
+        out.results.push_back(result);
+        out.station = next;
+        out.attempts = 1;
+        out.variables = state.variables;
+    }
+    OPENMOO2_LOG_INFO("campaign", "map {} ended with {} after {} turns, attempt {}: on to {}", station.id,
+                      result.result, result.turns, run.attempts, next.empty() ? "the same map" : next);
+    return out;
+}
+
+Score score_of(const Run& run, const Ending& ending) {
+    static constexpr std::array<std::int64_t, kLevels> kPercent{80, 100, 130};
+    Score out;
+    Level lowest = run.results.empty() ? run.level : Level::hard;
+    for (const MapResult& r : run.results) {
+        out.maps += r.points;
+        out.turns += r.turns;
+        lowest = std::min(lowest, r.level);
+    }
+    out.ending = ending.points.at(run.level);
+    out.percent = kPercent[static_cast<std::size_t>(lowest)];
+    out.total = (out.maps + out.ending) * out.percent / 100;
+    return out;
+}
+
+// ---- lines of the save ----
+
+std::vector<std::string> run_lines(const Run& run) {
+    std::vector<std::string> out{
+        std::format("campaign {} {} {}", run.campaign, run.version, run.sha256),
+        std::format("seed {}", run.seed),
+        std::format("level {}", to_string(run.level)),
+        std::format("station {} {}", run.station, run.attempts),
+    };
+    for (const std::int64_t v : run.variables) {
+        out.push_back(std::format("variable {}", v));
+    }
+    for (const MapResult& r : run.results) {
+        out.push_back(std::format("result {} {} {} {} {} {} {}", r.station, r.result, r.turns, r.attempts, r.points,
+                                  to_string(r.medal), to_string(r.level)));
+    }
+    return out;
+}
+
+Expected<Run, std::string> parse_run(std::span<const std::string> lines) {
+    Run out;
+    if (lines.size() > kMostLines) {
+        return Unexpected{std::format("the campaign's run has {} lines, at most {}", lines.size(), kMostLines)};
+    }
+    bool campaign = false, seed = false, level = false, station = false;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::string_view line = lines[i];
+        const std::string_view key = key_of(line);
+        bool ok = false;
+        if (key == "campaign" && !campaign) {
+            if (const auto w = words_of(line, 4); !w.empty()) {
+                out.campaign = w[1];
+                out.version = w[2];
+                out.sha256 = w[3];
+                ok = campaign = true;
+            }
+        } else if (key == "seed" && !seed) {
+            constexpr std::int64_t kHighestSeed = 0xFFFFFFFFLL;
+            const auto w = words_of(line, 2);
+            std::int64_t n = 0;
+            if (!w.empty() && to_number(w[1], n) && n >= 0 && n <= kHighestSeed) {
+                out.seed = static_cast<std::uint32_t>(n);
+                ok = seed = true;
+            }
+        } else if (key == "level" && !level) {
+            const auto w = words_of(line, 2);
+            if (const auto found = w.empty() ? std::nullopt : parse_level(w[1])) {
+                out.level = *found;
+                ok = level = true;
+            }
+        } else if (key == "station" && !station) {
+            const auto w = words_of(line, 3);
+            if (!w.empty() && to_number(w[2], out.attempts) && out.attempts >= 1) {
+                out.station = w[1];
+                ok = station = true;
+            }
+        } else if (key == "variable") {
+            const auto w = words_of(line, 2);
+            std::int64_t n = 0;
+            if (!w.empty() && to_number(w[1], n)) {
+                out.variables.push_back(n);
+                ok = true;
+            }
+        } else if (key == "result") {
+            MapResult r;
+            if (read_result(line, r)) {
+                out.results.push_back(std::move(r));
+                ok = true;
+            }
+        }
+        if (!ok) {
+            return bad("run", i, line);
+        }
+    }
+    if (!campaign || !seed || !level || !station) {
+        return Unexpected{std::string{"the campaign's run is not complete"}};
+    }
+    return out;
+}
+
+std::vector<std::string> mission_lines(const sim::MissionState& state) {
+    std::vector<std::string> out;
+    for (const sim::GoalProgress& g : state.goals) {
+        out.push_back(std::format("goal {} {} {}", kGoalStates[static_cast<std::size_t>(g.state) % kGoalStates.size()],
+                                  g.shown ? 1 : 0, g.held));
+    }
+    for (const std::int64_t held : state.failures_held) {
+        out.push_back(std::format("failure {}", held));
+    }
+    for (const sim::TriggerProgress& t : state.triggers) {
+        out.push_back(std::format("event {} {}", t.times, t.last_turn));
+    }
+    for (const std::int64_t v : state.variables) {
+        out.push_back(std::format("variable {}", v));
+    }
+    if (!state.result.empty()) {
+        out.push_back(std::format("result {}", state.result));
+    }
+    return out;
+}
+
+Expected<sim::MissionState, std::string> parse_mission(std::span<const std::string> lines) {
+    sim::MissionState out;
+    if (lines.size() > kMostLines) {
+        return Unexpected{std::format("the campaign's map has {} lines, at most {}", lines.size(), kMostLines)};
+    }
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::string_view line = lines[i];
+        const std::string_view key = key_of(line);
+        bool ok = false;
+        if (key == "goal") {
+            const auto w = words_of(line, 4);
+            const auto state = w.empty() ? std::nullopt : place_in(kGoalStates, w[1]);
+            sim::GoalProgress g;
+            if (state && (w[2] == "0" || w[2] == "1") && to_number(w[3], g.held) && g.held >= 0) {
+                g.state = static_cast<sim::GoalState>(*state);
+                g.shown = w[2] == "1";
+                out.goals.push_back(g);
+                ok = true;
+            }
+        } else if (key == "failure" || key == "variable") {
+            const auto w = words_of(line, 2);
+            std::int64_t n = 0;
+            if (!w.empty() && to_number(w[1], n) && (key == "variable" || n >= 0)) {
+                (key == "failure" ? out.failures_held : out.variables).push_back(n);
+                ok = true;
+            }
+        } else if (key == "event") {
+            const auto w = words_of(line, 3);
+            sim::TriggerProgress t;
+            if (!w.empty() && to_number(w[1], t.times) && to_number(w[2], t.last_turn) && t.times >= 0) {
+                out.triggers.push_back(t);
+                ok = true;
+            }
+        } else if (key == "result" && out.result.empty()) {
+            if (const auto w = words_of(line, 2); !w.empty()) {
+                out.result = w[1];
+                ok = !out.result.empty();
+            }
+        }
+        if (!ok) {
+            return bad("map", i, line);
+        }
+    }
+    return out;
+}
+
+}  // namespace openmoo2::campaign

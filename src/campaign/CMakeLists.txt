@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+# campaign: single-player campaigns (docs/design/campaign.md, #620): the model of the author's files with its strict
+# reader and checks, the texts, the run from station to station. No SDL, no pictures.
+openmoo2_add_module(campaign SOURCES src/reader.cpp src/checks.cpp src/texts.cpp src/sentences.cpp src/package.cpp
+                    src/run.cpp
+                    DEPS openmoo2::core openmoo2::sim)

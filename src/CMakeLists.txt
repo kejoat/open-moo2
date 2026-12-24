@@ -9,6 +9,7 @@ add_subdirectory(formats)    # file formats; for now the 256-colour palette type
 add_subdirectory(sim)        # deterministic simulation (no I/O, no SDL)
 add_subdirectory(content)    # edition database, identification, importer
 add_subdirectory(save)       # original-format saves and the sidecar
+add_subdirectory(campaign)   # single-player campaigns: model, reader, run
 add_subdirectory(mods)       # data mods
 add_subdirectory(scripting)  # mod scripting
 add_subdirectory(render)     # indexed canvas, palette conversion, scaling rules (no SDL)

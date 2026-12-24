@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The run through a campaign: a small record and pure functions on it (docs/design/campaign.md section 3). Moving on
+// depends on the run, the campaign and what happened on the map only; nothing is drawn by lot. The lines of a save
+// (sections CAMP and MISN) are written and read here.
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/campaign/campaign.hpp"
+#include "openmoo2/campaign/package.hpp"
+#include "openmoo2/core/expected.hpp"
+
+namespace openmoo2::campaign {
+
+enum class Medal : std::uint8_t { none, bronze, silver, gold };
+[[nodiscard]] std::string_view to_string(Medal medal) noexcept;
+
+// What a map ended with.
+struct MapResult {
+    std::string station{};
+    std::string result{};  // "won", "lost" or a name of the author
+    std::int64_t turns = 0;
+    std::int64_t attempts = 1;
+    std::int64_t points = 0;
+    Medal medal = Medal::none;
+    Level level = Level::normal;
+    friend bool operator==(const MapResult&, const MapResult&) = default;
+};
+
+struct Run {
+    std::string campaign{}, version{}, sha256{};  // of the package the run was started with
+    std::uint32_t seed = 0;
+    Level level = Level::normal;
+    std::string station{};                  // where the player is
+    std::int64_t attempts = 1;              // at this map
+    std::vector<std::int64_t> variables{};  // one per variable, as they were when the station was entered
+    std::vector<MapResult> results{};       // the maps behind the player, in their order
+    friend bool operator==(const Run&, const Run&) = default;
+};
+
+[[nodiscard]] Run start_run(const Package& package, Level level, std::uint32_t seed);
+// The seed of the galaxy of a map: the author's, else one made from the run's seed and the station's id.
+[[nodiscard]] std::uint32_t map_seed(const Run& run, const Station& station) noexcept;
+
+// The state a map is started with, from the variables of the run.
+[[nodiscard]] sim::MissionState start_map(const Run& run, const sim::Mission& mission);
+
+// Where the result of the map leads: the station of the first link that fits; empty = the player tries again. A link
+// without "on" fits every result but a defeat.
+[[nodiscard]] std::string next_station(const Station& station, std::string_view result);
+// The points and the medal of a map that ended after `turns` turns.
+[[nodiscard]] MapResult judge_map(const Run& run, const Station& station, const sim::Mission& mission,
+                                  const sim::MissionState& state, std::int64_t turns);
+// The run after the map: at the next station with the variables as they are now, or at the same map with one attempt
+// more and the variables it was entered with.
+[[nodiscard]] Run after_map(const Run& run, const Station& station, const sim::MissionState& state,
+                            const MapResult& result);
+
+// The sum of the run at an ending: the points of the maps and of the ending, then 80, 100 or 130 % by the lowest level
+// that was played.
+struct Score {
+    std::int64_t maps = 0;
+    std::int64_t ending = 0;
+    std::int64_t percent = 100;
+    std::int64_t total = 0;
+    std::int64_t turns = 0;
+};
+[[nodiscard]] Score score_of(const Run& run, const Ending& ending);
+
+// ---- lines of the save ----
+[[nodiscard]] std::vector<std::string> run_lines(const Run& run);
+[[nodiscard]] Expected<Run, std::string> parse_run(std::span<const std::string> lines);
+[[nodiscard]] std::vector<std::string> mission_lines(const sim::MissionState& state);
+[[nodiscard]] Expected<sim::MissionState, std::string> parse_mission(std::span<const std::string> lines);
+
+}  // namespace openmoo2::campaign

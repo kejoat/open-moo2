@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// A single-player campaign as its author wrote it (docs/design/campaign.md, issue #620; Remake only): the model of
+// campaign.json, its strict reader with all checks, and the rules of a map made from it for the simulation.
+//
+// The files come from strangers: every size is limited, every mistake is a sentence with file, line, station and value,
+// and nothing in them can crash the program. What the format knows but this version cannot play yet (sequences,
+// choices, some conditions and effects) is refused with a sentence of its own.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/mission.hpp"
+
+namespace openmoo2::campaign {
+
+inline constexpr std::string_view kFormatName = "openmoo2-campaign";
+inline constexpr int kFormatMajor = 1;
+inline constexpr int kFormatMinor = 0;
+
+// Limits of design section 13.
+inline constexpr std::size_t kMaxStations = 200, kMaxVariables = 256, kMaxLinks = 16, kMaxGoals = 12, kMaxFailures = 12,
+                             kMaxTriggers = 200, kMaxPlaces = 64, kMaxEffects = 64, kMaxParts = 16,
+                             kMaxConditions = 1000, kMaxPages = 10, kMaxEpilogue = 30, kMaxEmpires = 8;
+inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
+inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
+inline constexpr std::size_t kMaxProblems = 50;  // the reader stops telling after so many
+
+// How hard the player wants it.
+enum class Level : std::uint8_t { easy, normal, hard };
+inline constexpr std::size_t kLevels = 3;
+[[nodiscard]] std::string_view to_string(Level level) noexcept;
+[[nodiscard]] std::optional<Level> parse_level(std::string_view name) noexcept;
+
+// A number, or one per level.
+struct Number {
+    std::array<std::int64_t, kLevels> values{};
+    [[nodiscard]] std::int64_t at(Level level) const noexcept { return values[static_cast<std::size_t>(level)]; }
+};
+[[nodiscard]] constexpr Number same_number(std::int64_t value) noexcept {
+    return {{value, value, value}};
+}
+
+// ---- the model; `line` = the line in campaign.json ----
+
+// A condition with the author's ids; the kinds are the simulation's.
+struct Condition {
+    sim::ConditionKind kind = sim::ConditionKind::all;
+    std::string who{}, whom{}, place{};
+    std::string ref{};  // the variable or the goal
+    int number = -1;
+    int hull = -1;
+    Number amount = same_number(1);
+    sim::GoalState state = sim::GoalState::reached;
+    sim::TreatyKind treaty = sim::TreatyKind::non_aggression;
+    std::vector<Condition> parts{};
+    std::uint32_t line = 0;
+};
+// An effect with the author's ids; the kinds are the orders of the simulation.
+struct Effect {
+    sim::CampaignOrderKind kind = sim::CampaignOrderKind::message;
+    std::string who{}, place{};
+    std::string ref{};   // the variable or the goal
+    std::string text{};  // the text key, or the name of the result
+    Number amount{};
+    sim::GoalState state = sim::GoalState::reached;
+    std::uint32_t line = 0;
+};
+
+struct Variable {
+    std::string id{};
+    bool counter = false;  // else a flag
+    std::int64_t min = 0, max = 1, start = 0;
+    std::uint32_t line = 0;
+};
+struct Goal {
+    std::string id{};
+    bool required = true;
+    bool hidden = false;
+    std::string text{};  // empty: the game writes the sentence (sentences.hpp)
+    Condition when{};
+    Number hold_turns = same_number(1);
+    Number until_turn{};
+    Number points{};
+    std::vector<Effect> then{};
+    std::uint32_t line = 0;
+};
+struct Failure {
+    std::string id{};
+    std::string text{};
+    Condition when{};
+    Number hold_turns = same_number(1);
+    std::uint32_t line = 0;
+};
+struct Trigger {
+    std::string id{};
+    Condition when{};
+    Number repeat_every{};
+    std::vector<Effect> then{};
+    std::uint32_t line = 0;
+};
+// The first link whose `on` fits the result is taken; an empty `on` always fits.
+struct Link {
+    std::string on{};
+    std::string to{};
+    std::uint32_t line = 0;
+};
+struct Empire {
+    std::string id{};
+    bool human = false;
+    std::uint32_t line = 0;
+};
+struct Place {
+    std::string id{};
+    int star = -1;
+    std::string name{};  // text key, may be empty
+    std::uint32_t line = 0;
+};
+
+// A map from the galaxy generator with what is to be done on it.
+struct Map {
+    std::optional<std::uint32_t> seed{};  // none = another galaxy in every run
+    int size = 0;                         // 0 small .. 3 huge
+    int age = 1;                          // 0 mineral rich, 1 average, 2 organic rich
+    int tech_level = 1;                   // 0 pre-warp, 1 average, 2 advanced
+    std::string fingerprint{};            // of the galaxy the author saw (map_fingerprint), may be empty
+    bool tactical_combat = true;
+    bool random_events = true;
+    bool invaders = true;
+    std::vector<Empire> empires{};  // the human is one of them
+    std::vector<Place> places{};
+    std::vector<Effect> at_start{};
+    std::vector<std::string> briefing{};  // text keys, one per page
+    std::vector<Goal> goals{};
+    std::vector<Failure> failures{};
+    std::vector<Trigger> triggers{};
+    bool usual_victory_wins = false;
+    Number gold_turns{}, silver_turns{};  // 0 = no such medal
+    std::vector<Link> links{};
+};
+struct Ending {
+    bool victory = true;
+    Number points{};
+    std::vector<std::string> epilogue{};  // text keys, one per page
+};
+enum class StationKind : std::uint8_t { map, ending };
+struct Station {
+    std::string id{};
+    StationKind kind = StationKind::map;
+    std::string title{};  // text key
+    Map map{};            // StationKind::map
+    Ending ending{};      // StationKind::ending
+    std::uint32_t line = 0;
+};
+
+struct Author {
+    std::string name{};
+    std::string role{};
+};
+
+// When the player may save: never = the campaign leaves no trace (no save, no score), as the tutorial (S78).
+enum class Saving : std::uint8_t { any_time, never };
+
+struct Campaign {
+    std::string id{}, version{}, licence{};
+    std::string title{}, summary{};  // text keys
+    std::vector<Author> authors{};
+    std::vector<std::string> languages{};
+    std::string default_language{};
+    std::string start{};
+    Saving saving = Saving::any_time;
+    int race = 0;
+    int banner = 0;
+    bool ask_ruler = false;
+    std::string ruler{};  // text key; empty and not asked = a name of the race from the player's data
+    std::array<int, kLevels> game_levels{1, 2, 3};
+    bool level_changes = true;  // between two maps
+    std::vector<std::string> rule_options{};
+    std::vector<Variable> variables{};
+    std::vector<Station> stations{};
+
+    [[nodiscard]] const Station* station(std::string_view id) const noexcept;
+};
+
+// ---- reading ----
+
+// One mistake (or a warning) in the files.
+struct Problem {
+    bool warning = false;
+    std::string file{};
+    std::uint32_t line = 0;  // 0 = the whole file
+    std::string station{};
+    std::string text{};
+    // "campaign.json, line 12, station first: ..."
+    [[nodiscard]] std::string sentence() const;
+};
+struct ReadResult {
+    std::optional<Campaign> campaign{};  // empty when there is a mistake
+    std::vector<Problem> problems{};
+};
+// Reads and checks campaign.json. The texts are checked separately (texts.hpp).
+[[nodiscard]] ReadResult read_campaign(std::string_view json, std::string_view file = "campaign.json");
+
+// All text keys the campaign uses, each once, with the line of the first use.
+struct TextUse {
+    std::string key{};
+    std::uint32_t line = 0;
+    std::string station{};
+};
+[[nodiscard]] std::vector<TextUse> used_texts(const Campaign& campaign);
+
+// ---- for the simulation ----
+
+// Number of an empire in the game: the human is 0, the others follow in the order of the file; -1 = no such id.
+[[nodiscard]] int empire_number(const Map& map, std::string_view id) noexcept;
+[[nodiscard]] int place_star(const Map& map, std::string_view id) noexcept;
+// The rules of a map with all ids and levels resolved.
+[[nodiscard]] sim::Mission make_mission(const Campaign& campaign, const Map& map, Level level);
+// The places that lie outside a galaxy of so many stars, as one sentence; empty = all fit.
+[[nodiscard]] std::string check_places(const Map& map, int stars);
+// SHA-256 over the stars (place, class, size) and their planets: the same map gives the same text.
+[[nodiscard]] std::string map_fingerprint(const sim::TurnState& game);
+
+}  // namespace openmoo2::campaign

@@ -1,0 +1,10 @@
+{
+  "title": "A second sun",
+  "summary": "One small galaxy, one task: a home under another star. The example for authors.",
+  "colony.title": "The second sun",
+  "colony.briefing.1": "{ruler}, our people have waited a long time for this day. The first ship for settlers is ready, and nobody knows what lies behind the next star.",
+  "colony.briefing.2": "Find a second home for the {player_race}. Somebody else is looking for one too.",
+  "colony.reminder": "The settlers ask every day when they will leave. Do not let them wait too long.",
+  "home.title": "Two homes",
+  "home.text": "The first children are born who have never seen the old sun. They ask what it looked like."
+}

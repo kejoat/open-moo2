@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The words of a campaign (docs/design/campaign.md section 11): flat lists of key and text per language, placeholders
+// filled with names of the player's own data, and the sentences the game writes itself for goals without a text.
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/campaign/campaign.hpp"
+
+namespace openmoo2::campaign {
+
+inline constexpr std::size_t kMaxTextLength = 4000;  // characters of one text
+inline constexpr std::size_t kMaxTexts = 5000;       // texts of one language
+
+class Texts {
+public:
+    // Adds the file of a language ("en"). The mistakes are appended; a file with one adds nothing.
+    void read(std::string_view language, std::string_view json, std::string_view file, std::vector<Problem>& problems);
+    void set(std::string_view language, std::string_view key, std::string text);
+    // The text in the language, else in the default language, else the key itself.
+    [[nodiscard]] std::string find(std::string_view key, std::string_view language) const;
+    [[nodiscard]] bool has(std::string_view key, std::string_view language) const;
+    void set_default_language(std::string_view language) { default_ = language; }
+
+private:
+    using List = std::map<std::string, std::string, std::less<>>;
+    std::map<std::string, List, std::less<>> languages_{};
+    std::string default_ = "en";
+};
+
+// Every text the campaign uses must exist in its default language; one missing in another language is a warning.
+void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Problem>& problems);
+
+// Names of the player's own data and of the running map, UTF-8. A function that is not set, or gives an empty text,
+// makes the number (or id) appear instead.
+struct NameSource {
+    std::function<std::string(int)> race{}, leader{}, technology{}, building{}, star{}, hull{};
+    std::function<std::string(int)> empire{};      // by number in the game
+    std::function<std::string(int)> place_star{};  // the name of star n of the running map
+    std::string ruler{};
+    std::string player_race{};
+};
+// What the words are about; `map` and `mission_state` may be null (outside a map).
+struct TextContext {
+    const Campaign* campaign = nullptr;
+    const Map* map = nullptr;
+    const std::vector<std::int64_t>* variables = nullptr;
+    const NameSource* names = nullptr;
+    std::string language = "en";  // "en" or "de" for the game's own sentences, any for the author's texts
+    Level level = Level::normal;
+};
+// Replaces {race:5}, {place:gate} ... ; what is not known stays as it is.
+[[nodiscard]] std::string fill_placeholders(std::string_view text, const TextContext& context);
+// The author's text of a key with its placeholders filled.
+[[nodiscard]] std::string say(const Texts& texts, std::string_view key, const TextContext& context);
+// The placeholders of a text that the program does not know (for the checks).
+[[nodiscard]] std::vector<std::string> unknown_placeholders(std::string_view text);
+
+// The name of a place: the author's, else the star's.
+[[nodiscard]] std::string place_name(const Texts& texts, std::string_view id, const TextContext& context);
+// A condition as a sentence without a full stop ("Hold 3 star systems").
+[[nodiscard]] std::string condition_sentence(const Texts& texts, const Condition& condition,
+                                             const TextContext& context);
+// A goal: the author's text or the sentence of its condition, with "for 5 turns" and "by stardate 3510.0".
+[[nodiscard]] std::string goal_sentence(const Texts& texts, const Goal& goal, const TextContext& context);
+[[nodiscard]] std::string failure_sentence(const Texts& texts, const Failure& failure, const TextContext& context);
+// "3510.0" (German: "3510,0") for the end of turn `turn`.
+[[nodiscard]] std::string stardate_text(std::int64_t turn, std::string_view language);
+
+}  // namespace openmoo2::campaign

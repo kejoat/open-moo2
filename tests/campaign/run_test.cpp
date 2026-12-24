@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The run through a campaign (#620): links, points and medals, another attempt, the lines of a save.
+#include "openmoo2/campaign/run.hpp"
+
+#include <string>
+#include <vector>
+
+#include "campaign_support.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::campaign;
+
+namespace {
+
+std::shared_ptr<const Package> small_package(std::string json = test::small_campaign()) {
+    const auto package = open_package(test::small_files(std::move(json)));
+    if (!package) {
+        FAIL(sentences_of(package.error()));
+    }
+    return *package;
+}
+
+// The state of the map after it ended with `result`, the required goal reached or not.
+sim::MissionState ended(const Run& run, const sim::Mission& mission, std::string result, bool rich) {
+    sim::MissionState state = start_map(run, mission);
+    state.result = std::move(result);
+    state.goals[0].state = state.result == "won" ? sim::GoalState::reached : sim::GoalState::failed;
+    state.goals[1].state = rich ? sim::GoalState::reached : sim::GoalState::open;
+    state.variables = {1, 9};
+    return state;
+}
+
+}  // namespace
+
+TEST_CASE("campaign run: a victory leads on with the variables, points and a medal", "[campaign][run]") {
+    const auto package = small_package();
+    const Station& first = *package->campaign.station("first");
+    const Run run = start_run(*package, Level::normal, 99);
+    CHECK(run.station == "first");
+    CHECK(run.variables == std::vector<std::int64_t>{0, 5});
+    const sim::Mission mission = make_mission(package->campaign, first.map, run.level);
+
+    const sim::MissionState won = ended(run, mission, "won", true);
+    const MapResult gold = judge_map(run, first, mission, won, 5);
+    CHECK(gold.medal == Medal::gold);
+    CHECK(gold.points == 100 + 40 + 2 * 5);
+    CHECK(judge_map(run, first, mission, won, 10).medal == Medal::silver);
+    CHECK(judge_map(run, first, mission, won, 11).medal == Medal::bronze);
+    // Gold needs the optional goals that were shown.
+    CHECK(judge_map(run, first, mission, ended(run, mission, "won", false), 5).medal == Medal::silver);
+
+    const Run next = after_map(run, first, won, gold);
+    CHECK(next.station == "good");
+    CHECK(next.variables == std::vector<std::int64_t>{1, 9});
+    REQUIRE(next.results.size() == 1);
+    const Score score = score_of(next, package->campaign.station("good")->ending);
+    CHECK(score.total == 150 + 50);
+    CHECK(score.turns == 5);
+}
+
+TEST_CASE("campaign run: a defeat follows its link, or the map starts again without a trace", "[campaign][run]") {
+    auto package = small_package();
+    Run run = start_run(*package, Level::easy, 1);
+    sim::Mission mission = make_mission(package->campaign, package->campaign.station("first")->map, run.level);
+    sim::MissionState lost = ended(run, mission, "lost", true);
+    MapResult result = judge_map(run, *package->campaign.station("first"), mission, lost, 3);
+    CHECK(result.medal == Medal::none);
+    CHECK(after_map(run, *package->campaign.station("first"), lost, result).station == "bad");
+
+    // The link for everything is not for a defeat.
+    package = small_package(test::with(test::small_campaign(),
+                                       "{ \"on\": \"won\", \"to\": \"good\" }, { \"on\": \"lost\", \"to\": \"bad\" }",
+                                       "{ \"to\": \"good\" }"));
+    const Station& first = *package->campaign.station("first");
+    run = start_run(*package, Level::easy, 1);
+    const Run again = after_map(run, first, lost, judge_map(run, first, mission, lost, 3));
+    CHECK(again.station == "first");
+    CHECK(again.attempts == 2);
+    CHECK(again.variables == run.variables);
+    CHECK(again.results.empty());
+    CHECK(next_station(first, "won") == "good");
+}
+
+TEST_CASE("campaign run: the lowest level that was played decides the percentage", "[campaign][run]") {
+    Run run;
+    run.level = Level::hard;
+    run.results = {{.station = "a", .result = "won", .points = 100, .level = Level::hard}};
+    CHECK(score_of(run, Ending{}).total == 130);
+    run.results.push_back({.station = "b", .result = "won", .points = 100, .level = Level::easy});
+    CHECK(score_of(run, Ending{}).total == 160);
+}
+
+TEST_CASE("campaign run: the galaxy's seed is the author's, else the run's", "[campaign][run]") {
+    const auto package = small_package();
+    Station station = *package->campaign.station("first");
+    Run run = start_run(*package, Level::normal, 99);
+    CHECK(map_seed(run, station) == 7);
+    station.map.seed.reset();
+    const std::uint32_t seed = map_seed(run, station);
+    CHECK(map_seed(run, station) == seed);
+    run.seed = 100;
+    CHECK(map_seed(run, station) != seed);
+}
+
+TEST_CASE("campaign run: the lines of a save give the same run and map back", "[campaign][run]") {
+    const auto package = small_package();
+    Run run = start_run(*package, Level::hard, 4000000000U);
+    run.results.push_back(
+        {.station = "x", .result = "won", .turns = 12, .attempts = 3, .points = 7, .medal = Medal::gold});
+    const auto back = parse_run(run_lines(run));
+    REQUIRE(back);
+    CHECK(*back == run);
+
+    sim::MissionState state;
+    state.goals = {{.state = sim::GoalState::failed, .shown = false, .held = 4}, {}};
+    state.failures_held = {2};
+    state.triggers = {{.times = 1, .last_turn = 9}};
+    state.variables = {-5, 7};
+    state.result = "peace";
+    const auto map = parse_mission(mission_lines(state));
+    REQUIRE(map);
+    CHECK(*map == state);
+
+    for (const std::vector<std::string>& lines : {std::vector<std::string>{},
+                                                  {"campaign a 1.0.0"},
+                                                  {"seed -1"},
+                                                  {"level brave"},
+                                                  {"nonsense"},
+                                                  {"variable x"}}) {
+        CHECK_FALSE(parse_run(lines));
+    }
+    for (const std::vector<std::string>& lines : std::vector<std::vector<std::string>>{{"goal open 2 0"},
+                                                                                       {"goal closed 1 0"},
+                                                                                       {"failure -1"},
+                                                                                       {"event 1"},
+                                                                                       {"result"},
+                                                                                       {"result a", "result b"}}) {
+        CHECK_FALSE(parse_mission(lines));
+    }
+}

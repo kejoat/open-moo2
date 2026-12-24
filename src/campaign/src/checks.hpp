@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Checks shared by the readers of a campaign's files (not part of the public interface).
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/campaign/campaign.hpp"
+
+namespace openmoo2::campaign {
+
+inline constexpr std::size_t kMaxTextFile = std::size_t{1024} * 1024;  // campaign.json and each file of texts
+
+[[nodiscard]] bool is_text_key(std::string_view s) noexcept;
+[[nodiscard]] bool is_language(std::string_view s) noexcept;
+
+// What needs the whole file: ids that exist once, names that lead somewhere, links without a circle.
+void check_campaign(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems);
+
+}  // namespace openmoo2::campaign

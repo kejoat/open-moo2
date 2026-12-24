@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Files of texts and their placeholders (texts.hpp).
+#include "openmoo2/campaign/texts.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <format>
+#include <optional>
+#include <utility>
+
+#include "checks.hpp"
+#include "openmoo2/core/json.hpp"
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::campaign {
+namespace {
+
+// "{kind:value}" or "{kind}".
+struct Placeholder {
+    std::string_view kind;
+    std::string_view value;
+};
+Placeholder split(std::string_view inside) {
+    const std::size_t colon = inside.find(':');
+    return colon == std::string_view::npos ? Placeholder{inside, {}}
+                                           : Placeholder{inside.substr(0, colon), inside.substr(colon + 1)};
+}
+
+std::optional<int> number_of(std::string_view s) {
+    int n = 0;
+    const auto [end, error] = std::from_chars(s.data(), s.data() + s.size(), n);
+    constexpr int kHighest = 999;
+    if (s.empty() || error != std::errc{} || end != s.data() + s.size() || n < 0 || n > kHighest) {
+        return std::nullopt;
+    }
+    return n;
+}
+
+std::string named(const std::function<std::string(int)>& name, int number) {
+    std::string out = name ? name(number) : std::string{};
+    return out.empty() ? std::to_string(number) : out;
+}
+
+constexpr std::array<std::string_view, 5> kNumbered{"race", "leader", "technology", "building", "star"};
+constexpr std::array<std::string_view, 3> kWithId{"place", "empire", "counter"};
+constexpr std::array<std::string_view, 2> kAlone{"ruler", "player_race"};
+
+bool is_known(const Placeholder& p) {
+    const auto in = [&](const auto& list) { return std::ranges::find(list, p.kind) != list.end(); };
+    return (in(kNumbered) && number_of(p.value)) || (in(kWithId) && !p.value.empty()) ||
+           (in(kAlone) && p.value.empty());
+}
+
+// Calls `f(inside)` for every "{...}"; the text between them goes to `plain`.
+template <class Plain, class Inside>
+void each_placeholder(std::string_view text, Plain&& plain, Inside&& f) {
+    constexpr std::size_t kLongest = 60;
+    while (!text.empty()) {
+        const std::size_t open = text.find('{');
+        const std::size_t close = open == std::string_view::npos ? open : text.find('}', open);
+        if (close == std::string_view::npos || close - open > kLongest) {
+            const std::size_t upto = open == std::string_view::npos ? text.size() : open + 1;
+            plain(text.substr(0, upto));
+            text.remove_prefix(upto);
+            continue;
+        }
+        plain(text.substr(0, open));
+        f(text.substr(open + 1, close - open - 1));
+        text.remove_prefix(close + 1);
+    }
+}
+
+// The value of a known placeholder, nothing when it cannot be told here.
+std::optional<std::string> value_of(const Placeholder& p, const TextContext& c) {
+    static const NameSource kNobody{};
+    const NameSource& names = c.names != nullptr ? *c.names : kNobody;
+    const int number = number_of(p.value).value_or(-1);
+    if (p.kind == "race") {
+        return named(names.race, number);
+    }
+    if (p.kind == "leader") {
+        return named(names.leader, number);
+    }
+    if (p.kind == "technology") {
+        return named(names.technology, number);
+    }
+    if (p.kind == "building") {
+        return named(names.building, number);
+    }
+    if (p.kind == "star") {
+        return named(names.star, number);
+    }
+    if (p.kind == "ruler") {
+        return names.ruler;
+    }
+    if (p.kind == "player_race") {
+        return names.player_race;
+    }
+    if (p.kind == "counter" && c.campaign != nullptr && c.variables != nullptr) {
+        const auto& all = c.campaign->variables;
+        const auto found = std::ranges::find(all, p.value, &Variable::id);
+        const auto at = static_cast<std::size_t>(found - all.begin());
+        return at < c.variables->size() ? std::optional{std::to_string((*c.variables)[at])} : std::nullopt;
+    }
+    if (p.kind == "empire" && c.map != nullptr) {
+        const int e = empire_number(*c.map, p.value);
+        return e < 0 ? std::nullopt : std::optional{named(names.empire, e)};
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
+void Texts::read(std::string_view language, std::string_view json, std::string_view file,
+                 std::vector<Problem>& problems) {
+    const std::size_t before = problems.size();
+    const auto problem = [&](std::uint32_t line, std::string text) {
+        if (problems.size() < kMaxProblems) {
+            problems.push_back({.file = std::string{file}, .line = line, .text = std::move(text)});
+        }
+    };
+    if (!is_language(language)) {
+        problem(0, "the name of the file must be a language like en.json or pt-BR.json");
+        return;
+    }
+    if (json.size() > kMaxTextFile) {
+        problem(0, std::format("the file has {} bytes, at most {} are allowed", json.size(), kMaxTextFile));
+        return;
+    }
+    const JsonParseResult parsed = parse_json(json);
+    if (!parsed.value || !parsed.value->is_object()) {
+        problem(parsed.error_line, parsed.value ? "the file must be one object { \"key\": \"text\" }" : parsed.error);
+        return;
+    }
+    if (parsed.value->members.size() > kMaxTexts) {
+        problem(0, std::format("{} texts, at most {} are allowed", parsed.value->members.size(), kMaxTexts));
+        return;
+    }
+    List list;
+    for (const JsonMember& m : parsed.value->members) {
+        if (!is_text_key(m.key)) {
+            problem(m.value.line, std::format("the key \"{}\" must have small letters, digits, _ and dots only",
+                                              log::untrusted(m.key, 60)));
+        } else if (!m.value.is_string() || utf8_length(m.value.string) > kMaxTextLength) {
+            problem(m.value.line, std::format("{} must be a text of at most {} characters", m.key, kMaxTextLength));
+        } else if (std::ranges::any_of(m.value.string, [](char c) {
+                       return (static_cast<unsigned char>(c) < 0x20U && c != '\n') || c == 0x7F;
+                   })) {
+            problem(m.value.line,
+                    std::format("{} contains a control character; only the line break \\n is allowed", m.key));
+        } else {
+            list.emplace(m.key, m.value.string);
+        }
+    }
+    if (problems.size() == before) {
+        languages_[std::string{language}] = std::move(list);
+    }
+}
+
+void Texts::set(std::string_view language, std::string_view key, std::string text) {
+    languages_[std::string{language}][std::string{key}] = std::move(text);
+}
+
+bool Texts::has(std::string_view key, std::string_view language) const {
+    const auto list = languages_.find(language);
+    return list != languages_.end() && list->second.contains(key);
+}
+
+std::string Texts::find(std::string_view key, std::string_view language) const {
+    for (const std::string_view wanted : {language, std::string_view{default_}}) {
+        if (const auto list = languages_.find(wanted); list != languages_.end()) {
+            if (const auto text = list->second.find(key); text != list->second.end()) {
+                return text->second;
+            }
+        }
+    }
+    return std::string{key};
+}
+
+void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Problem>& problems) {
+    const auto problem = [&](Problem p) {
+        if (problems.size() < kMaxProblems) {
+            problems.push_back(std::move(p));
+        }
+    };
+    for (const TextUse& use : used_texts(campaign)) {
+        for (const std::string& language : campaign.languages) {
+            const std::string file = std::format("text/{}.json", language);
+            if (!texts.has(use.key, language)) {
+                const bool needed = language == campaign.default_language;
+                problem({.warning = !needed,
+                         .file = file,
+                         .station = use.station,
+                         .text = std::format("the text {} is missing{}", use.key,
+                                             needed ? "" : "; the one of the default language is shown")});
+                continue;
+            }
+            for (const std::string& name : unknown_placeholders(texts.find(use.key, language))) {
+                problem({.warning = true,
+                         .file = file,
+                         .station = use.station,
+                         .text = std::format("the text {} has the unknown placeholder {{{}}}", use.key,
+                                             log::untrusted(name, 60))});
+            }
+        }
+    }
+}
+
+std::string fill_placeholders(std::string_view text, const TextContext& context) {
+    std::string out;
+    each_placeholder(
+        text, [&](std::string_view plain) { out += plain; },
+        [&](std::string_view inside) {
+            const Placeholder p = split(inside);
+            const auto value = is_known(p) ? value_of(p, context) : std::nullopt;
+            out += value ? *value : std::format("{{{}}}", inside);
+        });
+    return out;
+}
+
+std::vector<std::string> unknown_placeholders(std::string_view text) {
+    std::vector<std::string> out;
+    each_placeholder(
+        text, [](std::string_view) {},
+        [&](std::string_view inside) {
+            if (!is_known(split(inside))) {
+                out.emplace_back(inside);
+            }
+        });
+    return out;
+}
+
+std::string say(const Texts& texts, std::string_view key, const TextContext& context) {
+    // {place:id} needs the author's names of places, so it is filled here first.
+    const std::string raw = texts.find(key, context.language);
+    std::string out;
+    each_placeholder(
+        raw, [&](std::string_view plain) { out += plain; },
+        [&](std::string_view inside) {
+            const Placeholder p = split(inside);
+            const bool place = p.kind == "place" && context.map != nullptr && place_star(*context.map, p.value) >= 0;
+            out +=
+                place ? place_name(texts, p.value, context) : fill_placeholders(std::format("{{{}}}", inside), context);
+        });
+    return out;
+}
+
+std::string place_name(const Texts& texts, std::string_view id, const TextContext& context) {
+    if (context.map == nullptr) {
+        return std::string{id};
+    }
+    const auto place = std::ranges::find(context.map->places, id, &Place::id);
+    if (place == context.map->places.end()) {
+        return std::string{id};
+    }
+    if (!place->name.empty()) {
+        // The name of a place names no other place, so this ends.
+        return fill_placeholders(texts.find(place->name, context.language), context);
+    }
+    return context.names != nullptr ? named(context.names->place_star, place->star) : std::to_string(place->star);
+}
+
+}  // namespace openmoo2::campaign

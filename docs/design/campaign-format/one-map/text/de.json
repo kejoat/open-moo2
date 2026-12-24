@@ -1,0 +1,10 @@
+{
+  "title": "Eine zweite Sonne",
+  "summary": "Eine kleine Galaxie, eine Aufgabe: ein Zuhause unter einem anderen Stern. Das Beispiel für Autoren.",
+  "colony.title": "Die zweite Sonne",
+  "colony.briefing.1": "{ruler}, unser Volk hat lange auf diesen Tag gewartet. Das erste Schiff für Siedler ist bereit, und niemand weiß, was hinter dem nächsten Stern liegt.",
+  "colony.briefing.2": "Finde ein zweites Zuhause für das Volk {player_race}. Noch jemand ist auf der Suche.",
+  "colony.reminder": "Die Siedler fragen jeden Tag, wann es losgeht. Lass sie nicht zu lange warten.",
+  "home.title": "Zwei Heimaten",
+  "home.text": "Die ersten Kinder kommen zur Welt, die die alte Sonne nie gesehen haben. Sie fragen, wie sie aussah."
+}

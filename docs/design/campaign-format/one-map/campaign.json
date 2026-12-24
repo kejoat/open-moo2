@@ -1,0 +1,73 @@
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "example.one-map",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "OpenMOO2 project", "role": "author" }],
+    "licence": "CC-BY-4.0",
+    "languages": ["en", "de"],
+    "default_language": "en"
+  },
+  "start": "colony",
+  "saving": "any_time",
+  "player": { "race": 3, "banner": 2 },
+  "difficulty": { "game_levels": { "easy": 0, "normal": 1, "hard": 3 } },
+  "rules": { "preset": "recommended" },
+  "variables": [{ "id": "warned", "type": "flag" }],
+  "nodes": [
+    {
+      "id": "colony",
+      "kind": "map",
+      "title": "colony.title",
+      "galaxy": { "source": "generated", "seed": 1207, "size": 0, "age": 1, "tech_level": 1 },
+      "game": { "tactical_combat": true, "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "player", "control": "human" },
+        { "id": "rival", "control": "computer" }
+      ],
+      "briefing": { "pages": [{ "text": "colony.briefing.1" }, { "text": "colony.briefing.2" }] },
+      "at_start": [{ "do": "give_money", "who": "player", "amount": { "easy": 150, "normal": 100, "hard": 0 } }],
+      "goals": [
+        {
+          "id": "systems",
+          "need": "required",
+          "points": 100,
+          "when": { "is": "owns_systems", "who": "player", "count": 2 },
+          "until_turn": { "easy": 100, "normal": 60, "hard": 40 }
+        },
+        {
+          "id": "savings",
+          "need": "optional",
+          "points": 40,
+          "when": { "is": "treasury", "who": "player", "at_least": 250 }
+        }
+      ],
+      "failures": [
+        { "id": "rival_grows", "when": { "is": "owns_systems", "who": "rival", "count": 6 }, "hold_turns": 3 }
+      ],
+      "triggers": [
+        {
+          "id": "reminder",
+          "when": { "all": [{ "is": "turn_reached", "turn": 5 }, { "not": { "is": "flag", "variable": "warned" } }] },
+          "then": [
+            { "do": "message", "text": "colony.reminder" },
+            { "do": "set_flag", "variable": "warned", "value": true }
+          ]
+        }
+      ],
+      "medals": { "gold_turns": 20, "silver_turns": 35 },
+      "links": [{ "on": "won", "to": "home" }]
+    },
+    {
+      "id": "home",
+      "kind": "ending",
+      "title": "home.title",
+      "result": "victory",
+      "points": 50,
+      "epilogue": [{ "text": "home.text" }]
+    }
+  ]
+}
