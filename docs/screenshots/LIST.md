@@ -70,12 +70,12 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q69-2.webp | What each choice gives first: B: the console, only as a scheme, for question Q69 | own drawn sketch or font sample, nothing of the game in it, 2026-12-24 |
 | decisions/q70-1.webp | The same page in both frames: a: frame of the main screen, for question Q70 | own drawn sketch, nothing of the game in it, 2026-12-24 |
 | decisions/q70-2.webp | The same page in both frames: b: flat frame, for question Q70 | own drawn sketch, nothing of the game in it, 2026-12-24 |
-| decisions/q71-1.webp | One turn of three people: A: the group chooses, for question Q71 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q71-2.webp | One turn of three people: B: always at once, for question Q71 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q71-3.webp | One turn of three people: C: always one after the other, for question Q71 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q72-1.webp | What the others see while Ben is missing: A: a time that was agreed, for question Q72 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q72-2.webp | What the others see while Ben is missing: B: always wait, for question Q72 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q72-3.webp | What the others see while Ben is missing: C: the computer at once, for question Q72 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q73-1.webp | Ben proposes peace: A: a letter, for question Q73 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q73-2.webp | Ben proposes peace: B: the room for both, for question Q73 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q73-3.webp | Ben proposes peace: C: no talks, for question Q73 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q71-1.webp | One turn of three people: A: the group chooses, for question Q71 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q71-2.webp | One turn of three people: B: always at once, for question Q71 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q71-3.webp | One turn of three people: C: always one after the other, for question Q71 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q72-1.webp | What the others see while Ben is missing: A: a time that was agreed, for question Q72 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q72-2.webp | What the others see while Ben is missing: B: always wait, for question Q72 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q72-3.webp | What the others see while Ben is missing: C: the computer at once, for question Q72 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q73-1.webp | Ben proposes peace: A: a letter, for question Q73 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q73-2.webp | Ben proposes peace: B: the room for both, for question Q73 | own drawn sketch, nothing of the game in it, 2026-12-24 |
+| decisions/q73-3.webp | Ben proposes peace: C: no talks, for question Q73 | own drawn sketch, nothing of the game in it, 2026-12-24 |
