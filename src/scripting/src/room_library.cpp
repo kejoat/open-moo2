@@ -327,6 +327,29 @@ void open(lua_State* lua, const char* name, lua_CFunction opener) {
     lua_pop(lua, 1);
 }
 
+// Lua looks through its list of libraries for the name of a function in an error message. The list gets copies of the
+// tables: a script can neither fill nor empty them (#658).
+void copy_loaded_libraries(lua_State* lua) {
+    lua_newtable(lua);
+    const int copies = lua_gettop(lua);
+    luaL_getsubtable(lua, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
+    for (const char* name : {LUA_GNAME, LUA_STRLIBNAME, LUA_TABLIBNAME, LUA_UTF8LIBNAME, LUA_MATHLIBNAME}) {
+        lua_newtable(lua);
+        lua_getfield(lua, copies + 1, name);
+        lua_pushnil(lua);
+        while (lua_next(lua, -2) != 0) {
+            lua_pushvalue(lua, -2);
+            lua_insert(lua, -2);
+            lua_rawset(lua, -5);  // copy, table, key, key, value
+        }
+        lua_pop(lua, 1);
+        lua_setfield(lua, copies, name);
+    }
+    lua_pushvalue(lua, copies);
+    lua_setfield(lua, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
+    lua_settop(lua, copies - 1);
+}
+
 }  // namespace
 
 void open_room_library(lua_State* lua) {
@@ -379,6 +402,7 @@ void open_room_library(lua_State* lua) {
     keep_only(lua, {"abs", "ceil", "floor", "fmod", "huge", "max", "maxinteger", "min", "mininteger", "pi", "sqrt",
                     "tointeger", "type", "ult"});
     lua_pop(lua, 2);
+    copy_loaded_libraries(lua);
 }
 
 }  // namespace openmoo2::scripting

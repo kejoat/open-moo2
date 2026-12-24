@@ -19,6 +19,7 @@
 #                         table without order reports every key it asks for
 #   lstrlib-class-repl    classes "[...]" and replacements are reported every time they are read
 #   ltablib-element-steps insert, remove, move, concat and unpack report every element and can be ended there
+#   ldebug-errors         an error has a price, and so has looking for names and lines for its message
 #   lcode-fixed-keys      the compiler uses fixed values instead of addresses as keys, else the count of instructions
 #                         differs from run to run
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
@@ -42,6 +43,7 @@ vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES
     lstring-chains.patch
     lstrlib-class-repl.patch
     ltablib-element-steps.patch
+    ldebug-errors.patch
     lcode-fixed-keys.patch
 )
 
