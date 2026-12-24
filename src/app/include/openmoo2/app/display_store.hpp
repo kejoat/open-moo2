@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // How the window is left is how it comes back (#535, docs/design/display.md): the small file window.ini beside the hall
-// of fame, apart from the player's configuration file, and what a start takes from it.
+// of fame, apart from the player's configuration file, what a start takes from it, and what a choice in the settings
+// changes in the configuration file (#601).
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -12,8 +14,9 @@
 #include "openmoo2/platform/display_plan.hpp"
 
 namespace openmoo2::platform {
+class DisplayControl;
 class Window;
-}
+}  // namespace openmoo2::platform
 
 namespace openmoo2::app {
 
@@ -29,6 +32,8 @@ struct DisplayStart {
     std::optional<platform::DisplayMemory> memory{};  // read from `file`
     std::filesystem::path file{};                     // empty = nothing is remembered
     bool size_given = false;                          // the command line or the configuration file sets the window size
+    std::string monitor{};                            // the configuration file's monitor; empty = as remembered
+    render::Size resolution{};                        // and its resolution; empty = as remembered
 };
 [[nodiscard]] DisplayStart start_display(const Options& options);
 
@@ -37,6 +42,13 @@ struct DisplayStart {
 [[nodiscard]] platform::DisplayMemory worth_remembering(const DisplayStart& start,
                                                         const platform::DisplayMemory& at_start,
                                                         platform::DisplayMemory now);
+
+// What the player chose in the settings (not with a key or the mouse).
+enum class DisplayChoice : std::uint8_t { shown_as, monitor, size };
+// Such a choice has to count at the next start too. Where the configuration file leaves it open (auto), window.ini does
+// that; a line that says something else gets the new value. Returns the error text, empty on success.
+[[nodiscard]] std::string keep_display_choice(const std::filesystem::path& config_file,
+                                              const platform::DisplayControl& display, DisplayChoice choice);
 
 // The resolution the picture is drawn at: the player's in the Remake; Classic keeps the original's picture.
 [[nodiscard]] render::Size picture_resolution(const Options& options, const platform::Window& window);
@@ -51,6 +63,8 @@ public:
     DisplayKeeper& operator=(DisplayKeeper&&) = delete;
     ~DisplayKeeper();
     void look();  // once per frame
+    // From now on this is as the player wants it, whatever the start was told.
+    void chosen(DisplayChoice choice);
 
 private:
     void save();

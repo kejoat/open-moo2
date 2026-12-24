@@ -40,6 +40,9 @@ struct Options {
     // --fullscreen, --windowed, or --window alone (a window); then the configuration file's start_as. False = as the
     // player left it (app/display_store.hpp).
     bool fullscreen_given = false;
+    bool fullscreen_from_config = false;  // fullscreen_given comes from start_as, not from the command line
+    std::string monitor{};  // the configuration file's monitor and resolution (#601); empty = as remembered
+    render::Size resolution{};
     bool vsync = true;
     bool vsync_given = false;             // --vsync or --no-vsync, as above
     std::string log_levels{};             // e.g. "info,platform=debug"

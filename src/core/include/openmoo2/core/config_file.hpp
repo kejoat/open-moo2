@@ -3,8 +3,10 @@
 #pragma once
 // The configuration file openmoo2.ini (#318, docs/configuration.md): every setting that lasts, in sections. One table
 // (config_file.cpp) describes every key; the file with its comments, the warnings and the example in the documentation
-// come from it. This is the pure part; where the file lies, reading and writing it is app::settings_store.
+// come from it; the order and the sections are in setting_places.hpp (#601). This is the pure part; where the file
+// lies, reading and writing it is app::settings_store.
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,6 +37,9 @@ struct ProgramSettings {
     std::string data_dir{};  // UTF-8; empty = the per-user default folder
     int window_width = 0;    // 0 = automatic
     int window_height = 0;
+    std::string monitor{};     // UTF-8; empty = automatic, else "main", a name or "#2" (platform::find_named_monitor)
+    int resolution_width = 0;  // of the picture in full screen; 0 = automatic
+    int resolution_height = 0;
     StartAs start_as = StartAs::automatic;
     bool old_fullscreen = false;  // a line `fullscreen = true` of a file from before start_as (#535)
     bool vsync = true;
@@ -58,12 +63,38 @@ struct ConfigParse {
 // any section, and the older settings.ini (no sections) reads the same. A bad line leaves its key at the default.
 [[nodiscard]] ConfigParse parse_config(std::string_view text);
 
+// The rule options as the file explains them: they belong to the simulation, which this module does not know. The
+// program passes them in (app::rule_names); without them the file has no list.
+struct RuleName {
+    std::string_view id;
+    std::string_view name;  // a few words in English
+    bool recommended = false;
+};
+using RuleNames = std::span<const RuleName>;
+
 // A whole new file with every key and its comment.
-[[nodiscard]] std::string format_config(const PlayerConfig& config);
+[[nodiscard]] std::string format_config(const PlayerConfig& config, RuleNames rules = {});
 
 // `text` (an existing file) with the values of `config`. Only lines whose value changes are touched: comments, order,
 // line ends and unknown lines stay. Missing keys are added to their section with their comment.
-[[nodiscard]] std::string update_config(std::string_view text, const PlayerConfig& config);
+[[nodiscard]] std::string update_config(std::string_view text, const PlayerConfig& config, RuleNames rules = {});
+
+// A file of a version before #601 in the sections and the order of this one. Every value, every comment of the player
+// and every line the program does not know stays: comments with their setting, unknown lines with the setting above
+// them, sections of the player at the end. Only the comments the program itself wrote are exchanged. The result is
+// checked against the old text; when anything would be lost, the state is `refused`.
+struct RearrangedConfig {
+    enum class State : std::uint8_t {
+        nothing,   // no setting in it, so there is nothing to put in order
+        in_order,  // has the sections of this version already
+        done,      // `text` is the new file
+        refused,   // the file has to stay as it is; `problem` says why
+    };
+    State state = State::nothing;
+    std::string text{};
+    std::string problem{};
+};
+[[nodiscard]] RearrangedConfig rearrange_config(std::string_view text, RuleNames rules = {});
 
 // "key = value" of every setting that differs from the default, for the log. Texts of the player are only counted.
 [[nodiscard]] std::vector<std::string> changed_settings(const PlayerConfig& config);
@@ -74,6 +105,7 @@ struct ConfigParse {
 // One line of the table, for tests and documentation.
 struct ConfigKeyInfo {
     std::string section{};
+    std::string heading{};
     std::string key{};
     std::string meaning{};
     std::string values{};    // the allowed values

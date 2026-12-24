@@ -1,0 +1,153 @@
+# OpenMOO2 comfort settings (never part of a save, never a rule). Edit here or in the game (F10, Modern).
+# Unknown or invalid lines are reported in the log and ignored.
+
+# Language of the game's own windows (Rules window, settings): en, de, or auto = as the game data.
+language = auto
+
+# Volumes in percent, 0 (silent) to 100. Videos play with the effects volume until music and voices play.
+music_volume = 100
+effects_volume = 100
+voice_volume = 100
+
+# Speeds in percent of the original's (100 = as the original). Modern only: Classic keeps 100.
+# fade_speed: 0 = no fades between screens, else 25 to 400. animation_speed: 25 to 400.
+fade_speed = 100
+animation_speed = 100
+
+# No start-up videos (as the original's /skipintro).
+skip_intro = false
+# Modern only: write an auto-save slot before every turn end (the original's every-4th-turn slot stays).
+auto_save_every_turn = false
+# Modern only: scale videos up to the largest size that fits the window.
+video_letterbox = false
+# Modern only: use the width of the window (a wider galaxy map, stars around the other screens). crisp = only
+# whole pixel sizes where that nearly fills the window, fill = always fill the window, off = 640x480 with bars.
+widescreen = crisp
+
+# Modern only: information layers on the original screens (they never change a result).
+# Galaxy map: scanner range of own colonies, colony counts, ship counts of own fleets, arrival turns.
+overlay_scan_range = false
+overlay_colony_badges = false
+overlay_fleet_ships = false
+overlay_arrivals = false
+# Colonies list: population / maximum and growth under every colony name.
+overlay_list_growth = false
+# Galaxy map: a question mark at every star you have not explored.
+overlay_unexplored = false
+# Galaxy map: own stars where a colony shrinks, is full or grows.
+overlay_colony_state = false
+# Galaxy map: how many turns the colonies of a star still build.
+overlay_production = false
+# Galaxy map: how many turns a fleet will need that has its order but has not left yet.
+overlay_order_turns = false
+# Galaxy map: how far your ships can go from your colonies and those of your allies.
+overlay_ship_range = false
+# Fleets screen: speed, range and command points of the shown fleet or of the selected ships.
+overlay_fleet_figures = false
+# Research box: about how many turns every project takes.
+overlay_research_turns = false
+# Colonies list: food, industry and research of every colony as numbers.
+overlay_list_net = false
+# Planets list: how far the nearest own colony is, in parsecs.
+overlay_distances = false
+
+# Modern only: comforts (they never change a result).
+# A key for every main screen; F1 shows the list of keys.
+keys_screens = true
+# Tab: the next colony that builds nothing. Shift + Tab: the next fleet without orders.
+keys_idle = true
+# F5 saves the game at once, F9 loads that save.
+quick_save = true
+# The mouse wheel scrolls every list.
+wheel_lists = true
+# Fleet panel and fleets screen: A all, N none, W able to fight, K one class, O to the last destination.
+keys_fleets = true
+# Q on a colony, its build screen or the colonies list: your own build lists, also for new colonies.
+build_lists = true
+# J on the galaxy map: type a name of a star, colony, fleet or leader and go there.
+find_by_name = true
+# Your own sign and text at a star: B in the star's box; B on the map lists them.
+map_notes = true
+# Fleet panel and fleets screen: E sends the marked warships from star to unexplored star.
+scouts = true
+# A rough estimate of a battle from what you know, where the attack is chosen and in the fleet panel.
+battle_forecast = false
+# U on the map, a colony or the colonies list takes back the last order of the turn.
+undo_orders = true
+# Records the game in its save; V on the map plays it again, only to watch.
+replays = true
+# Ask before a turn ends while a colony builds nothing or no research is chosen.
+turn_warning = false
+# Explain a picture without a text when the pointer rests on it.
+tooltips = false
+# M opens the messages of the last turns, newest first; a click goes to the place.
+message_log = true
+# Shift + T ends turns one after the other until something wants you; any key or click stops it.
+run_turns = true
+# Running turns stops when one of your ships has arrived at a star.
+stop_arrivals = true
+# Running turns stops when a fleet of another empire is new at a star with your colony.
+stop_fleets = true
+# Running turns stops after a battle, a lost colony or lost ships.
+stop_battles = true
+# Running turns stops when another empire speaks to you or a treaty changes.
+stop_diplomacy = true
+# Running turns stops when a leader reaches a new level, is dismissed or joins you.
+stop_leaders = true
+# Running turns stops when your spies or those of others report something.
+stop_spies = true
+# Running turns stops at a random event, a monster or a wave of invaders.
+stop_events = true
+# Running turns stops when the turn summary would open by itself.
+stop_summary = true
+# How many files auto_save_every_turn keeps, 1 to 10.
+autosave_slots = 1
+# How many messages the log keeps, 50 to 2000.
+log_keep = 500
+# How many turns one run of turns may take at most, 1 to 100.
+run_limit = 20
+
+# Modern only: accessibility (#297).
+# A shape for every empire and a letter for every star class; dashed lines for what is not yours.
+access_signs = false
+# Lines and marks in blue and orange instead of green and red.
+access_line_colours = false
+# Small boxes and help texts at double size where the picture has room for them.
+access_large_boxes = false
+# A message such as "Game saved" stays until you press a key or click.
+access_messages_stay = false
+# Highlights and warnings no longer blink or pulse; they stay lit.
+access_calm = false
+# Screens change at once, without fading out and in.
+access_no_fades = false
+
+# Modern only: own keys (#299), one line per changed action: key_<action> = <key>, <key> or none.
+
+# The look of an old monitor: off, light, strong or own. Only the finished picture changes. It needs a graphics
+# card. The five values below (0 to 100) are those of `own`.
+monitor_look = off
+monitor_scanlines = 30
+monitor_stripes = 0
+monitor_glow = 20
+monitor_corners = 20
+monitor_curve = 0
+
+# The folder of the save games; empty = the saves folder beside the imported data. Never the original game's folder.
+save_dir = 
+
+# The switches of the settings page in the GAME menu, in its order, and the save slot used last (0 = none).
+game_turn_summary = true
+game_turn_wait = true
+game_enemy_moves = false
+game_expanding_help = false
+game_auto_select_ships = true
+game_animations = true
+game_auto_select_colony = false
+game_relocation_lines = true
+game_event_news = true
+game_drop_endless_items = false
+game_auto_save = true
+game_serious_reports = false
+# Tactical battles: the ships of both sides act in falling initiative. false = one side after the other.
+ship_initiative = false
+game_last_slot = 0

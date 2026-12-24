@@ -165,6 +165,8 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                              .resizable = true,
                              .fullscreen = display_start.fullscreen,
                              .memory = display_start.memory,
+                             .on_monitor = display_start.monitor,
+                             .resolution = display_start.resolution,
                              .vsync = options.vsync && !options.headless});
     DisplayKeeper keeper(window, display_start);
     platform::FileDialog dialog;

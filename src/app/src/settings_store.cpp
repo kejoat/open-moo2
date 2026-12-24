@@ -12,6 +12,7 @@
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::app {
 namespace fs = std::filesystem;
@@ -104,6 +105,28 @@ std::string write_text(const fs::path& file, const std::string& text) {
     return {};
 }
 
+// The free name for the copy of an old file, or a copy that is there already with the same text.
+fs::path backup_name(const fs::path& file, const std::string& text) {
+    constexpr int kMost = 99;
+    for (int n = 1; n <= kMost; ++n) {
+        fs::path name = file.parent_path() / file.stem();
+        name += n == 1 ? "-old" : std::format("-old-{}", n);
+        name += file.extension();
+        std::error_code ec;
+        if (!fs::exists(name, ec) || read_text(name) == text) {
+            return ec ? fs::path{} : name;
+        }
+    }
+    return {};
+}
+
+// A file the player protected is not to be changed; replacing it would work on some systems all the same.
+bool write_protected(const fs::path& file) {
+    std::error_code ec;
+    const fs::file_status status = fs::status(file, ec);
+    return !ec && (status.permissions() & fs::perms::owner_write) == fs::perms::none;
+}
+
 }  // namespace
 
 // The places a configuration file may be in on this computer.
@@ -187,7 +210,7 @@ ConfigCreation create_config(const ConfigLocation& at) {
     if (at.file.empty() || fs::exists(at.file, ec)) {
         return out;
     }
-    PlayerConfig config;
+    std::string fresh = format_config({}, rule_names());
     std::string from = "with the defaults";
     for (const fs::path& older : at.older) {
         if (!fs::exists(older, ec)) {
@@ -201,7 +224,23 @@ ConfigCreation create_config(const ConfigLocation& at) {
             return out;
         }
         ConfigParse parsed = parse_config(*text);
-        config = std::move(parsed.config);
+        // Its comments and unknown lines come along; when that cannot be done safely, its values alone.
+        RearrangedConfig ordered = rearrange_config(*text, rule_names());
+        switch (ordered.state) {
+            case RearrangedConfig::State::done:
+                fresh = std::move(ordered.text);
+                break;
+            case RearrangedConfig::State::in_order:
+                fresh = *text;
+                break;
+            case RearrangedConfig::State::refused:
+                out.problems.push_back(std::format("the comments of '{}' are not taken over, only its settings: {}",
+                                                   content::to_utf8(older), ordered.problem));
+                [[fallthrough]];
+            case RearrangedConfig::State::nothing:
+                fresh = format_config(parsed.config, rule_names());
+                break;
+        }
         for (const std::string& w : parsed.warnings) {
             out.problems.push_back(std::format("'{}' {}", content::to_utf8(older), w));
         }
@@ -209,7 +248,7 @@ ConfigCreation create_config(const ConfigLocation& at) {
                            content::to_utf8(older));
         break;
     }
-    if (const std::string error = write_text(at.file, format_config(config)); !error.empty()) {
+    if (const std::string error = write_text(at.file, fresh); !error.empty()) {
         out.problems.push_back(error);
     } else {
         out.done.push_back(std::format("'{}' written {}", content::to_utf8(at.file), from));
@@ -217,11 +256,92 @@ ConfigCreation create_config(const ConfigLocation& at) {
     return out;
 }
 
+// Puts an older file in order, once, and keeps the old one beside it.
+ConfigCreation rearrange_file(const fs::path& file) {
+    ConfigCreation out;
+    std::error_code ec;
+    if (file.empty() || !fs::exists(file, ec)) {
+        return out;
+    }
+    const std::string name = content::to_utf8(file);
+    const auto leave = [&](std::string_view why) {
+        out.problems.push_back(
+            std::format("'{}' is of an older version and stays as it is; all its settings count: {}", name, why));
+        return out;
+    };
+    const std::optional<std::string> text = read_text(file);
+    if (!text) {
+        return out;  // load_config says it
+    }
+    const RearrangedConfig ordered = rearrange_config(*text, rule_names());
+    if (ordered.state == RearrangedConfig::State::refused) {
+        return leave(ordered.problem);
+    }
+    if (ordered.state != RearrangedConfig::State::done) {
+        return out;
+    }
+    if (write_protected(file)) {
+        return leave("it is write-protected");
+    }
+    const fs::path backup = backup_name(file, *text);
+    if (backup.empty()) {
+        return leave("no free name for a copy beside it");
+    }
+    const bool there = fs::exists(backup, ec);
+    if (!there) {
+        if (const std::string error = write_text(backup, *text); !error.empty()) {
+            return leave(error);
+        }
+    }
+    std::string error = read_text(backup) == text ? write_text(file, ordered.text) : "its copy is not complete";
+    if (!error.empty()) {
+        if (!there) {
+            fs::remove(backup, ec);
+        }
+        return leave(error);
+    }
+    out.done.push_back(
+        std::format("'{}' put into the sections of this version; every setting, comment and unknown line "
+                    "is kept, the old file is '{}'",
+                    name, content::to_utf8(backup.filename())));
+    return out;
+}
+
+// The registry of the rules for the comment in the file: what can be chosen, fixes first.
+RuleNames rule_names() {
+    static const std::vector<RuleName> names = [] {
+        std::vector<RuleName> out;
+        for (const sim::RuleOptionDef& rule : sim::rule_option_registry()) {
+            if (rule.implemented) {
+                out.push_back({.id = rule.id, .name = rule.name_en, .recommended = rule.recommended});
+            }
+        }
+        return out;
+    }();
+    return names;
+}
+
+// The one change in the player's file; all other lines stay.
+std::string change_program_settings(const fs::path& file, const std::function<void(ProgramSettings&)>& change) {
+    std::error_code ec;
+    if (file.empty() || !fs::exists(file, ec)) {
+        return {};
+    }
+    const std::optional<std::string> text = read_text(file);
+    if (!text) {
+        return std::format("cannot read '{}'; the choice is not saved", content::to_utf8(file));
+    }
+    const PlayerConfig before = parse_config(*text).config;
+    PlayerConfig config = before;
+    change(config.program);
+    return config == before ? std::string{} : write_text(file, update_config(*text, config, rule_names()));
+}
+
 // Saves the comfort settings; the player's other lines and sections stay.
 std::string save_settings(const fs::path& file, const ComfortSettings& settings) {
     std::error_code ec;
     if (!fs::exists(file, ec)) {
-        return write_text(file, format_config({.comfort = settings}));
+        return write_text(file, format_config({.comfort = settings}, rule_names()));
     }
     const std::optional<std::string> text = read_text(file);
     if (!text) {
@@ -229,7 +349,7 @@ std::string save_settings(const fs::path& file, const ComfortSettings& settings)
     }
     PlayerConfig config = parse_config(*text).config;  // the other sections as the player has them now
     config.comfort = settings;
-    const std::string updated = update_config(*text, config);
+    const std::string updated = update_config(*text, config, rule_names());
     return updated == *text ? std::string{} : write_text(file, updated);
 }
 
@@ -256,7 +376,10 @@ void apply_program_settings(Options& o, const ProgramSettings& s, bool data_dir_
     if (!o.fullscreen_given && (s.start_as != StartAs::automatic || s.old_fullscreen)) {
         o.fullscreen = s.start_as != StartAs::window;
         o.fullscreen_given = true;
+        o.fullscreen_from_config = true;
     }
+    o.monitor = s.monitor;
+    o.resolution = {s.resolution_width, s.resolution_height};
     if (!o.vsync_given) {
         o.vsync = s.vsync;
     }

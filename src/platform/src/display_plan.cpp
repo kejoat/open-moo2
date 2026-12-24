@@ -4,8 +4,11 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstdlib>
+#include <format>
 #include <iterator>
+#include <utility>
 
 #include "openmoo2/platform/window.hpp"
 
@@ -54,7 +57,91 @@ render::Rect inside_area(const Monitor& m) noexcept {
     return {u.x, u.y + bar, u.w, u.h - bar};
 }
 
+// The name of a monitor on one line, without blanks at its ends.
+std::string plain_name(std::string_view name) {
+    std::string out;
+    for (const char c : name) {
+        out += static_cast<unsigned char>(c) < ' ' ? ' ' : c;
+    }
+    out.erase(out.find_last_not_of(' ') + 1);
+    out.erase(0, out.find_first_not_of(' '));
+    return out;
+}
+
+// Whether `name` begins with `start`; the case of a to z does not count.
+bool begins_with(std::string_view name, std::string_view start) {
+    const auto small = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+    return name.size() >= start.size() && std::ranges::equal(name.substr(0, start.size()), start, {}, small, small);
+}
+
+// The monitors of that name, from left to right: those with the whole name, else those that begin with it.
+std::vector<const Monitor*> called(std::span<const Monitor> monitors, std::string_view name) {
+    std::vector<const Monitor*> whole;
+    std::vector<const Monitor*> part;
+    for (const Monitor& m : monitors) {
+        const std::string own = plain_name(m.name);
+        if (begins_with(own, name)) {
+            (own.size() == name.size() ? whole : part).push_back(&m);
+        }
+    }
+    std::vector<const Monitor*>& out = whole.empty() || name.empty() ? part : whole;
+    if (name.empty()) {
+        out.insert(out.end(), whole.begin(), whole.end());  // all of them
+    }
+    std::ranges::stable_sort(out, {}, [](const Monitor* m) { return std::pair{m->bounds.x, m->bounds.y}; });
+    return std::move(out);
+}
+
 }  // namespace
+
+const Monitor* find_named_monitor(std::span<const Monitor> monitors, std::string_view wanted) {
+    if (wanted.empty()) {
+        return nullptr;
+    }
+    if (wanted == "main") {
+        return main_monitor(monitors);
+    }
+    if (const auto named = called(monitors, wanted); !named.empty()) {
+        return named.front();
+    }
+    const std::size_t mark = wanted.rfind('#');
+    if (mark == std::string_view::npos) {
+        return nullptr;
+    }
+    std::size_t number = 0;
+    const std::string_view digits = wanted.substr(mark + 1);
+    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), number);
+    if (error != std::errc{} || end != digits.data() + digits.size()) {
+        return nullptr;
+    }
+    const auto all = called(monitors, plain_name(wanted.substr(0, mark)));
+    return number >= 1 && number <= all.size() ? all[number - 1] : nullptr;
+}
+
+std::string monitor_text(std::span<const Monitor> monitors, const Monitor& monitor) {
+    const std::string name = plain_name(monitor.name);
+    const auto finds = [&](const std::string& text) {
+        const Monitor* found = find_named_monitor(monitors, text);
+        return found != nullptr && found->id == monitor.id;
+    };
+    // The place among those of `base`, counted from 1.
+    const auto numbered = [&](std::string_view base) {
+        const auto all = called(monitors, base);
+        const auto at = std::ranges::find(all, monitor.id, &Monitor::id);
+        return std::format("{}{}#{}", base, base.empty() ? "" : " ", at - all.begin() + 1);
+    };
+    // A name that means something else in the file is no use there.
+    const bool usable = !name.empty() && !begins_with("auto", name) && !begins_with("main", name);
+    if (usable && called(monitors, name).size() == 1 && finds(name)) {
+        return name;
+    }
+    if (usable) {
+        if (std::string text = numbered(name); finds(text)) {
+            return text;
+        }
+    }
+    return numbered({});
+}
 
 MonitorIdentity identity_of(const Monitor& monitor) {
     return {.name = monitor.name, .bounds = monitor.bounds};
@@ -144,7 +231,8 @@ StartPlan plan_start(std::span<const Monitor> monitors, const StartWish& wish) {
     plan.fullscreen = wish.fullscreen.value_or(wish.memory ? wish.memory->fullscreen : !sized);
     plan.maximized = wish.memory && wish.memory->maximized && !sized;
     const Monitor* remembered = wish.memory ? find_monitor(monitors, wish.memory->monitor) : nullptr;
-    const Monitor* on = remembered != nullptr ? remembered : main_monitor(monitors);
+    const Monitor* named = find_named_monitor(monitors, wish.monitor);
+    const Monitor* on = named != nullptr ? named : remembered != nullptr ? remembered : main_monitor(monitors);
     const bool has_window = wish.memory && !wish.memory->window.empty();
     const render::Size size = sized        ? wish.size
                               : has_window ? render::Size{wish.memory->window.w, wish.memory->window.h}
@@ -154,7 +242,7 @@ StartPlan plan_start(std::span<const Monitor> monitors, const StartWish& wish) {
         return plan;
     }
     plan.monitor = on->id;
-    if (remembered != nullptr && has_window) {
+    if (remembered == on && has_window) {
         plan.window = fit_window(
             {on->bounds.x + wish.memory->window.x, on->bounds.y + wish.memory->window.y, size.w, size.h}, *on);
     } else {

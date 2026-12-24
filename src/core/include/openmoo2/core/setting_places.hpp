@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Where every setting stands (#601): its section of openmoo2.ini, the small heading in it, and the order. The first six
+// sections are the pages of the options (docs/design/menus.md), the last three are on no page. This is the one list
+// for the file (config_file.cpp) and for the pages to come (#540). A new setting = one line here at its place; without
+// it the build (switches from the shared tables) or the test "every key has its place" fails.
+#include <array>
+#include <cstddef>
+#include <string_view>
+
+#include "openmoo2/core/key_bindings.hpp"
+
+namespace openmoo2 {
+
+struct SettingPlace {
+    std::string_view section{};
+    std::string_view heading{};  // empty: the section has none
+    std::string_view key{};
+};
+
+inline constexpr std::string_view kOwnKeysPlace = "key_*";  // stands for the key_<action> of every kKeyActions
+
+inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
+    {"graphics", "Window", "start_as"},
+    {"graphics", "Window", "fullscreen"},  // older form of start_as
+    {"graphics", "Window", "monitor"},
+    {"graphics", "Window", "resolution"},
+    {"graphics", "Window", "window_size"},
+    {"graphics", "Window", "widescreen"},
+    {"graphics", "Window", "vsync"},
+
+    {"graphics", "Movement", "fade_speed"},
+    {"graphics", "Movement", "animation_speed"},
+    {"graphics", "Movement", "game_animations"},
+    {"graphics", "Movement", "game_expanding_help"},
+
+    {"graphics", "Films", "video_letterbox"},
+    {"graphics", "Films", "skip_intro"},
+
+    {"graphics", "Old monitor", "monitor_look"},
+    {"graphics", "Old monitor", "monitor_scanlines"},
+    {"graphics", "Old monitor", "monitor_stripes"},
+    {"graphics", "Old monitor", "monitor_glow"},
+    {"graphics", "Old monitor", "monitor_corners"},
+    {"graphics", "Old monitor", "monitor_curve"},
+
+    {"sound", "Volume", "music_volume"},
+    {"sound", "Volume", "effects_volume"},
+    {"sound", "Volume", "voice_volume"},
+
+    {"gameplay", "Rules", "last_rules_remake"},
+    {"gameplay", "Rules", "last_rules_classic"},
+
+    {"gameplay", "Battles", "ship_initiative"},
+    {"gameplay", "Battles", "battle_fast"},
+    {"gameplay", "Battles", "battle_missile_warning"},
+    {"gameplay", "Battles", "battle_forecast"},
+    {"gameplay", "Battles", "battle_hide_cloaked"},
+
+    {"gameplay", "Saving", "game_auto_save"},
+    {"gameplay", "Saving", "auto_save_every_turn"},
+    {"gameplay", "Saving", "autosave_slots"},
+    {"gameplay", "Saving", "quick_save"},
+    {"gameplay", "Saving", "save_in_battle"},
+
+    {"gameplay", "End of the turn", "turn_warning"},
+    {"gameplay", "End of the turn", "game_turn_wait"},
+    {"gameplay", "End of the turn", "run_turns"},
+    {"gameplay", "End of the turn", "run_limit"},
+    {"gameplay", "End of the turn", "game_enemy_moves"},
+
+    {"gameplay", "A run of turns stops at", "stop_arrivals"},
+    {"gameplay", "A run of turns stops at", "stop_fleets"},
+    {"gameplay", "A run of turns stops at", "stop_battles"},
+    {"gameplay", "A run of turns stops at", "stop_diplomacy"},
+    {"gameplay", "A run of turns stops at", "stop_leaders"},
+    {"gameplay", "A run of turns stops at", "stop_spies"},
+    {"gameplay", "A run of turns stops at", "stop_events"},
+    {"gameplay", "A run of turns stops at", "stop_summary"},
+
+    {"gameplay", "Helpers", "tutorial"},
+    {"gameplay", "Helpers", "build_lists"},
+    {"gameplay", "Helpers", "build_list"},
+    {"gameplay", "Helpers", "scouts"},
+    {"gameplay", "Helpers", "undo_orders"},
+    {"gameplay", "Helpers", "game_drop_endless_items"},
+
+    {"gameplay", "Recording", "replays"},
+
+    {"controls", "Keys", "keys_screens"},
+    {"controls", "Keys", "keys_idle"},
+    {"controls", "Keys", "keys_fleets"},
+
+    {"controls", "Mouse", "pointer"},
+    {"controls", "Mouse", "wheel_lists"},
+    {"controls", "Mouse", "edge_scroll"},
+    {"controls", "Mouse", "game_auto_select_ships"},
+    {"controls", "Mouse", "game_auto_select_colony"},
+
+    {"controls", "Own keys", "key_*"},
+
+    {"interface", "Language", "language"},
+
+    {"interface", "Help and search", "tooltips"},
+    {"interface", "Help and search", "encyclopedia"},
+    {"interface", "Help and search", "find_by_name"},
+    {"interface", "Help and search", "map_notes"},
+
+    {"interface", "Galaxy map", "overlay_scan_range"},
+    {"interface", "Galaxy map", "overlay_ship_range"},
+    {"interface", "Galaxy map", "overlay_unexplored"},
+    {"interface", "Galaxy map", "overlay_colony_badges"},
+    {"interface", "Galaxy map", "overlay_colony_state"},
+    {"interface", "Galaxy map", "overlay_production"},
+    {"interface", "Galaxy map", "overlay_fleet_ships"},
+    {"interface", "Galaxy map", "overlay_arrivals"},
+    {"interface", "Galaxy map", "overlay_order_turns"},
+    {"interface", "Galaxy map", "game_relocation_lines"},
+
+    {"interface", "Lists and boxes", "overlay_list_growth"},
+    {"interface", "Lists and boxes", "overlay_list_net"},
+    {"interface", "Lists and boxes", "overlay_distances"},
+    {"interface", "Lists and boxes", "overlay_fleet_figures"},
+    {"interface", "Lists and boxes", "overlay_research_turns"},
+
+    {"interface", "Messages", "message_log"},
+    {"interface", "Messages", "log_keep"},
+    {"interface", "Messages", "game_turn_summary"},
+    {"interface", "Messages", "game_serious_reports"},
+    {"interface", "Messages", "game_event_news"},
+
+    {"interface", "Leaders", "leaders_map_names"},
+    {"interface", "Leaders", "leaders_card"},
+
+    {"interface", "Battle", "battle_moves"},
+    {"interface", "Battle", "battle_shields"},
+    {"interface", "Battle", "battle_grid"},
+    {"interface", "Battle", "battle_numbers"},
+    {"interface", "Battle", "battle_specials"},
+    {"interface", "Battle", "battle_crew"},
+    {"interface", "Battle", "battle_ships_to_move"},
+    {"interface", "Battle", "battle_target_systems"},
+    {"interface", "Battle", "battle_target_weapons"},
+    {"interface", "Battle", "battle_target_crew"},
+
+    {"accessibility", "Colours", "access_colour_sight"},
+    {"accessibility", "Colours", "access_signs"},
+    {"accessibility", "Colours", "access_line_colours"},
+
+    {"accessibility", "Reading and rest", "access_large_boxes"},
+    {"accessibility", "Reading and rest", "access_messages_stay"},
+    {"accessibility", "Reading and rest", "access_calm"},
+    {"accessibility", "Reading and rest", "access_no_fades"},
+
+    {"program", "", "mode"},
+    {"program", "", "data_dir"},
+    {"program", "", "save_dir"},
+
+    {"log", "", "log_detailed"},
+    {"log", "", "log_level"},
+    {"log", "", "log_modules"},
+    {"log", "", "log_size"},
+    {"log", "", "log_files"},
+    {"log", "", "log_small_size"},
+    {"log", "", "log_small_files"},
+
+    {"remembered", "", "game_last_slot"},
+    {"remembered", "", "tutorial_offered"},
+    {"remembered", "", "tutorial_step"},
+});
+
+inline constexpr std::size_t kNoSettingPlace = static_cast<std::size_t>(-1);
+
+// The index in kSettingPlaces of a key, kNoSettingPlace when it has none.
+[[nodiscard]] constexpr std::size_t setting_place(std::string_view key) noexcept {
+    constexpr std::string_view kPrefix = "key_";
+    if (key.starts_with(kPrefix)) {
+        for (const KeyAction& action : kKeyActions) {
+            if (action.id == key.substr(kPrefix.size())) {
+                key = kOwnKeysPlace;
+                break;
+            }
+        }
+    }
+    for (std::size_t i = 0; i < kSettingPlaces.size(); ++i) {
+        if (kSettingPlaces[i].key == key) {
+            return i;
+        }
+    }
+    return kNoSettingPlace;
+}
+
+// Whether every entry of a table with a member `key` has a place; for static_assert.
+template <class Table>
+[[nodiscard]] constexpr bool all_have_a_place(const Table& table) noexcept {
+    for (const auto& entry : table) {
+        if (setting_place(entry.key) == kNoSettingPlace) {
+            return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace openmoo2

@@ -81,9 +81,10 @@ The letters are the same in both languages.
 
 ## Every setting
 
-146 keys stand in `openmoo2.ini` today: 96 on a page, 31 are the player's own keys behind "change the keys", 19 stay in the file. Five
-rows open a window, five come with other tasks. No key, value or effect changes. A test in the build step proves that every key of the file stands on
-exactly one page or in the list "Not on a page".
+148 keys stand in `openmoo2.ini` today: 99 on a page, 31 are the player's own keys behind "change the keys", 18 stay in the file. Five
+rows open a window, two come with other tasks. No key, value or effect changes. The file has these pages as its sections since #601:
+`core/setting_places.hpp` holds the same order and headings for the file and for the pages; a key without a place there does not build or fails a
+test.
 
 Today: F = F10 dialog, O = the original's own settings page, B = switches of a battle (they stay there too), K = page of the keys, R = Rules window,
 - = only in the file (a new row).
@@ -92,9 +93,9 @@ Today: F = F10 dialog, O = the original's own settings page, B = switches of a b
 
 | Heading | Order | Setting | Key | Today |
 |---|---|---|---|---|
-| Window | 1 | shown as: full screen or window | with its task | #534 |
-|  | 2 | monitor: which monitor shows the game | with its task | #535 |
-|  | 3 | resolution: the monitor's own or a smaller one | with its task | #536 |
+| Window | 1 | shown as: full screen or window | `start_as` | F |
+|  | 2 | monitor: which monitor shows the game | `monitor` | F |
+|  | 3 | resolution: the monitor's own or a smaller one; in a window its size | `resolution`, `window_size` | F |
 |  | 4 | use of a wide window | `widescreen` | F |
 |  | 5 | size of the picture: the chosen step of enlargement | with its task | #454 |
 |  | 6 | wait for the screen | `vsync` | - |
@@ -138,7 +139,7 @@ Today: F = F10 dialog, O = the original's own settings page, B = switches of a b
 |  | 10 | own file before every turn end | `auto_save_every_turn` | F |
 |  | 11 | how many of these files | `autosave_slots` | F |
 |  | 12 | save and load at once | `quick_save` | F |
-|  | 13 | save during a battle | `save_in_battle` | #439 |
+|  | 13 | save during a battle | `save_in_battle` | F |
 | End of the turn | 14 | question about forgotten orders | `turn_warning` | F |
 |  | 15 | wait after every turn | `game_turn_wait` | O |
 |  | 16 | run turns | `run_turns` | F |
@@ -242,7 +243,7 @@ Today: F = F10 dialog, O = the original's own settings page, B = switches of a b
 |---|---|
 | `mode` | which game starts; a start parameter does the same |
 | `data_dir`, `save_dir` | folders, wrong ones lock the player out |
-| `window_size`, `fullscreen` | how the first window opens; the rows of #534 to #536 do it better (`fullscreen` becomes `start_as` there) |
+| `fullscreen` | older form of `start_as`, only read |
 | `voice_volume` | does nothing: the game has no voices outside its films. The row comes back when it does something |
 | `log_detailed`, `log_level`, `log_modules`, `log_size`, `log_files`, `log_small_size`, `log_small_files` | for bug reports, explained in [`../logging.md`](../logging.md) |
 | `game_enemy_moves` | without effect, in the original too |

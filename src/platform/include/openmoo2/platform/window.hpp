@@ -33,6 +33,8 @@ struct WindowOptions {
     // Borderless full screen in the monitor's own resolution. Empty = as remembered (display_plan.hpp, plan_start).
     std::optional<bool> fullscreen = false;
     std::optional<DisplayMemory> memory{};  // how the player left the window the last time
+    std::string on_monitor{};               // the one to open on, as find_named_monitor reads it; empty = as remembered
+    render::Size resolution{};              // of the picture in full screen; empty = as remembered
     bool vsync = true;
     bool key_repeat = false;  // true: held keys produce repeated key_down events (menus, the asset viewer)
     bool hidden = false;      // never shown (test pictures of the look of an old monitor)

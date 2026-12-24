@@ -7,6 +7,7 @@
 #include <format>
 #include <iterator>
 #include <string_view>
+#include <utility>
 
 namespace openmoo2::app {
 namespace {
@@ -36,15 +37,19 @@ std::optional<ui::Bilingual> DisplayRows::note(const ui::SettingRow& row) const 
     if (!start_is_set_ || row.topic != kShownAsTopic) {
         return std::nullopt;
     }
-    return ui::Bilingual{
-        "Counts until you quit: openmoo2.ini or the command line says how the game starts.",
-        "Gilt bis zum Beenden: Wie das Spiel startet, steht in openmoo2.ini oder in der Befehlszeile."};
+    return ui::Bilingual{"Counts until you quit: the command line says how the game starts.",
+                         "Gilt bis zum Beenden: Wie das Spiel startet, steht in der Befehlszeile."};
 }
 
-DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set)
-    : display_(display), start_is_set_(start_is_set) {
+DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, Chosen chosen)
+    : display_(display), start_is_set_(start_is_set), chosen_(std::move(chosen)) {
     using ui::SettingGroup;
     using ui::SettingKind;
+    const auto tell = [this](DisplayChoice choice) {
+        if (chosen_) {
+            chosen_(choice);
+        }
+    };
     rows_.push_back(
         {SettingGroup::display,
          SettingKind::choice,
@@ -53,7 +58,10 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set)
           "Vollbild oder Fenster. F11 und Alt + Enter wechseln jederzeit. Der nächste Start ist, wie du "
           "aufgehört hast."},
          [this](const ComfortSettings&) { return display_.full_screen() ? 0 : 1; },
-         [this](ComfortSettings&, int window) { display_.set_full_screen(window == 0); },
+         [this, tell](ComfortSettings&, int window) {
+             display_.set_full_screen(window == 0);
+             tell(DisplayChoice::shown_as);
+         },
          kShownAs,
          {},
          kShownAsTopic});
@@ -68,10 +76,11 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set)
                              all, [this](const platform::Monitor& m) { return &m == display_.monitor(); });
                          return static_cast<int>(at - all.begin());
                      },
-                     [this](ComfortSettings&, int index) {
+                     [this, tell](ComfortSettings&, int index) {
                          const auto& all = display_.monitors();
                          if (index >= 0 && static_cast<std::size_t>(index) < all.size()) {
                              display_.choose_monitor(all[static_cast<std::size_t>(index)].id);
+                             tell(DisplayChoice::monitor);
                          }
                      }});
     rows_.push_back(
@@ -83,7 +92,10 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set)
           "Automatisch = die des Monitors, am schärfsten. Kleinere werden vergrößert, der Desktop bleibt, wie "
           "er ist. Im Fenster: dessen Größe."},
          [this](const ComfortSettings&) { return size_index(); },
-         [this](ComfortSettings&, int index) { choose_size(index); }});
+         [this, tell](ComfortSettings&, int index) {
+             choose_size(index);
+             tell(DisplayChoice::size);
+         }});
     refresh();
 }
 
@@ -150,8 +162,8 @@ void DisplayRows::choose_size(int index) {
 }
 
 PageWithDisplay::PageWithDisplay(platform::DisplayControl& display, bool start_is_set,
-                                 std::span<const ui::SettingRow> others)
-    : block_(display, start_is_set), rows_(others.begin(), others.end()) {
+                                 std::span<const ui::SettingRow> others, DisplayRows::Chosen chosen)
+    : block_(display, start_is_set, std::move(chosen)), rows_(others.begin(), others.end()) {
     const auto at = std::ranges::find(rows_, ui::SettingGroup::display, &ui::SettingRow::group);
     first_ = static_cast<std::size_t>(at - rows_.begin());
     rows_.insert(at, block_.rows().begin(), block_.rows().end());

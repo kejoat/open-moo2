@@ -19,6 +19,8 @@ openmoo2_add_module(core SOURCES
     src/scouts.cpp
     src/comfort_settings.cpp
     src/config_file.cpp
+    src/config_old_texts.cpp
+    src/config_rearrange.cpp
     src/system_info.cpp
     src/key_bindings.cpp
     src/tutorial.cpp

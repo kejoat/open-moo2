@@ -13,6 +13,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/platform/display_control.hpp"
 #include "openmoo2/platform/window.hpp"
 
 namespace openmoo2::app {
@@ -107,6 +108,8 @@ DisplayStart start_display(const Options& o) {
         start.fullscreen = o.fullscreen && o.window_shot.empty();
         return start;
     }
+    start.monitor = o.monitor;
+    start.resolution = o.resolution;
     start.fullscreen = o.fullscreen_given ? std::optional{o.fullscreen} : std::nullopt;
     const fs::path dir = !o.keep_dir.empty()        ? content::from_utf8(o.keep_dir)
                          : !o.settings_file.empty() ? content::from_utf8(o.settings_file).parent_path()
@@ -132,12 +135,49 @@ platform::DisplayMemory worth_remembering(const DisplayStart& start, const platf
     if (start.fullscreen && now.fullscreen == at_start.fullscreen) {
         now.fullscreen = before.fullscreen;
     }
-    if (start.size_given && start.memory && now.window == at_start.window && now.monitor == at_start.monitor) {
+    if (start.resolution.w > 0 && now.resolution == at_start.resolution) {
+        now.resolution = before.resolution;
+    }
+    if ((start.size_given || !start.monitor.empty()) && start.memory && now.window == at_start.window &&
+        now.monitor == at_start.monitor) {
         now.window = before.window;
         now.maximized = before.maximized;
         now.monitor = before.monitor;
     }
     return now;
+}
+
+// Changes the one line of the choice, and only when it names a value.
+std::string keep_display_choice(const fs::path& config_file, const platform::DisplayControl& display,
+                                DisplayChoice choice) {
+    const auto size = [](render::Size s, int& width, int& height) {
+        if (width > 0) {
+            width = s.w;
+            height = s.h;
+        }
+    };
+    return change_program_settings(config_file, [&](ProgramSettings& p) {
+        switch (choice) {
+            case DisplayChoice::shown_as:
+                if (p.start_as != StartAs::automatic || p.old_fullscreen) {
+                    p.start_as = display.full_screen() ? StartAs::fullscreen : StartAs::window;
+                }
+                break;
+            case DisplayChoice::monitor:
+                if (const platform::Monitor* here = display.monitor(); here != nullptr && !p.monitor.empty()) {
+                    p.monitor = platform::monitor_text(display.monitors(), *here);
+                }
+                break;
+            case DisplayChoice::size:
+                if (display.full_screen()) {
+                    size(display.chosen_resolution(), p.resolution_width, p.resolution_height);
+                } else {
+                    size(display.automatic_window() ? render::Size{} : display.window_size(), p.window_width,
+                         p.window_height);
+                }
+                break;
+        }
+    });
 }
 
 render::Size picture_resolution(const Options& options, const platform::Window& window) {
@@ -163,6 +203,24 @@ void DisplayKeeper::look() {
         still_frames_ = 0;
     } else if (still_frames_ <= kStillFrames && ++still_frames_ == kStillFrames) {
         save();
+    }
+}
+
+void DisplayKeeper::chosen(DisplayChoice choice) {
+    switch (choice) {
+        case DisplayChoice::shown_as:
+            start_.fullscreen.reset();
+            break;
+        case DisplayChoice::monitor:
+            start_.monitor.clear();
+            break;
+        case DisplayChoice::size:
+            if (window_.display().full_screen()) {
+                start_.resolution = {};
+            } else {
+                start_.size_given = false;
+            }
+            break;
     }
 }
 

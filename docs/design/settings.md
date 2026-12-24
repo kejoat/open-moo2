@@ -58,7 +58,8 @@ Settings of the program itself (mode, window, pointer, data folder, log) are in 
 `core/config_file.hpp`, `ProgramSettings`.
 
 The first three rows of the group "Display" (shown as, monitor, resolution) show and move the window itself; they are
-no `ComfortSettings`, are remembered in `window.ini` and stay with **Defaults** ([`display.md`](display.md)).
+no `ComfortSettings`, are remembered in `window.ini`, have the lines `start_as`, `monitor`, `resolution` and `window_size` in the file, and stay
+with **Defaults** ([`display.md`](display.md)).
 
 ## Classic
 
@@ -72,12 +73,20 @@ device-level comforts apply in Classic, because the original has them too: the v
 The settings are part of the configuration file `openmoo2.ini` (#318). For players: [`../configuration.md`](../configuration.md)
 (place, what wins, the complete file). For the code:
 
-- `core/config_file.*`: **one table** (`table()` in `config_file.cpp`) with section, name, meaning, allowed values, example,
+- `core/setting_places.hpp` (#601): **where every key stands**, one line per key: section, small heading, order. The first six sections are the
+  pages of the options ([`menus.md`](menus.md)); the pages to come (#540) use the same list.
+- `core/config_file.*`: **one table** (`table()` in `config_file.cpp`) with name, meaning, allowed values, example,
   reading and writing of every key. The file with its comments, the warnings, the list of changed settings in the log and the
   example in the documentation come from it. **A new setting = one entry there** (switches of `kComfortFlags`,
-  `kMoreOverlayFlags`, `kAccessFlags`, `kKeyActions` come in by themselves); then replace the example in
+  `kMoreOverlayFlags`, `kAccessFlags`, `kKeyActions` come in by themselves) **and one line in `setting_places.hpp`**, without which the build or a
+  test fails. "Only in the Remake." below a comfort setting comes by itself, from `effective_comfort_settings`. Then replace the example in
   `docs/configuration.md` by the output of `openmoo2 --print-config` (a test compares them).
 - `update_config()` changes only lines whose value differs, so comments, order and unknown lines survive.
+- `core/src/config_rearrange.cpp` (#601) puts a file of an older version into today's order. It knows one by the sections only older versions
+  had, or by having none. It tells the program's comments from the player's by comparing whole groups of lines with today's and with
+  `config_old_texts.cpp`. **Who changes the comment of a key adds the old text there.** Before the new text is used it is checked against the old
+  one: same values, every line of the player as often as before; else the file stays. `app::rearrange_file` keeps the old file beside it.
+- The rules in the comment come from the registry of the simulation, which `core` does not know: `app::rule_names()` passes them in.
 - `app/settings_store.*`: the place (`locate_config`), the first start with the take-over of an older `settings.ini`
   (`create_config`), saving through a temporary file, and `apply_program_settings` (what the command line left open).
 - `app/main_entry.cpp` reads the file before the log is set up and names it in `Options::settings_file`; `run()` uses only that.

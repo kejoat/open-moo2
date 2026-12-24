@@ -215,7 +215,8 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
     const StartPlan plan = plan_start(list_monitors(), {.fullscreen = options.fullscreen,
                                                         .size = options.size,
                                                         .base_size = options.base_size,
-                                                        .memory = options.memory});
+                                                        .memory = options.memory,
+                                                        .monitor = options.on_monitor});
     const render::Size size{plan.window.w, plan.window.h};
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (options.resizable) {
@@ -251,8 +252,10 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
         detail::warn_sdl_error("SDL_SetWindowMinimumSize", std::format("{}x{}", kSmallestWindow.w, kSmallestWindow.h));
     }
     impl_->device = std::make_unique<SdlDisplay>(impl_->window.get());
-    impl_->display = std::make_unique<DisplayControl>(
-        *impl_->device, plan, options.memory ? options.memory->resolution : render::Size{}, options.base_size);
+    const render::Size resolution = options.resolution.w > 0 ? options.resolution
+                                    : options.memory         ? options.memory->resolution
+                                                             : render::Size{};
+    impl_->display = std::make_unique<DisplayControl>(*impl_->device, plan, resolution, options.base_size);
     impl_->key_repeat = options.key_repeat;
     impl_->vsync = options.vsync;
     create_renderer(options.monitor.enabled());

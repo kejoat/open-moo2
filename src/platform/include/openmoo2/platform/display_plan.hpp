@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/render/geometry.hpp"
@@ -52,6 +53,8 @@ struct StartWish {
     render::Size size{};               // of the window; empty = as remembered, else automatic
     render::Size base_size{640, 480};  // what the automatic size is a multiple of
     std::optional<DisplayMemory> memory{};
+    std::string
+        monitor{};  // as find_named_monitor reads it; empty or not there = the remembered one, else the main one
 };
 
 // How the window is made.
@@ -71,6 +74,11 @@ inline constexpr render::Size kSmallestWindow{320, 240};
 // The remembered monitor among those there now: same name, of several the one nearest to the old place; without a name
 // the same place and size. Null = it is missing.
 [[nodiscard]] const Monitor* find_monitor(std::span<const Monitor> monitors, const MonitorIdentity& wanted) noexcept;
+// A monitor as the player writes it into the configuration file (#601): "main", its name (the case does not count, the
+// beginning is enough), "NAME #2" = the second of that name from the left, "#2" = the second of all from the left. Null
+// = not there. monitor_text() gives the text that finds this monitor again.
+[[nodiscard]] const Monitor* find_named_monitor(std::span<const Monitor> monitors, std::string_view wanted);
+[[nodiscard]] std::string monitor_text(std::span<const Monitor> monitors, const Monitor& monitor);
 // The system's main monitor, else the first; null without any.
 [[nodiscard]] const Monitor* main_monitor(std::span<const Monitor> monitors) noexcept;
 // The monitor that shows most of `window`; when none shows any of it, the nearest one.

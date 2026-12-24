@@ -185,3 +185,58 @@ TEST_CASE("display: the keys that switch full screen", "[platform][display]") {
     CHECK_FALSE(is_fullscreen_key(keys::enter, platform::kModAlt | platform::kModCtrl));
     CHECK_FALSE(is_fullscreen_key(keys::space, platform::kModAlt));
 }
+
+TEST_CASE("display: a monitor named in the configuration file (#601)", "[platform][display]") {
+    using platform::find_named_monitor;
+    using platform::monitor_text;
+    // Not in the order they stand on the desk; two of the same kind, one without a name.
+    const std::vector<Monitor> monitors{
+        made_up(1, "Same", {1920, 0, 1920, 1080}, true), made_up(2, "Same", {0, 0, 1920, 1080}),
+        made_up(3, " Wide One\n", {3840, 0, 2560, 1440}), made_up(4, "", {-1280, 0, 1280, 1024}),
+        made_up(5, "Odd #2", {6400, 0, 1920, 1080})};
+    const auto id = [&](std::string_view text) {
+        const Monitor* m = find_named_monitor(monitors, text);
+        return m == nullptr ? 0U : m->id;
+    };
+    CHECK(id("main") == 1);
+    CHECK(id("Same") == 2);  // the left one
+    CHECK(id("same #2") == 1);
+    CHECK(id("Wide One") == 3);
+    CHECK(id("wide") == 3);
+    CHECK(id("#1") == 4);
+    CHECK(id("#5") == 5);
+    CHECK(id("Odd #2") == 5);
+    for (const std::string_view nobody : {"", "Other", "Same #3", "#0", "#6", "#", "Same #x", "#-1"}) {
+        INFO(nobody);
+        CHECK(id(nobody) == 0);
+    }
+    CHECK(find_named_monitor({}, "main") == nullptr);
+    // What the program writes finds the same one again.
+    CHECK(monitor_text(monitors, monitors[0]) == "Same #2");
+    CHECK(monitor_text(monitors, monitors[2]) == "Wide One");
+    CHECK(monitor_text(monitors, monitors[3]) == "#1");
+    for (const Monitor& m : monitors) {
+        CHECK(id(monitor_text(monitors, m)) == m.id);
+    }
+    const std::vector<Monitor> strange{made_up(1, "Main", {0, 0, 800, 600}, true),
+                                       made_up(2, "auto", {800, 0, 800, 600})};
+    CHECK(monitor_text(strange, strange[1]) == "#2");
+}
+
+TEST_CASE("display: the named monitor wins over the remembered one, a missing one counts as open (#601)",
+          "[platform][display]") {
+    const auto monitors = test::two_monitors();
+    const DisplayMemory memory = on_the_right(true);
+    CHECK(platform::plan_start(monitors, {.memory = memory}).monitor == 2);
+    const StartPlan left = platform::plan_start(monitors, {.memory = memory, .monitor = "Left"});
+    CHECK(left.monitor == 1);
+    CHECK(left.fullscreen);
+    CHECK(wholly_visible(left.window, monitors[0]));
+    CHECK(platform::plan_start(monitors, {.monitor = "Right"}).monitor == 2);
+    CHECK(platform::plan_start(monitors, {.memory = memory, .monitor = "Gone"}) ==
+          platform::plan_start(monitors, {.memory = memory}));
+    CHECK(platform::plan_start(monitors, {.monitor = "Gone"}).monitor == 1);
+    // The remembered place counts on its own monitor.
+    CHECK(platform::plan_start(monitors, {.memory = memory, .monitor = "Right"}) ==
+          platform::plan_start(monitors, {.memory = memory}));
+}

@@ -4,13 +4,16 @@
 #include "openmoo2/app/display_store.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <string_view>
 #include <vector>
 
+#include "../platform/made_up_monitors.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/display_rows.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/config_file.hpp"
@@ -88,7 +91,7 @@ TEST_CASE("remembered window: a file with the old default does not lock the play
     CHECK(app::start_display(started({}, "fullscreen = true")).fullscreen == true);
     CHECK(app::start_display(started({}, "fullscreen = true\nstart_as = window")).fullscreen == false);
     // Saving adds the new setting with its comment and leaves the old line alone.
-    const std::string before = "[window]\nfullscreen = false\n";
+    const std::string before = "[graphics]\nfullscreen = false\n";
     const std::string after = update_config(before, parse_config(before).config);
     CHECK(after.find("fullscreen = false\n") != std::string::npos);
     CHECK(after.find("start_as = auto\n") != std::string::npos);
@@ -173,4 +176,122 @@ TEST_CASE("a smaller resolution changes the Remake's picture, never Classic's", 
     CHECK(p == window.layout(fixed));
     CHECK(p.logical == render::kClassicSize);
     CHECK(p.scale == 1);
+}
+
+TEST_CASE("monitor and resolution of the configuration file win over the remembered ones (#601)", "[app][display]") {
+    const app::Options named = started({}, "monitor = Right\nresolution = 800x600\nstart_as = fullscreen\n");
+    CHECK(named.fullscreen_from_config);
+    CHECK_FALSE(started({"--fullscreen"}, "start_as = window").fullscreen_from_config);
+    const app::DisplayStart start = app::start_display(named);
+    CHECK(start.monitor == "Right");
+    CHECK(start.resolution == render::Size{800, 600});
+    const app::DisplayStart open = app::start_display(started({}, "monitor = auto\nresolution = auto\n"));
+    CHECK(open.monitor.empty());
+    CHECK(open.resolution == render::Size{});
+    CHECK(app::start_display(started({"--headless"}, "monitor = Right\nresolution = 800x600\n")).monitor.empty());
+
+    // The wish of the file is not remembered in window.ini, what the player does then is.
+    app::DisplayStart told{.fullscreen = std::nullopt, .memory = kLeft, .monitor = "Right", .resolution = {800, 600}};
+    DisplayMemory at_start = kLeft;
+    at_start.monitor = {.name = "Right", .bounds = {0, 0, 1920, 1080}};
+    at_start.window = {10, 10, 640, 480};
+    at_start.resolution = {800, 600};
+    CHECK(app::worth_remembering(told, at_start, at_start) == kLeft);
+    DisplayMemory now = at_start;
+    now.resolution = {};
+    CHECK(app::worth_remembering(told, at_start, now).resolution == render::Size{});
+}
+
+TEST_CASE("what the player chooses in the settings counts at the next start, whatever the file says (#601)",
+          "[app][display]") {
+    const fs::path root = test::unique_root("display-choice");
+    const fs::path file = root / "openmoo2.ini";
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    REQUIRE(platform.info().video_driver == "dummy");
+    // One run with that file: a window, one choice, the end. Returns the start after it.
+    const auto run = [&](std::string_view text, auto choose) {
+        fs::remove_all(root);
+        fs::create_directories(root);
+        std::ofstream(file, std::ios::binary) << text;
+        const auto options = [&] {
+            app::Options o = started({}, read(file));
+            o.keep_dir = content::to_utf8(root);
+            return o;
+        };
+        {
+            const app::Options o = options();
+            const app::DisplayStart start = app::start_display(o);
+            platform::Window window({.title = "test",
+                                     .size = o.window_size,
+                                     .fullscreen = start.fullscreen,
+                                     .memory = start.memory,
+                                     .on_monitor = start.monitor,
+                                     .resolution = start.resolution});
+            app::DisplayKeeper keeper(window, start);
+            app::DisplayRows rows(window.display(), false, [&](app::DisplayChoice choice) {
+                keeper.chosen(choice);
+                CHECK(app::keep_display_choice(file, window.display(), choice).empty());
+            });
+            choose(window, rows.rows());
+        }
+        const app::Options o = options();
+        const app::DisplayStart start = app::start_display(o);
+        platform::Window window({.title = "test",
+                                 .size = o.window_size,
+                                 .fullscreen = start.fullscreen,
+                                 .memory = start.memory,
+                                 .on_monitor = start.monitor,
+                                 .resolution = start.resolution});
+        return window.display().memory();
+    };
+    ComfortSettings none;
+    // Shown as: the line of the file changes, also the old one; an open line stays open.
+    const auto to_window = [&](platform::Window&, const auto& rows) { rows[0].set(none, 1); };
+    CHECK_FALSE(run("# mine\nstart_as = fullscreen\n", to_window).fullscreen);
+    CHECK(read(file).starts_with("# mine\nstart_as = window\n"));
+    CHECK_FALSE(run("fullscreen = true\n", to_window).fullscreen);
+    CHECK(read(file).find("start_as = window\n") != std::string::npos);
+    CHECK_FALSE(run("start_as = auto\n", to_window).fullscreen);
+    CHECK(read(file) == "start_as = auto\n");
+    // F11 is no choice in the settings: the file goes on deciding.
+    CHECK(run("start_as = fullscreen\n", [](platform::Window& w, const auto&) { w.display().toggle(); }).fullscreen);
+    CHECK(read(file) == "start_as = fullscreen\n");
+
+    // Resolution: the made-up monitor of the dummy driver has 1024x768, so "automatic" is the only choice.
+    const auto automatic = [&](platform::Window& w, const auto& rows) {
+        CHECK(w.display().chosen_resolution() == render::Size{800, 600});
+        rows[2].set(none, 0);
+    };
+    CHECK(run("resolution = 800x600\n", automatic).resolution == render::Size{});
+    CHECK(read(file).starts_with("resolution = auto\n"));
+    CHECK(run("resolution = 800x600\n", [](auto&, const auto&) {}).resolution == render::Size{800, 600});
+
+    // The size of the window.
+    const auto smaller = [&](platform::Window& w, const auto& rows) {
+        CHECK(w.display().window_size() == render::Size{700, 500});
+        REQUIRE(rows[2].choices.size() > 1);
+        rows[2].set(none, 1);
+    };
+    const DisplayMemory sized = run("start_as = window\nwindow_size = 700x500\n", smaller);
+    CHECK_FALSE(sized.window.w == 700);
+    CHECK(read(file).find(std::format("window_size = {}x{}\n", sized.window.w, sized.window.h)) != std::string::npos);
+    const DisplayMemory by_itself =
+        run("start_as = window\nwindow_size = 700x500\n", [&](auto&, const auto& rows) { rows[2].set(none, 0); });
+    CHECK(read(file).find("window_size = auto\n") != std::string::npos);
+    CHECK_FALSE(by_itself.window.w == 700);
+
+    // The monitor: a line with a name gets the new name.
+    std::ofstream(file, std::ios::binary) << "monitor = Left\n";
+    test::MadeUpDevice device;
+    platform::DisplayControl control(device, platform::plan_start(device.all, {}), {}, {640, 480});
+    control.choose_monitor(2);
+    CHECK(app::keep_display_choice(file, control, app::DisplayChoice::monitor).empty());
+    CHECK(read(file).starts_with("monitor = Right\n"));
+    std::ofstream(file, std::ios::binary) << "monitor = auto\n";
+    CHECK(app::keep_display_choice(file, control, app::DisplayChoice::monitor).empty());
+    CHECK(read(file) == "monitor = auto\n");
+    // Without a file there is nothing to keep.
+    CHECK(app::keep_display_choice({}, control, app::DisplayChoice::monitor).empty());
+    CHECK(app::keep_display_choice(root / "none.ini", control, app::DisplayChoice::monitor).empty());
+    CHECK_FALSE(fs::exists(root / "none.ini"));
 }
