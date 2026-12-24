@@ -248,6 +248,7 @@ struct TacticalRun {
     bool in_turn = false;
     int close_after = 0;
     bool animations = true;                                  // off: the ships jump to their new cells
+    bool right_button = true;                                // off: it turns no ship (Session::right_button)
     std::function<void(const audio::EffectOrder&)> sound{};  // plays the battle's sounds; null = silent
     // The switches of the Remake's additions in use, which the player may change during the battle; null = none.
     const ComfortFeatures* comforts = nullptr;

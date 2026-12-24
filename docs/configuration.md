@@ -279,6 +279,7 @@ voice_volume = 100
 #  * fix.ui.redraw_bounds_checks: Redraw bounds checks
 #  * fix.ui.repeat_cost_shown: Right cost of repeatable research
 #  * fix.ui.research_turns: Right number of turns until a breakthrough
+#  * fix.ui.right_button_after_load: Right button after loading the automatic save
 #  * fix.ui.score_icons: Icon rows of the score screen
 #  * fix.ui.scrap_message: Message after scrapping a captured ship
 #  * fix.ui.troop_numbers: Numbers of the ground troops

@@ -137,6 +137,28 @@ TEST_CASE("tactical screen: the human side's ship waits for orders, the buttons 
     CHECK((screen->ended() || s.current != first || s.round > 0));
 }
 
+TEST_CASE("tactical screen: without the right button a ship is not turned (#868)", "[ui][tactical]") {
+    for (const bool answers : {true, false}) {
+        INFO("the button answers " << answers);
+        auto run = human_run();
+        run->right_button = answers;
+        run->moves = std::make_shared<sim::TacticalMoves>();
+        const auto moves = run->moves;
+        auto screen = open_screen(std::move(run));
+        ticks_to_wait(*screen);
+        REQUIRE(screen->waiting());
+        constexpr render::Point kAt{300, 200};
+        (void)click(*screen, kAt, ui::MouseButton::right);
+        ui::InputEvent up;
+        up.type = ui::InputEvent::Type::mouse_up;
+        up.pos = kAt;
+        up.button = ui::MouseButton::right;
+        (void)screen->handle(up);
+        const auto lines = moves->lines();
+        CHECK(std::ranges::any_of(lines, [](const auto& l) { return l.starts_with("order turn"); }) == answers);
+    }
+}
+
 // Verified with a recording (German 1.31): the reasons against a boarding come in the red-lit box, others in a notice.
 TEST_CASE("tactical screen: a refused boarding opens the warning box, a refused retreat a notice (#252)",
           "[ui][tactical]") {

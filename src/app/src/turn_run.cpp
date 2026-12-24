@@ -894,6 +894,7 @@ private:
             run->menu = session_.game_menu;
         }
         run->scan = battle_scan(session_);
+        run->right_button = session_.right_button || rule_option_on(session_, "fix.ui.right_button_after_load");
         run->comforts = &session_.comforts;
         run->language = session_.language;
         run->in_turn = true;
