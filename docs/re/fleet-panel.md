@@ -23,7 +23,8 @@ With no ship marked, or with a foreign fleet, a click on a star opens that star'
 ALL marks every ship and unmarks every ship in turn (*verified*: with every ship marked the first click unmarks them).
 
 **Place** (*verified*): the box keeps its top-left corner as long as it is open, also when it gets shorter after an order and when it comes back
-after the planet choice. What would lie above row 22 of the map window is cut off. The left edge depends on the panel shown before (above). The original's box can also be dragged with the mouse (*static*).
+after the planet choice. What would lie above row 22 of the map window is cut off. The left edge depends on the panel shown before (above). The original's box can also be dragged with the mouse, and so can the star box (*verified* 2026-12-24: held at the title and moved
+40 pixels to the left and down: 35 to the left; down nothing, both stood at the lower edge of the map).
 
 ## Layout (all coordinates 640x480, *verified*)
 
@@ -90,7 +91,7 @@ Status line: font 3, centred at x + 128 (large: x + 138), top y + 35 + grid + 10
 
 No trip hovered, or nothing marked: H 103 with the star the fleet orbits (*verified*). With ships marked and the pointer
 over a star the trip planner (`sim::plan_move`, the same planner as the order) answers; ok: eta 0 gives H 103 with that star;
-otherwise a visited star H 105 / 106 (one turn / more) with eta and name (*static*), an unvisited one H 107 / 108 with eta only
+otherwise a visited star H 105 / 106 (one turn / more) with eta and name (*verified* 2026-12-24, 7 turns), an unvisited one H 107 / 108 with eta only
 (*verified*, green). Refused (red): black hole in the lane H 109; no drive H 110; out of range: visited star H 111 / 112 with
 the gap in parsecs and the name, unvisited H 235 with the gap (*verified*, "5 parsecs"), gap 0 H 113; hyperspace flux H 115.
 Precedence as listed. A black hole star under the pointer plans nothing.

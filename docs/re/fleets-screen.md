@@ -149,9 +149,9 @@ behind (H 0x7E), at an own colony the money (H 0x80, 0x81). Result (*verified*, 
 destination or 0xFFFF). The start needs an own colony (H 0x88) and no black hole (0x84) and must be explored (0x86); a star with a
 guardian is refused without a word. The goal may be any explored star (0x83, 0x85); a guardian there is asked about (H 0x87), a black hole between
 the two refused (H 0x82). The same star twice ends the relocation (H 0x89), while the mode is on a right click on a star ends that star's
-relocation, anywhere else it ends the mode (*static*). F5 and a star send **every**
+relocation, anywhere else it ends the mode (*verified* 2026-12-24, on empty ground of the map). F5 and a star send **every**
 existing relocation there, Alt+F5 ends all (H 0x77, 0x76); the screen's help box names Alt+F5, and F4 for the other,
-although the code reads F5 (*static*).
+although the program reads F5: F4 does nothing here, F5 turns the pointer into its question (*verified* 2026-12-24). That question is not ended by a right click on empty ground.
 The ships leave when the empire gets the report of its new ships after the turn (`0xFE793`): each new ship that orbits a star with a
 relocation is planned and sent like a move order, and stays when the planner refuses. The same happens after loading a game that was saved
 with new ships. The empire's colonies and sums are calculated again at that moment (`0xE2D72`), only when it has new ships. It comes after
