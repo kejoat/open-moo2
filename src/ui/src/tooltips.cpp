@@ -32,8 +32,10 @@ std::string job_line(const sim::ColonyView& view, std::size_t job, Language lang
     return std::format("{}: {}", kJobs[language == Language::german ? 1 : 0][job], count);
 }
 
-// The tooltip of one column of the colonies list.
-std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, Language language) {
+// The tooltip of one column of the colonies list; `government` is the viewer's.
+std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, std::uint8_t government,
+                        Language language) {
+    constexpr std::uint8_t kFirstWithoutMorale = 6;
     const bool de = language == Language::german;
     switch (what) {
         case ColonyColumn::population:
@@ -42,7 +44,9 @@ std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, Lang
                       : std::format("Population: {} of at most {}\nGrowth: {:+}k a turn", row.population,
                                     row.max_population, row.growth);
         case ColonyColumn::morale:
-            return std::format("{}: {:+}%", de ? "Moral" : "Morale", row.morale * 5);
+            return government >= kFirstWithoutMorale
+                       ? std::string{de ? "Moral: -" : "Morale: -"}
+                       : std::format("{}: {:+}%", de ? "Moral" : "Morale", row.morale * 5);
         case ColonyColumn::food:
             return production_line(row.view, 0, language);
         case ColonyColumn::industry:
@@ -185,7 +189,7 @@ std::string colonies_list_tooltip(render::Point at, const ColoniesListState& sta
     }
     for (const ColoniesListLayout::Column& column : layout.columns) {
         if (at.x >= column.x && at.x < column.x + column.w) {
-            return column_line(view.rows[state.order[index]], column.what, language);
+            return column_line(view.rows[state.order[index]], column.what, view.government, language);
         }
     }
     return {};
