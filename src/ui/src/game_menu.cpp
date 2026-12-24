@@ -9,6 +9,7 @@
 
 #include "game_menu_layout.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -55,14 +56,18 @@ struct Painter {
     const GameMenuArt& art;
     render::Point at;  // the panel's corner
     std::optional<render::ClipRect> clip;
+    MenuColours* colours = nullptr;  // over a running game: every picture and text goes through it
 
     void picture(const std::shared_ptr<const render::Sprite>& sprite, render::Point p) const {
-        if (sprite) {
+        if (colours != nullptr) {
+            colours->draw(surface, sprite, {at.x + p.x, at.y + p.y});
+        } else if (sprite) {
             surface.draw(*sprite, {at.x + p.x, at.y + p.y});
         }
     }
     void text(const render::TextStyle& style, render::Point p, std::string_view t) const {
-        render::draw_text(surface.pixels(), *art.fonts, style, {at.x + p.x, at.y + p.y}, t, clip ? &*clip : nullptr);
+        render::draw_text(surface.pixels(), *art.fonts, colours != nullptr ? colours->style(style) : style,
+                          {at.x + p.x, at.y + p.y}, t, clip ? &*clip : nullptr);
     }
 };
 
@@ -84,7 +89,7 @@ void draw_main_page(const Painter& p, const GameMenuState& s) {
         }
         if (p.art.volume_bar && lit.x1 <= lit.x2 && lit.y1 <= lit.y2) {
             p.surface.set_clip(lit);
-            p.surface.draw(*p.art.volume_bar, at);
+            p.picture(p.art.volume_bar, {kSliderX, kSliderY[i]});
         }
         if (p.clip) {
             p.surface.set_clip(*p.clip);
@@ -239,6 +244,11 @@ Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Ass
         for (std::size_t i = 0; i < art->main_buttons.size(); ++i) {
             art->main_buttons[i] = button(kMainButtonEntry[i]);
         }
+        if (auto map = galaxy_map_palette(assets)) {
+            art->made_for = *map;
+        } else {
+            failed(map.error());
+        }
         art->volume_bar = sprite(kArchive, kVolumeEntry, 0);
         art->check = button(kCheckEntry);
         art->accept = button(kAcceptEntry);
@@ -292,9 +302,17 @@ std::int32_t game_menu_slide(std::int32_t height, std::int32_t step) noexcept {
 }
 
 // Draws the menu at this state.
-void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuState& state, const FrameSides* sides) {
+void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuState& state, const FrameSides* sides,
+                    MenuColours* colours) {
     const render::Rect panel = game_menu_panel(art, state.page);
-    Painter p{surface, art, {panel.x, panel.y}, std::nullopt};
+    std::optional<MenuColours> own;
+    if (colours == nullptr && art.made_for) {
+        colours = &own.emplace(*art.made_for);
+    }
+    if (colours != nullptr) {
+        colours->follow(surface.palette());  // the palette of the screen below
+    }
+    Painter p{surface, art, {panel.x, panel.y}, std::nullopt, colours};
     surface.clear_clip();
     if (art.main_menu) {
         surface.set_palette(art.palette);

@@ -87,6 +87,7 @@ openmoo2_add_module(ui
         src/galaxy_settings_screen.cpp
         src/game_menu.cpp
         src/game_menu_screen.cpp
+        src/menu_colours.cpp
         src/ground_model.cpp
         src/ground_screen.cpp
         src/garrison_box.cpp

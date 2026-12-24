@@ -403,14 +403,22 @@ Expected<std::shared_ptr<const WarningBoxArt>, std::string> load_warning_box_art
 }
 
 void draw_warning_box(Surface& surface, const WarningBoxArt& art, const render::FontSet& fonts, std::string_view text,
-                      std::size_t frame) {
+                      std::size_t frame, MenuColours* colours) {
     surface.clear_clip();
-    if (frame < art.frames.size()) {
+    if (frame < art.frames.size() && colours != nullptr) {
+        colours->draw(surface, art.frames[frame], kWarningBoxAt);
+    } else if (frame < art.frames.size()) {
         surface.draw(*art.frames[frame], kWarningBoxAt);
     }
     render::ParagraphStyle style;
     style.font = kTextFont;
     style.colours[0] = art.text_colours;
+    if (colours != nullptr) {
+        for (std::uint8_t& c : style.colours[0]) {
+            c = colours->colour(c);
+        }
+    }
+    const auto ramp = style.colours[0];
     style.outline_style = 0;
     render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kTextWidth);
     if (layout.height() + 1 > kTextHeightMost) {  // seven lines or more; the smaller font whether it fits then or not
@@ -423,7 +431,7 @@ void draw_warning_box(Surface& surface, const WarningBoxArt& art, const render::
         for (const render::ParagraphRun& run : layout.lines[i].runs) {
             render::TextStyle ts;
             ts.font = style.font;
-            ts.colours = art.text_colours;
+            ts.colours = ramp;
             ts.outline_style = 0;
             const std::int32_t w = render::text_width(fonts, ts, run.text);
             render::draw_text(

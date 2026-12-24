@@ -24,6 +24,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/menu_colours.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -62,6 +63,8 @@ inline constexpr std::int32_t kSaveNameCursorTicks = 16;  // the cursor is on an
 struct GameMenuArt {
     bool main_menu = false;  // the load list over the main menu's backdrop: the only page it has
     formats::Vga6Palette palette{};
+    // Over a running game: the map's palette, which the pictures and text colours are made for; unset = main menu.
+    std::optional<formats::Vga6Palette> made_for{};
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
     std::optional<formats::PalettePart> backdrop_palette{};
     std::shared_ptr<const render::Sprite> backdrop{};
@@ -123,8 +126,9 @@ struct GameMenuState {
 };
 
 // `sides`: draws the main menu's painting (the part of it behind the box on a wide canvas).
+// `colours`: keeps the recoloured pictures from one frame to the next; null = made for this call.
 void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuState& state,
-                    const FrameSides* sides = nullptr);
+                    const FrameSides* sides = nullptr, MenuColours* colours = nullptr);
 
 // The rows of the panel that are out after step 1 .. kGameMenuSlideSteps of the opening.
 [[nodiscard]] std::int32_t game_menu_slide(std::int32_t height, std::int32_t step) noexcept;
@@ -205,13 +209,15 @@ private:
     bool closing_ = false;
     std::int32_t ticks_ = 0;
     FrameSides sides_;
+    std::optional<MenuColours> colours_{};  // over a running game: the menu's colours on the palette below
 };
 
 // The original's warning box (message_box.hpp) as a screen of its own: any key or click closes it.
 class WarningBoxScreen final : public Screen {
 public:
+    // `made_for`: the palette the box was remapped to, when it may open over a screen with another one.
     WarningBoxScreen(std::shared_ptr<const WarningBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                     std::string text);
+                     std::string text, const std::optional<formats::Vga6Palette>& made_for = std::nullopt);
     [[nodiscard]] std::string_view name() const noexcept override { return "warning-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -226,6 +232,7 @@ private:
     std::shared_ptr<const WarningBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;
     std::string text_;
+    std::optional<MenuColours> colours_{};
     std::size_t step_ = 0;
     PassClock passes_{PassClock::kHalfTimerPasses};
     bool pressed_ = false;  // a click began here: the release of the click that opened the box does not close it

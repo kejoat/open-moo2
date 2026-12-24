@@ -5,7 +5,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <string>
+#include <utility>
 
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -372,4 +378,118 @@ TEST_CASE("game menu: a draw never moves anything, the picture follows the scree
     static Log log;
     speed_test::check_screen_speed(
         [] { return std::make_unique<ui::GameMenuScreen>(blank_art(false), still(), actions(log)); });
+}
+
+namespace {
+
+// Two palettes with the same colours at other numbers, as the map's and a battle's: number i of the second holds what
+// number 255 - i of the first holds.
+std::pair<formats::Vga6Palette, formats::Vga6Palette> map_and_foreign_palette() {
+    formats::Vga6Palette map{};
+    map[1] = {18, 18, 20};    // the panel's ground
+    map[0x7E] = {63, 32, 0};  // the body of a row's text
+    map[0x5B] = {50, 24, 0};
+    formats::Vga6Palette foreign{};
+    for (std::size_t i = 1; i < 255; ++i) {
+        foreign[i] = map[255 - i];
+    }
+    return {map, foreign};
+}
+
+}  // namespace
+
+TEST_CASE("menu colours: over another palette the menu keeps its colours", "[ui][game-menu][native]") {
+    const auto [map, foreign] = map_and_foreign_palette();
+    auto art = std::make_shared<ui::GameMenuArt>(*blank_art(false));
+    art->made_for = map;
+    ui::MenuColours colours(map);
+    // On the map's own palette every number stays.
+    colours.follow(map);
+    CHECK(colours.colour(1) == 1);
+    CHECK(colours.colour(0x7E) == 0x7E);
+    CHECK(colours.tables() == 0);
+    // Over the foreign one: ground and text are found again and differ clearly.
+    colours.follow(foreign);
+    colours.follow(foreign);
+    CHECK(colours.tables() == 1);  // made once for one palette
+    CHECK(foreign[colours.colour(1)] == map[1]);
+    CHECK(foreign[colours.colour(0x7E)] == map[0x7E]);
+    CHECK(ui::colour_distance(foreign[colours.colour(0x7E)], foreign[colours.colour(1)]) > 1000);
+    render::TextStyle style;
+    style.colours = {0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E};
+    CHECK(foreign[colours.style(style).colours[1]] == map[0x7E]);
+    // The drawn panel shows the map's colour; on the map its number does not change.
+    ui::Surface surface;
+    surface.set_palette(foreign);
+    ui::draw_game_menu(surface, *art, {}, nullptr, &colours);
+    const render::Point inside{ui::kGameMenuAt.x + 5, ui::kGameMenuAt.y + 5};
+    CHECK(foreign[surface.pixels().at(inside)] == map[1]);
+    CHECK(surface.pixels().at({0, 0}) == 0);  // nothing outside the panel
+    surface.set_palette(map);
+    ui::draw_game_menu(surface, *art, {}, nullptr, &colours);
+    CHECK(surface.pixels().at(inside) == 1);
+    CHECK(colours.tables() == 2);
+}
+
+TEST_CASE("menu colours: over a battle the menu looks as on the map (needs MOO2_LBX_DIR)",
+          "[ui][game-menu][native][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto art = ui::load_game_menu_art(assets, false);
+    REQUIRE(art);
+    REQUIRE((*art)->made_for);
+    const auto battle = ui::load_tactical_art(assets, ui::TacticalSetup{});
+    REQUIRE(battle);
+    const formats::Vga6Palette& map = *(*art)->made_for;
+    const formats::Vga6Palette& other = (*battle)->palette;
+    REQUIRE(map != other);
+    ui::GameMenuArt plain = **art;  // as before #546: the numbers as they are
+    plain.made_for.reset();
+    for (const ui::GameMenuPage page :
+         {ui::GameMenuPage::main, ui::GameMenuPage::settings, ui::GameMenuPage::load, ui::GameMenuPage::save}) {
+        CAPTURE(static_cast<int>(page));
+        ui::GameMenuState state;
+        state.page = page;
+        state.lists = std::vector<ui::SaveRows>(1);
+        state.lists[0].rows[0] = {ui::SaveRow::State::ready, "a name", "3500.0", "today", 0};
+        state.edit = ui::SaveNameEdit{.row = 2, .text = "typed", .cursor = 5, .cursor_lit = true};
+        ui::Surface on_map;
+        on_map.set_palette(map);
+        ui::draw_game_menu(on_map, **art, state);
+        ui::Surface unchanged;
+        unchanged.set_palette(map);
+        ui::draw_game_menu(unchanged, plain, state);
+        ui::Surface fought;
+        fought.set_palette(other);
+        ui::draw_game_menu(fought, **art, state);
+        ui::Surface raw;
+        raw.set_palette(other);
+        ui::draw_game_menu(raw, plain, state);
+        std::int64_t pixels = 0;
+        std::int64_t off = 0;      // the sum of the squared distances to the look on the map
+        std::int64_t off_raw = 0;  // the same without the recolouring
+        std::int32_t changed_on_map = 0;
+        const render::Rect panel{ui::kGameMenuAt.x, ui::kGameMenuAt.y, 279, 378};
+        for (std::int32_t y = panel.y; y < panel.y + panel.h; ++y) {
+            for (std::int32_t x = panel.x; x < panel.x + panel.w; ++x) {
+                const std::uint8_t at = on_map.pixels().at({x, y});
+                changed_on_map += at != unchanged.pixels().at({x, y}) ? 1 : 0;
+                if (at == 0) {
+                    continue;
+                }
+                ++pixels;
+                off += ui::colour_distance(other[fought.pixels().at({x, y})], map[at]);
+                off_raw += ui::colour_distance(other[raw.pixels().at({x, y})], map[at]);
+            }
+        }
+        CHECK(changed_on_map == 0);
+        REQUIRE(pixels > 10000);
+        INFO("mean squared distance " << off / pixels << ", without recolouring " << off_raw / pixels);
+        CHECK(off / pixels < 60);  // under 8 of 63 steps on the average
+        CHECK(off * 4 < off_raw);
+    }
 }

@@ -21,6 +21,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/menu_colours.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -40,9 +41,10 @@ struct WarningBoxArt {
 [[nodiscard]] Expected<std::shared_ptr<const WarningBoxArt>, std::string> load_warning_box_art(
     Assets& assets, const formats::Vga6Palette& screen_palette, std::uint8_t base_colour = 0xC0);
 
-// Draws the box at kWarningBoxAt in light frame `frame` with `text` centred in it.
+// Draws the box at kWarningBoxAt in light frame `frame` with `text` centred in it. `colours` (following the surface's
+// palette): for a box remapped to another palette than the one it is drawn on.
 void draw_warning_box(Surface& surface, const WarningBoxArt& art, const render::FontSet& fonts, std::string_view text,
-                      std::size_t frame);
+                      std::size_t frame, MenuColours* colours = nullptr);
 
 }  // namespace openmoo2::ui
 

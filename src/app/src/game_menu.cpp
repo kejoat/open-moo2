@@ -138,7 +138,8 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
             return notice(session, std::format("{} {}", text, render::utf8_to_font_text(slot.problem)));
         }
     }
-    return ui::Transition::push(std::make_unique<ui::WarningBoxScreen>(art->warning, art->fonts, std::move(text)));
+    return ui::Transition::push(
+        std::make_unique<ui::WarningBoxScreen>(art->warning, art->fonts, std::move(text), art->made_for));
 }
 
 // Keeps the last used slot in the settings.
