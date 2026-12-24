@@ -146,7 +146,8 @@ free input).
 - **Gate icons:** the popup's position moved by (+70, -32): the first gate's picture stands at (587, 185) (*verified* 2026-12-23 with a star that
   has the gate and six fleets; the earlier (+60, -70), read from the code, was wrong).
 - **Hover:** the pointer on a planet icon shows the corner brackets and the darkened info box exactly as in the popup (*verified*,
-  one planet); the fleet icon's tooltip and the gate tooltip use the popup's code and fields (static).
+  one planet). **What was scanned last stays** (*verified* 2026-12-24: planet, belt and fleet): box and brackets are still there when the pointer is elsewhere, until
+  something else of the display is scanned; the remake does the same in both modes. The fleet icon's tooltip and the gate tooltip use the popup's code and fields (static).
 - **Star special line** (2026-12-19, #235): the draw routine of the system display prints one right-aligned line before the sun and
   the planets, only for a star with a wormhole (star byte +0x29 below 128; the code's other branch, the star special's own text, is
   unreachable). The text is H 364 with the other end's star name when the viewer explored that star (star byte +0x33 bit), else H 365.
@@ -343,6 +344,5 @@ then holds them. The remake does the same in both modes (`save::set_leader_title
 - The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
 - The monster-sighting variant (no capture).
-- The **initial star** of the colony page (the original: the star variable the opening screen left, the remake: the capital's).
 - Only read from the code, not seen live: the limit of four leaders per kind, the gift sentence, the message H 0x114.
 - Help texts of a skill (a right click on a skill line). The government name in the gift sentence of record 0x2F is not shown by the remake.

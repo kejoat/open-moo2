@@ -219,6 +219,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         auto owned = std::make_unique<ui::LeadersScreen>(*view, *art);
         openmoo2::test::walk_held(*owned);
         ui::LeadersScreen& screen = *owned;  // the cases never leave it
+        screen.set_original(true);
         ui::LeadersHost host;
         host.assets = &assets;
         host.preview = [&](const std::vector<sim::LeaderStep>& done) -> std::optional<sim::LeadersView> {

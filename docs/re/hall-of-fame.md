@@ -110,9 +110,16 @@ the row's y + 16 - the font's height. *Live* (2026-12-19, #235): the table text 
 452 bytes in the game folder (the original writes it when the score screen ends; it was found there after a run):
 word 0x82 (the marker), 10 leader names (20 bytes each, from +2), 10 score words (+202), 10 race words (+222),
 10 difficulty bytes (+242), 10 race names (20 bytes each, +252). The table is kept in ascending score order
-(a load sorts it through the C library's sort; the tie order is not known, the remake uses a stable sort). A missing or
-broken file makes the original fill the table with ten default entries drawn at random from a name list of its own
-program: the remake shows an empty table (no name list of the game is copied) and a score enters as in the rule below.
+(a load sorts it through the C library's sort; the tie order is not known, the remake uses a stable sort). 
+
+**A missing or broken file** (0x9F540, *live* 2026-12-24, English 1.31, one game won without a file: the table recomputed from the generator's
+state equals the file the original wrote in every score and difficulty, the race names in their length): the original fills the table before the icon rows of the
+score page are drawn by lot, from the same generator. In this order: ten swaps of two race numbers `rnd(11) + 1` each in a list 0..12; eight swaps (two `rnd(8)` each)
+in its own list of ten names; then for the rows i = 0..9 with k = 10 - i the score `250 + 125 k + 15 (rnd(k + 1) - 1) + 10 rnd(5)`: 56 draws.
+Difficulty i mod 5; the first two rows are always race 5, the others the shuffled race of their number; the race *word* stays 0. So the highest score comes first in
+the file, and only a load sorts. **The first score entered therefore drops the best default entry, not the lowest** (seen: 1600 went, 385 stayed).
+Classic does the same (`sim::HallOfFame::defaults`); the ten leader names stand in the program only and are not copied: Classic takes ruler names of the
+player's data. Opened from the main menu Classic shows such a table without writing the file. The Remake shows an empty table.
 
 **Entering a score** (`sim::HallOfFame::insert`): the last entry (ascending order) whose score is at most the new one
 is the place; every entry below it moves down one place (the lowest drops out) and the new one is stored there; a score
@@ -121,3 +128,12 @@ best entry (a new best), else 40; both take the leader's name. With a set cheat 
 shows H string 23 instead (*live* 2026-12-23). The main menu's HALL OF FAME button shows the same table (`app::open_hall_of_fame`).
 
 Remake file: `HOF.M2` in the user's folder, or beside a named configuration file (headless runs without a settings file keep it in memory only).
+
+## 5. After the end of a game (*live* 2026-12-24, English 1.31)
+
+- The end of a game changes no save: slot 10 is the same file as before. Back in the main menu CONTINUE is lit when slot 10 holds a game and loads it;
+  without that file it is grey.
+- **All humans of a hot seat game beaten:** the losing clip starts, then the page of the first human. Seen by loading such a save: the
+  turn goes on by itself because no human is left. The clip was cut short in the run, so its full length was not watched.
+- **The invaders' home with Tactical Combat off:** the battle's report over the map (no film was seen before it), then the invaders' clip and the winning clip, the page with
+  250 points for the home, box and table. The same battle in the remake: same losses, same score; a lost one leaves a save that differs in two marks only.

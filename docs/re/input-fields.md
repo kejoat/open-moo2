@@ -84,6 +84,10 @@ Rectangles as x, y, width x height.
 | Box | Fields |
 |---|---|
 | Question | YES 235,302 52x22 (key Y) and NO 345,302 52x22 (key N), kind 7: **each looks pressed while it is held** (*verified* 2026-12-23 with the questions before ships are scrapped, before a war and before a ship destroys itself). Escape does nothing, Enter only with the pointer on an answer |
+| Demand of a monster | CANCEL 186,313 70x22 (Escape) and ACCEPT 381,313 70x22 (key Y), **both look pressed while held**; the stars of its map 6x6; a star counts where the button is let go (*verified* 2026-12-24) |
+| Report of an arrival | the planets like the star box, the box 147,104 348x274 and the whole screen, **no field for CLOSE** (it never looks pressed) and no key: every left click closes it, on a planet and beside the box too, when the button is let go. Escape and a right click anywhere open the facts of the planet that is drawn last (the first field; nothing for a gas giant). Enter clicks at the pointer (*verified* 2026-12-24 at two stars; a click on an own colony or a fleet: *hypothesis*, the same way) |
+| Box of a find over it | one field over the whole screen without a key. The leader's box closes with Escape, the picture box ignores it; both at the release (*verified* 2026-12-24) |
+| Help box, command summary, a leader's new level | one field over the whole screen, at the release (*verified* 2026-12-24; garrison box and research help: *hypothesis*, the same way) |
 | Notice, warning box | one field over the whole screen with the key Escape: any click, Enter and Escape close it, letters do not (*verified*); CLOSE never looks pressed |
 | Main menu | the six items at x 415, 153 wide; the item under the pointer is lit, held or not |
 | New game | pictures 68x66 at (136, 291, 446; 124) and (136, 291; 264); the plates below them do the same: 101x21 at (120, 276, 432; 209) and (120, 276; 354); switches 395,264 144x32, 395,300 144x30, 395,335 144x31; CANCEL 115,391 95x22; ACCEPT 433,392 95x23. A held switch shows the value it gets, a held picture or plate nothing |
