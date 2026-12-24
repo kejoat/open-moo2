@@ -51,8 +51,12 @@ held pictures; the window equals the captures pixel by pixel with each of them h
 With BOARD lit, a click on a ship that cannot be boarded opens the **red-lit warning box** (0x77433, the picture of `WARNING.LBX`) with the
 reason: messages 0x3E to 0x46 of the player's data (monster, planet, own ship, own captured ship, out of range, still moving, no marines,
 shield, hard shield; 0x459e7). BOARD stays lit. The other refusals of the battle (retreat, self-destruct of the planet, a second boarding, a cloaked
-target) use the notice box with the CLOSE button (0x77423). *Verified* for "still moving" (German 1.31, 2026-12-22; the whole screen but the pointer and
-the blinking dot of the current ship on the radar), *static* for the others.
+target) use the notice box with the CLOSE button (0x77423). *Verified* for all nine (still moving: German 1.31, 2026-12-22; the others English 1.31, 2026-12-24, ships
+prepared in memory; the whole screen but the pointer and the blinking dot of the current ship on the radar).
+
+The checks stand in this order: a monster, the planet, an own ship (taken in this battle or not), the range (4 with special 0x23, else 1), still moving (not with special
+0x23), no marines, and with special 0x23 at a distance or against a ship under way the facing shield and special 0xD. The facing shield does not end
+them: a target with both gets **two boxes**, one after the other (0x45BA3, *verified* 2026-12-24).
 
 The pointer in board mode has its hot point at (12, 12) of its picture: with the pointer's corner in the lower right part of a ship the click
 already means the next cell. There is no ship, so nothing happens and no box opens, in the original as in the remake (*verified* 2026-12-22, a

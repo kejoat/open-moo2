@@ -546,6 +546,9 @@ Transition WarningBoxScreen::handle(const InputEvent& event) {
     pressed_ = pressed_ || event.type == InputEvent::Type::mouse_down;
     const bool closes =
         event.type == InputEvent::Type::key_down || (event.type == InputEvent::Type::mouse_up && pressed_);
+    if (closes && !next_.empty()) {
+        return Transition::replace(std::make_unique<WarningBoxScreen>(art_, fonts_, std::move(next_)));
+    }
     return closes ? Transition::pop() : Transition::stay();
 }
 

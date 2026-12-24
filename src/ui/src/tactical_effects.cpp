@@ -178,6 +178,7 @@ int TacticalEffectArt::frames(int entry) const {
 Expected<std::shared_ptr<const TacticalEffectArt>, std::string> load_tactical_effect_art(
     Assets& assets, const formats::Vga6Palette& palette, bool monsters) {
     auto art = std::make_shared<TacticalEffectArt>();
+    art->running = assets.running_frames();
     std::string error;
     TacticalSpriteChange change{};
     const auto load = [&](std::string_view archive, int entry, int key, bool composed) {

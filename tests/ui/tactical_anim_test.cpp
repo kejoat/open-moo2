@@ -310,6 +310,7 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
             }
             first_setup.screen_before = std::move(palette);
         }
+        *assets.running_frames() = {};  // every battle was recorded in a run of its own
         auto art = ui::load_tactical_art(assets, first_setup);
         INFO((art ? std::string{} : art.error()));
         REQUIRE(art);
@@ -611,6 +612,7 @@ TEST_CASE("tactical screen: a recorded battle shows the original's pictures in t
             };
         }
         auto setup = ui::tactical_setup_from_state(run->state, c.viewer);
+        *assets.running_frames() = {};  // every battle was recorded in a run of its own
         auto art = ui::load_tactical_art(assets, setup);
         REQUIRE(art);
         setup.tick = c.tick;
@@ -1267,6 +1269,54 @@ TEST_CASE("tactical screen: the colours of the last beams stay for the pictures 
     const auto last = player.colours();
     CHECK(last != art->first_colours);
     CHECK(after() == last);
+}
+
+// Seen in the running original (2026-12-24): the second battle of a run goes on with the field's pictures.
+TEST_CASE("tactical screen: the field that catches missiles runs on into the next battle (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    auto art = std::make_shared<ui::TacticalEffectArt>();
+    art->pictures[0].resize(7);  // the field's entry has seven pictures
+    std::vector<int> first;
+    for (int battle = 0; battle < 2; ++battle) {
+        ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+        player.set_effect_art(art);
+        player.record({.kind = Kind::stack_field, .ship = 1, .x = 200, .y = 200}, file->state);
+        REQUIRE(player.size() == 15);
+        first.push_back(player.front().ops.back().frame);
+    }
+    CHECK(first == std::vector<int>{0, 1});
+}
+
+// The line of a transporter that sets the bombs down: old lists, the ship a tick ahead (recording of 2026-12-24).
+TEST_CASE("tactical screen: bombs set down by a transporter come after a line of eight pictures (#252)",
+          "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+    player.record({.kind = Kind::panel, .ship = 1}, file->state);
+    while (!player.empty()) {
+        player.pop();
+    }
+    sim::TacticalEvent bombs{.kind = Kind::bombs, .ship = 1, .x = 600, .y = 200, .x2 = 200, .y2 = 200, .damage = 5};
+    bombs.at_stack = true;
+    player.record(bombs, file->state);
+    int lines = 0;
+    std::shared_ptr<const ui::TacticalScene> panel;
+    while (!player.empty()) {
+        const ui::TacticalFrame& f = player.front();
+        const bool line = !f.ops.empty() && f.ops.front().kind == ui::TacticalEffectOp::Kind::line;
+        if (line) {
+            CHECK(f.ops_tick == f.tick + 1);
+            CHECK((lines == 0 || f.panel == panel));
+            panel = f.panel;
+            ++lines;
+        }
+        player.pop();
+    }
+    CHECK(lines == 8);
 }
 
 // Ships without a drive turn at the start of a round, in nobody's turn: the panel is the one made before.

@@ -6,11 +6,12 @@
 //
 //   <state.txt> <capture.png> <panel open|closed> <switches: five digits, 1 = on, in the order missile warning, fast
 //   animations, legal moves, shield arcs, grid> [ignore=x,y,w,h]...
-//   <state.txt> <capture.png> held [whole] [click=x,y]... held=x,y [ignore=x,y,w,h]...
+//   <state.txt> <capture.png> held [whole] [lights] [click=x,y]... held=x,y [ignore=x,y,w,h]...
 //
 // held: the clicks of the player, then the left mouse button is held at a place; whole: the panel's texts are compared
-// too. The state is the battle at the moment of the capture (tactical_frames.py --as-is); the screen gets there by its
-// own clicks: open the panel, flip the lamps that differ from the battle's start, close it again when asked.
+// too; lights: the picture of the warning box's running lights is searched. The state is the battle at the moment of
+// the capture (tactical_frames.py --as-is); the screen gets there by its own clicks: open the panel, flip the lamps
+// that differ from the battle's start, close it again when asked.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -21,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "diff_dump.hpp"
 #include "held_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -95,7 +97,12 @@ TEST_CASE("tactical options: the panel and the overlays equal DOSBox captures of
         std::vector<render::Point> clicks;
         render::Point held{-1, -1};
         std::string word;
+        bool lights = false;
         while (words >> word) {
+            if (word == "lights") {
+                lights = true;
+                continue;
+            }
             if (word == "whole") {
                 ignore.clear();
                 continue;
@@ -117,6 +124,7 @@ TEST_CASE("tactical options: the panel and the overlays equal DOSBox captures of
             ignore.push_back({v[0], v[1], v[2], v[3]});
         }
         auto file = sim::parse_tactical_state(read_all(state_path));
+        INFO(state_path << ": " << (file ? std::string{} : file.error()));
         REQUIRE(file);
         auto run = std::make_unique<ui::TacticalRun>();
         run->state = file->state;
@@ -178,38 +186,47 @@ TEST_CASE("tactical options: the panel and the overlays equal DOSBox captures of
                 REQUIRE_FALSE(screen.options().shown());
             }
         }
-        ui::Surface surface;
-        stack.draw(surface);
-        const formats::Palette pal = surface.rgb_palette();
         const std::string bytes = read_all(capture_path);
         auto png = formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
         REQUIRE(png);
         int equal = 0, differ = 0;
         std::ostringstream where;
         std::map<int, int> rows_hit;
-        for (std::int32_t y = 0; y < 480; ++y) {
-            for (std::int32_t x = 0; x < 640; ++x) {
-                bool skip = false;
-                for (const render::Rect& r : ignore) {
-                    skip = skip || r.contains({x, y});
-                }
-                if (skip) {
-                    continue;
-                }
-                const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
-                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
-                if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
-                    ++equal;
-                } else {
-                    if (differ < 10) {
-                        where << " (" << x << ',' << y << ") got " << int(c.r) << ',' << int(c.g) << ',' << int(c.b)
-                              << " want " << int(png->rgb[at]) << ',' << int(png->rgb[at + 1]) << ','
-                              << int(png->rgb[at + 2]) << ';';
+        for (int pass = 0; pass < (lights ? 200 : 1) && (pass == 0 || differ > 0); ++pass) {
+            if (pass > 0) {
+                stack.tick();
+            }
+            equal = differ = 0;
+            where.str({});
+            rows_hit.clear();
+            ui::Surface surface;
+            stack.draw(surface);
+            const formats::Palette pal = surface.rgb_palette();
+            for (std::int32_t y = 0; y < 480; ++y) {
+                for (std::int32_t x = 0; x < 640; ++x) {
+                    bool skip = false;
+                    for (const render::Rect& r : ignore) {
+                        skip = skip || r.contains({x, y});
                     }
-                    ++rows_hit[y / 20];
-                    ++differ;
+                    if (skip) {
+                        continue;
+                    }
+                    const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                    const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                    if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
+                        ++equal;
+                    } else {
+                        if (differ < 10) {
+                            where << " (" << x << ',' << y << ") got " << int(c.r) << ',' << int(c.g) << ',' << int(c.b)
+                                  << " want " << int(png->rgb[at]) << ',' << int(png->rgb[at + 1]) << ','
+                                  << int(png->rgb[at + 2]) << ';';
+                        }
+                        ++rows_hit[y / 20];
+                        ++differ;
+                    }
                 }
             }
+            test::dump_screen_case(capture_path, surface, pal, *png);
         }
         for (const auto& [band, n] : rows_hit) {
             where << " rows" << band * 20 << ":" << n;
