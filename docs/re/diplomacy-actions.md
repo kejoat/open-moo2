@@ -189,7 +189,8 @@ greeting, [`diplomacy-audience.md`](diplomacy-audience.md) "Draws of an audience
 empire gets for it (`give`):
 
 1. the ratio `w` (percent): `20 x gift memory + attitude + reputation + best officer bonus - 50 x difficulty + 150 (+ 50 race pick, + 50
-   government 3) + the personality bias + relation component 2 + draw - 1`, `value + 100` when it is not negative, else `10000 / (100 - value)`;
+   when the human knows technology #200) + the personality bias + relation component 2 + draw - 1`; this sum + 100 when it is not negative,
+   else `10000 / (100 - sum)`;
    the lists stay empty when `w <= 0`;
 2. list A: the techs the player knows that the empire may get, valued by the empire (the research value routine), times `w` / 100, sorted
    ascending (the C library sort); `top` = the largest;
