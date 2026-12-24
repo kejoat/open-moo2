@@ -151,6 +151,9 @@ struct GalaxyDimensions {
 // With more than 8 empires the generator gives up after this many maps without room for the homes; its error is then
 // exactly kNoPlaceForHomes, so that the program can say it in the player's language.
 inline constexpr int kMostTries = 50;
+// The most maps for the homes (up to 8 empires), maps for the stars and rounds until all stars are in reach (#937):
+// with the shipped tables 5, 12 and 5 were the most counted (docs/re/galaxy-generator.md "Loops and their limits").
+inline constexpr std::uint64_t kMostMaps = 1000;
 inline constexpr std::string_view kNoPlaceForHomes = "no map with enough room for the homes of all empires was found";
 
 // The generator options a list of enabled rule option ids switches on (other ids are ignored).
@@ -232,6 +235,8 @@ struct GeneratedGalaxy {
     std::vector<std::pair<std::int32_t, std::int32_t>> monster_list{};
     std::uint64_t draws = 0;                                      // rnd calls, for parity runs
     int tries = 1;                                                // maps made until all homes had room
+    std::uint64_t star_maps = 0;                                  // the most maps begun until all stars had a place
+    std::uint64_t reach_rounds = 0;                               // the most rounds until every star was in reach
     std::vector<std::pair<std::int32_t, std::int32_t>> offers{};  // (leader, empire) of GalaxySettings::leader_offers
     std::uint32_t rng_after = 0;  // the stream after the last draw (the advanced start's fleets go on with it)
 };
