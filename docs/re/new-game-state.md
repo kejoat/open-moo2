@@ -63,6 +63,7 @@ bytes). The steps, *verified* on all recorded games below unless noted:
   with Tactical Combat off every picture moves on by one (three ships: pictures hull x 8 + 3, the ships themselves show + 1, + 2, + 3), with it on a
   computer player's five classes are designed again (so its slot 0 is no scout any more).
 
+The repairs of ship design chosen for the game (`fix.design.*`) act on these first designs too (#976, `start_new_game`); without them the designs are the original's.
 With the stream at the original's place the designs are equal byte for byte with Tactical Combat on as well: pictures, names, arcs and counts
 (one recorded game per start level). Supply range (+0x324) and the AI choices +0x59F/+0x5A0/+0x5A2/+0x5C4 are set too.
 

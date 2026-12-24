@@ -675,6 +675,50 @@ TEST_CASE("new game: a random number of empires is a game like any other (#705)"
     fs::remove_all(folder);
 }
 
+// The computer players' first designs of an advanced start with Tactical Combat on: with fix.design.tech_of_player_zero
+// they look at their own technologies, not at the first player's. Without switches the Remake designs as Classic.
+TEST_CASE("new game: the first designs follow the repairs of the game (#976)", "[app][wide-game][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const Rules rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    const fs::path folder = test::unique_root("openmoo2-new-designs");
+    fs::create_directories(folder);
+    const auto start = [&](std::uint32_t seed, save::SidecarMode mode, const std::vector<std::string>& options) {
+        auto g = at_menu(data, rules, folder, mode);
+        g->options.seed = seed;
+        g->session.new_game_rule_options = options;
+        sim::NewGameSettings s;
+        s.players = 8;
+        s.tech_level = 2;
+        s.tactical_combat = true;
+        const auto map = app::start_new_game(g->options, g->session, s, app::NewGameChoices{0, "RULER", 0, {}});
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        return *g->session.save;
+    };
+    // The five warship designs of an empire: player record +0x326 on, 99 bytes each.
+    const auto designs = [](const save::SaveFile& game, std::size_t empire) {
+        const auto& raw = game.players.at(empire).raw;
+        return std::vector<std::uint8_t>(raw.begin() + 0x326, raw.begin() + 0x326 + 5 * sim::kDesignBytes);
+    };
+    int changed = 0;
+    for (std::uint32_t seed = 976; seed < 980; ++seed) {
+        CAPTURE(seed);
+        const save::SaveFile plain = start(seed, kModern, {});
+        const save::SaveFile fixed = start(seed, kModern, {"fix.design.tech_of_player_zero"});
+        CHECK((app::replay_image(plain) == app::replay_image(start(seed, save::SidecarMode::classic, {}))));
+        for (std::size_t empire = 1; empire < 8; ++empire) {
+            changed += designs(plain, empire) != designs(fixed, empire) ? 1 : 0;
+        }
+    }
+    CHECK(changed > 0);
+    fs::remove_all(folder);
+}
+
 TEST_CASE("wide game: 13 empires play, save, fight and load (#573)", "[app][wide-game][data]") {
     const std::string data = content::environment_variable("MOO2_LBX_DIR");
     const std::string file = content::environment_variable("OPENMOO2_WIDE_GAME_CASES");

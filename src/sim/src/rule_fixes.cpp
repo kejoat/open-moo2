@@ -19,12 +19,17 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_broken_weapon_fires = on("fix.combat.broken_weapon_fires");
 }  // combat rules
 
+void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) noexcept {
+    const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
+    rules.fix_miniaturization_loop = on("fix.design.miniaturization_loop");
+    rules.fix_tech_of_player_zero = on("fix.design.tech_of_player_zero");
+}
+
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     rules.research.fix_chain_self_loop = on("fix.research.chain_self_loop");
     rules.research.fix_ai_pick_nothing_finishable = on("fix.research.ai_pick_nothing_finishable");
-    rules.design.fix_miniaturization_loop = on("fix.design.miniaturization_loop");
-    rules.design.fix_tech_of_player_zero = on("fix.design.tech_of_player_zero");
+    apply_rule_fixes(rules.design, enabled);
     rules.research.fix_ai_quirks = on("fix.research.ai_quirks");
     rules.research.keep_surplus = on("opt.research.keep_surplus");
     rules.ai.fix_colony_worth_flags = on("fix.ai.colony_worth_flags");
