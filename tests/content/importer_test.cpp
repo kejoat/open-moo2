@@ -17,6 +17,7 @@
 #include "openmoo2/cli/tool.hpp"
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/error.hpp"
+#include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/source.hpp"
 #include "openmoo2/core/sha256.hpp"
@@ -440,6 +441,20 @@ TEST_CASE("import: only into a folder of its own, never into an installed game (
         CHECK_NOTHROW(c::import_data(opt, table));
         CHECK(c::verify_data(data).passed());
         CHECK_FALSE(fs::exists(data / c::kUnfinishedName));
+    }
+    SECTION("a finished import, then another edition stopped in the middle") {
+        check_imported(4);
+        make_game(root / "src", 1);
+        opt.progress = [](std::string_view stage, std::size_t done, std::size_t) {
+            if (stage == "copy" && done == 1) {
+                throw c::ImportError("cancelled", "stopped");
+            }
+        };
+        CHECK_THROWS_AS(c::import_data(opt, table), c::ImportError);
+        CHECK(c::data_state(data) == c::DataState::unfinished);  // files of two editions
+        opt.progress = {};
+        check_imported(0);
+        CHECK(c::data_state(data) == c::DataState::usable);
     }
     SECTION("half finished by an older version: no mark") {
         write_file(data / "FONTS.LBX", dummy("FONTS.LBX"));

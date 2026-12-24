@@ -708,6 +708,11 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
 
     std::error_code ec;
     const fs::path mark = r.data_dir / std::string(kUnfinishedName);
+    const auto set_mark = [&mark] {
+        write_atomically(mark,
+                         "OpenMOO2 is importing game data into this folder, or an import was stopped. "
+                         "The next import goes on from here and removes this file.\n");
+    };
     if (!options.dry_run) {
         fs::create_directories(r.data_dir, ec);
         if (ec) {
@@ -716,9 +721,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                               "cannot-create-data", {to_utf8(r.data_dir), ec.message()});
         }
         if (target != Target::ours) {
-            write_atomically(mark,
-                             "OpenMOO2 is importing game data into this folder, or an import was stopped. "
-                             "The next import goes on from here and removes this file.\n");
+            set_mark();
         }
     }
     // Copy what differs and read every copy back.
@@ -755,6 +758,9 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                                                   "'{}' is",
                                                   f.name, mb(f.size), mb(room), to_utf8(r.data_dir)),
                                       "not-enough-space", {f.name, mb(f.size), mb(room), to_utf8(r.data_dir)});
+                }
+                if (r.copied == 1 && target == Target::ours) {
+                    set_mark();  // from here on the files of two imports are mixed
                 }
                 copy_bytes(f.path, dest);
                 const std::string back = hash_file(dest);
