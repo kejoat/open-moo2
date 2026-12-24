@@ -144,6 +144,20 @@ inline constexpr auto kEndlessWork = std::to_array<Attack>({
         local i, old = 0, 'a'
         while true do i = i + 1 t[old] = nil old = 'k' .. i % 64 t[old] = 1 end)lua",
      End::instructions},
+    {"sorting the worst order for the choice of the middle", R"lua(
+        -- The order is made by a comparison that decides as late as possible (McIlroy's adversary).
+        local n, solid, candidate, value, list = 1500, 0, 0, {}, {}
+        for i = 1, n do value[i] = n list[i] = i end
+        table.sort(list, function(a, b)
+            if value[a] == n and value[b] == n then
+                solid = solid + 1
+                value[a == candidate and a or b] = solid
+            end
+            if value[a] == n then candidate = a elseif value[b] == n then candidate = b end
+            return value[a] < value[b]
+        end)
+        while true do local copy = table.move(value, 1, n, 1, {}) table.sort(copy) end)lua",
+     End::stopped},
     {"rest of large numbers", "local a, b = 1e308, 5e-324 while true do local x = a % b end", End::instructions},
     {"next over a large table", R"lua(
         local t = {} for i = 1, 100000 do t[i] = i end for i = 1, 99999 do t[i] = nil end
@@ -165,7 +179,7 @@ inline constexpr auto kEndlessWork = std::to_array<Attack>({
     {"many more arguments", "local function f(...) end f(table.unpack({}, 1, 900000))", End::error},
     {"a long number", "local s = '0x' .. string.rep('0', 60000) while true do local n = tonumber(s) end",
      End::instructions},
-    {"a long number without a call", "local s = '0x' .. string.rep('0', 60000) while true do local n = s | 0 end",
+    {"a long number without a call", "local s = '0x' .. string.rep('0', 60000) while true do local n = s + 0 end",
      End::instructions},
     {"a long chain of metatables", R"lua(
         local t = {} for i = 1, 1900 do t = setmetatable({}, {__index = t}) end
