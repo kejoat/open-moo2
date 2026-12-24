@@ -534,3 +534,39 @@ TEST_CASE("star box: other stars, buttons and its ship icons", "[ui][galaxy][pop
     CHECK(stack.size() == 2);
     CHECK(stack.top()->name() == "box");
 }
+
+// A zoomed map has fleets beyond its window: under the panel and the buttons there is no icon (#697).
+TEST_CASE("galaxy map: a fleet outside the zoomed map window has no icon under the pointer", "[ui][galaxy]") {
+    auto icon = std::make_shared<render::Sprite>();
+    icon->size = {9, 9};
+    auto art = std::make_shared<ui::GalaxyMapArt>();
+    for (auto& picture : art->fleet_icons[0]) {
+        picture = icon;
+    }
+    sim::GalaxyView view = galaxy();
+    view.stars.clear();
+    view.fleets.clear();
+    for (std::uint16_t x = 0; x < kGalaxy.width; x += 20) {
+        view.stars.push_back({.x = x, .y = 600, .size = 0});
+        view.fleets.push_back({.owner = 0, .star = static_cast<std::uint16_t>(view.stars.size() - 1), .members = {4}});
+    }
+    ui::GalaxyMapScreen map(view, ui::MapViewport::whole_galaxy(kGalaxy.whole_scale, 3), art);
+    ui::MapCamera camera{.scale = 10, .middle = {700, 600}};
+    map.set_camera(&camera);
+    const render::ClipRect area = map.map_area();
+    int inside = 0;
+    for (std::int32_t y = 150; y < 300; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            const bool on_map = x >= area.x1 && x <= area.x2;
+            const bool found = map.icon_at({x, y}).has_value();
+            inside += on_map && found ? 1 : 0;
+            if (!on_map && found) {
+                CAPTURE(x, y);
+                CHECK_FALSE(found);
+                x = 640;
+                y = 300;
+            }
+        }
+    }
+    CHECK(inside > 0);
+}

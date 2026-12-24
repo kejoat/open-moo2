@@ -1037,7 +1037,9 @@ GalaxyMapScreen::GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std
 
 // The fleet icon under a point, the topmost one.
 std::optional<std::size_t> GalaxyMapScreen::icon_at(render::Point at) const {
-    if (!art_) {
+    // On a zoomed map there are icons beyond its window, under the panel and the buttons.
+    const render::ClipRect area = map_layout_.area();
+    if (!art_ || at.x < area.x1 || at.x > area.x2 || at.y < area.y1 || at.y > area.y2) {
         return std::nullopt;
     }
     const std::size_t step = viewport_.sprite_step();
