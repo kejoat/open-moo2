@@ -194,6 +194,29 @@ TEST_CASE("fleet orders: scrapping pays a quarter of the cost at an own colony a
     CHECK(away.players.u32(0, kTreasury) == 1000);
 }
 
+TEST_CASE("fleet orders: an empty computer slot of a captured ship is drawn and teaches nothing (#842)",
+          "[commands][fleet-orders]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = fleet_state();
+    s.ships.w8(0, 0x5D, 1);  // built by another empire
+    REQUIRE(s.ships.u8(0, 0x5D) != s.ships.u8(0, 0x63));
+    constexpr int kStates = 0x117, kApps = 0xCB, kKnown = 3;
+    for (int app = 1; app < kApps; ++app) {
+        s.players.w8(0, kStates + app, kKnown);
+    }
+    const auto before = s.players;
+    const CommandResult r = apply_command(s, rules, order(ScrapShips{{0}}));
+    REQUIRE(r.ok());
+    REQUIRE_FALSE(r.technologies.empty());
+    for (const auto& learned : r.technologies) {
+        CHECK(learned.ship == 0);
+        CHECK(learned.app == 0);
+    }
+    for (int app = 0; app < kApps; ++app) {
+        CHECK(s.players.u8(0, kStates + app) == before.u8(0, kStates + app));
+    }
+}
+
 TEST_CASE("fleet orders: a relocation is set, moved and ended", "[commands][fleet-orders]") {
     const TurnRules rules = classic_rules();
     TurnState s = fleet_state();
