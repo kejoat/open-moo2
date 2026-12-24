@@ -238,6 +238,8 @@ public:
     [[nodiscard]] int shield_towards(int of, int from) const;
     // The turn order: selects the next ship that may act; 1 when none is left or the battle is over.
     int next_ship();
+    // Whether a ship of another side than `side` still acts in this turn order (only with ship initiative).
+    [[nodiscard]] bool others_to_act(int side) const;
     // The computer player's turn of the current ship.
     void ai_ship_turn();
     void end_of_round();

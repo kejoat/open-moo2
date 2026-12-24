@@ -50,6 +50,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K19 | **Names on the leaders' star map** on a wide window: own colonies and their leaders (key N) | medium | M | on | **built** (`leaders_map_names`, #469, [`widescreen.md`](widescreen.md) "The leaders screen") |
 | K20 | **Card about one leader** on a very wide window, with what every skill gives (key K) | medium | M | on | **built** (`leaders_card`, #469, same section) |
 | K21 | **Save and leave in a battle** (Esc, F5, F9) | high: a long battle need not be fought in one go | M | on | **built** (`save_in_battle`, #439, [`battle-save.md`](battle-save.md)) |
+| K22 | **One key for all ships of a battle to wait** (Shift + W) | medium, high with many ships | S | on | **built** (`battle_wait_all`, #699, below) |
 | K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 
 **Second list (owner, 2026-12-19),** from a comparison with the sister project and other remakes; each one has its issue:
@@ -101,6 +102,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | F5, F9 | quick save, quick load; in a battle too, where Esc opens the GAME menu (#439) |
 | Q | colony, build screen, colonies list: the build lists (#295) |
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
+| Shift + W | battle: all own ships that have not acted yet wait (#699, below) |
 | F10, F11 or Alt+Enter | settings, full screen ([`display.md`](display.md)) |
 | G, Escape on the map | the GAME menu (#236; Escape in Remake only, the original ignores it there) |
 | E (fleet box, fleets screen) | the marked warships explore by themselves, or stop ([`scouts.md`](scouts.md)) |
@@ -143,6 +145,21 @@ So only this was missing, as keys (switch `keys_fleets`, on: nothing changes unt
 - The last destination is the star of the last accepted move order, also one given by the mouse. It is not saved, a
   loaded or new game starts without one, and in a hot seat every human has his own. An unexplored star is not named.
 - G keeps its meaning over the panel (the GAME menu).
+
+## All ships of a battle wait (#699)
+
+The original has WAIT (W) for one ship: the next one of the turn order comes first, this one comes again. With ship initiative that lets the
+enemy come closer first, but with ten ships it takes ten presses, one after each enemy ship. Shift + W does it once for all.
+
+- Every own ship that has not acted yet gets WAIT as it comes up, each one once, and only while another side still has a ship to act.
+  Then the next one waits for the player as always. No ship loses its turn.
+- They are the original's own orders, given one by one: no new rule, no random number, and a battle that is saved holds
+  nothing else. A new round starts without the wish.
+- **Without ship initiative** (the default) one side's turn comes after the other's, so there is nobody to wait for: no order is
+  given and a line says that it needs ship initiative. The same when every enemy ship has acted.
+- **On at first** (decision S87, 2026-12-24): nothing happens without the key. Why Shift + W: it stands beside the original's W, as
+  Shift + T beside T; with the switch off, and in Classic, it is the plain WAIT it always was. Own key: `key_battle_wait_all`.
+- Code: `TacticalScreen::let_all_wait`, `TacticalBattle::others_to_act`; tests `tests/ui/battle_wait_all_test.cpp`.
 
 ## More sort keys of the colonies list (#436, #466)
 

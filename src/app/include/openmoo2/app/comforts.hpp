@@ -85,7 +85,8 @@ private:
     ui::Screen* back_to_map();
     void open(ui::ComfortAction action);
     void open_help();
-    void open_book();  // the encyclopedia (#305)
+    void open_book();       // the encyclopedia (#305)
+    void all_ships_wait();  // in a battle (#699)
     // The single actions.
     void quick_save();
     void ask_quick_load();

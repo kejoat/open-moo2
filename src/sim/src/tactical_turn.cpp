@@ -143,6 +143,22 @@ int TacticalBattle::next_ship() {
     return res;
 }
 
+// The entries next_ship() would still stop at, those of `side` left out.
+bool TacticalBattle::others_to_act(int side) const {
+    for (int k = 0; k < kTacticalTurnList && turn_entry(k) != kEndMarker; ++k) {
+        const int entry = turn_entry(k);
+        if (entry < 0 || entry >= count() || ships().u8(entry, sf::owner) == (side & 0xFFFF) ||
+            (entry == 0 && colony_defences() == 0) || c_.functional(entry) == 0) {
+            continue;
+        }
+        const int place = layout_of(s_.combat.players).side_index(ships().u8(entry, sf::owner));
+        if (place >= 0 && s_.end_flags[static_cast<std::size_t>(place)] == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // ---- a side's turn (0x42f7f) ---------------------------------------------------------------------------------------
 // Starts a side's turn: the plans of both sides, the start of turn of its ships and its turn order list.
 bool TacticalBattle::side_begin(int side, int phase) {

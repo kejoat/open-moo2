@@ -47,7 +47,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 37> kHelp{{
+constexpr std::array<KeyHelp, 38> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -81,6 +81,8 @@ constexpr std::array<KeyHelp, 37> kHelp{{
     {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Baulisten", &ComfortFeatures::build_lists},
     {"Click, wheel", "Klick, Mausrad", "Battle, wide: ships to move", "Kampf, breit: Schiffe am Zug",
      &ComfortFeatures::battle_ships_to_move},
+    {"Shift + W", "Umschalt + W", "Battle: all ships wait", "Kampf: alle Schiffe warten",
+     &ComfortFeatures::battle_wait_all},
     {"Esc, F5, F9", "Esc, F5, F9", "Battle: game menu, save, load", "Kampf: Spielmenü, speichern, laden",
      &ComfortFeatures::save_in_battle},
     {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
@@ -189,6 +191,10 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
             return ComfortAction::next_colony;
         }
         return std::nullopt;
+    }
+    if (event.key == Key::character && on.battle_wait_all && event.shift && event.character == 'w' &&
+        screen == "tactical") {
+        return ComfortAction::battle_wait_all;
     }
     if (event.key == Key::character && on.undo_orders && !event.shift && event.character == 'u' &&
         is_order_screen(screen)) {

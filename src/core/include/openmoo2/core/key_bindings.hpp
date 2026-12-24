@@ -44,6 +44,7 @@ enum class KeyScope : std::uint8_t {
     lists,        // a colony, its build screen, the colonies list
     orders,       // the map and every screen where orders are given
     book,         // the main screens and the help boxes over them
+    battle,       // a tactical battle
 };
 
 struct KeyAction {
@@ -54,7 +55,7 @@ struct KeyAction {
     std::array<KeyScope, 2> scope;
 };
 
-inline constexpr std::array<KeyAction, 31> kKeyActions{{
+inline constexpr std::array<KeyAction, 32> kKeyActions{{
     {"help", "List of keys", "Liste der Tasten", {key_f(1), {}}, {KeyScope::help, KeyScope::help}},
     {"colonies", "Colonies", "Kolonien", {key_of('c'), key_f(2)}, {KeyScope::map, KeyScope::main}},
     {"planets", "Planets", "Planeten", {key_of('p'), key_f(3)}, {KeyScope::map, KeyScope::main}},
@@ -110,6 +111,11 @@ inline constexpr std::array<KeyAction, 31> kKeyActions{{
     {"undo", "Take back an order", "Befehl zurücknehmen", {key_of('u'), {}}, {KeyScope::orders, KeyScope::orders}},
     {"replay", "Watch the game again", "Spiel noch einmal ansehen", {key_of('v'), {}}, {KeyScope::map, KeyScope::map}},
     {"encyclopedia", "Encyclopedia", "Enzyklopädie", {key_of('h'), {}}, {KeyScope::book, KeyScope::book}},
+    {"battle_wait_all",
+     "Battle: all ships wait",
+     "Kampf: alle warten",
+     {key_of('w', true), {}},
+     {KeyScope::battle, KeyScope::battle}},
 }};
 
 // The player's keys of every action, two per action; the default is the program's own.

@@ -11,9 +11,9 @@ namespace openmoo2::ui {
 namespace {
 
 // The screens the scopes name; in_key_scope is asked about each to find overlaps.
-constexpr std::array<std::string_view, 13> kSomeScreens{
-    "star-system-popup", "galaxy-map",   "fleet-panel", "fleets",  "colonies-list", "colony",  "build",
-    "main-menu",         "planets-list", "info",        "leaders", "races",         "help-box"};
+constexpr std::array<std::string_view, 14> kSomeScreens{
+    "star-system-popup", "galaxy-map",   "fleet-panel", "fleets",  "colonies-list", "colony",   "build",
+    "main-menu",         "planets-list", "info",        "leaders", "races",         "help-box", "tactical"};
 
 // Whether two scopes share a screen.
 bool overlap(KeyScope a, KeyScope b) noexcept {
@@ -88,6 +88,8 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
             return is_order_screen(screen);
         case KeyScope::book:
             return is_book_screen(screen);
+        case KeyScope::battle:
+            return screen == "tactical";
     }
     return false;
 }
@@ -134,7 +136,7 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
             if (action.scope[slot] == KeyScope::help && typed && !is_main_screen(screen)) {
                 continue;  // a letter may be part of a name being typed there
             }
-            if (typed && is_battle_screen(screen)) {
+            if (typed && is_battle_screen(screen) && action.scope[slot] != KeyScope::battle) {
                 continue;  // the battle's own letters
             }
             const KeyChord& own = bindings.keys[i][slot];

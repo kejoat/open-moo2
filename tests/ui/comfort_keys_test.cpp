@@ -96,6 +96,21 @@ TEST_CASE("comfort keys: Tab jumps, F5 and F9 save and load, every switch takes 
     CHECK_FALSE(ui::comfort_action("galaxy-map", tab(true), off));
 }
 
+// The original's battle has no such key: without the switch the screen gets the W as it always did.
+TEST_CASE("comfort keys: Shift + W lets all ships of a battle wait, in the Remake only (#699)",
+          "[ui][comforts][classic]") {
+    ui::InputEvent key = letter('w');
+    CHECK_FALSE(ui::comfort_action("tactical", key, ComfortFeatures{}));  // W alone stays the original's WAIT
+    key.shift = true;
+    CHECK(ui::comfort_action("tactical", key, ComfortFeatures{}) == ComfortAction::battle_wait_all);
+    CHECK_FALSE(ui::comfort_action("ground-combat", key, ComfortFeatures{}));
+    CHECK_FALSE(ui::comfort_action("galaxy-map", key, ComfortFeatures{}));
+    ComfortFeatures off;
+    off.battle_wait_all = false;
+    CHECK_FALSE(ui::comfort_action("tactical", key, off));
+    CHECK_FALSE(ui::comfort_action("tactical", key, ComfortFeatures::none()));  // what Classic has
+}
+
 TEST_CASE("comfort keys: the list shows the keys that are switched on, in both languages", "[ui][comforts]") {
     const auto all = ui::active_key_help(ComfortFeatures{});
     CHECK(all.size() == ui::key_help().size());

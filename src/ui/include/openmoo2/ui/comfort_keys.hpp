@@ -44,6 +44,7 @@ enum class ComfortAction : std::uint8_t {
     undo,              // take back the last order of the turn (#302)
     replay,            // watch the game again (#300)
     encyclopedia,      // the encyclopedia, at the page of an open help box (#305)
+    battle_wait_all,   // the own ships that have not acted yet let the enemy's act first (#699)
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists
