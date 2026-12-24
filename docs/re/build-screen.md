@@ -176,8 +176,8 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
 - **Escape / CANCEL / right click** first leave a mode (picked slot, REPEAT BUILD, DESIGN) and only leave the screen when no mode
   is active (*static*); the remake does the same.
 - **Androids** (-4 .. -6) the planet has no room for are asked for first, E 0x208: when `population limit <= people + androids in the
-  queue + 1` (*verified* both answers). NO adds nothing; with REPEAT BUILD on the original still adds the repeat marker (*static*, the
-  remake adds nothing).
+  queue + 1` (*verified* both answers). NO adds nothing; with REPEAT BUILD on the original still adds the repeat marker, alone (*verified*
+  2026-12-24, #654; committed as the first item it freezes the colony screen, [`original-bugs.md`](original-bugs.md) 2.8). The remake adds nothing.
 - Ship items: see "Ships in the queue" (#195).
 
 **Looks of the modes (*verified* 2026-12-19, #253):**
