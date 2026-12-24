@@ -18,6 +18,8 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/save.hpp"
 
 using namespace openmoo2;
@@ -81,6 +83,7 @@ TEST_CASE("undo: every order is sorted in, those that tell or answer something e
     CHECK(end_of(sim::StoreDesign{}) == UndoEnd::nothing);
     CHECK(end_of(sim::LeaderOrders{}) == UndoEnd::nothing);
     CHECK(end_of(sim::SetSpyMode{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::SendSpies{}) == UndoEnd::nothing);
     CHECK(end_of(sim::ToggleIgnore{}) == UndoEnd::nothing);
     CHECK(end_of(sim::ScrapShips{}) == UndoEnd::nothing);
     CHECK(end_of(sim::TreatConquered{}) == UndoEnd::nothing);
@@ -102,7 +105,7 @@ TEST_CASE("undo: every order is sorted in, those that tell or answer something e
     CHECK(end_of(sim::AnswerLeaderOffer{}) == UndoEnd::choice);
     CHECK(end_of(sim::ChoosePicksAgain{}) == UndoEnd::choice);
     CHECK(app::undo_end_of({.player = 0, .order = sim::SetTaxRate{}, .consent = true}) == UndoEnd::answered);
-    static_assert(std::variant_size_v<decltype(sim::Command::order)> == 36, "add the new order above");
+    static_assert(std::variant_size_v<decltype(sim::Command::order)> == 37, "add the new order above");
 }
 
 TEST_CASE("undo: a step puts back the save, the journal, what waits and the last destination", "[app][undo]") {
@@ -245,6 +248,56 @@ TEST_CASE("undo: what the program did after an order is done again when the orde
     CHECK_FALSE(s.undo.take_back(s).has_value());
 }
 
+TEST_CASE("undo: sent spies come back with it, and the journal's line sends them again (#935)", "[app][undo][replay]") {
+    save::Bytes b = test::loadable_galaxy_save_bytes();
+    const auto player = [](std::size_t p) { return save::kPlayerOffset + p * save::kPlayerSize; };
+    b[save::kDifficultyOffset] = 1;
+    b[0x25B] = b[0x25C] = 0;  // no colonies
+    b[save::kPlayerCountOffset] = 2;
+    b[save::kPlayerCountOffset + 1] = 0;
+    std::fill_n(b.begin() + save::kPlayerOffset, save::kPlayerSlots * save::kPlayerSize, std::uint8_t{0});
+    for (const std::size_t p : {std::size_t{0}, std::size_t{1}}) {
+        b[player(p) + save::kPlayerContactOffset + (1 - p)] = 1;
+    }
+    b[player(0) + save::kPlayerSpiesOffset] = 12;
+    b[player(0) + save::kPlayerSpiesOffset + 1] = 3 | 1 << 6;  // three on sabotage
+    auto parsed = save::parse_save(b, "s.gam");
+    REQUIRE(parsed.has_value());
+    app::Session s;
+    s.rules = load_rules();
+    s.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
+    s.comforts = ComfortFeatures{};
+    s.undo.observe(s);
+    const auto start = s.save;
+    const auto before = bytes_of(s);
+    const auto spies = [&s] {
+        const auto& raw = s.save->players[0].raw;
+        return std::pair{int{raw[save::kPlayerSpiesOffset]}, int{raw[save::kPlayerSpiesOffset + 1]}};
+    };
+
+    const auto result = app::issue_command(s, {.player = 0, .order = sim::SendSpies{.from = 0, .to = 1, .count = 10}});
+    INFO(result.message);
+    REQUIRE(result.ok());
+    s.undo.observe(s);
+    CHECK(spies() == std::pair{2, 13 | 1 << 6});
+    const auto after = bytes_of(s);
+    REQUIRE(s.journal.size() == 1);
+    const std::string line = s.journal.front();
+    CHECK(line.ends_with(" spies 0 0 1 10"));
+    CHECK(s.undo.take_back(s) == app::UndoWhat::spies_sent);
+    CHECK(bytes_of(s) == before);
+    CHECK(s.journal.empty());
+
+    // The line on the same game, as a replay reads it.
+    const auto again = sim::parse_command(std::string_view{line}.substr(line.find(' ') + 1));
+    REQUIRE(again.has_value());
+    CHECK(s.save == start);
+    REQUIRE(app::issue_command(s, *again).ok());
+    CHECK(bytes_of(s) == after);
+    CHECK_FALSE(app::issue_command(s, *again).ok());  // ten are not at home any more
+    CHECK(bytes_of(s) == after);
+}
+
 TEST_CASE("undo: real orders on real games come back byte for byte (needs MOO2_SAVE_DIR)", "[app][undo][data]") {
     const std::string dir = content::environment_variable("MOO2_SAVE_DIR");
     if (dir.empty()) {
@@ -383,6 +436,7 @@ TEST_CASE("undo: real orders on real games come back byte for byte (needs MOO2_S
         for (std::uint8_t other = 1; other < 8; ++other) {
             try_order({.order = sim::ToggleIgnore{.other = other}});
             try_order({.order = sim::SetSpyMode{.other = other, .mode = 1}});
+            try_order({.order = sim::SendSpies{.from = 0, .to = other, .count = 1}});
             try_order({.order = sim::DeclareWar{.other = other}});
         }
     }

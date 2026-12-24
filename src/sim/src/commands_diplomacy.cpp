@@ -601,6 +601,40 @@ CommandResult set_spy_mode(TurnState& ts, PlayerId player, const SetSpyMode& o) 
     return out;
 }
 
+// Spies go from one place to another, home being one of them: two bytes change, the task bits of both stay (compared
+// with saves of the original, docs/re/diplomacy-screen.md). The original has a row, and so a way, only for living
+// empires the player knows.
+CommandResult send_spies(TurnState& ts, PlayerId player, const SendSpies& o) {
+    if (o.from == o.to) {
+        return refuse(CommandRefusal::bad_spies,
+                      std::format("empire {}: spies cannot go from place {} to itself", player, o.from));
+    }
+    for (const int place : {int{o.from}, int{o.to}}) {
+        if (place == static_cast<int>(player)) {
+            continue;
+        }
+        if (auto r = check_pair(ts, player, place); !r.ok()) {
+            return r;
+        }
+        if (ts.players.u8_of(player, kFirstContact, place) == 0) {
+            return refuse(CommandRefusal::no_contact, std::format("empire {} has not met empire {}", player, place));
+        }
+    }
+    const int left = ts.players.u8_of(player, kSpies, o.from);
+    const int joined = ts.players.u8_of(player, kSpies, o.to);
+    const int there = left & kMostSpies, room = kMostSpies - (joined & kMostSpies);
+    if (o.count == 0 || o.count > there || o.count > room) {
+        return refuse(CommandRefusal::bad_spies,
+                      std::format("empire {}: {} spies cannot go from place {} to place {} ({} are there, {} fit in)",
+                                  player, o.count, o.from, o.to, there, room));
+    }
+    ts.players.w8_of(player, kSpies, o.from, left - o.count);  // the count is in the low bits: no borrow, no carry
+    ts.players.w8_of(player, kSpies, o.to, joined + o.count);
+    CommandResult out;
+    out.message = std::format("empire {}: {} spies go from place {} to place {}", player, o.count, o.from, o.to);
+    return out;
+}
+
 // Star and ship fields of the demand checks.
 constexpr int kStarOwnerMask = 0x38;
 constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipPlace = 0x65;
@@ -1319,8 +1353,9 @@ bool is_diplomacy_order(const Command& command) {
     return std::holds_alternative<ProposeTreaty>(command.order) || std::holds_alternative<BreakTreaty>(command.order) ||
            std::holds_alternative<DeclareWar>(command.order) || std::holds_alternative<Surrender>(command.order) ||
            std::holds_alternative<ToggleIgnore>(command.order) || std::holds_alternative<SetSpyMode>(command.order) ||
-           std::holds_alternative<Demand>(command.order) || std::holds_alternative<OfferGift>(command.order) ||
-           std::holds_alternative<ExchangeTech>(command.order) || std::holds_alternative<TalkScene>(command.order);
+           std::holds_alternative<SendSpies>(command.order) || std::holds_alternative<Demand>(command.order) ||
+           std::holds_alternative<OfferGift>(command.order) || std::holds_alternative<ExchangeTech>(command.order) ||
+           std::holds_alternative<TalkScene>(command.order);
 }
 
 namespace {
@@ -1403,6 +1438,8 @@ CommandResult apply_order(TurnState& ts, const TurnRules& rules, const Command& 
                 return toggle_ignore(ts, command.player, order);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return set_spy_mode(ts, command.player, order);
+            } else if constexpr (std::is_same_v<T, SendSpies>) {
+                return send_spies(ts, command.player, order);
             } else if constexpr (std::is_same_v<T, Demand>) {
                 return demand(ts, rules, command.player, order, command.consent);
             } else if constexpr (std::is_same_v<T, OfferGift>) {

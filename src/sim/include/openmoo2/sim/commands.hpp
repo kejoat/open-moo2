@@ -242,6 +242,16 @@ struct SetSpyMode {
     friend bool operator==(const SetSpyMode&, const SetSpyMode&) = default;
 };
 
+// Spies carried from one row of the races screen to another (docs/re/diplomacy-screen.md "Spies on the way"): `from`
+// and `to` are empires, the player's own number stands for those at home. The task of both rows stays.
+struct SendSpies {
+    std::uint8_t from = 0;
+    std::uint8_t to = 0;
+    std::uint8_t count = 0;
+    friend bool operator==(const SendSpies&, const SendSpies&) = default;
+};
+inline constexpr int kMostSpies = 63;  // of an empire at one place, also at home
+
 // The audience's "demand" (docs/re/diplomacy-actions.md): `kind` 0 the empire declares war on empire `target`, 1 makes
 // peace with it, 2 breaks its alliance with it, 3 / 4 pays a tribute of 5% / 10%, 5 stops spying, 6 gives the
 // technology `target`, 7 gives the star `target`, 8 removes its fleets from the player's systems. `target` only has a
@@ -331,7 +341,8 @@ struct Command {
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
-                 UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip, AnswerEmpire, TalkScene>
+                 UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip, AnswerEmpire, TalkScene,
+                 SendSpies>
         order{};
     // An order of the audience with another human at the same computer (game mode 1, docs/re/hotseat.md): what he
     // answered. Gifts, wars, ends of treaties and surrenders need no agreement, but he has to have been shown them.
@@ -384,6 +395,7 @@ enum class CommandRefusal : std::uint8_t {
     bad_freighters,      // no freighters to scrap, or more than the empire can spare
     bad_design,          // a ship design the design screen would not have allowed (named in the message)
     bad_picks,           // race picks the screen of technology #62 does not offer
+    bad_spies,           // no spies named, more than there are, more than fit at the other place, or no way to go
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 
@@ -513,6 +525,8 @@ struct MovePlan {
 //   engage <player> <star>     unload <player> <colony> <ship> [...]     portal-attack <player> <ship> [...]
 //   race-picks <player> <31 pick values>
 //   design <player> <slot 0..4> <design>     design-fill <player> <slot 0..4> <design> (the program's own, #700)
+//   spy-mode <player> <empire> <0 espionage, 1 sabotage, 2 hide>
+//   spies <player> <from empire> <to empire> <count>          (the player's own number = at home)
 [[nodiscard]] std::string to_text(const Command& command);
 // Reads the text form; the error names the word and the value that do not fit.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);
