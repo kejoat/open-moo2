@@ -122,4 +122,37 @@ void TacticalBattle::human_turn(int i, int x, int y) {
     }
 }
 
+int stack_facing_shown(const TacticalState& state, int stack) {
+    const RecordTable& K = state.combat.stacks;
+    const RecordTable& S = state.combat.ships;
+    const int stored = K.u8(stack, mf::facing);
+    const int target = K.i16(stack, mf::target);
+    if (!state.true_signs || K.i16(stack, mf::weapon) <= 0) {
+        return stored;
+    }
+    int x = 0;
+    int y = 0;
+    if (K.u8(stack, mf::target_is_stack) != 0) {
+        if (target < 0 || target >= kTacticalStacks || K.i16(target, mf::weapon) <= 0) {
+            return stored;
+        }
+        x = K.i16(target, mf::x);
+        y = K.i16(target, mf::y);
+    } else {
+        if (target <= 0 || target >= state.combat.count) {  // the planet never moves
+            return stored;
+        }
+        const int hull = S.u8(target, sf::hull_class);
+        const int middle = hull == 0 ? 10 : hull <= 2 ? 20 : 30;
+        x = S.u8(target, sf::grid_x) * 20 + middle;
+        y = S.u8(target, sf::grid_y) * 20 + middle;
+    }
+    if (x == K.i16(stack, mf::x) && y == K.i16(stack, mf::y)) {
+        return stored;
+    }
+    const int way = TacticalBattle::facing16(K.i16(stack, mf::x), K.i16(stack, mf::y), x, y);
+    const int off = std::abs(way - stored) % 16;
+    return std::min(off, 16 - off) > 1 ? way : stored;
+}
+
 }  // namespace openmoo2::sim

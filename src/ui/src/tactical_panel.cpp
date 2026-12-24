@@ -294,7 +294,7 @@ std::shared_ptr<const render::Sprite> stack_sprite(const TacticalPanelArt& art, 
     const std::size_t first = burns ? static_cast<std::size_t>(tick + stack) % 3 : 0;
     const std::size_t side = K.i16(stack, mf::owner) == state.combat.attacker_player ? 0 : 1;
     const std::size_t at = static_cast<std::size_t>(stack_type(weapon)) * kFacings +
-                           static_cast<std::size_t>(K.u8(stack, mf::facing)) % kFacings;
+                           static_cast<std::size_t>(sim::stack_facing_shown(state, stack)) % kFacings;
     // The raiders' fighters are the block after those of the empires (0x4a269).
     const bool raiders_own =
         sim::layout_of(state.combat.players).is(sim::SpecialOwner::invaders, K.i16(stack, mf::owner));
@@ -336,7 +336,7 @@ void put_units(Surface& surface, const TacticalPanelArt& art, const sim::Tactica
     for (const render::Point d : tactical_formation({.kind = kind,
                                                      .weapon = weapon,
                                                      .count = K.i16(stack, mf::count),
-                                                     .facing = K.u8(stack, mf::facing),
+                                                     .facing = sim::stack_facing_shown(state, stack),
                                                      .stardate = state.stardate})) {
         render::Point shake{};
         if (clock >= 0 && kind == 4 && tick % 3 == 0) {  // every third picture each fighter trembles by a pixel

@@ -190,6 +190,10 @@ struct ShotForecast {
 };
 
 // One battle on a state the caller keeps: runs the turns and takes the orders.
+// The facing stack `stack` is drawn with: the stored one, and with fix.combat.battle_signs the way to its target when
+// the stored one is off by more than a step (its target jumped, or it has a new one).
+[[nodiscard]] int stack_facing_shown(const TacticalState& state, int stack);
+
 class TacticalBattle {
 public:
     TacticalBattle(TacticalState& state, const CombatRules& rules, const TacticalRules& tactical,
