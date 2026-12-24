@@ -1,4 +1,6 @@
-# `openmoo2-tool picture`: files for pictures of your own
+# openmoo2-tool picture
+
+Files for pictures of your own.
 
 For players who put their own painting behind a scene ([`../design/own-pictures.md`](../design/own-pictures.md)). The command reads one PNG file and
 never changes it.
@@ -21,9 +23,13 @@ The file, one line for each window, in the order of the seats (most votes first)
 
 ```
 picture 1600 900
+candidates 45
 window 80 180 112 180 150
 window 1519 180 112 180 -150
 ```
+
+`candidates N`: how many columns of the 640x480 screen the two candidates stand further to their side than in the original's hall, 0 to 110. A larger number
+shows more of the middle of your picture between them.
 
 `window X Y WIDTH HEIGHT LEAN`: middle and size in pixels; LEAN in thousandths, 0 = upright, above 0 = the right end lies lower. Lines with `#` are
 comments. You may change the numbers and the order by hand.

@@ -62,9 +62,9 @@ TEST_CASE("tool: picture windows writes the file the game reads", "[cli][own]") 
 
     CHECK(run({"--json", "picture", "windows", picture, "--out", file}).out.find("\"windows\": \"12\"") !=
           std::string::npos);
-    const auto windows = render::parse_picture_windows(read(file), size);
+    const auto windows = render::parse_hall_places(read(file), size);
     REQUIRE(windows);
-    CHECK(windows->size() == 12);
+    CHECK(windows->windows.size() == 12);
     CHECK(run({"picture", "windows", picture, "--out", file}).code == 1);  // it exists
     CHECK(run({"picture", "windows", picture, "--out", file, "--force"}).code == 0);
 

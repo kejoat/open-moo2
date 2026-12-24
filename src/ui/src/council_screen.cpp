@@ -4,6 +4,7 @@
 #include "openmoo2/ui/council_screen.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <format>
 
 #include "openmoo2/core/log.hpp"
@@ -34,8 +35,6 @@ constexpr std::size_t kMenuLaidOutRows = 3;
 // highlighted row as it was.
 constexpr std::int32_t kZoneTop = 417, kZoneLeft = 217, kZoneRight = 401;
 constexpr std::int32_t kTextZoneMargin = 4;  // rows above a text its Remake zone starts
-// In a hall of the player's own the candidates stand this much further to their side, so that its middle is seen.
-constexpr std::int32_t kCandidatesApart = 45;
 // The messages of JIMTEXT.LBX and the E string of the race names.
 constexpr std::size_t kFirstText = 0x0B, kLastText = 0x1C;
 constexpr std::size_t kJimNoVotes = 0x0B, kJimOneVote = 0x0C, kJimVotes = 0x0D, kJimTotal = 0x0E;
@@ -578,7 +577,7 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
 
 // The head line and the message or menu; in the ceremony the congratulation alone.
 void draw_council_texts(Surface& surface, const CouncilArt& art, const sim::CouncilView& view,
-                        const CouncilState& state, std::size_t seats) {
+                        const CouncilState& state, std::size_t seats, bool own_hall) {
     if (!art.fonts) {
         return;
     }
@@ -615,12 +614,13 @@ void draw_council_texts(Surface& surface, const CouncilArt& art, const sim::Coun
     const auto rows = council_menu_rows(art, view, state.stage);
     if (!rows.empty()) {
         const std::int32_t top = first_row_top();
-        render::draw_text(surface.pixels(), fonts, style_of(surface, kBodyFont, false, 0), {kMenuX, top - kMenuPitch},
-                          text, nullptr);
+        const unsigned outline = own_hall ? kOutline : 0;
+        render::draw_text(surface.pixels(), fonts, style_of(surface, kBodyFont, false, outline),
+                          {kMenuX, top - kMenuPitch}, text, nullptr);
         const std::int32_t lit = state.hover >= 0 ? state.hover : 0;
         for (std::size_t i = 0; i < rows.size(); ++i) {
             render::draw_text(surface.pixels(), fonts,
-                              style_of(surface, kBodyFont, static_cast<std::int32_t>(i) == lit, 0),
+                              style_of(surface, kBodyFont, static_cast<std::int32_t>(i) == lit, outline),
                               {kMenuX, top + static_cast<std::int32_t>(i) * kMenuPitch}, rows[i], nullptr);
         }
         return;
@@ -630,7 +630,8 @@ void draw_council_texts(Surface& surface, const CouncilArt& art, const sim::Coun
 
 // The same heads, banners and ceremony figure as draw_council, on the seats of another hall.
 HallShow council_hall_show(const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state,
-                           std::size_t seats, const std::function<bool(std::size_t seat)>& left_side) {
+                           std::size_t seats, const std::function<bool(std::size_t seat)>& left_side,
+                           std::int32_t apart) {
     HallShow show;
     const bool all_seated = council_rounds(view, seats) == 1;
     const Seated voters = seated(view, council_round(view, state, seats), seats);
@@ -656,7 +657,7 @@ HallShow council_hall_show(const CouncilArt& art, const sim::CouncilView& view, 
             show.figures.push_back(
                 {picked(art.banner[side], art.banner_frames[side], state.banner_frame[side]).get(),
                  {kCouncilBannerAt[0] + (static_cast<std::int32_t>(side) * 205), kCouncilBannerAt[1]},
-                 side == 0 ? -kCandidatesApart : kCandidatesApart});
+                 side == 0 ? -apart : apart});
         }
     }
     return show;
@@ -884,10 +885,15 @@ void CouncilScreen::open_own_hall(const SceneFrame& frame) {
     CouncilState empty;
     empty.still = true;
     draw_chamber(old.pixels(), *art_, empty);
-    OPENMOO2_LOG_INFO("ui", "council: hall from {} ({}x{}) in {}x{}, {} seats for {} voters", log::untrusted(hall.name),
-                      hall.size.w, hall.size.h, frame.area.w, frame.area.h, windows.size(), view_.voters.size());
+    const auto start = std::chrono::steady_clock::now();
+    const std::size_t seats = windows.size();
+    apart_ = hall.apart;
     hall_painter_ =
         std::make_unique<HallPainter>(hall_picture_, std::move(windows), place, frame, old.pixels(), old.rgb_palette());
+    OPENMOO2_LOG_INFO(
+        "ui", "council: hall from {} ({}x{}) in {}x{}, {} seats for {} voters, painted in {} ms",
+        log::untrusted(hall.name), hall.size.w, hall.size.h, frame.area.w, frame.area.h, seats, view_.voters.size(),
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
     // A dark and a light colour that no text uses: outline 0 and the three of style_of.
     const render::TextStyle texts = style_of(old, kBodyFont, false);
     const render::TextStyle bright = style_of(old, kBodyFont, true);
@@ -923,8 +929,9 @@ TrueScene CouncilScreen::true_scene(const SceneFrame& frame) {
     if (!hall_painter_) {
         return {};
     }
-    const HallShow show = council_hall_show(*art_, view_, last_ ? *last_ : state_, hall_painter_->seats(),
-                                            [&](std::size_t seat) { return hall_painter_->left_side(seat); });
+    const HallShow show = council_hall_show(
+        *art_, view_, last_ ? *last_ : state_, hall_painter_->seats(),
+        [&](std::size_t seat) { return hall_painter_->left_side(seat); }, apart_);
     const render::Rgba32Image& picture = hall_painter_->paint(show);
     return {.picture = &picture, .number = hall_painter_->number(), .holes = holes_};
 }
@@ -941,7 +948,7 @@ void CouncilScreen::draw(Surface& surface) {
         surface.apply(*art_->palette);
     }
     surface.fill(hole_);
-    draw_council_texts(surface, *art_, view_, state, hall_painter_->seats());
+    draw_council_texts(surface, *art_, view_, state, hall_painter_->seats(), true);
 }
 
 }  // namespace openmoo2::ui

@@ -244,6 +244,7 @@ TEST_CASE("council view: with more voters than seats the human comes last, every
         std::vector<int> order;
         for (const CouncilVoterView& v : council_view(s, rules).voters) {
             order.push_back(v.empire);
+            CHECK(v.place == v.empire - 2);  // the original's place stays known, the human's too (#904)
         }
         std::vector<int> wanted;
         for (int p = 2; p < empires; ++p) {

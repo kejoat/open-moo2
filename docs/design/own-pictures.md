@@ -43,7 +43,8 @@ The folder is read when a council meets, so a new picture shows at the next meet
   with the hall's own edges that are found again in the figures of all 13 races (2026-12-24): 0.36 in the upper rows, from row 347 growing evenly to the
   whole at row 445. That part is taken out of their colours, and the new hall shines through instead: 0.1 in the upper rows, everything at the feet. So
   they keep their own colours, no edge of the old floor or wall is left, and their outline gets a soft edge of one pixel.
-- The candidates stand 45 columns further to their side than in the original, so that the middle of the hall is seen between them.
+- The candidates stand further to their side than in the original, so that the middle of the hall is seen between them: as many columns as the line
+  `candidates` of the text file says (0 to 110; 45 without it).
 - The painting itself stands still: the flicker of the original's lights belongs to its own picture.
 
 ## How it is drawn

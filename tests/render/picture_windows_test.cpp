@@ -51,25 +51,34 @@ TEST_CASE("own pictures: a wall without windows and a broken picture have none",
 TEST_CASE("own pictures: the text file of the windows goes there and back", "[render][own]") {
     const render::Size size{1600, 900};
     const std::vector<render::PictureWindow> there = test::hall_windows(size);
-    const std::string text = render::write_picture_windows(size, there);
-    auto back = render::parse_picture_windows(text, size);
+    const std::string text = render::write_hall_places(size, {.windows = there});
+    auto back = render::parse_hall_places(text, size);
     INFO((back ? std::string{} : back.error()));
     REQUIRE(back);
-    CHECK(*back == there);
+    CHECK(back->windows == there);
     // Line ends of Windows, empty lines and comments change nothing.
     std::string other = "\r\n";
     for (const char c : text) {
         other += c == '\n' ? std::string{"\r\n  \r\n"} : std::string(1, c);
     }
-    back = render::parse_picture_windows(other, size);
+    back = render::parse_hall_places(other, size);
     REQUIRE(back);
-    CHECK(*back == there);
+    CHECK(back->windows == there);
+}
+
+TEST_CASE("own pictures: the text file says how far apart the candidates stand", "[render][own]") {
+    CHECK(render::parse_hall_places("picture 10 10\n", {10, 10})->apart == render::HallPlaces{}.apart);
+    CHECK(render::parse_hall_places("candidates 0\n", {10, 10})->apart == 0);
+    const auto back =
+        render::parse_hall_places(render::write_hall_places({10, 10}, {.windows = {}, .apart = 20}), {10, 10});
+    REQUIRE(back);
+    CHECK(back->apart == 20);
 }
 
 TEST_CASE("own pictures: every number of the text file is checked", "[render][own]") {
     const render::Size size{1600, 900};
     const auto error = [&](const std::string& text) {
-        const auto read = render::parse_picture_windows(text, size);
+        const auto read = render::parse_hall_places(text, size);
         return read ? std::string{} : read.error();
     };
     CHECK(error("picture 1600 900\nwindow 100 100 50 60 0\n").empty());
@@ -88,6 +97,9 @@ TEST_CASE("own pictures: every number of the text file is checked", "[render][ow
         "picture 1600 900\nwindow 100 100 1601 60 0\n",   // larger than the picture
         "picture 1600 900\nwindow 100 100 50 60 1000\n",  // a line, no ellipse
         "picture 1600 900\nseat 100 100 50 60 0\n",       // another word
+        "candidates 111\n",                               // out of the screen
+        "candidates -1\n",
+        "candidates\n",
     };
     for (const std::string& text : bad) {
         INFO(text);

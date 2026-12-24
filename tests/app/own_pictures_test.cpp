@@ -39,7 +39,7 @@ std::vector<std::uint8_t> png(const formats::RgbImage& picture) {
 void write_hall(const fs::path& folder, const std::string& name, render::Size size = kSmall) {
     const auto windows = test::hall_windows(size);
     write(folder / (name + ".png"), png(test::painted_hall(size, windows)));
-    write(folder / (name + ".txt"), render::write_picture_windows(size, windows));
+    write(folder / (name + ".txt"), render::write_hall_places(size, {.windows = windows}));
 }
 
 // A folder of saves with the folder of the pictures beside it.
@@ -91,7 +91,7 @@ TEST_CASE("own pictures: every picture with its text file is a hall", "[app][own
 TEST_CASE("own pictures: files that cannot be used are left out", "[app][own]") {
     const Folders f;
     const auto windows = test::hall_windows(kSmall);
-    const std::string text = render::write_picture_windows(kSmall, windows);
+    const std::string text = render::write_hall_places(kSmall, {.windows = windows});
     const std::vector<std::uint8_t> good = png(test::painted_hall(kSmall, windows));
 
     SECTION("a picture without its text file") {
@@ -122,7 +122,7 @@ TEST_CASE("own pictures: files that cannot be used are left out", "[app][own]") 
     }
     SECTION("the text of another picture") {
         write(f.council / "a.png", good);
-        write(f.council / "a.txt", render::write_picture_windows({801, 450}, windows));
+        write(f.council / "a.txt", render::write_hall_places({801, 450}, {.windows = windows}));
     }
     SECTION("nonsense in the text file") {
         write(f.council / "a.png", good);
@@ -134,7 +134,8 @@ TEST_CASE("own pictures: files that cannot be used are left out", "[app][own]") 
     }
     SECTION("too few windows") {
         write(f.council / "a.png", good);
-        write(f.council / "a.txt", render::write_picture_windows(kSmall, {windows.begin(), windows.begin() + 5}));
+        write(f.council / "a.txt",
+              render::write_hall_places(kSmall, {.windows = {windows.begin(), windows.begin() + 5}}));
     }
     SECTION("a folder with the name of a picture") {
         fs::create_directories(f.council / "a.png");
