@@ -273,6 +273,7 @@ voice_volume = 100
 #  * fix.ui.queue_moves: Moving a repeated item in the build queue
 #  * fix.ui.race_selection_custom_button: Custom race button and picture
 #  * fix.ui.redraw_bounds_checks: Redraw bounds checks
+#  * fix.ui.refused_boarding_list: Weapon list under a refused boarding
 #  * fix.ui.repeat_cost_shown: Right cost of repeatable research
 #  * fix.ui.research_turns: Right number of turns until a breakthrough
 #  * fix.ui.score_icons: Icon rows of the score screen
