@@ -206,7 +206,7 @@ The score screen routine keeps ten entries (name, score word, race number, diffi
 the save folder. It sorts a copy of (score, index) pairs through the C sort, takes the last sorted entry whose score is at most the new score and, when
 there is one, shifts the entries below it down by one slot and stores the new entry there (the lowest entry drops out). When the byte +0xE69 of the
 empire is set (a cheat flag, 0 in normal games) nothing is entered; otherwise one of two messages is shown, depending on whether the score beats the best
-entry. Ties depend on the C library sort (ported: `sim/src/hall_of_fame.cpp`).
+entry. The order of equal scores depends on the C library sort; the remake (`sim/src/hall_of_fame.cpp`) sorts them stably.
 
 ## 10. C++ port (issue #129)
 

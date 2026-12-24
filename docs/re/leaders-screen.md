@@ -23,8 +23,8 @@ hires an offered leader, assigns a leader to a ship or a star, sends one back to
 
 ## Opening and leaving
 
-- From the galaxy map a left click on the LEADERS button of the bottom bar (the rectangle used by the remake, x 313..386,
-  y 428..473, is read from captures: the original's mouse field was not examined) *verified* (opening). A click on RETURN and the Escape key
+- From the galaxy map a left click on the LEADERS button of the bottom bar (the original's field: x 312..379, y 435..471, key L, *verified* 2026-12-24 by the field table; the remake uses x 313..386,
+  y 428..473) *verified* (opening). A click on RETURN and the Escape key
   leave to the map; the Enter key does nothing *verified* (headless, screen id read from memory).
 - The page is a program global that survives leaving the screen. **A new game's first opening shows the colony page**
   (*verified* on a freshly loaded save). Coming from the colony screen it opens on the colony page, which then stays, and shows the
@@ -37,7 +37,7 @@ hires an offered leader, assigns a leader to a ship or a star, sends one back to
     leader sent off without a look at the star line therefore goes to that star. With no system shown yet: the capital's (*static*).
   - From the **colony screen**: the star of that colony.
   - The remake follows this. The last star may be one without an own colony: the remake shows it, but chooses no star, so nobody can be
-    sent there; what the original does with an assignment then is *not checked*.
+    sent there. The original does the same: a click on a leader only selects him, no question comes, and the next click on a star with an own colony un-selects him again (*verified* 2026-12-24).
 - Keys (*verified*): `s` shows the ship officers page, `c` the colony page. A click on a tab field switches the page
   (*verified* 2026-12-16 with `mouse X Y left --exact` on the centre of the tab; the earlier "clicks do not register" was the
   harness missing the narrow field, see `original/tools/headless/README.md`); the fields are hidden fields at (156, 11) and
@@ -176,7 +176,7 @@ whose mark bytes were stale).
 **Boxes** (all 11 x 12 pixels: x centre - 5 .. + 5, y centre - 5 .. + 6; *verified* 2026-12-16, this corrects the first row of
 the earlier note, which was never compared): the **scanned star** (the star the pointer was last on; it stays when the pointer
 leaves) is boxed in colour `0x71`; on the colony page the **displayed star** is boxed in `0x6E + flash` when it is also the chosen
-star, else in `0x1E` (*static*, see "Flash"). The displayed star's box lies **under** the fleet icons (*verified* 2026-12-22).
+star, else in `0x1E` (*verified* 2026-12-24). The displayed star's box lies **under** the fleet icons (*verified* 2026-12-22).
 
 **Small fleet icons:** positions and slot rule of the fleets screen's map ([`fleets-screen.md`](fleets-screen.md) "Small map", here with the
 box x 306, y 235, 318 x 169 and the divisors 506000 / 318 and 400000 / 169), drawn over the stars on both pages, the last icon of
@@ -190,7 +190,7 @@ screen's map ([`fleets-screen.md`](fleets-screen.md) "Lines"), over the stars an
 
 ## Scanned star and the click on a star (issue #154)
 
-- **Hover:** the pointer on a star marker's field (the remake: 5 x 5 pixels, *hypothesis*) scans the star: the box above and a **line
+- **Hover:** the pointer on a star marker's field scans the star (12 x 13 pixels, from the centre - 6 to + 5 and - 6 to + 6; *verified* 2026-12-24, field table and pointer; the remake: 5 x 5 pixels): the box above and a **line
   under the map**, centred at x 466, top 418, fitted font (start 3, spacing 2, width < 203, min 1). The line is the star's name; for a
   star where the viewer has a colony **and a colony leader** the leader's text of the star line ("name (leader)" or H 0x92 / 0x93);
   for a star the viewer knows nothing about (not visited, not all-seeing, no contact with an empire that has a colony there; the
@@ -200,8 +200,8 @@ screen's map ([`fleets-screen.md`](fleets-screen.md) "Lines"), over the stars an
   for colour 0; no holder: slots 0x21 / 0x26 (static); a holder whose ramp value is 0x20 uses 8 / 0x16 (static).
 - **Click on a star** (left button, colony page only): when the viewer has a colony at the star (a bit test of the game), that star
   becomes the **displayed** star (its system is drawn); if it already was the **chosen** star the choice is dropped (chosen = none),
-  else it becomes the chosen one (and the selected leader panel is cleared). *Static* (the saves of the captures had no such bit
-  set, the click did nothing there; the remake sets the bit from the colonies).
+  else it becomes the chosen one (and the selected leader panel is cleared). *Verified* 2026-12-24 (the same star clicked twice, with and without a selected leader; the remake sets the bit from the
+  colonies).
 - **The two arrow buttons of the colony page** show the previous / next star with a colony of the viewer (star byte +0x38, one bit per
   empire), round the ends, and choose it (*verified* 2026-12-19; the earlier note "they do nothing" came from a save whose star
   bytes +0x38 were empty). On the ship page the same two pictures cycle the shown fleet (see "Ship page").
@@ -297,7 +297,7 @@ arrows still look pressed while they are held, *verified* 2026-12-23).
 | DISMISS mode, any leader | question H 0x126; yes: he leaves the empire for the pool of free leaders (status and employer 0xFF) and the mode ends; no: mode and selection stay | verified |
 | a leader, then (or before) a ship or a star | assignment, see below | verified |
 | the selected leader again | un-selects him | verified |
-| right click on a portrait | "where is he": idle: red warning box H 0x111 (no post H 0x112), else the display moves to his star (green notice H 0x116; nothing happens when it is shown already) or his ship's fleet (H 0x115); warning H 0x114 when the ship is in no listed fleet (*static*) | verified |
+| right click on a portrait | "where is he": idle: red warning box H 0x111 (no post H 0x112), else the display moves to his star (green notice H 0x116; nothing happens when it is shown already) or his ship's fleet (H 0x115); red box H 0x113 with leader, ship and star when his ship is being refitted (ship +0x64 = 4, *verified* 2026-12-24); warning H 0x114 when the ship is in no listed fleet (*static*) | verified |
 
 **Assignment.** On the colony page the chosen star is the target (the star shown when the screen opens is chosen), so a click on a
 colony leader asks at once; a click on the leader of that star only selects nothing. On the ship page a ship and an officer are clicked
@@ -330,8 +330,8 @@ with E 5 and E 6: it is not drawn, the box picture holds the dull button. Reject
 and three technologies and with the government, 2026-12-24).
 
 **Keys of the offer after a turn** (*verified* 2026-12-20, 1.31 English, #227/#269): while the question stands Escape, Enter and the space bar do nothing; **R**
-rejects (the answer text shows, the popup stays); **H** hires (*hypothesis*: its result was not seen, it follows from the same table of keys). After the answer
-**Enter** or a click closes the popup, **Escape does not** (other keys after the answer were not tried). The remake used to reject on Escape and to close on any key in this popup: both are changed for the offer after a turn; the popup of the
+rejects (the answer text shows, the popup stays); **H** hires (*verified* 2026-12-24: the answer text, and 30 BC less when the popup closes). After the answer
+**Enter** or a click closes the popup, **Escape, the space bar and a letter do not** (*verified* 2026-12-24). The remake used to reject on Escape and to close on any key in this popup: both are changed for the offer after a turn; the popup of the
 leaders screen ignores Escape, too, while the question stands (*verified* 2026-12-23, #235); its other keys were not compared. With German data the sentence names the currency with the language's own letters ("MC" where the English text
 says "BC"), while the value of a money skill carries the fixed "BC" of its table row (see "Skill lines"): both occur in the original (*verified*: the German
 sentence; the fixed text from the earlier table check, no German leader with a money skill was at hand).
@@ -352,5 +352,5 @@ then holds them. The remake does the same in both modes (`save::set_leader_title
 - The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
 - The monster-sighting variant (no capture).
-- Only read from the code, not seen live: the messages H 0x113 and H 0x114.
+- Only read from the code, not seen live: the message H 0x114.
 - Help texts of a skill (a right click on a skill line).

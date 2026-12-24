@@ -208,7 +208,7 @@ Helpers (all in `labels.csv`, `ai_design_*`):
   hull class`: arc 1 by default, 0x10 or 2 for variant 0, 2 for variants 1 and 2. Stacks of 99. The helper's return value has stack
   leftovers in its upper 16 bits, which the 16-bit carry discards.
 - **Flag bytes of the weapon table** (`design.weapon_flags` columns 1 and 2) enter the figures as multipliers (A bit 0x20: x 3/2,
-  bit 4: x 5/4, bit 0x10: x 2 for theme 1; B bit 4: x 5/4, bit 2: x 2; B bit 1: no shield deduction); their game meaning is open.
+  bit 4: x 5/4, bit 0x10: x 2 for theme 1; B bit 4: x 5/4, bit 2: x 2; B bit 1: no shield deduction); which weapon has which bit follows from the table, a name for them is not known.
 
 **Per-technology refresh of an AI empire** (0x57112 with Tactical Combat on, an empire that is not human): the ships being built
 take the best drive and armour (section 6), then the five classes are designed anew (hull class k into design slot k).

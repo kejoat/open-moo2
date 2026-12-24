@@ -1,7 +1,7 @@
 # Community patches for Master of Orion II (research, 2026-12-13)
 
-Status: **all statements here are community claims, read from public pages, and are hypotheses. We have not verified
-any of them in the running original.** Text is in our own words; item names are short labels, not changelog copies.
+Status: **the statements here are community claims, read from public pages.** What our own documents have found out about the rules of 1.31 since then stands in section 5.0; everything
+else is unchecked. Text is in our own words; item names are short labels, not changelog copies.
 
 **Neutral names (#81):** game names are not written out in this repository. `tech #N` is the index N in the per-language
 tech name table (`TECHNAME.LBX`; the first index when a name appears twice there: tech and application), `hull class K`
@@ -385,10 +385,49 @@ Counts (third pass, 2026-12-13): A 11, B 55, C 14, D 41, E 24, F 10, G 16 (total
 
 ## 5. RE hypotheses from the manual and changelogs (to verify in the running 1.31)
 
-All lines are **community claims (hypothesis)** from the MOO2 1.50 Project manual and reference [S3], the changelogs [S2] and
+The lines from 5.1 on are **community claims** from the MOO2 1.50 Project manual and reference [S3], the changelogs [S2] and
 the 1.40 FAQ [S4]; they describe the classic rules as the patch authors reverse engineered them. Numbers and order of
 operations are kept, wording is ours. "Verify" says how to test in 1.31 (DOSBox REST API memory scan, saves, a staged
 combat or a fixed seed). Where the manual mentions that 1.50 changes a rule, the classic value is the one we want.
+
+### 5.0 What our own checks say (2026-12-24)
+
+*Confirmed* = the rule stands in the named document and is verified there (routine oracle, recorded turns or the running game); the claim was compared with it by reading. No look at the patches was taken for it.
+
+| # | Result | Where |
+|---|---|---|
+| H1 | confirmed, but n = 0 does not give 1: it stops the program with a division by zero | [`rng.md`](rng.md) |
+| H2, H3 | confirmed; the leader gives (level + 1) x 10 or x 15 | [`economy.md`](economy.md) "Growth" |
+| H4 | the share by race is confirmed; the cap of 127 and what becomes of a forfeited share were not looked at | the same |
+| H5 | 42 places confirmed; the 25 in transit were not looked at | [`economy.md`](economy.md) "Inputs" |
+| H6 | confirmed, rounded to the nearest, never above 100 % | [`economy.md`](economy.md) "Growth" |
+| H7, H8, H9 | confirmed | [`economy.md`](economy.md) "Colony step", "Job output" |
+| H10, H11 | confirmed | [`economy.md`](economy.md) 12, 4 and 6; finds: [`fixes-140b23.md`](fixes-140b23.md) 5 |
+| H12 | partly: at a breakthrough **all** points are gone, not only those above twice the cost; at most four techs a field is right | [`research.md`](research.md) |
+| H13 | confirmed: spies act (step 21) before colonies build (22) and before research (31) | [`turn-sequence.md`](turn-sequence.md) |
+| H14 | the 10 % per building and turn is confirmed; the mean lives follow from it and were not counted | [`economy.md`](economy.md) "Empty colony" |
+| H15 | not compared | [`advanced-start.md`](advanced-start.md) |
+| H16 | confirmed; scrapping brings a quarter | [`ship-design.md`](ship-design.md) 11, [`economy.md`](economy.md) "Deficit sale" |
+| H17 | cost and group 1 confirmed; group 2 is 50 %, not 60 %, at level 4 | [`ship-design.md`](ship-design.md) 2 |
+| H18 to H30, H32, H34 | see | [`combat.md`](combat.md) 11 |
+| H31, H38 | not compared value by value | [`tactical-ai.md`](tactical-ai.md) 13, [`combat.md`](combat.md) 7a |
+| H33 | confirmed for the points and the use of the ships; the ranges of scanners and of contact were not compared | [`economy.md`](economy.md) "Empire sums" |
+| H35 | ten rounds confirmed; hits = damage / 100 with Tactical Combat, / 40 without; one hit kills one thing, no extra one for buildings was found | [`combat.md`](combat.md) 7h |
+| H36 | confirmed, also the 2.5 times of an attacking commando (*verified* oracle 2026-12-24) | [`combat.md`](combat.md) 7c, [`leaders.md`](leaders.md) 9 |
+| H37 | 500 ships and 63 spies confirmed; the 99 were not looked at | [`espionage.md`](espionage.md), [`combat.md`](combat.md) 7h |
+| H39 | confirmed, but the 63rd spy adds nothing: 62 and 63 both count 41 | [`espionage.md`](espionage.md) 4, 5 |
+| H40, H41 | confirmed; the plain hunting skill never works, the better one gives 3 % a level; the free blame of the event-luck pick was not looked at | [`espionage.md`](espionage.md) 3, 5, 9 |
+| H42 | confirmed (growth, output per head, money, command points, spies, troops) | [`economy.md`](economy.md), [`espionage.md`](espionage.md) 5, [`combat.md`](combat.md) 7c |
+| H43, H45, H49 (weights) | not compared value by value | [`rule-tables.md`](rule-tables.md) 2.1i, [`events.md`](events.md), [`galaxy-generator.md`](galaxy-generator.md) |
+| H44 | confirmed for 512, 1000, turn 50, five turns between two events, first council in turn 25 and giving up after turn 150 | [`events.md`](events.md), [`council.md`](council.md), [`diplomacy.md`](diplomacy.md) 6.8 |
+| H46 | confirmed for experience, chance, pool and hire price; ship officers earn half the sum of (hull class + 1) only in tactical battles | [`leaders.md`](leaders.md) 3 to 5, [`tactical-ai.md`](tactical-ai.md) 13 |
+| H47 | confirmed; the counters wrap at 16 bits | [`council.md`](council.md) 9a |
+| H48 | confirmed | [`turn-sequence.md`](turn-sequence.md) "Turn number, history block" |
+| H49 (stars) | 20, 36, 54 and **71**: 1.31 does make 71, the fault with 54 is not in it | [`galaxy-generator.md`](galaxy-generator.md) |
+| H50 | confirmed; a ship gets no more than 500 points from the yearly growth | [`turn-sequence.md`](turn-sequence.md) 8 |
+| H51 | the faults we met stand in [`original-bugs.md`](original-bugs.md); a list line by line was not made | |
+| H52 | 30 units a parsec and two command points a colony confirmed; the others were not looked at | [`fleet-movement.md`](fleet-movement.md), [`economy.md`](economy.md) |
+| H53 | trait values, governments and the price of freighters (half of the used ones, rounded down) confirmed; the rest was not looked at | [`economy.md`](economy.md) |
 
 ### 5.1 Random numbers
 
