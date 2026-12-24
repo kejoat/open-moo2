@@ -910,12 +910,19 @@ bool TacticalScreen::waiting() const {
     return battle_ && !ended_ && !animating() && battle_->waiting();
 }
 
+// Whose AUTO the button switches: the viewer's; with two people at one computer that of the one whose ship the computer
+// moves now, as in the original (0x29616).
+int TacticalScreen::auto_side() const noexcept {
+    const sim::TacticalState& s = run_->state;
+    return s.side_auto == 1 && tactical_human_ship(s) ? s.combat.ships.u8(s.current, sim::sf::owner) : setup_.viewer;
+}
+
 bool TacticalScreen::auto_on() const noexcept {
     if (!run_ || !battle_) {
         return false;
     }
     const sim::TacticalState& s = run_->state;
-    return (setup_.viewer == s.combat.attacker_player ? s.auto_attacker : s.auto_defender) == 1;
+    return (auto_side() == s.combat.attacker_player ? s.auto_attacker : s.auto_defender) == 1;
 }
 
 // Makes the battle on the run's state and wires the animation player and the screen's switches.
@@ -1290,8 +1297,9 @@ Transition TacticalScreen::press_auto() {
         return order({sim::TacticalOrder::Kind::auto_play});
     }
     if (auto_on()) {
-        note_move({.kind = sim::TacticalMove::Kind::stop_auto, .value = setup_.viewer});
-        battle_->stop_auto(setup_.viewer);
+        const int side = auto_side();
+        note_move({.kind = sim::TacticalMove::Kind::stop_auto, .value = side});
+        battle_->stop_auto(side);
         fast_ = false;
     }
     return Transition::stay();

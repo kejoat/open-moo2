@@ -649,7 +649,7 @@ asked for, the move grid is filled again.
 | raid, capture | in board mode, see below |
 | self destruct | the drive is destroyed and the ship explodes (section 9, 11); the planet slot refuses |
 | end of turn | all remaining ships of the side are done |
-| AUTO | the AUTO word of the side on; the computer plays on from the current ship |
+| AUTO | the AUTO word of the side on; the computer plays on from the current ship. A click while it plays takes it back (0x29616, *static*, 2026-12-24): with several people at one computer that of the side whose ship is moving, else that of the player at the screen |
 | ignore the impact warning | while a move stops because a missile would hit (the warning stands where the radar is): the next move goes all the way |
 | look, scroll | a click on the radar centres the view; the pointer at the screen edge (x < 5, x > 635, y < 5, y > 475) moves it 1 cell a pass, 2 from the 3rd and 3 from the 5th. The view is a word of the battle (sections 10, 12) |
 
