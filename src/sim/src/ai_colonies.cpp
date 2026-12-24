@@ -382,7 +382,7 @@ void Ai::ship_upgrade_cheat(int p) {
         env_->refit_list->size() < static_cast<std::size_t>(p + 1) * kBlock) {
         return;
     }
-    sync_design(true);
+    sync_design(true, p);
     dstate_.rng = s_.rng;
     ShipDesign sd = design_routines();
     auto& list = *env_->refit_list;

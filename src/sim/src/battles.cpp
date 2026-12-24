@@ -824,6 +824,9 @@ void BattleSearch::run() {
                 if (!s_.stars.mask_has(star, kStDeclined, attacker)) {
                     if (star == num_stars_) {
                         side = layout_of(s_.players).code(SpecialOwner::invaders);  // the extra star needs no question
+                        if (attacker_in_front && current_player != nullptr) {
+                            *current_player = attacker;
+                        }
                     } else if (!target_colonies_.empty() || !target_sides_.empty()) {
                         if (interesting != nullptr) {
                             (*interesting)[static_cast<std::size_t>(attacker)] = 1;
