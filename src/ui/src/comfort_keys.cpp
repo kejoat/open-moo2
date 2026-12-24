@@ -66,7 +66,7 @@ constexpr std::array<KeyHelp, 37> kHelp{{
     {"U", "U", "Take back the last order", "Letzten Befehl zurücknehmen", &ComfortFeatures::undo_orders},
     {"V", "V", "Watch the game again", "Spiel noch einmal ansehen", &ComfortFeatures::replays},
     {"H", "H", "Encyclopedia", "Enzyklopädie", &ComfortFeatures::encyclopedia},
-    {"G", "G", "Save, load, settings, quit", "Speichern, laden, Einstellungen, beenden", nullptr},
+    {"G", "G", "Save, load, settings, quit", "Speichern, laden, Optionen, beenden", nullptr},
     {"Tab", "Tab", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys},
     {"Shift + Tab", "Umschalt + Tab", "Next fleet without orders", "Nächste Flotte ohne Befehl",
      &ComfortFeatures::idle_keys},
