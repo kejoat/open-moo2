@@ -20,7 +20,7 @@ namespace openmoo2::scripting {
 inline constexpr int kHookInterval = 1000;
 // Bytes that cost one instruction when C code copies, compares or reads them.
 inline constexpr std::uint64_t kBytesPerInstruction = 16;
-// Texts from this length on are charged when they are made or compared; below it is at most 64 instructions' worth.
+// Texts and other blocks from this size on are charged when they are made or compared; below it is at most 64 instructions' worth.
 inline constexpr std::size_t kChargedStringBytes = 1024;
 // Lines a script may print into the log per event, and their longest length.
 inline constexpr int kMaxPrintLines = 32;

@@ -93,6 +93,9 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
                 room.refused_ptr_ = ptr;
                 room.refused_old_ = old_size;
                 room.refused_new_ = new_size;
+                // Lua now collects all garbage. A script that keeps its memory just below the limit would force that
+                // for every small object, so it costs what it looks through.
+                room.add_silently(room.used_ / kBytesPerInstruction);
             }
             return nullptr;
         }
@@ -102,9 +105,10 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
         return nullptr;  // the system has no memory: Lua raises a memory error
     }
     room.used_ = room.used_ - old_bytes + new_size;
-    if (new_string && length >= kChargedStringBytes) {
-        // Nothing may be raised here: the next look at the count ends the script.
-        room.add_silently(length / kBytesPerInstruction);
+    // Filling a long text, or building a table anew because it is full, is work that the count does not see. Nothing
+    // may be raised here: the next look at the count ends the script.
+    if (new_string ? length >= kChargedStringBytes : (new_size > old_bytes && new_size >= kChargedStringBytes)) {
+        room.add_silently((new_string ? length : new_size) / kBytesPerInstruction);
     }
     if (room.refusal_pending_) {
         // The second try worked: no fault. Any other success means that Lua has given up on the refused one.

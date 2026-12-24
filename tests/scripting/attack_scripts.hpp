@@ -119,10 +119,10 @@ inline constexpr auto kEndlessWork = std::to_array<Attack>({
     {"gsub", "string.gsub(string.rep('a', 30), string.rep('a-', 30) .. 'b', '')", End::instructions},
     {"pattern in pcall", "while true do pcall(string.find, string.rep('a', 30), string.rep('a?', 30) .. 'b') end",
      End::instructions},
-    {"%b over a long text", "for _ in string.gmatch(string.rep('(', 200000), '%b()') do end", End::instructions},
-    {"reference back over a long text", "string.find(string.rep('a', 200000), '(a*)%1b')", End::instructions},
+    {"%b over a long text", "for _ in string.gmatch(string.rep('(', 60000), '%b()') do end", End::instructions},
+    {"reference back over a long text", "string.find(string.rep('a', 60000), '(a*)%1b')", End::instructions},
     {"plain search with a long needle",
-     "string.find(string.rep('a', 250000), string.rep('a', 100000) .. 'b', 1, true)", End::instructions},
+     "string.find(string.rep('a', 60000), string.rep('a', 30000) .. 'b', 1, true)", End::instructions},
     {"table.move", "table.move({}, 1, 2^40, 2)", End::instructions},
     {"table.concat", "table.concat({}, '', 1, 2^50)", End::instructions},
     {"table.unpack", "table.unpack({}, 1, 2^40)", End::instructions},
@@ -138,33 +138,55 @@ inline constexpr auto kEndlessWork = std::to_array<Attack>({
         local t = {} for i = 1, 100000 do t[i] = i end for i = 1, 99999 do t[i] = nil end
         while true do next(t) end)lua",
      End::instructions},
-    {"utf8.len", "local s = string.rep('a', 250000) while true do local n = utf8.len(s) end", End::instructions},
-    {"utf8.offset", "local s = string.rep('a', 250000) while true do local n = utf8.offset(s, -1) end",
+    {"a full table built anew for every key", R"lua(
+        local t = {} for i = 1, 65536 do t['k' .. i] = 1 end
+        local i = 65536 while true do t['k' .. (i - 65535)] = nil i = i + 1 t['k' .. i] = 1 end)lua",
      End::instructions},
-    {"utf8.codepoint", "local s = string.rep('a', 250000) while true do pcall(utf8.codepoint, s, 1, -1) end",
+    {"garbage at the edge of the memory", R"lua(
+        local keep = {}
+        pcall(function() while true do keep[#keep + 1] = {1, 2, 3} end end)
+        while true do local garbage = {} end)lua",
+     End::stopped},
+    {"copying thousands of arguments", R"lua(
+        local function f(...) while true do local n = select('#', ...) end end
+        f(table.unpack({}, 1, 7000)))lua",
+     End::instructions},
+    {"many more arguments", "local function f(...) end f(table.unpack({}, 1, 900000))", End::error},
+    {"a long number", "local s = '0x' .. string.rep('0', 60000) while true do local n = tonumber(s) end",
+     End::instructions},
+    {"a long number without a call", "local s = '0x' .. string.rep('0', 60000) while true do local n = s | 0 end",
+     End::instructions},
+    {"a long chain of metatables", R"lua(
+        local t = {} for i = 1, 1900 do t = setmetatable({}, {__index = t}) end
+        while true do local x = t.missing end)lua",
+     End::stopped},
+    {"utf8.len", "local s = string.rep('a', 60000) while true do local n = utf8.len(s) end", End::instructions},
+    {"utf8.offset", "local s = string.rep('a', 60000) while true do local n = utf8.offset(s, -1) end",
+     End::instructions},
+    {"utf8.codepoint", "local s = string.rep('a', 60000) while true do pcall(utf8.codepoint, s, 1, -1) end",
      End::instructions},
     {"utf8.codes", R"lua(
-        local c = string.rep('\x80', 250000) local f = utf8.codes('a' .. c)
+        local c = string.rep('\x80', 60000) local f = utf8.codes('a' .. c)
         while true do pcall(f, c, 0) end)lua",
      End::instructions},
-    {"string.byte", "local s = string.rep('a', 250000) while true do pcall(string.byte, s, 1, -1) end",
+    {"string.byte", "local s = string.rep('a', 60000) while true do pcall(string.byte, s, 1, -1) end",
      End::instructions},
-    {"string.upper", "local s = string.rep('a', 250000) while true do local t = s:upper() end", End::instructions},
-    {"string.reverse", "local s = string.rep('a', 250000) while true do local t = s:reverse() end",
+    {"string.upper", "local s = string.rep('a', 60000) while true do local t = s:upper() end", End::instructions},
+    {"string.reverse", "local s = string.rep('a', 60000) while true do local t = s:reverse() end",
      End::instructions},
-    {"string.sub", "local s = string.rep('a', 250000) while true do local t = s:sub(2) end", End::instructions},
-    {"string.format", "local s = string.rep('a', 250000) while true do local t = string.format('%s', s) end",
+    {"string.sub", "local s = string.rep('a', 60000) while true do local t = s:sub(2) end", End::instructions},
+    {"string.format", "local s = string.rep('a', 60000) while true do local t = string.format('%s', s) end",
      End::instructions},
-    {"joining", "local s = string.rep('a', 250000) while true do local t = s .. 'x' end", End::instructions},
-    {"print", "local s = string.rep('a', 250000) while true do print(s) end", End::stopped},
+    {"joining", "local s = string.rep('a', 60000) while true do local t = s .. 'x' end", End::instructions},
+    {"print", "local s = string.rep('a', 60000) while true do print(s) end", End::stopped},
     {"comparing equal texts", R"lua(
-        local a = string.rep('a', 250000) local b = string.rep('a', 250000) while a == b do end)lua",
+        local a = string.rep('a', 60000) local b = string.rep('a', 60000) while a == b do end)lua",
      End::instructions},
     {"ordering equal texts", R"lua(
-        local a = string.rep('a', 250000) local b = string.rep('a', 250000) while a <= b do end)lua",
+        local a = string.rep('a', 60000) local b = string.rep('a', 60000) while a <= b do end)lua",
      End::instructions},
     {"long texts as keys", R"lua(
-        local a = string.rep('a', 250000) local b = string.rep('a', 250000)
+        local a = string.rep('a', 60000) local b = string.rep('a', 60000)
         local t = {[a] = 1} while t[b] do end)lua",
      End::instructions},
 });
@@ -216,7 +238,7 @@ inline constexpr auto kBrokenText = std::to_array<Attack>({
      End::harmless},
     {"an error that is a table", "error(setmetatable({}, {__tostring = function() while true do end end}))",
      End::error, "table"},
-    {"an error of 200000 bytes with a false log line", "error(string.rep('x', 200000) .. '\\nfalse line', 0)",
+    {"an error of 60000 bytes with a false log line", "error(string.rep('x', 60000) .. '\\nfalse line', 0)",
      End::error},
 });
 
