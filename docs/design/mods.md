@@ -1,0 +1,330 @@
+# Mods: what they change, how they are made, found and switched on (issues #158, #160)
+
+Status 2026-12-24: **a plan; no part of a mod system is built.** `src/mods` is an empty layer and the button Mods is dimmed. Everything not marked
+"decided" is a proposal until the owner has said yes. Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
+[`open-decisions.md`](open-decisions.md), and the mod system of OpenA4, which works and may be copied. This page fills the gap between those documents
+and the first line of code; it does not repeat them. The file itself, its number, its folder and the link are planned once for campaigns **and** mods in
+`campaign-next.md` section 6 (issues #287, #464, #465; branch `h-plan-campaign`, not merged when this was written).
+
+Decided and not touched here: S17 (scripts see only what the player may see), S18 (low priority; installable with the common mod managers), S51 (network
+game: the same version, rules and mods), S57 (a campaign's author sets the rules), S58, S61, S63 (files and links, no list, no upload server, no files of others
+checked by the project), S75 and S79 (the button Mods), A5 (rules only before a game), B5 (nothing of the 1.50 patch), values only and no new kinds of things (B1).
+
+In short:
+
+- A mod is **one file with numbers, names, sounds or pictures**. No program, no script at first.
+- What changes the **rules** is fixed when a game begins and **stands in its save**. The game goes on even when the mod is gone.
+- What changes only **looks and sounds** can be switched at any time and is never in a save.
+- **Classic never opens the folder.** Without a mod no draw, no byte of a save and no pixel changes.
+- The first steps are small: a save that says which rules it needs, then a mod that changes numbers.
+
+## 1. What is there, checked in the code
+
+| Part | State |
+|---|---|
+| Rule tables: 341 names, 9768 numbers, each read with a lowest and a highest value | built (`data/rules`, `sim/*_rules`) |
+| Overlays (a set that replaces tables of the base set) | the functions are built and tested; nothing in the program or its options uses one |
+| A save has keys for overlays, mods (`mod <id> <version> <sha256>`) and the number of the rules (`rules-hash`) | written and read; what the program does with them: 2.1 |
+| Strict JSON reader; zip reader for stored and deflated entries, tested with random data | built (`core/json`, `formats/zip`) |
+| The head `package` (id, version, title, authors, languages ...) with its checks | built, but inside the reader of the campaigns (`src/campaign/src/reader.cpp`) |
+| One place through which all screens get pictures and the common texts (`ui::Assets`), one for sounds and music (`app/game_sound`) | built; some places read past it: five read messages, one the ships of a battle |
+| PNG reader | built, gives colours, not numbers of the palette |
+| List of campaigns in the look of the game | built; the pattern for the window Mods |
+| Number (SHA-256) of every data file of the known editions | built (`content/edition_table.inc`) |
+| Order, dependencies, versions, patches of numbers, checks of a mod | built **in OpenA4** (`src/mods`, about 5400 lines with a security review), to be adapted |
+
+## 2. Found while reading: what stands between the documents and the code
+
+1. **A save does not insist on its rules.** `rules-hash` is compared only when a replay is opened. A save with other rules, an overlay or a mod loads without a
+   word, plays with the program's rules, and its `mod` lines are gone after the next save. Harmless today, because no such file exists. It must change
+   **before the first public version**, or that version would silently spoil saves made with mods later (step 0).
+2. **The rules are read once, at the start of the program**, for all games. A mod needs rules **per game** (step 2). All uses go through `session.rules`, so
+   this is one place, not a hundred.
+3. **An overlay replaces a whole table.** Two mods that change two different weapons would shut each other out. So a mod changes **single numbers** (section 5).
+4. **The limits of the numbers protect the memory, not the time.** Example: `galaxy.lane_join_parsecs` may be 1. The generator then moves the stars until all are
+   joined, which then practically never happens, and that loop has no limit: the program would stand still (read in the code, not tried). The shipped tables never get
+   there; a stranger's file can (step 3).
+5. **Some pictures are rules.** The cells of the nebula pictures decide where ships are slow; nebulae and the widths of the map's letters shape the galaxy of a
+   seed. So the rules always read **the player's own data**, and a mod's picture reaches only the screen.
+6. **Some rules are not in our tables** but in the player's data: the traits of the premade races and the records of the leaders. A change of numbers cannot
+   reach them; they need a step of their own (step 8).
+7. **The program's own words stand in the code**, in English and German, at some two hundred places. The answer C5 assumed one file per language. A mod with a third
+   language is therefore not possible before that is done (after 1.0, as decided).
+8. **Some facts stand in two tables:** the highest damage of all 46 weapons (for the battle and for the design screen), the speed of the drives. Who changes one of
+   them makes the screen say something else than the battle does (section 5, "pairs").
+
+## 3. What a mod can change
+
+| Kind | Examples | Takes effect | Step |
+|---|---|---|---|
+| **Numbers of the rules** | cost and space of parts, damage, buildings, research, growth, chances of events, galaxy, council, computer players | next new game; fixed for that game | 2 |
+| **Names** of technologies, buildings, parts, races | own names in one or more languages | at once | 5 |
+| **Sounds and music** | WAV in place of a sound or a track of the game | at once | 5 |
+| **Pictures** | own PNG in the size and colours of the picture it replaces | at once | 6 |
+| **Changes of the game's own pictures** by a recipe | other colours, a piece laid over | at once | 7 (question 2) |
+| **Values of races and leaders** | traits of a premade race, skills and price of a leader | next new game | 8 |
+| **Scripts** | a report window, a small event | not before the second security check of the closed room (#159) | 12 |
+
+A campaign is no part of a mod; it is a file of its own that may **name** the mods it needs (section 9).
+
+**Not in 1.0:** new races, technologies, buildings or hulls beside those of the original (B1); the program's own words, other languages (C5); larger pictures than the
+original's (S13); films; keys and settings; programs of any kind (never).
+
+## 4. What the player sees
+
+**The window.** The button Mods in the main menu and in the game menu becomes active with step 4, also when no mod is there: then the window says in two lines where
+the folder is and what to do. How the window looks is question 1; proposed: one list with a switch in front of each mod, in two groups, *Changes the game* and
+*Looks and sounds*, and below it what the chosen mod does.
+
+| The player | What happens |
+|---|---|
+| copies a file into the folder `mods` or drops it on the window | read, checked, shown; **off** until he switches it on |
+| switches on a mod that changes the game | counts from the next new game; the running game says "this game goes on with its own rules" |
+| switches on a mod of looks | the screens are built anew when the window closes, also in a running game |
+| moves a mod up or down | the lower one wins; a line says which mods want the same number or picture |
+| looks at the details | what it really changes, counted by the program ("12 numbers in 3 tables, 4 names, 2 pictures"), author, version, licence, check number with COPY |
+| starts a new game | the window with the rules shows "Mods: Busy Yards 1.0.0" and leads to the list |
+| loads a game | the list of saves marks games with changed rules and names the mods |
+| deletes the file of a mod | nothing breaks (section 7) |
+| cannot get into the game any more because of a mod | after a start that ended in a crash the next start asks "start without mods?"; the start option `--no-mods` does the same |
+
+**A mod that does not work** stays in the list, dimmed, with one sentence that says why: needs a newer game, needs another mod, a mistake in file and line, a file of the
+original game inside. It never stops the game, and no message covers the screen because of it.
+
+**Classic** has no button Mods, never opens the folder and refuses the options `--mod` and `--mods-dir`.
+
+## 5. The file of a mod
+
+Archive, limits, names, check number, folder, link: `campaign-next.md` section 6, the same for both, with the ending `.ommod` and the main file `mod.json`. A folder with
+the same content works for authors.
+
+```
+busy-yards.ommod
+├── mod.json
+├── text/en.json, text/de.json        words of the mod itself (title, description)
+├── rules/yards.json                  numbers
+├── names/en.json, names/de.json      names of things of the game
+├── sounds/33.wav, music/7.wav        by the number of the sound or track
+└── pictures/buffer0/161.png          by archive and number, 161-2.png for the third picture of an animation
+```
+
+```json
+{
+  "format": "openmoo2-mod",
+  "format_version": "1.0",
+  "package": {
+    "id": "example.busy-yards", "version": "1.0.0", "title": "title", "summary": "summary",
+    "authors": [{ "name": "OpenMOO2 project", "role": "author" }], "licence": "CC0-1.0",
+    "languages": ["en", "de"], "default_language": "en",
+    "needs_game": "1.0.0", "needs_mods": []
+  },
+  "after": ["example.other-mod"],
+  "not_with": [{ "id": "example.old-yards", "why": "not_with.old" }]
+}
+```
+
+`after` is a hint for the order, `not_with` names mods that cannot run beside it, with a reason as a text key. **What a mod changes is not written in `mod.json`**: the program
+finds it in the fixed folders and says it, so a file cannot claim to be harmless.
+
+**Numbers.** One flat list, name of the table and the place in it, as the comment above each table counts them (from 0; row, then column; one-row tables need
+only the column, single values nothing):
+
+```json
+{ "set": { "economy.building_cost.7": 45, "design.hull.2.0": 300, "council.interval": 20 } }
+```
+
+- Unknown name, a place outside the table, no whole number, outside the limits: the mod is refused with file, line, name, value and what is allowed. Nothing is half used.
+- **Order:** base set, then each mod in its order, number by number; the last one wins. Two different values for one number are named in the list.
+- **Pairs:** a list of numbers that belong together (2.8). The checking tool warns when only one of them is changed.
+- `openmoo2-tool mod rules` lists every name with its shape, its limits and today's values, taken from the readers themselves, so the list is never out of date.
+
+**Names** use the words that campaigns use as placeholders: `{ "technology:40": "...", "building:7": "..." }`. Order of search: the player's language, the mod's default language, the
+player's data. A name is at most as long as the longest of its table; letters the game's fonts do not have are a mistake that names the letter. **The program's own words cannot be
+changed**: questions about saving, deleting, loading and links always say the truth.
+
+**Sounds:** WAV, PCM, 8 or 16 bit, one or two channels, at most 48 kHz and 10 minutes, as for campaigns; no new library. They are played as loud as the sound they replace, so that
+nobody is startled. 64 MiB hold about 25 minutes of music in the quality of the original; more is a second mod.
+
+**Pictures:** PNG, exactly as large as the picture it replaces, only colours of the palette that picture is shown with. The size is known before anything is read, so a picture cannot ask
+for memory. The PNG reader learns to give numbers of the palette. `openmoo2-tool image` shows an author the picture, its size and its colours from his own copy.
+
+### What differs from the answers taken over from OpenA4 (B1), and why
+
+| There | Here | Why |
+|---|---|---|
+| `.zip` | `.ommod`, the same kind of archive | a mod manager unpacks a `.zip`; one file stays one file with one number |
+| id with `_`, versions with ranges and words | id with a dot, three numbers, "at least this version of the same first number" | the head of the campaigns, which is built |
+| own check number over the content | the file's number for people and network games; the content's number in saves | the same two numbers as campaigns |
+| 512 MiB, 10,000 entries | 64 MiB, 500 entries, 256 MiB unpacked | one limit for both; it can grow later |
+| a missing mod: "load anyway" with other rules | the rules stand in the save | nothing changes when a mod is gone |
+| three script faults, state per mod | one fault stops the script, every event starts from nothing | the closed room as built here ([`scripting.md`](scripting.md), on its branch) |
+
+The rest of B1 stays: order by dependencies, then hints, then the player's order, then the id; mods in a circle are left out with the reason; values only; any licence for a mod.
+
+## 6. Order and conflicts
+
+1. Only mods that are switched on, fit this version of the game and are without a mistake.
+2. What a mod needs must be there and on, in at least the version it names (same first number); with `sha256` exactly that file. Otherwise it is left out, and what needs it too.
+3. `not_with`: the mod that says so is left out, the other one stays.
+4. Order: first what others need, then `after`, then the player's order, then the id. The same files and the same order always give the same result.
+5. Two files with one id: one is used, the newer version; the list shows both.
+
+The choice stands in `openmoo2.ini` under `[remembered]`: ids in order, each with the first eight digits of its number, so the program can say "this file has changed".
+
+## 7. Saves
+
+**The save holds the changed numbers themselves.** A new critical section `RULE`, text, one line for each number that differs from the base set, in a fixed order:
+`economy.building_cost 0 7 45`. Usually some hundred bytes, never more than 300 KB (all numbers changed). The lines `mod` in `META` say where they came from (id, version, number of the content).
+
+| Case | What happens |
+|---|---|
+| the mod is deleted, changed or a newer version | the game goes on with exactly its rules; the details of the save name the mod. Only names, pictures and sounds of the mod are missing |
+| a program without mods, or an older one | refuses the save, because it does not know the section. That is right |
+| a newer program with a corrected base table | the changed numbers are laid over the new table; the log says so. For a replay and a network game this counts as other rules |
+| a save from a stranger | its numbers go through the same limits as a file; it never loads, looks for or fetches a mod |
+| export for the original game | as today for changed rules: the original plays by its own rules; our settings file beside it takes the lines along |
+| a mod of looks | is not in the save |
+| Classic | writes and reads none of it |
+
+This follows the campaigns, whose saves carry their own files, and ADR 0007 ("old saves never break"). Loading compares the number of the resulting rules with `rules-hash`; if they
+differ, the player is told in one sentence.
+
+## 8. Strangers' files
+
+The attacks on archive, names, JSON, links and memory are answered in `campaign-next.md` 6.5. What only mods bring:
+
+| Attack or mishap | Answer |
+|---|---|
+| numbers that are allowed one by one but together never end or leave a table | step 3: narrower limits, checks across tables, a limit for every loop whose end depends on a table, random mods played for many turns |
+| a mod that makes every start fail | question at the next start, `--no-mods` |
+| a text that looks like a message of the program | only names can be changed, with a length and without control or invisible signs |
+| names with places for numbers (`%s`) | the program fills texts with its own function that knows four forms; names of mods are never used as such a form |
+| a file with the id of a well-known mod and a higher version | never replaces by itself; both numbers are shown; "official" comes only from the list in the program |
+| a file that is changed after the check | it is read again at the start of a game and must have the same number |
+| signs that turn or hide text in a title | refused; the log and the window use cleaned names |
+| a loud sound, a flashing animation | loudness as the original's; no more pictures and no faster than the animation it replaces |
+| a folder a mod manager works in | files it puts there are ignored; symbolic links are not followed |
+| scripts | a file with a folder `scripts` is refused with "this mod needs scripts, they come later" |
+
+### The game's own files
+
+A mod never ships files of the original. Four checks, the first three also in the running game:
+
+1. **Form:** only JSON, PNG, WAV, plain text and a licence file; the first bytes must fit the ending. Archives, films, saves and programs of the game cannot be inside.
+2. **Known numbers:** each file is compared with the numbers of all data files of the known editions.
+3. **Against the player's own copy:** a sound or picture that is the same as what it replaces is refused; how near it may come is question 2. No list taken from the game has to be published
+   for that, because every player has the original.
+4. **The checking tool** compares with **all** pictures, sounds and texts of the author's own copy, also when a picture was moved to another place.
+
+What no program can see: a copy that was enlarged, redrawn or recorded. The pages for authors say plainly that this is not allowed, and the project neither lists nor hosts mods of others (S63).
+Our own sample mods hold only own work and go through the same check in every server run.
+
+## 9. Campaigns, network, scripts
+
+**Campaigns** (S57: the author sets the rules). In a campaign only the mods that it names change the rules; the player's others wait. Mods of looks always work. `needs_mods` is the list of
+objects of `campaign-next.md` 3.5; a missing one is named with id, version and number before the start. The saves need nothing new: `RULE` stands beside `CAMP`.
+
+**Network (#23) needs from here:**
+
+- one list per player: version, base rules, options, `rules-hash`, and for **every** switched-on mod id, version and check number of the file (S51 says "mods", so looks count too);
+- the function that compares two lists and says what differs, the same as for campaigns (`campaign-next.md` 6.6); no file is sent;
+- a way out that keeps S51: "play without your mod of looks this time" switches it off for this game;
+- the computer that decides holds the rules of the game and sends the lines of `RULE` at the start, so a player who comes back or joins a saved game has them; others never read their own table;
+- **things as numbers, not words**, in everything that is sent: names differ by language and by mod;
+- a folder cannot be used in a network game, only a file.
+
+**Scripts** come last. The closed room is the one of the campaigns; mods add a second kind that only shows (S17: it sees what the player sees and gives only orders a player could give). Until the
+second security check is done nothing of it is offered. A mod with scripts asks before its first start, and again when its file has changed. Its text then belongs into the save like the numbers.
+
+## 10. Mod sites and mod managers
+
+Looked up on 2026-12-24 in public pages; no account, nothing loaded.
+
+| | What it is | Terms and cost | What it needs from us |
+|---|---|---|---|
+| **Nexus Mods** | site where authors put up mods | the page names no fee for adding a game; a game is added only with a mod that is ready to use ([page](https://help.nexusmods.com/article/104-how-can-i-add-a-new-game-to-nexus-mods), changed 2026-12-22). Files of the game are forbidden without permission; uploads are scanned for viruses; content made with AI must be marked, new rules from 2027-01-02 ([rules](https://help.nexusmods.com/article/28-file-submission-guidelines), changed 2026-11-22) | an account of a person and a first mod |
+| **Vortex** | their mod manager, GPL-3.0 ([source](https://github.com/nexus-mods/vortex)) | free; for each game an extension of three files: description, picture, a small script that names the folder ([page](https://github.com/Nexus-Mods/Vortex/wiki/LEGACY-General-Creating-a-game-extension/Home), changed 2025-05-19). It **unpacks** a downloaded archive into the folder of the mods | that extension; and mods are put up as an archive **with the `.ommod` in it**, so the file arrives whole |
+| **mod.io** | store and interface for mods inside games | decided against (S63). For the record: free for permitted users, its brand must be shown, key needed also for reading, may be ended at any time without notice ([terms](https://mod.io/legal/apiterms), no date on the page) | nothing |
+
+The folder is plain and always at one place (`mods` beside the folder of the saves), unknown files in it do no harm, a mod is one file: any manager that can copy files works. When a player drops an archive on the
+window that holds exactly one `.ommod`, the program takes that one, one level deep and with the same limits. Who puts up the page and the extension is question 3.
+
+## 11. The two sample mods (B6)
+
+**`example.busy-yards`, a mod of data** (steps 2 to 5). Three buildings cost less, one hull costs more, colonies stand more pollution: seven numbers in three tables, one pair among them; one building
+gets an own name in English and German; one own short sound. Every number is explained in its page. As a test: the build list shows the new cost; save, delete the mod, load, the cost is still there; without the mod
+the number of the rules is the original one.
+
+**`example.quarter-report`, a mod with a script** (step 12). A window every ten turns with income, people and ships of the player compared with the last one; and one small event: who has been in debt for five turns gets a
+loan once. As a test: same game twice, same result; the report shows nothing the player cannot see; an endless script stops and the game goes on.
+
+Both contain only own work, name things of the game by number, and are free to copy (proposed: CC0, as in OpenA4). Pictures are tested with made-up ones that are drawn by the test itself.
+
+## 12. Pages for players and authors (#160)
+
+| Page | Content | Languages |
+|---|---|---|
+| website "Mods" | what a mod is, install, switch on, order, remove; what is safe and what not; why a game goes on without its mod; playing together | EN, DE |
+| `docs/modding/README` | what can be changed, what not, what may never be inside; overview of the pages | EN, DE |
+| `getting-started` | from an empty folder to a working mod in ten minutes: three numbers, check, pack, play | EN, DE |
+| `package` | `mod.json` field by field, folders, limits, all messages with their cause | EN |
+| `rules` | how to read the tables, order, pairs, what the computer players do with changed numbers; the list of names comes from the tool | EN |
+| `names`, `sounds`, `pictures` | formats, lengths, sizes, palettes, how to look at the own copy with the tool; recipes | EN |
+| `sharing` | licence, check number, versions, how to put a file on a site, managers | EN, DE |
+| `scripting` | from the list of functions, made by the program | EN |
+
+Each page comes with the step that builds its content, tried by an agent who follows only the page.
+
+## 13. Steps, order, size
+
+S = up to a day, M = a few days, L = a week or more of agent work. Each one is one hand-in with a check in the running program.
+
+| # | Step | Afterwards | Size | Needs |
+|---|---|---|---|---|
+| 0 | **A save insists on its rules:** compare `rules-hash` when loading; overlays and mods that this program cannot apply are refused with a sentence; no line is lost | no version we give away spoils a later save | S | nothing; **before the first public version** |
+| 1 | **The common file:** archive, limits, head, numbers, folder, taken out of the campaign reader into a layer of its own (`src/package`, below `campaign` and `mods`, which may not use each other) | campaigns and mods as one file | M | is step 8 of `campaign-next.md`; built once, by whoever comes first |
+| 2 | **Numbers:** patch, order, conflicts; rules per game; section `RULE`; start option `--mod`; `openmoo2-tool mod check`, `mod rules` | a mod changes a game, and its save stands alone | M | 0; a folder is enough, so it does not wait for 1 |
+| 3 | **Numbers of strangers:** narrower limits, pairs, limits for loops, random mods played by the tests | a bad mod is refused or plays, it never stops the program | M to L | 2 |
+| 4 | **The window Mods**, both buttons active, order, details, faults, start without mods, website page | players can use mods: the first real version | M | 1, 2, 3, question 1 |
+| 5 | **Names and sounds**, first sample mod, pages for authors | the first mods worth showing | M | 4 |
+| 6 | **Pictures**, compared with the player's own | own looks | L | 4, question 2 |
+| 7 | **Recipes:** other colours, a piece laid over the player's own picture | small changes of the game's look without its files | M | 6, question 2 |
+| 8 | **Races and leaders** as values | what players change most in such games | M | 3 |
+| 9 | Campaigns that need mods | a story with its own rules | S | 2, 4 |
+| 10 | From a link | one click less | S | step 14 of `campaign-next.md` |
+| 11 | Network: compare, `RULE` at the start | S51 is kept | S | #23 |
+| 12 | **Scripts in mods**, second sample mod, list of functions as a page | reports, small events | L | the second security check (#159) |
+| 13 | Vortex extension, page on the mod site | S18 is complete | S | 5, question 3 |
+
+**Order:** 0 soon and alone. 1 together with the campaign's file. 2, 3, 4 one after the other. Then 5, 6 and 8 side by side; the rest as it is needed. Mods stay behind the game and the campaign (S18, S29); only step 0 has a date.
+
+**The first line of code after step 0** is `src/mods`: a function that takes the base set and a text and gives the changed set or a sentence with the line. It needs no window, no file system and no game data.
+
+### Tests that belong to every step
+
+- Without a mod: the same bytes, the same draws, the same number of the rules; Classic refuses the options and does not open the folder (a test proves it).
+- Every sentence of the reader once; the readers with random data (new targets beside `campaign_fuzz`), a set of bad archives shared with the campaigns.
+- Step 3: random allowed numbers, one to fifty at a time, together with random options of the rules, 100 galaxies, 50 turns each, no data of the game needed as far as the model goes; every loop that
+  reaches its limit names the numbers that caused it. Found cases become narrower limits.
+- Save and load in the middle with the mod there, gone, newer, changed: the same game each time.
+- The sample mod from the window to the save by an input script, in English and German, 640 x 480 and wide.
+
+## 14. Risks, the largest first
+
+1. **Allowed numbers that stop the game** (2.4). The rules were built for one set of values; nobody knows yet how many loops and tables trust it. Step 3 comes before the window, not after it; its size is the least
+   certain one here.
+2. **Pictures of the game in mods.** Reworked originals are the usual way to make mods. Answer: question 2, recipes, no hosting.
+3. **Two plans, one file.** If campaigns and mods each build their own archive layer, there are two doors to guard. Step 1 is one hand-in for both.
+4. **The computer players** weigh parts with fixed numbers of their own. A mod can make a weapon that they never build. That is said in the pages for authors; no program can repair it.
+5. **Wide screens.** The Remake continues pictures at the sides and draws its own words over buttons. A replaced picture must go through the same code; where it cannot, the narrow picture is shown.
+6. **Promises to authors.** Names of tables are used by files of strangers from step 4 on. A renamed table then needs an old name that still works.
+
+## 15. Questions to the owner
+
+As files for the page of decisions, not asked yet:
+
+1. **The window Mods:** one list with two groups, two lists side by side, or two pages? *Proposal: one list* (drawn sketches).
+2. **Reworked pictures of the game in mods:** refuse and offer a recipe, refuse only exact copies, or refuse without recipes? *Proposal: refuse and offer a recipe* (drawn sketches).
+3. **Page and extension for the mod manager:** made by us and put up by the owner when the first good mod is there, only described, or left out? *Proposal: made by us, put up later.*
+
+Everything else follows from what is decided or can be changed later without breaking a file.
