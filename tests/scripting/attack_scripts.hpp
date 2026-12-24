@@ -158,6 +158,25 @@ inline constexpr auto kEndlessWork = std::to_array<Attack>({
         end)
         while true do local copy = table.move(value, 1, n, 1, {}) table.sort(copy) end)lua",
      End::stopped},
+    {"keys with the same place in the table", R"lua(
+        local t = {} for i = 1, 1e7 do t[i * (2^40 | 0)] = i end)lua",
+     End::stopped},
+    {"asking for a key at the end of a long chain", R"lua(
+        local t = {} for i = 1, 3000 do t[(i << 40) - i] = i end
+        while true do local x = t[(5000 << 40) - 5000] end)lua",
+     End::instructions},
+    {"a class of 60000 letters", R"lua(
+        local class = '[' .. string.rep('b', 50000) .. ']'
+        while true do string.find(string.rep('a', 50000), class) end)lua",
+     End::instructions},
+    {"the end of a class of 60000 letters", R"lua(
+        local class = '[' .. string.rep('b', 50000) .. ']'
+        while true do string.find('', class) end)lua",
+     End::instructions},
+    {"a long replacement that writes nothing", R"lua(
+        local s, r = string.rep('a', 50000), string.rep('%1', 25000)
+        while true do string.gsub(s, '(b*)', r) end)lua",
+     End::instructions},
     {"rest of large numbers", "local a, b = 1e308, 5e-324 while true do local x = a % b end", End::instructions},
     {"next over a large table", R"lua(
         local t = {} for i = 1, 100000 do t[i] = i end for i = 1, 99999 do t[i] = nil end
