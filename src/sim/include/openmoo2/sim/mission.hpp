@@ -222,6 +222,9 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 [[nodiscard]] std::string apply_campaign_order(TurnState& game, const Mission& mission, MissionState& state,
                                                const CampaignOrder& order, MissionStep* step = nullptr,
                                                const TurnRules* rules = nullptr);
+// Whether the building stands in a colony once it is finished; the others change the planet and are used up, so
+// give_building refuses them.
+[[nodiscard]] bool building_stays(int number) noexcept;
 // The order as one line of numbers, for the journal.
 [[nodiscard]] std::string campaign_order_text(const CampaignOrder& order);
 

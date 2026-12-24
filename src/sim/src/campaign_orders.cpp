@@ -277,9 +277,7 @@ private:
         if (std::string why = empire_and_star(o); !why.empty()) {
             return why;
         }
-        // These are used up when they are finished: they change the planet instead of standing on it.
-        constexpr std::array<int, 5> kUsedUp{11, 17, 37, 44, 48};
-        if (o.number < 1 || o.number >= kBuildings || std::ranges::find(kUsedUp, o.number) != kUsedUp.end()) {
+        if (!building_stays(o.number)) {
             return std::format("building {} does not stay in a colony", o.number);
         }
         int colony = -1;
@@ -481,6 +479,11 @@ void tidy_ship_marks(TurnState& state) {
     if (marks != ships.marks()) {
         ships.set_marks(std::move(marks));
     }
+}
+
+bool building_stays(int number) noexcept {
+    constexpr std::array<int, 5> kUsedUp{11, 17, 37, 44, 48};
+    return number >= 1 && number < kBuildings && std::ranges::find(kUsedUp, number) == kUsedUp.end();
 }
 
 std::string apply_game_order(TurnState& game, const TurnRules& rules, const Mission& mission, MissionState& state,
