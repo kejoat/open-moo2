@@ -25,7 +25,7 @@ since #939; one from before is played as it ran then.
 ## How it works
 
 `app/replay_record.hpp` keeps the game it started from and one entry per step: an order (its command text and the
-random state after it), a turn end (the switches of the original's settings, the council's winner and the checksum of
+random state after it), a turn end (the switches of the original's settings, ship initiative as the game had it, the council's winner and the checksum of
 the game after it), a turn in which the player decided something (battles, bombing, a choice; the game after it is
 taken as it was, since a tactical battle cannot be computed from the orders), or a change the program made by itself
 (marks of the screens). Taking an order back (#302) also removes its entry.

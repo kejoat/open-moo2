@@ -109,7 +109,7 @@ TEST_CASE("settings pages: a row writes the line of the file that bears its name
         CHECK(line(v, row.key) != before);
         ++checked;
     }
-    CHECK(checked >= 90);
+    CHECK(checked >= 89);  // ship initiative has no row any more (#940)
 }
 
 TEST_CASE("settings pages: the rules of the next game, and those of a running one only to read (#540)",

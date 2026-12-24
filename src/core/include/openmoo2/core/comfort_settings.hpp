@@ -3,8 +3,8 @@
 #pragma once
 // Comfort settings (#161, docs/design/settings.md): per-user preferences that never change a game result, are never
 // stored in a save and are no rule options. The original's own game settings live here too (game_options.hpp), because
-// the original keeps them outside the saves as well; one of them changes battles: ship_initiative. This header is the
-// pure part (values and ranges); the text form is core/config_file.hpp, reading and writing app::settings_store.
+// the original keeps them outside the saves as well; one of them changes battles, in Classic: ship_initiative. This is
+// the pure part (values and ranges); the text form is core/config_file.hpp, reading and writing app::settings_store.
 #include <array>
 #include <optional>
 #include <string>
@@ -132,6 +132,9 @@ struct ComfortSettings {
     // chosen in the window and stored in its sidecar.
     std::optional<std::vector<std::string>> last_rules_classic{};
     std::optional<std::vector<std::string>> last_rules_remake{};
+    // How many of the kMovedSettings `last_rules_remake` speaks for; the others are still taken from `game` when a new
+    // Remake game is offered its rules (#940).
+    int moved_settings = 0;
     // The player's build lists (#295), in his order. The switch is ComfortFeatures::build_lists.
     std::vector<BuildList> build_lists{};
     // The folder of the save games (#236, docs/design/save-games.md), UTF-8; empty = the per-user default folder.

@@ -28,6 +28,7 @@
 #include "job_memory.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -116,7 +117,7 @@ public:
             record_ = session.turn;
         } else {
             record_ = std::make_shared<TurnRecord>();
-            record_->options = session.options;
+            record_->options = turn_switches(session);
             record_->council_winner = session.council_winner;
             record_->invader_prices = session.invader_prices;
             if (own_jobs(session) && rules_ && !rules_->small.fix_job_memory) {

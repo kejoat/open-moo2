@@ -398,6 +398,7 @@ struct Session {
     bool language_chosen = false;  // else open_assets() takes the language of the data
     std::optional<std::vector<std::string>> last_rules_classic{};
     std::optional<std::vector<std::string>> last_rules_remake{};
+    int moved_settings = 0;  // the player's ComfortSettings::moved_settings (moved_settings.hpp)
     // Only while a recorded turn from before #939 is played: its news were drawn only when they were shown.
     bool news_drawn_as_shown = false;
     std::function<void(bool classic, const std::vector<std::string>&)> remember_rules{};
@@ -663,6 +664,11 @@ using PrepareCampaign = std::function<Expected<std::shared_ptr<const CampaignGam
 
 // The rule options of the running game: from its sidecar (a loaded save or a new game with options), else none.
 [[nodiscard]] std::span<const std::string> active_rule_options(const Session& session);
+
+// Puts the player's settings into the session, at the start and after every change of them: the one place, so that the
+// test that no setting changes a game (tests/app/same_game_test.cpp) sees a new one by itself. `effective`: those in
+// force (effective_comfort_settings). The language, the folders and the devices are set by run().
+void apply_settings(Session& session, const ComfortSettings& effective);
 // What the Rules window before a new game of this mode starts with: the last choice, else the recommended ones.
 [[nodiscard]] std::vector<std::string> remembered_rules(const Session& session, sim::RuleMode mode);
 // The same with the recommended ones that an own choice does not know yet (#1027).

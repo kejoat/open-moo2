@@ -482,7 +482,7 @@ TEST_CASE("save+sidecar: a newer sidecar is trusted but warns", "[save][sidecar]
     REQUIRE(sc.has_value());
     REQUIRE(sc->has_value());
     std::string text = serialize_sidecar(**sc).value();
-    text.replace(text.find("openmoo2-sidecar 3"), 18, "openmoo2-sidecar 4");
+    text.replace(text.find("openmoo2-sidecar 4"), 18, "openmoo2-sidecar 5");
     text += "future-key 7\n";
     write_text(dir / "SAVE1.GAM.openmoo2", text);
     const auto loaded = load_save_with_sidecar(dir / "SAVE1.GAM");

@@ -54,6 +54,10 @@ struct LastNewGame {
     friend bool operator==(const LastNewGame&, const LastNewGame&) = default;
 };
 
+// The personal settings that became rules of a Remake game, counted in the order in which they did (#940): 1 = ship
+// initiative. The number stands in every Remake save and in the player's settings, so that each is taken over once.
+inline constexpr int kMovedSettings = 1;
+
 struct GameOptions {
     bool turn_summary = true;         // the reports after a turn end
     bool turn_wait = true;            // off = turns in which nothing happens follow each other
@@ -67,10 +71,12 @@ struct GameOptions {
     bool drop_endless_items = false;  // trade goods and housing leave a build list that gets something else to build
     bool auto_save = true;            // the game before every 4th turn end goes to slot 10
     bool serious_reports = false;     // the turn summary opens for serious messages only
-    bool ship_initiative = false;     // tactical battles: both sides act in one turn, in falling initiative (#228)
-    int last_slot = 0;                // the save slot used last (1 .. 10), 0 = none
-    BattleSwitches battle{};          // not on the settings page: switched in the battle itself
-    LastNewGame new_game{};           // nor these: the page before a new game writes them
+    // Tactical battles: both sides act in one turn, in falling initiative (#228). Classic only: in the Remake a rule of
+    // the game (#940, app/moved_settings.hpp).
+    bool ship_initiative = false;
+    int last_slot = 0;        // the save slot used last (1 .. 10), 0 = none
+    BattleSwitches battle{};  // not on the settings page: switched in the battle itself
+    LastNewGame new_game{};   // nor these: the page before a new game writes them
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
 };

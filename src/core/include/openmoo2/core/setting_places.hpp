@@ -65,7 +65,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"gameplay", "Rules", "open:fixes"},
     {"gameplay", "Rules", "open:changes"},
 
-    {"gameplay", "Battles", "ship_initiative"},
+    {"gameplay", "Battles", "ship_initiative", "a rule of each game in the Remake (#940): in the row 'open:changes'"},
     {"gameplay", "Battles", "battle_fast"},
     {"gameplay", "Battles", "battle_missile_warning"},
     {"gameplay", "Battles", "battle_forecast"},
@@ -206,6 +206,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"remembered", "", "new_game_tactical_combat"},
     {"remembered", "", "new_game_random_events"},
     {"remembered", "", "new_game_invaders"},
+    {"remembered", "", "moved_settings"},
     {"remembered", "", "tutorial_offered"},
     {"remembered", "", "tutorial_step"},
 });

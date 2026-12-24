@@ -153,6 +153,6 @@ The screens are `ui/game_menu.hpp` (no knowledge of files) and `app/game_menu.hp
 
 ## The switches of the settings page
 
-Stored in `openmoo2.ini` as `game_*` (ship initiative: `ship_initiative`, #228). All of them do what they do in the original
+Stored in `openmoo2.ini` as `game_*` (ship initiative: `ship_initiative`, #228, Classic only: in the Remake a rule of each game, #940). All of them do what they do in the original
 ([`../re/game-menu.md`](../re/game-menu.md) "The switches", #259), in Classic and in Remake. "Show the moves of other empires" is stored and shown
 but has no effect, because it has none in the original. The code is in `app/settings_effects.hpp`, `app/auto_turn.hpp` and the screens.

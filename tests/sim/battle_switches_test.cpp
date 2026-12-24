@@ -17,8 +17,11 @@ using namespace openmoo2::sim;
 
 namespace {
 
-// Switches named after battles that do not act in one, with the place where they do. None today.
-const std::vector<std::string_view> kElsewhere{};
+// Switches named after battles that do not act through their rules, with the place where they do.
+const std::vector<std::string_view> kElsewhere{
+    "opt.combat.ship_initiative",  // how a battle is set up: TacticalSettings::initiative, in a battle file its state
+                                   // (#940)
+};
 
 bool about_battles(std::string_view id) {
     return id.starts_with("fix.combat.") || id.starts_with("opt.combat.");

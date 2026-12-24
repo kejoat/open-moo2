@@ -115,6 +115,7 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
     bool have_rules_hash = false;
     bool have_save_hash = false;
     bool have_invaders = false;
+    bool have_moved = false;
     std::uint32_t line_no = 0;
     std::size_t pos = 0;
     // "key value" lines; the first must be the magic with the format version.
@@ -202,6 +203,14 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
                 return bad("invalid table (19 numbers: 9 costs, 9 maxima, the cut flag 0 or 1)");
             }
             sc.invader_prices = std::string{value};
+        } else if (key == "moved-settings") {
+            if (auto e = single(have_moved)) {
+                return Unexpected{*e};
+            }
+            const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), sc.moved_settings);
+            if (ec != std::errc{} || end != value.data() + value.size() || sc.moved_settings <= 0) {
+                return bad("no number of settings");
+            }
         } else if (key == "command") {
             if (value.empty() || value.size() > kSidecarCommandMax ||
                 !std::ranges::all_of(value, [](char ch) { return ch >= 0x20 && ch <= 0x7E; })) {
@@ -256,6 +265,9 @@ Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar, st
     }
     for (const auto& o : sidecar.options) {
         line("option", o);
+    }
+    if (sidecar.moved_settings != 0) {
+        line("moved-settings", std::to_string(sidecar.moved_settings));
     }
     line("rules-hash", sidecar.rules_hash);
     line("save-sha256", sidecar.save_sha256);
