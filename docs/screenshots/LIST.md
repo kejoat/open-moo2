@@ -75,3 +75,5 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q54-2.webp | The same game and moment, one curve chosen: b: the others keep their colours, for question Q54 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q55-1.webp | The window of a new game with 13 players: a: a stone 13, for question Q55 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q55-2.webp | The window of a new game with 13 players: b: the 8 stays, for question Q55 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q56-1.webp | The same score with twelve beaten empires, 640 x 480: a: one row, for question Q56 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q56-2.webp | The same score with twelve beaten empires, 640 x 480: b: two rows, for question Q56 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
