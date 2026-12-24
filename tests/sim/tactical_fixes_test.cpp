@@ -473,3 +473,16 @@ TEST_CASE("battle repairs: the missile warning stops a turn on the spot (#734)",
         }
     }
 }
+
+TEST_CASE("battle repairs: missiles look at a target that jumped (#735)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.battle_signs")) {
+        CAPTURE(id);
+        Battle t(id);
+        t.special(1, 0x21);
+        t.missiles(2, 1, 270);
+        CHECK(stack_facing_shown(t.file.state, 0) == 8);
+        Access::move_ship(*t.b, 1, 48, 36);
+        CHECK(t.stacks().u8(0, mf::facing) == 8);  // the record is the original's
+        CHECK(stack_facing_shown(t.file.state, 0) == (id.empty() ? 8 : 14));
+    }
+}
