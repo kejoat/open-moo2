@@ -91,9 +91,10 @@ struct PlanetsListArt {
     std::shared_ptr<const render::Sprite> track{};
     std::shared_ptr<const render::Sprite> return_button{};
     std::shared_ptr<const render::Sprite> up_pressed{}, down_pressed{}, return_pressed{};
-    std::array<std::array<std::shared_ptr<const render::Sprite>, kPlanetsMapStarFrames>, 11>
-        map_stars{};                                                         // 5 x 5 markers by class
-    std::array<std::shared_ptr<const render::Sprite>, 8> ship_icons{};       // PLNTSUM 76..83: the row's ship icons
+    std::array<std::array<std::shared_ptr<const render::Sprite>, kPlanetsMapStarFrames>, sim::kPictureNumbers>
+        map_stars{};  // 5 x 5 markers by picture number
+    std::array<std::shared_ptr<const render::Sprite>, sim::kEmpireColours> ship_icons{};  // PLNTSUM 76..83 by colour
+    bool new_colours = false;  // shows an empire beyond the eighth: the palette gets its colours
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> planets{};  // by climate * 5 + size
     std::shared_ptr<const render::FontSet> fonts{};
     std::shared_ptr<const WarningBoxArt> warning_box{};  // the box of a map star without listed planets

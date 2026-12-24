@@ -10,6 +10,7 @@
 #include "leaders_parts.hpp"
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/leader_words.hpp"
 #include "openmoo2/ui/map_names.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -243,9 +244,10 @@ void draw_map_labels(Surface& surface, const LeadersArt& art, const sim::Leaders
     // line below the map: the letters are small.
     Colours colours = kNormal;
     for (std::size_t i = 0; i < std::min(view.fleets.stars.size(), view.has_colony.size()); ++i) {
-        if (const std::uint8_t marker = view.fleets.stars[i].marker; view.has_colony[i] && marker < 8) {
-            colours.fill(static_cast<std::uint8_t>(kEmpireTextBase[marker] + 8));
-            colours[0] = static_cast<std::uint8_t>(kEmpireTextBase[marker] + 3);
+        if (const auto colour = sim::picture_colour(view.fleets.stars[i].marker); view.has_colony[i] && colour) {
+            const EmpireInk ink(surface.palette(), kMapEmpires, *colour);
+            colours.fill(ink(kEmpireTextBase[ink.row()] + 8));
+            colours[0] = ink(kEmpireTextBase[ink.row()] + 3);
             break;
         }
     }

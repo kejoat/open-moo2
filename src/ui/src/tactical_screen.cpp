@@ -16,6 +16,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/battle_windows.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
@@ -266,8 +267,8 @@ Expected<TacticalSetup, std::string> parse_tactical_setup(std::string_view text)
                                                    setup.view_y, kTacticalMaxViewX, kTacticalMaxViewY)};
     }
     for (const TacticalShip& s : setup.ships) {
-        if (s.colour < 0 || s.colour > kMonsterColour || s.hull < 0 || s.hull > 5 || s.facing < 0 || s.facing > 16 ||
-            s.picture < 0 || s.picture > 43) {
+        if ((s.colour != kMonsterColour && !sim::picture_colour(s.colour)) || s.hull < 0 || s.hull > 5 ||
+            s.facing < 0 || s.facing > 16 || s.picture < 0 || s.picture > 43) {
             return Unexpected<std::string>{
                 std::format("tactical set-up: ship slot {} has colour {}, hull {}, facing {}, picture {} out of range",
                             s.slot, s.colour, s.hull, s.facing, s.picture)};
@@ -362,7 +363,7 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     const auto load_ship = [&](const TacticalShip& s) {
         const bool defender = s.owner != setup.attacker;
         const bool monster = s.colour == kMonsterColour;
-        const std::size_t block = monster ? 0 : static_cast<std::size_t>(s.colour) * kShipsPerColour;
+        const std::size_t block = monster ? 0 : ship_block(static_cast<std::size_t>(s.colour)) * kShipsPerColour;
         for (std::int32_t anim = 0; anim <= 3; ++anim) {
             const auto key = ship_key(s, anim, defender);
             if (art->ships.contains(key)) {
@@ -382,10 +383,19 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     // The palette part of each side, from its own colour block (a captured ship keeps its picture, not its colours).
     const auto load_side = [&](std::int32_t owner, std::int32_t colour) {
         const bool monster = owner >= setup.others_from;
-        const std::size_t entry = monster ? static_cast<std::size_t>(owner - setup.others_from + 8 + kMonsterPalettes)
-                                          : static_cast<std::size_t>(colour) * kShipsPerColour + kShipPaletteEntry;
-        if (auto p = assets.picture(monster ? kMonsterArchive : kShipArchive, entry); p && (*p)->palette) {
-            put_part(art->palette, *(*p)->palette, owner != setup.attacker ? kTacticalDefenderShift : 0);
+        const std::int32_t shift = owner != setup.attacker ? kTacticalDefenderShift : 0;
+        if (!monster) {
+            const std::uint8_t number = sim::picture_colour(colour).value_or(std::uint8_t{0});
+            if (auto p = ship_colours(assets, kShipArchive, kShipsPerColour, kShipPaletteEntry, number); p && *p) {
+                put_part(art->palette, **p, shift);
+            } else {
+                fail(p ? "a side has no palette picture" : p.error());
+            }
+            return;
+        }
+        const auto entry = static_cast<std::size_t>(owner - setup.others_from + 8 + kMonsterPalettes);
+        if (auto p = assets.picture(kMonsterArchive, entry); p && (*p)->palette) {
+            put_part(art->palette, *(*p)->palette, shift);
         } else {
             fail(p ? "a side has no palette picture" : p.error());
         }
@@ -701,7 +711,9 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
     s.others_from = layout.special_base;
     const auto side_colour = [&c, &layout](int side) -> std::int32_t {
         constexpr int kColour = 0x26;
-        return !layout.special(side) && side < c.players.count() ? c.players.u8(side, kColour) & 7 : 0;
+        return !layout.special(side) && side < c.players.count()
+                   ? sim::colour_picture(sim::empire_colour(c.players.u8(side, kColour)))
+                   : 0;
     };
     s.sides = {{c.attacker_player, side_colour(c.attacker_player)},
                {c.defender_player, side_colour(c.defender_player)}};

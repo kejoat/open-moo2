@@ -425,7 +425,8 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
         FleetSight f{
             .owner = head.owner,
             .picture = !state.layout.special(head.owner)
-                           ? (head.owner < state.empires.size() ? state.empires[head.owner].colour : std::uint8_t{0})
+                           ? (head.owner < state.empires.size() ? colour_picture(state.empires[head.owner].colour)
+                                                                : std::uint8_t{0})
                            : static_cast<std::uint8_t>(kSpecialPictures + state.layout.special_index(head.owner)),
             .x = head.x,
             .y = head.y,

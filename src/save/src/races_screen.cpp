@@ -256,7 +256,7 @@ std::int8_t picker_dot_colour(std::uint8_t star_kind, bool holder_shown, std::ui
         return kDotBlackHole;
     }
     if (star_kind != kStarKindBrown && holder_shown) {
-        return static_cast<std::int8_t>(sim::empire_colour(holder_colour));
+        return static_cast<std::int8_t>(sim::colour_picture(sim::empire_colour(holder_colour)));
     }
     return -1;
 }

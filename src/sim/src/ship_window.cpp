@@ -69,11 +69,13 @@ void fill(ShipWindowView& v, const RecordTable& players, const RecordTable& lead
           const CombatRules& combat, int station) {
     const RecordTable& r = v.record;
     const EmpireLayout& lay = layout_of(players);
+    v.layout = lay;
     const int owner = r.u8(0, sf::owner);
     const bool empire = !lay.special(owner) && owner < players.count();
     v.picture = r.i16(0, kPicture);
     const int builder = r.u8(0, sf::original_owner);  // its pictures; the palette has the owner's colours
-    v.colour = !lay.special(builder) && builder < players.count() ? players.u8(builder, kPlColour) : kNoColour;
+    v.colour =
+        !lay.special(builder) && builder < players.count() ? colour_picture(players.u8(builder, kPlColour)) : kNoColour;
     v.race_picture = players.u8(empire ? owner : 0, kPlRace);
     const int leader = r.i16(0, sf::leader);
     v.officer_portrait = leader >= 0 && leader < leaders.count() ? leaders.u8(leader, kLdPortrait) : -1;

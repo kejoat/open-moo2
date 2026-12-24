@@ -16,6 +16,7 @@
 #include "openmoo2/ui/colony_marks.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/colony_sorts.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -458,7 +459,10 @@ Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list
     }
     art->faces = {load(kColony2, 43), load(kColony2, 44)};
     art->carry_cursor = load(kColony2, 52);
-    if (auto map = load_list_map_art(assets)) {
+    art->new_colours =
+        std::ranges::any_of(view.stars, [](const auto& s) { return s.picture >= sim::kFirstNewPicture; });
+    const formats::Vga6Palette colours = empire_palette(art->palette, kColoniesEmpires);
+    if (auto map = load_list_map_art(assets, ListMapLook::colonies_list, art->new_colours ? &colours : nullptr)) {
         art->map = std::move(*map);
     } else {
         fail(map.error());
@@ -585,6 +589,9 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
     surface.set_blend_colours(art.blend_colours);
     if (art.palette) {
         surface.apply(*art.palette);
+    }
+    if (art.new_colours) {
+        add_empire_colours(surface, kColoniesEmpires);
     }
     if (background != nullptr) {
         surface.pixels().blit(*background, {0, 0});

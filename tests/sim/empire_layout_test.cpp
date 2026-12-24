@@ -155,7 +155,8 @@ TEST_CASE("empire layout: a number outside the empires is reported and changes n
     CHECK(kLayout13.bit(13) == 0);
     CHECK(kLayout8.home_bits(9) == 0x10);  // the bits of the original
     CHECK(empire_colour(7) == 7);
-    CHECK(empire_colour(9) == 1);
+    CHECK(empire_colour(12) == 12);  // the Remake's five colours for the empires 9 to 13 (#616)
+    CHECK(empire_colour(13) == 5);
 }
 
 TEST_CASE("empire layout: the report names number, limit and place", "[sim][empires][log]") {

@@ -15,7 +15,7 @@
 namespace openmoo2::ui {
 
 inline constexpr std::size_t kIconFrames = 8;  // frames of a fleet icon
-inline constexpr std::size_t kMarkedPictures = 15;
+inline constexpr auto kMarkedPictures = static_cast<std::size_t>(sim::kPictureNumbers);
 
 // What the map marks, and the counters of its animations.
 struct MapMarks {
@@ -27,7 +27,7 @@ struct MapMarks {
     std::int8_t glow = 0;  // 0..3: the same for a name in the colours of several empires
     std::int8_t glow_step = 1;
     // The next frame of each icon picture: icons of one picture share it, and an unmarked one sets it back.
-    std::array<std::uint8_t, kMarkedPictures> icon_frame{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+    std::array<std::uint8_t, kMarkedPictures> icon_frame{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 
     // Brightness of one marked name, one colour or several.
     struct Shine {

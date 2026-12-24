@@ -32,7 +32,7 @@ void line(Surface& surface, render::Point from, render::Point to, std::uint8_t c
 
 // Darkens the inside and draws the raised frame: the light lines on top and at the right, the dark ones left and below,
 // in this order, so the corners come out as the original's.
-void draw_frame(Surface& surface, render::Point a, render::Point b, std::uint8_t base) {
+void draw_frame(Surface& surface, render::Point a, render::Point b, const std::array<std::uint8_t, 4>& shades) {
     if (const render::BlendTable* table = surface.blend_table()) {
         for (std::int32_t y = a.y + 1; y < b.y; ++y) {
             for (std::int32_t x = a.x + 1; x < b.x; ++x) {
@@ -40,7 +40,7 @@ void draw_frame(Surface& surface, render::Point a, render::Point b, std::uint8_t
             }
         }
     }
-    const auto shade = [base](int step) { return static_cast<std::uint8_t>(base + step); };
+    const auto shade = [&shades](std::size_t step) { return shades.at(step); };
     line(surface, a, {b.x, a.y}, shade(3));
     line(surface, {b.x, a.y}, b, shade(3));
     line(surface, {a.x + 1, a.y + 1}, {b.x - 1, a.y + 1}, shade(2));
@@ -86,7 +86,7 @@ void draw_turn_note(Surface& surface, const TurnNoteArt& art) {
     if (art.turn_pressed) {
         surface.draw(*art.turn_pressed, layout.moved(kTurnPressedAt));
     }
-    const EmpireTextColours colours = empire_text_colours(art.colour);
+    const EmpireTextColours colours = empire_text_colours(surface, art.colour);
     render::TextStyle style;
     style.font = kNoteFont;
     style.colours.fill(colours.body);
@@ -95,7 +95,7 @@ void draw_turn_note(Surface& surface, const TurnNoteArt& art) {
     const std::int32_t w = render::text_width(*art.fonts, style, art.text) + 8;
     const std::int32_t h = kFontHeight + 4;
     const render::Point at{(506 - w) / 2 + 21 + layout.extra() / 2, (400 - h) / 2 + 21 + layout.extra_rows() / 2};
-    draw_frame(surface, {at.x + 2, at.y + 2}, {at.x + 2 + w, at.y + 2 + h}, colours.body);
+    draw_frame(surface, {at.x + 2, at.y + 2}, {at.x + 2 + w, at.y + 2 + h}, colours.frame);
     render::draw_text(surface.pixels(), *art.fonts, style, {at.x + 8, at.y + 6}, art.text, nullptr);
 }
 

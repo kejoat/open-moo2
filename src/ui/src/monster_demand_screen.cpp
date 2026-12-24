@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -24,11 +25,20 @@ constexpr render::Point kStarNameAt{376, 254};  // its middle, its top
 }  // namespace
 
 // Loads the frame, map, buttons and fonts of the monster's demand.
-Expected<std::shared_ptr<const MonsterDemandArt>, std::string> load_monster_demand_art(Assets& assets) {
+Expected<std::shared_ptr<const MonsterDemandArt>, std::string> load_monster_demand_art(Assets& assets,
+                                                                                       bool new_colours) {
     auto art = std::make_shared<MonsterDemandArt>();
     art->running = assets.running_frames();
     auto frame = assets.sprite(kPopups, kFrameEntry);
-    auto stars = load_list_map_art(assets, ListMapLook::galaxy_map);
+    std::optional<formats::Vga6Palette> palette;
+    if (new_colours) {
+        auto colours = map_empire_palette(assets);
+        if (!colours) {
+            return Unexpected<std::string>{colours.error()};
+        }
+        palette = *colours;
+    }
+    auto stars = load_list_map_art(assets, ListMapLook::galaxy_map, palette ? &*palette : nullptr);
     auto notice = load_notice_box_art(assets);
     auto fonts = assets.fonts();
     if (!frame || !stars || !notice || !fonts) {

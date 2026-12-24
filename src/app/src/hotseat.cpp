@@ -29,6 +29,7 @@
 #include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "turn_box.hpp"
 #include "turn_run.hpp"
@@ -387,7 +388,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
 // "Give the computer to player N" in the middle of a turn (-1: back to the turn).
 std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire, std::string_view english,
                                              std::string_view german, std::function<ui::Transition()> follow) {
-    auto art = ui::load_multiplayer_art(*session.assets);
+    const std::uint8_t banner = empire >= 0 && static_cast<std::size_t>(empire) < session.save->players.size()
+                                    ? session.save->players[static_cast<std::size_t>(empire)].raw[kBannerByte]
+                                    : std::uint8_t{0};
+    auto art = ui::load_multiplayer_art(*session.assets, banner);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "{}", art.error());
         return nullptr;
@@ -397,7 +401,7 @@ std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire, std::
     }
     const save::Player& player = session.save->players[static_cast<std::size_t>(empire)];
     return std::make_unique<ui::HandOverScreen>(
-        std::move(*art), player.leader, player.raw[kBannerByte],
+        std::move(*art), player.leader, banner,
         render::utf8_to_font_text(session.language == Language::german ? german : english), std::move(follow));
 }
 
@@ -405,6 +409,11 @@ std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire, std::
 void show_done_banners(Session& session, ui::GalaxyMapScreen& map) {
     constexpr std::size_t kFirstBanner = 265;  // BUFFER0.LBX, one picture per banner colour
     const auto seats = save::living_seats(*session.save);
+    const auto colours = ui::map_empire_palette(*session.assets);
+    if (!colours) {
+        OPENMOO2_LOG_WARN("app", "banners of the finished turns: {}", colours.error());
+        return;
+    }
     ui::GalaxyMapScreen::DoneBanners shown;
     for (const save::Seat& seat : seats) {
         if (!seat.done) {
@@ -412,8 +421,9 @@ void show_done_banners(Session& session, ui::GalaxyMapScreen& map) {
         }
         auto& frames = shown.banners.emplace_back();
         for (std::size_t f = 0; f < frames.size(); ++f) {
-            auto sprite = session.assets->sprite("BUFFER0.LBX",
-                                                 kFirstBanner + session.save->players[seat.empire].raw[kBannerByte], f);
+            auto sprite =
+                ui::empire_sprite(*session.assets, "BUFFER0.LBX", kFirstBanner, 1,
+                                  session.save->players[seat.empire].raw[kBannerByte], f, *colours, ui::kMapEmpires);
             if (!sprite) {
                 OPENMOO2_LOG_WARN("app", "banners of the finished turns: {}", sprite.error());
                 return;

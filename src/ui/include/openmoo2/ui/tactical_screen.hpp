@@ -70,8 +70,8 @@ inline constexpr std::int32_t kMonsterColour = 8;
 struct TacticalShip {
     std::int32_t slot = 0;
     std::int32_t owner = 0;  // side; the human viewer's side is TacticalSetup::viewer
-    // Empire colour 0..7 of the builder: the ship picture block (CMBTSHP.LBX, 45 entries each); kMonsterColour: the
-    // picture number is an entry of MONSTER.LBX.
+    // Picture number (sim::colour_picture) of the builder's colour: the ship picture block (CMBTSHP.LBX, 45 entries
+    // each for 0..7, ship_block() for the new colours); kMonsterColour: the picture number is an entry of MONSTER.LBX.
     std::int32_t colour = 0;
     std::int32_t x = 0;  // grid cell
     std::int32_t y = 0;
@@ -141,7 +141,8 @@ struct TacticalSetup {
     int arcs_facing = 0;
     int arcs_class = 0;  // its hull class
     std::vector<render::ClipRect> legal_boxes{};
-    std::map<std::int32_t, std::int32_t> sides{};  // side -> colour for the palette; missing sides: from their ships
+    std::map<std::int32_t, std::int32_t>
+        sides{};  // side -> picture number of its colour for the palette; missing sides: from their ships
     std::vector<TacticalShip> ships{};
 };
 

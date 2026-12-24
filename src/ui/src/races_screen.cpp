@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -121,10 +122,11 @@ void draw_frame(Surface& surface, std::int32_t x, std::int32_t y, std::size_t co
             fb.put({x + 75 - inset, y + j}, value);
         }
     };
-    ring(0, kFrameOuter[colour]);
-    ring(1, kFrameInner[colour]);
+    const EmpireInk ink(surface.palette(), kRacesEmpires, colour);
+    ring(0, ink(kFrameOuter[ink.row()]));
+    ring(1, ink(kFrameInner[ink.row()]));
     for (const render::Point corner : {render::Point{0, 0}, {75, 0}, {0, 87}, {75, 87}}) {
-        fb.put({x + corner.x, y + corner.y}, kFrameCorner[colour]);
+        fb.put({x + corner.x, y + corner.y}, ink(kFrameCorner[ink.row()]));
     }
 }
 
@@ -305,6 +307,9 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
     if (art.palette) {
         surface.apply(*art.palette);
     }
+    if (std::ranges::any_of(view.rows, [](const sim::RaceRow& row) { return is_new_colour(row.colour); })) {
+        add_empire_colours(surface, kRacesEmpires);
+    }
     draw_sprite(surface, state.wide_background ? state.wide_background : art.background, {0, 0});
     const std::size_t count = std::min(view.rows.size(), sim::kRacePanels);
 
@@ -320,8 +325,8 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
         if (row.eliminated) {
             draw_sprite(surface, art.cross, {place.portrait_x, place.portrait_y});
         }
-        draw_frame(surface, place.portrait_x, place.portrait_y, std::min<std::size_t>(row.colour, 7));
-        draw_empire_sign(surface, {place.portrait_x + 8, place.portrait_y + 8}, std::min<std::size_t>(row.colour, 7));
+        draw_frame(surface, place.portrait_x, place.portrait_y, row.colour);
+        draw_empire_sign(surface, {place.portrait_x + 8, place.portrait_y + 8}, row.colour);
         if (row.eliminated || !row.contact) {  // no slider: the knob rests at the bottom like in an empty panel
             draw_sprite(surface, art.mood_knob, {place.knob_x, place.bar_y + 75});
             continue;

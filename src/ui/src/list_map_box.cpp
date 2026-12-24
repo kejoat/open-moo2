@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -28,15 +29,23 @@ render::Point scaled(const sim::ColoniesListView& view, std::size_t star, std::i
 }  // namespace
 
 // The star pictures of a small map.
-Expected<ListMapArt, std::string> load_list_map_art(Assets& assets, ListMapLook look) {
+Expected<ListMapArt, std::string> load_list_map_art(Assets& assets, ListMapLook look,
+                                                    const formats::Vga6Palette* new_colours) {
     ListMapArt art;
     const std::size_t frames = look == ListMapLook::galaxy_map ? kMapStarFrames : kListMapFrames;
     for (std::size_t i = 0; i < kListMapPictures; ++i) {
+        if (!has_marker(i, new_colours != nullptr)) {
+            continue;
+        }
         // Number 9 is never drawn here; a black hole (10) takes the last picture.
-        const std::size_t entry =
-            look == ListMapLook::galaxy_map ? kFirstMapPicture + i : kFirstPicture + std::min(i, kPictureEntries - 1);
+        const bool on_map = look == ListMapLook::galaxy_map;
+        const bool star = sim::picture_colour(static_cast<int>(i)).has_value();
+        const std::size_t picture = star || on_map ? i : std::min(i, kPictureEntries - 1);
+        const formats::Vga6Palette none{};
         for (std::size_t f = 0; f < frames; ++f) {
-            auto s = assets.sprite(kArchive, entry, f);
+            auto s =
+                marker_sprite(assets, kArchive, on_map ? kFirstMapPicture : kFirstPicture, picture, f,
+                              new_colours != nullptr ? *new_colours : none, on_map ? kMapEmpires : kColoniesEmpires);
             if (!s) {
                 return Unexpected<std::string>{s.error()};
             }

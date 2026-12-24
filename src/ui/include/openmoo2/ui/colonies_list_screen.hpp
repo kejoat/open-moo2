@@ -117,6 +117,7 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
 // Everything the list draws with, loaded once.
 struct ColoniesListArt {
     std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
+    bool new_colours = false;                       // shows an empire beyond the eighth: the palette gets its colours
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
     std::shared_ptr<const render::Sprite> background{};  // COLSUM.LBX 0
     std::shared_ptr<const render::Sprite> return_button{};

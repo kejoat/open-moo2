@@ -47,7 +47,7 @@ struct RefitShip {
     std::string name{};
     std::uint8_t hull = 0;
     std::uint8_t picture = 0;  // the design picture byte (+0x5C); 0x2C = the special unit
-    std::uint8_t colour = 0;   // colour number of the empire that built it (the ship picture's palette)
+    std::uint8_t colour = 0;   // picture number of the empire that built it (`colour_picture`, 8 = nobody)
     bool special_unit = false;
     bool buildable = true;        // the colony's build check for the ship's hull class (the yard rule)
     bool captured = false;        // built by another empire
@@ -121,7 +121,7 @@ struct BuildScreenView {
     std::array<std::uint16_t, 6> ship_numbers{};  // ... the next one by hull class
     std::vector<RefitShip> refit_ships{};
     std::array<RefitDesign, 5> refit_designs{};
-    std::uint8_t viewer_colour = 0;
+    std::uint8_t viewer_colour = 0;  // a picture number too
     // `fix.ui.queue_moves`: the ship list follows the queue, and an item moves with its repeat marker and nothing else
     // changes; false = as the original, which loses the item behind a moved pair.
     bool whole_moves = true;

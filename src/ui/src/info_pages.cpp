@@ -7,6 +7,7 @@
 #include "info_draw.hpp"
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 
 namespace openmoo2::ui::info {
 namespace {
@@ -102,7 +103,8 @@ void draw_names(Surface& surface, const InfoArt& art, const sim::InfoView& view,
         const auto column = static_cast<std::int32_t>(std::min<std::size_t>(k / 3, 2));
         const std::int32_t row = static_cast<std::int32_t>(k) - 3 * column;
         const sim::InfoEmpire& e = view.graph_empires[k];
-        print(surface, *art.fonts, style(4, kEmpire[e.colour]), {left + column * step, 64 + 19 * row}, e.race);
+        print(surface, *art.fonts, style(4, empire_text(surface, e.colour)), {left + column * step, 64 + 19 * row},
+              e.race);
         draw_empire_sign(surface, {left + column * step - kSignBox / 2 - 1, 71 + 19 * row}, e.colour);
     }
 }
@@ -121,7 +123,7 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
     };
     print(surface, *art.fonts, style(1, kNormal), {246, 138}, std::format("{}", curves.limit));
     for (std::size_t k = view.graph_empires.size(); k-- > 0;) {  // the viewer's curve is on top
-        const std::uint8_t colour = kEmpire[view.graph_empires[k].colour][7];
+        const std::uint8_t colour = empire_text(surface, view.graph_empires[k].colour)[7];
         for (std::size_t i = 0; i + 1 < curves.heights[k].size(); ++i) {
             const auto turn = static_cast<std::int32_t>(i);
             const std::int32_t x = kAxisX + turn * step * state.places.graph() / kGraphWidth;
@@ -146,6 +148,13 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
 }  // namespace
 
 // Drawing helpers shared by the pages (info_draw.hpp).
+Colours empire_text(const Surface& surface, std::uint8_t colour) {
+    const EmpireInk ink(surface.palette(), kInfoEmpires, colour);
+    Colours out = kEmpire[ink.row()];
+    std::ranges::transform(out, out.begin(), [&ink](std::uint8_t c) { return ink(c); });
+    return out;
+}
+
 void fill_rows(Surface& surface, const Plate& area, const std::array<std::uint8_t, 3>& rows) {
     for (std::int32_t y = area.y1; y <= area.y2; ++y) {
         const std::uint8_t colour = rows[static_cast<std::size_t>((y - area.y1) % 3)];
@@ -232,7 +241,7 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
             std::string heading = e.race;
             std::ranges::transform(heading, heading.begin(),
                                    [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; });
-            const render::TextStyle name = style(4, kEmpire[e.colour]);
+            const render::TextStyle name = style(4, empire_text(surface, e.colour));
             print_centred(surface, fonts, name, centre, at.y, heading);
             draw_empire_sign(surface, {centre - render::text_width(fonts, name, heading) / 2 - kSignBox, at.y + 7},
                              e.colour);
@@ -240,7 +249,7 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
             std::int32_t y = at.y + 22;
             if (k < art.traits.size()) {  // the loader makes one list for each empire of the view it was given
                 for (const std::string& text : art.traits[k]) {
-                    print(surface, fonts, style(2, kEmpire[e.colour]), {at.x, y}, text);
+                    print(surface, fonts, style(2, empire_text(surface, e.colour)), {at.x, y}, text);
                     y += face.height + face.vspace;
                 }
             }

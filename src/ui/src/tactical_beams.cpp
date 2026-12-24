@@ -12,6 +12,7 @@
 
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "tactical_bolts.hpp"
 
 namespace openmoo2::ui {
@@ -445,7 +446,8 @@ Point Plan::fire_point(int weapon, int count, int index) const {
     if (art_ == nullptr || e_.ship <= 0 || (n % 2 == 1 && index == n - 1)) {
         return {};
     }
-    const std::size_t of = v_.from.owner < kMonsterOwner ? static_cast<std::size_t>(v_.from.colour & 7) : 0U;
+    const std::size_t of =
+        v_.from.owner < kMonsterOwner ? ship_block(static_cast<std::size_t>(v_.from.colour)) & 7U : 0U;
     const auto& table = art_->fire_points.at(of);
     const int side = sim::Combat::facing_shield(e_.bearing);
     const auto at = static_cast<std::size_t>(v_.from.picture * 8 + (index + side) % 4 * 2);

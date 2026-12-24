@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <optional>
 #include <source_location>
 
 #include "openmoo2/sim/record_table.hpp"
@@ -159,14 +160,34 @@ template <class T>
 // The weapon of each empire's fighters, then the invaders' (EmpireLayout::side_place).
 using FighterWeapons = std::array<std::int32_t, static_cast<std::size_t>(kMostEmpires) + 1>;
 
-// The colour number of an empire (player +0x26), for the tables of eight colours. A larger one is reported and wraps.
-inline constexpr int kEmpireColours = 8;
+// The colour number of an empire (player +0x26): 0..7 the colours of the player's data, 8..12 the five of the Remake
+// for games with 9 to 13 empires (#616). A larger one is reported and wraps.
+inline constexpr int kDataColours = 8;
+inline constexpr int kEmpireColours = kMostEmpires;
 [[nodiscard]] inline std::uint8_t empire_colour(
     int value, const std::source_location& where = std::source_location::current()) noexcept {
     if (value < 0 || value >= kEmpireColours) [[unlikely]] {
         empire_range_error(value, kEmpireColours, where);
     }
-    return static_cast<std::uint8_t>(value & (kEmpireColours - 1));
+    return static_cast<std::uint8_t>(value >= 0 && value < kEmpireColours ? value : value & (kDataColours - 1));
+}
+
+// A picture number means an empire's colour or something else: 8 to 14 are the invaders, the guardian and the monsters,
+// or a star of nobody and a black hole. The colours 8 to 12 therefore have the picture numbers 16 to 20.
+inline constexpr int kFirstNewPicture = 16;
+inline constexpr int kPictureNumbers = kFirstNewPicture + kEmpireColours - kDataColours;
+[[nodiscard]] constexpr std::uint8_t colour_picture(int colour) noexcept {
+    return static_cast<std::uint8_t>(colour < kDataColours ? colour : colour - kDataColours + kFirstNewPicture);
+}
+// The empire colour a picture number stands for; none for everything else.
+[[nodiscard]] constexpr std::optional<std::uint8_t> picture_colour(int picture) noexcept {
+    if (picture >= 0 && picture < kDataColours) {
+        return static_cast<std::uint8_t>(picture);
+    }
+    if (picture >= kFirstNewPicture && picture < kPictureNumbers) {
+        return static_cast<std::uint8_t>(picture - kFirstNewPicture + kDataColours);
+    }
+    return std::nullopt;
 }
 
 // The layout of a game: its player table has a record per slot, so nothing has to be stored or passed on.

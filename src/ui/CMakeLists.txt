@@ -6,7 +6,7 @@
 # render's canvas), beside platform.
 openmoo2_add_module(ui
     SOURCES
-        src/access.cpp src/battle_access.cpp
+        src/access.cpp src/battle_access.cpp src/empire_look.cpp
         src/box_zoom.cpp
     src/key_map.cpp
     src/key_page_screen.cpp

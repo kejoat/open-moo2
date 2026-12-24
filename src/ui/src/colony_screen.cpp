@@ -13,6 +13,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::ui {
@@ -245,6 +246,10 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
         return Unexpected<std::string>{std::format("colony screen: {}", palette.error())};
     }
     art->base_palette = (*palette)->colours;
+    if (panel != nullptr &&
+        std::ranges::any_of(panel->planets, [](const auto& p) { return is_new_colour(p.owner_colour); })) {
+        add_empire_colours(art->base_palette, kColonyEmpires);
+    }
     art->pointer_images = *palette;
     if (auto blends = assets.blend_colours()) {
         art->blend_colours = *blends;

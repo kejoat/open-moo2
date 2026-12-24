@@ -16,6 +16,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/design_info.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"

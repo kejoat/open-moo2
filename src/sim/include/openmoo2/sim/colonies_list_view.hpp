@@ -73,7 +73,8 @@ struct ListMapStar {
     std::string name{};  // the game prints it whether or not the viewer knows the star
     std::int16_t x = 0;
     std::int16_t y = 0;
-    // Picture number: the colour 0..7 of the empire the map shows as the owner, kMapStarNoOwner or kMapStarBlackHole.
+    // Picture number: the colour (`colour_picture`) of the empire the map shows as the owner, kMapStarNoOwner or
+    // kMapStarBlackHole.
     std::uint8_t picture = kMapStarNoOwner;
     // The colony a click scrolls to and the pointer selects: a colony slot of the viewer, -1 = a planet without one
     // (the pointer clears the selection), kMapStarKeepsColony = nothing to go to.

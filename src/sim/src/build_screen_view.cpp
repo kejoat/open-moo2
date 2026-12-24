@@ -193,7 +193,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
             s.code = static_cast<std::int16_t>(code);
             s.design = slot_bytes(slot);
             s.picture = s.design[0x5C];
-            s.colour = static_cast<std::uint8_t>(st.players.u8(owner, 0x26));
+            s.colour = colour_picture(st.players.u8(owner, 0x26));
             v.new_ships.push_back(s);
         };
         for (int k = 0; k < 5; ++k) {
@@ -260,7 +260,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
             r.hull = static_cast<std::uint8_t>(st.ships.u8(s, kDesignHullClass));
             r.picture = static_cast<std::uint8_t>(st.ships.u8(s, 0x5C));
             const int origin = st.ships.i8(s, 0x5D);
-            r.colour = static_cast<std::uint8_t>(!lay.empire(origin) ? 8 : st.players.u8(origin, 0x26));
+            r.colour = static_cast<std::uint8_t>(!lay.empire(origin) ? 8 : colour_picture(st.players.u8(origin, 0x26)));
             r.crew_level = static_cast<std::uint8_t>(st.ships.u8(s, 0x71));
             r.special_unit = r.picture == 0x2C;
             r.captured = origin != owner;
@@ -282,7 +282,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     // The viewer's colour, then the ships already in the queue (queue codes -100 - ship slot).
     {
         const int colour = st.players.u8(owner, 0x26);
-        v.viewer_colour = static_cast<std::uint8_t>(colour);
+        v.viewer_colour = colour_picture(colour);
     }
     for (const std::int16_t q : v.queue) {
         const int s = -(q + 100);
@@ -296,7 +296,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
         }
         qs.picture = static_cast<std::uint8_t>(st.ships.u8(s, 0x5C));
         const int origin = st.ships.i8(s, 0x5D);
-        qs.colour = static_cast<std::uint8_t>(!lay.empire(origin) ? 8 : st.players.u8(origin, 0x26));
+        qs.colour = static_cast<std::uint8_t>(!lay.empire(origin) ? 8 : colour_picture(st.players.u8(origin, 0x26)));
         qs.refit = st.ships.u8(s, 0x64) == 4;
         v.queue_ships.push_back(qs);
     }

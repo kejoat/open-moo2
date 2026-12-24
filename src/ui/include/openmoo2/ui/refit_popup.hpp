@@ -77,7 +77,8 @@ struct RefitPopupArt {
 // 1..31 and the two 16-colour ranges at 0xC0 and 0xD0 are replaced by the gray ramp from 0x51 on.
 [[nodiscard]] render::Sprite ship_icon_sprite(const render::Sprite& raw);
 
-// SHIPS.LBX entry of a ship picture: its empire's colour * 50 + the picture byte.
+// SHIPS.LBX entry of a ship picture: its empire's block * 50 + the picture byte. `colour`: a picture number
+// (sim::colour_picture, 8 = nobody's); a new colour has the drawings of an old one.
 [[nodiscard]] std::size_t refit_ship_entry(std::uint8_t colour, std::uint8_t picture) noexcept;
 
 // State of the ship list: scroll position, pointed ship, pulse frame.

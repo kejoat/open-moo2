@@ -10,6 +10,7 @@
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -53,7 +54,7 @@ void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& 
 
 // The ship's SHIPS.LBX entry: the owner's colour block, then the picture number; every other owner uses block 8.
 std::size_t ship_entry(const sim::FleetsShip& s) {
-    return static_cast<std::size_t>(s.colour) * kShipsPerColour + s.picture;
+    return ship_block(s.colour) * kShipsPerColour + s.picture;
 }
 
 // The star's position on a small map before the marker offset: x0 + (x * 1000 / S) * 10 / divisor.
@@ -260,8 +261,8 @@ void fleets_draw_sign(Surface& surface, const FleetsArt& art, const sim::FleetsV
     const render::Point at = fleets_icon_at(view, art, icon, layout);
     const std::int32_t middle = at.y + sprite->size.h / 2;
     const bool right = f.spot == sim::FleetSpot::star_primary;
-    draw_empire_sign(surface, {right ? at.x + sprite->size.w + kSignBox / 2 - 1 : at.x - kSignBox / 2, middle},
-                     f.picture);
+    draw_picture_sign(surface, {right ? at.x + sprite->size.w + kSignBox / 2 - 1 : at.x - kSignBox / 2, middle},
+                      f.picture);
 }
 
 // The fleet icons, with the shown one blinking.
@@ -305,6 +306,11 @@ void fleets_apply_ship_palette(Surface& surface, const FleetsArt& art, const sim
     }
 }
 
+bool fleets_show_new_colours(const sim::FleetsView& view) noexcept {
+    return std::ranges::any_of(view.stars, [](const auto& s) { return s.marker >= sim::kFirstNewPicture; }) ||
+           std::ranges::any_of(view.icons, [](const auto& f) { return f.picture >= sim::kFirstNewPicture; });
+}
+
 // Loads the pictures and texts for the fleets in view; the first failure is the error.
 Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& assets, const sim::FleetsView& view) {
     auto art = std::make_shared<FleetsArt>();
@@ -327,6 +333,10 @@ Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& 
     if (auto palette = assets.font_palette(kFontPalette)) {
         art->base_palette = (*palette)->colours;
         art->pointer_images = *palette;
+        art->new_colours = fleets_show_new_colours(view);
+        if (art->new_colours) {
+            add_empire_colours(art->base_palette, kMapEmpires);
+        }
     } else {
         fail(palette.error());
     }
@@ -352,7 +362,10 @@ Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& 
     art->selected_box = load(kFleetArchive, kEntrySelectedBox);
     art->scanned_box = load(kFleetArchive, kEntryScannedBox);
     for (std::size_t i = 0; i < art->map_stars.size(); ++i) {
-        art->map_stars[i] = load(kFleetArchive, kEntryStars + i);
+        if (has_marker(i, art->new_colours)) {
+            auto s = marker_sprite(assets, kFleetArchive, kEntryStars, i, 0, art->base_palette, kMapEmpires);
+            s ? static_cast<void>(art->map_stars[i] = *s) : fail(s.error());
+        }
     }
     std::array<bool, kFleetsSmallPictures> used{};
     for (const sim::FleetSight& f : view.icons) {
@@ -363,7 +376,7 @@ Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& 
             continue;
         }
         for (std::size_t frame = 0; frame < kFleetsSmallFrames; ++frame) {
-            auto s = assets.sprite(kFleetArchive, kEntrySmallIcons + p, frame);
+            auto s = marker_sprite(assets, kFleetArchive, kEntrySmallIcons, p, frame, art->base_palette, kMapEmpires);
             if (s) {
                 art->small_icons[p][frame] = *s;
             } else if (frame == 0) {
@@ -385,9 +398,10 @@ Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& 
     }
     for (const sim::FleetSight& icon : view.icons) {  // the owner's colours, also for ships others built
         const std::size_t colour = icon.picture;
-        if (icon.owner < 8 && colour < art->ship_palettes.size() && !art->ship_palettes[colour]) {
-            if (auto p = assets.picture(kShipArchive, colour * kShipsPerColour + kShipPaletteEntry)) {
-                art->ship_palettes[colour] = (*p)->palette;
+        const auto empire = sim::picture_colour(icon.picture);
+        if (empire && !art->ship_palettes[colour]) {
+            if (auto p = ship_colours(assets, kShipArchive, kShipsPerColour, kShipPaletteEntry, *empire)) {
+                art->ship_palettes[colour] = std::move(*p);
             } else {
                 fail(p.error());
             }

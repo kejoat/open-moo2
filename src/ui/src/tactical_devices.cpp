@@ -374,8 +374,7 @@ void draw_tactical_ship_sign(Surface& surface, const TacticalArt& art, const Tac
                              const TacticalShip& ship, const Sprite& picture, Point cell) {
     // The sign of the side the ship fights for (a captured one keeps its picture's colours). Monsters have none, and
     // neither has a hidden ship that the player may not see.
-    constexpr std::int32_t kEmpireSides = 8;
-    if (ship.owner >= kEmpireSides || (ship.cloak == TacticalShip::Cloak::hidden && !setup.sees_cloaked)) {
+    if (ship.owner >= setup.others_from || (ship.cloak == TacticalShip::Cloak::hidden && !setup.sees_cloaked)) {
         return;
     }
     const auto side = setup.sides.find(ship.owner);
@@ -384,7 +383,7 @@ void draw_tactical_ship_sign(Surface& surface, const TacticalArt& art, const Tac
     const auto still = tactical_portrait(art, setup, ship.slot, ship.facing);
     const Point o = tactical_ship_offset(ship.hull, ship.facing);
     draw_battle_sign_beside(surface, still ? *still : picture, {cell.x + o.x, cell.y + o.y},
-                            static_cast<std::size_t>(colour));
+                            std::size_t{sim::picture_colour(colour).value_or(std::uint8_t{0})});
 }
 
 // The public drawing: ship with sign, cloaking, field ball and pulling beams.

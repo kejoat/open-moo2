@@ -33,6 +33,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
+#include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/seats.hpp"
@@ -55,6 +56,34 @@ save::SaveFile load(const fs::path& file) {
     INFO((s ? std::string{} : s.error().message));
     REQUIRE(s.has_value());
     return std::move(s->save);
+}
+
+// The game with a colour of its own for every empire, all met by the first one, which has explored every star: pictures
+// of it show all 13 colours (#616). The first empire gets `own`, the next ones the new colours, then the old ones.
+save::SaveFile all_colours(save::SaveFile game, int own) {
+    auto state = save::to_economy_state(game, "colours");
+    REQUIRE(state.has_value());
+    std::vector<int> colours{own};
+    for (int k = 0; k < sim::kEmpireColours; ++k) {
+        const int colour = (k + sim::kDataColours) % sim::kEmpireColours;
+        if (colour != own) {
+            colours.push_back(colour);
+        }
+    }
+    for (int e = 0; e < state->num_players; ++e) {
+        state->players.w8(e, static_cast<int>(save::kPlayerColourOffset), colours.at(static_cast<std::size_t>(e)));
+        if (e > 0) {
+            state->players.w8_of(0, static_cast<int>(save::kPlayerKnownOffset), e, 1);
+            state->players.w8_of(e, static_cast<int>(save::kPlayerKnownOffset), 0, 1);
+        }
+    }
+    for (int star = 0; star < state->stars.count(); ++star) {
+        state->stars.add_to_mask(star, static_cast<int>(save::kStarExploredOffset), 1);
+    }
+    state->players.w8(0, static_cast<int>(save::kPlayerGalacticLoreOffset), 1);
+    const auto error = save::apply_economy_state(game, *state, "colours");
+    REQUIRE_FALSE(error);
+    return game;
 }
 
 fs::path write(const fs::path& file, const save::SaveFile& s) {
@@ -424,6 +453,10 @@ TEST_CASE("wide game: 13 empires play, save, fight and load (#573)", "[app][wide
         if (const std::string keep = content::environment_variable("OPENMOO2_WIDE_GAME_KEEP"); !keep.empty()) {
             write(content::from_utf8(keep) / (content::to_utf8(c.save.stem()) + "-13.omsave"), many_empires(start));
             write(content::from_utf8(keep) / (content::to_utf8(c.save.stem()) + "-8.omsave"), start);
+            write(content::from_utf8(keep) / (content::to_utf8(c.save.stem()) + "-colours.omsave"),
+                  all_colours(many_empires(start), 0));
+            write(content::from_utf8(keep) / (content::to_utf8(c.save.stem()) + "-own-colour.omsave"),
+                  all_colours(many_empires(start), sim::kDataColours));
             sim::test::Places to = sim::test::kSame;
             to[1] = 12;
             write(content::from_utf8(keep) / (content::to_utf8(c.save.stem()) + "-12th.omsave"), moved(start, to));

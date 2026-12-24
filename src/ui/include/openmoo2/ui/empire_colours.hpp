@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The colours of the empires 9 to 13 (#434, #463, decision S71), our own choice by measured distance
-// (docs/design/accessibility.md). Not used by any drawing yet: that is step 9 of docs/design/more-empires.md.
+// (docs/design/accessibility.md). The pictures and texts get them in ui/empire_look.hpp.
 #include <array>
 #include <cstdint>
 

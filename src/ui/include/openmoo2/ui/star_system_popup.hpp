@@ -85,6 +85,7 @@ struct PopupPlanet {
     std::vector<std::string> info{};        // the hover box's lines (top to bottom)
     std::vector<std::int32_t> info_gaps{};  // extra pixels above each line (same size as info)
     std::uint8_t bracket_base = 6;  // first screen colour of the bracket's ramp (6: no colony, else the owner's colour)
+    std::uint8_t bracket_colour = 0;  // the owner's colour number: a new one is made from the ramp of an old one
 };
 
 // The tooltip box of a strip or gate icon: the lines are the player's own data (strings of the data's language).
@@ -105,7 +106,7 @@ struct PopupTip {
 // One icon of the bottom strip (a fleet of one empire or monster owner) or a gate icon.
 struct PopupIcon {
     std::uint8_t owner = 0;
-    std::uint8_t colour = 8;  // the owner's empire colour 0..7; 8 and more = none (monsters, gates)
+    std::uint8_t colour = 8;  // the owner's picture number (sim::colour_picture); 8 = none (gates)
     std::shared_ptr<const render::Sprite> sprite{};  // frame 0
     render::Point corner{};                          // relative to the box
     // Every frame of a strip icon: the hovered icon plays them (a non-hovered one shows frame 0 every time).
@@ -129,6 +130,7 @@ struct StarSystemPopupArt {
     PopupLayout layout = PopupLayout::popup;
     bool ring_cut_now = false;  // the ring's gap has the planet's present frame, not that of the pass before
     bool explored = false;
+    bool new_colours = false;  // shows an empire beyond the eighth: the palette gets its colours
     std::shared_ptr<const render::Sprite> frame{};
     std::shared_ptr<const render::Sprite> close_pressed{};          // CLOSE while the button is held on it
     std::vector<std::shared_ptr<const render::Sprite>> brackets{};  // the hover corner brackets, every frame

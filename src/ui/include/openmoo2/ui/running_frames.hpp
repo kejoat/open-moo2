@@ -17,7 +17,7 @@ struct RunningFrames {
     // The turning planets of the system display: star box, planet choice, target dialog and leaders screen.
     std::uint32_t system = 0;
     // The star pictures of the monster's dialog: the frame the next star with this picture is drawn in.
-    std::array<std::uint8_t, 11> map_stars{};
+    std::array<std::uint8_t, 21> map_stars{};
 
     constexpr void next_system() noexcept { system = (system + 1) % kSystemPeriod; }
 };

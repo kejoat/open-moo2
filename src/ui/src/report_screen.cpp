@@ -8,6 +8,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
@@ -177,8 +178,9 @@ void draw_frame(Surface& surface, std::int32_t x, std::int32_t y, std::size_t co
             fb.put({x + 75 - inset, y + j}, value);
         }
     };
-    ring(0, kFrameOuter[colour]);
-    ring(1, kFrameInner[colour]);
+    const EmpireInk ink(surface.palette(), kReportEmpires, colour);
+    ring(0, ink(kFrameOuter[ink.row()]));
+    ring(1, ink(kFrameInner[ink.row()]));
 }
 
 }  // namespace
@@ -633,6 +635,9 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     if (art.palette) {
         surface.apply(*art.palette);
     }
+    if (is_new_colour(view.colour)) {
+        add_empire_colours(surface, kReportEmpires);
+    }
     const auto draw = [&](const std::shared_ptr<const render::Sprite>& s, render::Point at) {
         if (s) {
             surface.draw(*s, at);
@@ -641,7 +646,7 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     draw_panel_fill(surface, state.places);
     draw(state.wide_background ? state.wide_background : art.background, {0, 0});
     draw(art.portrait, {kPortraitX, kPortraitY});
-    draw_frame(surface, kPortraitX, kPortraitY, std::min<std::size_t>(view.colour, 7));
+    draw_frame(surface, kPortraitX, kPortraitY, view.colour);
     if (!art.fonts) {
         return;
     }

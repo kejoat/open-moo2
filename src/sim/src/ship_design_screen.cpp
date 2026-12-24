@@ -93,7 +93,7 @@ ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRule
     ShipDesignView v;
     v.viewer = static_cast<PlayerId>(p);
     v.slot = slot;
-    v.colour = players.u8(p, kPlayerColour);
+    v.colour = empire_colour(players.u8(p, kPlayerColour));
     for (int i = 0; i < 0x40 && t.u8(0, i) != 0; ++i) {
         v.name.push_back(static_cast<char>(t.u8(0, i)));
     }

@@ -13,6 +13,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -31,7 +32,6 @@ constexpr std::int32_t kX = 159, kY = 46;  // the inner corner of the box, the o
 constexpr render::Point kNameAt{272, 50};
 constexpr render::Rect kNameWindow{0x10C, 0x32, 0x74, 0x0F};  // a click here does not close the box
 constexpr std::size_t kTypedMax = 14;                         // one character less than the ship record holds
-constexpr int kEmpires = 8, kGuardian = 9, kMonsters = 10;
 constexpr int kNoMarines = 0xFF;
 constexpr int kSpecialCount = 0x27;
 constexpr std::size_t kNameBuilding = 295;  // + building number: the planetary shields are buildings
@@ -331,7 +331,8 @@ void draw_specials(const Canvas& c, const ShipWindowArt& art, const sim::RecordT
 }
 
 // Attack, defence, evasion, crew level and marines.
-void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r) {
+void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r,
+                  const sim::EmpireLayout& layout) {
     const TacticalTexts& t = art.texts;
     const render::TextStyle heading = c.heading();
     const render::TextStyle body = c.body();
@@ -345,7 +346,7 @@ void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTa
     c.print(body, 111, 65, t.message(msg::evasion));
     c.right(body, 214, 65, std::format("{}%", r.i16(0, sf::missile_defence)));
     // Without a crew line the marines stand in the small font, as the style of the line before is still set.
-    const bool has_crew = r.u8(0, sf::owner) < kGuardian;
+    const bool has_crew = !layout.from_guardian(r.u8(0, sf::owner));
     if (const int level = r.u8(0, sf::crew_level); has_crew && level < 5) {
         const std::string crew = t.message(msg::crew + level);
         c.centred(heading, 166, 83, std::string_view{crew}.substr(0, crew.find('(')));
@@ -473,15 +474,16 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
         art->ship = std::move(battle_picture);
         keep(art->battle, load_battle_portrait_art(assets));
     } else {
-        keep(art->ship, assets.sprite("SHIPS.LBX", static_cast<std::size_t>(std::max(view.picture, 0)) +
-                                                       static_cast<std::size_t>(view.colour) * kShipsPerColour));
+        keep(art->ship,
+             assets.sprite("SHIPS.LBX", static_cast<std::size_t>(std::max(view.picture, 0)) +
+                                            ship_block(static_cast<std::size_t>(view.colour)) * kShipsPerColour));
     }
     // The officer's portrait, else the fleet icon of the owning empire.
     const int owner = view.record.u8(0, sf::owner);
-    if (view.officer_portrait >= 0 && owner < (view.battle ? kGuardian : kEmpires)) {
+    if (view.officer_portrait >= 0 && (view.battle ? !view.layout.from_guardian(owner) : !view.layout.special(owner))) {
         keep(art->portrait, assets.sprite("OFFICER.LBX", (view.battle ? kOfficerInBattle : kOfficerOnMap) +
                                                              static_cast<std::size_t>(view.officer_portrait)));
-    } else if (owner < kEmpires) {
+    } else if (!view.layout.special(owner)) {
         keep(art->portrait, assets.sprite("FLTICONS.LBX", static_cast<std::size_t>(view.race_picture)));
     }
     if (!error.empty()) {
@@ -505,7 +507,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
                                    y % 3 == 2 ? std::uint8_t{0} : colours.ramp[view.battle ? 1 : 2]);
     }
     c.window(10, 26, 95, 105);
-    if (owner < kEmpires) {
+    if (!view.layout.special(owner)) {
         c.window(236, 26, 308, 105);
     }
     // The ship: as drawn in battle, or with the outlines of its shield.
@@ -525,7 +527,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
             surface.draw(*art.portrait, {kX + 236, kY + 22});
         }
     }
-    draw_bonuses(c, art, r);
+    draw_bonuses(c, art, r, view.layout);
     if (r.u8(0, sf::departed) == 1) {
         const std::string text = art.texts.message(msg::departed);
         c.print(c.red(4), 5, 3, text);
@@ -536,7 +538,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     if (view.battle) {
         c.centred(c.heading(4), 166, 4, name_of(r));
     }
-    if (owner < kMonsters) {
+    if (!view.layout.from_monsters(owner)) {
         draw_systems(c, art, view);
         draw_weapons(c, art, view, 193);
         draw_specials(c, art, r, 304);

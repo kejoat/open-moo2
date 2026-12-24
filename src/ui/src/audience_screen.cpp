@@ -16,6 +16,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -304,16 +305,23 @@ void draw_map_box(Surface& surface, const sim::AudienceView& view) {
         fb.put({kMapBox.x + kMapBox.w - 1, y}, outline);
     }
     for (const sim::AudienceStarDot& dot : view.star_dots) {
+        constexpr std::size_t kNobody = 8, kBlackHole = 9;
+        const auto colour = sim::picture_colour(dot.colour);
         const auto& c =
-            kMapStarColours[dot.colour < 0 ? 8 : std::min<std::size_t>(static_cast<std::size_t>(dot.colour), 9)];
-        const std::uint8_t centre = c[0];
-        const std::uint8_t arm = c[1];
+            kMapStarColours[colour ? std::min<std::size_t>(*colour, kNobody) : (dot.colour < 0 ? kNobody : kBlackHole)];
+        std::uint8_t centre = c[0];
+        std::uint8_t arm = c[1];
+        if (colour && is_new_colour(*colour)) {  // the header's tone in the middle, a darker one around it
+            const EmpireInk ink(surface.palette(), kAudienceEmpires, *colour);
+            centre = ink(kHeaderColour[ink.row()]);
+            arm = ink(kMapStarColours[ink.row()][1]);
+        }
         fb.put({dot.x, dot.y}, centre);
         for (const render::Point d : {render::Point{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
             fb.put({dot.x + d.x, dot.y + d.y}, arm);
         }
-        if (dot.colour >= 0) {
-            draw_empire_sign(surface, {dot.x, dot.y}, static_cast<std::size_t>(dot.colour));
+        if (colour) {
+            draw_empire_sign(surface, {dot.x, dot.y}, *colour);
         }
     }
 }
@@ -717,6 +725,10 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     if (art.palette) {
         surface.apply(*art.palette);
     }
+    if (is_new_colour(view.colour) ||
+        std::ranges::any_of(view.star_dots, [](const auto& dot) { return dot.colour >= sim::kFirstNewPicture; })) {
+        add_empire_colours(surface, kAudienceEmpires);
+    }
     draw_audience_room(surface.pixels(), art, state);
     if ((state.frame < static_cast<std::int32_t>(kAudienceEntranceFrames) && !state.empty_room) || !art.fonts) {
         return;  // no texts while the room still builds up
@@ -724,7 +736,8 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     const render::FontSet& fonts = *art.fonts;
 
     // The header: centred at the top in the empire's colour; slot 0 of the glyphs is black.
-    const render::TextStyle header = style_of(colours_of(0, kHeaderColour[std::min<std::size_t>(view.colour, 7)]), 1);
+    const EmpireInk header_ink(surface.palette(), kAudienceEmpires, view.colour);
+    const render::TextStyle header = style_of(colours_of(0, header_ink(kHeaderColour[header_ink.row()])), 1);
     print_at(surface, fonts, header, 320 - render::text_width(fonts, header, art.header) / 2, kHeaderY, art.header);
 
     if (!state.closing && (view.talks || state.level != AudienceLevel::main)) {

@@ -111,7 +111,7 @@ struct LeadersArt {
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> portraits{};       // by record
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> dark_portraits{};  // by record
     std::array<std::shared_ptr<const render::Sprite>, 27> skill_icons{};
-    std::array<std::shared_ptr<const render::Sprite>, 11> map_stars{};
+    std::array<std::shared_ptr<const render::Sprite>, sim::kPictureNumbers> map_stars{};
     // The system displays of the colony page by star number (docs/re/leaders-screen.md "System display").
     std::map<std::uint16_t, std::shared_ptr<const StarSystemPopupArt>> systems{};
     std::shared_ptr<const FleetsArt> fleets{};  // the ship page: ship pictures and small fleet icons
