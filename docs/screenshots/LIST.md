@@ -50,3 +50,24 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q50-18.webp | Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q50-19.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q50-20.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-1.webp | Main menu, English: today, and the two choices: Today, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-2.webp | Main menu, English: today, and the two choices: Choice a: a row each, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-3.webp | Main menu, English: today, and the two choices: Choice b: one row for both, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-4.webp | Main menu, German: the two choices: Choice a: a row each, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-5.webp | Main menu, German: the two choices: Choice b: one row for both, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-6.webp | The new letters from close by: English, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-7.webp | The new letters from close by: German, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-8.webp | Main menu, choice a: dimmed and lit buttons: English, no saved game, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-9.webp | Main menu, choice a: dimmed and lit buttons: German, no saved game, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-10.webp | Main menu, choice a: dimmed and lit buttons: English, pointer on Campaign, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-11.webp | Main menu, choice a: dimmed and lit buttons: German, pointer on Kampagne, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-12.webp | Main menu on the whole screen, choice a: 640 wide, English, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-13.webp | Main menu on the whole screen, choice a: 854 wide, German, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-14.webp | Main menu on the whole screen, choice a: 1280 wide, English, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-15.webp | Game menu: today and new, ten percent wider: Today, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-16.webp | Game menu: today and new, ten percent wider: New, English, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-17.webp | Game menu: today and new, ten percent wider: New, German, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-18.webp | Game menu: today and new, ten percent wider: German, Audio pressed, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-19.webp | Game menu on the whole screen: 640 wide, German, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-20.webp | Game menu on the whole screen: 854 wide, English, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q51-21.webp | Options screen with the new German words: German, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
