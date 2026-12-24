@@ -163,6 +163,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"interface", "Battle", "battle_target_systems"},
     {"interface", "Battle", "battle_target_weapons"},
     {"interface", "Battle", "battle_target_crew"},
+    {"interface", "Battle", "battle_window_order", "the windows above set it: the one switched on last comes first"},
 
     {"accessibility", "Colours", "access_colour_sight"},
     {"accessibility", "Colours", "access_signs"},

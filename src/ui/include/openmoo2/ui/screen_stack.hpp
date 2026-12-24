@@ -59,6 +59,7 @@ public:
     // Widescreen: how large a canvas a wide screen can have (even columns, at least 640x480 = the original's screen,
     // the default). May change at any time, e.g. with the window.
     void set_canvas(render::Size canvas);
+    [[nodiscard]] render::Size canvas() const noexcept { return canvas_; }
     void set_canvas_width(std::int32_t columns) { set_canvas({columns, canvas_.h}); }
     // The picture draw() makes now: the canvas, at most Screen::largest_canvas(), when the lowest visible screen is
     // wide, else 640x480. The mouse positions given to handle(), pointer_cursor() and click_sound() are its pixels.

@@ -190,6 +190,14 @@ Bilingual SettingsScreen::explanation(std::size_t row) const {
     return list_.rows[row].help;
 }
 
+std::string SettingsScreen::explained(std::size_t row, KeyForm form) const {
+    std::string out = with_keys(explanation(row).in(values_.language), values_.keys, values_.language, form);
+    if (const auto more = remark_ && !locked(list_.rows[row]) ? remark_(list_.rows[row]) : std::nullopt) {
+        out += " " + std::string{more->in(values_.language)};
+    }
+    return out;
+}
+
 // Closes and tells the app for the last time.
 Transition SettingsScreen::close() {
     OPENMOO2_LOG_DEBUG("ui", "settings: closed");

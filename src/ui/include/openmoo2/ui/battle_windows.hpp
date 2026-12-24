@@ -4,7 +4,7 @@
 // Remake: windows in the bare metal of the battle's bottom panel on a wide canvas (#468, docs/design/widescreen.md "The
 // panel's windows"): the weapons with numbers, special systems, crew and waiting ships of the own side at the left of
 // the buttons, systems, weapons and crew of the ship under the pointer at the right. Every window has its switch; those
-// that fit are shown, the most important first. At 640 columns and in Classic there are none.
+// that fit are shown, first the one that was switched on last (#891). At 640 columns and in Classic there are none.
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -19,12 +19,14 @@
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
 namespace openmoo2::ui {
 
+// The first seven are those of kBattleWindows (core/comfort_features.hpp), in its order.
 enum class BattleWindow : std::uint8_t {
     numbers,         // damage, volley and chance to hit beside the weapon list
     specials,        // the special systems, which else share the place of the weapons
@@ -58,6 +60,11 @@ struct BattleWindowPlaces {
         return has(BattleWindow::target_systems) || has(BattleWindow::target_portrait);
     }
 };
+
+// What the settings add to the explanation of the switch `key` while a battle on a canvas of this width has no room for
+// its window; nothing for a window that is shown, or would be as soon as it is switched on, and for every other key.
+[[nodiscard]] std::optional<Bilingual> battle_window_note(std::string_view key, std::int32_t canvas_width,
+                                                          const ComfortFeatures& on);
 
 inline constexpr std::size_t kBattleWindowRows = 8;
 

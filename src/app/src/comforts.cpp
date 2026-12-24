@@ -32,6 +32,7 @@
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/sim/star_colonies.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/battle_windows.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -44,6 +45,7 @@
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/tooltips.hpp"
+#include "openmoo2/ui/wide_tactical.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -445,8 +447,11 @@ void Comforts::open_help() {
         OPENMOO2_LOG_INFO("app", "list of keys not opened: {}", art ? "no fonts" : art.error());
         return;
     }
-    stack_.push(std::make_unique<ui::KeyHelpScreen>(std::move(*art), fonts(), settings_.comforts, session_.language,
-                                                    settings_.keys));
+    // The mouse in a battle's list of ships only where a battle shows that list (#891).
+    ComfortFeatures on = settings_.comforts;
+    const std::int32_t width = std::min(stack_.canvas().w, ui::kTacticalLargestCanvas.w);
+    on.battle_ships_to_move = ui::BattleWindowPlaces::for_width(width, on).has(ui::BattleWindow::ships_to_move);
+    stack_.push(std::make_unique<ui::KeyHelpScreen>(std::move(*art), fonts(), on, session_.language, settings_.keys));
 }
 
 // Closes the main screens with Escape until the galaxy map is on top; nullptr when one stays open.

@@ -42,6 +42,7 @@ struct SettingsHost {
     ProgramSwitch vsync{};
     ProgramSwitch original_pointer{};
     ui::SettingsScreen::ActionHandler other{};  // "import", "replay"
+    std::function<render::Size()> canvas{};     // what the window has room for now (ScreenStack::canvas)
 };
 
 // Every row a page can have: ui::settings_rows(), the window's, the program's and the rules'.

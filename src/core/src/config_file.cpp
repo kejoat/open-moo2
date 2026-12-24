@@ -44,7 +44,7 @@ struct HeadingNote {
     std::string_view heading;
     std::string_view note;
 };
-constexpr std::array<HeadingNote, 4> kHeadingNotes{{
+constexpr std::array<HeadingNote, 5> kHeadingNotes{{
     {"Window",
      "auto = as you left the window; the program remembers that in its own small file window.ini. Another value here "
      "counts at every start; if you then choose something else in the settings (F10), it is written here."},
@@ -53,6 +53,9 @@ constexpr std::array<HeadingNote, 4> kHeadingNotes{{
     {"Rules",
      "The rules and bug fixes are chosen in the Rules window before a new game. A game keeps the rules it was started "
      "with, in its save; the lines here only fill in the window for the next new game."},
+    {"Battle",
+     "The windows of a battle's panel need a wide picture, and seldom all of them have room at once: those that "
+     "battle_window_order names first are shown, the others wait until there is room."},
     {"Own keys",
      "Your own keys, only in the Remake: one or two keys with a comma between them, or none. A key is a letter, "
      "a digit, one of + - , . /, F1 to F9, Tab or Space, also with Shift+ before it. The lines show the "
@@ -577,6 +580,57 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                            [](auto& c) -> auto& { return c.program.log.small_files; }));
 }
 
+// The order of the windows in a battle's panel as words.
+std::string window_order_text(const BattleWindowOrder& order) {
+    std::string out;
+    for (const std::uint8_t window : order) {
+        out += (out.empty() ? "" : ", ") + std::string{kBattleWindows[window].word};
+    }
+    return out;
+}
+// The words of a line, each at most once; the windows it leaves out follow in the program's own order.
+std::optional<BattleWindowOrder> window_order_of(std::string_view text) {
+    std::vector<std::uint8_t> order;
+    while (!trim(text).empty()) {
+        const std::size_t comma = text.find(',');
+        const std::string word = lower(trim(text.substr(0, comma)));
+        const auto at = std::ranges::find(kBattleWindows, word, &BattleWindowSwitch::word);
+        const auto window = static_cast<std::uint8_t>(at - kBattleWindows.begin());
+        if (at == kBattleWindows.end() || std::ranges::find(order, window) != order.end()) {
+            return std::nullopt;
+        }
+        order.push_back(window);
+        text = comma == std::string_view::npos ? std::string_view{} : text.substr(comma + 1);
+    }
+    for (const std::uint8_t window : kBattleWindowOrder) {
+        if (std::ranges::find(order, window) == order.end()) {
+            order.push_back(window);
+        }
+    }
+    BattleWindowOrder out{};
+    std::ranges::copy(order, out.begin());
+    return out;
+}
+
+Key window_order_key() {
+    return {.name = "battle_window_order",
+            .meaning =
+                "Which window of a battle's panel gets room first. The game writes the one you switch on last to the "
+                "beginning; windows not named here follow.",
+            .values = window_order_text(kBattleWindowOrder) + ", with commas between them",
+            .example = "crew, target_crew",
+            .read =
+                [](PlayerConfig& c, std::string_view text) {
+                    const auto order = window_order_of(text);
+                    if (order) {
+                        c.comfort.comforts.battle_window_order = *order;
+                    }
+                    return order.has_value();
+                },
+            .write =
+                [](const PlayerConfig& c) { return Lines{window_order_text(c.comfort.comforts.battle_window_order)}; }};
+}
+
 // The explanation of a switch as a comment: the keys in it are the program's own, since a comment stays as it was
 // written, and the lines that give the player's own ones are named.
 std::string file_words(const ComfortFlag& flag) {
@@ -624,6 +678,7 @@ void add_remake_keys(std::vector<Key>& t) {
     for (const ComfortFlag& f : kComfortFlags) {
         t.push_back(flag_key(f.key, file_words(f), [m = f.member](auto& c) -> auto& { return c.comfort.comforts.*m; }));
     }
+    t.push_back(window_order_key());
     t.push_back(number_key("log_keep", "How many messages the message log keeps.", kLogKeepMin, kLogKeepMax, 1000,
                            [](auto& c) -> auto& { return c.comfort.comforts.log_keep; }));
     t.push_back(number_key("run_limit", "The most turns one run of turns takes.", kRunLimitMin, kRunLimitMax, 50,

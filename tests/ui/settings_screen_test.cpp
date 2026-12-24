@@ -127,6 +127,9 @@ TEST_CASE("settings: every row is complete, and a click changes its value only",
         CHECK(ui::step_setting(v, r, r.kind == SettingKind::volume ? -1 : 0));
         CHECK_FALSE(v == ComfortSettings{});
         r.set(v, r.get(ComfortSettings{}));
+        if (r.reset && *r.reset) {
+            (*r.reset)(v);  // a window of a battle's panel that came on again stands first now (#891)
+        }
         CHECK(v == ComfortSettings{});
     }
 }
