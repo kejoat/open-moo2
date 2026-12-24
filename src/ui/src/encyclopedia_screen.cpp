@@ -4,6 +4,7 @@
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 
 #include <algorithm>
+#include <tuple>
 #include <utility>
 
 #include "metal_list.hpp"
@@ -26,7 +27,98 @@ constexpr std::int32_t kWheelStep = 3;
 constexpr TextLook kTitle{
     .font = 4, .shade = {30, 30, 33}, .body = {49, 49, 51}, .outline = 1, .outline_colour = {9, 9, 11}};
 
+constexpr std::int32_t kValueGap = 8;      // between a label and its value, and between a value and the picture
+constexpr std::int32_t kValueIndent = 16;  // of a value's further lines
+constexpr char kDivision = '\b';           // the data's mark: a word may be divided here
+
+// The empty columns at the left of a picture; its visible part starts behind them.
+std::int32_t clear_columns(const render::Sprite& sprite) {
+    const PixelImage image = to_pixels(sprite);
+    for (std::int32_t x = 0; x < image.size.w; ++x) {
+        for (std::int32_t y = 0; y < image.size.h; ++y) {
+            if (image.at(x, y) != PixelImage::kClear) {
+                return x;
+            }
+        }
+    }
+    return 0;
+}
+
+// The text without the marks.
+std::string without_marks(std::string_view text) {
+    std::string out{text};
+    std::erase(out, kDivision);
+    return out;
+}
+
+// The longest start of a word that fits behind `line` and what is left of the word; nothing fits = an empty start.
+// `anywhere` = also after a letter, at least one.
+std::pair<std::string, std::string_view> divided(std::string_view word, const std::string& line, std::int32_t room,
+                                                 const std::function<std::int32_t(std::string_view)>& width,
+                                                 bool anywhere) {
+    for (std::size_t at = word.size() - 1; at > 0; --at) {
+        const bool own_hyphen = word[at - 1] == '-';
+        if (!anywhere && word[at] != kDivision && !own_hyphen) {
+            continue;
+        }
+        std::string start = without_marks(word.substr(0, at));
+        if (start.empty()) {
+            continue;
+        }
+        if (!own_hyphen) {
+            start += '-';
+        }
+        if (width(line + start) <= room || (anywhere && at == 1)) {
+            return {std::move(start), word.substr(word[at] == kDivision ? at + 1 : at)};
+        }
+    }
+    return {std::string{}, word};
+}
+
 }  // namespace
+
+// Breaks a value into lines, word by word.
+std::vector<std::string> value_lines(std::string_view value, std::int32_t first, std::int32_t rest,
+                                     const std::function<std::int32_t(std::string_view)>& width) {
+    std::vector<std::string> out;
+    std::string line;
+    const auto next_line = [&] {
+        out.push_back(std::move(line));
+        line.clear();
+    };
+    while (!value.empty()) {
+        const std::size_t end = std::min(value.find(' '), value.size());
+        std::string_view word = value.substr(0, end);
+        value.remove_prefix(std::min(end + 1, value.size()));
+        while (!word.empty()) {
+            const std::int32_t room = out.empty() ? first : rest;
+            const std::string before = line.empty() ? std::string{} : line + " ";
+            if (std::string whole = before + without_marks(word); width(whole) <= room) {
+                line = std::move(whole);
+                break;
+            }
+            // Below the label there may be more room: only a line that begins with the word divides it anywhere.
+            const bool last_way = line.empty() && (!out.empty() || rest <= first);
+            auto [start, left] = divided(word, before, room, width, false);
+            if (start.empty() && last_way) {
+                std::tie(start, left) = divided(word, before, room, width, true);
+            }
+            if (start.empty() && last_way) {  // a single letter
+                line = without_marks(word);
+                break;
+            }
+            if (!start.empty()) {
+                line = before + start;
+                word = left;
+            }
+            next_line();
+        }
+    }
+    if (!line.empty() || out.empty()) {
+        next_line();
+    }
+    return out;
+}
 
 // The places of every part for a canvas.
 EncyclopediaLayout encyclopedia_layout(render::Size canvas) noexcept {
@@ -347,23 +439,18 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     const std::int32_t width = layout_.page.w;
     rows_.push_back({.kind = Row::Kind::title, .first = p.name});
     // Beside the picture the lines are narrower.
-    const std::int32_t beside = p.picture ? width - p.picture->size.w - 8 : width;
+    const std::int32_t beside = p.picture ? width - p.picture->size.w + clear_columns(*p.picture) - kValueGap : width;
     const std::int32_t under =
         p.picture ? (p.picture->size.h + kBookLine - 1) / kBookLine + 1 : 1;  // rows the picture covers
     rows_.push_back({});
     for (const BookFact& fact : p.facts) {
-        const std::int32_t room = beside - painter.line_width(metal_list::kLabel, fact.label) - 8;
-        render::ParagraphStyle style;
-        style.font = metal_list::kLit.font;
-        style.outline_style = 0;
-        const auto value = render::layout_paragraph(*art_->fonts, style, fact.value, std::max(room, 60));
+        const std::int32_t room = beside - painter.line_width(metal_list::kLabel, fact.label) - kValueGap;
         bool first = true;
-        for (const render::ParagraphLine& line : value.lines) {
-            std::string words;
-            for (const render::ParagraphRun& run : line.runs) {
-                words += run.text;
-            }
-            rows_.push_back({.kind = Row::Kind::fact, .first = first ? fact.label : std::string{}, .second = words});
+        for (std::string& line : value_lines(fact.value, room, beside - kValueIndent, [&](std::string_view text) {
+                 return painter.line_width(metal_list::kLit, text);
+             })) {
+            rows_.push_back(
+                {.kind = Row::Kind::fact, .first = first ? fact.label : std::string{}, .second = std::move(line)});
             first = false;
         }
     }
@@ -403,6 +490,21 @@ std::vector<std::string> EncyclopediaScreen::text_lines() const {
         if (row.kind == Row::Kind::text) {
             out.push_back(row.first);
         }
+    }
+    return out;
+}
+
+// The lines of the values; a row with a label begins a new one.
+std::vector<std::vector<std::string>> EncyclopediaScreen::fact_lines() const {
+    std::vector<std::vector<std::string>> out;
+    for (const Row& row : rows_) {
+        if (row.kind != Row::Kind::fact) {
+            continue;
+        }
+        if (!row.first.empty() || out.empty()) {
+            out.emplace_back();
+        }
+        out.back().push_back(row.second);
     }
     return out;
 }
@@ -479,7 +581,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
             case Row::Kind::fact: {
                 painter.line(metal_list::kLabel, {r.x, r.y}, row.first);
                 const std::int32_t label =
-                    row.first.empty() ? 16 : painter.line_width(metal_list::kLabel, row.first) + 8;
+                    row.first.empty() ? kValueIndent : painter.line_width(metal_list::kLabel, row.first) + kValueGap;
                 painter.line(metal_list::kLit, {r.x + label, r.y}, row.second);
                 break;
             }

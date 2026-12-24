@@ -21,6 +21,40 @@
 using namespace openmoo2;
 namespace fs = std::filesystem;
 
+namespace {
+
+// Whether the lines are the value again and no word is cut without a hyphen (#889).
+bool cut_well(const std::vector<std::string>& lines, std::string value) {
+    std::erase(value, '\b');
+    std::string_view left = value;
+    for (const std::string& line : lines) {
+        std::string_view text = line;
+        if (left.starts_with(text)) {
+            left.remove_prefix(text.size());
+            if (left.starts_with(' ')) {
+                left.remove_prefix(1);
+            } else if (!left.empty() && !text.empty() && !text.ends_with('-')) {
+                return false;
+            }
+            continue;
+        }
+        if (!text.ends_with('-')) {
+            return false;
+        }
+        text.remove_suffix(1);
+        if (!left.starts_with(text)) {
+            return false;
+        }
+        left.remove_prefix(text.size());
+        if (left.empty() || left.front() == ' ') {
+            return false;
+        }
+    }
+    return left.empty();
+}
+
+}  // namespace
+
 TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[app][book][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
@@ -102,6 +136,12 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                     INFO(line);
                     CHECK(line.find('\b') == std::string::npos);
                     CHECK((!line.ends_with("--") || page.text.find("--") != std::string::npos));
+                }
+                const auto values = screen.fact_lines();
+                REQUIRE(values.size() == page.facts.size());
+                for (std::size_t f = 0; f < values.size(); ++f) {
+                    INFO(page.facts[f].label << " " << page.facts[f].value);
+                    CHECK(cut_well(values[f], page.facts[f].value));
                 }
                 // The search knows the undivided word, whatever marks the data's name has.
                 CHECK(std::ranges::all_of(page.key, [](char c) { return static_cast<unsigned char>(c) >= 0x20; }));
