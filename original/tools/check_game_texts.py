@@ -57,6 +57,9 @@ MIN_NAME_LEN = 4
 NEUTRAL_PHRASES = re.compile(r"Cr[e]ative (?:Commons|Voice)")  # licence name, not the pick of the same word
 EXACT_ONLY: set[str] = set()  # words of the ignore file marked `exact:word`: reported only in the table spelling
 LOOSE: set[str] = set()  # one-word pick names: also reported in lower case and inside identifiers
+# The German fonts show the seven German letters in place of these symbols (docs/re/formats/lbx-text.md).
+GERMAN_LETTERS = str.maketrans("]{$[}#|", "\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df")
+PLAIN_LETTERS = str.maketrans({"\u00c4": "Ae", "\u00d6": "Oe", "\u00dc": "Ue", "\u00e4": "ae", "\u00f6": "oe", "\u00fc": "ue", "\u00df": "ss"})
 IGNORE_FILE = Path(__file__).with_name("check_game_texts_ignore.txt")
 
 
@@ -68,6 +71,16 @@ def clean_name(raw: bytes) -> str | None:
     if not (MIN_NAME_LEN <= len(text) <= MAX_NAME_LEN) or "%" in text or not re.search(r"[A-Za-z]{3}", text):
         return None
     return text
+
+
+def with_german_letters(names: set[str]) -> set[str]:
+    """The names, and those with a German letter also as a person writes them: with the letter and with ae, oe, ue, ss."""
+    out = set(names)
+    for n in names:
+        german = n.translate(GERMAN_LETTERS)
+        if german != n:
+            out |= {german, german.translate(PLAIN_LETTERS)}
+    return out
 
 
 def archive_names(stem: str, data: bytes) -> set[str]:
@@ -114,7 +127,7 @@ def load_names(install_dirs: list[Path]) -> set[str]:
             stem = p.stem.upper()
             if p.suffix.upper() == ".LBX" and (stem in NAME_ARCHIVES or stem in HERO_ARCHIVES or stem in ESTRING_ARCHIVES or stem in PICK_ARCHIVES):
                 names |= archive_names(stem, p.read_bytes())
-    return names
+    return with_german_letters(names)
 
 
 def read_ignore(paths: list[Path]) -> set[str]:
@@ -141,7 +154,8 @@ def build_matcher(names: set[str], ignore: set[str]):
         parts.append(r"[ _-]+".join(re.escape(w) for w in key.split(" ")))
     if not parts:
         return None, table
-    rx = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(parts) + r")(?![A-Za-z0-9])", re.IGNORECASE)
+    letter = r"[A-Za-z0-9\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df]"
+    rx = re.compile(rf"(?<!{letter})(?:" + "|".join(parts) + rf")(?!{letter})", re.IGNORECASE)
     return rx, table
 
 

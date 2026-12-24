@@ -58,6 +58,14 @@ class MatcherTests(unittest.TestCase):
     def test_whole_word_only(self):
         self.assertEqual(G.scan_line("Zorbiums and Foo Cannons", self.rx, self.table), [])
 
+    def test_german_letters(self):
+        # The German tables hold the letters as symbols: '[' is a with two dots, '|' the sharp s, '$' a capital U.
+        inst = make_install(Path(self.tmp.name) / "de", (b"Bl[hwerk", b"Gro|er Hebel", b"$belwurz"))
+        rx, table = G.build_matcher(G.load_names([inst]), set())
+        for text in ("ein Bl\u00e4hwerk", "ein Blaehwerk", "Bl[hwerk", "der gro\u00dfe Gro\u00dfer Hebel", "Grosser_Hebel", "die \u00dcbelwurz"):
+            self.assertEqual(len(G.scan_line(text, rx, table)), 1, text)
+        self.assertEqual(G.scan_line("Bl\u00e4hwerk\u00f6", rx, table), [])
+
     def test_ignore_list(self):
         self.assertEqual(G.scan_line("Plain text", self.rx, self.table), [])
 
